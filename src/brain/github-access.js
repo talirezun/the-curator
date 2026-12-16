@@ -254,15 +254,16 @@ async function sources({ backup = null, repo = null, row = null } = {}) {
   const own = new Map(getCodeTokenOwners().map((o) => [o.owner, o.kind]));
   const legacy = readGitHubReadToken('config');
   const said = legacy.ok ? kept.of(legacy.token) : null;
+  // The step of ONE owner while the old token still reads for it: that owner's own row, with the old token as what it has now.
+  const asked = row ? (parseRowId(row) || {}).owner : null;
   const owners = new Map();
   for (const r of use.repos) {
-    if (r.sync && !own.has(r.owner)) continue;   // read with Backup's token until its owner has one
+    // Read with Backup's token until its owner has one. That owner's step names it: from its save on, the new token reads it.
+    if (r.sync && !own.has(r.owner) && r.owner !== asked) continue;
     owners.set(r.owner, (owners.get(r.owner) || []).concat({ repo: r.repo, name: r.name }));
   }
   // The one token of v4.19.0 keeps every owner without a token of its own, as long as GitHub has not said that it opens nothing there.
   const held = new Set(legacy.ok ? [...owners.keys()].filter((o) => !own.has(o) && !(said && !said.refused && owners.get(o).every((r) => said.repos[r.repo] && said.repos[r.repo].opens === false))) : []);
-  // The step of ONE owner while the old token still reads for it: that owner's own row, with the old token as what it has now.
-  const asked = row ? (parseRowId(row) || {}).owner : null;
   if (asked && held.delete(asked)) push({ id: 'code:' + asked, kind: 'code', name: 'Your code', owner: asked, token: legacy.token, can: 'r', repos: owners.get(asked) });
   if (legacy.ok) {
     const repos = [...held].flatMap((o) => owners.get(o).map((r) => ({ repo: r.repo, name: held.size > 1 ? r.repo : r.name })));
@@ -288,7 +289,7 @@ function wire(r, { accounts, kept }) {
     ...(r.kind === 'sharedbrain' ? { teams: r.teams } : {}),
     saved: !!r.token, removable: r.removable === true, ...(r.legacy ? { legacy: true } : {}),
     endsAt: s ? s.endsAt : null, checkedAt: s ? s.checkedAt : null, refusedAt: r.state === 'refused' ? r.refusedAt || (s && s.checkedAt) || null : null,
-    account: s ? s.account : null, tokenKind: r.token ? (githubTokenKind(r.token) || (r.token.startsWith('github_pat_') ? 'fine-grained' : 'classic')) : null,
+    account: s ? s.account : null, tokenKind: r.token && (r.repos.length || r.kind === 'code') ? (githubTokenKind(r.token) || (r.token.startsWith('github_pat_') ? 'fine-grained' : 'classic')) : null,
     // Who the owner is, when known: the step asks a guest for GitHub's older kind, and never asks the owner himself.
     own: owner !== null && accounts.has(owner), ownerKind: owner ? kept.owner(owner) : null, knowsAccount: accounts.size > 0,
   };

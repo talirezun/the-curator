@@ -124,7 +124,7 @@ const FOREIGN = { ...CLEAN, foreignSyncRepo: { originUrl: 'https://***@github.co
   const u = await open({ '/api/sync/preflight': () => (k++ ? { ...FOREIGN, foreignSyncRepo: { ...FOREIGN.foreignSyncRepo, matchesRequestedRepo: true } } : FOREIGN) });
   await u.press('bk-connect'); await u.press('bk-use');
   ok(u.sent[1].b.repoUrl === 'https://github.com/ben-demo/x' && u.fields[REPO_ID] === 'https://github.com/ben-demo/x' && !u.setups().length && /You typed https:\/\/github\.com\/ana-demo\/my-knowledge/.test(words(u.html())), 'Use that repository: checked again, and what was typed is said', words(u.html()).slice(-400));
-  await u.press('bk-cancel'); ok(u.st.repo === MINE && u.st.decision === null, 'Cancel puts the typed address back');
+  await u.press('bk-cancel'); ok(u.st.repo === MINE && u.fields[REPO_ID] === MINE && u.st.decision === null, 'Cancel puts the typed address back');
   ok(decisionOf({ ...FOREIGN, foreignSyncRepo: { ...FOREIGN.foreignSyncRepo, repoUrl: null, originUrl: null } }, 'push').repoUrl === null, 'an address that cannot be read is never offered');
 }
 
@@ -136,6 +136,15 @@ section('§5 what would go up that is no domain');
   ok(!x.setups().length && /Inbox \(3 files\)/.test(words(x.html())) && /look like secrets, so they stay/.test(words(x.html())), 'named before anything goes up');
   await x.press('bk-leave-out'); ok(x.setups()[0].leaveOut.join() === 'Inbox' && x.setups()[0].mode === 'push', 'left out by the press that says so', x.setups()[0].leaveOut);
   const y = await open({ '/api/sync/preflight': REVIEW }); await y.press('bk-connect'); await y.press('bk-decided', 'same'); ok(!('leaveOut' in y.setups()[0]), 'Connect takes it along');
+  // Found in review (2026-12-16): the folder a person left out must not go up by the press that follows.
+  let sent = 0;
+  const both = await open({ '/api/sync/preflight': REVIEW, '/api/sync/setup': () => (sent++ ? DONE : { error: 'That repository has files already.', code: 'remote-not-empty', details: {} }) });
+  await both.press('bk-connect'); await both.press('bk-leave-out'); await both.press('bk-decided', 'merge');
+  ok(both.setups().length === 2 && both.setups()[1].mode === 'merge' && (both.setups()[1].leaveOut || []).join() === 'Inbox', 'GitHub has files already, then Keep both: what was left out stays left out', both.setups().map((x) => [x.mode, x.leaveOut]));
+  const keep = await open({ '/api/sync/preflight': { ...REVIEW, remoteHasMain: true, overwriteCount: 2, overwriteSample: ['a.md'] } }, { mode: 'pull' });
+  await keep.press('bk-connect'); await keep.press('bk-decided', 'merge');
+  ok(!keep.setups().length && /Inbox \(3 files\)/.test(words(keep.html())), 'Keep both sends this folder too: the same question comes before it');
+  await keep.press('bk-leave-out'); ok(keep.setups()[0].mode === 'merge' && keep.setups()[0].leaveOut.join() === 'Inbox' && keep.setups()[0].confirmOverwrite === false, 'and it goes on combining, without that folder', keep.setups().map((x) => x.mode));
   const pull = await open({ '/api/sync/preflight': REVIEW }, { mode: 'pull' }); await pull.press('bk-connect'); ok(pull.setups().length === 1, 'nothing goes up when the folder comes from GitHub: not asked');
 }
 
@@ -149,6 +158,10 @@ section('§6 setup() refuses by itself');
   await m.press('bk-connect'); ok(/That repository has files already\./.test(words(m.html())) && /Merge — keep both/.test(words(m.html())) && /files you deleted here may come back/.test(words(m.html())), 'GitHub has files already: Keep both is offered here, with what it does');
   const e = await open({ '/api/sync/preflight': { ok: false, error: 'GitHub rejected this token.', code: 'sync-token-rejected' } });
   await e.press('bk-connect'); ok(!e.setups().length && /GitHub rejected this token\./.test(words(e.html())) && e.fields[TOKEN_ID] === TOK, 'a failed preflight: its sentence, nothing connected, the paste still there');
+  let t = 0;
+  const back = await open({ '/api/sync/setup': () => { if (t++) throw new Error('x'); return { error: 'That repository has files already.', code: 'remote-not-empty', details: {} }; } });
+  await back.press('bk-connect'); await back.press('bk-decided', 'merge');
+  ok(back.st.mode === 'push' && /could not be connected/.test(words(back.html())), 'a Keep both that fails leaves the direction the person chose', back.st.mode);
   const none = await open({ '/api/sync/setup': new Error('x') }); await none.press('bk-connect'); ok(!none.finished.length && /could not be connected\. Nothing was changed\./.test(words(none.html())), 'no answer: not connected');
 }
 

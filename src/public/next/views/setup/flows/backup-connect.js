@@ -34,7 +34,7 @@ export const MODES = Object.freeze({
 let asideKept = null;
 
 /** The state of the form, in any flow that hosts it. */
-export const backupState = () => ({ repo: '', mode: 'push', older: false, see: null, checking: false, shape: false, seq: 0, timer: null, busy: false, error: null, decision: null, typed: null, aside: asideKept, partial: false });
+export const backupState = () => ({ repo: '', mode: 'push', older: false, see: null, checking: false, shape: false, seq: 0, timer: null, busy: false, running: null, error: null, decision: null, leaveOut: null, typed: null, aside: asideKept, partial: false });
 
 // ── The decisions ────────────────────────────────────────────────────────
 const two = (n) => String(n).padStart(2, '0');
@@ -52,7 +52,7 @@ export function decisionOf(pre, mode, st) {
   const f = pre.foreignSyncRepo;
   if (f && !f.matchesRequestedRepo) return foreignOf(f);
   if (f) return { kind: 'adopt', typed: (st && st.typed) || null };
-  if (mode === 'pull' && Number(pre.overwriteCount) > 0) return { kind: 'overwrite', count: Number(pre.overwriteCount), files: Array.isArray(pre.overwriteSample) ? pre.overwriteSample : [] };
+  if (mode === 'pull' && Number(pre.overwriteCount) > 0) return { kind: 'overwrite', count: Number(pre.overwriteCount), files: Array.isArray(pre.overwriteSample) ? pre.overwriteSample : [], backup: pre.backup || null };
   if (mode !== 'pull' && connectNeedsReview(pre.backup)) return { kind: 'review', backup: pre.backup };
   return null;
 }
@@ -94,8 +94,8 @@ function decisionHtml(st) {
     const n = d.count;
     return card('Starting from GitHub’s copy would overwrite ' + n + (n === 1 ? ' file' : ' files'), p('These files are in your knowledge folder with other content than GitHub’s version. Starting from GitHub’s copy replaces them, and what is on this computer now can’t be brought back.') +
       (d.files.length ? '<ul class="sync-decision-files">' + d.files.map((x) => '<li>' + esc(x) + '</li>').join('') + (n > d.files.length ? '<li class="sync-decision-more">…and ' + (n - d.files.length) + ' more</li>' : '') + '</ul>' : ''),
-      button({ kind: 'primary', label: busy && st.mode === 'merge' ? 'Merging…' : 'Merge — keep both', id: 'su-bk-ok', disabled: busy, attrs: act('bk-decided', 'merge') }) +
-      button({ kind: 'destructive', label: busy && st.mode === 'pull' ? 'Overwriting…' : 'Overwrite my local files', id: 'su-bk-overwrite', disabled: busy, attrs: act('bk-overwrite') }) + no());
+      button({ kind: 'primary', label: busy && st.running === 'merge' ? 'Merging…' : 'Merge — keep both', id: 'su-bk-ok', disabled: busy, attrs: act('bk-decided', 'merge') }) +
+      button({ kind: 'destructive', label: busy && st.running === 'pull' ? 'Overwriting…' : 'Overwrite my local files', id: 'su-bk-overwrite', disabled: busy, attrs: act('bk-overwrite') }) + no());
   }
   if (d.kind === 'review') {
     const folders = reviewFolders(d.backup);
@@ -156,14 +156,15 @@ export function backupInput(el, st, api) {
   if (el.id === TOKEN_ID) readField(el, st, api, look(st, api));
 }
 
-async function connect(st, api, mode, { overwrite = false, leaveOut } = {}) {
-  st.mode = mode; st.busy = true; st.error = null; api.render();
+/** `mode` is how this press connects; the person's own choice (st.mode) stays what it was. What he left out stays left out until he starts again. */
+async function connect(st, api, mode, { overwrite = false } = {}) {
+  const leaveOut = st.leaveOut;
+  st.running = mode; st.busy = true; st.error = null; api.render();
   const j = await api.post('/api/sync/setup', { repoUrl: st.repo, token: String(api.value(TOKEN_ID) || '').trim(), mode, confirmOverwrite: overwrite === true, ...(leaveOut && leaveOut.length ? { leaveOut } : {}) }).catch(() => null);
-  st.busy = false;
+  st.busy = false; st.running = null;
   if (!j || j.error || j.ok === false) {
     st.decision = decisionOfRefusal(j);
-    if (!st.decision) st.error = { simple: (j && j.error) || 'Backup could not be connected. Nothing was changed.', pro: (j && j.code) || 'Backup connect failed' };
-    if (mode === 'merge') st.mode = 'pull';
+    if (!st.decision) st.error = { simple: (j && j.error) || 'Backup could not be connected. Nothing was changed.', pro: [j && j.code, j && isStr(j.detail) ? j.detail : ''].filter(Boolean).join(' · ') || 'Backup connect failed' };
     api.render(); api.focus(st.decision ? 'su-bk-decide-t' : 'su-bk-go'); return false;
   }
   api.clear(TOKEN_ID); forget(st);
@@ -173,7 +174,7 @@ async function connect(st, api, mode, { overwrite = false, leaveOut } = {}) {
 }
 async function start(st, api, mode) {
   st.repo = String(api.value(REPO_ID) || '').trim();
-  st.error = null; st.decision = null;
+  st.error = null; st.decision = null; st.leaveOut = null;
   if (!st.repo || !String(api.value(TOKEN_ID) || '').trim()) {
     st.error = { simple: !st.repo ? 'Paste your backup repository’s address first.' : 'Paste a GitHub token first.' };
     api.render(); api.focus(!st.repo ? REPO_ID : TOKEN_ID); return false;
@@ -181,7 +182,7 @@ async function start(st, api, mode) {
   st.mode = mode; st.busy = true; api.render();
   const pre = await api.post('/api/sync/preflight', { repoUrl: st.repo, token: String(api.value(TOKEN_ID) || '').trim() }).catch(() => null);
   st.busy = false;
-  if (pre && pre.ok !== true && pre.error) { st.error = { simple: pre.error, pro: pre.code || '' }; api.render(); api.focus('su-bk-go'); return false; }
+  if (pre && pre.ok !== true && pre.error) { st.error = { simple: pre.error, pro: [pre.code, isStr(pre.detail) ? pre.detail : ''].filter(Boolean).join(' · ') }; api.render(); api.focus('su-bk-go'); return false; }
   st.decision = pre && pre.ok === true ? decisionOf(pre, mode, st) : null;
   if (st.decision) { api.render(); api.focus('su-bk-decide-t'); return false; }
   // A preflight that could not be made is no gate: setup() asks the same questions itself, and refuses.
@@ -200,12 +201,17 @@ export async function backupPress(a, el, st, api, fixedMode) {
   if (a === 'bk-connect') return start(st, api, mode);
   if (!d) return false;
   if (a === 'bk-cancel') {
-    if (st.typed) { st.repo = st.typed; st.typed = null; forget(st); }
-    st.decision = null; st.error = null; if (st.mode === 'merge') st.mode = mode; api.render(); api.focus('su-bk-go') || api.focus(REPO_ID); return false;
+    if (st.typed) { st.repo = st.typed; st.typed = null; forget(st); api.set(REPO_ID, st.repo); }
+    st.decision = null; st.leaveOut = null; st.error = null; api.render(); api.focus('su-bk-go') || api.focus(REPO_ID); return false;
   }
-  if (a === 'bk-decided') return connect(st, api, el.getAttribute('data-su-value') === 'merge' ? 'merge' : mode);
+  if (a === 'bk-decided') {
+    const merge = el.getAttribute('data-su-value') === 'merge' || d.then === 'merge';
+    // "Keep both" sends this folder too: what would go up that is no domain is asked first here as well.
+    if (merge && d.kind === 'overwrite' && connectNeedsReview(d.backup)) { st.decision = { kind: 'review', backup: d.backup, then: 'merge' }; api.render(); api.focus('su-bk-decide-t'); return false; }
+    return connect(st, api, merge ? 'merge' : mode);
+  }
   if (a === 'bk-overwrite' && d.kind === 'overwrite') return connect(st, api, 'pull', { overwrite: true });
-  if (a === 'bk-leave-out' && d.kind === 'review') return connect(st, api, mode, { leaveOut: reviewFolders(d.backup) });
+  if (a === 'bk-leave-out' && d.kind === 'review') { st.leaveOut = reviewFolders(d.backup); return connect(st, api, d.then || mode); }
   if (d.kind !== 'foreign') return false;
   if (a === 'bk-use' && d.repoUrl) {
     if (st.repo && st.repo !== d.repoUrl) st.typed = st.repo;
