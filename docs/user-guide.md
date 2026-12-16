@@ -826,7 +826,7 @@ The old token stays until GitHub has confirmed that the new one does its job. If
 
 **You are a guest in somebody's repository.** GitHub then answers *Cannot find the specified resource owner*: for a guest it has only the older kind of token (**classic**, it starts with `ghp_`). **Then you need the older kind** in the step opens that form. A classic token opens **everything** your GitHub account can open, and The Curator uses it for that repository only. Give it an end date, and delete it on GitHub when you no longer need it.
 
-**An organization may have to approve.** Until an owner of the organization approves the token, GitHub says that it cannot open the repository. Nothing is saved yet: keep the step open, or keep the token, and press **Check again** after the approval.
+**An organization may have to approve.** Until an owner of the organization approves the token, GitHub says that it cannot open the repository. Nothing is saved yet: leave the step open and press **Check again** after the approval. If you close it, you paste the token again or create a new one.
 
 **Each computer has its own tokens.** Backup never carries them. A second computer gets its own.
 
