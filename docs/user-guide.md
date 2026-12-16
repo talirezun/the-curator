@@ -1354,7 +1354,7 @@ The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180).
 
 #### The sidebar marks
 
-**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Under it, **Agent harnesses** (*this computer*) lists every agent on this computer, also those that work on no project. Then your projects, in two groups: **Active · last 24 h** and **Idle**. Each row has the project's name, who saved last and when, and Setup's one word for it: **Ready**, **Needs you**, **Update available**, **Not committed yet** or **Folder not set**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). Pro adds **Filter projects…**.
+**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Under it, **Agent harnesses** (*this computer*) lists every agent on this computer, also those that work on no project. Then your projects, in two groups: **Active · last 24 h** and **Idle**. Each row has the project's name, who saved last and when, and Setup's one word for it: **Ready**, **Needs you**, **Update available**, **Not committed yet** or **Folder not set**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). Pro adds **Filter projects…**. To **rename or delete** a project, open **Your brain → its domain → ··· › Projects… → Manage** ([§10](#projects-inside-a-domain)).
 
 <a id="status-markers"></a>
 
@@ -1425,7 +1425,7 @@ A **chat app**, today the Claude app's chat, can search your domains (or a Share
 | **Extra large** | ≈131k (512 KB) | A whole design set, 1M only |
 | **Max** | ≈205k (800 KB) | The ceiling, almost never right |
 
-A value saved by an older version that is none of these stays as its own option (*Custom · …*, *Your own · …*). With nothing marked **Always read**, every budget sends the same start.
+A value saved by an older version that is none of these stays as its own option (*Custom · …*, *Your own · …*). With nothing marked **Always read**, every budget sends the same start. If the marked documents are larger than the budget, whole documents are left out, the last in the list first; the agent is told which, and can still open them by name.
 
 **Fit them to the budget**, in the **Foundations** drawer, proposes which documents to always read. It is a preview (*Now · Proposed · Why*); nothing changes until you press **Apply N changes**.
 
@@ -1803,7 +1803,7 @@ To **Home**, with **Setup** open beside it. Setup's section **Get started** asks
  Your brain · Team's brain · Agents' brain: one card each, with Open ›
 ```
 
-**Who is working where** shows each agent harness with the project it works on. **This computer** is live. *In use now* means that it asked The Curator in the last 10 minutes, *open now* that it is connected, and *used 3 days ago* when it last asked. The Claude app is one row, with its chat as a quiet line under it.
+**Who is working where** shows each agent harness with the project it works on. **This computer** is live. *In use now* means that it asked The Curator in the last 10 minutes, *open now* that it is connected, and *used 3 days ago* when it last asked. The Claude app is one row, with its chat as a quiet line under it. Claude Code in a terminal or an editor is a row of its own.
 
 **Your other computers** are never live: they show what arrived from them, *as of its backup*, or *last change 2 min ago* when they are [kept in step](#the-fast-lane-keep-your-computers-in-step-v4180). What The Curator knows about them is what they saved, never their setup. If you work in a [Team project](multi-harness-guide.md#situation-3-several-people-a-team-project), the other people stand there too, *as of their last update*. While one agent plans a project, each row names its task.
 
@@ -1818,7 +1818,7 @@ Below are up to three lists. Each row has one button:
 | **When you have time** (grey) | Updates that are available, things to commit, choices in Health |
 
 - The number on **Home** in the rail counts the red and amber rows.
-- **Not now · back in 3 days** puts an optional row aside, on this computer. It stays visible as *1 snoozed*, with **Show**, and comes back early if it changes.
+- **Not now · back in 3 days** puts an optional row aside (Health choices, old instructions), on this computer. A backup, a failure, anything that costs money and a save under another name cannot be put aside. It stays visible as *1 snoozed*, with **Show**, and comes back early if it changes.
 - **An agent harness counts as in use here** when it is connected now, called The Curator in the last 14 days, or saved the project from here in the last 30. Only those can need you. Others read **Set up later**.
 - **Nothing is guessed.** A domain or project never checked on this computer reads *Not checked*, and Home says so instead of *Nothing needs you right now*. The free Health check runs by itself, one domain at a time, while the app is idle.
 
@@ -1829,7 +1829,7 @@ Below are up to three lists. Each row has one button:
 Each computer has a name, such as *Studio Mac*, that you see wherever The Curator speaks of it.
 
 - **The first name** is your computer's own, without the owner's part (*Sam's Mac mini* becomes *Mac mini*). If there is no such part, it is a plain word (*Mac*, *Windows PC*), so your personal name never travels by itself. **Rename** changes it.
-- **It travels with Back up now**, in a small file in your knowledge folder. Your other computers see a new name after this computer's next backup.
+- **It travels with Back up now**, in a small file in your knowledge folder (`.curator/computers/`). The file holds the name, Mac, Windows or Linux, which copies of The Curator run here, what was open at that backup and whether automatic backup is on: never a path, a key or your computer's own full name. Without Backup nothing is written there. Your other computers see a new name after this computer's next backup.
 - **Two copies of The Curator on one computer count as one.**
 - Renaming never moves a handoff. A computer you no longer use stays in the list; it cannot be removed yet.
 
@@ -1854,8 +1854,8 @@ Press a Shared Brain's name. Members and admins see the same page; **Shared Brai
 2. **Send your pages**: how many are ready and from which domain, with the price on the button. The group gets an AI summary of each page, never your original files. You confirm before anything is sent.
 3. **Get the group's updates** brings the shared wiki into your copy.
 4. **Combine what people sent** *(admin only)* puts everybody's pages together. The AI is asked only where two people say different things, so the price is per difference (≈ $0.0005 each) and the outcome says what it cost.
-5. **Who wrote it**: everyone who has sent pages, with their share. Pro shows numbers. An admin removes a person in that person's drawer.
-6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes this connection; your files and your copy stay.
+5. **Who wrote it**: everyone who has sent pages, with their share. Pro shows numbers. An admin removes a person in that person's drawer. **That erases everything the person sent** and rebuilds the shared wiki from everyone else; it cannot be undone, and it needs the admin code.
+6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes only this connection from this computer: your files and your copy stay, pages you have not sent stay unsent, and you remain a collaborator on GitHub until the admin removes you. **If you are the admin, your admin code goes with it**, and joining again does not bring it back ([what you lose](shared-brain-user-guide.md#leaving-a-shared-brain)).
 7. **Projects**: which of your projects use this Shared Brain, and Team projects you can join.
 
 GitHub answers for the repository as a whole: a GitHub token that may only read can still show *GitHub token works*, and then a **Send** is refused with the reason. If GitHub cannot be asked, the row says so; that is not the same as a refused token.
@@ -2213,7 +2213,7 @@ In practice, The Curator's add-a-source pipeline currently caps the **input** at
 | **200–300 pages / full books** | Multi-phase pipeline still works — possible but **not yet stress-tested at scale**. The 1M-token context is large enough; expect add to take 10–20 minutes. If a very long PDF stalls or runs out of token budget, split it into chapters. |
 | **Scanned PDFs (image-only)** | Won't work — there's no OCR step. Convert to text first. |
 
-> The 80k-char-per-call cap is conservative; For now, splitting very long sources by chapter is the safe bet.
+> The 80k-char-per-call cap is conservative. For now, splitting very long sources by chapter is the safe bet.
 
 ### Tips for better results
 
@@ -2743,7 +2743,7 @@ The answer is written out in front of you. What you see on the way:
 | **Thinking…** with a clock | The model has the question and has not written anything yet |
 | **Answering…** | The text appears as it is written. In Pro, *Thought for 57s* when the model showed its thinking |
 
-**Stop** ends it and gives you your question back; nothing of that answer is kept. You can go to another page meanwhile: the answer goes on and is there when you return. If it fails halfway, nothing is saved. There is no percentage, because nobody can know how long an answer will be.
+**Stop** ends it and gives you your question back; nothing of that answer is kept, but your provider may still bill what the model had already written. You can go to another page meanwhile: the answer goes on and is there when you return. If it fails halfway, nothing is saved. There is no percentage, because nobody can know how long an answer will be.
 
 <a id="why-the-thinking-part-matters-more-than-it-sounds"></a><a id="three-honest-limits"></a><a id="other-things-that-stayed-true-and-one-that-changed"></a>
 **Seeing the model think** *(Pro)*. Some models think for most of the time: one that The Curator offers spent 86 to 91% of a 45 to 99 second answer thinking. With Pro on you see its last lines while it does; **Show all** and **Show reasoning** open them. Only models through **OpenRouter** send these notes as text. Claude sends them encrypted and Gemini not at all, so there you see only the clock. The notes are not part of the answer and are never saved. Streaming does not make an answer faster or cheaper; for that, pick a faster model.
@@ -2789,7 +2789,7 @@ For context that survives across sessions and computers, see [working state](#13
 
 - **Open** one by pressing its row.
 - **Find** one with **Search conversations**. It reads the messages, not only the titles, in every domain. **Esc** clears it. If you type a question there by mistake, it offers **Ask this in a new conversation** and moves your text to the question box; it does not send it.
-- **Delete** one with the bin on its row. With Pro on, **Select** lets you tick several.
+- **Delete** one with the bin on its row. With Pro on, **Select** lets you tick several. **This cannot be undone**: a deleted conversation does not go to the trash, and the next backup removes it from GitHub and your other computers too. Pages you saved from it stay.
 
 ### Good questions to ask
 
@@ -2843,7 +2843,7 @@ The estimate is made on this computer, free, without any AI call. It is a range 
 - **Entity and concept pages** for what was central, new or added to existing ones *(whole conversation only)*.
 - The links between them, the entry in the page list and a line in the wiki's log.
 
-**The same conversation twice.** If nothing has changed, the app refuses and says where it was saved: *Already saved to summaries/…* That is not an error. Ask one more question and you can save again; that makes a new summary page beside the old one.
+**The same conversation twice.** If nothing has changed, the app refuses and says where it was saved: *Already saved to summaries/…* That is not an error. Ask one more question and you can save again; that makes a new summary page beside the old one. To start over, delete the page it names from the domain's folder.
 
 **A very large conversation.** If the AI runs out of room, The Curator tries again with fewer, broader pages, then with the summary page only, and the card says which. If even that does not fit, split the discussion by topic. A conversation too long for the model to read is refused before anything is spent.
 
