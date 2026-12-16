@@ -727,7 +727,8 @@ function startFlow(t, opts) {
   const parent = opts && opts.returnTo && S.flow ? S.flow : null;
   if (!parent) stopFlow(); else if (parent.mod.stop) parent.mod.stop(parent.st);
   const st = mod.init(t, ctxNow());
-  S.flow = { id: t.flow, mod, st, target: t, parent };
+  // `page`: where the flow it came from stood, so the way back is the same page (v4.20.0: a team's page → its GitHub token → back).
+  S.flow = { id: t.flow, mod, st, target: t, parent, page: parent ? S.page : null };
   if (!S.page || S.page.kind !== 'section' || S.page.section !== t.section) { S.page = { kind: 'section', section: t.section }; S.card = null; }
   S.sectionOpen = t.section;
   S.view = { section: t.section, kind: 'flow' };
@@ -752,6 +753,7 @@ function finish(o) {
   if (f && f.parent) {
     if (f.mod.stop) f.mod.stop(f.st);
     S.flow = f.parent;
+    if (f.page) S.page = f.page;
     S.sectionOpen = S.flow.target.section;
     S.view = { section: S.flow.target.section, kind: 'flow' };
     refreshSetup().then(() => { if (S.flow && typeof S.flow.mod.load === 'function') S.flow.mod.load(S.flow.st, api); if (S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api); }).catch(() => {});
