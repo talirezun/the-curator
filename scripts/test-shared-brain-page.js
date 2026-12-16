@@ -161,7 +161,7 @@ section('§2 the Next steps checklist');
   const caution = P.inviteHelperHtml(h, { connId: 'c1', inviteToken: 'sbi_x', cautionHtml: '<p class="CAUTION">default terms</p>' });
   ok(/class="CAUTION"/.test(caution), '…and carries the default-terms caution when there is one');
   ok(M.inviteRow().title === 'Invite someone' && M.inviteRow().action === 'Invite…', 'the permanent row: "Invite someone", Invite…');
-  ok(/href="https:\/\/github\.com\/settings\/tokens\/new\?scopes=repo/.test(ih) && /target="_blank" rel="noopener"/.test(ih), 'GitHub links open outside, noopener');
+  ok(/href="https:\/\/github\.com\/settings\/tokens\/new\?[^"]*scopes=repo/.test(ih) && /href="https:\/\/github\.com\/settings\/personal-access-tokens\/new\?[^"]*expires_in=365/.test(ih) && /target="_blank" rel="noopener"/.test(ih), 'GitHub links open outside, noopener');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

@@ -248,13 +248,13 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
   SETTINGS_TABS_ID, landingTab, settingsTabItems,
-  settingsStatusSentence, quietLine, limitWords, folderSentence, ghTokenSentence,
+  settingsStatusSentence, quietLine, limitWords, folderSentence,
   checksSimpleShows, installFactsLine, checkChipKind, updateStateLine,
 } from './settings/model.js';
 import {
   renderSettingsHeader, renderTabPanel, renderQuietLine, providerRowHtml, providersCardHtml,
   chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
-  folderSentenceHtml, ghTokenFailNotice,
+  folderSentenceHtml,
 } from './settings/page.js';
 import { wireTabs } from '../shared/tabs.js';
 import { statusChip } from '../shared/status.js';
@@ -1119,7 +1119,7 @@ function freshState() {
     configError: null,
     // Knowledge base → Vault folder → "Domains in this folder" (v3.66.0).
     // GET /api/domains/stats, in listDomains() order — which IS the install's
-    // domain index the identity dot keys on. Rides loadConfig like ghToken.
+    // domain index the identity dot keys on. Rides loadConfig.
     vaultDomains: null,      // [{slug, displayName, pageCount, index}]
     vaultDomainsError: null,
     pickingFolder: false,
@@ -1136,23 +1136,6 @@ function freshState() {
     typedFolderValue: '',
     typedFolderError: null,
     typedFolderBusy: false,
-
-    // Knowledge base → GitHub read-only token (v3.65.2). `ghToken` is the
-    // route's STATUS — `{present, last4, kind}` — and never a value; the
-    // typed value lives only in `ghTokenValue` while the input row is open,
-    // and is set on the DOM as a live `.value` property, never as a `value=`
-    // attribute (the provider rows' MEDIUM-2 rule). `ghTokenLoadError` means
-    // the status could not be read; `ghTokenActionError` means one save or
-    // disconnect failed and the block stays on screen.
-    ghToken: null,
-    ghTokenLoadError: null,
-    ghTokenEditing: false,
-    ghTokenValue: '',
-    ghTokenBusy: null,        // 'save' | 'disconnect' | null
-    ghTokenActionError: null,
-    ghTokenRepo: '',          // the Test's repository field — not a secret
-    ghTokenTestBusy: false,
-    ghTokenTest: null,        // the test route's answer, verbatim
 
     // General → Menu bar. Kept apart from `configError` on purpose: that
     // field means "the section could not load"; these mean "this one save
@@ -1196,7 +1179,7 @@ let keptDroppedThisMount = false;
 onKeptDataDrop(() => { keptRead = null; keptDroppedThisMount = true; });
 
 /** The readings a fresh mount may paint before they are read again. */
-export const KEPT_READINGS = ['version', 'config', 'keys', 'trash', 'defaultDomainInfo', 'aiHealth', 'ghToken', 'vaultDomains'];
+export const KEPT_READINGS = ['version', 'config', 'keys', 'trash', 'defaultDomainInfo', 'aiHealth', 'vaultDomains'];
 
 /** A copy of the readings in `st`; a reading `st` does not hold (null — not
  *  read yet, or its read failed) keeps the one in `prev`. PURE. */
@@ -1356,6 +1339,7 @@ registerView('settings', {
     // v4.17.0 (owner A8): a door that still asks for the retired Agents tab
     // (`mcp` / `agents`) lands on General and opens Setup › Connect your AI
     // agent — the one place that connects an agent harness or a chat app.
+    // v4.20.0 (F66): `github-token` likewise opens Setup › GitHub access.
     if (landing.setup) { try { openSetupAt({ section: landing.setup }); } catch { /* Setup unavailable: General stands */ } }
     if (Object.prototype.hasOwnProperty.call(SECTION_TITLES, landing.tab)) state.section = landing.tab;
     state.landAnchor = landing.anchor;
@@ -1425,7 +1409,6 @@ registerView('settings', {
       // the interaction that produced it ends, rather than leaving it
       // sitting in memory for however long the user is on another view.
       state.replaceValue = '';
-      state.ghTokenValue = '';
       // The picker menus are <body> children, so a rail navigation does not
       // remove them with the view. The component self-closes when its trigger
       // leaves the document (setMain replaces #view-root's child on the next
@@ -1808,14 +1791,10 @@ async function loadTrash(token, paint) {
 }
 
 async function loadConfig(token, paint) {
-  // The GitHub read-token status rides THIS load rather than a loader of its
-  // own: General and Knowledge base share loadConfig by loader identity (see
-  // startSectionLoad), so a separate storage loader would either re-fetch
-  // /api/config or need a second join rule. The status request is started in
-  // parallel and can never fail this load — its failure is its own state.
-  const tokenLoad = loadGhTokenStatus(token);
-  // The Vault folder's "Domains in this folder" monitor (v3.66.0) rides this
-  // load the same way and for the same reason; its failure is its own state.
+  // The Vault folder's "Domains in this folder" monitor (v3.66.0) rides THIS
+  // load rather than a loader of its own: General and Knowledge base share
+  // loadConfig by loader identity (see startSectionLoad). It is started in
+  // parallel and can never fail this load; its failure is its own state.
   const domainsLoad = loadVaultDomains(token);
   // v4.17.0: the agents' default domain for writes is a PREFERENCE, so it
   // stays in Settings (General) now that the Agents tab is Setup's. It rides
@@ -1831,7 +1810,6 @@ async function loadConfig(token, paint) {
     if (!isCurrentMount(token)) return;
     state.configError = plainError(err, { fallback: 'Could not load the knowledge folder path.' });
   }
-  await tokenLoad;
   await domainsLoad;
   await ddLoad;
   if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
@@ -1877,26 +1855,6 @@ async function loadVaultDomains(token) {
   if (!isCurrentMount(token)) return;
   state.vaultDomains = rows;
   state.vaultDomainsError = rows ? null : err;
-}
-
-/** GET /api/config/github-read-token → state.ghToken. Never throws. */
-async function loadGhTokenStatus(token) {
-  try {
-    const res = await fetch('/api/config/github-read-token');
-    let data = null;
-    try { data = await res.json(); } catch { data = null; }
-    if (!isCurrentMount(token)) return;
-    if (!res.ok || !data || data.ok !== true) throw new Error('unreadable');
-    state.ghToken = {
-      present: data.present === true,
-      last4: typeof data.last4 === 'string' ? data.last4 : null,
-      kind: data.kind === 'fine-grained' || data.kind === 'classic' ? data.kind : null,
-    };
-    state.ghTokenLoadError = null;
-  } catch {
-    if (!isCurrentMount(token)) return;
-    state.ghTokenLoadError = 'Could not read whether a GitHub token is saved.';
-  }
 }
 
 // v4.17.0: the theme is ONE control, the rail's Light/Dark pair (consistency
@@ -2187,10 +2145,6 @@ function renderMain(token, force) {
   if (tab === 'general') body = renderGeneralTab(pro);
   else if (tab === 'providers') body = renderAiTab(pro);
   else if (tab === 'trash') body = renderTrash() + renderQuietLine(quietLine('trash'), pro);
-  // The GitHub read-only token block (v3.65.2) is composed at the call site
-  // (renderFolderTab), never inside renderStorage: scripts/test-next-settings-
-  // sections lifts renderStorage alone into a sandbox, and a new free
-  // identifier inside a lifted body is a crash there, not an assertion.
   else body = renderFolderTab(pro);
 
   const html =
@@ -2698,10 +2652,6 @@ async function refreshBuildTypical(token) {
 // ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
 
 function renderFolderTab(pro) {
-  const st = state.ghTokenTest;
-  // The token's ONE sentence, said in both modes (saved / not saved).
-  const ghWords = ghTokenSentence(state.ghToken);
-  state.ghTokenSentenceHtml = ghWords ? '<p class="stg-sentence" data-stg-gh-sentence>' + escapeHtml(ghWords) + '</p>' : '';
   // A failed domain list is said in Simple too (audit minor 5): Pro says it
   // inside its depth table (renderVaultDomains), which Simple does not draw.
   const vaultErr = !pro && state.config && state.vaultDomainsError
@@ -2709,9 +2659,6 @@ function renderFolderTab(pro) {
   return renderStorage(state.config && pro ? renderVaultDomains() : '')
     + vaultErr
     + (state.config && Array.isArray(state.vaultDomains) ? folderSentenceHtml(folderSentence(state.vaultDomains)) : '')
-    + (state.config ? '<div id="stg-gh-token" class="stg-anchor" tabindex="-1">'
-      + ghTokenFailNotice(!!(st && st.ok === false), st && st.repo ? String(st.repo) : '')
-      + renderGithubReadToken() + '</div>' : '')
     + renderQuietLine(quietLine('storage'), pro);
 }
 
@@ -10205,158 +10152,6 @@ function renderTypedFolderFallback() {
     (state.typedFolderError ? '<div class="settings-inline-error">' + escapeHtml(state.typedFolderError) + '</div>' + errorDetailHtml(state.typedFolderError) : '');
 }
 
-/**
- * ── THE GITHUB READ-ONLY TOKEN (v3.65.2) ───────────────────────────────────
- *
- * The field the Documents "Mirror from GitHub" panel has pointed at since
- * v3.63.0 and nobody had built. It is the PROVIDER ROW's anatomy, reused
- * rather than redrawn — name block, a status well, a pill, the actions at the
- * right; "Add token"/"Replace token" swaps in the same password row with Save
- * and Cancel — because a credential is a credential and this screen already
- * has one way to hold one.
- *
- * WHAT NEVER REACHES THE MARKUP: the value. The status well reads the route's
- * `{present, last4, kind}`; the password input carries no `value=` and gets
- * the typed text as a live DOM property in wireStorageListeners.
- *
- * WHAT NEVER GOES BEHIND THE ⓘ: the classic-token caution (a warning — v3.16.1),
- * a failed save or disconnect, and the Test's outcome, which is a MONITOR.
- */
-function renderGithubReadToken() {
-  const st = state.ghToken;
-  const present = !!(st && st.present);
-  const busy = state.ghTokenBusy;
-  const kindWord = st && st.kind ? st.kind : null;
-  // v4.6.0 (orchestrator, approved): the row is in BOTH modes — a Simple user
-  // mirroring a repository in Projects › Documents needs it. Simple says saved
-  // or not in a sentence (renderFolderTab composes it into state, so a suite
-  // that lifts this function alone still renders today's row); Pro adds the
-  // token's detail line (ends in …, its kind). `simple` only when the page
-  // says so.
-  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
-  const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
-
-  const lede = 'Lets a project\u2019s Foundations mirror a GitHub repository, read-only.';
-
-  let bodyHtml;
-  if (state.ghTokenLoadError && !st) {
-    bodyHtml = '<div class="settings-inline-error">' + escapeHtml(state.ghTokenLoadError) + '</div>' + errorDetailHtml(state.ghTokenLoadError);
-  } else {
-    const statusText = present
-      ? 'Saved \u00b7 ends in \u2026' + (st.last4 || '????') + (kindWord ? ' \u00b7 ' + kindWord : '')
-      : 'No GitHub token saved';
-    let fieldHtml;
-    if (state.ghTokenEditing) {
-      fieldHtml =
-        '<div class="provider-replace-row">' +
-          '<input type="password" class="provider-replace-input mono" id="gh-token-input"' +
-            ' placeholder="Paste a GitHub token (github_pat_\u2026)" autocomplete="off" spellcheck="false"' +
-            ' aria-label="GitHub read-only token">' +
-          '<button type="button" class="btn btn-primary btn-xs" id="gh-token-save"' + (busy ? ' disabled' : '') + '>' +
-            (busy === 'save' ? 'Saving\u2026' : 'Save') + '</button>' +
-          '<button type="button" class="btn btn-ghost btn-xs" id="gh-token-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-        '</div>';
-    } else {
-      fieldHtml =
-        (simple ? '' : '<code class="provider-key-field mono' + (present ? '' : ' provider-key-empty') + '" id="gh-token-status">' +
-          escapeHtml(statusText) + '</code>') +
-        // v4.17.0 (consistency audit §3, SIMPLIFY #25): the kit's status chip,
-        // closed words — no third chip family.
-        statusChip(present ? 'ready' : 'off') +
-        '<div class="provider-row-actions">' +
-          (present
-            ? '<button type="button" class="btn btn-ghost btn-xs" id="gh-token-disconnect"' + (busy ? ' disabled' : '') + '>' +
-                (busy === 'disconnect' ? 'Disconnecting\u2026' : 'Disconnect') + '</button>'
-            : '') +
-          kitButton({ kind: 'secondary', size: 'sm', id: 'gh-token-edit', disabled: !!busy,
-            label: present ? 'Replace GitHub token' : 'Add GitHub token' }) +
-        '</div>';
-    }
-    // TEST — only when a token is saved: with none there is nothing to test,
-    // and a disabled control would need a reason sentence the status well
-    // already says. It is the CARD'S SECOND ROW, on the first row's anatomy
-    // (label block left, control right) — not a bare field under the card,
-    // which was a second anatomy beside the card's own (orchestrator's screen
-    // review, v3.65.2). Its outcome is a monitor INSIDE the same card.
-    const testRow = present
-      ? '<div class="provider-row gh-token-test-row" data-gh-token-test-row>' +
-          '<span class="provider-name-block">' +
-            '<span class="provider-name">Test</span>' +
-            '<span class="provider-vendor">One read of a repository</span>' +
-          '</span>' +
-          '<div class="provider-replace-row">' +
-            '<input type="text" class="provider-replace-input mono" id="gh-token-repo"' +
-              ' placeholder="owner/repo" autocomplete="off" spellcheck="false"' +
-              ' aria-label="Repository to test the GitHub token against">' +
-            '<button type="button" class="btn btn-secondary btn-xs" id="gh-token-test"' +
-              (state.ghTokenTestBusy ? ' disabled' : '') + '>' +
-              (state.ghTokenTestBusy ? 'Testing\u2026' : 'Test') + '</button>' +
-          '</div>' +
-        '</div>'
-      : '';
-    const testResult = present ? renderGithubTokenTest(state.ghTokenTest) : '';
-
-    const row =
-      '<div class="provider-row-list cur-group">' +
-        '<div class="provider-row" data-gh-token-row>' +
-          '<span class="provider-name-block">' +
-            '<span class="provider-name">GitHub</span>' +
-            '<span class="provider-vendor">GitHub read-only token</span>' +
-          '</span>' +
-          fieldHtml +
-        '</div>' +
-        testRow +
-        (testResult ? '<div class="gh-token-test-result">' + testResult + '</div>' : '') +
-      '</div>';
-
-    // A CLASSIC token saves — it works — but the caution is a WARNING, so it
-    // is unfolded, in the body, every time the saved token is one.
-    const caution = present && st.kind === 'classic'
-      ? '<div class="settings-note-row settings-note-row-warn" data-gh-token-caution>' +
-          icon('alertTriangle', 15) +
-          '<span>This is a classic token. With the <code class="mono">repo</code> scope it can read every ' +
-          'repository this account owns, not only the one you mirror. A fine-grained, GitHub read-only token ' +
-          'is safer \u2014 the \u24d8 above says how to make one.</span>' +
-        '</div>'
-      : '';
-
-    const actionError = state.ghTokenActionError
-      ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.ghTokenActionError) + '</div>' + errorDetailHtml(state.ghTokenActionError)
-      : '';
-
-    bodyHtml = sentenceHtml + row + caution + actionError;
-  }
-
-  return settingsBlock(null, 'storage-github-token', 'GitHub read-only token', lede, bodyHtml, 'settings.github-token', '');
-}
-
-/**
- * The Test's outcome, as a MONITOR (standing rule 4): the outcome of a live
- * probe is a reading of state, the same instrument the MCP self-test uses.
- * A failure's own message is `loud` — it is what the user can act on, and it
- * names the token's SOURCE (the route guarantees it never carries the value).
- */
-function renderGithubTokenTest(r) {
-  if (!r || typeof r !== 'object') return '';
-  if (r.ok === true) {
-    return renderMonitor({
-      label: 'GitHub token test',
-      head: { stateWord: 'GitHub token reads this repository', tone: 'ok' },
-      lines: [
-        { key: 'repository', value: String(r.repo || '') },
-        { key: 'ref', value: String(r.ref || '') },
-        { key: 'commit', value: String(r.sha || '').slice(0, 7) },
-      ],
-    });
-  }
-  return renderMonitor({
-    label: 'GitHub token test',
-    head: { stateWord: 'Test failed', tone: 'danger' },
-    lines: r.repo ? [{ key: 'repository', value: String(r.repo) }] : [],
-    loud: [{ tone: 'danger', text: String(r.message || 'The test did not complete.') }],
-  });
-}
-
 // ── Listeners ─────────────────────────────────────────────────────────────
 // Re-wired after every render() since setSidebar/setMain replace the DOM
 // wholesale each call (same pattern as every other view in this shell).
@@ -10770,151 +10565,6 @@ function wireStorageListeners() {
     typedInput.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') submitTyped(); });
   }
 
-  // ── GitHub read-only token ──────────────────────────────────────────────
-  const editBtn = document.getElementById('gh-token-edit');
-  if (editBtn) editBtn.addEventListener('click', () => {
-    state.ghTokenEditing = true;
-    state.ghTokenValue = '';
-    state.ghTokenActionError = null;
-    render(myMountToken);
-    const el = document.getElementById('gh-token-input');
-    if (el && typeof el.focus === 'function') el.focus();
-  });
-  const input = document.getElementById('gh-token-input');
-  if (input) {
-    // A live PROPERTY, never a `value=` attribute — see renderGithubReadToken.
-    input.value = state.ghTokenValue || '';
-    input.addEventListener('input', (e) => { state.ghTokenValue = e.target.value; });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); onSaveGhToken(myMountToken); }
-      else if (e.key === 'Escape') { e.preventDefault(); cancelGhTokenEdit(); }
-    });
-  }
-  const saveBtn = document.getElementById('gh-token-save');
-  if (saveBtn) saveBtn.addEventListener('click', () => onSaveGhToken(myMountToken));
-  const cancelBtn = document.getElementById('gh-token-cancel');
-  if (cancelBtn) cancelBtn.addEventListener('click', () => cancelGhTokenEdit());
-  const discBtn = document.getElementById('gh-token-disconnect');
-  if (discBtn) discBtn.addEventListener('click', () => onDisconnectGhToken(myMountToken));
-  const repo = document.getElementById('gh-token-repo');
-  if (repo) {
-    repo.value = state.ghTokenRepo || '';
-    repo.addEventListener('input', (e) => { state.ghTokenRepo = e.target.value; });
-    repo.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); onTestGhToken(myMountToken); }
-    });
-  }
-  const testBtn = document.getElementById('gh-token-test');
-  if (testBtn) testBtn.addEventListener('click', () => onTestGhToken(myMountToken));
-}
-
-function cancelGhTokenEdit() {
-  state.ghTokenEditing = false;
-  state.ghTokenValue = '';          // a typed-but-cancelled secret does not linger
-  state.ghTokenActionError = null;
-  render(myMountToken);
-}
-
-/** Read a JSON body defensively — a proxy's HTML page must yield a sentence. */
-async function readJsonSafely(res) {
-  try { return await res.json(); } catch { return null; }
-}
-
-async function onSaveGhToken(token) {
-  // The LIVE DOM value first (autofill can set `.value` without an `input`
-  // event), exactly as onSaveKey does.
-  const input = document.getElementById('gh-token-input');
-  const value = ((input ? input.value : state.ghTokenValue) || '').trim();
-  if (!value || state.ghTokenBusy) return;
-  state.ghTokenBusy = 'save';
-  state.ghTokenActionError = null;
-  render(token);
-  try {
-    const res = await fetch('/api/config/github-read-token', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: value }),
-    });
-    const data = await readJsonSafely(res);
-    if (!isCurrentMount(token)) return;
-    if (!res.ok || !data || data.ok !== true) {
-      throw new Error((data && typeof data.message === 'string' && data.message)
-        // A 409 from guardConcurrent carries `error`, not `message`.
-        || (data && typeof data.error === 'string' && data.error) || 'The GitHub token could not be saved.');
-    }
-    state.ghToken = { present: data.present === true, last4: data.last4 || null, kind: data.kind || null };
-    state.ghTokenEditing = false;
-    state.ghTokenValue = '';        // never lingers past a successful save
-    state.ghTokenTest = null;       // a verdict about the PREVIOUS token is not about this one
-    state.ghTokenBusy = null;
-    render(token);
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    state.ghTokenBusy = null;
-    state.ghTokenActionError = plainError(err, { fallback: 'The GitHub token could not be saved.' });
-    render(token);
-  }
-}
-
-async function onDisconnectGhToken(token) {
-  if (state.ghTokenBusy) return;
-  state.ghTokenBusy = 'disconnect';
-  state.ghTokenActionError = null;
-  render(token);
-  try {
-    const res = await fetch('/api/config/github-read-token', { method: 'DELETE' });
-    const data = await readJsonSafely(res);
-    if (!isCurrentMount(token)) return;
-    if (!res.ok || !data || data.ok !== true) {
-      throw new Error((data && typeof data.message === 'string' && data.message)
-        // A 409 from guardConcurrent carries `error`, not `message`.
-        || (data && typeof data.error === 'string' && data.error) || 'The GitHub token could not be removed.');
-    }
-    state.ghToken = { present: false, last4: null, kind: null };
-    state.ghTokenTest = null;
-    state.ghTokenBusy = null;
-    render(token);
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    state.ghTokenBusy = null;
-    state.ghTokenActionError = plainError(err, { fallback: 'The GitHub token could not be removed.' });
-    render(token);
-  }
-}
-
-async function onTestGhToken(token) {
-  const repoEl = document.getElementById('gh-token-repo');
-  const remote = ((repoEl ? repoEl.value : state.ghTokenRepo) || '').trim();
-  state.ghTokenRepo = remote;
-  if (state.ghTokenTestBusy) return;
-  if (!remote) {
-    state.ghTokenTest = { ok: false, message: 'Name a repository the GitHub token can read, as owner/repo.' };
-    render(token);
-    return;
-  }
-  state.ghTokenTestBusy = true;
-  // Cleared BEFORE the request: a stale green under a spinner is a lie for
-  // as long as the request takes (onTestKey's rule).
-  state.ghTokenTest = null;
-  render(token);
-  let result;
-  try {
-    const res = await fetch('/api/config/github-read-token/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ remote }),
-    });
-    const data = await readJsonSafely(res);
-    result = data && typeof data === 'object'
-      ? data
-      : { ok: false, message: plainError(null, { status: res.status, fallback: 'The server returned a response this screen could not read.' }) };
-  } catch {
-    result = { ok: false, message: 'Could not reach The Curator\u2019s own server to run the test.' };
-  }
-  if (!isCurrentMount(token)) return;
-  state.ghTokenTestBusy = false;
-  state.ghTokenTest = result;
-  render(token);
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────

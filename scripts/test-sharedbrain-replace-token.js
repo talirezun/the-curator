@@ -507,133 +507,31 @@ section('§6  The view');
   const viewSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/views/shared.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/app.js'), 'utf8');
   const { rememberErrorDetail, plainError } = await import('../src/public/next/shared/net.js');
-  const FNS = ['tokenCheckApplies', 'freshTokenForm', 'tokenRejectionKey', 'sbTokenPanelOpen', 'renderReplaceToken', 'classifyTokenCheck', 'onReplaceSharedBrainToken'];
-  const env = { fetchCalls: [], input: null, renders: 0, answer: null };
-  const box = new Function('env',
+  const { setupDoor } = await import('../src/public/next/views/projects/doors.js');
+  const FNS = ['tokenCheckApplies', 'tokenRejectionKey', 'tokenDoor', 'renderReplaceToken', 'readOnlyCheck', 'classifyTokenCheck'];
+  const box = new Function('setupDoor',
     extractFunction(appSrc, 'escapeHtml', 'app.js') + '\n' +
-    'let cards = {}; let conns = [];\n' +
-    'function ensureCard(id) { return cards[id] || (cards[id] = { message: null, error: false, tokenCheck: null, tokenForm: freshTokenForm() }); }\n' +
-    'function findConnection(id) { return conns.find((c) => c.id === id) || null; }\n' +
-    'function render() { env.renders++; }\n' +
-    'function isCurrentMount() { return true; }\n' +
-    'const document = { getElementById: (id) => (env.input && id === env.input.id ? env.input : null) };\n' +
-    'async function fetch(url, init) { env.fetchCalls.push({ url, init, inputAtSend: env.input ? env.input.value : null, stateAtSend: ensureCard(env.connId).tokenForm.token }); return env.answer(); }\n' +
     FNS.map((n) => extractFunction(viewSrc, n, 'views/shared.js')).join('\n') + '\n' +
-    'return { ' + FNS.join(', ') + ', ensureCard, setConns: (c) => { conns = c; } };')(env);
-
+    'return { ' + FNS.join(', ') + ' };')(setupDoor);
   const gh = { id: 'c1', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'cohort-brain' };
-  const card = box.ensureCard('c1');
-  ok(box.sbTokenPanelOpen(gh, card) === false, 'a quiet card: the panel is closed');
-  ok(/data-sb-action="token-replace-open">Replace GitHub token</.test(box.renderReplaceToken(gh, card, true)), '…with one Replace token button where an opener belongs');
-  ok(box.renderReplaceToken(gh, card, false) === '', '…and nothing where only an open panel belongs');
+  const card = { message: null, error: false, tokenCheck: null };
+  const door = (h) => { const m = /data-setup-door="([^"]*)"/.exec(h); return m ? JSON.parse(m[1].replace(/&quot;/g, '"')) : null; };
+  ok(door(box.renderReplaceToken(gh, card, true)).args.row === 'sb:c1' && /Open GitHub access/.test(box.renderReplaceToken(gh, card, true)), 'This connection: one door to this Shared Brain\'s row in Setup › GitHub access (v4.20.0)');
+  ok(box.renderReplaceToken(gh, card, false) === '', '…and nothing elsewhere while the token works');
   ok(box.renderReplaceToken({ ...gh, storage_type: 'local' }, card, true) === '', 'a folder-backed brain: no control at all');
-
   card.tokenCheck = box.classifyTokenCheck({ ok: false, error: 'x', detail: 'GitHub GET tree:main → 401: Bad credentials', code: 'github-token-rejected', repoLabel: 'acme/cohort-brain' });
-  ok(card.tokenCheck.kind === 'rejected' && /Replace GitHub token below/.test(card.tokenCheck.message) && !/re-join|Leave this/.test(card.tokenCheck.message),
-    'the rejected verdict names Replace token, not Leave and re-join', card.tokenCheck.message);
-  ok(box.sbTokenPanelOpen(gh, card) === true, 'a rejected verdict OPENS the panel');
-  const html = box.renderReplaceToken(gh, card, false);
-  ok(/id="sb-token-replace-c1"/.test(html) && /id="sb-token-input-c1"/.test(html) && /data-sb-action="token-replace-save"/.test(html), 'the open panel: the field and Check and save');
-  ok(!/<input[^>]*value=/.test(html), 'the token input has NO value attribute');
-  ok(/Contents: Read and write/.test(html) && /acme\/cohort-brain/.test(html), 'a pushing connection is told what the token needs, for which repository');
-  ok(/admin code stays/.test(box.renderReplaceToken({ ...gh, has_admin_token: true }, card, false)), 'an admin is told the admin code stays');
-  ok(/read-only membership/.test(box.renderReplaceToken({ ...gh, read_only: true }, card, false)), 'a read-only member is told reading is enough');
-
-  // Cancel dismisses THIS rejection only.
-  card.tokenForm = { ...box.freshTokenForm(), dismissedKey: box.tokenRejectionKey(card) };
-  ok(box.sbTokenPanelOpen(gh, card) === false, 'Cancel closes it for this rejection');
-  card.tokenCheck = null;
-  card.error = true;
+  ok(card.tokenCheck.kind === 'rejected' && /Setup › GitHub access/.test(card.tokenCheck.message) && !/re-join|Leave this|below/.test(card.tokenCheck.message),
+    'the rejected verdict names the place that replaces it, not Leave and re-join', card.tokenCheck.message);
+  ok(/Fix in Setup/.test(box.renderReplaceToken(gh, card, false)), 'a rejected token shows its door beside the notice, never behind a chevron');
+  card.tokenCheck = box.readOnlyCheck('acme/cohort-brain');
+  ok(/Fix in Setup/.test(box.renderReplaceToken(gh, card, false)), 'and so does one that can only read');
+  card.tokenCheck = null; card.error = true;
   card.message = 'Error: ' + plainError({ type: 'error', message: 'pullCollective: GitHub GET git/trees/main → 401: Bad credentials' });
   rememberErrorDetail(card.message, 'x', 'github-token-rejected');
-  ok(box.sbTokenPanelOpen(gh, card) === true, 'a Get updates refused with github-token-rejected (a raw frame, classified in the browser) opens it again');
-  const other = box.ensureCard('c2');
-  other.error = true;
-  other.message = 'Error: ' + plainError({ type: 'error', message: 'GitHub GET git/trees/main → 503: down' });
-  ok(box.sbTokenPanelOpen({ ...gh, id: 'c2' }, other) === false, 'CONTROL: another failure does not open it');
-
-  // The handler.
-  box.setConns([gh]);
-  env.connId = 'c1';
-  env.input = { id: 'sb-token-input-c1', value: '  ' + NEW + ' ' };
-  card.tokenForm = { ...box.freshTokenForm(), open: true, token: NEW };
-  env.answer = async () => ({ ok: false, status: 400, json: async () => ({ error: 'GitHub didn’t accept the new token. Nothing was changed.', detail: 'GitHub GET repos/acme/x → 401', code: 'sharedbrain-new-token-rejected' }) });
-  await box.onReplaceSharedBrainToken(1, 'c1');
-  const sent = env.fetchCalls[0];
-  ok(sent && sent.url === '/api/sharedbrain/c1/token' && sent.init.method === 'POST' && JSON.parse(sent.init.body).token === NEW,
-    'the handler POSTs the trimmed token in the body, never the URL', sent && sent.url);
-  ok(sent && sent.inputAtSend === '' && sent.stateAtSend === '', 'the field and the state were cleared BEFORE the request');
-  ok(card.tokenForm.error && /didn’t accept/.test(card.tokenForm.error) && card.tokenForm.code === 'sharedbrain-new-token-rejected'
-    && card.tokenForm.detail === 'GitHub GET repos/acme/x → 401' && card.tokenForm.open === true && card.tokenForm.token === '',
-    'a refusal: the plain sentence, detail and code stay; the token does not', card.tokenForm);
-  ok(!JSON.stringify(card).includes(NEW), 'no token anywhere in the card state');
-  const errHtml = box.renderReplaceToken(gh, card, false);
-  ok(/Technical detail \(for support\)/.test(errHtml) && /code: sharedbrain-new-token-rejected/.test(errHtml), 'the refusal renders with its support line and code', errHtml);
-
-  env.input.value = NEW;
-  env.answer = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, replaced: true, repo: 'acme/cohort-brain' }) });
-  card.tokenCheck = { kind: 'rejected', message: 'old' };
-  await box.onReplaceSharedBrainToken(1, 'c1');
-  ok(card.tokenForm.open === false && !card.tokenForm.error && card.tokenCheck === null && card.error === false
-    && /GitHub token replaced/.test(card.message), 'success: the panel closes, the stale verdict goes, the card says so', { form: card.tokenForm, msg: card.message });
-  ok(box.sbTokenPanelOpen(gh, card) === false, '…and the panel stays closed');
-
-  env.input.value = '';
-  env.fetchCalls.length = 0;
-  await box.onReplaceSharedBrainToken(1, 'c1');
-  ok(env.fetchCalls.length === 0 && /Paste the new GitHub token/.test(card.tokenForm.error || ''), 'an empty field asks first and sends nothing');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§6b The view: a NEW refused Get updates opens Replace token again, even after Cancel');
-// ═══════════════════════════════════════════════════════════════════════════
-// Second audit, measured in a real browser: a read-only member's Pull was
-// refused, the panel opened, Cancel closed it, and a second refused Pull left
-// it closed, because the dismissal was keyed on the message text, which is
-// word-for-word the same. runSseAction is the REAL function, fed a real SSE
-// Response in the frame shape routes/sharedbrain.js's errorFrame() sends.
-{
-  const viewSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/views/shared.js'), 'utf8');
-  const appSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/app.js'), 'utf8');
-  const FNS = ['tokenCheckApplies', 'freshTokenForm', 'tokenRejectionKey', 'sbTokenPanelOpen', 'composeDoneMessage', 'runSseAction'];
-  const env = { frame: null };
-  const box = new Function('env',
-    extractFunction(appSrc, 'escapeHtml', 'app.js') + '\n' +
-    'let cards = {};\n' +
-    'const conns = [{ id: "m1", storage_type: "github", read_only: true, local_domains: [], shared_brain_slug: "readers", github_repo_owner: "acme", github_repo_name: "readers" }];\n' +
-    'function ensureCard(id) { return cards[id] || (cards[id] = { acting: null, message: null, error: false, tokenCheck: null, tokenForm: freshTokenForm() }); }\n' +
-    'function findConnection(id) { return conns.find((c) => c.id === id) || null; }\n' +
-    'function domainsForAction() { return ["shared-readers"]; }\n' +
-    'function isDomainWriteBusy() { return false; }\n' +
-    'function getDomainWriteLabel() { return ""; }\n' +
-    'function beginDomainWrite() { return () => {}; }\n' +
-    'function render() {}\n' +
-    'function isCurrentMount() { return false; }\n' +
-    'function reportAsyncActionFailure() {}\n' +
-    'async function fetch() { return new Response("data: " + JSON.stringify(env.frame) + "\\n\\n", { headers: { "content-type": "text/event-stream" } }); }\n' +
-    FNS.map((n) => extractFunction(viewSrc, n, 'views/shared.js')).join('\n') + '\n' +
-    'return { ' + FNS.join(', ') + ', ensureCard, conn: conns[0] };')(env);
-  const rejectedFrame = {
-    type: 'error',
-    message: 'GitHub didn\'t accept the GitHub token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain\'s card.',
-    detail: 'pullCollective: listPages failed: GitHub GET tree:main → 401: Bad credentials',
-    code: 'github-token-rejected',
-  };
-  const card = box.ensureCard('m1');
-  const cancel = () => { card.tokenForm = { ...box.freshTokenForm(), dismissedKey: box.tokenRejectionKey(card), focusedKey: box.tokenRejectionKey(card) }; };
-
-  env.frame = rejectedFrame;
-  await box.runSseAction(1, 'm1', 'pull');
-  ok(card.error === true && box.sbTokenPanelOpen(box.conn, card) === true, 'the first refused Get updates opens the panel', { msg: card.message, form: card.tokenForm });
-  cancel();
-  ok(box.sbTokenPanelOpen(box.conn, card) === false, 'Cancel closes it');
-  await box.runSseAction(1, 'm1', 'pull');
-  ok(box.sbTokenPanelOpen(box.conn, card) === true && card.tokenForm.focusPending === true,
-    'a SECOND refused Get updates, word-for-word the same, opens it again and asks for the focus', card.tokenForm);
-  cancel();
-  env.frame = { type: 'error', message: 'GitHub is having problems right now. Wait a few minutes, then try again.', detail: 'GitHub GET tree:main → 503', code: 'github-unavailable' };
-  await box.runSseAction(1, 'm1', 'pull');
-  ok(card.error === true && box.sbTokenPanelOpen(box.conn, card) === false, 'CONTROL: a Get updates that fails for another reason leaves it closed', card.tokenForm);
+  ok(/Fix in Setup/.test(box.renderReplaceToken(gh, card, false)), 'a Get updates refused with github-token-rejected (a raw frame, classified in the browser) has it too');
+  card.message = 'Error: ' + plainError({ type: 'error', message: 'GitHub GET git/trees/main → 503: down' });
+  ok(box.renderReplaceToken(gh, card, false) === '', 'CONTROL: another failure does not');
+  ok(!/data-sb-token-input|token-replace-save|\/token'/.test(viewSrc), 'the page has no token field and sends none');
 }
 
 section('§7  The real credential files were never touched');

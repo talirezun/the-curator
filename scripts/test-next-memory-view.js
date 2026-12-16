@@ -554,19 +554,11 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: the row really carries that id, so the return is not a guess",
   "§21 — TIER 0: the foundations block, driven :: NO `domain` travels with it — that field switches on the reader's raw-source bar, which asks about a wiki page and could only answer \"no\" here",
   "§21 — TIER 0: the foundations block, driven :: GitHub [empty]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [named, no token]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [named, token]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: ...its words are the FIRST unmet step: the repository, then the token",
+  "§21 — TIER 0: the foundations block, driven :: GitHub [named, refused for a token]: exactly ONE node carries id=\"fadd-why\"",
+  "§21 — TIER 0: the foundations block, driven :: GitHub [named]: exactly ONE node carries id=\"fadd-why\"",
+  "§21 — TIER 0: the foundations block, driven :: ...its words are the FIRST unmet step: the repository, and nothing once it is named",
   "§21 — TIER 0: the foundations block, driven :: each of the three fields is ONE wrapper holding its label then its input",
-  "§21 — TIER 0: the foundations block, driven :: READ WITH carries an ⓘ: the read-with explainer, its steps, and the guide card",
   "§21 — TIER 0: the foundations block, driven :: there is NO token field — a token is never typed or sent here",
-  "§21 — TIER 0: the foundations block, driven :: token ABSENT: \"not saved yet\", nothing checked, and a door opens Settings",
-  "§21 — TIER 0: the foundations block, driven :: ...the door sits OUTSIDE the radio's <label>, so pressing it never toggles the radio",
-  "§21 — TIER 0: the foundations block, driven :: ...and a Personal Sync that is not connected is DISABLED with its reason as its state word",
-  "§21 — TIER 0: the foundations block, driven :: token PRESENT: named by its last four, CHECKED, no door",
-  "§21 — TIER 0: the foundations block, driven :: ...and a connected Personal Sync says \"connected\"",
-  "§21 — TIER 0: the foundations block, driven :: a last-four that is not four token characters is NOT printed",
-  "§21 — TIER 0: the foundations block, driven :: UNKNOWN (nobody asked yet): read-only checked, NO state word, no door",
   "§21 — TIER 0: the foundations block, driven :: a document ALREADY in the project is listed ticked AND disabled, badged",
   "§21 — TIER 0: the foundations block, driven :: ...while a new one has its checkbox, UNticked by default",
   "§21 — TIER 0: the foundations block, driven :: a file over the per-document limit is shown, disabled, WITH its numbers",
@@ -3694,9 +3686,9 @@ try { blockStart();
       ['local copy', Object.assign(FA.freshAddPanel('local', { mode: 'copy' }, facts0), {
         root: '/n', listedRoot: '/n', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
       ['github add', Object.assign(FA.freshAddPanel('github', { mode: 'add' }, facts0), {
-        remote: 'o/r', tokenSource: 'sync', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
+        remote: 'o/r', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
       ['github switch', Object.assign(FA.freshAddPanel('github', { mode: 'switch', group: 's1',
-        remote: { owner: 'o', repo: 'r' } }, facts0), { tokenSource: 'config' }), facts0],
+        remote: { owner: 'o', repo: 'r' } }, facts0), {}), facts0],
       ['local mirror', Object.assign(FA.freshAddPanel('local', { mode: 'mirror' }, facts0), {
         root: '/n', listedRoot: '/n', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
     ];
@@ -3708,10 +3700,10 @@ try { blockStart();
         !/"token"|"text"/.test(JSON.stringify(req.body)), JSON.stringify(req.body));
     }
     // v3.69.0: the switch is per GROUP (§4.4) and lists nothing, so its body
-    // is the group, the repository and the token FILE — and no ownership.
-    ok('the SOURCE (switch) body carries the three fields that route allows and no ownership',
+    // is the group and the repository — and no ownership, and no choice of a token (v4.20.0).
+    ok('the SOURCE (switch) body carries the two fields that route allows and no ownership',
       JSON.stringify(Object.keys(FA.buildAddCommit(cases[2][1], facts0, 'd', 'p').body).sort())
-        === JSON.stringify(['group', 'remote', 'tokenSource']),
+        === JSON.stringify(['group', 'remote']),
       JSON.stringify(FA.buildAddCommit(cases[2][1], facts0, 'd', 'p').body));
   }
   const init = posts.find((x) => x.url.includes("'/foundations/init'"));
@@ -8186,7 +8178,7 @@ try { blockStart();
       /becomes a new source/.test(gh) && !/switch/i.test((gh.match(/id="fadd-note">[^<]*/) || [''])[0]));
     ok('...before a list its primary is NOT RENDERED — the reason line says why',
       !/id="fadd-go"/.test(gh) && /Name the repository first/.test(gh));
-    const listed = withPanel([fndDoc()], 'github', { remote: 'o/r', hasReadToken: true,
+    const listed = withPanel([fndDoc()], 'github', { remote: 'o/r',
       candidates: [
         { path: 'docs/architecture.md', bytes: 4096, suggestedSlug: 'architecture.md',
           alreadyAdded: true, alreadyAs: 'architecture.md', landsAs: 'architecture.md' },
@@ -11174,44 +11166,24 @@ try { blockStart();
   const gh = (over) => panel('github', over, [], none);
 
   // ── ONE REASON LINE, ONE ID ────────────────────────────────────────────
-  for (const [name, over] of [['empty', {}], ['named, no token', { remote: 'o/r', hasReadToken: false }],
-    ['named, token', { remote: 'o/r', hasReadToken: true }]]) {
+  for (const [name, over] of [['empty', {}], ['named, refused for a token', { remote: 'o/r', scanError: 'said', scanCode: 'no-token' }],
+    ['named', { remote: 'o/r' }]]) {
     eq('GitHub [' + name + ']: exactly ONE node carries id="fadd-why"', count(gh(over), /id="fadd-why"/g), 1);
   }
-  ok('...its words are the FIRST unmet step: the repository, then the token',
+  ok('...its words are the FIRST unmet step: the repository, and nothing once it is named',
     />Name the repository first — owner\/repo, or its URL\.</.test(gh({}))
-    && />Choose which saved token to read the repository with\.</.test(gh({ remote: 'o/r', hasReadToken: false }))
-    && /id="fadd-why" hidden/.test(gh({ remote: 'o/r', hasReadToken: true })));
+    && /id="fadd-why" hidden/.test(gh({ remote: 'o/r' })));
   ok('each of the three fields is ONE wrapper holding its label then its input',
     count(gh({}), /<div class="fnd-init-field"><label[^>]*for="fadd-(remote|ref|path)"/g) === 3);
-  // v3.71.0: the `context.read-with` explainer — its four steps, and the
-  // guide's GitHub read-only token section (why not classic) behind the card.
-  ok('READ WITH carries an ⓘ: the read-with explainer, its steps, and the guide card',
-    /id="fadd-readwith-info-btn"/.test(gh({})) && gh({}).includes(explainerHtml('context.read-with'))
-    && /Fine-grained tokens/.test(gh({})) && /#github-read-only-token"/.test(gh({})));
   ok('there is NO token field — a token is never typed or sent here',
     !/type="password"/.test(gh({})) && !/name="token"|id="fadd-token"/.test(gh({})));
 
-  // ── THE TOKEN ROW'S FOUR STATES (v3.65.2/.3, kept) ─────────────────────
-  const absent = gh({ hasReadToken: false, hasSyncToken: false });
-  ok('token ABSENT: "not saved yet", nothing checked, and a door opens Settings',
-    /Read-only token[\s\S]{0,200}not saved yet/.test(absent) && !/data-fadd-token="config" checked/.test(absent)
-    && /id="fadd-token-door"/.test(absent));
-  ok('...the door sits OUTSIDE the radio\'s <label>, so pressing it never toggles the radio',
-    /<\/label><button type="button" class="btn btn-secondary btn-xs" id="fadd-token-door"/.test(absent));
-  ok('...and a Personal Sync that is not connected is DISABLED with its reason as its state word',
-    /data-fadd-token="sync" disabled[\s\S]{0,400}not connected/.test(absent));
-  const present = gh({ hasReadToken: true, readTokenLast4: 'ab12', hasSyncToken: true });
-  ok('token PRESENT: named by its last four, CHECKED, no door',
-    /data-fadd-token="config" checked/.test(present) && /ends in …ab12/.test(present)
-    && !/fadd-token-door/.test(present));
-  ok('...and a connected Personal Sync says "connected"', /connected/.test(present) && !/available/.test(present));
-  ok('a last-four that is not four token characters is NOT printed',
-    !/&lt;x&gt;|<x>/.test(gh({ hasReadToken: true, readTokenLast4: '<x>' })));
-  const unknown = gh({});
-  ok('UNKNOWN (nobody asked yet): read-only checked, NO state word, no door',
-    /data-fadd-token="config" checked/.test(unknown) && !/not saved yet|ends in/.test(unknown)
-    && !/fadd-token-door/.test(unknown));
+  // ── v4.20.0 (F66): NO CHOICE OF A TOKEN, AND ONE DOOR WHEN ONE IS MISSING ──
+  ok('no choice between two tokens is drawn', !/fadd-token"|Read with/i.test(gh({ remote: 'o/r' })) && !/data-setup-door/.test(gh({ remote: 'o/r' })));
+  ok('a listing refused for want of a token has ONE door, to that owner\'s row in Setup › GitHub access',
+    count(gh({ remote: 'o/r', scanError: 'said', scanCode: 'no-token' }), /id="fadd-token-door"/g) === 1
+    && /data-setup-door="[^"]*code:o&quot;/.test(gh({ remote: 'o/r', scanError: 'said', scanCode: 'no-token' })));
+  ok('a listing that failed for another reason has none', !/fadd-token-door/.test(gh({ remote: 'o/r', scanError: 'said', scanCode: 'rate-limited' })));
 
   // ── THE CHECKLIST ──────────────────────────────────────────────────────
   const listed = (picks, docs, payloadOver, extra) => panel('local', Object.assign({
@@ -11252,57 +11224,6 @@ try { blockStart();
   ok('a bare folder never arms the add: before the list the reason is the list step',
     !/id="fadd-go"/.test(panel('local', { root: '' }, [], none))
     && /Choose a folder first\./.test(panel('local', { root: '' }, [], none)));
-} catch (e) { blockCrashed(e); }
-
-// ── §21m2 — THE TOKEN FACTS, READ ONCE PER OPEN (v3.65.2's reads, v3.68.0's panel)
-try { blockStart();
-  const mk = (responses) => {
-    const calls = { urls: [], render: 0 };
-    const st = {};
-    const api = new Function('state', 'fetch', 'isCurrentMount', 'render',
-      extractFunction(viewSrc, 'loadAddTokenFacts', 'memory.js') + '\nreturn { loadAddTokenFacts };')(
-      st,
-      async (url) => { calls.urls.push(url); const r = responses[url];
-        if (r instanceof Error) throw r;
-        return { ok: r !== undefined && r !== 500, json: async () => r }; },
-      () => true, () => { calls.render++; });
-    return { api, st, calls };
-  };
-  const fresh = () => FA.freshAddPanel('github', { mode: 'init' }, null);
-  {
-    const r = mk({ '/api/config/github-read-token': { ok: true, present: true, last4: 'ab12' },
-      '/api/sync/status': { configured: false } });
-    const rec = fresh(); r.st.fndAdd = rec;
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('it reads the two facts, and only those two',
-      r.calls.urls.slice().sort().join(' '), '/api/config/github-read-token /api/sync/status');
-    eq('...presence', rec.hasReadToken, true);
-    eq('...the last four, and never more', rec.readTokenLast4, 'ab12');
-    eq('...Personal Sync', rec.hasSyncToken, false);
-    eq('...and one repaint', r.calls.render, 1);
-  }
-  {
-    const r = mk({ '/api/config/github-read-token': new Error('offline'), '/api/sync/status': 500 });
-    const rec = fresh(); r.st.fndAdd = rec;
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('a read that FAILED leaves presence UNKNOWN — no door in front of a fine token', rec.hasReadToken, undefined);
-    eq('...and Personal Sync UNKNOWN, never "not connected"', rec.hasSyncToken, undefined);
-  }
-  {
-    const r = mk({ '/api/config/github-read-token': { ok: true, present: true, last4: '<x>' },
-      '/api/sync/status': { configured: true } });
-    const rec = fresh(); r.st.fndAdd = rec;
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('a last-four that is not four token characters is dropped', rec.readTokenLast4, null);
-  }
-  {
-    const r = mk({ '/api/config/github-read-token': { ok: true, present: true, last4: 'ab12' },
-      '/api/sync/status': { configured: true } });
-    const rec = fresh(); r.st.fndAdd = fresh();   // the panel was closed and reopened
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('an answer for a panel that is no longer open is DROPPED', rec.hasReadToken, undefined);
-    eq('...and paints nothing', r.calls.render, 0);
-  }
 } catch (e) { blockCrashed(e); }
 
 // ── §21k — the refresh: one busy paint, one result paint, and a re-read ──

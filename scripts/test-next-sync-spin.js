@@ -145,8 +145,6 @@ const SYNC_FNS = [
   'formatSyncTime', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
   // v3.72.1
   'sharedBrainRowLines',
-  // 2026-11-19: the error detail line and Replace token
-  'syncErrorHtml', 'tokenErrorCodes', 'tokenPanelOpen', 'renderTokenPanel',
   // v4.5.1: a page painted from the last visit's read says it is checking.
   'checkingNoteHtml',
   // Phase 5: the page's own parts.

@@ -19,6 +19,7 @@ import { button, iconButton, infoTip, linkButton } from '../../shared/button.js'
 import { marker, markerShape } from '../../shared/status.js';
 import { brainTile } from '../../shared/brains.js';
 import { icon } from '../../shared/icons.js';
+import { githubPageHtml } from './github.js';
 import { drawerGroup, drawerSection, drawerNote } from '../../shared/drawer.js';
 import { progressRingHtml } from '../../shared/progress-ring.js';
 import { renderFoldRow } from '../../shared/section.js';
@@ -230,6 +231,8 @@ function drillHtml(sec, v, ctx) {
     (acts ? '<p class="su-acts">' + acts + '</p>' : '') + (page ? '<p class="su-acts">' + page + '</p>' : '');
 }
 
+const outcomeLine = (o) => '<p class="su-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done', solo: true }) + '<span>' + esc(o.text) + '</span></p>';
+
 function flowBodyHtml(sec, v) {
   return (v.title ? '<p class="su-lead"><b>' + esc(v.title) + '</b></p>' : '') + '<div class="su-flow" data-su-flow="' + esc(v.flow) + '">' + (v.flowHtml || '') + '</div>';
 }
@@ -238,6 +241,8 @@ function sectionBody(sec, ctx) {
   const v = ctx.view && ctx.view.section === sec.id ? ctx.view : null;
   if (v && v.kind === 'flow') return flowBodyHtml(sec, v);
   if (v && v.kind === 'item') return drillHtml(sec, v, ctx);
+  // v4.20.0 (F66): one row per GitHub token, never the generic list.
+  if (sec.id === 'github') return noticeHtml(v && v.notice) + (v && v.outcome ? outcomeLine(v.outcome) : '') + githubPageHtml(ctx.githubRows, { pro: ctx.pro });
   const lead = sec.state !== 'ready' && sec.lead ? '<p class="su-lead">' + esc(sec.lead) + '</p>' : '';
   const gloss = sec.state !== 'ready' && sec.gloss ? '<p class="su-gloss" data-su-gloss>' + esc(sec.gloss) + '</p>' : '';
   // The protected line says the SIMPLE words in both layouts; Pro adds its own beside it.
@@ -246,7 +251,7 @@ function sectionBody(sec, ctx) {
   const now = nowS ? '<p class="su-now" data-never-pro>' + esc(nowS) + '</p>' + (nowP && nowP !== nowS ? '<p class="su-pro-detail">' + esc(nowP) + '</p>' : '') : '';
   // A2 (r3): the first question of a first run — another computer already uses The Curator?
   const ask = sec.id === 'get-started' && ctx.firstQuestion ? firstQuestionHtml() : '';
-  return noticeHtml(v && v.notice) + ask + (v && v.outcome ? '<p class="su-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done', solo: true }) + '<span>' + esc(v.outcome.text) + '</span></p>' : '') +
+  return noticeHtml(v && v.notice) + ask + (v && v.outcome ? outcomeLine(v.outcome) : '') +
     lead + gloss + listHtml(sec, ctx) + sectionExtras(sec, ctx) + sectionActs(sec) + now;
 }
 
@@ -332,6 +337,6 @@ export function sectionBodyHtml(ov, ui, id) {
   const sec = m.main.concat(m.more).find((s) => s.id === id);
   if (!sec) return '';
   const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, keyWhere: u.keyWhere === true,
-    view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null, wide: u.wide === true };
+    view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null, wide: u.wide === true, githubRows: u.githubRows || [] };
   return '<section class="su-sec is-open is-page" data-su-sec="' + esc(sec.id) + '" data-su-view="' + esc((ctx.view && ctx.view.section === sec.id && ctx.view.kind) || 'list') + '" data-state="' + sec.marker.kind + '"><div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b">' + sectionBody(sec, ctx) + '</div></section>';
 }

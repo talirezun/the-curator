@@ -18,6 +18,7 @@ import { flow as remove } from './remove.js';
 import { flow as lane } from './lane.js';
 import { flow as team, leaveFlow as teamLeave } from './team.js';
 import { flow as teamJoin } from './team-join.js';
+import { flow as githubToken } from './github-token.js';
 export { LANE_CARD } from './add-computer.js';
 import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
@@ -35,5 +36,7 @@ export const FLOWS = Object.freeze({
   lane,
   // v4.19.0 (contract v4190): Work with other people, and Join a Team project.
   team, 'team-join': teamJoin, 'team-leave': teamLeave,
+  // v4.20.0 (F66): one GitHub token, entered in one way.
+  'github-token': githubToken,
 });
 export { pageDoorOf, PAGE_DOOR_FLOWS };

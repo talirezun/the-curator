@@ -2,8 +2,8 @@
  * src/brain/pull-check.js — v4.20.0 (F58): ASK GITHUB whether the pull requests
  * of a project's tasks were merged. The owner's yes (2026-12-16) and its limits:
  *
- *   · GET only, through github-read-client.js, with the read token the project
- *     already uses. The token is a header value and nothing else;
+ *   · GET only, through github-read-client.js, with the read token of the
+ *     repository's owner. The token is a header value and nothing else;
  *   · only pull requests of tasks IN REVIEW, only by a checked number, only in
  *     the repository THIS COMPUTER knows the project by. An address an agent
  *     wrote is never followed;
@@ -84,7 +84,7 @@ export async function checkPulls(domain, project) {
   const all = (state) => { for (const n of numbers) if (!facts.has(n)) facts.set(n, { state }); };
   if (!repo) all('no-repo');
   else {
-    const token = _deps && _deps.readToken ? _deps.readToken(tokenSource) : readGitHubReadToken(tokenSource);
+    const token = _deps && _deps.readToken ? _deps.readToken(tokenSource, repo.split('/')[0]) : readGitHubReadToken(tokenSource, repo.split('/')[0]);
     if (!token.ok) all('no-token');
     else {
       const go = (_deps && _deps.fetchImpl) || globalThis.fetch;

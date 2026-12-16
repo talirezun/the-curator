@@ -26,7 +26,7 @@
 //                   and a row's details.
 //
 // ── THE SAFETY FLOWS ARE PLACED, NEVER RE-DRAWN ─────────────────────────────
-// The confirms, outcomes, the Replace token panel, the rotate confirm, the
+// The confirms, outcomes, the rotate confirm, the
 // shown-once admin token, the revoke panel and its outcome are views/shared.js
 // markup, passed in as TRUSTED HTML (each is pinned by its own suite). They
 // sit IN THE PAGE (never in a drawer), under the row they belong to, so a
@@ -469,8 +469,7 @@ export function connectionDrawer(m) {
   const tokenRow = '<div class="tb-row"><span class="tb-row-ic" aria-hidden="true">' + icon('key', { size: 16 }) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">Your GitHub token</span><span class="tb-row-line">' + esc(m.tokenLine || '') + '</span></span>' +
     (m.tokenStateHtml ? '<span class="tb-row-state">' + m.tokenStateHtml + '</span>' : '') +
-    (m.github ? '<span class="tb-row-act">' + button({ kind: 'secondary', size: 'sm', label: m.checking ? 'Checking…' : 'Check now', attrs: { 'data-tb-act': 'token-check', ...(m.checking ? { 'aria-disabled': 'true' } : {}) } }) +
-      button({ kind: 'secondary', size: 'sm', label: 'Replace GitHub token', asks: true, attrs: { 'data-tb-act': 'token-replace' } }) + '</span>' : '') + '</div>';
+    (m.tokenDoorHtml ? '<span class="tb-row-act">' + m.tokenDoorHtml + '</span>' : '') + '</div>';
   const leaves = '<p class="tb-quiet">' + esc(m.leavesLine || '') + '</p>';
   const facts = '<dl class="tb-facts tb-facts-1">' +
     '<div class="tb-fact"><dt>Repository</dt><dd class="tb-mono">' + esc(f.repo || '—') + '</dd></div>' +

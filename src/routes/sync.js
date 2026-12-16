@@ -529,7 +529,7 @@ router.post('/setup', guardConcurrent('set up Backup'), async (req, res) => {
     if (isConfigured()) {
       return res.status(409).json({
         error: 'Backup is already connected on this computer. To use a different repository, choose ' +
-               'Disconnect first, then connect again. To change only the GitHub token, use Replace token.',
+               'Disconnect first, then connect again. To change only the GitHub token, open Setup › GitHub access.',
         code: 'already-connected', details: {},
       });
     }
@@ -636,27 +636,31 @@ router.delete('/disconnect', guardConcurrent('disconnect Backup'), async (req, r
  * scrubs it from every text), and this handler logs nothing.
  */
 router.post('/token', guardConcurrent('replace the GitHub token for Backup'), async (req, res) => {
+  const out = await replaceBackupToken(req.body && typeof req.body.token === 'string' ? req.body.token : '');
+  res.status(out.status).json(out.body);
+});
+/** The same press from Setup › GitHub access (v4.20.0, routes/github-access.js), which holds the same guard. → { status, body } */
+export async function replaceBackupToken(token) {
   try {
-    const token = req.body && typeof req.body.token === 'string' ? req.body.token : '';
     if (!token.trim()) {
-      return res.status(400).json({
+      return { status: 400, body: {
         error: REPLACE_TOKEN_MESSAGES['sync-token-missing'],
         code: 'sync-token-missing',
-      });
+      } };
     }
     const result = await runSyncJob('token', () => replaceToken(token), JOB_OPTS);
     noteWrite();   // review M4: a status from after the token was replaced, never one kept from before
-    res.json({ success: true, ...result, ...(await getStatus()) });
+    return { status: 200, body: { success: true, ...result, ...(await getStatus()) } };
   } catch (err) {
-    if (err instanceof SyncBusyError) return busyResponse(res, err);
+    if (err instanceof SyncBusyError) return { status: 409, body: { error: err.message, code: err.code, running: err.running } };
     const refusal = syncRefusalOf(err);
     if (refusal) {
       const body = { error: refusal.message, code: refusal.code };
       if (refusal.detail) body.detail = refusal.detail;
-      return res.status(refusal.code === 'sync-not-configured' ? 409 : 400).json(body);
+      return { status: refusal.code === 'sync-not-configured' ? 409 : 400, body };
     }
-    res.status(500).json(describeSyncError(err));
+    return { status: 500, body: describeSyncError(err) };
   }
-});
+}
 
 export default router;

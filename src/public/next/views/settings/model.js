@@ -51,7 +51,7 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  *   model · keys                       → AI model & keys › Your AI model (#stg-model) · Providers (#stg-keys)
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
  *   storage · folder                   → Knowledge folder
- *   github-token                       → Knowledge folder › the GitHub read token row
+ *   github-token                       → Knowledge folder, and Setup › GitHub access opens (v4.20.0)
  *   mcp · agents                       → General, and Setup › Connect opens (v4.17.0)
  *   trash                              → Trash
  *
@@ -68,7 +68,7 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   limits: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
   storage: Object.freeze({ tab: 'storage', anchor: null }),
   folder: Object.freeze({ tab: 'storage', anchor: null }),
-  'github-token': Object.freeze({ tab: 'storage', anchor: 'stg-gh-token' }),
+  'github-token': Object.freeze({ tab: 'storage', anchor: null, setup: 'github' }),
   // v4.17.0: the Agents tab is Setup › Connect your AI agent now.
   mcp: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   agents: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
@@ -234,19 +234,6 @@ export function folderSentence(domains) {
   }
   const head = n === 1 ? '1 domain' : fmtCount(n) + ' domains';
   return n > 0 && known ? head + ' · ' + fmtPages(pages) : head;
-}
-
-/**
- * The GitHub read token in one sentence, for Simple and Pro alike:
- *   saved      "A GitHub read-only token is saved. Project Documents use it to mirror a repository."
- *   not saved  "No GitHub read-only token. Project Documents need one to mirror a repository."
- * `s` is the view's reading of GET /api/config/github-read-token
- * ({ present, last4, kind }) or null (not read: nothing is said).
- */
-export function ghTokenSentence(s) {
-  if (!s || typeof s !== 'object') return '';
-  if (s.present === true) return 'A GitHub read-only token is saved. Project Foundations use it to mirror a repository.';
-  return 'No GitHub read-only token. Project Foundations need one to mirror a repository.';
 }
 
 // ── GENERAL › SYSTEM CHECK ──────────────────────────────────────────────────

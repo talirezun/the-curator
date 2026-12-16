@@ -5278,7 +5278,6 @@ function taskPress(act, b) {
   const id = b.getAttribute('data-task') || '';
   // F56: a pull request without an address: the press opens the task.
   if (act === 'task-open') { showPrjDrawer({ kind: 'task', key: id, back: b.id || null }, myMountToken); return true; }
-  if (act === 'github-token') { openGithubTokenSettings(); return true; }   // F58: Settings, at the token's own row
   if (act === 'task-open-pr') { openTaskPr(b.getAttribute('data-href') || ''); return true; }
   if (act === 'task-copy-reply') {
     const tr = prjTasksResp();
@@ -7676,27 +7675,6 @@ async function refreshFoundations(token, group) {
 }
 
 /**
- * WHICH TOKENS THIS COMPUTER HAS SAVED — read once per open of the GitHub
- * door (v3.65.2's reads, v3.68.0's panel). Presence and four characters,
- * NEVER the value. A read that fails leaves the fact UNKNOWN (`undefined`),
- * never "not set". Stamped to the record it was asked for.
- */
-async function loadAddTokenFacts(rec, token) {
-  const [readTok, sync] = await Promise.all([
-    fetch('/api/config/github-read-token').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    fetch('/api/sync/status').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-  ]);
-  if (!isCurrentMount(token) || state.fndAdd !== rec) return;
-  if (readTok && readTok.ok === true && typeof readTok.present === 'boolean') {
-    rec.hasReadToken = readTok.present;
-    rec.readTokenLast4 = readTok.present && typeof readTok.last4 === 'string'
-      && /^[A-Za-z0-9_]{1,4}$/.test(readTok.last4) ? readTok.last4 : null;
-  }
-  if (sync && typeof sync.configured === 'boolean') rec.hasSyncToken = sync.configured;
-  render(token);
-}
-
-/**
  * THE LAST FOLDER USED BY "Add from this computer", per project (v3.68.0).
  * IN MEMORY ONLY, for this app session — module-level rather than on `state`
  * because `state` is rebuilt on every entry to the view, and "add another
@@ -7737,7 +7715,6 @@ function openAddDoor(door, token, switchGroup) {
   state.fndAdd = rec;
   state.fndEdit = null;
   render(token);
-  if (door === 'github') loadAddTokenFacts(rec, token).catch((err) => reportAsyncMountFailure(token, err));
   // A remembered folder is the one the owner used last — list it straight away.
   if (door === 'local' && rec.root) {
     listAddDocuments(token).catch((err) => reportAsyncMountFailure(token, err));
@@ -7784,7 +7761,8 @@ async function listAddDocuments(token) {
   rec.scanning = false;
   if (!data || data.ok !== true) {
     const code = data && typeof data.reason === 'string' ? data.reason : null;
-    rec.scanError = (rec.door === 'github' ? remoteRefusalText(code, { tokenSource: rec.tokenSource }) : null)
+    rec.scanCode = code;
+    rec.scanError = (rec.door === 'github' ? remoteRefusalText(code, rec) : null)
       || (code === 'repo-unreachable' || code === 'repo_unreachable'
         ? 'That folder is not on this computer, or it cannot be read.' : null)
       || failText(data, status, 'The files could not be listed.');
@@ -7969,9 +7947,6 @@ function bindAddDoors(root, token) {
   text('fadd-remote', 'remote');
   text('fadd-ref', 'ref');
   text('fadd-path', 'path');
-  root.querySelectorAll('[data-fadd-token]').forEach((r) => {
-    r.addEventListener('change', () => { rec.tokenSource = r.getAttribute('data-fadd-token'); patch(); });
-  });
   // ── KEEP IN SYNC / COPY ONCE (v3.69.0, §4.2) ──────────────────────────
   // A press is the OWNER's choice, and from then on a listing never moves it
   // (the D2 default applies only until then). A listed folder is listed
@@ -7990,10 +7965,6 @@ function bindAddDoors(root, token) {
       }
     });
   });
-  const tokDoor = byId('fadd-token-door');
-  if (tokDoor) {
-    tokDoor.addEventListener('click', openGithubTokenSettings);
-  }
   const pick = byId('fadd-pick');
   if (pick) pick.addEventListener('click', () => pickAddFolder(token).catch((err) => reportAsyncMountFailure(token, err)));
   const list = byId('fadd-list');
@@ -11222,15 +11193,6 @@ export const __testing = {
   // v3.76.0 truth fixes (F2, F4): the brief's two clocks, and the save clock.
   briefClocks, effectiveSave,
 };
-
-/** Projects › Documents' "Add one in Settings" (v4.6.0): ON the GitHub read
- *  token row (#stg-gh-token, drawn in both modes), not the top of Knowledge
- *  folder (views/settings/model.js SECTION_ALIASES['github-token']).
- *  scripts/test-settings-doors.js runs it. */
-function openGithubTokenSettings() {
-  if (typeof requestSettingsSection === 'function') requestSettingsSection('github-token');
-  navigate('settings');
-}
 
 /** The toast when an agent has no setup text to copy (P5-D3: Settings ›
  *  Agents, never "MCP bridge"). */

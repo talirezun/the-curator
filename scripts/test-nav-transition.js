@@ -630,11 +630,11 @@ function syncBox(opts = {}) {
     fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'clearCheckingTimer'), fn(SYNC, 'armCheckingMark'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'applyStatusReading'), fn(SYNC, 'takeQueuedStatus'), fn(SYNC, 'onSyncRunChanged'),
     // Phase 5: a changed revalidation is a background paint (the REAL paintIdle and holdsInput).
     fn(SYNC, 'paintIdle'), fn(SYNC, 'holdsInput'),
-    // Sync fix round: the kept set-aside outcome and the cold-load focus.
-    fn(SYNC, 'keptAsideOutcome'), fn(SYNC, 'forgetAsideIfConnected'), fn(SYNC, 'parkFocusIfBody'),
+    // Sync fix round: the cold-load focus.
+    fn(SYNC, 'parkFocusIfBody'),
     onEnterOf(SYNC, 'sync'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
   return new Function('opts', `
-    let state = null; let lastRead = null; let asideKept = null; let myMountToken = 0; let loadGate = null;
+    let state = null; let lastRead = null; let myMountToken = 0; let loadGate = null;
     ${/\nexport const CHECKING_HOLD_MS = [^;]+;/.exec(SYNC)[0].trim().replace(/^export /, '')} let checkingTimer = null; const gateLog = [];
     let unsubscribeSyncRun = null; let unsubscribeWriteGate = null;
     // Phase 5 stand-ins: the remembered Pro tab, the Pro switch's subscription,
@@ -706,13 +706,12 @@ function syncBox(opts = {}) {
 
   // s07: freshState per visit — forms, tokens and outcomes never carry over.
   const st = box.st();
-  st.setupForm.repoUrl = 'me/repo'; st.setupForm.token = 'ghp_typed'; st.tokenForm.token = 'ghp_other';
+  ok(!('setupForm' in st) && !('tokenForm' in st), '2.7a v4.20.0: this page holds no form and no token at all');
   st.actionMessage = 'Pushed.'; st.actionError = 'boom'; st.disconnectConfirmOpen = true; st.deletionAsk = { kind: 'push' };
   box.onEnter(4);
   const st2 = box.st();
-  ok(st2 !== st && st2.setupForm.repoUrl === '' && st2.setupForm.token === '' && st2.tokenForm.token === ''
-    && st2.actionMessage === null && st2.actionError === null && st2.disconnectConfirmOpen === false && st2.deletionAsk === null,
-    '2.7 a return starts from freshState(): no typed form, token, question or outcome carries over (only READINGS do)');
+  ok(st2 !== st && st2.actionMessage === null && st2.actionError === null && st2.disconnectConfirmOpen === false && st2.deletionAsk === null,
+    '2.7 a return starts from freshState(): no question or outcome carries over (only READINGS do)');
   ok(st2.status && st2.status.changesCount === 7, '…while the reading does');
   box.release(); await tick(); await tick();
 }
@@ -802,16 +801,14 @@ function syncBox(opts = {}) {
   ok(box.st().loading === false, '2.15c …and the other readings land after it without a second loading state');
 }
 {
-  // Survivors x11 and x12: the teardown wipes a typed token, and never marks
+  // Survivor x12: the teardown never marks
   // an UNANSWERED deletion question seen (a return re-seeds it).
   const box = syncBox();
   const tick = () => new Promise((r) => setTimeout(r, 0));
   let teardown = box.onEnter(1); box.release(); await tick(); await tick();
   const st = box.st();
-  st.setupForm.token = 'ghp_typed_and_left';
-  st.tokenForm.token = 'ghp_replace_typed';
   teardown();
-  ok(st.setupForm.token === '' && st.tokenForm.token === '', '2.16 leaving wipes a typed connect token and a typed Replace token (the L2 backstop)');
+  void st;
   teardown = box.onEnter(2); box.release(); await tick(); await tick();
   const st2 = box.st();
   st2.actionError = 'Asks first.'; st2.deletionAsk = { kind: 'sync', details: { confirmToken: 't', count: 7 } };

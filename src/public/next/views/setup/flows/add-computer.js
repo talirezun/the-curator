@@ -18,7 +18,8 @@ import { travelHtml } from '../../../shared/travel.js';
 import { icon } from '../../../shared/icons.js';
 import { KEEP_COMPUTERS_IN_STEP } from '../../../shared/words.js';
 import { esc, words, railHtml, mainActs, outcomeHtml, refusalHtml } from './common.js';
-import { backupForm, backupConnect } from './backup-connect.js';
+import { backupForm, backupPress, backupInput, backupState } from './backup-connect.js';
+import { forget } from './github-token.js';
 
 export const STEPS = Object.freeze(['Backup', 'Agent harness', 'Project folders']);
 
@@ -73,7 +74,7 @@ export const flow = {
   id: 'add-computer',
   title: 'Add this computer',
   steps: STEPS,
-  init(t) { return { step: Number(t.step) || 1, repo: '', busy: false, error: null, decision: null, travel: null, done: false,
+  init(t) { return { ...backupState(), step: Number(t.step) || 1, travel: null, done: false,
     lane: null, laneDecision: null, laneBusy: false, laneError: null }; },
   async load(st, api) {
     if (backupConnected(api.overview()) && !st.travel) {
@@ -84,8 +85,10 @@ export const flow = {
       api.render();
     }
   },
+  stop(st) { forget(st); },
+  input(el, st, api) { if (st.step === 1) backupInput(el, st, api); },
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
-  back(st) { return !st.done && st.step > 1 ? 'prev' : null; },
+  back(st) { return !st.done && st.step > 1 ? 'prev' : st.older && !st.decision ? 'gh-newer' : null; },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const ov = ctx && ctx.overview;
@@ -129,9 +132,8 @@ export const flow = {
   },
   async press(act, el, st, api) {
     const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';
-    if (act === 'bk-page') { api.page('backup', {}); return; }
-    if (act === 'bk-connect') {
-      if (await backupConnect(st, api, 'pull')) { await api.refresh(); st.travel = await api.get('/api/setup/connect/travel').catch(() => null); api.render(); }
+    if (/^(bk|gh)-/.test(act)) {
+      if (await backupPress(act, el, st, api, 'pull')) { await api.refresh(); st.travel = await api.get('/api/setup/connect/travel').catch(() => null); api.render(); }
       return;
     }
     if (act === 'lane-no') { st.laneDecision = 'later'; api.render(); api.focus('su-continue'); return; }

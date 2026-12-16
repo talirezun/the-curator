@@ -21,7 +21,7 @@ export const FILTER_OVER = 8;
 export const OPENABLE = Object.freeze(['domain', 'sharedbrain', 'project', 'harness', 'backup']);
 /** The tile icon per item kind (closed icon set). */
 export const KIND_ICON = Object.freeze({ domain: 'domain', sharedbrain: 'team', project: 'project', harness: 'harness', backup: 'sync',
-  'api-key': 'key', 'knowledge-folder': 'markdown', 'first-source': 'source', ask: 'chat', goals: 'choice', messages: 'send', coming: 'choice' });
+  'api-key': 'key', 'knowledge-folder': 'markdown', 'first-source': 'source', ask: 'chat', goals: 'choice', messages: 'send', coming: 'choice', github: 'key' });
 
 /** The frame's label over a section's list (STYLE-AUDIT §7: open-able rows inside a drawer group's frame). */
 export const GROUP_LABEL = Object.freeze({ 'your-brain': 'Domains', team: 'Shared Brains', connect: 'On this computer', backup: 'Backup', 'get-started': 'On this computer' });
@@ -99,7 +99,7 @@ export function sectionList(sec, st) {
 
 /** The title of a drill-in row by its fixed id (contract §3.4). */
 const ROW_TITLES = Object.freeze({
-  folder: 'Project folder', 'first-handoff': 'First handoff', brief: 'Brief', 'read-token': 'GitHub token for foundations',
+  folder: 'Project folder', 'first-handoff': 'First handoff', brief: 'Brief',
   mcp: 'Connection', skills: 'Skills', 'last-call': 'Last call', 'last-save': 'Last save', runs: 'Setup’s changes',
   pages: 'Pages', sources: 'Sources', projects: 'Projects', backup: 'Backup', members: 'Members', 'last-update': 'Last update',
   token: 'GitHub token', shares: 'What it shares', 'send-get': 'Send and get', repository: 'Repository', 'last-backup': 'Last backup',
@@ -183,9 +183,6 @@ export function drillModel(ans, o) {
   if (!ans) return { loading: true, rows: [], actions: [] };
   if (ans.ok === false) return { gone: ans.reason === 'item_gone', error: ans.reason !== 'item_gone', words: wordsOf(ans.words, pro), rows: [], actions: [] };
   const rows = (Array.isArray(ans.rows) ? ans.rows : []).filter((r) => r && r.id)
-    // read-token is a Pro row (S24 "Pro words") — Pro adds facts, never a control Simple lacks
-    // unless it is a need (then it shows in both).
-    .filter((r) => pro || r.id !== 'read-token' || r.state === 'needs-you')
     .map((r) => detailRow(r, { pro }));
   // s03/s04: a project's folder that is set keeps ONE way to change it here.
   const pm = /^project:([^/]+)\/(.+)$/.exec(String(ans.id || ''));
@@ -213,14 +210,14 @@ export function drillModel(ans, o) {
 /**
  * A project's facts on this computer, for its own page in Setup: its folder, its
  * instruction files and EVERY agent harness here. All of them: a cut after six hid
- * agents without a word. Left out by name, never by number: the brief, a first
- * handoff that is there and an unset GitHub token for foundations (they belong to the
+ * agents without a word. Left out by name, never by number: the brief and a first
+ * handoff that is there (they belong to the
  * project's page; nothing here needs them).
  * One word per state: a ready fact says "Ready", like every Setup line. Pure.
  */
 export function factsOf(dm) {
   return (dm && Array.isArray(dm.rows) ? dm.rows : [])
-    .filter((r) => r && r.title && r.id !== 'brief' && !(r.id === 'first-handoff' && r.kind === 'ready') && !(r.id === 'read-token' && r.kind === 'off'))
+    .filter((r) => r && r.title && r.id !== 'brief' && !(r.id === 'first-handoff' && r.kind === 'ready'))
     .map((r) => ({ kind: r.kind || 'info', title: r.title, sub: r.sub || '', word: r.word === 'Done' ? 'Ready' : (r.word || (r.kind === 'ready' ? 'Ready' : '')) }));
 }
 

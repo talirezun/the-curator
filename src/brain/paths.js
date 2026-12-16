@@ -846,6 +846,14 @@ export function getPullRequestsPath() {
 }
 
 /**
+ * v4.20.0 (F66): what GitHub last said about each saved token (`src/brain/github-access-seen.js`):
+ * what it opens, until when, whose it is. No token in it. OUTSIDE `domains/`, never synced.
+ */
+export function getGithubAccessSeenPath() {
+  return userDataPath('github-access-seen.json');
+}
+
+/**
  * What "Find duplicate pages" remembers, one JSON file per domain, written by
  * `src/brain/duplicate-checks.js`.
  *

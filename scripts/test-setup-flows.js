@@ -29,7 +29,6 @@ import { fileURLToPath } from 'node:url';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from '../src/public/next/views/setup/flows/index.js';
 import { setupTarget, FLOW_IDS } from '../src/public/next/views/setup/target.js';
 import { setStrictVocab } from '../src/public/next/shared/status.js';
-import { needsDecision } from '../src/public/next/views/setup/flows/backup-connect.js';
 
 setStrictVocab(true);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -207,11 +206,7 @@ section('§3 secrets never stored (Backup)');
   ok(log.req.every((r) => !r.url.includes(SECRET)), 'never in a URL');
   ok(log.changed.length === 1 && log.finish.length === 1, 'connected: setup-changed once, the outcome in place');
   ok(!FLOWS['backup-connect'].html(FLOWS['backup-connect'].init(T({ flow: 'backup-connect' })), { pro: false }).match(/id="su-bk-token"[^>]*value=/), 'the token field never carries a value');
-  ok(needsDecision({ ok: true, foreignSyncRepo: { originUrl: 'x' } }, 'pull') && needsDecision({ ok: true, overwriteCount: 3 }, 'pull') && !needsDecision({ ok: true, overwriteCount: 0 }, 'pull'), 'a choice the Backup page owns is never decided in Setup');
-  const d = fakeApi({ '/api/sync/preflight': { m: 'POST', a: { ok: true, overwriteCount: 4 } } }, { 'su-bk-repo': 'https://github.com/you/brain', 'su-bk-token': SECRET });
-  const st2 = FLOWS['backup-connect'].init(T({ flow: 'backup-connect' })); st2.mode = 'pull';
-  await FLOWS['backup-connect'].press('bk-connect', el({}), st2, d.api);
-  ok(!d.log.req.some((r) => r.url === '/api/sync/setup') && /Open the Backup page/.test(FLOWS['backup-connect'].html(st2, { pro: false })), 'files GitHub\'s copy would overwrite → no connect; the Backup page decides');
+  // What has to be decided, and each answer to it: test-setup-backup-connect.js (v4.20.0).
 }
 
 section('§4 A6: two directions, one checklist');

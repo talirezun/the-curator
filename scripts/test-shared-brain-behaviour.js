@@ -167,6 +167,8 @@ const base = {
   has_admin_token: true, read_only: false, pending_pages: 33, pending_retry_pages: 0, permanent_skip: [],
   last_push_at: null, last_pull_at: null, last_synthesis_at: null, fellow_id: FELLOW, data_handling_terms: 'contributor_retains',
 };
+// v4.20.0: the token's one door (views/projects/doors.js), found by the lifted functions as a global.
+globalThis.setupDoor = (await import('../src/public/next/views/projects/doors.js')).setupDoor;
 const ESTIMATE = { model: 'gemini-3.5-flash-lite', modelLabel: 'Flash Lite 3.5', costNote: 'priced', push: { pages: 33, usdLow: 0.02, usdHigh: 0.12 }, resolve: { usd: 0.0005 } };
 
 /** Render the tab in one mode for a connection list on a domain; `cards`
@@ -641,8 +643,8 @@ const { parse: kitParse } = await import('./test-helpers/kit-dom.js');
 function paintSandbox(opt = {}) {
   const STUB2 = new Set([...(opt.realCardButton ? [] : ['onCardButton']), 'loadCohortDetails', 'onShowInvite', 'loadRevokeMembers', 'refreshConnections', 'loadConnections',
     'loadAll', 'startShared', 'stopShared', 'notifyHost', 'copyInviteToken', 'runRevoke',
-    'SHELL_HOST', 'onSharedRailClick', 'onSharedBeforeUnload', 'renderSidebar', 'onEnableFlag', 'onReplaceSharedBrainToken', 'refreshMirrorPages',
-    'onCheckStoredToken', 'onUnskip', 'onLeave', 'onRotateAdminToken', 'copyShownAdminToken', 'startAction']);
+    'SHELL_HOST', 'onSharedRailClick', 'onSharedBeforeUnload', 'renderSidebar', 'onEnableFlag', 'refreshMirrorPages',
+    'onUnskip', 'onLeave', 'onRotateAdminToken', 'copyShownAdminToken', 'startAction']);
   const order = []; const seen = new Set();
   const visit = (n) => {
     if (seen.has(n) || STUB2.has(n) || !TOP.has(n)) return;
@@ -690,11 +692,11 @@ function paintSandbox(opt = {}) {
     renderViewHeader: () => '', explainerHtml: () => '', renderSidebar: () => {}, notifyHost: () => {},
     openSharedBrainWizard: () => {}, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
     onCardButton: (t, id, action) => { env.pressed.push(action); },
-    onCheckStoredToken: () => Promise.resolve(), onUnskip: () => {}, onLeave: () => {}, onRotateAdminToken: () => Promise.resolve(), copyShownAdminToken: () => {}, startAction: () => {},
+    onUnskip: () => {}, onLeave: () => {}, onRotateAdminToken: () => Promise.resolve(), copyShownAdminToken: () => {}, startAction: () => {},
     loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
     refreshConnections: () => Promise.resolve(), loadConnections: () => Promise.resolve(), loadAll: () => Promise.resolve(),
     startShared: () => {}, stopShared: () => {}, copyInviteToken: () => {}, runRevoke: () => Promise.resolve(),
-    onEnableFlag: () => {}, onReplaceSharedBrainToken: () => Promise.resolve(), refreshMirrorPages: () => {},
+    onEnableFlag: () => {}, refreshMirrorPages: () => {},
     fetch: (u, o) => (env.fetchImpl ? env.fetchImpl(u, o) : new Promise(() => {})),
     localStorage: { getItem: (k) => (env.ls.has(k) ? env.ls.get(k) : null), setItem: (k, v) => { env.ls.set(k, String(v)); } },
   };

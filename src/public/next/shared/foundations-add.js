@@ -35,10 +35,11 @@
 // and drives every rule here without a browser. It imports only from the
 // DOM-free kit.
 import {
-  formatBytes, remoteRefusalText, selectedTokenSource, FOUNDATIONS_BUDGET_BYTES, MAX_FOUNDATION_BYTES,
+  formatBytes, remoteRefusalText, FOUNDATIONS_BUDGET_BYTES, MAX_FOUNDATION_BYTES,
   // v3.99.2: plain-language errors (net.js, through the kit's one reading rule).
   failText,
 } from './foundations-init.js';
+import { codeTokenDoor } from './github-step.js';
 import { errorDetailHtml } from './net.js';
 
 /** The store's `FOUNDATIONS_BUDGET_BYTES` — a DISCLOSURE, never a wall.
@@ -120,7 +121,7 @@ export function localModeNote(rec) {
  * sources strip's "Read from GitHub instead" — v3.65.1's switch, now per
  * source group: the GitHub panel opens on that group's recorded repository and
  * its commit re-reads the group's documents from there (`…/foundations/source
- * {group, remote, tokenSource}`). Nothing is listed or ticked in that mode.
+ * {group, remote}`). Nothing is listed or ticked in that mode.
  */
 export function freshAddPanel(door, info, facts) {
   const d = door === 'github' ? 'github' : 'local';
@@ -146,9 +147,8 @@ export function freshAddPanel(door, info, facts) {
     remote: remote ? remote.owner + '/' + remote.repo : '',
     ref: remote && remote.ref ? remote.ref : '',
     path: '',
-    tokenSource: null, hasReadToken: undefined, readTokenLast4: null, hasSyncToken: undefined,
     // the list
-    scanning: false, scanError: null,
+    scanning: false, scanError: null, scanCode: null,
     candidates: null, truncated: false,
     picks: {},
     // the commit
@@ -250,7 +250,6 @@ export function listBlockedReason(rec) {
   if (r.door === 'github') {
     if (!String(r.remote || '').trim()) return 'Name the repository first — owner/repo, or its URL.';
     if (!parseRepoInput(r.remote)) return 'That is not a repository this can read. Use owner/repo, or the repository’s URL.';
-    if (selectedTokenSource(r) === null) return 'Choose which saved GitHub token to read the repository with.';
     return null;
   }
   const root = String(r.root || '').trim();
@@ -311,7 +310,6 @@ export function listUrl(rec) {
     q.push('remote=' + encodeURIComponent(p ? p.owner + '/' + p.repo : String(rec.remote || '').trim()));
     if (cleanRef(rec.ref)) q.push('ref=' + encodeURIComponent(cleanRef(rec.ref)));
     if (cleanPath(rec.path)) q.push('path=' + encodeURIComponent(cleanPath(rec.path)));
-    q.push('tokenSource=' + (selectedTokenSource(rec) === 'sync' ? 'sync' : 'config'));
   } else {
     q.push('root=' + encodeURIComponent(String(rec.root || '').trim()));
     q.push('mode=' + (rec.mode === 'mirror' ? 'mirror' : 'copy'));
@@ -327,11 +325,11 @@ export function listUrl(rec) {
  * THE COMMIT, as `{url, body}` — one of three routes (v3.69.0):
  *
  *   this computer             POST …/add-local  {root, files, mode}
- *   GitHub                    POST …/add-remote {remote, tokenSource, files}
- *   "Read from GitHub instead"  POST …/source   {group, remote, tokenSource}
+ *   GitHub                    POST …/add-remote {remote, files}
+ *   "Read from GitHub instead"  POST …/source   {group, remote}
  *
- * NO TOKEN is ever in a body: `tokenSource` names which saved file the server
- * reads it from. `remote` carries owner, repo and the typed ref; the typed
+ * NO TOKEN is ever in a body: the server reads with the one saved for the
+ * repository's owner (v4.20.0, Setup › GitHub access). `remote` carries owner, repo and the typed ref; the typed
  * folder is a LISTING scope only (the scan returns repository-relative paths,
  * §3.2), so it never rides on the commit.
  */
@@ -345,11 +343,10 @@ export function buildAddCommit(rec, facts, domain, project) {
   const p = parseRepoInput(rec.remote) || { owner: '', repo: String(rec.remote || '').trim() };
   const remote = { owner: p.owner, repo: p.repo };
   if (cleanRef(rec.ref)) remote.ref = cleanRef(rec.ref);
-  const tokenSource = selectedTokenSource(rec) === 'sync' ? 'sync' : 'config';
   if (rec.mode === 'switch') {
-    return { url: base + 'source', body: { group: String(rec.group || ''), remote, tokenSource } };
+    return { url: base + 'source', body: { group: String(rec.group || ''), remote } };
   }
-  return { url: base + 'add-remote', body: { remote, tokenSource, files } };
+  return { url: base + 'add-remote', body: { remote, files } };
 }
 
 /** An `added`/`refreshed` entry as a document name: a slug string, or `{slug}`/`{path}`. */
@@ -376,7 +373,7 @@ export function readCommitResponse(status, data, rec) {
   let error = null;
   if (!okStatus) {
     const code = typeof d.reason === 'string' ? d.reason : null;
-    error = (rec && rec.door === 'github' ? remoteRefusalText(code, { tokenSource: selectedTokenSource(rec) }) : null)
+    error = (rec && rec.door === 'github' ? remoteRefusalText(code, rec) : null)
       || failText(data, status, 'The documents could not be added.');
   } else if (refresh && refresh.ok === false) {
     error = 'The repository could not be read, so nothing was copied.';
@@ -459,36 +456,6 @@ function field(id, label, placeholder, value, dis, extraAttrs) {
     + '</div>';
 }
 
-function tokenRadios(rec, dis, host) {
-  const src = selectedTokenSource(rec);
-  const last4 = typeof rec.readTokenLast4 === 'string' && /^[A-Za-z0-9_]{1,4}$/.test(rec.readTokenLast4)
-    ? rec.readTokenLast4 : '';
-  const cfgState = rec.hasReadToken === true ? (last4 ? 'ends in …' + last4 : 'saved')
-    : rec.hasReadToken === false ? 'not saved yet' : '';
-  const syncState = rec.hasSyncToken === true ? 'connected' : rec.hasSyncToken === false ? 'not connected' : '';
-  const opt = (value, name, where, state, off, after) =>
-    '<div class="fnd-init-token-line"><label class="fnd-init-token-opt">'
-    + '<input type="radio" name="fadd-token" value="' + value + '" data-fadd-token="' + value + '"'
-    + (src === value ? ' checked' : '') + (dis || off ? ' disabled' : '') + ' />'
-    + '<span class="fnd-init-token-text"><span class="fnd-init-token-head">'
-    + '<span class="fnd-init-token-name">' + escapeHtml(name) + '</span>'
-    + '<span class="fnd-init-token-where">' + escapeHtml(where) + '</span>'
-    + (state ? '<span class="fnd-init-token-sep" aria-hidden="true">·</span><span class="fnd-init-token-state">'
-      + escapeHtml(state) + '</span>' : '')
-    + '</span></span></label>' + (after || '') + '</div>';
-  const door = rec.hasReadToken === false
-    ? '<button type="button" class="btn btn-secondary btn-xs" id="fadd-token-door"' + (dis ? ' disabled' : '')
-      + '>Add one in Settings</button>' : '';
-  return '<div class="fnd-init-readwith"><span class="fnd-init-label cur-eyebrow">Read with</span>'
-    + (host && host.readWithInfo ? host.readWithInfo.btn || '' : '') + '</div>'
-    + (host && host.readWithInfo ? host.readWithInfo.panel || '' : '')
-    + '<div class="fnd-init-tokens" role="radiogroup" aria-label="Which saved GitHub token to read the repository with">'
-    + opt('config', 'GitHub read-only token', '— Settings › Knowledge folder', cfgState, false, door)
-    + opt('sync', 'GitHub token for Backup', '— the one that backs up your knowledge folder', syncState,
-      rec.hasSyncToken === false && src !== 'sync', '')
-    + '</div>';
-}
-
 function candidateRow(rec, cand, done, dis) {
   const path = String(cand && cand.path || '');
   const size = '<span class="fnd-init-cand-size">' + escapeHtml(formatBytes(cand && cand.bytes)) + '</span>';
@@ -557,9 +524,8 @@ function modeRadios(rec, dis) {
  * @param {object} rec    the panel record (`freshAddPanel`)
  * @param {object} facts  the view's facts
  * @param {object} door   this door's `doorsFor(...)` entry
- * @param {{readWithInfo?: {btn, panel}}} [host]
  */
-export function renderAddPanel(rec, facts, door, host) {
+export function renderAddPanel(rec, facts, door) {
   const busy = rec.busy === true;
   const dis = busy;
   const gh = rec.door === 'github';
@@ -576,7 +542,7 @@ export function renderAddPanel(rec, facts, door, host) {
       + field('fadd-remote', 'Repository', 'owner/repo', rec.remote, dis || switching)
       + field('fadd-ref', 'Branch or tag', 'the default branch', rec.ref, dis || switching)
       + (switching ? '' : field('fadd-path', 'Folder', 'the whole repository', rec.path, dis))
-      + '</div>' + tokenRadios(rec, dis, host);
+      + '</div>';
   } else {
     source = '<div class="fnd-init-field">'
       + '<label class="fnd-init-label cur-eyebrow" for="fadd-root">Folder on this computer</label>'
@@ -603,6 +569,7 @@ export function renderAddPanel(rec, facts, door, host) {
     .concat(rec.pickUnavailable ? ['<div class="tx-note"><span>' + escapeHtml(String(rec.pickUnavailable)) + '</span></div>'] : [])
     .concat(rec.pickError ? [loud('fadd-pick-error', String(rec.pickError))] : [])
     .concat(rec.scanError ? [loud('fadd-scan-error', 'Nothing was listed: ' + rec.scanError, rec.scanError)] : [])
+    .concat(rec.scanError && gh ? [codeTokenDoor(rec.scanCode, rec.remote, 'fadd-token-door')] : [])
     .join('');
 
   let list = '';

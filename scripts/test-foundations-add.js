@@ -492,15 +492,15 @@ section('11. The checklist and the commit, DOM-free (v3.69.0)');
   const g = Object.assign(FA.freshAddPanel('github', { mode: 'add' }, facts), {
     remote: 'o/r', path: 'docs', candidates: [{ path: 'docs/x.md', bytes: 1 }], picks: { 'docs/x.md': true } });
   eq('GitHub, any repository: add-remote', FA.buildAddCommit(g, facts, 'd', 'p').url, '/api/memory/d/p/foundations/add-remote');
-  eq('...sending the repository (never the listing folder), the token FILE and the files — nothing else',
+  eq('...sending the repository (never the listing folder) and the files, nothing else: the server takes the owner\'s token',
     JSON.stringify(FA.buildAddCommit(g, facts, 'd', 'p').body),
-    JSON.stringify({ remote: { owner: 'o', repo: 'r' }, tokenSource: 'config', files: [{ path: 'docs/x.md' }] }));
+    JSON.stringify({ remote: { owner: 'o', repo: 'r' }, files: [{ path: 'docs/x.md' }] }));
   const sw = Object.assign(FA.freshAddPanel('github', { mode: 'switch', group: 's2',
-    remote: { owner: 'o', repo: 'r', ref: 'main' }, groupLabel: 'notes', groupCount: 3 }, facts), { tokenSource: 'sync' });
+    remote: { owner: 'o', repo: 'r', ref: 'main' }, groupLabel: 'notes', groupCount: 3 }, facts), {});
   eq('"Read from GitHub instead" posts to source', FA.buildAddCommit(sw, facts, 'd', 'p').url, '/api/memory/d/p/foundations/source');
-  eq('...naming ITS group, the repository and the token file',
+  eq('...naming ITS group and the repository',
     JSON.stringify(FA.buildAddCommit(sw, facts, 'd', 'p').body),
-    JSON.stringify({ group: 's2', remote: { owner: 'o', repo: 'r', ref: 'main' }, tokenSource: 'sync' }));
+    JSON.stringify({ group: 's2', remote: { owner: 'o', repo: 'r', ref: 'main' } }));
   eq('...and needs no listing to commit', FA.commitBlockedReason(sw), null);
   eq('...its primary counts the group', FA.commitWord(sw), 'Read 3 documents from GitHub');
   ok('a URL is accepted as the repository', JSON.stringify(FA.parseRepoInput('https://github.com/o/r.git')) === JSON.stringify({ owner: 'o', repo: 'r' }));

@@ -119,31 +119,17 @@ export function reviewFolders(b) {
   return b.nonDomain.filter((d) => d.isFolder).map((d) => d.name);
 }
 
-/** The panel before a first push or merge: the user's only moment to choose first. */
-export function connectReviewHtml(b, { busy, leavingOut }) {
-  const dis = busy ? ' disabled' : '';
-  const folders = reviewFolders(b);
-  return '<div class="sync-decision sync-decision-info">' +
-    '<div class="sync-decision-title">Before you connect</div>' +
-    (b.nonDomain.length
-      ? '<p class="sync-decision-body">These are not domains, and would also go to your repository: ' +
+/** What a first send would and would not take along: the person's only moment to choose first (Setup › Connect Backup). */
+export function connectReviewBody(b) {
+  return (b.nonDomain.length
+      ? '<p class="su-card-s">These are not domains, and would also go to your repository: ' +
         escapeHtml(nonDomainText(b.nonDomain)) + '.</p>'
       : '') +
     (b.credentialsLeftOut.count
-      ? '<p class="sync-decision-body">These look like secrets, so they stay on this computer:</p>' + fileList(b.credentialsLeftOut)
+      ? '<p class="su-card-s">These look like secrets, so they stay on this computer:</p>' + fileList(b.credentialsLeftOut)
       : '') +
     (b.nestedRepos.length
-      ? '<p class="sync-decision-body">These have their own git history, so they cannot be backed up here: ' +
+      ? '<p class="su-card-s">These have their own git history, so they cannot be backed up here: ' +
         escapeHtml(names(b.nestedRepos)) + '.</p>'
-      : '') +
-    '<div class="sync-decision-actions">' +
-      '<button type="button" class="btn btn-primary" id="btn-decide-go"' + dis + '>' +
-        (busy && !leavingOut ? 'Connecting…' : 'Connect') + '</button>' +
-      (folders.length
-        ? '<button type="button" class="btn btn-secondary" id="btn-decide-leave-out"' + dis + '>' +
-            (busy && leavingOut ? 'Connecting…' : 'Connect, and leave out ' + (folders.length === 1 ? 'that folder' : 'those folders')) + '</button>'
-        : '') +
-      '<button type="button" class="btn btn-ghost" id="btn-decide-cancel">Cancel</button>' +
-    '</div>' +
-  '</div>';
+      : '');
 }

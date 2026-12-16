@@ -11,7 +11,7 @@
  *       the kept copy, by basename only.
  *   §2  A refused write is 409 `config_unreadable`, not a 500: through a real
  *       route that answers `500 {error: err.message}` (ui-state), the two
- *       github-read-token routes, and a route that THROWS (apiErrorHandler).
+ *       github-access route, and a route that THROWS (apiErrorHandler).
  *   §3  POST /api/config/settings-files/set-aside: body exactly {file}; a good
  *       or missing file is refused and untouched; a damaged one is set aside
  *       with a verified byte-for-byte copy, and the next write starts fresh.
@@ -116,10 +116,8 @@ try {
     ok(u.status === 409 && u.body.code === 'config_unreadable', 'POST /ui-state (answers 500 {error: err.message} itself) → 409 config_unreadable', u);
     ok(/\.curator-config\.json\) could not be read, so nothing was saved/.test(u.body.error) && /unreadable-[0-9a-f]{12}/.test(u.body.error), '…its sentence names the file and the kept copy', u.body.error);
     ok(readFileSync(CFG, 'utf8') === DAMAGED, '…and nothing was written');
-    const g = await call('PUT', '/api/config/github-read-token', { token: 'ghp_' + 'a'.repeat(36) });
-    ok(g.status === 409 && g.body.code === 'config_unreadable', 'PUT /github-read-token → 409 (was an explicit 500)', g);
-    const gd = await call('DELETE', '/api/config/github-read-token');
-    ok(gd.status === 409 && gd.body.code === 'config_unreadable', 'DELETE /github-read-token → 409 (was an explicit 500)', gd);
+    const g = await call('DELETE', '/api/github-access/code');
+    ok(g.status === 409 && g.body.reason === 'config_unreadable', 'DELETE /api/github-access/code → 409 (v4.20.0; the token routes of Settings are gone)', g);
     const t = await call('POST', '/api/test/throws', {});
     ok(t.status === 409 && t.body.code === 'config_unreadable' && /could not be read/.test(t.body.error), 'a route that throws the refusal → 409 through apiErrorHandler', t);
     // CONTROL: an ordinary 500 stays a 500.

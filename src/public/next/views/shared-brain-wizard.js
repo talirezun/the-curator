@@ -150,6 +150,7 @@ import { domainIdentityClass } from '../shared/sidebar.js';
 // Plain-language errors (v3.99.2): a failed request reads as a sentence, and
 // its technical detail rides on a muted line inside the same status element.
 import { plainError, userMessageFrom, errorFromResponse, supportLineText } from '../shared/net.js';
+import { stepsHtml, pasteHtml, githubTokenUrl } from '../shared/github-step.js';
 
 /** Put `lead` + the plain sentence for `err` in a status element, with its
  *  technical detail (if any) as a visible, muted, selectable line inside it.
@@ -186,6 +187,7 @@ function freshState() {
     step1Debounce: null,
 
     // Step 3 — PAT
+    patOlder: false,              // GitHub's classic kind, for a guest in somebody's repository
     pat: '',                      // set ONLY after a valid/warn verdict — see rule 4 above
     patValidation: null,           // {valid, hasWriteAccess, ...} | null
     patValidatedRepo: null,         // H1 fix — the repo `pat`/`patValidation` were actually checked against; see currentValidatedPat()/isReadOnlyVerdict() below
@@ -430,50 +432,6 @@ function clashMessage(answer, mode) {
   }
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'This Shared Brain is already connected on this computer.';
 }
-
-/** THE COHORT-KILLER, IN ONE SENTENCE.
- *
- *  GitHub's fine-grained token page defaults **Resource owner** to the
- *  signed-in personal account. When the cohort repo belongs to an
- *  organisation — which is the normal case for a cohort — the repository
- *  simply IS NOT IN THE LIST, with no error and no explanation, and the
- *  person concludes the invitation never arrived. That is where the live run
- *  stalled, and no copy anywhere in the app named the field.
- *
- *  ONE sentence, TWO renderings (plain text and HTML with the owner
- *  emphasised) — via `wrap`, so the wording cannot drift between them. The
- *  fallback names the field rather than the value when the metadata has no
- *  repo: a step whose whole job is "look for THIS owner" must not print an
- *  empty name and read as satisfied. */
-function resourceOwnerSentence(meta, wrap) {
-  const w = typeof wrap === 'function' ? wrap : (v) => v;
-  const owner = repoOwnerOf(meta);
-  const subject = owner || 'the account or organisation that owns the group repository';
-  return 'Choose ' + w(subject) + ' as the resource owner, or the repository will not appear.';
-}
-
-/** The expiry warning, stated as a consequence rather than as advice.
- *  GitHub's default is 30 days and the app never mentioned it, so every
- *  contributor's connection was one month from silently failing.
- *  v3.72.1 (truth audit F15): the figure is a THIRD PARTY's default, which
- *  GitHub can change with no signal to this string — so it carries the date
- *  it was last checked, inside the string. Re-check it and move the date
- *  together; the value lives in GitHub's fine-grained token form. */
-/** The "Your token" step's two cases (v4.5.1, Amendment 2) — one source for
- *  the wizard, its suite and the docs' wording. */
-const PAT_KIND_LEAD = 'Which kind of GitHub token you need depends on who owns the repository. ' +
-  'Follow the case that fits, then paste the GitHub token below.';
-const PAT_CASE_FINE_TITLE = 'The repository belongs to an organization you are a member of, or to you: a fine-grained token';
-const PAT_CASE_CLASSIC_TITLE = 'You were added as a collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository: a classic token';
-const PAT_CLASSIC_BREADTH = 'A classic token cannot be limited to one repository: it can read and write every private repository your account can reach. ' +
-  'Set an expiry, and delete it on GitHub when you leave the brain.';
-const PAT_KIND_SOURCE = 'Why two kinds: GitHub documents that a fine-grained token cannot contribute to a repository where you are a collaborator rather than a member. ' +
-  'This follows GitHub’s documented limits on fine-grained tokens; it was not tested live.';
-
-const PAT_EXPIRY_WARNING =
-  'GitHub sets an expiry by default (30 days when last checked, September 2026); ' +
-  'on that day your GitHub token stops working with no notice — ' +
-  'pick the longest your organisation allows, and put the date in your calendar.';
 
 /** The request the "Check token" button (and the debounced check behind the
  *  field) issues — built as data so a suite can assert its SHAPE without a
@@ -1202,7 +1160,7 @@ function goToStep(n, myGen) {
   // only sets when it mints the token, so composing it any earlier prints
   // the fallback on a panel that could have named the owner.
   if (activeId === 'step-2') refreshStep2Links();
-  if (activeId === 'step-3') { refreshPatCreateLink(); refreshPatStepCopy(); }
+  if (activeId === 'step-3') refreshPatSteps();
 
   const seq = stepSequence(state.mode, state.fromDrawer === true, n);
   const counter = byId('sbw-stepcount');
@@ -1470,42 +1428,15 @@ function panelStep3() {
   return (
     '<div id="sbw-panel-step-3" class="sbw-panel sbw-hidden">' +
       '<h3>Create your GitHub token</h3>' +
-      '<p class="sbw-hint">' + escapeHtml(PAT_KIND_LEAD) + ' ' + tokenWhy.btn + '</p>' +
+      '<p class="sbw-hint">GitHub opens with everything filled in; you pick the repository and copy the token. ' + tokenWhy.btn + '</p>' +
       tokenWhy.panel +
-      // TWO CASES, BOTH ON SCREEN (v4.5.1, Amendment 2). GitHub documents
-      // that a fine-grained token cannot contribute to a repository where
-      // the user is an outside or repository COLLABORATOR — the usual case
-      // for a friend invited to someone's PERSONAL repository — and the
-      // backend accepts a classic `ghp_` token too (sharedbrain-token.js).
-      // An invite cannot tell an organisation from a personal account, so
-      // the step does not guess: it shows both, each with its own link.
-      '<p class="sbw-label sbw-pat-case" id="sbw-pat-case-fine"><strong>' + escapeHtml(PAT_CASE_FINE_TITLE) + '</strong></p>' +
-      '<ol class="sbw-steps">' +
-        '<li>Click <strong>Open GitHub: fine-grained token</strong> below. It opens GitHub’s <strong>fine-grained token</strong> page with the name already filled in.</li>' +
-        // THE TWO STEPS THAT DECIDED WHETHER A COHORT WORKED, AND WERE NOT
-        // ON SCREEN. Resource owner is filled by refreshPatStepCopy() on
-        // panel entry (rule 1) from the invite's own repo.
-        '<li><strong>Resource owner</strong> — <span id="sbw-pat-owner" data-field="resource-owner"></span></li>' +
-        '<li><strong>Expiration</strong> — ' + escapeHtml(PAT_EXPIRY_WARNING) + '</li>' +
-        '<li><strong>Repository access</strong> — choose <strong>Only select repositories</strong>, then pick the group repo.</li>' +
-        '<li><strong>Permissions</strong> — click <strong>+ Add permissions</strong>, add <strong>Contents</strong>, and set it to <strong>Read and write</strong>.</li>' +
-        '<li>Scroll down, click <strong>Generate token</strong>, and copy it — it starts with <code>github_pat_</code> and GitHub shows it only once.</li>' +
-      '</ol>' +
-      // SECONDARY (D13): a door out to GitHub commits nothing, and this panel
-      // already has its one primary — Continue.
-      '<a id="sbw-pat-create-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub: fine-grained token →</a>' +
-      '<p class="sbw-label sbw-pat-case" id="sbw-pat-case-classic" style="margin-top:16px"><strong>' + escapeHtml(PAT_CASE_CLASSIC_TITLE) + '</strong></p>' +
-      '<ol class="sbw-steps">' +
-        '<li>Click <strong>Open GitHub: classic token</strong> below. It opens GitHub’s <strong>classic token</strong> page with the name filled in and the <code>repo</code> scope ticked.</li>' +
-        '<li><strong>Scope</strong> — <code>repo</code>. ' + escapeHtml(PAT_CLASSIC_BREADTH) + '</li>' +
-        '<li><strong>Expiration</strong> — set one; do not choose “No expiration”. On that day your GitHub token stops working, so put the date in your calendar.</li>' +
-        '<li>Click <strong>Generate token</strong> and copy it — it starts with <code>ghp_</code> and GitHub shows it only once.</li>' +
-      '</ol>' +
-      '<a id="sbw-pat-classic-link" href="https://github.com/settings/tokens/new?scopes=repo" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub: classic token →</a>' +
-      '<p class="sbw-hint sbw-pat-source">' + escapeHtml(PAT_KIND_SOURCE) + '</p>' +
-      '<div class="sbw-field" style="margin-top:16px">' +
-        '<label class="sbw-label" for="sbw-pat-input">Paste your GitHub token here</label>' +
+      // v4.20.0 (F66): the ONE way a GitHub token is made (shared/github-step.js). The steps on GitHub are
+      // drawn when the panel opens (refreshPatSteps), because only then the repository is known; the field
+      // below them is never redrawn, so what stands in it stays.
+      '<div id="sbw-pat-steps"></div>' +
+      pasteHtml(3,
         '<div class="sbw-input-row">' +
+          '<label class="visually-hidden" for="sbw-pat-input">Paste your GitHub token here</label>' +
           '<input type="password" id="sbw-pat-input" class="sbw-input mono" placeholder="github_pat_… or ghp_…" autocomplete="off" spellcheck="false">' +
           // A WORD, not a bare glyph (D14): "Show"/"Hide" says what a press
           // does, and aria-pressed says which state it is in. The title and
@@ -1518,8 +1449,7 @@ function panelStep3() {
           // request and answers in the same place.
           '<button type="button" class="btn btn-secondary" id="sbw-pat-check">Check GitHub token</button>' +
         '</div>' +
-        '<div id="sbw-pat-validation" class="sbw-status sbw-hidden" aria-live="polite"></div>' +
-      '</div>' +
+        '<div id="sbw-pat-validation" class="sbw-status sbw-hidden" aria-live="polite"></div>', 'sbw-gs') +
       '<div id="sbw-step3-status" class="sbw-status sbw-hidden" aria-live="polite"></div>' +
       '<div class="sbw-actions">' +
         '<button type="button" class="btn btn-secondary" data-sbw-action="back">← Back</button>' +
@@ -1825,35 +1755,27 @@ function refreshStep2Links() {
   if (repoName) repoName.textContent = meta.repo;
 }
 
-// Populated on panel entry — works for both the contributor and admin
-// paths, exactly like the shipping app's refreshPatCreateLink().
-function refreshPatCreateLink() {
+/** The steps on GitHub, drawn on panel ENTRY (rule 1) from the invite's own repository, and when the kind changes. */
+function refreshPatSteps() {
+  const host = byId('sbw-pat-steps');
+  if (!host) return;
   const meta = state.inviteMetadata;
-  if (!meta) return;
-  const name = ('Curator Shared Brain - ' + meta.name).slice(0, 60);
-  const patLink = byId('sbw-pat-create-link');
-  if (patLink) patLink.href = 'https://github.com/settings/personal-access-tokens/new?name=' + encodeURIComponent(name);
-  const classic = byId('sbw-pat-classic-link');
-  if (classic) classic.href = classicTokenUrl(name);
+  const repo = String((meta && meta.repo) || '');
+  const older = state.patOlder === true;
+  host.innerHTML = stepsHtml({ use: 'sharedbrain', owner: repoOwnerOf(meta), can: 'rw', repos: repo ? [repo.split('/').pop()] : [], older, guest: true, paste: false, at: 'sbw-gs',
+    createId: 'sbw-pat-create', act: (n) => ({ 'data-sbw-gh': n }) });
+  const n = byId('sbw-gs-paste');
+  const num = n && typeof n.querySelector === 'function' ? n.querySelector('.su-gs-n') : null;
+  if (num) num.textContent = older ? '2' : '3';
 }
-
-/** GitHub's classic token page with the note filled in and only `repo`
- *  ticked. PURE. */
-export function classicTokenUrl(name) {
-  return 'https://github.com/settings/tokens/new?scopes=repo&description=' + encodeURIComponent(String(name || 'Curator Shared Brain').slice(0, 60));
-}
-
-// The resource-owner sentence, composed on panel ENTRY (rule 1) from the
-// invite's own repo. The ONE dynamic value is escaped at the sink; the
-// sentence itself comes from resourceOwnerSentence() so the plain-text and
-// HTML renderings cannot drift apart.
-function refreshPatStepCopy() {
-  const el = byId('sbw-pat-owner');
+function onPatStepPress(e) {
+  const el = e.target && e.target.closest ? e.target.closest('[data-sbw-gh]') : null;
   if (!el) return;
-  el.innerHTML = resourceOwnerSentence(
-    state.inviteMetadata,
-    (value) => '<strong>' + escapeHtml(value) + '</strong>'
-  );
+  const what = el.getAttribute('data-sbw-gh');
+  if (what === 'create') { window.open(githubTokenUrl({ use: 'sharedbrain', owner: repoOwnerOf(state.inviteMetadata), can: 'rw', older: state.patOlder === true }), '_blank', 'noopener,noreferrer'); return; }
+  state.patOlder = what === 'older';
+  refreshPatSteps();
+  const b = byId('sbw-pat-create'); if (b) b.focus();
 }
 
 // ── Step 3: PAT paste + live validation ───────────────────────────────────
@@ -1864,6 +1786,7 @@ function bindStep3() {
   const nextBtn = byId('sbw-step3-next');
   const checkBtn = byId('sbw-pat-check');
   if (!input) return;
+  byId('sbw-pat-steps')?.addEventListener('click', onPatStepPress);
 
   // `support` (optional): the "Technical detail (for support): …" line, shown
   // inside the status, visible and muted, as tx-error-detail (wave 3: the

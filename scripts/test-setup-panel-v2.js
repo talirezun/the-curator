@@ -132,7 +132,7 @@ for (const f of ITEMS) {
     // v4.19.0 (F5): the crumb's Back is the one way back; nothing inside the page repeats it.
     ok(!/‹|>\s*Back\b/.test(body), tag + 'no second way back inside the page');
     if (ans.kind === 'backup') continue;   // its own two lists: §4b
-    for (const r of ans.rows.filter((x) => pro || x.id !== 'read-token' || x.state === 'needs-you')) {
+    for (const r of ans.rows) {
       const title = I.detailRow(r, { pro }).title;
       ok(body.includes(title.replace(/'/g, '&#39;').replace(/’/g, '’')), tag + 'row ' + r.id + ' ("' + title + '")');
     }
@@ -147,8 +147,6 @@ for (const f of ITEMS) {
   const d = I.drillModel(set, { pro: false });
   const fr = d.rows.find((r) => r.id === 'folder');
   ok(fr.act && fr.act.words === 'Change…' && setupTarget(fr.act.target).flow === 'folder', 's03: a set folder keeps ONE "Change…" (the folder flow)');
-  ok(I.drillModel(ans, { pro: false }).rows.every((r) => r.id !== 'read-token'), 'Simple: the GitHub read token row is a Pro fact (S24) unless it needs the person');
-  ok(I.drillModel(ans, { pro: true }).rows.some((r) => r.id === 'read-token'), 'Pro: …it is listed');
   ok(I.drillModel({ ok: false, reason: 'item_gone', words: { simple: 'That project is no longer listed', pro: 'x' } }).gone === true, 'item_gone → gone');
 }
 

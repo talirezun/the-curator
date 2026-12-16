@@ -179,10 +179,3 @@ export function folderSentenceHtml(text) {
   return '<p class="stg-sentence" data-stg-folder-sentence>' + esc(text) + '</p>';
 }
 
-/** A failing saved GitHub token, said as a needs-you notice (both modes). */
-export function ghTokenFailNotice(failed, repo) {
-  if (!failed) return '';
-  return notice({ tone: 'attention', title: 'Your saved GitHub token did not read that repository.',
-    line: (repo ? 'The test of ' + repo + ' failed, so a project mirroring it cannot update. ' : '')
-      + 'Replace the GitHub token, or check that it can read the repository.' });
-}

@@ -37,6 +37,7 @@ import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
 import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
+import githubAccessRouter from './routes/github-access.js';
 import setupInstructionsAllRouter, { isReadOnlyPlanRequest } from './routes/setup-instructions-all.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
@@ -299,6 +300,8 @@ app.use('/api/setup/connect', setupOverviewRouter);
 app.use('/api/setup/connect', setupConnectRouter);
 app.use('/api/setup/instructions-all', setupInstructionsAllRouter);
 app.use('/api/setup', setupRouter);
+// v4.20.0 (F66): every GitHub token of this computer. Each request that acts needs the app's own Origin.
+app.use('/api/github-access', githubAccessRouter);
 // READ route. Deliberately not registered as a write and not behind
 // guardConcurrent — see the docblock in src/routes/write-status.js.
 app.use('/api/write-status', writeStatusRouter);

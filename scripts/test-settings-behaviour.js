@@ -144,9 +144,6 @@ const fixtures = [
     mutate: (s) => { s.folderPickError = 'The folder picker did not open.'; s.typedFolderError = 'That folder does not exist.'; } },
   { tab: 'storage', name: 'a warning about the folder', words: 'inside iCloud',
     mutate: (s) => { s.folderWarning = 'This folder is inside iCloud Drive.'; } },
-  { tab: 'storage', name: 'a saved GitHub token that failed its test', words: 'GitHub said 404',
-    over: { '/api/config/github-read-token': { ok: true, present: true, last4: '7c2e', kind: 'fine-grained' } },
-    mutate: (s) => { s.ghTokenTest = { ok: false, repo: 'owner/repo', message: 'GitHub said 404.' }; } },
   // v4.17.0: the agents' default domain for writes is a preference on General.
   { tab: 'general', name: 'the default domain not saved', words: 'refused the domain',
     mutate: (s) => { s.defaultDomainError = 'The server refused the domain.'; } },
@@ -186,15 +183,13 @@ for (const f of fixtures) {
   ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'Pro: the catalogue hosts the panel; the Simple block is not drawn beside it');
   const simpleF = await paint('storage', false, fixtures.find((x) => /Backup is connected/.test(x.name)).mutate);
   ok(/data-stg-act="open-sync"[^>]*>Open Backup</.test(simpleF), 'the folder refusal offers Open Backup beside it');
-  const tokenFail = await paint('storage', false, fixtures.find((x) => /GitHub token/.test(x.name)).mutate);
-  ok(/kit-notice-attention/.test(tokenFail) && /did not read that repository/.test(words(tokenFail)), 'a failing saved token is a needs-you notice in Simple');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'stg-updates'], ['providers', 'providers', null],
-  ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', 'stg-gh-token'],
+  ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', null],
   ['mcp', 'general', null], ['agents', 'general', null], ['trash', 'trash', null], ['bogus', 'general', null],
   ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
   ['ai', 'providers', null], ['folder', 'storage', null], ['constructor', 'general', null]]) {
@@ -384,32 +379,12 @@ section('§G P5-D12: Projects says the server\'s Simple twin while Pro is off');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§H the GitHub read token on Knowledge folder: in Simple, as the orchestrator approved');
+section('§H no GitHub token in Settings (v4.20.0, F66)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const saved = { '/api/config/github-read-token': { ok: true, present: true, last4: '7c2e', kind: 'fine-grained' } };
-  const none = { '/api/config/github-read-token': { ok: true, present: false, last4: null, kind: null } };
-  const sS = panelOf(await paint('storage', false, null, saved));
-  const sP = panelOf(await paint('storage', true, null, saved));
-  ok(/A GitHub read-only token is saved\./.test(words(sS)) && /A GitHub read-only token is saved\./.test(words(sP)), 'saved: said in a sentence, in both modes');
-  ok(/id="gh-token-edit"[^>]*><span>Replace GitHub token</.test(sS) && /id="gh-token-test"/.test(sS) && /id="gh-token-disconnect"/.test(sS),
-    'Simple: Replace token, Test and Disconnect (every token task finishes in Simple)');
-  ok(!/ends in/.test(words(sS)) && /ends in …7c2e · fine-grained/.test(words(sP)), 'the token\'s detail line (ends in …, its kind) is Pro\'s', words(sS).slice(0, 300));
-  const nS = panelOf(await paint('storage', false, null, none));
-  ok(/No GitHub read-only token\./.test(words(nS)) && /id="gh-token-edit"[^>]*><span>Add GitHub token</.test(nS) && !/id="gh-token-test"/.test(nS),
-    'not saved: the sentence and Add token (nothing to test yet)');
-  const okTest = panelOf(await paint('storage', false, (st) => { st.ghTokenTest = { ok: true, repo: 'owner/repo', ref: 'main', sha: 'abcdef1234' }; }, saved));
-  ok(/GitHub token reads this repository/.test(words(okTest)) && !/kit-notice-attention/.test(okTest), 'a passing test: its result in Simple, and no needs-you notice');
-  const classic = { '/api/config/github-read-token': { ok: true, present: true, last4: '9f9f', kind: 'classic' } };
-  ok(/This is a classic token/.test(words(panelOf(await paint('storage', false, null, classic)))), 'a classic token\'s caution is a warning: said in Simple');
-  // The Projects Documents door asks for "storage" today (views/memory.js is
-  // nav-v451's; a request to ask for "github-token" is on file): the row is on
-  // that tab in BOTH modes, and the named door lands on it.
   for (const pro of [false, true]) {
-    answers(saved);
-    await setPro(pro);
-    const h = await mount({ section: 'storage' });
-    ok(/id="stg-gh-token"/.test(h) && /data-gh-token-row/.test(h), (pro ? 'Pro' : 'Simple') + ': Projects\' "Add one in Settings" door (storage) shows the token row');
+    const h = panelOf(await paint('storage', pro, null, {}));
+    ok(!/GitHub token|read-only token|type="password"/i.test(h), (pro ? 'Pro' : 'Simple') + ': Knowledge folder is about the folder only; tokens are in Setup › GitHub access');
   }
 }
 

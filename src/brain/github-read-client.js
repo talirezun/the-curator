@@ -74,6 +74,8 @@ export const READ_BACKOFF_MS = 250;
 export const GITHUB_TOKEN_SOURCES = Object.freeze(['config', 'sync']);
 /** The `.curator-config.json` key holding the separate read-only token. */
 export const GITHUB_READ_TOKEN_KEY = 'githubReadToken';
+/** v4.20.0: the key holding one read-only token per GitHub owner (config.js setCodeToken). */
+export const GITHUB_READ_TOKENS_KEY = 'githubReadTokens';
 
 // ── The Curator's version, for the User-Agent ────────────────────────────
 let _version = null;
@@ -268,28 +270,38 @@ export function parseGitHubRemote(input) {
  * answers 404/403, which is why the refusal below names the scope rather than
  * only the status.
  */
-export function readGitHubReadToken(source = 'config') {
+export function readGitHubReadToken(source = 'config', owner = null) {
   const want = GITHUB_TOKEN_SOURCES.includes(source) ? source : 'config';
-  const file = want === 'sync' ? getSyncConfigFile() : getCuratorConfigFile();
-  const label = want === 'sync' ? 'Backup (.sync-config.json)' : `.curator-config.json (${GITHUB_READ_TOKEN_KEY})`;
-  if (!existsSync(file)) {
-    return { ok: false, source: want, reason: 'no-token', message: `No GitHub read token in ${label} — that file is not on this computer.` };
-  }
-  let raw;
-  try { raw = JSON.parse(readFileSync(file, 'utf8')); }
-  catch { return { ok: false, source: want, reason: 'unreadable', message: `${label} could not be read as JSON, so no token was taken from it.` }; }
-  const value = want === 'sync' ? raw?.token : raw?.[GITHUB_READ_TOKEN_KEY];
-  const token = typeof value === 'string' ? value.trim() : '';
-  if (token.length < 20) {
+  // v4.20.0 — ONE TOKEN PER OWNER. The owner of the repository that is about to
+  // be read decides: its own token, whatever a source once recorded. Without one,
+  // `sync` goes on reading with Backup's token and `config` with the one token of
+  // v4.19.0. A token saved for ANOTHER owner is never looked at.
+  const key = isValidOwner(owner) ? owner.toLowerCase() : null;
+  const own = key ? tokenIn(getCuratorConfigFile(), (raw) => {
+    const map = raw?.[GITHUB_READ_TOKENS_KEY];
+    return map && typeof map === 'object' && !Array.isArray(map) && Object.hasOwn(map, key) ? map[key] : '';
+  }) : null;
+  if (own && own.token) return { ok: true, token: own.token, source: 'config', owner: key };
+  const label = want === 'sync' ? 'Backup (.sync-config.json)' : 'The Curator’s settings (.curator-config.json)';
+  const r = want === 'sync' ? tokenIn(getSyncConfigFile(), (raw) => raw?.token) : tokenIn(getCuratorConfigFile(), (raw) => raw?.[GITHUB_READ_TOKEN_KEY]);
+  if (r.unreadable) return { ok: false, source: want, reason: 'unreadable', message: `${label} could not be read, so no token was taken from it.` };
+  if (!r.token) {
     return {
       ok: false, source: want, reason: 'no-token',
-      message: want === 'sync'
-        ? 'Backup is not connected, so it holds no GitHub token to read with.'
-        : `No GitHub read token is saved. Add a fine-grained, read-only (Contents: Read) token for the source `
-          + `repository as "${GITHUB_READ_TOKEN_KEY}" in .curator-config.json.`,
+      message: `No GitHub token is saved for the code of ${key ? owner : 'this repository’s owner'}. Add it in Setup › GitHub access.`,
     };
   }
-  return { ok: true, token, source: want };
+  return { ok: true, token: r.token, source: want };
+}
+
+/** A saved token out of one settings file: { token: '' | value, unreadable? }. */
+function tokenIn(file, pick) {
+  if (!existsSync(file)) return { token: '' };
+  let raw;
+  try { raw = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return { token: '', unreadable: true }; }
+  const v = pick(raw);
+  const token = typeof v === 'string' ? v.trim() : '';
+  return { token: token.length < 20 ? '' : token };
 }
 
 // ── The client ───────────────────────────────────────────────────────────
@@ -390,15 +402,14 @@ export function createGitHubReadClient(cfg = {}) {
       const detail = await detailOf(response);
       if (response.status === 401 || response.status === 403) {
         throw new GitHubReadError(READ_ERROR_CODES.UNAUTHORISED,
-          `GitHub refused the token from ${tokenSource === 'sync' ? 'Backup' : '.curator-config.json'} `
-          + `with ${response.status} while reading ${what}. A fine-grained token can only read the repository it was `
-          + `scoped to; a classic token needs the "repo" scope.${detail ? ` GitHub said: ${detail}` : ''}`,
+          `GitHub refused ${tokenSource === 'sync' ? 'Backup’s token' : 'the saved read-only token'} `
+          + `with ${response.status} while reading ${what}. Setup › GitHub access shows what it opens.${detail ? ` GitHub said: ${detail}` : ''}`,
           response.status, waitMsOf(response));
       }
       if (response.status === 404) {
         throw new GitHubReadError(READ_ERROR_CODES.NOT_FOUND,
-          `GitHub answered 404 for ${what}. Either it is not there, or the token from `
-          + `${tokenSource === 'sync' ? 'Backup' : '.curator-config.json'} cannot see this repository — a `
+          `GitHub answered 404 for ${what}. Either it is not there, or ${tokenSource === 'sync' ? 'Backup’s token' : 'the saved read-only token'} `
+          + `cannot see this repository: a `
           + `fine-grained token scoped to another repository answers 404 rather than 403.`,
           404);
       }

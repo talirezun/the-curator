@@ -56,6 +56,7 @@ import { machineWord as thisMachine } from './platform.js';
 // sentence (a string, as these fields always were) with its technical detail
 // remembered beside it; errorDetailHtml prints that detail under the sentence.
 import { plainError, errorDetailOf, errorDetailHtml, rememberErrorDetail, DETAIL_PREFIX } from './net.js';
+import { codeTokenDoor, repoTyped } from './github-step.js';
 
 // ═════════════════════════════════════════════════════════════════════════
 // PLAIN-LANGUAGE ERRORS FOR THE CONTEXT PAGE (v3.99.2)
@@ -298,28 +299,18 @@ export function freshChooser(opts) {
     // `remotePath` is the whole repository, both of which the store spells
     // out, so both are OMITTED rather than sent empty.
     //
-    // THERE IS NO TOKEN FIELD, AND THERE MAY NEVER BE ONE. `tokenSource`
-    // names WHICH FILE the store reads a token out of — `config` is the
-    // read-only token in Settings, `sync` is Personal Sync's PAT — and the
-    // store's own rule is that a token in an argument neither authorises a
-    // read nor appears in an answer. This form may not become the first
-    // credential path into the app.
-    //
-    // ── `null` IS "NOBODY HAS CHOSEN" (v3.65.3) ──────────────────────────
-    // Not `'config'`. The radio that is checked is DERIVED from the token
-    // facts until the owner presses one — `selectedTokenSource` below — so a
-    // saved read-only token is checked, and with no read-only token NOTHING
-    // is, rather than a radio for a token that does not exist, or silently
-    // Personal Sync's. Only the owner's own press writes a word here.
+    // THERE IS NO TOKEN FIELD, AND THERE MAY NEVER BE ONE, nor a choice of one
+    // (v4.20.0, F66): the store reads with the token saved for the repository's
+    // owner, and one is entered in Setup › GitHub access only.
     remote: '',
     remoteRef: '',
     remotePath: '',
-    tokenSource: null,
     // Seed the four skeletons. Curator arm only; the owner may untick it.
     seed: true,
     // The scan (GET /api/memory/repo-scan), and its three states.
     scanning: false,
     scanError: null,
+    scanCode: null,
     // ── THE NATIVE FOLDER PICKER (v3.61.1) ────────────────────────────────
     // `picking` is the dialog being open — it blocks for as long as the person
     // browses, so the control has to say so. `pickUnavailable` is the SENTENCE
@@ -376,14 +367,6 @@ export function freshChooser(opts) {
     mirrored: [],
     projectBytes: null,
     extraOpen: false,
-    // THE TOKEN FACTS (v3.65.2, C1). Read by the Context host once per open
-    // of the GitHub panel — `hasReadToken`/`readTokenLast4` from
-    // `GET /api/config/github-read-token` (presence and four characters,
-    // never the value), `hasSyncToken` from `GET /api/sync/status`. Unknown
-    // is `undefined`, and unknown is never rendered as "available".
-    hasReadToken: undefined,
-    readTokenLast4: null,
-    hasSyncToken: undefined,
     // Files the owner picked off disk (D18). Curator arm only. Each becomes
     // ONE document via one PUT after the project exists; nothing is uploaded.
     //   { name, size, slug, role, title, text, error }
@@ -421,7 +404,7 @@ export function chooserBody(choice) {
   // ── A REMOTE MIRROR IS STILL `ownership: 'repo'` (v3.65.0) ───────────
   // The store keeps ONE ownership per project and a remote mirror IS a
   // mirror: what makes it remote is a non-null `repo.remote`, not a third
-  // ownership word. So this arm sends `remote` + `tokenSource` INSTEAD of
+  // ownership word. So this arm sends `remote` INSTEAD of
   // `repoRoot` — the store refuses the two together by name
   // (`root-and-remote`, "a mirror has one source"), which is why they are
   // exclusive here too rather than merely conventionally so.
@@ -434,7 +417,7 @@ export function chooserBody(choice) {
     if (!remote) return null;
     const ref = String(c.remoteRef || '').trim();
     const path = String(c.remotePath || '').trim();
-    const out = { ownership: 'repo', tokenSource: selectedTokenSource(c) || 'config' };
+    const out = { ownership: 'repo' };
     out.remote = (ref || path) ? remoteObject(remote, ref, path) : remote;
     const files = pickedFiles(c);
     if (files.length) out.files = files;
@@ -447,46 +430,6 @@ export function chooserBody(choice) {
   const files = pickedFiles(c);
   if (files.length) out.files = files;
   return out;
-}
-
-/**
- * THE TOKEN SOURCE, filtered to the two the store names.
- *
- * `config` on anything else, and the reason is that the store REFUSES an
- * unrecognised word outright (`invalid-token-source`) rather than
- * normalising it, because this call RECORDS a decision that cannot be
- * changed afterwards. A wrong word would strand the project.
- */
-export function tokenSourceOf(choice) {
-  const v = choice && typeof choice === 'object' ? choice.tokenSource : null;
-  return v === 'sync' ? 'sync' : 'config';
-}
-
-/**
- * THE RADIO THAT IS CHECKED — 'config', 'sync', or null for none (v3.65.3).
- *
- * ── THE REPORT ────────────────────────────────────────────────────────────
- * The maintainer, with a read-only token saved and tested: READ WITH showed
- * Personal Sync's token selected. Nothing in the code selects it — a fresh
- * panel starts on the read-only token and `state = freshState()` runs on every
- * entry to the view — but each option's <label> was `flex: 1 1 auto`, the full
- * width of the panel, with its state word pushed to the far right, so a press
- * ANYWHERE on that ~1,700px row checked Sync. The rows now hug their text; and
- * the default is derived here, so it can never be a leftover:
- *
- *   · the owner pressed one        → that one, whatever the facts say;
- *   · a read-only token is saved   → the read-only token;
- *   · none is saved (a FACT)       → nothing — the door to Settings is beside
- *                                    it, and Personal Sync's token, which reads
- *                                    every repository its account can see, is
- *                                    never the silent answer;
- *   · nobody looked (unknown)      → the read-only token, as before: a failed
- *                                    read must not look like "no token".
- */
-export function selectedTokenSource(choice) {
-  const c = choice && typeof choice === 'object' ? choice : {};
-  if (c.tokenSource === 'sync' || c.tokenSource === 'config') return c.tokenSource;
-  return c.hasReadToken === false ? null : 'config';
 }
 
 /**
@@ -827,20 +770,9 @@ export function scanBlockedReason(choice) {
   // ── THE REMOTE ARM'S OWN REASON (v3.65.0) ────────────────────────────
   // Every disabled control states its reason as a note — v3.61.1's finding,
   // from the maintainer concluding there was no scan at all because the
-  // button was silently off. A remote scan needs a repository named and a
-  // token to read it with, and those are two different reasons: one is
-  // something to type here, the other is something to set in Settings.
+  // button was silently off.
   if (c.ownership === 'remote') {
     if (!String(c.remote || '').trim()) return 'Name the repository first.';
-    // Nothing selected happens only when no read-only token is saved, so it
-    // carries the same sentence as pressing the read-only token then.
-    const sel = selectedTokenSource(c);
-    if ((sel === null || sel === 'config') && c.hasReadToken === false) {
-      return 'No GitHub read-only token yet — add one in Settings, or read with GitHub token for Backup.';
-    }
-    if (sel === 'sync' && c.hasSyncToken === false) {
-      return 'Backup is not connected, so there is no GitHub token to read with.';
-    }
     return '';
   }
   // ── ADD MODE, THE RECORDED FOLDER (v3.65.2, C2) ──────────────────────
@@ -878,7 +810,6 @@ export function commitBlockedReason(choice) {
   // one that was never attempted.
   if (c.ownership === 'remote') {
     if (!String(c.remote || '').trim()) return 'Name the repository first.';
-    if (selectedTokenSource(c) === null) return 'Choose which GitHub token to read with.';
     if (!Array.isArray(c.candidates) || !c.candidates.length) return 'Find the documents first.';
     if (!pickedFiles(c).length) return 'Tick at least one document.';
     return '';
@@ -917,12 +848,6 @@ export function nextStepReason(choice) {
   if (own !== 'repo' && own !== 'remote') return commitBlockedReason(choice);
   return scanBlockedReason(choice) || commitBlockedReason(choice);
 }
-
-// THE READ-WITH ⓘ's WORDS LEFT THIS MODULE in v3.71.0: the host renders the
-// `context.read-with` explainer (shared/explainers.js) and passes it in as
-// `readWithInfo`. The long form — resource owner, Metadata added
-// automatically, why not a classic token — is the user guide's "GitHub
-// read-only token" section, which the explainer's card opens.
 
 /**
  * HOW OLD THE SOURCE FILE IS — the shared dot, and the word beside it.
@@ -1048,13 +973,9 @@ export function renderFoundationsChooser(cfg) {
   // framed arm, because there it ties the arm to the pressed option card.
   // `reasons: 'host'` means the host owns the ONE reason line and this module
   // emits none — two nodes sharing `<id>-why` was the duplicate-id defect.
-  // `readWithInfo` is the host's ⓘ for the READ WITH row, and `tokenDoor` says
-  // the host can open Settings, so "Add one in Settings" is a real door.
   const host = {
     flat: c.flat === true,
     hostReasons: c.reasons === 'host',
-    readWithInfo: c.readWithInfo && typeof c.readWithInfo === 'object' ? c.readWithInfo : null,
-    tokenDoor: c.tokenDoor === true,
   };
   return (
     '<div class="fnd-init" data-fnd-init="' + escapeHtml(id) + '">' +
@@ -1131,92 +1052,12 @@ function remoteArm(id, choice, busy, hostOpts) {
         ' value="' + escapeHtml(value || '') + '"' + dis + ' />' +
     '</div>';
 
-  // ── READ WITH, TRUE IN EVERY STATE (v3.65.2, C1) ───────────────────────
-  // THE REPORT: "I cannot enter the token here, I don't have an option." Both
-  // state words were blank because no host ever set the facts, and the note
-  // pointed at a Settings field that did not exist. Now the host reads
-  // presence and four characters once per open, and the row says what is
-  // true: the token's last four when it is saved; "not saved yet" with a door
-  // to Settings when it is not; no state word at all when nobody looked.
-  //
-  // ── EACH OPTION SAYS WHAT IT IS AND WHERE IT LIVES (v3.65.3) ─────────────
-  // The maintainer: "two options … not clear which is which — we have two
-  // GitHub tokens." So each option carries its name, where that token is kept,
-  // and its own state word BESIDE it — no longer pushed to the far right edge,
-  // where "connected" floated a panel's width away from the option it belonged
-  // to (and where the full-width <label> it sat in made the whole row a press
-  // target — see `selectedTokenSource`). Personal Sync's option also says
-  // plainly why it is not the default.
-  const src = selectedTokenSource(choice);
-  const last4 = typeof choice.readTokenLast4 === 'string'
-    && /^[A-Za-z0-9_]{1,4}$/.test(choice.readTokenLast4) ? choice.readTokenLast4 : '';
-  const configState = choice.hasReadToken === true
-    ? (last4 ? 'ends in …' + last4 : 'saved')
-    : choice.hasReadToken === false ? 'not saved yet' : '';
-  const door = choice.hasReadToken === false && host.tokenDoor
-    ? '<button type="button" class="btn btn-secondary btn-xs fnd-init-token-door"' +
-      ' id="' + escapeHtml(id) + '-token-door"' + dis + '>Add one in Settings</button>'
-    : '';
-  // A SOURCE THAT CANNOT WORK IS DISABLED, AND ITS STATE WORD IS THE REASON
-  // (v3.61.1: every disabled control states its reason). Never when the
-  // source is the checked one — a checked-and-disabled radio could not be
-  // moved off by pressing it.
-  const syncOff = choice.hasSyncToken === false && src !== 'sync';
-  const tokenOpt = (value, name, where, state, sub, off, after) =>
-    '<div class="fnd-init-token-line">' +
-      '<label class="fnd-init-token-opt">' +
-        '<input type="radio" name="' + escapeHtml(id) + '-token" value="' + escapeHtml(value) + '"' +
-          ' data-fnd-token="' + escapeHtml(value) + '"' +
-          (src === value ? ' checked' : '') + (busy || off ? ' disabled' : '') + ' />' +
-        '<span class="fnd-init-token-text">' +
-          '<span class="fnd-init-token-head">' +
-            '<span class="fnd-init-token-name">' + escapeHtml(name) + '</span>' +
-            '<span class="fnd-init-token-where">' + escapeHtml(where) + '</span>' +
-            (state
-              ? '<span class="fnd-init-token-sep" aria-hidden="true">·</span>'
-                + '<span class="fnd-init-token-state">' + escapeHtml(state) + '</span>'
-              : '') +
-          '</span>' +
-          (sub ? '<span class="fnd-init-token-sub">' + escapeHtml(sub) + '</span>' : '') +
-        '</span>' +
-      '</label>' + (after || '') +
-    '</div>';
-  const info = host.readWithInfo;
-  const tokens =
-    '<div class="fnd-init-readwith">' +
-      '<span class="fnd-init-label cur-eyebrow">Read with</span>' +
-      (info && typeof info.btn === 'string' ? info.btn : '') +
-    '</div>' +
-    (info && typeof info.panel === 'string' ? info.panel : '') +
-    '<div class="fnd-init-tokens" role="radiogroup"' +
-      ' aria-label="Which stored GitHub token to read the repository with">' +
-      tokenOpt('config', 'GitHub read-only token', '— Settings › Knowledge folder', configState,
-        '', false, door) +
-      tokenOpt('sync', 'GitHub token for Backup', '— the one that backs up your knowledge folder',
-        choice.hasSyncToken === false ? 'not connected'
-          : choice.hasSyncToken === true ? 'connected' : '',
-        // "every repository" is true of a CLASSIC token only (docs/sync.md:
-        // a fine-grained sync token reaches its own repository and no other),
-        // so the sentence says which, rather than over-claiming either way.
-        'Granted for Backup. If it is a classic token it can read every repository its account '
-          + 'can see — which is why it is not the default.', syncOff, '') +
-    '</div>' +
-    // THE IN-FLOW NOTE IS THE ⓘ'S NOW, where a host supplies one: it is an
-    // explanation, and explanations live behind the ⓘ. A host with no ⓘ (the
-    // create form) keeps the sentence, so no host loses it.
-    // v3.65.3: "Add a read-only token in Settings." only when NONE is saved —
-    // said to somebody whose token is saved, it is a false instruction.
-    (info ? '' : '<p class="fnd-init-note"><span>The GitHub token is never typed here — this chooses which '
-      + 'stored one to read with.' + (choice.hasReadToken === false
-        ? ' Add a GitHub read-only token in Settings.' : '') + '</span></p>');
-
   const fields =
     '<div class="fnd-init-remote-fields">' +
       text('remote', 'Repository', 'owner/repo', choice.remote) +
       text('remote-ref', 'Branch or tag', 'the default branch', choice.remoteRef) +
       text('remote-path', 'Folder', 'the whole repository', choice.remotePath) +
     '</div>' +
-    tokens +
     '<div class="fnd-init-row">' +
       '<button type="button" class="btn btn-secondary btn-xs fnd-init-scan"' +
         ' id="' + escapeHtml(id) + '-scan"' +
@@ -1229,6 +1070,7 @@ function remoteArm(id, choice, busy, hostOpts) {
   const err = choice.scanError
     ? '<div class="fnd-init-note fnd-init-note-loud"><span>' +
       escapeHtml('Nothing was read: ' + choice.scanError) + errorDetailHtml(choice.scanError) + '</span></div>'
+      + codeTokenDoor(choice.scanCode, choice.remote, id + '-token-door')
     : '';
 
   let list = '';
@@ -1889,8 +1731,7 @@ export async function scanRepo(root, fetchImpl) {
 /**
  * WHAT IS IN THAT REPOSITORY — a read, and only a read (v3.65.0).
  *
- * `GET /api/memory/repo-scan?source=remote&remote=owner%2Frepo[&ref][&path]
- * [&tokenSource]`. TWO REQUESTS at the producer for any repository — the ref,
+ * `GET /api/memory/repo-scan?source=remote&remote=owner%2Frepo[&ref][&path]`. TWO REQUESTS at the producer for any repository — the ref,
  * then ONE recursive tree carrying every path and every blob size — and NO
  * BLOB IS FETCHED, so the cost does not grow with the number of candidates.
  *
@@ -1911,7 +1752,6 @@ export async function scanRemote(opts, fetchImpl) {
   const q = ['source=remote', 'remote=' + encodeURIComponent(remote)];
   if (String(o.ref || '').trim()) q.push('ref=' + encodeURIComponent(String(o.ref).trim()));
   if (String(o.path || '').trim()) q.push('path=' + encodeURIComponent(String(o.path).trim()));
-  q.push('tokenSource=' + encodeURIComponent(o.tokenSource === 'sync' ? 'sync' : 'config'));
   try {
     const res = await f('/api/memory/repo-scan?' + q.join('&'));
     let data = null;
@@ -1923,7 +1763,7 @@ export async function scanRemote(opts, fetchImpl) {
       // sentences. `error` is still tried, as the host does.
       const code = data && typeof data.reason === 'string' ? data.reason : null;
       const prose = data && typeof data.error === 'string' ? data.error : null;
-      return { ok: false, error: remoteRefusalText(code, o) || remoteRefusalText(prose, o)
+      return { ok: false, code: code || prose, error: remoteRefusalText(code, o) || remoteRefusalText(prose, o)
         || failText(data, res.status, 'The repository could not be listed.') };
     }
     return {
@@ -1939,7 +1779,7 @@ export async function scanRemote(opts, fetchImpl) {
 }
 
 /**
- * ONE REFUSAL, ONE SENTENCE — and every sentence names the token's SOURCE.
+ * ONE REFUSAL, ONE SENTENCE — and one about a token names the repository's owner.
  *
  * The store names nine ways a remote read can fail and answers each with a
  * code; a view that printed the code would be showing a person a word from a
@@ -1949,19 +1789,17 @@ export async function scanRemote(opts, fetchImpl) {
  * the producer already gave one.
  */
 export function remoteRefusalText(code, opts) {
-  const where = (opts && opts.tokenSource === 'sync')
-    ? 'GitHub token for Backup' : 'the GitHub read-only token in Settings';
+  const r = repoTyped(opts && opts.remote);
+  const whose = r ? ' for ' + r.owner : '';
   switch (code) {
     case 'no-token':
-      return 'There is no GitHub token to read with — ' + where + ' is not set.';
+      return 'The Curator has no GitHub token' + whose + ' yet.';
     case 'unauthorised':
-      return where.charAt(0).toUpperCase() + where.slice(1)
-        + ' was refused by GitHub. It may have expired, or it may not reach this repository.';
+      return 'GitHub refused the saved token' + whose + '. It may have ended, or it may not include this repository.';
     case 'rate-limited':
       return 'GitHub is rate-limiting this GitHub token. Try again in a few minutes.';
     case 'remote-not-found':
-      return 'GitHub has no such repository, branch or folder — or ' + where
-        + ' cannot see it.';
+      return 'GitHub has no such repository, branch or folder, or the saved token' + whose + ' does not include it.';
     case 'remote-tree-truncated':
       // THE STORE THROWS RATHER THAN MIRRORING PART OF A REPOSITORY, and the
       // sentence says what to do about it instead of what went wrong.
@@ -2091,38 +1929,6 @@ export function bindFoundationsChooser(cfg) {
     if (typeof c.onSelect === 'function') c.onSelect(nextStepReason(choice));
   };
 
-  // ── WHICH TOKENS ARE SAVED, FOR A HOST THAT HAS NO READER OF ITS OWN ──
-  // (v3.65.3). The Context view reads these facts itself (`loadTokenFacts`
-  // in views/memory.js, stamped to its panel record); the Domains create form
-  // has no such reader, so its READ WITH said "the read-only token in
-  // Settings" with no last four and told a person with a saved token to go
-  // and add one. `loadTokenFacts: true` makes the binder do the SAME two
-  // local reads, with the SAME rules: presence and four characters, never
-  // the value; a failed read leaves the fact UNKNOWN, never "not saved".
-  // Lazily — only once the GitHub arm is on screen — and once per choice.
-  if (c.loadTokenFacts === true && choice.ownership === 'remote' && !choice.tokenFactsAsked) {
-    choice.tokenFactsAsked = true;
-    const f = typeof c.fetchImpl === 'function' ? c.fetchImpl
-      : (typeof fetch === 'function' ? fetch : null);
-    const get = (url) => (f ? Promise.resolve().then(() => f(url))
-      .then((r) => (r && r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
-    Promise.all([get('/api/config/github-read-token'), get('/api/sync/status')])
-      .then(([readTok, sync]) => {
-        let moved = false;
-        if (readTok && readTok.ok === true && typeof readTok.present === 'boolean') {
-          choice.hasReadToken = readTok.present;
-          choice.readTokenLast4 = readTok.present && typeof readTok.last4 === 'string'
-            && /^[A-Za-z0-9_]{1,4}$/.test(readTok.last4) ? readTok.last4 : null;
-          moved = true;
-        }
-        if (sync && typeof sync.configured === 'boolean') {
-          choice.hasSyncToken = sync.configured;
-          moved = true;
-        }
-        if (moved) rerender();
-      }).catch((err) => fail(err));
-  }
-
   const root = typeof doc.querySelector === 'function'
     ? doc.querySelector('[data-fnd-init="' + id + '"]') : null;
   const scope = root || doc;
@@ -2207,26 +2013,6 @@ export function bindFoundationsChooser(cfg) {
       if (scan && !scan.disabled) scan.click();
     });
   }
-  // THE TOKEN SOURCE. A repaint, not a patch: the two radios carry their own
-  // availability words and the scan gate reads the chosen source, so what
-  // changes is more than one node's disabled flag.
-  all('[data-fnd-token]').forEach((el) => {
-    el.addEventListener('change', () => {
-      const next = el.dataset ? el.dataset.fndToken : el.getAttribute('data-fnd-token');
-      if (next !== 'config' && next !== 'sync') return;
-      choice.tokenSource = next;
-      rerender();
-    });
-  });
-
-  // ── THE DOOR TO SETTINGS (v3.65.2, C1) ─────────────────────────────────
-  // Rendered only when the host said it can open Settings, and the press is
-  // the host's: this module does not navigate.
-  const door = typeof doc.getElementById === 'function' ? doc.getElementById(id + '-token-door') : null;
-  if (door && typeof c.onOpenTokenSettings === 'function') {
-    door.addEventListener('click', () => { c.onOpenTokenSettings(); });
-  }
-
   const runScan = () => {
       // ── THE REMOTE ARM READS OVER THE NETWORK (v3.65.0) ──────────────
       // ONE read, and it is the only network call this form makes before the
@@ -2240,8 +2026,7 @@ export function bindFoundationsChooser(cfg) {
         choice.scanning = true;
         choice.scanError = null;
         rerender();
-        scanRemote({ remote: want, ref: choice.remoteRef, path: choice.remotePath,
-          tokenSource: selectedTokenSource(choice) || 'config' }, c.fetchImpl).then((got) => {
+        scanRemote({ remote: want, ref: choice.remoteRef, path: choice.remotePath }, c.fetchImpl).then((got) => {
           // The reply belongs to the repository it was asked for. Somebody who
           // corrects the name and scans again must not have the first answer
           // land on top of the second.
@@ -2249,6 +2034,7 @@ export function bindFoundationsChooser(cfg) {
           choice.scanning = false;
           if (!got.ok) {
             choice.scanError = got.error;
+            choice.scanCode = got.code || null;
             choice.candidates = null;
           } else {
             choice.scanError = null;

@@ -3,8 +3,7 @@
 //
 // DOM-FREE: every function returns a string from a plain model
 // (views/sync/model.js) plus TRUSTED fragments views/sync.js composed from
-// today's parts (the deletion question, the Replace token form, the backup
-// report, the connect card — kept as they are, their words pinned by their
+// today's parts (the deletion question, the backup report — kept as they are, their words pinned by their
 // own suites). scripts/test-sync-page.js renders it in plain Node in both modes.
 //
 // ── WHAT THIS FILE MAY DRAW ─────────────────────────────────────────────────
@@ -21,7 +20,7 @@
 //               Pro adds the figure strip and the tab strip.
 //   alerts      EVERY warning, question, error, form and outcome — the
 //               deletion question, an error in full with its support line,
-//               the Replace token form, the Disconnect confirm, the split
+//               the Disconnect confirm, the split
 //               install, the wait on another write, the run outcome. ABOVE
 //               the tabs, in both modes, so no tab ever hides one (the
 //               never-hide rule, D1), and drawn once, so its ids are unique.
@@ -46,7 +45,7 @@ import { renderOverview } from '../../shared/overview.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { fmtCount } from '../../shared/format.js';
 import {
-  SYNC_TABS_ID, SYNC_TAB_ITEMS, MORE_IN_PRO_LINE, SYNC_UNDO_NOTE, MENU_NOTE, TAB_LEDES, TOKEN_FACT,
+  SYNC_TABS_ID, SYNC_TAB_ITEMS, MORE_IN_PRO_LINE, SYNC_UNDO_NOTE, MENU_NOTE, TAB_LEDES, TOKEN_DOOR,
   splitFirstSentence, supportLine, domainWord, domainShown, AUTO_BACKUP_WORDS,
 } from './model.js';
 
@@ -248,18 +247,21 @@ export function changesPanel(m) {
     + '</section>';
 }
 
+/** The door to the one place a token is changed. */
+export const OPEN_ACCESS = 'Open GitHub access';
+
 /**
  * The Connection panel (Pro).
- *   m = { active, repo, folder, busy }
+ *   m = { active, repo, token, folder, busy }
  */
 export function connectionPanel(m) {
   const off = m.busy ? { 'aria-disabled': 'true' } : {};
   const rows = [
-    row({ id: 'repo', title: 'Repository', meta: m.repo + ' · branch main', action: { label: 'Replace GitHub token…', attrs: { 'data-syn-act': 'token-open', ...off } } }),
+    row({ id: 'repo', title: 'Repository', meta: m.repo + ' · branch main', }),
     row({ id: 'folder', title: 'Folder this backup is bound to', meta: m.folder
       ? m.folder + ' · the folder cannot change while connected'
       : 'Not recorded yet — the next backup records it' }),
-    row({ id: 'token', title: 'GitHub token', meta: TOKEN_FACT }),
+    row({ id: 'token', title: 'GitHub token', meta: m.token, action: { label: OPEN_ACCESS, attrs: { 'data-setup-door': JSON.stringify(TOKEN_DOOR) } } }),
     row({ id: 'disconnect', title: 'Disconnect this repository', meta: 'Your files stay exactly as they are; only the Backup connection is removed.' }),
   ].join('');
   // SIMPLIFY #24 (DESIGN.md verb map): Disconnect is the kit's destructive
@@ -280,15 +282,13 @@ export function connectionPanel(m) {
 export const CONNECT_DOOR_ID = 'syn-connect-door';
 export const CONNECT_DOOR_LABEL = 'Connect Backup…';
 export const CONNECT_DOOR_TARGET = Object.freeze({ section: 'backup', item: 'backup', flow: 'backup-connect' });
-export const CONNECT_HERE_LABEL = 'Files already here and on GitHub? Choose how they combine';
 
-/** The not-connected page's body: what Backup is, the ONE door, the choice link. */
+/** The not-connected page's body: what Backup is, and the ONE door (its choices are Setup's too, v4.20.0). */
 export function notConnectedHtml() {
   return '<div class="sync-setup-card" data-syn-connect>'
     + '<div class="sync-setup-title">Back up to a private GitHub repository</div>'
     + '<p class="settings-hint-text">Your knowledge folder is copied to GitHub, so another computer can start from it. Setup connects it in three steps.</p>'
     + '<div class="syn-toolbar">' + setupDoor(CONNECT_DOOR_TARGET, { label: CONNECT_DOOR_LABEL, size: 'md', id: CONNECT_DOOR_ID }) + '</div>'
-    + '<p class="settings-hint-text">' + linkButton({ label: CONNECT_HERE_LABEL, attrs: { 'data-syn-act': 'connect-here' } }) + '</p>'
     + '</div>';
 }
 
@@ -351,9 +351,9 @@ export function backupNeedsHtml(items, disabled, stepDown) {
   return '<div class="syn-needs">' + needsBand({
     items: items.map((it, i) => ({
       icon: it.icon, reason: it.reason, detail: it.detail,
-      fix: button({ kind: i === 0 && !stepDown ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, disabled: !!disabled,
+      fix: button({ kind: i === 0 && !stepDown ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, disabled: !!disabled && !it.fix.door,
         id: i === firstBackUp ? 'btn-sync-now' : undefined,
-        attrs: { 'data-syn-act': 'need-' + it.fix.act, 'data-need': it.id } }),
+        attrs: it.fix.door ? { 'data-setup-door': JSON.stringify(it.fix.door), 'data-need': it.id } : { 'data-syn-act': 'need-' + it.fix.act, 'data-need': it.id } }),
     })),
   }) + '</div>';
 }
@@ -445,7 +445,7 @@ export function autoBackupGroupHtml(m, busy) {
     + '<span class="kit-drawer-row-act">' + sw + '</span></div></section>';
 }
 
-export function connectionDrawerBody(facts, busy, revealWord, auto) {
+export function connectionDrawerBody(facts, busy, revealWord, auto, token) {
   return drawerFacts(facts)
     + autoBackupGroupHtml(auto ? { ...auto, title: auto.title || AUTO_BACKUP_WORDS.title } : null, busy)
     // H4 (fix round 2): the folder is opened, never printed, in Simple.
@@ -457,8 +457,8 @@ export function connectionDrawerBody(facts, busy, revealWord, auto) {
     // Cold gate 3: an action, not a state — no ✓ beside it.
     + drawerGroup({
       label: 'GitHub token',
-      rows: [{ icon: 'key', title: 'Replace the GitHub token', sub: 'when GitHub says it expired, or to use a new one',
-        action: { kind: 'secondary', label: 'Replace GitHub token…', attrs: { 'data-syn-act': 'token-open', ...(busy ? { 'aria-disabled': 'true' } : {}) } } }],
+      rows: [{ icon: 'key', title: 'For this backup', sub: token || 'on this computer only',
+        action: { kind: 'secondary', label: OPEN_ACCESS, attrs: { 'data-setup-door': JSON.stringify(TOKEN_DOOR) } } }],
     })
     // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.
     + drawerNote('The Curator can’t undo a backup.', infoTip({ id: 'syn-undo-info', key: 'backup.page' }));

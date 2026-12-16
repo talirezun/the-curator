@@ -19,7 +19,9 @@ export const FAILED_CODES = new Set([
 
 export const BACKUP_NEED_RULES = Object.freeze([
   { id: 'never-backed-up', when: (s) => s.configured === true && !s.lastBackupAt, fix: 'back-up-now' },
-  { id: 'last-run-failed', when: (s) => !!(s.lastRun && s.lastRun.ok === false && FAILED_CODES.has(s.lastRun.code)), fix: 'by-code' },
+  { id: 'last-run-failed', when: (s) => !!(s.lastRun && s.lastRun.ok === false && FAILED_CODES.has(s.lastRun.code)
+      // v4.20.0: one trouble is one need. A run that failed on the token is the need below.
+      && !(s.token === 'refused' && /^sync-token-/.test(s.lastRun.code))), fix: 'by-code' },
   { id: 'token-refused', when: (s) => s.token === 'refused', fix: 'replace-token' },
   { id: 'merge-stopped', when: (s) => s.mergeInProgress === true, fix: 'back-up-now' },
   { id: 'stale-changes', when: (s) => s.pending > 0 && typeof s.oldestPendingAt === 'string' && Number.isFinite(Date.parse(s.oldestPendingAt))

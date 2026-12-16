@@ -397,12 +397,9 @@ export const TEAM_PLACE = Object.freeze({
   repoAddress: 'Address of the repository',
   bestOrg: 'Best: create it in a free GitHub organization, not in your personal account. Then nobody has to give The Curator access to anything else.',
   tokenWhat: 'A GitHub token is a password that GitHub makes for one app. With it, The Curator opens the team’s folder on GitHub in your name. It stays on this computer.',
-  tokenChoose: (org, repo) => 'On GitHub, choose: the ' + orgQ(org) + ', only the ' + repoQ(repo) + ', and “Contents: Read and write”.',
   createToken: 'Create the GitHub token',
   pasteToken: 'Paste the GitHub token',
   checkContinue: 'Check and continue',
-  broadHead: 'This GitHub token opens all your repositories.',
-  broadBody: (repo) => 'The ' + repoQ(repo) + ' is in a personal account. For that, GitHub has only the older kind of GitHub token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.',
   mustApprove: (org) => 'The owner of the ' + orgQ(org) + ' must approve your GitHub token first. Ask them, then press Check and continue.',
 });
 
@@ -658,8 +655,6 @@ export function namedSentences(n = {}) {
     ['start.orgNote', TEAM_START.orgNote(o)],
     ['start.personalNote', TEAM_START.personalNote(r)],
     ['invitation', invitationText({ owner: 'Ana Kos', project: p, download: 'x', code: 'sbi_x' })],
-    ['place.tokenChoose', TEAM_PLACE.tokenChoose(o, r)],
-    ['place.broadBody', TEAM_PLACE.broadBody(r)],
     ['place.mustApprove', TEAM_PLACE.mustApprove(o)],
     ['join.found', TEAM_JOIN.found(p, b)],
     ['join.copyDetail', TEAM_JOIN.copyDetail(d)],

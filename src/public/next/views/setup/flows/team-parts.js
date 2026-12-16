@@ -18,6 +18,8 @@ import { markerShape } from '../../../shared/status.js';
 import { TEAM_PLACE, TEAM_JOIN, TEAM_NO_ACCESS, TEAM_SENT, TEAM_SETUP, TEAM_START, refusalWords } from '../../../shared/words.js';
 import { copyButton } from '../level.js';
 import { esc, fieldHtml, mainActs, refusalHtml } from './common.js';
+import { stepsHtml, githubTokenUrl } from '../../../shared/github-step.js';
+import { tokenField } from './github-token.js';
 
 export const TOKEN_FIELD = 'su-team-token';
 export const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -56,12 +58,13 @@ export const replaceToken = () => button({ kind: 'secondary', size: 'sm', label:
 export function tokenStepHtml(st) {
   const p = st.place || {};
   const person = p.ownerKind === 'person';
-  const field = (label) => fieldHtml({ id: TOKEN_FIELD, label, secret: true, placeholder: person ? 'ghp_…' : 'github_pat_…', busy: st.busy });
-  const create = acts(github(TEAM_PLACE.createToken, person ? 'settings/tokens/new?scopes=repo&description=The%20Curator' : 'settings/personal-access-tokens/new?name=The%20Curator', 'su-team-create'));
+  const older = st.older === true;
+  const url = githubTokenUrl({ use: 'sharedbrain', owner: p.owner || '', can: 'rw', older });
+  const field = (label) => fieldHtml({ id: TOKEN_FIELD, label, secret: true, placeholder: older ? 'ghp_…' : 'github_pat_…', busy: st.busy });
   if (st.blocked && st.joining) {
     const rows = [{ icon: 'invite', title: TEAM_NO_ACCESS.accept.title, sub: TEAM_NO_ACCESS.accept.detail }, { icon: 'person', title: TEAM_NO_ACCESS.noEmail.title, sub: TEAM_NO_ACCESS.noEmail.detail }];
     const again = person ? null : TEAM_NO_ACCESS.alreadyAccepted(p.owner);
-    if (again) rows.push({ icon: 'key', title: again.title, sub: again.detail, action: { kind: 'secondary', label: TEAM_PLACE.createToken, id: 'su-team-create', attrs: { 'data-su-act': 'team-github', 'data-su-value': 'https://github.com/settings/personal-access-tokens/new?name=The%20Curator' } } });
+    if (again) rows.push({ icon: 'key', title: again.title, sub: again.detail, action: { kind: 'secondary', label: TEAM_PLACE.createToken, id: 'su-team-create', attrs: { 'data-su-act': 'team-github', 'data-su-value': url } } });
     const read = st.blocked.reason === 'no-write';
     const kept = person && !read && !st.error && !st.needToken;
     // Second review 13: while the token was refused, "Nothing is wrong on your computer" and "What to do" would contradict the refusal below: only the field and the error stand.
@@ -77,9 +80,20 @@ export function tokenStepHtml(st) {
   }
   const said = st.blocked ? notice({ tone: 'attention', title: st.blocked.reason === 'no-write' ? refusalWords('team-needs-write').simple.split('. ')[0] + '.' : TEAM_SETUP.notOpened,
     line: st.blocked.reason === 'no-write' ? refusalWords('team-needs-write').act : person ? TEAM_SETUP.notOpenedPerson(p.name) : TEAM_SETUP.notOpenedOrg(p.name, p.owner) }) : '';
-  return stack(lead(TEAM_PLACE.tokenWhat) + (person ? notice({ tone: 'attention', title: TEAM_PLACE.broadHead, line: TEAM_PLACE.broadBody(p.name) }) : '') + create +
-    (person ? '' : line(TEAM_PLACE.tokenChoose(p.owner, p.name))) + field(TEAM_PLACE.pasteToken) + said + errorHtml(st) +
+  // v4.20.0 (F66): the one way a GitHub token is made (shared/github-step.js). It is checked at the press, with the place.
+  return stack(lead(TEAM_PLACE.tokenWhat) + stepsHtml({ use: 'sharedbrain', owner: p.owner || '', can: 'rw', repos: p.name ? [p.name] : [], older, person, guest: true, createId: 'su-team-create',
+    act: (n) => (n === 'create' ? { 'data-su-act': 'team-github', 'data-su-value': url } : { 'data-su-act': 'team-older' }), field: tokenField(TOKEN_FIELD, older, st.busy) }) + said + errorHtml(st) +
     mainActs({ label: st.busy ? 'Checking…' : TEAM_PLACE.checkContinue, id: 'su-team-check', disabled: !!st.busy, attrs: { 'data-su-act': 'team-token' } }));
+}
+
+/**
+ * Somebody else's own account: GitHub has only its older kind of token for a guest there. Known only when a saved
+ * token already says who the person is; else the step starts with the newer kind and quotes what GitHub then says.
+ */
+export function guestIn(place, api) {
+  const s = ((api.overview() || {}).sections || []).find((x) => x && x.id === 'github');
+  const me = arr(s && s.rows).map((r) => r && r.account).filter(Boolean).map((a) => a.toLowerCase());
+  return !!place && place.ownerKind === 'person' && me.length > 0 && me.indexOf(String(place.owner).toLowerCase()) === -1;
 }
 
 /** Which kind of place the address is, so step 2 asks for the right GitHub token. → true when it is known. */
@@ -90,6 +104,7 @@ export async function checkPlace(st, api, repo) {
   if (!j || j.ok !== true) { st.error = Object.assign(refusal(j), { reason: j && j.reason }); api.render(); return false; }
   if (!st.place || st.place.repo !== j.repo) { st.blocked = null; st.login = null; }
   st.place = { repo: j.repo, owner: j.owner, name: j.name, ownerKind: j.ownerKind };
+  st.older = guestIn(st.place, api);
   return true;
 }
 
@@ -124,7 +139,8 @@ export const restRows = (st) => [accountRow(st), { icon: 'page', title: TEAM_JOI
 export function sharedPress(act, el, st, api) {
   const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';
   if (act === 'team-github') { api.external(v); return true; }
-  if (act === 'team-replace' || (act === 'team-change' && v === 'account')) { api.page('sb-token', { id: st.connection }); return true; }
+  if (act === 'team-older') { st.older = true; api.clear(TOKEN_FIELD); api.render(); api.focus('su-team-create'); return true; }
+  if (act === 'team-replace' || (act === 'team-change' && v === 'account')) { api.open({ section: 'team', flow: 'sb-token', args: { id: st.connection } }, { returnTo: true }); return true; }
   return false;
 }
 /** A typed name or address follows its field (never the GitHub token). */

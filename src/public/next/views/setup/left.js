@@ -34,6 +34,7 @@
 
 import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
 import { rowName } from '../../shared/agent-name.js';
+import { githubNeeds, githubFace } from './github.js';
 
 const str = (v) => (typeof v === 'string' && v ? v : '');
 const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
@@ -281,7 +282,7 @@ function commitEntry(c) {
 
 const RANK = { red: 0, amber: 1, grey: 2 };
 // One order inside a level (picture 01b): projects, then agents, then the commit row.
-const KIND_RANK = { section: 0, project: 1, agent: 2, commit: 3 };
+const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3 };
 const OWN_SECTIONS = Object.freeze(['connect', 'agents-brain']);
 
 /**
@@ -315,6 +316,18 @@ export function leftModel(ov, x) {
   const sections = [];
   for (const sec of ov.sections) {
     if (!sec || OWN_SECTIONS.includes(sec.id) || !str(sec.id)) continue;
+    // v4.20.0 (F66): GitHub access counts each token that needs something, once and only there.
+    if (sec.id === 'github') {
+      const needs = githubNeeds(sec.rows);
+      sections.push({ key: 'section:github', kind: 'section', section: 'github', title: str(sec.title) || 'GitHub access', sub: '', ...githubFace(sec.rows), dim: false, counted: needs.length > 0 });
+      for (const n of needs) items.push({ ...n, key: 'github:' + n.id, kind: 'github', group: 'github', sub: '', target: { section: 'github', item: null, flow: 'github-token', args: { row: n.id } } });
+      continue;
+    }
+    // Its only trouble is its GitHub token: the branch says so, and GitHub access is where it is counted.
+    if (sec.tokenRefused === true) {
+      sections.push({ key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: '', word: sec.id === 'backup' ? 'Not backing up' : 'Not sending', markKind: 'error', dim: false, counted: false });
+      continue;
+    }
     const need = sec.place === 'main' && sec.counted === true && sec.state !== 'ready' && sec.state !== 'coming' && sec.state !== 'off';
     const word = sec.state === 'ready' ? 'Ready' : need ? 'Needs you' : sec.state === 'coming' ? 'Coming next' : 'Not yet';
     const kind = sec.state === 'ready' ? 'ready' : need ? 'needs-you' : 'off';

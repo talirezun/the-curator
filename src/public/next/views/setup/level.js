@@ -118,7 +118,7 @@ export function cardText(it) {
     if (it.group === 'skills') return it.detail;
     return it.title + ' is on this computer but can’t use your brain yet.';
   }
-  if (it.group === 'team-token') return it.detail;
+  if (it.group === 'team-token' || it.kind === 'github') return it.detail;
   // v4.19.0 (F19): an old section that can stop an agent: what is wrong, never "its agents still work".
   if (it.stops) return (it.detail || 'An old Curator section can stop an agent from working here').replace(/[.]?$/, '.');
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
@@ -196,7 +196,7 @@ export function cardHtml(card, o) {
     acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: true, id: opts.id ? opts.id + '-go' : 'su-card-go',
       attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (opts.remove || '') +
       // Nothing on this computer is changed by a GitHub token but the app's own list of connections.
-      (it.group === 'team-token' ? '' : '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span>') + '</div>';
+      (it.group === 'team-token' || it.kind === 'github' ? '' : '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span>') + '</div>';
   }
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
     '<p class="su-card-t">' + esc(card.title) + '</p>' +

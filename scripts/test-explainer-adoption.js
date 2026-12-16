@@ -410,13 +410,11 @@ ok(/const MCP_DOMAIN_CONSEQUENCE = [\s\S]{0,200}Ask every time[\s\S]{0,60}name t
    /renderDescription\(MCP_DOMAIN_CONSEQUENCE\)/.test(settingsCode),
   'MCP default domain: the mis-aimed-write consequence is printed under the listbox');
 // Shared Brain token: expiry.
-ok(/const TOKEN_EXPIRY_NOTE = 'When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning\.'/.test(sharedCode) &&
+ok(/const TOKEN_EXPIRY_NOTE = 'When the GitHub token ends, Send and Get updates stop\. Setup › GitHub access shows how long it still works\.'/.test(sharedCode) &&
    /escapeHtml\(TOKEN_EXPIRY_NOTE\)/.test(fnBody(sharedCode, 'sbBlock')),
-  'Shared Brain: the token-expiry consequence is printed beside Check now (the tab\'s GitHub token row, v4.7.0)');
-// v4.7.0: the row's reading is the model's ("Not checked · GitHub tokens
-// expire without notice"), behaviour-pinned by test-shared-brain-page.js.
-ok(/TOKEN_EXPIRY_WORDS = 'GitHub tokens expire without notice'/.test(code(byRel['views/shared-brain/model.js'] ? byRel['views/shared-brain/model.js'].src : '')),
-  '…and an unchecked GitHub token’s row says so, unfolded');
+  'Shared Brain: the token-expiry consequence is printed on the tab\'s GitHub token row, with the place that shows the date (v4.20.0)');
+ok(!/expire without notice|sends no warning|does not tell The Curator/.test(Object.values(byRel).map((x) => x.src || '').join('\n')),
+  '…and no screen says that a GitHub token ends without a word: GitHub names the date (v4.20.0)');
 // Wizard attribution: irreversibility.
 const wizCode = code(byRel['views/shared-brain-wizard.js'].src);
 ok(/const ATTRIBUTION_FIXED_NOTE = 'Fixed when you join: changing it means leaving and joining again\. ' \+\s*'It applies only to future sends and cannot remove a name already published\.'/.test(wizCode) &&

@@ -164,7 +164,7 @@ clean();
     addModelMigrationNotes: () => config.addModelMigrationNotes([{ lane: 'build', provider: 'gemini', from: 'a', to: 'b', at: new Date().toISOString(), text: 't' }]),
     setAiHealthSettings: () => config.setAiHealthSettings({ costCeilingTokens: 100000 }),
     setBackgroundMode: () => config.setBackgroundMode(config.backgroundModeNames()[0]),
-    setGithubReadToken: () => config.setGithubReadToken('github_pat_' + 'w'.repeat(70)),
+    setCodeToken: () => config.setCodeToken('acme-demo', 'github_pat_' + 'w'.repeat(70)),
   };
   for (const [name, fn] of Object.entries(writers)) {
     const e = refused(fn);

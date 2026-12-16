@@ -686,21 +686,22 @@ console.log('\n13. Copy and call-site guards\n');
   ok(!friendlyError(new Error('! [rejected] main -> main (non-fast-forward)')).includes('under Advanced'),
      '13a: the shared non-fast-forward message no longer names a control by its location. /next puts Push only / Pull only at the top level of the Sync view; only /old has an "Advanced" disclosure');
 
-  const viewSrc = await readFile(path.join(ROOT, 'src/public/next/views/sync.js'), 'utf8');
+  // v4.20.0 (F66): the connect and its decisions are Setup's; how they behave: test-setup-backup-connect.js.
+  const viewSrc = await readFile(path.join(ROOT, 'src/public/next/views/setup/flows/backup-connect.js'), 'utf8');
   const code = viewSrc.split('\n').filter((l) => {
     const t = l.trim();
     return !(t.startsWith('//') || t.startsWith('*') || t.startsWith('/*'));
   }).join('\n');
-  const confirmSites = code.match(/runSetup\([^)]*,\s*true\s*,/g) || [];
+  const confirmSites = code.match(/overwrite: true/g) || [];
   eq(confirmSites.length, 1,
-     '13b: EXACTLY ONE call site in the Sync view authorises an overwrite — the button the user reaches only after seeing the count and the file list');
-  ok(/data-mode="merge"/.test(code),
-     '13c: the merge control exists in the connect card — the door that was missing');
-  ok(/id(?:="|: ')btn-decide-merge/.test(code) && /id(?:="|: ')btn-decide-overwrite/.test(code),
+     '13b: EXACTLY ONE call site in Setup › Connect Backup authorises an overwrite — the button the user reaches only after seeing the count and the file list');
+  ok(!/sync\/setup|sync\/preflight/.test(await readFile(path.join(ROOT, 'src/public/next/views/sync.js'), 'utf8').then((t) => t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'))),
+     '13c: the Backup page connects nothing by itself any more: one form, one set of questions');
+  ok(/act\('bk-decided', 'merge'\)/.test(code) && /act\('bk-overwrite'\)/.test(code),
      '13d: and the overwrite decision panel offers merge alongside it, so the destructive route is never the only one');
   // POSITIVE CONTROL for the comment-stripping above: a false positive here
   // is a red test someone reads; a false negative is this bug shipping again.
-  ok(/btn-decide-cancel/.test(code), '13e: (control) the stripper did not eat the panel — its Cancel button is still visible to the scan');
+  ok(/bk-cancel/.test(code), '13e: (control) the stripper did not eat the panel — its Cancel button is still visible to the scan');
 
   const routeSrc = await readFile(path.join(ROOT, 'src/routes/sync.js'), 'utf8');
   ok(/confirmOverwrite:\s*confirmOverwrite === true/.test(routeSrc),

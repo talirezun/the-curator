@@ -731,14 +731,14 @@ const CONNECT_TOKEN_REJECTED_MESSAGE =
   'GitHub rejected this token. Check that you copied all of it and that it has not expired, ' +
   'then press Connect again. Nothing was changed on this computer.';
 
-// Off the Sync page (the rail's notice after a run that settled while the
-// person was elsewhere) "on this page" would name a control that is not there.
+// The same sentence on and off the Backup page (the rail's notice after a run that settled while the
+// person was elsewhere): since v4.20.0 a token is replaced in one place, Setup › GitHub access.
 // app.js holds this sentence for its toast; test-sync-token-and-errors.js
 // proves the two are the same text.
 const TOKEN_REJECTED_ELSEWHERE_MESSAGE =
   'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
-  'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub, ' +
-  'then open Backup and use Replace GitHub token.';
+  'Nothing was lost: your changes are still on this computer. Replace it in ' +
+  'Setup › GitHub access.';
 
 const DISCONNECT_FAILED_MESSAGE =
   'The Curator couldn\u2019t disconnect this repository. Your knowledge files are untouched. Try again; ' +
@@ -922,8 +922,8 @@ function classifySyncError(err) {
       msg.includes('invalid username or token') || authStatus(msg) === 401) {
     return {
       error: 'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
-             'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub ' +
-             'and use Replace GitHub token on this page.',
+             'Nothing was lost: your changes are still on this computer. Replace it in ' +
+             'Setup › GitHub access.',
       code: 'sync-token-rejected',
     };
   }
@@ -5411,7 +5411,7 @@ export const REPLACE_TOKEN_MESSAGES = Object.freeze({
   // putting the old address back failed too.
   'sync-token-save-partial':
     'The new token works, but The Curator could save it in only one of the two places Backup keeps ' +
-    'it, and couldn’t undo that. Backup may now fail until both match. Use Replace token again with ' +
+    'it, and couldn’t undo that. Backup may now fail until both match. Open Setup › GitHub access and save it again with ' +
     'the same new token; if that fails too, copy the technical detail below and send it to support.',
 });
 const RTM = REPLACE_TOKEN_MESSAGES;
@@ -6067,8 +6067,13 @@ function lastRunOf() {
 }
 
 const TOKEN_REFUSED_CODES = new Set(['sync-token-rejected', 'sync-token-no-access']);
-function tokenStateOf(lastRun, inc) {
+function tokenStateOf(lastRun, inc, seen = null) {
   if (lastRun && lastRun.ok === false && TOKEN_REFUSED_CODES.has(lastRun.code)) return { state: 'refused', checkedAt: lastRun.at };
+  // v4.20.0: what GitHub said when Setup › GitHub access asked, or the end date it named, once nothing worked since.
+  if (seen && seen.stoppedAt) {
+    const since = Math.max(0, ...[lastRun && lastRun.ok ? lastRun.at : null, inc && inc.ok ? inc.checkedAt : null].map((v) => Date.parse(v || '')).filter(Number.isFinite));
+    if (Date.parse(seen.stoppedAt) > since) return { state: 'refused', checkedAt: seen.stoppedAt };
+  }
   if (inc && inc.ok) return { state: 'works', checkedAt: inc.checkedAt || null };
   return { state: 'unknown', checkedAt: null };
 }
@@ -6077,12 +6082,17 @@ async function readRemoteIncomingCached() {
   try { const { readRemoteIncoming } = await import('./tray-summary.js'); return readRemoteIncoming(); } catch { return null; }
 }
 
+async function backupTokenSeenSafe() {
+  try { const { backupTokenSeen } = await import('./github-access.js'); return backupTokenSeen(); } catch { return null; }
+}
+
 async function needsState({ pending, lastSync, up = null }) {
   const lastRun = lastRunOf();
-  const token = tokenStateOf(lastRun, await readRemoteIncomingCached());
+  const seen = await backupTokenSeenSafe();
+  const token = tokenStateOf(lastRun, await readRemoteIncomingCached(), seen);
   const oldest = pending > 0 ? await oldestPendingAt({ lastSync, up }) : null;
   return {
-    configured: true, lastBackupAt: lastSync || null, lastRun, token: token.state, tokenCheckedAt: token.checkedAt,
+    configured: true, lastBackupAt: lastSync || null, lastRun, token: token.state, tokenCheckedAt: token.checkedAt, tokenEndsAt: seen ? seen.endsAt : null,
     mergeInProgress: mergeInProgress(), pending, oldestPendingAt: oldest, now: Date.now(), report: lastBackupReportSummary(),
   };
 }
@@ -6166,7 +6176,7 @@ export async function getSyncOverview() {
     headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0 && !needsUnknown && !(Number.isInteger(st.heldBack) && st.heldBack > 0), originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
     thisComputer: { lastBackupAt: st.lastSync || null, pending: pendingCount, pendingDomains, oldestPendingAt: ns.oldestPendingAt },
     remote,
-    token: { state: ns.token, checkedAt: ns.tokenCheckedAt },
+    token: { state: ns.token, checkedAt: ns.tokenCheckedAt, endsAt: ns.tokenEndsAt || null },
     lastRun: ns.lastRun,
     report: ns.report,
     needs,

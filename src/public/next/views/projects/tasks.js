@@ -152,11 +152,16 @@ export function pullWords(t, now = Date.now()) {
 }
 /** The answers that say nothing about the pull request: the app could not see it, or could not ask. */
 const PULL_UNSEEN = Object.freeze({
-  'no-token': { line: 'It needs a GitHub read-only token for this project’s repository.', fix: 'Add a token' },
-  'no-access': { line: 'GitHub does not show this repository to the saved read-only token. The token must include this repository, with Contents and Pull requests set to read.', fix: 'Change the token' },
+  'no-token': { line: 'It has no GitHub token for this project’s repository.', fix: 'Add it in Setup' },
+  'no-access': { line: 'GitHub does not show this repository to the saved token.', fix: 'Fix in Setup' },
   'no-repo': { line: 'It does not know this project’s GitHub repository: the project’s folder is not set on this computer.' },
   unreachable: { line: 'GitHub did not answer just now. The Curator asks again when you come back to this window.' },
 });
+/** Setup › GitHub access at the row of the repository's owner (known from a pull request's own address), else the page. Pure. */
+function codeDoor(tasks) {
+  const m = tasks.map((t) => /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/[^/]+\/pull\//.exec(str(t.pr && t.pr.url))).find(Boolean);
+  return { section: 'github', ...(m ? { flow: 'github-token', args: { row: 'code:' + m[1].toLowerCase() } } : {}) };
+}
 /**
  * The calm lines about GitHub (tasksModel `github`): what is merged and waits
  * only for the plan, and, for a merge that waits for YOU, that the app cannot
@@ -173,7 +178,7 @@ export function pullNotices(tasks, planner) {
   for (const [state, w] of Object.entries(PULL_UNSEEN)) {
     const ids = list.filter((t) => t.needsYou === 'merge' && t.github && t.github.state === state).map((t) => t.id);
     if (ids.length) out.push({ key: state, title: 'The Curator cannot see whether ' + name(ids) + (ids.length === 1 ? ' is' : ' are') + ' merged.', line: w.line,
-      actions: w.fix ? [{ label: w.fix, attrs: { 'data-prj-act': 'github-token' } }] : [] });
+      actions: w.fix ? [{ label: w.fix, attrs: { 'data-setup-door': JSON.stringify(codeDoor(list)) } }] : [] });
   }
   return out;
 }

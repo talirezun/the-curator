@@ -310,7 +310,7 @@ try {
     ok(names.includes('Private Journal') && names.includes('Attachments') && names.includes(null), 'the preview names folders and loose files');
     ok(!names.includes('alpha') && !names.includes('.obsidian'), 'a domain and .obsidian are not listed');
     ok(view.connectNeedsReview(pre.backup), 'the connect stops to show it');
-    ok(view.connectReviewHtml(pre.backup, {}).includes('Private Journal'), 'and the panel says it');
+    ok(view.connectReviewBody(pre.backup).includes('Private Journal'), 'and the panel says it');
 
     const r = await setup(c.url, 't', 'push', { leaveOut: ['Private Journal'] });
     const tree = remotePaths(remote);

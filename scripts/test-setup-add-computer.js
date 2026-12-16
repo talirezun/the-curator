@@ -39,7 +39,7 @@ function fakeApi(ov, routes, values) {
   const log = { req: [], open: [], changed: [], page: [] };
   const ans = (m, u, b) => { log.req.push({ m, u, b }); const k = Object.keys(routes || {}).find((r) => u.indexOf(r) === 0); return Promise.resolve(k ? routes[k] : null); };
   return { log, api: { get: (u) => ans('GET', u), post: (u, b) => ans('POST', u, b), put: (u, b) => ans('PUT', u, b), del: (u) => ans('DELETE', u),
-    render() {}, refresh: async () => ov, changed: (d) => log.changed.push(d), finish() {}, focus: () => false, open: (t, o) => log.open.push([t, o]),
+    render() {}, refresh: async () => ov, clear() {}, set() {}, changed: (d) => log.changed.push(d), finish() {}, focus: () => false, open: (t, o) => log.open.push([t, o]),
     page: (k) => log.page.push(k), copy: async () => true, download() {}, value: (id) => (values || {})[id] || '', overview: () => ov, isCurrent: () => false, hidden: () => true } };
 }
 const el = (a) => ({ getAttribute: (k) => (a && k in a ? a[k] : null) });

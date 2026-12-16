@@ -108,8 +108,6 @@ export function projectParts(dm, line, item, pro) {
     out.push({ kind: first.kind, title: first.title, sub: first.sub, act: first.act && first.act.copy === 'start-prompt' && first.act.target && first.act.target.args
       ? { id: 'su-row-first-handoff', label: first.act.words, kind: 'secondary', attrs: { 'data-su-act': 'copy-start', 'data-su-value': first.act.target.args.domain + '/' + first.act.target.args.project } } : null });
   }
-  const token = by('read-token');
-  if (token && token.kind !== 'off') out.push({ kind: token.kind, title: token.title, sub: token.sub, act: act(token) });
   return out;
 }
 

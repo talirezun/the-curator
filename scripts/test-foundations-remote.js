@@ -323,8 +323,8 @@ section('2. The token: which file, never the value — and GET only');
   seedTokens({ config: false, sync: true });
   const none = GH.readGitHubReadToken('config');
   assert(!none.ok && none.reason === 'no-token', 'no config token is a named refusal');
-  assert(/githubReadToken/.test(none.message) && !none.message.includes(SYNC_TOKEN),
-    '...naming the KEY to set, and never leaking the sync token that IS there', none.message);
+  assert(/Setup › GitHub access/.test(none.message) && !none.message.includes(SYNC_TOKEN),
+    '...naming the place to add one, and never leaking the sync token that IS there', none.message);
   seedTokens();
 
   const gh = makeGitHub(REPO_FILES);
@@ -589,9 +589,7 @@ section('8. A 401 names the token\'s SOURCE — and the token appears nowhere');
     eq(out.ok, false, `${label} is refused`);
     eq(out.reason, 'unauthorised', '...under the reason a client can match on');
     eq(out.tokenSource, 'config', '...naming WHICH file the token came from');
-    assert(/curator-config\.json/i.test(out.message), '...in the sentence too', out.message);
-    assert(/fine-grained token can only read the repository it was/.test(out.message),
-      '...with the scope explanation attached, the likeliest first failure', out.message);
+    assert(/the saved read-only token/.test(out.message) && /Setup › GitHub access/.test(out.message), '...in the sentence too, with the place that shows what it opens', out.message);
     assert(!out.message.includes(CONFIG_TOKEN), 'THE TOKEN IS NOT IN THE MESSAGE');
     assert(!JSON.stringify(out).includes(CONFIG_TOKEN), '...nor anywhere in the result object');
   }

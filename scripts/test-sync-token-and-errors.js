@@ -250,8 +250,8 @@ const MEASURED = {
 for (const [label, text] of Object.entries(MEASURED)) {
   const d = describeSyncError(new Error(text));
   ok(d.code === 'sync-token-rejected', `${label}: code sync-token-rejected`, d);
-  ok(/did not accept the GitHub token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace GitHub token/.test(d.error),
-    `${label}: the sentence says what happened, that nothing was lost, and names Replace GitHub token`, d.error);
+  ok(/did not accept the GitHub token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace it in Setup › GitHub access/.test(d.error),
+    `${label}: the sentence says what happened, that nothing was lost, and names the place that replaces it`, d.error);
   ok(friendlyError(new Error(text)) === d.error, `${label}: friendlyError() returns the same sentence`);
 }
 {
@@ -405,8 +405,8 @@ section('§1b  A status number counts only where git prints one; the detail scru
 
   // Off the Sync page the token sentence names where Replace token is.
   const el = describeSyncError(new Error(INCIDENT), { context: 'elsewhere' });
-  ok(el.code === 'sync-token-rejected' && /open Backup and use Replace GitHub token/.test(el.error) && !/on this page/.test(el.error),
-    'context elsewhere: "open Sync and use Replace token", never "on this page"', el.error);
+  ok(el.code === 'sync-token-rejected' && /replace it in Setup › GitHub access/i.test(el.error) && !/on this page/.test(el.error),
+    'context elsewhere: the same place, never "on this page"', el.error);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -870,7 +870,7 @@ section('§8  The routes');
   fs.writeFileSync(path.join(TMP_DOMAINS, 'demo', 'wiki', 'entities', 'c.md'), '# C\n');
   const pushed = await post('/push');
   ok(pushed.status === 500 && pushed.json.code === 'sync-token-rejected', 'a push with a revoked token: 500 {code: sync-token-rejected}', pushed.json);
-  ok(/Replace GitHub token/.test(pushed.json.error || '') && !/git --git-dir|Command failed/.test(pushed.json.error || ''), 'its error is the plain sentence', pushed.json.error);
+  ok(/Setup › GitHub access/.test(pushed.json.error || '') && !/git --git-dir|Command failed/.test(pushed.json.error || ''), 'its error is the plain sentence', pushed.json.error);
   ok(typeof pushed.json.detail === 'string' && /terminal prompts disabled/.test(pushed.json.detail), 'its detail is git’s text', pushed.json.detail);
   ok(leaks(pushed.text).length === 0, 'no token or home folder anywhere in it', leaks(pushed.text));
   const job = await (await fetch(base + '/job')).json();
@@ -952,36 +952,27 @@ section('§9  The view and the runner');
   const box = new Function('isCatalogueCode', 'SP',
     `const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];\n` +
     extractFunction(appSrc, 'escapeHtml', 'app.js') + '\n' +
-    ['freshState', 'seedFromSyncRun', 'syncErrorHtml', 'tokenErrorCodes', 'tokenPanelOpen', 'renderTokenPanel']
+    ['freshState', 'seedFromSyncRun', 'errorHtml']
       .map((n) => extractFunction(viewSrc, n, 'views/sync.js')).join('\n') + '\n' +
     'let state = freshState();\n' +
-    'return { freshState, seedFromSyncRun, syncErrorHtml, tokenPanelOpen, renderTokenPanel, setState: (s) => { state = s; } };')(isCatalogueCode, SP);
+    'return { freshState, seedFromSyncRun, errorHtml, setState: (s) => { state = s; } };')(isCatalogueCode, SP);
   const st = box.seedFromSyncRun(box.freshState(), null, o);
   ok(st.actionErrorCode === 'sync-token-rejected' && st.actionErrorDetail === 'fatal: x', 'a mount seeds the code and the detail');
-  ok(box.tokenPanelOpen(st) === true, 'a token code opens Replace token beside the error');
-  const other = box.seedFromSyncRun(box.freshState(), null, { ...o, code: 'sync-failed' });
-  ok(box.tokenPanelOpen(other) === false, 'CONTROL: another failure does not');
-  box.setState(st);
-  const html = box.renderTokenPanel({ repoUrl: 'github.com/o/r' }, false);
-  ok(/id="sync-token-panel"/.test(html) && /id="sync-token-input"/.test(html) && /id="btn-token-save"/.test(html), 'the open panel renders the field and the save button');
-  ok(!/id="sync-token-input"[^>]*value=/.test(html), 'the token input has NO value attribute (the token never enters markup)');
-  const closed = box.freshState();
-  box.setState(closed);
-  // RETIRED BY NAME (phase 5, CONTRACT-sync-v480): "with no token error: one
-  // Replace token button". The quiet button under the actions is gone;
-  // "Replace token…" is in "···" in both modes and on Pro's Connection tab
-  // (scripts/test-sync-behaviour.js, e2e-sync.mjs). Closed, the panel draws nothing.
-  ok(box.renderTokenPanel({ repoUrl: 'x' }, false) === '', 'with no token error and no "Replace token…" press: the panel draws nothing');
-  const eh = box.syncErrorHtml('Sentence.', '<b>git</b> said & "this"');
+  // v4.20.0 (F66): the token is replaced in Setup › GitHub access; this page holds no field for it.
+  ok(!/sync-token-input|btn-token-save|\/api\/sync\/token'/.test(viewSrc), 'the Backup page has no token field and sends none');
+  const N = await import('../src/public/next/views/sync/model.js');
+  const need = N.needItems({ needs: [{ id: 'token-refused' }], pending: 0, incoming: 0, others: [] })[0];
+  ok(need.fix.label === 'Fix in Setup' && need.fix.door.flow === 'github-token' && need.fix.door.args.row === 'backup', 'a refused token leads to its one place', need.fix);
+  const eh = box.errorHtml('Sentence.', '<b>git</b> said & "this"');
   ok(eh.includes('Technical detail (for support):') && eh.includes('&lt;b&gt;git&lt;/b&gt;') && !eh.includes('<b>git'), 'the detail line: prefixed, escaped', eh);
-  ok(!box.syncErrorHtml('Sentence.', null).includes('Technical detail'), 'no detail, no detail line');
+  ok(!box.errorHtml('Sentence.', null).includes('Technical detail'), 'no detail, no detail line');
   // v3.99.2 (agent F): the sync catalogue code goes on the support line, the
   // way net.js writes it everywhere else; a code outside the catalogue does not.
-  const withCode = box.syncErrorHtml('Sentence.', 'fatal: x', '', 'sync-offline');
+  const withCode = box.errorHtml('Sentence.', 'fatal: x', 'sync-offline');
   ok(/Technical detail \(for support\): <code>fatal: x<\/code> \(code: sync-offline\)<\/div>$/.test(withCode), 'detail + sync code on one support line', withCode);
-  const codeOnly = box.syncErrorHtml('Sentence.', null, '', 'sync-token-rejected').split('</div>')[1];
+  const codeOnly = box.errorHtml('Sentence.', null, 'sync-token-rejected').split('</div>')[1];
   ok(codeOnly === '<div class="sync-error-detail">Technical detail (for support): code: sync-token-rejected', 'a code with no detail still reaches support', codeOnly);
-  ok(!/code:/.test(box.syncErrorHtml('Sentence.', 'fatal: x', '', 'pull-would-overwrite')), 'a view-branching code that is not in the catalogue is not shown');
+  ok(!/code:/.test(box.errorHtml('Sentence.', 'fatal: x', 'pull-would-overwrite')), 'a view-branching code that is not in the catalogue is not shown');
   // item 7: loadStatus's catch reads the error through net.js, so a JSON
   // parse failure on an HTML page is never the sentence.
   const { userMessageFrom } = await import('../src/public/next/shared/net.js');
@@ -1016,13 +1007,9 @@ section('§9  The view and the runner');
   // The rail's tooltip reads remote-status's remoteErrorCode.
   const VIEW_META = { sync: { title: 'Sync' } };
   const badgeTitle = new Function('VIEW_META', extractFunction(appSrc, 'syncBadgeTitle', 'app.js') + '\nreturn syncBadgeTitle;')(VIEW_META);
-  ok(/open Backup and use Replace GitHub token/.test(badgeTitle(0, null, 'sync-token-rejected')) && !/"/.test(badgeTitle(0, null, 'sync-token-rejected')), 'the rail tooltip: a refused token says to open Backup (the rail word since 2026-12-02, B-25) and use Replace GitHub token', badgeTitle(0, null, 'sync-token-rejected'));
+  ok(/replace it in Setup › GitHub access/.test(badgeTitle(0, null, 'sync-token-rejected')) && !/"/.test(badgeTitle(0, null, 'sync-token-rejected')), 'the rail tooltip: a refused token says to open Backup (the rail word since 2026-12-02, B-25) and use Replace GitHub token', badgeTitle(0, null, 'sync-token-rejected'));
   ok(badgeTitle(0, null, null) === 'Sync — could not check GitHub for incoming changes' && badgeTitle(0, null) === badgeTitle(0, null, 'sync-offline'), 'CONTROL: any other failed check keeps the old tooltip');
 
-  const panelSt = box.freshState();
-  panelSt.tokenForm = { ...panelSt.tokenForm, open: true, error: 'GitHub rejected the new token.', detail: 'remote: denied', code: 'sync-new-token-rejected' };
-  box.setState(panelSt);
-  ok(/remote: denied<\/code> \(code: sync-new-token-rejected\)/.test(box.renderTokenPanel({ repoUrl: 'x' }, false)), 'the Replace token panel shows its code too');
 }
 
 } finally {

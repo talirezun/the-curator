@@ -52,7 +52,7 @@ export const OPTIONAL_SECTIONS = Object.freeze(['team', 'messaging', 'orchestrat
 /** The brain tile a section wears (chrome only). */
 export const SECTION_BRAIN = Object.freeze({ 'your-brain': 'you', connect: 'agents', team: 'team', 'agents-brain': 'agents' });
 /** The sections with no brain wear a neutral glyph from the closed icon set — no section is numbered. */
-export const SECTION_ICON = Object.freeze({ 'get-started': 'key', backup: 'sync', messaging: 'send', orchestrate: 'choice' });
+export const SECTION_ICON = Object.freeze({ 'get-started': 'key', backup: 'sync', github: 'key', messaging: 'send', orchestrate: 'choice' });
 
 /** A word's gloss on its first use in Setup, one line, in both layouts. */
 export const SECTION_GLOSS = Object.freeze({ 'get-started': GLOSS_DOMAIN, connect: GLOSS_AGENT_HARNESS, 'agents-brain': GLOSS_HANDOFF });

@@ -2823,7 +2823,7 @@ function syncBadgeTitle(count, behind, remoteCode, needs, needsUnknown) {
   if (typeof behind === 'number' && behind > 0) {
     parts.push(behind + ' file' + (behind === 1 ? '' : 's') + ' waiting to get changes from GitHub');
   } else if (behind === null && (remoteCode === 'sync-token-rejected' || remoteCode === 'sync-token-no-access')) {
-    parts.push('GitHub did not accept the saved GitHub token: open Backup and use Replace GitHub token');
+    parts.push('GitHub did not accept the saved GitHub token: replace it in Setup › GitHub access');
   } else if (behind === null) {
     parts.push('could not check GitHub for incoming changes');
   }
@@ -2933,8 +2933,8 @@ function syncRunTitle(kind) {
 // the two are the same text.
 const SYNC_ERRORS_OFF_PAGE = {
   'sync-token-rejected': 'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
-    'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub, ' +
-    'then open Backup and use Replace GitHub token.',
+    'Nothing was lost: your changes are still on this computer. Replace it in ' +
+    'Setup › GitHub access.',
 };
 function syncToastErrorLine(o) {
   if (o && o.code && Object.prototype.hasOwnProperty.call(SYNC_ERRORS_OFF_PAGE, o.code)) return SYNC_ERRORS_OFF_PAGE[o.code];

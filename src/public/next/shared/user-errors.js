@@ -129,15 +129,14 @@ export const USER_MESSAGES = Object.freeze({
     `outside The Curator. Check that name, then try again.`,
 
   // ── GitHub (Shared Brain's storage) ──
-  // v3.99.2: Replace token exists on the connection's card, so a dead token
-  // is replaced there; re-joining was never possible (connectionClash refuses
+  // v4.20.0: a dead token is replaced in Setup › GitHub access; re-joining was never possible (connectionClash refuses
   // a second membership of the same brain). Where the card is: the mirror
   // domain's Shared Brain section (Pull updates, Replace token beside it) for
   // everyone who has pulled, a read-only member with no domain of their own
   // included, or a contributing domain's section (the Access token row).
   'github-token-rejected': () =>
-    `GitHub didn't accept the GitHub token for this Shared Brain. Create a new GitHub token on GitHub, then use ` +
-    `Replace GitHub token on this Shared Brain's page in Team's brain (This connection).`,
+    `GitHub didn't accept the GitHub token for this Shared Brain. Replace it in ` +
+    `Setup › GitHub access.`,
   'github-not-found': () =>
     `GitHub couldn't find this Shared Brain's repository, or the GitHub token can't see it. Ask the person who invited you ` +
     `to check that the repository still exists and that you still have access.`,
@@ -201,8 +200,8 @@ export const SURFACE_MESSAGES = Object.freeze({
     admin: Object.freeze({
       'github-token-rejected': () =>
         `GitHub didn't accept the GitHub token this computer uses for this Shared Brain, so this didn't finish. ` +
-        `Create a new GitHub token on GitHub with Contents: Read and write on the repository, then use Replace GitHub token on ` +
-        `this Shared Brain's page in Team's brain (This connection). Your admin code stays as it is.`,
+        `Replace it in Setup › GitHub access with one that can write there (Contents: Read and write). ` +
+        `Your admin code stays as it is.`,
       'github-not-found': () =>
         `GitHub couldn't find this Shared Brain's repository, or the GitHub token can't see it. Check on GitHub ` +
         `that the repository still exists and that your GitHub token has access to it, then try again.`,
