@@ -3653,7 +3653,17 @@ An agent saves only if something reminds it. **The project's instruction file is
 | Sonnet 5 | 8 of 8 | **8 of 8** | 8 of 8 | `claude-code` 8 of 8 | $0.98 |
 | Haiku 4.5 | 5 of 8 | **5 of 8** | 5 of 8 | `claude-code` 3, `main` 2 (named outright) | $0.49 |
 
-A conversation that is already open does not know what another agent saved meanwhile. With the sentence about `continue`, Sonnet 5 read again in **8 of 8** runs (before: 0 of 8), Haiku 4.5 in 2 of 4. **If your agent does not read again, start a new conversation.**
+A conversation that is already open does not know what another agent saved meanwhile. The sentence about `continue` is there for that. Measured with two turns in one Claude Code session, where another tool saved in between and the second turn was only *"continue"*:
+
+| Model | Instructions | Read again first | Saw the other tool's save | Cost |
+|---|---|---|---|---|
+| Sonnet 5 | before (v3.76.0) | **0 of 8** | 0 of 8 | $2.14 |
+| Sonnet 5 | with the new sentence | **8 of 8** | 8 of 8 | $2.32 |
+| Haiku 4.5 | before (v3.76.0) | **3 of 4** | 2 of 4 | $0.74 |
+| Haiku 4.5 | with the new sentence | **2 of 4** | 2 of 4 | $0.69 |
+
+So it helps a capable model and not a small one. **If your agent harness doesn't re-read, start
+a new conversation**: a new one always reads first.
 
 These are small numbers on one agent harness, and the short section of v4.17.1 has not been measured by itself. All of it: [working-state.md](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it).
 
@@ -4322,8 +4332,8 @@ Two things worth knowing before you do this: the installer that first set up thi
 checkout clones with `--depth 1`, so most tags are not already on your disk — step 3
 fetches the one you name. And not every release carries a tag, so the newest tag can
 lag a few releases behind the newest commit on `main`. `git` ignores your
-domains, API keys and settings, also where they lie inside that folder, so moving
-between versions never touches them. To come back to the newest version afterward, just
+domains, API keys and settings, also where they lie inside that folder, so they are
+never touched when you move between versions. To come back to the newest version afterward, just
 check for updates again — the normal update flow takes you forward from wherever you
 land.
 
