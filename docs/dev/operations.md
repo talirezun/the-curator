@@ -44,7 +44,7 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
 # Manifest of which suites are offline vs live lives in scripts/run-tests.js.
 
 # THE LIVE GITHUB CHECK FOR TEAM PROJECTS (a person runs it; two tokens, asked there, never in a chat; an empty private repository you delete after):
-node scripts/live-team-check.mjs        # who pushed? GitHub must name the real account; round 2 = a repository in a personal account (NOT yet run)
+node scripts/live-team-check.mjs        # who pushed? GitHub must name the real account. Run so far (2026-12-15): two organizations, two personal accounts (the last complete). Still unmeasured: a fine-grained token for the second person, a member with read only. A person runs it, never an agent; see CONTRIBUTING, "Testing Team projects"
 
 # THE RESOURCE GATE (before a release; no browser, $0; about 3 x the minutes):
 node scripts/resource-gate.mjs --minutes 5         # an idle hour of the app's server: no window, Home, Setup
@@ -59,6 +59,11 @@ nice -n 10 node scripts/e2e-press-everything.mjs   # every screen, every press, 
                     # --matrix quick|full|draw  --only <regex>  --combo <regex>
                     # --screen-budget <s>  --out <dir>  (press-report.json, press-summary.txt)
 nice -n 10 node scripts/e2e-computers-agree.mjs    # one number per question, across computers
+
+# Four invented people on five computers, 13 steps, real pointer presses, a fake GitHub (LIVE_LOCAL; most of the time is the real minute a send waits):
+nice -n 10 node scripts/e2e-team-people.mjs [--shots <dir>] [--keep] [--wall <min>]
+# One suite, or a few, through the runner's private temp folder (deleted after each; prints the files left behind; exit 2 on an unknown name):
+node scripts/run-tests.js test-team-merge.js [other-suite.js ...]
 
 # Retroactive backlink injection (all domains)
 node scripts/inject-summary-backlinks.js

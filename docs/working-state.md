@@ -2943,6 +2943,11 @@ Several people can work on one project, each with their own copy. The format is 
 - **Other people's parts arrive in a read-only copy outside `domains/`** (`<user data>/.team/`), never in `state/`, never in your wiki and never through Backup. What leaves your computer is the allow-list in the spec: tasks and their states, the short handoff for each task, your name, agents and computers. Your brief, full handoffs, pages and keys do not.
 - **An agent receives another person's text labelled and as information only**, and only accepted tasks as its own ([decisions](dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer)). A read of a project on a computer proves "Can continue" there as a save does.
 
+- **Two computers of one person are merged on purpose.** `project.json`'s `team` key is re-merged after git's merge by `team-merge.js` (called from `sync-records.js`, the same place that re-merges the record files): a removal, a stop or a leave pressed on either computer survives, a person let back in on purpose stays in, and the result is a new version both computers write identically. Without it a removal could be silently undone by a press on the other computer.
+- **What a worker's agent receives of a task's pull request.** Accepting a build covers its title, note, goal and offer number; accepting a review also covers its pull request. `your_tasks[].pr` is given only as `#n` or on the project's own repository; any other address arrives as `pr_elsewhere` (words, no link).
+- **Planning ends with the project.** After a leave, a removal or a stop, an agent that planned in an earlier turn does not get its old task list back as today's work; the project is the person's own, ordinary copy.
+- Format of the files: [spec §7e and §7f](spec/working-state-v1.md#7e-team-projects-v4190); everything about the parts, the files and the limits in one place: [architecture](architecture.md#team-projects-team-recordjs-sharedbrain-teamjs-team-viewjs-v4190).
+
 User view: [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190).
 
 ---
