@@ -8456,6 +8456,19 @@ holding credited saves or added. Every cell (`saved`, `bridge`, `skills`,
 null) instead of a prose `note`; a note that named a file moves to `file`. The
 sentences stay in `evidence`.
 
+### GET /api/memory/:domain/:project/plan-at?at=ISO
+
+**New in v4.20.0.** The plan's tasks at an earlier time, from the save history. Read-only, local.
+
+`{ ok, domain, project, at, known, reason, from, complete, version, savedAt, orchestrator, tasks, unknown, missing }`
+
+- `known: false`: no plan can be told for that time, and `reason` says why: `no-plan-yet`, `no-plan`, `before-history` (saved before v4.20.0), `other-person` (another person of the Team project plans since), `not-orchestrated`. `tasks` is then empty.
+- `complete: false` (`reason: "incomplete"`): `tasks` holds what is known, `missing` counts the rest and `unknown` names those that are known by id.
+- `from`: the first moment for which the whole plan is known, or `null`.
+- Each task: `{ id, title, state, source: "spec"|"report", by, review, pr, since, planState }`. `state` applies the workers' reports saved by then; `since` is when that state began (for `merged`: when the plan first said it), `null` when that is older than the history.
+
+400 `invalid-at`.
+
 ### GET /api/memory/:domain/:project/saves?days=7|30|all&offset&limit
 Read-only. `{ ok, now, window: { days, from }, totals: { saves, windowSaves,
 kept, latest, older, replaced, computers, windowComputers, savesAll,

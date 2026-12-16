@@ -4433,6 +4433,19 @@ async function savesContext() {
   return { keyOf, hid, rowOf, labelOf };
 }
 
+// v4.20.0 — the plan's tasks at an earlier time (`at`: ISO), with an honest `known`/`complete`. Local, reads only.
+router.get('/:domain/:project/plan-at', async (req, res) => {
+  try {
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return;
+    const r = await ws().readPlanAt(gate.domain, gate.project, String(req.query.at || ''));
+    res.status(r.ok ? 200 : 400).json(r.ok ? r : { ok: false, reason: r.reason, error: r.message });
+  } catch (err) {
+    console.error('Memory plan-at error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 router.get('/:domain/:project/saves', async (req, res) => {
   try {
     const gate = await sessionStartGate(req, res);

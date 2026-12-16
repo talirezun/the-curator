@@ -303,7 +303,8 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `bytes` | integer | the size of the `current.md` that was written |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
 | `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Absent when the save reported none (§7d) |
-| `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
+| `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes, plan?}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
+| `plan` | object, optional | *(since v4.20.0)* only on a `kind: "spec"` line: what the plan's tasks became, so the board can be drawn for an earlier time (§7c) |
 
 **`rejections` is a persisted name that means *notes*.** It is kept because every line ever written
 carries it, and a rename would force every reader to accept both names forever. Most entries in it
@@ -492,6 +493,28 @@ higher `curator-spec` reads as written by a newer version and is never written o
 keys are kept and ignored. A line that cannot be read is a **warning**, never dropped; an indented
 line under a task is its note; a duplicate id is a warning (the first wins); the checkbox is
 derived (status wins). Task ids are never deleted or reused: a task is canceled.
+
+**The plan at an earlier time (v4.20.0).** `SPEC.md` is overwritten, so the journal line of a Spec
+save also carries `plan`:
+
+```json
+"plan": {"of": 12, "tasks": [
+  {"id": "T-004", "title": "Results page", "state": "merged", "by": "codex/macbook-pro-862f5b", "review": "claude-code/macbook-pro-862f5b", "pr": "#415"},
+  {"id": "T-009", "gone": true}
+]}
+```
+
+`of` is the number of readable task lines of that version. `tasks` holds every task whose record
+differs from what **this** journal already says: the first line with `plan` therefore holds the whole
+plan, and later lines hold what changed. `id`, `title` (≤ 200 chars) and `state` (§7c's `status`) are
+always there; `by`, `review` and `pr` only when the line has them. `gone` marks a task that version no
+longer lists readably. Notes are not copied. A writer keeps `plan` within 6 KiB, the changed tasks
+first, because a listing reads only the last 16 KiB of a journal to find the newest handoff; the next
+Spec saves write what did not fit. To read the plan of a time, take the highest `version` saved by then
+and fold that journal's Spec lines in order. An id in `changed` that the line's `plan` does not hold is
+**not known** from there on (an older writer, or the cap) until a later line says it. The plan is whole
+only when exactly `of` tasks are known and none is not known; a reader MUST say so when it is not, and
+never show the older state as if it still stood.
 
 ## 7d. Task reports on a save (v4.18.0)
 

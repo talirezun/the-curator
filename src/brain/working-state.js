@@ -212,6 +212,8 @@ import {
   SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent,
   sanitiseTaskReports, readTaskReports, removedTaskIds, changedTaskIds,
 } from './spec.js';
+// v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
+import { planLines, planFieldFor, foldPlan } from './plan-history.js';
 // v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
 // the fixed sentences that frame another person's text.
 import {
@@ -4680,7 +4682,10 @@ async function readPairJournalFacts(domain, prefix, scopeDir, machine, now, opts
   if (!jAbs) return absent();
   const tail = await readTail(jAbs, INDEX_JOURNAL_TAIL_BYTES);
   if (!tail) return absent();
-  const f = journalFacts(parseJournalLines(tail.text), now, opts);
+  let entries = parseJournalLines(tail.text);
+  // v4.20.0: Spec lines can fill this small tail; the newest handoff is then further back.
+  if (!entries.length && tail.truncated) entries = parseJournalLines((await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) || tail).text);
+  const f = journalFacts(entries, now, opts);
   // DERIVED FROM readTail's OWN SIGNAL, never guessed. A journal past
   // INDEX_JOURNAL_TAIL_BYTES has history this read cannot see, so any count
   // taken over it is a LOWER BOUND — and a consumer that draws it as a
@@ -10804,7 +10809,7 @@ export async function listProjectAgents(domain, project, { orchestrator = null }
 }
 
 /** Every task report on every save of a project, newest first. Never throws. */
-export async function collectTaskReports(domain, project) {
+export async function collectTaskReports(domain, project, { tailBytes = 128 * 1024 } = {}) {
   const prefix = projectPrefix(domain, project);
   if (prefix === null) return [];
   const out = [];
@@ -10812,7 +10817,7 @@ export async function collectTaskReports(domain, project) {
     const rel = `${prefix}${agent}/${JOURNAL_FILENAME}`;
     const seam = await orchestrationReadSeam(domain, rel);
     if (!seam.abs) continue;
-    const tail = await readTail(seam.abs, 128 * 1024);
+    const tail = await readTail(seam.abs, tailBytes);
     if (!tail) continue;
     const entries = parseJournalLines(tail.text);
     const newestAt = entries.length ? Date.parse(entries[entries.length - 1].at) : NaN;
@@ -10850,6 +10855,73 @@ export async function readTaskBoard(domain, project) {
     ? taskBoard({ spec: spec.parsed, specSavedMs: Date.parse(spec.saved || '') || null, reports })
     : null;
   return { orch, agents, spec, board, reports };
+}
+
+/**
+ * v4.20.0 — THE PLAN'S TASKS AT AN EARLIER TIME. Never throws; reads only.
+ * Contract and example: the API doc (docs/api-reference.md, GET …/plan-at).
+ *
+ * The plan of a moment is the newest Spec version saved by then, in whichever
+ * journal holds it (who plans may have changed). Its lines are folded
+ * (plan-history.js); then the workers' reports saved by then move the tasks by
+ * the one rule (spec.js taskBoard). What the history does not hold is named:
+ * `known: false` with a reason, or `complete: false` with the ids.
+ */
+export async function readPlanAt(domain, project, at) {
+  const t = typeof at === 'number' ? at : Date.parse(at);
+  if (!Number.isFinite(t)) return { ok: false, reason: 'invalid-at', message: '`at` is a time.' };
+  const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
+  const prefix = isSafeSegment(domain) ? projectPrefix(domain, inner) : null;
+  if (prefix === null) return { ok: false, reason: 'invalid-state-project', message: 'That is not a usable project name.' };
+  const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
+  const base = { ok: true, domain, project: inner, at: iso(t) };
+  const all = []; let cut = false;
+  for (const agent of await projectFolders(domain, prefix)) {
+    const seam = await orchestrationReadSeam(domain, `${prefix}${agent}/${JOURNAL_FILENAME}`);
+    const tail = seam.abs ? await readTail(seam.abs, MAX_JOURNAL_TAIL_BYTES) : null;
+    if (!tail) continue;
+    const lines = planLines(parseJournalLines(tail.text, { withSpec: true }));
+    if (!lines.length) continue;
+    if (tail.truncated) cut = true;
+    all.push({ agent, lines, from: foldPlan(lines).from });
+  }
+  const froms = all.map((x) => x.from).filter(Number.isFinite);
+  const from = froms.length ? Math.min(...froms) : null;
+  const no = (reason) => ({ ...base, known: false, reason, from: iso(from), complete: false, tasks: [], unknown: [], missing: 0 });
+  let best = null;
+  for (const x of all) {
+    const till = x.lines.filter((l) => l.at <= t);
+    const last = till[till.length - 1];
+    if (last && (!best || last.version > best.last.version || (last.version === best.last.version && last.at > best.last.at))) best = { agent: x.agent, till, last };
+  }
+  const orch = await readOrchestration(domain, inner);
+  if (!orch.on) return no('not-orchestrated');
+  if (!best) {
+    const started = all.some((x) => x.lines[0].version === 1);
+    if (all.length) return no(started && !cut ? 'no-plan-yet' : 'before-history');
+    return no(orch.spec ? 'before-history' : 'no-plan');
+  }
+  // Another person plans now: their saves are not in these journals, so nothing after this person's own last plan is known.
+  if (orch.team && orch.team.plan && orch.team.plan.source === 'team' && !all.some((x) => x.lines.some((l) => l.at > t))) return no('other-person');
+  const s = foldPlan(best.till);
+  if (s.of === null) return no('before-history');
+  const tasks = [...s.known.values()].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
+  const reports = (await collectTaskReports(domain, inner, { tailBytes: MAX_JOURNAL_TAIL_BYTES })).filter((r) => r.at <= t);
+  const board = taskBoard({
+    spec: { tasks: tasks.map((r) => ({ id: r.id, title: r.title, status: r.state, by: r.by || null, review: r.review || null, pr: r.pr || null, needs: [], merge: null, note: null })) },
+    specSavedMs: best.last.at, reports,
+  });
+  return {
+    ...base, known: true, reason: s.complete ? null : 'incomplete', from: iso(from), complete: s.complete,
+    version: best.last.version, savedAt: iso(best.last.at), orchestrator: best.agent,
+    tasks: board.tasks.map((b, i) => ({
+      id: b.id, title: neutraliseProtocol(b.title), state: b.state, source: b.source, by: b.by, review: b.review, pr: b.pr,
+      // When this state began: the report's time, or the plan save that first said it; null = before the history.
+      since: iso(b.source === 'report' ? b.since : tasks[i].since),
+      planState: tasks[i].state,
+    })),
+    unknown: [...s.unknown], missing: Math.max(0, s.of - s.known.size),
+  };
 }
 
 /** The workers: every agent minus the orchestrator minus `excluded`. Pure. */
@@ -11121,15 +11193,18 @@ export async function saveSpec(domain, project, input = {}) {
     try { await writeFileAtomic(specAbs2, text, 'utf8'); } catch (err) {
       return { ok: false, reason: 'io', message: `Could not write ${SPEC_FILENAME}: ${scrubPaths(String(err?.message ?? err))}` };
     }
-    const changed = changedTaskIds(cur, parseSpec(text));
+    const nextSpec = parseSpec(text);
+    const changed = changedTaskIds(cur, nextSpec);
     let journalWritten = true;
     try {
+      const past = await readTail(journalAbs, MAX_JOURNAL_TAIL_BYTES);
+      const plan = planFieldFor(planLines(past ? parseJournalLines(past.text, { withSpec: true }) : []), nextSpec.tasks, changed);
       await appendFile(journalAbs, `${JSON.stringify({
         at: saved, scope, machine, harness: hl.text || null, model: md.text || null,
         ...(curatorVersion() ? { curator: curatorVersion() } : {}),
         kind: 'spec', version, changed: changed.slice(0, SPEC_MAX_TASKS),
         headline: `Spec v${version}${changed.length ? `: ${changed.slice(0, 6).join(', ')}${changed.length > 6 ? '…' : ''} changed` : ''}`,
-        bytes: Buffer.byteLength(text, 'utf8'),
+        bytes: Buffer.byteLength(text, 'utf8'), plan,
       })}\n`, 'utf8');
     } catch (err) {
       journalWritten = false;
