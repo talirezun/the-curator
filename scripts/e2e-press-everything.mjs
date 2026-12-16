@@ -298,7 +298,7 @@ try {
       const press = PRESS_COMBOS.includes(combo.name);
       await page.setViewport(combo.width, 1000, 1);
       await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: combo.theme }] });
-      const ctx = { origin: s.origin, combo, unsentDir: world.computers.find((c) => c.key === s.key).domains };
+      const ctx = { origin: s.origin, combo, unsentDir: world.W.computers.find((c) => c.key === s.key).domains };
       await goto(page, s.origin + '/');
       const judge = await judgeSelfCheck(page);
       if (judge) throw new Error('the press judge is wrong, so no verdict below would count: ' + (judge.__error || judge));

@@ -96,18 +96,20 @@ const INIT = String.raw`(() => {
   pe.startNoise = () => {
     pe.noise = new Set();
     pe.noiseAttrs = new Map();
-    // What moved by itself: new content makes everything inside that element noise; an attribute only that attribute of
-    // that element. Wiki health writes its scroll floor as a style on #main when a late answer lands: counted as content,
-    // that one write hid every outcome on the page, and a press that opened its panel was called dead.
+    pe.noiseLists = new Set();
+    // What moved by itself, exactly: a text, the list of one element's children and whatever was put into it, one attribute
+    // of one element. Never everything below it. Wiki health redraws its page head and writes its scroll floor as a style
+    // on #main when a late answer lands: counted whole, that hid every outcome on the page, and a press that had opened
+    // its panel was called dead (v4.19.0, measured: the button stood still and the panel was open).
     const mo = new MutationObserver((list) => { for (const m of list) {
-      if (m.type !== 'attributes') { pe.noise.add(m.target.nodeType === 1 ? m.target : m.target.parentElement); continue; }
-      if (!pe.noiseAttrs.has(m.target)) pe.noiseAttrs.set(m.target, new Set());
-      pe.noiseAttrs.get(m.target).add(m.attributeName);
+      if (m.type === 'characterData') pe.noise.add(m.target.parentElement);
+      else if (m.type === 'childList') { pe.noiseLists.add(m.target); for (const n of m.addedNodes) if (n.nodeType === 1) pe.noise.add(n); }
+      else { if (!pe.noiseAttrs.has(m.target)) pe.noiseAttrs.set(m.target, new Set()); pe.noiseAttrs.get(m.target).add(m.attributeName); }
     } });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     pe._noiseMo = mo;
   };
-  pe.stopNoise = () => { if (pe._noiseMo) pe._noiseMo.disconnect(); pe._noiseMo = null; return pe.noise ? pe.noise.size + pe.noiseAttrs.size : 0; };
+  pe.stopNoise = () => { if (pe._noiseMo) pe._noiseMo.disconnect(); pe._noiseMo = null; return pe.noise ? pe.noise.size + pe.noiseLists.size + pe.noiseAttrs.size : 0; };
   pe.startWatch = () => {
     pe.watch = [];
     pe.opened.length = 0; pe.clip.length = 0; pe.dialogs.length = 0;
@@ -125,6 +127,7 @@ const INIT = String.raw`(() => {
     for (const m of pe.watch || []) {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (noisy(t)) continue;
+      if (m.type === 'childList' && pe.noiseLists && pe.noiseLists.has(m.target)) continue;
       if (m.type === 'attributes' && pe.noiseAttrs && pe.noiseAttrs.has(t) && pe.noiseAttrs.get(t).has(m.attributeName)) continue;
       // Focus-ring and hover-only attributes are not a visible outcome.
       // (html@data-input is the app's input-modality flag, set by any pointer press; data-pe-key is this harness's own tag.)
@@ -384,8 +387,8 @@ export async function enumerate(page) {
 }
 
 /**
- * The judge, judged (once per run, on a loaded page): while #main's own style moves, a button that opens a panel is
- * alive and one that does nothing is dead, though the same style moves again under the press. Returns what is wrong, or null.
+ * The judge, judged (once per run, on a loaded page): while #main's own style moves and something comes and goes in it, a button that opens a panel is
+ * alive and one that does nothing is dead, though the same moves again under the press. Returns what is wrong, or null.
  */
 export async function judgeSelfCheck(page) {
   return evalSafe(page, async () => {
@@ -395,9 +398,10 @@ export async function judgeSelfCheck(page) {
     main.appendChild(box);
     const [opens, dead] = box.querySelectorAll('button');
     opens.onclick = () => { box.querySelector('p').hidden = false; };
+    const stir = () => { main.style.setProperty('--press-judge', String(Math.random())); const n = document.createElement('i'); n.textContent = 'x'; main.insertBefore(n, box); setTimeout(() => n.remove(), 20); };
     const press = async (el) => {
-      window.__pe.startNoise(); main.style.setProperty('--press-judge', String(Math.random())); await new Promise((r) => setTimeout(r, 50)); window.__pe.stopNoise();
-      window.__pe.startWatch(); el.click(); main.style.setProperty('--press-judge', String(Math.random())); await new Promise((r) => setTimeout(r, 50));
+      window.__pe.startNoise(); stir(); await new Promise((r) => setTimeout(r, 50)); window.__pe.stopNoise();
+      window.__pe.startWatch(); el.click(); stir(); await new Promise((r) => setTimeout(r, 50));
       return window.__pe.stopWatch().muts;
     };
     const a = await press(opens); const d = await press(dead);
