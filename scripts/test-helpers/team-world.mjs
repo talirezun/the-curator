@@ -26,6 +26,8 @@ export async function makeTeamWorld(tag) {
   const paths = await import(mod('src/brain/paths.js'));
   const config = await import(mod('src/brain/config.js'));
   const WS = await import(mod('src/brain/working-state.js'));
+  // The name macOS gives this computer is read for an agent's label: the same one on every computer a suite runs on.
+  (await import(mod('src/brain/computers.js'))).__setOsNameForTest(() => 'Ana’s MacBook Pro');
   const TR = await import(mod('src/brain/team-record.js'));
   const TV = await import(mod('src/brain/team-view.js'));
   /** The repository: "u200/1a2b3c4d" → { files, commit, sentAt }. Plus what GitHub would say. */
