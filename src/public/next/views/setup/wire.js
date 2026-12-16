@@ -40,7 +40,7 @@ import { leftModel, railLeft } from './left.js';
 import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
-import { drillModel, findItem } from './items.js';
+import { drillModel, factsOf, findItem } from './items.js';
 import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { connectHead, listProjects } from './flows/connect.js';
@@ -928,9 +928,7 @@ async function openLine(key, o) {
   if (/^project:/.test(k)) {
     const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
     if (!S.page || S.page.key !== k || !j || j.ok === false) return;
-    const dm = drillModel(j, { pro: isPro() });
-    S.facts = (dm.rows || []).filter((r) => r && r.title).slice(0, 6).map((r) => ({ kind: r.kind === 'needs-you' ? 'needs-you' : r.kind || 'ready', title: r.title, sub: r.sub || '', word: r.word === 'Done' ? 'Ready' : (r.word || (r.kind === 'ready' ? 'Ready' : '')) }));
-    // ^ one word per state (C5, picture 04b): a ready fact says "Ready" like every Setup line, never "Done" beside it.
+    S.facts = factsOf(drillModel(j, { pro: isPro() }));
     render();
   }
 }

@@ -245,5 +245,21 @@ try {
   ok(/Done/.test(html) && !/>Ready</.test(html), 'review m6: the Connect list says "Done" for a ready harness, as the project\'s item does', (html.match(/kit-mk-word[^>]*>[^<]*/g) || []).join(' | '));
 }
 
+{
+  // v4.19.1: a project's page in Setup lists every agent harness here (a cut after six rows hid two of five without a word).
+  const IT = await import('../src/public/next/views/setup/items.js');
+  const row = (id, state, words) => ({ id, state, words: { simple: words, pro: words } });
+  const agents = ['Claude app', 'Claude Code (terminal)', 'Codex', 'Antigravity', 'OpenCode'];
+  const ans = (extra = []) => ({ ok: true, id: 'project:exhibit/exhibit-site', kind: 'project', title: { simple: 'exhibit-site', pro: 'exhibit-site' }, actions: [], rows: [row('folder', 'ready', 'Project folder set'),
+    row('file:CLAUDE.md', 'ready', 'Curator section up to date'), row('file:AGENTS.md', 'ready', 'Curator section up to date'), ...agents.map((a, i) => row('harness:h' + i, i === 4 ? 'off' : 'ready', a + ' · x')), ...extra] });
+  for (const pro of [false, true]) {
+    const of = (extra) => IT.factsOf(IT.drillModel(ans(extra), { pro })).map((f) => f.title);
+    const all = of([row('first-handoff', 'ready', 'First handoff saved'), row('brief', 'info', 'A brief is saved'), row('read-token', 'off', 'GitHub token for foundations')]);
+    ok(JSON.stringify(all) === JSON.stringify(['Project folder', 'CLAUDE.md', 'AGENTS.md', ...agents]), (pro ? 'Pro' : 'Simple') + ': ★ a project’s facts name its folder, both files and all five agents, and nothing that belongs to the project’s page', all);
+    ok(of([row('first-handoff', 'waiting', 'Waiting for its first handoff')]).includes('First handoff') && of([row('read-token', 'needs-you', 'GitHub refused the token')]).includes('GitHub token for foundations'), (pro ? 'Pro' : 'Simple') + ': a first handoff still waited for and a token that needs you stay');
+  }
+  ok(IT.factsOf(IT.drillModel(ans(), { pro: false })).every((f) => f.word !== 'Done'), 'a ready fact says "Ready"');
+}
+
 console.log(`\n${fail ? '✗' : '✓'} test-setup-items: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -210,6 +210,20 @@ export function drillModel(ans, o) {
   };
 }
 
+/**
+ * A project's facts on this computer, for its own page in Setup: its folder, its
+ * instruction files and EVERY agent harness here. All of them: a cut after six hid
+ * agents without a word. Left out by name, never by number: the brief, a first
+ * handoff that is there and an unset GitHub token for foundations (they belong to the
+ * project's page; nothing here needs them).
+ * One word per state: a ready fact says "Ready", like every Setup line. Pure.
+ */
+export function factsOf(dm) {
+  return (dm && Array.isArray(dm.rows) ? dm.rows : [])
+    .filter((r) => r && r.title && r.id !== 'brief' && !(r.id === 'first-handoff' && r.kind === 'ready') && !(r.id === 'read-token' && r.kind === 'off'))
+    .map((r) => ({ kind: r.kind || 'info', title: r.title, sub: r.sub || '', word: r.word === 'Done' ? 'Ready' : (r.word || (r.kind === 'ready' ? 'Ready' : '')) }));
+}
+
 /** Find an item in an overview by id (list or fold). */
 export function findItem(ov, id) {
   for (const s of (ov && Array.isArray(ov.sections) ? ov.sections : [])) {
