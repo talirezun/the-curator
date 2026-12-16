@@ -73,6 +73,7 @@ import { travelHtml } from '../../shared/travel.js';
 // v4.18.0 (contract §7): while orchestration is on, the first tab is TASKS
 // (same id `now`, Q3) and nowPanel draws views/projects/tasks.js instead.
 import { tasksPanel } from './tasks.js';
+import { handoffBody } from './handoff-view.js';
 import { TASKS } from '../../shared/words.js';
 
 function esc(s) {
@@ -479,14 +480,16 @@ export function historyBars(days) {
     + activityBars({ label: 'Saves per day, last 7 days', buckets: days.map((d) => ({ label: d.label, n: d.n })), unit: 'saves', width: 120, height: 22, lowerBound: days.lowerBound === true }) + '</span>';
 }
 
-/** The note drawer's body (P7-1, mockup c): the note in parts, then where its
- *  earlier notes are. Parts are TRUSTED markdown (shared/markdown.js). */
+/**
+ * The latest handoff's drawer (F52): handoff-view.js's parts, then where its earlier
+ * saves are. m = { who, mono, where, when, text, waiting, md, pro, whole, trail,
+ * earlier (words), savedNote (Pro), deleteHtml }.
+ */
 export function noteDrawerBody(m) {
-  const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
-  return (m.waitHtml || parts || '<p class="prj-sub">This handoff is empty.</p>')
-    + (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
-    // v4.18.0 (P13): Pro only, one quiet line (model.js savedNotedLine says '' in Simple).
-    + (m.pro && isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '')
+  return handoffBody({ ...m, trailName: 'Earlier handoffs', note: m.text || m.waiting ? '' : 'This handoff is empty.',
+    endHtml: (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
+      // v4.18.0 (P13): Pro only, one quiet line (model.js savedNotedLine says '' in Simple).
+      + (m.pro && isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '') })
     + flow(m.deleteHtml, 'deleteHtml');
 }
 
@@ -518,22 +521,21 @@ export function everySaveDrawerBody(m) {
  */
 export function saveDrawerBody(m) {
   const out = [];
-  // The marker's words are this drawer's own (status.js's closed list has no "kept"), drawn beside its shape.
-  out.push('<p class="prj-save-kept" data-kept="' + (m.kept === 'full' ? 'full' : 'headline') + '">' + markerShape(m.kept === 'full' ? 'ready' : 'off', 12) + '<span>' + esc(m.keptWord) + '</span></p>');
-  out.push(drawerSection({ label: 'This save', body: drawerFacts(m.facts || []) }));
+  const full = m.kept === 'full';
+  if (m.error) out.push(notice({ tone: 'error', title: 'This save could not be read.', line: m.error }));
+  let pick = '';
   if (m.bundle) {
     const shown = m.bundle.rows.slice(0, 3);
     const rest = m.bundle.rows.slice(3);
     const line = (r) => '<li><button type="button" class="prj-save-pick" data-save-pick="' + r.i + '"' + (r.current ? ' aria-current="true"' : '') + '>'
       + '<span class="prj-save-mark" data-on="' + (r.current ? '1' : '0') + '" aria-hidden="true"></span>' + esc(r.time + ' · ' + r.headline) + '</button></li>';
-    out.push(drawerSection({ label: m.bundle.label, body: '<ul class="prj-save-list">' + shown.map(line).join('') + '</ul>'
-      + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-save-more', label: 'Show ' + fmtCount(rest.length) + ' more', bodyHtml: '<ul class="prj-save-list">' + rest.map(line).join('') + '</ul>' })) : '') }));
+    pick = drawerSection({ label: m.bundle.label, body: '<ul class="prj-save-list">' + shown.map(line).join('') + '</ul>'
+      + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-save-more', label: 'Show ' + fmtCount(rest.length) + ' more', bodyHtml: '<ul class="prj-save-list">' + rest.map(line).join('') + '</ul>' })) : '') });
   }
-  if (m.error) out.push(notice({ tone: 'error', title: 'This save could not be read.', line: m.error }));
-  if (m.textHtml) out.push(drawerSection({ label: LATEST_HANDOFF, body: '<div class="prj-save-text">' + m.textHtml + '</div>' }));
-  else if (m.waiting) out.push('<p class="prj-wait" aria-busy="true">Reading the handoff…</p>');
-  if (m.replacedBy) out.push(drawerNote('Replaced by a later handoff: ' + m.replacedBy));
-  out.push(drawerNote(m.keptNote || ''));
+  // Who, where and when once, in the card; whether its text is still kept is its first line.
+  out.push(handoffBody({ md: m.md, pro: m.pro, whole: m.whole, who: m.who, mono: m.mono, where: m.where, when: m.when, text: m.text, waiting: m.waiting, extraHtml: pick,
+    facts: [{ icon: full ? 'handoff' : 'clock', title: m.keptWord, sub: m.savedWords }].concat(m.more || []),
+    endHtml: (m.replacedBy ? drawerNote('Replaced by a later handoff: ' + m.replacedBy) : '') + drawerNote(m.keptNote || '') }));
   return out.join('');
 }
 

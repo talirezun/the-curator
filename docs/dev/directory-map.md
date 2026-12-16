@@ -529,6 +529,8 @@ src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts
 <user data>/.team/              : Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
 scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md)
+src/brain/pull-check.js         : asks GitHub, read-only, whether the pull requests of tasks in review were merged (v4.20.0); reached only from POST …/tasks/github
+src/brain/pull-seen.js          : that answer as kept in `<user data>/pull-requests-seen.json`, and the one place it meets the board (`withPulls`); no network
 src/brain/team-choices.js       : this computer's own choices about Team projects, kept in `<user data>/setup-team-choices.json` (`left`: "Leave it as it is"; `apart`: "Not on this computer", a project whose GitHub token this computer will not have)
 scripts/e2e-team-people.mjs     : four invented people on five computers from start to stop, real pointer presses, fake GitHub (LIVE_LOCAL; helpers scripts/test-helpers/team-computers.mjs, team-net.mjs, team-sandbox.js, team-world.mjs)
 scripts/fixtures/resource-budget.mjs, write-counter.mjs, clock-shift.mjs : what the app may cost (one place), a preload that counts bytes written, a clock a test may move

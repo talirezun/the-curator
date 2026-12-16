@@ -137,3 +137,10 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   computers' clocks, and an approval given before that report arrived never covers it. Every doubt (no stamp) reads
   outdated. The result never moves a task and never merges anything. The two role paragraphs gained one
   sentence for it (re-pinned, still unmeasured); the measured four are untouched.
+
+## v4.20.0: the app learns of a merge from GitHub (F58)
+
+- **The app asks, read-only, and only while a person looks** (owner, 2026-12-16). `pull-check.js` is reached from one route, which the project page calls when it opens and when its window comes back, and only while a task In review names a pull request of the project's own repository. No timer, no tick, nothing while hidden; Home, the widget, the MCP and the CLI read the kept answer and can never cause a request. The page is drawn before it asks.
+- **The repository comes from what this computer knows, never from an agent's text** (`projectGitHub()`): the project folder's git origin, else the one repository its foundations come from. `pullNumberOf()` takes a bare number or that repository's own address and nothing else.
+- **Only `merged: true` is merged.** 401, 403 and 404 are `no-access`; a missing field, another number, a timeout or GitHub's limits are `unreachable`. Neither is ever read as "not merged", and no screen says "live" or "published".
+- **One place lays the answer over the board** (`withPulls()` in `orchestration-view.js`), so every count agrees. The plan is not written: `readTaskBoard()` and the MCP still say In review, and `get_project_context` adds `orchestration.merged_on_github`, labelled as seen by the app and when, until the agent that plans saves it.

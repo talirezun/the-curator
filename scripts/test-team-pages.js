@@ -87,6 +87,7 @@ ${o.goal || 'Search 40,000 tickets in under 200 ms, with the filters people alre
 `;
 const say = async (o) => { const r = await spec(plan(o)); if (!r.ok) throw new Error(JSON.stringify(r)); await W.round(); };
 const read = async (c, o) => (await (await request(c)('/api/memory/' + o.d + '/' + o.p + '/tasks')).json());
+const { taskTrail } = await import(V + 'views/projects/handoff-view.js');
 const modelOf = (r, o, pro = false) => TT.tasksModel(r, { pro, domain: o.d, project: o.p });
 
 // ── the page: the real showPrjDrawer, refreshPrjDrawer, teamDrawer, taskDrawer and the real glue of memory.js ──
@@ -118,7 +119,7 @@ function page(c, o) {
     createTeamPage: (d) => TW.createTeamPage({ ...d, fetchImpl: request(c) }), TEAM_DRAWERS: TW.TEAM_DRAWERS,
     state: st, isPro: () => st.pro, myMountToken: 1, showToast: (t) => st.toasts.push(t), renderMarkdown: (t) => '<p>' + String(t).replace(/</g, '&lt;') + '</p>',
     tasksStore: { refresh: async () => { st.resp = await read(c, o); draw(); env.refreshPrjDrawer(1); return true; }, handoff: () => null },
-    prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskDrawerParts: TT.taskDrawerParts, drawerContent: DR.drawerContent, kitInfoTip: () => '',
+    prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskTrail, savesOf: () => null, prjSavesResp: () => null, taskDrawerParts: TT.taskDrawerParts, drawerContent: DR.drawerContent, kitInfoTip: () => '',
     openReader: (content) => { st.epoch++; st.opened.push(content.title); const root = doc.getElementById('reader-root'); const first = !root.firstChild; root.innerHTML = DR.drawerMarkup(content); if (first) doc.getElementById('kit-drawer-title').focus(); return st.epoch; },
     closeReader: () => { st.epoch++; doc.getElementById('reader-root').innerHTML = ''; }, isCurrentReader: (e) => e === st.epoch,
     prjFocus: (id) => { const el = doc.getElementById(id); if (el) el.focus(); },

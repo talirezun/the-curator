@@ -1055,6 +1055,7 @@ const EXPECTED_ROUTES = [
   ['patch', '/:domain/:project/reading/budget'],
   // v4.18.0 — orchestration.
   ['get', '/:domain/:project/tasks'],
+  ['post', '/:domain/:project/tasks/github'],   // v4.20.0 (F58): asks GitHub, read-only, whether a pull request was merged
   ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],

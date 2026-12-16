@@ -420,7 +420,7 @@ const saveDrawerOf = (latest, pro = false) => {
   const pick = latest ? b.saves[0] : b.saves[1];
   const one = latest ? { ok: true, kept: 'full', text: '# Gallery map\n\nFilters ship behind a flag.' } : { ok: true, kept: 'headline' };
   const m = M.saveDrawerModel(pick, b.saves, one, TL_OPTS(pro));
-  if (m.text) m.textHtml = '<p>' + m.text + '</p>';
+  m.md = (t) => '<p>' + t + '</p>';
   return P.saveDrawerBody(m);
 };
 const panelOf = (pro, tab, view, needs) => (tab === 'agents' ? P.agentsPanel(agentsModel(pro, view)) : tab === 'kit' ? kitPanelOf(pro) : P.nowPanel(nowModel(pro, needs)));
@@ -869,8 +869,8 @@ section('§10 behaviours carried over from the retired five-step pins');
   ok(/Checkout flow/.test(words(html)) && html.includes('UNIQUE-LINE') && /3 next steps/.test(words(html)) && /2 more parts/.test(words(html)), 'the latest note is a compact card: its headline, ONE line and its counts');
   ok(/Claude Code · this Mac · 27 min ago/.test(words(html)), 'its by-line says who, where and when');
   ok(/data-kit-row-open="note:latest"/.test(html) && /data-prj-act="copy-continue"/.test(html), 'the card opens the note drawer; Copy "continue" prompt is under it');
-  const body = P.noteDrawerBody({ parts: [{ heading: 'Where things stand', html: '<p>A</p>' }, { heading: 'Decisions', html: '<p>MORE-1</p>' }, { heading: 'Traps', html: '<p>MORE-2</p>' }], earlier: '3 earlier saves from Claude Code in' });
-  ok(body.includes('MORE-1') && body.includes('MORE-2') && /Where things stand/.test(words(body)) && !/<details/.test(body), 'the drawer keeps every part, open, by name');
+  const body = P.noteDrawerBody({ who: 'Claude Code', mono: 'CC', md: (t) => '<p>' + t + '</p>', text: '## Where things stand\nA\n\n## Decisions\nMORE-1\n\n## Traps\nMORE-2', earlier: '3 earlier saves from Claude Code in' });
+  ok(body.includes('MORE-1') && body.includes('MORE-2') && /Where it stands/.test(words(body)) && /Decisions/.test(words(body)) && /What to watch for/.test(words(body)) && !/<details/.test(body), 'the drawer keeps every part, open, by name');
   ok(/3 earlier saves from Claude Code in Every save/.test(words(body)) && /data-prj-act="history-open"/.test(body), '…and says where the earlier saves are (Every save; was History)');
   const sec = M.noteSections('# T\n\nLead line.\n\n## Where things stand\nA\n\n## Next steps\n- b\n\n## Decisions\n- c\n\n## Open questions\n- d');
   ok(sec.lead === '# T\n\nLead line.' && sec.main.map((x) => x.heading).join() === 'Where things stand' && sec.side.map((x) => x.heading).join() === 'Next steps,Open questions' && sec.more.map((x) => x.heading).join() === 'Decisions',
@@ -944,7 +944,7 @@ section('§11 ESCAPING — hostile project, harness, headline, computer and docu
         panelHtml: P.nowPanel({ pro: true, hasSave: true, notices: [], needs, primary: 'fix', note: { title: H, by: H, mono: 'CC', line: H, counts: [H], size: H },
           picks: M.harnessPicks(data, { ...MW, pro: true }), picksLabel: H, others: M.earlierNotes(rd.scopes, rd.scopes[0], {}),
           timeline: { model: hostileTl, days: 7 }, older: { total: 1, line: H }, every: { line: H } }) }),
-      P.noteDrawerBody({ parts: [{ heading: H, count: 2, html: '' }], earlier: H }),
+      P.noteDrawerBody({ who: H, where: H, when: H, mono: 'CC', text: '## ' + H + '\n' + H, earlier: H, trail: [{ key: 'e0', mono: 'CC', title: H, when: H }] }), P.noteDrawerBody({ who: H, mono: 'CC', text: H, whole: true }),
       P.everySaveDrawerBody({ pro: true, sum: H, rows: [{ key: 'e0', when: H, sort: 1, who: H, computer: H, headline: H, kept: 'full', name: H }] }),
       P.saveDrawerBody(M.saveDrawerModel(hostileSaves.saves[1], hostileSaves.saves, { ok: true, kept: 'headline', replacedBy: { at: iso(1), headline: H } }, { machineName: (x) => x })),
       P.olderDrawerBody(M.olderHandoffsModel(hostileSaves, { pro: true, machineName: (x) => x })),
@@ -2596,9 +2596,9 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
   {
     const old = saveDrawerOf(false);
     const latest = saveDrawerOf(true);
-    ok(/Older handoff · only its headline is kept/.test(words(old)) && !/Filters ship behind a flag/.test(old) && /data-kept="headline"/.test(old), 'an older save: "Older handoff · only its headline is kept", no text');
+    ok(/Older handoff · only its headline is kept/.test(words(old)) && !/Filters ship behind a flag/.test(old) && !/word for word/.test(words(old)), 'an older save: "Older handoff · only its headline is kept", no text');
     ok(/Latest handoff · kept in full/.test(words(latest)) && /Filters ship behind a flag/.test(latest), 'the latest save: "Latest handoff · kept in full" and its full text');
-    ok(/Agent harness/.test(words(old)) && /Computer/.test(words(old)) && /Saved/.test(words(old)) && /MacBook Pro · this computer/.test(words(old)), 'the drawer says who, where and the full date');
+    ok(/Claude Code · MacBook Pro · this computer/.test(words(old)) && /saved [A-Z][a-z]{2} \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(words(old)), 'the drawer says who, where and the full date', words(old).slice(0, 200));
     // Cold gate 7: no bytes in Simple — the size is Pro's.
     ok(!/Size|bytes|\bKB\b/.test(words(old)) && /Size/.test(words(saveDrawerOf(false, true))), '★ gate 7: no size in bytes in Simple; Pro says the size', words(old).slice(0, 200));
     ok(/The 2 saves, /.test(words(old)) && (old.match(/data-save-pick="/g) || []).length === 2 && /aria-current="true"/.test(old), 'a dot of several saves lists them, the one shown marked, each a press');
@@ -2668,7 +2668,7 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   ok(T.tasksSentence(ON) === 'Claude Code plans on MacBook Pro · Codex, Antigravity and OpenCode build.', 'the header sentence names who plans and who builds', T.tasksSentence(ON));
   for (const [mode, html] of [['Simple', simple], ['Pro', pro]]) {
     const w = words(html);
-    ok(/T-007 Signed search links · pull request #418/.test(w) && /You merge this one: it touches security\. Codex · MacBook Pro reviewed it\./.test(w), mode + ': the merge that waits on you is said with its why');
+    ok(/T-007 Signed search links · pull request #418/.test(w) && /You merge this one: it touches security\. Codex · MacBook Pro is asked to review it: look there first\./.test(w), mode + ': the merge that waits on you is said with its why');
     ok(/T-005 Rate limit for search · Blocked/.test(w) && /asks: 30 or 60 searches a minute per person\?/.test(w), mode + ': Blocked is ◆ at once with its question (Q5)');
     ok(/Search 40,000 tickets/.test(w), mode + ': the Goal');
     const prim = (html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) || []);
@@ -2711,8 +2711,8 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   // The task drawer (03b).
   {
     const d = T.taskDrawerParts(mS, 'T-006', { resp: ON, handoff: { headline: 'Filter chips done; PR #415 ready for review', who: 'OpenCode · Mac mini', when: '2026-12-14T09:39:00Z' }, now: NOW });
-    ok(d && d.title === 'T-006 Filter chips' && d.line === 'Claude Code · MacBook Pro reviews pull request #415.' && /Filter chips done; PR #415 ready for review/.test(words(d.body))
-      && /that agent starts from this handoff/.test(words(d.body)), 'the task drawer: its title, who reviews, its latest handoff (task-based continuity)');
+    ok(d && d.title === 'T-006 Filter chips' && /Pull request #415/.test(words(d.body)) && /Claude Code · MacBook Pro is asked to review it/.test(words(d.body)) && /Filter chips done; PR #415 ready for review/.test(words(d.body))
+      && (words(d.body).match(/OpenCode/g) || []).length === 1, 'the task drawer: its title, who reviews, its latest handoff (task-based continuity)');
   }
   // Off and absent: nothing changes.
   ok(model(OFF, false).on === false && T.tasksSentence(OFF) === '', 'off: no Tasks model, no sentence (the page stays Handoffs)');
