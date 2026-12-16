@@ -135,5 +135,6 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   never the assignee) and whether it still covers the task. The store stamps `of`, the time of the assignee's newest
   report the reviewer's computer held, so a new report makes an old approval outdated without comparing two
   computers' clocks, and an approval given before that report arrived never covers it. Every doubt (no stamp) reads
-  outdated. The result never moves a task and never merges anything. The two role paragraphs gained one
+  outdated. The result never moves a task and never merges anything. In a Team project another person's result arrives
+  labelled (`from`, `saved`, `authority_note`, then `result`), for the one who builds and the one who plans. The two role paragraphs gained one
   sentence for it (re-pinned, still unmeasured); the measured four are untouched.
