@@ -311,7 +311,7 @@ function freshState(over) {
     readonlySet: new Set(), browse: null, projects: null, cache: Object.create(null),
     reserve: null, reveal: null, health: null, healthSlug: null, healthLoading: false,
     healthError: null, healthStale: false, healthSummary: {}, expandedGroups: new Set(),
-    lifecycle: null, projectLc: null, confirm: null, banner: null, copied: null,
+    lifecycle: null, confirm: null, banner: null,
     semanticScan: null, estimates: {}, pendingPlan: null, dismissedRecords: null,
     ...over,
   };
@@ -717,21 +717,17 @@ section('§6  A SWITCH STILL KILLS THE DESTRUCTIVE FORMS');
   const st = __state();
   st.activeSlug = 'beta';
   st.lifecycle = { mode: 'delete', slug: 'beta', busy: false };
-  st.projectLc = { mode: 'delete', slug: 'beta', project: 'two', confirmText: 'two' };
   st.confirm = { title: 'Delete?', run: () => { throw new Error('must never be reachable'); } };
   st.banner = { tone: 'success', text: 'done' };
-  st.copied = { kind: 'marker', project: 'two', ok: true, text: 'x' };
 
   __setFetch(() => ({ entries: PAGES(4, 'a'), memory: [], projects: [{ project: 'one' }] }));
-  callOrFail('a switch with two delete forms open', () => selectDomain('alpha'));
+  callOrFail('a switch with a delete form open', () => selectDomain('alpha'));
 
   eq(__state().lifecycle, null, 'the domain rename/delete form does not survive a switch (it carries a target slug)');
-  eq(__state().projectLc, null, 'nor does the project delete form');
   eq(__state().confirm, null, 'nor an open confirmation, whose `run` closes over the previous domain\'s snapshot');
   eq(__state().banner, null, 'nor a banner about something that happened to another domain');
-  eq(__state().copied, null, 'nor a copy acknowledgement for a row that is no longer on screen');
   // ANTI-VACUITY: the cache restore really did happen in the same call, so
-  // the five nulls above are not just "nothing ran".
+  // the three nulls above are not just "nothing ran".
   eq(__state().browse && __state().browse.slug, 'alpha', 'CONTROL — and the switch DID seed the new domain\'s cached list');
   eq(__state().browse && __state().browse.loading, false, '...without a loading state');
 }

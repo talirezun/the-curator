@@ -253,7 +253,7 @@ function panelsFor(pro) {
     for (; j < dm.length; j++) { if (dm[j] === '{') d++; else if (dm[j] === '}' && --d === 0) break; }
     return dm.slice(i, j + 1);
   };
-  for (const name of ['renderLifecycleCard', 'renderBanner', 'renderProjectLifecycleCard', 'renderCopyOutcome', 'renderKnowledgeNotice']) {
+  for (const name of ['renderLifecycleCard', 'renderBanner', 'renderKnowledgeNotice']) {
     const b = fnBody(name);
     ok(b !== null && !/\bisPro\(|\bpro\b/.test(b.replace(/data-never-pro/g, '')), name + ' never asks which mode is on (its warnings and outcomes are the same in both)', b === null ? 'function gone' : '');
   }
@@ -318,8 +318,8 @@ section('§8 the panel markers');
   // is behind its ⓘ, and a domain never speaks of "project files".
   ok(!/project files/i.test(P.moreInProLine(false)) && /data-explainer="domains.more-pro"/.test(P.moreInProLine(false))
     && /^<div class="dmp-quiet">More in Pro [^]*data-dm-act="pro-on"[^]*<\/div>$/.test(P.moreInProLine(false)) && !/<p\b/.test(P.moreInProLine(false)), 'the line reads "More in Pro ⓘ Turn on Pro ›", no "project files"');
-  const proj = P.projectsPanel({ ...projectsModel, manageFor: 'exhibit-site', manageHtml: '<button class="btn btn-secondary btn-xs" data-proj-rename="exhibit-site">Rename</button>' });
-  ok(/aria-expanded="true"/.test(proj) && /data-proj-rename="exhibit-site"/.test(proj), 'Projects: a row\'s Manage opens today\'s controls under it');
+  const proj = P.projectsPanel(projectsModel);
+  ok(!/Manage|data-proj-|data-dm-act="project-manage"/.test(proj) && /data-kit-row-open="/.test(proj) && /rename or delete it there/.test(proj), 'Projects: a row is one press to the project in Agents’ brain, where it is renamed or deleted (v4.20.0)');
   ok(/id="dm-proj-new-btn"/.test(P.projectsPanel(projectsModel)) && !/id="dm-proj-new-btn"/.test(P.projectsPanel({ ...projectsModel, canWrite: false })), 'New project is offered only where it can be written');
 }
 

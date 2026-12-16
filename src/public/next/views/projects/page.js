@@ -193,12 +193,12 @@ export function renderProjectsPage(m) {
     brain: 'agents',
     place: 'Projects',
     title: String(m.title || 'Project'),
-    info: infoTip({ id: 'prj-page-info', key: 'context.page' }),
+    // v4.20.0 (F62): beside the name, the ⓘ and the same ··· menu as in the list (TRUSTED: shared/project-actions.js projectMenu).
+    info: infoTip({ id: 'prj-page-info', key: 'context.page' }) + (typeof m.menuHtml === 'string' ? m.menuHtml : ''),
     sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),   // an empty line (objectPage drops a blank one) keeps the sentence's place, so the tabs under it stay
     statusMark: mark,
     // v4.17.0 (owner A8, s01): the header's ONE action, always — the door to
-    // this project in Setup. "Connect an agent harness" and the ··· menu
-    // (Copy the instructions) moved into Setup.
+    // this project in Setup. "Connect an agent harness" moved into Setup.
     actions: setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, icon: 'gear', size: 'md', id: 'prj-setup' }),
     subline: typeof m.subline === 'string' ? m.subline : '',
     tabs: strip,

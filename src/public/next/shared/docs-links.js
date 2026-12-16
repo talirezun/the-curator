@@ -180,8 +180,6 @@ export const DOCS_LINKS = {
   // point closer.
   'ingest.page': { file: 'user-guide.md', anchor: '8-add-a-source' },
   'domains.projects': { file: 'user-guide.md', anchor: 'projects-inside-a-domain' },
-  'domains.marker-line': { file: 'user-guide.md', anchor: 'resuming--the-one-line-to-learn' },
-  'domains.agent-instructions': { file: 'user-guide.md', anchor: 'making-sure-your-agent-actually-does-it' },
   'settings.api-key': { file: 'user-guide.md', anchor: '4-get-your-api-key-gemini-claude-or-openrouter' },
   'settings.connect': { file: 'user-guide.md', anchor: 'providers--your-keys' },
   'settings.build': { file: 'user-guide.md', anchor: 'your-ai-model' },

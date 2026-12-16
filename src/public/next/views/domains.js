@@ -75,18 +75,6 @@ import * as shell from '../app.js';
 import { openGarbledDrawer } from './sync/garbled.js';
 import { openPublishedDrawer } from './domain/published-dates.js';
 
-// The paste-into-your-entry-file block, and the banner that confirms it was
-// copied. ONE text, shared with the Agent-memory view, the docs suite and any
-// future CLI — see that module's header for why it is frozen and what was
-// measured. The view's job here is the button and the clipboard, nothing else:
-// composing the words in two places is how two model-read instruction sets
-// start disagreeing.
-import {
-  composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection,
-  COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
-} from '../shared/agent-instructions.js';
-// v3.67.2: the ONE "message that results from an action" (a copy confirmation).
-import { showToast } from '../shared/toast.js';
 // ── THE HANDOFF INTO PROJECT CONTEXT (P1-10) ─────────────────────────────
 //
 // `navigate()` takes a view name and nothing else, and the memory view's
@@ -113,7 +101,6 @@ import { cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue
 // listener hands its press to openSetupAt (views/projects/door-wire.js).
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { setupDoor } from './projects/doors.js';
-import { teamBeforeDeleteHtml } from './projects/team.js';
 import { DELETE_TEAM, projectRow as projectRowTitle } from '../shared/words.js';
 wireSetupDoors();
 // v4.19.0: a Team project left or stopped in Setup while the Delete form waits for it: the form reads again.
@@ -279,26 +266,6 @@ import { renderMonitor } from '../shared/monitor.js';
 // rewrite the list and detail headers as the view's framing top ⓘ; G3 and G4
 // are the two gap ⓘ this release adds (Pages, Wiki health).
 import { explainerHtml, explainerMark, explainerLabel } from '../shared/explainer.js';
-// ── THE OWNERSHIP CHOOSER, SHARED WITH THE AGENT-MEMORY VIEW (v3.61.0) ────
-//
-// "Where do this project's canonical documents come from" is asked here, on
-// the create form, and again in Project context's Foundations block for a project
-// that has not answered it. The store sets that ownership ONCE and refuses a
-// mismatch on every later write, so two copies of the question would be two
-// descriptions of WHICH WRITER OWNS A FILE — and a project created with one
-// answer and initialised with the other is a refusal the user cannot act on.
-// Imported, never re-implemented: shared/foundations-init.js owns the markup,
-// the state shape, the request body and the outcome words.
-import {
-  freshChooser, chooserBody, chooserOutcomeWords, renderFoundationsChooser,
-  bindFoundationsChooser, renderRefusedList, SKELETON_SLUGS,
-  // `pickedFiles` COUNTS THE SAME THING THE REQUEST WILL SEND. The create
-  // card's consequence line (P2-5) quotes how many documents pressing the
-  // primary will copy, and deriving that from anything other than the function
-  // that builds the wire's own file list is how a sentence comes to promise
-  // four and send three.
-  pickedFiles,
-} from '../shared/foundations-init.js';
 // ── THE DOMAIN PAGE ON THE KIT (phase 3, 2026-11-28) ────────────────────────
 // The page's words are decided in views/domain/model.js and drawn from the
 // shared kit in views/domain/page.js; this view gathers its state into them.
@@ -321,7 +288,6 @@ import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
-import { writeClipboard, markCopied } from '../shared/copy.js';
 import { whileVisible } from '../shared/while-visible.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
@@ -686,28 +652,6 @@ const state = {
   //   { slug, loading, error, rows, truncated, canWrite, readonly }
   projects: null,
 
-  // Project create/rename/delete/brief form state, one at a time. Mirrors
-  // state.lifecycle exactly (same card shape, same busy/error fields, same
-  // "read state, never the DOM" rule) rather than inventing a second
-  // vocabulary for the same job.
-  //   { mode: 'create'|'rename'|'delete'|'brief', slug, project?, name,
-  //     brief, confirmText, busy, error, refusal }
-  projectLc: null,
-
-  // The last copy outcome from a project row, or null:
-  //   { kind: 'marker'|'agent', project, ok, text }
-  // Cleared on the next render that changes anything else, because a copy
-  // confirmation that outlives the click reads as a state rather than as an
-  // acknowledgement.
-  //
-  // ONE SLOT FOR BOTH ACTIONS, not two. They are mutually exclusive by
-  // construction — a click replaces whatever the last one left — so a second
-  // field could only ever hold a stale confirmation for the button you did
-  // NOT just press, sitting under the one you did. `kind` says which, and
-  // `text` is what actually reached the clipboard, which is what the refusal
-  // path has to show.
-  copied: null,
-
   // ── THE PER-DOMAIN SESSION CACHE (stale-while-revalidate) ──────────────
   //
   // THE REPORTED DEFECT, measured on the maintainer's 3,445-page `articles`
@@ -823,7 +767,6 @@ const state = {
   pagesHidden: (() => { try { const v = JSON.parse(localStorage.getItem('curator-domain-columns-v1') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } })(),
   files: null,            // { slug, loading, error, listing } — the Files tab (Pro)
   filesSort: null,
-  projManage: null,       // the project whose manage strip is open
 };
 
 
@@ -4082,16 +4025,7 @@ function selectDomain(slug) {
   // on the wrong domain — same two-layer shape as the semantic gate.)
   state.lifecycle = null;
   state.browse = null;
-  // Same rule, same reason, for the project surface: a Delete form left
-  // standing across a domain switch is a destructive action pointing at one
-  // domain while the screen around it describes another. Both layers are
-  // kept here too — the form carries its own `slug`, and the list is stamped
-  // (see activeProjects()) — so neither depends on the other being
-  // remembered.
-  state.projectLc = null;
   state.projects = null;
-  state.copied = null;
-  state.projManage = null;
   // A detail panel (Shared Brain, Projects) belongs to the domain it opened on.
   state.detail = null;
 
@@ -4195,55 +4129,6 @@ function selectDomain(slug) {
  * a brief into these four. Saying so here is what stops the template reading
  * as a schema.
  */
-// ── "Read before you…" (v3.62.0) ───────────────────────────────
-//
-// Tier 0 can now be ROUTED: a foundation flagged `readFirst` is handed to
-// every session, and everything else rides as an index the agent opens BY
-// NAME. What the flag cannot express is WHICH document for WHICH KIND OF
-// WORK — that is a sentence, not a boolean, and it belongs to the owner.
-// This heading is where it goes, and the agent-instructions block tells an
-// agent to consult it.
-//
-// THIS IS A SECOND COPY, and it is a knowingly imperfect one. The store has
-// its own `briefTemplate(project)` (src/brain/working-state.js) used by the
-// MCP path; this array is the one the create FORM seeds, and the two have
-// never been byte-equal — the store's headings carry italic prompts and a
-// `# <project>` title this form does not want, because the form's field is
-// edited in a textarea next to a name the user has just typed. Folding them
-// into one is a real piece of work and it is not this release's; what IS
-// this release's is that the heading a new project needs in order to use the
-// reading plan is present in BOTH, so an owner who starts from either sees
-// the place to write the routing table down.
-const PROJECT_BRIEF_TEMPLATE = [
-  '## Brief',
-  '',
-  'What this project is, and what "done" looks like.',
-  '',
-  '## Read before you…',
-  '',
-  'Which foundation to open for which kind of work. Foundations marked',
-  '"Always read" arrive with every session; name the rest here and an agent opens',
-  'them by name.',
-  '',
-  '- …change how anything is built: architecture.md',
-  '- …re-open a settled question: decisions.md',
-  '',
-  '## Firm decisions — do not re-litigate',
-  '',
-  '- ',
-  '',
-  '## Working model',
-  '',
-  'How the pieces fit together, in a paragraph.',
-  '',
-  '## Pointers to depth',
-  '',
-  '- ',
-  '',
-  '<!-- Add any headings you like — these five are a starting point, not a schema. -->',
-  '',
-].join('\n');
-
 /** LAYER 2 of the project list's domain scoping. The ONLY reader of state.projects. */
 function activeProjects() {
   const p = state.projects;
@@ -4806,20 +4691,6 @@ async function openFileRow(id) {
 
 // ── PROJECTS ──────────────────────────────────────────────────────────────
 
-/** One project's manage strip: today's copy, rename and delete controls. */
-function projectManageHtml(r, canWrite) {
-  const name = String(r.project == null ? '' : r.project);
-  const markerInfo = explainerMark('dm-proj-marker-info', 'domains.marker-line');
-  const agentInfo = explainerMark('dm-proj-agent-info', 'domains.agent-instructions');
-  return '<button type="button" class="btn btn-secondary btn-xs" data-proj-marker="' + escapeHtml(name) + '">Copy marker line</button>' + markerInfo.btn
-    + '<button type="button" class="btn btn-secondary btn-xs" data-proj-agent="' + escapeHtml(name) + '">Copy agent instructions</button>' + agentInfo.btn
-    + (canWrite && !r.isDefaultProject
-      ? '<button type="button" class="btn btn-secondary btn-xs" data-proj-rename="' + escapeHtml(name) + '">Rename</button>'
-        + '<button type="button" class="btn btn-secondary btn-xs" data-proj-delete="' + escapeHtml(name) + '">Delete</button>'
-      : '')
-    + (r.isDefaultProject ? '<span class="dmp-more">The domain’s own project cannot be renamed or deleted.</span>' : '')
-    + markerInfo.panel + agentInfo.panel;
-}
 
 function projectsPanelHtml(readonly, active) {
   const p = activeProjects();
@@ -4831,20 +4702,14 @@ function projectsPanelHtml(readonly, active) {
   else if (p && !p.loading && !p.error && !p.canWrite) notes.push(READONLY_SERVER_PROJECTS_NOTE);
   const now = Date.now();
   const rows = p && Array.isArray(p.rows) ? p.rows.map((r, i) => ({ ...projectRowModel(r, now), index: i })) : [];
-  const open = rows.find((r) => r.title === state.projManage);
-  const raw = open && p ? p.rows[open.index] : null;
   return projectsPanel({
     slug: state.activeSlug,
     state: !p || p.loading ? 'loading' : (p.error ? 'error' : 'ready'),
     error: p && p.error,
     rows,
     canWrite,
-    manageFor: open ? open.title : null,
-    manageHtml: raw ? projectManageHtml(raw, canWrite) : '',
     truncatedLine: p && p.truncated ? 'Showing the newest ' + fmtCount(rows.length) + '. Older projects are on disk and still readable by your agents.' : null,
     notes,
-    formHtml: renderProjectLifecycleCard(),
-    outcomeHtml: renderCopyOutcome(),
     active,
     backTo: tabLabelFor(domainTabFor(currentItemsForFocus())),
   });
@@ -5123,15 +4988,6 @@ function wireDomainPage(domain, readonly, token) {
       requestProject(state.activeSlug, name);
       shell.navigate('memory');
     });
-    projects.addEventListener('click', (e) => {
-      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="project-manage"]') : null;
-      if (!t) return;
-      const name = t.getAttribute('data-dm-project');
-      state.projManage = state.projManage === name ? null : name;
-      render(token);
-      const again = document.querySelector('[data-dm-act="project-manage"][data-dm-project="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]');
-      if (again && typeof again.focus === 'function') again.focus();
-    });
   }
   const quiet = document.querySelector('.dmp-quiet');
   if (wireOnce(quiet, '__dmWired')) {
@@ -5277,403 +5133,16 @@ function renderMain(token) {
   // "Goes to" (B-3): the install's Shared Brain connections, once per mount.
   if (!state.sbList) loadSharedList(token).catch(reportAsyncActionFailure);
   bindLifecycleListeners();
-  bindProjectListeners();
   bindKnowledgeListeners();
   bindHealthListeners(domain, readonly);
 }
 
-
-// ── WHAT THE TWO COPY CONTROLS ACTUALLY DO (v3.71.1) ─────────────────────
-//
-// Each copy control carries its own ⓘ, and both now render the shared
-// explainers `domains.marker-line` and `domains.agent-instructions`
-// (shared/explainers.js). The FILE NAMES an agent loads (CLAUDE.md,
-// AGENTS.md, GEMINI.md, Cursor rules) are no longer quoted here: they live in
-// the user guide's "Making sure your agent actually does it", and the
-// post-copy banner (shared/agent-instructions.js COPY_SUCCESS_BANNER) still
-// names them at the moment they are needed. The section ⓘ above is
-// `domains.projects`, which no longer repeats the two buttons' text.
-
-// ── The Projects sub-section ───────────────────────────────────────────────
-
-
-
-/**
- * The whole sub-section: caption, rows, and the create control.
- *
- * AN INSET GROUPED LIST (`.cur-group`), not a stack of cards. shell.css's own
- * block says why: a rounded card whose rows are separated by a hairline inset
- * to the label's x-offset is a macOS settings group, and a gap between
- * bordered cards is a web form. These rows belong to each other.
- *
- * EVERY STATE RENDERS SOMETHING. Loading, failed, empty and read-only each
- * say what they are, because a section that vanishes when it has nothing to
- * show is indistinguishable from a section that failed.
- */
-/**
- * The confirmation (or the refusal) for whichever of the two copy buttons was
- * pressed last. Pure apart from reading `state`, and lifted out of this
- * file by the suite, which drives it rather than scanning it.
- *
- * THE REFUSAL PATH PRINTS WHAT DID NOT REACH THE CLIPBOARD, in both cases.
- * `navigator.clipboard` is unavailable on a non-secure origin and can be
- * refused outright, and a button that silently did nothing is the worst
- * possible outcome for a user who is about to go and paste. The marker is one
- * line, so it fits in the status text; the agent block is a paragraph, so it
- * gets a selectable mono block underneath instead of being crammed into a
- * sentence.
- */
-function renderCopyOutcome() {
-  const c = state.copied;
-  if (!c) return '';
-  const agent = c.kind === 'agent';
-  // A SUCCESS IS A TOAST NOW (v3.67.2), raised by copyForProject itself and
-  // gone on its own; nothing records one any more, and an `ok` record from
-  // anywhere else paints nothing rather than a permanent second copy of it.
-  if (c.ok) return '';
-  return renderStatus({
-    state: 'attention',
-    title: 'Could not copy',
-    detail: agent
-      ? 'Your browser refused clipboard access. Select the block below and copy it by hand.'
-      : 'Your browser refused clipboard access. The line is ' + c.text + '.',
-  }) + (agent
-    ? '<pre class="dm-proj-copy-fallback">' + escapeHtml(c.text) + '</pre>'
-    : '');
-}
-
-
-/**
- * Create / rename / delete / brief, in the SAME card shape as the domain
- * lifecycle above it — deliberately, not incidentally. Two forms doing the
- * same job in two visual languages on one screen is how a user learns that
- * one of them is more dangerous than it is.
- *
- * DELETE TAKES A TYPED CONFIRMATION, and since v3.73.0 so does domain
- * delete. The old asymmetry — "a domain quotes a page count the user can
- * weigh" — was the reasoning that let one click delete the maintainer's
- * largest domain on 2026-09-25: a count is information, not a brake. The
- * route enforces the same typed confirmation, and both deletes now MOVE the
- * folder to The Curator's trash rather than erasing it.
- */
-function renderProjectLifecycleCard() {
-  const f = state.projectLc;
-  if (!f) return '';
-  const busy = !!f.busy;
-
-  const messages =
-    (f.refusal
-      ? '<div class="dm-lc-refusal">' + icon('alertCircle', 14) +
-        '<span><strong>Not done — the server refused this.</strong> ' + escapeHtml(f.refusal) + errorDetailHtml(f.refusal) + '</span></div>'
-      : '') +
-    (f.error ? '<div class="dm-lc-error">' + icon('alertCircle', 14) + '<span>' + escapeHtml(f.error) + errorDetailHtml(f.error) + '</span></div>' : '');
-
-  if (f.mode === 'delete' && f.teamRole) {
-    // v4.19.0: the server found a live Team project (409 `team-live`): Leave or Stop comes first, in Setup. One door, no typed word.
-    return '<div class="dm-lc-card dm-lc-danger" data-dm-team="1">' +
-      '<div class="dm-lc-title">Delete project “' + escapeHtml(f.project) + '”?</div>' +
-      teamBeforeDeleteHtml(f.slug, f.project, f.teamRole) +
-      '<div class="dm-lc-actions">' + kitButton({ kind: 'quiet', label: 'Cancel', id: 'dm-proj-cancel' }) + '</div></div>';
-  }
-  if (f.mode === 'delete') {
-    return (
-      '<div class="dm-lc-card dm-lc-danger">' +
-        '<div class="dm-lc-title">Delete project “' + escapeHtml(f.project) + '”?</div>' +
-        '<div class="dm-lc-body">This removes the brief, every Handoff under it, and ' +
-          'every Save history line — the handoffs your agents left for each other. Those are often the only record ' +
-          'of decisions nobody wrote down anywhere else. The wiki in this domain is NOT touched. ' +
-          'The project’s folder is moved to The Curator’s trash, not erased, and can be restored by ' +
-          'moving it back. With Backup on, your next backup still removes it from GitHub.' +
-        '</div>' +
-        '<label class="dm-lc-label" for="dm-proj-confirm">Type <span class="mono">' + escapeHtml(f.project) +
-          '</span> to confirm</label>' +
-        '<input class="dm-lc-input mono" id="dm-proj-confirm" type="text" autocomplete="off" value="' +
-          escapeHtml(f.confirmText || '') + '"' + (busy ? ' disabled' : '') + ' />' +
-        messages +
-        '<div class="dm-lc-actions">' +
-          '<button class="btn btn-danger-solid" id="dm-proj-submit"' +
-            (busy || f.confirmText !== f.project ? ' disabled' : '') + '>' +
-            (busy ? 'Deleting…' : 'Delete project') + '</button>' +
-          '<button class="btn btn-ghost" id="dm-proj-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-        '</div>' +
-      '</div>'
-    );
-  }
-
-  if (f.mode === 'rename') {
-    return (
-      '<div class="dm-lc-card">' +
-        '<div class="dm-lc-title">Rename project “' + escapeHtml(f.project) + '”</div>' +
-        '<div class="dm-lc-body">The folder moves with the name, and everything in it comes along. ' +
-          'Anything that names the old project — a <span class="mono">.curator-project</span> marker in a ' +
-          'repository, or a saved prompt — has to be updated by hand.</div>' +
-        '<label class="dm-lc-label" for="dm-proj-name">New name</label>' +
-        '<input class="dm-lc-input mono" id="dm-proj-name" type="text" value="' + escapeHtml(f.name) + '"' +
-          (busy ? ' disabled' : '') + ' />' +
-        messages +
-        '<div class="dm-lc-actions">' +
-          '<button class="btn btn-primary" id="dm-proj-submit"' + (busy ? ' disabled' : '') + '>' +
-            (busy ? 'Renaming…' : 'Rename') + '</button>' +
-          '<button class="btn btn-ghost" id="dm-proj-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-        '</div>' +
-      '</div>'
-    );
-  }
-
-  if (f.mode === 'created') return renderProjectCreated(f);
-
-  // ── ONE LEDE, AT MOST THIRTEEN WORDS, AND THE REST BEHIND THE ⓘ (P2-2) ──
-  // It was three sentences between the title and the first field: where the
-  // folder goes, which characters are legal, and how the brief's save
-  // semantics work. Two of those are MECHANISM and one is a CONDITION, and the
-  // design system's §3 rule splits them — an eyebrow names the block, a lede
-  // is optional and carries an instruction or a condition the reader needs
-  // BEFORE acting, and a definition or a mechanism goes behind the mark.
-  // "Saving replaces the whole document" is deliberately NOT moved: it
-  // qualifies the control it sits above, which is the one place it earns its
-  // line (the same refusal `renderBriefEditor` records).
-  const cardInfo = explainerMark('dm-proj-new-info', 'domains.new-project');
-  return (
-    '<div class="dm-lc-card">' +
-      '<div class="dm-lc-title dm-proj-new-head">' +
-        '<span>New project</span>' + cardInfo.btn +
-      '</div>' +
-      renderDescription('Use a lowercase name. The brief and the documents can wait.') +
-      cardInfo.panel +
-      '<label class="dm-lc-label" for="dm-proj-name">Name</label>' +
-      '<input class="dm-lc-input mono" id="dm-proj-name" type="text" placeholder="e.g. lumina" value="' +
-        escapeHtml(f.name) + '"' + (busy ? ' disabled' : '') + ' />' +
-      // "Saving replaces the whole document" is ON THE FORM, not in the ⓘ: it
-      // qualifies the control it sits above (v3.71.1 — it had drifted into
-      // the old create-card ⓘ prose only).
-      '<label class="dm-lc-label" for="dm-proj-brief">The brief <span class="dm-lc-optional">' +
-        '(optional — you can write it later; saving replaces the whole document)</span></label>' +
-      '<textarea class="dm-lc-textarea mono" id="dm-proj-brief" rows="14"' + (busy ? ' disabled' : '') + '>' +
-        escapeHtml(f.brief || '') + '</textarea>' +
-      // ── WHERE THE PROJECT'S CANONICAL DOCUMENTS COME FROM (v3.61.0) ─────
-      //
-      // BELOW THE BRIEF, and the order is the argument: the brief is what YOU
-      // tell an agent, the foundations are what the PROJECT tells it. Reading
-      // top to bottom is then the same order a session start reads in, which
-      // is the order the Project context page already puts its blocks in.
-      //
-      // The sentence above the chooser is an INSTRUCTION at eight visible
-      // words. What a canonical document IS, that the answer cannot be
-      // changed afterwards, and that a plain folder with no version control in
-      // it works perfectly well as a mirror source are all DEFINITION or
-      // MECHANISM, so they are behind the ⓘ beside it — the design system's
-      // §3 rule, and the reason this label carries a mark rather than a
-      // second paragraph.
-      foundationsField(f, busy) +
-      messages +
-      // ── WHAT THE PRIMARY WILL WRITE, IN ONE LINE (P2-5) ─────────────────
-      // Derived from the chosen arm, ABOVE the action row, rather than folded
-      // into the button's own label. A label that changes width as the form is
-      // answered moves the control the person is aiming at — and a consequence
-      // is a reading, not a name.
-      '<div class="tx-note">' + icon('alertCircle', 13) + '<span>' +
-        escapeHtml(createConsequence(f)) + '</span></div>' +
-      '<div class="dm-lc-actions">' +
-        '<button class="btn btn-primary" id="dm-proj-submit"' + (busy ? ' disabled' : '') + '>' +
-          (busy ? 'Creating…' : 'Create project') + '</button>' +
-        '<button class="btn btn-ghost" id="dm-proj-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-      '</div>' +
-    '</div>'
-  );
-}
-
-/**
- * PHASE 2 — THE OUTCOME, IN THE SLOT THE FORM WAS IN.
- *
- * ── WHY IT IS NOT A BANNER, AND WHY THE OTHER TWO ACTIONS STILL ARE ─────
- * Rename and delete produce a FACT and nothing to do about it, which is what a
- * view-level banner is for. A create produces a fact AND two pieces of work
- * that happen somewhere else: a marker line to save in a repository, and an
- * instructions block to paste into the file the harness loads. Those controls
- * belong beside the outcome, and a banner cannot hold controls.
- *
- * ── NO PRIMARY, DELIBERATELY ────────────────────────────────────────────
- * Nothing on this panel commits anything: two copies, one navigation, one
- * dismissal. Inventing a primary would be the tier-1 slot used dishonestly —
- * the taxonomy's rule is that the primary is *the one action that completes
- * the step in front of the user*, and the step is complete.
- *
- * ── THE TWO COPY CONTROLS ARE THE ROW'S OWN ─────────────────────────────
- * Same `data-proj-marker` / `data-proj-agent` hooks the project rows carry, so
- * `bindProjectListeners` binds them with no new handler, `copyForProject`
- * composes with no new text, and the two ⓘ panels are the same two constants.
- * A second implementation of "copy the marker line" is exactly the
- * template-per-surface defect this release keeps refusing.
- *
- * ── AND A TIER-0 FAILURE IS A SECOND FACT, NOT A SUFFIX ─────────────────
- * The route answers `ok: true` with `foundationsError` when the project and
- * its brief were written and the documents were not. Two facts, so two boxes:
- * a success and an attention, both unfolded (v3.16.1).
- */
-function renderProjectCreated(f) {
-  const name = String(f.project == null ? '' : f.project);
-  const outcome = renderStatus({
-    state: 'success',
-    title: 'Created ' + name,
-    detail: f.outcomeDetail || 'The project and its brief are saved.',
-  });
-  const refused = f.outcomeRefusal
-    ? renderStatus({
-      state: 'attention',
-      title: 'No documents were set up',
-      detail: f.outcomeRefusal,
-    })
-    : '';
-  // Rendered through the SAME component the Agent-memory block uses, so a
-  // refusal reads identically wherever it lands, and unfolded, beside the
-  // outcome: the path the person typed and the store's own reason for not
-  // copying it belong next to the count that does not include it.
-  const notCopied = renderRefusedList(f.outcomeRefused);
-  return (
-    '<div class="dm-lc-card">' +
-      outcome +
-      refused +
-      notCopied +
-      // v4.3.0 fix round (e2e M6): ONE connect flow. This card used to hand
-      // out two pastes of its own; it now opens the Projects page's flow,
-      // which sets the agent up where it can and shows exactly what to paste
-      // otherwise — the marker line and the instructions among its steps.
-      '<div class="dm-lc-title">Connect your agent</div>' +
-      renderDescription('Sets your agent up where it can; otherwise shows exactly what to paste.') +
-      // NO PRIMARY: nothing here commits anything (two navigations, one
-      // dismissal) — the v3.62.0 rule this card has always kept.
-      '<div class="dm-lc-actions">' +
-        '<button class="btn btn-secondary btn-xs" id="dm-proj-connect">Connect an agent harness</button>' +
-        '<button class="btn btn-ghost btn-xs" id="dm-proj-open-memory">' +
-          'Open in Projects</button>' +
-        '<button class="btn btn-ghost btn-xs" id="dm-proj-cancel">Done</button>' +
-      '</div>' +
-    '</div>'
-  );
-}
-
-// The create card's ⓘ is the `domains.new-project` explainer (v3.71.1). The
-// old text's third paragraph — "a project is all mirrored or all kept here,
-// never a mix" — has been false since per-document sources (v3.69.0) and is
-// gone with it. "Saving replaces the whole brief" stays VISIBLE, on the form.
-
-/**
- * WHAT WAS WRITTEN, IN ONE SENTENCE — from the SERVER'S answer (P1-10).
- *
- * ── WHY NOT `chooserOutcomeWords` ───────────────────────────────────────
- * That function composes a BANNER SUFFIX — a ` · `-joined clause list that
- * appends to "Created project “x”" — and phase 2's box already carries the
- * name in its title, so the suffix would render as a headless fragment
- * ("· 4 skeletons seeded"). Same source, different shape.
- *
- * ── AND WHY NOT THE REQUEST ─────────────────────────────────────────────
- * A create that asked for four skeletons and got three is a fact the owner
- * needs. Everything here is read off `body`; the only thing taken from this
- * side is the import count, because each import is a SEPARATE PUT this view
- * made itself and the create response cannot know about them.
- *
- * ── THE SENTENCE NAMES THE OWNER FIRST (P1-12) ──────────────────────────
- * "Fill them here, or ask an agent to" — a person can start a project with no
- * agent and no repository, so the arm that presumes one is the second one.
- */
-function createdOutcomeDetail(body, imported) {
-  const b = body && typeof body === 'object' ? body : {};
-  const said = [];
-  const seeded = Array.isArray(b.seeded) ? b.seeded.length : 0;
-  if (seeded) {
-    said.push(seeded + ' skeleton document' + (seeded === 1 ? '' : 's')
-      + ' seeded. Fill them here, or ask an agent to.');
-  }
-  const ref = b.refresh && typeof b.refresh === 'object' ? b.refresh : null;
-  const copied = ref
-    ? (Array.isArray(ref.added) ? ref.added.length : 0)
-      + (Array.isArray(ref.refreshed) ? ref.refreshed.length : 0)
-    : 0;
-  if (copied) {
-    said.push(copied + ' document' + (copied === 1 ? '' : 's')
-      + ' copied from that folder, byte for byte.');
-  }
-  const got = Array.isArray(imported) ? imported.length : 0;
-  if (got) said.push(got + ' file' + (got === 1 ? '' : 's') + ' you chose was saved.');
-  if (!said.length) return 'The project and its brief are saved.';
-  return said.join(' ');
-}
-
-/**
- * THE CONSEQUENCE OF PRESSING CREATE, IN ONE LINE (P2-5).
- *
- * Read off the chosen arm, and it counts what the request will ASK FOR — the
- * skeletons, the ticked files, the imports — never what came back, because
- * nothing has come back yet. What came BACK is `chooserOutcomeWords`, which
- * reads the server's answer, and the two are deliberately different functions:
- * a sentence built from the request and printed as an outcome is how a create
- * that asked for four and got three reports four.
- *
- * Pure over the form record, so the suite drives it rather than scanning for
- * it.
- */
-function createConsequence(f) {
-  const c = f && f.foundations;
-  if (!c || c.ownership === 'later') return 'Creates the project. You can add documents any time.';
-  if (c.ownership === 'curator') {
-    const imports = Array.isArray(c.imports) ? c.imports.filter((i) => i && !i.error).length : 0;
-    const seeds = c.seed === false ? 0 : SKELETON_SLUGS.length;
-    if (!seeds && !imports) return 'Creates the project with no documents yet.';
-    const parts = [];
-    if (seeds) parts.push('writes ' + seeds + ' skeleton document' + (seeds === 1 ? '' : 's'));
-    if (imports) parts.push('saves ' + imports + ' file' + (imports === 1 ? '' : 's') + ' you chose');
-    return 'Creates the project and ' + parts.join(' and ') + '.';
-  }
-  const files = pickedFiles(c).length;
-  if (!files) return 'Creates the project. Nothing is copied until you choose files.';
-  return 'Creates the project and copies ' + files + ' document' + (files === 1 ? '' : 's')
-    + ' from that folder.';
-}
 
 // ── THE THREE-LAYER LEGEND ──────────────────────────────────────────────
 // The OVERVIEW's ⓘ is the `domains.overview` explainer (v3.71.1): its table
 // names Knowledge · Memory · Documents, exactly Context's three step titles,
 // so the panel that explains the three layers and the page that shows them
 // say the same three words.
-
-// ── THE ⓘ BESIDE THE DOCUMENTS FIELD ─────────────────────────────────────
-// The `domains.new-project-documents` explainer (v3.71.1). It lives as long
-// as this chooser does; when the form drops the chooser, the entry goes too.
-
-/**
- * THE DOCUMENTS FIELD ON THE CREATE FORM — a label, a mark, and the chooser.
- *
- * Pure apart from the form record, and lifted by the suite rather than scanned:
- * the assertions that matter here are that the choice reaches the request body
- * and that the ⓘ carries the definition, and a scan of source cannot tell the
- * difference between a mark that opens something and a mark that opens nothing.
- */
-function foundationsField(f, busy) {
-  const choice = f.foundations;
-  if (!choice) return '';
-  const info = explainerMark('dm-proj-fnd-info', 'domains.new-project-documents');
-  return (
-    '<div class="dm-lc-label dm-proj-fnd-head">' +
-      '<span>Foundations</span>' + info.btn +
-    '</div>' +
-    info.panel +
-    // ── THE FIELD'S OWN STACK, SO THE RHYTHM IS ONE RULE (v3.61.1) ────────
-    // The same 0px gaps the Agent-memory host had, from the same cause: a
-    // `<p>` in a form body carries no bottom margin and a `.tx-note` carries
-    // no bottom margin either, so the description touched the note and the
-    // note touched the option cards. One flex column with one gap, for the
-    // reason design-system §2 gives the Settings block — and a wrapper class
-    // rather than `.tx-note + .fnd-init`, because shared/text.css owns the
-    // `tx-` prefix outright and this stylesheet may not declare a rule on one.
-    '<div class="dm-proj-fnd-stack">' +
-    renderDescription('Where this project keeps the foundations agents always read.') +
-    // v3.71.1: the "Set once — never both" note is GONE. It was false since
-    // per-document sources (v3.69.0): a project can hold documents written
-    // here, copied, and mirrored from folders and GitHub, in any mix.
-    renderFoundationsChooser({ id: 'dm-proj-fnd', choice, busy: !!busy }) +
-    '</div>'
-  );
-}
 
 /**
  * How many projects this domain holds — the fifth overview figure.
@@ -6353,524 +5822,9 @@ function renderLifecycleCard() {
 // the same two-layer discipline the domain lifecycle uses. A form that
 // somehow survived a domain switch still could not act on the wrong domain.
 
-/**
- * THE FORM, WITHOUT THE RENDER (extracted v3.62.0, P1-9).
- *
- * `openProjectLifecycle` below is this plus `state.copied = null` plus a
- * render — which is right for a click, and wrong for the ONE other caller:
- * `loadDomainsList`'s commit, which runs inside a single settled paint and
- * would otherwise paint the card twice. Extracted rather than copied, because
- * a second hand-built form object is a second place the ownership chooser's
- * shape can drift from `shared/foundations-init.js`'s.
- */
-function freshProjectLifecycle(mode, project) {
-  return {
-    mode,
-    slug: state.activeSlug,
-    project: project || null,
-    name: mode === 'rename' ? (project || '') : '',
-    brief: mode === 'create' ? PROJECT_BRIEF_TEMPLATE : '',
-    confirmText: '',
-    busy: false,
-    error: null,
-    refusal: null,
-    // ── WHERE THIS PROJECT'S CANONICAL DOCUMENTS WILL LIVE (v3.61.0) ─────
-    //
-    // Asked on CREATE and nowhere else, because the store sets an ownership
-    // ONCE and refuses a mismatch on every later write — so the question has
-    // exactly one right moment, and this is it. A rename or a delete has no
-    // business restating it.
-    //
-    // The state shape is shared/foundations-init.js's own; this view never
-    // reads inside it except to hand it back to that module, so the Memory
-    // view's copy of this question and this one cannot describe two different
-    // choices. `allowLater: true` adds the third answer that only makes sense
-    // here: on the create form the choice is one field of a bigger form and
-    // postponing it costs nothing, while the Foundations block in Project context
-    // IS the surface somebody opened in order to answer it.
-    foundations: mode === 'create' ? freshChooser({ allowLater: true }) : null,
-  };
-}
 
-function openProjectLifecycle(mode, project) {
-  state.copied = null;
-  state.projectLc = freshProjectLifecycle(mode, project);
-  render(myMountToken);
-  // The form takes focus in its name field, as Rename's does: the press that
-  // opened it repainted its own button away (v4.4.0 re-audit, item 3).
-  if (mode === 'create' || mode === 'rename') focusId('dm-proj-name', { scroll: true });
-}
 
-function closeProjectLifecycle() {
-  const was = state.projectLc;
-  state.projectLc = null;
-  render(myMountToken);
-  // Cancel puts focus back where the form was opened from (minor 1).
-  const name = was && was.project ? String(was.project) : '';
-  focusOffBody([
-    name ? '[data-dm-act="project-manage"][data-dm-project="' + name.replace(/["\\]/g, '\\$&') + '"]' : '#dm-proj-new-btn',
-    '#dm-proj-new-btn',
-  ]);
-}
 
-/**
- * Turn a fetchJSON rejection into { error, refusal }.
- *
- * A 4xx the SERVER decided (an invalid or reserved name, a missing typed
- * confirmation, a mirror, a project that already exists, a store too old) is
- * a REFUSAL — the request was understood and declined, and the user can act
- * on the reason. Anything else is an error. The distinction is the same one
- * classifyDomainError makes, and it is rendered in the same two styles, so a
- * refusal never reads as a crash.
- */
-function classifyProjectError(err) {
-  const status = err && typeof err.status === 'number' ? err.status : 0;
-  const msg = err ? plainError(err) : 'Something went wrong inside The Curator. Try again.';
-  if (status >= 400 && status < 500) return { error: null, refusal: msg };
-  return { error: msg, refusal: null };
-}
-
-async function runProjectAction() {
-  const token = myMountToken;
-  const f = state.projectLc;
-  if (!f || f.busy) return;
-
-  const slug = f.slug;
-  let url = '/api/memory/' + encodeURIComponent(slug) + '/projects';
-  let opts;
-  let successText;
-
-  if (f.mode === 'create') {
-    const name = (f.name || '').trim();
-    if (!name) { f.error = 'Give the project a name.'; render(token); return; }
-    // An empty brief is sent as ABSENT, not as an empty string: an empty
-    // string is a brief the user wrote nothing in, and the store would
-    // create the file.
-    const payload = (f.brief || '').trim() ? { project: name, brief: f.brief } : { project: name };
-    // ── THE DOCUMENTS CHOICE RIDES WITH THE CREATE (v3.61.0) ─────────────
-    //
-    // `chooserBody` returns NULL for "decide later", and the key is then
-    // absent from the body rather than present saying "later": the route's
-    // body is an allow-list, a project with no manifest is the state the
-    // Agent-memory chooser exists to resolve, and `{ownership: 'later'}` would
-    // be a fourth ownership the store has never heard of.
-    //
-    // A tier-0 failure AFTER the brief is written is DISCLOSED, never a 5xx
-    // and never a rollback — the project exists and half-deleting it would
-    // lose a brief the person just wrote. The route answers `ok: true` with
-    // `foundationsError`, and the banner below carries it on its own line.
-    const fndBody = chooserBody(f.foundations);
-    if (fndBody) payload.foundations = fndBody;
-    opts = {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    };
-    successText = 'Created project “' + name + '”';
-  } else if (f.mode === 'rename') {
-    const name = (f.name || '').trim();
-    if (!name) { f.error = 'Give the project a name.'; render(token); return; }
-    if (name === f.project) { closeProjectLifecycle(); return; }
-    url += '/' + encodeURIComponent(f.project);
-    opts = {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rename: name }),
-    };
-    successText = 'Renamed “' + f.project + '” to “' + name + '”.';
-  } else {
-    // THE TYPED CONFIRMATION IS SENT, not merely checked here. The route
-    // refuses unless it matches, so a client that skipped this box still
-    // cannot delete anything.
-    url += '/' + encodeURIComponent(f.project);
-    opts = {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: f.confirmText }),
-    };
-    successText = 'Deleted project “' + f.project + '”.';
-  }
-
-  f.busy = true; f.error = null; f.refusal = null;
-  render(token);
-
-  let succeeded = false;
-  // The shell-wide write gate, for the same reason the domain lifecycle
-  // takes it: a rename MOVES a directory inside this domain, and Sync's
-  // buttons must be able to say "something is writing here" rather than
-  // handing the user a raw 409.
-  const releaseGate = beginDomainWrite(slug, 'project-' + f.mode);
-  try {
-    const body = await fetchJSON(url, opts);
-    if (!isCurrentMount(token)) return;
-    // ── THE FILES THE OWNER PICKED, ONE PUT EACH (D18) ──────────────────
-    //
-    // AFTER the create, because they are documents IN a project that has to
-    // exist first, and one at a time rather than in one request because each
-    // is a whole-document write the store performs atomically and reports on
-    // separately. Nothing was uploaded until now: the text has been sitting in
-    // this form since the owner picked the file, which is what let them see it
-    // before agreeing to save it.
-    //
-    // A FAILED IMPORT NEVER FAILS THE CREATE. The project exists and its brief
-    // is written; a document that did not land is reported by name on the
-    // banner's second line, and the owner can add it again from Project context.
-    // Refusing the whole outcome for it would be the v3.32.0 shape — a guard
-    // routed around by its own error handler — one level up.
-    const imported = [];
-    const failed = [];
-    const replaced = [];
-    if (f.mode === 'create' && f.foundations && Array.isArray(f.foundations.imports)) {
-      const seeded = f.foundations.ownership === 'curator' && f.foundations.seed !== false;
-      for (const file of f.foundations.imports) {
-        if (!file || file.error || !file.slug) continue;
-        try {
-          await fetchJSON('/api/memory/' + encodeURIComponent(slug) + '/' +
-            encodeURIComponent((f.name || '').trim()) + '/foundations/' +
-            encodeURIComponent(file.slug), {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: file.text, title: file.title, role: file.role }),
-          });
-          imported.push(file.slug);
-          if (seeded && SKELETON_SLUGS.includes(file.slug)) replaced.push(file.slug);
-        } catch (err) {
-          failed.push(file.slug + ' — ' + (err ? plainError(err) : 'refused'));
-        }
-      }
-    }
-    // ── WHAT HAPPENED, FROM THE SERVER'S ANSWER ─────────────────────────
-    // Never from the choice that was SENT: a create that asked for four
-    // skeletons and got three is a fact the owner needs, and a sentence built
-    // from the request would report the ask as the outcome.
-    const words = chooserOutcomeWords({
-      ...(body && typeof body === 'object' ? body : {}),
-      imported, replacedSkeletons: replaced,
-    }, f.foundations);
-    const fndErr = body && body.foundationsError && typeof body.foundationsError === 'object'
-      ? body.foundationsError : null;
-    const detailParts = [];
-    if (fndErr) {
-      detailParts.push('The project was created, but its Foundations were not set up: ' +
-        (fndErr.message || fndErr.reason || 'the server refused it') +
-        '. Choose again from Projects › What they read › Foundations.');
-    }
-    if (failed.length) {
-      detailParts.push(failed.length + ' file' + (failed.length === 1 ? '' : 's') +
-        ' could not be saved: ' + failed.join(' · '));
-    }
-    // v3.73.0: a deleted project is MOVED to the trash; the outcome says
-    // where and how to put it back, from the SERVER's answer.
-    if (f.mode === 'delete' && body && typeof body.trashPath === 'string' && body.trashPath) {
-      detailParts.push('It was moved to The Curator’s trash, at ' + body.trashPath +
-        '. To restore it, open Settings › Trash and press Restore — or move that folder back to domains/' + slug + '/state/ and rename it ' + f.project + '.');
-    }
-    if (f.mode === 'create') {
-      // ── PHASE 2 TAKES THE SLOT (P1-10) ──────────────────────────────────
-      // The form is replaced by its own outcome rather than dismissed in
-      // favour of a banner at the top of the page, because the create is the
-      // one action of the three that leaves WORK beside its fact: a marker
-      // line and an instructions block, both pasted somewhere else, and a
-      // navigation to the screen where the documents are added. A banner
-      // cannot hold a control.
-      //
-      // `outcomeDetail` reads the SERVER'S answer (`chooserOutcomeWords`),
-      // never the request, so a create that asked for four skeletons and got
-      // three says three.
-      state.projectLc = {
-        mode: 'created', slug, project: (f.name || '').trim(),
-        outcomeDetail: createdOutcomeDetail(body, imported),
-        outcomeRefusal: detailParts.length ? detailParts.join(' ') : null,
-        // WHAT THE STORE WOULD NOT COPY, carried through verbatim. Read off
-        // the SERVER'S answer — it is the only place the reason exists — and
-        // never assembled here from the request, which knows what was asked
-        // and nothing about why one item was declined.
-        outcomeRefused: body && body.refresh && Array.isArray(body.refresh.refused)
-          ? body.refresh.refused : [],
-        busy: false, error: null, refusal: null, foundations: null,
-      };
-      state.banner = null;
-    } else {
-      state.projectLc = null;
-      state.banner = {
-        tone: (fndErr || failed.length) ? 'info' : 'success',
-        // The trailing stop is added ONCE, here, after the outcome clause: the
-        // three `successText` literals above are sentences, and appending a
-        // clause to a finished sentence is how "Renamed “a” to “b”.." ships.
-        text: successText.replace(/\.$/, '') + words + '.',
-        // NEVER FOLDED, and on its own line rather than appended to the
-        // sentence: a refusal is not a suffix to a success (v3.16.1).
-        detail: detailParts.length ? detailParts.join(' ') : null,
-      };
-    }
-    succeeded = true;
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    const c = classifyProjectError(err);
-    if (state.projectLc) {
-      state.projectLc.error = c.error; state.projectLc.refusal = c.refusal;
-      // v4.19.0: the server's refusal of a live Team project becomes its own card, with the one door (team.js `teamBeforeDeleteHtml`).
-      if (err && err.body && err.body.reason === 'team-live') { state.projectLc.teamRole = err.body.role === 'owner' ? 'owner' : 'member'; state.projectLc.error = null; state.projectLc.refusal = null; }
-    }
-  } finally {
-    releaseGate();   // unconditional — a stale mount must not leak the gate
-    if (state.projectLc) state.projectLc.busy = false;
-  }
-
-  if (!isCurrentMount(token)) return;
-  if (succeeded) {
-    // Re-read rather than patching the row in place: rename and delete both
-    // change what the store reports about every remaining project's
-    // ordering, and a hand-patched list is a second description of the same
-    // data, free to disagree with the server's.
-    await loadProjects(slug, token);
-    if (isCurrentMount(token)) focusOffBody(['.dm-banner', '[data-dm-panel="projects"] .dm-lc button', '#dm-proj-new-btn']);
-  } else {
-    render(token);
-    revealMessage('.dm-lc-refusal, .dm-lc-error');
-  }
-}
-
-/**
- * Copy `domain/project` for a `.curator-project` marker file.
- *
- * WHAT THE MARKER IS FOR: an agent starting in a repository reads it and
- * knows which project to resume, instead of guessing or asking. It is a
- * SKILL-level convention — no server code reads this file — so the only
- * thing the app owes it is the exact line, which is why this copies rather
- * than explains.
- *
- * `navigator.clipboard` is unavailable on a non-secure origin and can be
- * refused outright, so the failure path prints the line instead of leaving
- * the user with a button that silently did nothing.
- */
-async function copyProjectMarker(project) {
-  return copyForProject(project, 'marker');
-}
-
-/**
- * Copy the harness-neutral working-state block for `project`.
- *
- * WHAT IT IS FOR, and why it is not the marker: measured on 2026-09-10, an
- * agent on Claude Code with the `curator-continuity` skill installed and
- * listed activated it in 0 of 4 headless runs and therefore never read state
- * and never saved; with this block in the file that harness loads every
- * session, 3 of 4 runs read at start and saved before stopping. On opencode,
- * which activates the skill natively, the block changed nothing (4/4 either
- * way). So this button exists for the harnesses that do not self-activate —
- * and the block, unlike a skill, is just text in a file every one of them
- * already reads. N=4, one task, one model: a shape, not a rate.
- *
- * The TEXT is not composed here — see shared/agent-instructions.js.
- */
-async function copyProjectAgentInstructions(project) {
-  return copyForProject(project, 'agent');
-}
-
-/**
- * The shared body of both copy actions.
- *
- * `state.activeSlug` is read ONCE, before the await, and the composed text is
- * captured with it: everything after the await re-checks the mount, so a
- * domain switch mid-copy cannot label another domain's confirmation with this
- * project's name.
- */
-async function copyForProject(project, kind) {
-  const domain = state.activeSlug;
-  // v4.10.1: the row says when the project's name is in more than one domain
-  // (`domainNeeded`, the store's rule); the block then names the domain too.
-  const rows = state.projects && state.projects.slug === domain && Array.isArray(state.projects.rows) ? state.projects.rows : [];
-  const domainNeeded = rows.some((r) => r && r.project === project && r.domainNeeded === true);
-  const text = kind === 'agent'
-    ? composeProjectSection({ domain, project, domainNeeded })
-    : domain + '/' + project;
-  const token = myMountToken;
-  // FEEDBACK FIRST (Y-S7, P7-12): the pressed control says "Copied" before
-  // the clipboard is awaited; a refusal rolls it back and says so.
-  // `state.copyPressed`, not a module variable: suites lift this function
-  // into sandboxes that supply `state` and nothing else of this file's.
-  const pressed = state.copyPressed;
-  state.copyPressed = null;
-  const btn = pressed && pressed.isConnected !== false && typeof pressed.setAttribute === 'function' ? pressed : null;
-  // D10: the pressed control answers on itself ("Copied ✓" for ~2 s, or
-  // "Couldn’t copy"); the guidance toast below says what to do with the text.
-  const ok = await writeClipboard(text);
-  if (btn) markCopied(btn, ok);
-  if (btn && !ok) {
-    showToast({ key: 'copy-refused', tone: 'attention', title: 'Could not copy',
-      lines: ['Your browser refused clipboard access. The text is shown on the page to copy by hand.'] });
-  }
-  if (!isCurrentMount(token)) return;
-  // ── A SUCCESS IS A TOAST; ONLY A REFUSAL STAYS ON THE PAGE (v3.67.2) ───
-  // The one app-wide pattern for a message that results from an action
-  // (shared/toast.js): it goes away on its own after 30 s, pauses while
-  // hovered, and pressing Copy again brings it back. A refusal is not a
-  // confirmation — it prints the text to be copied by hand — so only a
-  // refusal is recorded for renderCopyOutcome to paint in flow.
-  if (ok) {
-    state.copied = null;
-    const agent = kind === 'agent';
-    showToast(agent
-      ? { key: 'copy-agent-instructions', tone: 'success',
-        title: COPY_SUCCESS_TITLE, lines: COPY_SUCCESS_LINES }
-      : { key: 'copy-marker-line', tone: 'success', title: 'Marker line copied',
-        lines: ['Paste it into a file called .curator-project at the root of that project\u2019s repository.',
-          'An agent that finds it knows which project to resume without being told.'] });
-  } else {
-    state.copied = { kind, project, ok, text };
-  }
-  render(token);
-  // The paint may have replaced the pressed node: answer on the one now on screen.
-  if (btn && btn.isConnected === false && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-    try {
-      const sel = kind === 'agent' ? '[data-proj-agent="' : '[data-proj-marker="';
-      const again = document.querySelector(sel + String(project).replace(/["\\]/g, '') + '"]');
-      if (again) markCopied(again, ok);
-    } catch { /* nothing to answer on */ }
-  }
-}
-
-function bindProjectListeners() {
-  // ── BOUND ONCE PER NODE (v3.64.1) ──────────────────────────────────────
-  // setMain patches the column now: a section whose markup did not move keeps
-  // its NODE, and therefore keeps the listeners bound to it on an earlier
-  // paint. This pass runs after every paint, so without this guard a cold
-  // domain switch — one paint on the switch and one as each of health,
-  // projects and the page list lands — would leave FOUR click listeners on
-  // every control that did not move. Most are idempotent; `Show more` and
-  // `Rescan` are not, and four rescans is four HTTP requests.
-  //
-  // THE MARK IS AN EXPANDO, NEVER AN ATTRIBUTE, and that is load-bearing: a
-  // `data-*` mark would show up in the live node's `outerHTML` and never in
-  // the freshly-composed one, so the patch's byte comparison would find every
-  // marked section different and replace it on every paint — the guard would
-  // silently re-create the defect it exists to prevent.
-  //
-  // THE INVARIANT THIS GUARD RESTS ON: every element this function binds
-  // lives inside `.dm-projects`, which is a top-level child of the column and is
-  // therefore replaced whole or not at all. A listener added here for a
-  // target OUTSIDE that section would be skipped once the section stopped
-  // moving. scripts/test-next-domain-sections.js drives a patched repaint and
-  // asserts each control fires exactly once, which is the property rather
-  // than the rule.
-  // `typeof` GUARDED, and that is not defensive dressing: three suites lift
-  // these functions and execute them against a hand-written `document` that
-  // has getElementById and querySelectorAll and NO querySelector, so an
-  // unguarded call is a CRASH in a suite rather than a failing assertion —
-  // the shape this file warns about. A stand-in with no querySelector simply
-  // binds every time, which is what it did before this guard existed.
-  // Phase 3: the scope is the Projects tab panel (the old `.dm-projects`
-  // section is gone — without this the guard found nothing and every paint
-  // bound the copy, rename and delete controls again).
-  const boundScope = typeof document.querySelector === 'function'
-    ? document.querySelector('[data-dm-panel="projects"]') : null;
-  if (boundScope) {
-    if (boundScope.__dmBound) return;
-    boundScope.__dmBound = true;
-  }
-  // v4.17.0: #dm-proj-new-btn is a Setup door (data-setup-door); the one
-  // document listener (views/projects/door-wire.js) opens Setup's flow.
-
-  document.querySelectorAll('[data-proj-rename]').forEach((btn) => {
-    btn.addEventListener('click', () => openProjectLifecycle('rename', btn.dataset.projRename));
-  });
-  document.querySelectorAll('[data-proj-delete]').forEach((btn) => {
-    btn.addEventListener('click', () => openProjectLifecycle('delete', btn.dataset.projDelete));
-  });
-  document.querySelectorAll('[data-proj-marker]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.copyPressed = btn;
-      copyProjectMarker(btn.dataset.projMarker).catch(reportAsyncActionFailure);
-    });
-  });
-  document.querySelectorAll('[data-proj-agent]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.copyPressed = btn;
-      copyProjectAgentInstructions(btn.dataset.projAgent).catch(reportAsyncActionFailure);
-    });
-  });
-
-  const f = state.projectLc;
-  if (!f) return;
-  document.getElementById('dm-proj-cancel')?.addEventListener('click', closeProjectLifecycle);
-
-  // ── "Open in Project context" (P1-10) ──────────────────────────────────
-  // The request is recorded BEFORE the navigation, because the destination
-  // consumes it during its own mount — which `navigate` starts synchronously.
-  // Both are one gesture and neither is a write.
-  document.getElementById('dm-proj-open-memory')?.addEventListener('click', () => {
-    requestProject(f.slug, f.project);
-    state.projectLc = null;
-    shell.navigate('memory');
-  });
-  // e2e M6: the ONE connect flow, on the project just created.
-  document.getElementById('dm-proj-connect')?.addEventListener('click', () => {
-    requestProject(f.slug, f.project, { connect: true });
-    state.projectLc = null;
-    shell.navigate('memory');
-  });
-
-  // Written straight into state on every keystroke, WITHOUT a re-render, so
-  // the caret survives — the same rule bindLifecycleListeners follows. That
-  // includes the delete confirmation, and the exception this block used to
-  // carve out for it was the defect:
-  //
-  // ── THE TYPED CONFIRMATION COULD NOT BE TYPED ────────────────────────────
-  // It called render() on every keystroke because its value GATES the submit
-  // button. render() replaces `#view-root`'s innerHTML, so the input the user
-  // was typing into was destroyed by the FIRST character; `document
-  // .activeElement` fell back to <body> and every later keystroke went
-  // nowhere. The button therefore never enabled and the project could not be
-  // deleted from the app at all — found by driving the real Electron app.
-  //
-  // The repaint was never needed. The ONLY thing this field changes on screen
-  // is that one button's disabled state, so this sets exactly that, on the
-  // LIVE node, and the input is never rebuilt. (`#dm-browse-filter` genuinely
-  // must repaint — it filters a list — and pays for it with the focus/caret
-  // restore this field no longer needs.)
-  const nameEl = document.getElementById('dm-proj-name');
-  nameEl?.addEventListener('input', () => { f.name = nameEl.value; });
-  const briefEl = document.getElementById('dm-proj-brief');
-  briefEl?.addEventListener('input', () => { f.brief = briefEl.value; });
-  const confirmEl = document.getElementById('dm-proj-confirm');
-  confirmEl?.addEventListener('input', () => {
-    f.confirmText = confirmEl.value;
-    const gated = document.getElementById('dm-proj-submit');
-    // The SAME predicate renderProjectLifecycleCard uses, so a repaint from
-    // any other cause agrees with what this handler last painted.
-    if (gated) gated.disabled = !!f.busy || f.confirmText !== f.project;
-  });
-
-  // ── THE DOCUMENTS CHOOSER (v3.61.0) ─────────────────────────────────────
-  // The shared module owns the markup and every control's behaviour; this view
-  // owns only WHERE the state lives and WHEN to repaint. `f.foundations` is
-  // the same object `chooserBody` reads at submit time, so what is on screen
-  // and what crosses the wire cannot describe two different choices.
-  if (f.foundations) {
-    bindFoundationsChooser({
-      doc: document,
-      id: 'dm-proj-fnd',
-      choice: f.foundations,
-      // v3.65.3: READ WITH names the saved token (last four) and its state.
-      loadTokenFacts: true,
-      onChange: () => render(myMountToken),
-      onFailure: reportAsyncActionFailure,
-    });
-  }
-
-  const submit = document.getElementById('dm-proj-submit');
-  submit?.addEventListener('click', () => {
-    Promise.resolve().then(() => runProjectAction()).catch(reportAsyncActionFailure);
-  });
-  // Enter submits the two text forms. Delete deliberately has no keyboard
-  // shortcut — it is the action with no undo, and the typed confirmation
-  // exists precisely to make it slower.
-  if (f.mode !== 'delete') {
-    nameEl?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); submit?.click(); }
-    });
-  }
-}
 
 function bindLifecycleListeners() {
   const f = state.lifecycle;
@@ -11449,8 +10403,8 @@ registerView('domains', {
     // being painted under the wrong name by the stamp discipline this view
     // was built on: `activeBrowse()` / `activeProjects()` refuse a list whose
     // stamp does not match, `shouldKeepHealthOnReload` compares
-    // `state.healthSlug`, and the three forms that carry a target slug
-    // (`lifecycle`, `projectLc`, `confirm`) are cleared by this view's own
+    // `state.healthSlug`, and the two forms that carry a target slug
+    // (`lifecycle`, `confirm`) are cleared by this view's own
     // TEARDOWN, so they are already null on any arrival. Re-typing that list
     // here would be a second copy of a clearing rule, which is this file's
     // most reliably repeated defect — and a copy that silently stops

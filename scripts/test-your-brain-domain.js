@@ -78,9 +78,9 @@ const LIFT = [
   'renderMain', 'readDomainTab', 'rememberDomainTab', 'healthCountFor', 'domainInShared', 'domainPageItems', 'domainTabFor',
   'domainIsEmpty', 'domainDetailNow', 'domainMenuCfg', 'goesToBrains', 'goesFromBrain', 'loadSharedList', 'domainHeaderHtml',
   'pagesRowsNow', 'otherCountNow', 'columnsCfg', 'pagesPanelHtml', 'ensureBrowseStats', 'activeFiles', 'loadFiles', 'ensureFilesShown',
-  'domainFilesModel', 'projectManageHtml', 'projectsPanelHtml', 'tabLabelFor', 'projectCount', 'focusId', 'switchDomainTab',
+  'domainFilesModel', 'projectsPanelHtml', 'tabLabelFor', 'projectCount', 'focusId', 'switchDomainTab',
   'openDomainDetail', 'closeDomainDetail', 'openDomainTab', 'onDomainMenu', 'onGoesTo', 'currentItemsForFocus', 'activeBrowse',
-  'activeProjects', 'browseWindow', 'renderBanner', 'renderCopyOutcome', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
+  'activeProjects', 'browseWindow', 'renderBanner', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
   'focusOffBody', 'sharedBrainOfDomain',
 ];
 const sandboxSrc = `
@@ -109,7 +109,6 @@ const sandboxSrc = `
   function thisMachine() { return 'Mac'; }
   function renderHealthPanel() { return '<section class="dm-section dm-health"><h2>Wiki health</h2>' + (state.__healthHtml || '') + '</section>'; }
   const reviewDesk = { isOpen: () => false };
-  function renderProjectLifecycleCard() { return ''; }
   function identitySlotClass(n) { return 'cur-sb-dot-' + n; }
   function explainerMark(id) { return { btn: '<button type="button" class="xp" id="' + id + '-btn">ⓘ</button>', panel: '' }; }
   function wireDomainPage() {}
@@ -117,14 +116,12 @@ const sandboxSrc = `
   const shell = { navigate(v) { calls.nav.push(v); } };
   function requestProject(slug, name) { calls.nav.push('request:' + slug + '/' + name); }
   function bindLifecycleListeners() {}
-  function bindProjectListeners() {}
   function bindKnowledgeListeners() {}
   function bindHealthListeners() {}
   function closeAllListboxes() {}
   function openSharedBrainFlow(kind, o) { calls.sbFlow.push(kind + ':' + (o && o.domain)); }
   function goToTeamBrain(id, o) { calls.nav.push('team:' + (id || '') + (o ? ':' + JSON.stringify(o) : '')); }
   function openLifecycle() {}
-  function openProjectLifecycle(mode) { calls.projectLc.push(mode); }
   function reportAsyncActionFailure(e) { throw e; }
   function plainError(e) { return e && e.message ? e.message : String(e); }
   function renderMarkdown(t) { return escapeHtml(t); }

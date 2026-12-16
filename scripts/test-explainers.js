@@ -214,8 +214,8 @@ const REQUIRED = [
   'onboarding.frame', 'domains.page', 'domains.page-mirror', 'chat.page', 'domains.pages',
   'domains.health', 'settings.general', 'shared.page',
   // v3.71.1 — the remaining ⓘ (REPORT-v3711-copy.md has the location each replaces)
-  'domains.overview', 'ingest.page', 'domains.projects', 'domains.marker-line',
-  'domains.agent-instructions', 'domains.new-project', 'domains.new-project-documents',
+  'domains.overview', 'ingest.page', 'domains.projects',
+  'domains.new-project',
   'domains.shared-brain',
   'settings.providers', 'settings.connect', 'settings.build', 'settings.chat', 'settings.all-models',
   'settings.measured', 'settings.fetched-models', 'settings.update', 'settings.update-recovery',

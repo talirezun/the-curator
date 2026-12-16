@@ -564,41 +564,6 @@ const E = {
     guide: { key: 'domains.projects', heading: 'Projects inside a domain' },
   },
 
-  // D6 + D9 · every project row's, and the "created" card's, marker ⓘ —
-  // `dm-proj-marker-info-*`, `dm-proj-done-marker-info` (MARKER_INFO_TEXT).
-  'domains.marker-line': {
-    label: 'About Copy marker line',
-    title: 'Copy marker line',
-    lead: '**Copy marker line** copies one line naming this project, so an agent knows where it is.',
-    visual: {
-      type: 'steps',
-      caption: 'Once per project folder',
-      steps: [
-        'Press **Copy marker line**',
-        'Save it in a file named `.curator-project`',
-        'Put that file at the top of the project’s folder',
-      ],
-    },
-    points: [
-      { icon: 'agent', text: 'An agent that starts in that folder continues this project unasked.' },
-    ],
-    guide: { key: 'domains.marker-line', heading: 'Resuming — the one line to learn' },
-  },
-
-  // D7 + D10 · every project row's, and the "created" card's, instructions
-  // ⓘ — `dm-proj-agent-info-*`, `dm-proj-done-agent-info` (AGENT_INFO_TEXT).
-  'domains.agent-instructions': {
-    label: 'About Copy agent instructions',
-    title: 'Copy agent instructions',
-    lead: '**Copy agent instructions** copies a short paragraph telling your agent to use this project’s context.',
-    points: [
-      { icon: 'file', text: 'Paste it into the file your agent loads every session.' },
-      { icon: 'agent', text: 'It reads the project context first, then saves its own handoff.' },
-    ],
-    try: 'Press **Copy agent instructions**, then paste it into your agent’s instructions file.',
-    guide: { key: 'domains.agent-instructions', heading: 'Making sure your agent actually does it' },
-  },
-
   // D8 · the New project card — `dm-proj-new-info` (CREATE_INFO_HTML).
   'domains.new-project': {
     label: 'About creating a project',
@@ -610,21 +575,6 @@ const E = {
       { icon: 'file', text: 'Add **Foundations** later, from this computer or from GitHub.' },
     ],
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
-  },
-
-  // D11 · the create form's Documents chooser — `dm-proj-fnd-info`
-  // (FOUNDATIONS_INFO_HTML). Lives only as long as that chooser does; when the
-  // form drops it, this entry goes with it.
-  'domains.new-project-documents': {
-    label: 'About a new project’s Foundations',
-    title: 'Foundations',
-    lead: '**Foundations** are the files your agents read word for word: your decisions, conventions and plans.',
-    points: [
-      { icon: 'folder', text: 'Choose where they come from, or press **Decide later**.' },
-      { icon: 'refresh', text: 'A **mirrored** document follows its original; change it there.' },
-      { icon: 'pencil', text: 'Foundations you write or copy in are yours to edit.' },
-    ],
-    guide: { key: 'context.documents', heading: 'Foundations — the files that travel with a project' },
   },
 
   // D12 · ④ Shared Brain on the domain page — `dm-shared-info`.

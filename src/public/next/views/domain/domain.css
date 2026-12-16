@@ -150,15 +150,6 @@
 }
 .dmp-search:focus-visible { outline: none; }
 
-/* A project's manage strip (today's copy, rename and delete controls). */
-.dmp-manage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-6) var(--space-10) var(--space-8);
-  border-top: 1px solid var(--border);
-}
 .dmp-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 
 /* The one quiet line under the tabs (Simple). It is NEVER a scroll anchor:
@@ -185,7 +176,6 @@
   .dmp-fact { min-width: 0; }
   .dmp-age { min-width: 0; margin-left: var(--space-5); }
   .dmp-toolbar-end { margin-left: 0; }
-  .dmp-manage { padding: var(--space-6); }
 }
 
 /* The foot of Your brain's sidebar (B-10): whether a chat app reaches this

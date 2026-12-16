@@ -30,7 +30,8 @@
  *   footer   kit buttons (shared/button.js): `start` holds the destructive
  *            outline(s) (they ask first: "…"), `end` the rest; a quiet Close is
  *            added at the end unless the caller gives its own. Each spec is
- *            { kind, label, attrs?, asks?, id? }; a primary in a drawer footer
+ *            { kind, label, attrs?, asks?, id?, disabled? }; a drawer that IS the
+ *            confirm may end in the solid red one ({ solid, inConfirm }); a primary in a drawer footer
  *            is allowed (the drawer is its own view), at most ONE.
  *
  * THE ONE DRAWER PATTERN (P7-13): kicker (brain · kind) → title + ⓘ →
@@ -76,7 +77,7 @@ function footerHtml(f) {
   if (!end.some((b) => b && b.attrs && b.attrs['data-drawer-close'])) end.push(DRAWER_CLOSE);
   const all = start.concat(end);
   if (all.filter((b) => b && b.kind === 'primary').length > 1) throw new Error('drawer: one primary per drawer');
-  const btn = (b) => button({ kind: b.kind, size: 'md', label: b.label, attrs: b.attrs, asks: b.asks, id: b.id });
+  const btn = (b) => button({ kind: b.kind, size: 'md', label: b.label, attrs: b.attrs, asks: b.asks, id: b.id, disabled: b.disabled, solid: b.solid, inConfirm: b.inConfirm });
   return '<footer class="kit-drawer-foot"><span class="kit-drawer-foot-start">' + start.map(btn).join('') + '</span>' +
     '<span class="kit-drawer-foot-end">' + end.map(btn).join('') + '</span></footer>';
 }

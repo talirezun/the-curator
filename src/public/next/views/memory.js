@@ -398,6 +398,7 @@ import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark, needClass, raisesProject } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
+import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
 import { travelHtml, wireTravel } from '../shared/travel.js';
@@ -3798,7 +3799,7 @@ export function sidebarBandSignature(projects, now = Date.now()) {
   }).join('|');
 }
 
-export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null, doorOf = null) {
+export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null, doorOf = null, menuOf = null) {
   const rows = Array.isArray(projects) ? projects.filter(Boolean) : [];
   const order = [];
   const byDomain = new Map();
@@ -3886,7 +3887,8 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
       const door = typeof doorOf === 'function' ? (doorOf(p) || '') : '';
       return renderSidebarRow({
         alias: 'mem',
-        asideHtml: door,
+        // v4.20.0 (F62): the project's ··· menu (Rename…, Delete…) stands last, in a place of its own: no row moves when it shows.
+        asideHtml: door + (typeof menuOf === 'function' ? menuOf(p) : ''),
         id: 'mem-row-' + String(domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
         name: p.project,
         // NO DOT AT ALL on a project with neither a brief nor a save: the
@@ -4181,7 +4183,8 @@ function renderSidebar(token) {
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
       + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
   const rows = filter + agentsHereRow() + renderProjectGroups(
-    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark, prjSidebarDoor);
+    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark, prjSidebarDoor,
+    (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }));
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -4791,6 +4794,45 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 
 /**
+ * v4.20.0 (F62): a project was renamed or deleted (shared/project-actions.js).
+ * The list is read again. A renamed project stays open under its new name; after
+ * a delete the next one in the list opens (the one before it at the end). Focus
+ * lands on that project's row, never on nothing.
+ */
+async function projectChanged(change) {
+  const token = myMountToken;
+  const rows = Array.from(document.querySelectorAll('#sidebar .mem-row[data-mem-project]'))
+    .map((b) => ({ domain: b.dataset.memDomain, project: b.dataset.memProject }));
+  const at = rows.findIndex((r) => r.domain === change.domain && r.project === change.project);
+  const wasOpen = state.activeDomain === change.domain && state.activeProject === change.project;
+  const next = change.action === 'renamed' ? { domain: change.domain, project: change.to } : rows[at + 1] || rows[at - 1] || null;
+  forgetProject(change.domain, change.project);
+  setupKept.delete(keyOf(change.domain, change.project));
+  const got = await fetchIndex(token);
+  if (!isCurrentMount(token) || !got) return;
+  if (!got.error) {
+    state.projects = got.projects;
+    state.domainsScanned = got.domainsScanned;
+    if (lastIndex) lastIndex = { ...lastIndex, projects: got.projects, domainsScanned: got.domainsScanned };
+  }
+  const real = next && state.projects.find((p) => p && p.domain === next.domain && p.project === next.project);
+  if (wasOpen && real) await selectProject(real.domain, real.project, token);
+  else {
+    if (wasOpen) { state.activeDomain = null; state.activeProject = null; lastOpened = null; }
+    render(token);
+  }
+  if (!isCurrentMount(token)) return;
+  for (const el of [...(next ? document.querySelectorAll('#sidebar .mem-row[data-mem-project]') : []), document.getElementById('mem-new-project'), document.getElementById('main')]) {
+    if (!el || (el.dataset.memProject !== undefined && (el.dataset.memDomain !== next.domain || el.dataset.memProject !== next.project))) continue;
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) { if (el.id !== 'main' && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return; }
+  }
+}
+onProjectChanged((change) => {
+  if (state && isCurrentMount(myMountToken)) projectChanged(change).catch((err) => reportAsyncMountFailure(myMountToken, err));
+});
+
+/**
  * v4.17.0 (r1, contract §3.4/§3.6): the route facts of this project's
  * instruction files, from Setup's item drill-in (GET /api/setup/connect/item,
  * read after the paint, once per project; null until it answers or when the
@@ -5070,6 +5112,7 @@ function renderProjectsPage() {
     tab,
     tasksOn: !!tr,
     title: project,
+    menuHtml: projectMenu({ domain, project, place: 'page' }),
     sentence: tr ? (tasksSentence(tr) || (read ? prjSentence(read) : '')) : read ? prjSentence(read) : '',
     checking: prjCheckingShown(s),
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',

@@ -302,7 +302,6 @@ function renderHealthPanel() { return '<div class="STUB-health"></div>'; }
 function openLifecycle() {}
 function goToChatScoped() {}
 function bindLifecycleListeners() {}
-function bindProjectListeners() {}
 function bindKnowledgeListeners() {}
 function bindHealthListeners() {}
 function bindBrowseListeners() {}
@@ -912,7 +911,8 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
 //
 // EXECUTED, not scanned: the constants are lifted out of the shipped view and
 // out of the shipped module, and the docs are read off disk.
-// v3.71.1: THE FILE NAMES LEFT THE ⓘ. The two copy controls' marks are the
+// v4.20.0: both copy controls, and their marks, left the domain's page (the ··· menu, test-project-menu.js).
+// v3.71.1: THE FILE NAMES LEFT THE ⓘ. The two copy controls' marks were the
 // `domains.marker-line` / `domains.agent-instructions` explainers, which say
 // "the file your agent loads every session" and name no harness file. The
 // names now live in exactly two places the user reads — the post-copy banner
@@ -921,8 +921,6 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
 // cross-check is re-pointed at THOSE, both directions, and the marker file
 // name is asserted in the marker explainer's steps.
 {
-  const marker = explainerHtml('domains.marker-line');
-  const agent = explainerHtml('domains.agent-instructions');
   const fold = explainerHtml('domains.projects');
   const DOC = readFileSync(join(ROOT, 'docs/working-state.md'), 'utf8');
   const GUIDE = readFileSync(join(ROOT, 'docs/user-guide.md'), 'utf8');
@@ -931,15 +929,9 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
 
   ok('CONTROL -- the guide section exists and is non-trivial', GUIDE_SEC.length > 500, String(GUIDE_SEC.length));
 
-  // THE MARKER FILE.
-  ok('the marker explainer’s steps name the file the marker line goes in',
-    (EXPLAINERS['domains.marker-line'].visual.steps || []).some((t) => /`\.curator-project`/.test(t)),
-    JSON.stringify(EXPLAINERS['domains.marker-line'].visual));
-  ok('...and it renders in the panel', /\.curator-project/.test(marker));
-  ok('...and docs/working-state.md defines that same file name',
-    /###\s+The `\.curator-project` marker/.test(DOC));
-  ok('...and the frozen block itself points an agent at it',
-    /`\.curator-project`/.test(TEMPLATE), TEMPLATE.slice(0, 60));
+  // THE MARKER FILE: the guide's definition and the block itself name it.
+  ok('docs/working-state.md defines the marker file name', /###\s+The `\.curator-project` marker/.test(DOC));
+  ok('...and the frozen block itself points an agent at it', /`\.curator-project`/.test(TEMPLATE), TEMPLATE.slice(0, 60));
 
   // THE ENTRY FILES: every name the banner quotes is in the guide table and in
   // docs/working-state.md, and the guide names no .md the banner forgot.
@@ -956,22 +948,8 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
     inBanner.length === 3, inBanner.join(', '));
   ok('every entry file the post-copy banner names is in the guide section too',
     inBanner.every((f) => GUIDE_SEC.includes(f)), inBanner.join(', '));
-  // AND THE ⓘ DOES NOT DRIFT BACK INTO A THIRD, HAND-KEPT COPY OF THE LIST.
-  for (const f of NAMES) {
-    ok('the agent-instructions explainer does not re-list ' + f, !agent.includes(f));
-  }
-  ok('...it points at "the file your agent loads every session" instead',
-    /the file your agent loads every session/.test(agent), agent.slice(0, 400));
-  ok('...and its guide card opens that very guide section',
-    /#making-sure-your-agent-actually-does-it"/.test(agent), (agent.match(/href="[^"]*"/) || [''])[0]);
-
-  // WHAT HAPPENS THEN — the part a reader cannot guess.
-  ok('the marker ⓘ says what an agent does with it', /continues/i.test(marker), marker.slice(0, 200));
-  ok('the agent-instructions ⓘ says what the agent then does',
-    /reads/i.test(agent) && /saves/i.test(agent), agent.slice(0, 200));
-
   // NO ⓘ CARRIES A WARNING, A COST OR A REFUSAL (v3.16.1).
-  for (const [name, t] of [['marker', marker], ['agent', agent], ['fold', fold]]) {
+  for (const [name, t] of [['fold', fold]]) {
     const words = t.replace(/<[^>]*>/g, ' ');
     ok('the ' + name + ' ⓘ carries neutral explanation only -- no cost, no warning',
       !/\$|cost|spend|warning|cannot be undone|permanent/i.test(words), words.slice(0, 80));

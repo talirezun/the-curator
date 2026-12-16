@@ -212,7 +212,6 @@ function renderHealthPanel() { return '<div class="STUB-health"></div>'; }
 function openLifecycle() {}
 function goToChatScoped() {}
 function bindLifecycleListeners() {}
-function bindProjectListeners() {}
 function bindKnowledgeListeners() {}
 function bindHealthListeners() {}
 function bindBrowseListeners() {}
@@ -2275,7 +2274,7 @@ section('S9 -- BOUND ONCE PER NODE (v3.64.1)');
   // Phase 3: bindBrowseListeners and bindStatCardListeners are gone
   // (domain-gone.js); the Pages tab is wired once per panel node by
   // wireDomainPage's `wireOnce` (asserted just below).
-  const guarded = ['bindProjectListeners', 'bindHealthListeners', 'bindLifecycleListeners'];
+  const guarded = ['bindHealthListeners', 'bindLifecycleListeners'];
   {
     const w = extractFunction(SRC, 'wireDomainPage');
     ok('wireDomainPage wires each panel once per node (an expando, never an attribute)',
@@ -2283,8 +2282,6 @@ section('S9 -- BOUND ONCE PER NODE (v3.64.1)');
       // with the Pages panel; the detail panels' back lines are wired once each.
       /wireOnce\(head, '__dmWired'\)/.test(w) && /wireOnce\(pages, '__dmWired'\)/.test(w) && /wireOnce\(el, '__dmBackWired'\)/.test(w)
       && /projects\.__dmWiredRows = true/.test(w) && /el\[key\] = true/.test(extractFunction(SRC, 'wireOnce')));
-    ok('bindProjectListeners guards on the Projects TAB panel (the old .dm-projects is gone)',
-      /querySelector\('\[data-dm-panel="projects"\]'\)/.test(extractFunction(SRC, 'bindProjectListeners')));
   }
   for (const name of guarded) {
     const fn = extractFunction(SRC, name);

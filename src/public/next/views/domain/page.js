@@ -62,7 +62,7 @@ export const MORE_IN_PRO_LINE = 'More in Pro';
 /** One sentence at the top of a DETAIL panel (B-3). Explanation only. The
  *  tabs carry no sentence: their picture says what they hold (y1, y4). */
 export const TAB_LEDES = Object.freeze({
-  projects: 'The projects agents work on in this domain.',
+  projects: 'The projects agents work on in this domain. Press one to open it in Agents’ brain; you rename or delete it there.',
   shared: 'Share this domain’s pages with a group, or get theirs.',
 });
 /** A detail panel's sentence and its explainer, opened in place. Literal keys,
@@ -346,14 +346,11 @@ export function filesList(f) {
 
 /**
  * m = { state, error, rows: [{id,title,meta}], canWrite, readonly, truncatedLine,
- *       manageHtml (TRUSTED: the open project's manage strip — today's copy,
- *       rename and delete controls), manageFor, formHtml (TRUSTED: today's
- *       create/rename/delete card), outcomeHtml (TRUSTED), notes: [string],
+ *       notes: [string],
  *       active, backTo (the tab label the back line returns to) }
  */
 export function projectsPanel(m) {
   const out = [];
-  if (m.outcomeHtml) out.push(m.outcomeHtml);
   if (m.state === 'loading') out.push('<p class="dmp-empty" aria-busy="true">Reading the projects…</p>');
   else if (m.state === 'error') out.push(notice({ tone: 'error', title: 'Could not read this domain’s projects.', line: m.error || '' }));
   else if (!m.rows || !m.rows.length) {
@@ -361,8 +358,7 @@ export function projectsPanel(m) {
   } else {
     out.push('<div class="dmp-card dmp-list">' + m.rows.map((r) => row({
       id: r.id, title: r.title, meta: r.meta, opens: true, targetId: 'dm-prj-open-' + r.index,
-      action: { label: m.manageFor === r.title ? 'Close' : 'Manage', attrs: { 'data-dm-act': 'project-manage', 'data-dm-project': r.title, 'aria-expanded': m.manageFor === r.title ? 'true' : 'false' } },
-    }) + (m.manageFor === r.title && m.manageHtml ? '<div class="dmp-manage">' + m.manageHtml + '</div>' : '')).join('') + '</div>');
+    })).join('') + '</div>');
   }
   if (m.truncatedLine) out.push('<p class="dmp-more">' + esc(m.truncatedLine) + '</p>');
   // A note's first sentence is the notice's title, the rest its line (the
@@ -371,9 +367,8 @@ export function projectsPanel(m) {
     const parts = String(n).split(/(?<=\.)\s+/);
     out.push(notice({ tone: 'info', title: parts[0], line: parts.slice(1).join(' ') }));
   }
-  if (m.formHtml) out.push(m.formHtml);
   // v4.17.0 (owner A8: one flow, two doors): New project is a DOOR into
   // Setup's New project flow, with this domain chosen — never a second form.
-  else if (m.canWrite) out.push('<div class="dmp-actions">' + newProjectDoor(m.slug) + '</div>');
+  if (m.canWrite) out.push('<div class="dmp-actions">' + newProjectDoor(m.slug) + '</div>');
   return '<section class="dmp-panel"' + detailAttrs('projects', m.active) + '>' + backLine(m.backTo, 'projects') + lede('projects') + '<div class="dmp-stack">' + out.join('') + '</div></section>';
 }
