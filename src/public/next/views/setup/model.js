@@ -558,6 +558,19 @@ export function overviewPollDelay(unchanged) { return unchanged >= 2 ? OVERVIEW_
 /** May a tick read now? Panel open, no flow, page shown, window focused, no read in flight. Pure. */
 export function overviewTickAllowed({ open, flow, hidden, focused, busy } = {}) { return !!open && !flow && !hidden && focused !== false && !busy; }
 
+/**
+ * v4.19.0: the answer said of some project "Checking…" (the server checks the projects once, some seconds after it
+ * starts, and never makes a request wait). With the panel closed nothing asked again: the sidebar said "Not checked
+ * here" and the rail's figure was short until a reload. → ms until the next reading, or null (nothing is being checked,
+ * or asked often enough). Bounded, so a check that cannot finish is not asked for all day. Pure.
+ */
+export const ASK_AGAIN_MS = Object.freeze([3000, 5000, 5000, 10000, 20000, 40000]);
+export function overviewAskAgain(ov, asked) {
+  const sec = (ov && Array.isArray(ov.sections) ? ov.sections : []).find((s) => s && s.id === 'agents-brain');
+  const items = sec ? (sec.items || []).concat(sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []) : [];
+  return items.some((i) => i && i.state === 'checking') && asked < ASK_AGAIN_MS.length ? ASK_AGAIN_MS[asked] : null;
+}
+
 /** v4.17.1 (E8): the checklist stops asking after 10 minutes; "Check again" starts it once more. */
 export const CHECKLIST_POLL_END_MS = 10 * 60 * 1000;
 /** Has the checklist poll run its course? Pure. */

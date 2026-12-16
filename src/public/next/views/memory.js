@@ -3963,7 +3963,7 @@ function prjRowState(p) {
   if (!sl) return null;
   let mk = null;
   try { mk = prjMarkOf(p); } catch { mk = null; }
-  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null);
+  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null, mk);
 }
 
 /** v4.19.0 (F18): the status word as a press into Setup, or '' (nothing for Setup to solve: the plain mark stays). */

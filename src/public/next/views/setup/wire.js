@@ -38,7 +38,7 @@ import { patchInPlace } from '../../shared/morph.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
 import { leftModel, railLeft } from './left.js';
 import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
-import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
+import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
@@ -244,7 +244,17 @@ async function readOverviewOnce(o) {
   if (my === readSeq) S.checking = false;
   notify();
   if (S.open) render();
+  askAgainWhileChecking();
   return S.overview;
+}
+/** Some project is still being checked: read once more soon (model.js overviewAskAgain), panel open or closed. */
+let askTimer = null;
+let asked = 0;
+function askAgainWhileChecking() {
+  if (askTimer) { clearTimeout(askTimer); askTimer = null; }
+  const ms = overviewAskAgain(S.overview, asked);
+  if (ms === null) { if (overviewAskAgain(S.overview, 0) === null) asked = 0; return; }
+  askTimer = setTimeout(() => { askTimer = null; asked++; refreshSetup().catch(() => {}); }, ms);
 }
 
 let planFlight = null;
@@ -1389,6 +1399,7 @@ export function __resetSetup() {
   S.page = null; S.card = null; S.done = []; S.facts = null; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
   S.sectionOpen = null; S.door = false; S.view = null; S.filter = {}; S.foldOpen = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;
   subs.clear(); bound = false;
+  if (askTimer) clearTimeout(askTimer); askTimer = null; asked = 0;
 }
 // planModel is re-exported for the e2e's own read of what the panel said; allItems for P1.
 export { planModel, allItems };
