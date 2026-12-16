@@ -438,7 +438,7 @@ export function taskDrawerParts(m, id, o = {}) {
     extraHtml: (unseen && unseen.fix ? drawerNote('Then the app sees the merge by itself:', linkButton({ label: unseen.fix, attrs: { 'data-prj-act': 'github-token' } })) : '') + extra.body, text: h ? h.text : '', waiting: !!(h && h.waiting),
     forAgents: t.source ? 'Its state comes from ' + (t.source === 'report' ? 'the agent’s own report' : t.source === 'github' ? 'GitHub; the plan still says In review' : 'the plan') + '.' + (m.spec.version !== null ? ' Plan version ' + m.spec.version + ' (SPEC.md).' : '') : '',
     trail: way ? [] : o.trail,
-    note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',
+    note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : t.state === 'merged' || t.state === 'canceled' ? 'No handoff of ' + t.id + ' is kept here.' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',
   });
   const end = extra.end.slice();
   // F56: a press that would open this same drawer never stands in it.
