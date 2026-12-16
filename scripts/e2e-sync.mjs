@@ -250,10 +250,21 @@ try {
   // menu's token/disconnect entries and 'focus on "···"' after Cancel.
   const connAct = async (value) => {
     await press('#syn-open-connection');
-    await until('the connection drawer', () => !!document.querySelector('#reader-root [data-syn-act="token-open"]'), null, 8000);
-    await press(value === 'token' ? '#reader-root [data-syn-act="token-open"]' : '#syn-dr-disconnect');
+    await until('the connection drawer', () => !!document.getElementById('syn-dr-disconnect'), null, 8000);
+    await press(value === 'token' ? '#reader-root [data-setup-door]' : '#syn-dr-disconnect');
     await delay(300);
   };
+  // v4.20.0 (F66): connecting is Setup's, whole. The fields, then Connect Backup.
+  const connectInSetup = async (repo) => {
+    if (!await page.evaluate(() => !!document.getElementById('su-bk-repo'))) { await press('#syn-connect-door'); await until('Setup at Connect Backup', () => !!document.getElementById('su-bk-repo'), null, 15000); }
+    await press('#su-bk-repo');
+    await page.evaluate(() => document.getElementById('su-bk-repo').select());
+    await typeText(repo);
+    if (!await page.evaluate(() => !!document.getElementById('su-bk-token').value)) { await press('#su-bk-token'); await typeText(FAKE_TOKEN); }
+    await until('the token looked at', () => { const b = document.getElementById('su-bk-go'); return !!b && !b.disabled; }, null, 15000);
+    await press('#su-bk-go');
+  };
+  const closeSetup = async () => { await key('Escape', 'Escape', 27); await delay(500); };
   const menu = async (value) => {
     await press('#sync-more');
     await until('the "···" menu', () => !!document.querySelector('[role="listbox"] [data-lb-value]'), null, 5000);
@@ -277,7 +288,7 @@ try {
   }));
   step('a COLD load of Sync: focus parked on #main, never body (audit 12)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'main'), JSON.stringify(await active()));
   step('not connected: ONE connect control on the page — the door, no form, no second Connect', await page.evaluate(() =>
-    !document.getElementById('setup-repo-url') && !document.getElementById('btn-sync-connect')
+    !document.querySelector('.syn-page input')
     && [...document.querySelectorAll('.syn-page button')].filter((b) => /^Connect/.test(b.textContent.trim())).length === 1));
   // The door, pressed for real: Setup opens docked at Backup › Connect (F's backup-connect flow).
   await press('#syn-connect-door');
@@ -286,103 +297,64 @@ try {
   await key('Escape', 'Escape', 27);
   await delay(500);
   step('closing Setup returns focus to the door (never body)', (await active()).id === 'syn-connect-door', JSON.stringify(await active()));
-  // The page keeps the connect that needs a choice (Setup hands those back here), behind ONE link.
-  await press('.syn-page [data-syn-act="connect-here"]');
-  await until('the connect card', () => !!document.getElementById('setup-repo-url'), null, 20000);
-  step('…"choose how they combine" opens the form in place, focus in its first field, the door gone', (await active()).id === 'setup-repo-url'
-    && await page.evaluate(() => !document.getElementById('syn-connect-door')), JSON.stringify(await active()));
-  step('not connected: today\'s connect card, its three starting directions', await page.evaluate(() =>
-    [...document.querySelectorAll('.sync-setup-field .theme-seg-btn')].map((b) => b.dataset.mode).join() === 'push,merge,pull'));
+  step('the page itself has no connect form and no way to one (v4.20.0)', await page.evaluate(() => !document.querySelector('.syn-page input, .syn-page [data-syn-act="connect-here"]')));
   step('no sidebar column while Sync is mounted', await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')
     && getComputedStyle(document.getElementById('sidebar')).display === 'none'));
   await shot('01-not-connected-1440-dark');
   // ═══ 1b. Amendment 1: "Another install already syncs this folder" ═══════
   // Another copy of The Curator left its connection at ~/.knowledge-git, the
   // knowledge folder's sibling, pointing at a different repository.
-  await press('#setup-repo-url');
-  await typeText(REMOTE_URL);
-  await press('#setup-token');
-  await typeText(FAKE_TOKEN);
-  await press('#btn-sync-connect');
-  await until('the foreign card', () => !!document.querySelector('[data-sync-decision="foreign"]'), null, 30000);
-  const fWords = await page.evaluate(() => document.querySelector('[data-sync-decision="foreign"]').textContent.replace(/\s+/g, ' '));
-  step('foreign: the card names the folder that holds the other connection and its repository', /keeps its Backup connection in ~\/\.knowledge-git\./.test(fWords) && /friend\.git/.test(fWords), fWords);
-  step('foreign: the repository is the CLEAN address, on a line of its own (never https://***@…)', await page.evaluate((u) => {
-    const line = document.querySelector('[data-sync-decision="foreign"] .sync-decision-repo-line');
-    return !!line && line.textContent.trim() === u && !/\*\*\*/.test(document.querySelector('[data-sync-decision="foreign"]').textContent);
-  }, FRIEND_URL), await page.evaluate(() => (document.querySelector('.sync-decision-repo-line') || {}).textContent));
-  step('foreign: two ways out — Use that repository instead, Set that connection aside…', await page.evaluate(() =>
-    !!document.getElementById('btn-foreign-use') && !!document.getElementById('btn-foreign-aside')));
-  step('foreign: focus on the card\'s first action, never body', (await active()).id === 'btn-foreign-use', JSON.stringify(await active()));
+  await connectInSetup(REMOTE_URL);
+  const card = () => page.evaluate(() => { const d = document.getElementById('su-bk-decide'); return d ? { kind: d.getAttribute('data-su-decision'), words: d.textContent.replace(/\s+/g, ' ') } : null; });
+  await until('the question about the other copy', () => !!document.querySelector('#su-bk-decide[data-su-decision="foreign"]'), null, 30000);
+  const fWords = (await card()).words;
+  step('foreign: asked in Setup; it names the folder that holds the other connection and its repository', /Its Backup connection is in ~\/\.knowledge-git,/.test(fWords) && /friend\.git/.test(fWords), fWords);
+  step('foreign: the repository is the CLEAN address, on a line of its own (never https://***@…)', await page.evaluate((u) =>
+    [...document.querySelectorAll('#su-bk-decide code')].some((c) => c.textContent.trim() === u) && !/\*\*\*/.test(document.getElementById('su-bk-decide').textContent), FRIEND_URL));
+  step('foreign: two ways out — Use that repository instead, Set that connection aside…', await page.evaluate(() => !!document.getElementById('su-bk-ok') && !!document.getElementById('su-bk-aside')));
+  step('foreign: focus on the question, never body', (await active()).id === 'su-bk-decide-t', JSON.stringify(await active()));
   await shot('01b-foreign-card-1440-dark');
-  await press('#btn-foreign-use');
-  await until('the adopt card', () => !!document.querySelector('.sync-decision') && /This folder is already backed up/.test(document.querySelector('.sync-decision').textContent), null, 30000);
+  await press('#su-bk-ok');
+  await until('the adopt question', () => !!document.querySelector('#su-bk-decide[data-su-decision="adopt"]'), null, 30000);
   step('Use that repository instead: the address is that repository and the card says it joins it, files unchanged', await page.evaluate((u) =>
-    document.getElementById('setup-repo-url').value === u && /nothing in your folder is changed/.test(document.querySelector('.sync-decision').textContent), FRIEND_URL));
-  step('Use that repository instead: focus on the adopt card\'s Connect', (await active()).id === 'btn-decide-go', JSON.stringify(await active()));
-  step('...the adopt card says what was typed (never overwritten silently, audit 9)', await page.evaluate((t) =>
-    (document.querySelector('[data-sync-typed]') || {}).textContent.includes('You typed ' + t), REMOTE_URL), await page.evaluate(() => (document.querySelector('[data-sync-typed]') || {}).textContent));
+    document.getElementById('su-bk-repo').value === u, FRIEND_URL) && /Nothing in your folder is changed/.test((await card()).words), (await card()).words);
+  step('...the question says what was typed (never overwritten silently, audit 9)', (await card()).words.includes('You typed ' + REMOTE_URL), (await card()).words);
   await shot('01c-foreign-use-adopt-1440-dark');
-  await press('#btn-decide-cancel');
+  await press('#su-bk-cancel');
   await delay(300);
-  step('Cancel: focus back on Connect (never body)', (await active()).id === 'btn-sync-connect', JSON.stringify(await active()));
-  step('...and the address typed is put back', await page.evaluate((t) => document.getElementById('setup-repo-url').value === t, REMOTE_URL),
-    await page.evaluate(() => document.getElementById('setup-repo-url').value));
-  await press('#setup-repo-url');
-  await page.evaluate(() => document.getElementById('setup-repo-url').select());
-  await typeText(REMOTE_URL);
-  await press('#btn-sync-connect');
-  await until('the foreign card again', () => !!document.getElementById('btn-foreign-aside'), null, 30000);
-  await press('#btn-foreign-aside');
-  await until('the set-aside confirm', () => !!document.querySelector('[data-sync-decision="foreign-aside"]'), null, 5000);
-  const cWords = await page.evaluate(() => document.querySelector('[data-sync-decision="foreign-aside"]').textContent.replace(/\s+/g, ' '));
-  step('Set that connection aside…: a confirm that names the folder and the new name; nothing is deleted', /rename the folder ~\/\.knowledge-git to \.knowledge-git-set-aside-\d{4}-\d\d-\d\d/.test(cWords) && /Nothing is deleted/.test(cWords), cWords);
-  step('the confirm: focus on Keep it', (await active()).id === 'btn-aside-keep', JSON.stringify(await active()));
+  step('Cancel: the address typed is put back, focus not on body', await page.evaluate((t) => document.getElementById('su-bk-repo').value === t, REMOTE_URL) && await notBody(), JSON.stringify(await active()));
+  await connectInSetup(REMOTE_URL);
+  await until('the question again', () => !!document.getElementById('su-bk-aside'), null, 30000);
+  await press('#su-bk-aside');
+  await until('the set-aside confirm', () => !!document.getElementById('su-bk-aside-go'), null, 5000);
+  const cWords = (await card()).words;
+  step('Set that connection aside…: a confirm that names the folder and the new name; nothing is deleted', /renames the folder ~\/\.knowledge-git to \.knowledge-git-set-aside-\d{4}-\d\d-\d\d/.test(cWords) && /Nothing is deleted/.test(cWords), cWords);
+  step('the confirm: focus on Keep it', (await active()).id === 'su-bk-aside-keep', JSON.stringify(await active()));
   await shot('01d-foreign-aside-confirm-1440-dark');
-  await press('#btn-aside-keep');
+  await press('#su-bk-aside-keep');
   await delay(300);
-  step('Keep it: back to the card, focus on Set that connection aside…, the folder still there', (await active()).id === 'btn-foreign-aside' && existsSync(path.join(ws.home, '.knowledge-git', 'HEAD')), JSON.stringify(await active()));
-  await press('#btn-foreign-aside');
-  await until('the set-aside confirm again', () => !!document.getElementById('btn-aside-go'), null, 5000);
-  await press('#btn-aside-go');
-  await until('the set-aside outcome', () => !!document.querySelector('[data-sync-aside-outcome]'), null, 20000);
-  const oWords = await page.evaluate(() => document.querySelector('[data-sync-aside-outcome]').textContent.replace(/\s+/g, ' '));
+  step('Keep it: back to the question, focus on Set that connection aside…, the folder still there', (await active()).id === 'su-bk-aside' && existsSync(path.join(ws.home, '.knowledge-git', 'HEAD')), JSON.stringify(await active()));
+  await press('#su-bk-aside');
+  await until('the set-aside confirm again', () => !!document.getElementById('su-bk-aside-go'), null, 5000);
+  await press('#su-bk-aside-go');
+  await until('the set-aside outcome', () => !!document.querySelector('[data-su-aside]'), null, 20000);
+  const oWords = await page.evaluate(() => document.querySelector('[data-su-aside]').textContent.replace(/\s+/g, ' '));
   const asideName = (/(\.knowledge-git-set-aside-\d{4}-\d\d-\d\d(?:-\d+)?)/.exec(oWords) || [])[1];
   step('Set it aside: the outcome says where it went and how to undo', /~\/\.knowledge-git is now ~\/\.knowledge-git-set-aside-/.test(oWords) && /To undo, rename/.test(oWords), oWords);
   step('on disk: renamed beside the knowledge folder, never deleted', !!asideName && !existsSync(path.join(ws.home, '.knowledge-git')) && existsSync(path.join(ws.home, asideName, 'HEAD')), asideName);
-  step('the outcome: focus on Connect', (await active()).id === 'btn-sync-connect', JSON.stringify(await active()));
+  step('the outcome: focus on Connect Backup', (await active()).id === 'su-bk-go', JSON.stringify(await active()));
   await shot('01e-foreign-aside-outcome-1440-dark');
-  await page.setViewport(375, 812, 2);
-  await delay(400);
-  step('375 px: the outcome and the form, no sideways scroll', await noSideways(), await widest());
-  step('375 px: the starting directions never break mid-word or run into the hint (audit 10)', await page.evaluate(() => {
-    const btns = [...document.querySelectorAll('.sync-setup-field .theme-seg-btn')];
-    const hint = document.querySelector('.sync-mode-hint').getBoundingClientRect();
-    const track = document.querySelector('.sync-setup-field .theme-segmented').getBoundingClientRect();
-    return btns.length === 3 && btns.every((b) => { const r = b.getBoundingClientRect(); return r.height <= 30 && b.scrollWidth <= b.clientWidth + 1 && r.bottom <= track.bottom + 0.5 && r.right <= track.right + 0.5; })
-      && hint.top >= track.bottom - 0.5;
-  }), await page.evaluate(() => [...document.querySelectorAll('.sync-setup-field .theme-seg-btn')].map((b) => { const r = b.getBoundingClientRect(); return Math.round(r.top) + ':' + Math.round(r.height) + ':' + b.scrollWidth + '/' + b.clientWidth; }).join(' ')));
-  await shot('01f-foreign-aside-outcome-375-dark');
-  await page.setViewport(1440, 1000, 1);
-  await delay(300);
-  // The outcome is KEPT until this computer connects (audit 6): a visit
-  // elsewhere and back still shows where the folder went and how to undo it.
-  await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
+  // The outcome is KEPT until this computer connects (audit 6): the page loaded elsewhere and back still shows it.
+  await goTo('domains');
   await goTo('sync');
-  await until('the connect card after a visit', () => !!document.getElementById('setup-repo-url') && !document.getElementById('setup-repo-url').closest('[inert]'), null, 20000);
-  step('the set-aside outcome survives a visit elsewhere (kept until connected)', await page.evaluate(() => /To undo, rename/.test((document.querySelector('[data-sync-aside-outcome]') || {}).textContent || '')));
-  await press('#setup-repo-url');
-  await page.evaluate(() => document.getElementById('setup-repo-url').select());
-  await typeText(REMOTE_URL);
-  await press('#setup-token');
-  await typeText(FAKE_TOKEN);
-  await press('#btn-sync-connect');
+  await until('the door after a visit', () => !!document.getElementById('syn-connect-door'), null, 20000);
+  if (!await page.evaluate(() => !!document.getElementById('su-bk-repo'))) { await press('#syn-connect-door'); await until('Connect Backup again', () => !!document.getElementById('su-bk-repo'), null, 15000); }
+  step('the set-aside outcome survives a visit elsewhere (kept until connected)', await page.evaluate(() => /To undo, rename/.test((document.querySelector('[data-su-aside]') || {}).textContent || '')));
+  await connectInSetup(REMOTE_URL);
   // v4.12.0 (B, b1/b2): the connected page is the Backup page.
   await until('connected', () => !!document.querySelector('.syn-page.syn-v412') && !!document.getElementById('btn-sync-now'), null, 60000);
-  await delay(300);
-  step('a successful Connect puts focus on Back up now, never body (audit M3)', (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
-  // RETIRED BY NAME (v4.12.0, the Backup page replaces the Sync page): 'right
-  // after connecting, the Down row is read' — the glance's GitHub edge says it.
+  step('connected: Setup says so, focus not on body (audit M3)', await page.evaluate(() => /Connected to your backup on GitHub/.test(document.getElementById('setup-dock').textContent)) && await notBody(), JSON.stringify(await active()));
+  await closeSetup();
   await delay(600);
 
   // ═══ 2. Simple, connected ═══════════════════════════════════════════════
@@ -402,11 +374,11 @@ try {
   await fullShot('02-simple-connected-1440-dark');
 
   await connAct('token');
-  step('Connection › Replace token…: the form opens with focus in its field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'sync-token-input'), JSON.stringify(await active()));
+  await until('Setup at the token of Backup', () => !!document.querySelector('[data-su-flow="github-token"]'), null, 15000);
+  step('Connection › Open GitHub access: Setup at the row of Backup, one password field, none on the page', await page.evaluate(() => document.querySelectorAll('#setup-dock input[type="password"]').length === 1 && !document.querySelector('.syn-page input[type="password"]')));
   await shot('03-simple-replace-token-1440-dark');
-  await press('#btn-token-cancel');
-  await delay(300);
-  step('Cancel: the form goes, focus on Back up now (never body)', (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  await closeSetup();
+  step('Setup closed: focus not on body', await notBody(), JSON.stringify(await active()));
   await connAct('disconnect');
   step('Connection › Disconnect: today\'s confirm, focus on its Cancel', await page.evaluate(() => !!document.getElementById('btn-disconnect-confirm') && document.activeElement && document.activeElement.id === 'btn-disconnect-cancel'), JSON.stringify(await active()));
   step('...its words unchanged', await page.evaluate(() => /Disconnect this repository\? Your local wiki files stay exactly as they are/.test(document.getElementById('sync-disconnect-confirm').textContent)));
@@ -474,15 +446,13 @@ try {
   step('Connection: the repository, the folder (~-relative), the token fact, Disconnect…', await page.evaluate(() => {
     const t = document.querySelector('[data-syn-panel="connection"]').textContent;
     return /\/remote · branch main/.test(t) && /~\/Knowledge · the folder cannot change while connected/.test(t)
-      && /Saved on this computer\. GitHub does not tell The Curator when it expires\./.test(t) && /Disconnect…/.test(t);
+      && /on this computer only/.test(t) && /Disconnect…/.test(t);
   }), await page.evaluate(() => document.querySelector('[data-syn-panel="connection"]').textContent.replace(/\s+/g, ' ').slice(0, 400)));
   await shot('07-pro-connection-1440-dark');
-  await press('[data-syn-panel="connection"] [data-syn-act="token-open"]');
-  await delay(300);
-  step('Connection › Replace token…: the form, focus in its field', (await active()).id === 'sync-token-input');
-  await press('#btn-token-cancel');
-  await delay(300);
-  step('...Cancel: focus not on body', await notBody(), JSON.stringify(await active()));
+  await press('[data-syn-panel="connection"] [data-setup-door]');
+  await until('Setup at the token of Backup', () => !!document.querySelector('[data-su-flow="github-token"]'), null, 15000);
+  await closeSetup();
+  step('Connection › Open GitHub access and back: focus not on body', await notBody(), JSON.stringify(await active()));
 
   await press('#synt-tab-changes');
   await delay(200);
@@ -551,30 +521,23 @@ try {
     // page must never leave focus on body while it waits for them.
     if (/\/api\/sync\/(?:status|backup-report|remote-status)$/.test(url)) { await delay(700); await page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}); return; }
     forced.push(url);
-    const body = /\/api\/sync\/token$/.test(url)
-      ? { success: true, configured: true }
-      : { error: 'GitHub refused the token. The token for this repository was rejected. Paste a new one with Contents: Read and write; your backup history stays as it is.', detail: 'remote: Invalid username or token.', code: 'sync-token-rejected' };
-    await fulfil(p, /\/api\/sync\/token$/.test(url) ? 200 : 500, body);
+    const body = { error: 'GitHub refused the token. The token for this repository was rejected. Replace it in Setup › GitHub access.', detail: 'remote: Invalid username or token.', code: 'sync-token-rejected' };
+    await fulfil(p, 500, body);
   };
-  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/token', requestStage: 'Request' }, { urlPattern: '*/api/sync/status', requestStage: 'Request' }, { urlPattern: '*/api/sync/backup-report', requestStage: 'Request' }] });
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/status', requestStage: 'Request' }, { urlPattern: '*/api/sync/backup-report', requestStage: 'Request' }] });
   await press('#synt-tab-now');
   await press('#btn-sync-now');
-  await until('the token error', () => !!document.getElementById('sync-token-input'), null, 30000);
+  await until('the token error', () => !!document.getElementById('sync-action-error'), null, 30000);
   await delay(400);
   step('a token error: in full, with its support line', await page.evaluate(() => {
     const e = document.getElementById('sync-action-error');
     return !!e && /GitHub refused the token\./.test(e.textContent) && /Technical detail \(for support\): remote: Invalid username or token\. \(code: sync-token-rejected\)/.test(e.textContent);
   }), await page.evaluate(() => (document.getElementById('sync-action-error') || {}).textContent));
-  step('...Replace token opens beside it, focus in its field', (await active()).id === 'sync-token-input', JSON.stringify(await active()));
+  step('...no field on the page; focus not on body', await page.evaluate(() => !document.querySelector('.syn-page input[type="password"]')) && await notBody(), JSON.stringify(await active()));
   await fullShot('11-pro-token-error-1440-dark');
-  await typeText(FAKE_TOKEN);
-  await press('#btn-token-save');
-  await until('the token outcome', () => /GitHub token replaced/.test((document.getElementById('sync-outcome') || {}).textContent || ''), null, 20000);
-  step('Check and save: "GitHub token replaced.", the error gone', await page.evaluate(() => !document.getElementById('sync-action-error') && !document.getElementById('sync-token-input')));
-  step('...focus not on body', await notBody(), JSON.stringify(await active()));
   await page.send('Fetch.disable');
   onPaused = null;
-  step('only the two forced routes were answered by the test', forced.length === 2 && forced.every((u) => /\/api\/sync\/(sync|token)$/.test(u)), JSON.stringify(forced));
+  step('only the forced route was answered by the test', forced.length === 1 && forced.every((u) => /\/api\/sync\/sync$/.test(u)), JSON.stringify(forced));
 
   // ═══ 6b. A status read that FAILS (audit M1) ═════════════════════════════
   onPaused = (p) => fulfil(p, 500, { error: 'The Curator could not read the Backup status.', detail: 'forced by the test', code: 'sync-failed' });
@@ -584,7 +547,7 @@ try {
   await delay(400);
   step('a failed status read: said, with Try again — never "Not connected", never the connect form (both modes: Pro here)', await page.evaluate(() =>
     /The Backup status could not be read\./.test(document.querySelector('.syn-page').textContent) && !/Not connected\./.test(document.querySelector('.syn-page .kit-op-status').textContent)
-    && !document.getElementById('setup-repo-url') && !document.getElementById('setup-token')),
+    && !document.getElementById('syn-connect-door')),
   await page.evaluate(() => document.querySelector('.syn-page').textContent.replace(/\s+/g, ' ').slice(0, 300)));
   await shot('11b-status-read-failed-1440-dark');
   await page.send('Fetch.disable');
@@ -670,15 +633,14 @@ try {
   const t0 = Date.now();
   await until('the live card', () => { const i = document.getElementById('syn-connect-door'); return i && !i.closest('[inert]'); }, null, 2500);
   const liveMs = Date.now() - t0;
-  await press('.syn-page [data-syn-act="connect-here"]');
-  await until('the form', () => !!document.getElementById('setup-repo-url'), null, 2500);
-  await press('#setup-repo-url');
+  step('the live card is released on the status alone (' + liveMs + ' ms, the slow reads still out)', liveMs < 2500, liveMs);
+  await press('#syn-connect-door');
+  await until('Connect Backup', () => !!document.getElementById('su-bk-repo'), null, 15000);
+  await press('#su-bk-repo');
   await typeText('typed-while-slow');
-  step('the live card is released on the status alone (' + liveMs + ' ms, the slow reads still out) and takes typing', liveMs < 2500
-    && await page.evaluate(() => document.getElementById('setup-repo-url').value === 'typed-while-slow' && document.activeElement.id === 'setup-repo-url'), liveMs);
   await delay(3500);
   step('...the slow reads land without wiping what was typed or moving the focus', await page.evaluate(() =>
-    document.getElementById('setup-repo-url').value === 'typed-while-slow' && document.activeElement.id === 'setup-repo-url'));
+    document.getElementById('su-bk-repo').value === 'typed-while-slow' && document.activeElement.id === 'su-bk-repo'));
   await page.send('Fetch.disable');
   onPaused = null;
 
@@ -694,20 +656,16 @@ try {
     gd('remote', 'add', 'origin', FRIEND_URL);
     gd('add', '-A'); gd('commit', '-q', '-m', 'the other copy\'s history'); gd('push', '-q', 'origin', 'main');
   }
-  await page.evaluate(() => { const i = document.getElementById('setup-repo-url'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
-  await press('#setup-repo-url');
-  await typeText(REMOTE_URL);
-  await press('#setup-token');
-  await typeText(FAKE_TOKEN);
-  await press('#btn-sync-connect');
-  await until('the foreign card (9)', () => !!document.getElementById('btn-foreign-use'), null, 30000);
-  await press('#btn-foreign-use');
-  await until('the adopt card (9)', () => !!document.getElementById('btn-decide-go'), null, 30000);
-  await press('#btn-decide-go');
+  await connectInSetup(REMOTE_URL);
+  await until('the question about the other copy (9)', () => !!document.querySelector('#su-bk-decide[data-su-decision="foreign"] #su-bk-ok'), null, 30000);
+  await press('#su-bk-ok');
+  await until('the adopt question (9)', () => !!document.querySelector('#su-bk-decide[data-su-decision="adopt"] #su-bk-ok'), null, 30000);
+  await press('#su-bk-ok');
   // v4.12.0: the repository is named by the Connection row ("Connected to …").
   await until('connected to that repository', () => { const r = document.querySelector('.syn-page [data-kit-row="connection"]'); return !!document.getElementById('btn-sync-now') && !!r && /Connected to .*friend/.test(r.textContent); }, null, 60000);
   await delay(300);
-  step('Use that repository instead → Connect: connected to the other repository (adopted), focus on Back up now', (await active()).id === 'btn-sync-now', JSON.stringify(await active()) + ' ' + await sentence());
+  await closeSetup();
+  step('Use that repository instead → Connect: connected to the other repository (adopted), focus not on body', await notBody(), JSON.stringify(await active()) + ' ' + await sentence());
   step('...the other connection was adopted, not moved', existsSync(path.join(ws.home, '.knowledge-git', 'HEAD')));
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'after-adopt.md'), page1('After adopt'));
   await press('#btn-sync-now');
