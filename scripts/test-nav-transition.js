@@ -220,6 +220,7 @@ function buildShell(world, viewCost = {}, hooks = {}) {
     function patchInPlace(live, next) { log.push({ op: 'patchInPlace' }); return true; }
     function readerHasTypedText() { return !!(hooks.typed && hooks.typed()); }
     function askBeforeClosingReader(n) { log.push({ op: 'askReader', view: n }); }
+    function setupStepAside() {}   // v4.20.0: the wide Setup's own rule is test-setup-tree.js's
     function sharedBrainWizardHoldsTyping() { return !!(hooks.wizard && hooks.wizard()); }
     function askBeforeClosingWizard(n, o) { log.push({ op: 'askWizard', view: n, opts: o }); }
   `;

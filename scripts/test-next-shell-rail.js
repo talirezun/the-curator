@@ -589,7 +589,7 @@ ok(!Object.prototype.hasOwnProperty.call(R.api.VIEW_META, 'wiki')
       const { state, closeReader, renderRailActive, finishFade, shouldCrossFade,
               crossFadeMount, afterNextPaint, runPendingNav, mountView, console,
               readerHasTypedText, askBeforeClosingReader,
-              sharedBrainWizardHoldsTyping, askBeforeClosingWizard } = __env;
+              sharedBrainWizardHoldsTyping, askBeforeClosingWizard, setupStepAside } = __env;
       let registry = null;
       let _mountedView = null;
       let _pendingNav = null;
@@ -602,7 +602,7 @@ ok(!Object.prototype.hasOwnProperty.call(R.api.VIEW_META, 'wiki')
       shouldCrossFade: () => false, crossFadeMount: (n) => navigated.push(n),
       afterNextPaint() {}, runPendingNav() {},
       readerHasTypedText: () => false, askBeforeClosingReader() {},
-      sharedBrainWizardHoldsTyping: () => false, askBeforeClosingWizard() {},
+      setupStepAside: () => {}, sharedBrainWizardHoldsTyping: () => false, askBeforeClosingWizard() {},
       mountView: (n) => navigated.push(n),
       console: { warn: (msg) => warns.push(String(msg)) },
     });
