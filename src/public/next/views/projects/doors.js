@@ -106,7 +106,7 @@ export function projectRowState(line, other, read = null) {
   const o = other || {};
   const known = line.markKind === 'unknown' && Array.isArray(read) ? read : null;
   const own = known ? (known.includes('instructions') ? { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: 'instructions' }
-    : { word: 'Ready', markKind: 'ready', counted: false }) : { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true };
+    : { word: 'Ready', markKind: 'ready', counted: false }) : { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true, ...(line.needClass ? { needClass: line.needClass } : {}) };
   if (!(o.count > 0) || line.word === 'Folder not set' || own.markKind === 'needs-you') return own;
   return { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: o.needClass || 'other' };
 }

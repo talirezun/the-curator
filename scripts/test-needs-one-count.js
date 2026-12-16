@@ -213,5 +213,31 @@ console.log('\n§7 v4.15.0: the lane says the save’s one name; the Connect lin
   ok(lv.badge === 4 && lv.badge === HM.needsCount(lv.red) + HM.needsCount(lv.amber), '…and that badge is needsCount over red + amber: a grouped row counts its N', lv.badge);
 }
 
+// v4.20.1: ONE rule for a project's mark. Another copy of its folder is a need Setup can fix: the count on the rail, in Setup's head
+// and on Home has it once, the line wears Needs you, and the sidebar's word leads to the same step; answered, the count falls.
+{
+  const LM = await import('../src/public/next/views/setup/left.js');
+  const PM = await import('../src/public/next/shared/project-mark.js');
+  const D = await import('../src/public/next/views/projects/doors.js');
+  const W = (t) => ({ simple: t, pro: t });
+  const ov = (needs) => ({ ok: true, v: 2, sections: [{ id: 'agents-brain', title: 'Agents’ brain', place: 'main', counted: true, state: 'ready', items: [
+    { id: 'project:work/kiln', kind: 'project', state: needs.length ? 'needs-you' : 'ready', title: W('kiln'), summary: W(''), needs, folderSet: true, knowledgeOnly: false, mark: null }] }] });
+  const m1 = LM.leftModel(ov([{ cls: 'copy' }]), {}); const m0 = LM.leftModel(ov([]), {});
+  const line = m1.projects[0];
+  ok(m1.count === 1 && m0.count === 0 && LM.railLeft(m1).left === 1 && /1 left/.test(LM.leftTitle(m1)), '★ another copy counts in “N left”: the rail and the head say 1, and nothing says 0', [m1.count, m0.count]);
+  ok(line.counted === true && line.markKind === 'needs-you' && LM.faceOf(line).markKind === 'needs-you' && m1.items[0].group === 'copy' && m1.items[0].target.flow === 'folder', '…the line wears Needs you and its one fix is the folder step');
+  ok(PM.SETUP_OWNED_CLASSES.includes('copy') && !PM.raisesProject('copy') && PM.FLOW_OF_CLASS.copy === 'folder', '…the shared rule names it: Setup owns it, the page does not raise it, its flow is the folder');
+  const row = D.projectRowState(line, null);
+  ok(row.word === 'Needs you' && row.needClass === 'copy' && D.statusTarget('work', 'kiln', row).flow === 'folder', '…the sidebar’s word is the same and leads to the same step', row);
+  const copyRows = [{ needId: 'copy:1', title: 'Another copy of this project', tool: null }];
+  const homeRows = HM.homeNeeds({ now: Date.now(), projects: [HM.mergeNeedsSummary({ domain: 'work', project: 'kiln', needs: null, needRows: null }, { domain: 'work', project: 'kiln', checkedAt: new Date().toISOString(), needs: copyRows, inUse: true })], sync: null });
+  const lv = HM.homeLevels(homeRows, m1);
+  const said = [].concat(lv.red, lv.amber, lv.grey).filter((r) => /kiln/.test(r.title || '') || /Another copy/.test(r.title || ''));
+  ok(lv.setupRows === 1 && said.length === 1 && lv.badge === 1, '★ Home counts it once (Setup’s row), not once more as a need of its own', [lv.setupRows, said.map((r) => r.title), lv.badge]);
+  ok(LM.leftModel(ov([]), {}).count === 0 && LM.faceOf(LM.leftModel(ov([]), {}).projects[0]).markKind === 'ready', '★ answered: the count falls to 0 and the line is green');
+  const page = LM.leftModel(Object.assign(ov([]), {}), {}); page.projects[0].page = 'sync-incoming';
+  ok(LM.faceOf(page.projects[0]).markKind === 'needs-you' && page.count === 0, 'a need only the page can answer is not counted, but its project is never green');
+}
+
 console.log(`\n${fail ? '✗' : '✓'} test-needs-one-count: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

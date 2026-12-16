@@ -108,10 +108,10 @@ export function firstUnready(sec) {
 
 /**
  * v4.20.0 (F63): a need of a project that stands on its own page and is not counted here (shared/project-mark.js
- * raisesProject: newer handoffs that wait, a save under another name, another copy). Setup shows the same state the
+ * raisesProject: newer handoffs that wait, a save under another name). Setup shows the same state the
  * sidebar and the page do, and never says "nothing is left" over it. `line.page` is its class.
  */
-const PAGE_NEED = Object.freeze({ 'sync-incoming': 'Newer handoffs wait in your backup', 'wrong-scope': 'An agent saves under another name', copy: 'Another copy of it is on this computer' });
+const PAGE_NEED = Object.freeze({ 'sync-incoming': 'Newer handoffs wait in your backup', 'wrong-scope': 'An agent saves under another name' });
 export const pageNeedWords = (cls) => PAGE_NEED[cls] || 'Its page shows something that needs you';
 /** The word and mark a line wears in Setup. Pure. */
 export function faceOf(l) {
@@ -185,9 +185,12 @@ function projectEntry(it, x) {
   } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
   }
+  // v4.20.1: another copy of the project's folder is a need Setup can fix (the folder step asks which one it is), so it counts here
+  // like every need Setup owns, and the line, the count and the right side say the same. Asked after the project's other needs; an optional update never hides it.
+  if ((!item || item.level === 'grey') && has('copy')) item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: 'Another copy of ' + name + ' is on this computer', sub: 'Choose which one is its folder', verb: 'Choose', group: 'copy' };
   if (item) {
-    Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true });
-    return { line, item: Object.assign(item, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target(item.adds ? 'instructions' : null) }) };
+    Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true }, item.group === 'copy' ? { needClass: 'copy' } : {});
+    return { line, item: Object.assign(item, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target(item.group === 'copy' ? 'folder' : item.adds ? 'instructions' : null) }) };
   }
   if (committing) return { line: Object.assign(line, { word: LEFT_WORDS.commit, markKind: 'info', sub: 'Agent instructions updated' }), item: null };
   if (pf && pf.team.length && settled) return { line: Object.assign(line, { sub: LEFT_WORDS.teamLeft }), item: null };
@@ -384,6 +387,7 @@ export function nextCard(m, o) {
   const names = (own.length ? own : group).map((i) => i.title);
   const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
     : first.group === 'team-token' ? first.title + ' · Team project'
+    : first.group === 'copy' ? first.title + ' · project folder'
     : first.kind === 'project' ? first.title + ' · agent instructions'
       : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills'
         : first.unconfirmed ? first.title + ' didn’t confirm the connection'

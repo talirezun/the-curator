@@ -98,10 +98,9 @@ export function projectParts(dm, line, item, pro) {
   if (line.word === LEFT_WORDS.commit) {
     out.push({ kind: 'info', title: COMMIT_FACT.title, sub: COMMIT_FACT.sub, act: { id: 'su-row-commit', label: COMMIT_FACT.open + '…', kind: 'secondary', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } } });
   }
-  // A need the project's page shows; another copy has its step here, the others theirs on the page (the door beside the name).
-  if (line.page && (!line.counted || line.page === 'copy')) {
-    out.push({ kind: 'needs-you', title: pageNeedWords(line.page), sub: line.page === 'copy' ? 'Choose which one is its folder' : 'On the project’s page', act: line.page === 'copy' && dm.id
-      ? actOf('su-row-copy', 'Choose…', { section: 'agents-brain', item: line.key, flow: 'folder', args: { domain: line.domain, project: line.project }, need: { cls: 'copy' } }) : null });
+  // A need only the project's page can answer (newer handoffs, a save under another name): said here, never "nothing is left".
+  if (line.page && !line.counted) {
+    out.push({ kind: 'needs-you', title: pageNeedWords(line.page), sub: 'On the project’s page', act: null });
   }
   const first = by('first-handoff');
   if (first && first.kind !== 'ready') {
@@ -132,8 +131,8 @@ function stepHtml(item, x) {
   // A need a door was pressed for stands above the parts with its own fix: until it is done there is no second one here.
   if (!item || x.settling || (x.need && !x.need.done)) return '';
   const open = x.open === item.key && x.flowHtml !== undefined;
-  const says = item.level === 'red' || item.team === true || item.stops === true || item.lost === true || item.group === 'team-token';
-  return cardHtml(cardOf(item, item.unconfirmed ? '' : STEP_TITLE[item.group]), { id: 'su-card-2', bare: true, says, open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
+  const says = item.level === 'red' || item.team === true || item.stops === true || item.lost === true || item.group === 'team-token' || item.group === 'copy';
+  return cardHtml(cardOf(item, item.unconfirmed ? '' : STEP_TITLE[item.group]), { id: 'su-card-2', bare: item.group !== 'copy', says, open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
 }
 /** Team's brain's own extra way in: a project somebody else started. */
 export const joinHtml = (title, sub) => '<div class="su-parts su-parts-one">' + openPartHtml({ key: 'team-join', title, sub, word: '', markKind: 'off' }) + '</div>';
@@ -164,7 +163,7 @@ function restHtml(items) {
       return partHtml({ all: true, kind: 'info', title: it.title, sub: 'Your agent commits them, The Curator never does', html: copyButton({ id: 'su-commit-copy', size: 'sm', label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit' } }) +
         optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', extra: ' data-kit-link', inner: esc(LEVEL_TEXT.commitDone) }) });
     }
-    const name = it.group === 'skills' ? it.title + ' · Curator skills' : it.group === 'team-token' ? it.title + ' · Team project' : it.kind === 'project' ? it.title + ' · agent instructions' : it.title;
+    const name = it.group === 'skills' ? it.title + ' · Curator skills' : it.group === 'team-token' ? it.title + ' · Team project' : it.group === 'copy' ? it.title + ' · project folder' : it.kind === 'project' ? it.title + ' · agent instructions' : it.title;
     if (it.unconfirmed) return partHtml({ all: true, kind: it.markKind, title: it.title, sub: it.detail, html: copyButton({ id: 'su-report-' + idOf(it.key), size: 'sm', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) });
     return partHtml({ all: true, kind: it.markKind, title: name, sub: it.need || (it.team ? it.sub : it.adds && it.kind === 'project' ? it.detail : it.level === 'grey' ? it.word : it.detail || it.word), act: go(it) });
   }).join('') + '</div>' : '';

@@ -332,6 +332,12 @@ implementing either mode; nothing in it describes shipped behaviour.
   (`projectRepoCopies` in `.curator-config.json`, real paths, at most 20, this computer only). Those are `knownCopies`,
   a quiet line; only a copy that was not there becomes a need again. A folder set before this version has no record:
   it asks once.
+- **One rule for a project's mark (v4.20.1).** `SETUP_OWNED_CLASSES` in `shared/project-mark.js` names the needs Setup can fix,
+  and another copy is one of them (its fix is the folder step). So it counts in "N left" on the rail, in Setup's head and on
+  Home, the sidebar, the tree and the right side wear the same mark, and the count falls when the question is answered. A need
+  only the project's page can answer (newer handoffs, a save under another name) is not counted, but its project never carries
+  a green mark (`faceOf`). A step under a project is titled with the project's name too ("billing-export · Project folder"),
+  and a need's card that is over says what was settled, not the question again.
 - **Two paths are one folder when the disk says so** (`folder-identity.js`, `realpathSync.native`), never by their
   text and never by plain `realpathSync`, which keeps the spelling it is given. Used for other copies, repository
   candidates, the git common dir, Claude Code's per-folder entries, the knowledge folder an entry names, installs, and the

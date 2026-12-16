@@ -119,6 +119,7 @@ export function cardText(it) {
     return it.title + ' is on this computer but can’t use your brain yet.';
   }
   if (it.group === 'team-token') return it.detail;
+  if (it.group === 'copy') return it.detail + '. An agent opened in the other folder reads that copy’s instructions. ' + it.sub + '.';
   // v4.19.0 (F19): an old section that can stop an agent: what is wrong, never "its agents still work".
   if (it.stops) return (it.detail || 'An old Curator section can stop an agent from working here').replace(/[.]?$/, '.');
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
@@ -257,7 +258,7 @@ export function needCardHtml(n, x) {
   const line = n.line || n.text || '';
   return '<section class="su-nextcard' + (over ? ' is-done' : '') + '" id="su-card-2" data-su-card="' + esc(n.key) + '" data-su-need="' + (over ? 'done' : 'open') + '" aria-labelledby="su-need" data-never-pro>' +
     '<p class="su-card-k">' + (over ? marker('ready', { word: 'Done' }) : marker(n.markKind, { word: n.word })) + '</p>' +
-    '<p class="su-card-t" id="su-need" tabindex="-1">' + esc(n.title) + '</p>' +
+    '<p class="su-card-t" id="su-need" tabindex="-1">' + esc(over && n.ended ? n.ended : n.title) + '</p>' +
     (n.done ? liveLine('su-card-ok', markerShape('ready', 14) + '<span>' + esc(n.done.text) + '</span>', 'status') +
         (n.done.undo ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(n.done.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': n.done.id } }) + '</div>' : '')
       : (over || !line ? '' : '<p class="su-card-s">' + esc(line) + '</p>') +
@@ -271,7 +272,7 @@ export const COMMIT_FACT = Object.freeze({ title: 'Agent instructions updated', 
 
 /** One item as a card (cardHtml). */
 export function cardOf(item, title) {
-  return { key: item.key, items: [item], first: item, title: title || (item.group === 'team-token' ? item.title + ' · Team project' : item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title),
+  return { key: item.key, items: [item], first: item, title: title || (item.group === 'team-token' ? item.title + ' · Team project' : item.group === 'copy' ? item.title + ' · project folder' : item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title),
     level: item.level, word: item.word, markKind: item.markKind, verb: item.verb };
 }
 
@@ -298,14 +299,13 @@ export function itemPageHtml(line, item, e) {
     else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
     // An open step is something to do, whatever the overview says: "Nothing is left" never stands beside it.
     else if (open && x.flowHtml !== undefined) calm = '';
-    else calm = '<p class="su-card-s">' + esc(committing ? COMMIT_FACT.title + '. ' + COMMIT_FACT.sub + '.' : line.page ? pageNeedWords(line.page) + (line.page === 'copy' ? '. Choose which one is its folder.' : '. Its page has the way forward; nothing is left to set up here.') : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
+    else calm = '<p class="su-card-s">' + esc(committing ? COMMIT_FACT.title + '. ' + COMMIT_FACT.sub + '.' : line.page ? pageNeedWords(line.page) + '. Its page has the way forward; nothing is left to set up here.' : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
       (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
   }
   const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
     '<p class="su-card-k">' + (committing && !line.page ? marker('ready', { word: 'Ready' }) : marker(faceOf(line).markKind, { word: faceOf(line).word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
       : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
-        : line.page === 'copy' && !x.need ? '<div class="su-card-acts">' + button({ kind: 'primary', label: 'Choose', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'target', 'data-su-target': targetAttr({ section: 'agents-brain', item: line.key, flow: 'folder', args: { domain: line.domain, project: line.project }, need: { cls: 'copy' } }) } }) + '</div>'
         : committing ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: COMMIT_FACT.open, asks: true, id: 'su-card-2-commit', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } }) + '</div>'
         : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn });
