@@ -2907,24 +2907,9 @@ It is **a store**, in the sense that it exposes plain functions, renders no prom
 
 ### `src/brain/tray-summary.js`
 
-One cheap call behind the menu bar widget — `getTraySummary({limit, now})` — and the whole data surface of the tray: the shell calls it, renders what comes back, and asks nothing else.
+The name is history: until v4.18.1 this was `getTraySummary()`, the one call behind the menu bar widget. **v4.19.0 removed that function** (the widget reads `src/brain/glance.js`, see [the menu bar widget](#the-menu-bar-widget-desktoplibtray-glancejs--srcbrainglancejs)). What stayed are readings other pages share, each over the working-state store's own functions (`listAllProjects`, `listWorkingScopes`), never a second inventory: `getStoreActivity` (Settings › Across projects), `captureFor` / `captureWindowFacts` (the 30-day capture reading, the same window as the project's own meter), `computePulse` (the save heartbeat: 28 buckets of 6 hours over 7 days, cells before `firstKnownBucket` unknown, not empty), `noteRemoteStatus` / `readRemoteIncoming` (the last completed remote check's answer, 12 minutes by `REMOTE_OBSERVATION_MAX_AGE_MS`) and `installIdOf`. The full list with the routes that read each is in [api-reference.md](api-reference.md#srcbraintray-summaryjs--readings-the-pages-share-not-an-endpoint).
 
-It is a **projection over the working-state store, not a second inventory of it.** It calls `listWorkingScopes()`, the same function `GET /api/memory` and the MCP call, so the tray and the Project-context view can never disagree about what is on disk. It costs exactly what `GET /api/memory` costs — one `readdir` plus a stat per candidate, then per project one stat per `(scope, machine)` pair and one 16 KB journal-tail read per pair returned. No LLM, no network, no subprocess, and no write to the store.
-
-It is its own module rather than a function inside `working-state.js` for three reasons, of which two are structural: this row is a *consumer's* shape rather than the store's — the store caps its own listings (`MAX_PROJECTS_PER_DOMAIN` / `MAX_PROJECTS_TOTAL`, both 200) but says nothing about how a tray or a route should bound itself, which is why `TRAY_MAX_PROJECTS` and `src/routes/memory.js`'s `MAX_PROJECTS` exist separately and equal — and this row carries facts the store does not own — `remote` is a Backup fact, and importing `sync.js` here would drag a `git fetch` into the import graph the MCP child loads on every spawn, which is exactly the graph the stdout-discipline rule is stated over. **It imports nothing from `sync.js`**, so no edit to this file can reach `getRemoteStatus()` without adding an import a reviewer will see.
-
-| Export | Description |
-|--------|-------------|
-| `getTraySummary(opts)` | `{ok, lastSave, scopes[], total, pairsOnDisk, truncated, pulse, brief, remote, warnings[]}`. **Never throws** — a store that cannot be read yields empty arrays and a warning, because a menu that renders an exception is one the user reads as "the app is broken". Rows arrive **ordered, newest first**, on the chosen clock; a consumer must not re-sort |
-| `computePulse(pairs, now)` | Pure and **exported**, so bucket boundaries can be driven directly rather than inferred from a tree on disk. 28 buckets of 6 hours over 7 days, oldest first, counted **before** the display slice. `null` only when no journal was read at all — a store with journals but no usable timestamps is a real, drawable state (`clock: 'none'`) and must not collapse into *there is no store*. Costs **no** file I/O: the timestamps were already parsed to age each row and were previously discarded |
-| `machineIdentity(machine, self, host, hostRe, selfInstallId)` | Pure and exported, so the degraded `selfInstallId: null` case can be driven directly — a tempdir install always mints an id, so deleting that guard ran green through the whole end-to-end suite. Matches on the **trailing installation id alone**; two `null` ids never compare equal |
-| `noteRemoteStatus(payload, now)` | Records the result of a remote check somebody **else** performed. An unconfigured install records nothing — that is not an observation of "0 waiting". A failed check keeps `behindFiles: null` rather than collapsing "we could not ask" into "nothing is waiting" |
-| `__resetRemoteObservation()` | Test seam |
-| `TRAY_DEFAULT_LIMIT` (8) · `TRAY_MAX_LIMIT` (40) · `TRAY_MAX_PROJECTS` (200) · `REMOTE_OBSERVATION_MAX_AGE_MS` (12 min: one 10-minute check of GitHub and its answer) | `TRAY_MAX_PROJECTS` is deliberately the same number as `MAX_PROJECTS` in `src/routes/memory.js` — and as the store's own `MAX_PROJECTS_TOTAL` — and deliberately **not imported** from either (`src/brain/` must not import from `src/routes/`). Matching matters more than the value: a tighter cap here would make the tray say "nothing saved" about a project the Project-context view lists happily. If one moves, move all three |
-
-**Every number is a measurement or a `null`.** An age that is not known arrives as `null`, never `0` and never a string. `total` is counted **before** the slice and `pairsOnDisk` counts every pair the store saw, so a cap can never be read as a measurement — without those a consumer cannot tell "capped at 8" from "there are exactly 8", and the one case where a user most needs telling there is more is the case that renders as a complete list. `lastSave` is `scopes[0]` re-projected from the **same object**, so the headline and the first row can never name different saves.
-
-`ageSource` (`'agent' | 'file'`) is the field the widget's honesty rests on: `writtenAt` is the agent's own clock from the journal line, `lastWriteAt` is this disk's mtime, which git rewrites on checkout. The tray shows one age, so it chooses — and having chosen, it says which. Both raw facts are emitted too, under names that can only mean one thing.
+**It imports nothing from `sync.js`** on purpose: `sync.js` would drag a `git fetch` into the import graph the MCP child loads on every spawn (the stdout-discipline graph), and reading its cache can start one (v3.9.1: that aborted the user's own pull). Whoever ran a remote check hands its answer to `noteRemoteStatus()`. Every number is a measurement or `null`: a missing age is never `0`, and a cap that was hit is said.
 
 ### `src/brain/wiki-read.js` (v3.2.0+)
 
@@ -3058,13 +3043,6 @@ Every bar's length is a **named** denominator the server sends — never a clien
 [the visual-channels table](user-guide.md#reading-the-screen) for the full, current list of where
 one is drawn and what it is measured against.
 
-### `desktop/lib/menu-bars.js` (v3.66.0)
-
-Draws a depth bar as a 28×13pt colour PNG for a menu item's icon gutter on macOS: a 24×5pt track,
-and a fill that leaves the track uncovered on an over-run (a shape change, never only a colour
-change, so the rule that a warning is never colour-alone holds here too). A bar item's title budget
-is `labelBudgetChars(28)` = 38 characters, chosen to keep the measured 363.5pt menu from widening.
-
 ### `src/cli/context.js` + `src/brain/context-markdown.js` (v3.67.0)
 
 The session-start Markdown `my-curator context` prints (and every session-start hook injects) is
@@ -3079,9 +3057,9 @@ that skips classification falls back to `unverified` rather than defaulting to t
 
 The **one measurement** behind three consumers: `GET /api/memory/:domain/:project/session-start`
 and `POST …/session-start/preview` (the Context view, step ④'s meter) and
-`getTraySummary().sessionStart` (the menu bar widget). Moved out of `src/routes/memory.js`
-(v3.67.0's `sessionStartReport`) so the tray — which lives in `src/brain/`, and may not import a
-route — can call the same function; the route is now a thin wrapper. It is the one sanctioned lazy
+(until v4.18.1) `getTraySummary().sessionStart` (the menu bar widget, which no longer shows it). Moved out of `src/routes/memory.js`
+(v3.67.0's `sessionStartReport`) so a module in `src/brain/`, which may not import a
+route, can call the same function; the route is a thin wrapper. It is the one sanctioned lazy
 import from `src/brain/` into `mcp/`: since v3.70.0 the MCP figure is the **real**
 `get_project_context` handler's reply, invoked directly rather than through the MCP dispatcher, so
 a measurement is never written to the usage log. Because a large bootstrap is now paged
