@@ -1507,7 +1507,11 @@ const relJson = (entries) => ({ assets: entries.map(([name, size, hex]) => ({ na
     ok(rows[k].includes(`(${dl.stableDownloadUrl(i.stable)})`) && rows[k].includes(`\`${i.versioned(RV)}\``), `row ${k + 1}: the stable link to ${i.stable} AND the versioned name ${i.versioned(RV)}`);
   });
   ok(/^- \*\*Windows 10\/11:\*\*/.test(rows[0]) && /Run it\. If "Windows protected your PC" appears, click More info, then Run anyway\./.test(rows[0]), 'Windows: run it; "Windows protected your PC" → More info → Run anyway');
+  ok(/open its downloads list and choose to keep it \(Edge: \.\.\. → Keep → Show more → Keep anyway; Chrome: Download suspicious file; Firefox: Allow download\)\. Run it\./.test(rows[0]), 'Windows: the browser may hold the file back first, with each browser\'s own words');
+  eq(body.split('is not signed with a paid Apple or Microsoft certificate yet').length, 2, 'why they ask is said once, and that updates inside the app do not');
+  ok(!/turn (it )?off|disable/i.test(body), '…and nobody is told to turn a protection off');
   for (const r of rows.slice(1)) {
+    ok(/click Open Anyway, confirm once more and enter your Mac password\./.test(r), 'Mac: the second confirmation and the password');
     ok(/drag The Curator onto Applications/.test(r) && /System Settings → Privacy & Security, click Open Anyway/.test(r), 'Mac: drag to Applications; first open via System Settings → Privacy & Security → Open Anyway');
   }
   // The wording must match the user docs as they are, not the brief's guess

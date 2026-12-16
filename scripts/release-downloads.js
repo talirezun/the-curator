@@ -239,17 +239,20 @@ export function previousReleaseTag(lsRemote, version) {
 const LINE = Object.freeze({
   'win32-x64': {
     label: 'Windows 10/11',
-    how: 'Run it. If "Windows protected your PC" appears, click More info, then Run anyway.',
+    how: 'If your browser holds the download back, open its downloads list and choose to keep it (Edge: ... → Keep → Show more → Keep anyway; Chrome: Download suspicious file; Firefox: Allow download). Run it. If "Windows protected your PC" appears, click More info, then Run anyway.',
   },
   'darwin-arm64': {
     label: 'Mac with Apple Silicon (M1 and later)',
-    how: 'Open it and drag The Curator onto Applications. The first time macOS blocks it: open System Settings → Privacy & Security, click Open Anyway, then open the app again.',
+    how: 'Open it and drag The Curator onto Applications. The first time macOS blocks it: click Done, open System Settings → Privacy & Security, click Open Anyway, confirm once more and enter your Mac password.',
   },
   'darwin-x64': {
     label: 'Mac with Intel',
-    how: 'Open it and drag The Curator onto Applications. The first time macOS blocks it: open System Settings → Privacy & Security, click Open Anyway, then open the app again.',
+    how: 'Open it and drag The Curator onto Applications. The first time macOS blocks it: click Done, open System Settings → Privacy & Security, click Open Anyway, confirm once more and enter your Mac password.',
   },
 });
+
+/** Why a browser and the system ask, said once for every installer. */
+const UNSIGNED = 'The app is not signed with a paid Apple or Microsoft certificate yet, so your browser and your system do not know it and ask first. This is only for the first install: updates inside the app do not ask again.';
 
 /**
  * Pure. The release body. `assets` is the list of names on (or about to be
@@ -271,6 +274,7 @@ export function releaseBody({ version, assets = [], previousTag = null }) {
     lines.push(`- **${l.label}:** [${inst.stable}](${stableDownloadUrl(inst.stable)}) (this release: \`${versioned}\`). ${l.how}`);
   }
   if (!listed.length) lines.push('No installer is attached to this release yet.');
+  else lines.push('', UNSIGNED);
   lines.push('');
   if (listed.includes('win32-x64')) {
     lines.push('All other files attached here are the source code of the git program bundled in the Windows app, published as its licence (GPL) requires.');
