@@ -356,7 +356,7 @@ export function wirePanel(page, o) {
   // The place changed its width (Setup beside it, the window): the lines and the time line follow. No timer.
   if (typeof ResizeObserver === 'function') {
     let w = 0;
-    const ro = new ResizeObserver(() => { if (!page.isConnected) { ro.disconnect(); return; } drawFlow(page); const n = Math.round(page.clientWidth / 16); if (w && n !== w) o.resized(); w = n; });
+    const ro = new ResizeObserver(() => { if (!page.isConnected) { ro.disconnect(); return; } drawFlow(page); const n = Math.round(page.clientWidth / 16); if (w && n !== w) requestAnimationFrame(() => o.resized()); w = n; });
     ro.observe(page);
   }
 }

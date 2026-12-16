@@ -124,7 +124,6 @@ export const HIDDEN = 'Hidden';
 // in Simple; "To do" has ONE meaning, a task state (retired for Setup's states).
 export const SPEC = 'Spec';
 export const TASKS = 'Tasks';
-export const BOARD = 'Board';
 export const ORCHESTRATOR = 'Orchestrator';
 export const WORKER = 'Worker';
 export const ORCHESTRATE_THIS_PROJECT = 'Orchestrate this project';

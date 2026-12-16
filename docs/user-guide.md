@@ -1881,7 +1881,7 @@ The Curator has **one switch, Pro**. Off, which is the default, every screen giv
 | **Handoffs** | Needs you, Latest handoff, How it travels, the timeline, Earlier work, Every save | The time range, a lane per agent harness, saves per day, the name each save went under |
 | **Agent harnesses** | The grid, and the instruction files | A table instead of the grid, with every check; **Skills on this computer** |
 | **What they read** | Sizes in words | Sizes in tokens, and buttons for other window sizes |
-| **Tasks** *(while one agent plans)* | A list | A **Board** with columns |
+| **Tasks** *(while one agent plans)* | Who builds what, how far each task is, what needs you | The same picture, with pull request numbers, *after T-004*, each agent's last sentence, and the time range |
 
 | On a domain's page | Simple | Pro adds |
 |---|---|---|

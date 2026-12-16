@@ -533,7 +533,7 @@ export function relay(o) {
   for (const n of nodes) {
     if (n.count || !str(n.s.caption)) continue;
     const cy = n.y + n.r + 13;
-    const b = boxOf(n.x, cy, n.s.caption, 'middle', 6.2);
+    const b = boxOf(n.x, cy, n.s.caption, 'middle', opts.latestWord === false ? 7.4 : 6.2);   // the panel's numbers are in the mono face, which is wider
     if (hits(b)) continue;
     boxes.push(b);
     g += '<text class="kit-viz-t-cap kit-relay-cap' + later(n) + '" x="' + num(n.x) + '" y="' + cy + '" text-anchor="middle">' + escapeHtml(n.s.caption) + '</text>';

@@ -19,6 +19,9 @@ const DAY = 86400e3; const HOUR = 3600e3;
 /** Pro's ranges while the project is orchestrated: the day first. */
 export const PANEL_RANGES = Object.freeze([{ days: 1, label: 'Today' }, { days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 'all', label: 'All' }]);
 
+/** The agent harness behind another person's report, by the name their own agents have. */
+const harnessIdOf = (p, from) => { const who = arr(p.team && p.team.people).find((x) => x.person === from.person); const a = who && arr(who.agents).find((x) => x.label === from.agent); return a ? a.id : null; };
+
 /** What a save is about, under its dot: "Plan 3", "T-004", "T-004 +1". */
 export function capOf(s) {
   if (s.kind === 'spec') return Number.isInteger(s.version) ? 'Plan ' + s.version : 'Plan';
@@ -62,7 +65,7 @@ export function panelTimeline(p, o = {}) {
   const wantRow = p.held.person && p.held.person !== 'none' ? p.held.person : '';
   const rowsById = new Map(p.rows.map((x) => [x.id, x]));
   if (p.tm) {
-    for (const x of p.rows) if (!wantRow || x.id === wantRow) lanes.push({ id: x.id, name: x.name, sub: x.you ? x.asOf.replace(/^from your saves$/, 'your agents') : 'latest save per task' });
+    for (const x of p.rows) if (!wantRow || x.id === wantRow) lanes.push({ id: x.id, name: x.name, sub: x.you ? x.asOf.replace(/^from your saves$/, 'your agents') : o.width < 560 ? 'latest only' : 'latest save per task' });
     const me = p.rows.find((x) => x.you);
     if (me) for (const s of own) all.push({ lane: me.id, at: s.ms, s });
     // Another person: only their newest report of each task.
@@ -71,7 +74,7 @@ export function panelTimeline(p, o = {}) {
       const at = f ? Date.parse(f.saved || '') : NaN;
       if (!row || row.you || !Number.isFinite(at)) continue;
       if (t.github && t.github.state === 'merged' && str(t.github.mergedAt)) continue;   // its merge, below, is the later word on it
-      all.push({ lane: row.id, at: Math.min(at, now), task: t, who: str(f.from.agent) || 'An agent' });
+      all.push({ lane: row.id, at: Math.min(at, now), task: t, who: str(f.from.agent) || 'An agent', hid: harnessIdOf(p, f.from) });
     }
   } else {
     const seen = new Map();
@@ -115,7 +118,7 @@ export function panelTimeline(p, o = {}) {
   if (p.tm) for (const l of lanes) {
     if (shown.some((x) => x.lane === l.id)) continue;
     const last = all.filter((x) => x.lane === l.id).sort((a, b) => b.at - a.at)[0];
-    if (!rowsById.get(l.id).you) l.sub = last ? 'last save ' + (now - last.at < 7 * DAY ? dayOf(last.at, now).split(' ')[0] : dayLabel(last.at)) : 'no save yet';
+    if (!rowsById.get(l.id).you) l.sub = last ? (o.width < 560 ? 'last ' : 'last save ') + (now - last.at < 7 * DAY ? dayOf(last.at, now).split(' ')[0] : dayLabel(last.at)) : 'no save yet';
   }
 
   // Over more than a day, one dot per line, day and agent.
@@ -129,7 +132,7 @@ export function panelTimeline(p, o = {}) {
   let i = 0;
   for (const g of groups.values()) {
     const x = g[0];
-    if (!x.s) { saves.push({ lane: x.lane, at: x.at, harness: x.done ? 'GH' : monogram(null, x.who), harnessName: x.who, key: 't:' + x.task.id, caption: x.task.id, title: x.task.id + ' ' + x.task.title, done: x.done === true }); continue; }
+    if (!x.s) { saves.push({ lane: x.lane, at: x.at, harness: x.done ? 'GH' : monogram(x.hid, x.who), harnessName: x.who, key: 't:' + x.task.id, caption: x.task.id, title: x.task.id + ' ' + x.task.title, done: x.done === true }); continue; }
     const key = 'pb' + (i++); const who = saveWho(x.s);
     const caps = [...new Set(g.map((y) => capOf(y.s)).filter(Boolean))];
     byKey.set(key, { key, lane: x.lane, saves: g.map((y) => y.s) });
@@ -158,7 +161,8 @@ export function taskWay(t, o = {}) {
   let planned = 0; const begun = new Set();
   for (const s of mine) {
     const who = saveWho(s); const x = s.tasks.find((y) => y && y.id === t.id) || {};
-    if (s.kind === 'spec') { add(s.at, planned ? 'state' : 'off', planned ? 'Changed in the plan' : s.version === 1 || !o.partial ? 'Planned' : 'In the plan', Number.isInteger(s.version) ? 'Plan ' + s.version : ''); planned++; continue; }
+    if (s.kind === 'spec') { if (planned && t.state === 'merged' && o.mergedAt && Date.parse(s.at) >= Date.parse(o.mergedAt.at || '')) continue;   // noting the merge is no step of its own
+      add(s.at, planned ? 'state' : 'off', planned ? 'Changed in the plan' : s.version === 1 || !o.partial ? 'Planned' : 'In the plan', Number.isInteger(s.version) ? 'Plan ' + s.version : ''); planned++; continue; }
     const head = str(s.headline);
     if (x.review) { add(s.at, x.review === 'approved' ? 'waiting' : 'needs-you', who + (x.review === 'approved' ? ' approved it' : ' asked for changes'), x.note || head); continue; }
     if (x.state === 'released') { add(s.at, 'off', who + ' gave it back', head); begun.delete(who); } else if (x.state === 'blocked') add(s.at, 'needs-you', who + ' asked', x.note || head);

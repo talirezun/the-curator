@@ -146,22 +146,20 @@ section('§1 one model, two layouts (05, 06)');
 await say();
 {
   const r = await read(ana, A); const m = modelOf(r, A); const pro = modelOf(r, A, true);
-  const line = (id) => words(m.open.concat(m.merged).find((t) => t.id === id).meta.map((x) => x.text).join(' · '));
-  ok(m.sentence === 'Your Claude plans the tasks · Ben and Cara work with you.', 'Ana: who plans and who works with her', m.sentence);
-  ok(/^As of their last update: Ben .+ · Cara .+$/.test(m.team.asOf) && !/Ana/.test(m.team.asOf), 'the one line of the others’ times', m.team.asOf);
-  ok(line('T-004') === 'Claude · MacBook Pro' && line('T-009') === 'waits for Ben Ito to accept' && line('T-008') === 'waits for Cara Lund to accept · after T-004', 'her own agent carries no name; an offered task waits for a person', [line('T-004'), line('T-009')]);
-  ok(line('T-006') === 'Codex · MacBook Pro · review: Ben Ito · #415', 'a review asked of a person names the person', line('T-006'));
+  const card = (h, id) => { const x = new RegExp('<button[^>]*id="prj-tcard-' + id + '"[^]*?</button>').exec(h); return x ? words(x[0]) : ''; };
+  ok(m.sentence === 'Orchestrated: your Claude plans, 2 people work with you.', 'Ana: who plans and how many work with her', m.sentence);
   ok(JSON.stringify(m.needs) === JSON.stringify(pro.needs) && JSON.stringify(m.counts) === JSON.stringify(pro.counts) && m.sentence === pro.sentence, '★ Simple and Pro come from one model');
   const simple = TT.tasksPanel(m, {}); const board = TT.tasksPanel(pro, { pro: true });
-  for (const h of [simple, board]) ok((words(h).match(/As of their last update/g) || []).length === 1 && !/via Backup|kept in step/.test(words(h)), 'the times once, and no second way of saying when the Tasks came');
-  ok(/waits for Cara Lund to accept/.test(words(board)) && /To do/.test(words(board)), 'Pro’s card says it too; the task is To do');
-  const b = modelOf(await read(ben, B), B);
-  ok(b.sentence === 'Ana’s Claude plans the tasks · you and Cara work with Ana.', 'Ben: the same project from his side', b.sentence);
+  for (const h of [simple, board]) {
+    ok(/Ana Kos you your \d agents/.test(words(h)) && /Ben Ito as of .+? ago/.test(words(h)) && /Cara Lund as of .+? ago/.test(words(h)) && !/via Backup|kept in step/.test(words(h)), 'each person has a row, with the time their facts are from', words(h).slice(0, 600));
+    ok(/Asked, not accepted yet/.test(card(h, 'T-009')) && /Asked, not accepted yet/.test(card(h, 'T-008')), 'an offered task says so on its card', [card(h, 'T-009'), card(h, 'T-008')]);
+    ok(/Ben Ito is asked to review/.test(card(h, 'T-006')), 'a review asked of a person names the person', card(h, 'T-006'));
+  }
+  const b = modelOf(await read(ben, B), B); const bh = TT.tasksPanel(b, {});
+  ok(b.sentence === 'Orchestrated: Ana’s Claude plans, 3 people work on it.', 'Ben: the same project from his side', b.sentence);
   ok(b.needs[0].reason === 'Ana Kos asks you to do T-009 Highlight matches' && /Your agents do nothing until you accept\.$/.test(b.needs[0].detail) && b.needs[1].reason === 'Ana Kos asks your agent to review T-006 Filter chips', 'Ben is asked for a task and for a review', b.needs.map((n) => n.reason));
-  ok(!b.open.some((t) => t.id === 'T-009' || t.id === 'T-006') && b.counts.todo === 2, '★ what is asked of him is said once, above; the counts still hold it', b.open.map((t) => t.id));
-  ok(b.open.find((t) => t.id === 'T-007').meta.map((x) => x.text).includes('waits for Ana Kos') && !b.needs.some((n) => n.id === 'T-007'), 'Ana’s merge is not Ben’s need: it waits for Ana Kos', b.open.find((t) => t.id === 'T-007').meta);
-  const bp = TT.tasksPanel(modelOf(await read(ben, B), B, true), { pro: true });
-  ok((bp.match(/data-task="T-009"[^>]*data-col/g) || []).length === 1 && !/id="prj-tcard-T-009"/.test(bp), 'Pro: its card is on the Board and opens nothing (its one door is “Read the task…”)');
+  ok(b.counts.todo === 2 && /class="pn-c is-need is-asked" id="prj-tcard-T-009"/.test(bh) && /Waits for your yes/.test(card(bh, 'T-009')), '★ what is asked of him is amber in his own row, and the counts hold it', card(bh, 'T-009'));
+  ok(!/is-need/.test(/<button[^>]*id="prj-tcard-T-007"/.exec(bh)[0]) && !b.needs.some((n) => n.id === 'T-007'), 'Ana’s merge is not Ben’s need');
 }
 
 {
@@ -398,7 +396,7 @@ section('§10 another person’s text is text');
   ok(!/<img|<script|<strong>bold|href="javascript/i.test(html), '★ no markup of theirs is drawn', html.match(/<img|<script|href="javascript[^"]*/gi));
   ok(html.includes('**bold**') && words(html).includes(x.note), 'what the agent gets is what is read, marks included', x.note);
   const same = { ...r, team: { ...r.team, people: r.team.people.map((p) => (p.person === 300 ? { ...p, name: 'Ana Lund' } : p)) } };
-  ok(modelOf(same, B).sentence.includes('Ana Kos’s') && modelOf(same, B).sentence.includes('Ana Lund'), 'two people with one first name: full names', modelOf(same, B).sentence);
+  ok(modelOf(same, B).sentence.includes('Ana Kos’s') && words(TT.tasksPanel(modelOf(same, B), {})).includes('Ana Lund as of'), 'two people with one first name: full names', modelOf(same, B).sentence);
 }
 
 section('§11 who plans');

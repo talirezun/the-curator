@@ -134,3 +134,9 @@
 }
 @container (max-width: 640px) { .pn-tools { margin-left: 0; flex-basis: 100%; } .pn-find { flex: 1; width: auto; } .lv-way-end { margin-left: 0; flex-basis: 100%; } }
 @container kitho (max-width: 680px) { .lv .kit-ho-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-7); } .lv-flow { display: none; } .lv-b.is-live { border-left: 3px solid var(--brain, var(--accent)); } .lv-b.is-need { border-left: 3px solid var(--st-need); } .lv-b.is-done { border-left: 3px solid var(--st-done); } .lv-strip, .lv .kit-ho-foot { padding-inline: var(--space-7); } }
+
+/* quiet presses inside the panel read as links */
+.pn-who .btn-ghost.btn { padding-inline: 0; }
+.pn .btn-ghost { color: var(--accent); padding-inline: var(--space-2); } .pn .btn-ghost:hover { color: var(--accent-hover, var(--accent)); }
+.lv-way-end > .btn-ghost { color: var(--text-3); font: var(--type-body-sm); }
+.lv .kit-ho-over { color: var(--text-2); font: var(--weight-semibold) var(--text-sm)/1.3 var(--font-sans); }

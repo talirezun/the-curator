@@ -196,7 +196,7 @@ const byMerge = (p, list) => list.map((t, i) => ({ t, i, at: Date.parse(mergedWh
 // ═══ THE MARKUP ════════════════════════════════════════════════════════════
 
 const press = (o) => optionButton({ cls: o.cls, id: o.id, inner: o.inner, extra: (o.rove ? ' tabindex="-1"' : '') + ' ' + o.attrs });
-const opens = (t) => 'data-kit-row-open="task:' + esc(t.id) + '"';
+const opens = (t) => 'data-kit-row-open="task:' + esc(t.id) + '" data-task-state="' + esc(t.state) + '"';
 const faceHtml = (r) => (r.mono ? monoTile(r.face) : '<span class="pn-face" aria-hidden="true">' + esc(r.face) + '</span>');
 const stateWord = (t, p) => (p.needIds.has(t.id) ? 'needs you' : t.mark.word.toLowerCase());
 const ageOf = (t, p) => (t.source !== 'spec' && str(t.since) ? (fmtAgeSkew(t.since, p.now) || '').replace(/ ago$/, '') : '');
@@ -449,6 +449,18 @@ export function panelHtml(p, o = {}) {
   const body = p.layout === 'one' ? oneHtml(p) : goalBar(p) + headsHtml(p) + (p.held.col ? stateList(p) : rowsHtml(p));
   return '<section class="lv-sec" aria-label="Who builds what">' + head + '<div class="kit-ho lv' + (p.layout === 'rows' ? ' pn' : '') + (p.past ? ' is-past' : '') + '" data-prj-board data-pn="' + p.layout + '">' + body + miss
     + (f ? '<div class="kit-ho-foot">' + copyBtn(f.kind, f.label, f.act) + '<span class="prj-sub">' + esc(f.sub) + '</span></div>' : '') + '</div></section>';
+}
+
+/**
+ * F40: WHO PLANS AND WHO BUILDS, for the table of Agent harnesses: "Plans on this computer",
+ * "Builds on Mac mini". `id` = a row of that table; `ids` = all its rows. '' when the project is not orchestrated.
+ */
+export function roleWords(resp, id, ids = []) {
+  if (!resp || resp.on !== true) return '';
+  const rowId = (a) => (a.harness === 'claude-code' && /^Claude app/.test(str(a.name)) && ids.includes('claude-desktop') ? 'claude-desktop' : a.harness);
+  const mine = arr(resp.orchestration && resp.orchestration.agents).filter((a) => a && rowId(a) === id);
+  const say = (role, verb) => { const on = [...new Set(mine.filter((a) => a.role === role).map((a) => (a.here ? 'this computer' : str(a.computer) || 'another computer')))].sort((a, b) => Number(b === 'this computer') - Number(a === 'this computer')); return on.length ? verb + ' on ' + on.join(' and ') : ''; };
+  return [say('orchestrator', 'Plans'), say('worker', 'Builds'), say('excluded', 'Gets no tasks')].filter(Boolean).join(' · ');
 }
 
 // ═══ AN EARLIER MOMENT ═════════════════════════════════════════════════════

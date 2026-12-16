@@ -250,18 +250,18 @@ section('§6 the screen');
   for (const pro of [false, true]) {
     const who = pro ? 'Pro' : 'Simple';
     const w = await draw('token', pro);
-    ok(/T-001 is merged on GitHub\. Claude Code updates the plan at its next check-in\. Copy “continue” prompt/.test(w) && /Merged on GitHub 4 min ago/.test(w) && !/You merge this one|you merge/.test(w), who + ': merged, with its time, and the one calm line', w);
+    ok(/Copy “continue” prompt for Claude Code: it notes the merge in the plan and gives out what comes next/.test(w) && /Merged on GitHub \S.* at \d\d:\d\d/.test(w) && !/You merge|you merge/.test(w), who + ': merged, with its clock time, and the one calm line', w);
     const s = await draw('states', pro);
     ok(/It was closed on GitHub without a merge\. Tell Claude Code what should happen next\./.test(s), who + ': closed without a merge is said plainly', s);
-    ok(/The Curator cannot see whether [^.]* merged\. GitHub does not show this repository/.test(s) && /Change the token/.test(s), who + ': no access is said, with its fix', s);
+    ok(/The Curator cannot see this repository, so tell Claude Code when you have merged\. Copy the text for Claude Code/.test(s), who + ': no access is said, with one text to copy', s);
     ok(![w, s].some((x) => /\blive\b|published/i.test(x)), who + ': never "live" or "published"');
   }
   const need = T.tasksModel(await OV.tasksPayload(D, 'states'), { now }).needs.find((n) => n.id === 'T-004');
-  ok(need && need.fix.act === 'task-open-pr' && need.fix.url === 'https://github.com/ana-org/site/pull/4', 'no access: the row keeps its button to the pull request', need && need.fix);
+  ok(need && need.fix.act === 'task-copy-merged' && need.link.url === 'https://github.com/ana-org/site/pull/4', 'no access: the pull request stays one press away, in the sentence', need && need.fix);
   const d = T.taskDrawerParts(T.tasksModel(await OV.tasksPayload(D, 'token'), { now }), 'T-001', {});
   ok(d.marker.kind === 'ready' && d.marker.word === 'Merged' && /updates the plan at its next check-in/.test(d.line) && !/You merge this one/.test(d.body), 'the drawer has the green mark and no merge to do', d.line);
-  const first = T.pullNotices([{ id: 'T-1', needsYou: 'merge', github: { state: 'no-token' } }], '')[0];
-  ok(first.actions[0].attrs['data-prj-act'] === 'github-token' && /act === 'github-token'\) \{ openGithubTokenSettings\(\)/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'the fix opens Settings at the token\'s row');
+  const nt = T.taskDrawerParts(T.tasksModel(await OV.tasksPayload(D, 'states'), { now }), 'T-004', {});
+  ok(/data-prj-act="github-token"/.test(nt.body) && /act === 'github-token'\) \{ openGithubTokenSettings\(\)/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'the task’s pop-up has the press that lets the app see it: Settings, at the token\'s row');
 }
 
 section('§7 when the page asks');

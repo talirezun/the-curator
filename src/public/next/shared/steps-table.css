@@ -3,7 +3,7 @@
    The columns are the legend; a needs-you cell is tinted (the only amber);
    at phone width each row is a card. */
 
-.kit-st-wrap { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow-x: auto; }
+.kit-st-wrap { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow-x: auto; container: kitst / inline-size; }
 /* v4.12.1 (audit F1, re-audit R7): `overflow-x: auto` makes overflow-y auto
    too, so a cell's open ⓘ panel was clipped by the table box (7 px of 124
    visible). The fix-round-1 rule (the box `overflow: visible` while a tip is
@@ -94,7 +94,8 @@
 .kit-file.is-waiting .kit-file-mk { color: var(--st-wait); }
 
 /* Owner (second review Q5): below about 1000 px the table is cards — every fact it shows, its label above it, "Can continue here" in view with no sideways scroll. */
-@media (max-width: 1000px) {
+/* v4.20.0 (F39): by the width of its PLACE, never the window's: with Setup open beside it the last column was cut off. */
+@container kitst (max-width: 1000px) {
   .kit-st, .kit-st tbody, .kit-st-row { display: block; }
   .kit-st thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .kit-st-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--border-subtle); }

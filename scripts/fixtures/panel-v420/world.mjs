@@ -114,7 +114,7 @@ export function savesAnswer(kind, { now = NOW } = {}) {
   const WHAT = { 'T-012': 'Restart keeps the index, one test left', 'T-004': 'Print styles written, now checking the dark theme' };
   const saves = raw.slice().sort((a, b) => a[0] - b[0]).map(([min, k, cap]) => { const [stream, machine] = MINE[k].split('/'); const plan = /^Plan (\d+)$/.exec(cap);
     return { at: new Date(now - min * M).toISOString(), stream, machine, computerKey: machine, harnessId: H[k][0], rowId: H[k][0], label: H[k][1], headline: WHAT[cap] || (plan ? 'The plan, version ' + plan[1] : 'Work on ' + (cap || 'the search')), bytes: 2400, kept: 'headline',
-      ...(plan ? { kind: 'spec', version: Number(plan[1]), tasks: [{ id: 'T-012' }] } : cap ? { tasks: [k === 'CC' ? { id: cap, review: 'approved' } : { id: cap, state: 'in-progress' }] } : {}) }; });
+      ...(plan ? { kind: 'spec', version: Number(plan[1]), tasks: ['3', '6'].includes(plan[1]) ? [{ id: 'T-012' }] : [] } : cap ? { tasks: [k === 'CC' ? { id: cap, review: 'approved' } : { id: cap, state: 'in-progress' }] } : {}) }; });
   return { ok: true, now: new Date(now).toISOString(), window: { days: kind === 'team-all' ? 'all' : 7, from: null }, saves, perDay: [], streams: [], partial: false, totals: { saves: saves.length, windowSaves: saves.length, kept: 3, latest: 3, older: 0, replaced: saves.length - 3, computers: 2 } };
 }
 

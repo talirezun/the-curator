@@ -438,7 +438,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
 import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt } from './projects/tasks.js';
-import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen } from './projects/panel.js';
+import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, roleWords } from './projects/panel.js';
 import { panelTimeline, taskWay, tookWords } from './projects/timeline.js';
 import { taskTrail } from './projects/handoff-view.js';
 import { createTasksStore, createBoardFlip, createPlanHistory, planStops, stepsAround, wirePanel, drawFlow, openTaskPr } from './projects/tasks-wire.js';
@@ -1286,7 +1286,7 @@ function prjPanelNow(tr, m) {
 function prjPanelWidth() {
   const el = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.prj-page .prj-tasks') || document.querySelector('.prj-page') : null;
   const w = el && el.clientWidth ? el.clientWidth : typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth - 412 : 1028;
-  return Math.max(300, Math.min(1400, Math.round(w / 16) * 16 - 48));
+  return Math.max(300, Math.min(1400, Math.floor(w / 16) * 16 - 48));
 }
 function prjHold(next, focusId) {
   prjPanel().held = { person: next.person || '', col: next.col || '', find: next.find || '' };
@@ -4822,6 +4822,13 @@ function prjAgentsModel() {
   const grid = data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null;
   if (grid && Array.isArray(grid.rows)) {
     grid.rows = grid.rows.map((r) => ({ ...r, door: doorOf(r.id) }));
+  }
+  // F40: while the project is orchestrated, each row says whether it plans or builds, and where.
+  const tr = prjTasksResp();
+  if (tr) {
+    const withRole = (r, id, ids) => { const w = roleWords(tr, id, ids); return w ? { ...r, sub: [w, r.sub].filter(Boolean).join(' · ') } : r; };
+    if (grid && Array.isArray(grid.rows)) { const ids = grid.rows.map((r) => r.id); grid.rows = grid.rows.map((r) => withRole(r, r.id, ids)); }
+    if (tbl) { const ids = tbl.rows.map((r) => r.tool); tbl.rows = tbl.rows.map((r) => withRole(r, r.tool, ids)); }
   }
   if (tbl && pro) tbl.rows = tbl.rows.map((r) => { const d = doorOf(r.tool); return d ? { ...r, doorHtml: setupDoor(d, { id: 'prj-row-door-' + String(r.tool).replace(/[^A-Za-z0-9_-]/g, '-') }) } : r; });
   const filesNeed = files.some((f) => f.kind === 'needs-you');

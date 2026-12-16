@@ -286,7 +286,7 @@ section('§8 F54: the question of a blocked agent reaches the owner, from its sa
   const d = T.taskDrawerParts(m, 'T-001', { resp: p });
   ok(JSON.stringify(d).includes(Q) && !/PLANNER-NOTE/.test(JSON.stringify(d)), 'the task\'s drawer too', d.line);
   const own = m.needs.find((n) => n.id === 'T-002');
-  ok(own && /^Claude Code asks: Which format first\?$/.test(own.detail), 'a task the planner itself blocked asks in the planner\'s name', own && own.detail);
+  ok(own && /^Claude asks: Which format first\?$/.test(own.detail), 'a task the planner itself blocked asks in the planner\'s name', own && own.detail);
   await new Promise((x) => setTimeout(x, 15));
   await WS.saveWorkingState(D, { project: P8, scope: 'codex', headline: 'stuck again', nowState: 'x', harness: 'codex', tasks: [{ id: 'T-001', state: 'blocked' }] });
   const bare = T.tasksModel(await tasksPayload(D, P8), {}).needs.find((n) => n.id === 'T-001');

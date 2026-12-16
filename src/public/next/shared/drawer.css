@@ -124,7 +124,8 @@
 
 /* v4.20.0: ‹ 3 of 14 merged › at the head's right, left of Close; and the way of one thing. */
 .kit-drawer-head { position: relative; }
-.kit-drawer-pager { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-3); margin: 0 var(--space-12) var(--space-2) 0; color: var(--text-2); font: var(--type-body-sm); }
+.kit-drawer-head.has-pager .kit-drawer-kicker { padding-right: 250px; }
+.kit-drawer-pager { position: absolute; top: -4px; right: 44px; display: flex; align-items: center; gap: var(--space-3); color: var(--text-2); font: var(--type-body-sm); }
 .kit-drawer-way { list-style: none; margin: 0; padding: 0; }
 .kit-drawer-way > li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-5); margin: 0; padding: 0 0 var(--space-6); }
 .kit-drawer-way > li:last-child { padding-bottom: 0; }
@@ -135,3 +136,4 @@
 .kit-drawer-way small { display: block; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: anywhere; }
 .kit-drawer-way time { color: var(--text-3); font-size: var(--text-xs); line-height: 1.8; white-space: nowrap; }
 .reader-body .kit-drawer-way-note { margin: var(--space-5) 0 0; padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); color: var(--text-3); font: var(--type-body-sm); }
+@media (max-width: 560px) { .kit-drawer-head.has-pager { padding-top: 36px; } .kit-drawer-head.has-pager .kit-drawer-kicker { padding-right: 0; } }
