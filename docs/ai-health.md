@@ -278,7 +278,7 @@ Clicking it shows a confirm step naming exactly how many pages will be deleted, 
 
 Beyond `ineligible`, each pair ends in one of three states, and since v3.53.0 they are **named separately** because they are different events: **merged**, **resolved by an earlier merge** (a page of the pair was already gone — see above), and **skipped** (the pair failed validation for some other reason, which is also the word used when *you* press Skip on a pair). Through v3.52.0 the first and third of those were both reported as "skipped", so a merge that never ran was shown back to you as a decision you had made.
 
-**Undo:** the entire wiki is git-tracked, so a batch merge you regret is recoverable — but **not from inside the app**. See *How to actually undo a Health fix* below.
+**Undo:** a batch merge is one entry in **Recent changes**, and its **Undo** button puts every page back exactly as it was, for 30 days, on the computer that made it. See *How to actually undo a Health fix* below.
 
 ### Scale caps (baked into the code)
 
@@ -290,7 +290,7 @@ Beyond `ineligible`, each pair ends in one of three states, and since v3.53.0 th
 | Batch merge | Spelling variants with a remembered high-confidence answer, confirm-gated | everything else is decided at the review desk, one merge per press |
 | Max pairs per batch merge | 2,000 | hard-coded |
 
-The batch merge is restricted to spelling variants with a remembered high-confidence answer and guarded by an explicit confirm step; every other pair keeps the per-pair gate at the review desk. Because the wiki is git-tracked, any batch merge is recoverable from a terminal (see *How to actually undo a Health fix* below) — that, plus the confirm step, is what makes a bulk operation acceptable here. Note the recovery is a git command, not an in-app button.
+The batch merge is restricted to spelling variants with a remembered high-confidence answer and guarded by an explicit confirm step; every other pair keeps the per-pair gate at the review desk. Every batch merge is undone from **Recent changes** (see *How to actually undo a Health fix* below) — that, plus the confirm step, is what makes a bulk operation acceptable here.
 
 ### Cost
 
@@ -318,7 +318,7 @@ The estimate payload does not currently distinguish the two: the note a free mod
 
 - Merge pairs that are related-but-distinct (e.g. `gpt-4` vs `gpt-4-turbo`). The LLM is instructed to err toward non-dupe when ambiguous.
 - Touch `summaries/` as a merge target. A summary can never be the kept or removed page in a merge; link rewrites still go through summary pages (because summaries may link to the old slug and need to point to the new one), but the summary itself is never deleted or structurally modified.
-- Batch-merge anything but a spelling variant with a remembered high-confidence answer. Everything else is one pair at a time, at the review desk, however many are found. A batch has an explicit confirm step, is capped at 2,000 pairs per run, and is recoverable via git — see *How to actually undo a Health fix*.
+- Batch-merge anything but a spelling variant with a remembered high-confidence answer. Everything else is one pair at a time, at the review desk, however many are found. A batch has an explicit confirm step, is capped at 2,000 pairs per run, and is undone from Recent changes — see *How to actually undo a Health fix*.
 - Compare pages whose names neither share a word, look alike, are spelling variants, nor match as initials (`car` / `automobile`), or read past the first 500 characters of a page.
 - Run without your explicit click. This is the only AI Health feature with a cost preview + cost ceiling, because it's the only one that scans the whole domain.
 

@@ -575,6 +575,50 @@ and folder paths inside the team's texts are replaced. Received copies live in t
 folder, never under `domains/`. Who wrote a copy is decided by the branch it came from, never by a
 field in it.
 
+## 7f. The team's branch on GitHub (v4.19.0)
+
+What a Team project's files look like on the wire. A writer or reader that is not The Curator must
+follow this section and §7e together; The Curator refuses anything else.
+
+**Where.** The Team project's repository is a private GitHub repository (the one a Shared Brain uses).
+Each computer of each person owns exactly one branch, `refs/heads/curator-team/u<account number>/<computer>`:
+`<account number>` is the GitHub account's numeric id (not its login), `<computer>` is 8 lowercase hex
+characters, never `00000000`. Only that computer writes it, with that person's token, as a complete
+commit (a full tree each time, never a diff), never forced. The repository's main branch is not read or
+written, except a first README file in an empty repository (GitHub accepts no direct write there).
+
+**The closed list of paths.** A branch may hold only these. Any other path, any link or submodule, any
+file that is not plain UTF-8 text refuses the whole copy:
+
+| Path | Whose branch | Content | Limit |
+|---|---|---|---|
+| `format.json` | every | `{ "v": 1, "app": "4.19.0" or null }`. A reader that sees a `v` above 1 shows the copy as written by a newer version and uses nothing from it | 64 KiB |
+| `member.json` | every | `{ "name": text or null, "computer": { "id": "<8 hex>", "name": text or null } }`. Names are one line, at most 40 characters, no control or direction characters | 64 KiB |
+| `projects/<key>/team.json` | the owner's | `{ "v": 1, "key", "name", "version", "orchestrator": { "person", "agent", "since" }, "previous": [ { "person", "since" } ], "next": { "person", "offer" } or null, "removed": [ { "person", "until": { "<computer>": "<commit>" }, "at" } ], "stopped": time or null }`. `key` must equal the folder's, so a record cannot be moved to another project; it is read only from a branch of the person `key` starts with | 64 KiB |
+| `projects/<key>/me.json` | every | `{ "joinedAt", "leftAt", "share": { "handoffs": bool }, "agents": [ { "id", "label", "lastSaved" } ], "orchestrates": offer, "orchestratesAgent", "declined": offer }`. `lastSaved` is rounded down to ten minutes; `agents` is empty once the person has left | 64 KiB |
+| `projects/<key>/SPEC.md` | the computer where the planning agent runs | The Tasks (`curator-spec: 2`), agents written `<harness>@<computer>` with no scope or machine name | 64 KiB |
+| `projects/<key>/answers.jsonl` | every | One line per `(task, kind)`, the newest: `{ "task", "kind", "answer", "text", "agent", "at" }`, `text` the §7e hash, `agent` `<harness>@<computer>` for an acceptance | 64 KiB |
+| `projects/<key>/reports.json` | every | An array of `{ "task", "agent", "state", "pr", "note", "at" }` for the tasks that computer's agents have. `state` is `in-progress`, `in-review`, `blocked` or `released`; `pr` is `#n` or `https://github.com/<owner>/<repo>/pull/<n>`; `note` at most 200 characters | 64 KiB |
+| `projects/<key>/tasks/T-<id>.md` | every, only with `share.handoffs` | The short handoff: `curator-task-handoff: 1`, `task`, `saved`, `agent` in front matter, then the text | 8 KiB |
+
+A branch holds at most 200 files and 2 MiB. A reader refuses a copy that breaks a limit before it
+fetches a file, checks each file against its own git hash, and refuses JSON nested deeper than 8.
+
+**Who wrote it is where it was stored.** The author of a file is the branch it came from (`u<account>`),
+never a field inside it, and a branch counts only when GitHub's own record names the account in the
+branch's name as the pusher of exactly that commit: `GET /repos/{owner}/{repo}/activity?ref=<ref>`, the
+newest entry, activity type `push`, `force_push` or `branch_creation` (a merge confirms nobody). Until
+then the last copy that was confirmed stays in use, however long it takes. A different account is
+"held"; anything else (no entry yet, no account, another commit) is "waiting". A copy is hostile input:
+its text is cleaned as in §7e, bounded and labelled with whose it is, and a task becomes an agent's work
+only through an answer in that person's OWN state folder (§7e), never because a branch says so.
+
+**Ending.** A person who left writes `me.json` with `leftAt` and no agents, and no Tasks. If they also
+chose to delete what they sent, or the owner stopped the project, the branch holds only `format.json`,
+`member.json`, `me.json` and (the owner) `team.json`; "delete" also starts the branch again from an empty
+history. A removed person is read only at the commit of each of their branches named in the owner's
+`removed[].until`; nothing newer from them is used.
+
 ## 8. `foundations/` — canonical documents (tier 0)
 
 Documents that must be read **word for word**: an architecture note, an ADR set, conventions, a

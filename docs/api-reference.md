@@ -1530,7 +1530,7 @@ Every press of a person in a Team project, and what its screens read ([user guid
 |---|---|
 | `GET /options?domain&project` | `{ state: "none"\|"owner"\|"member", brains, planner, agents, sees, version }`: before Start. Local only |
 | `POST /start` | `{ domain, project, connection, name, planner, expect, shareHandoffs? }` → `{ version, runId, invite, message }` |
-| `POST /repository/check` · `POST /connect` | Is the place an organization or a person's account; check a GitHub token and keep it as a Shared Brain connection with nothing in it. Refusals include `no-access`, `no-write`, `team-not-private`, `token-refused`, `already-connected`. With `domain` and `project` (a person's other computer, where Backup brought the Team project): the token must belong to the account that takes part, else `other-account`, and nothing is stored |
+| `POST /repository/check` · `POST /connect` | `{ repo }` → `{ ownerKind: "organization"\|"person", tokenKind }` (public, no token). `/connect` takes `{ repo, name, token, invite?, domain?, project? }`: checks a GitHub token (asked twice, 1.5 s apart, before saying `no-access`) and keeps it as a Shared Brain connection with nothing in it. Refusals include `no-access`, `no-write`, `team-not-private`, `token-refused`, `invalid-token`, `already-connected`, `wrong-repository`. With `domain` and `project` (a person's other computer, where Backup brought the Team project) it takes no `name` or `invite`: the token must belong to the account that takes part, else `other-account`, and nothing is stored; no join is made and no `project.json` is written |
 | `POST …/apart` | "Not on this computer": this computer, which has no GitHub token for the project, stops asking for one. Kept in this computer's user data only; adding a token takes it back |
 | `POST /find` | `{ connection }` → the Team projects others work on in that Shared Brain (only confirmed ones). Asked on opening Team's brain and after Get updates, never on a timer |
 | `POST /join/preview` · `POST /join` | Read an invitation (`{ invite }` or `{ key, connection }`); take part (`{ invite \| key, connection, name, domain, shareHandoffs, useExisting? }`). A project of that name in that domain is refused `project-exists` until `useExisting: true` |
@@ -1542,6 +1542,8 @@ Every press of a person in a Team project, and what its screens read ([user guid
 | `POST …/check` · `POST …/restart` | Try again / check now; the way out of `team-second-writer` (a new computer number; nothing deleted) |
 | `GET …/sent` | What the team sees, word for word (`preview: true` before the first send) |
 | `GET …/held/:id` · `POST …/held/:id` | A change GitHub reports as another person's: what changed; `{ use, commit }` decides it |
+
+**Refusal codes and their status** (`STATUS` in `routes/team.js`; the words come from `shared/words.js`): 409 `moved`, `changed`, `config_unreadable`, `locked`, `team-exists`, `key-in-use`, `own-project`, `project-exists`, `team-newer`, `stopped`, `removed`, `team-off`, `not-offered`, `already-answered`, `no-change`, `owner-cannot-leave`, `already-connected`, `wrong-repository`, `undone`, `undo-expired`, `invalid-backup`; 403 `readonly`, `not-owner`, `team-no-access`, `no-access`, `no-write`, `team-needs-write`; 404 `unknown-project`, `unknown-state-project`, `unknown-domain`, `run-not-found`, `unknown-person`; 500 `io`, `backup_failed`, `failed`; 502 `team-offline`, `team-github-trouble`, `team-not-yet`, `github-offline`, `github-trouble`; 429 `team-rate-limited`, `github-busy`. `team-not-yet` is GitHub's short "refused" (403 or 404) that has not lasted long enough to be believed: one quiet line, nothing stops, the app tries again by itself ([why](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed)).
 
 Other routes gained fields: `GET /api/memory/:domain/:project/tasks` (a Team project only) carries `team`, per-task `person`, `offeredTo`, `answer` and `teamHandoff`; `GET /api/presence` carries `lane`, `people` and `others[].sentAt`; `GET /api/needs` has the kinds `offer`, `held-back`, `not-sent` and `team-stopped`; `DELETE /api/memory/:domain/:project` answers 409 `team-live` for a live Team project; every list of computers names an unnamed one `Unnamed computer` (`named: false`).
 
@@ -3501,7 +3503,7 @@ been measured against GitHub.
 
 These back **Settings › Agents**. The routes in this table inspect the MCP server and the Claude
 Desktop config; **none of them writes another application's file**, with one exception that lives in
-its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850),
+its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850-windows-claude-desktop-v3860),
 which add, update or remove only the `my-curator` entry. `CLAUDE_CONFIG_PATH` is a module constant in
 `src/routes/mcp.js` with no override seam.
 
@@ -6133,7 +6135,7 @@ learns the list was cut without comparing lengths itself.
 | `sessionsSaved` | sessions where `save_working_state` answered `ok: true`. A **refused** save is not a save |
 | `sessionsReadNotSaved` | the reading that matters: the agent had the context and did not write one back |
 | `legacyLines` | lines with no `sid` — every line written before v3.63.0. Counted **before** the project filter, deliberately, because such a line carries no project and never could: the number is about the **log**, not about this project, and it is what lets a caller tell *"no sessions"* from *"this log predates the meter"* |
-| `selfTestLines` | lines from the app's own *Test all 24 tools* run, excluded from every session figure |
+| `selfTestLines` | lines from the app's own *Test all N tools* run, excluded from every session figure |
 | `newestSaveAt` *(v3.64.1)* | The newest save's **file** clock, independent of `sessions` and of the session-based totals above it — kept as its own reading precisely so it can disagree with them, which is the signal `noSessionsButSaves` below is built from |
 | `noSessionsButSaves` *(v3.64.1; third term v3.65.1)* | `true` when a usage log exists, the window holds at least one save (by file clock), and zero sessions were logged in it — an absent log takes the plain "no usage log yet" note instead, never this one. The shape a bridge left running across an app update leaves: it keeps writing saves but, predating the session line added in v3.63.0/moved in v3.64.0, logs no session for them |
 
@@ -6379,165 +6381,21 @@ succeeds, in any project, including one that also read-only copies — see
 
 ---
 
-### `getTraySummary()` — not an endpoint, and deliberately so
+### `src/brain/tray-summary.js` — readings the pages share, not an endpoint
 
-> **Since v4.19.0 the menu bar widget no longer calls it** (it reads `src/brain/glance.js`, see `GET /api/glance`). The function stays for the Backup and computers routes and the MCP; what follows describes its contract.
+> **History.** Until v4.18.1 this module held `getTraySummary()`, the one in-process function the menu bar widget read, with its row projection, a 28-cell "pulse" strip and the desktop shell's own copies (`tray-model.js`, `pulse-strip.js`, `tray-remote.js`). **v4.19.0 removed the function and those modules**: the widget reads `src/brain/glance.js` (see `GET /api/glance`). The name of the file is history. Nothing here is reachable over HTTP on its own, and nothing should add a route for it: the routes below already carry what they need.
 
-The macOS menu bar widget reads working state through **one in-process function**,
-`getTraySummary()` in `src/brain/tray-summary.js`. It is documented here because it is a public
-contract with a consumer outside the module — but it is **not reachable over HTTP**, and nothing
-should add a route for it. The desktop shell imports `src/server.js` into its own process, so the
-shell and the server share one Node realm and the call is a plain function call with no HTTP hop
-and no IPC. A route would be a second surface over the same store, gaining nothing and costing a
-second thing to keep in step.
+What is left, and who reads it:
 
-It is a **projection**, not a second inventory: it calls the same `listWorkingScopes()` that
-`GET /api/memory` calls, so the widget and the Project-context view cannot disagree about what is on
-disk. It costs what `GET /api/memory` costs. It makes **no** network call — it does not import
-`src/brain/sync.js` at all, so no edit to it can reach a `git fetch` without adding an import a
-reviewer will see.
+| Export | What it is | Read by |
+|---|---|---|
+| `getStoreActivity({ now, store? })` → `{ ok, projects, total, truncated, pulse }` | `listAllProjects`, then `listWorkingScopes({ withSaveTimes })` per project (at most `TRAY_MAX_PROJECTS` = 200), and `computePulse` over them: each project's save times across its work-streams (`saveTimes`, `saveTimesCapped`, `savedAtMax`, `cappedFrom`) and one heartbeat. Never throws: an unreadable domains folder answers `ok: false` with `projects: null` and `pulse: null` ("not measured", not "empty") | `routes/mcp.js` (Settings › Across projects) |
+| `captureFor`, `captureWindowFacts`, `TRAY_CAPTURE_WINDOW_DAYS` (30) | The capture reading over the same 30-day window as `GET /api/memory/:domain/:project/capture`; a project with no usage log is `null` ("not measured"), a project with a log and no row in the window is a measured zero | `routes/mcp.js`, `routes/memory.js` |
+| `computePulse(pairs, now)` | The save heartbeat: `windowSeconds` 604,800 (7 days), `bucketSeconds` 21,600 (6 hours), 28 `buckets[]`, `events`, `eventsOutsideWindow`, `pairsCounted`, `pairsTruncated`, `clock`, `oldestEventAt`, `coversWholeWindow`, `firstKnownBucket`. Cells before `firstKnownBucket` are unknown, not empty | `routes/memory.js` |
+| `noteRemoteStatus(payload)` / `readRemoteIncoming(now)` | The last completed remote check's answer, kept in memory: the incoming file paths (at most 20), `ok`, `checkedAt`, `behindFiles`. **An observation, not a live check: it never fetches.** An install with no Backup repository, or a `null` payload, records nothing (that is never "0 waiting"); a failed check carries `ok: false` and `behindFiles: null` (we could not ask is not nothing waiting). An answer stands for `REMOTE_OBSERVATION_MAX_AGE_MS` = 12 minutes (an open window asks GitHub every 10, plus two for the answer to arrive; it was 5 until v4.19.0, which made every project's kept setup result flip between "nothing waiting" and "not checked" and be written again every 5 minutes). A failed check replaces it at once; a pull forgets it | `sync.js`, `routes/sync.js`, `routes/setup.js`, `routes/computers.js` |
+| `installIdOf(machine)` | The trailing installation id of a `<hostname-slug>-<install-id>` machine segment | `lane.js`, `setup-check.js`, `routes/memory.js` |
 
-```js
-getTraySummary({ limit = 8, now = Date.now() })   // limit is clamped to [1, 40]
-```
-
-```json
-{
-  "ok": true,
-  "lastSave": {
-    "project": "curator", "scope": "main", "machine": "laptop-a1b2c3",
-    "harness": "claude-code", "writtenAt": "2026-08-31T18:04:11.000Z",
-    "writtenAgeSeconds": 240, "ageSource": "agent",
-    "kind": null, "isThisMachine": true
-  },
-  "scopes": [
-    {
-      "project": "curator", "scope": "main", "machine": "laptop-a1b2c3",
-      "harness": "claude-code", "headline": "wired the remote observation",
-      "kind": null, "bytes": 14208,
-      "harnessShared": false, "harnesses": ["claude-code"],
-      "agentWrittenAt": "2026-08-31T18:04:11.000Z", "agentWrittenAgeSeconds": 240,
-      "fileChangedAt": "2026-08-31T18:04:11.000Z", "fileChangedAgeSeconds": 240,
-      "writtenAt": "2026-08-31T18:04:11.000Z", "writtenAgeSeconds": 240,
-      "ageSource": "agent",
-      "isThisMachine": true, "machineMatch": "exact", "isThisHost": true
-    }
-  ],
-  "total": 12,
-  "pairsOnDisk": 12,
-  "truncated": true,
-  "pulse": {
-    "windowSeconds": 604800, "bucketSeconds": 21600,
-    "buckets": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 1, 0, 3, 4, 0, 0, 6, 2, 0, 1, 4, 7, 3],
-    "events": 41, "eventsOutsideWindow": 0,
-    "pairsCounted": 11, "pairsTruncated": 0,
-    "clock": "agent", "oldestEventAt": "2026-08-28T23:41:02.000Z",
-    "coversWholeWindow": false, "firstKnownBucket": 13
-  },
-  "brief": { "project": "curator", "updatedAt": "2026-08-19T09:22:00.000Z", "ageSeconds": 1067531 },
-  "remote": { "ok": true, "behindFiles": 14, "behindCommits": 2, "checkedAt": "2026-08-31T18:00:02.000Z" },
-  "warnings": [
-    { "code": "scopes-truncated", "message": "Showing the 8 most recent of 12 saved work-streams.",
-      "shown": 8, "total": 12, "pairsOnDisk": 12 }
-  ]
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `ok` | Always `true`. **The function never throws** — a store that cannot be read yields empty arrays and a warning, because a menu bar panel that renders an exception is one a user reads as "the app is broken" |
-| `lastSave` | `scopes[0]` re-projected **from the same object**, so the headline and the first row can never name different saves. `null` when there are no rows |
-| `scopes[]` | **Arrives ordered, newest first, on the chosen clock. A consumer must not re-sort it.** A row with no usable clock sorts **last**, never first — putting an unknown at the top asserts it is the newest |
-| `total` | How many rows `scopes` was sliced **from** — counted before the slice |
-| `pairsOnDisk` | Every `(scope, machine)` pair the store saw, including pairs past a project's own `MAX_INDEX_ENTRIES`. `>= total`, and the gap is truncation inside the store rather than here. Two different facts, two names; neither derived from the other |
-| `truncated` | `total > scopes.length` |
-| `pulse` | The save heartbeat — see below. `null` only when **no journal was read at all**; a store that has journals but no usable timestamps in them is a real, drawable state and arrives as `clock: 'none'` |
-| `brief` | The brief's age for the project of the **newest** save — one `stat`, never a read. `null` when there is no brief, which is the normal case rather than an error. No `ageSource`: a brief has no journal, so mtime is the only clock and there is nothing to be honest between. Rendered as a `· Brief · 6 weeks ago` clause on the **tray icon's hover tooltip** (`trayToolTip()` in `desktop/lib/tray-menu.js`) — the Tier-C ranking keeps it out of a *menu row*, and the tooltip is the one surface in the widget with no scarcity |
-| `remote` | See below. `null` means **nobody has checked** |
-| `warnings[]` | `{code, message, …}`. Codes: `domains-unreadable` · `projects-truncated` · `scopes-truncated` · `harness-collision` · `harness-collisions-truncated` · `unlisted-entries` |
-
-**Per-row fields worth reading carefully**
-
-| Field | Meaning |
-|---|---|
-| `ageSource` | `'agent'` or `'file'`. `writtenAt`/`writtenAgeSeconds` carry whichever clock was chosen, and this says which. **`'file'` is `st.mtime`, which git rewrites on checkout** — so a handoff that arrived over Backup carries the moment of the *pull*, not the moment of the save. A renderer must qualify a `'file'` age in words (*"changed 4 min ago"*) rather than present it as a written time |
-| `agentWrittenAt` / `fileChangedAt` (+ their `…AgeSeconds`) | Both raw clocks, always emitted under names that can only mean one thing, so a consumer wanting *"written 3 hr ago · arrived just now"* re-derives nothing |
-| `isThisMachine` | Whether this row was written by **this installation**. True on an exact match of the whole `<hostname-slug>-<install-id>` segment, **and** on a match of the trailing installation id alone — macOS re-derives the hostname from DHCP, so one laptop can own two `<machine>` folders, and comparing the whole string classified half of a real store as a remote computer. The hostname half is **never** compared, so `buildbox-a1b2c3` cannot claim to be this computer unless it carries this installation's id, and two absent ids never compare equal. **Read it strictly**: anything but `true` should be treated as remote |
-| `machineMatch` | `'exact'` · `'install-id'` · `'none'` — **how** `isThisMachine` was decided. A diagnostic, so a derived answer is not one nobody can debug; it is deliberately never displayed, and a renderer that branched on it would put a second identity opinion beside `isThisMachine` |
-| *(consumer-side)* `machineIdentityKey` | Not a field. The tray menu needs a **different** question — *are these two rows one computer* — and answers it in `desktop/lib/tray-model.js` by comparing the **trailing installation id** and never the raw `<machine>` folder string, so `alices-macbook-pro-9f3c1a` and `mac-9f3c1a` both key to `id:9f3c1a`. It falls back to `isThisMachine === true`, then to the folder name, only when no id parses. Noted here because it is the rule that keeps a DHCP hostname flap from rendering as a phantom second computer, and because it is **not** `machineMatch` |
-| `isThisHost` | The weaker fact: the folder shares this host's *name*. A folder can share a hostname and belong to a different installation, which is the entire reason the installation id exists |
-| `harness` / `harnessShared` / `harnesses[]` | Which agent tool wrote last, whether **two** tools are alternating in this one folder, and which ones. A collision silently overwrites handoffs; the remedy — a separate scope per tool — is the user's |
-| `kind` | The store's own verdict on the last save (`lastSaveKind`), e.g. `trimmed`. **`null` means there is no journal line, so we do not know — not "complete"** |
-| `bytes` | Size of the handoff, against the store's 48 KB cap |
-
-**`pulse` costs no file I/O, and that is why it exists at all.** `listWorkingScopes()` already read
-and parsed every journal in full on every call, and the index then discarded every timestamp except
-the newest — 54 of 65 entries on the maintainer's own store, parsed and thrown away. The pulse is
-those numbers kept. `saveTimes` is a **strict opt-in** (`opts.withSaveTimes === true`), and
-`getTraySummary()` is its only caller, so the MCP's `get_working_state` payload — which lives under
-a 400 KB budget — is byte-identical.
-
-| Field | Meaning |
-|---|---|
-| `windowSeconds` · `bucketSeconds` | `604800` (7 days) and `21600` (6 hours). 28 buckets, derived rather than typed twice |
-| `buckets[]` | Saves per bucket, **oldest first**. Anchored on `now`, not on midnight, so the last cell always contains this instant. Cell `i` covers `(now − (28−i)·bucket, now − (27−i)·bucket]` — open at the older edge, closed at the newer — so an event on an internal boundary belongs to the **older** cell and every event lands in exactly one |
-| `events` | Saves counted **inside** the window. Counted during the walk, **before** the display slice, so `limit: 1` does not move it |
-| `eventsOutsideWindow` | Saves older than the window. Ordinary history, not a reason to distrust the drawing |
-| `pairsCounted` / `pairsTruncated` | How many `(scope, machine)` pairs fed the strip, and how many of those hit the 16 KB journal-tail cap. **`pairsTruncated > 0` makes `events` a floor**, which a renderer must say in words (*"at least 65 saves"*) rather than quietly present as a count |
-| `clock` | `'agent'` or `'none'`. **There is no `'file'` and no `'mixed'`, deliberately.** Only a journal line's own `at` is ever counted; an mtime fallback would draw a second computer's pulled history as a spike at the moment of the pull, because git rewrites mtime on checkout |
-| `oldestEventAt` | ISO time of the oldest save **inside** the window, or `null` |
-| `coversWholeWindow` | `true` only when something was saved at or before the window opened — i.e. the store demonstrably existed for the whole span |
-| `firstKnownBucket` | Cells **before** this index are *unknown*, not *empty*. `0` when the window is covered; `28` (one past the last cell) when nothing was counted, which is the honest answer and still an integer |
-
-`coversWholeWindow` and `firstKnownBucket` are the fact-versus-absence rule applied to a chart: a
-brand-new store and a dormant one draw the same 28 empty cells and mean opposite things. On a
-3.5-day-old store against the 7-day window, **13 of 28 cells are unknown** — the common case, not an
-edge one.
-
-> **28 is the PRODUCER's resolution and not the drawn one.** `desktop/lib/pulse-strip.js` folds these
-> buckets two-to-one at draw time (`mergeCells(cells, mergeFactor(28))`), so the menu bar strip draws
-> **14 cells of 12 hours** in 55 × 15 points. Nothing here changes: `windowSeconds`, `bucketSeconds`
-> and `buckets[]` are the contract, and a consumer is free to draw them at full resolution. A
-> renderer's legend must quote `drawnBucketSeconds()` rather than `bucketSeconds`, because a legend
-> has to describe the picture in front of the reader. The 13-of-28 store above folds to **6 of 14**
-> unknown cells — still half the strip.
-
-> **`TRAY_DEFAULT_LIMIT` is 8; the tray shell asks for 40.** The default is what a caller gets when
-> it expresses no opinion. `desktop/main.js` sets `TRAY_ROW_LIMIT = TRAY_FETCH_ROWS` (**40**,
-> imported from `tray-model.js`), and `buildTrayModel()` caps the DISPLAY at `MAX_ROWS` (5)
-> independently. It asks for more than it can show on purpose: since v3.48.0 the menu GROUPS rows
-> by project, and a fetch capped at what fits cannot group — it would hand the model five rows
-> already chosen by another rule. Because `total` and `pairsOnDisk` are both counted **before** the slice,
-> neither cap can be reported as a measurement at any limit.
-
-A save stamped in the **future** — a computer with a skewed clock, which back up makes reachable — is
-clamped into the newest cell and counted, the same direction the store already clamps a negative age
-to 0. A real save is not made unreal by a bad clock.
-
-**`remote` is an OBSERVATION, not a live check.** `getTraySummary()` never fetches. `brain/sync.js`
-exposes no non-fetching accessor — `getRemoteStatus()` is *cache hit ? return : `git fetch`*, and
-`maxAgeMs: 0` does not help because the TTL returns 0 for a successful payload — and a second fetch
-site is the recorded v3.9.1 incident where the user's own pull aborted in 11 runs out of 12 over a
-ref lock. So `noteRemoteStatus(payload)` records whatever a completed check last reported;
-[`GET /api/sync/remote-status`](#backup-endpoints-apisync) calls it with no fetch of its own.
-
-- An **unconfigured** install records nothing. That is not an observation of "0 waiting".
-- A **failed** check carries `ok: false` and keeps `behindFiles: null` — *"we could not ask"* and
-  *"there is nothing waiting"* are different facts. **`ok` is the third state, and without it the
-  first two collapse**: the renderer branches on `remote.ok === false`, and while the store emitted
-  no `ok` at all a failed check reached the menu as `{behindFiles: null}`, took the no-number exit,
-  and rendered byte-identically to never having checked. The distinction survived the store and died
-  at the model.
-- An observation older than **12 minutes** is dropped: an open window asks GitHub every 10 minutes, so
-  an answer stands until the next one replaces it (until v4.19.0 it was 5 minutes, and the app forgot
-  the answer half of the time). A failed check replaces it at once; a pull forgets it.
-- **`null` still means nobody has checked, and it is never rendered as "up to date".** There are two
-  feeders: `GET /api/sync/remote-status`, which the Backup badge polls and which keeps the observation
-  warm for free while the window is open; and the desktop shell's `maybeCheckRemote()`
-  (`desktop/lib/tray-remote.js`), on a tray **menu open** — never on hover, never on a timer. The
-  second exists because the first declines to fetch while `document.hidden`, and a hidden window is
-  the tray's normal state, so the multi-machine signal was previously inert exactly where it was
-  needed.
+The module makes no network call and does not import `sync.js`: reading `sync.js`'s cache can start a `git fetch`, which in v3.9.1 aborted the user's own pull in 11 runs out of 12 over a ref lock, so whoever ran the check hands its answer to `noteRemoteStatus()`. A value that is not known is `null`, never `0`, and a cap that was hit is said.
 
 ---
 

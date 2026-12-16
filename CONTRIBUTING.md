@@ -496,6 +496,54 @@ a time, under `nice -n 10`.
   is red until it is removed from the suite's `PENDING`, and
   `REAL_STATES_STRICT=1` (the release run) makes every pending failure red.
 
+### Testing Team projects: the fake GitHub, and the live check
+
+Nothing in `npm test` talks to the real GitHub. A Team project is tested against `scripts/fixtures/fake-github.js`:
+
+```js
+const gh = makeFakeGithub();                 // one in-memory GitHub, no network, no git
+const ana = gh.account(100, 'ana-demo');     // an account; the actor of a push comes ONLY from the request's token
+const t = gh.token(ana);
+gh.repo('acme-demo/brain', { ownerType: 'Organization', people: { 100: 'write' } });
+gh.fetch(url, init);                          // in this process, or
+await gh.listen();                            // an address for CURATOR_TEST_GITHUB_API (a plain http loopback origin only)
+```
+
+It answers with the status codes GitHub's own pages name (409 for an empty repository, 304 for an unchanged conditional request, 422 for a push that would drop a newer one, 404 without access, paging with a `Link` header) and has switches to play a GitHub that misbehaves (`actorFrom: 'author'` names the commit's claimed author instead of the pusher; `flaky` plays a short 404). The seam `CURATOR_TEST_GITHUB_API` is honoured only for a plain-http loopback origin, so a typo or a real host can never receive a token. Helpers: `scripts/test-helpers/team-net.mjs` (Ana, Ben and Cara with the real transport between them), `team-sandbox.js`, `team-world.mjs`, and for the browser `team-computers.mjs` (five real servers, each with its own user data, knowledge folder and fake `HOME`). A suite that needs a computer's own name sets it itself: it never reads the name of the Mac or PC it runs on.
+
+| Suite | What it holds |
+|---|---|
+| `test-team-transport.js` | The transport against the fake GitHub: send, check, copies, limits, hostile answers, GitHub's short refusals, paging, the token (§6) |
+| `test-team-authorship.js` | The one rule, `whoPushed`: confirmed, held, waiting, a branch moved back |
+| `test-team-accept.js` · `test-team-routes.js` | The hash an acceptance is bound to; the import graph (nothing in `mcp/` or the CLI can reach `team-record.js`); the door (Origin, exact body keys) |
+| `test-team-privacy.js` · `test-team-text.js` | What leaves, field by field; the cleaning of other people's text |
+| `test-team-merge.js` | Two computers of one person, the real presses and the real app sync over real git with a local bare remote |
+| `test-team-pr.js` · `test-team-mcp-context.js` · `test-team-people.js` · `test-team-versions.js` · `test-team-pages.js` · `test-team-words.js` · `test-team-brain.js` · `test-setup-team.js` | The pull request an agent receives; `get_project_context`; who plans and what a no, a leave, a stop and a removal do; formats; the screens' models and words |
+| `test-live-team-check.js` | `scripts/live-team-check.mjs` run against the fake GitHub |
+| `scripts/e2e-team-people.mjs` (LIVE_LOCAL) | Four invented people on five computers, 13 steps from start to stop, every press a real pointer press, the same facts read in every place that shows them |
+
+**The live check is run by a person, never by an agent.** `node scripts/live-team-check.mjs` asks, in the terminal and hidden, for two GitHub tokens, works in ONE empty private repository the person names, asks GitHub who it records as the pusher when each account pushes over the other (each commit claiming to be the other), prints a result that holds no account name, repository name or token, and deletes what it made. A step that must work is tried again for up to two minutes on 404, 409 or 422 (GitHub may need a moment); a wanted "no" is never waited for. Run it once for an organization and once for a personal account, and again before relying on anything it has not measured: a fine-grained token for the second person, a member who may only read. What it found so far is in [architecture](docs/architecture.md#how-authorship-is-proved-amendment-o1).
+
+### End-to-end rules (what the release runs taught)
+
+Written after a full night of runs in which more than half the red steps were the test's fault, not the app's. These apply to every `e2e-*.mjs`:
+
+1. **A press stands for a person's click: real pointer events at coordinates, hit-tested first** (`elementFromPoint`, then CDP mouse events), never `el.click()`. v4.5.0 had every mouse press in a chat answer dead with `npm test` and `e2e-chat` green.
+2. **Wait for the page to stand still before a press** (`settled(page, { quiet, max })` in `test-helpers/press-kit.mjs`), and after a reload wait for the NEW page, not the old one that is still drawn. A press that lands while something redraws hits the old position; that is how a real fault (a line drawn 29 px above the tabs 80 to 230 ms after load) and a test fault (a press sent to the page that was being reloaded) look the same. When a press is lost, first name what moved: the walk's judge reports exactly which element moved or which style was written on the page, and is itself checked with one live and one dead button at the start of each combination.
+3. **Wait for a layer to go before you read through it.** Home stands in a fading layer for a moment; a loader is not the project. A check for a control inside a closed fold opens the fold first.
+4. **A test is told what the page shows today.** Titles and words come from `shared/words.js`, never from a remembered sentence; an invented server answer has the same shape as the server's (`teams`, `{ simple, pro }` items, `{ path, reason }`), built with the server's own functions where it can be.
+5. **Never read the machine the test runs on** (its name, its home folder, its language, its clock): a suite sets them. A clock a test must move is moved by `scripts/fixtures/clock-shift.mjs`.
+6. **One heavy run at a time, and none while a person works on that computer.** A named run of one suite is always allowed; the full `npm test`, the e2e steps and the resource gates are run one after another, never alongside each other or an agent's own build.
+7. **Every server a test starts sets `CURATOR_NO_OPEN`, an isolated user data folder and a fake `HOME`;** nothing writes the real app log (`CURATOR_TEST_LOG_FALLBACK_DIR`); a live provider key is stripped from the environment.
+
+### Resource budgets (the app must be light)
+
+The app runs all day, also on slow computers, so cost is a release requirement. `scripts/fixtures/resource-budget.mjs` is the ONE place with the figures (a page load's git processes and bytes; per idle hour, by what is open, CPU seconds, git processes, bytes written by the app, memory and data growth; memory at start, with its own ceiling on Linux where the same modules read more). `npm test` reads it through `test-resource-budget.js` (short); the release runs `node scripts/resource-gate.mjs --minutes 5` and `--slow` (an idle hour's work in the real time of a few minutes; a run under 5 minutes prints a warning because two things happen only every 5 minutes: a window asking GitHub and a kept setup result expiring), and `test-idle-writes.js` counts bytes written with a preload (`scripts/fixtures/write-counter.mjs`). Lower a figure when the app gets lighter; raising one belongs in the release row with its reason. Thin margins today are named in the row (Home's git, a real computer's page load).
+
+### Cleaning up after a test
+
+A suite that makes its own temp folders registers them with `removeOnExit()` ([scripts/test-helpers/own-temp.cjs](scripts/test-helpers/own-temp.cjs)): the folder is deleted on exit, `process.exit`, a throw, Ctrl-C and `SIGTERM`. A named run (`node scripts/run-tests.js <suite.js> [...]`) prints `left behind: N files (deleted)` after each suite and a warning for any suite that leaves something; Ctrl-C removes the runner's private temp root. To list the offenders among all offline suites, run them by name and `grep -B1 "left behind: [1-9]"`. A suite that spawns a server must stop it on every path.
+
 ---
 
 ## How tests are classified

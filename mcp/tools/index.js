@@ -49,10 +49,10 @@ import { saveSpecDefinition,                 saveSpecHandler }                 f
 import { appendUsage } from '../../src/brain/mcp-usage.js';
 import { readClientName } from '../../src/brain/mcp-clients.js';
 
-// THE COUNT, for every place that quotes one at a user: 24 tools as of
-// v3.59.0 (22 in v3.48.0), of which 7 call refuseIfReadonly and so MUTATE
+// THE COUNT, for every place that quotes one at a user: 25 tools as of
+// v4.19.0 (24 in v3.59.0, 22 in v3.48.0), of which 8 call refuseIfReadonly and so MUTATE
 // (compile_to_wiki, fix_wiki_issue, dismiss_wiki_issue, undismiss_wiki_issue,
-// save_working_state, save_project_brief, save_foundation). Derive the
+// save_working_state, save_project_brief, save_foundation, save_spec). Derive the
 // mutator list from the refuseIfReadonly call sites, never from this comment.
 //
 // A tool added here must also get a row in ./catalogue.js (name, capability
