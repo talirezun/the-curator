@@ -341,13 +341,7 @@ Not sure which Mac you have? Apple menu → **About This Mac**: *Chip: Apple M�
 
 ### The Mac app (macOS only)
 
-| Your Mac | Download |
-|---|---|
-| **Apple chip** (M1, M2, M3, M4 …) | **[The Curator for Mac with Apple chip](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-AppleSilicon.dmg)** |
-| **Intel chip** | **[The Curator for Mac with Intel chip](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-Intel.dmg)** |
-
-**Which Mac do I have?** Apple menu (the apple, top-left) → **About This Mac**. *Chip: Apple M…*
-means an Apple chip; *Processor: Intel…* means Intel.
+Download the file for your Mac in the table above.
 
 1. Open the downloaded file and drag **The Curator** onto **Applications**.
 2. Open **The Curator** from Applications. macOS stops it the first time: click **Done**, not **Move to Trash**.
@@ -1422,28 +1416,8 @@ is **highlighted** in both the dark and the light theme. Before v4.2.0 the point
 changed and the highlight was invisible in the dark theme, so a menu that worked read as
 broken.
 
-### Where did that tab go?
-
-If you used The Curator before this release, this is the whole map:
-
-| The old tab | Where it is now |
-|---|---|
-| **Ask** | **Ask** in the rail, first. Picking a domain is the composer's **Domain** picker (v3.72.0; was a **DOMAINS** pill row above the thread, v3.64.1 → v3.71.x), not a dropdown, and the conversation list now spans every domain at once rather than one domain at a time — see [The Ask interface](#the-ask-interface). It is no longer the screen the app opens on — see [Which screen you land on](#which-screen-you-land-on). |
-| **Add** | Gone as a rail destination since v3.64.0. It is the **Add** tab of each domain's page in **Domains** (v4.4.0; the **Add** section before it) — the same panel, on the page that names where the file will land. The full-page view has no button any more; it opens only if it was the last screen you used. |
-| **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in Ask. |
-| **Health** | Gone as a destination. It's the **Health** panel inside each domain in **Domains**. |
-| **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, add, pages, projects, Shared Brain and wiki health. |
-| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; since v4.7.0 you enable the feature, join a group or set one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the tab), and the full view is reachable in Pro (**Open the Shared Brain page**). |
-| **Backup** | **Backup**, in the rail *footer*. |
-| **Settings** | **Settings**, in the rail *footer*. |
-
-### The previous interface is gone, as of v3.41.0
-
-Through v3.40.0, the old seven-tab app kept running alongside the redesign at `/old`. **v3.41.0 deleted it outright** — `index.html`, `app.js`, `styles.css` and `markdown.js` are no longer on disk, and `http://localhost:3333/old` now redirects straight back to `/`, the redesigned interface. There is no way to reach the previous interface any more, in the browser install or the Mac app.
-
-If you were relying on the old interface for OpenRouter's absence there, or for anything else — that distinction no longer applies, because there is only one interface now. Everything works exactly as it did before in the redesigned interface — same server, same files on disk, same wiki.
-
-The one-time "The Curator has a new look." notice and its **Use the previous interface** link were part of the same deletion and no longer appear.
+<a id="where-did-that-tab-go"></a><a id="the-previous-interface-is-gone-as-of-v3410"></a>
+**Coming from a version before v3.64.0?** Add, Pages, Health and Shared Brain of one domain are on that domain's own page in **Your brain**; Ask and Add are buttons on Home; Backup and Settings are at the bottom of the rail. The old interface at `/old` was removed in v3.41.0.
 
 ### Project context — what the screen shows
 
@@ -1451,17 +1425,12 @@ The one-time "The Curator has a new look." notice and its **Use the previous int
 > it when they stop.**
 
 An **agent harness** is the app an AI agent runs in — Claude Code, Claude Desktop, Codex, Cursor,
-Antigravity, opencode and the like. Since 6.1 the page says **agent harness** everywhere, in Simple
-and in Pro *(until 6.1 Simple's headings said "agent" and Pro's columns "harness")*. The words on
-disk and in the MCP tools did not change.
+Antigravity, opencode and the like.
 
-The rail item is **Projects** *(v4.3.0; it was **Context**, and the page was titled **Project
-context**, from v3.62.0 to v4.2.x — same screen, same files on disk, same MCP tools)*. The page is
+The rail item is **Projects**. The page is
 headed **Agents' brain / Projects**. Pick a project in the sidebar and the page shows **one
 project**: a header, then **three tabs — Handoffs · Agent harnesses · What they read** — the
-same three in Simple and in Pro. *(v4.13.0, owner decisions N-9 to N-17: the first tab was
-**Next time** from round 3 until v4.12.x, and **Now** before that; the third was **Starting
-kit** until round 3. The remembered-tab ids on disk did not change.)* While the project is orchestrated
+same three in Simple and in Pro. While the project is orchestrated
 (v4.18.0), the first tab reads **Tasks** instead of **Handoffs**: [§13f](multi-harness-guide.md#what-you-see).
 
 **The words on this page (v4.13.0).** A **save** is one write by an agent harness. A **handoff** is
@@ -6616,27 +6585,8 @@ In a guide of its own: [One project, several AI agents](multi-harness-guide.md).
 
 **What it reads, and what it never does.** It reads the harnesses' settings files for one fact, whether they name `my-curator`, and never shows their contents or any other server's entry (those files hold other tools' API keys). It reads your project's marker and instruction files and runs read-only `git` in the folder. It writes nothing; every fix is Setup's, previewed first.
 
-### The Agent harnesses tab — three things, and one save from this computer
-
-Connected, knowing The Curator, and knowing this project: three checks per computer, then one real save. They are [pieces ① and ③ of §5b](#the-one-minute-picture), plus the handoff.
-
-### How many computers?
-
-Two copies of The Curator on one Mac count once; the count is of computers that saved this project. Setup's **Add this computer** is [described in §5b](#a-second-computer-add-this-computer).
-
-### Why a repository folder?
-
-The project's folder is where The Curator puts its section of `CLAUDE.md` or `AGENTS.md` and checks the project's files. It is set per computer, in Setup, with your operating system's folder picker.
-
-<a id="adding-a-tool"></a>
-### Adding a harness
-
-[Custom agent harness](#connect-a-harness-two-directions), in Setup.
-
-<a id="a-tool-that-isnt-listed"></a>
-### A harness that isn't listed
-
-Any harness that runs local MCP servers can connect as a **Custom agent harness**; ChatGPT's web app cannot, because it cannot run a local server.
+<a id="the-agent-harnesses-tab--three-things-and-one-save-from-this-computer"></a><a id="how-many-computers"></a><a id="why-a-repository-folder"></a><a id="adding-a-harness"></a><a id="adding-a-tool"></a><a id="a-harness-that-isnt-listed"></a><a id="a-tool-that-isnt-listed"></a>
+**Two copies of The Curator on one Mac count once:** the number of computers is of those that saved this project. **A harness that isn't listed** connects as a [Custom agent harness](#connect-a-harness-two-directions) if it can run a local MCP server; ChatGPT's web app cannot.
 
 ---
 
