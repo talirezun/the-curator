@@ -303,7 +303,7 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
-| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Absent when the save reported none (§7d) |
+| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Since v4.20.0 also review results, `{id, review, of?, commit?, pr?, note?}` (§7d). Absent when the save reported none |
 | `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes, plan?}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
 | `plan` | object, optional | *(since v4.20.0)* only on a `kind: "spec"` line: what the plan's tasks became, so the board can be drawn for an earlier time (§7c) |
 
@@ -526,6 +526,22 @@ file. A save with no tasks writes neither, so every other handoff keeps its byte
 on screen is decided by one rule over the Spec and these reports (Merged and Canceled only from
 the Spec; otherwise the ASSIGNEE's newest report newer than the Spec; another agent's report never
 moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec the session read.
+
+**The result of a review (v4.20.0).** The agent the plan names as a task's `review` reports on its own
+save: `{"id": "T-004", "review": "approved", "commit": "1a2b3c4", "pr": "#415", "of": "2026-12-16T11:02:09.120Z", "note": "…"}`.
+`review` is `approved` or `changes-requested`; `commit` (7 to 40 hex characters) is the commit it was
+read at, when known; `of` is written by the store, not the agent: the `at` of the assignee's newest
+report on that task that had reached the reviewer's computer, or `null` when there was none. The line's
+`at` is the time of the review. An entry without `state` moves no task; a reader that does not know
+`review` skips it (one with a `state` as well is read as that agent's report, which moves no task either).
+
+A reader counts a result **only** from the agent the plan now names in `review`, and never when that is
+also the task's `by`. The newest one stands. It is **outdated**, and MUST NOT be shown as covering the
+task, when the assignee's newest report has another `at` than `of` (compared with each other, so two
+computers' clocks never meet), when `of` is missing, when the task's pull request is another one, or
+when the task is not in review or merged. A commit pushed without a report is not in these files: a
+reader that knows the pull request's newest commit compares it with `commit`. A Team project does not
+exchange review results.
 
 ## 7e. Team projects (v4.19.0)
 

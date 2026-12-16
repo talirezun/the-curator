@@ -130,3 +130,10 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   "nothing branches on clientInfo" stands. What did change: until v4.19.0 nothing under `mcp/` read `app` at
   all and it never left the computer; now this one word travels with the save by Backup and the fast lane.
   It is a label for a screen, is in no MCP reply, and is not sent to a team.
+- **The result of a review (F59).** "Asked to review" is the plan's `review:`; "reviewed" is only what that agent
+  reported (`tasks: [{id, review, commit?}]`). `taskBoard` decides whose counts (the reviewer the plan names now,
+  never the assignee) and whether it still covers the task. The store stamps `of`, the time of the assignee's newest
+  report the reviewer's computer held, so a new report makes an old approval outdated without comparing two
+  computers' clocks, and an approval given before that report arrived never covers it. Every doubt (no stamp) reads
+  outdated. The result never moves a task and never merges anything. The two role paragraphs gained one
+  sentence for it (re-pinned, still unmeasured); the measured four are untouched.

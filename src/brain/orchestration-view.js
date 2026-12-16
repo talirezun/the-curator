@@ -147,7 +147,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const handoffOf = (t) => {
     const id = t.id;
     const ok = (x) => x.agent === t.by || x.agent === t.review || x.agent === orch.orchestrator || (Number.isFinite(specMs) && x.at <= specMs);
-    const r = tb.reports.find((x) => ok(x) && x.tasks.some((k) => k.id === id));
+    const r = tb.reports.find((x) => ok(x) && (x.tasks.some((k) => k.id === id) || (x.reviews || []).some((k) => k.id === id)));
     if (!r) return null;
     const n = nm(r.agent) || {};
     const route = n.here ? { route: 'curator', via: 'local', from: null, at: iso(r.at) }
@@ -161,6 +161,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     review: t.review ? nameOf(t.review) : null, reviewAgent: t.review,
     needs: t.needs, after: t.after, note: t.note, merge: t.merge,
     since: iso(t.since), source: t.source,
+    // v4.20.0 (F59): what the named reviewer REPORTED; absent while it was only asked. `outdated`: it does not cover what is there now.
+    ...(t.reviewed ? { reviewed: { ...t.reviewed, at: iso(t.reviewed.at), by: nameOf(t.reviewed.agent) } } : {}),
     ...(t.givenBackBy ? { givenBackBy: nameOf(t.givenBackBy) } : {}),
     ...(t.reportNote ? { reportNote: t.reportNote } : {}),
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
