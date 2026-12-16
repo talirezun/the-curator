@@ -3503,7 +3503,7 @@ been measured against GitHub.
 
 These back **Settings › Agents**. The routes in this table inspect the MCP server and the Claude
 Desktop config; **none of them writes another application's file**, with one exception that lives in
-its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850),
+its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850-windows-claude-desktop-v3860),
 which add, update or remove only the `my-curator` entry. `CLAUDE_CONFIG_PATH` is a module constant in
 `src/routes/mcp.js` with no override seam.
 
