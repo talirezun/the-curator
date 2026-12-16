@@ -4342,6 +4342,23 @@ function boot() {
   applyFontScale(savedFontScale);
   applyTheme(savedTheme);
   renderRail();
+
+  // THE APP'S OWN NOTICES ARE ASKED FOR BEFORE THE FIRST VIEW (v4.19.0). They sit above the view, so one that lands after
+  // it pushes the page down ~115 px under the person's hand: measured on a project page, a press on a tab met empty page
+  // and was lost (e2e-projects). The browser sends six requests at a time; asked after the view's own they waited behind
+  // them. Asked first, they are answered before the view has anything to draw.
+  //
+  // Retired-model migration (2026-10-08): move this browser's remembered chat
+  // pick forward if it names a retired model, and show the one-time note for
+  // that and for any build pick the server moved. Fire-and-forget: async, never throws, not awaited.
+  checkModelRetirement();
+
+  // v4.1.2: a damaged settings file (never overwritten; every save to it is
+  // refused) gets a persistent banner naming the file and its kept copy, with
+  // Start fresh. Same fire-and-forget shape: async, never throws, not awaited.
+  checkSettingsFiles();
+  armSettingsFileRecheck();
+
   navigate(savedView);
 
   // HIGH-2 fix: cover a hard page reload landing mid-batch, not just an
@@ -4377,18 +4394,6 @@ function boot() {
   // Fire-and-forget for the markBooted() reason documented below: the
   // function is async and never throws, and it is not awaited.
   checkOtherInstances();
-
-  // Retired-model migration (2026-10-08): move this browser's remembered chat
-  // pick forward if it names a retired model, and show the one-time note for
-  // that and for any build pick the server moved. Same fire-and-forget shape
-  // as the line above: async, never throws, not awaited.
-  checkModelRetirement();
-
-  // v4.1.2: a damaged settings file (never overwritten; every save to it is
-  // refused) gets a persistent banner naming the file and its kept copy, with
-  // Start fresh. Same fire-and-forget shape: async, never throws, not awaited.
-  checkSettingsFiles();
-  armSettingsFileRecheck();
 
   // First-run guidance (ARCHITECTURE.md R7). Same fire-and-forget shape as
   // the line above, and for a much sharper reason: markBooted() runs

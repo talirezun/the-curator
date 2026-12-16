@@ -200,6 +200,10 @@ try {
     const o = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (t, f, x) { if (this && this.nodeType === 1) reg.set(this, (reg.get(this) || 0) + 1); return o.call(this, t, f, x); };
   })();` });
+  // The app's own notice sits above the page: one that lands after the project's tabs are drawn moves them under a press
+  // ("timed out waiting for tab now", twice; the press met empty page). Every load is watched, and judged at the end.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.id === 'model-retirement-banner') {
+    const k = document.querySelector('.prj-page [role="tablist"]') ? 'late' : 'first'; sessionStorage.setItem('e2e-banner-' + k, String(1 + Number(sessionStorage.getItem('e2e-banner-' + k) || 0))); } }).observe(document, { childList: true, subtree: true });` });
   // v4.12.0: the CONTRACT's shapes for the routes package A adds (only on a 404).
   {
     const computers = JSON.parse(readFileSync(path.join(REPO, 'scripts/fixtures/presence-v412/computers.json'), 'utf8'));
@@ -1385,6 +1389,8 @@ try {
     await page.setViewport(1440, 900, 1);
     await page.evaluate(() => { window.fetch = window.__teamFetch; document.dispatchEvent(new CustomEvent('curator:setup-changed')); });
   }
+  { const b = await page.evaluate(() => ({ first: Number(sessionStorage.getItem('e2e-banner-first') || 0), late: Number(sessionStorage.getItem('e2e-banner-late') || 0) }));
+    step('every load: the notice above the page is there before the project’s tabs, so it never moves them under a press', b.first > 0 && b.late === 0, JSON.stringify(b)); }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));
