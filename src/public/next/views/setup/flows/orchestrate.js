@@ -146,7 +146,8 @@ export const flow = {
         (st.done === 'on'
           ? '<p class="su-line" data-never-pro>Next: say “continue” to ' + esc(harnessOf(planner && planner.name) || 'the orchestrator') + esc(where) + '. It writes the first tasks.</p>' +
             '<p class="su-acts su-acts-main">' + copyButton({ id: 'su-orch-continue', label: COPY_CONTINUE, kind: 'primary', attrs: { 'data-su-act': 'copy-continue' } }) + '</p>' +
-            (away.length ? '<p class="su-line" data-never-pro>' + esc('Your ' + andList(away) + (laneOn ? ' learns this kept in step.' : ' learns this at the next Back up now on both computers.') + ' To turn it off later, open this same Orchestrate line.') + '</p>'
+            // Who plans is in project.json: only Backup carries it, also while the computers are kept in step (lane.js parseLanePath).
+            (away.length ? '<p class="su-line" data-never-pro>' + esc('Your ' + andList(away) + ' learns this at the next Back up now on both computers. To turn it off later, open this same Orchestrate line.') + '</p>'
               : '<p class="su-line" data-never-pro>To turn it off later, open this same Orchestrate line.</p>')
           : '');
     }

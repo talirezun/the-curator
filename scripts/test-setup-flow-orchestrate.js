@@ -112,6 +112,7 @@ section('§2–§5 off → step 1 → step 2 → the write → done');
     const w = words(h);
     ok(/ticket-search is orchestrated\. Claude Code plans; Codex and OpenCode build\./.test(w), (pro ? 'Pro' : 'Simple') + ' done: the outcome names who plans and who builds (picture 02d)', w);
     ok(/Undo/.test(w) && /Next: say “continue” to Claude Code on this computer\. It writes the first tasks\./.test(w) && /To turn it off later, open this same Orchestrate line/.test(w), 'Undo, the one next thing, and where to turn it off');
+    ok(/Your Mac mini learns this at the next Back up now on both computers\./.test(w) && !/kept in step/.test(w), 'the fast lane is on, and still: another computer learns who plans from Backup only', w);
     ok(primaries(h) === 1 && /Copy “continue” prompt/.test(w) && screenFaults(h, { pro }).length === 0, 'Copy "continue" prompt is the one primary; G1 clean');
     ok(/data-never-pro/.test(h), 'the outcome is said in both layouts (never Pro-only)');
   }
