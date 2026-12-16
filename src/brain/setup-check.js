@@ -1752,6 +1752,8 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
 // ─────────────────────────────────────────────────────────────────────────
 
 export const REPO_CANDIDATE_MAX = 5;
+/** How many copies are looked at before the cap above is applied to what is shown. */
+const COPIES_SEEN_MAX = 50;
 const REPO_WHY_TEXT = Object.freeze({
   'claude-code': 'Claude Code has opened this folder, and its .curator-project names this project.',
   foundations: 'This project’s foundations were read from this folder, and its .curator-project names this project.',
@@ -1812,7 +1814,7 @@ export function originRepoOf(dir) {
  *   githubRepos — `owner/repo` strings from the project's foundation sources
  * @returns {Array<{path, display, why, whyText}>} at most REPO_CANDIDATE_MAX
  */
-export function findRepoCandidates({ home, domain, project, sources = [], githubRepos = [], exclude = null }) {
+export function findRepoCandidates({ home, domain, project, sources = [], githubRepos = [], exclude = null, max = REPO_CANDIDATE_MAX }) {
   const out = [];
   const seen = new Set();
   const remotes = new Set((githubRepos || []).filter((x) => typeof x === 'string').map((x) => x.toLowerCase()));
@@ -1828,7 +1830,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
     return r;
   };
   for (const s of sources) {
-    if (out.length >= REPO_CANDIDATE_MAX) break;
+    if (out.length >= max) break;
     const given = usable(s && s.path);
     const key = given && folderKey(given);
     if (!given || seen.has(key)) continue;
@@ -1842,7 +1844,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   // A folder with NO marker whose origin is the mirrored repository. One with
   // a marker naming ANOTHER project is never offered: it is that project's.
   for (const p of later) {
-    if (out.length >= REPO_CANDIDATE_MAX) break;
+    if (out.length >= max) break;
     const o = originRepoOf(p);
     if (o && remotes.has(o)) out.push({ path: p, display: setupDisplay(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
   }
@@ -1858,9 +1860,10 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
  * its own upstream AS OF ITS LAST FETCH (`rev-list --count HEAD..@{u}`;
  * read-only, NO fetch; null when it has no upstream or git cannot say).
  * The same privacy rule as findRepoCandidates: only a folder that matched
- * leaves, under `home`. Returns `[{path, display, why, whyText, behind}]`.
+ * leaves, under `home`. Returns `[{path, display, why, whyText, behind, known?}]`;
+ * `all` gives every copy with no git and no cap: what a choice of the folder records.
  */
-export async function findOtherCopies({ home, domain, project, repoPath, sources = [], githubRepos = [], git = gitRead }) {
+export async function findOtherCopies({ home, domain, project, repoPath, sources = [], githubRepos = [], git = gitRead, knownCopies = [], all = false }) {
   if (!home || typeof repoPath !== 'string' || !repoPath) return [];
   const own = folderKey(repoPath);
   const remotes = [...(githubRepos || [])];
@@ -1873,12 +1876,17 @@ export async function findOtherCopies({ home, domain, project, repoPath, sources
   // exclusion happens BEFORE the cap of REPO_CANDIDATE_MAX (minor 3).
   const ownCommon = gitCommonDir(repoPath);
   const exclude = (p) => folderKey(p) === own || (ownCommon !== null && gitCommonDir(p) === ownCommon);
-  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes, exclude })
+  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes, exclude, max: COPIES_SEEN_MAX })
     .map((c) => (c.why === 'git-remote' && origin && originRepoOf(c.path) === origin && !(githubRepos || []).map((x) => String(x).toLowerCase()).includes(origin)
       // Found by the SET FOLDER'S origin, not a foundations mirror (minor 2).
       ? { ...c, why: 'same-origin', whyText: REPO_WHY_TEXT['same-origin'] } : c));
+  if (all) return found;
+  // F63: a copy that was there when the person chose the folder is a fact (`known`), not a question.
+  // The open ones come first and never lose their place to a known one; git is asked about those only.
+  const was = new Set((knownCopies || []).map(folderKey));
+  const known = found.filter((c) => was.has(folderKey(c.path))).slice(0, REPO_CANDIDATE_MAX).map((c) => ({ ...c, known: true, behind: null }));
   const out = [];
-  for (const c of found) {
+  for (const c of found.filter((x) => !was.has(folderKey(x.path))).slice(0, REPO_CANDIDATE_MAX)) {
     let behind = null;
     const up = await git(c.path, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
     if (up.ok && up.out.trim()) {
@@ -1888,7 +1896,7 @@ export async function findOtherCopies({ home, domain, project, repoPath, sources
     }
     out.push({ ...c, behind });
   }
-  return out;
+  return [...out, ...known];
 }
 
 // ─────────────────────────────────────────────────────────────────────────

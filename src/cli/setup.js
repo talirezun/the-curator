@@ -235,7 +235,7 @@ export async function runSetup(parsed) {
   let recordFailed = false;
   if (repoOverride && !results.some((r) => (r.part === 'marker' || r.part === 'instructions') && r.outcome === 'refused')) {
     // Audit F8: "Recorded" only when the record READS BACK as this folder.
-    try { recorded = (await import('../brain/config.js')).setProjectRepo(domain, project, repoOverride) === repoOverride; } catch { recorded = false; }
+    try { recorded = (await (await import('../routes/setup.js')).chooseProjectFolder(domain, project, repoOverride)) === repoOverride; } catch { recorded = false; }
     recordFailed = !recorded;
   }
   const RECORD_FAILED = `The changes above were made, but ${repoOverride} could not be recorded as ${domain}/${project}'s folder on this computer. Set it in Agents' brain, or run this command again.`;

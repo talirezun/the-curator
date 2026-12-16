@@ -41,7 +41,7 @@ import {
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, appPath, getUserDataDir } from '../brain/paths.js';
 import { describeInstall } from '../brain/install-mode.js';
 import {
-  getDomainsDir, getProjectRepo, setProjectRepo, getSetupTools, setSetupTools,
+  getDomainsDir, getProjectRepo, getKnownProjectCopies, setProjectRepo, getSetupTools, setSetupTools,
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
@@ -53,6 +53,7 @@ import {
   analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, incomingMachine, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
+import { folderKey } from '../brain/folder-identity.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
 import { adapterFor, displayTemplate, listHarnesses, mcpEntryFor, MCP_SERVER_NAME, harnessSurfaces, surfaceJson } from '../brain/harness-adapters.js';
 import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
@@ -234,7 +235,23 @@ async function repoCandidates(domain, project) {
  */
 async function otherCopies(domain, project, repoPath) {
   const { h, sources, githubRepos } = await candidateSources(domain, project);
-  return findOtherCopies({ home: h, domain, project, repoPath, sources, githubRepos });
+  return findOtherCopies({ home: h, domain, project, repoPath, sources, githubRepos, knownCopies: getKnownProjectCopies(domain, project) });
+}
+
+/**
+ * F63: THE PERSON CHOSE THE PROJECT'S FOLDER (the app's route, or `my-curator setup --repo`), also the same one
+ * again: it is kept, with the copies that are here now and the folder it was before. From then on none of
+ * them is a question. Returns what setProjectRepo returns; a search that fails records the folder alone.
+ */
+export async function chooseProjectFolder(domain, project, folder) {
+  let known = [];
+  try {
+    const before = getProjectRepo(domain, project);
+    const { h, sources, githubRepos } = await candidateSources(domain, project);
+    const copies = await findOtherCopies({ home: h, domain, project, repoPath: folder, sources, githubRepos, all: true });
+    known = [...copies.map((c) => c.path), ...(before ? [before] : [])].map(folderKey).filter((p) => p !== folderKey(folder));
+  } catch { known = []; }
+  return setProjectRepo(domain, project, folder, { knownCopies: known });
 }
 
 async function candidateSources(domain, project) {
@@ -681,7 +698,9 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       ...result,
       repoCandidates: candidates,
       // Agents setup (B3): another copy of this project on this computer.
-      otherCopies: copies,
+      // F63: those that are still a question; the ones the person's choice of the folder answered are a quiet fact.
+      otherCopies: copies.filter((c) => !c.known),
+      knownCopies: copies.filter((c) => c.known),
       // v3.77.0's field, same data, kept for one release (v3.78.0).
       repoSuggestions: candidates.map((c) => ({ root: c.path, reachable: true, inGit: existsSync(path.join(c.path, '.git')), rootDisplay: c.display })),
       machine: { ids: mf.ids, split: mf.ids.length > 1, installIds: mf.installIds, installs: mf.installs },
@@ -925,7 +944,7 @@ router.put('/projects/:domain/:project/repo', async (req, res) => {
       const w = setupReasonWords(place);
       return res.status(409).json({ ok: false, reason: place, error: w.simple, words: w });
     }
-    const saved = setProjectRepo(ctx.domain, ctx.project, p);
+    const saved = await chooseProjectFolder(ctx.domain, ctx.project, p);
     // v4.17.0: Setup's row and Home's count update at once, not after up to
     // 5 minutes (the ONE needs-summary instance re-checks this project).
     await refreshNeedsOf(ctx.domain, ctx.project);
