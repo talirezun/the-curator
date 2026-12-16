@@ -3500,6 +3500,14 @@ async function readTail(absPath, maxBytes) {
   }
 }
 
+/** The tasks a journal line is about: [{id, state?}] (untrusted: another computer's file). {} when none. */
+function saveTasks(e) {
+  const list = e.kind === 'spec'
+    ? (Array.isArray(e.changed) ? e.changed : []).filter((id) => typeof id === 'string' && /^T-\d{3,9}$/.test(id)).slice(0, 200).map((id) => ({ id }))
+    : readTaskReports(e.tasks).map((t) => ({ id: t.id, state: t.state }));
+  return list.length ? { tasks: list } : {};
+}
+
 function parseJournalLines(text, { withSpec = false } = {}) {
   const out = [];
   for (const line of text.split('\n')) {
@@ -10495,6 +10503,8 @@ export async function listProjectSaves(domain, opts = {}) {
         // v4.18.0 — a Spec save (save_spec) in the orchestrator's own journal:
         // Save history shows Spec changes with no new file (§3.1).
         ...(e.kind === 'spec' ? { kind: 'spec', version: Number.isInteger(e.version) ? e.version : null } : {}),
+        // v4.19.1 — which tasks this save is about: a worker's reports, or the tasks a Spec save changed.
+        ...saveTasks(e),
       });
     }
     pairs.push({

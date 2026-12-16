@@ -438,6 +438,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
 import { tasksModel, tasksSentence, taskDrawerParts, replyPrompt } from './projects/tasks.js';
+import { taskTrail } from './projects/handoff-view.js';
 import { createTasksStore, createBoardFlip, openTaskPr } from './projects/tasks-wire.js';
 import { createTeamPage, TEAM_DRAWERS } from './projects/team-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
@@ -5199,7 +5200,7 @@ function instructionsDrawer() {
 }
 
 /** The latest note, in full (P7-1, mockup c). */
-function noteDrawer() {
+function noteDrawer(w = {}) {
   const read = state.projectRead;
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
@@ -5211,9 +5212,6 @@ function noteDrawer() {
   const eff = effectiveSave(cur || newest);
   const computer = nd && nd.machineIsThisMachine === true ? (prjHereName() || 'this ' + thisMachine()) : newest.machine ? prjMachineName(newest.machine) : '';
   const split = cur ? splitHandoffPreamble(cur.text || '') : null;
-  const c = cur ? noteCardModel(split.body) : null;
-  const items = (body) => String(body || '').split('\n').filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+\S/.test(l)).length;
-  const parts = c ? (c.lead ? [{ heading: '', body: c.lead }] : []).concat(c.parts).map((p) => ({ heading: p.heading, count: /next steps|open question/i.test(p.heading || '') ? items(p.body) : null, html: renderMarkdown(p.body) })) : [];
   const entries = nd && nd.journal && Array.isArray(nd.journal.entries) ? nd.journal.entries : [];
   const earlierN = entries.filter((e) => (e.harnessLabel || e.harness) === who).length - 1;
   const onThis = (x) => !!x && x.domain === state.activeDomain && x.project === state.activeProject;
@@ -5221,10 +5219,9 @@ function noteDrawer() {
     kicker: 'Agents’ brain · ' + (state.activeProject || '') + ' · ' + LATEST_HANDOFF.toLowerCase(), brain: 'agents',
     title: (split && split.headline) || newest.headline || newest.scope || LATEST_HANDOFF,
     // R1 (fix round 2): a note dated ahead says why in the drawer ("its clock is ahead by 2 hr").
-    line: [who, computer, formatAge(eff.seconds), Number.isFinite(eff.seconds) && eff.seconds < 0 ? clockAheadNote(Date.now() - eff.seconds * 1000) : ''].filter(Boolean).join(' · '),
+    line: Number.isFinite(eff.seconds) && eff.seconds < 0 ? clockAheadNote(Date.now() - eff.seconds * 1000) : '',
     body: noteDrawerBody({
-      parts,
-      waitHtml: cur ? '' : '<p class="prj-wait" aria-busy="true">Reading the handoff…</p>',
+      who: who || 'An agent harness', mono: prjMonoOf(newest, who, (setupFor() || {}).data), where: computer, when: formatAge(eff.seconds), text: split ? split.body : '', waiting: !cur, md: renderMarkdown, whole: w.whole === true,
       earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier save' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
       // v4.18.0 (P13): how the save was normalised — Pro only, one quiet line, here and nowhere else.
       pro: isPro(),
@@ -5243,7 +5240,7 @@ function noteDrawer() {
  * v4.18.0 (picture 03b) — ONE TASK: its facts, then the latest handoff tagged
  * with it (task-based continuity: whoever gets the task next starts here).
  */
-function taskDrawer(id) {
+function taskDrawer(id, whole) {
   const tr = prjTasksResp();
   if (!tr) return null;
   const m = prjTasksModel(tr);
@@ -5254,11 +5251,13 @@ function taskDrawer(id) {
   if (h) {
     const got = h.agent ? tasksStore.handoff(state.activeDomain, state.activeProject, h.agent, h.saved) : null;
     const split = got && got.text ? splitHandoffPreamble(got.text) : null;
-    handoff = { headline: h.headline || (split && split.headline) || '', when: h.saved || null, who: h.name || '',
-      route: h.route && typeof h.route === 'object' ? routeOf(null, h.route) : null,
-      textHtml: split ? renderMarkdown(split.body) : '', waiting: !!(got && got.waiting) };
+    handoff = { headline: h.headline || (split && split.headline) || '', when: h.saved || null, who: h.name || '', agent: h.agent || '', text: split ? split.body : '', waiting: !!(got && got.waiting), error: got && got.error ? got.error : '' };
   }
-  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown });
+  // Its earlier saves, from the saves the page already has (no read of its own); 'e' + i is Every save's own key.
+  const r = savesOf(prjSavesResp(state.projectRead));
+  const saves = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
+  const way = taskTrail(saves, t, { skipAt: h ? h.saved : null, key: (s) => 'e' + saves.indexOf(s), mono: (s) => monogram(s.harnessId, saveWho(s)), when: (s) => fmtAge(s.at) || '' });
+  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown, whole: whole === true, trail: way.trail, startedAt: way.startedAt });
   if (!parts) return null;
   return drawerContent({ kicker: parts.kicker, brain: 'agents', title: parts.title, marker: parts.marker, line: parts.line,
     infoHtml: kitInfoTip({ id: 'prj-task-drawer-info', key: 'projects.tasks' }),
@@ -5326,8 +5325,10 @@ function saveDrawer(w) {
   const m = saveDrawerModel(one && one.ok && one.headline && !s.headline ? { ...s, headline: one.headline } : s, list, one, opts);
   if (m.text !== null) {
     const split = splitHandoffPreamble(m.text);
-    m.textHtml = renderMarkdown(split.body || m.text);
+    m.text = split.body || m.text;
   }
+  m.md = renderMarkdown;
+  m.whole = w.whole === true;
   const read = state.projectRead;
   const readonly = !!(read && read.readonly);
   const latestKey = state.timelineLatestKey;
@@ -5378,11 +5379,11 @@ function prjDrawerBack(which, own) {
 function prjDrawerContent(w) {
   return w.kind === 'harness' ? harnessDrawer(w.key)
     : w.kind === 'instructions' ? instructionsDrawer()
-        : w.kind === 'note' ? noteDrawer()
+        : w.kind === 'note' ? noteDrawer(w)
           : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
               : w.kind === 'older' ? olderDrawer()
-                : w.kind === 'task' ? taskDrawer(w.key)
+                : w.kind === 'task' ? taskDrawer(w.key, w.whole)
                   : TEAM_DRAWERS.includes(w.kind) ? teamDrawer(w) : null;
 }
 
@@ -5403,7 +5404,7 @@ function showPrjDrawer(which, token) {
   const back = prjDrawerBack(which, content.returnFocusTo);
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, back: back || null, epoch, lastBody: prjDrawerSig(content) };
+  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, whole: which.whole === true, back: back || null, epoch, lastBody: prjDrawerSig(content) };
   prjMarkPressedDot();
   if (which.kind === 'harness') setupReader = { kind: 'tool', key: which.key, epoch };
   const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
@@ -5431,6 +5432,12 @@ function showPrjDrawer(which, token) {
     else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (taskPress(act, b)) { /* v4.18.0: the task drawer's footer */ }
+    else if (act === 'handoff-whole' && prjDrawerOpen) {
+      // F52: the parts, or the whole text word for word, in the same drawer.
+      showPrjDrawer({ ...prjDrawerOpen, whole: !prjDrawerOpen.whole }, token);
+      const again = document.getElementById('prj-handoff-whole') || document.getElementById('prj-handoff-parts');
+      if (again) again.focus();
+    }
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'save-latest' && state.timelineLatestKey) showPrjDrawer({ kind: 'save', key: state.timelineLatestKey, pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'show-edits') {

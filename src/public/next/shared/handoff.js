@@ -80,6 +80,33 @@ function linesSvg(picks) {
     + '<span class="kit-ho-down">↓</span></span>';
 }
 
+/** Text with `code marks` drawn as code: escaped first, so nothing else in it is markup. */
+export function codeWords(text) {
+  return escapeHtml(text).replace(/`([^`\n]{1,200})`/g, '<code>$1</code>');
+}
+
+/**
+ * THE CARD on the left of the picture: who and when, its headline, its one line.
+ *   n = { by, mono, over?, title, line?, counts?, size?, openId?, targetId? }
+ *   `over`    a short word above the title ("Goal", "T-004 · its latest handoff")
+ *   no openId → the card opens nothing and is not a control (v4.19.1).
+ */
+export function noteCard(n, hidden = 'Open the latest handoff: ') {
+  const title = str(n.title);
+  const openId = str(n.openId);
+  const tid = str(n.targetId) && ID_RE.test(n.targetId) ? ' id="' + n.targetId + '"' : '';
+  const counts = (Array.isArray(n.counts) ? n.counts : []).filter(str);
+  const still = n.still === true;
+  return (still ? '<div class="kit-ho-note is-still"' + tid + '>' : '<button type="button" class="kit-ho-note"' + tid + (openId ? ' data-kit-row-open="' + escapeHtml(openId) + '"' : '') + '>' + '<span class="visually-hidden">' + escapeHtml(hidden) + '</span>')
+    + '<span class="kit-ho-by">' + (str(n.mono) ? monoTile(n.mono) : '') + '<span>' + escapeHtml(str(n.by)) + '</span>'
+      + (str(n.size) ? '<span class="kit-ho-size"> · ' + escapeHtml(n.size) + '</span>' : '') + '</span>'
+    + (str(n.over) ? '<span class="kit-ho-over">' + escapeHtml(n.over) + '</span>' : '')
+    + '<span class="kit-ho-title">' + codeWords(title) + '</span>'
+    + (str(n.line) ? '<span class="kit-ho-line1">' + codeWords(n.line) + '</span>' : '')
+    + (counts.length ? '<span class="kit-ho-counts">' + counts.map((c) => tag({ label: c })).join('') + '</span>' : '')
+    + (still ? '</div>' : CHEV + '</button>');
+}
+
 export function handoff(o) {
   const opts = o || {};
   const n = opts.note;
@@ -91,16 +118,7 @@ export function handoff(o) {
     if (!p || !str(p.name)) throw new Error('handoff: every pick needs a name');
     p.kind = safeKind('handoff pick', p.kind, STATUS_KINDS);
   }
-  const openId = str(n.openId);
-  const tid = str(n.targetId) && ID_RE.test(n.targetId) ? ' id="' + n.targetId + '"' : '';
-  const counts = (Array.isArray(n.counts) ? n.counts : []).filter(str);
-  const card = '<button type="button" class="kit-ho-note"' + tid + (openId ? ' data-kit-row-open="' + escapeHtml(openId) + '"' : '') + '>' + '<span class="visually-hidden">Open the latest handoff: </span>'
-    + '<span class="kit-ho-by">' + (str(n.mono) ? monoTile(n.mono) : '') + '<span>' + escapeHtml(str(n.by)) + '</span>'
-      + (str(n.size) ? '<span class="kit-ho-size"> · ' + escapeHtml(n.size) + '</span>' : '') + '</span>'
-    + '<span class="kit-ho-title">' + escapeHtml(title) + '</span>'
-    + (str(n.line) ? '<span class="kit-ho-line1">' + escapeHtml(n.line) + '</span>' : '')
-    + (counts.length ? '<span class="kit-ho-counts">' + counts.map((c) => tag({ label: c })).join('') + '</span>' : '')
-    + CHEV + '</button>';
+  const card = noteCard(n);
   const picksHtml = picks.length
     ? '<div class="kit-ho-picks">' + (str(opts.picksLabel) ? '<p class="kit-ho-picks-h">' + escapeHtml(opts.picksLabel) + '</p>' : '')
       + '<ul class="kit-ho-pick-list">' + picks.map((p) => {

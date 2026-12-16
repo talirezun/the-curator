@@ -204,6 +204,8 @@ export function drawerGroup(o) {
  *
  *   title · rest?   the head's words ("Ana Kos (you)" · "MacBook Pro")
  *   icon?           the head's glyph; without it the brain's own
+ *   mono?           an agent harness's two letters instead of a glyph (v4.19.1)
+ *   need?           true: what this person must do (the amber head, v4.19.1)
  *   action?         ONE button in the head; each row may have one too
  *   bodyHtml?       TRUSTED kit markup above the rows (a field)
  *   rows            [{ icon | mono, title, sub? (text or [texts]), end?, action?, texts?: [{label?, text}] }]
@@ -215,10 +217,11 @@ export function drawerCard(o) {
   const title = str(opts.title);
   if (!title) throw new Error('drawer: a card needs a title');
   const brain = opts.brain === undefined || opts.brain === null ? null : brainOf(opts.brain);
-  const tile = '<span class="kit-drawer-card-ic" aria-hidden="true">' + iconSvg(str(opts.icon) || (brain ? brain.glyph : 'page'), { size: 15 }) + '</span>';
+  const need = opts.need === true;
+  const tile = str(opts.mono) ? '<span class="kit-ho-mono" aria-hidden="true">' + escapeHtml(opts.mono) + '</span>' : '<span class="kit-drawer-card-ic" aria-hidden="true">' + iconSvg(str(opts.icon) || (brain ? brain.glyph : 'page'), { size: 15 }) + '</span>';
   const act = (a) => (a ? button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, icon: a.icon, attrs: a.attrs, id: a.id }) : '');
   const rows = (Array.isArray(opts.rows) ? opts.rows : []).filter(Boolean);
-  return '<section class="kit-drawer-card"' + (brain ? ' data-brain="' + brain.id + '"' : '') + ' aria-label="' + escapeHtml(title) + '">' +
+  return '<section class="kit-drawer-card' + (need ? ' is-need' : '') + '"' + (need ? ' data-state="needs-you"' : '') + (brain ? ' data-brain="' + brain.id + '"' : '') + ' aria-label="' + escapeHtml(title) + '">' +
     '<h3 class="kit-drawer-card-h">' + tile + '<span class="kit-drawer-card-name"><b>' + escapeHtml(title) + '</b>' + (str(opts.rest) ? ' · ' + escapeHtml(opts.rest) : '') + '</span>' + act(opts.action) + '</h3>' +
     (typeof opts.bodyHtml === 'string' && opts.bodyHtml ? '<div class="kit-drawer-card-body">' + opts.bodyHtml + '</div>' : '') +
     (rows.length ? '<ul class="kit-drawer-card-list">' + rows.map((r) => {

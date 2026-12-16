@@ -4475,6 +4475,8 @@ router.get('/:domain/:project/saves', async (req, res) => {
         // PLACE it was credited to (the Claude app's Code tab) and never renames it.
         harnessId, rowId, label: c.labelOf(harnessId, s.harness),
         headline: s.headline, bytes: s.bytes, kept: full ? 'full' : 'headline',
+        // v4.19.1: the tasks it is about (orchestrated projects), and whether it saved the plan itself.
+        ...(s.tasks ? { tasks: s.tasks } : {}), ...(s.kind === 'spec' ? { kind: 'spec', version: s.version } : {}),
       };
     });
     // m1: ONE window for every number. `saves`, `kept`, `replaced` and `computers`
