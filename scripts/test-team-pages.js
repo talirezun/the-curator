@@ -35,6 +35,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (c.parentURL && c.parentURL.includes("/src/public/next/") && /(^|\\/)app\\.js$/.test(s)) return { url: "data:text/javascript," + encodeURIComponent("export const navigate=()=>{};export const icon=()=>\'\';export const escapeHtml=(s)=>String(s);export const afterViewMount=()=>{};export const currentMountToken=()=>1;export const closeReader=()=>{};"), shortCircuit: true }; return n(s,c); }'));
 const V = path.join(ROOT, 'src/public/next/');
 const TT = await import(V + 'views/projects/tasks.js');
+const PN = await import(V + 'views/projects/panel.js');
+const TL = await import(V + 'views/projects/timeline.js');
 const TM = await import(V + 'views/projects/team.js');
 const TW = await import(V + 'views/projects/team-wire.js');
 const DR = await import(V + 'shared/drawer.js');
@@ -119,7 +121,9 @@ function page(c, o) {
     createTeamPage: (d) => TW.createTeamPage({ ...d, fetchImpl: request(c) }), TEAM_DRAWERS: TW.TEAM_DRAWERS,
     state: st, isPro: () => st.pro, myMountToken: 1, showToast: (t) => st.toasts.push(t), renderMarkdown: (t) => '<p>' + String(t).replace(/</g, '&lt;') + '</p>',
     tasksStore: { refresh: async () => { st.resp = await read(c, o); draw(); env.refreshPrjDrawer(1); return true; }, handoff: () => null },
-    prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskTrail, savesOf: () => null, prjSavesResp: () => null, taskDrawerParts: TT.taskDrawerParts, drawerContent: DR.drawerContent, kitInfoTip: () => '',
+    prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskTrail, savesOf: () => null, prjSavesResp: () => null, taskDrawerParts: TT.taskDrawerParts,
+    prjPanel: () => ({ at: null, held: {} }), prjPanelNow: (r, m) => PN.panelModel(r, m, {}), prjStamp: () => '', filtered: PN.filtered, filterWord: PN.filterWord, mergedWhen: PN.mergedWhen, taskWay: TL.taskWay, tookWords: TL.tookWords, planHistory: { saves: () => null, since: () => null }, planDrawer: () => null, travelDrawer: () => null,
+    drawerContent: DR.drawerContent, kitInfoTip: () => '',
     openReader: (content) => { st.epoch++; st.opened.push(content.title); const root = doc.getElementById('reader-root'); const first = !root.firstChild; root.innerHTML = DR.drawerMarkup(content); if (first) doc.getElementById('kit-drawer-title').focus(); return st.epoch; },
     closeReader: () => { st.epoch++; doc.getElementById('reader-root').innerHTML = ''; }, isCurrentReader: (e) => e === st.epoch,
     prjFocus: (id) => { const el = doc.getElementById(id); if (el) el.focus(); },
@@ -294,7 +298,7 @@ section('§6 accepted, given back, declined');
   ok(/Give T-009 back/.test(P.text()), 'his own task offers to give it back', P.text());
   await P.press('prj-team-back-build'); await wait(400);
   ok(sentOut.at(-1).body.answer === 'given-back' && P.st.toasts.at(-1).title === 'T-009 goes back to Ana' && /Your last handoff goes with it\./.test(P.st.toasts.at(-1).lines.join()), 'given back, with his handoff', P.st.toasts.at(-1));
-  ok(/you gave it back/.test(P.panel()), 'his list says so'); await W.round();
+  ok(/You gave it back/.test(P.panel()), 'his list says so'); await W.round();
   const a2 = modelOf(await read(ana, A), A).all.find((x) => x.id === 'T-009');
   ok(a2.who === 'Ben Ito gave it back' && a2.state === 'todo' && a2.teamHandoff && /row height/.test(a2.teamHandoff.text), '★ Ana sees who gave it back, and the handoff is still there', [a2.who, a2.teamHandoff]);
   // He may change his mind: the row opens the request again.

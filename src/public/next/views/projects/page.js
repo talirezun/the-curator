@@ -476,9 +476,9 @@ export function panelTimelineHtml(p, m) {
     : tl && !broken ? button({ kind: 'quiet', size: 'sm', label: tl.words, icon: 'curator', id: 'prj-travel-open', attrs: { 'data-kit-row-open': 'travel' } }) : '';
   const chips = m.pro && !past && t ? '<span class="prj-range" role="group" aria-label="Range">' + PANEL_RANGES.map((r) => filterChip({ id: 'range-' + r.days, label: r.label, on: r.days === t.days })).join('') + '</span>' : '';
   const head = '<div class="lv-h"><h2 class="prj-eyebrow">' + esc(t ? t.label : 'Handoffs') + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'context.overview' }) + '<span class="lv-way-end">' + way + chips + '</span></div>';
-  const err = (m.panelSaves || {}).error;
-  const fig = t ? '<div class="prj-card lv-relay">' + relay({ label: t.label, width: m.panelSaves.width, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from, ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: false, nowLine: true,
-    ...(t.moment ? { moment: t.moment, keptFrom: t.keptFrom } : {}) }) + '</div>' : '<div class="prj-card prj-relay"><p class="prj-sub">' + esc(err ? 'The saves could not be read.' : (m.panelSaves || {}).saves ? 'No save yet.' : 'Reading the saves…') + '</p></div>';
+  const err = given.error;
+  const fig = t ? '<div class="prj-card lv-relay">' + relay({ label: t.label, width: given.width, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from, ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: false, nowLine: true,
+    ...(t.moment ? { moment: t.moment, keptFrom: t.keptFrom } : {}) }) + '</div>' : '<div class="prj-card prj-relay"><p class="prj-sub">' + esc(err ? 'The saves could not be read.' : given.saves ? 'No save yet.' : 'Reading the saves…') + '</p></div>';
   const older = m.older && m.older.total > 0 ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(m.older.total) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open' } }) : '';
   return (broken ? travelHtml(m.travel, { pro: !!m.pro }) : '') + '<section class="lv-sec" aria-label="Handoffs">' + head + fig + '<p class="lv-links">' + linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open' } }) + older + '</p></section>';
 }

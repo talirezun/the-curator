@@ -1168,8 +1168,8 @@ const E = {
     title: 'Tasks',
     lead: 'The units of work the orchestrator plans for this project, one line each. It plans; the other agents build.',
     points: [
-      { icon: 'agent', text: 'Press a task for its latest handoff and its way, a person or a number to see only those.' },
-      { icon: 'check', text: 'Amber waits for you. Merged means the change is in the project, not that it is live.' },
+      { icon: 'agent', text: 'Press a task, a person or a number to see more.' },
+      { icon: 'check', text: 'Amber waits for you. Merged does not mean live.' },
       { icon: 'pencil', text: 'Choose who plans in Setup › Orchestrate this project.' },
     ],
     guide: { key: 'context.memory', heading: 'Project context — the brief, Handoffs and Save history' },

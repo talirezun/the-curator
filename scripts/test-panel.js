@@ -91,7 +91,7 @@ section('§2 several people');
   ok(/Asked, not accepted yet/.test(words(d.querySelector('.pn-c.is-asked'))) && d.querySelector('.pn-c.is-asked').dataset.task === 'T-038', 'asked, not accepted: a card, never only a number');
   const panelCss = readFileSync(path.join(ROOT, V.slice(3), 'panel.css'), 'utf8');
   ok(/\.pn-cell\[data-c="todo"\]:has\(\.is-asked, \.is-need\) \{ display: grid; \}/.test(panelCss), '… also where To do is a count (beside Setup)');
-  ok(/as of 14 min ago/.test(words(d.querySelector('[data-pn-row="p200"]'))) && /nothing new for 3 days/.test(words(d.querySelector('[data-pn-row="p600"]'))), 'others are never live: “as of”, “nothing new for”');
+  ok(/as of 14 min ago/.test(words(d.querySelector('[data-pn-who="p200"]'))) && /nothing new for 3 days/.test(words(d.querySelector('[data-pn-who="p600"]'))), 'others are never live: “as of”, “nothing new for”');
   ok(!/@media/.test(panelCss) && /@container/.test(panelCss), 'its widths follow the place, never the window');
   ok(!/animation|transition|@keyframes/.test(panelCss), 'nothing moves');
   const r = teamAnswer(); const t = r.tasks.find((x) => x.id === 'T-035'); t.needsYou = 'accept'; t.offeredTo = { person: 100, name: 'Ana Kos', here: true }; r.needsYou.push('T-035');
@@ -140,7 +140,7 @@ section('§5 an earlier moment');
   ok(!d.querySelector('.kit-home-needs') && !d.querySelector('.is-need') && !d.querySelector('[data-prj-act]') && !d.querySelector('.kit-ho-foot'), '★ nothing can be answered, accepted, merged or copied there', [...d.querySelectorAll('[data-prj-act]')].map((x) => x.outerHTML.slice(0, 120)));
   const t17 = T.taskDrawerParts(m, 'T-017', { past, now: NOW });
   ok(t17 && t17.footer.end.length === 0 && !/data-prj-act/.test(t17.body) && t17.marker.word === 'To do' && /As it stood yesterday at 14:00\./.test(t17.line), '★ its pop-up tells the same moment and offers no press', t17 && [t17.line, t17.marker]);
-  ok(d.querySelector('[data-pn-row="p200"]') && /as plan 9 said/.test(words(d.querySelector('[data-pn-row="p200"]'))) && /from your saves/.test(words(d.querySelector('[data-pn-row="p100"]'))), 'whose word it is');
+  ok(d.querySelector('[data-pn-who="p200"]') && /as plan 9 said/.test(words(d.querySelector('[data-pn-who="p200"]'))) && /from your saves/.test(words(d.querySelector('[data-pn-who="p100"]'))), 'whose word it is');
   ok(/The goal as it was written then is not kept\./.test(words(d)) && !/40,000/.test(words(d)), '★ what the history does not hold is said, not filled in from today');
   ok(d.querySelector('.kit-relay-moment') && d.querySelector('.kit-relay-none') && d.querySelectorAll('.kit-relay .is-after').length > 0 && /no board yet: kept since Mon 09:30/.test(words(d)), 'the time line: the moment, what came after steps back, the hatched part before the history');
   ok(!/kit-relay-moment|kit-relay-none|is-after/.test(draw(six)), 'CONTROL: today’s time line has none of it');
@@ -151,6 +151,14 @@ section('§5 an earlier moment');
   ok(!dom(draw(six, { band: { none: 'x', at: null } })).querySelector('.pn-band .btn-primary'), 'without an earlier board the page stays today’s, and its press is no violet one');
   const st = W.planStops(savesAnswer('team-all'), planAtAnswer(iso).from);
   ok(st.map((s) => s.version).join() === '3,6,9,10,11,12' && W.stepsAround(st, st[2].at).prev.version === 6 && W.stepsAround(st, st[2].at).next.version === 10 && W.stepsAround(st, st[0].at).prev === null, 'the steps: every kept plan, and none before the first', st);
+}
+
+{
+  let asked = 0; let paints = 0; let H = null;
+  const look = () => { paints++; return H.at('d', 'p', '2027-01-13T00:00:00Z'); };
+  H = W.createPlanHistory({ fetchImpl: () => { asked++; return Promise.reject(new TypeError('offline')); }, onChange: () => { if (paints < 20) look(); } });
+  look(); await new Promise((r) => setTimeout(r, 30));
+  ok(asked === 1 && look().ok === false, '★ a failed reading is not asked again by the paint it causes', [asked, paints]);
 }
 
 section('§6 one person, more than 12 tasks');

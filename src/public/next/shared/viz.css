@@ -119,7 +119,7 @@
 .kit-relay-moment-t { fill: var(--brain, var(--accent)); font: var(--weight-semibold) var(--text-sm)/1 var(--font-sans); }
 .kit-relay-hatch { stroke: var(--border-strong); stroke-width: 2; }
 .kit-relay .is-after { opacity: 0.28; }
-.lv-relay .kit-relay-cap { paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4px; fill: var(--text-2); font-family: var(--font-mono); font-weight: var(--weight-semibold); }
+.kit-relay.is-mono .kit-relay-cap { paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4px; fill: var(--text-2); font-family: var(--font-mono); font-weight: var(--weight-semibold); }
 .kit-relay-now { stroke: var(--brain, var(--accent)); opacity: 0.7; }
 
 /* 5 · steps rail — ONE part (v4.11.1, V-1 a). It draws its OWN box, so a

@@ -12928,6 +12928,7 @@ for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeL
 // e2e-world-v412.mjs (k1–k4).
 for (const n of ['prjDays', 'prjSavesKey', 'maybeLoadSaves', 'prjSavesResp', 'prjSavesError', 'prjTimelineOpts', 'computerOfMachineFor',
   'prjSavesOfKey', 'prjIndexSaves', 'maybeLoadOneSave', 'oneSaveOf', 'saveDrawer', 'olderDrawer', 'prjMarkPressedDot']) NOT_EXECUTED[n] = 'v4.13.0 P3 glue: models EXECUTED in test-projects-page.js §P3 / test-sessions-view.js; driven by e2e-world-v412.mjs k1–k4';
+for (const n of ['prjPanel', 'prjPanelInput', 'prjPanelNow', 'prjPanelWidth', 'prjHold', 'prjGoTo', 'prjIndexPanel', 'planDrawer', 'travelDrawer']) NOT_EXECUTED[n] = 'v4.20.0 the control panel: glue over panel.js, timeline.js and tasks-wire.js, whose models and presses are EXECUTED in test-panel.js; driven by e2e-projects.mjs (F55)';
 for (const n of ['loadPrjSnoozes', 'prjSnoozedUntil', 'prjSnoozedLineHtml']) NOT_EXECUTED[n] = 'v4.13.0 fix round (audit F4): prjSnoozedUntil EXECUTED in test-home.js §16 (lifted, the real rule); the read and the grey line driven by e2e-world-v412.mjs';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 // Retired v4.13.0 (What they read → read-wire.js): the functions commit 1a1fbb7d deleted leave BOTH lists, by name.

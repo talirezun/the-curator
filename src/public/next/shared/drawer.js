@@ -104,7 +104,7 @@ export function drawerContent(o) {
   const pg = opts.pager && Number.isInteger(opts.pager.at) && opts.pager.of > 1 ? opts.pager : null;
   const turn = (d, face, name, id) => button({ kind: 'secondary', size: 'sm', label: face, id, disabled: pg.at + d < 1 || pg.at + d > pg.of, attrs: { [pg.attr]: String(d), 'aria-label': name } });
   const pager = pg ? '<nav class="kit-drawer-pager" aria-label="Tasks of this list">' + turn(-1, '‹', 'The one before', 'kit-drawer-prev') + '<span>' + escapeHtml(pg.at + ' of ' + pg.of + ' ' + str(pg.word)) + '</span>' + turn(1, '›', 'The next one', 'kit-drawer-next') + '</nav>' : '';
-  const head = '<header class="kit-drawer-head' + (pager ? ' has-pager' : '') + '">' + pager +
+  const head = '<header class="kit-drawer-head' + (pager ? ' is-paged' : '') + '">' + pager +
       (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +
       '<div class="kit-drawer-title-row"><h2 class="kit-drawer-title" id="kit-drawer-title" tabindex="-1">' + escapeHtml(title) + '</h2>' + info + '</div>' +
       (mk || line ? '<p class="kit-drawer-state">' + mk + (line ? '<span class="kit-drawer-line">' + escapeHtml(line) + '</span>' : '') + '</p>' : '') +

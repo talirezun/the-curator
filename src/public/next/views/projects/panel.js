@@ -231,7 +231,7 @@ function lineHtml(t, p, o = {}) {
   const merged = t.state === 'merged';
   const when = !merged ? ageOf(t, p) : !w.at ? (o.day ? '' : 'time not kept') : o.day ? clockOf(w.at) : shortAt(w.at, p.now);
   const who = o.person === false ? (t.pr && str(t.pr.label) ? '<span class="pn-f-pr">' + esc(t.pr.label) + '</span>' : '') : r ? faceHtml(r) + '<span>' + esc(r.name) + '</span>' : '<span>Nobody yet</span>';
-  return press({ cls: 'pn-f' + (o.person === false ? ' is-own' : ''), id: 'prj-tcard-' + idOf(t.id), rove: o.i > 0, attrs: opens(t) + ' data-task="' + esc(t.id) + '" data-col="' + esc(t.state) + '"',
+  return press({ cls: 'pn-f' + (o.person === false ? ' is-own' : '') + (merged ? ' is-done' : ''), id: 'prj-tcard-' + idOf(t.id), rove: o.i > 0, attrs: opens(t) + ' data-task="' + esc(t.id) + '" data-col="' + esc(t.state) + '"',
     inner: (t.state === 'canceled' ? markerShape('off', 14) : p.needIds.has(t.id) || t.state === 'blocked' ? markerShape('needs-you', 14) : shapeOf(t.mark.kind, 14)) + '<b>' + esc(t.id) + '</b><span class="pn-f-t">' + esc(t.title) + '</span><span class="pn-f-w">' + who + '</span><time>' + esc(when) + '</time>' + CHEV
       + '<span class="visually-hidden">, ' + esc(stateWord(t, p)) + '</span>' });
 }
@@ -301,7 +301,7 @@ function rowHtml(r, p) {
   const c0 = of(COLUMNS[0]).length; const c3 = of(COLUMNS[3]).length;
   const nar = (n, kind, w) => (n ? '<span class="pn-n" data-s="' + kind + '">' + markerShape(kind, 12) + fmtCount(n) + ' ' + w + '</span>' : '');
   const sub = small ? '' : '<small>' + esc(r.asOf) + '</small>' + (p.pro && r.agents ? '<small>' + esc(r.agents) + '</small>' : '');
-  return '<section class="pn-r' + (small ? ' is-small' : '') + (open ? ' is-open' : '') + (r.id === 'none' ? ' is-none' : '') + '" data-pn-row="' + esc(r.id) + '" aria-label="' + esc(r.name) + '">'
+  return '<section class="pn-r' + (small ? ' is-small' : '') + (open ? ' is-open' : '') + (r.id === 'none' ? ' is-none' : '') + '" data-pn-who="' + esc(r.id) + '" aria-label="' + esc(r.name) + '">'
     + press({ cls: 'pn-p', id: 'prj-person-' + r.id, attrs: 'data-pn-person="' + esc(r.id) + '" aria-pressed="' + (p.held.person === r.id) + '"',
       inner: (r.id === 'none' ? '<span class="pn-face is-none" aria-hidden="true"></span>' : faceHtml(r)) + '<span><strong>' + esc(r.name) + (r.you ? ' <em>you</em>' : r.plans ? ' <em>plans</em>' : '') + '</strong>' + sub + '</span>' })
     + '<span class="pn-nar" aria-hidden="true">' + nar(c0, 'off', 'to do') + nar(c3, 'ready', 'merged') + '</span>' + cells
@@ -450,7 +450,7 @@ export function panelHtml(p, o = {}) {
   const f = p.past ? null : footFacts(p);
   const miss = p.past && p.past.missing ? '<p class="pn-empty" data-never-pro>' + (p.past.missing === 1 ? 'One more task was in this plan.' : fmtCount(p.past.missing) + ' more tasks were in this plan.') + ' What they were then is not kept' + (p.past.unknown.length ? ': ' + esc(p.past.unknown.join(', ')) : '') + '.</p>' : '';
   const body = p.layout === 'one' ? oneHtml(p) : goalBar(p) + headsHtml(p) + (p.held.col ? stateList(p) : rowsHtml(p));
-  return '<section class="lv-sec" aria-label="Who builds what">' + head + '<div class="kit-ho lv' + (p.layout === 'rows' ? ' pn' : '') + (p.past ? ' is-past' : '') + '" data-prj-board data-pn="' + p.layout + '">' + body + miss
+  return '<section class="lv-sec" aria-label="Who builds what">' + head + '<div class="kit-ho is-plan lv' + (p.layout === 'rows' ? ' pn' : '') + (p.past ? ' is-past' : '') + '" data-prj-board data-pn="' + p.layout + '">' + body + miss
     + (f ? '<div class="kit-ho-foot">' + copyBtn(f.kind, f.label, f.act) + '<span class="prj-sub">' + esc(f.sub) + '</span></div>' : '') + '</div></section>';
 }
 

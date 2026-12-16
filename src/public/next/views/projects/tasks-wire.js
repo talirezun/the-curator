@@ -255,14 +255,15 @@ export function createPlanHistory(o = {}) {
   const kept = new Map();
   const last = new Map();                                // the last answer per question, while a newer one is read
   function ask(key, group, url, d, p) {
-    const e = kept.get(key);
+    let e = kept.get(key);
+    if (e && e.failedAt && Date.now() - e.failedAt > TASKS_REFRESH_MS) { kept.delete(key); e = null; }   // asked again later, never in a loop: each answer paints the page
     if (e) return e.data || (e.done ? null : last.get(group) || null);
     if (!fetchImpl) return null;
     const x = { data: null, done: false };
     if (kept.size > 60) kept.clear();
     kept.set(key, x);
     fetchImpl(url, { headers: { Accept: 'application/json' } }).then((r) => r.json()).then((j) => { x.data = j && typeof j === 'object' ? j : { ok: false }; })
-      .catch(() => { x.data = { ok: false }; kept.delete(key); }).then(() => { x.done = true; if (x.data.ok) last.set(group, x.data); if (typeof o.onChange === 'function') o.onChange(d, p); });
+      .catch(() => { x.data = { ok: false }; }).then(() => { x.done = true; if (x.data.ok !== true) x.failedAt = Date.now(); if (x.data.ok) last.set(group, x.data); if (typeof o.onChange === 'function') o.onChange(d, p); });
     return last.get(group) || null;
   }
   return {
@@ -356,7 +357,7 @@ export function wirePanel(page, o) {
   // The place changed its width (Setup beside it, the window): the lines and the time line follow. No timer.
   if (typeof ResizeObserver === 'function') {
     let w = 0;
-    const ro = new ResizeObserver(() => { if (!page.isConnected) { ro.disconnect(); return; } drawFlow(page); const n = Math.round(page.clientWidth / 16); if (w && n !== w) requestAnimationFrame(() => o.resized()); w = n; });
+    const ro = new ResizeObserver(() => { if (!page.isConnected) { ro.disconnect(); return; } drawFlow(page); const n = Math.round(page.clientWidth / 16); if (n !== w) requestAnimationFrame(() => o.resized()); w = n; });
     ro.observe(page);
   }
 }

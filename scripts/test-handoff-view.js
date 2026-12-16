@@ -92,7 +92,7 @@ const base = { who: 'Codex', mono: 'CX', where: 'Mac mini', when: '3 min ago', t
   const ask = draw(t({ state: 'blocked', reportNote: 'Keep the names?' }));
   ok(/^Your answer is needed Keep the names\?/.test(words(ask.body)) && /is-need/.test(ask.body) && ask.footer.end.filter((b) => b.kind === 'primary').length === 1 && (words(ask.body).match(/Keep the names\?/g) || []).length === 1, 'a question stands first, once, with one primary press', words(ask.body));
   const mg = draw(t({ state: 'in-review', needsYou: 'merge', merge: 'you', note: 'touches security', pr: { label: '#52', url: 'https://github.com/a/b/pull/52' }, review: 'Claude Code · MacBook Pro' }));
-  ok(/^You merge this one It touches security\. Claude Code · MacBook Pro is asked to review it: look there first\./.test(words(mg.body)) && mg.footer.end[0].label === 'Open #52', 'a merge that waits for you: why, who reviewed it, and the pull request', words(mg.body));
+  ok(/^You merge this one It touches security\. Claude Code is asked to review it: look there first\./.test(words(mg.body)) && mg.footer.end[0].label === 'Open #52', 'a merge that waits for you: why, who reviewed it, and the pull request', words(mg.body));
   const noUrl = t({ state: 'in-review', needsYou: 'merge', pr: { label: '#2', url: null }, review: 'Claude Code · MacBook Pro' });
   const nu = draw(noUrl); const nd = TT.tasksModel(resp(noUrl), {}).needs[0];
   ok(nu.footer.end.length === 0 && nd.fix.act === 'task-open' && /if \(act === 'task-open'\) \{ showPrjDrawer\(\{ kind: 'task'/.test(MEM), 'F56: without an address, "Open T-001" opens the task, and does not stand inside its own drawer');

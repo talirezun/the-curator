@@ -622,7 +622,7 @@ export function relay(o) {
     facts.push('Lane ' + str(ln.name) + (str(ln.sub) ? ' (' + str(ln.sub) + ')' : '') + ': ' + (k ? plural(k, 'save', 'saves') : 'no save') + '.');
   });
   if (tickWords.length) facts.push('Time marks: ' + tickWords.join(', ') + '.');
-  const svg = svgOpen(w, h, 'kit-relay') + g + '</svg>';
+  const svg = svgOpen(w, h, 'kit-relay' + (opts.latestWord === false ? ' is-mono' : '')) + g + '</svg>';
   return figure('relay', str(opts.label) || 'Handoffs across computers',
     press.length ? '<div class="kit-relay-box" style="width:' + num(w) + 'px;height:' + num(h) + 'px">' + svg + '<div class="kit-relay-hits">' + press.join('') + '</div></div>' : svg, facts, opts);
 }

@@ -83,7 +83,7 @@ console.log('\n§3 Delete only for a kept handoff, inside its own drawer');
 {
   const mem = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   const fn = mem.slice(mem.indexOf('function saveDrawer('), mem.indexOf('function olderDrawer('));
-  ok(/start: m\.kept === 'full' && !readonly && s\.stream \? \[\{ kind: 'destructive', label: DELETE_HANDOFF, asks: true/.test(fn), 'the save drawer offers Delete (asks first) only when the save is kept in full');
+  ok(/start: m\.kept === 'full' && !readonly && s\.stream && !prjPanel\(\)\.at \? \[\{ kind: 'destructive', label: DELETE_HANDOFF, asks: true/.test(fn), 'the save drawer offers Delete (asks first) only when the save is kept in full');
   const tab = P.nowPanel({ pro: true, hasSave: true, needs: [], notices: [], primary: 'continue', picks: [],
     note: { by: 'Claude Code', mono: 'CC', title: 'Latest', line: '', counts: [] },
     timeline: { model: M.handoffsTimeline(RESP, OPTS(true)), days: 7 }, older: { total: 3, line: 'x' }, every: { line: '43 saves' } });

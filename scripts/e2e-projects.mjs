@@ -1351,7 +1351,7 @@ try {
     await tab('now');
     await play(teamTasks({ viewer: 'ben' }));
     await until('the request', () => !!document.getElementById('prj-task-fix-T-009'), null, 10000);
-    step('07a: Ben is asked once, above; his own row has it in amber', await page.evaluate(() => !!document.querySelector('[data-pn-row] #prj-tcard-T-009.is-need') && /Ana Kos asks you to do T-009 Highlight matches/.test(document.querySelector('.kit-home-needs').textContent)));
+    step('07a: Ben is asked once, above; his own row has it in amber', await page.evaluate(() => !!document.querySelector('[data-pn-who] #prj-tcard-T-009.is-need') && /Ana Kos asks you to do T-009 Highlight matches/.test(document.querySelector('.kit-home-needs').textContent)));
     // Enter held down from this button: the drawer opens, and the same key must not accept.
     await page.evaluate(() => document.getElementById('prj-task-fix-T-009').focus());
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
@@ -1389,7 +1389,7 @@ try {
       const { teamAnswer } = await import('./fixtures/panel-v420/world.mjs');
       const six = teamAnswer({ now: Date.now() });
       await play(six);
-      await until('six people', () => document.querySelectorAll('[data-pn-row]').length === 7, null, 8000);
+      await until('six people', () => document.querySelectorAll('[data-pn-who]').length === 7, null, 8000);
       const ids = await page.evaluate(() => ({ amber: [...document.querySelectorAll('.pn-c.is-need')].map((x) => x.getAttribute('data-task')).sort().join(), side: document.querySelector('#main').scrollWidth - document.querySelector('#main').clientWidth, moving: document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.prj-tasks').contains(a.effect && a.effect.target)).length }));
       step('F55: amber is exactly what waits for this person; no sideways scroll; nothing moves', ids.amber === six.needsYou.slice().sort().join() && ids.side <= 1 && ids.moving === 0, JSON.stringify(ids));
       await pressAt('#prj-person-p200'); await delay(200);
@@ -1410,7 +1410,7 @@ try {
     // 08c
     await play(teamTasks({ viewer: 'ana', t9: 'accepted', held: true, waiting: true }));
     await until('the held change', () => !!document.querySelector('[data-prj-act="team-held"]'), null, 8000);
-    step('05: everybody has a row with the time of their facts, and GitHub’s confirmation is one quiet line', await page.evaluate(() => document.querySelectorAll('[data-pn-row] .pn-p small').length >= 3 && /as of/.test(document.querySelector('[data-pn-row="p200"]').textContent) && document.querySelectorAll('.prj-team-line').length === 1 && /Cara: waiting for GitHub to confirm/.test(document.querySelector('.prj-tasks').textContent)));
+    step('05: everybody has a row with the time of their facts, and GitHub’s confirmation is one quiet line', await page.evaluate(() => document.querySelectorAll('[data-pn-who] .pn-p small').length >= 3 && /as of/.test(document.querySelector('[data-pn-who="p200"]').textContent) && document.querySelectorAll('.prj-team-line').length === 1 && /Cara: waiting for GitHub to confirm/.test(document.querySelector('.prj-tasks').textContent)));
     await shot('team-08c');
     await pressAt('[data-prj-act="team-held"]');
     await until('the comparison', () => !!document.querySelector('#reader-root .prj-held'), null, 8000); await delay(800);
