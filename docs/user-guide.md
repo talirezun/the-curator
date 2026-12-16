@@ -301,7 +301,7 @@ Exactly four things genuinely differ — how it launches, how it updates, where 
 | Where the UI appears | Its own window, with its own title bar | Its own window | A tab at `http://localhost:3333` |
 | Updating | **The app installs its own updates** from **Settings**, or the **The Curator → Check for Updates…** menu — which since v3.41.0 opens its own small progress window | **The app installs its own updates** from **Settings**, or **Help → Check for Updates…** | Applied in place from **Settings**, or `git pull` (on Windows: also the one-line installer again) |
 | Your data lives in | `~/Library/Application Support/The Curator/` | `%LOCALAPPDATA%\TheCurator\App` | Your install folder (default `~/the-curator/`) |
-| Status today | **Preview.** No Apple identity yet, so macOS asks you to allow it once — on the **first** install only | **New.** Not code-signed yet, so Windows shows "Windows protected your PC" once — **More info → Run anyway** | Mature, fully supported, and **not** being retired |
+| Status today | **Preview.** No Apple identity yet, so macOS asks you to allow it once — on the **first** install only | **New.** Not code-signed yet, so Windows shows "Windows protected your PC" once — **More info → Run anyway** ([every screen](windows-app.md#the-install-screen-by-screen)) | Mature, fully supported, and **not** being retired |
 
 ### Platform support
 
@@ -493,7 +493,7 @@ The installer is a PowerShell command, not a downloaded `.exe` file, so you shou
 | You see | What it means | What to do |
 |---|---|---|
 | A Windows Security / Defender notice while it installs, or the install is slower than expected | Defender is scanning the many small files being unpacked. This is normal and only slows things down | Wait. Do not close the window |
-| Your antivirus (Defender or another product) **blocks or removes** a file such as `node.exe` | Some security products, especially on work or school PCs, distrust unfamiliar programs that start in the background | Allow the folder `%LOCALAPPDATA%\TheCurator` in your antivirus, then run the one-line command again. On a managed PC, ask your IT department |
+| Your antivirus (Defender or another product) **blocks or removes** a file such as `node.exe` | Some security products, especially on work or school PCs, distrust unfamiliar programs that start in the background | Run the one-line command again. If it happens again, ask your IT department, or [tell us](https://github.com/talirezun/the-curator/issues). Do not turn the antivirus off |
 
 **Troubleshooting**
 
@@ -749,13 +749,13 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 
 ### What Setup is
 
-> **v4.17.1 — Setup and Home, simpler.** Setup's head now reads **"Setup · N left"**: the things Setup can fix on this computer — an agent to connect, a project's agent instructions, Curator skills, and changes to commit (plus any required step a new install has not done yet). Health reviews never count, a project with no folder on this computer is a quiet **Folder not set** line, and an agent Setup cannot connect by itself here (Antigravity on Windows) is a quiet **Not connected** line with its steps. The same number is on the rail's Setup entry and equals Home's rows that open Setup.
+> **v4.17.1 — Setup and Home, simpler.** Setup's head now reads **"Setup · N left"**: the things Setup can fix on this computer — an agent to connect, a project's agent instructions, Curator skills, and changes to commit (plus any required step a new install has not done yet). Health reviews never count, a project with no folder on this computer is a quiet **Folder not set** line, and an agent Setup cannot connect by itself here (it does not know where that agent keeps its settings) is a quiet **Not connected** line with its steps. The same number is on the rail's Setup entry and equals Home's rows that open Setup.
 >
 > - **Two levels, one doer.** Setup opens on ONE card — the next thing to do — with ONE button (**Connect…** for an agent, **Update…** for instructions or skills). Below it, **Projects** and **Agents** are one line each; a line only opens its card. Opened from a line, or from a Home row's **Fix in Setup**, you are on that item's own card with a **Back** button. Nothing is deeper than that.
 > - **The card shows what changes, in place.** **Connect…** or **Update…** opens the card itself: one sentence per file or part that changes (Pro adds where each one is), one line about the copy kept and Undo, and ONE button, **Connect** or **Update**, that writes. **Let my agent do it** is one quiet link in the same card: it copies one prompt for your agent harness, which shows you the preview first. Pressed, the card becomes one outcome line with its **Undo**, and the next card appears.
 > - **Agent instructions: one project first, then the rest together.** The first instructions card is one project of yours, so you see the new short section once. After it, ONE card covers every other project (*"The same update as cedar-notes, for both at once"*); projects shared with your team are asked on that card, **Leave it as it is** by default. Words you added inside the older section are kept, after the short section, and the card shows them before you press.
 > - **An agent that didn't confirm the connection** (rare): its card says what was tried, that The Curator took its change back out so nothing was left behind, and has ONE button, **Copy what happened**, for you to send us. It is never retried by **Fix everything**.
-> - **An agent Setup cannot connect by itself here** (Antigravity on Windows): its card says why, then three numbered steps and **Copy the entry**. It is never counted, and the card turns ✓ by itself when the agent first asks The Curator something.
+> - **An agent Setup cannot connect by itself here** (rare; since v4.17.1 Antigravity on Windows is connected like the others): its card says why, then three numbered steps and **Copy the entry**. It is never counted, and the card turns ✓ by itself when the agent first asks The Curator something.
 > - **Fix everything on this computer…** (shown when one press covers two or more things) previews every change together; one press does them; one **Undo** puts them all back. A project shared with your team (its repository's GitHub owner differs from your Backup repository's; with no Backup, or a repository with no remote, the project counts as yours) is never in it: its card asks you, and **Leave it as it is** settles it for good on this computer. The Curator keeps that choice itself, in its own folder on this computer (never in your knowledge folder, never backed up), so another browser or a fresh browser profile does not ask again.
 > - **A project's card says what each file holds.** When a project's agents don't know about The Curator yet, the card names each instruction file: *"CLAUDE.md has no Curator section · AGENTS.md has an earlier one"*.
 > - **Home waits for Setup's first reading.** Right after launch, Home's rows that open Setup appear once Setup has read this computer, so a row never shows and then changes or disappears.
@@ -924,15 +924,13 @@ Cursor was a named harness in v4.16 and is **Custom** from v4.17.0, so the list 
 
 **Press** means **Connect it for me** writes it. **Prompt** means **Let my agent do it** (or the setup prompt) does that part, and the row says so in one line. A settings folder that is a link is never written; the prompt does that part.
 
-| Harness | macOS | Windows | Linux |
-|---|---|---|---|
-| **Claude app** | MCP entry: press, with the app fully quit · skills: you upload | MCP entry: press, only when the app is fully quit (system tray › Quit) · skills: you upload | MCP entry: press where the Claude app exists (it has no official Linux build) · skills: you upload |
-| **Claude Code** | MCP entry, skills, `CLAUDE.md`: press | MCP entry, skills, `CLAUDE.md`: press | MCP entry, skills, `CLAUDE.md`: press |
-| **Codex** | MCP entry, skills, `AGENTS.md`: press | MCP entry: press · skills: prompt · `AGENTS.md`: press | MCP entry, skills, `AGENTS.md`: press |
-| **Antigravity** | MCP entry, skills, `AGENTS.md`: press | MCP entry: press through its own command, else prompt · skills: prompt · `AGENTS.md`: press | MCP entry, skills, `AGENTS.md`: press |
-| **OpenCode** | MCP entry, skills, `AGENTS.md`: press | MCP entry: press through its own command, else prompt · skills: prompt · `AGENTS.md`: press | MCP entry, skills, `AGENTS.md`: press |
+| Harness | macOS and Windows | Linux |
+|---|---|---|
+| **Claude app** | MCP entry: press, with the app fully quit (Windows: system tray › Quit) · skills: you upload | The same where the Claude app exists (it has no official Linux build) |
+| **Claude Code** | MCP entry, skills, `CLAUDE.md`: press | The same |
+| **Codex, Antigravity, OpenCode** | MCP entry, skills, `AGENTS.md`: press | The same |
 
-Windows cells are verified one harness at a time on a real PC; a **prompt** cell may become a press in a later release. On Windows, `~` is `%USERPROFILE%` and the Claude app's settings are under `%APPDATA%\Claude` (a packaged install may use another folder; Setup says so and does not guess).
+All four saved a handoff on a real Windows PC on 2026-12-15 ([what was checked](windows-app.md#connecting-your-agent-harnesses-on-windows)). Where Setup meets a place it has not verified, it does not write; that part is a **prompt**. On Windows, `~` is `%USERPROFILE%` and the Claude app's settings are under `%APPDATA%\Claude` (a packaged install may use another folder; Setup says so and does not guess).
 
 #### The Claude app: quit first
 
@@ -8965,13 +8963,7 @@ A message with **no code** was written for that one situation and explains itsel
 
 **macOS refuses to open it — *"Apple could not verify 'The Curator' is free of malware"***
 
-Expected on this preview: the app carries no Apple developer identity yet and is not
-notarised. Allow it once — **System Settings → Privacy & Security**, scroll to **Security**,
-**Open Anyway** next to the message about The Curator, then confirm. It opens normally from
-then on, and **it does not recur on later updates**, because the app fetches those itself and
-macOS only flags files a browser downloaded. Full steps and the Ventura/Sonoma variant are in
-[§3](#the-mac-app-macos-only). Nothing about this is specific to your computer and nothing is
-broken.
+Expected at the first install, and nothing is broken: [First start, screen by screen](mac-app.md#first-start-screen-by-screen).
 
 **If instead it says *"is damaged and can't be opened"*** with no Open Anyway button at all,
 that is a different and older fault — builds up to `v3.30.0` shipped a broken signature.

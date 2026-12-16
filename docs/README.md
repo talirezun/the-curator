@@ -148,7 +148,7 @@ first group applies to all three.
 | [sync-via-coding-agent.md](sync-via-coding-agent.md) | Set up back up automatically with a coding agent (Claude Code, Cursor, opencode…) — one copy-paste prompt |
 | [errors.md](errors.md) | Every error message's code, its exact sentence, what it means and what to do; how to read the "Technical detail (for support)" line. Generated from the app's own sentences (v3.99.2) |
 | [system-check.md](system-check.md) | Settings → General → System check — confirm the app setup (API key, knowledge folder, credential permissions, back up) + an optional AI system check |
-| [mac-app.md](mac-app.md) | Both Mac shapes: the downloadable `.dmg` app (first install, Gatekeeper, how it downloads and installs its own updates, and the optional menu bar icon) and the AppleScript Dock launcher the one-line installer builds — plus what moving between them costs you |
+| [mac-app.md](mac-app.md) | Both Mac shapes: the downloadable `.dmg` app (the first start, screen by screen; how it downloads and installs its own updates, and the optional menu bar icon) and the AppleScript Dock launcher the one-line installer builds — plus what moving between them costs you |
 | [windows-app.md](windows-app.md) | The Windows app: installing it, screen by screen (the browser that holds the download back, the blue screen, no **Run anyway** button), where your notes, keys and settings live, how it updates itself, the tray icon, one-click Claude Desktop, Backup's bundled git, folders on Windows, uninstalling, coexisting with the browser install, and third-party notices |
 | [install-windows.md](install-windows.md) | A one-page handout: the choice between the Windows app and the one-line browser installer, then the browser installer's three steps |
 

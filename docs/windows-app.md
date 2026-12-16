@@ -360,7 +360,7 @@ and [build-extra](https://github.com/git-for-windows/build-extra).
 
 | What you see | What to do |
 |---|---|
-| **Windows protected your PC** | **More info → Run anyway** ([above](#the-blue-windows-protected-your-pc-screen)) |
+| The browser holds the download back, **Windows protected your PC**, or no **Run anyway** button | [The install, screen by screen](#the-install-screen-by-screen) |
 | *The Curator could not start* … *its program files are incomplete* | [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) again and run it; your notes and settings are safe ([§ Where everything is](#where-everything-is)) |
 | *The Curator cannot be installed in …* | Run the installer again without choosing a folder |
 | The Domains page says your knowledge folder is inside The Curator's own folders | Move that folder with File Explorer into your user folder, then choose it again; nothing was moved or deleted |
