@@ -4,7 +4,7 @@
   "harnesses": [
     {
       "id": "claude-code",
-      "label": "Claude Code",
+      "label": "Claude Code (terminal)",
       "automatic": true,
       "group": "automatic",
       "bin": {
@@ -32,7 +32,7 @@
     },
     {
       "id": "claude-desktop",
-      "label": "Claude app (chat)",
+      "label": "Claude app",
       "automatic": true,
       "group": "automatic",
       "bin": {

@@ -2402,6 +2402,33 @@ async function incomingStatePathsUncached({ gitDir } = {}) {
 }
 
 /**
+ * F44: what GitHub's copy (origin/main as last fetched) holds at these paths, in ONE git child, for
+ * lane-arrived.js. Map path → Buffer; a path it does not hold is absent. No fetch. Throws when git cannot answer.
+ */
+export async function readOriginFiles(paths, { gitDir } = {}) {
+  const out = new Map();
+  const origin = await originMainSha(gitDir);
+  if (!origin) throw new Error('origin/main is not readable');
+  const list = paths.filter((p) => typeof p === 'string' && !/[\r\n]/.test(p));
+  if (!list.length) return out;
+  const buf = (await gitArgv(['cat-file', '--batch'], { gitDir, raw: true, input: list.map((p) => `${origin}:${p}`).join('\n') + '\n' })).stdout;
+  let off = 0;
+  for (const p of list) {                             // answers come in the order asked
+    const nl = buf.indexOf(10, off);
+    if (nl < 0) throw new Error('git cat-file: a short answer');
+    const head = buf.subarray(off, nl).toString('utf8');
+    off = nl + 1;
+    const m = /^[0-9a-f]{40,64} (\w+) (\d+)$/.exec(head);
+    if (!m) continue;                                 // "… missing"
+    const size = Number(m[2]);
+    if (off + size > buf.length) throw new Error('git cat-file: a short answer');
+    if (m[1] === 'blob') out.set(p, buf.subarray(off, off + size));
+    off += size + 1;
+  }
+  return out;
+}
+
+/**
  * The saves (one per project · scope) a computer has on GitHub that are not
  * here yet. `isTheirs(machineSegment)` says whether a machine folder is that
  * computer's. A state path is `<project>/<scope>/<machine>/…` for a named

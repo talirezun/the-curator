@@ -5190,7 +5190,7 @@ function instructionsDrawer() {
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
     marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions' } : repo ? { kind: 'ready', word: 'Up to date' } : { kind: 'needs-you', word: 'Folder not set' },
     line: repo ? instructionsCountLine(files) : 'The project’s folder is not set on this ' + thisMachine(),
-    body: instructionsDrawerBody({ pro, files, folder: repo, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
+    body: instructionsDrawerBody({ pro, files, folder: repo, knownCopies: data.knownCopies, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
     // v4.17.0 (A8): read-only; ONE door when a file or the folder needs you.
     footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [])
       .concat(old || (!repo && !(data.projectUse && data.projectUse.inUse === false))

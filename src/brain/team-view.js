@@ -741,6 +741,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   // Reports. A person's own agents are read here; another's come from their branch.
   const rs = []; const said = new Map();
   for (const r of reports) {
+    if (r.reviews) rs.push({ agent: r.agent, at: r.at, tasks: [], reviews: r.reviews });   // own agents' results (F59); another person's are not exchanged
     for (const k of r.tasks) {
       const e = extra.get(k.id);
       // A report made before (or without) the acceptance never moves the task.

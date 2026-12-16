@@ -1287,6 +1287,18 @@ export function getProjectRepos() {
   return out;
 }
 
+const KNOWN_COPIES_MAX = 20;
+const copiesOf = (cfg) => (cfg.projectRepoCopies && typeof cfg.projectRepoCopies === 'object' && !Array.isArray(cfg.projectRepoCopies) ? { ...cfg.projectRepoCopies } : {});
+/**
+ * v4.20.0 (F63): the OTHER copies of a project that were on this computer when its folder was
+ * chosen (real paths, at most 20; this computer only, beside the folder itself). They are no
+ * question any more; a copy that is not in the list is. [] for a folder set before v4.20.0.
+ */
+export function getKnownProjectCopies(domain, project) {
+  const v = copiesOf(readRaw())[`${domain}/${project}`];
+  return Array.isArray(v) ? v.filter(isAbsoluteRepoPath).slice(0, KNOWN_COPIES_MAX) : [];
+}
+
 /** One project's repository path on this machine, or null. */
 export function getProjectRepo(domain, project) {
   return getProjectRepos()[`${domain}/${project}`] || null;
@@ -1297,7 +1309,7 @@ export function getProjectRepo(domain, project) {
  * Anything else THROWS (audit F8: a value it could not store used to clear
  * the record silently, and a caller then said "Recorded").
  */
-export function setProjectRepo(domain, project, absPath) {
+export function setProjectRepo(domain, project, absPath, { knownCopies = [] } = {}) {
   const key = `${domain}/${project}`;
   if (!PROJECT_KEY_RE.test(key)) throw new Error(`"${key}" is not a project key`);
   if (absPath !== null && absPath !== undefined && absPath !== '' && !isAbsoluteRepoPath(absPath)) {
@@ -1309,6 +1321,11 @@ export function setProjectRepo(domain, project, absPath) {
   if (isAbsoluteRepoPath(absPath)) m[key] = absPath;
   else delete m[key];
   if (Object.keys(m).length) cfg.projectRepos = m; else delete cfg.projectRepos;
+  // F63: the choice answers "which of these folders is the project's?" for the copies that were there.
+  const c = copiesOf(cfg);
+  const list = m[key] ? [...new Set(knownCopies.filter((p) => isAbsoluteRepoPath(p) && p !== absPath))].slice(0, KNOWN_COPIES_MAX) : [];
+  if (list.length) c[key] = list; else delete c[key];
+  if (Object.keys(c).length) cfg.projectRepoCopies = c; else delete cfg.projectRepoCopies;
   writeRaw(cfg);
   return getProjectRepo(domain, project);
 }

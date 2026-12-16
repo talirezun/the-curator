@@ -198,7 +198,7 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 
 | Harness | What is special | After connecting | Project file it reads |
 |---|---|---|---|
-| Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then **Download the skills** and upload both ZIP files in the Claude app: Customize → Skills → Upload a skill | Open it again | None for its chat |
+| Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then press **Download my-curator.zip** and **Download curator-continuity.zip**, and upload both ZIP files in the Claude app: Customize → Skills → Upload a skill | Open it again | None for its chat |
 | Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line | Start a new session | `CLAUDE.md` |
 | Codex | | Restart Codex | `AGENTS.md` |
 | Antigravity | | Restart Antigravity | `AGENTS.md` (also `GEMINI.md`, never `CLAUDE.md`) |

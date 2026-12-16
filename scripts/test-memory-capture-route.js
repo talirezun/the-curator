@@ -801,7 +801,7 @@ try {
     const by = Object.fromEntries((sbt ? sbt.tools : []).map((x) => [x.id, x]));
     eq(by['claude-code'] && by['claude-code'].events, 2,
       '★ `Claude Code` and `claude-code` are ONE tool with 2 saves (the data layer\'s normaliser)');
-    eq(by['claude-code'] && by['claude-code'].label, 'Claude Code', '…shown under its one label');
+    eq(by['claude-code'] && by['claude-code'].label, 'Claude', '…shown under its one label');
     eq(by.antigravity && by.antigravity.events, 1, 'Antigravity is its own tool, 1 save');
     ok(!by.cursor, '★ another project\'s tool never leaks into this project\'s count');
     eq(sbt && sbt.events, 3, 'the total is this project\'s 3 saves');

@@ -396,14 +396,14 @@ const SAVES = () => ({ ok: true, now: iso(0), window: { days: 7, from: iso(7 * 8
   totals: { saves: 817, kept: 48, latest: 3, older: 45, replaced: 769, computers: 2, harnesses: 3 },
   perDay: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ date: new Date(Date.now() - (6 - i) * 86400e3).toISOString().slice(0, 10), count: i })),
   saves: [
-    { at: iso(27 * 60e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude Code', headline: 'Gallery map: filters done', bytes: 2900, kept: 'full' },
-    { at: iso(28 * 60e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude Code', headline: 'Gallery map: filter panel', bytes: 2600, kept: 'headline' },
+    { at: iso(27 * 60e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude app', headline: 'Gallery map: filters done', bytes: 2900, kept: 'full' },
+    { at: iso(28 * 60e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude app', headline: 'Gallery map: filter panel', bytes: 2600, kept: 'headline' },
     { at: iso(3 * 86400e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: null, label: 'Claude Code', headline: 'Ticket importer: CSV parser', bytes: 2100, kept: 'headline' },
     { at: iso(2 * 86400e3), stream: 'opencode', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'opencode', rowId: null, label: 'OpenCode', headline: 'Lint rules', bytes: 900, kept: 'full' },
     { at: iso(3 * 86400e3 + 3600e3), stream: 'antigravity', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'antigravity', rowId: null, label: 'Antigravity', headline: 'Map tiles cache', bytes: 1200, kept: 'full' },
   ],
   streams: [
-    { stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', label: 'Claude Code', latestAt: iso(27 * 60e3), headline: 'Gallery map: filters done', saves: 700, role: 'latest' },
+    { stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', label: 'Claude app', latestAt: iso(27 * 60e3), headline: 'Gallery map: filters done', saves: 700, role: 'latest' },
     { stream: 'opencode', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'opencode', label: 'OpenCode', latestAt: iso(2 * 86400e3), headline: 'Lint rules', saves: 4, role: 'latest' },
     { stream: 'antigravity', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'antigravity', label: 'Antigravity', latestAt: iso(3 * 86400e3), headline: 'Map tiles cache', saves: 3, role: 'latest' },
     { stream: 'session-2026-10-01-gallery', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', label: 'Claude Code', latestAt: iso(40 * 86400e3), headline: 'Gallery v1 shipped', saves: 30, role: 'older' },
@@ -2563,7 +2563,7 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
   }
   const tS = timelineOf(false); const tP = timelineOf(true);
   ok(tS.lanes.length === 2 && tS.lanes[0].name === 'MacBook Pro' && tS.lanes[0].sub === 'this computer' && tS.lanes[1].name === 'Studio', 'Simple: one lane per computer, this computer first (by its friendly name)', JSON.stringify(tS.lanes));
-  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude Code · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
+  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude app · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
   const two = [...tS.byKey.values()].find((b) => b.saves.length === 2);
   ok(two && tS.saves.find((s) => s.key === two.key).caption === '2 saves', 'saves of ONE harness on ONE lane on ONE day are one dot, captioned "2 saves"');
   ok(/^Sun|^Mon|^Tue|^Wed|^Thu|^Fri|^Sat/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers$/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers/.test(tP.aside), 'the asides (gate 9: the same counts): Simple "‹from› – ‹to› · N saves · H agent harnesses · C computers", Pro "N saves · H agent harnesses · C computers"', tS.aside + ' | ' + tP.aside);

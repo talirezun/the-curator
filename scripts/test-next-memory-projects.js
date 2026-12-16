@@ -861,11 +861,11 @@ routerMod.__setWorkingStateStoreForTest(null);
     'got ' + JSON.stringify(ids) + ' -- EVIDENCE ' + JSON.stringify((lum.tools || []).map((t) => [t.id, t.writtenAt]))
       + ' scopes ' + JSON.stringify((await realStore.listWorkingScopes('alpha', { project: 'twotools', withSaveTimes: true })).scopes
         .map((p) => [p.scope, p.harness, p.writtenAt, p.saveTimes, p.saveHarnesses])));
-  eq('...under its one label', (lum.tools || [])[0] && lum.tools[0].label, 'Claude Code');
+  eq('...under its one label', (lum.tools || [])[0] && lum.tools[0].label, 'Claude');
   ok('...each with its own save clock, for the view\'s 24-hour Active test',
     (lum.tools || []).every((t) => typeof t.writtenAt === 'string' || typeof t.lastWriteAt === 'string'),
     JSON.stringify(lum.tools));
-  eq('the newest save\'s tool is sent NORMALISED as well as raw', lum.harnessLabel, 'Claude Code');
+  eq('the newest save\'s tool is sent NORMALISED as well as raw', lum.harnessLabel, 'Claude');
   eq('...raw kept', lum.harness, 'claude-code');
 
   // ── v3.76.0 (truth audit F7): A TOOL WHOSE HANDOFF WAS OVERWRITTEN IS STILL NAMED ──
@@ -931,8 +931,8 @@ routerMod.__setWorkingStateStoreForTest(null);
   // ── v3.76.0 (truth audit F10): EVERY WORK-STREAM ROW CARRIES THE NORMALISED TOOL ──
   const det = await call('get', '/:domain/:project', { params: { domain: 'alpha', project: 'twotools' }, query: { open: 'newest' } });
   const wsRows = det.body.scopes || [];
-  ok('★ F10: each scopes[] row carries harnessLabel — `claude-code` and `Claude Code (desktop)` both read "Claude Code"',
-    wsRows.length >= 3 && wsRows.filter((r) => /claude/i.test(r.harness || '')).every((r) => r.harnessLabel === 'Claude Code'),
+  ok('★ F10: each scopes[] row carries harnessLabel — `claude-code` reads "Claude", `Claude Code (desktop)` says itself where it ran: "Claude app" (v4.19.1)',
+    wsRows.length >= 3 && wsRows.filter((r) => /claude/i.test(r.harness || '')).every((r) => r.harnessLabel === (/desktop/.test(r.harness) ? 'Claude app' : 'Claude')),
     JSON.stringify(wsRows.map((r) => [r.harness, r.harnessLabel])));
   ok('...the raw spelling is kept beside it', wsRows.some((r) => r.harness === 'claude-code'));
   ok('...and `open` carries the same rows, so it stays what the scoped read answers',
@@ -943,8 +943,8 @@ routerMod.__setWorkingStateStoreForTest(null);
   const rawRead = rawRow && await call('get', '/:domain/:project',
     { params: { domain: 'alpha', project: 'twotools' }, query: { scope: rawRow.scope, machine: rawRow.machine } });
   const rawEntry = rawRead && ((rawRead.body.journal || {}).entries || []).find((e) => e.harness === 'claude-code');
-  ok('★ a journal entry saved as "claude-code" carries harnessLabel "Claude Code", raw kept beside it',
-    !!rawEntry && rawEntry.harnessLabel === 'Claude Code', JSON.stringify(rawRead && rawRead.body.journal));
+  ok('★ a journal entry saved as "claude-code" carries harnessLabel "Claude", raw kept beside it',
+    !!rawEntry && rawEntry.harnessLabel === 'Claude', JSON.stringify(rawRead && rawRead.body.journal));
   ok('...and `open`\'s journal entries carry it as well',
     det.body.open && Array.isArray((det.body.open.journal || {}).entries) && det.body.open.journal.entries.length > 0
     && det.body.open.journal.entries.every((e) => 'harnessLabel' in e));
@@ -964,7 +964,7 @@ routerMod.__setWorkingStateStoreForTest(null);
   const scoped = await call('get', '/:domain/:project',
     { params: { domain: 'alpha', project: 'twotools' }, query: { scope: 'ui' } });
   ok('★ the scoped read carries `previous` — the tool it replaced, normalised — and no text by default',
-    scoped.body.previous && scoped.body.previous.harnessLabel === 'Claude Code'
+    scoped.body.previous && scoped.body.previous.harnessLabel === 'Claude app'
     && scoped.body.previous.headline === 'ui work' && !('text' in scoped.body.previous),
     JSON.stringify(scoped.body.previous));
   const withText = await call('get', '/:domain/:project',

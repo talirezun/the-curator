@@ -855,7 +855,7 @@ export function negationLine(foldKey) {
  * word, the difference folded; then the project's folder. Updating a file,
  * copying the instructions and choosing the folder moved into Setup (A6's two
  * directions); the drawer's footer carries the ONE door when something needs you.
- *   m = { pro, files: [{name, kind, word, readers, diff, edited, git, route}], folder: {display}|null }
+ *   m = { pro, files: [{name, kind, word, readers, diff, edited, git, route}], folder: {display}|null, knownCopies?: [{path, display}] }
  */
 export function instructionsDrawerBody(m) {
   const out = [];
@@ -871,7 +871,9 @@ export function instructionsDrawerBody(m) {
   if (m.folder) {
     // Gate #3: Simple names the folder by its last name; Pro keeps the full path.
     const last = String(m.folder.display || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || m.folder.display;
-    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.pro ? m.folder.display : last, sub: 'Where The Curator reads the instruction files' }] }));
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.pro ? m.folder.display : last, sub: 'Where The Curator reads the instruction files' },
+      // F63: the other folders the choice answered: a fact, no need.
+      ...(Array.isArray(m.knownCopies) ? m.knownCopies : []).filter((c) => c && c.path).map((c) => ({ kind: 'off', stateInTitle: true, title: 'Another copy: ' + (c.display || c.path), sub: 'Not used for this project' }))] }));
   } else {
     out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: m.folderNeed === false ? 'off' : 'needs-you', title: 'Not set on ' + (m.hereName || 'this computer'), sub: 'Set it in Setup, so The Curator can check the instruction files' }] }));
   }

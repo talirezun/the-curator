@@ -103,9 +103,9 @@ console.log('\n§3 ONE count: header, badge, rail, Agents’ brain card and side
 
 console.log('\n§4 one name per save');
 {
-  const s = { label: 'Claude Code', harnessId: 'claude-code', rowId: 'claude-desktop' };
-  ok(M.saveWho(s) === 'Claude Code' && M.saveWho({ ...s, rowId: 'claude-code' }) === 'Claude Code', '★ a save is named by the harness that wrote it, whichever row it is credited to');
-  ok(M.savePlace(s) === 'Claude app · Code tab' && M.savePlace({ ...s, rowId: 'claude-code' }) === '', 'the Claude app’s Code tab is a PLACE said after the name, only for a save credited to it');
+  const s = { label: 'Claude app', harnessId: 'claude-code', rowId: 'claude-desktop' };
+  ok(M.saveWho(s) === 'Claude app' && M.saveWho({ ...s, label: 'Claude' }) === 'Claude', '★ a save is named by the server’s one name, never by the row it is counted on (v4.19.1, F38)');
+  ok(M.savePlace(s) === 'Code tab' && M.savePlace({ ...s, label: 'Claude' }) === '' && M.savePlace({ ...s, rowId: 'claude-code' }) === '', 'the Code tab is said after the name only where the save really came from the Claude app');
 }
 
 console.log('\n§5 through the real route: added-here proves nothing about a project; a harness used elsewhere keeps its row; the summary path carries needId');
@@ -166,21 +166,20 @@ console.log('\n§6 inside the project page: ONE rule for every surface');
   ok(folderItems(old2).length === 1, 'no projectUse, a harness in use → a need');
 }
 
-console.log('\n§7 v4.15.0: the lane says the harness (CC, not CA); the Connect line is true; rows and drawer follow the folder rule');
+console.log('\n§7 v4.15.0: the lane says the save’s one name; the Connect line is true; rows and drawer follow the folder rule');
 {
-  // A Claude Code save credited to the Claude app's Code tab: the lane, dot and card are ONE identity.
+  // A Claude Code save credited to the Claude app's Code tab: the lane, dot and card carry the save’s one name.
   const R = { ok: true, now: iso(0), window: { days: 7, from: iso(7 * 86400e3) }, totals: { windowSaves: 2 }, saves: [
-    { at: iso(3600e3), machine: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude Code', headline: 'Map filters done' },
-    { at: iso(7200e3), machine: 'mac-a', harnessId: 'claude-code', rowId: null, label: 'Claude Code', headline: 'Lint rules' },
+    { at: iso(3600e3), machine: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude app', headline: 'Map filters done' },
+    { at: iso(7200e3), machine: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude', headline: 'Lint rules' },
   ] };
   for (const pro of [false, true]) {
     const tl = M.handoffsTimeline(R, { pro, now: NOW, machineName: (x) => x, isHere: () => false });
-    ok(tl.saves.length >= 1 && tl.saves.every((x) => x.harness === 'CC' && x.harnessName === 'Claude Code'), '★ ' + (pro ? 'Pro' : 'Simple') + ': every dot is "CC" · Claude Code, never "CA" (one harness identity, as on the card)', tl.saves.map((x) => [x.harness, x.harnessName]));
-    ok(tl.lanes.every((l) => !/Claude ap/.test(l.sub || '') && !/Claude ap/.test(l.name || '')), '…and no lane is named or sub-lined "Claude ap…"', tl.lanes);
+    ok(tl.saves.length >= 1 && tl.saves.length === 2 && tl.saves.every((x) => (x.harness === 'CA') === (x.harnessName === 'Claude app')), '★ ' + (pro ? 'Pro' : 'Simple') + ': "CA" stands only with the name Claude app, and two names are two dots', tl.saves.map((x) => [x.harness, x.harnessName]));
+    ok(tl.lanes.length === (pro ? 2 : 1), '…and in Pro one name is one lane', tl.lanes);
   }
   const pro = M.handoffsTimeline(R, { pro: true, now: NOW, machineName: (x) => x, isHere: () => false });
-  ok(pro.lanes.some((l) => l.sub === 'Claude Code · Code tab'), 'Pro: the place is said short after the name ("Claude Code · Code tab"), where the lane has room', pro.lanes);
-  ok(M.CLAUDE_APP_PLACE === 'Claude app · Code tab' && M.savePlace({ rowId: 'claude-desktop' }) === M.CLAUDE_APP_PLACE, 'the drawer still says the full place');
+  ok(pro.lanes.some((l) => l.sub === 'Claude app · Code tab') && pro.lanes.some((l) => l.sub === 'Claude'), 'Pro: the place is said short after the name ("Claude app · Code tab"), where the lane has room', pro.lanes);
 }
 {
   // A connected harness whose only step left is the folder, on a project not in use here.

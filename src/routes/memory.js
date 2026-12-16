@@ -214,6 +214,7 @@ import * as workingState from '../brain/working-state.js';
 import { sessionStartReport } from '../brain/session-start.js';
 import { normaliseHarness } from '../brain/harness-names.js';
 import { saveScopeVerdict } from '../brain/setup-check.js';
+import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import path from 'path';
@@ -580,7 +581,7 @@ export function tableFirstPair(scopes) {
  * orders, which the real store cannot produce on demand).
  */
 const PROJECT_TOOLS_MAX = 6;
-export function toolsOf(scopes) {
+export function toolsOf(scopes, { nameOf } = saveNamesFrom()) {
   const byId = new Map();
   // Epoch ms on the chosen clock — the agent's stamp first, then the file's.
   // Milliseconds, not the whole-second ages, so two saves in one second still
@@ -605,7 +606,7 @@ export function toolsOf(scopes) {
     const prev = byId.get(n.id);
     // Absence never displaces a reading; a newer reading wins.
     if (prev && (ms === null || (prev.ms !== null && prev.ms >= ms))) return;
-    byId.set(n.id, { id: n.id, label: n.label, raw: harness, ms, ...rank, ...fields });
+    byId.set(n.id, { id: n.id, label: nameOf({ harness, at: ms, machine: list[rank.pair].machine }, n.label), raw: harness, ms, ...rank, ...fields });
   };
   const list = Array.isArray(scopes) ? scopes : [];
   for (let pi = 0; pi < list.length; pi++) {
@@ -686,6 +687,7 @@ export function toolsOf(scopes) {
  */
 async function withScopeFacts(store, rows) {
   const out = [];
+  const names = await saveNames();
   for (const row of rows) {
     let idx = null;
     // `withSaveTimes` (v3.76.0, F7): the journal's per-save tool and clock,
@@ -725,8 +727,8 @@ async function withScopeFacts(store, rows) {
       // `harness` above stays the agent's own spelling — and every tool that
       // saved into this project, newest first (see toolsOf).
       harnessId: spoken ? spoken.id : null,
-      harnessLabel: spoken ? spoken.label : null,
-      tools: toolsOf(scopes),
+      harnessLabel: spoken ? names.nameOf({ harness: speaker.harness, at: speaker.writtenAt, machine: speaker.machine }, spoken.label) : null,
+      tools: toolsOf(scopes, names),
       scopesTruncated: !!(idx && idx.ok && idx.truncated),
       unlistedEntries: idx && idx.ok && Number.isInteger(idx.unlistedEntries) ? idx.unlistedEntries : 0,
       unlistedReason: (idx && idx.ok && idx.unlistedReason) || null,
@@ -2214,7 +2216,9 @@ router.get('/:domain/:project/scopes/:scope/delete-preview', async (req, res) =>
     if (!out || out.ok === false) return res.status(scopeRefusalStatus(out)).json(scopeRefusalWire(out));
     // WHERE IT WILL GO, stated before the press: the trash's own folder for
     // scopes. The exact name is minted at the moment of the move.
-    res.json({ ...out, trashDir: path.join(getTrashDir(), 'scopes') });
+    const { nameOf } = await saveNames();
+    const machines = Array.isArray(out.machines) ? out.machines.map((m) => ({ ...m, harnessLabel: m.harness ? nameOf({ harness: m.harness, at: m.writtenAt, machine: m.machine }, m.harnessLabel) : m.harnessLabel })) : out.machines;
+    res.json({ ...out, machines, trashDir: path.join(getTrashDir(), 'scopes') });
   } catch (err) {
     console.error('Memory scope delete-preview error:', err);
     res.status(500).json({ ok: false, error: err.message });
@@ -4085,7 +4089,7 @@ async function projectSaveIndex(store, domain, project) {
  */
 export const RELAY_WINDOW_DAYS = 7;
 const RELAY_MAX_SAVES = 200;
-export function projectRelaySaves(idx, now = Date.now()) {
+export function projectRelaySaves(idx, now = Date.now(), { nameOf } = saveNamesFrom()) {
   if (!idx || !idx.ok || !Array.isArray(idx.scopes)) return null;
   const since = now - RELAY_WINDOW_DAYS * 86400000;
   const all = [];
@@ -4108,7 +4112,7 @@ export function projectRelaySaves(idx, now = Date.now()) {
       const label = typeof hs[i] === 'string' ? hs[i] : null;
       const v = saveScopeVerdict(label, p.scope);
       all.push({ at: t, scope: p.scope, machine: p.machine,
-        tool: v.tool ? v.tool.id : null, label: v.tool ? v.tool.label : label, wrongScope: v.wrongScope });
+        tool: v.tool ? v.tool.id : null, label: v.tool ? nameOf({ harness: label, at: t, machine: p.machine }, v.tool.label) : label, wrongScope: v.wrongScope });
     });
   }
   all.sort((a, b) => b.at - a.at);
@@ -4123,7 +4127,7 @@ export function projectRelaySaves(idx, now = Date.now()) {
   };
 }
 
-async function projectSavesByTool(store, domain, project, preRead) {
+async function projectSavesByTool(store, domain, project, preRead, { nameOfAll } = saveNamesFrom()) {
   const idx = preRead !== undefined ? preRead : await projectSaveIndex(store, domain, project);
   if (!idx || !idx.ok || !Array.isArray(idx.scopes)) return null;
   const pairs = idx.scopes
@@ -4138,13 +4142,22 @@ async function projectSavesByTool(store, domain, project, preRead) {
   if (!pulse) return null;
   const by = pulse.byHarness && typeof pulse.byHarness === 'object' ? pulse.byHarness : {};
   const ids = Array.isArray(pulse.harnesses) ? pulse.harnesses : Object.keys(by);
+  // One name for the window's saves of a harness: theirs when they agree (save-names.js).
+  const since = Date.now() - (Number(pulse.windowSeconds) || 0) * 1000;
+  const savesBy = new Map();
+  for (const p of idx.scopes) {
+    (p && Array.isArray(p.saveTimes) && Array.isArray(p.saveHarnesses) ? p.saveTimes : []).forEach((at, i) => {
+      const n = at >= since ? normaliseHarness(p.saveHarnesses[i]) : null;
+      if (n) savesBy.set(n.id, [...(savesBy.get(n.id) || []), { harness: p.saveHarnesses[i], at, machine: p.machine }]);
+    });
+  }
   return {
     windowSeconds: pulse.windowSeconds,
     events: pulse.events,
     lowerBound: pulse.pairsTruncated > 0 || pulse.byHarnessFloor === true || idx.truncated === true,
     eventsWithoutTool: Number.isInteger(pulse.eventsWithoutHarness) ? pulse.eventsWithoutHarness : 0,
     tools: ids.filter((id) => by[id]).map((id) => ({
-      id, label: by[id].label, events: by[id].events, lastSeenAt: by[id].lastSeenAt,
+      id, label: nameOfAll(savesBy.get(id), by[id].label), events: by[id].events, lastSeenAt: by[id].lastSeenAt,
     })),
     note: typeof pulse.byHarnessNote === 'string' ? pulse.byHarnessNote : null,
   };
@@ -4201,10 +4214,11 @@ router.get('/:domain/:project/capture', async (req, res) => {
       ? captureWindowFacts(records, sinceMs, Date.now())
       : { logStartsAt: null, windowStartsAt: null, windowDaysCovered: null, windowCovered: null };
     const saveIdx = await projectSaveIndex(store, domain, project);
-    const savesByTool = await projectSavesByTool(store, domain, project, saveIdx);
+    const names = await saveNames();
+    const savesByTool = await projectSavesByTool(store, domain, project, saveIdx, names);
     // Release 6.1: every save in the relay's window, from the same read.
     let relay = null;
-    try { relay = projectRelaySaves(saveIdx); } catch { relay = null; }
+    try { relay = projectRelaySaves(saveIdx, Date.now(), names); } catch { relay = null; }
     // UNCAPPED totals, THEN the display slice — never the other order.
     const shown = summary.sessions.slice(0, limit).map((s) => ({
       sid: s.sid, client: s.client, startedAt: s.startedAt, endedAt: s.endedAt,
@@ -4361,6 +4375,7 @@ router.get('/:domain/:project/sessions', async (req, res) => {
     const { installIdOf } = await import('../brain/tray-summary.js');
     const { normaliseHarness } = await import('../brain/harness-names.js');
     const keyOf = (m) => { const id = installIdOf(m); return id ? `install:${id}` : `host:${m}`; };
+    const { nameOf } = await saveNames();
     const { physicalComputerCount } = await import('./computers.js');
     const computers = await physicalComputerCount(r.totals.machineIds || []);
     res.json({
@@ -4374,7 +4389,7 @@ router.get('/:domain/:project/sessions', async (req, res) => {
         return {
           scope: x.scope, machine: x.machine, computerKey: keyOf(x.machine),
           headline: x.headline,
-          harnessId: h && h.id ? h.id : null, harnessLabel: h && h.label ? h.label : (x.harness || null),
+          harnessId: h && h.id ? h.id : null, harnessLabel: h && h.label ? nameOf({ harness: x.harness, at: x.savedAt, machine: x.machine }, h.label) : (x.harness || null),
           savedAt: x.savedAt, saves: x.saves, ageGroup: x.ageGroup,
         };
       }),
@@ -4403,7 +4418,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function savesContext() {
   const { installIdOf } = await import('../brain/tray-summary.js');
-  const { normaliseHarness, harnessRowLabel } = await import('../brain/harness-names.js');
+  const { normaliseHarness } = await import('../brain/harness-names.js');
   const iu = await import('../brain/in-use.js');
   let here = new Set();
   try {
@@ -4429,11 +4444,26 @@ async function savesContext() {
   const hid = (raw) => { try { const n = raw ? normaliseHarness(raw) : null; return n && n.id ? n.id : null; } catch { return null; } };
   const rowOf = (save, harnessId) => {
     if (!harnessId || !here.has(save.machine)) return null;
-    return iu.rowOfSave({ at: save.at, harnessId }, { sessions, connected });
+    return iu.rowOfSave({ at: save.at, machine: save.machine, harnessId }, { sessions, connected });
   };
-  const labelOf = (id, raw) => { try { return id ? harnessRowLabel(id) : (raw || 'An agent harness'); } catch { return raw || id || ''; } };
+  // A save's name (v4.19.1, F38): the same on every screen; `rowOf` is only the row it is counted on.
+  const { nameOf } = await saveNames();
+  const labelOf = (save) => nameOf(save, (save && save.harness) || 'An agent harness');
   return { keyOf, hid, rowOf, labelOf };
 }
+
+// v4.20.0 — the plan's tasks at an earlier time (`at`: ISO), with an honest `known`/`complete`. Local, reads only.
+router.get('/:domain/:project/plan-at', async (req, res) => {
+  try {
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return;
+    const r = await ws().readPlanAt(gate.domain, gate.project, String(req.query.at || ''));
+    res.status(r.ok ? 200 : 400).json(r.ok ? r : { ok: false, reason: r.reason, error: r.message });
+  } catch (err) {
+    console.error('Memory plan-at error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 router.get('/:domain/:project/saves', async (req, res) => {
   try {
@@ -4462,7 +4492,7 @@ router.get('/:domain/:project/saves', async (req, res) => {
         stream: p.scope, machine: p.machine, computerKey: c.keyOf(p.machine), harnessId,
         // The harness's display name, as each save carries it (an older stream's
         // harness may have no save in the window: never the bare id on screen).
-        label: c.labelOf(harnessId, p.currentHarness),
+        label: c.labelOf({ harness: p.currentHarness || harnessId, at: latestAt, machine: p.machine }),
         latestAt: latestAt === null ? null : new Date(latestAt).toISOString(),
         headline: p.currentHeadline,
         saves: r.saves.filter((s) => s.scope === p.scope && s.machine === p.machine).length,
@@ -4490,9 +4520,8 @@ router.get('/:domain/:project/saves', async (req, res) => {
       const full = !!p && ((Number.isFinite(p.currentAt) && p.currentAt === s.at) || (Number.isFinite(p.previousAt) && p.previousAt === s.at));
       return {
         at: new Date(s.at).toISOString(), stream: s.scope, machine: s.machine, computerKey: c.keyOf(s.machine),
-        // v4.15.0 (audit 1): the label is the harness that WROTE the save ("Claude Code"); rowId is the
-        // PLACE it was credited to (the Claude app's Code tab) and never renames it.
-        harnessId, rowId, label: c.labelOf(harnessId, s.harness),
+        // The label is the save's own name (save-names.js); rowId is the row it is counted on, never a name.
+        harnessId, rowId, label: c.labelOf(s),
         headline: s.headline, bytes: s.bytes, kept: full ? 'full' : 'headline',
         // v4.19.1: the tasks it is about (orchestrated projects), and whether it saved the plan itself.
         ...(s.tasks ? { tasks: s.tasks } : {}), ...(s.kind === 'spec' ? { kind: 'spec', version: s.version } : {}),
@@ -4558,7 +4587,7 @@ router.get('/:domain/:project/handoff', async (req, res) => {
     const harnessId = c.hid(r.harness);
     const out = {
       ok: true, stream: r.scope, machine: r.machine, computerKey: c.keyOf(r.machine),
-      harnessId, label: c.labelOf(harnessId, r.harness),
+      harnessId, label: c.labelOf(r),
       at: r.at, headline: r.headline, bytes: r.bytes, kept: r.kept,
     };
     if (r.kept === 'full') { out.text = r.text; if (r.truncated) out.truncated = true; }
@@ -4592,23 +4621,24 @@ router.get('/:project', async (req, res) => {
  * THE TOOL, NORMALISED, ON EVERY WORK-STREAM ROW (v3.76.0, truth audit F10).
  * The Handoffs table's HARNESS column printed the agent's free text, so one
  * product read "claude-code" on one row and "Claude Code" on the next. Each
- * row gains `harnessLabel` — the ONE normaliser's label (harness-names.js),
+ * row gains `harnessLabel` — the save's one name (save-names.js, v4.19.1),
  * null when the save named no tool — beside `harness`, which stays the raw
  * spelling (the view puts it in the cell's tooltip). Applied to the envelope
  * AND to `open`, so `open` stays byte-for-byte what the scoped read answers.
  */
-function withHarnessLabels(body) {
+function withHarnessLabels(body, { nameOf }) {
   if (!body || typeof body !== 'object') return body;
   const label = (row) => {
     if (!row || typeof row !== 'object') return row;
     const n = typeof row.harness === 'string' && row.harness.trim() ? normaliseHarness(row.harness) : null;
-    return { ...row, harnessLabel: n ? n.label : null };
+    return { ...row, harnessLabel: n ? nameOf({ harness: row.harness, at: row.writtenAt || row.at || row.lastWriteAt, machine: row.machine || body.machine }, n.label) : null };
   };
   let out = body;
   if (Array.isArray(body.scopes)) out = { ...out, scopes: body.scopes.map(label) };
   // v3.76.0 — the JOURNAL too: the Context view's journal lines and the
   // handoff byline printed the raw spelling ("claude-code" under "Claude
   // Code"). Each entry gains `harnessLabel`; `harness` stays the raw text.
+  if (body.previous && typeof body.previous === 'object') out = { ...out, previous: { ...body.previous, harnessLabel: label({ ...body.previous, machine: body.machine }).harnessLabel } };
   if (body.journal && Array.isArray(body.journal.entries)) {
     out = { ...out, journal: { ...body.journal, entries: body.journal.entries.map(label) } };
   }
@@ -4715,9 +4745,10 @@ async function handleDetail(req, res, domain, project, deprecated) {
     // test-mcp-working-state §D7. Redefining either one breaks a guard that
     // is load-bearing somewhere else, so neither is touched. Both routes
     // offer the SAME unambiguous pair-count name instead.
+    const names = await saveNames();
     const withCounts = withHarnessLabels((typeof state.scopeCount === 'number')
       ? { ...state, savedCopies: state.scopeCount }
-      : state);
+      : state, names);
 
     // ── THE OPENED PAIR RIDES ALONG, IN THE SHAPE IT WOULD HAVE HAD ──────
     //
@@ -4781,7 +4812,7 @@ async function handleDetail(req, res, domain, project, deprecated) {
         const sub = await readState(store, domain, project, inner);
         if (sub && sub.ok) {
           open = {
-            ...withHarnessLabels((typeof sub.scopeCount === 'number') ? { ...sub, savedCopies: sub.scopeCount } : sub),
+            ...withHarnessLabels((typeof sub.scopeCount === 'number') ? { ...sub, savedCopies: sub.scopeCount } : sub, names),
             domain, domainName, project, readonly, foundations, stateBudgetBytes,
           };
         }

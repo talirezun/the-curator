@@ -39,6 +39,13 @@ export const MAX_TASK_NOTE_CHARS = 200;
 export const TASK_STATES = Object.freeze(['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled']);
 /** What a worker may REPORT on its own save (`save_working_state` `tasks`). */
 export const REPORT_STATES = Object.freeze(['in-progress', 'in-review', 'blocked', 'released']);
+/**
+ * v4.20.0 (F59): the RESULT of a review, reported by the agent the plan names
+ * as `review:` on its own save's `tasks`: `{id, review, commit?, pr?, note?}`,
+ * with no `state` of its own. It never moves the task.
+ */
+export const REVIEW_RESULTS = Object.freeze(['approved', 'changes-requested']);
+const COMMIT_RE = /^[0-9a-f]{7,40}$/;
 /** At most this many task reports on one save. */
 export const MAX_TASK_REPORTS = 20;
 export const KNOWN_TASK_KEYS = Object.freeze(['status', 'by', 'pr', 'needs', 'review', 'merge', 'note']);
@@ -311,24 +318,29 @@ export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
     if (!e || typeof e !== 'object' || Array.isArray(e)) { bad++; continue; }
     const id = typeof e.id === 'string' ? e.id.trim() : '';
     const state = typeof e.state === 'string' ? e.state.trim() : (typeof e.status === 'string' ? e.status.trim() : '');
-    if (!TASK_ID_RE.test(id) || !REPORT_STATES.includes(state)) { bad++; continue; }
+    const review = REVIEW_RESULTS.includes(typeof e.review === 'string' ? e.review.trim() : '') ? e.review.trim() : null;
+    if (!TASK_ID_RE.test(id) || !(REPORT_STATES.includes(state) || (review && !state))) { bad++; continue; }
     if (seen.has(id)) { bad++; continue; }
     seen.add(id);
-    const rec = { id, state };
+    const rec = { id, ...(state ? { state } : {}), ...(review ? { review } : {}) };
+    if (review && typeof e.commit === 'string' && e.commit.trim()) {
+      const c = e.commit.trim().toLowerCase();
+      if (COMMIT_RE.test(c)) rec.commit = c; else notes.push(`${label}: ${id} commit dropped, it is not 7 to 40 hex characters`);
+    }
     if (typeof e.pr === 'string' && e.pr.trim()) rec.pr = e.pr.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 300);
     if (typeof e.note === 'string' && e.note.trim()) rec.note = e.note.trim().replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, MAX_TASK_NOTE_CHARS);
     records.push(rec);
   }
   if (bad) {
     notes.push(`${label}: dropped ${bad} entr${bad === 1 ? 'y' : 'ies'} — each is {id: "T-004", state: `
-      + `${REPORT_STATES.map((s) => `"${s}"`).join('|')}}, each id once`);
+      + `${REPORT_STATES.map((s) => `"${s}"`).join('|')}} or, from its reviewer, {id, review: ${REVIEW_RESULTS.map((s) => `"${s}"`).join('|')}}, each id once`);
   }
   if (records.length > MAX_TASK_REPORTS) {
     const over = records.length - MAX_TASK_REPORTS;
     records.length = MAX_TASK_REPORTS;
     notes.push(`${label}: dropped ${over} entr${over === 1 ? 'y' : 'ies'} over the ${MAX_TASK_REPORTS}-task cap`);
   }
-  const items = records.map((r) => [r.id, r.state, r.pr, r.note].filter(Boolean).join(' · '));
+  const items = records.map((r) => [r.id, r.state, r.review && `review: ${r.review}`, r.commit && `commit ${r.commit}`, r.pr, r.note].filter(Boolean).join(' · '));
   return { records, items, notes };
 }
 
@@ -348,6 +360,57 @@ export function readTaskReports(v) {
 }
 
 /**
+ * Journal `tasks` back to the review results in it (untrusted). `of` is what the
+ * review was about, stamped by the store: the time of the builder's newest report
+ * then, null when there was none, undefined when the store could not tell.
+ */
+export function readTaskReviews(v) {
+  const out = [];
+  for (const e of Array.isArray(v) ? v.slice(0, MAX_TASK_REPORTS) : []) {
+    if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !TASK_ID_RE.test(e.id) || !REVIEW_RESULTS.includes(e.review)) continue;
+    const ofMs = typeof e.of === 'string' ? Date.parse(e.of) : NaN;
+    out.push({
+      id: e.id, result: e.review, of: e.of === null ? null : Number.isFinite(ofMs) ? ofMs : undefined,
+      ...(typeof e.commit === 'string' && COMMIT_RE.test(e.commit) ? { commit: e.commit } : {}),
+      ...(typeof e.pr === 'string' && e.pr ? { pr: e.pr.slice(0, 300) } : {}),
+      ...(typeof e.note === 'string' && e.note ? { note: e.note.slice(0, MAX_TASK_NOTE_CHARS) } : {}),
+    });
+  }
+  return out;
+}
+
+/** The time (ms) of the assignee's newest report on a task, whatever the plan said since; null when none. */
+export function newestBuildReport(reports, t) {
+  let at = null;
+  for (const r of Array.isArray(reports) ? reports : []) {
+    if (!r || !t.by || r.agent !== t.by || !Number.isFinite(r.at) || !(r.tasks || []).some((x) => x && x.id === t.id)) continue;
+    if (at === null || r.at > at) at = r.at;
+  }
+  return at;
+}
+
+/**
+ * The review that counts for a task, or null (F59). Only the agent the plan
+ * names NOW as `review:`, never the one who builds it; its newest result.
+ * `outdated` when it does not cover what is there now: the builder reported
+ * since (compared by that report's OWN time, never across two clocks), the
+ * pull request is another one, or the task went back to work. Pure.
+ */
+function reviewOf(row, t, rs) {
+  if (!t.review || t.review === t.by) return null;
+  for (const r of rs) {
+    if (r.agent !== t.review) continue;
+    const v = (Array.isArray(r.reviews) ? r.reviews : []).find((x) => x && x.id === t.id);
+    if (!v) continue;
+    const label = (x) => { const p = prOf(x); return p ? p.label : null; };
+    const outdated = v.of === undefined || v.of !== newestBuildReport(rs, t)
+      || (!!v.pr && !!row.pr && label(v.pr) !== label(row.pr)) || !['in-review', 'merged'].includes(row.state);
+    return { result: v.result, agent: r.agent, at: r.at, outdated, ...(v.commit ? { commit: v.commit } : {}), ...(v.note ? { note: v.note } : {}) };
+  }
+  return null;
+}
+
+/**
  * THE RULE (§2.4), pure. Which state each task shows, and why.
  *
  * @param {object} p
@@ -355,12 +418,13 @@ export function readTaskReports(v) {
  *   specSavedMs  the Spec's `saved` (ms) — a report counts only when newer
  *   newerThan(t) v4.19.0, Team projects only: the time a report on THIS task
  *             must be newer than (ms), instead of specSavedMs
- *   reports   [{ agent, at (ms), tasks: [{id, state, pr?, note?}], headline? }]
+ *   reports   [{ agent, at (ms), tasks: [{id, state, pr?, note?}], reviews?: readTaskReviews(), headline? }]
  *             every report of every agent, any order
  * @returns {{ tasks, counts, needsYou }}
  *   tasks[i]: { id, title, state, by, review, needs, after, merge, note, pr,
  *               since (ms|null), source: 'spec'|'report', givenBackBy,
- *               needsYou: 'blocked'|'merge'|null, otherReports: [{agent, state, at}] }
+ *               needsYou: 'blocked'|'merge'|null, otherReports: [{agent, state, at}],
+ *               reviewed?: { result, agent, at, outdated, commit?, note? } (F59; never moves the task) }
  */
 export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = null } = {}) {
   const tasks = [];
@@ -406,6 +470,8 @@ export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = 
     if (row.state === 'blocked') row.needsYou = 'blocked';
     else if (row.state === 'in-review' && row.merge === 'you') row.needsYou = 'merge';
     if (row.needsYou) needsYou.push(row.id);
+    const reviewed = reviewOf(row, t, rs);
+    if (reviewed) row.reviewed = reviewed;
     counts[row.state] = (counts[row.state] || 0) + 1;
     tasks.push(row);
   }

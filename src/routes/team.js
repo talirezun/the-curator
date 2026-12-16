@@ -517,11 +517,12 @@ router.get('/:domain/:project', sameSiteOnly, wrap(async (req, res) => {
   if (!x) return;
   const { t } = x;
   const status = t.view && t.on ? await teamStatusOf(t.view.repo) : null;
+  const names = t.view ? await namesFor(await ws.listProjectAgents(x.p.domain, x.p.project)) : new Map();
   res.json({
     ok: true, on: t.on, state: t.state, role: t.role, version: t.version, shareHandoffs: t.share ? t.share.handoffs !== false : null, notice: t.notice || null,
     noticeItem: t.noticeItem ? { code: t.noticeItem.code, person: t.view && isPersonId(t.noticeItem.person) ? (t.view.people.find((q) => q.id === t.noticeItem.person) || {}).shown || null : null } : null,
     // After the end, the names stay for the sentence that says it.
-    team: t.view ? teamFacts(t.view, { state: t.state, status, apart: readTeamApart().includes(`${x.p.domain}/${x.p.project}`) }) : null,
+    team: t.view ? teamFacts(t.view, { state: t.state, status, apart: readTeamApart().includes(`${x.p.domain}/${x.p.project}`), names }) : null,
     taskCounts: t.view ? t.view.counts : null,
     repo: t.view ? t.view.repo : null,
   });

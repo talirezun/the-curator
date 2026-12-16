@@ -36,12 +36,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import {
-  closeSync, createReadStream, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync,
+  closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync,
 } from 'node:fs';
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, appPath, getUserDataDir } from '../brain/paths.js';
 import { describeInstall } from '../brain/install-mode.js';
 import {
-  getDomainsDir, getProjectRepo, setProjectRepo, getSetupTools, setSetupTools,
+  getDomainsDir, getProjectRepo, getKnownProjectCopies, setProjectRepo, getSetupTools, setSetupTools,
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
@@ -53,9 +53,11 @@ import {
   analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, incomingMachine, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
+import { folderKey } from '../brain/folder-identity.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
 import { adapterFor, displayTemplate, listHarnesses, mcpEntryFor, MCP_SERVER_NAME, harnessSurfaces, surfaceJson } from '../brain/harness-adapters.js';
-import { normaliseHarness } from '../brain/harness-names.js';
+import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
+import { saveNamesFrom } from '../brain/save-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
@@ -188,7 +190,7 @@ function addableFor(shownIds) {
       // v3.79.0 view.
       // v4.11 (D1): where it runs, and which door lists it.
       const sf = harnessSurfaces(id);
-      return { id, label: a.label, group: 'known', detail, measured, reads: [...names], configPaths: measured ? paths : [],
+      return { id, label: harnessRowLabel(id, a.label), group: 'known', detail, measured, reads: [...names], configPaths: measured ? paths : [],
         surfaces: sf ? sf.surfaces.map(surfaceJson) : [], useCases: sf ? sf.useCases.slice() : [] };
     });
   return [...known, { id: '__custom', label: 'Another harness…', group: 'other', detail: 'Any other MCP client: a generic entry, AGENTS.md and the skill .zip files.', measured: false, reads: ['AGENTS.md'], configPaths: [] }];
@@ -233,7 +235,23 @@ async function repoCandidates(domain, project) {
  */
 async function otherCopies(domain, project, repoPath) {
   const { h, sources, githubRepos } = await candidateSources(domain, project);
-  return findOtherCopies({ home: h, domain, project, repoPath, sources, githubRepos });
+  return findOtherCopies({ home: h, domain, project, repoPath, sources, githubRepos, knownCopies: getKnownProjectCopies(domain, project) });
+}
+
+/**
+ * F63: THE PERSON CHOSE THE PROJECT'S FOLDER (the app's route, or `my-curator setup --repo`), also the same one
+ * again: it is kept, with the copies that are here now and the folder it was before. From then on none of
+ * them is a question. Returns what setProjectRepo returns; a search that fails records the folder alone.
+ */
+export async function chooseProjectFolder(domain, project, folder) {
+  let known = [];
+  try {
+    const before = getProjectRepo(domain, project);
+    const { h, sources, githubRepos } = await candidateSources(domain, project);
+    const copies = await findOtherCopies({ home: h, domain, project, repoPath: folder, sources, githubRepos, all: true });
+    known = [...copies.map((c) => c.path), ...(before ? [before] : [])].map(folderKey).filter((p) => p !== folderKey(folder));
+  } catch { known = []; }
+  return setProjectRepo(domain, project, folder, { knownCopies: known });
 }
 
 async function candidateSources(domain, project) {
@@ -533,7 +551,7 @@ export async function projectNeedsFor(domain, project, ctx = {}) {
       key: 'agents:' + domain + '/' + project + ':' + i,
       snoozeKey: r.tool && r.reason ? 'agents:' + domain + '/' + project + ':' + r.tool + ':' + reasonId(r.reason) : null,
       title: r.title, tool: r.tool || null, reason: r.reason || null, kind: r.kind || null,
-      computerName: r.computerName || null, live: r.live === true, use: r.use || '',
+      computerName: r.computerName || null, computer: r.computer || null, live: r.live === true, use: r.use || '',
     }));
   } catch (err) {
     console.error('[needs-summary]', domain, project, err && err.message);
@@ -573,6 +591,8 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
         const { readRemoteIncoming } = await import('../brain/tray-summary.js');
         const inc = readRemoteIncoming();
         sync.incoming = inc && inc.ok ? inc.files : null;
+        // F44: those the fast lane already brought here. They stay in GitHub's count and are no need.
+        sync.incomingHere = [...await (await import('../brain/lane-arrived.js')).arrivedByLane(sync.incoming || [])];
         sync.incomingCheckedAt = inc ? inc.checkedAt : null;
         sync.behindFiles = inc && inc.ok ? inc.behindFiles : null;
         // The remote check keeps at most 20 file paths; past that, a waiting
@@ -615,7 +635,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     const facts = await useFactsHere(machineRows);
     const hereIds = new Set(mf.ids || []);
     const rowOfPair = (p) => rowOfSave(
-      { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), harnessId: CLAUDE_CODE_ROW },
+      { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), machine: p && p.machine, harnessId: CLAUDE_CODE_ROW },
       { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
     );
     const usedHere = harnessesUsedHere(facts, { domain, project }, Date.now());
@@ -624,7 +644,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
-      computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere], usedElsewhere,
+      computerFiles, thisComputerName, rowOfPair, nameOf: saveNamesFrom({ here: mf.ids, sessions: facts.sessions, connected: facts.connected }).nameOf, usedHere: [...usedHere], usedElsewhere,
       callStamps: facts.stamps, now: Date.now(),
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
@@ -678,7 +698,9 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       ...result,
       repoCandidates: candidates,
       // Agents setup (B3): another copy of this project on this computer.
-      otherCopies: copies,
+      // F63: those that are still a question; the ones the person's choice of the folder answered are a quiet fact.
+      otherCopies: copies.filter((c) => !c.known),
+      knownCopies: copies.filter((c) => c.known),
       // v3.77.0's field, same data, kept for one release (v3.78.0).
       repoSuggestions: candidates.map((c) => ({ root: c.path, reachable: true, inGit: existsSync(path.join(c.path, '.git')), rootDisplay: c.display })),
       machine: { ids: mf.ids, split: mf.ids.length > 1, installIds: mf.installIds, installs: mf.installs },
@@ -922,7 +944,7 @@ router.put('/projects/:domain/:project/repo', async (req, res) => {
       const w = setupReasonWords(place);
       return res.status(409).json({ ok: false, reason: place, error: w.simple, words: w });
     }
-    const saved = setProjectRepo(ctx.domain, ctx.project, p);
+    const saved = await chooseProjectFolder(ctx.domain, ctx.project, p);
     // v4.17.0: Setup's row and Home's count update at once, not after up to
     // 5 minutes (the ONE needs-summary instance re-checks this project).
     await refreshNeedsOf(ctx.domain, ctx.project);
@@ -1005,28 +1027,15 @@ router.get('/skills/:file', (req, res) => {
   if (!dir || !existsSync(path.join(dir, name, 'SKILL.md'))) {
     return res.status(404).json({ ok: false, reason: 'not_shipped', error: 'This install carries no copy of the skills.' });
   }
-  if (setupPlatform() !== 'darwin') {
-    // v4.1.2 (audit W2): Windows and Linux have no `ditto`, and every view
-    // draws this link — so the zip is built in-process (setup-skill-zip.js).
-    // macOS keeps ditto below, its bytes unchanged.
-    let buf;
-    try { buf = zipFolder(path.join(dir, name)); } catch (err) {
-      return res.status(500).json({ ok: false, error: err.message });
-    }
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
-    return res.end(buf);
+  // One writer on every system (v4.20.0, F32): macOS's `ditto` put a hidden `._` file beside each
+  // file of the skill into the zip.
+  let buf;
+  try { buf = zipFolder(path.join(dir, name)); } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'curator-skill-'));
-  const zip = path.join(tmp, `${name}.zip`);
-  execFile('ditto', ['-c', '-k', '--keepParent', path.join(dir, name), zip], { timeout: 15000 }, (err) => {
-    if (err) { rmSync(tmp, { recursive: true, force: true }); return res.status(500).json({ ok: false, error: err.message }); }
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
-    const s = createReadStream(zip);
-    s.on('close', () => rmSync(tmp, { recursive: true, force: true }));
-    s.pipe(res);
-  });
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
+  return res.end(buf);
 });
 
 export default router;

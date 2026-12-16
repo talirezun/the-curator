@@ -90,7 +90,7 @@ const r0 = rec.body.rows.find((r) => r.scope === 'session-00');
 ok(r0 && r0.machine === 'sams-mac-mini-7b2c90', 'the newest machine pair names the session', JSON.stringify(r0));
 ok(r0 && r0.computerKey === 'install:7b2c90', 'computer key from the machine id');
 ok(r0 && r0.headline === 'headline of session-00', 'headline from its journal');
-ok(r0 && r0.harnessId === 'claude-code' && r0.harnessLabel === 'Claude Code', 'harness normalised', JSON.stringify(r0));
+ok(r0 && r0.harnessId === 'claude-code' && r0.harnessLabel === 'Claude', 'harness normalised, and named without a claim (v4.19.1)', JSON.stringify(r0));
 ok(r0 && r0.saves === 5, 'saves counted across both machines', r0 && r0.saves);
 ok(r0 && Math.abs(Date.parse(r0.savedAt) - (NOW - AGE(0))) < 2000, 'savedAt on the agent clock');
 ok(rec.body.rows[0].scope === 'session-00' && rec.body.rows[6].scope === 'session-06', 'newest first');

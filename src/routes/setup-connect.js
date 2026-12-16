@@ -67,6 +67,7 @@ import { listDomains, getDomainStats, listConversations } from '../brain/files.j
 import * as workingState from '../brain/working-state.js';
 import { appPath } from '../brain/paths.js';
 import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
+import { harnessRowLabel } from '../brain/harness-names.js';
 import {
   collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
 } from '../brain/setup-check.js';
@@ -978,7 +979,7 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       const group = automatic ? 'automatic' : 'custom';
       list.push({
         id,
-        label: id === 'custom' ? 'Custom agent harness' : (a ? (automatic || id === 'claude-desktop' ? a.label : `${a.label} (custom)`) : id),
+        label: id === 'custom' ? 'Custom agent harness' : (a ? (automatic || id === 'claude-desktop' ? harnessRowLabel(id, a.label) : `${a.label} (custom)`) : id),
         automatic,
         group,
         bin: binInfo,

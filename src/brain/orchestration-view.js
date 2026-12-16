@@ -15,6 +15,9 @@ import path from 'node:path';
 import { readdir } from 'node:fs/promises';
 import * as ws from './working-state.js';
 import { agentNames, knownComputerFiles } from './computers.js';
+import { saveNames } from './save-names.js';
+import { normaliseHarness } from './harness-names.js';
+import { agentName } from '../public/next/shared/agent-name.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName, getProjectRepo } from './config.js';
 import { prOf } from './spec.js';
@@ -53,14 +56,26 @@ function hereIds() {
   return { installIdsHere: own ? [own] : [], machinesHere: m ? [m] : [] };
 }
 
-/** Map agent → names, for a list of agent rows. Never throws. */
+/** Another person's agent: their label says which harness, never which of the two Claude rows (v4.19.1). Pure. */
+const teamLabel = (label) => { const n = normaliseHarness(label); return n ? agentName(n.id, null, n.label) : label; };
+
+/** Map agent → names, for a list of agent rows: each named by its newest save, as every screen names it (save-names.js). Never throws. */
 export async function namesFor(agentRows) {
   let setting = null;
   try { setting = getComputerName(); } catch { setting = null; }
   try {
     const here = hereIds();
     const ids = (agentRows || []).map((a) => installIdOfMachine(String((a && a.agent) || '').split('/')[1] || '')).filter((id) => id && !here.installIdsHere.includes(id));
-    return await agentNames({ domainsDir: getDomainsDir(), agents: agentRows, setting, files: await knownComputerFiles(getDomainsDir(), ids), ...here });
+    const names = await agentNames({ domainsDir: getDomainsDir(), agents: agentRows, setting, files: await knownComputerFiles(getDomainsDir(), ids), ...here });
+    const { nameOf } = await saveNames();
+    for (const a of agentRows || []) {
+      const n = a && names.get(a.agent);
+      if (!n) continue;
+      const [scope, machine] = String(a.agent).split('/');
+      const label = nameOf({ harness: a.harness || scope, at: a.lastSaved, machine }, n.harnessLabel);
+      names.set(a.agent, { ...n, harnessLabel: label, name: `${label} · ${n.computer}` });
+    }
+    return names;
   } catch { return new Map(); }
 }
 
@@ -143,7 +158,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const handoffOf = (t) => {
     const id = t.id;
     const ok = (x) => x.agent === t.by || x.agent === t.review || x.agent === orch.orchestrator || (Number.isFinite(specMs) && x.at <= specMs);
-    const r = tb.reports.find((x) => ok(x) && x.tasks.some((k) => k.id === id));
+    const r = tb.reports.find((x) => ok(x) && (x.tasks.some((k) => k.id === id) || (x.reviews || []).some((k) => k.id === id)));
     if (!r) return null;
     const n = nm(r.agent) || {};
     const route = n.here ? { route: 'curator', via: 'local', from: null, at: iso(r.at) }
@@ -157,6 +172,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     review: t.review ? nameOf(t.review) : null, reviewAgent: t.review,
     needs: t.needs, after: t.after, note: t.note, merge: t.merge,
     since: iso(t.since), source: t.source,
+    // v4.20.0 (F59): what the named reviewer REPORTED; absent while it was only asked. `outdated`: it does not cover what is there now.
+    ...(t.reviewed ? { reviewed: { ...t.reviewed, at: iso(t.reviewed.at), by: nameOf(t.reviewed.agent) } } : {}),
     ...(t.givenBackBy ? { givenBackBy: nameOf(t.givenBackBy) } : {}),
     ...(t.reportNote ? { reportNote: t.reportNote } : {}),
     // v4.20.0 (F58): what GitHub said about its pull request: { state, seenAt, mergedAt?, closedAt? }.
@@ -194,7 +211,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     needsYou: tb.board ? tb.board.needsYou : [],
     // Only while there is a pull request the page may ask GitHub about (POST …/tasks/github). Without it the page asks nothing.
     ...(tb.board && tb.board.tasks.some((t) => t.state === 'in-review' && pullNumberOf(t.pr, repo) !== null) ? { github: { ask: true } } : {}),
-    ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project) }) } : {}),
+    ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project), names }) } : {}),
   };
 }
 
@@ -237,7 +254,7 @@ export async function orchestrationOverview({ withBoards = true, onlyOn = false 
 const iso2 = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null);
 const personOf = (view, id) => { const p = view && view.people.find((x) => x.id === id); return p ? p.shown : 'Someone'; };
 /** A FROM of the store → what a screen needs of it. Null when the words are one's own. */
-export const fromWire = (f) => (f ? { person: f.person, name: f.name, agent: f.agent || null, computer: f.computer || null, asOf: iso2(f.as_of) } : null);
+export const fromWire = (f) => (f ? { person: f.person, name: f.name, agent: f.agent ? teamLabel(f.agent) : null, computer: f.computer || null, asOf: iso2(f.as_of) } : null);
 
 /** The names of other people's agents by their reference, for the rows a board holds. */
 function refNames(view) {
@@ -247,11 +264,11 @@ function refNames(view) {
     for (const a of p.agents || []) {
       if (!isComputerId(a.computerId)) continue;
       const computer = a.computer || null;
-      out.set(`u${p.id}:${a.id}@${a.computerId}`, { name: [p.here ? null : p.shown, a.label, computer].filter(Boolean).join(' · '), harness: a.id, computer, here: p.here });
+      out.set(`u${p.id}:${a.id}@${a.computerId}`, { name: [p.here ? null : p.shown, teamLabel(a.label), computer].filter(Boolean).join(' · '), harness: a.id, computer, here: p.here });
     }
   }
   const o = view.orchestrator;
-  if (o && !o.here && o.agent && !out.has(o.agent)) out.set(o.agent, { name: [o.name, o.label, o.computer].filter(Boolean).join(' · '), computer: o.computer, here: false });
+  if (o && !o.here && o.agent && !out.has(o.agent)) out.set(o.agent, { name: [o.name, o.label && teamLabel(o.label), o.computer].filter(Boolean).join(' · '), computer: o.computer, here: false });
   return out;
 }
 
@@ -340,17 +357,19 @@ export function notSentOf(view, status) {
 }
 
 /** The team's part of every answer. Pure but for brainOfRepo. `status` = teamStatusOf(). */
-export function teamFacts(view, { state = 'active', status = null, apart = false } = {}) {
+export function teamFacts(view, { state = 'active', status = null, apart = false, names = new Map() } = {}) {
+  // This person's own agents are named as their own screens name them (`names`: namesFor's map).
+  const ownLabel = (p, a) => { const n = p.here ? [...names.values()].find((x) => x.harnessLabel && x.harness === a.id && (!a.computer || x.computer === a.computer)) : null; return n ? n.harnessLabel : teamLabel(a.label); };
   const o = view.orchestrator;
   return {
     state, owner: view.owner.shown, you: view.me.shown, login: view.me.login || null, youAreOwner: view.owner.id === view.me.id, brain: brainOfRepo(view.repo),
     unconfirmed: unconfirmedOf(view, status),
     people: view.people.map((p) => (confirmationOf(p, status) === 'never' ? { ...arrivalOf(p, status), login: p.login || null, here: false, state: 'waiting', owner: p.id === view.owner.id, agents: [], computers: [] } : {
       ...arrivalOf(p, status), login: p.login || null, here: p.here, state: p.state, owner: p.id === view.owner.id,
-      agents: (p.agents || []).map((a) => ({ id: a.id, label: a.label, computer: a.computer || null, lastSaved: iso2(a.lastSaved) })),
+      agents: (p.agents || []).map((a) => ({ id: a.id, label: ownLabel(p, a), computer: a.computer || null, lastSaved: iso2(a.lastSaved) })),
       computers: (p.computers || []).map((c) => ({ name: c.name || null, asOf: iso2(c.asOf) })),
     })),
-    planner: o ? { person: o.person, name: o.name, agent: o.label || null, computer: o.computer || null, here: o.here, gone: o.gone } : null,
+    planner: o ? { person: o.person, name: o.name, agent: o.label ? teamLabel(o.label) : null, computer: o.computer || null, here: o.here, gone: o.gone } : null,
     plannerOffer: view.orchestratorOffer ? { person: view.orchestratorOffer.person.id, name: view.orchestratorOffer.person.shown, number: view.orchestratorOffer.number, toYou: view.orchestratorOffer.toYou, declined: view.orchestratorOffer.declined === true } : null,
     asked: view.asked.map(askedWire),
     moved: view.moved.map((m) => ({ task: m.task, to: m.to ? m.to.shown : null, since: iso2(m.since) })),
@@ -437,7 +456,7 @@ export function peopleFrom(teams) {
         const ref = `u${p.id}:${ag.id}@${ag.computerId}`;
         const t = view.tasks.find((x) => (x.by === ref || (ag === latest && x.by === `u${p.id}` && x.answer === 'accepted')) && TASK_RANK[x.state] !== undefined && x.state !== 'todo');
         e.saves.push({
-          harnessId: ag.id, label: ag.label, computer: ag.computer || null, at: ag.lastSaved, domain, project,
+          harnessId: ag.id, label: teamLabel(ag.label), computer: ag.computer || null, at: ag.lastSaved, domain, project,
           role: view.orchestrator && view.orchestrator.person === p.id && view.orchestrator.agent === ref ? 'orchestrator' : null,
           task: t ? { project, id: t.id, title: t.title, state: t.state, as: 'build', from: fromWire(view.spec.from) } : null,
         });

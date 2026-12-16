@@ -23,7 +23,7 @@ import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
 import {
   ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
-import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
+import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines, skillButtons, skillButtonsHtml, downloadSkill } from './common.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
 /** A11: the harnesses Setup connects by itself (the server's `automatic` wins once I's /harnesses carries it). */
@@ -64,12 +64,6 @@ export function pickList(list, chosen) {
 function pickRow(h, chosen) {
   return optionButton({ cls: 'su-opt', radio: true, on: h.id === chosen, id: 'su-h-' + String(h.id).replace(/[^A-Za-z0-9_-]/g, '-'), act: 'harness', value: h.id,
     inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('harness', { size: 16 }) + '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') });
-}
-
-const SKILLS = ['my-curator', 'curator-continuity'];   // both, always (v4.19.0, F24)
-function downloadAction(names) {
-  const list = (Array.isArray(names) ? names : []).filter((n) => /^[a-z-]+$/.test(n));
-  return { kind: 'secondary', label: list.length === 1 ? 'Download the skill' : 'Download the skills', attrs: { 'data-su-act': 'download-skills', 'data-su-skills': list.join(',') } };
 }
 
 function step1(st, ctx) {
@@ -121,7 +115,8 @@ function step2(st, ctx) {
   const rows = pm.rows.map((r, i) => {
     const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
     const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
-    if (r.refused) row.action = r.upload ? downloadAction(SKILLS) : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
+    if (r.refused && r.upload) row.extraHtml = skillButtonsHtml();
+    else if (r.refused) row.action = { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
   });
   // macOS, the Claude app's settings entry (I): refused while the app runs. Setup never quits it
@@ -166,7 +161,8 @@ function step3(st, ctx) {
       action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-out-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
   const agentLine = st.dir === 'agent' && !st.outcome ? '<p class="su-line" data-never-pro>Paste the prompt into ' + esc(label) + '. This list turns green when ' + esc(label) + ' first calls The Curator.</p>' : '';
   const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, unseen: r.state === 'unknown', word: r.word,
-    action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, id: 'su-copy-row-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
+    ...(r.download ? { extraHtml: skillButtonsHtml(r.download) } : {}),
+    action: r.download ? undefined : r.copy ? { kind: 'secondary', label: r.copy.label, id: 'su-copy-row-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
   const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead"' + (st.pollEnded ? '' : ' aria-busy="true"') + '>' + (st.pollEnded ? 'Not seen yet.' : SETUP_WORDS.checking) + '</p>';
   const ended = st.pollEnded && !cm.allReady ? '<p class="su-line su-poll-ended" data-never-pro>Stopped checking after 10 minutes.</p><p class="su-acts">' +
     button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-poll-again', attrs: { 'data-su-act': 'poll-again' } }) + '</p>' : '';
@@ -198,7 +194,7 @@ export function cardBody(st, ctx) {
     nothing: pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : '',
     verb: running ? { label: 'Connect after quitting Claude', id: 'su-card-do', act: 'continue' }
       : pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
-    download: pm.uploads ? { label: 'Download the skills', act: 'download-skills', attrs: { 'data-su-skills': SKILLS.join(',') } } : null,
+    download: pm.uploads ? skillButtons() : null,
     agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
     applyError: st.applyError, said: st.copied,
   });
@@ -376,12 +372,7 @@ export const flow = {
         st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the text and copy it yourself.';
         api.render(); return;
       }
-      case 'download-skills': {
-        const names = String(el.getAttribute('data-su-skills') || '').split(',').filter((n) => /^[a-z-]+$/.test(n));
-        api.download(names.map((n) => ({ href: '/api/setup/skills/' + encodeURIComponent(n) + '.zip', name: n + '.zip' })));
-        st.copied = 'Downloading ' + names.map((n) => n + '.zip').join(' and ') + '. Then upload ' + (names.length === 1 ? 'it' : 'each one') + ' in the Claude app: Customize › Skills › Upload a skill.';
-        api.render(); return;
-      }
+      case 'download-skills': downloadSkill(el, st, api); return;
       case 'another': stopPoll(st); api.open({ section: 'connect', flow: 'connect', args: {} }); return;
       case 'undo-plan': case 'undo-keep': await undoPress(act, st, api); return;
       case 'undo-go': {

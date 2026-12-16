@@ -30,6 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { folderKey, realFolder, sameFolder, storedSpelling } from './folder-identity.js';
 import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp, shippedSkillsVersion, versionWords } from './skill-versions.js';
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
@@ -41,7 +42,8 @@ import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
-import { normaliseHarness, harnessRowLabel, CLAUDE_CODE_ROW_LABEL } from './harness-names.js';
+import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+import { saveNamesFrom } from './save-names.js';
 import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere } from './in-use.js';
@@ -514,7 +516,10 @@ export function inspectMcpFile(target, opts = {}) {
   let entry = ourEntry(r.json, target.key);
   let at = entry ? 'top' : null;
   if (!entry && opts.projectsKey && opts.repo && r.json && typeof r.json[opts.projectsKey] === 'object') {
-    const p = r.json[opts.projectsKey][opts.repo];
+    const all = r.json[opts.projectsKey];
+    // F60: the key is the spelling Claude Code was opened with; the same folder in another one counts.
+    const flat = (x) => x.normalize('NFC').toLowerCase();
+    const p = all[opts.repo] || all[Object.keys(all).find((k) => flat(k) === flat(opts.repo) && ourEntry(all[k] || {}, target.key) && sameFolder(k, opts.repo))];
     const e = p && typeof p === 'object' ? ourEntry(p, target.key) : null;
     if (e) { entry = e; at = 'project'; }
   }
@@ -1747,6 +1752,8 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
 // ─────────────────────────────────────────────────────────────────────────
 
 export const REPO_CANDIDATE_MAX = 5;
+/** How many copies are looked at before the cap above is applied to what is shown. */
+const COPIES_SEEN_MAX = 50;
 const REPO_WHY_TEXT = Object.freeze({
   'claude-code': 'Claude Code has opened this folder, and its .curator-project names this project.',
   foundations: 'This project’s foundations were read from this folder, and its .curator-project names this project.',
@@ -1775,7 +1782,7 @@ export function gitCommonDir(dir) {
     let common = gitdir;
     const cf = path.join(gitdir, 'commondir');
     if (existsSync(cf)) common = path.resolve(gitdir, readFileSync(cf, 'utf8').slice(0, 4096).trim());
-    return realpathSync(common);
+    return realFolder(common);
   } catch { return null; }
 }
 
@@ -1807,7 +1814,7 @@ export function originRepoOf(dir) {
  *   githubRepos — `owner/repo` strings from the project's foundation sources
  * @returns {Array<{path, display, why, whyText}>} at most REPO_CANDIDATE_MAX
  */
-export function findRepoCandidates({ home, domain, project, sources = [], githubRepos = [], exclude = null }) {
+export function findRepoCandidates({ home, domain, project, sources = [], githubRepos = [], exclude = null, max = REPO_CANDIDATE_MAX }) {
   const out = [];
   const seen = new Set();
   const remotes = new Set((githubRepos || []).filter((x) => typeof x === 'string').map((x) => x.toLowerCase()));
@@ -1823,10 +1830,12 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
     return r;
   };
   for (const s of sources) {
-    if (out.length >= REPO_CANDIDATE_MAX) break;
-    const p = usable(s && s.path);
-    if (!p || seen.has(p)) continue;
-    seen.add(p);
+    if (out.length >= max) break;
+    const given = usable(s && s.path);
+    const key = given && folderKey(given);
+    if (!given || seen.has(key)) continue;
+    seen.add(key);
+    const p = storedSpelling(given);   // F60: one folder opened under two spellings is one, offered as the disk names it
     if (typeof exclude === 'function' && exclude(p)) continue;
     const mk = readMarkerLine(p, { domain, project });
     if (mk.namesThis) out.push({ path: p, display: setupDisplay(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
@@ -1835,7 +1844,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   // A folder with NO marker whose origin is the mirrored repository. One with
   // a marker naming ANOTHER project is never offered: it is that project's.
   for (const p of later) {
-    if (out.length >= REPO_CANDIDATE_MAX) break;
+    if (out.length >= max) break;
     const o = originRepoOf(p);
     if (o && remotes.has(o)) out.push({ path: p, display: setupDisplay(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
   }
@@ -1851,28 +1860,33 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
  * its own upstream AS OF ITS LAST FETCH (`rev-list --count HEAD..@{u}`;
  * read-only, NO fetch; null when it has no upstream or git cannot say).
  * The same privacy rule as findRepoCandidates: only a folder that matched
- * leaves, under `home`. Returns `[{path, display, why, whyText, behind}]`.
+ * leaves, under `home`. Returns `[{path, display, why, whyText, behind, known?}]`;
+ * `all` gives every copy with no git and no cap: what a choice of the folder records.
  */
-export async function findOtherCopies({ home, domain, project, repoPath, sources = [], githubRepos = [], git = gitRead }) {
+export async function findOtherCopies({ home, domain, project, repoPath, sources = [], githubRepos = [], git = gitRead, knownCopies = [], all = false }) {
   if (!home || typeof repoPath !== 'string' || !repoPath) return [];
-  const real = (p) => { try { return realpathSync(p); } catch { return path.resolve(p); } };
-  const own = real(repoPath);
+  const own = folderKey(repoPath);
   const remotes = [...(githubRepos || [])];
   const origin = originRepoOf(repoPath);
   if (origin) remotes.push(origin);
   // NOT another copy (fix round): the set folder itself (by its real path,
-  // so a symlink to it is it), and a linked git worktree of the SAME
+  // so a symlink to it, or the same folder in another spelling, is it: F60), and a linked git worktree of the SAME
   // repository (orchestrator decision on audit minor 1: a worktree under
   // .claude/worktrees/ is the same repository, not a second checkout). The
   // exclusion happens BEFORE the cap of REPO_CANDIDATE_MAX (minor 3).
   const ownCommon = gitCommonDir(repoPath);
-  const exclude = (p) => real(p) === own || (ownCommon !== null && gitCommonDir(p) === ownCommon);
-  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes, exclude })
+  const exclude = (p) => folderKey(p) === own || (ownCommon !== null && gitCommonDir(p) === ownCommon);
+  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes, exclude, max: COPIES_SEEN_MAX })
     .map((c) => (c.why === 'git-remote' && origin && originRepoOf(c.path) === origin && !(githubRepos || []).map((x) => String(x).toLowerCase()).includes(origin)
       // Found by the SET FOLDER'S origin, not a foundations mirror (minor 2).
       ? { ...c, why: 'same-origin', whyText: REPO_WHY_TEXT['same-origin'] } : c));
+  if (all) return found;
+  // F63: a copy that was there when the person chose the folder is a fact (`known`), not a question.
+  // The open ones come first and never lose their place to a known one; git is asked about those only.
+  const was = new Set((knownCopies || []).map(folderKey));
+  const known = found.filter((c) => was.has(folderKey(c.path))).slice(0, REPO_CANDIDATE_MAX).map((c) => ({ ...c, known: true, behind: null }));
   const out = [];
-  for (const c of found) {
+  for (const c of found.filter((x) => !was.has(folderKey(x.path))).slice(0, REPO_CANDIDATE_MAX)) {
     let behind = null;
     const up = await git(c.path, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
     if (up.ok && up.out.trim()) {
@@ -1882,7 +1896,7 @@ export async function findOtherCopies({ home, domain, project, repoPath, sources
     }
     out.push({ ...c, behind });
   }
-  return out;
+  return [...out, ...known];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -1934,7 +1948,7 @@ export function collectMachineSetup(o = {}) {
       if (r.scan) rec.lineScan = true;
       if (r.at) rec.at = r.at;
       if (r.named) {
-        if (r.domainsPath && o.domainsDir && !samePath(r.domainsPath, o.domainsDir, platform)) rec.otherFolder = true;
+        if (r.domainsPath && o.domainsDir && !samePath(r.domainsPath, o.domainsDir, platform) && !sameFolder(r.domainsPath, o.domainsDir)) rec.otherFolder = true;
         const missing = missingLaunchFiles(r.command, r.launchArgs);
         if (missing.length) { rec.commandMissing = true; rec.missingFiles = missing; }
         // v4.11.2 fix round (audit M4 c): an entry with no launch command
@@ -2171,7 +2185,7 @@ export function incomingMachine(relPath, domain, project) {
  *   template     — paragraph 1 of the agent-instructions block
  *   addedTools   — ids the user added here
  *   customTools  — `[{id, label}]` tools the user named that no adapter knows
- *   sync         — `{configured, lastSyncAt, pending, incoming: string[]|null, checkedAt}`
+ *   sync         — `{configured, lastSyncAt, pending, incoming: string[]|null, incomingHere?: string[], checkedAt}`
  *   thisVersion  — this app's version
  */
 export function collectProjectSetup(o) {
@@ -2284,7 +2298,7 @@ export function collectProjectSetup(o) {
     // keeps "Claude app (chat)" in Your brain).
     const isClaudeApp = id === 'claude-desktop';
     // v4.18.0 (P7): the terminal Claude Code row is named apart from the Claude app's Code tab.
-    const label = isClaudeApp ? harnessRowLabel(id) : id === 'claude-code' ? CLAUDE_CODE_ROW_LABEL : (a?.label || s?.tool.label || custom.get(id) || id);
+    const label = isClaudeApp || id === 'claude-code' ? harnessRowLabel(id) : (a?.label || s?.tool.label || custom.get(id) || id);
     const row = { id, label, known: !!a };
     if (isClaudeApp) row.place = 'Code tab';
     if (id === 'claude-desktop' || id === 'claude-code') {
@@ -2687,7 +2701,7 @@ export function collectProjectSetup(o) {
   // ── Computers, grouped by INSTALLATION (v3.78.0) ──────────────────────
   // Before the repository (v3.79.0): whether ANOTHER computer has saved this
   // project decides what the marker-missing line tells the owner to do.
-  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved, rowOfPair: o.rowOfPair });
+  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved, rowOfPair: o.rowOfPair, nameOf: o.nameOf });
   // A sibling install of THIS computer (a computer file says so) is not
   // "another computer", even when this check did not find it on disk.
   const otherComputerSaved = computers.physical.some((g) => !g.thisComputer && g.installs.some((c) => c.newestSaveAt));
@@ -3321,7 +3335,7 @@ export function creditedRowOf(p, rowOfPair) {
   return t;
 }
 
-export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null, rowOfPair = null }) {
+export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null, rowOfPair = null, nameOf = saveNamesFrom().nameOf }) {
   currentIds = new Set(Array.isArray(currentIds) || currentIds instanceof Set ? currentIds : []);
   const rows = new Map();
   const collision = toolScopeIds();
@@ -3342,20 +3356,22 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     if (!p || !p.machine) continue;
     const r = rowFor(p.machine);
     const t = toolOf(p.harness);
-    if (t) r.tools.add(t.label);
     const at = p.writtenAt || p.lastWriteAt || null;
+    // v4.19.1 (F38): a save has ONE name on every screen (save-names.js).
+    const label = t ? nameOf({ harness: p.harness, at, machine: p.machine }, t.label) : null;
+    if (t) r.tools.add(label);
     const t0 = Date.parse(at);
     // v3.79.0 — each tool's NEWEST save from this install, and the name it
     // went under: the reader flags a save that is not under the tool's own.
     // v4.18.0 (P14): kept per CREDITED ROW (`rowId`, creditedRowOf — the row's
-    // own rule); `tool`/`label` stay the journal's (one name per save, v4.14.2).
+    // own rule); `tool` stays the journal's.
     if (t) {
       const rowId = creditedRowOf(p, rowOfPair).id;
       const prev = r.saves.get(rowId);
       if (!prev || (Number.isFinite(t0) && !(Date.parse(prev.at) >= t0))) {
         const own = p.scope === t.id;
         r.saves.set(rowId, {
-          tool: t.id, label: t.label, rowId, scope: p.scope || null, at, curator: p.curator || null, machine: p.machine,
+          tool: t.id, label, rowId, scope: p.scope || null, at, curator: p.curator || null, machine: p.machine,
           ownScope: own, wrongScope: !own && collision.has(p.scope), travels: TRAVELS.PERSONAL_SYNC,
         });
       }
@@ -3368,7 +3384,10 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
   }
   const incoming = Array.isArray(sync?.incoming) ? sync.incoming : null;
   if (incoming) {
+    // F44: a handoff the fast lane already brought here (lane-arrived.js) waits for nobody.
+    const here = new Set(Array.isArray(sync.incomingHere) ? sync.incomingHere : []);
     for (const f of incoming) {
+      if (here.has(f)) continue;
       const m = incomingMachine(f, domain, project);
       if (m) {
         const r = rowFor(m);

@@ -234,7 +234,7 @@ You should see `my-curator` in the list. Edits to the file take effect mid-sessi
 
 ### Install — Claude Desktop
 
-**Setup does the folders; the Claude app's chat takes an upload.** For Claude Code, Codex, Antigravity and OpenCode, Setup copies the skills into the harness's own skills folder. The Claude app's chat does not read a skills folder: **Download the skills** in Setup, then upload each ZIP in the Claude app under **Customize › Skills › Upload a skill**. Skills do not update on their own; Setup shows **Update available** (it still works) and updates a folder in one press, and for the Claude app you download and upload again.
+**Setup does the folders; the Claude app's chat takes an upload.** For Claude Code, Codex, Antigravity and OpenCode, Setup copies the skills into the harness's own skills folder. The Claude app's chat does not read a skills folder: press **Download my-curator.zip** and **Download curator-continuity.zip** in Setup, then upload each ZIP in the Claude app under **Customize › Skills › Upload a skill**. Skills do not update on their own; Setup shows **Update available** (it still works) and updates a folder in one press, and for the Claude app you download and upload again.
 
 The older way, still working, is the **Project knowledge** mechanism in any Claude Desktop project:
 

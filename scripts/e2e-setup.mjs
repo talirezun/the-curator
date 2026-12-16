@@ -32,7 +32,7 @@
  *   ("Claude app · 1 step left", "Not connected" after Undo — never a green
  *   "Connected"); the counts name the harness; the PRO tile describes itself
  *   as a free view and Home says "More detail in Pro view (free)"; the Claude
- *   app's "Download the skills" saves the zips; every harness row has a radio
+ *   app's two Download buttons save one zip each; every harness row has a radio
  *   and "Other agent harnesses ›" is a press; "Close Setup" for × and footer;
  *   Continue is never under the footer at 1000 px Pro; the backup chip never
  *   overlaps Home's sentence.
@@ -651,18 +651,18 @@ try {
   step('UX1-2: the outcome names the Claude app', await page.evaluate(() => /Claude app: changed 1 thing on this computer\./.test((document.querySelector('#setup-dock .su-outcome') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('#setup-dock .su-outcome') || {}).textContent));
   // UX1-4: the skills row says where the zips go, with no code word, and its press saves them.
   const skRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#setup-dock .kit-drawer-grp[aria-label="Claude app on this computer"] .kit-drawer-row')].find((x) => /Skills/.test(x.textContent)); return r ? { text: r.textContent.replace(/\s+/g, ' '), btn: !!r.querySelector('[data-su-act="download-skills"]') } : null; });
-  step('UX1-4: ONE Download press on screen (the checklist row; the outcome\'s "Not done" line names the part, its sentence once)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-act="download-skills"]').length === 1));
-  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with "Download the skills"', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download the skills/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
+  step('UX1-4: one Download press per file on screen (the checklist row; the outcome\'s "Not done" line names the part, its sentence once)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-act="download-skills"]').length === 2));
+  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with a press per file', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download my-curator\.zip/.test(skRow.text) && /Download curator-continuity\.zip/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
   const dlDir = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-setup-dl-'));
   await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => page.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => null));
   await shot('ux1-claude-app-skills');
-  if (await tryPress('"Download the skill" is pressable', '#setup-dock [data-su-act="download-skills"]')) {
+  if (await tryPress('"Download my-curator.zip" is pressable', '#su-skill-my-curator') && await tryPress('"Download curator-continuity.zip" is pressable', '#su-skill-curator-continuity')) {
     let got = [];
-    // v4.19.0 (F24): an agent gets BOTH skills, whatever it is connected for, so one press saves both zips.
+    // v4.19.0 (F24): an agent gets BOTH skills, whatever it is connected for, a press per file (v4.20.0, F33).
     const ZIPS = ['my-curator.zip', 'curator-continuity.zip'];
     for (let i = 0; i < 50 && !ZIPS.every((z) => got.includes(z)); i++) { await delay(200); try { got = (await import('node:fs')).readdirSync(dlDir); } catch { got = []; } }
     const real = ZIPS.every((z) => existsSync(path.join(dlDir, z)) && readFileSync(path.join(dlDir, z)).subarray(0, 2).toString('latin1') === 'PK');
-    step('UX1-4: the press saved both skills (real ZIPs, "PK") and the panel says where they go', real && await page.evaluate(() => /Downloading my-curator\.zip and curator-continuity\.zip\. Then upload each one in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
+    step('UX1-4: the two presses saved both skills (real ZIPs, "PK") and the panel says where they go', real && await page.evaluate(() => /Downloading curator-continuity\.zip\. Upload it in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
   }
   rmSync(dlDir, { recursive: true, force: true });
   if (await tryPress('Undo is pressable after the file write', '#su-undo')) {

@@ -44,6 +44,7 @@
  */
 import { isSnoozable, isSnoozed, harnessNeedKey, REASON_ID_OF_WORD } from './needs-snooze-rule.js';
 import { fmtCount } from './format.js';
+import { rowName } from './agent-name.js';
 
 /** A reading older than this is "Open to check", never a ◆ (Home's M6 rule). */
 export const OPEN_TO_CHECK_MS = 24 * 60 * 60 * 1000;
@@ -128,12 +129,8 @@ const CLASS_OF_REASON = Object.freeze({
   'No save yet': 'first-save',
 });
 
-const LABELS = Object.freeze({
-  'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity',
-  opencode: 'OpenCode', cursor: 'Cursor',
-});
 const str = (v) => (typeof v === 'string' && v ? v : '');
-const labelOf = (id) => LABELS[id] || str(id);
+const labelOf = (id) => (id === 'claude-desktop' ? 'the ' : '') + rowName(str(id));
 
 /** One row (object or string) → its class. Pure, total. */
 export function needClass(row) {

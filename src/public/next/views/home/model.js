@@ -95,7 +95,7 @@ export function projectReading(p, now = Date.now()) {
  * (GET /api/memory/projects/needs-summary, cached, never blocks). When it is
  * NEWER than the kept reading (or there is none), the project takes ITS needs:
  *   p        { domain, project, needs, needRows, resumes, keptAt, … }
- *   entry    { domain, slug, needs: [{ key, snoozeKey, title, tool, reason, kind, computerName, live, use }], checkedAt }
+ *   entry    { domain, slug, needs: [{ key, snoozeKey, title, tool, reason, kind, computerName, computer, live, use }], checkedAt }
  * → the project, with needs / needRows / keptAt from the summary and
  *   `resumes: null` (the summary does not say it). PURE; no entry or an older one → p unchanged.
  */
@@ -111,7 +111,7 @@ export function mergeNeedsSummary(p, entry) {
   if (Array.isArray(p.needs) && Number.isFinite(kept) && kept >= at - SAME_CHECK_MS) return p;
   const rows = entry.needs.filter((n) => n && str(n.title)).map((n) => ({
     title: n.title, use: str(n.use) ? n.use : '', tool: n.tool || null, kind: n.kind || null, needId: n.needId || null,
-    computerName: n.computerName || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,
+    computerName: n.computerName || null, computer: n.computer || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,
     snoozeKey: typeof n.snoozeKey === 'string' ? n.snoozeKey : null, fromSummary: true,
   }));
   return { ...p, needs: rows.map((r) => r.title), needRows: rows, resumes: null, keptAt: entry.checkedAt,
@@ -184,7 +184,8 @@ export function homeNeeds(o = {}) {
   // computer's newer notes waiting on GitHub — is NOT a project row on Home:
   // it joins the ONE Backup row below, whose press is Back up now (OQ-6).
   // Next session still lists it (with its own Back up now).
-  const incomingFrom = [];
+  // F45: COMPUTERS, by key, never one per project: two projects of one computer are one computer.
+  const incomingNames = new Map();   // computer key → its name
   // v4.12.1 fix round 1 (audit F2): another computer's newer notes waiting on
   // GitHub are a PROJECT's fact (the setup check's to-fix item), never a
   // Backup need (C-10) — the row is tagged Agents' brain with the project's
@@ -200,7 +201,9 @@ export function homeNeeds(o = {}) {
         // reading knew about: the row would be false (audit F2 b).
         if (row.stale) return;
         const who = str(row.computerName) ? row.computerName : UNNAMED_COMPUTER;
-        if (!incomingFrom.includes(who)) incomingFrom.push(who);
+        const key = str(row.computer) ? row.computer : who;
+        const had = incomingNames.get(key);
+        if (had === undefined || (had.startsWith(UNNAMED_COMPUTER) && !who.startsWith(UNNAMED_COMPUTER))) incomingNames.set(key, who);
         incomingRows.push({ who, p, r, i });
         return;
       }
@@ -265,6 +268,7 @@ export function homeNeeds(o = {}) {
   const bneeds = o.sync && Array.isArray(o.sync.needs) ? o.sync.needs.filter((x) => x && str(x.id)) : [];
   // v4.19.0 (F7, contract §11.4): ONE computer with a name is named; more than one, or one nobody
   // named yet, is counted ("2 computers saved newer handoffs"), never listed by a name that says nothing.
+  const incomingFrom = [...incomingNames.values()];
   const oneNamed = incomingFrom.length === 1 && !incomingFrom[0].startsWith(UNNAMED_COMPUTER) ? incomingFrom[0] : '';
   const theirNotes = !incomingFrom.length ? '' : oneNamed ? oneNamed + '’s newer handoffs' : HOME_U3.newerFrom(incomingFrom.length);
   let folded = false;

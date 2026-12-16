@@ -777,6 +777,9 @@ function record(outcome, code = null) {
   return { outcome, code, at };
 }
 
+/** F44: Home's kept needs hear that a handoff arrived, or that the lane's copies are gone. Not awaited. */
+function laneChanged(o) { import('./needs-summary.js').then((m) => m.noteLaneChanged(o)).catch(() => {}); }
+
 /**
  * ONE lane tick: send this computer's own state if it changed, then receive
  * the other computers' branches that moved. Returns { outcome, code } — or
@@ -842,6 +845,8 @@ export async function runLaneOnce() {
     if (result && result.skipped) return record('skipped-busy');
     status.failures = 0; status.backoffUntil = null;
     if (result.outcome !== 'paused') { status.lastOkAt = new Date(now).toISOString(); status.failingSince = null; }
+    const got = result.received;
+    if (got && (got.fetched.length || got.dropped.length)) laneChanged({ lost: got.dropped.length > 0 });
     if (result.outcome === 'paused') { status.paused = result.code; status.pausedAt = now; const rec = record('paused', result.code); await persistStatus(); return rec; }
     if (result.outcome === 'failed') { const rec = record('failed', result.code); await persistStatus(); return { ...rec, sent: result.sent, received: result.received }; }
     // While a send GitHub refused still waits, the reason stays on the status: a
@@ -986,6 +991,7 @@ export async function setFastLaneEnabled(enabled) {
     if (travel.started) schedule();
   } else {
     await clearLaneCache().catch(() => {});
+    laneChanged({ lost: true });
   }
   await persistStatus();
   return laneStatus();
