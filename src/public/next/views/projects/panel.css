@@ -129,7 +129,7 @@
   .pn-r.is-small .pn-cell { display: none; } .pn-r.is-open .pn-nar { visibility: hidden; } .pn-openf { grid-column: 1 / -1; } .pn-f { grid-template-columns: 14px 48px minmax(0, 1fr) auto auto 14px; } .pn-f-w > span:last-child:not(.pn-f-pr) { display: none; } .pn-c-s { display: inline-flex; }
   .pn-r.is-none { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container (max-width: 640px) { .pn-tools { margin-left: 0; } .pn-tools:has(.pn-find) { flex-basis: 100%; } .pn-find { flex: 1; width: auto; } .lv-way-end { margin-left: 0; flex-basis: 100%; } }
+@container (max-width: 640px) { .pn-tools:has(.pn-find) { margin-left: 0; flex-basis: 100%; } .pn-find { flex: 1; width: auto; } .lv-way-end { margin-left: 0; flex-basis: 100%; } }
 @container kitho (max-width: 680px) { .lv-flow { display: none; } .lv-b.is-live { border-left: 3px solid var(--brain, var(--accent)); } .lv-b.is-need { border-left: 3px solid var(--st-need); } .lv-b.is-done { border-left: 3px solid var(--st-done); } .lv-strip { padding-inline: var(--space-7); } }
 
 /* quiet presses inside the panel read as links */
