@@ -95,11 +95,19 @@ const INIT = String.raw`(() => {
   };
   pe.startNoise = () => {
     pe.noise = new Set();
-    const mo = new MutationObserver((list) => { for (const m of list) pe.noise.add(m.target.nodeType === 1 ? m.target : m.target.parentElement); });
+    pe.noiseAttrs = new Map();
+    // What moved by itself: new content makes everything inside that element noise; an attribute only that attribute of
+    // that element. Wiki health writes its scroll floor as a style on #main when a late answer lands: counted as content,
+    // that one write hid every outcome on the page, and a press that opened its panel was called dead.
+    const mo = new MutationObserver((list) => { for (const m of list) {
+      if (m.type !== 'attributes') { pe.noise.add(m.target.nodeType === 1 ? m.target : m.target.parentElement); continue; }
+      if (!pe.noiseAttrs.has(m.target)) pe.noiseAttrs.set(m.target, new Set());
+      pe.noiseAttrs.get(m.target).add(m.attributeName);
+    } });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     pe._noiseMo = mo;
   };
-  pe.stopNoise = () => { if (pe._noiseMo) pe._noiseMo.disconnect(); pe._noiseMo = null; return pe.noise ? pe.noise.size : 0; };
+  pe.stopNoise = () => { if (pe._noiseMo) pe._noiseMo.disconnect(); pe._noiseMo = null; return pe.noise ? pe.noise.size + pe.noiseAttrs.size : 0; };
   pe.startWatch = () => {
     pe.watch = [];
     pe.opened.length = 0; pe.clip.length = 0; pe.dialogs.length = 0;
@@ -117,6 +125,7 @@ const INIT = String.raw`(() => {
     for (const m of pe.watch || []) {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (noisy(t)) continue;
+      if (m.type === 'attributes' && pe.noiseAttrs && pe.noiseAttrs.has(t) && pe.noiseAttrs.get(t).has(m.attributeName)) continue;
       // Focus-ring and hover-only attributes are not a visible outcome.
       // (html@data-input is the app's input-modality flag, set by any pointer press; data-pe-key is this harness's own tag.)
       if (m.type === 'attributes' && /^(data-focus|data-hover|tabindex|data-pe-key|data-input)$/.test(m.attributeName || '')) continue;
@@ -372,6 +381,29 @@ export const ENUM_SRC = String.raw`
 export async function enumerate(page) {
   const r = await evalSafe(page, (src) => (new Function(src))(), ENUM_SRC);
   return Array.isArray(r) ? r : [];
+}
+
+/**
+ * The judge, judged (once per run, on a loaded page): while #main's own style moves, a button that opens a panel is
+ * alive and one that does nothing is dead, though the same style moves again under the press. Returns what is wrong, or null.
+ */
+export async function judgeSelfCheck(page) {
+  return evalSafe(page, async () => {
+    const main = document.getElementById('main');
+    const box = document.createElement('div');
+    box.innerHTML = '<button type="button">opens</button><button type="button">dead</button><p hidden>panel</p>';
+    main.appendChild(box);
+    const [opens, dead] = box.querySelectorAll('button');
+    opens.onclick = () => { box.querySelector('p').hidden = false; };
+    const press = async (el) => {
+      window.__pe.startNoise(); main.style.setProperty('--press-judge', String(Math.random())); await new Promise((r) => setTimeout(r, 50)); window.__pe.stopNoise();
+      window.__pe.startWatch(); el.click(); main.style.setProperty('--press-judge', String(Math.random())); await new Promise((r) => setTimeout(r, 50));
+      return window.__pe.stopWatch().muts;
+    };
+    const a = await press(opens); const d = await press(dead);
+    box.remove(); main.style.removeProperty('--press-judge');
+    return a > 0 && d === 0 ? null : 'opens ' + a + ' change(s), dead ' + d;
+  });
 }
 
 /** Find an enumerated control again (enumeration re-tags the DOM) and return its press point. */
