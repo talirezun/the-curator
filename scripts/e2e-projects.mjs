@@ -200,10 +200,17 @@ try {
     const o = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (t, f, x) { if (this && this.nodeType === 1) reg.set(this, (reg.get(this) || 0) + 1); return o.call(this, t, f, x); };
   })();` });
-  // The app's own notice sits above the page: one that lands after the project's tabs are drawn moves them under a press
-  // ("timed out waiting for tab now", twice; the press met empty page). Every load is watched, and judged at the end.
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.id === 'model-retirement-banner') {
-    const k = document.querySelector('.prj-page [role="tablist"]') ? 'late' : 'first'; sessionStorage.setItem('e2e-banner-' + k, String(1 + Number(sessionStorage.getItem('e2e-banner-' + k) || 0))); } }).observe(document, { childList: true, subtree: true });` });
+  // Whatever stands above the project's tabs must be there before them: a notice, a line or a longer sentence that lands
+  // later moves them under a press ("timed out waiting for tab now": the press met empty page; "This computer: …" came
+  // 29 px late on every load). Every load is watched, frame by frame, for its first 4 s; what moved them is named, and
+  // judged at the end. One thing is let through: the one sentence about the project finding its words, and with them its
+  // second line, in the first second. A narrower page (the Setup panel beside it) is another layout, not a late line.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let last = null; const t0 = performance.now();
+    const say = () => { const p = document.querySelector('#view-root .prj-page'); const t = p && p.querySelector('[role="tablist"]'); const m = document.getElementById('main'); if (!t || !m) return null;
+      const h = (e) => Math.round(e.getBoundingClientRect().height); const head = p.querySelector('.kit-op') || p;
+      return { y: Math.round(t.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop), seen: Math.round(t.getBoundingClientRect().top) + ' seen, scrolled ' + Math.round(m.scrollTop) + ' of ' + m.scrollHeight + ', main at ' + Math.round(m.getBoundingClientRect().top) + ', root at ' + Math.round(document.getElementById('view-root').getBoundingClientRect().top) + ', inner ' + getComputedStyle(p.parentElement).paddingTop, w: m.clientWidth - parseFloat(getComputedStyle(m).paddingRight || 0), title: (p.querySelector('h1') || {}).textContent, above: [...m.children].filter((e) => e.id !== 'view-root').map((e) => e.id + ' ' + h(e)).concat([...head.children].slice(0, 4).map((e) => e.className + ' ' + h(e) + ' ' + (e.className === 'kit-op-tabs' ? '' : e.textContent.replace(/\\s+/g, ' ').slice(0, 130)))) }; };
+    const f = () => { const n = say(); if (n && last && n.w === last.w && n.title === last.title && Math.abs(n.y - last.y) > 1) { const l = JSON.parse(sessionStorage.getItem('e2e-moved') || '[]'); l.push({ ms: Math.round(performance.now() - t0), from: last, to: n }); sessionStorage.setItem('e2e-moved', JSON.stringify(l)); }
+      last = n; if (performance.now() - t0 < 4000) requestAnimationFrame(f); }; requestAnimationFrame(f); })();` });
   // v4.12.0: the CONTRACT's shapes for the routes package A adds (only on a 404).
   {
     const computers = JSON.parse(readFileSync(path.join(REPO, 'scripts/fixtures/presence-v412/computers.json'), 'utf8'));
@@ -278,11 +285,14 @@ try {
     await delay(600);
   };
   const tab = async (id) => {
+    // A person presses a tab that stands still. (That nothing but the sentence moves it is judged at the end.)
+    const yOf = () => page.evaluate((x) => { const e = document.querySelector(x); return e ? Math.round(e.getBoundingClientRect().top) : null; }, '#prj-tab-' + id);
+    for (let i = 0, was = null; i < 20; i++) { const y = await yOf(); if (y !== null && y === was) break; was = y; await delay(120); }
     await pressAt('#prj-tab-' + id);
     await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id).catch(async (e) => {
       // What stands there instead: a lost press is an app fault until this says otherwise.
       throw new Error(e.message + ' — ' + JSON.stringify(await page.evaluate(() => ({ view: localStorage.getItem('curator-next-view'), panels: [...document.querySelectorAll('[data-prj-panel]')].map((x) => x.getAttribute('data-prj-panel')),
-        tabs: [...document.querySelectorAll('.prj-page [role="tab"]')].map((x) => x.id + ':' + x.getAttribute('aria-selected') + ':' + getComputedStyle(x).pointerEvents), reader: !!document.querySelector('#reader-root .reader-panel'), dock: (document.getElementById('setup-dock') || {}).hidden,
+        tabs: [...document.querySelectorAll('.prj-page [role="tab"]')].map((x) => x.id + ':' + x.getAttribute('aria-selected') + ':' + getComputedStyle(x).pointerEvents), moved: JSON.parse(sessionStorage.getItem('e2e-moved') || '[]').slice(-3), reader: !!document.querySelector('#reader-root .reader-panel'), dock: (document.getElementById('setup-dock') || {}).hidden,
         focus: (document.activeElement || {}).id, main: ((document.getElementById('main') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 300) }))));
     });
     await delay(400);
@@ -1395,8 +1405,16 @@ try {
     await page.setViewport(1440, 900, 1);
     await page.evaluate(() => { window.fetch = window.__teamFetch; document.dispatchEvent(new CustomEvent('curator:setup-changed')); });
   }
-  { const b = await page.evaluate(() => ({ first: Number(sessionStorage.getItem('e2e-banner-first') || 0), late: Number(sessionStorage.getItem('e2e-banner-late') || 0) }));
-    step('every load: the notice above the page is there before the project’s tabs, so it never moves them under a press', b.first > 0 && b.late === 0, JSON.stringify(b)); }
+  { const moved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e-moved') || '[]'));
+    // Each part above the tabs as "name height words": only a part whose HEIGHT changed can have moved them.
+    const size = (t) => t.split(' ').slice(0, 2).join(' ');
+    const named = (x, a, c) => x[a].above.filter((t) => !x[c].above.some((u) => size(u) === size(t)) && !/^kit-op-(body|tabs)/.test(t));
+    const late = moved.filter((x) => { const what = [...named(x, 'to', 'from'), ...named(x, 'from', 'to')]; return !(x.ms < 1000 && what.length > 0 && what.every((t) => /^kit-op-status/.test(t))); });
+    const kinds = {};
+    for (const x of late) { const k = `${x.to.w} px, ${x.to.y - x.from.y} px down: ` + (x.to.above.filter((t) => !x.from.above.includes(t) && !/^kit-op-(body|tabs)/.test(t)).join(' | ') || '(nothing named)') + ' WAS ' + x.from.above.filter((t) => !x.to.above.includes(t) && !/^kit-op-(body|tabs)/.test(t)).join(' | '); (kinds[k] = kinds[k] || []).push(x.ms); }
+    step('every load: once the project’s tabs are drawn, nothing that lands above them moves them', late.length === 0, late.length + ' times, named below (' + (moved.length - late.length) + ' were the sentence finding its words)');
+    for (const [k, v] of Object.entries(kinds)) console.log('      ' + v.length + ' × ' + k.slice(0, 420) + ' at ' + v.slice(0, 5).join(', ') + ' ms');
+    for (const x of late.slice(0, 4)) console.log('      at ' + x.ms + ' ms: ' + x.from.seen + ' → ' + x.to.seen); }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));

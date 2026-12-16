@@ -7,6 +7,9 @@
 .cn-line-rename { background: none; border: 0; padding: 2px 2px; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; border-radius: 4px; }
 .cn-line-rename:hover { text-decoration: underline; }
 .cn-line-rename:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cn-line-hold { padding: 2px 0; }
+/* On a phone the line takes two rows; its place there is two rows from the start (the project page's tabs stand under it). */
+@media (max-width: 480px) { .prj-page .cn-line { min-height: 50px; align-content: flex-start; } }
 .cn-line-tail { color: var(--text-2); }
 .cn-field { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 16px; }
 .cn-label { font-size: var(--text-md); font-weight: 600; color: var(--text); }

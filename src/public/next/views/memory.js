@@ -448,7 +448,7 @@ import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
 import { infoTip as kitInfoTip } from '../shared/button.js';
-import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
+import { thisComputerLine, THIS_COMPUTER_PLACE, wireThisComputerLine } from '../shared/computer-name.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows, row as kitRowHtml } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
@@ -5104,7 +5104,9 @@ function renderProjectsPage() {
     needs: taskNeedN ? needs.length + taskNeedN : prjOpenNeedCount(needs),
     needsQuiet: taskNeedN === 0 && prjOpenNeedQuiet(needs) === true,
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
-    subline: thisComputerLineHtml(computersRead, 'prj', true),
+    // Its place is kept while the reading is out: the tabs under it never move under a press.
+    subline: thisComputerLineHtml(computersRead, 'prj', true) || THIS_COMPUTER_PLACE,
+    reading: !read,
     domain, project,
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,
