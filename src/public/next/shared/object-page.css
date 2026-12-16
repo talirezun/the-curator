@@ -54,7 +54,7 @@
      sentence is read first. CSS order only (DOM and focus order unchanged). */
   .kit-op:has(> .kit-op-status) { display: flex; flex-direction: column; }
   .kit-op:has(> .kit-op-status) > .kit-op-head { display: contents; }
-  .kit-op:has(> .kit-op-status) > .kit-op-head > .kit-op-titles { order: 0; }
+  .kit-op:has(> .kit-op-status) > .kit-op-head > .kit-op-titles { order: 0; flex: none; /* its 12rem is a width: in this column it was an empty band under the title */ }
   .kit-op:has(> .kit-op-status) > .kit-op-status { order: 1; }
   .kit-op:has(> .kit-op-status) > .kit-op-head > .kit-op-acts { order: 2; margin-top: var(--space-6); flex-wrap: wrap; }
   .kit-op:has(> .kit-op-status) > :not(.kit-op-head):not(.kit-op-status) { order: 3; }

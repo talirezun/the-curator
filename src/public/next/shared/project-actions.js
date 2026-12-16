@@ -24,7 +24,7 @@
  * Imports in plain Node: app.js and the listbox are loaded at the press.
  */
 
-import { drawerContent } from './drawer.js';
+import { drawerContent, drawerSection } from './drawer.js';
 import { iconButton } from './button.js';
 import { slugOf, nameFault, NAME_MAX } from './new-project.js';
 import { composeProjectSection } from './agent-instructions.js';
@@ -99,7 +99,7 @@ export function renameDrawerContent(s) {
   return drawerContent({
     kicker: 'Project', brain: 'agents', title: 'Rename “' + s.project + '”',
     body: field({ id: 'pa-name', labelHtml: 'New name', value: s.name, busy: s.busy, bad: !!s.error || m.bad, msg: s.error || m.msg }) +
-      '<p class="cn-hint">' + escapeHtml(RENAME_WORDS) + '</p>',
+      drawerSection({ label: 'What happens', body: '<p class="cn-hint">' + escapeHtml(RENAME_WORDS) + '</p>' }),
     footer: { end: [cancel, { kind: 'primary', label: s.busy ? 'Renaming…' : 'Rename', id: 'pa-go', disabled: !!s.busy || m.same || m.bad }] },
     returnFocusTo: s.returnFocusTo || undefined,
   });
@@ -112,7 +112,7 @@ export function deleteDrawerContent(s) {
   if (s.teamHtml) return drawerContent({ ...head, body: s.teamHtml, footer: { end: [cancel] } });
   return drawerContent({
     ...head,
-    body: '<p class="cn-hint">' + escapeHtml(DELETE_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_BACKUP_WORDS) + '</p>' +
+    body: drawerSection({ label: 'What happens', body: '<p class="cn-hint">' + escapeHtml(DELETE_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_BACKUP_WORDS) + '</p>' }) +
       field({ id: 'pa-confirm', labelHtml: 'Type <span class="mono">' + escapeHtml(s.project) + '</span> to confirm', value: s.typed, busy: s.busy, bad: !!s.error, msg: s.error || '' }),
     footer: { end: [cancel, { kind: 'destructive', solid: true, inConfirm: true, label: s.busy ? 'Deleting…' : 'Delete project', id: 'pa-go', disabled: !!s.busy || s.typed !== s.project }] },
   });

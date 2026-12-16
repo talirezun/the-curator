@@ -3088,7 +3088,7 @@ list creates one.
 
 **Renaming, deleting and copying live in Agents' brain** (v4.20.0), in one small **···** menu: at the
 right end of each project in the list (it shows when you point at the row or reach it with Tab, and
-always on the project you have open), and beside the project's name on its page.
+always on the project you have open), and beside the project's name on its page. Six controls:
 
 | Control | What it does |
 |---|---|

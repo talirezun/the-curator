@@ -10353,7 +10353,7 @@ function captureDomainFocus() {
   let sel = null;
   if (el.id) sel = '#' + (window.CSS && CSS.escape ? CSS.escape(el.id) : el.id);
   else {
-    for (const k of ['data-kit-tab', 'data-kit-seg', 'data-kit-sort', 'data-kit-row-open', 'data-dm-act', 'data-proj-marker', 'data-proj-agent', 'data-proj-rename', 'data-proj-delete']) {
+    for (const k of ['data-kit-tab', 'data-kit-seg', 'data-kit-sort', 'data-kit-row-open', 'data-dm-act']) {
       const v = el.getAttribute && el.getAttribute(k);
       if (v !== null && v !== undefined) { sel = '[' + k + '="' + String(v).replace(/["\\]/g, '\\$&') + '"]'; break; }
     }

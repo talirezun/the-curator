@@ -143,6 +143,10 @@
    on keyboard focus and on the chosen row (touch has no hover); while it is not
    drawn it takes no press either. */
 .cur-sb-pair > .prj-more { display: flex; flex: none; align-items: center; }
+/* The name gives up as little as can be: a narrow button, and no double gap before it. */
+.cur-sb-pair > .prj-more > button { width: 24px; }
+.cur-sb-pair:has(> .prj-more) > .cur-sb-row { padding-right: 2px; }
+.cur-sb-pair:has(> .prj-more) > .cur-sb-fix { padding: 0 4px; }
 .cur-sb-pair:not(.active):not(:hover):not(:focus-within) > .prj-more { opacity: 0; pointer-events: none; }
 .prj-more-menu { max-width: min(320px, calc(100vw - 16px)); }
 

@@ -308,7 +308,7 @@ section('S2 -- Substitution, purity, and the refusal');
 
 // S3 (the copy buttons on the domain's page) left with v4.20.0 (F62): both
 // copies are entries of the project's one ··· menu (test-project-menu.js).
-const DOMAINS_SRC = read('src/public/next/views/domains.js');
+const ACTIONS_SRC = read('src/public/next/shared/project-actions.js');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('S4 -- Agent memory: the project header');
@@ -546,9 +546,9 @@ section('S6 -- ONE text: nothing composes it a second time');
 // IMPORT the helper, and neither may carry the block's sentences itself.
 
 {
-  for (const [name, src] of [['domains.js', DOMAINS_SRC], ['memory.js', MEMORY_SRC]]) {
+  for (const [name, src] of [['project-actions.js', ACTIONS_SRC], ['memory.js', MEMORY_SRC]]) {
     ok(name + ' imports the shared helper',
-      /import \{[^}]*composeAgentInstructions[^}]*\} from '\.\.\/shared\/agent-instructions\.js';/.test(src));
+      /import \{[^}]*compose(?:AgentInstructions|ProjectSection)[^}]*\} from '\.(?:\.\/shared)?\/agent-instructions\.js';/.test(src));
     ok(name + ' does not carry a second copy of the block',
       !src.includes('At the START of every session call'));
     ok(name + ' does not carry a second copy of the banner wording',
@@ -874,7 +874,7 @@ section('S9 -- v3.61.0: the drafting request -- composed, not appended, never du
   // constant's distinguishing sentences: nothing yet imports
   // composeDraftingAsk into a view, so today this is vacuously true, but it is
   // the tripwire that keeps it true once a view does.
-  for (const [name, src] of [['domains.js', DOMAINS_SRC], ['memory.js', MEMORY_SRC]]) {
+  for (const [name, src] of [['project-actions.js', ACTIONS_SRC], ['memory.js', MEMORY_SRC]]) {
     ok(name + ' does not carry a second copy of the drafting-ask sentence',
       !src.includes('Draft the unfilled foundations of the Curator project'));
     ok(name + ' does not carry a second copy of its approval-gate sentence',
@@ -975,7 +975,7 @@ section('S10 -- v3.62.0: the read-first addendum, a FOURTH paragraph pinned the 
   // this paragraph's distinguishing sentence. Two copies of a MODEL-READ
   // instruction do not merely disagree -- they instruct two agents to behave
   // differently, which is this repository's most reliably recurring defect.
-  for (const [name, src] of [['domains.js', DOMAINS_SRC], ['memory.js', MEMORY_SRC]]) {
+  for (const [name, src] of [['project-actions.js', ACTIONS_SRC], ['memory.js', MEMORY_SRC]]) {
     ok(name + ' does not carry a second copy of the read-first sentence',
       !src.includes('arrive with their text; the rest arrive as an index'));
   }
