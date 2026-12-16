@@ -829,7 +829,7 @@ For people who trust each other: one list of tasks, everyone with their own agen
 
 **Leave:** Setup → the project → **Work with other people** → **Leave the project**; your copy stays. The person who started it can remove someone or **Stop the Team project**. A removed person can still read the repository until you also remove them on GitHub.
 
-**Not tested yet:** two real people. It was tested against GitHub with two accounts, in an organization and in a personal account. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13g-team-projects-working-with-other-people-v4190
+**Not tested yet:** two real people, a fine-grained GitHub token for the second person, and a member who may only read. It was tested against GitHub with two accounts, in an organization and in a personal account. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13g-team-projects-working-with-other-people-v4190
 
 ## Why can't the Claude app see The Curator after I connected it from the Mac app?
 
