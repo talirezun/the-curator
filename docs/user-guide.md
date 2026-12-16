@@ -5794,25 +5794,16 @@ Your documents are not the ones that were tested. With that said:
 
 ## 17. Wiki health
 
-**Health lives inside a domain, not in a tab of its own.** Open **Your brain** in the rail, click a domain, and the **Health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
+**Health finds and repairs problems in one wiki.** Open **Your brain**, pick a domain and press its **Health** tab. The check is free, uses no AI, runs by itself and changes nothing.
 
-**It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. At the top, **the ring counts your pages**: how many are fine, how many are in a free repair, and how many wait for your choice — *284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices* — with *checked 2 min ago* and **Check again** beside it. The ring's centre says the share of pages that are fine, *91% healthy*, short enough to fit any wiki; it is rounded **down**, so it says *100%* only when every page is fine and *<1%* (never *0%*) when some are. The exact numbers are in the lines beside the ring. Under the ring is **one list** (next section). A clean wiki is a full ring and one line, *Nothing to look at · 8 checks · no AI*, with no button invented for you. Coming back to a domain you checked before shows its last result at once, says *checking…*, and holds every button until the fresh result is in.
+At the top, **a ring counts your pages**: how many are fine, how many a free repair would fix, and how many wait for your choice, for example *284 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices*. Its centre says the share that is fine, rounded down, so *100%* really means all. **Check again** reads the wiki once more. Under the ring is one list.
 
-> **How the ring counts.** Every issue is counted on the page it is about (a broken link on the page it is written on, a missing link back on the page that lacks it, both pages of a possible duplicate). A page with any choice waiting counts there; otherwise a page with a free repair counts there; the rest are fine. The page-list check names only its first few missing pages, so the rest are counted as *not fine* without a name: the ring never calls a page fine that might not be.
-
-**The button says what it will do.** Once a check has produced a result for that domain the action reads **Check again**. If a check **fails** and there is no result at all, a folder that has gone away or a disk that stopped answering, it reads **Check this wiki**, and the card shows the error rather than a stale result.
-
-Use it if your wiki starts to feel messy — broken links, duplicate entities, pages that don't show up in the graph — or as part of your regular maintenance after a batch of adds.
-
-> A domain's row in the Domains list carries a small dot when it has open issues, so you can see at a glance which wiki needs attention without opening each one.
-
-> **On a read-only Shared Brain**, the scan still runs but no fix buttons appear. The panel explains why: fixes here would be overwritten on the next Get updates. Fix the issue in your personal contributing domain and push instead.
-
-> 📖 **For the AI-assisted features** (finding targets for broken links, finding links for pages nothing links to, comparing pages for duplicates: what each does, what data leaves your computer, exact cost math), see **[docs/ai-health.md](ai-health.md)**. They are the **AI help** lane, below.
+- A page with a choice waiting counts there, even if it also needs a repair.
+- The sidebar shows the same: **◆ N** when choices wait, **✓** when the wiki is clean, **○** when it was not checked yet or only free repairs are open.
+- **In a read-only Shared Brain** you see the findings but no buttons: a repair would be overwritten by the next update. Repair it in your own domain and send it.
+- What each AI action sends and costs, in detail: [ai-health.md](ai-health.md).
 
 ### The one list
-
-Every row has the same shape: an icon, a title, one line that says what it affects (with its unit: *9 pages*, *4 pages · 4 links*), at most **one** button, and **›**, which opens the drawer.
 
 ```
  ┌───────────────────────────────────────────────────────────────┐
@@ -5834,184 +5825,89 @@ Every row has the same shape: an icon, a title, one line that says what it affec
  ◷ Left as is 3                                                   ›
 ```
 
-| Part | What it promises | What is in it |
-|---|---|---|
-| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back · Links written with a folder name · Summaries with untidy link lists · Broken links with a known target. **Repair N pages · free** runs these and only these (it never runs a merge). **The page list is out of date** has its own **Preview the rebuild**: it is rebuilt only after you see the preview. |
-| **Your choices ◆** | Only you can tell | Two pages may be the same (**Review…** opens the review desk) · Spelling variants · Same name in two folders · Nearly the same name (**Review…** opens the drawer) · Pages nothing links to (**Suggest links**, price on the button) · Links to pages that don't exist (**Find targets**, price on the button). A row whose fix deletes a page says so: *merging deletes 1 page*. |
-| **Not checked yet** | An offer, not a problem | Possible duplicates: the AI compares pages whose names differ. *○ Not checked* until you run it, *✓ Checked* once every pair was compared. |
-| **Recent changes** · **Left as is** | One press away | Each opens the drawer: every change with **Undo** (all or nothing, 30 days, this computer), every item you left with **Bring back**. The drawer's line names the domain (*"1 change · Early Computing"*), and each change is one sentence in the normal face that says its page count once (*"Fixed broken links in 7 pages · 2 days ago"*). |
+| Part | What it promises |
+|---|---|
+| **Free repairs** | No AI, no cost, no page deleted. **Repair N pages · free** does them all, except the page list, which you see first |
+| **Your choices ◆** | Only you can tell. A row that deletes a page says so before you press |
+| **Not checked yet** | An offer: the AI can compare pages whose names differ |
+| **Recent changes** | Every repair of the last 30 days on this computer, each with **Undo** |
+| **Left as is** | What you decided to leave, each with **Bring back** |
 
-**Add publication dates** (a quiet row under the list, when there are any — *"12 summaries state when they were published · Add… · free"*; never in the ring or the counts, and never on a shared brain's read-only copy). Summaries added before publication dates were recorded carry only the day they were added, so "the last 5 articles" in Ask can pick an old article added last week. Where a summary's own text says when its source was published or written — a line such as *Published: April 23, 2026* or *Written on 4 May 2026*, on the summary or on its Key Facts supplement — this offers to record it. It is free (no AI) and never runs by itself: pressing the row opens a drawer with the list first — each summary, the date, and the exact line it came from (*"from its Key Facts supplement"* when the line is there), then every summary *Left out* with the reason (its text gives more than one date). Anything unclear is left out (two different dates, *03/04/2026*, a year alone, a date inside a sentence, a saved answer). The one button, **Add N dates**, writes one line, `published: …`, into each listed summary's front matter and changes nothing else; the drawer says *"Added N publication dates."*, and the row keeps it — *"Added N publication dates · undo in Recent changes"* — while The Curator stays open. Pressing that row opens **Recent changes**, where **Undo** puts every summary back, all or nothing, for 30 days on this computer. If a summary changed after the preview, nothing is written and the drawer offers **Check again**. Simple and Pro show the same; Pro also shows the preview's identifier. A shared brain's copy is read-only and is never changed.
+A row's **›** opens its list on the right, where each item has its own action. Pro shows the same list as a table with **Affects** and **Last repair here**.
 
-**The one blue button.** While a choice waits, the first choice's button is the page's one primary button and **Repair N pages · free** is secondary beside it. With no choice waiting, **Repair N pages · free** is the primary. With nothing to do, there is none.
-
-**The drawer.** A row's **›** opens the right-side drawer: *Your brain · Health*, the title, a line that says what it means (*◆ Merging deletes 1 page · Early Computing*), the list itself — each item with its own action, such as **Leave as is** — and the buttons at the foot. A merge's foot names what it deletes (**Merge · deletes concepts/google…**); pressing it closes the drawer and asks you **on the row** first, with the undo warning, and nothing is deleted until you say yes. *What the merge does* is listed as checks: the lines move into the page that stays under *Merged from ‹page›*, links are pointed at it, and no line is lost — checked before anything is deleted.
-
-**Pro** draws the same list as one table — **Check · Affects · Last repair here** — with every check listed (a check with nothing open affects *nothing open* and carries a *✓ Clear* marker) and *Last repair here* from Recent changes on this computer (*repaired 2 weeks ago*, or *none here*). **Two pages may be the same** reads *Clear* only once the AI has compared every pair; until then it waits under **Not checked yet** with its priced **Compare** button, exactly as in Simple. The buttons and the primary are the same.
-
-A long list in a drawer shows 20 items and **Show N more**.
+**Add publication dates** is a quiet row that appears when summaries state when their source was published. Recording that lets Ask answer *"my latest five articles"* by the real date. It is free. The drawer shows each date with the line it came from, and leaves out anything unclear; **Add N dates** writes one line into each summary and nothing else. **Undo** is in Recent changes.
 
 ### What it checks
 
-| Row | What it means | Action |
-|-------|---------------|--------|
-| **Broken links with a known target** | A `[[wikilink]]` points to a page that doesn't exist, and the check already knows which page was meant. | **Repair N** rewrites them. Free. |
-| **Broken links with no target** | The same, with no match. Often a typo, or a link to a page the AI hasn't written yet. | **Find targets for N broken links** in AI help matches them in one reviewed batch and turns the rest into plain text. Or **Leave as is**. |
-| **Pages nothing links to** | An entity or concept page has no incoming links. Not necessarily an error: a page becomes connected as future adds reference it. | **Find links for N pages nothing links to** in AI help finds a home for each in one reviewed batch. Or **Leave as is**. |
-| **Links written with a folder name** | Links like `[[concepts/rag]]` instead of `[[rag]]`. Obsidian treats these as separate pages, breaking the graph. | **Repair N** removes the folder name. Free. |
-| **Same name in two folders** | The same page exists in both `entities/` and `concepts/` (e.g. `entities/google.md` + `concepts/google.md`). | **Merge N** asks first, then merges the concept into the entity version and deletes the concept page, keeping all text from both ([what a merged page looks like](#what-a-merged-page-looks-like)). |
-| **Nearly the same name** | Entity files that refer to the **same person/thing** but differ in hyphenation **or** an honorific prefix (`tali-rezun`, `talirezun`, `dr.-tali-rezun`). | **Merge N** asks first, then merges them into one page. See [below](#hyphen-variants--when-and-how-v301-beta3). |
-| **Pages missing a link back** | A summary lists an entity or concept (under *Entities Mentioned* or *Concepts Introduced or Referenced*) but that page's *Related* section doesn't link back. | **Repair N** adds the link. Free. |
-| **Summaries with untidy link lists** *(v3.84.0)* | A summary lists the same page twice, lists concepts under *Entities Mentioned*, or lists entities under *Concepts Introduced or Referenced*. See [Summary link lists](#summary-link-lists-v3840) below. | **Repair N**. Free, and no link is removed. |
-| **Pages missing from the page list** *(v3.83.0)*, or **Rows in the page list with no page** when only the second is true | `index.md`, the wiki's page catalogue your AI agents read through the `get_index` tool, is missing rows for pages that exist, or still has rows for pages that are gone. See [The page list and its rebuild](#index-gaps-and-rebuild-index-v3830) below. | **Preview the rebuild**. Free, and you see it first. |
+| Row | What it means | What you can do |
+|---|---|---|
+| **Pages missing a link back** | A summary names a page that does not link back to it | Repair, free |
+| **Links written with a folder name** | `[[concepts/rag]]` instead of `[[rag]]`; Obsidian shows these as two pages | Repair, free |
+| **Summaries with untidy link lists** | [Below](#summary-link-lists-v3840) | Repair, free |
+| **Broken links with a known target** | The link leads nowhere, and the check knows which page was meant | Repair, free |
+| **The page list is out of date** | [Below](#index-gaps-and-rebuild-index-v3830) | **Preview the rebuild**, free |
+| **Two pages may be the same** | Pairs the AI found | **Review…** ([below](#semantic-duplicates-v245)) |
+| **Spelling variants** | `e-mail` and `email`, found by the AI and the names agree | Merge them together, after a question |
+| **Same name in two folders** | `entities/google.md` and `concepts/google.md` | Merge; the entity page stays |
+| **Nearly the same name** | `tali-rezun`, `talirezun`, `dr.-tali-rezun` | Merge ([below](#hyphen-variants--when-and-how-v301-beta3)) |
+| **Pages nothing links to** | Not always a fault: later sources often link them | **Suggest links** (AI), or **Leave as is** |
+| **Links to pages that don't exist** | Often a typo, or a page not written yet | **Find targets** (AI), or **Leave as is** |
 
 ### What a press does
 
-Every button in Health answers where you pressed it.
-
-| When you press | What you see |
+| You press | What happens |
 |---|---|
-| **Any button** | Its own label changes straight away ("Repairing…", "Saving…", "Merging…"), at the same width. It is never silent. |
-| **Repair N pages · free** (and **Repair N pages · free** in one row's drawer) | No question. It runs, and the row says **Repaired N**. It runs each free row in turn and says how far it has got. It never runs the two kinds that delete a page. |
-| **Merge · deletes ‹page›** in the drawer of *Same name in two folders*, *Nearly the same name* or *Spelling variants* | The drawer closes and a question opens **directly under that row**, saying how many pages go, with the undo warning; nothing is deleted until you answer yes. |
-| **Leave as is** (in a row's drawer) | The row stays where it is and says *Left as is.*, with **Undo**. Nothing under it moves, so you can walk down a list. **Check again** clears those rows. When it was the last one in its row, the row goes after a moment and **Left as is** has it. |
-| **Review…** on *Two pages may be the same* | Swaps the list for the review desk, one pair at a time, with both pages already on screen; **Merge** opens only once both have been on screen half a second. **Done** brings the list back. |
-| **An AI button** | Its cost question opens under the row. The yes wears the cost: **Compare for ≈ $0.04**. |
-| **The yes of a question**, **Add these links**, **Apply**, **Rebuild the list** | The card stays open and says what is happening, then says what happened, then leaves. |
+| **Repair N pages · free** | It runs at once and says what it repaired. It never merges or deletes |
+| **Merge · deletes ‹page›**, in a row's drawer | The drawer closes and a question opens under the row. Nothing is deleted until you say yes |
+| **Review…** on two pages that may be the same | Both pages side by side ([the review desk](#semantic-duplicates-v245)) |
+| **Leave as is** | The item stays in place with **Undo** and does not come back in later checks |
+| A button with a price | A question first, with what is sent and what it costs. Then a plan (*Nothing is written yet.*), then **Add these links** or **Apply** |
 
-**When it is done**, the row holds its outcome for about a second, then closes smoothly. Rows under it slide up; nothing above it moves, and the page does not scroll, even at the very end of the page. What was just done stays in the lane's heading, for example "Repaired 2 just now".
+The answer always appears where you pressed. Nothing above it moves. If something fails, the row says so and offers **Try again** until you act. While one repair runs on a domain, its other buttons wait; you can work on another domain meanwhile.
 
-If you switch domain or leave while it runs, the outcome waits for you on that domain. **Merge N** never waits for a count: the question opens at once with the figure on screen, and the number on disk is read behind it. If that differs, the question changes in place; if nothing is left to merge, it closes and says so. Coming back to a domain shows what was known at once, with *Checking…* in the heading, and the answer replaces it in place. What runs on one domain stays on that domain: another domain's buttons work while it runs.
-
-**When it fails**, the row says so and offers **Try again**. That stays until you act on it: it never disappears on a timer. There is no longer a coloured banner at the top of the section.
-
-A repair can settle rows **above** the one you pressed, for instance when a new link rescues a page nothing links to in a list you have open. Those rows dim and say **Resolved** rather than vanish from under your pointer. After about three seconds they go by themselves, and what you pressed stays exactly where it is; they also go when you scroll, press something above them, or close their fold.
-
-While a check re-reads the wiki, the figures stay where they are and the section's heading says *Checking…*.
-
-**From the keyboard**, focus moves to the next row when a row leaves, and holding Enter does not press the next button. A screen reader hears progress and outcomes through one polite announcement.
-
-**A deletion is stated on the row**, as *merging deletes 3 pages*, before you press anything. **Repair N pages · free** deletes nothing.
+**Every change can be undone** in **Recent changes** for 30 days, on this computer, all or nothing. It refuses if one of the pages changed since. Adding sources and saving conversations are not part of this.
 
 ### The AI help lane
 
-This is what makes health usable on a large or shared brain with **hundreds or thousands** of issues.
+Three rows use AI, and each shows its price on the button:
 
-| Row | What it does | Cost |
-|---|---|---|
-| **Compare pages for duplicates** | The duplicate comparison (see below). The row says how far you are: *500 of 2,108 pairs compared*. | On the button: **Compare the next 500 ≈ $0.04** |
-| **Find targets for N broken links** | Free formatting fixes first (slugifying, stripping `.md`), then the AI matches the rest to real pages when they're a clear variant, and the links that point at no real page become plain text. | On the button: **Suggest ≈ $0.0003** |
-| **Find links for N pages nothing links to** | For each page, the AI finds the existing page that should most naturally link to it and writes a short relationship note into that page's *Related* section. Pages with no confident match are left for you. | On the button: **Suggest ≈ $0.0004** |
+| Row | What the AI does |
+|---|---|
+| **Links to pages that don't exist** | Simple mistakes are fixed without AI first. The AI then matches the rest to real pages; links that match nothing become plain text |
+| **Pages nothing links to** | For each page it finds the page that should most naturally link to it and writes a short line there. Pages without a good match are left to you |
+| **Possible duplicates** | It compares pages whose names differ ([below](#semantic-duplicates-v245)) |
 
-**The pattern for an AI action is always the same:** press → a question under the row names exactly what is sent and what it costs → confirm → the AI works, counting on the button (*Looking… 12 of 300*) → **you see a plan**, headed *Nothing is written yet.* → **Add these links** or **Apply** → the wiki is checked again so you watch the counts drop.
-
-**Where the cost on Compare comes from.** It needs a pass over every page name: under a second on 3,500 pages, about 12 seconds on 18,600 (it used to be 16 seconds and 5 minutes), and the rest of the app keeps answering meanwhile. On a large domain the row counts up while it works (*Working out the cost… 45%*). When more than 100,000 pairs of names look alike, the comparison works on the 100,000 most alike, and the question that answers Compare says so (*This domain has 249,351 look-alike pairs; the 100,000 most alike are compared.*). So a domain nobody compares never pays for it: the pass runs when that row is on screen. While it runs the row says *Working out the cost…* and the button waits. What the question then shows is read again when you press, so it is true at that moment. If a merge changes the figures, the row says *About 500 of 2,108 pairs compared* until the count lands, in place, and the button keeps working. After a merge that count needs no pass over every page name, and a merge does not make the kept page's remembered answers lapse: text moved under `## Merged from` is not part of what the AI reads as its opening.
-
-This is the difference between maintaining a 50-page personal wiki and a 3,000-page shared brain: you set the direction, the AI does the per-item judgement, and you approve the batch — instead of clicking a thousand times.
-
-> Don't have an API key configured? **Free repairs** and **Your decision** work as ever. The AI buttons stay on screen, disabled, with a line under them linking to AI model & keys.
-
-> **Buttons grey out while a fix is running** — including a fix you started, then navigated away from and came back to. If you see *"An earlier fix on this domain is still running. Wait for it to finish before starting another."*, that's a real operation still finishing on disk.
-
-> **The first time you use any AI action**, a one-time notice explains what leaves your computer. You confirm once.
+You always see the plan before anything is written. The first time, the app tells you what leaves your computer. Without an API key these buttons stay visible but cannot be pressed; everything else works.
 
 ### Summary link lists (v3.84.0)
 
-Every summary ends with two lists of the pages it created or touched: **Entities Mentioned** (people, products, organisations) and **Concepts Introduced or Referenced** (ideas). Before v3.84.0 The Curator put *every* page under Entities Mentioned, and a few link rewrites left the same line twice. **Summary link lists** finds the summaries where that happened, one row per summary, for example `summaries/foo.md — 3 repeated lines · 12 concepts filed under Entities`.
-
-| What the row counts | What **Repair** does |
-|---|---|
-| **Repeated lines** — the same link listed twice in one list | Keeps one line |
-| **Concepts filed under Entities** — a page from `concepts/` in *Entities Mentioned* | Moves the line to *Concepts Introduced or Referenced* |
-| **Entities filed under Concepts** — the reverse | Moves the line to *Entities Mentioned* |
-
-- **Free, local, no AI.** It is included in **Repair all N** and can be applied per row.
-- **Every link stays on the page.** A line that carries a label or description is never dropped for being "the same link"; only an exact copy is. Nothing outside the two lists changes, and The Curator refuses to write a page if it would change them.
-- **New adds are filed correctly from the start**, so this only needs doing once on a wiki that existed before v3.84.0.
-- **Expect "Missing backlinks" to jump after updating.** Concepts listed in the second list now get a link back from the summary like entities always did, so wikis that never had them show many more (the maintainer's two wikis went from 4 to 338 and from 0 to 512). They are safe fixes: **Repair all N** clears them.
+Every summary ends with two lists: **Entities Mentioned** and **Concepts Introduced or Referenced**. Older versions put everything into the first one and sometimes wrote a line twice. The repair keeps one of two equal lines and moves a line to the list its page belongs to. No link is removed, and nothing outside the two lists changes. New sources are filed correctly, so you need this once.
 
 ### Index gaps and Rebuild index (v3.83.0)
 
-Every wiki has an `index.md`: one row per page, with a one-line description. You rarely open it yourself, but it matters — it is the catalogue your AI agents read through the `get_index` tool to see what a wiki contains. Before v3.83.0 the index only ever **gained** rows for pages adding a source *created*, so a page that was merely updated, that was written before the index existed, or whose row was lost in a backup merge simply never appeared — and a row for a page you later deleted never went away. On large wikis that left the catalogue far behind the files: one real 3,000-page wiki had **2,705 pages missing** from its index.
+Every wiki has an `index.md` with one row per page. Your agents read it to see what the wiki contains, so a missing row means that they do not know the page. Before v3.83.0 many pages never got one; today a gap comes only from a deleted page or a backup that lost a row.
 
-**Index gaps** is the Health check that finds this. It is one row in the issue list and one issue in the count, however many pages are off.
+**Preview the rebuild** shows how many rows are added, removed and kept, and how large the file becomes. Then **Rebuild the list**, or **Discard**. It is free and uses no AI. Descriptions you have are kept word for word. If the wiki changed after the preview, it refuses and asks you to preview again. Pages whose name cannot be linked are listed, not skipped silently.
 
-| What the scan compares | What it reports | What Rebuild does about it |
-|---|---|---|
-| Every page in `entities/`, `concepts/` and `summaries/` against the index's rows | **Missing** — a page with no row | Adds a row, in sorted order, under Summaries, Entities or Concepts |
-| Every row against the files | **Stale** — a row whose page no longer exists | Removes the row |
-| Rows against each other | **Duplicates**; rows that **can be repointed** to the page they actually name | Merges the duplicates; repoints the rows |
-| An existing row's description | — | **Keeps it exactly as written**; a new row's description comes from the page's own title or first line |
-
-**To rebuild:** open the domain's **Health** panel and press **Preview the rebuild** on the *Pages missing from the page list* row. A card opens under the row, headed **Nothing is written yet.**, telling you how many pages will be added, how many stale rows removed, how many existing descriptions are kept, and how large `index.md` will become (on that 3,000-page wiki: 146 KB to 614 KB). Click **Apply this plan** to write it, or **Discard** to walk away. The scan then re-runs and the Index gaps row disappears.
-
-- **It is free and uses no AI.** The rebuild is deterministic: the same wiki always produces the same index.
-- **The preview is a promise.** If anything in the wiki changed after you looked — a page, or the index itself — Apply refuses with *"The wiki changed since this was worked out. Press Preview the rebuild again."* The app never writes text it was handed by the browser; it re-plans from the files at the moment you click.
-- **Some pages are left out, and the card says so.** A page whose file name cannot be linked (a leading or trailing space, or any of `| [ ] #`) and a concept that shares its name with an entity page (merge **Same name in two folders** first) are listed in the card rather than silently skipped.
-- **It cannot be left as is, and "Repair all" never touches it.** Rebuilding is a rewrite of a whole file, so it always goes through its own preview.
-- **Read-only copies of a Shared Brain are not checked.** Such a copy's `index.md` is a stub the app never maintains; the Index gaps check would be red forever with nothing to do about it.
-- **Since v3.83.0 it stays complete on its own.** Every add, every Compile and every agent's `compile_to_wiki` adds a row for **every** page it touched that the index lacks. Only a deletion, or a backup that lost a row, can open a gap again — and Health will show it.
-
-> **If you use Obsidian:** a complete `index.md` links to every page, so it appears as one big hub in the graph and the **Pages nothing links to** toggle will stop showing anything as orphaned. Add `-file:index` to the graph's filter to leave it out. Health keeps reporting real pages nothing links to — it skips `index.md`.
-
-> **Dates on summary pages.** A summary's `created` and `date` fields are the day **The Curator added** the source, not the day it was written or published. For an authoring date, read the summary itself or its original source.
+> **In Obsidian** a complete `index.md` is one big hub in the graph. Add `-file:index` to the graph's filter to hide it.
 
 ### How to use it (step by step)
 
-1. Click **Your brain** in the rail
-2. Pick a domain — the health scan runs automatically
-3. **Start with Free repairs**: **Repair all N** is free and deletes nothing
-4. **Then Your decision**: the rows that delete a page say so and ask first; **Leave as is** what you mean to keep. **Then AI help**, which shows its cost on every button and previews before writing
-5. After any repair the wiki is checked again so you see counts drop; when you're happy, push from **Backup**
+1. Open the domain's **Health** tab.
+2. Press **Repair N pages · free**.
+3. Go through **Your choices**. Merge what is really the same; **Leave as is** what you meant.
+4. If you like, let the AI help with the rest.
+5. **Back up now**, so that your other computers get the result.
 
 ### When to run it
 
-- After a large batch of adds (e.g. 10+ sources in a day)
-- When a new user forks an existing brain via back up and wants a clean baseline
-- Periodically — once a month is plenty for active domains
-- Whenever Obsidian's graph looks noisier than it should
-
-Health never touches your source files or your conversations — it only cleans the wiki itself. Running a scan is always safe and idempotent.
+After a large batch of sources, when the graph in Obsidian looks messy, and about once a month. Health never touches your original files or your conversations.
 
 ### Hyphen variants — when and how (v3.0.1-beta.3+)
 
-The most common cause of hyphen-variant duplicates is an LLM picking a slightly different slug across multiple adds of related sources. The Curator does its best to prevent this at write time (deterministic summary slug, existing-files list passed to the LLM, three dedup passes in `writePage`), but a few specific patterns can still slip through:
+The AI sometimes writes one name in two ways: `dr.-tali-rezun` and `tali-rezun`, `talirezun` and `tali-rezun`, `the-curtain` and `curtain`. The app prevents most of this when it adds a source; the rest appears under **Nearly the same name**.
 
-| Pattern | Example | Why it happens |
-|---|---|---|
-| **Honorific kept literally with period** | `dr.-tali-rezun.md` next to `tali-rezun.md` | The LLM occasionally preserves the dot from "Dr." when slugifying |
-| **Honorific kept without period** | `dr-tali-rezun.md` next to `tali-rezun.md` | The LLM treats the title as part of the name |
-| **Pure hyphenation drift** | `tali-rezun.md` next to `talirezun.md` | Different runs converge on different slug shapes for the same name |
-| **Article-prefix drift** | `the-curtain.md` next to `curtain.md` | Article prefixes like "the/a/an" inconsistently included |
-
-All four cases collapse to the same canonical slug after the scanner's normalisation, so the **Hyphen variants** section will surface them as one group regardless of the variation.
-
-**Step-by-step fix walk-through:**
-
-1. **Open the domain.** The **Nearly the same name** row in *Your decision* shows a count if any are detected, and how many pages a merge deletes.
-2. **Open that row.** Each row shows the canonical file (kept) plus the variants that will be merged into it. Canonical selection priorities: (a) no honorific prefix; (b) most hyphens; (c) shortest length.
-3. **Press Merge N on the row**, and answer its question. The Curator:
-   - Adds each variant's bullets to the same-named sections of the canonical file, without repeats
-   - Adds everything else the canonical file lacks under `## Merged from <variant>` ([what a merged page looks like](#what-a-merged-page-looks-like))
-   - **Repoints every link in the domain that pointed at a variant onto the canonical page** ([which links](#which-links-a-merge-repoints))
-   - Deletes the variant files from disk
-4. **The scan re-runs.** The Hyphen variants count drops to zero — and, because the links were repointed, it does not leave a pile of new broken links behind it.
-
-**Merges now repoint links, and the confirm dialog says how many pages will be deleted.** This changed: a merge used to delete a page and leave every `[[link]]` to it dangling, so the Hyphen-variants fix had to be followed by a Broken-links pass to clean up after itself. It doesn't any more. Both destructive fix types — **Hyphen variants** and **Cross-folder duplicates** — now rewrite inbound links before deleting anything, and their confirmation spells out the damage before you commit:
-
-> *"This MERGES each group and DELETES the duplicate pages, then repoints every `[[link]]` that pointed at them. **3 pages will be deleted.** You can undo this in Recent changes for 30 days, on this computer only, while none of these pages has changed since."*
-
-**Undo.** Every Health change is listed under **Recent changes**, at the end of Health, for 30 days, with an **Undo** button that puts every page of that change back exactly as it was, or none. It works only on the computer that made the change, and it refuses (naming the page) if any of those pages changed since — an edit, a later add, or a backup. Add and compile are not covered.
-
-The button on those two says **Merge and delete**, not "Fix now" — the wording tells you which kind of action you're about to take. Non-destructive fixes keep the plain **Fix now**.
-
-**Real-world example.** Two author files end up on disk: `entities/dr.-tali-rezun.md` (2.5 KB, sparse) and `entities/tali-rezun.md` (19.8 KB, populated). Both describe the same person.
-
-- The scan flags them as a hyphen-variant group with `tali-rezun.md` as canonical
-- One click on Fix adds what `tali-rezun.md` lacks, repoints every `[[dr.-tali-rezun]]` link in the domain to `[[tali-rezun]]`, and deletes `dr.-tali-rezun.md`
-- The re-scan comes back clean — no stranded links to chase
-
-**Safety:** No text is lost. The canonical file stays the base, and the merge is refused, with nothing written or deleted, if a final check finds any line of either page missing from the result.
+Press **Review…**, look at the list (the page that stays is named first: no title, most hyphens, shortest), then **Merge**. Each page's text moves into the one that stays, every link is pointed at it, and only then are the others deleted. The app checks that no line is lost, or refuses.
 
 ### What a merged page looks like
 
@@ -6093,20 +5989,16 @@ Links in a table (`[[old\|Alias]]`), in another case (`[[Old]]`), without `.md` 
 
 **Never changed:** a link inside a code block (fenced, or indented four spaces) or inline code (`` `[[old]]` ``), which is an example rather than a link (Health does not count those as links either, so one never shows up as broken), web addresses, a different page with a similar name, and anything in `.obsidian`, `.trash` or another dot-folder. A bare `[[old]]` that reaches a different page of the same name in another folder (Health reads `entities/` first, then `concepts/`) stays, because it never named the deleted page. Every file a merge changes, canvases included, is copied first, so **Undo** in Recent changes puts it back.
 
-**Merges done on earlier versions.** Before this fix a merge used the longer page as the base and carried over only the other page's bullets from eleven named sections. The other page's opening paragraph, its prose, tables, code blocks and any other section were not kept. If the page you chose to delete was the longer one, the page you kept lost its own title, frontmatter and prose, and the surviving file held the deleted page's text under the kept name. That text is not in your wiki any more and the app cannot bring it back. It can be recovered only from git history, and only if you use Backup and a backup committed the pages before the merge: a git client pointed at your brain folder can show the earlier version of each file. Undo in Recent changes covers only changes made after it shipped, not these.
+**A merge done by an old version** (before v3.91.1) kept less: the removed page's opening, prose and tables could be lost. The app cannot bring that text back. If Backup ran before the merge, git's history in your GitHub repository still has the old page.
 
 ### Semantic duplicates (v2.4.5+)
 
-In a domain's **Health** panel, press **Compare the next N** on the *Compare pages for duplicates* row in **AI help** (it stays on screen even when a wiki is otherwise clean, so "nothing to fix" never claims there are no duplicates). This finds pages that the algorithm can't catch — like `[[rag]]` and `[[retrieval-augmented-generation]]`, or `[[email]]` and `[[e-mail]]`, or `[[neural-network]]` and `[[neural-networks]]`.
+Some doubles only a reader can see: `rag` and `retrieval-augmented-generation`. The row **Possible duplicates** lets the AI compare pages whose names look alike or where one is the other's initials.
 
-Unlike the other health fixes, this one:
+1. **Compare N pairs**, with its price, usually $0.005 to $0.03. One run takes the next 500 pairs; the answers are remembered on this computer, so the next run goes on from there and no pair is paid for twice. A large domain has thousands of pairs.
+2. What it finds appears in **Your choices** as *Two pages may be the same*. Press **Review…**.
 
-- **Costs a small amount** — typically $0.005–$0.03 per scan on Gemini Flash Lite. A confirm card shows the estimate and how many pairs it will check before you run it. If there is nothing to check, it tells you that instead of charging you.
-- **Takes several runs on a large domain.** Each run checks only the next batch of possible pairs (500 by default) and remembers the answers on this computer, so running it again moves forward instead of starting over.
-- **Is opt-in and user-gated.** Nothing happens until you click, then confirm.
-- **Is destructive when you merge a pair.** The duplicate file is deleted and every `[[old-slug]]` link in the domain is rewritten to the canonical slug. Its text is not: everything it said moves to the kept page ([what a merged page looks like](#what-a-merged-page-looks-like)).
-
-What it finds waits in **Your decision → Possible duplicates**. Press **Review** and the card becomes the review desk: one pair, both pages side by side, and the decision underneath.
+**The review desk** shows one pair at a time, both pages side by side:
 
 ```text
 Pair 3 of 45   12 decided · 33 left                  Previous  Next  Done
@@ -6114,163 +6006,47 @@ Pair 3 of 45   12 decided · 33 left                  Previous  Next  Done
 ┌ Goes away ────────────────────┐ ┌ Stays ────────────────────────────┐
 │ data-privacy                  │ │ privacy-and-data-protection       │
 │ concepts · 4 links · 1.1 KB   │ │ concepts · 11 links · 3.4 KB      │
-│ the page's text, scrolls here │ │ the page's text, scrolls here     │
+│ the page's text               │ │ the page's text                   │
 │ Read full page                │ │ Read full page                    │
 │ Keep this one instead         │ │                                   │
 └───────────────────────────────┘ └───────────────────────────────────┘
-After the merge there is one page, privacy-and-data-protection. Lists from
-data-privacy join the sections of the same name, and everything else moves
-under "Merged from data-privacy". 4 links move to it.
-[Keep both] [Merge into privacy-and-data-protection]   Merging deletes…
-> All 45 pairs
+[Keep both] [Merge into privacy-and-data-protection]
 ```
-
-**Nothing moves.** The title, the panes and the buttons stay at exactly the same place from pair to pair, at any window width, and on a phone the two pages stack. A long page scrolls inside its pane, and a long name wraps. Deciding only swaps the words.
 
 | Button | What it does |
 |---|---|
-| **Merge into `<page>`** | Merges, and deletes the page marked *Goes away*. The label names the page that stays, so it changes with every pair. It opens only after this pair's comparison has been on screen for half a second (see below). |
-| **Keep both** | The two pages are kept apart and this pair does not come back. The line under the buttons says so and offers **Undo**. Later, **Left as is** has it, with **Bring back**. |
-| **Next** / **Previous** | Moves on, or back, among the pairs still waiting. Records nothing. |
-| **Keep this one instead** | On the page marked *Goes away*: makes that one the page that stays, which decides whose title, frontmatter and opening stay at the top. Use it when the AI picked the wrong survivor. |
-| **Read full page** | Opens the whole page in the reader on the right. |
-| **All N pairs** | A fold under the desk. A summary comes first: how many are waiting, merged, kept and settled, and how many of each kind of name. Then a page of rows, with **Show 50 more**. A waiting row takes you to its pair. |
-| **Done** | Back to the lanes, on the Review button. Nothing is lost by leaving: a pair you did not decide is still waiting. |
+| **Merge into ‹page›** | Merges, and deletes the page marked *Goes away* |
+| **Keep both** | The pair does not come back. **Undo** is beside it; later it is under **Left as is** |
+| **Keep this one instead** | Makes the other page the one that stays |
+| **Next** · **Previous** | Moves on without deciding |
+| **Done** | Back to the list. Undecided pairs wait for you |
 
-**When pairs share pages, the desk offers them as a family.** The title says *Family of 8 pages*, and one sentence says how many pairs among them the AI really compared, because it is usually few: a match between two pages says nothing about a third.
+**Why Merge opens late.** You must have had both pages on screen for a moment (half a second, two seconds on a touch screen). It also does not react to a pointer that already rested on it, and there is no keyboard shortcut. This is on purpose: 56 quick clicks on one spot once merged four pages nobody had read. If a page changed while you were reading it, the merge is refused and the new text is shown.
 
-1. **Press the page that stays.** Nothing is merged yet. Each row gives its links, its size and how many of the others the AI compared it with. **Read** opens a page in the reader. **Keep all N apart** is for different things that only look alike: it keeps every pair the AI matched there apart, with **Undo**.
-2. **The others come up one at a time**, in the same side-by-side, those the AI said are the same first. Each page says what the AI knows about it and the page that stays, and only that: it compared them and said they are the same, it compared them and said they are not, it leaned towards the same but was not sure, its answer no longer applies (another model, older text, or the app asking differently), or *"The AI never compared these two pages"*, with the page it was matched with named. The button reads **Merge `<page>` into `<stays>`**, and each press does one merge, with the same wait as a pair. **Keep both** keeps that one page apart. **Next** and **Previous** record nothing. You watch the kept page grow in its pane. **Choose again** and **Keep this one instead** work until your first decision. **All N pages** lists them all, grouped by what the AI knows, and takes you to any of them.
-3. **Stop whenever you like.** **Done** after a decision shows the summary: what stayed, how its links and text grew, any page merged without an AI comparison, and what you kept or did not decide. **Go back to them** returns to the walk. **Done** again goes to the lanes; press **Review** and other decisions come first, and **Next** reaches the family you left with your choice remembered, on this computer, reloads included. After a reload it shows what is left of the walk.
-4. **What is left comes back smaller.** Pages that still match one another are offered with **Review those N**: a smaller family, or an ordinary pair if there are two. If they fall into several groups the button says **Review the first N** and the rest follow. A walk with pages still waiting stays in the list, and the screen says so.
+**When several pairs share pages**, the desk offers them as a family: first you choose the page that stays, then you decide about the others one by one. It says plainly when the AI never compared two pages: that A is like B and B like C does not mean that A is like C. You can stop at any time. A merge may settle other pairs at once; they are marked *settled by another merge*.
 
-A pair that shares no page with another keeps the plain desk.
+**Compare all N** does everything that is left as one job. It asks once, with pairs, price and, where we measured it, the time. It runs on while you work, shows what it has spent, and has **Pause**, **Resume** and **Stop**. It stops by itself at 120% of what you confirmed, pauses when your provider says that you are out of credit, and never starts again by itself after the app was closed. One such job runs at a time.
 
-**What the desk tells you, and what it no longer does.** The grey fact is the app's own reading of the two names: *Spelling variant*, *Version numbers differ* or *Different names*. Next to it is the AI's reason, quoted as the AI's. The old high / medium / low badge is gone from the screen, because it was the model's opinion of itself and was measured wrong. It still decides the order (the ones the AI was surest of come first) and the batch rule below, so the first pairs are not proof of anything. Read them.
+**Merging the spelling variants together.** Pairs like `hand-off` and `handoff`, where the AI was sure *and* the names are the same word, have their own row, **Spelling variants**. One question, then all of them.
 
-**Why Merge waits.** The comparison is always there, so there is no separate Preview to press. Merge opens when the comparison **for this pair, this way round,** has loaded **and** at least half of **each** page has been on screen for half a second. On a phone, where two stacked pages may not fit, they can be seen one after the other. Scrolled out of sight, the time does not run, and the line under the buttons says so:
+**How good it is.** The AI is asked whether two pages are about *the same subject*, not whether they are related. On 100 real pairs, with Claude Opus 5.5 as the reference:
 
-| Line under the buttons | Why Merge is shut | What to do |
-|---|---|---|
-| *Merge opens once you have had both pages on screen.* | One page has not been in view | Scroll to it |
-| *Move the pointer off Merge and back to press it.* | The pointer was already resting on Merge when this pair arrived | Move it off and back |
-| *Merge opens in a moment, so both pages can be read.* | By touch, the wait is two seconds | Read |
+| Model | Called the same | Wrong, by the reference | Missed, by the reference |
+|---|---|---|---|
+| **Claude Haiku 5.5** | 32 | 6 | 4 |
+| **Gemini 2.5 Flash Lite** (retired; the current default was not measured) | 19 to 25 | 4 to 6 | 9 to 17 |
 
-To stop a rhythm of pressing the same spot, the desk has **no keyboard shortcut for either choice**, and there must never be one; after you decide, focus goes to the pair's title rather than to a button, so holding Enter does nothing; a pointer left on Merge cannot press the next pair; and neither choice is the violet button, so the page does not lean toward deleting. If you moved the pointer to read, as most people do, you meet none of this. Half a second alone did not hold: 56 clicks on one spot in 6 seconds merged 4 pages nobody had read.
+One sample from one wiki. A light model misses more and may answer differently on another day. If that matters, choose a stronger model; every pair is then compared again and paid again.
 
-**If a page changes while you are reading it** (in Obsidian, or an agent's write), the server refuses the merge and writes nothing. The desk says *"This page changed since you compared it. The comparison has been refreshed."*, shows the new text, and Merge waits its half second again. A merge also rewrites links across the domain, so the next pair's comparison is always read after it, never before.
+**What it cannot find:** pages with no likeness in their names (`car` and `automobile`), and pages whose openings differ, because the AI reads only the first 500 characters of each. **Forget all comparisons**, in the row's drawer, throws the remembered answers away.
 
-**How far through the domain you are.** The *Compare pages for duplicates* row says where you stand, and it is there even when nothing was found:
-
-| What you see | What it means | What to do |
-|---|---|---|
-| *500 of 36,333 pairs compared* | This computer has answers for those 500 | **Compare the next 500**, when you have dealt with the pairs in Your decision, or **Compare all 35,833** to finish in one go |
-| *All 943 pairs compared* | Nothing left to send | Work through what is listed |
-| *No pairs compared yet* | No run on this computer | **Compare the next N** |
-| *No two page names look alike* | There is nothing to compare | Nothing |
-| *Working out the cost…* | The pass over every page name is running; on a large domain that takes about 15 seconds | Carry on: everything else still works |
-| *About 500 of 36,333 pairs compared* | The last count, while the true figures are on their way (after a merge, or when you first open a domain) | Carry on: the buttons already work |
-| *20 pairs could not be compared because the AI call failed. They will be tried again next time.* | Part of the run failed | **Compare the next** tries them again |
-
-Pairs found by earlier runs and not yet decided come back into Possible duplicates at no cost.
-
-**Compare all remaining.** Beside **Compare the next N**, once a run has been made and more is left than one run sends, **Compare all N ≈ $x** does the rest as one job. Press it and a question opens under the row with the whole cost: how many pairs, about how many tokens, about how many dollars, and about how long.
-
-- **It may go over your limit for one run.** That limit is about one press of Compare the next, and the question shows you the total, so one yes can be larger than it, and it says so when it is. In exchange, **it stops by itself at 120% of what you confirmed**.
-- **How honest the figures are.** They are priced on your model. If that model is unavailable the app may answer on a newer one that costs more: the question says so, the job counts what is really billed, and the stop is in real dollars, so a dearer model stops it sooner. A time is only given where it has been measured, which today is Gemini 2.5 Flash Lite; on any other model the question says the time is not known. A free or unpriced model is confirmed in tokens, with no invented price.
-
-While it runs, the row shows where it is, and you can go on working: review pairs, merge, leave the page or the domain.
-
-| What you see on the row | What it means | What to do |
-|---|---|---|
-| *Comparing 4,600 of 36,333…* and, under it, *$0.21 spent · 12 new pairs found so far · about 1 hour 20 minutes left* | It is running. The job is on the server, so it carries on if you leave. Found pairs reach Possible duplicates as they land | **Pause**, or nothing |
-| *Paused at 4,600 of 36,333. $0.21 spent.* | You paused it, and no more calls are made | **Resume** carries on, on the amount you already confirmed. **Stop** closes it |
-| *Paused when The Curator closed, at 4,600 of 36,333.* | The app closed or restarted. The spend can read one call low. Nothing starts spending by itself, ever | **Resume** or **Stop** |
-| *Paused at …*, with *Gemini says this account is out of credits…* under it | The provider refused for lack of credits (HTTP 402, or its own words for it). It pauses on the first refusal, and says whether it had compared anything before that. Whatever it compared is saved | Add credits with your provider, then **Resume** |
-| *Stopped at the limit: it had spent $2.00 and would have passed $2.00, 120% of the $1.67 you confirmed.* | The stop did its job, before the call that would have passed it. Answers so far are saved | Press **Compare all** again: it shows what is left and asks you to confirm a new amount |
-| *A comparison is already running in "research"…* | One job at a time, across all your domains: two would share one provider's rate limit, and one person cannot watch two meters | Wait, or pause that one |
-| *3 pairs to review*, with **Review**, on this row | Pairs were found while there was no Possible duplicates row to count them. A new row would have moved the page while you were reading it | **Review**, or wait: the row appears the next time the panel is read |
-
-While it runs, **Compare the next** and **Forget all comparisons** are not offered in that domain. A read-only Shared Brain does not offer Compare all. A question has to be on screen for a moment before it can be answered, so a double tap on the row cannot land on its yes. A scan started by an agent over the MCP runs in its own process and is not seen by the job: that can repeat some pairs, never harm data.
-
-```mermaid
-flowchart LR
-    A[Compare all N] --> Q[The question:<br/>count, tokens, dollars, time]
-    Q -- "yes" --> R[Running.<br/>Answers saved<br/>after each batch]
-    R -- "Pause" --> P[Paused]
-    R -- "out of credits, or<br/>3 failed batches running" --> P
-    R -- "the app closed" --> P
-    P -- "Resume, only by you" --> R
-    P -- "Stop" --> E[Ordinary row]
-    R -- "next call would pass<br/>120% of what you confirmed" --> S[Stopped: says why]
-    S -- "a new question,<br/>a new amount" --> Q
-    R -- "every pair answered" --> D[All N pairs compared]
-```
-
-```mermaid
-flowchart LR
-    A[Every possible pair<br/>on this domain] --> B{Answered already,<br/>same model,<br/>same two openings?}
-    B -- "yes" --> C[Not sent again.<br/>A duplicate is listed<br/>again, free]
-    B -- "no" --> D[Queued. The next 500<br/>go to the AI]
-    D --> E[Answer saved after<br/>each batch of 20]
-    E --> C
-```
-
-A pair is checked again when the opening of either page changes (the AI reads only the first 500 characters of each) or when you change the model. The counts and the Spelling variants row always cover every pair. If a batch fails, nothing is remembered for it, and its pairs stay in the "still to check" count. **Forget all comparisons**, in that row's fold, forgets this domain's answers so the next scan starts over and costs money again; pairs you skipped stay skipped, and nothing in your wiki changes.
-
-The answers live in your app data folder, not in your wiki, so they do not travel through Backup: each computer keeps its own, and losing them costs a re-check, never any data.
-
-**How careful it is, and how that depends on the model.** The scan asks how two pages relate (the same subject, a part of the other, a version of it, an overlap, or unrelated) and only "the same subject" counts. An earlier yes-or-no question produced about a thousand cards on one large domain, about half of them not duplicates by the reference below. Measured:
-
-| Asked on 100 real pairs | Called the same | Not the same, by the reference | Missed, by the reference | Changed between two runs |
-|---|---|---|---|---|
-| **Now**, Gemini 2.5 Flash Lite | 19–25 | 4–6 | 9–17 | 20 of 100 |
-| **Now**, Claude Haiku 5.5 | 32 | 6 | 4 | not measured |
-| **Before** (a yes-or-no question), Flash Lite | 61–68 | 31–38 | 0 | 13 of 100 |
-
-The reference is Claude Opus 5.5, which called 30 of the 100 the same. It is a stronger reader to compare against, not the truth, and this is one sample from one wiki.
-
-In plain words: the scan is much more careful now, and it misses more as a result. Flash Lite misses more than Haiku and changes its mind more often, so a pair can appear on one run and not on another. If that matters on a domain, use **Change model** to choose a stronger model. Answers belong to the model that gave them, so after a change every pair is checked again by the new model, and pairs the old model found leave the list until it has. That costs money again, and **Check everything again** is not needed for it.
-
-**What it does not catch.** A pair is only considered if the two page names share a word, look alike, are spelling variants, or one is the initials of the other. `car` and `automobile` are never compared. A page whose name has `| [ ] #`, starts with a dot, contains `..`, or has a space at either end is left out too, because it could not be linked or merged safely. The AI also sees only each page's opening, so two pages that open differently can be missed.
-
-The gate is per pair and per direction. It closes whenever you move to another pair, press **Keep this one instead**, re-check or switch domains, so a comparison you looked at for one arrangement never authorises a different one. If a merge is refused (because something else is writing to that domain), the refusal appears on the line under the buttons, with **Try again**.
-
-**One merge can resolve several pairs (v3.53.0).** The scan pairs up every candidate rather than grouping a family of pages into one cluster, so several versions of the same page produce several overlapping pairs — eight versions produce twenty-eight pairs, and each page appears in seven of them. When you merge one of those pairs, the page it deletes is a page other pairs still name, and those pairs are then **already resolved**: there is nothing left to decide and nothing left to merge.
-
-So the desk steps over them. The line under the buttons says how many *"other pairs settled"*, and in **All N pairs** they read *settled by another merge*, which is deliberately different from **merged** (you merged it) and **kept both** (you decided that). Nobody decided this one, an earlier merge simply settled it. It is a free, local change to the list you already paid for: the scan is not re-run, and the pairs you have not reached are untouched.
-
-The same thing happens when you use the batch **Merge N spelling variants** button, which is where you will see it most, and when a page disappears from outside the app (you delete it in Obsidian, or an agent merges it through the MCP server) while a scan is open on screen.
-
-*Before v3.53.0 this was not reported at all: those pairs stayed on screen as ordinary cards, **Preview diff** failed with "Both pages must exist to preview a merge", and **Merge** stayed greyed out behind "Preview required before Merge" — with no way forward except paying for another scan.*
-
-**There is also a batch option, for spelling variants only**: **Merge N spelling variants**. A pair qualifies only when the AI answered with high confidence **and** the names themselves are the same word spelled differently — `hand-off` and `handoff`, `e-mail` and `email`, `neural-network` and `neural-networks`. High confidence alone is not enough, because the AI has called pairs like `gemini` and `gemini-3.1-flash-lite` high confidence. Those pairs need your own reading at the review desk. The app checks this itself when the batch runs, and also refuses a pair whose page has changed since the AI read it. Before it runs, the confirm names what will happen: *"Combines each pair's bullet sections onto the kept page, retargets every `[[wikilink]]` across the domain…"*. Plurals ending in `-ies` (`ontology`, `ontologies`) do not count as spelling variants, so those go through the desk as well.
-
-You can tune **Cost ceiling per scan** and **Maximum candidate pairs per scan** in **Settings › AI model & keys › Spending limits** (Pro; with Pro off the tab says both values in a sentence). The defaults are 200,000 tokens and 500 pairs (the ceiling was 50,000 through v3.72.0). They set the size of **one run**, not how large a domain they suit: a 946-page domain measured 3,918 possible pairs and a 3,407-page one 36,333, so a large domain takes many runs, and every run moves forward. A scan estimates its cost first and refuses to start — before you can click Scan — when the estimate is over the ceiling.
-
-For the full guide, see [ai-health.md](ai-health.md).
+The size of one run and its cost ceiling are in **Settings › AI model & keys › Spending limits** ([§16](#spending-limits-pro)). Over the ceiling a run does not start. All the details: [ai-health.md](ai-health.md).
 
 ### Persistent dismissals (v2.5.1+)
 
-Not every flagged issue is a real problem. Two pages you intentionally keep separate, a page nothing links to that you are planning to develop later, a draft with a deliberately broken link — before v2.5.1, clicking Skip just hid the issue until the next scan, and then you saw it again.
+Not every finding is a fault. **Leave as is**, and **Keep both** at the review desk, set it aside for good: it does not appear in later checks. **Left as is**, at the end of the list, shows all of them, with **Bring back**. (**Cancel** inside a question only closes the question.)
 
-Now dismissals stick.
-
-A **Leave as is** button appears on every row only you can judge (pages nothing links to, broken links with no target), and **Keep both** does the same job at the review desk. Press it once and the issue stops appearing on future checks. Until the next **Check again** the row stays in place with **Undo**.
-
-**Scan details** says how many issues are being filtered out, and **Left as is (N)** at the end of *Your decision* lists everything you've set aside, with **Bring back** on each row.
-
-**Three actions you'll see, in order of permanence:**
-
-| Button | Where | What it does |
-|---|---|---|
-| **Repair N** / **Merge N** | The rows the app can do | Performs the repair now. The issue is resolved. |
-| **Leave as is** / **Keep both** | Rows only you can judge · the review desk | Marks the issue as not-a-problem. Won't surface on future checks. Reversible with **Bring back**. |
-| **Cancel** | Inside a question under a row | Backs out without doing anything. The underlying issue stays flagged on future checks. Use **Leave as is** if you want it gone for good. |
-
-**Dismissals back up between your computers.** They live inside the wiki folder (`<wiki>/.health-dismissed.jsonl`), so your existing GitHub back up carries them along. Skip a 70-pair semantic scan on your laptop, back up, and the same false positives stay skipped on your desktop.
-
-**Stale dismissals self-clean.** If you later rename a page or delete one of the files involved in a dismissed pair, the corresponding record is silently removed on the next scan — no clutter accumulates.
+This choice travels with Backup, so your other computers do not ask again. If one of the pages is renamed or deleted, the entry disappears by itself.
 
 ---
 
