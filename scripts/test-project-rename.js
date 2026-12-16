@@ -175,6 +175,12 @@ try {
   eq('two projects', await names(), ['atlas', 'aurora', 'lumina']);
   eq('the old name means the new project', (await WS.resolveProject({ domain: 'dom', project: 'lumina' })).resolvedBy, 'explicit');
   eq('the renamed one no longer answers for it', PN.wasNamed('dom', 'aurora', 'lumina'), false);
+  // Two computers: one made the name again while the other's copy of the renamed project still claims it.
+  const claim = JSON.parse(await text(A, 'aurora/project.json') || '{}');
+  await writeFile(state(A, 'aurora/project.json'), JSON.stringify({ ...claim, version: 1, formerNames: ['lumina'] }));
+  await PN.settleFormerNames();
+  eq('a claim never swallows a project somebody made', [await names(), await heads(A, 'lumina')], [['atlas', 'aurora', 'lumina'], ['A again']]);
+  await writeFile(state(A, 'aurora/project.json'), JSON.stringify(claim));
   ok('renamed there and back', (await WS.renameProject('dom', 'aurora', 'b')).ok && (await WS.renameProject('dom', 'b', 'aurora')).ok);
   eq('never its own former name', JSON.parse(await text(A, 'aurora/project.json')).formerNames, ['b']);
 
