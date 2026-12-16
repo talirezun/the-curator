@@ -142,53 +142,18 @@ A **token** is a password-like string GitHub gives you so The Curator can read a
 group's repository on your behalf. It is **yours**: it identifies your contributions, the admin
 never sees it, and no other member sees it.
 
-**Which kind of token depends on who owns the repository** *(v4.5.1)*. The step shows both cases,
-each with its own GitHub link, because an invite cannot tell an organisation from a personal
-account:
+1. Press **Create the token on GitHub**. GitHub's form opens with the name, the owner, **Contents: Read and write**
+   and an end date in one year filled in.
+2. Pick the group's repository under *Only select repositories*. The wizard names it. Press **Generate token** and
+   copy it.
+3. Paste it into the wizard.
 
-| The group repository belongs to… | Make | Link in the wizard |
-|---|---|---|
-| **an organization you are a member of**, or **you** | a **fine-grained token** for that repository only, with **Contents: Read and write** (steps below) | **Open GitHub: fine-grained token →** |
-| **someone's personal account**, and you were added as a **collaborator** — or **an organization** that added you as an **outside collaborator** (you are not a member) | a **classic token** with the **`repo`** scope | **Open GitHub: classic token →** |
+**You are a guest in somebody's repository** (a collaborator on a personal account, or an outside collaborator of an
+organization)? GitHub then says *Cannot find the specified resource owner*. Press **Then you need the older kind**: it
+opens GitHub's classic form. Such a token opens every repository your account can open.
 
-Why two kinds: GitHub's documentation lists, among the limits of fine-grained tokens, that they
-cannot contribute to a repository where you are an outside or repository collaborator. A classic
-token can — but say it plainly to yourself: **a classic token cannot be limited to one
-repository; with `repo` it can read and write every private repository your account can reach.**
-Set an expiry (not *No expiration*), and delete it on GitHub
-(**Settings → Developer settings → Personal access tokens → Tokens (classic)**) when you leave the
-brain. The Curator accepts both kinds (`github_pat_…` and `ghp_…`) and checks either one against
-the group repository before you can continue. *This advice follows GitHub's documented limits on
-fine-grained tokens; the collaborator case was not tested live.*
-
-**A classic token (collaborator on a personal repository, or outside collaborator on an organization's):** click **Open GitHub: classic token →**
-(the page opens with the note filled in and only `repo` ticked), set an **Expiration**, click
-**Generate token**, copy the `ghp_…` token GitHub shows once, and paste it below.
-
-**A fine-grained token (organization member, or your own repository):**
-
-1. Click the **Open GitHub: fine-grained token →** button. It opens GitHub's **fine-grained token**
-   page in a new tab, with the name prefilled (`Curator Shared Brain - <Brain Name>`).
-2. On the GitHub page, in order:
-   - **Resource owner** — choose **the account or organisation that owns the group repository**.
-     The wizard names it for you, taking it from the invite code (*"Choose acme-labs as the
-     resource owner, or the repository will not appear"*). **This is the step that most often goes
-     wrong**, because GitHub defaults this field to your own personal account: if the repository
-     belongs to an organisation and you leave the default, the repository is simply **absent** from
-     the picker in the next step — no error, no explanation. It then looks exactly like a
-     collaborator invitation that never arrived.
-   - **Expiration** — **GitHub's default is 30 days.** On that day your pushes stop, with no
-     notice from GitHub and no warning inside The Curator. Pick the longest expiry your
-     organisation allows, and **put the date in your calendar**. If your organisation permits it,
-     *No expiration* is a legitimate choice for a group that runs for a year.
-   - **Repository access** — choose **Only select repositories** → click the dropdown → pick the
-     group repo. (If it is not listed, go back to **Resource owner**.)
-   - **Repository permissions** — click **+ Add permissions** → search "Contents" → select it →
-     set access to **Read and write** (NOT just read).
-   - Leave Metadata: Read-only (GitHub adds this itself).
-   - Scroll to the bottom → **Generate token**.
-3. GitHub shows the token (`github_pat_...`) **once**. Copy it immediately.
-4. Switch back to The Curator wizard and paste into the **"Paste your token here"** field.
+What the token may do, its end date, an organization's approval and how to replace or delete it are in one chapter:
+[Setup › GitHub access](user-guide.md#github-access).
 
 The wizard checks the token against the group repo about 400ms after you stop typing. You can
 also ask for the check yourself with the **Check GitHub token** button beside the field — useful when you
@@ -199,7 +164,7 @@ the same place, in the same words. Three possible outcomes:
 |---|---|---|
 | **✓ Token verified** (green) | All good — token valid, write access confirmed | Click **Continue →** |
 | **⚠ GitHub token works but is read-only** (yellow) | GitHub token works but lacks Contents: Read AND write | **Two valid options (v3.0.4+):** click **Continue →** to join as a **read-only member** (you can Pull the shared wiki but never Push — some brains offer exactly this as a free/lower tier), or re-create the token with Contents: Read AND write and paste again to become a full member |
-| **✗ GitHub token rejected** (red) | GitHub said no | Likely causes: (a) you didn't ACCEPT the collaborator invitation email yet → see Step 2 (this is the most common one), (b) token mis-copied → re-create and re-paste, (c) token scoped to wrong repo → re-create |
+| **✗ GitHub token rejected** (red) | GitHub said no | Likely causes: (a) you didn't ACCEPT the collaborator invitation email yet → see Step 2 (this is the most common one), (b) token mis-copied → re-create and re-paste, (c) token scoped to wrong repo → re-create, (d) an owner of the organization has to approve the token first → **Check GitHub token** again after that |
 
 #### Step 4 — Domains + display name + attribution
 
@@ -288,7 +253,7 @@ Click **Continue →**.
 <a id="step-2--your-token-the-admins-own"></a>
 #### Step 2 — Your GitHub token (the admin's own)
 
-Make your own GitHub token exactly as a member does — [§2 → Step 3 — Your GitHub token](#step-3--your-token-your-github-access-token): a **fine-grained** token (that repository only, **Contents: Read and write**) when the repository belongs to you or to an organization you are a member of, or a **classic** token with the `repo` scope when it is someone else's personal repository on which you are a collaborator, or an organization's repository on which you are an outside collaborator — with its breadth in mind (every private repository you can reach; set an expiry). The **Resource owner** and **Expiration** warnings apply to your token as they do to everyone's. Paste it and press **Check GitHub token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
+Make your own GitHub token exactly as a member does: [§2 → Step 3](#step-3--your-token-your-github-access-token). It needs **Contents: Read and write** on the group's repository. Paste it and press **Check GitHub token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
 
 #### Step 3 — Invite code + admin code
 
@@ -380,7 +345,7 @@ which GitHub token they need. Nothing about inviting needs Pro.
 | **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite code with **Copy invite code**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last got updates and the read-only `shared-…` domain it fills. **Get updates** runs at once (it spends nothing). |
 | **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next send**. |
-| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: that GitHub tokens expire without notice, **Check now** (the same read again) and **Replace GitHub token…**. A rejected token is a notice on the page as well. |
+| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: your GitHub token with **Open GitHub access**, the one place where it is replaced ([Setup › GitHub access](user-guide.md#github-access)). A rejected token is a notice on the page as well, with **Fix in Setup**. |
 | **Leave this Shared Brain…** | **Leave ‹name›…** (in **This connection**) shows today's consequences before anything happens (see [Leaving a Shared Brain](#leaving-a-shared-brain)). |
 
 **The price of a Send** is a typical range for the pages waiting, on the model that will summarise
@@ -461,52 +426,29 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
 - Most common cause: the admin hasn't added you as a collaborator yet, or you haven't accepted the email invitation.
 - Open the repo URL in a new browser tab. If you see 404 or "you don't have access", that's the problem.
 
-**My pushes worked for a month and then stopped**
-- Your GitHub token has almost certainly expired. Fine-grained tokens expire on the date chosen
-  when they were created, GitHub's default is 30 days, and neither GitHub nor The Curator warns
-  you beforehand.
-- Check it: the Shared Brain's page in **Team's brain** → **This connection** → **Check now** (or the full
-  Shared Brain page's card → **Your GitHub token** → **Check now**). If GitHub rejects the stored
-  token, the page says so.
-- The fix is a new token, put in place with **Replace GitHub token** (v3.99.2). Create one on GitHub (same
-  steps as wizard step 3: **Contents: Read and write** on the brain's repository; a read-only
-  member's token only needs **Contents: Read**). Then use **Replace GitHub token** on the connection's
-  card. When GitHub has rejected the stored token, the **Replace the GitHub token** panel is already
-  open under the message (a new refusal opens it again, even after **Cancel**). To open it yourself:
-  **Team's brain** → the Shared Brain's name → **This connection** → **Your GitHub token**, beside **Check now**. A read-only member's page is the same.
-
-
-  Paste the token and press **Check and save**.
-- The Curator checks the new token with GitHub against this brain's own repository and changes
-  nothing unless GitHub accepts it and it can do what your connection does (a member's or an
-  admin's token must be able to write). Then it saves it and the card says *"GitHub token replaced. This
-  Shared Brain uses the new GitHub token from now on; nothing else changed."* You stay the same member:
-  the same member identity, the same contributing domains, and an admin keeps their admin
-  token. Each refusal (for example *"GitHub didn't accept the new token…"*) says nothing was
-  changed and has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-github-token).
+**My pushes worked for a while and then stopped**
+- Your GitHub token has almost certainly ended. The Shared Brain's page then says so when you open it, and its
+  **Fix in Setup** opens that Shared Brain's row in [Setup › GitHub access](user-guide.md#github-access). There you also see how long a token still works; the row
+  needs you from 14 days before the end.
+- Give the row a new token (**Contents: Read and write** on the brain's repository; a read-only member's needs only
+  **Contents: Read-only**). The Curator checks it with GitHub against this brain's own repository and changes nothing
+  unless GitHub accepts it and it can do what your connection does. Only the token changes: the same member identity,
+  the same contributing domains, and an admin keeps their admin code. Each refusal says that nothing was changed and
+  has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 - Do **not** leave and re-join to change a token: joining the same brain again is refused while you
   are connected, and leaving first would make you a second, new member identity.
-- Next time, pick a longer expiry and put the date in your calendar.
-- Since v3.99.2 a send, get-updates or check that GitHub refuses says so in plain words: *"GitHub didn't
-  accept the GitHub token for this Shared Brain. Create a new GitHub token on GitHub, then use Replace GitHub token
-  on this Shared Brain's page in Team's brain (This connection)."* Under it,
-  the **Technical detail (for support)** line keeps GitHub's own answer and ends with
-  `(code: github-token-rejected)`, and Replace GitHub token opens right there. An **admin** sees their own
-  wording for the same code (see the admin guide, *Your own GitHub token stopped working*). Every
+- A send, get-updates or check that GitHub refuses says: *"GitHub didn't accept the GitHub token for this Shared
+  Brain. Replace it in Setup › GitHub access."* Under it, the **Technical detail (for support)** line keeps GitHub's
+  own answer and ends with `(code: github-token-rejected)`. An **admin** sees their own wording for the same code (see
+  the admin guide, *Your own GitHub token stopped working*). Every
   Shared Brain message is in the [error catalogue](errors.md#shared-brain).
-
-**Check now says "Reached GitHub, but this brain holds no contribution records yet"**
-- That is an honest "cannot tell", not a failure. The check reads the group's contribution records
-  with your stored token; when nobody has pushed yet there is nothing to read, and GitHub answers
-  the same way for a repository your token cannot see as for one that is simply empty. It becomes
-  conclusive as soon as anyone in the group has pushed.
 
 **"GitHub token works but is read-only" warning**
 - You created the PAT with **Contents: Read-only**. If you intend to contribute, regenerate with **Contents: Read AND write** and paste again. If you're joining a Pull-only (read-only) tier, this is expected — since v3.0.4 you can click **Continue** and save; your card shows a **read-only member** pill and only the Pull button.
-- **Decide before you save.** Read-only is fixed when you join. **Replace GitHub token** changes only the token and keeps you read-only, and the Join wizard refuses a brain this computer is already connected to.
+- **Decide before you save.** Read-only is fixed when you join. A new token in Setup › GitHub access changes only the token and keeps you read-only, and the Join wizard refuses a brain this computer is already connected to.
 
 **I joined as a read-only member and now want to contribute**
-- There is no in-place upgrade (v3.99.2). If you try to push, The Curator refuses with *"This Shared Brain connection is read-only: it can Get updates but not Send, so nothing was sent."* and the steps below; a combine is refused the same way. **Replace GitHub token** cannot change it, even with a write token: read-only is fixed when you join.
+- There is no in-place upgrade (v3.99.2). If you try to push, The Curator refuses with *"This Shared Brain connection is read-only: it can Get updates but not Send, so nothing was sent."* and the steps below; a combine is refused the same way. A new token cannot change it, even one that can write: read-only is fixed when you join.
 - Create a new GitHub token with **Contents: Read and write** on the brain's repository. If GitHub won't give it write access, ask the admin for write access to the repository.
 - Open the brain's page in **Team's brain** and use **Leave this Shared Brain…** (in **This connection**). Then join again with the **same invite code** and the new token, and tick the domains you want to contribute.
 - What it costs: you join as a **new member** with a new member id. Nothing is lost: a read-only connection never pushed anything, so nothing was stored under the old id. Your own wiki and the read-only copy stay on this computer, and the next Pull reuses the read-only copy.
@@ -617,8 +559,8 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 | Invite people (admin) | The page's **Invite someone** button (the invite helper, both modes, any time); on a new brain also Next steps → **Invite…** |
 | See the group's size / your share | Pro: the page's figure strip and **Who wrote it** table |
 | Revoke a member (admin) | Pro: the page's **Who wrote it** table → a person's drawer → **Revoke…** (shown only when the connection has an admin code). The curl equivalent is in [`shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-member-article-17) |
-| Check whether your GitHub token still works | The page → **This connection** → **Check now** |
-| Replace the GitHub token | The page → **This connection** → **Replace GitHub token…** |
+| See whether your GitHub token still works, and until when | Open the page (it is checked then), or Setup › **GitHub access** |
+| Replace the GitHub token | Setup › **GitHub access** → that Shared Brain's row → **Replace…** |
 | Leave the brain on this computer | The page → **This connection** → **Leave ‹name›…** (removes the connection only; your local files, including the read-only copy, stay) |
 
 > Through v3.40.0 the same actions lived in **Settings → Shared Brain (beta)** (enable) and the **Backup** tab's "Shared Brains" block (everything else), in the pre-redesign shell at `/old`. That shell was deleted in v3.41.0.

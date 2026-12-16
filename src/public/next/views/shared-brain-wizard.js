@@ -1428,7 +1428,7 @@ function panelStep3() {
   return (
     '<div id="sbw-panel-step-3" class="sbw-panel sbw-hidden">' +
       '<h3>Create your GitHub token</h3>' +
-      '<p class="sbw-hint">GitHub opens with everything filled in; you pick the repository and copy the token. ' + tokenWhy.btn + '</p>' +
+      '<p class="sbw-hint">GitHub opens with everything filled in; you pick the repository and copy the GitHub token. ' + tokenWhy.btn + '</p>' +
       tokenWhy.panel +
       // v4.20.0 (F66): the ONE way a GitHub token is made (shared/github-step.js). The steps on GitHub are
       // drawn when the panel opens (refreshPatSteps), because only then the repository is known; the field

@@ -26,14 +26,15 @@ const section = (t) => console.log('\n' + t);
 section('§1 the allow-list (contract §3.8)');
 {
   const want = ['goals', 'connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions', 'add-computer', 'backup-connect', 'first-source', 'chat-app',
-    'api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token',
+    'api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start', 'sb-invite', 'sb-rotate', 'sb-leave', 'backup-disconnect',
+    'github-token',  // v4.20.0 (F66): one GitHub token {row, repo?}; backup-token, sb-token and read-token lead there (below)
     'undo',  // v4.17.0 review M4: the harness item's "Undo the last change…"
     'orchestrate',   // v4.18.0 (CONTRACT-v4180 §7): Orchestrate this project {domain, project}
     'remove',        // v4.18.0 (P8b): Remove from this computer {harness} — opened only by the agent's own Setup item
     'lane',          // v4.18.0: the fast lane turned on again (the consent card) — opened only by Backup's "Keep your computers in step · Off"
     'team', 'team-join', 'team-leave'];   // v4.19.0 (CONTRACT-v4190 §14): Work with other people {domain, project}; Join a Team project {connection?, key?}
   ok(want.every((f) => FLOW_IDS.includes(f)) && FLOW_IDS.length === want.length, 'exactly the contract\'s flow ids', FLOW_IDS.join());
-  const sample = { harness: 'codex', domain: 'exhibit', project: 'exhibit-site', id: 'harbor-team', role: 'build', name: 'Cursor', runId: '20261213T101500Z-a1b2c3', connection: '5b1f8c1e-1111-4222-8333-944455556666', key: 'u100-7f3c9a21' };
+  const sample = { harness: 'codex', domain: 'exhibit', project: 'exhibit-site', id: 'harbor-team', role: 'build', name: 'Cursor', runId: '20261213T101500Z-a1b2c3', connection: '5b1f8c1e-1111-4222-8333-944455556666', key: 'u100-7f3c9a21', row: 'code:acme-demo', repo: 'acme-demo/docs-site' };
   for (const f of FLOW_IDS) {
     const args = {};
     for (const k of Object.keys(FLOW_ARGS[f].args)) args[k] = sample[k];
@@ -105,7 +106,10 @@ section('§4 every target the server serves is a valid door target');
 console.log('\n--- v4.19.0: the doors of Home, Team\'s brain, the project pages and the domain card name Setup\'s flows ---');
 {
   const { SETUP_FLOWS, projectTarget } = await import('../src/public/next/views/projects/doors.js');
-  ok([...SETUP_FLOWS].every((f) => FLOW_IDS.includes(f)), 'every flow a door may name is a flow Setup has', SETUP_FLOWS.filter((f) => !FLOW_IDS.includes(f)));
+  const OLD = { 'backup-token': 'backup', 'sb-token': 'sb:harbor-team' };   // the doors of v4.19.0, each at its row
+  ok([...SETUP_FLOWS].every((f) => FLOW_IDS.includes(f) || OLD[f]), 'every flow a door may name is a flow Setup has', SETUP_FLOWS.filter((f) => !FLOW_IDS.includes(f)));
+  for (const [f, row] of Object.entries(OLD)) { const t = setupTarget({ section: 'team', flow: f, args: { id: 'harbor-team' } }); ok(t.valid && t.section === 'github' && t.flow === 'github-token' && t.args.row === row, f + ' leads to the row ' + row, t); }
+  ok(setupTarget({ flow: 'read-token', args: { domain: 'a', project: 'b' } }).section === 'github', 'read-token leads to the page GitHub access');
   for (const f of ['lane', 'team', 'team-join', 'team-leave']) ok(SETUP_FLOWS.includes(f) && FLOW_IDS.includes(f), f + ' is on both sides');
   const doors = {
     'team-join (Team\'s brain)': { section: 'team', flow: 'team-join', step: 1, args: { key: 'u100-7f3c9a21', connection: 'c-lab' } },

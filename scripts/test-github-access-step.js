@@ -113,7 +113,7 @@ section('§2 the page');
   ok(world.sent.filter((s) => /refresh$/.test(s.u)).length === 1, 'opening this page asks once', world.sent);
   await tick(60);
   ok(world.sent.length === 1, 'and not again by itself');
-  const rows = dock().querySelectorAll('[data-su-gh-row]');
+  const rows = dock().querySelectorAll('[data-su-gh-id]');
   ok(rows.length === 3 && /Backup.*reads and writes.*12 months left.*Replace….*ana-demo\/my-knowledge/.test(text(rows[0])), 'one row per token: what it may do, how long, which repositories', rows.map(text));
   ok(/also for its 2 Team projects/.test(text(rows[1])) && /only reads/.test(text(rows[2])) && /support-bot · not in this token/.test(text(rows[2])) && /Add support-bot…/.test(text(rows[2])), 'a repository that is missing is named, and is what the button says', text(rows[2]));
   ok(/on this computer only/.test(body()) && !dock().querySelector('.su-d .btn-primary'), 'each computer has its own; nothing is wrong, so no button is the main one');
@@ -145,7 +145,7 @@ section('§3 paste, check, Save');
   world.sent = []; world.save = { ok: true, rows: [bk()] };
   await press($('su-gh-save'));
   ok(world.sent[0].m === 'PUT' && world.sent[0].u === '/api/github-access/backup' && JSON.parse(world.sent[0].body).token === TOK, 'Save sends it once more, to be looked at again and kept', world.sent.map((s) => s.m + ' ' + s.u));
-  ok(/Backup: the new GitHub token is saved\./.test(body()) && dock().querySelectorAll('[data-su-gh-row]').length === 1 && f.value === '', 'then the page again, saying so; the field was emptied', body());
+  ok(/Backup: the new GitHub token is saved\./.test(body()) && dock().querySelectorAll('[data-su-gh-id]').length === 1 && f.value === '', 'then the page again, saying so; the field was emptied', body());
   // A late answer of an earlier paste never speaks for the one that stands there now.
   await fresh([r]); await open('backup');
   let a; world.check = () => new Promise((res) => { a = () => res(see(r)); });

@@ -49,7 +49,7 @@ export function lifeOf(endsAt, now = Date.now(), soon = false) {
   return { pct, words: days > 45 ? Math.round(days / 30.4) + ' months left' : n + ' days left' };
 }
 export function lifeHtml(l) {
-  return '<span class="su-gh-life">' + (l.pct === null ? '' : '<span class="su-gh-bar" aria-hidden="true"><i style="width:' + l.pct + '%"></i></span>') + '<span>' + esc(l.words) + '</span></span>';
+  return '<span class="su-gh-life">' + (l.pct === null ? '' : '<svg class="su-gh-bar" aria-hidden="true" height="4"><rect width="' + l.pct + '%" height="4" rx="2"/></svg>') + '<span>' + esc(l.words) + '</span></span>';
 }
 
 const LOSS = (r) => (r.kind === 'backup' ? 'Nothing is backed up until you replace it; your files are safe here.'
@@ -118,7 +118,7 @@ function rowHtml(r, o) {
   const kind = r.tokenKind === 'fine-grained' ? 'Fine-grained' : r.tokenKind === 'classic' ? 'Classic' : '';
   const pro = o.pro && r.saved ? [kind, r.endsAt ? (Date.parse(r.endsAt) > o.now ? 'ends ' : 'ended ') + dayOf(r.endsAt) : '', r.account ? 'account ' + r.account : '', r.checkedAt ? 'checked ' + (fmtAge(r.checkedAt, o.now) || '') : 'not checked yet'].filter(Boolean).join(' · ') : '';
   const names = r.repos.length ? r.repos.map((x) => chip(r, x)).join('') : r.place ? '<li>' + esc(r.place) + '</li>' : '';
-  return '<li class="' + cls + '" data-su-gh-row="' + esc(r.id) + '"' + (cls ? ' data-never-pro' : '') + '><span class="su-gh-mk">' + markerShape(red ? 'error' : r.level === 'amber' ? 'needs-you' : !r.saved || r.state === 'unused' ? 'off' : r.state === 'unchecked' ? 'unknown' : 'ready', 16) + '</span>' +
+  return '<li class="' + cls + '" data-su-gh-id="' + esc(r.id) + '"' + (cls ? ' data-never-pro' : '') + '><span class="su-gh-mk">' + markerShape(red ? 'error' : r.level === 'amber' ? 'needs-you' : !r.saved || r.state === 'unused' ? 'off' : r.state === 'unchecked' ? 'unknown' : 'ready', 16) + '</span>' +
     '<div class="su-gh-n"><b>' + esc(rowName(r)) + '</b><span class="su-gh-can">' + says + '</span></div>' + life + act +
     (names ? '<ul class="su-gh-repos" aria-label="Repositories">' + names + '</ul>' : '') + (trouble ? '<p class="su-gh-why">' + esc(trouble.why) + '</p>' : '') + (pro ? '<p class="su-gh-pro">' + esc(pro) + '</p>' : '') + '</li>';
 }

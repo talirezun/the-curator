@@ -284,9 +284,9 @@ section('§1 — THE FOUR STORE MIRRORS ARE THE STORE\'S');
   // Asserted as an ALLOW-LIST rather than as an absence, so the property that
   // matters is the one measured: every import line, if there is one, names
   // `./age.js`. An import of a view, the shell or the listbox reddens this.
-  ok('shared/foundations-init.js imports ONLY from the DOM-free kit (./age.js, ./monitor.js, ./platform.js, ./net.js, ./format.js)',
+  ok('shared/foundations-init.js imports ONLY from the DOM-free kit (./age.js, ./monitor.js, ./platform.js, ./net.js, ./format.js, ./github-step.js)',
     initSrc.match(/^import\s[^\n]*/gm) === null
-      || initSrc.match(/^import\s[^\n]*/gm).every((line) => /from '\.\/(age|monitor|platform|net|format)\.js'/.test(line)),
+      || initSrc.match(/^import\s[^\n]*/gm).every((line) => /from '\.\/(age|monitor|platform|net|format|github-step)\.js'/.test(line)),
     JSON.stringify(initSrc.match(/^import\s[^\n]*/gm)));
   // Its local escapeHtml is byte-compared against the shell's, so the two
   // cannot drift into escaping different characters.
@@ -1662,8 +1662,8 @@ function writeRig(responder) {
     calls.inits[0].body, JSON.stringify({ remote: { owner: 'o', repo: 'r' },
       files: [{ path: 'docs/a.md' }] }));
   const msg = String(st.fndAdd && st.fndAdd.error);
-  ok('a remote refusal is a SENTENCE naming which stored token was used',
-    /refused by GitHub/.test(msg) && /GitHub token for Backup/.test(msg), msg);
+  ok('a remote refusal is a SENTENCE naming whose token was used: the repository\'s owner (v4.20.0, one token per owner)',
+    /GitHub refused the saved GitHub token for o\./.test(msg) && !/Backup/.test(msg), msg);
 }
 {
   // THE TEMPLATES — curator-owned, re-choosing only an EMPTY project.
@@ -2576,7 +2576,7 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
     const refuse = async (code) => FI.scanRemote({ remote: 'o/r', tokenSource: 'config' },
       async () => ({ ok: false, status: 403, json: async () => ({ ok: false, error: code }) }));
     ok('an unauthorised read names WHICH stored token was refused',
-      /^GitHub refused the saved token for o\./.test((await refuse('unauthorised')).error),
+      /^GitHub refused the saved GitHub token for o\./.test((await refuse('unauthorised')).error),
       (await refuse('unauthorised')).error);
     ok('a missing token says whose, not "auth failed"',
       /The Curator has no GitHub token for o yet\./.test((await refuse('no-token')).error));

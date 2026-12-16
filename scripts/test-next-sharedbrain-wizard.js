@@ -1068,8 +1068,8 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   }
   const rejected = c({ ok: false, error: '… → 401: Bad credentials', repoLabel: 'org/cohort' });
   ok(/EXPIRED/.test(rejected.message), 'the rejection names expiry, which is the likeliest cause and the one nobody is told about');
-  ok(/Replace GitHub token below/.test(rejected.message) && !/Leave this Shared Brain|re-join/.test(rejected.message),
-    '…and names Replace token, which opens under the verdict (v3.99.2), never Leave and re-join (refused for the same brain)');
+  ok(/Replace it in Setup › GitHub access/.test(rejected.message) && !/Leave this Shared Brain|re-join/.test(rejected.message),
+    '…and names the one place where it is replaced (v4.20.0), never Leave and re-join (refused for the same brain)');
 
   const off = c({ ok: false, error: 'fetch failed', repoLabel: 'org/cohort' });
   eq(off.kind, 'unreachable', 'a network failure is not a verdict on the token');
@@ -1185,14 +1185,10 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   ok(!cardBox.tokenCheckApplies(null), '…and not for nothing at all');
 
   const html = cardBox.renderTokenCheck({ storage_type: 'github' }, { tokenChecking: false, tokenCheck: null });
-  ok(/data-sb-action="token-check"/.test(html), 'the control renders with its action');
+  ok(!/<button/.test(html), 'no Check now: the page checks when it opens (v4.20.0)');
   ok(/expire on the date you chose/.test(html), '…and the hint states the expiry fact up front, before anything breaks');
-  ok(/costs no AI credits/.test(html), '…and what it costs, because every other button on this card spends something');
   eq(cardBox.renderTokenCheck({ storage_type: 'local' }, {}), '',
     'and nothing at all renders for a brain that has no token');
-
-  const busy = cardBox.renderTokenCheck({ storage_type: 'github' }, { tokenChecking: true, tokenCheck: null });
-  ok(/disabled/.test(busy) && /Checking…/.test(busy), 'while checking, the button says so and cannot be pressed again');
 
   const withVerdict = cardBox.renderTokenCheck(
     { storage_type: 'github' },
@@ -1209,16 +1205,10 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
 }
 {
   const code = stripComments(shared);
-  const handler = extractFunction(shared, 'onCheckStoredToken', 'shared.js');
-  ok(/\/api\/sharedbrain\/' \+ connId \+ '\/members/.test(handler),
-    'the check exercises the STORED credential through GET /:id/members');
-  ok(!/validate-pat/.test(handler),
-    '…and NOT through validate-pat, which needs a plaintext token this screen must never hold');
-  ok(/tokenCheckApplies\(conn\)/.test(handler),
-    'the affordance is re-checked at the ACTION, not only in the render');
-  ok(/card\.tokenChecking/.test(handler), 'and re-entry is refused on its own flag');
-  ok(!/card\.acting/.test(handler),
-    '…while taking no part in the per-connection action lock: this reads, so it must not block a Send');
+  const reader = extractFunction(shared, 'loadTeamPeople', 'shared.js');
+  ok(/\/api\/sharedbrain\/' \+ .*\/members/.test(reader) && !/validate-pat/.test(code),
+    'the STORED token is checked by the read of the people list (GET /:id/members), never through validate-pat, which needs a plaintext token this screen must never hold');
+  ok(!/sb-token-input|token-replace|\/token'/.test(code), 'and no field or request for a new token is left on this page (v4.20.0: Setup › GitHub access)');
   // Pinned against the route.
   ok(/router\.get\('\/:id\/members'/.test(routes), 'control: that route exists and is a GET');
   ok(/The full PAT is NEVER returned/.test(routes),

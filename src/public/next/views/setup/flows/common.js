@@ -172,7 +172,7 @@ export function sentenceOf(w) {
 }
 
 /** The two Curator skills, said in plain words once beside their names (v4.20.1): which is which. */
-export const SKILL_GLOSS = Object.freeze({ 'my-curator': 'It lets your agent read and save in your wiki.', 'curator-continuity': 'It carries a project’s working state from one session to the next.' });
+export const SKILL_GLOSS = Object.freeze({ 'my-curator': 'It lets your agent read and save in your brain.', 'curator-continuity': 'It carries a project’s working state from one session to the next.' });
 const skillGloss = (text) => Object.keys(SKILL_GLOSS).filter((n) => new RegExp('(?:^|[^a-z-])' + n + '(?![a-z-])').test(String(text || ''))).map((n) => ' ' + SKILL_GLOSS[n]).join('');
 
 /**

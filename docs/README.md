@@ -144,7 +144,7 @@ first group applies to all three.
 | [user-guide.md](user-guide.md) | The master guide: setup, add, Ask, Obsidian, back up, daily workflow, troubleshooting. Its first page has a table "I want to ... → go here" |
 | [use-cases.md](use-cases.md) | Detailed workflows for every user profile, including coding continuity across sessions and tools |
 | [domains.md](domains.md) | Domains end-to-end — managing them, the CLAUDE.md schema, siloing model, custom templates. A domain is the container all three layers live in |
-| [sync.md](sync.md) | Backup — GitHub backup of your wiki, conversation history and working state across your own computers (wizard, token permissions, Replace GitHub token, troubleshooting) |
+| [sync.md](sync.md) | Backup — GitHub backup of your wiki, conversation history and working state across your own computers (wizard, the GitHub token, troubleshooting) |
 | [sync-via-coding-agent.md](sync-via-coding-agent.md) | Set up back up automatically with a coding agent (Claude Code, Cursor, opencode…) — one copy-paste prompt |
 | [errors.md](errors.md) | Every error message's code, its exact sentence, what it means and what to do; how to read the "Technical detail (for support)" line. Generated from the app's own sentences (v3.99.2) |
 | [system-check.md](system-check.md) | Settings → General → System check — confirm the app setup (API key, knowledge folder, credential permissions, back up) + an optional AI system check |

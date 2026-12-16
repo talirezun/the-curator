@@ -462,13 +462,13 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-gh-repos > li, .su-gh-chip { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 24px; padding: 0 var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text); font: var(--type-body-sm); }
 .su-gh-repos > li.is-off { border-style: dashed; border-color: var(--border-strong); color: var(--text-2); }
 .su-gh-life { grid-area: life; width: 132px; font: var(--type-body-sm); color: var(--text-2); }
-.su-gh-bar { display: block; height: 4px; margin: 0 0 5px; border-radius: var(--radius-full); background: var(--border-strong); overflow: hidden; } .su-gh-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--status-ok); }
-.is-attn .su-gh-bar > i { background: var(--status-attn); } .is-attn .su-gh-life, .is-err .su-gh-life { color: var(--text); font-weight: var(--weight-semibold); }
+.su-gh-bar { display: block; width: 100%; height: 4px; margin: 0 0 5px; border-radius: var(--radius-full); background: var(--border-strong); overflow: hidden; } .su-gh-bar > rect { fill: var(--status-ok); }
+.is-attn .su-gh-bar > rect { fill: var(--status-attn); } .is-attn .su-gh-life, .is-err .su-gh-life { color: var(--text); font-weight: var(--weight-semibold); }
 .su-gh > li > .btn { grid-area: act; justify-self: end; }
 .su-gh > li:is(.is-attn, .is-err) .su-gh-repos > li { border-color: var(--border-strong); }
 .su-gh-pro { grid-column: 2 / -1; margin: 0; font: var(--type-body-sm); color: var(--text-3); }
 .su-gh-why { grid-column: 2 / -1; margin: 0; font: var(--type-body-sm); color: var(--text); }
-@container sugh (max-width: 520px) { .su-gh > li { grid-template: "mark name act" auto "mark life life" auto "mark repos repos" auto / 16px minmax(0, 1fr) auto; gap: var(--space-4) var(--space-5); padding: var(--space-6); } .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: auto; } .su-gh-bar { flex: 1; margin: 0; } }
+@container sugh (max-width: 520px) { .su-gh > li { grid-template: "mark name act" auto "mark life life" auto "mark repos repos" auto / 16px minmax(0, 1fr) auto; gap: var(--space-4) var(--space-5); padding: var(--space-6); } .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: auto; } .su-gh-bar { flex: 1; min-width: 0; margin: 0; } }
 .su-gh-here { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-7) 0 0; font: var(--type-body-sm); color: var(--text-2); } .su-gh-here svg { flex: none; }
 /* The one step (shared/github-step.js): Setup, Connect Backup, the Shared Brain wizard, the Team steps. */
 .su-gs { margin: 0; padding: 0; list-style: none; max-width: 640px; }
@@ -484,7 +484,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-gs-see { margin: var(--space-6) 0 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
 .su-gs-see > li { display: flex; align-items: center; gap: var(--space-5); min-height: 40px; padding: var(--space-3) var(--space-7); font: var(--type-body); font-size: var(--text-md); color: var(--text); } .su-gs-see > li + li { border-top: 1px solid var(--border-subtle); }
 .su-gs-see > li > span:nth-child(2) { flex: 1; min-width: 0; } .su-gs-see > li > small { font: var(--type-body-sm); color: var(--text-2); } .su-gs-see > li.is-bad { background: var(--status-err-tint); } .su-gs-see > li.is-off > span { color: var(--text-3); }
-.su-gs-see .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: 220px; } .su-gs-see .su-gh-bar { flex: 1; margin: 0; }
+.su-gs-see .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: 220px; } .su-gs-see .su-gh-bar { flex: 1; min-width: 0; margin: 0; }
 .su-gs-why { margin: var(--space-6) 0 0; font: var(--type-body-sm); color: var(--text); } .su-gs-why b { font-weight: var(--weight-semibold); }
 .su-gs-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-6); margin: var(--space-8) 0 0 40px; } .su-gs-end > small { font: var(--type-body-sm); color: var(--text-2); }
 .su-gs-first { max-width: 640px; margin: 0 0 var(--space-10); }

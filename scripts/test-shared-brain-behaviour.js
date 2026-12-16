@@ -227,8 +227,8 @@ const ro = { ...base, id: 'r1', has_admin_token: false, read_only: true, local_d
 S.readOnly = both('read-only member on the read-only copy', { connections: [ro], domain: 'shared-silver' });
 ok(/Get the group’s updates/.test(S.readOnly.sw) && /data-sb-action="pull"/.test(S.readOnly.simple), 'read-only member, on the read-only copy: Get updates is here (its one task)');
 ok(!/data-sb-action="push-open"|synthesize-open/.test(S.readOnly.simple + S.readOnly.pro), '…and no Send, no synthesis');
-ok(/data-sb-action="token-replace-open"/.test(S.readOnly.simple) && /data-sb-action="leave-open"/.test(S.readOnly.simple),
-  '…Replace token and Leave are reachable from the read-only copy (no other page carries this brain)');
+ok(/data-setup-door="[^"]*github-token[^"]*sb:r1/.test(S.readOnly.simple) && /data-sb-action="leave-open"/.test(S.readOnly.simple),
+  '…the door to its GitHub token (v4.20.0) and Leave are reachable from the read-only copy (no other page carries this brain)');
 ok(!/Next steps/.test(S.readOnly.sw), '…and no checklist for a read-only member');
 S.mirror = both('a member\'s read-only copy page', { connections: [base], domain: 'shared-silver' });
 ok(/This is the group’s shared wiki, read-only on this computer\. The shared wiki has 418 pages/.test(S.mirror.sw), 'the read-only copy page: its sentence from the local page count');
@@ -251,7 +251,7 @@ section('§B the never-hide list, in Simple');
   const badPull = both('a pull error', { connections: [base], cards: { c1: { message: msg, error: true, lastAction: 'pull' } } });
   ok(/Get updates did not finish\./.test(badPull.sw) && /Technical detail \(for support\): pushDomain: GitHub PUT → 401: Bad credentials \(code: github-token-rejected\)/.test(badPull.sw),
     'a pull error: the notice and its support line (detail + code)', badPull.sw);
-  ok(/data-sb-token-input="c1"/.test(badPull.simple), '…and a token rejection opens Replace token in Simple');
+  ok(/data-setup-door="[^"]*sb:c1[^>]*>.*?Fix in Setup/.test(badPull.simple) && !/type="password"/.test(badPull.simple), '…and a token rejection has Fix in Setup in Simple, at that Shared Brain\'s row, and no field');
   const synthOut = both('a synthesis outcome (both modes draw the synthesis row)', { connections: [base], cards: { c1: { message: 'Combined: 4 pages written.', error: false, lastAction: 'synthesize' } } });
   ok(/Combined\. Combined: 4 pages written\./.test(synthOut.sw), 'an admin outcome is shown in Simple too (pinned)');
   const skipped = both('skipped pages', { connections: [{ ...base, permanent_skip: ['concepts/retry-storm.md'] }] });
@@ -260,10 +260,10 @@ section('§B the never-hide list, in Simple');
   const rejected = both('a rejected token', { connections: [base], cards: { c1: { tokenCheck: { kind: 'rejected', message: 'GitHub rejected the stored token. That is what an EXPIRED fine-grained token looks like.', detail: 'listMembers: … 401', code: 'github-token-rejected' } } } });
   ok(/GitHub rejected the stored token\./.test(rejected.sw) && /Technical detail \(for support\): listMembers: … 401 \(code: github-token-rejected\)/.test(rejected.sw),
     'a failing token check is a notice with its support line (detail + code)', rejected.sw);
-  ok(/data-sb-token-input="c1"/.test(rejected.simple), '…and Replace token opens under it');
+  ok(/data-setup-door="[^"]*sb:c1[^>]*>.*?Fix in Setup/.test(rejected.simple), '…and Fix in Setup stands under it');
   const passed = both('a passing token check', { connections: [base], cards: { c1: { tokenCheck: { kind: 'ok', message: 'The stored token reached acme/silver just now.' } } } });
   ok(!/kit-notice-error|kit-notice-attention/.test(passed.simple) && /Checked just now: it works/.test(passed.sw), 'a passing check is no notice: the row says it works');
-  ok(/When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning\./.test(S.admin.sw), 'the token\'s expiry consequence is printed, unfolded');
+  ok(/When the GitHub token ends, Send and Get updates stop\. Setup › GitHub access shows how long it still works\./.test(S.admin.sw) && !/GitHub sends no warning/.test(S.admin.sw), 'what the token\'s end means is printed, unfolded, and where its date stands (GitHub does send an email, so the old claim is gone)');
   const held = both('another write running', { connections: [base], busy: ['shared-silver'] });
   ok(/Another write is already running\./.test(held.sw) && /aria-disabled="true" data-sb-action="pull"|data-sb-action="pull"[^>]*aria-disabled="true"/.test(held.simple),
     'another write running: said, and Get updates is aria-disabled (focus stays on it)', held.simple.match(/<button[^>]*data-sb-action="pull"[^>]*>/));
@@ -488,7 +488,7 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
     'opening a confirm does not move the last outcome; running one does');
   const keys = [...render({ connections: [base] }).html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
   // Turn on Pro › leaves with Pro on: its press moves focus to the tab itself.
-  const keyless = keys.filter((b) => !/data-sb-key=|id="sbp-|id="btn-sb-|class="tx-vh-|data-kit-row-open|aria-expanded|kit-why|tx-info|data-sb-act="pro-on"/.test(b));
+  const keyless = keys.filter((b) => !/data-sb-key=|id="sbp-|id="btn-sb-|id="sb-token-door-|class="tx-vh-|data-kit-row-open|aria-expanded|kit-why|tx-info|data-sb-act="pro-on"/.test(b));
   ok(keyless.length === 0, 'every button on the tab carries a focus key (or an id)', keyless.join('\n'));
   const inv = sandbox();
   inv.box.state = Object.assign(inv.box.fresh(), { loading: false, enabled: true, connections: [base] });

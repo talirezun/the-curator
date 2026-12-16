@@ -253,7 +253,7 @@ section('§8  Settings holds no GitHub token any more (v4.20.0, F66)');
 {
   const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
   const left = ['src/public/next/views/settings.js', 'src/public/next/views/settings/page.js', 'src/public/next/views/settings/model.js', 'src/public/next/views/settings.css', 'src/routes/config.js']
-    .filter((f) => /gh-token|ghToken|github-read-token|stg-gh/i.test(read(f)));
+    .filter((f) => /gh-token|ghToken|(?<!test-)github-read-token|stg-gh/i.test(read(f)));
   eq(left, [], 'no block, no field, no route: the token is entered in Setup › GitHub access');
   const l = SETTINGS_MODEL.landingTab('github-token', null);
   eq([l.tab, l.setup], ['storage', 'github'], 'the old door opens Setup › GitHub access');

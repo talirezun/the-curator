@@ -54,6 +54,7 @@ export const ALLOW = [
   { word: 'token', in: /mount token|Every caller must pass the token/, file: /^app\.js$/, why: 'a developer console warning, never drawn' },
   { word: 'token', in: /Unexpected token/, file: /user-errors\.js$/, why: 'the text of a browser JSON error the sentence catalogue recognises' },
   { word: 'token', in: /token breakdown|Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro: tokens), the glossary’s "Token (model)"' },
+  { word: 'token', in: /token/i, file: /^(shared\/github-step|views\/setup\/github|views\/setup\/flows\/github-token)\.js$/, why: 'the one step and the one page for a GitHub token (v4.20.0): the heading over each of these sentences names it, "GitHub token for Backup"' },
   // — git's own verbs, and ordinary English —————————————————————————
   { word: 'push', in: /commit and push|push it|push here|git push/, why: 'git, about the project’s own repository (not Backup or a Shared Brain)' },
   { word: 'pull', in: /pull requests?\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 Tasks: "pull request #418", the §9 merge rule)' },
@@ -80,7 +81,6 @@ export const ALLOW = [
   // — "mirror" ——————————————————————————————————————————————————————————
   { word: 'mirror', in: /./, file: /(^|\/)(foundations-[a-z]+|foundations)\.js$|explainers\.js$|read-(page|model|wire)\.js$/, why: 'a foundation mirrored from a folder or repository (a different thing from a Shared Brain’s read-only copy)' },
   { word: 'Mirror', in: /./, file: /(^|\/)foundations-[a-z]+\.js$/, why: 'the same: the foundation Mirror button' },
-  { word: 'mirror', in: /Foundations (use it to|need one to|mirror)|the one you mirror/, file: /views\/settings(\/model)?\.js$/, why: 'the same: the GitHub read-only token lets a project’s Foundations mirror a repository (Settings)' },
   { word: 'mirrors', in: /./, file: /(^|\/)foundations-[a-z]+\.js$|explainers\.js$/, why: 'the same: what a project’s foundation source mirrors' },
   // — "Sync" is a name in ONE place we do not control ——————————————————
   // (none)

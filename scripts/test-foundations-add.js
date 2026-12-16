@@ -474,6 +474,15 @@ section('11. The checklist and the commit, DOM-free (v3.69.0)');
     eq('F9: …which is the store\'s own', FA.MAX_DOCUMENT_BYTES, WS.MAX_FOUNDATION_BYTES);
     eq('F9: and the project figure is foundations-init.js\'s too', FA.PROJECT_BUDGET_BYTES, FI.FOUNDATIONS_BUDGET_BYTES);
   }
+  {
+    // v4.20.0 (F66): the repository's owner decides which token reads. No choice, and one door when one is missing.
+    const gh = (over) => FA.renderAddPanel(Object.assign(FA.freshAddPanel('github', FA.doorsFor(facts).github, facts), { domain: 'd', project: 'p', remote: 'o/r' }, over), facts, 'github');
+    ok('the GitHub panel is drawn, with no choice of a token and no door while nothing is wrong', /fadd-remote/.test(gh({})) && !/type="radio"[^>]*token|Read with/i.test(gh({})) && !/data-setup-door/.test(gh({})));
+    const miss = gh({ scanError: 'said', scanCode: 'no-token' });
+    ok('a listing refused for want of a token has ONE door, to that owner\'s row in Setup › GitHub access',
+      (miss.match(/id="fadd-token-door"/g) || []).length === 1 && /data-setup-door="[^"]*code:o&quot;/.test(miss), miss.slice(-600));
+    ok('a listing that failed for another reason has none', !/fadd-token-door/.test(gh({ scanError: 'said', scanCode: 'rate-limited' })));
+  }
   ok('an already-added row (the SERVER\'s field) is never counted as ticked, even if its tick is set',
     JSON.stringify(FA.tickedPaths(rec)) === JSON.stringify(['b.md']));
   ok('...nor is a too-large row', !FA.tickedPaths(rec).includes('big.md'));

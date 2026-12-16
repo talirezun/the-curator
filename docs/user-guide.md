@@ -731,7 +731,7 @@ Two things make this easy to stay on top of:
 
 ## 5. First run — the Setup panel
 
-This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the GitHub tokens of Backup and a Shared Brain. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the rest of a Shared Brain. Every GitHub token is in [Setup › GitHub access](#github-access). What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 ### What Setup is
 
@@ -763,7 +763,7 @@ computer; *Your agent is connected, but none has worked here yet.*; or *No agent
 
 - **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically.
 - **You can reopen it at any time** from the **Setup** entry at the bottom of the rail (on every page), and from any **Fix in Setup** door. There is no Setup chip on Home and no Show Setup button in Settings: the rail entry is always one press away.
-- **What is counted.** Each project and agent that needs something, changes to commit, and **Get started** and **Your brain** until they are ready. **Backup** counts once Backup has seen a second computer. By default **Team's brain** does not count; **Messaging** and **Orchestrate** never do. The same number stands under **Setup** on the rail.
+- **What is counted.** Each project and agent that needs something, changes to commit, and **Get started** and **Your brain** until they are ready. **Backup** counts once Backup has seen a second computer. A GitHub token that stopped, ends within 14 days or misses a repository counts under **GitHub access**. By default **Team's brain** does not count; **Messaging** and **Orchestrate** never do. The same number stands under **Setup** on the rail.
 - **Setup is one quiet row on Home.** While a required section is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup** that opens Setup at the next section. On a fresh install it reads **Not yet** and never ◆. It becomes a ◆ need, counted once in the rail's Home count, only when a section you started is not ready. An install that already works gets no new ◆ from Setup: a key in `.env` counts as set, pages make a working brain without an in-app conversation, and an agent that already talks to The Curator here counts as connected.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 - **Wide panel.** Beside the × at the top right, **Wide panel** (arrows pointing out) widens Setup to about half the window. The page's own sidebar steps aside to make the room, the page keeps at least 640 px with its main button in view, and the move takes 0.2 seconds (none if your system asks for reduced motion). Press it again (arrows pointing in) for the normal width. This computer remembers your choice. In a window narrower than 1,132 px the button is not shown and Setup keeps its normal width.
@@ -784,6 +784,7 @@ Setup is **one place to do, many places to see**. Home, Your brain, Team's brain
 | **Team's brain** | never by default | you belong to at least one Shared Brain |
 | **Agents' brain** | a project here needs something (its own line under **Projects**) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
 | **Backup** | a second computer has backed up | Backup is connected on this computer and has backed up at least once |
+| **GitHub access** | a GitHub token stopped, ends within 14 days, or misses a repository ([below](#github-access)) | every token here does its job |
 | **Messaging** | never (optional) | you chose AgentLink, or **Copy messages yourself** |
 | **Orchestrate** | never (optional) | Off until you turn it on for a project that two or more agents have saved on; see [§13f](#13f-orchestrate-a-project-several-agents-one-plan). Ready when any project is on |
 
@@ -796,6 +797,42 @@ The first time Setup uses a word it says what it means in one quiet line: a **do
 **Get started's API key.** The section says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key.** stays under it.
 
 **The ring on the rail stands still.** It is closed when nothing is left, and it does not spin.
+
+<a id="github-read-only-token"></a><a id="github-read-only-token-v3652"></a>
+
+### GitHub access
+
+*(v4.20.0)* **Setup › GitHub access** is the one page for every GitHub token on this computer: one row per token you really use. Every other page shows how its token stands and leads here. The page appears in Setup with your first token, or when a project could use one.
+
+| Token | What for | Which repositories | Permission on GitHub |
+|---|---|---|---|
+| **Backup** | your knowledge folder, between your computers | your backup repository only | **Contents: Read and write** |
+| **Shared Brain** (one each) | its pages, and its Team projects | its repository only | **Contents: Read and write**; somebody who only reads: **Contents: Read-only** |
+| **Your code** (one per GitHub owner) | [documents](#foundations--the-files-that-travel-with-a-project) from GitHub, and whether a task's [pull request](multi-harness-guide.md#what-you-see) was merged | those its row names | **Contents: Read-only** |
+
+**Your code is optional.** Nothing reminds you of it if you never set it. A fine-grained token reaches one GitHub owner (your account, or one organization), so code at three owners has three rows.
+
+**Give a row a new token.** Press **Replace…** (or **Add…**) on its row:
+
+1. **Open GitHub.** **Create the token on GitHub** opens GitHub's own form with the name, the owner, the permission and an end date in one year filled in.
+2. **Pick the repository** under *Only select repositories*. The step names the ones it needs. Press **Generate token** and copy it.
+3. **Paste it here.** The Curator asks GitHub what it opens and until when it works, and shows you. Then press **Save**.
+
+The old token stays until GitHub has confirmed that the new one does its job. If GitHub cannot be reached, gives no clear answer, or the token opens too little, nothing is changed. What you pasted is sent only to GitHub, and never shown again, not even a part of it.
+
+**The end date.** One year is filled in. GitHub also allows a token without an end, unless an organization forbids it; organizations normally allow at most 366 days. The row shows how long a token still works. From **14 days** before its end, or when GitHub refuses it, the row needs you and Setup counts it.
+
+**A new project is not in the token.** When you start to orchestrate a project whose repository your token does not include, the row names it with **Add ‹repository›…**. Setup counts it as *when you have time*.
+
+**You are a guest in somebody's repository.** GitHub then answers *Cannot find the specified resource owner*: for a guest it has only the older kind of token (**classic**, it starts with `ghp_`). **Then you need the older kind** in the step opens that form. A classic token opens **everything** your GitHub account can open, and The Curator uses it for that repository only. Give it an end date, and delete it on GitHub when you no longer need it.
+
+**An organization may have to approve.** Until an owner of the organization approves the token, GitHub says that it cannot open the repository. Nothing is saved yet: keep the step open, or keep the token, and press **Check again** after the approval.
+
+**Each computer has its own tokens.** Backup never carries them. A second computer gets its own.
+
+**Remove one.** A token of **Your code** has **Remove the token** in its step. Backup's goes with **Disconnect…** on the Backup page, a Shared Brain's with **Leave** on its page. The token still exists on GitHub: delete it there too.
+
+**From an earlier version.** The GitHub read-only token you saved in Settings is still there and goes on reading; you enter nothing again. It is the row **Your code**. Give its owners tokens of their own when you want to.
 
 ### The rail's bottom group
 
@@ -1496,7 +1533,7 @@ Under the picture are three rows. Each opens its drawer; each has one button:
 | **Copied once** | A file on this computer | Yes; it no longer follows the file |
 | **Mirrored** | A folder you keep in sync, or a GitHub repository | No: edit it where it comes from |
 
-One project can hold documents from up to 8 sources at once. A file over 512 KB cannot be added; a project's documents should stay within 200 KB together, and the app says so when they do not. A file whose name is taken gets a readable one (*"lands as …"*). For GitHub, The Curator uses a token you saved in [Settings › Knowledge folder](#github-read-only-token), or Backup's: there is no token field here.
+One project can hold documents from up to 8 sources at once. A file over 512 KB cannot be added; a project's documents should stay within 200 KB together, and the app says so when they do not. A file whose name is taken gets a readable one (*"lands as …"*). For GitHub, The Curator uses the token saved for the repository's owner in [Setup › GitHub access](#github-access): there is no token field here.
 
 **"When needed" is not hidden**: the agent sees the document in its list and opens it by name. The mark is kept in The Curator's own list, never in the document. **Which document for which kind of work is a sentence, not a checkbox**, so it belongs in your brief under **"Read before you…"** ([example](#writing-a-standing-brief)).
 
@@ -1855,7 +1892,7 @@ Press a Shared Brain's name. Members and admins see the same page; **Shared Brai
 3. **Get the group's updates** brings the shared wiki into your copy.
 4. **Combine what people sent** *(admin only)* puts everybody's pages together. The AI is asked only where two people say different things, so the price is per difference (≈ $0.0005 each) and the outcome says what it cost.
 5. **Who wrote it**: everyone who has sent pages, with their share. Pro shows numbers. An admin removes a person in that person's drawer. **That erases everything the person sent** and rebuilds the shared wiki from everyone else; it cannot be undone, and it needs the admin code.
-6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes only this connection from this computer: your files and your copy stay, pages you have not sent stay unsent, and you remain a collaborator on GitHub until the admin removes you. **If you are the admin, your admin code goes with it**, and joining again does not bring it back ([what you lose](shared-brain-user-guide.md#leaving-a-shared-brain)).
+6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token with **Open GitHub access** ([where you replace it](#github-access)), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes only this connection from this computer: your files and your copy stay, pages you have not sent stay unsent, and you remain a collaborator on GitHub until the admin removes you. **If you are the admin, your admin code goes with it**, and joining again does not bring it back ([what you lose](shared-brain-user-guide.md#leaving-a-shared-brain)).
 7. **Projects**: which of your projects use this Shared Brain, and Team projects you can join.
 
 GitHub answers for the repository as a whole: a GitHub token that may only read can still show *GitHub token works*, and then a **Send** is refused with the reason. If GitHub cannot be asked, the row says so; that is not the same as a refused token.
@@ -3609,7 +3646,7 @@ Press **+ New project** in **Agents' brain**, give it a name and a domain, and p
 | Choice | What happens |
 |---|---|
 | **From this computer** | Pick a folder (it need not be a git repository). The app lists the documents it finds; tick what belongs. **Copy once**, or **Keep in sync with this folder** |
-| **From GitHub** | Name a repository (`owner/repo`), and a branch or folder if you like. Tick the files. It reads with a GitHub token you saved in [Settings](#github-read-only-token), or Backup's; you never type one here |
+| **From GitHub** | Name a repository (`owner/repo`), and a branch or folder if you like. Tick the files. It reads with the token saved for that owner in [Setup › GitHub access](#github-access); you never type one here |
 | **Write one here** | An editor, like the brief's |
 | **Ask your agent to draft them** | Copies a request for your agent. It shows you each document before it saves |
 
@@ -3773,7 +3810,7 @@ In the app you see it directly: every save is a dot on the project's **Handoffs*
 
 Documents from GitHub are read from GitHub itself, so this computer needs no copy of the repository. The Curator can only read there; it has no way to write. If a list of files comes back incomplete, it changes nothing and says so.
 
-Use a **second, read-only GitHub token** for that ([Settings › Knowledge folder](#github-read-only-token)). Backup's own GitHub token works too, but only if you choose it, because a classic token can read *every* repository you have. Tokens never appear in a log, an address or an error message. See also [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
+The Curator reads with the read-only token of the repository's owner, set in [Setup › GitHub access](#github-access). A source that was set to read with Backup's token keeps doing so until its owner has a token of its own. Tokens never appear in a log, an address or an error message. See also [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
 
 > 📖 **For developers:** the files are a published format, [docs/spec/working-state-v1.md](spec/working-state-v1.md), so other programs can read and write them too.
 
@@ -3929,7 +3966,7 @@ Here is the recommended way to use The Curator day-to-day:
   the names on this computer; your other computers fix their own.
 - **The Connection row** opens its drawer: the repository, *your knowledge folder* with **Show in
   Finder** (Pro adds the branch and the folder's path), **Automatic backup · this computer only**
-  (below), **Replace GitHub token…** and **Disconnect…** (it asks first).
+  (below), the GitHub token with **Open GitHub access**, and **Disconnect…** (it asks first).
 - **Back up automatically while The Curator is open · every 15 min · sends only** (v4.13.0) is a
   switch in that drawer, in Simple and Pro — its one place (Home's backup chip links to it). It is
   **off** until you turn it on, it is a setting of **this computer only**, and it can be turned on
@@ -3981,34 +4018,22 @@ You only do this once. After that, backing up is two button clicks.
 6. Copy the URL from your browser (e.g. `https://github.com/your-username/my-brain`)
 
 <a id="step-2--create-a-personal-access-token"></a>
-#### Step 2 — Create a GitHub token
-
-This is how The Curator gets permission to read and write your private repository. GitHub offers two token types — **either works**; fine-grained is more secure (scoped to one repo), classic is lower-maintenance (can never expire). Full comparison in [docs/sync.md](sync.md#step-4--create-and-enter-a-personal-access-token).
-
-**Fine-grained token (recommended):**
-
-1. Go to **[github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new)** (you may need to sign in)
-2. Name it anything — e.g. `the-curator-sync` — and pick an **Expiration** (up to 1 year)
-3. **Repository access** → **Only select repositories** → pick the repo you created in Step 1
-4. **Permissions** → **Repository permissions** → set **Contents** to **Read and write** (this is the critical one; Metadata: Read-only is added automatically)
-5. Scroll down → **Generate token** → **copy it immediately**. It starts with `github_pat_`
-
-**Or a classic token (can be set to never expire):**
-
-1. Go to **[github.com/settings/tokens/new](https://github.com/settings/tokens/new?scopes=repo&description=the-curator)**
-2. Name it, set **Expiration** to "No expiration", tick the top-level **`repo`** scope
-3. **Generate token** → **copy it immediately**. It starts with `ghp_`
-
-#### Step 3 — Connect in the app
+#### Step 2 — Connect in the app
 
 1. Click **Backup** at the bottom of the rail, then **Connect Backup…**. Setup opens beside it.
-2. Fill in three things:
-   - **Your backup repository on GitHub**: paste the address from Step 1
-   - **GitHub token**: paste the token from Step 2
-   - **Send this computer’s folder** (your first computer) or **Start from GitHub’s copy** (a computer that joins)
-3. Click **Connect Backup**
+2. **Your backup repository on GitHub**: paste the address from Step 1.
+3. Choose **Send this computer’s folder** (your first computer) or **Start from GitHub’s copy** (a computer that joins).
+4. **Create the token on GitHub**, pick your repository there, and paste the token. [GitHub access](#github-access) explains the token. The Curator says what it opens.
+5. Press **Connect Backup**.
 
-Files on both sides already? On the Backup page press **Files already here and on GitHub? Choose how they combine**; that form also has **Merge — keep both**, which deletes nothing here. **Start from GitHub’s copy** replaces files that exist on both sides with GitHub's version; you are shown which before it does. [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
+**What Setup asks first.** Nothing is sent or replaced before you answer:
+
+- **Files on both sides.** Starting from GitHub's copy would replace files that are here with other content: Setup says how many and which. **Merge — keep both** combines the two and deletes nothing here.
+- **GitHub has files already.** Sending this computer's folder is refused then; **Merge — keep both** is offered.
+- **Folders that are no domains.** Setup names what else would go up, and you can leave those folders out.
+- **[Another install already backs up this folder](#another-install-already-backs-up-this-folder).**
+
+[docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three directions.
 
 The Curator connects to GitHub, creates the initial snapshot, and confirms when done. It takes about 30 seconds once your details are entered.
 
@@ -4110,7 +4135,7 @@ A connect that stops (a wrong token, a typo in the address, no network, a refuse
 |---|---|---|
 | *"That repository address is not one Backup can use…"* | The address has spaces, is not a repository address, or is something else pasted by mistake | Paste the repository's own address, such as `https://github.com/your-name/your-wiki`. A trailing `/` or a pasted `…/tree/main` is fine |
 | *"That token is not in a shape GitHub issues…"* | Part of the token, or extra spaces | Copy the whole token again (it starts with `ghp_` or `github_pat_`) |
-| *"Backup is already connected on this computer…"* | Connect was sent to a connected install | To use another repository, **Disconnect** first. To change only the token, use **Replace GitHub token** |
+| *"Backup is already connected on this computer…"* | Connect was sent to a connected install | To use another repository, **Disconnect** first. To change only the token, open [Setup › GitHub access](#github-access) |
 | *"Your knowledge folder is not the one Backup backs up on this computer…"* | The knowledge folder changed after Backup was connected | Set the folder back in Settings to the folder the message names (accepted while Backup is connected), or Disconnect and connect again. Nothing was sent or received |
 | *"Backup could not start because git left a lock file behind…"* (`sync-index-locked`) | A git command was stopped part-way (a crash, a laptop that slept) | Quit every Curator window, delete `index.lock` inside the `.knowledge-git` folder, then back up again |
 
@@ -4118,15 +4143,7 @@ The lock-file message has a code in the [error catalogue](errors.md#backup), wit
 
 ### Replacing the token *(v3.99.2)*
 
-GitHub tokens expire, and a fine-grained one always does. When Backup's token stops working, Backup says so in plain words, *"GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace GitHub token…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab).
-
-| Step | What you do | What The Curator does |
-|---|---|---|
-| 1 | Create a new token on GitHub ([Step 2](#step-2--create-a-personal-access-token) above) | |
-| 2 | Paste it into **New GitHub token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
-| 3 | | Saves it and says *"GitHub token replaced. Backup uses the new GitHub token from now on."* Your back up history, repository and files stay as they are |
-
-You do **not** need to disconnect to change a token. A token that can only read is refused. Only on a host other than github.com can it pass the check; the next push then asks again for one with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
+When Backup's token stops working, Backup says so in plain words, *"GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. Nothing was lost…"*, and its **Fix in Setup** opens the row **Backup** in [Setup › GitHub access](#github-access). You can also replace it there at any time. You do **not** need to disconnect. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
 
 ### Disconnecting
 
@@ -4136,7 +4153,7 @@ If you want to remove the Backup connection from one computer (without affecting
 2. Choose **Disconnect…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab)
 3. Confirm with **Disconnect** — the panel spells it out: *"Your local wiki files stay exactly as they are — only the Backup connection is removed. You can reconnect any time."*
 
-Your GitHub repository, with its whole history, is not changed. What goes is the saved GitHub token and the backup history kept on this computer (not when another install shares that history). Disconnecting is not how to change the token: use [Replace GitHub token](#replacing-the-token-v3992).
+Your GitHub repository, with its whole history, is not changed. What goes is the saved GitHub token and the backup history kept on this computer (not when another install shares that history). Disconnecting is not how to change the token: use [Setup › GitHub access](#github-access).
 
 If Backup stops with a message, the [error catalogue](errors.md#backup) lists every Backup message with what it means and what to do.
 
@@ -4199,7 +4216,7 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
-**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace GitHub token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
+**When the GitHub token stops working.** The Shared Brain's page says so, with **Fix in Setup** right under the message. It opens that Shared Brain's row in [Setup › GitHub access](#github-access), where the new token is checked before it takes the old one's place. Only the token changes: you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 
 > **Keep the two apart:** **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
 
@@ -4232,7 +4249,7 @@ The full setup walkthrough, daily workflow, troubleshooting, and admin operation
 |---|---|
 | **General** | Updates, text size, the menu bar icon, the map, the domain your agents write to by default, the system check |
 | **AI model & keys** | Your API keys, the model that builds your knowledge, what Ask costs, spending limits |
-| **Knowledge folder** | Where your domains live, and the GitHub read-only token |
+| **Knowledge folder** | Where your domains live |
 | **Trash** | What you deleted, until you restore it or delete it forever |
 
 Each tab has a **How this works** link. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
@@ -4454,25 +4471,6 @@ One row with the path, **Choose folder** and **Copy**, and how many domains and 
 - **If no folder window opens**, a field appears: paste the full path and press **Use this folder**.
 - **On Windows** the folder is checked against Windows' own rules (OneDrive, Controlled folder access, long paths, reserved names, network drives). A refusal says what is wrong; what to do is in [windows-app.md](windows-app.md#choosing-a-folder) and [errors.md](errors.md#choosing-a-folder-on-windows).
 - **Your brain** has the same action under **Use existing folder**.
-
-<a id="github-read-only-token-v3652"></a>
-
-#### GitHub read-only token
-
-It lets a project read its [foundations](#foundations--the-files-that-travel-with-a-project) from a GitHub repository, without a copy of that repository on this computer. With it the app also sees whether a [task's pull request](multi-harness-guide.md#what-you-see) was merged. The row says whether one is saved; Pro adds its last four characters and its kind.
-
-**Add GitHub token**, paste, **Save**. Then **Test**: name a repository (`owner/repo`), and the app reads it once and says what it can see. **Disconnect** removes the token from this computer. It is sent only to GitHub and never shown again.
-
-> **Create the token on GitHub:**
-> 1. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.**
-> 2. **Resource owner**: the account or organization that owns the repository.
-> 3. **Repository access**: *Only select repositories*, then pick them. One token can cover several.
-> 4. **Permissions → Contents: Read-only**, and **Pull requests: Read-only** if your agents' tasks use pull requests. Nothing else.
-> 5. **Expiry**: at most a year. Set yourself a reminder.
->
-> GitHub shows the `github_pat_…` value once. Copy it and paste it here.
-
-A classic token (`ghp_…`) works too, but with the `repo` scope it can read *every* repository of your account; the row warns you. For the same reason Backup's own GitHub token is offered when you add documents from GitHub, but never chosen for you.
 
 #### Pick the folder that CONTAINS your domains
 
@@ -5050,8 +5048,8 @@ The messages people meet most often:
 
 | You see | What it means | What to do | In the catalogue |
 |---|---|---|---|
-| *"GitHub did not accept the GitHub token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace GitHub token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#backup) |
-| *"GitHub didn't accept the GitHub token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace GitHub token** on that Shared Brain's page in Team's brain (This connection; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
+| *"GitHub did not accept the GitHub token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Replace it in [Setup › GitHub access](#github-access); **Fix in Setup** beside the message opens the row | [`sync-token-rejected`](errors.md#backup) |
+| *"GitHub didn't accept the GitHub token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Replace it in [Setup › GitHub access](#github-access); **Fix in Setup** beside the message opens the row. You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
 | *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
 | *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › AI model & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |

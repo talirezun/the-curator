@@ -28,7 +28,7 @@ The token lands in `.sync-config.json` (gitignored, local-only) — same as the 
 - A coding agent that can **run shell commands** in the Curator project folder and make local HTTP requests.
 - **GitHub access**, one of:
   - The **GitHub CLI** (`gh`) installed and authenticated (`gh auth login`) — the smoothest, fully-automatic path, **or**
-  - You're willing to create a **Personal Access Token** in the browser when the agent asks (see [sync.md](sync.md#step-4--create-and-enter-a-personal-access-token) for the exact permissions).
+  - You're willing to create a **Personal Access Token** in the browser when the agent asks (the exact permission is in [GitHub access](user-guide.md#github-access), row **Backup**).
 
 ---
 

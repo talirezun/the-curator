@@ -11178,12 +11178,7 @@ try { blockStart();
   ok('there is NO token field — a token is never typed or sent here',
     !/type="password"/.test(gh({})) && !/name="token"|id="fadd-token"/.test(gh({})));
 
-  // ── v4.20.0 (F66): NO CHOICE OF A TOKEN, AND ONE DOOR WHEN ONE IS MISSING ──
-  ok('no choice between two tokens is drawn', !/fadd-token"|Read with/i.test(gh({ remote: 'o/r' })) && !/data-setup-door/.test(gh({ remote: 'o/r' })));
-  ok('a listing refused for want of a token has ONE door, to that owner\'s row in Setup › GitHub access',
-    count(gh({ remote: 'o/r', scanError: 'said', scanCode: 'no-token' }), /id="fadd-token-door"/g) === 1
-    && /data-setup-door="[^"]*code:o&quot;/.test(gh({ remote: 'o/r', scanError: 'said', scanCode: 'no-token' })));
-  ok('a listing that failed for another reason has none', !/fadd-token-door/.test(gh({ remote: 'o/r', scanError: 'said', scanCode: 'rate-limited' })));
+  // v4.20.0 (F66): no choice of a token, and one door when one is missing: test-foundations-add.js, over the real panel.
 
   // ── THE CHECKLIST ──────────────────────────────────────────────────────
   const listed = (picks, docs, payloadOver, extra) => panel('local', Object.assign({
@@ -12537,7 +12532,6 @@ const EXECUTED = new Set([
   // v3.65.2 — the GitHub panel's two token facts, read once per open;
   // driven in §21m2 (presence, last four, unknown-on-failure, a stale answer).
   // v3.68.0: the GitHub door's token facts (the v3.65.2 reads, new panel) — §21m2.
-  'loadAddTokenFacts',
   // v3.65.0 — the install's domain list. One cheap read per mount, with two
   // readers: the rail's identity colour and step ③'s picker. Driven in §16d
   // (the list as an argument, and the fallback when it has not arrived).
@@ -12833,7 +12827,6 @@ NOT_EXECUTED.connectInSetup = 'v4.17.0 (A8): the ONE door into Setup\'s connect 
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
 // v4.6.0 final round: the Documents token door, lifted and EXECUTED (with the shell recorded and its landing resolved by settings/model.js) in scripts/test-settings-doors.js §2.
 NOT_EXECUTED.openInAgentReader = 'Agents setup: openReader over openInAgentContent (EXECUTED in test-agents-setup.js); driven in a real browser by e2e-projects.mjs';
-NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-doors.js §2';
 // v4.12.0 package C: the computers' names, the sessions and "I use it" — glue
 // over the CONTRACT's reads; their models are EXECUTED in test-presence-view.js,
 // test-sessions-view.js and test-in-use-count.js, and the glue is driven in a
@@ -13652,9 +13645,9 @@ try { blockStart();
 // v4.3.0 fix round (audit M4): +46, the pins that passed only on a gone
 // renderer's '' (each by name; `vacuousReason` in the json says where the
 // behaviours that still exist are pinned now).
-eq('the retired list is phase 2\'s 387 (the five-step page\'s markup) + the 46 vacuous pins the v4.3.0 audit found + the 99 the lasting rule found (re-audit 2 item 5) − the 9 whose blocks v4.13.0 removed + the 383 v4.13.0 retired (What they read → read-wire.js)', RETIRED.size, 906);
-eq('v4.13.0: the json list itself is unchanged (532), and the v4.13.0 lists are exactly 383 added and 9 dropped',
-  RETIRED_JSON.pins.length + '/' + RETIRED_V4130.length + '/' + RETIRED_DROPPED_V4130.length, '532/383/9');
+eq('the retired list is phase 2\'s 387 (the five-step page\'s markup) + the 46 vacuous pins the v4.3.0 audit found + the 99 the lasting rule found (re-audit 2 item 5) − the 9 whose blocks v4.13.0 removed + the 375 of v4.13.0 (What they read → read-wire.js; 8 of its 383 were about choosing a token, which v4.20.0 removed)', RETIRED.size, 898);
+eq('v4.13.0: the json list itself is unchanged (532), and the v4.13.0 lists are exactly 375 added (383, less the 8 about choosing a token, gone in v4.20.0) and 9 dropped',
+  RETIRED_JSON.pins.length + '/' + RETIRED_V4130.length + '/' + RETIRED_DROPPED_V4130.length, '532/375/9');
 // Re-audit 2 item 5: an `independent` entry is an exemption BY NAME; one that
 // no longer sits after a gone call (or no longer runs) is stale and fails.
 ok('every `independent` exemption is still needed (it passed after a gone call this run)',

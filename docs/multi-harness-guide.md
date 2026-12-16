@@ -117,7 +117,7 @@ A **pull request** is a finished change that waits on GitHub. To **merge** it me
 
 - **You decide the important things.** The orchestrator is told to merge ordinary changes after an agent of **another AI company** has reviewed them. Anything that touches money, security or your data waits for you. These are instructions to the agent, not a lock.
 - **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app.
-- **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a [GitHub read-only token](user-guide.md#github-read-only-token-v3652) that can see that repository. Without them the page says that it cannot see the pull request; it never guesses.
+- **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a token for that repository's owner in [Setup › GitHub access](user-guide.md#github-access), under **Your code**. Without them the page says that it cannot see the pull request; it never guesses.
 - **The app never edits the plan.** After a merge the agent that plans updates it at its next `continue`; it is told what the app saw on GitHub. To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
 
 ### An example day
@@ -286,7 +286,7 @@ At least one of your agents must have saved on the project before.
 2. **Who do you want to work with?** Choose **People you already share with** (a [Shared Brain](user-guide.md#15b-shared-brain) you have) or **New people**.
 3. For new people there are three steps:
    - **Place on GitHub.** Press **Create a repository on GitHub**, make it private, paste its address. Best is a free GitHub **organization**: there, a GitHub token can open only this one repository. In a personal account, the other people can only use GitHub's older kind of token, which opens **all** their repositories. Then they should give it an end date.
-   - **GitHub token.** Press **Create the GitHub token** and follow the line under the button. Paste it, then **Check and continue**.
+   - **GitHub token.** Press **Create the token on GitHub**: the form is filled in, you pick the repository there. Paste the token, then **Check and continue**. What it may do: [Setup › GitHub access](user-guide.md#github-access).
    - **What you share.** Read the list, then press **Start the Team project**.
 4. **Give each person access on GitHub**: **Invite people on GitHub** (organization; also give them the role **Write** in the repository's settings) or **Add people on GitHub** (personal account). Ask for their GitHub username first.
 5. **Copy the invitation** and send it. It contains no password.
@@ -297,7 +297,7 @@ At least one of your agents must have saved on the project before.
 
 1. Accept GitHub's invitation. It comes by email.
 2. In The Curator, open **Setup › Join a Team project** (or **Join…** on the page Team's brain) and paste the invite code.
-3. **Create the GitHub token**, paste it, **Check and continue**.
+3. **Create the token on GitHub**, paste it, **Check and continue**.
 4. Check your name and what you share, then press **Join the project**.
 
 Joining starts no work. If GitHub does not let you in yet, the screen says what to do, and **Copy a message to ask for access** writes the message for you.

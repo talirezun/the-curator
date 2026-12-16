@@ -153,7 +153,7 @@ export function pullWords(t, now = Date.now()) {
 /** The answers that say nothing about the pull request: the app could not see it, or could not ask. */
 const PULL_UNSEEN = Object.freeze({
   'no-token': { line: 'It has no GitHub token for this project’s repository.', fix: 'Add it in Setup' },
-  'no-access': { line: 'GitHub does not show this repository to the saved token.', fix: 'Fix in Setup' },
+  'no-access': { line: 'GitHub does not show this repository to the saved GitHub token.', fix: 'Fix in Setup' },
   'no-repo': { line: 'It does not know this project’s GitHub repository: the project’s folder is not set on this computer.' },
   unreachable: { line: 'GitHub did not answer just now. The Curator asks again when you come back to this window.' },
 });

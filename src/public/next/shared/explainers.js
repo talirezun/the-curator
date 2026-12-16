@@ -953,9 +953,9 @@ const E = {
   'shared.token-check': {
     label: 'Why check the GitHub token',
     title: 'GitHub token',
-    lead: 'The **GitHub token** is the one you pasted when you joined. **Check now** tests it.',
+    lead: 'The **GitHub token** is the one you pasted when you joined. It is checked when this page opens.',
     points: [
-      { icon: 'clock', text: 'Fine-grained tokens expire on the date you chose.' },
+      { icon: 'clock', text: 'It ends on the date you chose on GitHub.' },
       { icon: 'search', text: 'The check reads the team’s records; it uses no AI.' },
     ],
     guide: { key: 'shared.security', heading: 'The two-primitives security model (read this before you start)' },
@@ -1201,7 +1201,7 @@ export const SCREEN_WORDS = [
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
   'Maximum candidate pairs per scan', 'Vault folder', 'Choose folder',
-  'GitHub token', 'Check now', 'Backup', 'Back up now',
+  'GitHub token', 'Backup', 'Back up now',
   // v3.76.0 — Settings › Trash.
   'Restore',
   // v3.77.0 — Context step 5 and MCP bridge block 5.

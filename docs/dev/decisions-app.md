@@ -343,3 +343,32 @@ implementing either mode; nothing in it describes shipped behaviour.
   candidates, the git common dir, Claude Code's per-folder entries, the knowledge folder an entry names, installs, and the
   instance registry.
 
+### v4.20.0: GitHub access, one page for every GitHub token (F66)
+
+- **One place enters a token.** Setup › GitHub access (`views/setup/github.js` the page, `flows/github-token.js` the step) has one
+  row per token this computer really uses: Backup, each Shared Brain on GitHub, and "Your code", one per GitHub owner. Settings,
+  the Backup page, Team's brain, Foundations and a project's Tasks show the state and lead there. A first connection (Connect
+  Backup, the Shared Brain wizard, Team start and join) keeps its own flow and draws the SAME step (`shared/github-step.js`),
+  because its repository is no row yet.
+- **One token per owner, because GitHub works that way.** A fine-grained token reaches one account or organization.
+  `githubReadTokens` in `.curator-config.json` holds them; the owner of the repository decides which one reads
+  (`readGitHubReadToken(source, owner)`), and another owner's token is never tried. `githubReadToken` (v4.19.0 and earlier) is
+  never moved by an update: it reads for every owner without a token of its own and goes in the write that gives the last owner
+  in use its own. `codeInUse()` answers `complete: false` when anything could not be read (a disk that is away, an unreadable
+  documents list): then nothing is removed. v4.19.0 carries the new key through its writes.
+- **Replaced only on GitHub's word.** `lookAt()` keeps three answers apart: opens, does not open, not known. `enough()` refuses
+  on the third. A code token must open what the old one opened; where that is not known, the old token is asked first. Backup
+  and a Shared Brain go through the writers that exist (`replaceToken()`, `replaceSharedBrainToken()`), which check again.
+- **No part of a token leaves the server**, not its last four characters either. What GitHub said is kept in
+  `github-access-seen.json` (outside `domains/`, 0600) under a digest keyed with a random salt of that file, so a replaced token
+  finds no old answer.
+- **No timer.** GitHub is asked when a person opens the page, a row, or a Shared Brain's page. The overview, Home and the rail
+  read the kept answers.
+- **What is a need.** A token that stopped or ends within 14 days is amber and counted once, under GitHub access (Backup's and
+  Team's brain's own sections step back: `tokenRefused`). A repository missing in "Your code" is grey. A token nobody set is
+  never amber and never counted.
+- **Connect Backup is whole in Setup** (`flows/backup-connect.js`): the questions the Backup page asked are asked there, with the
+  same numbers and names, and `setup()` in `sync.js` still refuses on its own. What a person left out stays left out through
+  "Merge — keep both", and that press asks about folders that are no domains too (`test-setup-backup-connect.js`).
+- **To decide after the live checks:** `CODE_PERMISSIONS` (L1) in `shared/github-step.js`, `NO_LINE_MEANS_NO_END` (L4) in
+  `views/setup/github.js`.

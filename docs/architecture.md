@@ -1069,6 +1069,7 @@ On this computer, **outside** `domains/` (user data; never synced, never in a wi
 | `.sharedbrain-config.json` | The connection (token 0600, `github_user {id, login}` kept beside it) | `sharedbrain-config.js` |
 | `setup-team-choices.json` | `{v:1, left:[…], apart:[…]}`: "Leave it as it is", and "Not on this computer" (a project whose GitHub token this computer will not have) | `team-choices.js` |
 | `pull-requests-seen.json` (v4.20.0, any orchestrated project) | `{v:1, projects: {"<domain>/<project>": {repo, pulls: {"<n>": {state, seenAt, mergedAt?, closedAt?}}}}}`: what GitHub last said. No token, no title | `pull-check.js` through `pull-seen.js` |
+| `github-access-seen.json` (v4.20.0) | `{v:1, salt, tokens: {"<digest>": {checkedAt, refused, account, endsAt, repos: {"<owner/name>": {opens, push?}}}}, owners: {"<login>": "person"\|"organization"}}`: what GitHub last said about each saved token. Never a token or a part of one: the key is a digest keyed with a random salt of this file. 0600 | `github-access-seen.js` |
 | A Setup run folder, kind `team` | The bytes of `project.json` before a press, for Undo (30 days) | `routes/team.js` before the press |
 
 On GitHub, one branch per person AND computer, written only by that computer with that person's token (path list: `matchTeamPath`, per-file layout: [spec §7f](spec/working-state-v1.md#7f-the-teams-branch-on-github-v4190)):
@@ -2636,8 +2637,8 @@ Persistent app configuration stored in `.curator-config.json` in the user-data d
 | `getBackgroundModeCaps()` | `{ mode, tray, dock }` — what the desktop shell has to decide before it creates anything. Resolves again rather than trusting the getter, so the table lookup is total by construction |
 | `setBackgroundMode(mode)` | `{ ok, mode, reason }`. **Refuses** an unrecognised value rather than coercing it, and on refusal `mode` is the mode still **in force** — so a caller that renders the returned value shows the truth even if it ignores `ok` |
 | `githubTokenKind(value)` | **v3.65.2.** `'fine-grained' \| 'classic' \| null`, from the value's PREFIX alone (`github_pat_…` or `ghp_…`) — never a secret, since the prefix says nothing else about the token |
-| `getGithubReadTokenStatus()` | **v3.65.2.** `{ present, last4, kind }` — never the value. `present` uses the same 20-character-minimum test `readGitHubReadToken` applies before it will read with a token, so this status can never say "saved" about a value the reader would refuse |
-| `setGithubReadToken(token)` / `clearGithubReadToken()` | **v3.65.2.** The writer and remover for `githubReadToken` — the field the Documents "Read-only copy from GitHub" panel has pointed at since v3.63.0 and nothing wrote before this release. Validates shape (trimmed; `github_pat_…` or `ghp_…`; bounded length) and throws `GithubReadTokenError('invalid_token', …)` on a bad one; writes through the same `0600` atomic writer the API keys use. Refuses (`config_unreadable`) rather than writing when `.curator-config.json` exists but does not parse as JSON — the older setters in this file still fall back to `{}` on that condition and would silently erase every other key, which this writer will not risk for a credential file. The field name is **typed here**, not imported from `github-read-client.js`, because this module sits on the static import graph `test-tray-summary.js` walks to prove the menu bar widget can reach no network — `github-read-client.js` also exports the name, and a suite pins the two strings equal so they cannot drift apart silently. Never returns or logs the value |
+| `getGithubReadTokenStatus()` | **v3.65.2.** `{ present, kind }` — never the value or a part of it (the last four characters went in v4.20.0). `present` uses the same 20-character-minimum test `readGitHubReadToken` applies before it will read with a token, so this status can never say "saved" about a value the reader would refuse |
+| `setCodeToken(owner, token, { ownersInUse })` / `clearCodeToken(owner)` / `getCodeTokenOwners()` | **v4.20.0.** One read-only token per GitHub owner, in `githubReadTokens`. Same refusals as every credential write (`invalid_token`, `config_unreadable`). `githubReadToken`, the one token of v4.19.0 and earlier, is never moved by an update: it reads for every owner without a token of its own, and goes in the write that gives the last owner in use its own (`ownersInUse`; `null` = not known, so it stays). Nothing writes it any more; `clearGithubReadToken()` removes it |
 
 ### `src/brain/llm.js`
 
@@ -3103,20 +3104,14 @@ GET  /api/config/update-check  → compare local vs GitHub version
 POST /api/config/update        → git fetch + git reset --hard origin/main + npm install + rebuild .app (build-app.sh) (v2.3.2+)
 POST /api/restart               → spawn new server process, exit current one
 
-GET    /api/config/github-read-token       → { ok, present, last4, kind } — never the value (v3.65.2)
-PUT    /api/config/github-read-token       → body { token }; 400 invalid_token unless it trims to
-                                             github_pat_… or ghp_… with no whitespace; guardConcurrent'd
-DELETE /api/config/github-read-token       → removes only that key; { ok, present:false }; guardConcurrent'd
-POST   /api/config/github-read-token/test  → body { remote, ref? }; ONE read of that repository's ref
-                                             with the STORED token (a `token` in the body is ignored) —
-                                             { ok:true, repo, ref, sha, requests } or, when the request
-                                             itself was malformed or no token is saved, 400; when the
-                                             test ran and GitHub refused, 200 { ok:false, code, message }
-                                             (this is an ANSWER, not a failed request). requests is 1
-                                             when ref is named, 2 when the default branch must be
-                                             resolved first. This is the only HTTP path a GitHub token
-                                             VALUE ever arrives on; it never leaves the server again —
-                                             every other response about it carries presence + last4 only
+GET    /api/github-access              → { ok, rows } — one row per GitHub token of this computer (v4.20.0). Local; asks nobody
+POST   /api/github-access/refresh      → body { row?, repo? }; asks GitHub what is not known, a day old or wrong
+POST   /api/github-access/check        → body { row, token, repo? }; what a pasted token opens. Writes nothing
+POST   /api/github-access/look         → body { use, repo, token }; the same for a first connection
+PUT    /api/github-access/:row         → body { token, repo? }; checks again, then the writer that exists saves it
+DELETE /api/github-access/:row         → removes a token of "Your code" from this computer
+                                         Full contract: api-reference.md. No answer holds a token or a part of one
+
 
 GET  /api/config/context-window → { ok, settings } — contextWindowTokens, contextWindowCustom,
                                    harnessEstimateTokens, choices ([200000,400000,1000000]) (v3.70.0)

@@ -232,7 +232,7 @@ section('§6 the screen');
     ok(/T-001 is merged on GitHub\. Claude Code updates the plan at its next check-in\. Copy “continue” prompt/.test(w) && /Merged on GitHub 4 min ago/.test(w) && !/You merge this one|you merge/.test(w), who + ': merged, with its time, and the one calm line', w);
     const s = await draw('states', pro);
     ok(/It was closed on GitHub without a merge\. Tell Claude Code what should happen next\./.test(s), who + ': closed without a merge is said plainly', s);
-    ok(/The Curator cannot see whether [^.]* merged\. GitHub does not show this repository/.test(s) && /Change the token/.test(s), who + ': no access is said, with its fix', s);
+    ok(/The Curator cannot see whether [^.]* merged\. GitHub does not show this repository/.test(s) && /Fix in Setup/.test(s), who + ': no access is said, with its fix', s);
     ok(![w, s].some((x) => /\blive\b|published/i.test(x)), who + ': never "live" or "published"');
   }
   const need = T.tasksModel(await OV.tasksPayload(D, 'states'), { now }).needs.find((n) => n.id === 'T-004');
@@ -240,7 +240,9 @@ section('§6 the screen');
   const d = T.taskDrawerParts(T.tasksModel(await OV.tasksPayload(D, 'token'), { now }), 'T-001', {});
   ok(d.marker.kind === 'ready' && d.marker.word === 'Merged' && /updates the plan at its next check-in/.test(d.line) && !/You merge this one/.test(d.body), 'the drawer has the green mark and no merge to do', d.line);
   const first = T.pullNotices([{ id: 'T-1', needsYou: 'merge', github: { state: 'no-token' } }], '')[0];
-  ok(first.actions[0].attrs['data-prj-act'] === 'github-token' && /act === 'github-token'\) \{ openGithubTokenSettings\(\)/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'the fix opens Settings at the token\'s row');
+  ok(first.actions[0].label === 'Add it in Setup' && JSON.parse(first.actions[0].attrs['data-setup-door']).section === 'github', 'no token: one door, to Setup › GitHub access (v4.20.0)', first.actions[0]);
+  const own = T.pullNotices([{ id: 'T-1', needsYou: 'merge', pr: { url: 'https://github.com/Ana-Org/site/pull/4' }, github: { state: 'no-access' } }], '')[0];
+  ok(JSON.parse(own.actions[0].attrs['data-setup-door']).args.row === 'code:ana-org', 'with a pull request of a known owner: the row of that owner', own.actions[0]);
 }
 
 section('§7 when the page asks');

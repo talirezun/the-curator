@@ -1795,11 +1795,11 @@ export function remoteRefusalText(code, opts) {
     case 'no-token':
       return 'The Curator has no GitHub token' + whose + ' yet.';
     case 'unauthorised':
-      return 'GitHub refused the saved token' + whose + '. It may have ended, or it may not include this repository.';
+      return 'GitHub refused the saved GitHub token' + whose + '. It may have ended, or it may not include this repository.';
     case 'rate-limited':
       return 'GitHub is rate-limiting this GitHub token. Try again in a few minutes.';
     case 'remote-not-found':
-      return 'GitHub has no such repository, branch or folder, or the saved token' + whose + ' does not include it.';
+      return 'GitHub has no such repository, branch or folder, or the saved GitHub token' + whose + ' does not include it.';
     case 'remote-tree-truncated':
       // THE STORE THROWS RATHER THAN MIRRORING PART OF A REPOSITORY, and the
       // sentence says what to do about it instead of what went wrong.

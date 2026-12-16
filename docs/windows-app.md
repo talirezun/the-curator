@@ -250,7 +250,7 @@ uses its own copy first, and so does everything else in the app that runs git (S
 setup check, the agents' working state and the `my-curator` command line).
 
 - It does not open a sign-in window: the app's token travels with each request, so a rejected token
-  is a plain message with **Replace GitHub token**, not a Windows sign-in window.
+  is a plain message with **Fix in Setup**, not a Windows sign-in window.
 - It trusts the certificates Windows trusts, so a company network's own certificates work.
 - It handles file paths longer than Windows' old 260-character limit.
 - If the copy is damaged or removed, Backup and **Run system check** say so; running the latest

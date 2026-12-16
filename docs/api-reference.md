@@ -5775,8 +5775,8 @@ checkout when it is here, GitHub when it is not), `local` (this computer's check
 quietly doing the other thing, because naming an arm is a decision.
 
 **`tokenSource`** (v3.63.0) names **which file the GitHub token is read from** — `config` (the
-default: the `githubReadToken` key in `.curator-config.json`, which should be a fine-grained,
-read-only token scoped to the source repository) or `sync` (Backup's PAT). **No token
+default: the read-only token of the repository's owner in `.curator-config.json`, set in Setup › GitHub
+access) or `sync` (Backup's PAT). **No token
 crosses this route.** A `token` field in the body is not read here or in the store: a credential
 that can arrive in an HTTP body is a credential path, and this feature is not going to be the first
 one into the app.
@@ -6893,108 +6893,71 @@ purpose.
 
 ---
 
-## GET /api/config/github-read-token
+## GET /api/github-access
 
-**New in v3.65.2.** Status of the read-only GitHub token the Documents "Read-only copy from GitHub" panel
-reads with under `tokenSource: 'config'`. **Never returns the value** — only whether one is saved,
-its last four characters, and its kind.
-
-**Success response** `200 OK`
+**New in v4.20.0.** Every GitHub token of this computer as the rows of Setup › GitHub access. Files and
+kept answers only: this call asks GitHub nothing. It replaces `/api/config/github-read-token` (v3.65.2 to
+v4.19.0: GET, PUT, DELETE and `/test`), which is gone.
 
 ```json
-{ "ok": true, "present": true, "last4": "ab12", "kind": "fine-grained" }
+{ "ok": true, "rows": [{
+  "id": "code:acme-demo", "kind": "code", "name": "Your code", "owner": "acme-demo", "can": "r",
+  "state": "missing", "level": "grey", "stopped": false,
+  "repos": [{ "repo": "acme-demo/docs-site", "name": "docs-site", "opens": true },
+            { "repo": "acme-demo/support-bot", "name": "support-bot", "opens": false }],
+  "saved": true, "removable": true, "endsAt": "2027-12-16T12:00:00.000Z",
+  "checkedAt": "2026-12-16T10:00:00.000Z", "refusedAt": null, "account": "ana-demo",
+  "tokenKind": "fine-grained", "own": false, "ownerKind": "organization", "knowsAccount": true }] }
 ```
 
-`kind` is `"fine-grained" | "classic" | null` (`null` only for a hand-edited value of an
-unrecognised shape — reported as present, not silently treated as absent). With nothing saved:
-`{ "ok": true, "present": false, "last4": null, "kind": null }`.
-
----
-
-## PUT /api/config/github-read-token
-
-**New in v3.65.2.** Save the read-only token. `guardConcurrent`'d, like every credential write in
-this file.
-
-**Body**
-
-| Parameter | Description |
+| Field | Values |
 |---|---|
-| `token` | Required, a string. Trimmed; must match `github_pat_…` (fine-grained) or `ghp_…` (classic), with no whitespace, within a sane length bound |
+| `id` | `backup` · `sb:<connection id>` · `code:<owner>` · `code` (the one token of v4.19.0 and earlier) |
+| `state` | `none` · `unchecked` · `ok` · `unused` · `missing` (a repository is not in the token) · `ends` (within 14 days) · `ended` · `refused` · `no-access` · `read-only` |
+| `level` | `null` · `grey` (when you have time) · `amber` (needs you). `stopped`: nothing works with it |
+| `opens` | `true` · `false` · `null` (no answer yet, never read as "opens") |
 
-**Success response** `200 OK` — same shape as the GET, `present: true`.
+## POST /api/github-access/refresh
 
-**Refusal response** `400 invalid_token` — the value did not trim to a recognised shape.
+Body `{ row?, repo? }`. Asks GitHub about tokens nobody has asked about, whose answer is a day old, or whose row says
+that something is wrong (at most once a minute). Called when a person opens the page or a row; there is no timer.
+`repo` (`owner/name`) adds a repository that is only being chosen. → `{ ok, rows, reached }`.
 
-**Error response** `409 config_unreadable` (500 before v4.1.2) — `.curator-config.json` exists but
-cannot be read; nothing was written, because writing would have replaced every other setting in it.
-See [`GET /api/config/settings-files`](#get-apiconfigsettings-files).
+## POST /api/github-access/check
 
-⚠️ The token is never echoed back in any response, log line or thrown error — a redaction pass
-strips it from error messages even on an unexpected failure.
-
----
-
-## DELETE /api/config/github-read-token
-
-**New in v3.65.2.** Remove the saved token. `guardConcurrent`'d.
-
-**Success response** `200 OK`
+Body `{ row, token, repo? }`. What a pasted token opens. **Writes nothing.** →
 
 ```json
-{ "ok": true, "present": false }
+{ "ok": true, "kind": "fine-grained", "known": true, "account": "ana-demo", "reached": true, "limited": false,
+  "endsAt": "2027-12-16T12:00:00.000Z", "writes": false, "enough": true,
+  "repos": [{ "repo": "acme-demo/docs-site", "name": "docs-site", "opens": true, "push": false }] }
 ```
 
-Removes only the `githubReadToken` key; every other setting in the file is carried through
-untouched. A config with no token saved is not rewritten at all — Disconnect on a clean install
-creates no file and moves no mtime.
+`enough`: this token may take the old one's place. `false` whenever an answer is missing. `POST /api/github-access/look`
+(`{ use: "backup" | "sharedbrain", repo, token }`) is the same look for a first connection, whose repository is no row yet.
 
----
+## PUT /api/github-access/:row
 
-## POST /api/config/github-read-token/test
+Body `{ token, repo? }`. Looks again, then saves through the writer that exists: Backup's (`POST /api/sync/token`), a
+Shared Brain's (`POST /api/sharedbrain/:id/token`) or the code token's. → the rows. The old token stays on every refusal.
 
-**New in v3.65.2.** Read one repository's ref with the **stored** token, to confirm it can see what
-it is meant to read-only copy. **Not** `guardConcurrent`'d — it is a read.
+## DELETE /api/github-access/:row
 
-**Body**
+`code` and `code:<owner>` only. Removes the token from this computer, not from GitHub. → the rows.
 
-| Parameter | Description |
-|---|---|
-| `remote` | Required. `owner/repo`, or the `https://` or `git@` address GitHub itself prints |
-| `ref` | Optional. A branch or tag name. Omitted, the client resolves the repository's default branch first (a second GET) |
+| `reason` | Status | When |
+|---|---|---|
+| `bad_request` | 400 | an unknown field, row or repository |
+| `shape` | 400 | not a whole GitHub token; GitHub was not asked |
+| `gone` | 404 | no such row |
+| `not-enough` | 409 | GitHub did not confirm what the token must do; `see` holds what the check said |
+| `not-removable` | 409 | Backup's and a Shared Brain's token go with their connection |
+| `refused-by-writer` | the writer's | the writer's own sentence and `code` |
+| `config_unreadable` | 409 | the settings file cannot be read, so nothing is written over it |
 
-A `token` field in this body, if sent, is **ignored** — the route always reads with the token
-already saved on this computer, never one supplied over HTTP.
-
-**Success response** `200 OK` — the request ran and GitHub answered
-
-```json
-{ "ok": true, "repo": "owner/repo", "ref": "main", "sha": "a1b2c3d…", "requests": 1 }
-```
-
-`requests` is `1` when `ref` was named, `2` when the default branch had to be resolved first.
-
-**Success response** `200 OK`, `ok: false` — the request ran and GitHub **refused**
-
-```json
-{ "ok": false, "code": "unauthorised", "repo": "owner/repo", "message": "…", "requests": 1 }
-```
-
-`code` is one of `unauthorised` / `not_found` / `rate_limit` / `network` / `malformed` / `http` /
-`failed`. This is a **200**, not an error status — the test *ran*; GitHub's answer is the payload,
-not a failure of this endpoint. Every message names the token's *source*, never its value.
-
-**Refusal response** `400` — the request itself could not be made:
-
-| `code` | When |
-|---|---|
-| `invalid_remote` | `remote` did not parse as `owner/repo` or a recognised GitHub URL |
-| `invalid_ref` | `ref` was sent but is not a string this app will put in a URL |
-| `no_token` | No read-only token is saved in Settings › Knowledge folder — nothing to test with |
-
-⚠️ **This is the only HTTP path a GitHub token value ever arrives on** (the `PUT` above) — every
-other response about it (this GET, the Context view's own reads) carries presence and `last4` only,
-never the value.
+Every request that does something needs the Origin of the app's own page (403 otherwise); PUT and DELETE wait for a
+running write (409). **A token arrives in a body and never leaves the server**: no answer, address, log line or error
+holds one or a part of one. It is sent to `api.github.com` only; a Backup on another host is checked by git there.
 
 ---
 
