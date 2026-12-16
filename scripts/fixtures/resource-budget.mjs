@@ -25,5 +25,8 @@ export const PER_IDLE_HOUR = Object.freeze({
  *  else may grow: a slow computer is asked for the same work or less (git-limit.js, the brake). */
 export const SLOW_CPU_FACTOR = 6;   // measured on an Apple M-series Mac's efficiency cores: 154 s against 26 s
 
-/** Memory of a process just started, before any work (measured: MCP 55 MB, server 74 MB). */
-export const AT_START = Object.freeze({ mcpRss: 90 * MB, serverRss: 120 * MB });
+/** Memory of a process just started, before any work (measured on a Mac: MCP 55 MB, server 74 MB). On Linux
+ *  the same modules, none of the model providers', read 94 and 114 MB (two GitHub runs, 2026-12-16). */
+export const AT_START = Object.freeze(process.platform === 'linux'
+  ? { mcpRss: 125 * MB, serverRss: 150 * MB }
+  : { mcpRss: 90 * MB, serverRss: 120 * MB });
