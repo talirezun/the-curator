@@ -4344,8 +4344,7 @@ function boot() {
   renderRail();
 
   // THE APP'S OWN NOTICES ARE ASKED FOR BEFORE THE FIRST VIEW (v4.19.0). They sit above the view, so one that lands after
-  // it pushes the page down ~115 px under the person's hand: measured on a project page, a press on a tab met empty page
-  // and was lost (e2e-projects). The browser sends six requests at a time; asked after the view's own they waited behind
+  // it pushes the page down ~115 px under the person's hand (v4.17.1 item 5 cured this for Home only). The browser sends six requests at a time; asked after the view's own they waited behind
   // them. Asked first, they are answered before the view has anything to draw.
   //
   // Retired-model migration (2026-10-08): move this browser's remembered chat
