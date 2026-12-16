@@ -3663,7 +3663,7 @@ These are small numbers on one agent harness, and the short section of v4.17.1 h
 
 **1. Don't ask.** A project you never mention stays untouched. One thing to know: a save that names no project goes to your **default domain**, if you set one ([§16](#default-domain-for-writes)).
 
-**2. Take the reminders away.** Delete the `curator-continuity` folder from your agent harness's skills folder (in the Claude app: Customize › Skills), **and** delete the section from `CLAUDE.md` or `AGENTS.md`. The tools stay, so *"save our progress"* still works when you say it.
+**2. Take the reminders away.** Delete the `curator-continuity` folder from your agent harness's skills folder (in the Claude app: Customize › Skills), **and** delete the section from `CLAUDE.md` or `AGENTS.md`. If you installed hooks, take them out with `my-curator install-hooks <harness> --uninstall`: they ask for a save too. The tools stay, so *"save our progress"* still works when you say it.
 
 **3. `readonly: true`**, at the top of a domain's `CLAUDE.md`:
 
@@ -3711,7 +3711,7 @@ It reads and writes the same files as the app, with the app closed, without a ne
 | `my-curator doctor` | Says what is connected on this computer. It changes nothing. **Start here when something does not work** |
 | `my-curator setup` | Connects an agent harness, like Setup in the app: a preview first, `--yes` to apply, `--undo` to take it back |
 | `my-curator resolve` | Says which project this folder belongs to |
-| `my-curator install-hooks <harness>` | Writes the hooks for that agent harness |
+| `my-curator install-hooks <harness>` | Writes the hooks for that agent harness; `--uninstall` takes them out again |
 | `my-curator hook-log` | The last hook calls on this computer |
 
 `-f` is short for `--file` and `-h` for `--help`.
@@ -3907,7 +3907,7 @@ Here is the recommended way to use The Curator day-to-day:
   **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Machine line —
   *"Time Machine includes this folder"* or *"no backup disk is set up on this computer"* (nothing is said
   when it can't tell). When some original file names were garbled by an older upload (*Block Labsâ€
-  OCC.pdf*), the domain's **Health** tab (not this drawer) offers **Fix N garbled file names**: a preview first, then the files are
+  OCC.pdf*), the domain's **Health** tab (not this drawer) has the row *N original file names are garbled* with **Repair…**: a preview first, then the files are
   renamed and each summary's *source* line follows; it is undone from **Health › Recent
   changes** for 30 days, until a later change in that domain (a new upload counts). If one domain
   cannot be fixed, its names are put back and the outcome says so beside what was fixed. It fixes
@@ -3993,7 +3993,9 @@ This is how The Curator gets permission to read and write your private repositor
    - **Send this computer’s folder** (your first computer) or **Start from GitHub’s copy** (a computer that joins)
 3. Click **Connect Backup**
 
-Files on both sides already? On the Backup page press **Files already here and on GitHub? Choose how they combine**; that form also has **Merge — keep both**, which deletes nothing here. [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
+Files on both sides already? On the Backup page press **Files already here and on GitHub? Choose how they combine**; that form also has **Merge — keep both**, which deletes nothing here. **Start from GitHub’s copy** replaces files that exist on both sides with GitHub's version; you are shown which before it does. [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
+
+**Disconnect…** removes only the connection and its GitHub token from this computer. Your files here and the copy on GitHub stay.
 
 The Curator connects to GitHub, creates the initial snapshot, and confirms when done. It takes about 30 seconds once your details are entered.
 
@@ -4321,9 +4323,9 @@ means checking out an older tagged version by hand:
 Two things worth knowing before you do this: the installer that first set up this
 checkout clones with `--depth 1`, so most tags are not already on your disk — step 3
 fetches the one you name. And not every release carries a tag, so the newest tag can
-lag a few releases behind the newest commit on `main`. Your brain, API keys
-and back up settings live outside the checkout and are never touched by `git`, so moving
-between versions never risks them. To come back to the newest version afterward, just
+lag a few releases behind the newest commit on `main`. `git` ignores your
+domains, API keys and settings, also where they lie inside that folder, so moving
+between versions never touches them. To come back to the newest version afterward, just
 check for updates again — the normal update flow takes you forward from wherever you
 land.
 
@@ -4508,6 +4510,18 @@ Every call an agent makes to The Curator is noted on this computer: the tool's n
 ### Trash
 
 Deleting a domain, a project or an agent's handoffs moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. Pro adds the folder it came from.
+
+Nothing empties the trash by itself. **Not everything you delete comes here:**
+
+| What you removed | How to get it back |
+|---|---|
+| A domain, a project, handoffs | **Restore**, here, on the computer where you deleted it |
+| A page that Health merged away | **Health › Recent changes › Undo**, for 30 days, on that computer |
+| A change that Setup made to an agent harness | **Undo** in Setup, for 30 days, on that computer |
+| A conversation in Ask | Not in the app |
+| A brief you replaced by saving a new one | Not in the app |
+
+For the last two, if a backup ran before, the old version is still in the history of your GitHub repository ([how to look back](sync.md)).
 
 **Restore** puts it back where it was. It never overwrites:
 
@@ -4805,6 +4819,8 @@ A row's **›** opens its list on the right, where each item has its own action.
 | **Pages nothing links to** | Not always a fault: later sources often link them | **Suggest links** (AI), or **Leave as is** |
 | **Links to pages that don't exist** | Often a typo, or a page not written yet | **Find targets** (AI), or **Leave as is** |
 
+If an older version garbled the name of an original file (*Block Labsâ€ OCC.pdf*), a quiet row says *N original file names are garbled · Repair… · free*. You see the new names first; it can be undone in **Recent changes**.
+
 ### What a press does
 
 | You press | What happens |
@@ -4817,7 +4833,7 @@ A row's **›** opens its list on the right, where each item has its own action.
 
 The answer always appears where you pressed. Nothing above it moves. If something fails, the row says so and offers **Try again** until you act. While one repair runs on a domain, its other buttons wait; you can work on another domain meanwhile.
 
-**Every change can be undone** in **Recent changes** for 30 days, on this computer, all or nothing. It refuses if one of the pages changed since. Adding sources and saving conversations are not part of this.
+**Every change can be undone** in **Recent changes** for 30 days, on this computer, all or nothing. It refuses if one of the pages changed since. The copies it needs may take 256 MB; above that the oldest changes lose their **Undo** earlier. Adding sources and saving conversations are not part of this.
 
 ### The AI help lane
 
@@ -4975,9 +4991,9 @@ Pair 3 of 45   12 decided · 33 left                  Previous  Next  Done
 
 **Why Merge opens late.** You must have had both pages on screen for a moment (half a second, two seconds on a touch screen). It also does not react to a pointer that already rested on it, and there is no keyboard shortcut. This is on purpose: 56 quick clicks on one spot once merged four pages nobody had read. If a page changed while you were reading it, the merge is refused and the new text is shown.
 
-**When several pairs share pages**, the desk offers them as a family: first you choose the page that stays, then you decide about the others one by one. It says plainly when the AI never compared two pages: that A is like B and B like C does not mean that A is like C. You can stop at any time. A merge may settle other pairs at once; they are marked *settled by another merge*.
+**When several pairs share pages**, the desk offers them as a family: first you choose the page that stays, then you decide about the others one by one. It says plainly when the AI never compared two pages: that A is like B and B like C does not mean that A is like C. **Keep all N apart** is for a family of different things that only look alike. You can stop at any time. A merge may settle other pairs at once; they are marked *settled by another merge*.
 
-**Compare all N** does everything that is left as one job. It asks once, with pairs, price and, where we measured it, the time. It runs on while you work, shows what it has spent, and has **Pause**, **Resume** and **Stop**. It stops by itself at 120% of what you confirmed, pauses when your provider says that you are out of credit, and never starts again by itself after the app was closed. One such job runs at a time.
+**Compare all N** does everything that is left as one job. It asks once, with pairs, price and, where we measured it, the time. **That one yes may be more than your limit for one run**, and the question says so when it is. It runs on while you work, shows what it has spent, and has **Pause**, **Resume** and **Stop**. It stops by itself at 120% of what you confirmed, also when a dearer model has to answer in place of yours (on a model without a published price, tokens are counted instead), pauses when your provider says that you are out of credit, and never starts again by itself after the app was closed. One such job runs at a time.
 
 **Merging the spelling variants together.** Pairs like `hand-off` and `handoff`, where the AI was sure *and* the names are the same word, have their own row, **Spelling variants**. One question, then all of them.
 
@@ -4990,7 +5006,7 @@ Pair 3 of 45   12 decided · 33 left                  Previous  Next  Done
 
 One sample from one wiki. A light model misses more and may answer differently on another day. If that matters, choose a stronger model; every pair is then compared again and paid again.
 
-**What it cannot find:** pages with no likeness in their names (`car` and `automobile`), and pages whose openings differ, because the AI reads only the first 500 characters of each. **Forget all comparisons**, in the row's drawer, throws the remembered answers away.
+**What it cannot find:** pages with no likeness in their names (`car` and `automobile`), and pages whose openings differ, because the AI reads only the first 500 characters of each. **Forget all comparisons**, in the row's drawer, throws the remembered answers away, so the next comparison starts over **and costs money again**. Pairs you kept apart stay apart. Pairs that could not be compared because a call failed are simply tried again in the next run.
 
 The size of one run and its cost ceiling are in **Settings › AI model & keys › Spending limits** ([§16](#spending-limits-pro)). Over the ceiling a run does not start. All the details: [ai-health.md](ai-health.md).
 
@@ -5248,6 +5264,21 @@ The Curator is **free software**. What costs money is the AI provider behind you
 | **Verify AI connection** (about $0.0001) | The **MCP**: your agent's own plan pays for your agent |
 
 **Every paid action shows its price before you press**, on its button or in the question it asks, and afterwards what it really cost.
+
+### What is sent to your AI provider
+
+Only the provider whose model you use gets anything, and only when you start one of these:
+
+| You | What goes out |
+|---|---|
+| Add a source | Its text (at most 80,000 characters), the domain's `CLAUDE.md`, its page list and page names, and, for a source full of figures, short parts of the pages it updates. The file itself stays here |
+| Ask | Your question, the last 20 messages, the pages it reads (at most 50), the titles or short cards of the others, and a pinned project's context |
+| Save to wiki | The conversation, and the names of your pages |
+| **Suggest links** · **Find targets** | The opening of each page, or the text around each link, and the names of your pages |
+| **Compare pairs** | The first 500 characters of both pages |
+| Shared Brain **Send** · **Combine** | The pages you send, to write their summaries · the places where two people differ |
+
+Three things go elsewhere: **Backup** sends your knowledge folder to your own GitHub repository; a Shared Brain's summaries go to the group's repository; and what your **agent** reads through the MCP goes to that agent's own model.
 
 ### Provider comparison
 
