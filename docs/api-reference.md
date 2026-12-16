@@ -4090,7 +4090,7 @@ harness config, a skill folder, a repository file or a git ref; the two PUTs wri
 | `PUT /api/setup/projects/:domain/:project/repo` | `{path}` (absolute, an existing folder; `~/` expanded) or `{path: null}` to clear. 400 relative/junk · 409 no such folder |
 | `PUT /api/setup/tools` | `{ids: [...]}` — the "Connect an agent harness" choice (called "+ Add a tool" before v4.2.0); ids must be known harnesses |
 | `POST /api/setup/reveal` | `{path}` — opens Finder at a path a check has LISTED (or its folder if it does not exist yet); 400 otherwise. macOS only (v4.1.2): refused on every other platform, and step 5 draws no Reveal there |
-| `GET /api/setup/skills/:name.zip` | `my-curator.zip` / `curator-continuity.zip` of this app's own `skills/` folder, on every platform: macOS `ditto`, elsewhere built in-process (`src/brain/setup-skill-zip.js`, v4.1.2; until then 501 off macOS); 404 unknown name or no copy shipped |
+| `GET /api/setup/skills/:name.zip` | `my-curator.zip` / `curator-continuity.zip` of this app's own `skills/` folder, built in-process on every platform (`src/brain/setup-skill-zip.js`; until v4.20.0 macOS used `ditto`, which packed hidden `._` files); 404 unknown name or no copy shipped |
 
 ---
 

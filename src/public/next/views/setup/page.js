@@ -35,9 +35,6 @@ function setupMark(kind, word, o) {
 }
 import { API_KEY_WHOSE, API_KEY_WHERE, API_KEY_PROVIDERS } from '../../shared/words.js';
 
-export const DOWNLOAD_SKILLS = 'Download the skills';
-export const DOWNLOAD_SKILL = 'Download the skill';
-
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

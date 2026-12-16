@@ -266,7 +266,7 @@ Setup's installer says what it did not do, in plain words in Simple and with the
 | `claude_app_running` | The Claude app is running. Its settings are read only at start and rewritten at times, so Setup waits for it to be fully quit | Quit it (⌘Q, or the tray icon › Quit), then press **Connect after quitting Claude** |
 | `claude_app_missing` | The Claude app was not found on this computer | Install it, open it once, check again |
 | `extension_unverified` · `extension_build_failed` | The Claude app extension is not switched on for this computer, or could not be made. The extension is not on yet | Connect the Claude app with its settings entry |
-| `upload_only` | The Claude app takes skills only as an upload | **Download the skills**, then upload each in the Claude app (Customize › Skills › Upload a skill) |
+| `upload_only` | The Claude app takes skills only as an upload | **Download my-curator.zip** and **Download curator-continuity.zip**, then upload each in the Claude app (Customize › Skills › Upload a skill) |
 | `skills_newer_or_changed` | The installed skills match no version this app shipped: newer than this app, or edited by you. Replacing them would put back an older copy | Nothing; they work. Replace only if you mean to |
 | `instruction_rule_conflict` | The file you chose would change which file another harness reads (for example a new `CLAUDE.md` beside a team's `AGENTS.md`) | Read the warning, then confirm it, or choose the other file |
 | `file_on_remote` | The project's repository already has this file, but this copy does not | `git pull`, then connect again |

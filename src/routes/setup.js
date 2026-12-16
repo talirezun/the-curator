@@ -36,7 +36,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import {
-  closeSync, createReadStream, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync,
+  closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync,
 } from 'node:fs';
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, appPath, getUserDataDir } from '../brain/paths.js';
 import { describeInstall } from '../brain/install-mode.js';
@@ -1027,28 +1027,15 @@ router.get('/skills/:file', (req, res) => {
   if (!dir || !existsSync(path.join(dir, name, 'SKILL.md'))) {
     return res.status(404).json({ ok: false, reason: 'not_shipped', error: 'This install carries no copy of the skills.' });
   }
-  if (setupPlatform() !== 'darwin') {
-    // v4.1.2 (audit W2): Windows and Linux have no `ditto`, and every view
-    // draws this link — so the zip is built in-process (setup-skill-zip.js).
-    // macOS keeps ditto below, its bytes unchanged.
-    let buf;
-    try { buf = zipFolder(path.join(dir, name)); } catch (err) {
-      return res.status(500).json({ ok: false, error: err.message });
-    }
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
-    return res.end(buf);
+  // One writer on every system (v4.20.0, F32): macOS's `ditto` put a hidden `._` file beside each
+  // file of the skill into the zip.
+  let buf;
+  try { buf = zipFolder(path.join(dir, name)); } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'curator-skill-'));
-  const zip = path.join(tmp, `${name}.zip`);
-  execFile('ditto', ['-c', '-k', '--keepParent', path.join(dir, name), zip], { timeout: 15000 }, (err) => {
-    if (err) { rmSync(tmp, { recursive: true, force: true }); return res.status(500).json({ ok: false, error: err.message }); }
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
-    const s = createReadStream(zip);
-    s.on('close', () => rmSync(tmp, { recursive: true, force: true }));
-    s.pipe(res);
-  });
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
+  return res.end(buf);
 });
 
 export default router;

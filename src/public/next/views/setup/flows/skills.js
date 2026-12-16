@@ -12,7 +12,7 @@
 import { drawerGroup } from '../../../shared/drawer.js';
 import { button } from '../../../shared/button.js';
 import { planModel } from '../model.js';
-import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
+import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines, skillButtons, skillButtonsHtml, downloadSkill } from './common.js';
 
 /** A refused part's quiet second line (its reason code's own words, else nothing). */
 function pro2(x) { return String((x && x.words && x.words.pro) || (x && x.reason) || ''); }
@@ -54,7 +54,7 @@ export const flow = {
         note: pm.writes ? 'Only a copy this app shipped is replaced; one that is newer, or that you changed, is left as it is. ' + pm.backup : '',
         nothing: pm.nothing ? st.label + '’s skills are already in place. Nothing would change.' : '',
         verb: pm.canConnect ? (onlyAdds(st.plan) ? { label: 'Add', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Adding…' } : { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' }) : null,
-        download: pm.uploads ? { label: 'Download the skills', act: 'download-skills' } : null,
+        download: pm.uploads ? skillButtons() : null,
         agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
         applyError: st.applyError, said: st.copied,
       });
@@ -73,7 +73,7 @@ export const flow = {
     const pm = planModel(st.plan, st.label, pro);
     const rows = pm.rows.map((r) => (r.icon ? { icon: r.icon, title: r.title, sub: pro && r.display ? r.display : r.sub }
       : { kind: r.kind, title: r.title, sub: r.sub, unseen: r.unseen, word: r.word,
-        action: r.upload ? { kind: 'secondary', label: 'Download the skills', attrs: { 'data-su-act': 'download-skills' } } : undefined }));
+        ...(r.upload ? { extraHtml: skillButtonsHtml() } : {}) }));
     const canMe = pm.canConnect;
     const dir = canMe ? st.dir : 'agent';
     const primary = pm.uploads && !canMe ? null
@@ -93,11 +93,7 @@ export const flow = {
     if (await undoPress(act, st, api, { section: 'connect', item: 'harness:' + st.harness, flow: 'undo' })) return;
     if (act === 'retry') { st.outcome = null; st.undo = null; st.loading = true; st.planError = null; st.applyError = null; api.render(); await flow.load(st, api); api.focus('su-skills-go') || api.focus('su-title'); return; }
     if (act === 'direction') { st.dir = el.getAttribute('data-su-value') === 'agent' ? 'agent' : 'me'; api.render(); return; }
-    if (act === 'download-skills') {
-      api.download(['my-curator', 'curator-continuity'].map((n) => ({ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' })));
-      st.copied = 'Downloading my-curator.zip and curator-continuity.zip. Then upload each one in the Claude app: Customize › Skills › Upload a skill.';
-      api.render(); return;
-    }
+    if (act === 'download-skills') { downloadSkill(el, st, api); return; }
     if (act === 'agent-go') {
       const ok = await api.copy(st.copyTexts.prompt || '');
       st.copied = ok ? 'Copied. Paste it into ' + st.label + '; it runs The Curator’s own setup and shows you the preview first.' : 'Could not copy here. Turn on Pro view to see the prompt.';

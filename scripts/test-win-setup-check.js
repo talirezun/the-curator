@@ -11,7 +11,7 @@
  *       so step 5 said "no config file found" beside a working entry.
  *       macOS reads exactly what it read before.
  *   W12 a knowledge-folder path that differs only in case or separator is
- *       the same folder on Windows; on macOS the strict compare is kept.
+ *       the same folder on Windows; on macOS when the disk says so (F60).
  *   W10 a Windows entry's `…\mcp\server.js` is recognised as our server, and
  *       the Windows app's user data folder (%LOCALAPPDATA%\TheCurator\App)
  *       is one of this computer's installs.
@@ -24,7 +24,7 @@
  * fake HOME, CURATOR_NO_OPEN); nothing outside the scratch folder is read.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,7 +112,11 @@ section('W12. Case-insensitive path compares on Windows');
   ok(r2 && r3.bridge.state === 'fix' && /different knowledge folder/.test(r3.bridge.word), 'win32 CONTROL: a really different folder is still flagged', r3.bridge);
   w(MAC_CFG, entry(['--domains-path', lower]));
   const mac = cd('darwin');
-  ok(mac.bridge.state === 'fix' && /different knowledge folder/.test(mac.bridge.word), 'darwin: the strict compare is kept (unchanged)', mac.bridge);
+  // v4.20.0 (F60; until then "different" by its text): the DISK says whether two spellings are one folder.
+  const oneFolder = existsSync(lower);
+  ok(oneFolder ? mac.bridge.state === 'ok' : mac.bridge.state === 'fix' && /different knowledge folder/.test(mac.bridge.word), 'darwin: another spelling is the same folder exactly when the disk says so', mac.bridge);
+  w(MAC_CFG, entry(['--domains-path', path.join(TMP, 'elsewhere')]));
+  ok(/different knowledge folder/.test(cd('darwin').bridge.word), 'darwin CONTROL: a really different folder is still flagged');
   rmSync(MAC_CFG); rmSync(ROAMING_CFG);
   ok(SC.samePath('C:\\A\\b', 'c:/a/B\\', 'win32') && !SC.samePath('C:\\A\\b', 'C:\\A\\c', 'win32'), 'samePath: win32 folds case and separators, nothing more');
   ok(!SC.samePath('/a/B', '/a/b', 'darwin') && SC.samePath('/a/b', '/a/b', 'darwin'), 'samePath: darwin is strict');
@@ -173,7 +177,7 @@ section('W2. The skill zip off macOS');
   try { execFileSync('unzip', ['-q', zf, '-d', out]); } catch { /* checked below */ }
   const src = path.join(ROOT, 'skills', 'my-curator');
   const list = (d, base = d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? list(path.join(d, e.name), base) : [path.relative(base, path.join(d, e.name))]).sort();
-  const want = list(src);
+  const want = list(src).filter((f) => !/(^|[\\/])(\._[^\\/]*|\.DS_Store)$/.test(f));
   const got = list(path.join(out, 'my-curator'));
   ok(want.length > 0 && JSON.stringify(got) === JSON.stringify(want), 'the zip holds my-curator/ with exactly the skill folder\'s files', { want, got });
   ok(want.every((f) => readFileSync(path.join(src, f)).equals(readFileSync(path.join(out, 'my-curator', f)))), 'every file is byte-identical to the skill folder');
@@ -185,7 +189,13 @@ section('W2. The skill zip off macOS');
   if (process.platform === 'darwin') {
     SC.__setSetupPlatform('darwin');
     const d = await call('GET', '/api/setup/skills/my-curator.zip');
-    ok(d.status === 200 && d.buf.slice(0, 2).toString() === 'PK', 'darwin: still ditto\'s zip (unchanged path)');
+    ok(d.buf.equals(z.buf), 'F32: the same zip on a Mac as on Windows, so no hidden ._ file in it');
+    const { zipFolder } = await import('../src/brain/setup-skill-zip.js');
+    const hid = path.join(TMP, 'hidden-skill'); for (const f of ['SKILL.md', '._SKILL.md', '.DS_Store', 'sub/._a.md', 'sub/a.md']) w(path.join(hid, f), 'x');
+    const hz = path.join(TMP, 'hidden.zip'); writeFileSync(hz, zipFolder(hid));
+    const inside = execFileSync('unzip', ['-Z1', hz], { encoding: 'utf8' }).trim().split('\n').sort().join(' ');
+    ok(inside === 'hidden-skill/ hidden-skill/SKILL.md hidden-skill/sub/ hidden-skill/sub/a.md', 'F32: macOS\'s own hidden files in a skill folder are left out', inside);
+    ok(d.status === 200 && d.buf.slice(0, 2).toString() === 'PK', 'darwin: 200 as well');
   }
   // THE SEAM (integration, v4.1.2): every link the views draw for an out-of-date
   // skill must be one this route serves on THAT platform. A stale my-curator in
@@ -199,7 +209,6 @@ section('W2. The skill zip off macOS');
     // warning; the skill warning with its download is a copy that CANNOT load (no SKILL.md).
     for (const f of list(src)) if (f !== 'SKILL.md') w(path.join(stale, f), readFileSync(path.join(src, f)));
     for (const plat of ['win32', 'linux', 'darwin']) {
-      if (plat === 'darwin' && process.platform !== 'darwin') continue; // ditto only on a Mac
       SC.__setSetupPlatform(plat);
       const m = await call('GET', '/api/setup/machine');
       const cc = (m.body.harnesses || []).find((x) => x.id === 'claude-code');

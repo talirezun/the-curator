@@ -191,12 +191,34 @@ export function changeLines(plan, pro) {
   return out.filter((l) => l.text);
 }
 
+// ── THE CLAUDE APP'S SKILLS, A PRESS PER FILE (v4.20.0, F33) ───────────────
+// One press used to start both downloads at once, and in the Mac app only the first arrived. A page
+// cannot see whether a file was saved, so each file has its own button, and both stay on the screen.
+const SKILL_FILES = ['my-curator', 'curator-continuity'];   // both, always (v4.19.0, F24)
+export function skillButtons(names = SKILL_FILES) {
+  return (Array.isArray(names) ? names : []).filter((n) => SKILL_FILES.includes(n)).map((n) => ({
+    kind: 'secondary', size: 'sm', label: 'Download ' + n + '.zip', id: 'su-skill-' + n, attrs: { 'data-su-act': 'download-skills', 'data-su-skills': n } }));
+}
+/** The same buttons under a line of a list (a line has one action of its own at most). */
+export function skillButtonsHtml(names) {
+  const b = skillButtons(names);
+  return b.length ? '<p class="su-acts">' + b.map(button).join('') + '</p>' : '';
+}
+/** The press: ONE file, and what to do with it. */
+export function downloadSkill(el, st, api) {
+  const n = SKILL_FILES.find((x) => x === el.getAttribute('data-su-skills'));
+  if (!n) return;
+  api.download([{ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' }]);
+  st.copied = 'Downloading ' + n + '.zip. Upload it in the Claude app: Customize › Skills › Upload a skill. The Claude app needs both files; press again for one that did not arrive.';
+  api.render(); api.focus('su-skill-' + n);
+}
+
 /**
  * The card's body. o = {
  *   loading, error (Words), lines, note, pro,
  *   verb {label, id, act, busy, busyLabel}  the ONE press that writes (primary), or null
  *   agent {id, act}                         "Let my agent do it" (a quiet copy link), or null
- *   download {label, act}                   the Claude app's skills (a secondary), or null
+ *   download [button options]               the Claude app's skills: skillButtons(), one a file, or null
  *   nothing                                  the sentence when nothing would change
  *   said, applyError
  * }
@@ -211,7 +233,7 @@ export function cardChangesHtml(o) {
   const nothing = !lines.some((l) => l.kind === 'update' || l.refused) && x.nothing ? '<p class="su-card-s" data-never-pro>' + esc(x.nothing) + '</p>' : '';
   const v = x.verb;
   const verb = v ? button({ kind: 'primary', label: v.busy ? (v.busyLabel || 'Working…') : v.label, id: v.id, disabled: !!v.busy, attrs: { 'data-su-act': v.act } }) : '';
-  const dl = x.download ? button({ kind: 'secondary', label: x.download.label, id: x.download.id || 'su-card-download', attrs: Object.assign({ 'data-su-act': x.download.act }, x.download.attrs || {}) }) : '';
+  const dl = (Array.isArray(x.download) ? x.download : []).map(button).join('');
   const total = x.note || verb || dl ? '<div class="su-total">' + (x.note ? '<p data-never-pro>' + esc(x.note) + '</p>' : '') + dl + verb + '</div>' : '';
   const a = x.agent;
   const agent = a ? '<p class="su-card-alt">' + optionButton({ cls: 'kit-link', id: a.id, act: a.act || 'agent-go', extra: ' data-kit-link',
