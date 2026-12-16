@@ -1413,8 +1413,8 @@ function wireBackupDrawer(kind, token, back) {
   root.querySelectorAll('[data-syn-act="reveal"]').forEach((b) => b.addEventListener('click', () => revealDomain(b.getAttribute('data-domain'), b)));
   root.querySelectorAll('[data-syn-act="reveal-folder"]').forEach((b) => b.addEventListener('click', () => revealFolder(b)));
   root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList(b)));
-  // A door in the drawer (Open GitHub access): the drawer closes, Setup opens (door-wire.js's own listener).
-  root.querySelectorAll('[data-setup-door]').forEach((b) => b.addEventListener('click', () => { state.drawer = null; closeReader(); }));
+  // A door in the drawer (Open GitHub access): door-wire.js closes the drawer and opens Setup; here only the note that it is gone.
+  root.querySelectorAll('[data-setup-door]').forEach((b) => b.addEventListener('click', () => { state.drawer = null; }));
   root.querySelectorAll('[data-syn-act="auto-toggle"]').forEach((b) => b.addEventListener('click', () => toggleAutoBackup(token, b)));
   root.querySelectorAll('[data-syn-dr="disconnect"]').forEach((b) => b.addEventListener('click', () => {
     state.drawer = null; closeReader(); openDisconnect(token);
