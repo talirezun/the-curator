@@ -250,6 +250,15 @@ try {
     ok((await page({ sessions: [] }, pair(MIN5))).callsHere === true, '★ a save from here 5 minutes ago proves it, whatever its calls were named');
     ok((await page({ sessions: [] }, pair(4 * DAY))).callsHere === false, 'a save 4 days ago does not (A32)');
     ok((await page({ sessions: [] }, [{ ...pair(MIN5)[0], machine: 'mac-b-222222' }])).callsHere === false, 'another computer’s save never does');
+    // Cursor: its connection is open (its bridge runs), it has not called for 4 days. Open on one screen is connected on all.
+    const bridge = [{ harnessId: 'antigravity', startedAt: iso(4 * DAY) }];
+    const connectRow = async () => ((await overview()).sections.find((s) => s.id === 'connect').items || []).find((i) => i.id === 'harness:antigravity');
+    seam({ usage: stamps, sessions: [ses(4 * DAY)], machineRows: [agRow], open: ['antigravity'] });
+    const openRow = await connectRow(); const openUse = await page({ sessions: [ses(4 * DAY)], open: bridge });
+    ok(openUse.openNow === true && openUse.callsHere === true && STEP.connectionProvenHere({ use: openUse }) && openUse.lost === false && !!openRow && openRow.entry === 'not-found' && openRow.state === 'waiting', '★ open now proves the connection, however long ago the last call: the page and Setup say "Connected · entry not found", never "Not connected here"', { openRow, openUse });
+    ok(/open now/.test(openRow.summary.pro) && !/last called/.test(openRow.summary.pro), 'Setup (Pro) says why: its connection is open now', openRow.summary);
+    seam({ usage: stamps, sessions: [ses(4 * DAY)], machineRows: [agRow], open: [] });
+    ok(!((await connectRow()) || {}).entry && (await page({ sessions: [ses(4 * DAY)], open: [{ harnessId: 'cursor', startedAt: iso(MIN5) }] })).callsHere === false, 'closed, or another harness’s connection: proves nothing');
   }
 
   section('§6 a save proves the bridge only while it still calls (setup-check)');

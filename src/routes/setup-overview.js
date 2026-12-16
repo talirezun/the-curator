@@ -346,6 +346,18 @@ export async function sessionsOfThisComputer() {
   } catch { return []; }
 }
 
+/** The harnesses whose connection is open on this computer now (mcp-bridge-status openBridges, kept 15 s). Never throws. */
+async function openHarnessesHere() {
+  const seamed = dep('open');
+  if (seamed !== undefined) return new Set(seamed);
+  if (dep('sessions') !== undefined) return new Set();   // a suite's world: the real process list is never read
+  try {
+    const { openBridges } = await import('../brain/mcp-bridge-status.js');
+    const r = await openBridges();
+    return new Set(r && r.checked ? r.bridges.map((b) => b.harnessId).filter(Boolean) : []);
+  } catch { return new Set(); }
+}
+
 async function machineIdsHere() {
   let ids = [];
   try {
@@ -572,6 +584,8 @@ async function projectFacts({ now, entries }) {
 async function connectFacts(rows, now, saves = [], readBy = new Set()) {
   const stamps = dep('usage') || await sessionStampsById();
   const proofOf = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves });
+  let openSet = null;
+  const openHere = async () => openSet || (openSet = await openHarnessesHere());
   const items = [];
   let proven = null;
   let connected = 0;
@@ -594,7 +608,10 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
     // v4.19.0 (F17): calls without a name of their own (Antigravity's) are proven by its save from here; the project page asks the same.
     const proof = proofOf(r.id);
-    const callsHere = stillCallsHere(proof.lastAt, now);
+    // …and an open connection proves itself (the project page says "open now"). Asked only where it decides: no entry, no call for 3 days.
+    const quietCall = stillCallsHere(proof.lastAt, now);
+    const openNow = !quietCall && !bridgeOk && (await openHere()).has(r.id);
+    const callsHere = stillCallsHere(proof.lastAt, now, openNow);
     const usedHere = callsHere || !!(seenAt && now - seenAt <= USED_WINDOW_MS);
     // v4.17.1 (owner A32): its entry not found here — quiet ONLY while it
     // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
@@ -639,7 +656,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
     if (removedHere) { state = 'off'; summary = W('Not connected here', 'Removed from this computer in Setup'); }
-    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
+    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', openNow ? 'No settings entry found · its connection is open now' : `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
     else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `No settings entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', 'Its settings file has no entry for The Curator'); }
     else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', 'Its settings entry for The Curator needs a fix'); }
