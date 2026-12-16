@@ -343,6 +343,14 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
 }
 
 
+section('§8 an agent harness Setup does not list here (v4.20.0)');
+await fresh();
+await open({ section: 'connect', item: 'harness:opencode', flow: 'harness', args: { harness: 'opencode' } });
+ok(!/no longer listed/.test(text(dock())) && !!dock().querySelector('[data-su-flow]'), '★ never used here: its connect flow opens, never “no longer listed”', text(dock()).slice(0, 300));
+await open({ section: 'connect', item: 'harness:codex', flow: 'harness', args: { harness: 'codex' } });
+ok(crumb() === 'Codex', 'control: one it lists opens its own card', crumb());
+
+
 SU.closeSetup();
 console.log(`\ntest-setup-follow: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

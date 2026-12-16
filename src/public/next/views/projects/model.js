@@ -28,7 +28,7 @@ import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
-import { noEntryState } from '../../shared/status.js';
+import { noEntryState, HIDDEN_HERE_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 import { runsInWords } from '../../shared/harness-pick.js';
 import { fixKey } from './page.js';
@@ -2212,6 +2212,7 @@ export function harnessState(t, data, o = {}) {
   // Connect › this harness). On every project, like Setup (per computer).
   // v4.18.0 (P5): not on this project comes first — no connection or skills notice for it here.
   if (h.notUsedHere || (connectionLostHere(t) && notOnProject(t, data))) return { kind: 'off', word: NOT_USED_HERE_WORD };
+  if (t && t.hiddenHere === true) return { kind: 'off', word: HIDDEN_HERE_WORD };
   if (h.status === 'start') return { kind: 'off', word: READY_WORDS.state, start: true };
   // Used on another computer only, and a part is missing here: that part's word, never ◆ (P12).
   if (h.elsewhereOnly) {
@@ -2391,6 +2392,7 @@ export function stepsRow(t, data, o = {}) {
   if (st.tip === 'projects.entry-not-found' && cells.connected.kind !== 'ready' && cells.connected.kind !== 'needs-you') {
     cells.connected = { kind: 'unknown', text: 'entry not found', tip: { id: 'prj-st-enf-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.entry-not-found' } };
   }
+  if (t && t.hiddenHere === true) cells.connected = { kind: 'off', text: HIDDEN_HERE_WORD };
   // F36: the same word as everywhere for a harness named only in the Claude app's file.
   if (isAppOnly(t) && cells.connected.kind === 'off') cells.connected = { kind: 'off', text: st.kind === 'off' && st.word !== NOT_USED_HERE_WORD ? st.word : noEntryState({ appOnly: true }).word };
   // The step it is on carries the amber (as hereCell did for the grid): a

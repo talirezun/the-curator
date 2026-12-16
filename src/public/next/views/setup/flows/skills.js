@@ -22,6 +22,27 @@ function labelOf(list, id) {
   return h ? String(h.label).replace(/ \(chat\)$/, '') : id;
 }
 
+const CLAUDE_APP = 'claude-desktop';
+const SKILLS = ['my-curator', 'curator-continuity'];
+/** Which skills the Claude app's account needs: the older and the missing ones; [] = up to date, null = not known. Pure. */
+export function uploadsOf(st, ov) {
+  const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((x) => x && x.id === 'connect') : null;
+  const it = sec && Array.isArray(sec.items) ? sec.items.find((x) => x && x.id === 'harness:' + st.harness) : null;
+  if (!it || typeof it.skills !== 'string' || it.skills === 'not-checked') return null;
+  const names = [...(it.skills === 'missing' ? SKILLS : []), ...(it.skillsMissing || []), ...(it.skillsOlder || [])];
+  return SKILLS.filter((n) => names.includes(n));
+}
+/** F34: the skills live in the Claude account, so the person uploads them: which one, the three steps, and a way to check. */
+function uploadHtml(st) {
+  const zips = st.names.map((n) => '<b>' + esc(n + '.zip') + '</b>').join(' and ');
+  const one = st.names.length === 1;
+  return '<ol class="su-num" data-never-pro><li>Press <b>' + (one ? 'Download the skill' : 'Download the skills') + '</b></li>' +
+      '<li>In the Claude app, open <b>Customize › Skills › Upload a skill</b> and choose ' + zips + (one ? '' : ', one after the other') + '. It replaces the one that is there</li>' +
+      '<li>Come back and press <b>Check again</b></li></ol>' + saidLine(st.copied) +
+    '<div class="su-card-acts">' + button({ kind: 'primary', label: one ? 'Download the skill' : 'Download the skills', id: 'su-card-download', attrs: { 'data-su-act': 'download-skills' } }) +
+      button({ kind: 'secondary', label: st.busy ? 'Checking…' : 'Check again', id: 'su-skills-check', disabled: st.busy, attrs: { 'data-su-act': 'skills-check' } }) + '</div>';
+}
+
 const KEPT = ['skills_newer_or_changed', 'skills_changed'];
 /** Does this plan only add what is missing? Pure. */
 const onlyAdds = (plan) => { const w = (plan && Array.isArray(plan.items) ? plan.items : []).filter((i) => i && (i.action === 'add' || i.action === 'update')); return w.length > 0 && w.every((i) => i.action === 'add'); };
@@ -31,11 +52,13 @@ export const flow = {
   steps: null,
   init(t) {
     return { harness: t.args.harness, domain: t.args.domain || null, project: t.args.project || null, label: t.args.harness, plan: null, planError: null,
-      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null, card: t.args.card === true };
+      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null, names: SKILLS.slice(), card: t.args.card === true };
   },
   async load(st, api) {
     const h = await api.get('/api/setup/connect/harnesses').catch(() => null);
     st.label = labelOf(h && h.harnesses, st.harness);
+    const due = uploadsOf(st, api.overview());
+    if (due && due.length) st.names = due;
     const j = await api.post('/api/setup/connect/plan', { harnesses: [st.harness], role: 'build', parts: ['skills'] }).catch(() => null);
     st.loading = false;
     if (j && j.ok !== false) { st.plan = j; st.copyTexts.prompt = (j.otherWays && j.otherWays.prompt) || ''; }
@@ -47,6 +70,7 @@ export const flow = {
     // v4.17.1 (UI2, A31): inside a card, the simple body — what changes, ONE "Update", the agent link.
     if (st.card && !st.outcome) {
       if (st.loading) return cardChangesHtml({ loading: true });
+      if (st.harness === CLAUDE_APP) return uploadHtml(st);
       if (st.planError) return cardChangesHtml({ error: st.planError, pro });
       const pm = planModel(st.plan, st.label, pro);
       return cardChangesHtml({
@@ -93,8 +117,25 @@ export const flow = {
     if (await undoPress(act, st, api, { section: 'connect', item: 'harness:' + st.harness, flow: 'undo' })) return;
     if (act === 'retry') { st.outcome = null; st.undo = null; st.loading = true; st.planError = null; st.applyError = null; api.render(); await flow.load(st, api); api.focus('su-skills-go') || api.focus('su-title'); return; }
     if (act === 'direction') { st.dir = el.getAttribute('data-su-value') === 'agent' ? 'agent' : 'me'; api.render(); return; }
+    if (act === 'skills-check') {
+      if (st.busy) return;
+      st.busy = true; st.copied = null; api.render();
+      await Promise.resolve(api.refresh()).catch(() => {});
+      st.busy = false;
+      const now = uploadsOf(st, api.overview());
+      if (now && !now.length) { st.outcome = { kind: 'ready', text: 'Both Curator skills in the Claude app are up to date.' }; api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: 'skills' }); }
+      else st.copied = now ? 'This computer still sees the earlier ' + now.join(' and ') + '. The Claude app may need a while, or a restart, to bring the new one here. Nothing is wrong meanwhile.' : 'The skills could not be read just now. Try again.';
+      st.names = now && now.length ? now : st.names;
+      api.render(); api.focus('su-skills-check') || api.focus('su-title'); return;
+    }
     if (act === 'download-skills') {
-      api.download(['my-curator', 'curator-continuity'].map((n) => ({ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' })));
+      const names = st.card && st.harness === CLAUDE_APP ? st.names : SKILLS;
+      if (names.length < SKILLS.length) {
+        api.download(names.map((n) => ({ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' })));
+        st.copied = 'Downloading ' + names[0] + '.zip.';
+        api.render(); return;
+      }
+      api.download(SKILLS.map((n) => ({ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' })));
       st.copied = 'Downloading my-curator.zip and curator-continuity.zip. Then upload each one in the Claude app: Customize › Skills › Upload a skill.';
       api.render(); return;
     }

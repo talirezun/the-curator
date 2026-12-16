@@ -5,6 +5,7 @@
  *                                        person came for (sections · items · fold)
  *   PUT    /api/setup/connect/goals      "What you came for" (gate, allow-list)
  *   DELETE /api/setup/connect/goals      back to the default
+ *   POST   /api/setup/connect/hide       {harness, hidden}: an agent harness the person does not use on this computer (F35)
  *   GET    /api/setup/connect/item       one item's drill-in rows
  *   GET    /api/setup/connect/travel     "How it travels" facts
  *
@@ -28,16 +29,17 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   getApiKeys, getProjectRepo, getDomainsDir, getAutoBackup, getSetupGoals, setSetupGoals, SETUP_GOAL_IDS,
+  getHiddenHarnesses, setHarnessHidden,
 } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
 import { APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../public/next/shared/status.js';
-import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { assignedToolIds, STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
-import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
+import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, mayHide, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
 import { normaliseHarness } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
@@ -578,16 +580,40 @@ async function projectFacts({ now, entries }) {
   return out;
 }
 
+const connectedClaudeRows = (rows) => (rows || []).filter((r) => r && (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.bridge && r.bridge.state === STATES.OK).map((r) => r.id);
+const hiddenSetting = () => { try { return dep('hidden') || getHiddenHarnesses(); } catch { return []; } };
+/** The harnesses a planner gave a task to, on any project. */
+async function assignedHere(projects) {
+  const out = new Set();
+  for (const p of projects || []) { try { for (const id of assignedToolIds(await workingState.readOrchestration(p.domain, p.project))) out.add(id); } catch { /* none */ } }
+  return out;
+}
+/** Why this harness may not be hidden here now, or null. One answer for the press and for both readers. */
+async function hideRefusal(id, rows, now) {
+  const r = (rows || []).find((x) => x && x.id === id);
+  const projects = await projectFacts({ now, entries: [] });
+  return mayHide(id, {
+    hasEntry: !!(r && r.bridge && (r.bridge.state === STATES.OK || r.bridge.state === STATES.FIX)), openNow: (await openHarnessesHere()).has(id),
+    assigned: (await assignedHere(projects)).has(id), sessions: await sessionsOfThisComputer(), saves: savesOf(projects), connected: connectedClaudeRows(rows), now,
+  });
+}
+
 /**
  * Connect's rows: every harness with a my-curator entry here, or used here.
  * `saves` = savesOf(projectFacts): a save from this computer is proof of a session.
  */
-async function connectFacts(rows, now, saves = [], readBy = new Set()) {
+async function connectFacts(rows, now, saves = [], readBy = new Set(), projects = []) {
   const stamps = dep('usage') || await sessionStampsById();
   const proofOf = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves });
   let openSet = null;
   const openHere = async () => openSet || (openSet = await openHarnessesHere());
   const items = [];
+  // F35 (v4.20.0): the ones the person hid, said apart and never as items, so no list, count or word can show them.
+  const hidden = [];
+  const hiddenIds = hiddenSetting();
+  const assigned = hiddenIds.length ? await assignedHere(projects) : new Set();
+  const usage = await sessionsOfThisComputer();
+  const claudeRows = connectedClaudeRows(rows);
   let proven = null;
   let connected = 0;
   const ids = new Set();
@@ -681,8 +707,12 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // v4.18.0 (P8b): removed here → quiet (views/setup/left.js reads `removed`); otherwise, can Setup take it out?
     if (removedHere) Object.assign(items[items.length - 1], { removed: true, failed: false, failure: undefined, skills: null });
     else items[items.length - 1].removable = !manual && (bridgeOk || entryBroken);
+    const may = { hasEntry: bridgeOk || entryBroken, sessions: usage, saves, connected: claudeRows, now, assigned: assigned.has(r.id) };
+    if (mayHide(r.id, may) === null && !(await openHere()).has(r.id)) {
+      if (hiddenIds.includes(r.id)) { items.pop(); hidden.push({ harness: r.id, title: label }); } else items[items.length - 1].canHide = true;
+    }
   }
-  return { items, proven, connected };
+  return { items, proven, connected, hidden };
 }
 
 /** Connect's Pro summary: each harness by its name and how it stands. */
@@ -711,6 +741,7 @@ function harnessExtras(item, r, { entryBroken = false, manual = false, working =
   item.skills = skills.status;
   item.skillsWord = skills.word;
   item.skillsMissing = skills.missing;
+  item.skillsOlder = skills.older.map((x) => (typeof x === 'string' ? x : x && x.skill)).filter(Boolean);
   item.skillsNeeded = skillsNeedNow(skills, onProject);
   item.manual = manual === true;
   // v4.17.1 (picture 07b, Pro): where its settings live, which instruction file it reads.
@@ -821,7 +852,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const reading = needsReading(peek);
   const entries = Array.isArray(reading.projects) ? reading.projects : [];
   const projects = await projectFacts({ now, entries });
-  const cf = await connectFacts(rows, now, savesOf(projects), new Set(projects.flatMap((p) => p.readBy || [])));
+  const cf = await connectFacts(rows, now, savesOf(projects), new Set(projects.flatMap((p) => p.readBy || [])), projects);
   // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
   // (a session in this computer's usage log) means agents are connected —
   // "no agent connected" alone is never ◆ for someone whose agents work.
@@ -830,7 +861,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     state: cf.proven || agentsWork ? 'ready' : 'needs-you',
     summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (connectWords(cf.items) || 'no settings entry read'))
       : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', connectWords(cf.items)) : W('Not connected yet', connectWords(cf.items)),
-    items: cf.items,
+    items: cf.items, hidden: cf.hidden,
     actions: [action('connect', 'Connect an agent harness', tgt('connect', null, 'connect', {}))],
     nowYouCan: cf.proven ? W(`Now you can ask ${cf.proven.label} what your brain knows.`, `${cf.proven.id} reads your brain.`) : null,
   });
@@ -948,6 +979,38 @@ router.get('/overview', sameSiteOnly, async (req, res) => {
   try {
     res.json(await overviewSingleFlight(agentsOnly));
   } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// POST /hide (F35): "I don't use this one" for one agent harness, this computer
+// ─────────────────────────────────────────────────────────────────────────
+
+export const HIDE_WORDS = Object.freeze({
+  connected: W('It is connected on this computer. Remove it from The Curator first.', 'it has a settings entry here (hide_connected)'),
+  open: W('It is using The Curator right now, so it stays in the list.', 'its connection is open (hide_open)'),
+  assigned: W('It has a task on one of your projects, so it stays in the list.', 'the plan names it (hide_assigned)'),
+  used: W('It used The Curator here in the last 14 days, so it stays in the list.', 'a credited call or save (hide_used)'),
+});
+
+router.post('/hide', gate, async (req, res) => {
+  const b = req.body;
+  if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => k !== 'harness' && k !== 'hidden') || typeof b.hidden !== 'boolean' || !SLUG_RE.test(String(b.harness || ''))) {
+    return badRequest(res, { error: 'Send {harness, hidden}.' });
+  }
+  try {
+    if (b.hidden) {
+      const { home } = target();
+      const rows = machineRowsFor(home, '');
+      if (!rows.some((r) => r && r.id === b.harness)) return badRequest(res, { error: 'That agent harness is not known here.' });
+      const why = await hideRefusal(b.harness, rows, Date.now());
+      if (why) return res.status(409).json({ ok: false, reason: 'hide_' + why, words: HIDE_WORDS[why] });
+    }
+    setHarnessHidden(b.harness, b.hidden);
+    res.json({ ok: true, harness: b.harness, hidden: b.hidden });
+  } catch (e) {
+    if (e && e.code === 'config_unreadable') return res.status(409).json({ ok: false, reason: 'config_unreadable', words: W('Your settings file could not be read, so nothing was saved.', e.message) });
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }
 });
@@ -1105,7 +1168,7 @@ async function projectItem(p, now) {
   }
   // agent harnesses on this computer
   const { home } = target();
-  const cf = await connectFacts(machineRowsFor(home, repo || ''), now, savesOf(facts));
+  const cf = await connectFacts(machineRowsFor(home, repo || ''), now, savesOf(facts), new Set(), facts);
   for (const h of cf.items) {
     out.push(mkRow({ id: h.id, state: h.state, words: W(h.title.simple + ' · ' + h.summary.simple, h.summary.pro), route: h.route, act: h.act }));
   }

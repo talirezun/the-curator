@@ -194,6 +194,7 @@ function agentEntry(it) {
   const f = it.failure && typeof it.failure === 'object' ? it.failure : null;
   // v4.18.0 (P8b): can Setup take The Curator out of it here (the server's `removable`)?
   if (it.removable === true) line.removable = true;
+  if (it.canHide === true) line.canHide = true;   // F35: "I don't use this one" may be offered
   // v4.18.0 (P8b): removed from this computer — the not-connected state, quiet and never counted.
   if (it.removed === true) return { line: Object.assign(line, { word: LEFT_WORDS.notConnected, markKind: 'off', sub: LEFT_WORDS.removed, dim: true, removed: true }), item: null };
   if (it.failed === true && f && f.how === 'unconfirmed') {
@@ -225,7 +226,7 @@ function agentEntry(it) {
     item = { level: need ? 'amber' : 'grey', word: need ? 'Needs you' : word, markKind: need ? 'needs-you' : 'update', detail: it.skills === 'part' ? SKILLS_PART(name, missing[0]) : SKILLS_NONE(name),
       sub: need ? word : LEFT_WORDS.skillsMissing, verb: 'Add', group: 'skills', flow: 'skills', adds: true };
   } else if (it.skills === 'older') {
-    item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.skills, sub: 'Curator skills', verb: 'Update', group: 'skills', flow: 'skills' };
+    item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.skills, sub: 'Curator skills', verb: 'Update', group: 'skills', flow: 'skills', older: Array.isArray(it.skillsOlder) ? it.skillsOlder : [] };
   }
   if (!item) return { line, item: null };
   Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true });
@@ -281,7 +282,7 @@ const OWN_SECTIONS = Object.freeze(['connect', 'agents-brain']);
 export function leftModel(ov, x) {
   const xx = x || {};
   if (!ov || ov.ok === false || ov.v !== 2 || !Array.isArray(ov.sections)) {
-    return { known: false, items: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], sections: [], fixAll: [] };
+    return { known: false, items: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], sections: [], fixAll: [] };
   }
   const projects = [];
   const agents = [];
@@ -296,6 +297,9 @@ export function leftModel(ov, x) {
     agents.push(e.line);
     if (e.item) items.push(e.item);
   }
+  // F35: the harnesses the person hid on this computer: [{ harness, title }], for the one quiet line that brings them back.
+  const conn = ov.sections.find((x) => x && x.id === 'connect');
+  const hiddenAgents = (conn && Array.isArray(conn.hidden) ? conn.hidden : []).map((h) => ({ harness: str(h && h.harness), title: str(h && h.title) })).filter((h) => h.harness && h.title);
   const c = commitEntry(xx.commit);
   if (c) items.push(c);
   // The other sections (an API key, a first domain, a chosen goal, a counted
@@ -322,7 +326,7 @@ export function leftModel(ov, x) {
   const n = (lv) => items.filter((i) => i.level === lv).length;
   return {
     known: true, items, count: items.length, red: n('red'), amber: n('amber'), grey: n('grey'),
-    projects: order(projects), agents: order(agents), sections,
+    projects: order(projects), agents: order(agents), hiddenAgents, sections,
     // One press, no choice: connects, instruction updates outside a team's repository, skills.
     fixAll: items.filter((i) => (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
   };

@@ -475,3 +475,20 @@ export function savesFromPairs(pairs, machineIds, normalise = (h) => h) {
   }
   return out;
 }
+
+/**
+ * F35 (v4.20.0): MAY THIS HARNESS BE HIDDEN on this computer? Only while nothing
+ * would be hidden with it: no settings entry of its own, no open connection, no
+ * task, and no use here in 14 days. The use is credited strictly (readRowOf,
+ * rowOfSave): the label `claude-code` also comes from the Claude app's Code tab,
+ * and that is not a use of Claude Code in the terminal. Pure. → null (yes) or why not.
+ */
+export function mayHide(harnessId, { hasEntry = false, openNow = false, assigned = false, sessions = [], saves = [], connected = [], now } = {}) {
+  if (hasEntry) return 'connected';
+  if (openNow) return 'open';
+  if (assigned) return 'assigned';
+  const recent = (at) => { const ms = typeof at === 'number' ? at : Date.parse(at); return Number.isFinite(ms) && now - ms <= USED_WINDOW_MS; };
+  if ((sessions || []).some((s) => readRowOf(s, { connected }) === harnessId && recent(s.lastAt))) return 'used';
+  if ((saves || []).some((s) => rowOfSave(s, { sessions, connected }) === harnessId && recent(s.at))) return 'used';
+  return null;
+}

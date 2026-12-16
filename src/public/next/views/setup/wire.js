@@ -532,6 +532,11 @@ async function go(t) {
   if (!t || !t.section) { render(); return; }
   // v4.19.0: Work with other people is a page of its own (Back leads to its project).
   if (t.valid && isTeamFlow(t.flow)) { startFlow(t); return; }
+  // v4.20.0: an agent that Setup does not list here (never used on this computer) has no card: its flow opens by itself.
+  if (t.valid && /^harness:/.test(t.item || '') && FLOWS[t.flow] && S.overview && !setupLeftNow().agents.some((l) => l.key === t.item)) {
+    S.page = { kind: 'section', section: t.section }; S.card = null; S.sectionOpen = t.section;
+    startFlow(t); return;
+  }
   // v4.17.1 (A31 "one landing"): an agent or a project → ITS card at level 2.
   if (t.valid && t.item && /^(project|harness):/.test(t.item) && !(t.flow && PAGE_DOOR_FLOWS.indexOf(t.flow) !== -1)) {
     await openLine(t.item);
