@@ -281,7 +281,7 @@ section('§8 F54: the question of a blocked agent reaches the owner, from its sa
   ok(need && need.detail.endsWith(' asks: ' + Q) && !/PLANNER-NOTE/.test(need.detail), 'Needs you says the agent\'s own question, never the planner\'s note', need && need.detail);
   ok(need && need.fix.copy.includes('asked: “' + Q + '”') && !/PLANNER-NOTE/.test(need.fix.copy), 'the reply to copy quotes it', need && need.fix.copy);
   const sv = (await WS.listProjectSaves(D, { project: P8 })).saves;
-  ok(JSON.stringify((sv.find((s) => s.headline === 'stuck') || {}).tasks) === '[{"id":"T-001","state":"blocked"}]' && JSON.stringify((sv.find((s) => s.kind === 'spec') || {}).tasks) === '[{"id":"T-001"},{"id":"T-002"}]' && !('tasks' in sv.find((s) => s.headline === 'start codex')),
+  ok(JSON.stringify((sv.find((s) => s.headline === 'stuck') || {}).tasks) === '[{"id":"T-001","state":"blocked"}]' && JSON.stringify(((sv.find((s) => s.kind === 'spec') || {}).tasks || []).map((t) => [t.id, t.change && t.change.new, t.change && t.change.state])) === '[["T-001",true,"todo"],["T-002",true,"blocked"]]' && !('tasks' in sv.find((s) => s.headline === 'start codex')),
     'Save history says which tasks a save is about: the ones it reports, the ones a plan changed, none otherwise', sv.map((s) => [s.headline, s.tasks]));
   const d = T.taskDrawerParts(m, 'T-001', { resp: p });
   ok(JSON.stringify(d).includes(Q) && !/PLANNER-NOTE/.test(JSON.stringify(d)), 'the task\'s drawer too', d.line);
