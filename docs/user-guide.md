@@ -5253,147 +5253,66 @@ The full setup walkthrough, daily workflow, troubleshooting, and admin operation
 
 ## 16. Settings
 
-**Settings is one page with four tabs: General · AI model & keys · Knowledge folder · Trash. One sentence at the top says how this install stands. Settings keeps preferences only: nothing is set up or connected here ([Setup](#5-first-run--the-setup-panel) does that).**
+**Settings has four tabs: General · AI model & keys · Knowledge folder · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that.
 
-*Rebuilt in v4.6.0.* Settings used to be a list of six sections in a sidebar, each a stack of
-numbered blocks. It is now one page with **tabs**, the same anatomy as a domain or a project, with a
-**Simple** and a **Pro** layout ([§7c](#7c-simple-and-pro)) over the same data. Nothing you need is
-ever Pro-only: every warning, cost, refusal, confirmation and outcome is on screen in Simple too.
-The few tasks that are Pro's (named below) are each named on Simple's tab with **Turn on Pro ›**.
-
-<a id="every-section-is-the-same-shape"></a>
-<a id="the-page-is-four-numbered-steps"></a>
+<a id="every-section-is-the-same-shape"></a><a id="the-page-is-four-numbered-steps"></a>
 
 ### The page — one sentence and four tabs
 
-**Settings** is the gear icon at the **bottom of the rail** (**⌘,** in the Mac app). The top of the
-page is the same in both layouts:
+**Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). One sentence at the top says how this install stands: *"Up to date — v4.19.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash."* It may also say that an update waits, that an API key is missing, or that another model answers in place of yours.
 
-- the kicker **Settings** and the title;
-- **one status sentence**, from what the page has read: *"Up to date — v4.6.0. Your knowledge builds on
-  Flash Lite 3.5 (Gemini). 3 things in the trash."* A clause the
-  page cannot know yet is left out, never guessed. Other forms: *"Update available — v4.6.1 (you have
-  v4.6.0)."*, *"Restart The Curator to finish the update to v4.6.1."*, *"Add an API key to build your
-  wiki."*, *"Your knowledge builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
-  you."*;
-- the tabs. **Trash** carries a count when something is in it.
-
-Each tab opens with one sentence and a **How this works** link that opens its explanation in place.
-
-| Tab | Its sentence | Was (before v4.6.0) |
-|---|---|---|
-| **General** | *How The Curator runs on this computer.* | General |
-| **AI model & keys** | *The AI your knowledge is built with, and what it costs.* | Providers & keys, and Health & scan limits (now **Spending limits** on this tab) |
-| **Knowledge folder** | *Where every domain lives on this computer.* | Brain |
-| **Trash** | *What you deleted, until you restore it or delete it forever.* | Trash |
-
-**There is no sidebar.** The old sidebar's version line and its **Updates** button went with it: the
-version and the update check are on **General**, in the **Software update** row. The page has no
-numbered steps either.
-
-**The tab is remembered on this computer.** Open Settings from the rail and you land on the tab you
-last used. A button elsewhere in the app that sends you here lands on the tab it is about, with the
-part it means in view:
-
-| You press | You land on |
+| Tab | What you find there |
 |---|---|
-| The Mac or Windows update dialog's **Open Settings** | General › Software update |
-| A run line's **Change model**, or Domain › Add's or Ask's "model no longer offered" notice | AI model & keys › Your AI model |
-| A run line's **Add one in AI model & keys** (no key yet) | AI model & keys › Providers |
-| The first-run guide's **Add an API key → Open Settings** | AI model & keys |
-| Health's **Open scan limits** (a duplicate scan refused for its cost) | AI model & keys › Spending limits |
-| Projects › What they read › Foundations: *"Add one in Settings"* (a GitHub read-only copy needs a token) | Knowledge folder › GitHub read-only token |
-| An old door to Settings › Agents (a bookmark, an older link) | **Setup › Connect your AI agent**, opened beside the page; Settings has no Agents tab |
+| **General** | Updates, text size, the menu bar icon, the map, the domain your agents write to by default, the system check |
+| **AI model & keys** | Your API keys, the model that builds your knowledge, what Ask costs, spending limits |
+| **Knowledge folder** | Where your domains live, and the GitHub read-only token |
+| **Trash** | What you deleted, until you restore it or delete it forever |
 
-**What Simple and Pro change.** Simple composes answers; Pro shows the instruments. At the foot of
-each tab in Simple, one quiet line says what Pro adds there, and states any setting of Pro's that is
-not the default (for example *"Duplicate scans stop at 150,000 tokens — your setting."*), followed
-by **Turn on Pro ›**. The Pro-only tasks are: **Test on your pages**, browsing **All models** and changing the
-**Spending limits**. The one **Pro** switch is on the rail; Settings has no second one.
+Each tab has a **How this works** link. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
+
+**In Simple**, one line at the foot of each tab says what Pro adds, with **Turn on Pro**. Three tasks need Pro: testing a model on your own pages, the full list of models, and changing the spending limits. Warnings, costs and results are always in both.
 
 ### General — updates, appearance, Pro and the system check
 
-*How The Curator runs on this computer.* Four rows, top to bottom (plus the default domain for agents' writes and the map setting); none is a step.
-
-| | Simple | Pro |
-|---|---|---|
-| **Software update** | A state line with a status chip — *"You’re up to date · running v4.6.0 · checked 2 min ago"*, *"Not checked yet · running v4.6.0"*, *"Update available — v4.6.1 · running v4.6.0"*, *"Restart needed to finish the update to v4.6.1"*, *"Couldn’t check for updates · running v4.6.0"* — and **Check for updates**. Under it, every update box: available, downloading, ready to restart, failed, newer than the published version, wait for a running add | + one line, **This install**: *"Mac app · v4.6.0 on disk and running · updates from the releases page"* |
-| **Going back to an earlier version** | The row and its **ⓘ** ([below](#going-back-to-an-earlier-version)) | The same |
-| **Appearance** | One card: **Text size** and **Menu bar icon** (**Tray icon** on Windows). The theme (Light / Dark) and **Pro** are on the rail only | The same |
-| **System check** | **Run system check** and **Verify AI connection** with its price line, its confirm and its result; after a check, one summary line and every check that **failed** or **needs you** | + every check in a table, with its detail |
-
-The quiet line in Simple: *"More in Pro: each System check line with its detail, and this install’s
-facts."*
-
-![Settings → General, as it looked before v4.6.0: a sidebar of six sections beside the main column. Software update with Check for updates and 'Going back to an earlier version'; Appearance as a card of Appearance (Dark / Light), Text size and Menu bar; System check with Run system check and Verify AI connection; Setup at the foot.](images/curator-settings-general.png)
-
-*This picture predates v4.6.0: it still shows the sidebar and the section heading where the page
-header and tabs now are. The rows themselves are the same.*
+| Row | What it does |
+|---|---|
+| **Software update** | Says which version runs and whether a newer one exists, with **Check for updates**. Under it: **Going back to an earlier version**. Pro adds one line about this install |
+| **Appearance** | **Text size** and **Menu bar icon** (**Tray icon** on Windows) |
+| **Map beside Ask** | **Auto · Full · Light · Off** ([§9](#how-much-the-map-draws-on-this-computer)) |
+| **Default domain for agents** | [Below](#default-domain-for-writes) |
+| **System check** | **Run system check** and **Verify AI connection** |
 
 #### Appearance
 
-The **Appearance** card holds two rows, because they belong to each other: they change how the app
-presents itself **on this computer**, and none of them spends money or writes to your wiki. The
-theme (**Light** / **Dark**) and **Pro** are on the rail, once each, and not repeated here.
+- **Text size**: four steps, for the whole app. Icons and buttons keep their size.
+- **Menu bar icon** *(Mac app)* or **Tray icon** *(Windows app)*: off by default. While it is on you can also hide the Dock icon. What it shows, and why a new icon sometimes does not appear, is in [§6b](#6b-the-menu-bar-icon-mac-app); the same warning stands under the row while it is on. A browser install has none, and the row says so.
 
-- **Text size** — four steps from compact to largest. It applies across the whole app and is remembered in this browser. Why it is a *density* trade rather than a zoom — icons, controls and the layout keep their size — is under the **ⓘ**.
-- **Menu bar icon**: one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what needs you, who is working where and when the others were last heard from. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only: a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
+The light and dark theme and **Pro** are on the rail.
 
-> **The menu bar failure note is never folded.** Turn the icon on and a short
-> note appears under the row naming the three ways it can silently not show up
-> — pushed behind the notch on a narrow screen, filed away by a menu bar
-> organiser such as Bartender or Ice, or withheld by the *menu bar items*
-> permission in System Settings → Privacy & Security. macOS gives an app no way
-> to tell which, so it names all three. That note stays in the open while the
-> icon is on: it is a failure mode, and failure modes do not go behind a click.
-
-**Setup** is on the rail, always one press away; Settings has no Show Setup button ([§5](#5-first-run--the-setup-panel)).
-
-> **If you have Reduce Motion switched on** (macOS **System Settings → Accessibility → Display →
-> Reduce Motion**, or the equivalent on Windows/Linux), The Curator respects it. Movement is removed
-> and the shade change on a press stays, so every control still confirms your press — you just
-> don't see it move. The one thing that keeps turning is the **add progress ring**: it is the
-> only sign the app is still working during a paid write that can run for minutes, and a still
-> screen would be indistinguishable from a crash.
+> **If your system asks for reduced motion**, The Curator follows it. Only the progress ring of a running add keeps turning: it is the sign that a paid job is still working.
 
 #### System check
 
-**Settings › General › System check** confirms the **app itself** is set up correctly. It's the fastest way to answer "is everything working?" — and, when something fails, whether the problem is your setup or your AI provider. Its lede says the three things you weigh before pressing it: *"Confirms the app is set up. Free, instant, never reads your wiki."*
+It answers *is the app itself set up correctly?*, and when something fails, whether the cause is your setup or your AI provider.
 
-- **Run system check** (free, instant) checks a short list of things locally — no network call, no cost, and it never touches your wiki content: your installed version; **which install you are running** and how updates reach it; whether an API key is configured; that your knowledge folder is writable; that your credential files are locked down (`0600`); whether your two settings files can be read (v4.1.2; it only reads them); whether `git` is available; your back up status; and your application log file. A one-line summary says how many passed and when it ran. **In Simple** you then see only the checks that **failed** or **need you**, each with its chip and its detail — nothing that needs you is ever left out. **In Pro** a table lists every check with its result (*Ready*, *Needs you*, *Failed*, or *—* for a reading such as the installed version, which is not a verdict) and its detail.
+- **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. Simple shows a summary and every check that failed or needs you; Pro shows all of them in a table.
+- **Verify AI connection** makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
 
-> The **Install mode** row (Pro's table) is the quickest way to answer *"am I in the Mac app or the browser install?"*. It reads either **Source install (git checkout)** — *"Updates in place from GitHub"* — or **Packaged app** — *"Updates are installed by replacing the app, not from Settings"*. It is a reading, never a failure: neither install is wrong. Pro's **This install** line under Software update says the same in one line.
->
-> One gap worth knowing about: in the Mac app the **Git** row reports *"Not required by this build"* and does not warn you if `git` is missing — but **Backup still needs `git`**. If Backup fails in the app on a computer that has never had developer tools installed, that is the first thing to check. See [§18](#18-troubleshooting).
-- **Verify AI connection** makes one tiny request to your provider; its price is on the line under the button. It asks first — *"This makes one real API call to your active provider to confirm it responds. Estimated cost: $0.0001. Nothing else is read or written."* — and you click **Confirm — run it** or **Cancel**. On success it reports the provider, model, and response time; on failure, the exact error, so you can tell a bad key apart from a provider outage (e.g. an HTTP 503) in one click. The confirm and the result are the same in Simple and Pro.
+> **Mac app:** the **Git** row says *Not required by this build* and does not warn when `git` is missing, but **Backup needs it**. If Backup fails on a computer that never had developer tools, look there first ([§18](#18-troubleshooting)).
 
-> **System check** verifies the *app and your setup*. It's different from a domain's **Health** panel ([§17](#17-wiki-health)), which scans your wiki *content* for broken links and duplicates. Rule of thumb: System check = is the app working? · Health = is my wiki clean? Full details: [system-check.md](system-check.md).
+> **System check or Health?** System check: is the app working? [Health](#17-wiki-health): is my wiki clean? Details: [system-check.md](system-check.md).
 
 #### Version and updates
 
-The version you are running is on **General**, in the **Software update** row's state line
-(*"running v4.6.0"*), and in the page's status sentence. **Check for updates** beside it asks GitHub
-for the newest release; the row then says what it found, and the box under it offers what to do.
-The old sidebar's **Updates** button went with the sidebar in v4.6.0; the Mac and Windows update
-dialogs' **Open Settings** lands here, with this row in view.
-
-**How you update depends on which install you have**, and it is the second of the four
-real differences between them. If you are not sure which you are running, the **Software
-update** row's one-sentence lede already differs per install, and with Pro on its **This install**
-line names it (*Source install*, *Mac app*, *Windows app*) and how updates reach it; the **Install
-mode** row of Pro's System check table says the same.
+**Settings › General › Check for updates** asks GitHub for the newest release and offers what to do. How an update works depends on your install; Pro's **This install** line names yours. Your wiki, settings and keys are never part of an update.
 
 ##### The browser install — updates are applied in place
 
-> **Updates are checked *and applied* right here.** (An earlier version of this guide said applying an update still required `/old`. That was written before the v3.9.0 cutover and is wrong.)
->
-> **To install an update on macOS:** **Settings › General › Check for updates**. If one is available, an install button appears and a confirmation dialog names the versions — *"The Curator will replace its own program files with the published version, reinstall dependencies and restart. Your brain, API keys and back up settings are untouched. Don't quit until it finishes."* Confirm with **Install and restart**; the browser reloads on its own when the new server comes up.
->
-> **If your local build is *newer* than the published one** — which happens if you're working on the code — no install button is offered at all. That is deliberate: applying the update would run `git reset --hard origin/main` and throw your newer commit away.
->
-> **This is not macOS-only.** The update runs `git` and `npm`, both of which work everywhere; the one macOS-specific step — rebuilding the Dock launcher — is skipped harmlessly on other platforms. If you prefer the terminal, or the button reports an error you want to see in full: `cd ~/the-curator && git pull && npm install`, then restart the server.
->
-> If the Software update row says *"Restart needed to finish the update to v…"*, files were updated but the running process hasn't been relaunched yet. Quit The Curator (right-click the Dock icon → **Quit**) and start it again.
+If a newer version exists, press the install button and confirm with **Install and restart**. The page reloads by itself when the new version runs. Don't quit until it has finished. This works on macOS, Windows and Linux. In a terminal: `cd ~/the-curator && git pull && npm install`, then restart the server.
+
+If the copy here is *newer* than the published one (because you work on the code), no update is offered: it would throw your own version away.
+
+*"Restart needed to finish the update"* means that the files are new but the old program still runs. Quit The Curator and start it again.
 
 ##### The Windows app — it updates itself
 
@@ -5412,118 +5331,24 @@ Every message is listed in [errors.md → Updating the Windows app](errors.md#up
 
 ##### The Mac app — it updates itself
 
-**You do not download it again.** That is a first install only.
+You download the app only once. After that it fetches a whole new copy of itself, checks it and swaps it in.
 
-The in-place git update above does not apply here, by design: it works by pulling new
-source into the folder the app is running from and reinstalling its dependencies, and
-an installed application's own files are read-only. The app knows this about itself —
-internally it does not have the "can update itself from source" capability, and every
-code path that would have tried is switched off rather than allowed to fail halfway.
-So it takes the other route: it downloads a whole new copy of itself, checks it, and
-swaps it in.
-
-```mermaid
-flowchart TD
-    A["Settings → General<br/>Check for updates"] --> B{"A newer release<br/>with an installer?"}
-    B -->|no| C["Up to date — or one of three other<br/>answers, each worded differently"]
-    B -->|yes| D["Update available<br/>v3.32.0 → v3.33.0"]
-    D --> E["Download and install<br/>confirm dialog"]
-    E --> F["Finding → Downloading → Checking<br/>→ Preparing → Installing"]
-    F --> G["Update ready to install<br/>NOTHING HAS BEEN REPLACED"]
-    G --> H["Restart and finish"]
-    H --> I["Restarts into the new version.<br/>This page reloads itself.<br/>No security warning."]
-    D -.->|"or do it by hand"| J["Open the download page"]
-    F -.->|"anything goes wrong"| K["A named reason.<br/>The copy you are running still works."]
-```
-
-**Step by step, and what each screen means**
-
-| Screen | What has happened | What you do |
+| On screen | What has happened | What you do |
 |---|---|---|
-| **Update available** — both version numbers and the release name | Nothing yet. The app read GitHub's public release list: one unauthenticated request, no credentials, no personal data | **Download and install** — or **Open the download page** if you would rather do it by hand |
-| A confirm dialog | Still nothing | Confirm. It deliberately does **not** quote a download size, because nobody knows it until the server has asked; the real number appears on the progress line |
-| **Downloading** — a five-step ring, with `58.2 MB of 137 MB · 43%` | Bytes are arriving into a staging folder | Nothing. Use the app; the download continues |
-| **Update ready to install** | Downloaded, checked, and **sitting beside the app you are running.** Nothing has been replaced | **Restart and finish**. A few seconds |
-| **Restarting** | The swap happened | Nothing — the page reloads itself |
+| **Update available** | Nothing yet | **Download and install**, or **Open the download page** to do it by hand |
+| **Downloading**, with the size and percent | The new copy is arriving beside the old one | Nothing; keep using the app |
+| **Update ready to install** | It is downloaded and checked. **Nothing has been replaced** | **Restart and finish** |
+| The app restarts | The swap, in a few seconds | Nothing |
 
-**Four things worth knowing before you press it**
+- **Leaving the page does not stop it**, and there is no cancel button.
+- **It waits for your work.** You cannot start adding a source while the download runs, and if something is being written when you press **Restart and finish**, the app waits.
+- **There is no security warning** on an update, unlike the first install.
+- **What is checked:** the size and the sha256 fingerprint that GitHub publishes for the file, the version inside it, and that the app is intact. Apple has not checked the app; the protection is the fingerprint and the encrypted connection to GitHub.
+- **If it fails**, the app says why, offers **Try again** and the download page, and the copy you are running keeps working. It tries a broken download three times by itself.
+- **From the menu bar:** **The Curator → Check for Updates…** does the same and shows the same progress in a small window. Closing that window does not stop the update.
+- A copy for Apple chips stays one, and a copy for Intel stays one.
 
-- **Navigating away does not cancel it.** Switch to Ask, or reload the page entirely,
-  and the update keeps running — what you were watching is a view of the job, not the
-  job. The flip side is that **there is no cancel button**.
-- **It will not race your work.** Starting a **new add** — single or batch — while the
-  download runs is refused with a clear message. In the other direction, if a write is in
-  flight when you press **Restart and finish**, the app parks the update at *ready to
-  install* rather than truncating a document you have paid to have read; finish it
-  afterwards. (**Backup is not blocked** during the download. It is a fast, local-plus-network
-  operation rather than a long paid write, so it was not given the same gate — the guard
-  that stops the *swap* is the one that matters, and that one does cover it.)
-- **There is no security warning on an update**, unlike a first install. A `.dmg` your
-  browser downloads is quarantined by macOS; one the app fetched for itself is not.
-  Measured, with the browser download kept as the control.
-- **Nothing of yours is touched.** Your wiki, settings, API keys and back up configuration
-  live outside the application, so replacing it leaves all of them where they were.
-  There is no re-setup after an update — only after a *first* install, and only the
-  three steps in [§3b](#moving-an-existing-wiki-into-the-app).
-
-**What it checks, and the one thing it cannot**
-
-| Checked | Against |
-|---|---|
-| The file arrived complete | The byte size GitHub publishes for that download |
-| The file is the one GitHub published | **A sha256 fingerprint GitHub publishes alongside it** |
-| The app inside is the version claimed | The version string inside the downloaded bundle |
-| The bundle is internally intact | macOS's own `codesign --verify` |
-
-What none of that can prove is that **Apple** vouches for the bytes — the app has no
-Apple identity yet, so that check is an integrity check, not an authenticity one.
-Authenticity rests on the published fingerprint and on the encrypted connection to
-GitHub, which is why the fingerprint check is not optional and why the download can
-only come from GitHub's own hosts. Nothing on the screen claims Apple checked anything.
-
-**If it fails.** Every failure names a reason in plain language, says what was *not*
-changed, and offers both **Try again** and the download page. The copy you are running
-keeps working. A download that GitHub answers with a server error, or that drops on its
-way out, is **tried three times** (waiting a second, then three) before anything is
-reported — so a momentary blip on GitHub's side no longer costs you the whole update.
-If it still fails, the message distinguishes the two cases: **GitHub answering with a
-server error** — their side, wait a minute or use the release page — from a **connection
-that could not be made**, where checking your own network is the right next move. The swap itself is two renames of neighbouring folders on the same disk,
-so "half-replaced" is not a state that can exist — either the old app is complete or
-the new one is.
-
-**Updating from the menu bar instead.** **The Curator → Check for Updates…** does the
-same update, and since **v3.41.0** it shows the same progress. Choose **Download and
-Install** in the dialog and a small **Software Update** window opens with the same
-five-step ring, the same byte counts and the same sentences as the panel above — it is
-reading the same job. The Dock icon carries a progress bar while the download runs, and
-macOS shows one notification when the app restarts.
-
-That window is a display and nothing else: it has no buttons, and **closing it does not
-cancel the update** (there is no cancel anywhere — see above). If you would rather watch
-it in the app, open Settings › General mid-download and the full ring is already there,
-because both screens read the same job. If something fails, the window closes and a
-dialog gives the same named reason the panel would.
-
-Before v3.41.0, this route showed nothing between the click and the restart. The menu
-item's own label did move — it still does, and still says *"Downloading Update… 43%"* —
-but a menu you have to pull down to read is not a progress display.
-
-> **What has not been proven, stated rather than implied.** No automated run has ever
-> replaced a real installed application: the test suite swaps a real signed *fixture*
-> bundle in a temporary folder, and it genuinely replaces it, but the full download from
-> GitHub against a live release has not been exercised end to end, and **these screens
-> have never been rendered in a browser** — including the new Software Update window,
-> whose every decision is executed by the test suite while nothing has yet drawn it.
-> Treat your first update as the first real test of it.
-
-> Through v3.40.0, the previous interface at `/old` had no in-app update path — it
-> posted to the git updater, which the packaged app refused. That interface was
-> deleted in v3.41.0, so there is only one interface to update from now.
-
-> **Rosetta:** an arm64 build running under x64 emulation stays on x64. The app updates
-> like for like rather than silently migrating you to another chip's build behind a
-> progress bar.
+Our automatic tests replace a test copy of the app, never a really installed one.
 
 #### Going back to an earlier version
 
@@ -5556,351 +5381,135 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 ### AI model & keys — your keys, your model, what it costs
 
-*The AI your knowledge is built with, and what it costs.* Every banner comes first, in both layouts: a
-**fallback** model answering in place of yours, a model **no longer offered**, a **key error**, and
-a note while adding a source, compile or agent write is running (keys and the model cannot change
-mid-call). Then:
+Warnings come first, in both layouts: another model answering in place of yours, a model that is no longer offered, a key that fails, and a note while something is being written (keys and the model cannot change then).
 
-| | Simple | Pro |
+| | Simple | Pro adds |
 |---|---|---|
-| **Providers** | One row per provider: its name and a short line (*"Google’s Gemini models · one key"*), a chip **Ready** or **Not connected**, the key's last four characters (*"Key ····a91F · saved on this computer"*) and **one** button, **Add key** or **Replace key**. The lock line: keys stay in a file only you can read on this computer, and go only to the provider you call | Each provider as a full row with its key field, **Connected** / **Not connected**, **Disconnect** and, on OpenRouter, **Test this key**; the local-model footnote; a figure strip above the page (Providers · Your model · Rate · Models · Lists checked · Scan ceiling) |
-| **Your AI model** | The picker, with the provider and **what a typical article costs** on its line (*"Gemini · about $0.04–$0.07 for a typical article"*), the sentence that says where the choice came from, **Follow the app default**, **Cheapest measured** or **Recommended for add** with **Use it**, and a refused pick | + the model's id, its price per million tokens in and out, when that price was checked, a live price that differs, what the measurement found, **Change…** (every model that can build your knowledge) and **Used by** (the jobs that run on it), open |
-| **Ask** | One row: *"Answers on Haiku 4.5"* · *"about $0.003–$0.026 an answer"* · whether the composer remembers a pick | The Ask block: which model a new conversation starts on, how many models Ask can reach, the remembered pick, and the same range |
-| **Test on your pages** | Only while a test is running: its cost confirm, progress, **Stop**, result and error | Started from **All models** |
-| **All models** | — | The whole catalogue: **Every model, all providers**, with search, filters, Model lists and Worth testing |
-| **Spending limits** | One sentence with both limits (*"Duplicate scans stop at 200,000 tokens (the default). They send at most 500 pairs to the model (the default)."*), the rule that a scan over its limit never starts, and **Turn on Pro ›**, which lands on the inputs | The two inputs and **Save scan limits** |
-
-The quiet line in Simple: *"More in Pro: every model from every provider with prices, Test on your
-pages, which jobs use your model, model lists, and the spending limits for duplicate scans."* — and,
-when a limit is not the default, *"Duplicate scans stop at 150,000 tokens — your setting."*
-
-![Settings → Providers & keys on an install with no key yet, as it looked before v4.6.0: a sidebar of six sections; step 1, Connect a provider, with three rows — Gemini (Google), Anthropic and OpenRouter — each reading No key and Not connected with a filled Add key button, and a padlocked line about where keys live; step 2, Your AI model, reading 'Nothing builds your knowledge yet. Connect a provider above…'; step 3, Ask, reading 'No models are available to Ask yet.'](images/curator-providers-keys.png)
-
-*This picture predates v4.6.0: it shows the sidebar and the numbered steps the tab replaced. What it
-says is still what an install with no key says.*
+| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key** | Each key field open, and a strip of figures |
+| **Your AI model** | The model, what a typical article costs on it, where the choice came from | Its price per million tokens, what we measured, **Change…** and **Used by** |
+| **Ask** | *Answers on Haiku 4.5*, what an answer costs, and *Pages chosen by ‹model›* | The models recommended for Ask, how many it can use, and a picker for the model that chooses the pages |
+| **All models** | – | Every model of every provider |
+| **Spending limits** | Both limits in a sentence | The two fields |
 
 <a id="1--connect-a-provider"></a>
 
 #### Providers — your keys
 
-To add or change a key:
+1. Press **Add key** (or **Replace key**).
+2. Paste the key and press **Save**.
 
-1. Press **Add key** on a provider that has none, or **Replace key** on one that already does
-2. Paste the key into the field that appears
-3. Press **Save**
+**Disconnect**, in the same open row, removes a key completely. **Test this key** *(OpenRouter)* asks whether the key is valid; it costs nothing and says nothing about a single model.
 
-In Simple the row opens in place into the full key row while you work on it, with **Save**,
-**Cancel**, **Disconnect** and every outcome; **Cancel**, **Save** and **Disconnect** close it back
-to its one-line row. So every key task finishes in Simple.
+**The first key you save decides which provider builds your knowledge.** A second key changes nothing until you choose a model under **Your AI model**.
 
-Saving a key **connects** that provider. It becomes the one that builds your knowledge only if nothing else already does — i.e. on your first key. After that the key is saved and your model stays where it is; change it under **Your AI model**. (If a provider has no model able to build a wiki at all, it cannot take that place in any case, and the reason is shown.)
+You can connect **Gemini**, **Anthropic** and **OpenRouter**. [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) says what is different about OpenRouter. Models on your own computer (Ollama, LM Studio) and OpenAI directly are not supported.
 
-| Button | On which row | What it does |
-|---|---|---|
-| **Add key** | A provider with no key | Opens the field to paste one in |
-| **Replace key** | A provider that already has one | Same field, over the existing key |
-| **Disconnect** | A provider that already has one | Removes that key **entirely**. Use it to drop a provider, not to pause one |
-| **Test this key** | **OpenRouter only** | Asks OpenRouter about the credential. Spends nothing |
-
-**What `Test this key` does and does not prove.** It confirms the *key*, not any particular model: The Curator asks for an exact model and never lets OpenRouter substitute one, so an individual model can still be unavailable on a key that passes.
-
-> **Saving a second key does not move your model.** The first key you connect becomes the one that builds your knowledge, because on a fresh install there is nothing to displace. After that, your model moves under **Your AI model** and nowhere else.
-
-**A local model** — Ollama, LM Studio, llama.cpp — appears in Pro as one sentence at the foot of the providers rather than as a permanently disabled row. It will connect there once there is a base-URL setting to point it at. It does not exist yet, which is why Simple does not mention it.
-
-> Keys are stored in `.curator-config.json` on this computer, with permissions locked to `0600`. Never committed, never sent anywhere except the provider you call. If you also have keys in `.env`, the Settings values take priority.
->
-> **That file lives in a different place in each install** — in the Mac app it is under `~/Library/Application Support/The Curator/`, in the browser install it is in your install folder. So the two do **not** share keys: if you move from one to the other, you paste your key again once. That is deliberate, and the reasoning is in [§3b](#moving-an-existing-wiki-into-the-app).
-
-The providers The Curator can call today are **Gemini**, **Anthropic** and **OpenRouter** — all three can build your knowledge, and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) explains what makes OpenRouter different from the other two. There is no **OpenAI** row: it was removed rather than shipped as a disabled row promising a feature that does not exist.
+> Keys stay in `.curator-config.json` on this computer, readable only by you, and go only to the provider you call. They win over keys in `.env`. The Mac app and a browser install have separate files, so each needs the key once ([why](#moving-an-existing-wiki-into-the-app)).
 
 <a id="2--your-ai-model"></a>
 
 #### Your AI model
 
-Add, Health and Compile **all run on this one model**. There is nothing separate to set for each of them — one model keeps the adding prompt cache warm and keeps one bill to read.
+Adding sources, Health and **Save to wiki** all run on **this one model**.
 
-- **The model, by name**, in a picker that lists every model that has been measured for this job, across every provider you have connected.
-- **What it costs, in Simple, is a range for a typical article** — *"about $0.04–$0.07 for a typical article"* — the same figure, from the same estimate, that a domain's **Add** tab shows before you add anything. A per-million-token rate is not shown in Simple: on a model whose price rises past a size of call, a single rate is not its price. Pro adds the rates, when the price was last checked, and a live price that differs. With no domain yet the line says the price appears once you have one; if the estimate cannot be worked out, it says so rather than leaving a blank.
-- **Where the choice came from** — one of four sentences, and they are genuinely different states:
+- The picker lists every model measured for this job, from every provider you have connected. **Picking a model of another provider moves the bill to that provider.**
+- The price is a range for a typical article, the same estimate that a domain's **Add** tab shows. Pro adds the exact rates and when they were checked.
+- **Where the choice came from**:
 
 | The page says | It means |
 |---|---|
-| *follows the app default* | Nobody chose it. A Curator update can move you. |
-| *You chose this one* | Your pick, and updates will not move you off it. A **Follow the app default** button undoes it. |
-| *Set by `LLM_MODEL`* | An environment variable outranks anything you click here; a choice will not take effect until it is unset. |
-| *not the one running* | You chose a model and The Curator refused it on read — it may no longer be offered, or may never have been measured for this job — and fell back. Choose again to fix it. |
+| *follows the app default* | You have not chosen; an update may move you to a newer model |
+| *You chose this one* | Updates leave it alone. **Follow the app default** undoes it |
+| *Set by `LLM_MODEL`* | A setting outside the app wins over what you click here |
+| *not the one running* | Your choice could not be used; pick again |
 
-- **Cheapest measured** — for the keys you have connected, which measured model costs least, and a **Use it** button when that is not the one you are on. It says *cheapest measured*, never *best*: the first is a fact and the second would be a guess. Where The Curator has measured a model as the one to use for add, a **Recommended for add** line says why, with its own **Use it**.
-- **A pick that is refused** says why, directly under the model, in both layouts.
-
-In Pro, **Change…** opens the full list — every model that can build your knowledge, cheapest-first within each provider, each carrying its price and what the measurement found — and **Used by** lists the jobs that run on this model.
-
-> **Choosing a model from another provider switches to that provider**, so the bill moves with it. That is the one consequence worth knowing before you pick across providers.
+- **Cheapest measured** and **Recommended for add** name a model with its reason, each with **Use it**.
 
 <a id="3--chat"></a>
 
 #### Ask — what an answer costs
 
-Ask can use **any** model you have connected, including the ones that cannot build a wiki — nothing is at stake in an answer but the cost of that answer. You choose it **per message, in the composer**, next to Send.
-
-Simple shows one row: the model the next answer runs on and what a typical answer costs — the same
-range as Ask's own quiet line ([§9](#9-ask-your-brain)) — and either *"the same model unless
-you pick another in Ask"* or *"your pick in Ask: Haiku 4.5"*. Pro shows the Ask block: which model
-a new conversation **starts on**, how many models Ask can reach, and the remembered pick.
-
-**"Starts on" holds only until you pick a model in the composer** — the composer remembers your pick on this computer, and every new conversation after that starts on it (across conversations and restarts). A pick no connected provider offers any more is not shown — Ask would not use it either, and new conversations fall back to the start model.
+Ask can use **any** model you have connected, because a bad answer costs only that answer. You choose it in the question box, with Pro on ([§9](#the-composer--length-and-model-selectors)); Ask remembers it on this computer. This row says which model answers next and what an answer costs. If it is a light model, a note names a stronger one.
 
 <a id="4--all-models"></a>
 
 #### All models (Pro)
 
-*Pro only.* Simple's quiet line names it. A fold, **Every model, all providers**, because it answers "show me everything", which most people never ask. Open it and you get the whole catalogue in one table across every connected provider — name, provider and id, input and output price per million tokens, context, and whether it can build a wiki — with:
+Open **Every model, all providers** for one table: name, price in and out, context window, and whether it can build a wiki.
 
-- **Filters with live counts**: All / Can build / Measured / Free, plus price bands (labelled "Input price per 1M tokens", now including **$1–$3** so nothing between the bands on either side falls through uncounted — **new in v3.72.1**). Each count is worked out by the same filter that draws the rows, so a filter that would empty the list tells you before you click it.
-- **Exact prices, everywhere.** Every per-million price shown in Settings (Pro) — the catalogue table, a model's own row, the model card — is the exact figure (e.g. **$0.075**, not rounded to $0.08), the same figure Ask shows.
-- **When a price was last checked.** A model's row shows when The Curator last checked its published price and, for a hand-measured OpenRouter model, when its rate was last actually billed and confirmed (*"price checked 25 Sep 2026 · measured 27 Aug 2026"*). If OpenRouter's own catalogue now quotes a different price for a model The Curator lists by hand, the row says so; if the new price is **higher**, every cost estimate for that model uses it, never the older, lower figure.
-- **Search**, by name or id.
-- **A count line** that also states how many ids are hidden and why — OpenRouter publishes `:batch` variants that answer 404 on every call The Curator makes, so they are excluded and the number is named rather than the list quietly being shorter than the vendor's.
-- **Any row's evidence, one click in.** Each row in the table has a small arrow beside the model name. Open it and the measured note — the full one, unshortened — appears in a strip under that row, along with any result from a test you ran yourself. Closed, the row still shows everything a spending decision needs: name, id, price in and out, context, and whether it can build.
-- **Test on my knowledge, on the row that says you can't.** A row reading *not measured yet* now carries the button that changes that, right where the refusal is. It was previously only reachable in the per-provider list that has been removed, so the one path from "nobody has measured this" into the build lane had no home. The nine-run measurement is unchanged: it runs The Curator's real add prompt against your own pages, writes nothing, and you can stop it at any point — the confirm panel still states the run count, the prompt size, the time range and the cost before anything is spent. It is offered only where it can succeed: a model The Curator has already measured and found unfit stays a dead end, because a button whose only outcome is a refusal is worse than no button.
-- **Worth testing for this job** — a collapsed shortlist of at most five models to *measure*, with the count on its heading so you can see there is something there without opening it. Inside is a small table: the model, what it costs in and out, its context window, one short line saying **why it is on the list**, and a **Test on my knowledge** button. Everything the five rows used to repeat — that nobody has measured them, that their context clears what add needs — is stated once above the table. It is a filter with a sentence attached, never a ranking; the rows are in the catalogue's own order, and when nothing qualifies it says so.
-- **Model lists** — one row per provider you have connected, saying how many models it contributes and, where the list is fetched rather than hand-measured, when it was last refreshed and how many loaded. Each row carries **one** control, named after its provider: **Refresh OpenRouter model list**, or **Check Gemini model availability** for the providers whose list is hand-measured and has nothing to refresh.
+- **Filters** (All, Can build, Measured, Free, and price bands) and a search by name.
+- **The arrow beside a name** opens what was measured.
+- **Test on my knowledge** measures a model on your own pages: nine runs, with the price before you start. It writes nothing and you can stop it. → [How it works](#test-a-model-on-your-own-wiki)
+- **Worth testing for this job**: at most five models that could be worth a test.
+- **Model lists**: when each provider's list was last refreshed, with a button to refresh or check it.
 
-> **Nothing here is hidden from Ask.** A model only leaves the build lane by failing a measurement, never by price.
+Prices are exact. If OpenRouter's current price is higher than the one we noted, every estimate uses the higher one.
 
 #### If a model gets retired underneath you
 
-AI providers retire models. When the model The Curator normally uses disappears, the app doesn't break — it automatically falls back to the next model on a short list, and everything (add, Ask, Health, back up) keeps working.
+Providers retire models. If yours does not answer, the app uses the next one of a short fixed list, so everything goes on working, and **tells you**: an amber **Using fallback model** stands at the top of this tab, with both names and a line when the new one costs more. On Gemini, every fallback costs more than the default. While it runs, every estimate names the model that really answers.
 
-**You are told about it.** An amber **"Using fallback model"** banner appears at the top of **Settings › AI model & keys**, above the providers, in Simple and Pro alike and never behind a disclosure — a fallback silently changes what you are billed, so it is deliberately unmissable. It names the model that is unavailable and the one actually running.
-
-The banner usually carries a second line:
-
-> 💰 This model costs more than your usual one — every add, compile and Ask is billed at the higher rate until the default is restored.
-
-Take it seriously: on Gemini, **every** model the app can fall back to is more expensive than the default — Flash 3.7 and Flash 3.6 cost $0.75 / $3.75 per 1M tokens until 31 Dec 2026 and $1.50 / $7.50 after, against Flash Lite 3.5's $0.30 / $2.50 — and a big add is where that shows up on your bill. While a fallback is answering, the build model card, the run line and the batch estimate all name and price the model that is **actually answering**, and the card says which model did not answer. On Anthropic the same is true if you were on the default `claude-haiku-4-5`; if you had *pinned* a pricier model ([§16b](#16b-choosing-your-ai-model)) the fallback can land you on something genuinely cheaper, in which case no cost line appears at all. The line compares what you asked for against what is actually running, so it is right either way.
-
-**The fallback list is fixed and does not follow your pick.** It is a short per-provider list chosen for the app, not a search for the nearest match to your model. So if the model you pinned disappears, you land on that provider's fallback list rather than on something similar to your choice — one more reason the banner names both ids.
-
-You may instead see a softer note:
-
-> ℹ️ Pricing for this model may differ from your usual one — check your provider's pricing page before a large add.
-
-That means the app doesn't have a published price for the model it landed on and won't guess. Check your provider's pricing page if you're about to add something large.
-
-What to do, either way: update the app (see [Version and updates](#version-and-updates)). New releases pin a current model, and the fallback clears on the first successful call. If you'd rather not add anything large until then, that's a reasonable call — Ask and Health are cheap enough to ignore ([§19](#19-api-keys-cost--free-tier) has the numbers).
-
-Full detail: [model-lifecycle.md](model-lifecycle.md).
+Update the app ([Version and updates](#version-and-updates)); a new release names a current model. If you plan a large add, pick a model yourself first. More: [model-lifecycle.md](model-lifecycle.md).
 
 #### When the build model is no longer offered at all
 
-A fallback is what happens *after* a call fails. Separately, The Curator can now find out **in advance** that the model building your knowledge is no longer on its provider's list — either because you pressed **Check &lt;provider&gt; model availability** in *Model lists*, or because a catalogue refresh came back without it.
-
-When that is established, three places say so, and they all point at the same single control:
-
-- **Settings › AI model & keys** shows an amber banner above *Your AI model*, naming the model and the provider, with a **Pick another build model** button.
-- **The Ask composer** shows one line above the box you type in. Ask resolves the same model when you have not picked one, so the notice appears there too — and it is a notice rather than a block: Ask still answers, and every answer names the model that actually ran.
-- **Add** stops showing the ordinary red "Add failed" wall for this one case. It shows a headed block — *The build model is gone* — with the provider's own sentence, a line saying that retrying will fail the same way, and a button straight to **Settings › AI model & keys › Your AI model**. A batch item that fails this way shows the same thing on its row.
-
-> **"We don't know" is not "it's gone."** If the check has never run, or the request could not be made, nothing appears anywhere. Sending you off to change a model that is perfectly fine, because a list endpoint did not answer, would be worse than saying nothing — so silence here means *unknown or fine*, never *we decided not to mention it*.
-
-Add, Health and Compile all run on the one model, so there is one fix for all three: pick another under **Your AI model**.
+If a check of the provider's list finds that your model is gone, three places say so: this tab (**Pick another build model**), a line in Ask, and the Add tab (*The build model is gone*) instead of an ordinary error. Choose another under **Your AI model**; that fixes all of them. If the list could not be checked, the app says nothing: not knowing is not the same as gone.
 
 <a id="health--scan-limits"></a>
 
 #### Spending limits (Pro)
 
-Called **Health & scan limits**, a section of its own, until v4.6.0. Two limits cap what a single AI
-duplicate scan may cost, and they are used only by the **Compare pages for duplicates** scan you
-start from a domain's Health tab ([§17](#17-wiki-health)). Nothing here affects the free structural
-health scan.
+They limit one thing: the paid comparison of pages in [Health](#17-wiki-health). The free check has no limit.
 
-**In Simple** the block says both limits in one sentence, and whether each is the default or your
-setting (*"Duplicate scans stop at 150,000 tokens (your setting). They send at most 500 pairs to the
-model (the default)."*), then *"A scan estimates its cost first, and does not start when the
-estimate is over the ceiling."*, then *"The limits are changed in Pro."* with **Turn on Pro ›**, which
-turns Pro on and puts you in the first field. A limit that is not the default is also said on the
-tab's quiet line. **In Pro** the block is the two fields and **Save scan limits**; a value the app
-refuses is said at the field, and still said in Simple if you switch Pro off.
-
-When a scan is refused because its estimate is over the ceiling, its confirm on the Health tab says
-so and offers **Open scan limits**, which lands here.
-
-
-![Settings → Health & scan limits. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Health & scan limits. One block, Semantic-duplicate scan limits — 'Caps what one AI duplicate scan may cost.' — holds a card with two rows: Cost ceiling per scan ('Estimated input and output tokens together. Default 200,000 — ≈ $0.04 on Flash Lite 2.5, the model that builds your knowledge.') with a field reading 200000 tokens, and Maximum candidate pairs per scan ('After local pre-filtering, only the top N pairs by similarity are sent to the model. Default 500.') reading 500. Below it: 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.' and a Save scan limits button.](images/curator-health-limits.png)
-
-*This picture predates v4.6.0, when the two fields were a Settings section of their own; they are
-now Pro's **Spending limits** on AI model & keys.*
-
-| Setting | Default | Raise it when … |
+| Setting | Default | Change it when |
 |---|---|---|
-| **Cost ceiling per scan** | 200,000 tokens — enough for a full 500-pair scan, about **$0.03** on Gemini Flash Lite (was 50,000 tokens through v3.72.0 — that figure contradicted the 500-pair default and could refuse a scan the pair cap alone would have allowed) | a scan refuses to start on a large wiki |
-| **Maximum candidate pairs per scan** | 500 | you want a wider sweep. **Lower** it for a cheaper first look at a domain you have not scanned before |
+| **Cost ceiling per scan** | 200,000 tokens, about $0.03 on a low-cost Gemini model | A comparison refuses to start on a large wiki |
+| **Maximum candidate pairs per scan** | 500 | You want a wider look, or a cheaper first one |
 
-> **A ceiling refuses before you click; it does not truncate mid-scan.** A scan
-> estimates its own cost first, and when that estimate is over the ceiling the
-> confirm names both figures, says the scan will not start and that nothing is
-> spent, and drops the **Scan** button entirely (offering **Open scan limits**
-> instead) — so nothing is ever half-scanned and no partial bill
-> is run up. That is the whole model.
-
-The defaults size one run, and a large domain takes several, each moving on to pairs not checked yet ([§17](#17-wiki-health)). The hard caps that are **not**
-adjustable — including the 20,000-page refusal — are in
-[ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
+A comparison estimates its cost first. **Over the ceiling it does not start, and nothing is spent.** Health then offers **Open scan limits**, which leads here. A large domain needs several runs; each goes on with pairs not checked before. Limits that cannot be changed: [ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
 
 <a id="knowledge-base-folder"></a>
 
 ### Knowledge folder — where your domains live
 
-*Where every domain lives on this computer.* Called **Brain** until v4.6.0.
+One row with the path, **Choose folder** and **Copy**, and how many domains and pages are in it. Pro lists each domain with its pages. Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph.
 
-| | Simple | Pro |
-|---|---|---|
-| **Knowledge folder** | The path, **Choose folder**, **Copy**, every warning and refusal (a write running, Backup connected, a folder Windows refuses), the field to paste a path when no picker can open, and one sentence: *"4 domains · 5,202 pages"* | + **Domains in this folder**: each domain's pages, largest first, each with a bar |
-| **GitHub read-only token** | Whether one is saved, in a sentence; **Add GitHub token** / **Replace GitHub token**, **Disconnect**, **Test** and its result; a failed test as a notice; the classic-token caution | + the token's detail: *"Saved · ends in …ab12 · fine-grained"* |
+**Choosing another folder only points The Curator at it.** Nothing is copied or moved; move the folder yourself in Finder or Explorer first. It works at once, without a restart.
 
-The quiet line in Simple: *"More in Pro: each domain’s pages in a table."*
+**You cannot change it** while something is being written to your wiki, or **while Backup is connected**: Backup keeps one folder. To change it, open **Backup**, press **Disconnect**, change the folder and connect again. If the folder changed in some other way, Backup stops before it sends anything and names the folder it belongs to.
 
-**Knowledge folder.** Its lede is *"The folder every domain lives in. Point Obsidian at it as a vault."*,
-and under the **ⓘ**: that every domain is a folder of plain markdown with no database and no index,
-that opening this same folder in Obsidian with *Open folder as vault* renders the wikilinks as the
-graph, and that choosing a new folder **points** The Curator at it rather than copying or moving
-anything — the move itself is yours to make in Finder.
-
-The block is one row: the path in monospace, a filled **Choose folder**
-(it opens the system's folder dialog on macOS, Windows and Linux; where none can open, a
-field to paste the path appears) and a plain **Copy** to paste the path into Obsidian. Under it, one
-visible line — *"Moving this folder loses nothing; the graph is picked up as-is. While Backup is
-connected the folder can't change: disconnect Backup first."* That one stays in the open on purpose:
-it is what makes the button safe to press, not an explanation.
-
-> **While Backup is connected, the folder can't change (v4.1.2).** Backup backs up one folder. Before
-> v4.1.2, choosing another folder while connected made the next Backup treat the new folder as your
-> whole wiki and remove every other domain from GitHub. Now **Choose folder**, a pasted path and
-> **Your brain › Use existing folder** all refuse while Backup is connected, with *"Disconnect Backup before
-> you change the folder"*, and nothing changes. To use another folder: open **Backup**, choose
-> **Disconnect**, change the folder, then connect Backup again (Connect shows what it would change
-> before it changes anything). If the folder changes some other way (an edited settings file, a
-> `--domains-path`, **Start fresh** on a damaged settings file), Backup stops before sending or receiving
-> anything and says so, naming the folder it backs up; set the folder back to that one (Settings
-> accepts it while Backup is connected), or Disconnect and connect again. When **Choose folder** is
-> refused because Backup is connected, Settings shows the refusal and no field to paste a path: a pasted
-> path follows the same rule.
-
-> **On Windows** a chosen or pasted folder is also checked against Windows' own rules: OneDrive,
-> Controlled folder access, long paths, reserved names (CON, NUL…), a whole drive, a network share,
-> and, in the Windows app, its own program folder and its own working folders (`%LOCALAPPDATA%\TheCurator`
-> outside `App\domains`, `%APPDATA%\The Curator`), however the path is spelled. A folder that is already
-> set and breaks that rule is left alone: the Domains page says so, and you choose a folder in your user
-> folder instead. A refusal says what is wrong and that nothing
-> was changed; the list is in [errors.md → Choosing a folder on Windows](errors.md#choosing-a-folder-on-windows)
-> and what to do about each in [windows-app.md § Choosing a folder](windows-app.md#choosing-a-folder).
-
-**In Simple**, one sentence under the row counts what is there: *"4 domains · 5,202 pages"*.
-**In Pro**, the block shows **Domains in this folder** — one line per
-domain, its page count, largest first, each bar in that domain's own [identity
-colour](#reading-the-screen) and measured against the largest domain. A domain
-whose pages could not be counted reads *not read* instead of a bar. This is the
-app's own twin of the menubar widget's Domains section (below) — the same
-figures, read the same way, so a Mac-tray glance and a Settings visit never
-disagree.
-
-The **Choose folder** button greys out while anything is writing to your wiki, and
-an amber banner appears **above** the block's heading saying so. That's deliberate,
-and it is why the banner is not foldable — changing the folder mid-ingest would
-scatter the rest of that document's pages into the new location.
-
-**Where it starts out** is the third of the four differences between the two installs:
-
-| | Default knowledge folder |
+| | Where it starts |
 |---|---|
 | **The Mac app** | `~/Library/Application Support/The Curator/domains` |
+| **The Windows app** | `%LOCALAPPDATA%\TheCurator\App\domains` |
 | **The browser install** | your install folder, e.g. `~/the-curator/domains` |
 
-Either way you can point it anywhere you like, and **this screen is how an existing user
-moves an established wiki into the Mac app** — it is step one of the three in
-[§3b](#moving-an-existing-wiki-into-the-app). The Domains view has a second entrance to
-the same action, labelled **Use existing folder**, in its sidebar and on the empty-state
-card.
-
-> **On macOS, Windows and Linux a folder picker opens** (on Windows since v3.87.1: Windows' own
-> folder dialog, brought in front of the browser; on Linux since v3.89.1: `zenity`, `kdialog` or
-> `yad`, whichever is installed). **If a picker cannot open or does not
-> finish** — on a Linux computer with none of those tools, or on a PC where the dialog fails — the message that says so comes
-> with a field: paste the folder's full path (File Explorer's address bar shows it; a path
-> copied with *Copy as path*, quotes and all, works too) and press **Use this folder**. The
-> path must be a full path to an existing folder you can read, and not one of the app's own
-> program or working folders. The `DOMAINS_PATH` environment variable still works as well.
+- **If no folder window opens**, a field appears: paste the full path and press **Use this folder**.
+- **On Windows** the folder is checked against Windows' own rules (OneDrive, Controlled folder access, long paths, reserved names, network drives). A refusal says what is wrong; what to do is in [windows-app.md](windows-app.md#choosing-a-folder) and [errors.md](errors.md#choosing-a-folder-on-windows).
+- **Your brain** has the same action under **Use existing folder**.
 
 <a id="github-read-only-token-v3652"></a>
 
 #### GitHub read-only token
 
-**Settings › Knowledge folder › GitHub read-only token**, in both Simple and Pro. It lets a
-project's Foundations (Agents' brain → What they read — see
-[Foundations](#foundations--the-files-that-travel-with-a-project)) read-only copy straight from a GitHub
-repository, with no checkout on this computer. Its lede: *"Lets a project’s Foundations read-only copy from a
-GitHub repository, read-only."*
+It lets a project read its [foundations](#foundations--the-files-that-travel-with-a-project) from a GitHub repository, without a copy of that repository on this computer. The row says whether one is saved; Pro adds its last four characters and its kind.
 
-One sentence says where you stand: *"No GitHub read-only token. Project Foundations need one to read-only copy
-a repository."* or *"A GitHub read-only token is saved. Project Foundations use it to read-only copy a
-repository."* Beside it, a **Saved** / **Not saved** pill and the row's buttons.
+**Add GitHub token**, paste, **Save**. Then **Test**: name a repository (`owner/repo`), and the app reads it once and says what it can see. **Disconnect** removes the token from this computer. It is sent only to GitHub and never shown again.
 
-Press **Add GitHub token**, paste a **fine-grained** personal access token and **Save** (the field is
-masked). The token value itself is never shown again, on this screen or anywhere else; Pro shows its
-last four characters and its kind — *"Saved · ends in …ab12 · fine-grained"*. **Replace GitHub token**
-swaps in the same field; **Disconnect** removes it from this computer.
-
-Once a token is saved, a second row appears: **Test**. Name a repository (`owner/repo`, or paste
-its `https://` or `git@` address) and press **Test** — it makes one read of that repository with the
-saved token and reports which repository, branch and commit it can see, or names what went wrong,
-without mirroring anything. A failed test is also said as a notice above the row: *"Your saved
-GitHub token did not read that repository."* No token is sent anywhere except to GitHub itself, and
-never in the test's own request — Test always reads with the token already saved on this computer.
-
-> **Create the read-only token.** A fine-grained personal access token with
-> read-only access to the repositories you want to read-only copy — not a classic one.
-> In GitHub:
-> 1. **Settings → Developer settings → Personal access tokens → Fine-grained
->    tokens → Generate new token.**
-> 2. **Resource owner** — the account or organisation that owns the repository.
-> 3. **Repository access** — *Only select repositories*, then pick the
->    repository or repositories whose documentation you want to read-only copy. One
->    token can cover several.
-> 4. **Permissions → Repository permissions → Contents: Read-only.** Metadata
->    read-only is added automatically. Nothing else.
-> 5. **Expiry** — fine-grained tokens require one, up to a year. Set a reminder
->    to renew it.
+> **Create the token on GitHub:**
+> 1. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.**
+> 2. **Resource owner**: the account or organization that owns the repository.
+> 3. **Repository access**: *Only select repositories*, then pick them. One token can cover several.
+> 4. **Permissions → Contents: Read-only.** Nothing else.
+> 5. **Expiry**: at most a year. Set yourself a reminder.
 >
-> Copy the `github_pat_…` value once — GitHub shows it only at creation — and paste it here.
->
-> A classic token (`ghp_…`) also works, but once one is saved the row shows a caution: with the
-> `repo` scope it can read *every* repository your account owns, not just the ones you intend to
-> read-only copy — which is why a fine-grained token is recommended,
-> and why Backup's own token (which needs write access, for push) is never the default here.
+> GitHub shows the `github_pat_…` value once. Copy it and paste it here.
 
-In the What they read tab's **Add from GitHub** panel, **READ WITH** offers
-whichever of the two tokens are saved, each named by where it lives: this
-read-only token (shown by its last four characters) and Backup's token
-(the one that backs up your knowledge folder — a classic Backup token can read
-every repository its account can see, which is why it is never the default).
-When a read-only token is saved it is selected automatically; when none is
-saved, nothing is selected and *"Add one in Settings"* takes you straight to this row, with Pro on
-or off. Nothing ever falls back to the GitHub token for Backup without you pressing it yourself.
-
-The token is written to `githubReadToken` in `.curator-config.json`, mode
-`0600`, through the same atomic writer the API keys use. There is no field
-to hand-edit the JSON with — every earlier note describing a hand-edited
-`githubReadToken` predates this Settings field (v3.65.2) and is no longer the way to add one.
+A classic token (`ghp_…`) works too, but with the `repo` scope it can read *every* repository of your account; the row warns you. For the same reason Backup's own GitHub token is offered when you add documents from GitHub, but never chosen for you.
 
 #### Pick the folder that CONTAINS your domains
 
-This is the one mistake that costs people an afternoon, so it is worth thirty seconds.
-
-A knowledge folder holds **one folder per domain**, and each of those holds a
-`CLAUDE.md` and a `wiki/`. The folder to point at is the parent — the one with the
-domain folders inside it.
+A knowledge folder holds **one folder per domain**, and each of those holds a `CLAUDE.md` and a `wiki/`. Pick the parent:
 
 ```
 the-curator/
@@ -5912,212 +5521,64 @@ the-curator/
     └── projects/
 ```
 
-Pick `articles` and The Curator looks inside it for domains, finds none, and shows you
-an empty list — because as far as the app is concerned, that is what is there.
-
-**And it cannot tell you which mistake you made.** This was measured: an empty folder,
-somebody's Pictures folder, a folder picked one level too deep, and a drive that is not
-mounted **all produce exactly the same answer — no domains — and are indistinguishable
-from each other.** So rather than guess, the app tells you what it looked in:
-
-| What you see | What it means |
-|---|---|
-| **No domains found there**, with *"Looking in `<path>`"* | The switch already happened. The path shown is what to check — is it the parent of your domain folders? Is the drive mounted? |
-| A button: **Go back to the previous folder** | An undo, offered only in this case and when the folder could not be read |
-| Your domains appear | Done. Nothing was copied, moved or converted |
-
-Two things about that undo, because "undo" can promise more than it delivers:
-
-- **It restores the folder setting and nothing else.** No file is moved back, because no
-  file was moved in the first place — the switch only ever changed which folder the app
-  looks at.
-- **It does not restore a default domain.** If you had set a default domain in the old
-  folder and it does not exist in the new one, that setting is left pointing at a name
-  that is not there. Re-pick it in **Settings › General › Default domain for agents**.
-
-The switch takes effect immediately — no restart, no reload. The **Choose folder** and
-**Use existing folder** buttons grey out while anything is writing to your wiki, which
-is deliberate: changing the folder mid-ingest would scatter the rest of that document's
-pages into the new location.
+If you pick `articles`, the app looks inside it for domains and shows an empty list. It cannot tell why a folder is empty (wrong level, wrong folder, a drive that is not connected), so it says where it looked and offers **Go back to the previous folder**. That button only resets the setting; no file was ever moved. If your default domain does not exist in the new folder, choose it again under **General › Default domain for agents**.
 
 #### Two installs, one knowledge folder
 
-Pointing both the Mac app and a browser install at the same `domains/` folder is
-supported, and it is a reasonable thing to do while you try the app. Here is what
-actually happens.
+The Mac app and a browser install may use the same `domains/` folder, for example while you try the app.
 
-```mermaid
-flowchart TD
-    APP["The Mac app<br/>own window · own port"] --> D[("domains/<br/>plain markdown")]
-    BROWSER["The browser install<br/>localhost:3333"] --> D
-    D --> G["ONE sync history<br/>.knowledge-git"]
-    APP -. "keys, sync config,<br/>default domain" .-> S1["separate settings"]
-    BROWSER -. "keys, sync config,<br/>default domain" .-> S2["separate settings"]
-    G --> GH[("your private<br/>GitHub repo")]
-```
+- **Shared:** the folder and its Backup history. If one install already backs it up and you connect the other to the *same* repository, it joins that history. A *different* repository is refused ([details](sync.md#if-another-install-already-backs-up-this-folder)).
+- **Not shared:** API keys, the GitHub token, the default domain, every other setting.
+- **Use one at a time.** Nothing stops both from writing at once, and that can damage an add.
 
-**Shared: the folder, and — since v3.32.0 — the Backup history. Not shared: every
-setting, and any coordination between them while both are running.**
+When a second Curator runs over the same folder, both windows show a banner at the top that says which one and on which port. It only informs; nothing is blocked. It is checked when the page loads, and dismissing it lasts for that window. After a crash it can appear although nothing runs; an ordinary quit clears it.
 
-**Backup joins rather than splits.** If one install already backs up that folder to GitHub
-and you connect the second one to the *same* repository, The Curator notices and **joins
-the existing back up history instead of starting a second one.** Nothing in your folder is
-changed. Point it at a *different* repository and it refuses, by name, rather than
-creating two independent histories over one set of files — which is the situation where
-a merge can silently replace an edited page. Details in
-[sync.md → If another install already backs up this folder](sync.md#if-another-install-already-backs-up-this-folder).
+> ⚠️ **Closing the browser tab does not stop the browser install.** Its server goes on in the background. To stop it, right-click its Dock icon → **Quit**, or press `Ctrl + C` in the terminal you started it from.
 
-**Writing is not coordinated, so run one at a time.** Nothing stops both from running
-simultaneously, and two copies writing one wiki at the same moment is not a case either
-of them guards against. Each one protects itself, not the other.
-
-**Since v3.46.0 the app at least SAYS so.** When a second Curator is serving the same
-folder, both windows show a banner at the top of the screen:
-
-> ⚠️ Another Curator is running over this same knowledge folder (a terminal checkout on
-> port 3333). Two apps writing at once can corrupt adding a source — quit one before adding.
-
-Read the banner literally. It is **advisory and nothing else**:
-
-- It **does not stop anything.** No refusal, no disabled button, no lock. Both copies
-  keep running and both can still add — the banner is information, not a guard,
-  because running both is a legitimate thing to do while you are trying the app.
-- **Dismissing it lasts for that window only.** Reopen the app, or reload the page,
-  and it comes back if the other copy is still running. There is no "don't show this
-  again", deliberately: the thing it reports is live, so silencing it permanently
-  would silence it for a day when it mattered.
-- It is checked **once when the screen loads**, not continuously. If you start the
-  second copy *after* this window was already open, reload the page (or reopen the
-  app) to see the banner.
-- It names the **kind** of the other copy and, where it has one, its **port** — which
-  together are usually enough to know which window to go and quit. The other copy's
-  process id is available too, in the app's log file.
-
-It can also be **wrong in one direction**, and only one: if a Curator was force-killed
-(a crash, `kill -9`) and macOS later re-used its process id for something unrelated, the
-banner can appear when nothing is actually running. A normal quit clears the record on
-the way out, so this is rare. It cannot fail the other way round by design — if the app
-cannot find out, it says nothing rather than guessing.
-
-The record it reads lives in
-`~/Library/Application Support/The Curator/instances/`, **not** in your `domains/`
-folder — so it is never committed, never pushed, and never appears in your back up
-pending-changes count.
-
-**Adds now say where they are.** A large source takes many AI calls, and a rate-limit
-pause can add minutes of waiting per call, so a long run used to look like a hang. The
-progress line now reads, for example, `Phase 2: writing content, batch 7 of 26… ·
-12:07 elapsed · 41 AI calls`, and a pause says which batch it is waiting on. And before
-the first AI call, a source at or near the 80,000-character limit gets a heads-up: that
-is the size where the page-planning step is most likely to run out of room, and
-splitting the source is much cheaper to do before adding a source than after a failed one.
-
-> ⚠️ **The part that surprises people: closing the browser tab does NOT stop the browser
-> install's server.** It keeps running in the background at near-zero CPU — that is
-> documented, deliberate behaviour, and it is why clicking the Dock icon reopens
-> instantly. But it means that if you close the tab and then open the Mac app, **both
-> are running.**
->
-> To actually stop the browser install: **right-click its Dock icon → Quit**, or press
-> `Ctrl + C` in the terminal you started it from. Quitting the Mac app is `⌘Q` — and
-> unlike the browser install, it asks first if a write is in flight.
-
-**Neither install can see the other's settings.** Separate API keys, separate back up
-configuration, separate default domain. The only thing they share is the folder of
-markdown files — which is the whole point.
-
-> If you use the My Curator MCP, changing this folder in the **browser install** makes the
-> Claude Desktop entry stale, and its row in **Setup** reads **Needs you** — press **Fix in Setup**. In the **Mac
-> app** it does not: the app launches the MCP server through a small launcher of its own that
-> reads your current setting each time, so the entry has no folder path baked into it to
-> go stale. This is the fourth and last of the four differences.
+> If your agents are connected and you change the folder in the **browser install**, their connection points to the old one; Setup then says **Needs you** with **Fix in Setup**. In the Mac app this cannot happen.
 
 <a id="mcp-bridge--connect-a-client"></a>
 
 ### Agents — moved to Setup
 
-*Settings has no Agents tab.* Whether your agents reach your knowledge, their connection, skills and instruction files, and testing the connection are all in **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). The tool-activity block and the "Test all 24 tools" run left Settings in v4.17.0; the content-free usage log on this computer still exists. An old link or bookmark to Settings › Agents opens Setup instead. One thing stayed here because it is a preference.
+Connecting agents, their skills and their instruction files are in **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
 
 <a id="default-domain-for-mcp-writes"></a>
 
 #### Default domain for writes
 
-On **General**, the **Default domain for agents** setting. When you talk to Claude and say *"save this to my wiki"* without naming a domain, the agent needs to know which one to use. Pick a domain, or leave it on **Ask every time**: *"Leave it on “Ask every time” to make the agent name the domain."*
-
-> Multi-domain users: **Ask every time** is the safer default — a mis-aimed compile writes its pages into the wrong wiki, and nothing about that is obvious afterwards. Single-domain users can set the default for smoother conversation flow.
+**General › Default domain for agents** decides where an agent saves when you say *"save this to my wiki"* and name no domain. With several domains, **Ask every time** is safer: pages written into the wrong wiki are easy to miss. With one domain, choose it.
 
 #### The tool map — what your agents used
 
-The tool-activity block left Settings in v4.17.0, because Settings keeps preferences only. The log it read is unchanged: every tool call any client has made is recorded on this computer, content-free (the tool's name, the domain, whether it succeeded and how long it took, never what you asked or what came back), never backed up, never uploaded. Where it lives, how it rotates and what it can and cannot tell you are in [the MCP guide](mcp-user-guide.md); `my-curator doctor` reads it too.
+Every call an agent makes to The Curator is noted on this computer: the tool's name, the domain, whether it worked and how long it took. Never what you asked or what came back. It is never backed up or sent. Settings no longer shows it; `my-curator doctor` reads it, and [the MCP guide](mcp-user-guide.md) says where it is.
 
 ### Trash
 
-*What you deleted, until you restore it or delete it forever.* Deleting a domain, a project or an
-agent's notes has not erased anything since v3.73.0 — the folder is moved to The Curator's trash.
-**Settings › Trash** is where you get it back. The tab shows a count when something is in it.
+Deleting a domain, a project or an agent's handoffs moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. Pro adds the folder it came from.
 
-**Trash is the same in Simple and Pro.** Every row, **Restore**, **Delete forever** with its typed
-confirmation, and every outcome are in both. Pro adds only each item's folder (where it goes back
-to) and where the trash itself is kept; the quiet line in Simple says so: *"More in Pro: the folder
-each item goes back to, and where the trash is kept."*
+**Restore** puts it back where it was. It never overwrites:
 
-![Settings → Trash on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Trash. Under 'In the trash' — 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. Nothing is emptied automatically.' — three rows, newest first, each with a Restore button and a trash icon: a handoff test-run in early-computing / exhibit-site, deleted 20 hr ago, from domains/early-computing/state/exhibit-site/test-run/, 1 saved copy; a project prototype-2025 in early-computing, deleted 2 days ago, brief · 0 handoffs; and a domain old-drafts (Old Drafts), deleted 3 days ago, 1 page. A closing line says the trash is on this computer only and never backed up, and that a restore puts the folder back where it was; the trash folder's path is printed beneath.](images/curator-settings-trash.png)
-
-*One of each kind — a work-stream's notes, a project and a domain — on the demo workspace. This picture predates v4.6.0: it still shows the sidebar, and says "handoff" where the rows now say "notes".*
-
-The section lists everything in the trash, newest first. Each row says:
-
-- **what it is** — a *domain*, a *project* (and which domain it was in) or *notes* (an agent's notes
-  under one name, and which domain and project they belong to);
-- **when it was deleted** — how long ago, and the exact time in UTC;
-- **what it held** — pages, conversations, sources and projects for a domain; the standing
-  brief and notes for a project; the saved copies for notes — and its size on disk;
-- **where it goes back to** *(Pro)* — the folder, for example `from domains/research/state/website/`.
-  Simple names the place by its owner in the row's title instead.
-
-**Restore** puts it back where it came from, in one press. It never overwrites and never merges:
-
-| What you see on the row | Why | What you can do |
+| On the row | Why | What to do |
 |---|---|---|
-| **Restore** | The place it came from is free | Press it. The line above the list says where it went (*"Restored the notes “main”."*, and where to find them) |
-| **Restore as `<name>-restored`** | Something with that name exists there now — you made a new one after the delete. The row says so: *"Notes saved as "main" are there now."*, *"A project named "website" …"* | Press it to bring this one back under the new name, beside the other. Nothing of the existing one is touched |
-| No Restore button, and a line saying the domain is gone | A project or notes whose domain was deleted too | Restore the **domain** first; its row is in the same list. Then this one |
-| …saying the project is gone | Notes whose project was deleted | Restore the **project** first |
-| …saying where it came from cannot be read | Notes or a project deleted before v3.76.0 whose folder name can be read more than one way (a domain or notes name that itself contains `--`) | Move it back by hand — see below |
+| **Restore** | Its place is free | Press it |
+| **Restore as ‹name›-restored** | Something with that name exists there now | Press it to get this one beside the other |
+| No **Restore**, and a line about its domain or project | That was deleted too | Restore the domain or project first |
+| A line that its origin cannot be read | It was deleted by a version before v3.76.0 | Move it by hand, below |
 
-A domain restored under a new name is renamed properly — its conversations and page headers
-follow the new folder name, and its display name gains *(restored)* so you can tell the two apart.
-Restore is refused while something is writing to that domain (adding a source, a compile, an MCP write);
-wait for it to finish.
+While something is being written to that domain, wait. **The trash is on this computer only**; Backup never sees it. What you restore is in your knowledge folder again, so the next backup carries it.
 
-After a restore, the domain is back in **Your brain** and a project or its notes are back in **Agents' brain**
-the next time you open them.
+**Delete forever**, the bin on a row, is the one thing in The Curator that erases data for good. It says how much goes, and you type the name to confirm. There is no button that empties the whole trash.
 
-**The trash is on this computer only, and it never backs up.** It lives outside your knowledge folder on
-purpose, so Backup never sees it. A restored folder is back *inside* the knowledge folder, so
-with Backup on, your next Backup carries it to GitHub and your other computers like any other
-change.
+**Restoring by hand.** The trash is a hidden folder, `.curator-trash`, in your Curator data folder; Pro shows its path at the foot of the tab. (In Finder, **⇧⌘.** shows hidden folders.)
 
-**Delete forever** — the trash icon on a row — is the one thing in The Curator that erases data for
-good. A card opens saying how many files and how much it frees, and that it cannot be undone (it
-does not go to the Mac's Trash, and Backup never had a copy). Type the item's name exactly;
-**Delete forever** stays disabled until it matches. There is no "empty the whole trash" button, on
-purpose: the trash exists because one click once removed a whole domain. To clear everything at
-once, delete the folders in Finder.
-
-**Restoring by hand (the fallback).** The trash is a hidden folder, `.curator-trash`, in your
-Curator data folder — with Pro on, its full path is at the foot of the tab. In Finder press **⇧⌘.** to show
-hidden folders, or use **Go → Go to Folder…**. Each entry is a folder named after what it was, with
-`--<date and time>` on the end:
-
-| Entry | Move it back into | Rename it to |
+| Entry | Move it into | Rename it to |
 |---|---|---|
 | `domains/<folder name>--<time>/` | your knowledge folder | the folder name |
 | `projects/<domain>--<project>--<time>/` | `domains/<domain>/state/` | the project name |
-| `scopes/<domain>--<project>--<name>--<time>/` (notes) | `domains/<domain>/state/` (when the project is the domain's own) or `domains/<domain>/state/<project>/` | the name the notes were saved under |
+| `scopes/<domain>--<project>--<name>--<time>/` (handoffs) | `domains/<domain>/state/<project>/`, or `domains/<domain>/state/` for the domain's own project | the name they were saved under |
 
-A small `<entry>.origin.json` file beside a folder records where it came from; you can delete it
-along with the folder.
+A small `<entry>.origin.json` beside it says where it came from; you can delete that file afterwards.
 
 ## 16b. Choosing your AI model
 
