@@ -219,6 +219,7 @@ import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import path from 'path';
 import { getTrashDir } from '../brain/paths.js';
 import { forgetSetupReading } from '../brain/setup-readings.js';
+import { carrySettings } from '../brain/project-names.js';
 import {
   readUsageLinesUnion, summariseSessions, MAX_LINE_BYTES, MAX_LINE_BYTES_LABEL,
 } from '../brain/mcp-usage.js';
@@ -2046,6 +2047,7 @@ router.patch('/:domain/projects/:project', async (req, res) => {
     }
 
     let current = project;
+    let carried = null;
 
     if (wantsRename) {
         const next = body.rename.trim();
@@ -2070,9 +2072,16 @@ router.patch('/:domain/projects/:project', async (req, res) => {
         const { status, body: conflict } = conflictResponse(`rename project "${project}"`);
         return res.status(status).json(conflict);
       }
+      // v4.20.0 (F62): the team record is merged from several computers by its path, so a live Team project keeps its name.
+      const team = typeof store.readTeam === 'function' ? await store.readTeam(domain, project) : null;
+      if (team && team.on) {
+        return res.status(409).json({ ok: false, reason: 'team-live', role: team.role,
+          error: 'This is a Team project. It keeps its name while people work on it together, because their computers and yours find it by that name.' });
+      }
       const out = await store.renameProject(domain, project, next);
       if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
       current = next;
+      carried = await carrySettings(domain, project, next);
     }
 
     if (wantsBrief) {
@@ -2088,7 +2097,8 @@ router.patch('/:domain/projects/:project', async (req, res) => {
       ok: true,
       domain,
       project: current,
-      renamed: wantsRename ? { from: project, to: current } : null,
+      // `folder`: this computer's record of the project's code folder ('kept' = it could not be moved along).
+      renamed: wantsRename ? { from: project, to: current, folder: carried ? carried.folder : 'none' } : null,
       briefSaved: wantsBrief,
     });
   } catch (err) {

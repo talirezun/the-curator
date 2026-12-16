@@ -29,7 +29,10 @@
  *                                          `replaceCustom` and a section under
  *                                          its own heading, replace that section
  *   two sections                         → refuse `block_twice`
- *   a section naming another project     → refuse `block_wrong_project`
+ *   a section naming another project     → refuse `block_wrong_project`,
+ *                                          unless that is this project's own
+ *                                          former name (v4.20.0, F62: renamed):
+ *                                          then it is an update like any other
  *   the section would END past the
  *     harness's cap (Codex 32 KiB,
  *     Antigravity 24,000 bytes)          → refuse `block_cap`
@@ -52,6 +55,7 @@
  */
 import * as AI from '../../public/next/shared/agent-instructions.js';
 import { classifySection, domainRenderings } from '../setup-check.js';
+import { wasNamed } from '../project-names.js';
 import { ABSENT, P, decodeUtf8, hasBom, readExact, replaceFile } from './common.js';
 
 /** The current section for this project (heading, blank line, six lines; LF; final newline). */
@@ -263,10 +267,19 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
     return i;
   };
   const byteAt = (charIdx) => offset + Buffer.byteLength(text.slice(0, charIdx), 'utf8');
-  const k = classifySection(norm, { domain, project, domainNeeded: domainNeeded === true });
+  let k = classifySection(norm, { domain, project, domainNeeded: domainNeeded === true });
+  // v4.20.0 (F62): the project was renamed. Read as the section it was, so the person's own words in it are known and kept.
+  let renamed = false;
+  if (k.state === 'wrong-project' && wasNamed(domain, project, k.namesProject)) {
+    const old = k.namesProject.split('/').pop();
+    for (const needed of [domainNeeded === true, domainNeeded !== true]) {
+      const was = classifySection(norm, { domain, project: old, domainNeeded: needed });
+      if (/^(current|known)(-edited)?$/.test(was.state)) { k = was; renamed = true; if (/^current/.test(was.state)) break; }
+    }
+  }
   if (k.state === 'wrong-project') return { action: 'refuse', reason: 'block_wrong_project', basis: cur.sha };
   if (k.state === 'twice') return { action: 'refuse', reason: 'block_twice', basis: cur.sha };
-  if (k.state === 'current' || k.state === 'current-edited') {
+  if (!renamed && (k.state === 'current' || k.state === 'current-edited')) {
     if (cap && byteAt(rawAt(k.end)) > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
     return { action: 'none', basis: cur.sha, ...(k.state === 'current-edited' ? { edited: true } : {}) };
   }
@@ -294,11 +307,11 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
       _range: { start, end }, _insert: f.insert, _next: f.next,
     };
   };
-  if (k.state === 'known' || k.state === 'known-edited') {
+  if (renamed || k.state === 'known' || k.state === 'known-edited') {
     return replace('known', {
       ...(k.additions && k.additions.length ? { additions: k.additions.map((x) => ({ text: x.text, ...(x.negation ? { negation: true } : {}) })), keepsWords: true } : {}),
       ...(k.antigravity ? { antigravity: true } : {}),
-    }, k.state === 'known-edited' && Array.isArray(k.addedRaw) ? k.addedRaw : []);
+    }, /-edited$/.test(k.state) && Array.isArray(k.addedRaw) ? k.addedRaw : []);
   }
   if (k.state === 'custom') {
     if (replaceCustom === true && k.replaceable) return replace('custom', { replacesCustom: true });
@@ -374,7 +387,8 @@ export function markerLineFor(domain, project) { return `${domain}/${project}`; 
 
 /**
  * Plan `.curator-project`: absent → add (one line); present naming this
- * project → none; naming another → refuse `marker_wrong_project`.
+ * project → none; naming another → refuse `marker_wrong_project`. v4.20.0
+ * (F62): naming this project's own FORMER name → update that one line.
  */
 export function planMarker({ file, domain, project, io, platform }) {
   const cur = readExact(file, io, { platform, maxBytes: 64 * 1024 });
@@ -389,10 +403,17 @@ export function planMarker({ file, domain, project, io, platform }) {
   const first = (text.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || '');
   const names = new Set(domain === project ? [domain, `${domain}/${domain}`] : [project, `${domain}/${project}`]);
   if (names.has(first)) return { action: 'none', basis: cur.sha };
+  if (first && wasNamed(domain, project, first)) {
+    const at = text.indexOf(first);
+    const nextText = text.slice(0, at) + line + text.slice(at + first.length);
+    const bom = hasBom(cur.bytes) ? cur.bytes.subarray(0, 3) : Buffer.alloc(0);
+    return { action: 'update', basis: cur.sha, diff: { before: first, after: line }, _next: Buffer.concat([bom, Buffer.from(nextText, 'utf8')]) };
+  }
   return { action: 'refuse', reason: first ? 'marker_wrong_project' : 'unreadable_text', basis: cur.sha };
 }
 
-/** Execute the marker: create only (an existing marker is never rewritten). */
+/** Execute the marker: create it, or rewrite the line of a renamed project (planMarker's `update`); any other marker is never rewritten. */
 export function execMarker(item, ctx) {
-  return replaceFile(item, item._next, (cur) => (cur.state !== 'missing' ? { reason: 'config_changed' } : null), { ...ctx, newMode: 0o644 });
+  const there = item.action === 'update';
+  return replaceFile(item, item._next, (cur) => ((cur.state !== 'missing') !== there ? { reason: 'config_changed' } : null), { ...ctx, newMode: 0o644 });
 }

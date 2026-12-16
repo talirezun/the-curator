@@ -4207,10 +4207,22 @@ async function assessDeletions(remote) {
     if (r && !l) out.push([p, onRemote.get(p)]);
     else if (!r && l) inc.push([p, index.get(p)]);
   }
+  // v4.20.0 (F62): a project was renamed. Its files are gone from the old folder
+  // and stand, byte for byte, in a new one of the same domain: moved, not lost,
+  // so nobody is asked whether to delete them.
   return {
-    out: summarizeDeletions('out', out, onRemote, index, isHygieneJunkPath),
-    in: summarizeDeletions('in', inc, index, onRemote, isHygieneJunkPath),
+    out: summarizeDeletions('out', notMoved(out, index, baseTree), onRemote, index, isHygieneJunkPath),
+    in: summarizeDeletions('in', notMoved(inc, onRemote, baseTree), index, onRemote, isHygieneJunkPath),
   };
+}
+
+/** The entries whose exact content is NOT at a new path under the same domain's `state/`. `after`: path → id on the side that keeps going. Pure. */
+export function notMoved(entries, after, base) {
+  const stateOf = (p) => { const s = p.split('/'); return s.length > 3 && s[1] === 'state' ? s[0] : null; };
+  if (!entries.some(([p]) => stateOf(p))) return entries;
+  const fresh = new Set();
+  for (const [p, oid] of after) { const d = base.has(p) ? null : stateOf(p); if (d) fresh.add(d + ' ' + oid); }
+  return entries.filter(([p, oid]) => !(stateOf(p) && fresh.has(stateOf(p) + ' ' + oid)));
 }
 
 function deletionRefusal(summary, confirmed) {
@@ -4612,7 +4624,10 @@ async function countIncoming(rev = 'origin/main') {
 }
 
 export async function pull(opts = {}) {
-  return runHealed(opts, pullCore);
+  const r = await runHealed(opts, pullCore);
+  // v4.20.0 (F62): handoffs another computer saved under a project's former name join the project; the push half then sends it.
+  try { await (await import('./project-names.js')).settleFormerNames(); } catch (err) { console.error('[sync] former names:', err && err.message); }
+  return r;
 }
 async function pullCore(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
@@ -4897,12 +4912,14 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
   // paths are unresolved — more reliable than re-parsing the error text,
   // which is not guaranteed to enumerate every conflicting path.
   const { stdout: statusOut } = await git(['-c', 'core.quotePath=false', 'status', '--porcelain']);
-  const unmerged = statusOut.split('\n')
-    .filter(Boolean)
-    .filter(line => /^(?:DU|UD|AU|UA|UU|AA)[ \t]/.test(line))
-    .map(line => line.slice(3));
+  const lines = statusOut.split('\n').filter(line => /^(?:DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
+  const unmerged = lines.map(line => line.slice(3));
+  // v4.20.0 (F62): one computer deleted a project (or a handoff) and another
+  // saved into it before it heard of that. The save is newer than the deletion
+  // and is never dropped, so the file stays; before this, the backup stopped.
+  const savedAfterDelete = (line) => /^(?:DU|UD) /.test(line) && /^[^/"]+\/state\//.test(line.slice(3));
 
-  if (unmerged.length === 0 || !unmerged.every(isHygieneJunkPath)) throw err;
+  if (unmerged.length === 0 || !lines.every((l) => isHygieneJunkPath(l.slice(3)) || savedAfterDelete(l))) throw err;
 
   for (const p of unmerged) {
     // --literal-pathspecs: defense in depth alongside isHygieneJunkPath's
@@ -4917,7 +4934,9 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
   } catch (commitErr) {
     if (!commitErr.message.includes('nothing to commit')) throw commitErr;
   }
-  return '(merge completed — auto-resolved a conflict on hygiene-only files: .write-lock/.DS_Store)';
+  return lines.some(savedAfterDelete)
+    ? '(merge completed — kept handoffs saved after another computer deleted their project)'
+    : '(merge completed — auto-resolved a conflict on hygiene-only files: .write-lock/.DS_Store)';
 }
 
 // v3.5.1: extended to the two new hygiene-junk classes, PRECISELY — each

@@ -198,6 +198,8 @@ import { laneResolveRead, loadLaneView, laneChildNames, recordStateDeletion, rea
 // target the SAME file and the same manifest. See the FOUNDATIONS block.
 import { acquireFileLock, registerWrite } from './write-registry.js';
 import { moveToTrash } from './trash.js';
+// v4.20.0 (F62): the names a project had before a rename (an ESM cycle, used at call time only).
+import { formerNamesIn, currentNameOf, freeName, FORMER_MAX } from './project-names.js';
 // v3.61.0: the four SKELETON documents `initFoundations` seeds a curator-owned
 // project with. ONE copy, reached by the store, the routes and the MCP alike
 // — a template copied per surface is this repo's most-repeated defect class
@@ -2661,6 +2663,9 @@ export async function resolveProject(input = {}) {
     if (hit) {
       return { ok: true, domain: wantDomain, project: wantProject, isDefaultProject: false, resolvedBy: 'explicit' };
     }
+    // v4.20.0 (F62): renamed since the caller learned the name: the same project, under the name it has now.
+    const now = await currentNameOf(wantDomain, wantProject);
+    if (now) return { ok: true, domain: wantDomain, project: now, isDefaultProject: false, resolvedBy: 'renamed', renamedFrom: wantProject };
     // The projects that DO exist, named. A refusal with no route back is how a
     // model ends up guessing again, which is the one thing this resolver is
     // built not to do — the same courtesy the scope-miss path already owed and
@@ -2695,6 +2700,10 @@ export async function resolveProject(input = {}) {
       candidates: hits.map((h) => ({ domain: h.domain, project: h.project })),
     };
   }
+  // v4.20.0 (F62): a former name opens the project only when exactly one domain has it.
+  const renamed = [];
+  for (const d of domains) { const now = await currentNameOf(d, wantProject); if (now) renamed.push({ domain: d, project: now }); }
+  if (renamed.length === 1) return { ok: true, ...renamed[0], isDefaultProject: false, resolvedBy: 'renamed', renamedFrom: wantProject };
   // BOTH facts, because the caller needs both. A name that is neither a
   // project nor a domain is the case an agent hits when it invents one, and
   // the reason nothing is created for it is the same reason
@@ -3069,6 +3078,9 @@ export async function createProject(domain, project, opts = {}) {
   const nameCheck = await checkNewProjectName(domain, slug, layout);
   if (!nameCheck.ok) return nameCheck;
 
+  // A project made on purpose under a name another one had: that one answers for it no longer (F62).
+  const freed = await freeName(domain, slug);
+  if (!freed.ok) return freed;
   const brief = typeof opts.brief === 'string' && opts.brief.trim() ? opts.brief : briefTemplate(slug);
   const written = await saveProjectBriefText(domain, slug, brief, {
     authoredBy: opts.authoredBy || null,
@@ -3135,6 +3147,14 @@ export async function renameProject(domain, from, to) {
   const dstAbs = resolveInsideState(domain, dst);
   if (!srcAbs || !dstAbs) return { ok: false, reason: 'unsafe-path', message: 'Refusing to move outside the state folder.' };
 
+  // v4.20.0 (F62): THE OLD NAME IS KEPT IN THE PROJECT (project.json `formerNames`),
+  // BEFORE the folder moves: an agent or another computer that still says it then
+  // finds this project (project-names.js). If that cannot be written, nothing moves.
+  const freed = await freeName(domain, dst);
+  if (!freed.ok) return freed;
+  const kept = await setFormerNames(domain, src, (list) => [...list.filter((n) => n !== src && n !== dst), src]);
+  if (!kept.ok) return kept;
+
   const release = await acquireFileLock(domainPath(domain), { op: 'rename-project' });
   if (!release) return { ok: false, reason: 'locked', message: `Another write is in progress on "${domain}". Nothing was changed.` };
   try {
@@ -3145,6 +3165,18 @@ export async function renameProject(domain, from, to) {
     await release();
   }
   return { ok: true, domain, from: src, project: dst, markerLine: `${domain}/${dst}` };
+}
+
+/** Write a project's former names (`edit`: the list → the new list). Its own name is never read back as one. */
+export async function setFormerNames(domain, project, edit) {
+  const target = await checkProjectTarget(domain, project);
+  if (!target.ok) return target;
+  const abs = projectMetaPath(domain, target.project);
+  if (!abs) return { ok: false, reason: 'unsafe-path', message: 'That project resolves outside the state folder.' };
+  return writeProjectMetaField(domain, target, abs, 'former-names', (next) => {
+    const list = [...new Set(edit(formerNamesIn(next)))].slice(-FORMER_MAX);
+    if (list.length) next.formerNames = list; else delete next.formerNames;
+  }, async () => ({ ok: true }));
 }
 
 /**
