@@ -237,7 +237,7 @@ export async function planAll(choices = {}) {
           words: withAdditions(replaced ? W.customReplaceable : teamLeft ? fillW(W.team, { '‹o›': originOwner || '' }) : fillW(W.update, { '‹id›': s.replaces || '' }), s.additions),
           diff: s.diff ? { before: s.diff.before, after: s.diff.after } : null,
         });
-        const real = (() => { try { return io.realpath(file); } catch { return file; } })();
+        const real = (() => { try { return (io.realpathNative || io.realpath)(file); } catch { return file; } })();
         if ((choice === 'update' || choice === 'replace') && !claimed.has(real)) {
           claimed.add(real);
           items.push({

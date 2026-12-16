@@ -30,6 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { folderKey, realFolder, sameFolder, storedSpelling } from './folder-identity.js';
 import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp, shippedSkillsVersion, versionWords } from './skill-versions.js';
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
@@ -515,7 +516,10 @@ export function inspectMcpFile(target, opts = {}) {
   let entry = ourEntry(r.json, target.key);
   let at = entry ? 'top' : null;
   if (!entry && opts.projectsKey && opts.repo && r.json && typeof r.json[opts.projectsKey] === 'object') {
-    const p = r.json[opts.projectsKey][opts.repo];
+    const all = r.json[opts.projectsKey];
+    // F60: the key is the spelling Claude Code was opened with; the same folder in another one counts.
+    const flat = (x) => x.normalize('NFC').toLowerCase();
+    const p = all[opts.repo] || all[Object.keys(all).find((k) => flat(k) === flat(opts.repo) && ourEntry(all[k] || {}, target.key) && sameFolder(k, opts.repo))];
     const e = p && typeof p === 'object' ? ourEntry(p, target.key) : null;
     if (e) { entry = e; at = 'project'; }
   }
@@ -1776,7 +1780,7 @@ export function gitCommonDir(dir) {
     let common = gitdir;
     const cf = path.join(gitdir, 'commondir');
     if (existsSync(cf)) common = path.resolve(gitdir, readFileSync(cf, 'utf8').slice(0, 4096).trim());
-    return realpathSync(common);
+    return realFolder(common);
   } catch { return null; }
 }
 
@@ -1825,9 +1829,11 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   };
   for (const s of sources) {
     if (out.length >= REPO_CANDIDATE_MAX) break;
-    const p = usable(s && s.path);
-    if (!p || seen.has(p)) continue;
-    seen.add(p);
+    const given = usable(s && s.path);
+    const key = given && folderKey(given);
+    if (!given || seen.has(key)) continue;
+    seen.add(key);
+    const p = storedSpelling(given);   // F60: one folder opened under two spellings is one, offered as the disk names it
     if (typeof exclude === 'function' && exclude(p)) continue;
     const mk = readMarkerLine(p, { domain, project });
     if (mk.namesThis) out.push({ path: p, display: setupDisplay(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
@@ -1856,18 +1862,17 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
  */
 export async function findOtherCopies({ home, domain, project, repoPath, sources = [], githubRepos = [], git = gitRead }) {
   if (!home || typeof repoPath !== 'string' || !repoPath) return [];
-  const real = (p) => { try { return realpathSync(p); } catch { return path.resolve(p); } };
-  const own = real(repoPath);
+  const own = folderKey(repoPath);
   const remotes = [...(githubRepos || [])];
   const origin = originRepoOf(repoPath);
   if (origin) remotes.push(origin);
   // NOT another copy (fix round): the set folder itself (by its real path,
-  // so a symlink to it is it), and a linked git worktree of the SAME
+  // so a symlink to it, or the same folder in another spelling, is it: F60), and a linked git worktree of the SAME
   // repository (orchestrator decision on audit minor 1: a worktree under
   // .claude/worktrees/ is the same repository, not a second checkout). The
   // exclusion happens BEFORE the cap of REPO_CANDIDATE_MAX (minor 3).
   const ownCommon = gitCommonDir(repoPath);
-  const exclude = (p) => real(p) === own || (ownCommon !== null && gitCommonDir(p) === ownCommon);
+  const exclude = (p) => folderKey(p) === own || (ownCommon !== null && gitCommonDir(p) === ownCommon);
   const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes, exclude })
     .map((c) => (c.why === 'git-remote' && origin && originRepoOf(c.path) === origin && !(githubRepos || []).map((x) => String(x).toLowerCase()).includes(origin)
       // Found by the SET FOLDER'S origin, not a foundations mirror (minor 2).
@@ -1935,7 +1940,7 @@ export function collectMachineSetup(o = {}) {
       if (r.scan) rec.lineScan = true;
       if (r.at) rec.at = r.at;
       if (r.named) {
-        if (r.domainsPath && o.domainsDir && !samePath(r.domainsPath, o.domainsDir, platform)) rec.otherFolder = true;
+        if (r.domainsPath && o.domainsDir && !samePath(r.domainsPath, o.domainsDir, platform) && !sameFolder(r.domainsPath, o.domainsDir)) rec.otherFolder = true;
         const missing = missingLaunchFiles(r.command, r.launchArgs);
         if (missing.length) { rec.commandMissing = true; rec.missingFiles = missing; }
         // v4.11.2 fix round (audit M4 c): an entry with no launch command

@@ -246,7 +246,8 @@ export function getInstanceRegistryRoot() {
  */
 export function canonicalDomainsPath(domainsDir) {
   const resolved = path.resolve(String(domainsDir || ''));
-  try { return realpathSync(resolved); } catch { return resolved; }
+  // F60: `.native` — one folder in two spellings is one, where the disk does not tell them apart.
+  try { return realpathSync.native(resolved); } catch { return resolved; }
 }
 
 /** The bucket directory name for a domains folder. A NAME, not the identity. */
