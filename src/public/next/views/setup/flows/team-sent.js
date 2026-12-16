@@ -111,7 +111,12 @@ export function sentModel(files, team, now = Date.now()) {
       number(S.projectNumber, t.take('key')); number(S.projectVersion, t.take('version')); number(S.format + ' · ' + name, t.take('v'));
     } else if (f.kind === 'reports') {
       for (let i = 0, n = doc.length; i < n; i++) {
-        const g = (k) => t.take(i + '.' + k); const x = task(g('task')); const note = g('note'); const pr = g('pr');
+        const g = (k) => t.take(i + '.' + k); const id = g('task'); const x = task(id); const note = g('note'); const pr = g('pr'); const result = g('review');
+        if (result !== undefined) {
+          const commit = g('commit'); number(S.reviewAbout(id), g('about'));
+          x.rows.push({ icon: 'send', title: S.reviewResult(result), sub: [agent(g('agent')), age(g('at')), commit ? S.commit(commit) : ''].filter(Boolean).join(' · ') });
+          continue;
+        }
         x.rows.push({ icon: 'send', title: S.report(stateWord(g('state'))), sub: [agent(g('agent')), age(g('at')), pr ? S.pr(pr) : ''].filter(Boolean).join(' · ') });
         if (note) x.texts.push({ label: S.reportNote, text: String(note) });
       }

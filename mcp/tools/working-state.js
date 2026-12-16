@@ -1958,6 +1958,7 @@ async function teamOrchestration(domain, project, o) {
     ...(Array.isArray(p.tasks) ? { tasks: p.tasks.map((t) => ({
       id: t.id, state: t.state, answer: t.answer,
       ...(t.pr ? { pr: teamSaid(t.pr) } : {}), ...(t.note ? { note: teamSaid(t.note) } : {}), ...(t.team_handoff ? { team_handoff: teamSaid(t.team_handoff) } : {}),
+      ...(t.reviewed ? { reviewed: t.reviewed } : {}),
     })) } : {}),
   }));
   const nameOf = (a) => {
@@ -2059,7 +2060,8 @@ function fitTeamText(out) {
       // At most 40 tasks that wait for an answer or a review keep theirs
       // whatever the size: without them the one who plans cannot act.
       const waits = said.filter((t) => weight(t)).slice(-40);
-      for (const k of ['team_handoff', 'note', 'pr']) for (const t of said) if (t[k] && !waits.includes(t) && over() > 0) { delete t[k]; trimmed.push(`${t.id} ${k}`); }
+      for (const k of ['team_handoff', 'note', 'pr', 'reviewed']) for (const t of said) if (t[k] && !waits.includes(t) && over() > 0) { delete t[k]; trimmed.push(`${t.id} ${k}`); }
+      for (const t of (o.agents || []).flatMap((a) => a.tasks || [])) if (t.reviewed && over() > 0) { delete t.reviewed; trimmed.push(`${t.id} reviewed`); }
     }
   }
   if (trimmed.length) o.trimmed = { note: 'Cut so this reply fits. Your person sees all of it on the Tasks tab in The Curator.', what: [...new Set(trimmed)].slice(0, 40) };

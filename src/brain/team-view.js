@@ -24,7 +24,7 @@ import { createHash, randomBytes } from 'crypto';
 import { cleanComputerName } from './computer-name-rule.js';
 import { normaliseHarness } from './harness-names.js';
 import {
-  parseSpec, serialiseSpec, taskBoard, isAgent, TASK_ID_RE, REPORT_STATES, MAX_TASK_NOTE_CHARS,
+  parseSpec, serialiseSpec, taskBoard, isAgent, TASK_ID_RE, REPORT_STATES, REVIEW_RESULTS, MAX_TASK_NOTE_CHARS, prOf,
   SPEC_MAX_BYTES, PUBLISHED_AGENT_RE,
 } from './spec.js';
 
@@ -40,6 +40,7 @@ export const UNKNOWN_COMPUTER = '00000000';
 const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const COMMIT_RE = /^[0-9a-f]{40,64}$/;
+const REVIEW_COMMIT_RE = /^[0-9a-f]{7,40}$/;
 const COMPUTER_RE = /^[0-9a-f]{8}$/;
 const KEY_RE = /^u([1-9][0-9]{0,11})-[0-9a-f]{8}$/;
 const BRANCH_RE = /^u([1-9][0-9]{0,11})\/([0-9a-f]{8})$/;
@@ -380,6 +381,37 @@ export function parseReports(text, clean) {
   return out;
 }
 
+/**
+ * v4.20.0: results of reviews in the same file, beside the reports. Such an entry has no `state`, so
+ * parseReports() here and in v4.19.0 steps over it. No note and no pull request is in it.
+ */
+export function parseReviews(text) {
+  const arr = json(text);
+  const out = [];
+  const seen = new Set();
+  for (const r of Array.isArray(arr) ? arr.slice(0, 400) : []) {
+    if (!r || typeof r !== 'object' || r.state !== undefined || !TASK_ID_RE.test(r.task || '') || !REVIEW_RESULTS.includes(r.review) || seen.has(r.task)) continue;
+    const at = iso(r.at);
+    if (!at) continue;
+    seen.add(r.task);
+    out.push({
+      id: r.task, agent: agentId(r.agent), result: r.review, at, about: SHA256_RE.test(r.about || '') ? r.about : null,
+      ...(typeof r.commit === 'string' && REVIEW_COMMIT_RE.test(r.commit) ? { commit: r.commit } : {}),
+    });
+  }
+  return out;
+}
+/**
+ * What a review was about, as one fingerprint every computer works out for itself: the builder's
+ * newest report (its OWN time, so no two clocks are ever compared) and the pull request. `at`: ms, or
+ * null when the builder had not reported; undefined (nobody can say) gives null, which matches nothing.
+ */
+export function reviewAbout({ key, task, at, pr }) {
+  if (at !== null && !Number.isFinite(at)) return null;
+  const p = prOf(safePr(pr) || '');
+  return sha256(JSON.stringify(['curator-team-review', 1, key, task, at === null ? '' : new Date(at).toISOString(), p ? p.label : '']));
+}
+
 /** A short handoff's file, local (`task-T-009.md`) or published (`tasks/T-009.md`). */
 export function renderTaskHandoff({ task, saved, agent, text }) {
   return `---\ncurator-task-handoff: 1\ntask: ${task}\nsaved: ${saved}\nagent: ${agent}\n---\n${text.trim()}\n`;
@@ -692,7 +724,12 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     const book = who === me ? myAnswers : theirs.get(who) || new Map();
     const a = book.get(`${t.id}/${kind}`);
     const state = !a ? 'waiting' : a.text === text ? a.answer : 'waiting';
-    return { state, again: !!a && a.text !== text && a.answer === 'accepted', agent: a ? a.agent : null, at: a ? a.at : null, text };
+    return { state, given: a ? a.answer : null, again: !!a && a.text !== text && a.answer === 'accepted', agent: a ? a.agent : null, at: a ? a.at : null, text };
+  };
+  /** The one agent an accepted answer names: here as it is, another person's as this view writes it. */
+  const doer = (who, a) => {
+    const agent = who === me ? a.agent : PUBLISHED_AGENT_RE.test(a.agent || '') ? agentRef(who, ...a.agent.split('@')) : null;
+    return agent ? { agent, since: Date.parse(a.at) || 0 } : null;
   };
   const extra = new Map();
   const specTasks = []; const bars = new Map();
@@ -700,14 +737,16 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     const final = t.status === 'merged' || t.status === 'canceled';
     const by = resolve(t.by); const rv = resolve(t.review);
     const tx = texts.tasks.get(t.id);
-    const e = { person: by ? by.person : null, answer: null, offeredTo: null, offeredReview: null, declinedBy: null, backFrom: null, reviewPerson: rv ? rv.person : null };
+    const e = { person: by ? by.person : null, answer: null, offeredTo: null, offeredReview: null, declinedBy: null, backFrom: null, reviewPerson: rv ? rv.person : null, work: null, reviewer: null };
     let rowBy = null; let status = t.status; let bar = Date.parse(plan.saved || '') || null;
     if (t.by && !by) say('unknown-assignee', `${t.id} names someone who is not in this project.`, { task: t.id });
-    if (by && (by.agent || by.ref)) rowBy = by.agent || by.ref;
+    if (by && (by.agent || by.ref)) { rowBy = by.agent || by.ref; e.work = { agent: rowBy, since: 0 }; }
     else if (by) {
       rowBy = personRef(by.person);
       const a = answerFor(t, 'build', by.person);
       e.answer = a.state;
+      // Of a finished task the plan's words may still change (a note, the goal): who did it stays known.
+      if (a.given === 'accepted' && (final || (a.state === 'accepted' && !gone(by.person)))) e.work = doer(by.person, a);
       if (by.person === me && !final) asked.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from, removed: removedIn(t.id) });
       // Only someone who LEFT or was removed is gone; a copy that has not
       // arrived yet is not an answer.
@@ -731,6 +770,14 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
       // request that already waits for a review.
       if (e.answer !== 'accepted' && !final && status !== 'in-review') status = 'todo';
     }
+    // Whose review counts: the agent the plan names, or the one a named person accepted the review for.
+    // Never the builder's: where a person builds or reviews, not any agent of that same person either.
+    const named = (x) => !!(x && (x.agent || x.ref));
+    if (rv && !(by && by.person === rv.person && !(named(by) && named(rv)))) {
+      const a = named(rv) ? null : (rv.person === me ? myAnswers : theirs.get(rv.person) || new Map()).get(`${t.id}/review`);
+      e.reviewer = named(rv) ? { agent: rv.agent || rv.ref, since: 0 } : a && a.answer === 'accepted' ? doer(rv.person, a) : null;
+      if (e.reviewer && e.work && e.reviewer.agent === e.work.agent) e.reviewer = null;
+    }
     extra.set(t.id, e);
     bars.set(t.id, bar);
     specTasks.push({
@@ -740,9 +787,12 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   }
   // Reports. A person's own agents are read here; another's come from their branch.
   const rs = []; const said = new Map();
+  // v4.20.0: what was reported, and the results of reviews, by the agent that said it (reviewed() below).
+  const built = []; const claims = [];
   for (const r of reports) {
-    if (r.reviews) rs.push({ agent: r.agent, at: r.at, tasks: [], reviews: r.reviews });   // own agents' results (F59); another person's are not exchanged
+    for (const v of r.reviews || []) claims.push({ id: v.id, agent: r.agent, at: r.at, result: v.result, about: reviewAbout({ key, task: v.id, at: v.of, pr: v.pr }), commit: v.commit, note: v.note });
     for (const k of r.tasks) {
+      built.push({ id: k.id, agent: r.agent, at: r.at, pr: safePr(k.pr) });
       const e = extra.get(k.id);
       // A report made before (or without) the acceptance never moves the task.
       const early = e && e.person === me && e.answer !== null && (e.answer !== 'accepted' || r.at < (Date.parse((myAnswers.get(`${k.id}/build`) || {}).at || '') || 0));
@@ -751,13 +801,17 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   }
   for (const c of usable) {
     if (c.person === me) continue;
+    // A result is believed only from a copy GitHub confirmed (O1); whose it is, is the branch.
+    if (c.verified === true) for (const v of parseReviews(c.files[`${P}reports.json`])) claims.push({ ...v, agent: agentRef(c.person, v.agent, c.computer), at: Date.parse(v.at), person: c.person, from: fromOf(c, v.agent) });
     for (const k of parseReports(c.files[`${P}reports.json`], clean)) {
       const ref = agentRef(c.person, k.agent, c.computer);
       const e = extra.get(k.id);
       // A person task: their report counts as theirs once they accepted. An
       // orchestrator's own agent: only that very agent.
       const asPerson = e && e.person === c.person && e.answer === 'accepted' && Date.parse(k.at) >= (Date.parse((theirs.get(c.person).get(`${k.id}/build`) || {}).at || '') || 0);
-      rs.push({ agent: asPerson ? personRef(c.person) : ref, at: Date.parse(k.at), tasks: [k] });
+      built.push({ id: k.id, agent: ref, at: Date.parse(k.at), pr: k.pr || null });
+      const did = e && e.person === c.person && e.answer !== null && e.work && e.work.agent === ref;   // a finished task, its words changed since
+      rs.push({ agent: asPerson || did ? personRef(c.person) : ref, at: Date.parse(k.at), tasks: [k] });
       // What the person who HAS the task says about it, for the one who plans:
       // only from a copy GitHub confirmed (O1).
       const speaks = asPerson || (e && e.person === c.person && e.answer === null && specTasks.some((t) => t.id === k.id && t.by === ref));
@@ -787,6 +841,28 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     }
     return best;
   };
+  /**
+   * v4.20.0: the result of a task's review (`row.reviewed`), the same on every person's computer. It moves
+   * nothing. `outdated` unless everything fits: the review was about the builder's newest report and
+   * this pull request, the task is in review or merged, and a person's acceptance covers what is asked now.
+   * `row.about` is what a review given HERE and now is about (the store stamps it), `row.claim` what is sent.
+   */
+  const newestOf = (list, id, who) => list.filter((x) => x.id === id && x.agent === who.agent && x.at >= who.since).sort((a, b) => b.at - a.at)[0] || null;
+  function reviewed(row, e, t, pr) {
+    const b = e.work && newestOf(built, row.id, e.work);
+    row.work = e.work;
+    row.about = e.work ? { at: b ? b.at : null, pr: pr || (b && b.pr) || null } : null;
+    row.reviewBy = e.reviewer ? e.reviewer.agent : null;
+    const c = e.reviewer && newestOf(claims, row.id, e.reviewer);
+    if (!c) return;
+    const asked = !(t.review && t.review[0] === '@') || row.state === 'merged' || row.reviewAnswer === 'accepted';
+    const fits = !!row.about && !!c.about && c.about === reviewAbout({ key, task: row.id, ...row.about });
+    row.claim = c;
+    row.reviewed = {
+      result: c.result, agent: c.person ? personRef(c.person) : c.agent, at: c.at, outdated: !(fits && asked && ['in-review', 'merged'].includes(row.state)),
+      ...(c.commit ? { commit: c.commit } : {}), ...(c.note ? { note: c.note } : {}), ...(c.from ? { from: c.from } : {}),
+    };
+  }
   for (const row of board.tasks) {
     const e = extra.get(row.id);
     row.person = e.person; row.answer = e.answer; row.offeredTo = e.offeredTo; row.declinedBy = e.declinedBy;
@@ -809,6 +885,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
         if (e.reviewPerson === me) offers.push({ task: t.id, kind: 'review', pr, title: row.title, note: row.note, goal: texts.goal, text: a.text, again: a.again, from, removed: removedIn(t.id) });
       } else if (a.state === 'accepted' && e.reviewPerson === me) { row.review = a.agent; mineNow.push({ task: t.id, kind: 'review', agent: a.agent, text: a.text }); }
     } else row.offeredReview = null;
+    reviewed(row, e, t, pr);
     // Merge and Blocked wait for ONE named person: the owner.
     row.waitsFor = row.needsYou ? ownerId : null;
     if (row.needsYou && me !== ownerId) row.needsYou = null;
@@ -948,11 +1025,14 @@ export function composeTeamProject({ rec, view, machine, computerOf, agents = []
 
   // Reports: the tasks this computer's agents really have, nothing else.
   const yours = new Map();   // task → agent
-  for (const t of view.tasks) if (isAgent(t.by) && t.by.split('/')[1] === machine) yours.set(t.id, t.by);
+  for (const t of view.tasks) {
+    const a = isAgent(t.by) ? t.by : t.work && t.work.agent;   // a finished task stays with who did it
+    if (isAgent(a) && a.split('/')[1] === machine) yours.set(t.id, a);
+  }
   const out = [];
   for (const [task, agent] of yours) {
     const t = view.tasks.find((x) => x.id === task);
-    const acc = t.answer === 'accepted' ? Date.parse((kept.get(`${task}/build`) || {}).at || '') || 0 : 0;
+    const acc = t.answer !== null ? Date.parse((kept.get(`${task}/build`) || {}).at || '') || 0 : 0;
     const r = reports.filter((x) => x.agent === agent && x.at >= acc && x.tasks.some((k) => k.id === task)).sort((a, b) => b.at - a.at)[0];
     if (!r) continue;
     const k = r.tasks.find((x) => x.id === task);
@@ -961,7 +1041,13 @@ export function composeTeamProject({ rec, view, machine, computerOf, agents = []
     out.push({ task, agent: publicAgent(harnessOf.get(agent)).id, state: k.state, pr, note, at: new Date(r.at).toISOString() });
   }
   out.sort((a, b) => (a.task < b.task ? -1 : 1));
-  if (out.length) put('reports.json', pretty(out));
+  // The results of this computer's agents' reviews: these six fields, never the note (it may hold anything).
+  const results = view.tasks.filter((t) => t.claim && isAgent(t.claim.agent) && t.claim.agent.split('/')[1] === machine).map(({ id, claim: c }) => (
+    { task: id, agent: publicAgent(harnessOf.get(c.agent)).id, review: c.result, commit: c.commit || null, about: c.about, at: new Date(c.at).toISOString() }));
+  // After the reports, and never at their cost: over the file's cap the oldest results stay here.
+  results.sort((a, b) => (a.at > b.at ? -1 : a.at < b.at ? 1 : a.task < b.task ? -1 : 1));
+  while (results.length && Buffer.byteLength(pretty([...out, ...results]), 'utf8') > TEAM_LIMITS.jsonBytes) results.pop();
+  if (out.length || results.length) put('reports.json', pretty([...out, ...results]));
 
   // The short handoffs: tasks this person has or had, when they share them.
   if (rec.share.handoffs) {

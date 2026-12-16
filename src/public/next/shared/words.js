@@ -347,7 +347,7 @@ export const TEAM_START = Object.freeze({
   seesHead: 'What the team sees',
   projectHead: (project) => 'Project ' + q(project),
   sees: Object.freeze([
-    Object.freeze({ title: 'The tasks of this project', detail: 'Its goal and decisions. For each task: who does, reviews and merges it, what it waits for, its note, its pull request, and how far it is.' }),
+    Object.freeze({ title: 'The tasks of this project', detail: 'Its goal and decisions. For each task: who does, reviews and merges it, what it waits for, its note, its pull request, and how far it is. If your agent reviews one, the team sees the result, the time and the commit.' }),
     Object.freeze({ title: 'A short handoff for each task', detail: 'What the next person needs to know. Your agents write it.' }),
   ]),
   seesAgents: 'Your agents and your computers',
@@ -419,7 +419,7 @@ export const TEAM_JOIN = Object.freeze({
   agentTitle: (agent, computer) => cleanName(agent) + ' on ' + cleanName(computer),
   agentDetail: 'When each agent last saved, and when you joined',
   tasksTitle: 'Your answers to tasks, and how far each task is',
-  tasksDetail: 'With its pull request and your agent’s note',
+  tasksDetail: 'With its pull request and your agent’s note. If your agent reviews a task, the team sees the result, the time and the commit.',
   /** `accountShown`: the GitHub account has a line of its own above. */
   numbersTitle: (accountShown) => (accountShown ? 'The app’s version and a few numbers' : 'Your GitHub account, the app’s version and a few numbers'),
   numbersDetail: 'They tell accounts, computers and changes apart',
@@ -829,6 +829,8 @@ export const TEAM_SENT = Object.freeze({
   taskNote: 'Note on the task', review: (who) => 'review: ' + who, needs: (ids) => 'after ' + ids, mergeYou: 'you merge it', pr: (pr) => 'pull request ' + pr,
   hadBefore: (who) => who + ' had this task before',
   report: (state) => 'Your agent says: ' + state, reportNote: 'Your agent’s note',
+  reviewResult: (r) => 'Your agent’s review: ' + (r === 'approved' ? 'approved' : r === 'changes-requested' ? 'asked for changes' : r), commit: (c) => 'commit ' + c,
+  reviewAbout: (task) => 'What was reviewed for ' + task,
   answer: (a, kind) => (a === 'accepted' ? 'You accepted' : a === 'declined' ? 'You declined' : a === 'given-back' ? 'You gave back' : 'You answered ' + a) + (kind === 'review' ? ' the review' : kind === 'build' ? ' the task' : ' (' + kind + ')'),
   handoffHead: (by) => 'Short handoff, written by ' + by,
   format: 'The format of these files', computerNumber: 'This computer', projectNumber: 'This project', projectVersion: 'Changes to this Team project', tasksVersion: 'Changes to the tasks',
