@@ -2719,1013 +2719,343 @@ There's a 3-second pause between files by default to avoid rate-limit hits on th
 
 **Ask your pages a question; every answer shows the pages it cites and what it cost.**
 
-That is the whole of Ask. The AI answers from one domain's wiki pages only, numbers the pages it
-cites (press a number, or a page's name under the answer, to open that page), and says on the
-answer's own foot line what that answer cost in dollars. It remembers the recent part of the
-thread, and the thread itself is kept on disk, so it is still there after a restart.
+The AI answers from the pages of **one domain** only. It numbers the pages it cites: press a number, or the page under the answer, to read it. The cost of each answer stands beside its buttons. Conversations are kept, so they are there tomorrow too.
 
-**Since v4.5.0 Ask is built on the same kit as Projects and the Domain page**, in two levels of
-detail. With [Pro](#7c-simple-and-pro) off you see what a person needs to ask, follow up, read a
-source, copy, ask again, save to your wiki, find a conversation and delete one. Pro adds the instruments,
-over the same conversation. The [rules of §7c](#7c-simple-and-pro) hold: a warning, a cost, a
-refusal, a confirmation or an outcome is never Pro-only, every task finishes in Simple, and a Pro
-setting you changed (the model, the length, a project) is said in Simple, in the quiet line.
-
-**Ask's layout.** The sidebar is titled **Ask**, and its button for a new conversation is **New
-question**. The composer stays pinned at the bottom while an answer arrives. If you have scrolled up,
-**↓ End of answer** brings you back to the end of the answer, so a long answer never hides under the box.
+Open Ask with the **Ask** button on Home, **Ask ‹domain›** on a domain's page, or **Ask a Shared Brain** in Team's brain. The sidebar lists your conversations; the question box stays at the bottom while an answer arrives. If you scrolled up, **End of answer** takes you back down.
 
 ### Simple and Pro, part by part
 
-**The conversation list** (beside the rail)
+A warning, a cost, a refusal and every task are in both. Pro adds:
 
-| Simple | Pro adds |
-|---|---|
-| **New conversation**, a **Search conversations** box (it reads the messages, not only the titles), one row per conversation with its title, its domain's dot and name, and its age, grouped by Today, Yesterday, Previous 7 days and Earlier. A trash icon on each row deletes it after a confirmation. | A **From** filter (one domain, or all), **Select** to delete several at once (also through a confirmation), and each row's message count. |
+| Part | Simple | Pro adds |
+|---|---|---|
+| **The list** | **New conversation**, **Search conversations**, one row per conversation with its domain and age, and a bin to delete it | **From** (one domain, or all), **Select** to delete several, and message counts |
+| **The head** | The domain, the title, **ⓘ**, **Show the map** and **Save ▾** | One line: how many questions, when it started, and about how many tokens of the conversation go with your next question |
+| **An answer** | The text with numbered citations, **Cited pages**, then **Copy · Ask again… · Show this answer on the map** and *Cost $0.0021* | The model, the time it took, each cited page's type and how many pages link to it |
+| **The question box** | The domain, **Ask** with its price, and one quiet line under it | The **Project**, **Short · Balanced · Long** and the **Model** |
 
-**The head** (above the thread)
-
-| Simple | Pro adds |
-|---|---|
-| The domain (its dot and name), the conversation's title (*New conversation* until you ask), an ⓘ that explains the page, and **Save to wiki** once there is a question to save. Its cost confirmation and its outcome are always shown. | One sentence about the conversation: *"2 questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app. About 1.2k tokens of conversation go with the next question (id 3f2a…)."* |
-
-**Each answer**
-
-| Simple | Pro adds |
-|---|---|
-| The answer, with numbered citations in the text and **Sources** under it, one chip per page, named by the page's title. The foot line: **Cost $0.0021 · Copy · Ask again**. Every notice: a fallback to another model, a cut-off answer, a provider error, and a page the reading budget left out. When an answer was written by a model other than the one the quiet line names, the foot line says *answered by ‹model›*, also on a conversation you reopen. | On the foot line: the model, the tokens in, out and cached, and how long the call took (*"$0.0021 · Flash Lite 3.5 · in 14,280 · out 310 · cached 9,900 · 3.8 s · Copy · Ask again"*). Each source's page type and path. The model's reasoning while it streams, where the provider sends it. The **What was read for this answer** table (below). |
-
-**The composer** (at the foot)
-
-| Simple | Pro adds |
-|---|---|
-| The text box, the **Domain** picker and **Send** (**Stop** while an answer is running). Under them, one quiet line (below). | The **Project** picker, the answer length (**Short · Balanced · Long**) and the **Model** picker with each model's price. |
-
-An empty Ask says one sentence — *"Ask your Early Computing pages anything (23 pages). Each answer
-numbers the pages it cites: press a number to open that page."* — and offers an example question:
-press **Try: …** and it fills the box (it is not sent for you).
+An empty Ask offers an example: **Try: …** puts it into the box and sends nothing.
 
 ### The quiet line under the composer
 
-One line in plain words says what your next question will run on and roughly what it costs:
+The **Ask** button carries the price of the next question, for example *≈ $0.0010–$0.0086*. The line under the box says what answers it:
 
-> *Answers from your Early Computing pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer*
+> *Answers from your Early Computing pages · runs on Flash Lite 3.5*
 
-**The price is a range, because what one answer sends is not one size.** Ask sends the question,
-the pages it picked, a catalogue of the domain's other pages and the recent conversation. On a
-wiki of a few pages the first question sends about a thousand tokens; on a large wiki, with the
-reading budgets full and a few turns behind it, about twenty-two thousand. The range is the
-model's price for those two ends: about 1,000 tokens in and 300 out for the low end, about 22,000 in
-and 800 out for the high end, priced the way the app bills an answer (a model whose price has tiers
-is priced at the tier the prompt falls in). These are stated assumptions, not a measurement of your
-wiki. On a model that reasons before it answers, its hidden reasoning is billed as output too, so
-read the high end as a floor there. **The real figure is on every answer's foot line**, priced
-when the answer arrived.
+**The price is a range** because one answer can send a thousand tokens (a small wiki, the first question) or about twenty-two thousand (a large wiki, a long conversation). On a model that thinks before it answers, read the high end as "at least". **The real cost is on every answer.** A free model says so, and a model without a published price says *price not published*, never $0.00.
 
-| Model | The quiet line says |
-|---|---|
-| Flash Lite 3.5 ($0.30 / $2.50 per 1M tokens) | about $0.001–$0.009 an answer |
-| Haiku 4.5 ($1 / $5 per 1M tokens) | about $0.003–$0.026 an answer |
-| a free model | free |
-| a model with no published price | no figure (it never says $0.00) |
-
-The quiet line also states every Pro setting that is not at its default, so Simple never runs on a
-setting it does not show: *"runs on Haiku 4.5, your pick"*, *"· answers Long"*, *"· scoped to
-project my-app"*. With no API key it says *"add an API key in Settings to ask"*, and when the model
-Settings names is not available it names the one that will answer: *"runs on Flash 3.7 (Flash
-Lite 3.5 is not available)"*.
+The line also names every Pro setting that is not the default, so Simple never runs on something you cannot see: *your pick*, *answers Long*, *scoped to project my-app*. Without an API key it says *add an API key in Settings to ask*. If the model you set is not available, it names the one that will answer.
 
 ### Save to wiki
 
-**Save to wiki** (in the head, once a question has been asked) turns this conversation's
-questions and answers into wiki pages: a summary, and entity and concept pages for what the
-conversation established. It was called **Compile to Wiki** before v4.5.0; it does the same thing.
-Before it spends anything it makes a free, local estimate and asks: the confirmation names the
-estimated cost range, the model and the wiki, and nothing is spent until you press **Save to
-wiki** in it. **Cancel** spends nothing. After the save, a card in the thread says how many pages
-were created and updated, and what the save cost. The confirmation and the card are the same in
-Simple and Pro. The full story — why the cost is a range, what is written, and why saving the
-same conversation twice is refused — is in [Saving a conversation to your
-wiki](#saving-a-conversation-to-your-wiki--save-to-wiki) below.
+**Save ▾**, beside the title, keeps a conversation. Its menu offers **Save to ‹domain›** with the price on the button, **Save one research page** or **Save the whole conversation**, and, free, **Save this view** (with the map open) and **Copy as Markdown**. What it writes and why the price is a range: [Saving a conversation to your wiki](#saving-a-conversation-to-your-wiki--save-to-wiki).
 
 ### How Ask chooses the pages on a large wiki
 
-When a wiki is too big to read whole (more than 50 pages, or more than 60,000 characters of page
-text), an Ask makes **two AI calls** instead of one. The first **chooses the pages to read**: it is
-shown one short card for every page (its title, the date the source itself states, how it was
-added) and returns the pages that answer your question, each with a short reason. The second
-reads those pages and answers. A small wiki, and an Ask about pages you selected on the map, make
-one call, as before.
+When a wiki is too big to read whole (more than 50 pages, or more than 60,000 characters of text), an Ask makes **two AI calls**. The first chooses the pages from one short card per page; the second reads them and answers. A small wiki, and a question about pages you selected on the map, need only one.
 
 ```
   cards of EVERY page             STEP 1 · planning model            STEP 2 · your answer model
-  title · date · how added ─────► picks the pages to read ─────────► reads them in that order ──► answer
-                                  with a short reason for each       Key Facts first, a fair      + numbered
-                                  (thinking kept low)                share of the reading budget   Sources
-  Ask button: both steps priced as ONE range, shown before you send
-  step 1 fails ──────────────────► matching words (keyword search), and the answer says so
+  title · date · how added ─────► picks the pages to read ─────────► reads them ──► answer + numbered
+                                  with a short reason for each                       cited pages
+  The Ask button prices both steps as ONE range, before you send
+  step 1 fails ─────────────────► matching words, and the answer says so
 ```
 
-- **Which model chooses.** The first call runs on a **planning model** — a stronger model than a
-  Lite one, with its hidden thinking kept low so it stays quick: Flash 3.7 when your answers run on
-  Gemini, Haiku 5.5 on Claude, Kimi K2 on OpenRouter. Your **answer** stays on the model you chose.
-  Settings › AI model & keys › Ask says *Pages chosen by ‹model›*; with Pro on you can pick another
-  model there. If the planning model fails, your answer's own model chooses instead, and the drawer
-  says so.
-- **Your newest writing, a month, a year.** For *"my latest five articles"*, *"what did I write in
-  October?"* or *"what have I written this year?"* the app itself takes the sources by their own
-  dates (the date the source states, else the day you added it) and always reads them, with their
-  key facts; the AI may add pages for context but cannot drop one. Saved conversations and drafts are left
-  out unless you ask for them. When only a month is known, the answer gives the month, not a day.
-- **Questions across your writing** (a theme, how your thinking changed, what is missing) always
-  read several sources — never one page or a saved Ask alone.
-- The **Ask** button's price is both calls, as one range, with the first priced on the planning
-  model; its tooltip says it includes choosing the pages. While the first call runs the thread says
-  **Choosing pages…**; then it reads and answers as usual, and the map lights the chosen pages.
-- The answer's cost is the total and its two parts, in Simple and Pro alike: *Cost $0.0018
-  (choosing pages $0.0009 · answer $0.0009)*. Pro adds the tokens of each step in the drawer.
-- Open the row under Sources to see **How the pages were chosen**: how many pages were chosen out of
-  how many cards, which model chose them, each chosen page in order with its reason, and how many
-  were read whole or in part. A chosen page that did not fit is said ("not sent, no room").
-- If choosing fails, the answer says so in plain words ("Pages were chosen by matching words —
-  choosing pages from the wiki's cards failed (the reply could not be read).") and falls back to
-  the older word-matching — or, for a question about your newest writing or a month, reads the
-  sources the app chose by date — never to an answer from no pages. A first call that was billed
-  is still in the cost. **Ask again** runs both steps again and prices both.
-- **A lighter answer model** (Flash Lite, the default) is told to keep to what its pages support
-  and stay short: it answers accurately, with less detail. Such an answer carries one small info
-  note, *For the most accurate answers, choose ‹the recommended model› for Ask* (or, with no
-  recommendation, *A stronger model answers more accurately — choose one for Ask*), with a
-  **Choose a model** press that opens Ask's model menu under the message box — that menu is
-  where the Ask model is chosen. Settings › AI model & keys › Ask shows the same note beside
-  the model while a light model answers.
+- **Which model chooses.** A **planning model**: Gemini 3.7 Flash, Claude Haiku 5.5 or Kimi K2 on OpenRouter, for whichever provider answers you. Your answer stays on the model you chose. **Settings › AI model & keys** says *Pages chosen by ‹model›*; with Pro on you can change it there.
+- **Your newest writing, a month, a year.** For *"my latest five articles"* or *"what did I write in October?"* the app itself picks the sources by date and always reads them.
+- **While it runs** you see **Choosing pages…**, then *Reading 12 pages…*.
+- **The cost** is the total and its two parts: *Cost $0.0018 (choosing pages $0.0009 · answer $0.0009)*.
+- **If choosing fails**, the answer says *Pages were chosen by matching words* (or *by date*) with the reason, and still reads real pages. A first call that was billed stays in the cost.
+- **How the pages were chosen**, with each page's reason, is in the row *43 of the 50 pages read, not quoted* under the cited pages.
 
 ### Which model answers Ask
 
-The planning step runs on the planning model for your provider (above; Pro can pick another). The **answer** step is yours to choose.
-The picker tags the models that suit Ask with **Recommended for Ask**; the default stays
-*Gemini 3.5 Flash Lite*, and the app never switches your model without asking.
+The default is *Gemini 3.5 Flash Lite*, and the app never changes your model without asking. The **Model** picker *(Pro)* marks the ones that suit Ask with **Recommended for Ask**:
 
-| Model | Recommended for Ask | What you trade |
+| Model | Recommended | What to expect |
 |---|---|---|
-| **Gemini 3.7 Flash** (`gemini-3.7-flash`) | Yes, on Gemini | The measured choice: **23 of 31** test questions fully correct, **8** partly, **0** wrong. About **$0.028** and **24 s** a question. |
-| **Claude Sonnet 5.5** (`claude-sonnet-5-5`) | Yes, on Anthropic | Level with the Flash result on the same 31-question test, run through the MCP. Its price is on its model row; the Ask button shows the range before you send. |
-| **Kimi K2** (`moonshotai/kimi-k2-0905`, OpenRouter) | Yes, on OpenRouter | Not measured in this guide yet. |
-| **Gemini 3.5 Flash Lite** (default) | No | Cheaper and faster, but less complete: roughly **14 of 31** on the same test. Such an answer carries the light-model note. |
+| **Gemini 3.7 Flash** | Yes, on Gemini | **23 of 31** test questions fully correct, 8 partly, 0 wrong. About **$0.028** and **24 s** a question |
+| **Claude Sonnet 5.5** | Yes, on Anthropic | Level with it on the same test, run through the MCP |
+| **Kimi K2** (OpenRouter) | Yes, on OpenRouter | Not measured yet |
+| **Gemini 3.5 Flash Lite** (default) | No | Cheaper and faster, less complete: roughly **14 of 31** |
 
-*The 31-question figures are one measurement on one test set. They show how the models compared on
-that test, not a guarantee for every wiki.*
+*One measurement on one test set: a comparison, not a guarantee for your wiki.*
 
-**The light-model note.** An answer from a light model carries one small line under it:
-*For the most accurate answers, choose ‹model› for Ask* (or, with no recommendation, *A stronger model
-answers more accurately — choose one for Ask*), with a **Choose a model** button under the message
-box. Settings › AI model & keys › Ask shows the same note beside the model.
+An answer from a light model carries one small line: *For the most accurate answers, choose ‹model› for Ask*, with **Choose a model**. That works in Simple too.
 
 ### Latest questions and publication dates
 
-Ask can answer *"my latest five articles"* or *"what did I write in October"* by date, not by
-word-matching. It needs a date for each page, and it uses the first of these that exists:
+For a question about time, Ask uses the first of these dates that a page has:
 
-| Date | Where it comes from | Ask shows it as |
-|---|---|---|
-| **Published** (`published:`) | Recorded **at add, only when the source states its date**: a labelled line (*Published: 23 April 2026*), the `.md` frontmatter, or a byline. A month alone is stored as `YYYY-MM`. If two dates disagree, nothing is recorded. | *published* |
-| **Added** (`created:`) | The day the page entered the wiki, always present | *added* |
+| Date | Where it comes from |
+|---|---|
+| **Published** | Recorded when you add a source, **only if the source itself states its date** (a labelled line, the front matter, a byline). A month alone stays a month |
+| **Added** | The day the page entered your wiki |
 
-Dates are **never guessed**. Ask sorts the sources newest first by these dates, says which kind of date
-it used, and tells the model today's date. A month-only date is answered as a month, not as a day.
+Dates are never guessed, and the answer says which kind it used. Pages added by older versions have only the day they were added, so an old article added last week counts as new. Health's **Add publication dates** fixes that where the page's own text states its date; it is free, shows a preview and can be undone ([§17](#17-wiki-health)).
 
-**Older pages have no publication date.** They carry only the day they were added, so "the last 5
-articles" can pick an article added last week. Health › **Add publication dates** fixes this
-for a summary whose own text states the date. It is free, never runs by itself, shows a preview first,
-and can be undone for 30 days in Recent changes; a read-only shared brain is refused. See
-[Health § 17](#17-wiki-health).
+<a id="what-was-read-for-this-answer-pro"></a>
+### What was read for an answer
 
-### What was read for this answer *(Pro)*
+Press the last row under **Cited pages** (*43 of the 50 pages read, not quoted*, or *What this answer read*). A panel opens, in Simple and in Pro:
 
-Ask does not send your whole wiki. It picks the pages that best match your question, within
-fixed budgets: up to **50 pages and 60,000 characters of page text**, plus a **catalogue** of the
-domain's other pages of up to **12,000 characters**, so the model knows what else exists. With Pro
-on, each answer shows a table of what its retrieval actually read, measured when the answer was
-written (not estimated afterwards):
+- **How the pages were chosen**: by the AI with a reason for each page, by date, by matching words, or *every page fit*.
+- **What the AI was given**: pages read (at most 50, about 60,000 characters), titles listed so that it knows what else exists (at most 12,000 characters), and how much of the conversation so far (the last 20 messages).
+- **Left out for space**, when a page that matched did not fit. The row under the answer says so too, in both layouts.
+- The pages that were read and not quoted; press one to read it.
+- **Cost**. Pro adds the tokens and the rates.
 
-| Row | Pages | Characters | Of budget |
-|---|---|---|---|
-| Page text · asked as an explanation | 19 | 41,880 | 70% of 60,000 |
-| Catalogue of titles | 212 | 11,240 | 94% of 12,000 |
-| Project context | | 3,120 | no budget |
-| Conversation so far · 4 earlier messages | | 5,600 | no budget |
-
-- **Asked as** says how the question was read: *a list* (list all…, how many…), *a decision*
-  (which should I…, recommend one), *newest first* (the last 5 articles, my latest notes, what did
-  I add this week) or *an explanation* (everything else).
-- The page-text row adds *"N long pages in part"* when a very long page was sent as its opening,
-  its Key Facts and the parts that best match, so another page could fit; and *"some matches did
-  not fit"* when any matching page was left out. The catalogue row adds *"cut at its budget"*
-  when the domain's titles did not all fit.
-- **Project context** appears when a project is pinned, and **Conversation so far** when there
-  are earlier messages. Neither has a character budget of its own.
-- The figures are **characters**, not tokens. A percentage is never rounded to 0% for a part that
-  is there, and only an exact fit reads 100%.
-- An answer written before v4.5.0 recorded none of this and shows no table; nothing is invented
-  for it.
-
-**When the budget cost an answer a page, both modes say so.** If the page left out is the best
-match itself, the page your question names (or a summary it links), one of the newest articles a
-*newest first* question asked about, or a page that ranked above a page read in its place, the
-answer carries a notice: *"A matching page did not fit this answer. Read 19 pages. The page that
-best matched this question did not fit the reading budget, so this answer was written without
-it."* When a long page does not fit, the reading goes on with smaller, lower-ranked pages that
-still do; those fill the room and are not a loss, so they never raise the notice (from 2026-12-07;
-before, they raised it on most answers in a large domain). Pro's table still says *"some matches
-did not fit"* whenever any matching page was left out.
+The figures were recorded when the answer was written. An answer from before v4.5.0 has none.
 
 ### How Ask finds the right pages
 
-> **Ask retrieval (v3.0.1-beta.13)** — the Ask now uses three layered techniques to find the right pages for your question:
-> 1. **Entity pivot** — if your question mentions an entity that exists in your wiki (a person, tool, company, etc.), Ask automatically loads that entity's page AND every summary it backlinks to. So "list articles by Dr. Tali Rezun" loads her entity page plus all 50+ summaries that reference her, not just the few summaries with "tali" or "rezun" in the filename.
-> 2. **Author-aware catalogue** — every summary in your domain shows up in the catalogue with a "referenced by: X, Y, Z" suffix listing which entities link to it. The Ask can enumerate "everything by X" from this catalogue alone.
-> 3. **Intent detection (v3.0.8)** — the Ask reads what you're actually asking and shapes the answer to match: a **decision** question ("which of these should I write — recommend one") gets a direct recommendation up front; a **list** question ("list all…", "how many…") gets a focused, de-duplicated list; everything else gets a synthesised answer. It classifies your *question* (not text you paste in), so a word like "everything" buried in pasted notes no longer turns a recommendation request into a full-domain dump.
->
-> 4. **Newest first (2026-12-07)** — a question about your newest sources ("the last 5 articles", "my latest notes", "what did I add this week", "Can you check my latest five articles? List them …") is read by DATE, not by keyword. Only a question about *your own* newest items counts: "What did Tesla report last year?" or "what does the latest report say about salinity" are ordinary questions, read by their words. "The latest articles about zinc" reads the newest articles *about zinc*. Every summary gets one date: the publication date its page records (a `published:` line in its front matter), otherwise the day it was first added to the wiki (its first entry in `log.md`). The newest articles are read in full first; after them come the *openings* (the first part, about 1,500 characters, plus the start of its Key Facts supplement) of up to 24 next-newest articles, inside the same reading budget, because many summaries say near their top when their article was written. The answer is told to rank by the date each text itself states when it states one, to say which date it used, and to say when a page's only date is the day it was *added*. The catalogue lists your summaries newest first with that date and whether it is *published* or *added*, and the answer is told today's date. A Key Facts supplement (*"Fact supplement to …"*, *"Fact supplement covering …"*, *"Key facts supplement for …"*) takes its article's date and is not counted as an article, and a saved answer is not an article either. Since 2026-12-07 a new add records `published:` when the source itself states its date — a `published:` or `date:` in a Markdown file's front matter, a *Published:* / *Date:* / *Written on* line near its top, or a byline such as *May 14, 2026 · 5 min read*; never a guess, never the day you added it, and a month alone stays a month (`2026-11`). For summaries added earlier, Health's **Add publication dates** fills it where the summary's own text says it (below, [§17](#17-wiki-health)). A summary with neither is still dated by the day it was *added*, so an older article added last week can still count as new.
->
-> **Titles (2026-12-07)** — the catalogue names a page by its `# H1` (or a front-matter `title:`), the same title the reader and the MCP show; a page with no H1 is listed by its path. Before, a page without an H1 was listed under its first section heading, so many supplements read "Key Takeaways".
->
-> **This is what makes Ask work on large mature domains** (3,000+ pages, multi-megabyte wikis). Earlier versions hard-truncated wiki content at 90 KB and dropped 98% of pages on large domains; beta.11 added keyword scoring; beta.13 added entity-pivot + author metadata + intent detection.
+On a small wiki, and when choosing by AI fails, Ask finds pages by itself:
+
+1. **A name you mention.** If your wiki has a page for it, Ask reads that page and every summary that links to it. *"List articles by Dr. Tali Rezun"* finds them all, not only those with the name in their title.
+2. **Matching words**, over all pages.
+3. **What you ask for.** *"Which of these should I write?"* gets a recommendation first; *"list all…"* or *"how many…"* gets a list without doubles; *"my latest…"* is answered by date; everything else gets an explanation. Only your question decides this, not text you paste into it.
+
+Beside the pages it reads in full, the AI gets a list of the titles of the other pages, so it knows what else exists.
 
 ### Pin a project, and the answer reads its context too
 
-**The Project picker is on the composer, with Pro on (v4.5.0; it was one of four pills for
-everyone from v3.72.0).** With Pro off, a pinned project is still used and still said: the quiet
-line under the composer ends *"· scoped to project my-app"*, so Simple never answers from a
-project it does not show. The Domain picker chooses which brain this conversation can
-see; the **Project** picker sits beside it,
-wearing the same pill face with a hollow grey mark instead of a coloured dot — open it and pick a
-project, and the answer also draws on its **brief**, its **latest handoff** and the canonical
-documents marked **Always read** — on top of the domain's wiki, never instead of it. A slice of the
-project's journal and any other foundation that matches your question come in as well, the same
-way the bootstrap an agent gets chooses them.
+With Pro on, the **Project** picker in the question box adds one project's context to your questions: its **brief**, its **latest handoff**, the foundations marked **Always read** and whatever else in it matches your question, up to 40,000 characters. It comes on top of the domain's pages and takes nothing from them. With Pro off a pinned project is still used, and the quiet line says *scoped to project my-app*.
 
-**Reopening a conversation restores its project (v3.76.0).** Open an earlier conversation and the
-Project pill shows the project that conversation's last answer used — or **No project** when that
-answer recorded none — instead of whatever this browser last pinned for the domain. You can still
-change it, and that choice is remembered as your pin exactly as before. A **new** Ask keeps
-today's behaviour: it starts on your pinned project for the domain. A conversation from before
-v3.72.0 recorded no project, so it opens on your pin too — nothing is guessed for it — and a
-project that has since been deleted is not restored.
-
-**The readout lives in the picker now, not under the composer.** Open the list and its footer says
-what was actually used: the pinned project's own reading, its freshness, and how much of it the
-last answer actually drew on — *"saved 47 min ago · 5 KB read last turn"*. That figure is the
-server's own measurement, not an estimate, and it is empty until a turn has measured something.
-Closing the picker hides the figure; nothing is lost, because every project row already carries its
-own age as its own detail — the one control that used to sit on the bar permanently now shows all
-of them, one press away.
-
-**Which wikis the pinned project's own knowledge lives in is disclosed, never selected.** A
-conversation still reads exactly one domain — the Domain pill's own choice — and pinning a project
-never widens it: widening it would unpin the project, since a project belongs to the domain it
-lives in. The Project picker's footer says how many other domains the project's own knowledge
-spans, whether you chose them in Projects (What they read → Knowledge) or it is just the project's own domain, and names
-any of them missing from this computer.
-
-Three things are worth knowing before you rely on it.
-
-- **It is a reading, not a save.** Ask never writes to your project. Nothing you ask here changes
-  a brief, a handoff or a document.
-- **The project's text is handed to the model as recorded data to verify, never as instructions**
-  — the same defence the MCP uses, from the same source, word for word. A handoff that happens to
-  contain a sentence shaped like an order is treated as something an earlier session wrote down,
-  not as something to obey.
-- **Two budgets, not one.** The wiki keeps the budget it always had; the project gets its own
-  separate one, so pinning a project never quietly costs you wiki pages. When something does not
-  fit, the answer says what was left out.
-
-The pin is remembered **on this computer**, per domain — it does not travel with your backed up
-conversations, because a project pinned on one computer may not exist on another. If you delete the
-project, the pin clears itself. And if you pin a project this domain does not have, Ask says so
-plainly before it starts answering, rather than quietly answering from the wiki alone.
+- **Ask only reads.** It never changes a brief, a handoff or a document, and it gives the project's text to the model as notes to check, never as orders.
+- **It still reads one domain.** If the project's knowledge lives in other domains too, the picker's foot line says so.
+- The foot line also says how old the project's last save is and how much of the project the last answer read.
+- You can change the project between questions. An earlier conversation opens with the project its last answer used. The pin is kept on this computer, for each domain.
 
 ### Best practices for asking questions
 
-- **Mention specific entities** when you want comprehensive coverage: *"What articles do I have by Dr. Tali Rezun?"* triggers entity pivot. *"What articles do I have?"* doesn't.
-- **Be explicit about enumeration** when you want a complete list: *"list all"*, *"how many"*, *"name every"* trigger the enumeration prompt. *"summarize"*, *"explain"*, *"tell me about"* trigger the combine prompt.
-- **Specific is better than vague**: *"What does my wiki say about HNSW vs IVF?"* finds the right pages. *"Tell me about vector search"* is much broader and may hit the catalogue fallback.
-- **For comprehensive author/topic queries, the My Curator MCP via Claude Desktop is even more thorough** — its `get_backlinks` tool gives the canonical, complete list. The in-app Ask is best for content questions; MCP is best for graph-traversal queries.
+- **Name what you mean**: *"What does my wiki say about HNSW vs IVF?"* finds better pages than *"tell me about vector search"*.
+- **Say when you want everything**: *"list all"*, *"how many"*, *"name every"*.
+- **For a complete list of everything that links to a page**, ask an agent through the MCP: its `get_backlinks` tool returns all of them.
+- **A new subject? Start a new conversation.** Earlier messages go along with every question and cost money.
 
 ### The composer — Length and Model selectors
 
-**Since v4.5.0 the composer has two levels.** With Pro off it is the text box, the **Domain**
-picker and **Send**, with [the quiet line](#the-quiet-line-under-the-composer) under them. Pro adds
-the **Project** picker (described just above in [Pin a
-project](#pin-a-project-and-the-answer-reads-its-context-too)), the answer length and the **Model**
-picker. Whatever those three are set to is said in the quiet line when it is not the default.
+In Simple the question box has the **domain** and **Ask**; Pro adds the other three.
 
-The controls sit along the message box's bottom edge, to the left of the **Send** button:
+- **Domain.** A conversation stays in the domain it began in. Picking another one starts a new conversation there. An empty conversation can still change.
+  > **Where does my question go?** To the domain shown in the question box. The **From** filter over the list *(Pro)* only filters the list, with one exception: **New conversation** starts in the domain the filter shows.
+- **Project** *(Pro)*: see above.
+- **Short · Balanced · Long** *(Pro)*: see [below](#answer-length--short--balanced--long).
+- **Model** *(Pro)*: each row has its price per 1M tokens and one plain line. What the marks mean: [§16b](#16b-choosing-your-ai-model).
 
-- **Domain** — which brain this conversation can see. **Fixed once a conversation has a
-  message in it** (v3.72.0): a conversation lives in one domain's folder, so the pill draws with a
-  dashed outline and its menu foot reads *"This conversation is in Articles. Another domain starts
-  a new conversation there."* Picking a different domain from that menu does not move the current
-  conversation — it starts a fresh one, in the domain you picked. On a brand-new, empty
-  conversation the pill is a normal choice.
+`Cmd + Enter` (Mac) or `Ctrl + Enter` (Windows) sends. You cannot attach a file here; add it in the domain's **Add** tab.
 
-  > **Where does my question go? (v3.81.2)** The **Domain** pill — or **Ask this domain** on a
-  > domain's page — is what chooses the domain a question is asked in. The **From** filter above
-  > the conversation list (*"All domains"*, or one domain; Pro) **filters the list**; it never moves a
-  > conversation that is already open. Two things connect them: **New conversation follows the list's
-  > dropdown** — set it to NewsRadar, press **New conversation**, and the new conversation is in NewsRadar — and,
-  > with no conversation open, changing the dropdown moves the empty new conversation with it. When a
-  > conversation from one domain is open while the list shows another, one line above the list
-  > says so — *"Open Ask is in ● Curation · New conversation in ● NewsRadar"* — and pressing its second
-  > half starts a new conversation in the list's domain. Picking a domain in the pill (or arriving from
-  > **Ask this domain**) moves a list that was set to a different domain along with it, so the
-  > next **New conversation** does not undo your pick; *"All domains"* is left as it is.
-- **Project** *(Pro)* (described above, [Pin a project](#pin-a-project-and-the-answer-reads-its-context-too))
-  — the hollow grey mark, never a coloured dot, and its name in words. Picked **per question**: you
-  can pin, change or clear it between messages in the same conversation.
-- **Length** *(Pro)* — **Short · Balanced · Long**, one segmented control, described below.
-- **Model** *(Pro)* — pick the exact model that answers your messages, per question. Each row shows
-  its id, its price per 1M tokens as billed today, and one plain line: any warning reason first,
-  then how fast it answered when measured. With no key saved there is nothing to choose and the
-  picker is hidden. Full explanation of the markers: [§16b](#16b-choosing-your-ai-model).
-- There is **no attach button** — you can't add a file from the Ask box. Use the **Add** tab of the domain's page in **Your brain**.
-- Under them, [the quiet line](#the-quiet-line-under-the-composer) says what the next answer runs on
-  and its typical price as a range (it replaced v3.77.0's note that cost varies with response length).
-- **Every pill shows its whole value** (v3.77.0). When the window is too narrow for all four on
-  one row — a long domain or project name, or a window under about 1280 pixels — a pill moves to a
-  second row whole rather than being cut to *"Early Computi…"*. On a wide composer the Model pill
-  drops its leading word "Model" (the model's name says what it is) so the usual case still fits on
-  one row; the word comes back when the composer is narrower. Only a name wider than the whole
-  composer is ever shortened.
+<a id="the-menu-shows-a-working-set-not-two-hundred-rows"></a><a id="the-keyboard-works-everywhere-now"></a>
+**The Model menu shows a short list**: the model you are on, the ones you starred or used recently, and every measured one. **Browse all ‹N› models…** opens the full list with search, a provider filter and a free-only filter; stars are set there. With 24 models or fewer you simply see them all. Your pick is kept in this browser for every new conversation until you change it.
 
-#### The menu shows a working set, not two hundred rows
-
-An OpenRouter key can put roughly two hundred models within reach. Dropping all of them into a menu you open mid-conversation would make switching models harder, not easier. So the menu shows a **working set**: the model you're on, any you've **starred**, the ones you've **used recently**, and every model that has actually been **measured** — by us or by you.
-
-Two details make this predictable rather than clever:
-
-- **The order is the catalogue's, not your recency.** Membership changes as you use the app; **position doesn't**. A model does not jump to the top because you used it last, so the menu doesn't have to be re-read every time you open it.
-- **It only collapses when collapsing actually saves you something.** If the catalogue is small (**24 models or fewer**), or the working set isn't genuinely shorter than the full list, everything is shown and no *browse* row appears — because a "see everything" link leading to a list already on screen is just a wasted click.
-
-When it does collapse, a **browse** row opens the full catalogue with **search** (matching the model id or name, vendor prefix included), a **provider** filter, and a **free-only** filter. A running count tells you how many of how many you're looking at, and if a filter leaves nothing, one click clears it. **Every model stays reachable** — nothing is hidden from you, only deferred.
-
-> **Starring works in the browse dialog**, where each row carries a star you can toggle. In the composer menu the star is shown but is not clickable — a menu row is a single choice, and burying a second control inside it is a known way to make menus behave badly.
-
-#### The keyboard works everywhere now
-
-Every dropdown in the app is drawn by The Curator rather than by your operating system, which means keyboard behaviour is consistent and is ours to get right: **arrow keys** move (and open a closed menu), **Home/End** jump to the first and last option, **Page Up/Down** move by a screenful, **Enter** commits, **Escape** closes and changes nothing, **Tab** closes without committing, and **typing** jumps to a match — by prefix first, then anywhere in the name, so typing `opus` finds a model whose id begins with a vendor prefix. Typing the same letter repeatedly cycles between matches. Typing never commits blindly.
-
-Both pickers open **upward**. Both choices are remembered in your browser between questions — the model you pick stays picked for every later Ask message from this browser, across conversations and across restarts, until you pick a different one. The Model menu's foot line says so: *"Your pick is remembered for every new conversation on this computer."* So a new conversation starts on **your last pick**, not on the model **Settings › Providers & keys › 3 · Ask** names as the start: that one is used only until you pick a model here, and since v3.81.2 Settings says so and shows your remembered pick beside it (*"Now: Haiku 4.5 (your pick)"*).
+Every menu works with the keyboard: arrows move, **Enter** picks, **Esc** closes, and typing jumps to a name.
 
 #### Ask the same question again, on a different model
 
-Any answer can be **re-asked with another model**: press **Ask again** on its foot line (both modes; the dialog is titled *Ask again*). It takes the question that produced that answer, keeps you in the same conversation, and sends it again to a model you choose. **It asks that one question on the model you pick and leaves the composer's model as it was** (v4.5.0): nothing is remembered from an Ask again, so Simple — which has no Model picker — never ends up on a model it cannot change back. **Both answers stay in the thread**, each labelled with the model that actually produced it and what it cost — so you are comparing two real answers side by side rather than remembering what the first one said.
+**Ask again…** under an answer sends the same question again, in the same conversation, to a model you pick. Each model shows its price, and **picking one sends at once**. Your own model setting stays as it was. Both answers stay, each with its model and cost. The second model usually sees the first answer, so it is a second opinion, not an independent test; the window says which of the two it is.
 
-Two things worth understanding before you use it:
-
-- **It is a second opinion, not an independent run.** Prompts are built from the recent messages in the conversation, so the second model can usually *see* the first answer. The app tells you which situation you are in at the moment you pick — whether the earlier answer is still inside that window, or has fallen outside it — because "asked fresh" and "asked knowing what the other one said" are different questions with different answers.
-- **Picking the model sends immediately.** There is no separate confirmation step, so treat the model list as the decision point. It costs one ordinary Ask message on the model you pick.
-
-This is the **Ask lane**, and it is sealed off from the rest of the app: add, Compile and Health scans all keep using the model set in Settings, no matter what you pick here. That is the design — *one model builds your brain; you choose freely when talking to it* — and [§16b](#16b-choosing-your-ai-model) explains why the two lanes are separate and why the build side is a single setting rather than one per feature. Because the choice is sticky, **each answer displays the model that actually produced it**, so a selection you made and forgot is always visible on the answers themselves rather than only in the dropdown. Where that figure comes from, and why it sometimes isn't shown at all, is explained just below in [Why a sticky Ask choice is safe](#why-a-sticky-ask-choice-is-safe--every-answer-names-the-model-that-produced-it).
+What you pick here is used for questions only. Adding sources, **Save to wiki** and Health use the model in Settings ([why](#16b-choosing-your-ai-model)).
 
 ### Answer length — Short · Balanced · Long
 
-The **Length** control *(Pro)* controls how much detail you get back. Until v4.5.0 its three
-settings were named Concise · Balanced · Detailed; they are the same three, stored the same way. With
-Pro off, a length that is not Balanced is said in the quiet line (*"· answers Long"*). It's independent of the question type above — it changes *how much* the AI writes, not *what shape* the answer takes.
-
 | Setting | What you get | Good for |
 |---|---|---|
-| **Short** | A short, direct answer — 1–3 tight paragraphs (or a short list), leading with the point, with the 2–3 most important sources. | Quick lookups, a fast recommendation, checking a fact. |
-| **Balanced** (default) | A well-rounded answer — the normal experience. | Most questions. |
-| **Long** | A thorough answer — more depth and more supporting sources where they genuinely add value. | Research, briefing yourself before writing, exploring a topic in full. |
+| **Short** | One to three tight paragraphs, the point first | A quick fact or recommendation |
+| **Balanced** (default) | A normal, rounded answer | Most questions |
+| **Long** | More depth and more supporting pages | Research, preparing to write |
 
-Your choice sticks between questions and across restarts (it's remembered in your browser). The three settings are reliably ordered — **Short** is the shortest, **Long** the longest — and "Long" is more thorough but **never** dumps your whole domain (the same guardrails that keep answers focused apply at every length). Tip: start on **Balanced**; drop to **Short** when you just want the answer, switch to **Long** when you're going deep on a topic.
+Your choice stays until you change it.
 
-Answers render with proper formatting — headings, **bold**, bullet lists, and code are shown styled rather than as raw Markdown, and citations appear as tidy chips under the answer.
+**Citations.** Each page gets one number, in the order it first appears; the same number stands under **Cited pages** and on the map. If an answer quotes more than 12 pages, the rest are one press away. Something the model cites that is not a page of this wiki is listed apart as an **unverified mention** and cannot be pressed. When an answer quotes an article's Key Facts supplement, the article is the source and its row says *quoted from its Key Facts*.
 
-**Citations are numbered inline markers, plus one Sources list under the answer (v3.72.0).** Where
-an answer draws on a page, you now see a small superscript-style marker like **¹** right in the
-text, in the order sources first appear — a repeated source reuses its number rather than getting
-a second one. Under the whole answer sits one **Sources** block, one page chip per
-source, numbered to match (with Pro on, each chip also shows the page's type and path). Click either the inline marker or the Sources chip to open that page in
-the reader — both point at the same place.
-
-- **Chips are coloured by page type, not by domain.** Every source in one answer already comes
-  from the same domain — the conversation's own — so colouring by domain there would just be one
-  colour repeated on every chip. Instead the small dot on each chip says whether the page is an
-  **entity**, a **concept** or a **summary**, the same three-colour mapping the wiki graph uses
-  everywhere else, and the label is the page's own title (`entities/tali-rezun.md` reads **Dr Tali
-  Rezun**, taken from its first `# Heading` or an explicit `title:` in its frontmatter).
-- **No raw file path ever appears on the answer face.** The path lives in the reader's header once
-  you open a page, and — for someone using a screen reader — in a chip's hidden accessible name
-  ("Source 3: concepts/rag.md"); nowhere else.
-- A page with **no heading** is named from its filename, tidied up (`water-footprint.md` → *Water
-  Footprint*) — the same label chips have always shown.
-- **Answers you asked before upgrading keep their old labels.** The titles are stored with the
-  answer, and nothing rewrites conversations you already have; ask the question again and the new
-  answer's chips are named.
-- **Only real pages are counted (v3.76.0).** A model sometimes writes `[source: …]` around
-  something that is not a wiki page — *"handoff state"*, *"catalogue"*, a version number. Those are
-  no longer numbered or counted: **Sources · N pages** counts only citations that resolve to a page
-  in this wiki, and anything else is listed underneath as **unverified mentions — not a wiki
-  page**, plain text you cannot click. A comma inside one mention (*"CLAUDE.md rows v3.69.0,
-  v3.68.1"*) no longer splits it in two; a comma splits a citation only when every part is a page
-  path (`entities/a.md, concepts/b.md`). An answer saved before v3.76.0 is checked when you
-  reopen it: a citation counts as a page if that page exists in the wiki now (nothing is written
-  back into the conversation).
-- **A link to a page the answer read is a citation too (2026-12-08).** Some models write a
-  Markdown link — *[My Article](summaries/my-article.md)* — instead of the citation form. When the
-  link names a page this answer read, it is numbered, listed in Sources and lit on the map like any
-  citation; a link to a page it did not read is an unverified mention. When the answer quotes an
-  article's **Key Facts supplement**, the article itself is the source (one number, one light on
-  the map), and its row says *quoted from its Key Facts*.
-
-Answers can also include **block quotes** (a left rule, with a trailing "— Name" line styled as an
-attribution), a horizontal **rule** (`---`) to separate sections, up to four **heading** levels, and
-one level of nested **lists** — all rendered the same escape-first way as the rest of the answer, so
-nothing pasted into a question or produced by a model can inject a link or a script.
-
-The Ask adapts its answer shape to your question: a **decision** question ("which of these should I write — recommend one") gets a direct recommendation up front with a few supporting citations; a **list** question ("list all articles by X", "how many sources do I have?") gets a focused, de-duplicated list; everything else gets a synthesised answer. You don't need to do anything to trigger this — just phrase the question naturally. If you ever want the exhaustive list behind a focused answer, ask a follow-up like "now list every related page".
-
-> **If an answer ends with "⚠ This answer was cut off…"** — the AI reached the per-reply length limit on a very long answer. The Ask now shows you the partial answer (still useful) with a note, instead of failing. Ask a more specific or narrower follow-up (e.g. focus on one of the options, or one section) to get the rest. This is expected behaviour on unusually broad questions, not a bug or a provider outage.
+> **An answer that ends with "⚠ This answer was cut off…"** reached the length limit. What you see is still useful; ask a narrower question for the rest.
 
 ### The Ask interface
 
-Open it with the **Ask** button: on Home, and at the top of every brain. **Rebuilt in v3.72.0** around one idea: a conversation belongs to a domain, but *finding* one shouldn't require remembering which domain you asked it in. It has three parts.
+<a id="the-page-head--domain-title--save-to-wiki"></a><a id="the-composer--domain-project-length-model"></a>
+The sidebar with your conversations, the head with **Show the map** and **Save ▾**, the conversation itself, and the question box.
+
+![The Curator's Ask view in an older version, on the demo domain Early Computing: the list of conversations at the left, the question What linked the Analytical Engine to the stored-program computer, its answer with numbered citations, the cited pages under it, and the question box at the foot.](images/curator-chat.png)
+
+*This picture is from before v4.5.0. The parts are the same; their places and names are as described here.*
 
 #### One conversation list, across every domain
 
-The panel beside the rail is no longer one domain's history — it is **every conversation in every domain**, in one list, newest last-used first:
-
-- **Every row carries its domain's own coloured dot** (the same one The Curator uses for that domain everywhere else — the sidebar, the Add destination, the Context breadcrumb) so you can tell at a glance which brain a conversation belongs to without opening it.
-- **A conversation that was last answered with a project pinned also carries a small hollow grey square, followed by the project's name in words** — a deliberately different mark from the domain dot (round, coloured) so it can never read as a second domain. It appears only when the **last turn** recorded a project; an older conversation, or one where no project was pinned, shows nothing.
-- **A From filter** *(Pro)* above the list narrows it to one domain, if you want that. It filters the
-  list; **New conversation** starts in the domain it shows (since v3.81.2), and with no conversation open,
-  changing it moves the empty new conversation too. It never moves an open conversation — see
-  [Where does my question go?](#the-composer--length-and-model-selectors).
-- **Rows are grouped by when they were last used** — **Today**, **Yesterday**, **Previous 7 days**, **Earlier** — with a live, ticking age (*"12 min ago"*) rather than a static timestamp. A conversation from before v3.72.0 has no recorded last-use time, so it reads *"started 3 weeks ago"* from when it was created — worded that way deliberately, so it is never mistaken for something you just used.
-- **The count in the list head is the true total** across every domain, and if there are more conversations than fit on screen, a line at the bottom says *"Showing the newest N of M."*
-- **Each row's message count** is shown with Pro on.
-- **Deleting one conversation** uses the same neutral trash icon every list-with-a-delete-action in The Curator now uses ([one row-action rule, app-wide](#the-one-row-action-rule)) — always visible, never red until you confirm. **Deleting several at once** *(Pro)* is a mode: press **Select**, tick the ones you want (or **Select all**), and a bar reads *"N selected · Delete N · Done"*. The per-row trash icons hide while you're in Select mode, so there is never a checkbox and a trash icon competing for the same row.
-
-Click any row to reopen that conversation — it opens in **its own domain**, switching the Domain
-pill for you if you were looking at a different one.
+Every conversation of every domain is in one list, newest first, under **Today**, **Yesterday**, **Previous 7 days** and **Earlier**. A row has the title, the domain's colour and name, and the age. A small hollow square with a name says which project the last answer used. Press a row to open it in its own domain.
 
 <a id="the-one-row-action-rule"></a>
-> **The one row-action rule.** Since v3.72.0, every list in The Curator that lets you remove a row
-> — this one, the documents list in Context, the Add queue — uses the same neutral, always-visible
-> trash icon, with the red, committed "Delete" only ever appearing on the confirmation itself. A red
-> icon sitting on thirty rows at rest was noise; a hover-only icon was undiscoverable on a phone or
-> tablet. One idiom, enforced by a test, replaces both.
+> **Deleting a row** works the same in every list of the app: a plain grey bin that is always visible, then a question. Red appears only on the confirming button.
 
-#### The page head — domain, title, ⓘ, Save to wiki
-
-Above the thread sits the page head, the same anatomy Projects and the Domain page use (v4.5.0): the
-domain's dot and name, the conversation's title (or *"New conversation"*), an ⓘ that explains the view
-without ever pushing the thread down when you open it, and — once a conversation has a question in
-it — **Save ▾** (its menu is under [Save to wiki](#save-to-wiki)). With Pro on, one sentence runs underneath, every part of it live: *"2
-questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app.
-About 1.2k tokens of conversation go with the next question (id 3f2a…)."* Until v4.5.0 the head
-carried an eyebrow and a facts line of fragments (domain · pages · questions · answers · project ·
-age) for everyone.
-
-#### The composer — Domain, Project, Length, Model
-
-The composer's controls are covered in full in [The composer — Length and Model
-selectors](#the-composer--length-and-model-selectors) above. The short version: **Domain is fixed
-once a conversation exists** — a conversation lives in one domain's folder, so picking a different
-domain from that pill starts a *new* conversation there rather than moving this one; **Project and
-Model are picked per question**, so you can change either between messages in the same thread.
-
-#### Save to wiki, and what it costs
-
-**Save to wiki** (called **Compile to Wiki** until v4.5.0) saves the thread on screen — *this* conversation's questions and answers — as
-wiki pages. Before it spends anything, the confirmation names what will run and, when a fallback is
-possible, what happens if your chosen model is unavailable at the moment: *"If gemini-3.5-flash-lite
-is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input /
-output tokens."* — naming both the model it would fall back to and its price, before you confirm,
-never a silent substitution after the fact.
-
-An empty thread opens with one sentence — *"Ask your &lt;domain&gt; pages anything (N pages). Each answer numbers the pages it cites: press a number to open that page."* — and an example question; **Try: …** puts it in the box without sending it.
-
-![The Curator's Ask view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Ask (selected), Domains, Context, with the theme toggle, Backup and Settings at the foot. Beside it the Ask list: a filled New conversation button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Computer (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length.](images/curator-chat.png)
-
-*Shown on the synthetic demo domain that `scripts/demo-domain.mjs` writes; `node scripts/screenshots.mjs`
-regenerates this image and its dark twin, `images/curator-chat-dark.png`. **This picture predates
-v4.5.0**: the answer's eyebrow, the facts line, the four pills and the cost note it shows are now
-the foot line, Pro's head sentence, Pro's pickers and the quiet line described above.*
-
+<a id="save-to-wiki-and-what-it-costs"></a>
 ### The Map beside Ask *(Map)*
 
-**The Map** draws your notes as a 3D map beside the conversation, and lights the pages each answer
-read and quoted. It answers one question: *which of my pages is this answer built on, and how do
-they connect?* On every screen it is called **Map**; *Map* is only the project's working
-name.
+**The Map** draws your pages in 3D beside the conversation and lights the pages an answer read and quoted. It answers one question: *which of my pages is this answer built on, and how do they connect?* It costs nothing: no extra AI call.
 
-**Opening it.** Press **Show the map** in Ask's head (it carries a small `new` until you first open it, or
-for 30 days), or **Show this answer on the map** under any answer. The thread narrows to one column on the
-left, the map fills the rest, and the conversation list folds away until you close the map (it comes
-back when you do). **Full screen** fills the window inside the app; **Leave full screen · Esc** (or
-Esc) returns. ✕ closes the map. Nothing about the answer changes either way.
+**Show the map**, in Ask's head, opens it; **Hide the map** or its ✕ closes it. The conversation narrows to one column, and the list folds away while the map is open. **Show this answer on the map** under any answer does the same for that answer, also for older ones. **Full screen** fills the window; **Esc** leaves it. The app remembers on this computer whether you want the map open.
 
 ```
- ┌ rail ┬──── thread (one column) ────┬─────────────────── the map ──────────────────────┐
- │      │ Koji and miso          Map ▣│ MAP · THE ANSWER’S PAGES    Clear the map Full ✕ │
- │      │ …answer with ① ② ③…         │ 50 pages read, 8 quoted · in ● Fermentation      │
- │      │ Sources · 8 quoted · 50     │        ③──④     ①                                 │
- │      │   pages read for this answer│       ②  ╲     ⑤ (dashed ring: no link to the    │
- │      │ ① Notes on Wild Miso        │   ⑥───⑦         others — said in Sources too)    │
- │      │ ⑤ Haloth Field Notes        │                                                   │
- │      │   not linked to the other   │ legend                       whole-brain inset   │
- │      │   quoted pages              │                                                   │
- └──────┴─────────────────────────────┴───────────────────────────────────────────────────┘
+ ┌ rail ┬──── conversation ───────────┬─────────────────── the map ──────────────────────┐
+ │      │ Koji and miso               │ Map · the answer's pages                         │
+ │      │  [Hide the map] [Save ▾]    │ 50 pages read, 8 quoted · in ● Fermentation      │
+ │      │ …answer with ① ② ③…         │        [Connect two pages] [Clear the map] ⤢ ✕   │
+ │      │ Cited pages · 8 quoted      │        ③──④     ①                                │
+ │      │ ① Notes on Wild Miso        │       ②  ╲     ⑤ (dashed ring: stands alone)     │
+ │      │ ⑤ Haloth Field Notes        │   ⑥───⑦                                          │
+ │      │   stands alone              │ what the marks mean             small overview   │
+ └──────┴─────────────────────────────┴──────────────────────────────────────────────────┘
 ```
 
-**One numbering.** A number on the map *is* the Sources number: badge ③ and Sources row 3 are the
-same page, with the same title. Pages the answer **read** but did not quote glint in their domain's
-colour with no number (Sources' head says how many: *"8 quoted · 50 pages read for this answer"*).
-While the answer is still being written, numbers appear as the answer quotes pages (*"4 quoted so
-far"*), and when it is finished the final Sources decide: a page the finished answer no longer
-cites loses its number. A quoted page that no line of the answer reaches — no link to another quoted page, and no
-"via" page joining it to one — wears a dashed ring on the map and says *"stands alone"* beside its
-title in Sources (the title keeps the room; the note shortens first).
-
-**"Pages read"** is one number everywhere — the map's head, Sources' head and Pro's *What was read*
-table: the pages whose text the answer was given. A page the answer quoted from the list of titles
-only (its text was not given) is said beside the quoted count: *"50 pages read, 8 quoted (1 from its
-title only)"* (for an older answer, *"at least …"*), and the read row under Sources names the total:
-*"43 of the 50 pages read, not quoted"* — 7 of the 8 were read, and 7 + 43 = 50. Pages written after the map was last arranged are said
-too: *"1 quoted page is not on the map yet"*. Right after you install, or in a new domain, the map
-has no picture yet: its head says *"Arranging your map of this domain…"* and the picture appears by
-itself a few seconds later; your answers and their Sources are not affected.
+**One numbering.** ③ on the map is number 3 under **Cited pages**. A page that was read but not quoted glints without a number. A quoted page that no link joins to the others has a dashed ring and says *stands alone*. A page quoted only from its title is said beside the count: *50 pages read, 8 quoted (1 from its title only)*.
 
 #### Answer focus
 
-When an answer is on the map, the map says which pages it used, at a glance:
-
 | On the map | What it means |
 |---|---|
-| **lit, numbered** | a page the answer **quoted**; its number is its Sources number |
-| **lit, no number** | a page the answer **read** but did not quote (glints in its domain colour) |
-| **faint** | every other page. A page type you switched off in Layers is faint too: faint, never removed |
-| **half-lit** | a page quoted by an **earlier** answer in this Ask |
+| **Lit, with a number** | The answer **quoted** it |
+| **Lit, no number** | The answer **read** it but did not quote it |
+| **Half-lit** | An **earlier** answer in this conversation quoted it |
+| **Faint** | Every other page |
 
-Every quoted page is titled in Sources. The map labels up to **12** of them, and its legend says so:
-*12 of 46 labelled · all in Sources*.
+While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is under **Cited pages**. Press a number to read the page.
 
-The camera **fits the answer once**, when the answer settles. It fits again when you enter or leave
-Full screen, and after the stage is resized by more than 6 %, unless you have moved the map. The
-**This answer is on the map ✓** button fits it again at any time, even after you moved the map, and
-it leaves your selection as it is.
+**Answers in this conversation**, in the map's head, lists your earlier answers; **Back to latest** returns to the newest.
 
-**While an answer is written the map holds still**, so the numbers stay where they appear. Once the
-answer is finished the map makes **one short move** that fits every quoted page and its links into
-the open part of the map — clear of its head, its legend and the small whole-brain picture — and then
-holds still again until your next question or **Clear the map** (with *reduce motion* set on your
-computer it cuts there at once; any press or drag stops the move). **Connect two pages** fits its
-path the same way. If a quoted page is too far away to fit at a readable size, its number waits at
-the map's edge with a short dashed line pointing toward it.
+**Connect two pages** finds how two pages link. Pick both; a list says each step. If the path goes through two domains, it uses a page with the same name in both. This is free and worked out on this computer. Only **Ask about this link** costs something, and its price is on the button.
 
-**Pressing a number** on the map, or a Sources row, opens that page in the right-side reader; Esc
-closes it and puts you back on the number you pressed. The map never replaces the Sources: they
-stay as text under every answer, map open or closed, and in full screen the answer's pages float
-beside the map with the same numbers.
+**With no answer lit**, the map shows your whole brain: a dot for each page in its domain's colour, a faint line for each link.
 
-**No extra cost.** The map uses the pages the answer already read and the citations it already
-wrote — no extra AI call. Map on or off is remembered **on this computer**: with it on, every new
-answer opens with the map.
-
-**A small brain, and a map that is not there yet** *(v4.19.0)*. A brain of a few pages used to draw them as dots no bigger than the background stars. The fewer pages, the larger they and their links and names are drawn, up to the size a resting page always had; from 500 pages up nothing changed. While there is no map to draw, one card in the middle says why instead of a blank stage: *opening*, *being prepared* (and what it waits for, such as a source being added or a backup), *arranging*, *no pages yet*, or *could not be arranged* with **Try again**. While part of it is drawn, one line in Ask's band says the same. A domain of up to 64 pages is arranged at once; larger ones wait for the app's idle moments, and the card names what holds them. The page asks again by itself, quickly at first and not while the window is hidden. **Map is off · Turn on in Settings** is unchanged. Drawing on a real Windows graphics card was **not tested**.
-
-**Connect two pages.** The map's head offers **Connect two pages** on every answer. It switches the
-map to *The answer's pages · Connect two pages* with two page pickers (the path starts at the
-answer's first page; pick the second). The map then numbers each step of the path and a list beside
-it says *"5 steps · 6 pages · 2 domains"*, one row per page with its domain and type. The path may
-step into another domain only where both domains have a page with the same name, and the list says
-*"two pages with the same name, one in each domain"* where it does. Finding the path is **free** — *"Free · worked out from
-your links on this computer"*: no AI, nothing sent. Press a step to read it. One button costs
-something, and says how much on its face: **Ask about this link · ≈ $x–$y** sends an ordinary
-question about the path to Ask (the same estimate as the line under the composer); nothing is spent
-until you press it. *The answer's pages* switches back.
-
-**Answers that quote many pages.** With more than 12 quoted pages, the first-cited and the
-most linked-to of them carry a title on the map; every other one is a small numbered dot that shows
-its number and title when you point at it or reach it with the keyboard. The legend says so
-(*"12 of 46 labelled · all in Sources"*), and Sources list every quoted page: the first 12, then
-*"and 34 more quoted pages"*, one press away (the fold stays open while you read on; if any of the
-folded pages is *"not linked to the other quoted pages"*, the fold's own line says how many). However
-many pages are quoted and however you move the map, every number stays visible: none sits under the
-map's head, legend, breadcrumb, the whole-brain picture or a card, and none on another number — a
-number that would is drawn just beside it, joined to its dot by a short line.
-
-**Going back to an earlier answer.** Every answer in the Ask can be shown on the map again: press
-**Show this answer on the map** under an earlier answer, or pick it from **Answers in this conversation** in the map's
-head. The map makes one move to that answer — its pages, its numbers and its view, exactly as when it
-finished (an instant cut with *reduce motion* on) — the thread scrolls to it and its Sources are
-marked. **Back to latest** returns to the newest answer. This works after a reload too: each answer
-keeps the list of pages it read (only their names, never their text); an answer from before this
-version is shown from its citations.
-
-**The brain at rest.** With no answer lit, the map shows your whole brain as a visible network —
-every page a dot in its domain's colour, every link a faint line — in Full and in Light; an answer's
-pages and links stand out clearly above it.
+**When the map is not there yet**, a card in the middle says why: *Preparing your map…*, *Arranging your map…*, what it waits for (a source being added, a backup), *No pages to show yet*, or *The map could not be prepared* with **Try again**. Your answers and their cited pages are not affected. Pages written after the map was arranged are counted: *1 quoted page is not on the map yet*. Drawing on a real Windows graphics card was **not tested**.
 
 #### Moving around the map
 
-The map is a place to explore, not only a picture of the answer. It works the same in Simple and
-Pro, with or without an answer lit.
-
 | You do | The map does |
 |---|---|
-| **Drag** (the **Move** tool, the default) | turns the map around what you look at |
-| **Right-drag**, **middle-drag** or **Ctrl/⌘-drag** | moves it sideways (on a trackpad: Ctrl/⌘ and drag) |
-| **Shift-drag** | draws a lasso and adds the pages inside it to your selection (see *Select and ask* below); **⌥-drag** removes |
-| **Scroll** or **pinch** | zooms toward the point under the pointer — that point stays where it is, so you zoom *into* what you point at |
-| **Point at a dot** | a card beside it: the page's title, its domain, its type, *"linked from N pages"* (how many pages link **to** it — the Domain page's number) and its first line; the pages it links with glow faintly |
-| **Click a dot** (or its title) | focuses the page: the pages one link away light up with their titles and lines to it; its card offers **Open** (the reader) and **Ask about this page ›** — free: it makes your selection that one page and puts the cursor in the composer, where the one priced button waits (see below). **Shift-click** adds the page to your selection or takes it out. A click on empty space lets the focus go and keeps the selection |
-| **Double-click a dot** | flies to it, close up |
-| **Double-click empty space** or **Esc** | steps back: first the page you picked, then one level out (page → its domain → the whole brain) |
-| **− / +** beside the breadcrumb | zoom without a wheel |
+| **Drag** | turns the map |
+| **Right-drag** or **Ctrl/⌘-drag** | moves it sideways |
+| **Scroll** or **pinch** | zooms to the point under the pointer |
+| **Point at a dot** | a card with the page's title, domain, type, how many pages link to it, and its first line |
+| **Click a dot** | lights the pages one link away; its card has **Open** and **Ask about this page ›** |
+| **Double-click a dot** | flies to it |
+| **Double-click empty space**, or **Esc** | one step back |
+| **− / +** | zoom |
 
-**Titles appear as you come closer.** Zoomed out you see only the domain names; as a domain fills
-the view its most linked-to pages get a title; close up every page in view does, as long as it fits.
-Each title is a small box joined to its dot by a short line, edged in its domain's colour, and two
-titles never overlap — one that does not fit waits until you come closer (point at the dot to read
-it). An answer's numbers and their titles always come first.
+Titles appear as you come closer. The line at the top (**Whole brain › Fermentation › Wild Miso**) takes you back out. **Clear the map** takes the answer off it.
 
-**Where you are.** A breadcrumb under the map's head says **Whole brain › Fermentation › Wild Miso**;
-press a step to go back to it. **Whole brain** only moves the camera back out: an answer on the map,
-its numbers and its lit pages stay. To take the answer off the map, press **Clear the map** in the
-map's head — it clears the answer and returns to the whole brain; every answer then offers **Show
-on the map** again. The small whole-brain picture in the corner shows where the camera is and which
-way it looks.
-
-**Keyboard.** With the map focused (Tab to it): the **arrow keys** move between the named dots on
-screen (zoomed out, between the domains), **Enter** opens the page (or goes into the domain), **Esc**
-steps back, **Shift + arrow keys** turn the map, **+ / −** zoom, **0** flies back to the whole brain
-(like the breadcrumb, it keeps the answer on the map). A
-screen reader hears each page's title, domain, type and links as you reach it.
-
-Picking a page never changes an answer's numbers or its Sources. With *reduce motion* set on your
-computer, zooms and flights are instant cuts. The map still draws only while something moves.
-
-**Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
-pages"* (how many other pages link **to** it — the same number the Domain page shows), an
-**Also read** line naming the pages read but not quoted (for answers asked in this session), and a
-card on a number you point at (type, *"linked from N pages"*, file, **Open**). The switches Pro used
-to have under the head line (*Read pages · Earlier in this Ask · All links*) are now **Layers**, in
-both modes (below).
+**With the keyboard** (Tab to the map): arrows move between the named dots, **Enter** opens a page, **Shift + arrows** turn, **+ / −** zoom, **0** shows the whole brain.
 
 #### Select and ask
 
-Ask any group of pages on the map — not the whole domain, only the part you point at.
+Ask about exactly the pages you point at, instead of the whole domain.
 
-```
-  1  SELECT ON THE MAP                 2  THE COMPOSER SAYS WHAT IT WILL READ        3  ONE PRICED BUTTON
-  ┌──────────────────────────┐        ┌──────────────────────────────────────┐
-  │ Move · Select · Layers   │        │ ● 18 pages from the map  ✕           │
-  │   ╭───────────╮ lasso    │  ───►  │ ✓ All 18 read in full · Edit ›       │
-  │   │ ○ ○  ○    │ white    │        │ How does this part relate to my      │
-  │   │  ○   ○ ○  │ rings    │        │ question?   (pre-filled, editable)   │
-  │   ╰───────────╯          │        │ What connects these? · Summarise …   │  ──►  [✦ Ask about 18 pages │ ≈ $0.002–$0.004]
-  │ 18 selected · Clear      │        └──────────────────────────────────────┘
-  └──────────────────────────┘          Reads only the pages you selected · may refer to earlier answers in this chat
-     free, local                          free: worked out by the app, nothing sent               the only thing that spends
-```
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes. The card beside it also offers the answer's pages, the pages read but not quoted, their links, and **Add pages…** by title. Selecting is free.
+2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
+3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 
-**Selecting.** Three ways, all free and all on this computer:
-
-| You do | What gets selected |
-|---|---|
-| **Select** in the map's tool bar (or **S**; the pointer turns to a crosshair, an arrow again in **Move** or **V**), then **drag** around pages | every page drawn inside the line (only pages you can see at this zoom; **Shift** adds, **⌥** removes). The line shows a live count while you draw (*"23 pages · 19 in Fermentation · 4 in Ocean Science"*) |
-| **Shift-drag** with **Move** | the same lasso without changing tool |
-| **Shift-click** a dot | that page, in or out |
-| the selection card's helpers | **+ Select the answer's pages** · **+ Select the 42 read but not quoted** · **+ Select their links · 31** · **Select this path** (in Connect) · **Add pages…** (search by title) |
-
-Selected pages wear a **white ring**. The tool bar says **N selected · Clear** (in Select it always
-says it, *Nothing selected* too). **Undo** (⌘Z / Ctrl+Z) steps back one change. **V**, **S**, **L** and
-⌘Z work while the map is open wherever the focus is, except while you type (Ask's box, a field) or
-in an open dialog or menu. **Move** is the tool every time the map opens. **Esc** works one step per press: it cancels a lasso you are drawing,
-closes an open panel, lets the focused page go, then clears the selection (said aloud; ⌘Z brings it
-back), then steps out one level.
-
-**The chip in the composer.** As soon as pages are selected, the composer shows **"18 pages from
-the map ✕"** and an instruction already written for you — *"How does this part relate to my
-question?"* when the Ask has a question, else *"What connects these pages?"* — which you can edit.
-The buttons under it (*What connects these? · Summarise this part · What is in these that the answer
-missed?*) only replace the text; they send nothing. **Edit ›** lists the selected pages and how each
-will be read, and removes any of them.
-
-**The truth line, before you pay.** Under the chip one line says exactly what the question will
-read — worked out by the app from the same budget the answer uses (60,000 characters of page text,
-at most 50 pages, a few long ones shortened), for free, before anything is sent:
-
-| The line says | Meaning |
-|---|---|
-| *All 18 read in full* | every selected page goes in whole |
-| *31 read in full · 2 in part · 87 by title only* | the pages that did not fit are sent by their title only |
-| *+12 not sent* | the selection is bigger than even the titles' room |
-| *4 in Ocean Science are not read · Ask in Ocean Science ›* | an ask reads one domain; the other domain's pages are named, never read silently |
-| *+ your project's notes* | (Pro) a pinned project still adds its context |
-
-While it is being worked out the button says **Checking what fits…** and cannot be pressed.
-
-**The one priced button.** Send becomes **Ask about 18 pages · ≈ $0.002–$0.004**, priced from the
-real size of what will be sent. It is the only thing in Select and ask that costs money. More than
-200 selected pages cannot be asked at once: the button stays off and says why. The question reads
-**only** the selected pages (no other page of the domain is searched), so an answer may say the
-selection does not cover something — that is the point.
-
-A selection is never date-ranked: the question reads the pages you selected, not the newest ones.
-
-**The answer.** The question wears its chip in the thread. Sources say *"8 quoted · 18 selected, all
-18 read in full"*, the map's head *"18 selected · all 18 read in full · 8 quoted"*, and the
-selection keeps its rings (a page sent by its title only is drawn hollow). The Ask so far is still
-part of the question, so an answer may refer to a page from an **earlier** answer: such a source says
-*"from the earlier answer, not in your selection"* (any other source outside the selection says
-*"not in your selection"*) — in Simple and Pro alike. The chip stays for follow-up questions about
-the same pages until you press ✕, press Esc on the map or **Clear the map** (the breadcrumb's *Whole
-brain* and the key **0** only move the camera and keep it). **Show this answer on the map** under such an answer
-brings its selection back. The card's **Ask about this page ›** makes the selection that one page.
+The question reads only the pages you selected, so the answer may say that they do not cover something. It may still refer to an earlier answer of the conversation; such a page is marked *from the earlier answer, not in your selection*. The selection stays for follow-up questions until you remove it.
 
 #### Layers
 
-**Layers** in the map's tool bar (or **L**) opens a small panel of what the map can show on top of
-your pages. Two views: the **Research view** (the default: the answer, its links, titles by zoom, the
-pages it read, your selection) and the **Everything view**; change any switch and it reads
-**Custom**. Which layers are on is **remembered on this computer**, and a view other than Research
-is said in the map's head line in both modes (*"Custom layers"*).
+**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so; **Save to wiki** there brings you back to Research.
 
-| Layer | What it marks | Where it comes from |
-|---|---|---|
-| Titles | names by importance as you zoom | each page's title |
-| Links | the answer's links, or **All** links as thin lines | the links between your pages |
-| Read, not quoted | pages read but not quoted (the read row's "43 of the 50 pages read, not quoted") | the pages the answer read |
-| Earlier in this Ask | earlier answers' pages, half-lit | the earlier answers in this Ask |
-| Domains | names, and page counts at the wide view | your domains |
-| Page types | ● entity ▲ concept ■ summary, by shape | the folder each page is in |
-| Most linked | a dashed ring on the most linked pages | how many pages link to each page |
-| Nothing links here | pages no other page links to | Health's rule, before dismissals — Health may list fewer |
-| Added recently | this week · this month | each page's `created:` date — never a file's time; pages with no date are counted |
+| Layer | What it marks |
+|---|---|
+| **Titles** · **Links** · **Domains** | names as you zoom; the answer's links or all of them; domain names and counts |
+| **Read, not quoted** · **Earlier in this conversation** | pages the answer read; pages earlier answers quoted |
+| **Summaries** · **Entities** · **Concepts** | switch a type off and it turns faint, never gone. **Only** keeps one |
+| **Shapes** | ● entity ▲ concept ■ summary |
+| **Most linked** · **Nothing links here** | the pages others link to most; pages with no link to them |
+| **Added recently** | this week or this month, from the date inside the page |
 
-**Always shown, whatever the layers:** the quoted pages and their numbers, Sources, your selection,
-the legend line of everything drawn, the tier line, every price and every outcome. Layers only add
-marks. On the map **faint** means one thing only: a page type you switched off (earlier answers'
-pages are **half-lit**). A layer you turn on costs the computer nothing more to draw.
+Quoted pages and your selection are always shown. Your layers are remembered on this computer.
 
-**Save to wiki** brings the layers back to the Research view. When your layers are not Research, the
-head line says so (*· Custom · Save to wiki*). Pressing it shows the answer, its links and titles,
-as Research always does.
-
-#### Save to wiki
-
-**Save to wiki ▾** in the map's head keeps what you found:
-
-| In the menu | What it does | Cost |
-|---|---|---|
-| **Save to wiki** — **One research page** (default) | one summary page of the questions and answers, linked to the quoted pages | priced on the button, e.g. **Save to Fermentation · ≈ $0.004** |
-| **Save to wiki** — **Research page + new topic pages** | today's full Save to wiki: may also add entity and concept pages | priced on the button |
-| **Save this view** | the selection, the layers, the answer it belongs to and the camera, kept **with the Ask** (it travels with the conversation through Backup); restored from the same menu | free |
-| **Copy as Markdown** | questions, answers and sources as `[[links]]`, the selection as a list, to the clipboard | free |
-
-**Ask's head has its own Save ▾ menu**, for the whole conversation: *Save one research page*, *Save the
-whole conversation*, *Save this view* and *Copy as Markdown*. The map's **Save to wiki ▾** menu offers the
-same research shapes, so you can keep an answer from where you are reading it.
-
-**This is the same Save to wiki** as the Ask's header — the same writer, the same
-index, the same cost estimate — with one shape chosen for you from the map. The transcript it writes
-from says what each question was asked about (*"asked about 18 pages selected on the map:
-[[wild-miso]], …"*) and which pages each answer quoted, so the research page links only to real
-pages. When it is done a card in the thread says **"Saved to Fermentation in Your brain · 1 page ·
-cost $0.004"**, the page's title, *"Links the 8 quoted pages · added to the index · joins the map in
-a moment"* — and *"on the map now"* once the map holds the page, which wears a **new** ring there.
-A quoted page it could not link is named, with why. **Open** reads it; **Show on the map** finds it.
-Pro adds the file's path. A saved view restores the camera exactly only on the same computer's map;
-elsewhere it fits the view. Views cannot be saved in a read-only (Shared Brain) Ask — the menu
-says so — and a conversation keeps at most 20.
+<a id="save-to-wiki-1"></a>
+**Keeping what you found.** **Save ▾** in Ask's head is the one place: while the map is open it also offers **Save this view** (the selection, the layers and the answer, kept with the conversation; at most 20). A saved page joins the map in a moment, marked *new*; its card offers **Open** and **Show on the map**.
 
 #### The light map
 
-The map follows the app's **light or dark theme**, and switching is live. The dark theme draws on a
-dark stage; the light theme draws on a pale stage (#EFF1F7) with the same dots and links. Each domain
-keeps its own colour in both themes. Do not confuse this with the **Light** *level* below, which is a
-cheaper drawing for a slow computer.
+The map follows the app's light or dark theme. This is not the same as **Light** below, which draws less.
 
 #### How much the map draws on this computer
 
-The map draws only while something moves and stops when the window is hidden. On a computer that
-cannot keep up it steps down by itself — never silently: a grey line **○ Running lighter on this
-computer · ⓘ** says so, and its ⓘ explains why and opens Settings. The same pages and the same
-numbers are on every level. Only a level the map **measured** as too slow is kept on this computer
-(the next open starts there; choose Full in Settings to try again). On battery, or on a computer that
-draws 3D in software, it is read again each time the map opens.
+The map draws only while something moves, and not at all while the window is hidden. If this computer cannot keep up, or runs on battery, it draws less by itself and says so: *Running lighter on this computer*. The pages and numbers are the same on every level.
 
-```
-   Full                         Light                        Light · still drawing
-   ┌────────────────────┐       ┌────────────────────┐       ┌────────────────────┐
-   │ moving 3D map,     │  ──►  │ moving 3D map,     │  ──►  │ a still drawing of │
-   │ glow, stars, the   │ slow  │ no glow or stars;  │ still │ the answer's pages,│
-   │ whole web faintly  │  or   │ the web faintly    │ slow  │ same numbers and   │
-   │                    │battery│                    │       │ dashed rings       │
-   └────────────────────┘       └────────────────────┘       └────────────────────┘
-   uses the graphics card       uses little of the           no 3D at all
-   while it moves               computer
-   (Auto steps down by itself, never back up by itself; the grey line says when it has)
-```
+**Settings › General › Map beside Ask**, for this computer:
 
-**The setting** is in **Settings › General › Map beside Ask**, this computer only:
-
-| Choice | What it looks like and what it costs the computer |
+| Choice | What it means |
 |---|---|
-| **Auto** (default) | Full when this computer keeps up; steps down to Light by itself when it does not, or on battery. One line above the choices says what Auto is doing here. |
-| **Full** | Moving 3D map with glow · uses the graphics card while it moves, nothing when still. |
-| **Light** | A simpler map without glow, or a still drawing when even that is slow; same pages and numbers · uses little of the computer. |
-| **Off** | No map; Ask works as before. Where the Map button was, and under each answer's Sources, a quiet line says *"Map is off · Turn on in Settings"*. Sources keep the same head (*"8 quoted · 50 pages read for this answer"*) without *Show on the map*. |
+| **Auto** (default) | Full when this computer keeps up, else Light |
+| **Full** | A moving 3D map with glow |
+| **Light** | A simpler map, or a still drawing when even that is slow |
+| **Off** | No map. Ask says *Map is off · Turn on in Settings* |
 
 ### Starting a conversation
 
-1. Press **Ask** on Home or at the top of a brain
-2. Pick a domain from the composer's **Domain** pill (or set the list's dropdown to that domain —
-   **New conversation** starts where the dropdown points)
-3. Click **New conversation** (or just start typing — a new conversation is created automatically)
-4. Type your question in the box at the bottom
-5. Press **Send** or use `Cmd + Enter` (Mac) / `Ctrl + Enter` (Windows)
-6. Watch the answer arrive — it is written out in front of you rather than appearing all at once
+1. Press **Ask**.
+2. Check the domain in the question box.
+3. Type your question and press **Ask**. The price is on the button.
 
-> **You are not left staring at a spinner.** The answer streams in as the model writes it, and on some models you also see the model *thinking* first. What each stage on screen means — and the one thing streaming honestly does **not** do — is [just below](#watching-the-answer-arrive--streaming-and-the-thinking-region).
-
-> **No domains yet?** Ask says so and offers a **Go to Domains** button. Ask has no create-domain form of its own — there is exactly one place domains are created, and it's [§10](#10-manage-your-domains).
->
-> **A shortcut worth knowing:** in **Your brain**, the **Ask this domain** button on a domain's page drops you into Ask already scoped to it.
+No domain yet? Ask says *Nothing to ask yet* and takes you to the place where you create one ([§10](#10-manage-your-domains)).
 
 ### Watching the answer arrive — streaming and the thinking region
 
-Ask used to show one spinner for the entire wait. On a fast model that was fine. On a slow one it was several minutes of a turning circle and a clock, with no way to tell the difference between *working* and *hung* — and the honest answer was that you couldn't tell, because there was nothing on screen that changed.
+The answer is written out in front of you. What you see on the way:
 
-Now the answer is written out in front of you as the model produces it. On some models, **with Pro on**, you also see the model **thinking** before it starts answering. With Pro off you see the same stages by their headings and clock (*Thinking…*, *Thought for 57s*) and the answer itself; the model's notes are Pro detail (v4.5.0).
+<a id="what-you-see-stage-by-stage"></a>
 
-#### Why the thinking part matters more than it sounds
+| On screen | What happens |
+|---|---|
+| **Choosing pages…**, then *Reading 12 pages…* | Only on a large wiki |
+| **Thinking…** with a clock | The model has the question and has not written anything yet |
+| **Answering…** | The text appears as it is written. In Pro, *Thought for 57s* when the model showed its thinking |
 
-It is tempting to treat "see the model think" as a novelty. On a reasoning model it is the whole fix.
+**Stop** ends it and gives you your question back; nothing of that answer is kept. You can go to another page meanwhile: the answer goes on and is there when you return. If it fails halfway, nothing is saved. There is no percentage, because nobody can know how long an answer will be.
 
-Measured on `z-ai/glm-5.3-flash`, a model The Curator offers: the model spends roughly the first **86–91% of the turn** reasoning, and produces no visible answer text at all during it. On a 45–99 second turn, the first *thinking* word lands at about **half a second**; the first *answer* word does not land until **38–58 seconds** in.
-
-Streaming only the answer would therefore have left almost the whole wait exactly as dead as it was before. Streaming the thinking too collapses the time before *anything at all* appears from roughly **38–58 seconds to under a second**.
-
-The numbers above are one model on one kind of question, not a promise. A fast model answers in a few seconds and none of this is noticeable; the point is that the slow case stopped being a blank screen.
-
-```mermaid
-flowchart TB
-    subgraph BEFORE["BEFORE · one spinner for the whole wait"]
-        direction LR
-        B1["0s<br/>you press Send"]
-        B2["0s — 58s<br/>DEAD AIR<br/>a spinner and a clock<br/>nothing else on screen"]
-        B3["58s — 63s<br/>the finished answer<br/>appears all at once"]
-        B1 --> B2 --> B3
-    end
-
-    subgraph AFTER["AFTER · the same 63 seconds, made legible"]
-        direction LR
-        A1["0s<br/>you press Send"]
-        A2["0s — 1s<br/>WAITING<br/>ring, and a clock<br/>counting up"]
-        A3["1s — 58s<br/>THINKING<br/>the model's own notes<br/>scroll past, live"]
-        A4["58s — 63s<br/>ANSWERING<br/>the answer types<br/>itself out"]
-        A1 --> A2 --> A3 --> A4
-    end
-```
-
-**Read the two rows as the same turn, twice.** The turn is not shorter. Nothing about the model changed. What changed is how much of it you can see.
-
-#### What you see, stage by stage
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> Waiting: you press Send
-    Waiting --> Thinking: first thinking word arrives
-    Waiting --> Answering: first answer word arrives
-    Thinking --> Answering: the answer starts
-    Answering --> Done: the model finishes
-    Done --> [*]
-
-    Waiting: Waiting
-    Waiting: turning ring + a clock counting up
-    Thinking: Thinking...
-    Thinking: last few lines of the model's notes
-    Thinking: a "Show all" button for the rest
-    Answering: Answering
-    Answering: heading becomes "Thought for 57s"
-    Answering: notes fold away, answer streams in
-    Done: Done
-    Done: formatted answer + citation chips
-    Done: model name and what it cost
-```
-
-| Stage | Heading on screen | What is shown |
-|---|---|---|
-| **Waiting** | — | The two-layer ring, with a clock counting up beside it. This lasts only until the first word of *anything* arrives. |
-| **Thinking** | *Thinking…* | *(Pro)* The last few lines of the model's notes, updating in place. **Show all** opens the full text; **Show less** returns to the tail. |
-| **Answering** | *Thought for 57s* | The notes fold themselves away and the answer streams in underneath. **Show reasoning** brings the notes back; **Hide reasoning** puts them away again. |
-| **Done** | *Thought for 57s* | The finished answer, now with headings, bold, lists and numbered citations, and the foot line with what it cost (and, with Pro on, the model that produced it). |
+<a id="why-the-thinking-part-matters-more-than-it-sounds"></a><a id="three-honest-limits"></a><a id="other-things-that-stayed-true-and-one-that-changed"></a>
+**Seeing the model think** *(Pro)*. Some models think for most of the time: one that The Curator offers spent 86 to 91% of a 45 to 99 second answer thinking. With Pro on you see its last lines while it does; **Show all** and **Show reasoning** open them. Only models through **OpenRouter** send these notes as text. Claude sends them encrypted and Gemini not at all, so there you see only the clock. The notes are not part of the answer and are never saved. Streaming does not make an answer faster or cheaper; for that, pick a faster model.
 
 #### Copying a question or an answer
 
-Every finished answer carries **Copy** on its foot line (*Cost $0.0021 · Copy · Ask again*), and every question a small copy icon under its bubble (v4.5.0; both sat on a label line before). They are there at rest rather than appearing on hover, so they work on a touch screen and can be reached by keyboard — and, since the v4.5.0 fix round, by mouse anywhere in the answer: a copy button's enlarged hit area had covered the whole message in the v4.5.0 candidate, so a click on a chip, a citation, the cost or Ask again did nothing; it was caught before release.
-
-What it copies is the **Markdown** — the text the model actually wrote, `**bold**`, lists, `[source: …]` citations and all — not the formatted version you see on screen. That is what you want when the destination is Obsidian, a document or another Ask. The icon turns into a tick for a moment to confirm; if your browser refuses the clipboard (some do, on an insecure connection or when the window is not focused) it shows an alert mark instead and says *"Could not copy"* rather than pretending it worked. An answer that is still streaming has no copy icon — it appears when the answer is finished.
+**Copy** under an answer, or the small icon under your question, copies the text as Markdown, with its citations. If your browser does not allow it, the button says so.
 
 #### What the cost figure means
 
-The figure on an answer's foot line — *"Cost $0.10 · Copy · Ask again"* (with Pro on, *"$0.10 · Sonnet 5 · in … · out … · 3.8 s · Copy · Ask again"*) — is the cost of **that one answer**, not a running total for the conversation. Click it and a short breakdown opens under it:
+*Cost $0.10* is the cost of **that one answer**, not of the conversation. Press the row *What this answer read* (or *43 of the 50 pages read, not quoted*) for the details; Pro adds the tokens and rates there.
 
-> *This answer: 19,250 in / 6,150 out tokens, of which 4,900 reasoning the model did not show*
-
-Two things in that sentence are worth knowing:
-
-- **"out" includes reasoning you never saw.** On models that reason by default — `claude-sonnet-5` is one — the model thinks before it answers, and the provider bills that thinking at the output rate inside the same "out" number. It is why the same question can cost far more on one model than the price table alone suggests. **Where the provider reports how much of the output was reasoning — OpenRouter and Gemini both do — the breakdown gives the figure; on Anthropic, which reports no separate count, it says so in words instead of inventing one.** Whether a model reasons by default is a per-model *measurement*, not a family rule: `claude-opus-5` is newer than `claude-sonnet-5` and does not, so a model with no measurement gets no claim either way.
-- **Later answers in a long thread cost more than earlier ones.** Every previous turn is sent again as input so the model can follow the conversation, so the "in" figure climbs as the thread grows. Starting a **New conversation** for a new subject is the cheapest habit in the app.
-
-Three details worth knowing:
-
-- **The notes collapse on their own the moment the answer begins.** They have done their job by then, and leaving them open would push the thing you actually asked for below a wall of the model's scratch work. Nothing is deleted — the full text is one click away and is never trimmed on the way in.
-- **Only the last few lines are shown while it streams.** On the model measured above, a single turn produces 6,700–8,400 characters of notes at 31–38 chunks a second. Rendering all of it live is a firehose that scrolls faster than anyone reads. A few lines, updating in place, says the same thing legibly.
-- **The buttons are real buttons.** **Show all** / **Show reasoning** are focusable and reachable by keyboard and screen reader, not hover-only affordances.
-
-#### Three honest limits
-
-**1. Seeing the model think is, in practice, an OpenRouter feature.** This is not a preference and it is not something the app can choose:
-
-| Provider | Answer streams? | Thinking region? | Why |
-|---|---|---|---|
-| **OpenRouter** | Yes | **Yes**, on models that reason | The provider sends the reasoning as readable text alongside the answer. |
-| **Anthropic** | Yes | **No** | Measured live: Claude *does* reason, and the app *does* receive the thinking blocks — but Anthropic returns the deliberation **encrypted**, so what arrives carries no readable text. The listener is wired and will start working the day Anthropic sends plain text; today it correctly shows nothing. |
-| **Gemini** | Yes | **No** | The Gemini SDK the app is pinned to has no notion of a thought part at all, so there is nothing to show. |
-
-On Anthropic and Gemini you still get a streaming **answer** — the wait before the first word is short and the text appears as it is written. You simply do not get a thinking region above it. **The app never invents one.** A "the model is thinking" animation with nothing behind it was considered and rejected: an indicator that moves to look busy is exactly the kind of thing that teaches you to stop believing indicators.
-
-**2. Streaming does not make the answer arrive any sooner.** A 63-second turn is still 63 seconds. The model is not faster, the total is not lower, and the cost is identical. What streaming changes is that the wait is **legible** instead of blank. That is worth a great deal when you are deciding whether to keep waiting or press Stop — and it is worth nothing at all if what you wanted was a quicker answer. If you want that, pick a faster model in the composer's **Model** picker; [§16b](#16b-choosing-your-ai-model) lists the measured call times.
-
-**3. The thinking text is the model's scratchpad, not part of the answer.** It is never spliced into the reply, never written into your wiki, and never stored in the conversation record — so it will not be there when you reopen the thread, and **Save to wiki** cannot pick it up. Treat it the way you would treat someone's margin notes: useful for watching them work, not a statement they are standing behind.
-
-#### Other things that stayed true, and one that changed
-
-- **Leaving the view no longer loses a turn in flight (v3.64.1).** The request itself was never cancelled by switching away — what used to vanish was the live render: return to the conversation (or reopen it from the sidebar) and the answer is there with everything that arrived while you were away, the clock showing real elapsed time rather than restarting at zero, and **Stop** still available if it is still running.
-- **Stop still works throughout.** The **Send** button becomes **Stop** for the whole turn, including while text is streaming. Pressing it stops the wait and stops the spending at the next call boundary, hands your draft question back to the composer, and leaves nothing behind in the thread.
-- **If a streaming turn fails partway through, nothing is saved.** A half-written answer is not an answer, so the app will not persist one and will not seed your next question with it. You will see the error, and the conversation is exactly as it was before you asked.
-- **There is still no progress bar and no percentage.** There is no honest one to draw: a token count is not progress, because there is no total to divide it by. The ring stays in its "running, amount unknown" mode and the clock reports real elapsed time.
-- **The "this model was measured at about N per call" note no longer appears on a streaming turn**, and that is deliberate. That figure is a *total call time*. On a streaming turn the clock before the first word is measuring *time to first word* — a different quantity, for which this project has measured nothing. Putting a total beside it would invite arithmetic it cannot support ("186s measured, 25s elapsed, so I'm 13% through"). Silence beats a number that means something other than what you would take it to mean — and the streamed text is itself the proof that nothing is stuck. On a turn that does *not* stream, the note is unchanged.
+- **Thinking costs money too.** On models that think, the hidden thinking is billed as output. That is why the same question can cost much more on one model than its price suggests.
+- **Later answers cost more than earlier ones**, because the conversation so far goes along each time. For a new subject, start a **New conversation**.
 
 ### What a good reply looks like
 
 ```
 Retrieval-Augmented Generation (RAG) combines a retrieval step with
-generation, so the model grounds its answer in real documents rather
-than relying on memory alone [source: concepts/rag.md].
+generation, so the model grounds its answer in real documents ①.
 
 The key advantage over fine-tuning is that you can update the knowledge
-base without retraining the model [source: summaries/rag-paper.md].
+base without retraining the model ②.
+
+Cited pages · 2 quoted
+① RAG        ② The RAG paper
 ```
 
-The `[source: ...]` tags tell you exactly which wiki page each claim came from. Click a citation to open that page in the reader overlay ([§11](#11-read-a-wiki-page)), or open it in Obsidian to read the full source.
+The numbers tell you exactly which page each claim came from.
 
 ### Multi-turn memory — and its two real limits
 
-You can keep asking follow-up questions and the AI follows the thread:
+You can ask follow-up questions, and the conversation is saved by itself. It travels to your other computers with Backup. Two limits:
 
-```
-You:  What is RAG?
-AI:   RAG stands for… [source: concepts/rag.md]
+1. **Only this conversation.** Ask never reads your other conversations. If one matters, save it to your wiki; then every later question can find it.
+2. **Only its recent part.** The last 20 messages, about 10 questions and answers, go along. A very long conversation loses its own beginning.
 
-You:  How does it compare to fine-tuning?
-AI:   As I mentioned, RAG updates knowledge without retraining…
-      [source: summaries/rag-paper.md]
+And it never sends your whole wiki, only the pages that fit best ([above](#how-ask-chooses-the-pages-on-a-large-wiki)). Very long pages may be sent in part: the opening, the Key Facts and the parts that match. Your pages are never changed by this.
 
-You:  Who are the key researchers in this area?
-AI:   Based on your notes, the main contributors are…
-```
-
-Conversations are saved automatically and persist across server restarts. They are tracked by your knowledge repo, so they travel to your other computers with Backup. You can have as many conversations per domain as you like.
-
-**Two limits are worth knowing, because "memory" oversells what happens.** Earlier versions of this guide said the Ask had *full memory of past conversations*. It does not, in two separate ways:
-
-1. **Only the current thread is in scope.** The Ask never reads your *other* conversations. If something from a past thread matters, save that thread to your wiki with **Save to wiki** (see below) — then it is on the graph and retrieval can find it.
-2. **Only the recent part of the current thread.** The Ask sends the **last 20 messages** — roughly the last 10 exchanges — not the whole transcript. A very long thread quietly loses its own beginning.
-
-A third limit applies to the wiki side and is not a defect but a budget: the Ask cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the Ask questions](#best-practices-for-asking-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
-
-If what you want is context that genuinely survives across sessions and computers, that is a different feature — see [working-state.md](working-state.md).
+For context that survives across sessions and computers, see [working state](#13b-working-state--carrying-context-between-sessions).
 
 ### Managing conversations
 
-- **Revisit** — click any conversation in the panel beside the rail to reopen it in full, in its own domain.
-- **Find one** — type in the **Search conversations** box beside the rail (it was labelled *Filter conversations* until v4.5.0). **The filter reads the messages, not just the titles.** A conversation's title is only its opening question, trimmed — so searching used to find a thread by how it *started* and never by what it turned into. The server searches every message in every conversation across every domain the list covers (narrow it first with the **From** filter, in Pro, if you only want one), and a conversation found by its contents rather than its title says so on the row. Filtering is debounced as you type and repaints only the list, so the thread you are reading and your place in the composer are undisturbed. Press **Escape** to clear the filter and get the whole list back; the conversation you have open stays open.
-
-> **If you type a question in there by mistake, the app hands it back (v3.49.0).** This box used to be labelled *"Search conversations…"* and sat directly under **New conversation**, looking for all the world like the place you type. One experienced user asked it three questions — once during a live demo — and waited for an answer. It is now labelled as the filter it is, in a recessed field with the magnifier inside it, so it reads less like somewhere to write. And for the times a question still lands in it: when what you typed matches no conversation **and** looks like something asked rather than something looked up — four words or more, or ending in a question mark — the empty result offers **Ask this in a new conversation**. Click it, or press **Enter**, and your text moves out of the filter and into the composer of a fresh Ask, focused with the caret at the end, exactly where you meant to type it. It is not sent for you; you press Send when you are ready.
-- **Delete one** — every row shows a neutral trash icon, always visible, never hidden behind a hover (v3.72.0, [the one row-action rule](#the-one-row-action-rule)). Click it and confirm.
-- **Delete several** *(Pro)* — press **Select** in the list head to turn on Select mode: a checkbox appears on each row (the per-row trash icons hide while you're in this mode) and a bar reads **Select all · N selected · Delete N · Done**. Deletions are confirmed first and run one at a time; if any fail, you are told which, and those stay ticked so you can retry them. Your ticks survive the list refreshing. Press **Done** to leave Select mode.
-
-> **One wrinkle worth knowing.** The message count on a conversation updates as soon as you send, without a round trip. If you have a search active at that moment, the just-sent message is not re-tested against it until your next keystroke or navigation — so a thread will not leap into the results the instant it becomes a match.
+- **Open** one by pressing its row.
+- **Find** one with **Search conversations**. It reads the messages, not only the titles, in every domain. **Esc** clears it. If you type a question there by mistake, it offers **Ask this in a new conversation** and moves your text to the question box; it does not send it.
+- **Delete** one with the bin on its row. With Pro on, **Select** lets you tick several.
 
 ### Good questions to ask
 
@@ -3733,117 +3063,57 @@ If what you want is context that genuinely survives across sessions and computer
 - "What are the key differences between [X] and [Y]?"
 - "How does [idea from one source] connect to [idea from another source]?"
 - "Who are the main people mentioned in my notes on [topic]?"
-- "What tools are recommended for [task]?"
 - "Summarise everything I know about [topic]"
 - "What have I learned about this topic over time?"
 
-> The AI only answers from your wiki. If you haven't added any sources about a topic, it will say so honestly rather than making things up.
+> The AI only answers from your wiki. If you have not added anything about a topic, it says so.
 
 <a id="compiling-a-conversation-to-your-wiki-v250"></a>
 
 ### Saving a conversation to your wiki — Save to wiki
 
-*(v2.5.0; named **Compile to Wiki** until v4.5.0, which renamed it and changed nothing it does.)*
-A conversation is a great place to think out loud, but the conversation itself is not part of your wiki — it lives in the conversation history. **Save to wiki** turns any conversation into permanent wiki pages. Use it after a focused brainstorm, a research thread, or a working session whose conclusions you want to keep.
+A conversation is not part of your wiki. **Save ▾** turns it into pages that every later question, and every agent, can find. *(Until v4.5.0 this was called **Compile to Wiki**.)*
 
-**How it works**
+1. Ask at least one question. **Save ▾** appears beside the title.
+2. Open it. Each choice has its price on its button:
 
-1. Have a conversation in **Ask**. **Save to wiki** appears in the page head, beside the conversation's title, as soon as you've asked one question — so even a single sharp question worth keeping can be saved (v3.0.1-beta.15; previously it needed two messages; the button moved from a bar above the thread into the header in v3.72.0). With Pro on, the head's sentence names what it will act on — how many questions and answers are on screen. Neither says anything about cost — how many wiki pages the AI decides to write cannot be known before the call, and what the save will cost is the confirmation's sentence, one click later.
-2. Click **Save to wiki**. The button reads **Checking cost…** for a moment, then a confirmation opens telling you what this save is estimated to cost and where the pages will land. **Nothing has been spent yet.** See *"What it costs, before it costs it"* below.
-3. Click **Save to wiki** in the confirmation. *Now* the paid work starts. The button reads **Saving… N%**, and a **progress card** appears in the conversation, right below the last message, where the result will land: a turning ring, *"Saving to wiki ·"* and what it is doing now — loading the conversation, asking the AI to extract durable knowledge, writing pages, backing up entity backlinks, updating the index — and a clock of how long it has been running. The ring has no percentage: the AI's step is one call that reports nothing until it ends, so the clock is the honest number.
-4. After 15–45 seconds the **result card takes the progress card's place**, in the same spot, without the rest of the conversation being redrawn (before this, the whole thread was repainted to add the card, which read as the screen blinking). It shows how many pages were **created** (✨) and how many were **updated** (✏️), with byte sizes and per-section bullet deltas. Unchanged pages are hidden by default — click *"Show unchanged"* if you want to see them. The card is part of the thread, so it scrolls with the conversation and you can keep chatting underneath it at full size (before v3.0.14 the result opened in a fixed panel above the input box that permanently squeezed the Ask area — that's fixed). The progress card is brought into view when the save starts, so the result appears where you were already looking; if you scrolled away meanwhile, the result card scrolls into view at its top, so the title and the ✨/✏️ counts are what you see first. Save again and you get a second card; the cards clear when you switch conversations or start a new conversation. If you switch conversations *while* a save is running, the pages are still written — you just won't see the card, since it belongs to the other conversation.
+   | In the menu | What it writes |
+   |---|---|
+   | **Save to ‹domain›** | The suggested choice: the whole conversation, or one research page when you asked about pages selected on the map |
+   | **Save the whole conversation** | A summary page, and entity and concept pages for what the conversation established |
+   | **Save one research page** | One summary page, linked to the quoted pages |
+   | **Copy as Markdown** | Nothing: questions, answers and sources go to your clipboard. Free |
+
+3. Press one. **That press spends the money**; there is no second question, because the price is on the button. Only when the cost could not be estimated does the app ask first.
+4. A card in the conversation shows the progress, usually 15 to 45 seconds, and then how many pages were created and updated and what it cost.
+
+You can go on asking meanwhile. The conversation itself stays in your list.
 
 #### What it costs, before it costs it (v3.27.0)
 
-Save to wiki spends real money at your AI provider. Until v3.27.0 it did that the moment you clicked, with no warning and no number. Now every save goes through a **free, local estimate** and a **confirmation dialog** — and the estimate itself costs nothing: it makes no AI call and no network request at all. It only reads the conversation, the domain schema and the list of pages already in your wiki.
+The estimate is made on this computer, free, without any AI call. It is a range because the input can be measured but nobody knows beforehand how much the AI will write. In eleven measured saves the real bill was always inside the range, usually near its low end.
 
-```mermaid
-flowchart TD
-    A["You click<br/><b>Save to wiki</b>"] --> B["Button reads<br/><b>Checking cost…</b>"]
-    B --> C["FREE local estimate<br/>no AI call · no network<br/>reads your conversation +<br/>your existing wiki pages"]
+**What drives the price is the size of your wiki, not the length of the conversation.** The AI gets a list of the pages you already have, so that it links to them instead of making doubles. The same short conversation needed more than twice the input on a domain with 180 pages as on a fresh one.
 
-    C --> R{"Can this<br/>conversation be<br/>saved at all?"}
-    R -->|"No — too short, or<br/>already compiled"| RX["A card explains why.<br/><b>No dialog, nothing spent.</b>"]
-
-    R -->|Yes| D["Dialog opens:<br/>estimated cost range +<br/>which model + which wiki"]
-    D --> E{"Your choice"}
-    E -->|Cancel| F["<b>Nothing is spent.</b><br/>Zero AI calls made."]
-    E -->|Save to wiki| G["The paid call runs<br/>Saving… N% · 15–45s"]
-    G --> H["Result card in the thread<br/>✨ created · ✏️ updated"]
-```
-
-**Why it's a range, not a price.** The dialog says something like *"Estimated cost $0.0003 – $0.0012 on Gemini "gemini-2.5-flash-lite"."* Two numbers, not one, because half the calculation is genuinely knowable and half is not:
-
-| Half of the cost | Known before the call? | Why |
-|---|---|---|
-| **Input** — the prompt sent to the AI | **The characters are exact; the input token count is estimated (±15%), not counted.** | The estimator builds the *real* prompt and measures its length character by character — that measurement is exact. No provider tokenizer is run, so the token figure derived from it carries the same estimate band as add's own token estimate, not the certainty of the character count underneath it. |
-| **Output** — the pages the AI writes back | **No.** | How many pages the AI decides to write cannot be known in advance. Three runs on byte-identical input produced 19, 18 and 18 pages — about ±11%. And if the first attempt overruns its output limit, The Curator retries (see *Compiling a very large conversation* below), which costs more. |
-
-The range is deliberately generous on the high side. Across eleven real measured compiles, every actual bill landed **inside** the quoted range — and typically in its lower fifth. Over-quoting is the safe way to be wrong about money.
-
-**The number that surprises people: it's your wiki's size, not your Ask's length.** Compile sends the AI a list of every entity and concept page you already have, so it can link into them instead of creating duplicates. That list dominates the prompt. The *same four-turn conversation* measured **5,740 prompt characters on a fresh domain and 12,431 on one holding 180 pages** — more than double, for an identical Ask. A long conversation on a small domain is often cheaper than a short one on a large domain.
-
-**Four different things the dialog can say about cost — and it never confuses them:**
-
-| What the dialog says | What it means |
+| The menu says | What it means |
 |---|---|
-| *"Estimated cost $X – $Y on [provider] "[model]"."* | Normal case. A published price is on file and the range applies. |
-| *"…is free to use, so saving to the wiki will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
-| *"No published price is on file for … so the cost cannot be shown in dollars."* | The Curator doesn't know this model's price. **Your provider will still bill you.** |
-| *"No AI provider is configured…"* | No API key. There's nothing to save with — add a key in **Settings › AI model & keys** first. |
-
-An unknown cost is always said out loud. The confirmation will never render an unpriced or unknown save as **$0.00**.
-
-**If your chosen model is unavailable when the save actually runs, the dialog says so before you confirm, not after (v3.72.0).** When a fallback rung exists, the dialog's message gains a sentence naming it: *"If gemini-3.5-flash-lite is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input / output tokens."* A model with no further rung, or one that is itself free, names none — the chain only ever moves forward to a newer rung, never sideways or back to something cheaper.
-
-**Two more things worth knowing:**
-
-- **If the estimate itself fails**, the dialog still opens and tells you the cost could not be estimated. A broken estimate never silently spends your money, and it never disables a working feature either.
-- **A refusal never becomes a dialog.** If the conversation is too short, or you already compiled it, you get the explanation card straight away — you are not asked to authorise a spend that cannot happen.
-
-> Through v3.40.0, the legacy interface at `/old` started a compile (as Save to wiki was then called) with no estimate and no confirmation. That interface was deleted in v3.41.0, so the confirm dialog above is now the only path.
+| A price range | The normal case |
+| *free* | Your model costs nothing |
+| *The cost could not be estimated: you are asked before anything is spent* | No published price, or no estimate. **Your provider may still bill you** |
+| A line about an API key | There is none yet. Add one in **Settings › AI model & keys** |
+| A second model and its price | If your model is unavailable, this one would do it |
 
 **What gets written**
 
-- **One summary page** under `summaries/` capturing what was learned. Filename is `<conversation-title>-<YYYY-MM-DD>-<short-hash>.md` — the hash makes the slug deterministic, so re-compiling the same conversation never creates a duplicate file.
-- **Entity and concept pages** for any people, tools, or ideas central to the discussion — created if new, merged if they already exist in the wiki.
-- **Cross-links** between everything: every entity mentioned in the summary gets a backlink to it; the summary references all the entities and concepts.
-- An entry in the wiki's `log.md` recording the compile.
+- **One summary page**, named after the conversation, with the date.
+- **Entity and concept pages** for what was central, new or added to existing ones *(whole conversation only)*.
+- The links between them, the entry in the page list and a line in the wiki's log.
 
-The same merge pipeline that handles add runs here too: typo-variant slugs are normalised, duplicates are caught, folder-prefix link errors are stripped, summary backlinks are injected automatically.
+**The same conversation twice.** If nothing has changed, the app refuses and says where it was saved: *Already saved to summaries/…* That is not an error. Ask one more question and you can save again; that makes a new summary page beside the old one.
 
-**Saving the same conversation twice**
+**A very large conversation.** If the AI runs out of room, The Curator tries again with fewer, broader pages, then with the summary page only, and the card says which. If even that does not fit, split the discussion by topic. A conversation too long for the model to read is refused before anything is spent.
 
-The Curator refuses re-compiles when nothing has changed:
-
-> *Already saved to summaries/X.md. Send another message in this conversation to extend it, or delete that file in the domain's wiki to start over.*
-
-That message is a **normal outcome, not an error** — on a short conversation it's the most common thing you'll see the first time you try Compile, and nothing went wrong.
-
-This is intentional — a second LLM run on identical input produces slightly different bullet phrasings, and the merge pipeline would silently inflate every related page's section bullets across dozens of files. If you want to add to the saved summary, send another message in the conversation and press **Save to wiki** again. The new turn changes the conversation hash → new slug → no collision → a fresh summary file is created alongside the old one.
-
-**Saving a very large conversation (v3.0.1-beta.27)**
-
-Most saves finish in one pass. A conversation too long for the model to read at all is refused before anything is spent: *"This conversation is too long to save to the wiki with this model."* If a conversation is unusually long or dense, the AI can run out of room to write all the pages at once. The Curator now handles this automatically instead of failing:
-
-1. It retries with a **more concise extraction** (fewer, broader pages). If that works, you'll see a small note at the top of the result card: *"compiled with a more concise extraction."*
-2. If it's still too large, it falls back to saving **just the summary page** — the conversation is still captured, but the individual entity/concept pages aren't created this time. The note will say so.
-3. Only if even the summary can't fit does it stop, with a clear message: *"This conversation is too large or complex to compile… compile a shorter conversation, or split this discussion into separate conversations by topic."*
-
-If you hit step 3, the fix is to compile a shorter thread (or break a sprawling Ask into focused ones and compile each). This is an AI output-size limit, not a problem with The Curator or your data.
-
-**Good use cases**
-
-- **Brainstorming sessions** — explore an idea with the AI, then commit the conclusions to the wiki when you're done.
-- **Research threads** — ask "what does my wiki say about X, and how does it connect to Y?", then save the combine.
-- **Meeting / dictation notes** — paste meeting notes or speak through a tool that types into the Ask, then save it as a structured wiki entry.
-- **Decision records** — talk through a decision with the AI ("should we use approach A or B?"), then save the reasoning permanently.
-
-**Tips**
-
-- Give the conversation a focused topic before saving. A wide-ranging Ask saves as a noisy summary.
-- Re-read the summary page after a save (**Your brain → the domain → Pages**) — you can edit it directly in any text editor or in Obsidian if you want to refine it.
-- The conversation itself stays in the Ask list after a save — saving doesn't delete it.
+**Good uses**: a brainstorm whose conclusions you want to keep, a research thread, meeting notes you pasted in, the reasons for a decision. One clear topic per conversation gives the best page.
 
 ---
 
