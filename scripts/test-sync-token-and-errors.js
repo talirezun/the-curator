@@ -829,7 +829,7 @@ if (!(process.getuid && process.getuid() === 0)) {
   sync.__setSyncTestOverrides({});
   const ref2 = sync.syncRefusalOf(err2);
   ok(ref2 && ref2.code === 'sync-token-save-partial', 'the undo failed too: sync-token-save-partial', ref2 || (err2 && err2.message));
-  ok(ref2 && !/nothing was changed/i.test(ref2.message) && /only one of the two places/.test(ref2.message) && /Replace token again/.test(ref2.message),
+  ok(ref2 && !/nothing was changed/i.test(ref2.message) && /only one of the two places/.test(ref2.message) && /Open Setup › GitHub access and save it again/.test(ref2.message),
     'its sentence does not claim nothing changed, says the two places may disagree, and what to do', ref2 && ref2.message);
   ok(remoteUrlOf(gd2).includes(NEW_TOKEN) && JSON.parse(fs.readFileSync(cf2, 'utf8')).token === OLD_TOKEN,
     'CONTROL: the rig really is in the disagreeing state the sentence describes');
@@ -961,7 +961,7 @@ section('§9  The view and the runner');
   // v4.20.0 (F66): the token is replaced in Setup › GitHub access; this page holds no field for it.
   ok(!/sync-token-input|btn-token-save|\/api\/sync\/token'/.test(viewSrc), 'the Backup page has no token field and sends none');
   const N = await import('../src/public/next/views/sync/model.js');
-  const need = N.needItems({ needs: [{ id: 'token-refused' }], pending: 0, incoming: 0, others: [] })[0];
+  const need = N.needItems({ ...N.backupFacts({ status: { configured: true }, overview: { needs: [{ id: 'token-refused' }], token: { state: 'refused' } } }) })[0];
   ok(need.fix.label === 'Fix in Setup' && need.fix.door.flow === 'github-token' && need.fix.door.args.row === 'backup', 'a refused token leads to its one place', need.fix);
   const eh = box.errorHtml('Sentence.', '<b>git</b> said & "this"');
   ok(eh.includes('Technical detail (for support):') && eh.includes('&lt;b&gt;git&lt;/b&gt;') && !eh.includes('<b>git'), 'the detail line: prefixed, escaped', eh);

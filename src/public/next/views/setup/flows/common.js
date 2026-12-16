@@ -27,6 +27,7 @@ import { drawerGroup } from '../../../shared/drawer.js';
 import { undoModel, undoOutcomeLine, splitWords } from '../model.js';
 import { markerShape } from '../../../shared/status.js';
 import { copyLabelHtml, copiedNow } from '../../../shared/copy.js';
+import { renderErrorDetail } from '../../../shared/net.js';
 export { liveLine, optionButton };
 
 export function esc(s) {
@@ -55,7 +56,8 @@ export function refusalHtml(w, pro) {
   const simple = words(w, false);
   if (!simple) return '';
   const proT = pro ? words(w, true) : '';
-  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro') + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '');
+  // `detail` and `code` (a server's support line, v4.20.0): shown in Simple too, as everywhere in the app.
+  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro') + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '') + (w && typeof w === 'object' && (w.detail || w.code) ? renderErrorDetail(w.detail, w.code) : '');
 }
 
 /** One choice card (a radio) — the panel's own (page.js). */

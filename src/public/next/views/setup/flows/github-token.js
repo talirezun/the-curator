@@ -152,7 +152,7 @@ export const flow = {
       st.busy = false; st.see = null;
       if (!j || j.ok !== true) {
         // Refused at the last look: what it said, with the field empty. The old token is the one that counts.
-        if (j && j.see) st.see = j.see; else st.error = { simple: (j && j.error) || 'The Curator did not answer, so it is not known whether the token was saved. Open GitHub access again to see.' };
+        if (j && j.see) st.see = j.see; else st.error = { simple: (j && j.error) || 'The Curator did not answer, so it is not known whether the token was saved. Open GitHub access again to see.', detail: j && j.detail, code: j && j.code };
         api.render(); api.focus(st.see ? 'su-gh-again' : id); return;
       }
       api.github(j.rows);

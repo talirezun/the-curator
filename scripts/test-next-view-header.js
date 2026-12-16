@@ -758,9 +758,8 @@ ok('settings.js: imports explainerHtml from the ONE shared kit module',
       outside(body) === '', JSON.stringify(outside(body).slice(0, 120)));
   }
   const kb = INFO.storage && EXPLAINERS[INFO.storage] ? explainerHtml(INFO.storage).replace(/<[^>]+>/g, ' ') : '';
-  ok('SECTION_INFO.storage describes BOTH blocks on Knowledge folder: the vault folder and the GitHub read-only token',
-    /vault folder/i.test(kb) && /Obsidian/.test(kb) && /GitHub read-only\s*token/i.test(kb)
-      && /Foundations/.test(kb), kb);
+  ok('SECTION_INFO.storage describes Knowledge folder: the vault folder, and no token (v4.20.0: Setup › GitHub access)',
+    /vault folder/i.test(kb) && /Obsidian/.test(kb) && !/token/i.test(kb), kb);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

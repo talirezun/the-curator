@@ -80,7 +80,7 @@ function decisionHtml(st) {
   }
   if (d.kind === 'foreign') {
     const where = d.folder ? esc(d.folder) : 'a folder beside your knowledge folder';
-    const err = d.error ? refusalHtml({ simple: d.error }) : '';
+    const err = d.error ? refusalHtml(d.error) : '';
     if (d.asking) {
       return card('Set that connection aside?', p('The Curator renames the folder ' + where + ' to ' + esc(d.asideName) + ', in the same place. Nothing is deleted, and your knowledge folder is not touched. The other copy of The Curator stops backing up this folder until that folder is renamed back. Then this computer can connect to the repository you typed.') + err,
         button({ kind: 'primary', label: busy ? 'Setting it aside…' : 'Set it aside', id: 'su-bk-aside-go', disabled: busy, attrs: act('bk-aside-go') }) + button({ kind: 'quiet', label: 'Keep it', id: 'su-bk-aside-keep', disabled: busy, attrs: act('bk-aside-keep') }));
@@ -164,7 +164,7 @@ async function connect(st, api, mode, { overwrite = false } = {}) {
   st.busy = false; st.running = null;
   if (!j || j.error || j.ok === false) {
     st.decision = decisionOfRefusal(j);
-    if (!st.decision) st.error = { simple: (j && j.error) || 'Backup could not be connected. Nothing was changed.', pro: [j && j.code, j && isStr(j.detail) ? j.detail : ''].filter(Boolean).join(' · ') || 'Backup connect failed' };
+    if (!st.decision) st.error = { simple: (j && j.error) || 'Backup could not be connected. Nothing was changed.', detail: j && j.detail, code: j && j.code };
     api.render(); api.focus(st.decision ? 'su-bk-decide-t' : 'su-bk-go'); return false;
   }
   api.clear(TOKEN_ID); forget(st);
@@ -182,7 +182,7 @@ async function start(st, api, mode) {
   st.mode = mode; st.busy = true; api.render();
   const pre = await api.post('/api/sync/preflight', { repoUrl: st.repo, token: String(api.value(TOKEN_ID) || '').trim() }).catch(() => null);
   st.busy = false;
-  if (pre && pre.ok !== true && pre.error) { st.error = { simple: pre.error, pro: [pre.code, isStr(pre.detail) ? pre.detail : ''].filter(Boolean).join(' · ') }; api.render(); api.focus('su-bk-go'); return false; }
+  if (pre && pre.ok !== true && pre.error) { st.error = { simple: pre.error, detail: pre.detail, code: pre.code }; api.render(); api.focus('su-bk-go'); return false; }
   st.decision = pre && pre.ok === true ? decisionOf(pre, mode, st) : null;
   if (st.decision) { api.render(); api.focus('su-bk-decide-t'); return false; }
   // A preflight that could not be made is no gate: setup() asks the same questions itself, and refuses.
@@ -224,7 +224,7 @@ export async function backupPress(a, el, st, api, fixedMode) {
     const j = await api.post('/api/sync/set-aside-foreign', { ...(d.folder ? { folder: d.folder } : {}) }).catch(() => null);
     st.busy = false;
     if (j && j.ok === true) { st.decision = null; st.aside = asideKept = { from: j.from, to: j.to, undo: j.undo, already: !!j.already }; api.render(); api.focus('su-bk-go'); return false; }
-    d.error = (j && j.error) || 'The Curator did not answer, so nothing was moved. Try again.';
+    d.error = { simple: (j && j.error) || 'The Curator did not answer, so nothing was moved. Try again.', detail: j && j.detail, code: j && j.code };
     api.render(); api.focus('su-bk-aside-go');
   }
   return false;

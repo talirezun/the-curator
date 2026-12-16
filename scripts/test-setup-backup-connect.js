@@ -156,12 +156,13 @@ section('§6 setup() refuses by itself');
   await f.press('bk-connect'); ok(/Use that repository instead/.test(words(f.html())), 'another copy, found only then: the same question');
   const m = await open({ '/api/sync/setup': { error: 'That repository has files already.', code: 'remote-not-empty', details: {} } });
   await m.press('bk-connect'); ok(/That repository has files already\./.test(words(m.html())) && /Merge — keep both/.test(words(m.html())) && /files you deleted here may come back/.test(words(m.html())), 'GitHub has files already: Keep both is offered here, with what it does');
-  const e = await open({ '/api/sync/preflight': { ok: false, error: 'GitHub rejected this token.', code: 'sync-token-rejected' } });
+  const e = await open({ '/api/sync/preflight': { ok: false, error: 'GitHub rejected this token.', code: 'sync-token-rejected', detail: 'remote: <b>Invalid</b> token' } });
   await e.press('bk-connect'); ok(!e.setups().length && /GitHub rejected this token\./.test(words(e.html())) && e.fields[TOKEN_ID] === TOK, 'a failed preflight: its sentence, nothing connected, the paste still there');
   let t = 0;
   const back = await open({ '/api/sync/setup': () => { if (t++) throw new Error('x'); return { error: 'That repository has files already.', code: 'remote-not-empty', details: {} }; } });
   await back.press('bk-connect'); await back.press('bk-decided', 'merge');
   ok(back.st.mode === 'push' && /could not be connected/.test(words(back.html())), 'a Keep both that fails leaves the direction the person chose', back.st.mode);
+  ok(/Technical detail \(for support\): remote: &lt;b&gt;Invalid&lt;\/b&gt; token \(code: sync-token-rejected\)/.test(e.html()), 'with the support line under it, in Simple, as on the Backup page before', e.html().slice(-500));
   const none = await open({ '/api/sync/setup': new Error('x') }); await none.press('bk-connect'); ok(!none.finished.length && /could not be connected\. Nothing was changed\./.test(words(none.html())), 'no answer: not connected');
 }
 
