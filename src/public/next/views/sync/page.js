@@ -341,7 +341,7 @@ export function glanceHtml(g, figMark) {
     + '<span class="syn-gl-label">' + esc(bottom) + (mk || '') + '</span></div>';
   let out = node(g.thisNode, 'this') + edge(g.edge.up, g.edge.down, g.edge.tone, 'this-github', fm) + node(g.github, 'github');
   for (const o of g.others) out += edge(o.edge.top, o.edge.bottom, o.edge.tone, 'github-' + o.id) + node(o, 'other');
-  return '<section class="syn-gl" data-syn-glance data-others="' + g.others.length + '" aria-label="This computer, GitHub and your other computers">' + out + '</section>';
+  return '<section class="syn-gl" data-syn-glance data-others="' + g.others.length + '" aria-label="This computer, GitHub and your other computers"><div class="syn-gl-in"' + (g.others.length > 1 ? ' data-many' : '') + '>' + out + '</div></section>';
 }
 
 /** The needs band (only from `needs`): the first fix is the view's one primary. */

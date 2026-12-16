@@ -327,20 +327,23 @@
    needs wrapper, the quiet line. States are the kit's markers. */
 
 .syn-head-rest { color: var(--text-2); }
+/* The glance answers to the width of its PLACE, never the window's: beside the open
+   Setup panel a 1440 px window leaves this card about 600 px. */
 .syn-gl {
-  display: flex; align-items: stretch; margin-top: var(--space-8);
+  margin-top: var(--space-8); container: syngl / inline-size;
   padding: var(--space-10); border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: var(--surface); border-top: 2px solid var(--accent); min-width: 0;
 }
+.syn-gl-in { display: flex; align-items: stretch; min-width: 0; }
 .syn-gl-node {
   flex: 1 1 0; min-width: 0; padding: var(--space-6) var(--space-8);
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised);
   display: flex; flex-direction: column; gap: var(--space-3);
 }
 .syn-gl-node[data-gl-this] { border-color: var(--accent); }
-.syn-gl-name { margin: 0; display: flex; align-items: center; gap: var(--space-3); font-weight: 600; color: var(--text); min-width: 0; }
+.syn-gl-name { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-weight: 600; color: var(--text); min-width: 0; }
 .syn-gl-name svg { color: var(--text-2); flex: none; }
-.syn-gl-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.syn-gl-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .syn-gl-tag { flex: none; font-weight: 400; font-size: var(--text-sm); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--space-3); }
 .syn-gl-repo, .syn-gl-mark, .syn-gl-sub { margin: 0; min-width: 0; }
 .syn-gl-repo code { color: var(--text); font-weight: 600; }
@@ -368,9 +371,13 @@
 .syn-quiet-pro { font-family: var(--font-sans); }
 .syn-dr-line { margin: 0 0 var(--space-4); }
 .syn-gb-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-6) 0 0; }
-@media (max-width: 760px) {
+/* Two or more other computers never fit side by side in the page's own width: they always stack. */
+.syn-gl-in[data-many] { flex-direction: column; }
+.syn-gl-in[data-many] .syn-gl-edge { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding: var(--space-4) 0 var(--space-4) var(--space-8); border-left: 2px solid var(--border); margin-left: var(--space-12); }
+.syn-gl-in[data-many] .syn-gl-line { display: none; }
+@container syngl (max-width: 840px) {
   /* p3: the nodes stack; each edge is one row of labels between them. */
-  .syn-gl { flex-direction: column; padding: var(--space-6); }
+  .syn-gl-in { flex-direction: column; }
   .syn-gl-edge { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding: var(--space-4) 0 var(--space-4) var(--space-8); border-left: 2px solid var(--border); margin-left: var(--space-12); }
   .syn-gl-line { display: none; }
 }
