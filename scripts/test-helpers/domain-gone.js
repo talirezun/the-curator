@@ -33,9 +33,9 @@ export const DOMAIN_GONE = Object.freeze({
   browseMatches: 'the lens/facet match set: views/domains.js pagesRowsNow over model.js filterPages / filterProjectFiles — test-domain-page.js §4',
   filterBrowseEntries: 'model.js filterPages — test-domain-page.js §4',
   filterMemoryEntries: 'model.js filterProjectFiles — test-domain-page.js §4',
-  renderProjectsPanel: 'the ③ Projects section: the Projects TAB (views/domain/page.js projectsPanel, kit Rows; Manage opens today\'s copy, rename and delete controls) — test-domain-page.js §8, e2e-domain.mjs §9',
-  renderProjectRow: 'the old project row with two copy buttons, two ⓘ and Rename/Delete inline: a kit Row whose Manage strip holds the same controls (projectManageHtml) — test-domain-page.js §8',
-  projInfoId: 'per-row ⓘ ids: one Manage strip is open at a time, so its two marks have fixed ids (dm-proj-marker-info, dm-proj-agent-info)',
+  renderProjectsPanel: 'the ③ Projects section: the Projects TAB (views/domain/page.js projectsPanel, kit Rows; a press opens the project in Agents’ brain) — test-domain-page.js §8',
+  renderProjectRow: 'the old project row with two copy buttons, two ⓘ and Rename/Delete inline: a kit Row — test-domain-page.js §8; the rest is the ··· menu, test-project-menu.js',
+  projInfoId: 'per-row ⓘ ids: gone with the copy buttons',
   openSectionFold: 'landing on ① / ④ from a jump tile: the tab is selected (switchDomainTab) — e2e-domain.mjs',
   landOnSection: 'the onboarding deep link now selects the Add tab and focuses it (mountHostedSections → switchDomainTab)',
   scrollSectionIntoView: 'no section to scroll to: the tab panel is shown in place',
@@ -43,6 +43,9 @@ export const DOMAIN_GONE = Object.freeze({
   sectionFoldEl: 'no fold elements: the two hosts are tab panels',
   bindSectionFolds: 'no fold toggles: the two hosts are tab panels',
   sectionPrefsFor: 'per-section open/closed preferences: none (tabs); the lens preference is still state.sectionPrefs.lens',
+  projectManageHtml: 'the Manage strip: the project’s one ··· menu (shared/project-actions.js) — test-project-menu.js',
+  renderProjectLifecycleCard: 'the rename and delete card: the two drawers of shared/project-actions.js — test-project-menu.js',
+  renderCopyOutcome: 'the refused copy’s text: a toast (shared/project-actions.js) — test-project-menu.js',
 });
 
 let retiredCount = 0;

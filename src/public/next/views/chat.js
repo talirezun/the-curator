@@ -64,7 +64,7 @@ import {
   quietLineText, typicalAnswerRange, PLAN_WORDS, proHeadSentence, proHeadLine, exampleQuestion,
 } from './chat/model.js';
 import {
-  chatHeadHtml, answerFootHtml, readTableHtml, readNoticeHtml, quietLineHtml,
+  chatHeadHtml, answerFootHtml, readTableHtml, readNoticeHtml, quietLineHtml, quietLineInner,
   lengthSegmentedHtml, emptyStateHtml, emptyLedeText, qlineHtml, secondsText,
 } from './chat/page.js';
 import { migrateStoredChatModel } from '../shared/model-retirement.js';
@@ -8112,7 +8112,7 @@ function patchQuietLine() {
   const el = document.getElementById('chat-quiet-line');
   if (!el) return;
   const want = composerQuietText();
-  if (el.textContent !== want) el.textContent = want;
+  if (el.textContent !== want) el.innerHTML = quietLineInner(want);
   patchSendPrice();
   // fix round A (F1): the length, the project and its scope shape a selection's
   // prompt — the map repaints its ONE priced button and asks the plan again

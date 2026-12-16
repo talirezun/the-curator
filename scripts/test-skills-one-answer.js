@@ -165,6 +165,37 @@ section('§3b the project page takes the one answer (v4.19.0, K request 1)');
   ok('a Windows folder is named by its last part, not the whole path (WINCITE)', /Reveal skills</.test(String(win)), String(win));
 }
 
+section('§5 F34: which skill is old, what is new, and the upload steps');
+{
+  const WD = await import('../src/public/next/shared/words.js');
+  const stamps = ['my-curator', 'curator-continuity'].map((n) => (/<!--\s*curator-skill\s+(\S+)\s*-->/.exec(readFileSync(path.join(SRC, n, 'SKILL.md'), 'utf8')) || [])[1]);
+  eq('★ what is new is written for the skills as they ship: a new stamp needs a new sentence (shared/words.js SKILLS_NEW)', [WD.SKILLS_NEW.version, WD.SKILLS_NEW.version], stamps);
+  ok('… in one sentence', /^[A-Z][^.]*\.$/.test(WD.SKILLS_NEW.text), WD.SKILLS_NEW.text);
+  const it = { id: 'harness:claude-desktop', kind: 'harness', state: 'ready', title: { simple: 'Claude app' }, summary: { simple: '' }, skills: 'older', skillsWord: 'Update available', skillsOlder: ['my-curator'] };
+  const ov = (x) => ({ ok: true, v: 2, sections: [{ id: 'connect', title: 'c', place: 'main', items: [{ ...it, ...x }] }] });
+  const left = L.leftModel(ov({}), {}).items.find((i) => i.key === 'harness:claude-desktop');
+  const text = V.cardHtml({ ...left, items: [left], first: left }, {});
+  ok('★ the card names the old one and says what is new', /Its skill my-curator is from an earlier version/.test(text) && text.includes(WD.SKILLS_NEW.text) && !/curator-continuity/.test(text), text);
+  ok('both old: both are named', /Its skills my-curator and curator-continuity are/.test(WD.SKILLS_OLDER(['my-curator', 'curator-continuity'])));
+  const { flow, uploadsOf } = await import('../src/public/next/views/setup/flows/skills.js');
+  const st = flow.init({ args: { harness: 'claude-desktop', card: true } });
+  let now = ov({}); const calls = []; const changed = [];
+  const api = { get: async () => ({}), post: async () => ({ ok: true, items: [] }), render() {}, focus: () => true, download: (l) => calls.push(l.map((x) => x.name)), refresh: async () => { calls.push('refresh'); }, overview: () => now, changed: (x) => changed.push(x) };
+  await flow.load(st, api);
+  const html = flow.html(st, {});
+  ok('★ the steps are on the screen: which file, where, then Check again', /<ol class="su-num"/.test(html) && /Customize › Skills › Upload a skill/.test(html) && /my-curator\.zip/.test(html) && !/curator-continuity/.test(html) && /id="su-skills-check"/.test(html), html);
+  eq('★ one button per file that is needed (F33), the only one as the card’s main step', (html.match(/data-su-skills="[^"]+"/g) || []).concat((html.match(/btn-primary/g) || [])), ['data-su-skills="my-curator"', 'btn-primary']);
+  await flow.press('download-skills', { getAttribute: () => 'my-curator' }, st, api);
+  eq('only the old one is downloaded', calls.pop(), ['my-curator.zip']);
+  ok('the steps on the card are not said a second time', st.copied === 'Downloading my-curator.zip.', st.copied);
+  await flow.press('skills-check', null, st, api);
+  ok('★ still old here: said, with its name, and nothing called wrong', calls.pop() === 'refresh' && /still sees the earlier my-curator/.test(st.copied) && !st.outcome, st.copied);
+  now = ov({ skills: 'current', skillsOlder: [] });
+  await flow.press('skills-check', null, st, api);
+  ok('★ arrived: the card ends', st.outcome && st.outcome.kind === 'ready' && changed.length === 1, st.outcome);
+  eq('an account nobody can read is not called up to date', uploadsOf(st, ov({ skills: 'not-checked' })), null);
+}
+
 section('§4 the real home');
 eq('untouched', realHomeProblems(REAL), []);
 done('test-skills-one-answer');

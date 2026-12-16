@@ -5105,12 +5105,16 @@ failure is always *"renamed, brief unchanged"* — visible, and re-runnable.
   "ok": true,
   "domain": "second-brain",
   "project": "lumina-2",
-  "renamed": { "from": "lumina", "to": "lumina-2" },
+  "renamed": { "from": "lumina", "to": "lumina-2", "folder": "moved" },
   "briefSaved": true
 }
 ```
 
-`renamed` is `null` when nothing was renamed. The brief is written **whole**: the store replaces
+`renamed` is `null` when nothing was renamed. `folder` (v4.20.0) says what became of this computer's
+record of the project's code folder: `moved`, `none` (there was none) or `kept` (the settings file could
+not be written; choose the folder again in Setup). The old name is kept in the project's `project.json`
+(`formerNames`), so an agent or another computer that still says it finds the project; the files in the
+code folder are changed only by Setup's previewed step. The brief is written **whole**: the store replaces
 the document rather than merging into it, so a partial brief silently drops what it omits — the
 same "send the complete thing" rule a scope save follows. The write is stamped
 `authoredBy.kind: 'human'`, which is what the store's brief-authority reading looks for.
@@ -5138,7 +5142,7 @@ the box when that is true, and the route cannot see it.
 | `400` | `nothing_to_do`, `invalid_project`, `reserved_project`, `brief_too_large` |
 | `403` | `readonly` |
 | `404` | Unknown domain, or the project does not exist |
-| `409` | A **rename** while that domain has a write in flight (a rename moves a directory; a brief write on the same busy domain is allowed, because it touches one file an add never opens) |
+| `409` | A **rename** while that domain has a write in flight (a rename moves a directory; a brief write on the same busy domain is allowed, because it touches one file an add never opens); a rename of a live Team project (`team-live`, v4.20.0) |
 
 ### DELETE /api/memory/:domain/projects/:project
 

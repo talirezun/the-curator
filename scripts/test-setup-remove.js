@@ -418,7 +418,7 @@ section('§10 the panel: a removed agent is quiet; Remove appears once, on its o
   ] }, { id: 'agents-brain', items: [] }] };
   const m = leftModel(ov, {});
   const cc = m.agents.find((l) => l.harness === 'claude-code');
-  eq('removed: "Not connected here", sub "removed from this computer", dim, not counted', [cc.word, cc.sub, cc.dim, cc.counted, cc.markKind], ['Not connected here', 'removed from this computer', true, false, 'off']);
+  eq('removed: "Not connected" (F36: one word), sub "removed from this computer", dim, not counted', [cc.word, cc.sub, cc.dim, cc.counted, cc.markKind], ['Not connected', 'removed from this computer', true, false, 'off']);
   eq('no item, no count, no card for it', [m.count, m.items.length, nextCard(m)], [0, 0, null]);
   const one = levelOneHtml(m, { done: [], sections: [], recent: true });
   ok('level 1 holds no Remove control', !/Remove from this computer/.test(one));

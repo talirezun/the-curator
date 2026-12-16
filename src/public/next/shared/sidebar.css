@@ -137,6 +137,19 @@
 /* The marker's word (the marker's last child) underlines on hover. Written without the kit's class name: the kit is the only stylesheet that names a `kit-` class (v4.19.0). */
 .cur-sb-fix:hover [data-state] > span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 
+/* ── A PROJECT'S ··· MENU (v4.20.0, F62) ──────────────────────────────────
+   Last in the row, in a place of its own: it is always laid out, so nothing
+   moves when it shows and the state beside it is never covered. Drawn on hover,
+   on keyboard focus and on the chosen row (touch has no hover); while it is not
+   drawn it takes no press either. */
+.cur-sb-pair > .prj-more { display: flex; flex: none; align-items: center; }
+/* The name gives up as little as can be: a narrow button, and no double gap before it. */
+.cur-sb-pair > .prj-more > button { width: 24px; }
+.cur-sb-pair:has(> .prj-more) > .cur-sb-row { padding-right: 2px; }
+.cur-sb-pair:has(> .prj-more) > .cur-sb-fix { padding: 0 4px; }
+.cur-sb-pair:not(.active):not(:hover):not(:focus-within) > .prj-more { opacity: 0; pointer-events: none; }
+.prj-more-menu { max-width: min(320px, calc(100vw - 16px)); }
+
 /* PRESS. A row in a vertical stack nudges along the axis it does NOT scroll
    in — a 1px vertical shift inside a 2px-gap list reads as the list breathing
    rather than as this row being pressed. The background step lands on the

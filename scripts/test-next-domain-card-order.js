@@ -204,7 +204,6 @@ function renderHealthPanel() { return '<div class="STUB-health"></div>'; }
 function openLifecycle() {}
 function goToChatScoped() {}
 function bindLifecycleListeners() {}
-function bindProjectListeners() {}
 function bindKnowledgeListeners() {}
 function bindHealthListeners() {}
 function bindBrowseListeners() {}

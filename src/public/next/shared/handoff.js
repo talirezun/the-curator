@@ -33,7 +33,7 @@
  * DOM-free: returns a string. Bad data THROWS.
  */
 
-import { marker, inUseNowMark, STATUS_KINDS, safeKind } from './status.js';
+import { marker, stateDoor, inUseNowMark, STATUS_KINDS, safeKind } from './status.js';
 import { button, infoTip } from './button.js';
 import { tag } from './labels.js';
 
@@ -120,7 +120,7 @@ export function handoff(o) {
             : '<span class="kit-ho-pick-name">' + escapeHtml(p.name) + '</span>')
           + (str(p.sub) ? '<span class="kit-ho-pick-sub" title="' + escapeHtml(p.sub) + '">' + escapeHtml(p.sub) + '</span>' : '<span></span>')
           + '<span class="kit-ho-pick-act">' + a + '</span>'
-          + '<span class="kit-ho-pick-state">' + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
+          + '<span class="kit-ho-pick-state">' + stateDoor(marker(p.kind, p.word !== undefined ? { word: p.word } : undefined), p.door || null, { word: p.word, about: p.name, id: str(p.targetId) ? p.targetId + '-door' : '' })
           // v4.13.0 (owner T1): a state with its own explainer ("Connected · entry not found") carries its ⓘ.
           + (tipped ? '<span class="kit-ho-pick-tip" data-tip-fixed>' + infoTip({ id: p.targetId + '-tip', key: 'projects.entry-not-found' }) + '</span>' : '')
           + (p.live === true ? inUseNowMark() : '') + '</span>'

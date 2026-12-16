@@ -306,201 +306,9 @@ section('S2 -- Substitution, purity, and the refusal');
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-section('S3 -- Domains -> Projects: the row, the click, the refusal');
-// ═══════════════════════════════════════════════════════════════════════════
-
-const DOMAINS_SRC = read('src/public/next/views/domains.js');
-const { explainerMark, explainerHtml } = await import('../src/public/next/shared/explainer.js');
-const { EXPLAINERS } = await import('../src/public/next/shared/explainers.js');
-
-const DOM_FNS = [
-  // v3.58.0: the row's two copy controls each carry an ⓘ at an id from
-  // projInfoId. v3.71.1: the mark is the shared explainer kit's
-  // `explainerMark` (injected REAL below — a stub would let the row render its
-  // buttons with no explanation beside them and still pass).
-  // Phase 3 (2026-11-28): the row became a kit Row whose Manage strip
-  // (projectManageHtml) holds the same two copy controls with the same two
-  // explainers, and Rename/Delete — renderProjectRow and projInfoId are gone
-  // (scripts/test-helpers/domain-gone.js). The assertions below run on the strip.
-  'projectManageHtml', 'renderCopyOutcome',
-  'copyProjectMarker', 'copyProjectAgentInstructions', 'copyForProject',
-  'bindProjectListeners',
-];
-
-const domBox = (() => {
-  const PREAMBLE = `
-let state = {};
-let myMountToken = 1;
-let mounted = true;
-let clipboardOk = true;
-const calls = { render: 0, clipboard: [], asyncFailures: 0 };
-const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-));
-function icon() { return ''; }
-function render() { calls.render++; }
-function isCurrentMount() { return mounted; }
-function reportAsyncActionFailure() { calls.asyncFailures++; }
-function renderBadge(o) { return '<span class="tx-badge">' + escapeHtml(o.label) + '</span>'; }
-function renderStatus(o) {
-  return '<div class="tx-status tx-status-' + o.state + '"><b>' + escapeHtml(o.title) +
-    '</b><i>' + escapeHtml(o.detail || '') + '</i></div>';
-}
-function relTime(iso) { return 'REL(' + iso + ')'; }
-let document = { getElementById: () => null, querySelectorAll: () => [] };
-const navigator = { clipboard: { writeText: async (t) => {
-  if (!clipboardOk) throw new Error('denied');
-  calls.clipboard.push(t);
-} } };
-const writeClipboard = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
-const markCopied = () => {};
-`;
-  return new Function(
-    'composeAgentInstructions', 'composeAgentInstructionsFull', 'composeProjectSection', 'COPY_SUCCESS_BANNER',
-    'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES', 'showToast', 'explainerMark',
-    PREAMBLE +
-    DOM_FNS.map((n) => {
-      const src = functionSource(DOMAINS_SRC, n);
-      if (!src) throw new Error('could not lift ' + n + ' from domains.js');
-      return src;
-    }).join('\n\n') + '\n' +
-    `return { ${DOM_FNS.join(', ')},
-       __state: () => state, __setState: (s) => { state = s; },
-       __calls: () => calls,
-       __reset: () => { calls.render = 0; calls.clipboard.length = 0; calls.asyncFailures = 0; },
-       __setDocument: (d) => { document = d; },
-       __setClipboard: (v) => { clipboardOk = v; },
-       __setMounted: (v) => { mounted = v; } };`
-  )(composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection, COPY_SUCCESS_BANNER,
-    COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES, (o) => { toasts.push(o); return o && o.key; },
-    explainerMark);
-})();
-
-const ROW = (over) => ({
-  domain: 'alpha', project: 'lumina', isDefaultProject: false, hasBrief: true,
-  lastWriteAt: '2026-09-06T12:00:00.000Z', writtenAt: '2026-09-06T12:00:00.000Z',
-  newestScope: 'main', ...over,
-});
-const domState = (over) => ({ activeSlug: 'alpha', copied: null, ...over });
-
-{
-  const html = domBox.projectManageHtml(ROW(), true);
-  ok('the row carries the marker action', html.includes('data-proj-marker="lumina"'));
-  ok('...AND the agent-instructions action', html.includes('data-proj-agent="lumina"'));
-  ok('...labelled in the words the docs use', html.includes('Copy agent instructions'));
-  // v3.71.1: the two ⓘ beside the copy controls are the shared explainers.
-  // The harness FILE NAMES left them (they are in COPY_SUCCESS_BANNER, S2,
-  // and the user guide); the marker file name stays, in the steps.
-  ok('...the instructions control’s ⓘ IS the domains.agent-instructions explainer',
-    html.includes('aria-label="' + EXPLAINERS['domains.agent-instructions'].label + '" hidden>'
-      + explainerHtml('domains.agent-instructions') + '</div>'));
-  ok('...and the marker control’s ⓘ IS the domains.marker-line explainer',
-    html.includes('aria-label="' + EXPLAINERS['domains.marker-line'].label + '" hidden>'
-      + explainerHtml('domains.marker-line') + '</div>'));
-  ok('...whose steps name the `.curator-project` file the block points an agent at',
-    EXPLAINERS['domains.marker-line'].visual.steps.some((t) => t.includes('`.curator-project`'))
-    && TEMPLATE.includes('`.curator-project`'));
-
-  // NOT gated. Neither action writes anything, and the two rows that lose the
-  // write controls are exactly the two people are most likely to be resuming.
-  const own = domBox.projectManageHtml(ROW({ isDefaultProject: true, project: 'alpha' }), true);
-  ok('the domain\'s OWN project gets it too', own.includes('data-proj-agent="alpha"'));
-  ok('CONTROL -- ...while still getting no Rename', !own.includes('data-proj-rename'));
-  const ro = domBox.projectManageHtml(ROW(), false);
-  ok('a read-only domain\'s row gets it too', ro.includes('data-proj-agent="lumina"'));
-  ok('CONTROL -- ...while still getting no Delete', !ro.includes('data-proj-delete'));
-
-  const hostile = domBox.projectManageHtml(ROW({ project: '"><img onerror=x>' }), true);
-  ok('the project name is escaped into the attribute',
-    !hostile.includes('<img onerror') && hostile.includes('&quot;&gt;&lt;img'));
-}
-
-// THE CLICK. The shipped listener, the shipped handler, an injected clipboard.
-function fakeDoc(nodes) {
-  return {
-    getElementById: () => null,
-    querySelectorAll: (sel) => {
-      const key = sel.replace(/[[\]]/g, '');
-      return (nodes[key] || []);
-    },
-  };
-}
-function btn(datasetKey, value) {
-  const listeners = [];
-  return {
-    dataset: { [datasetKey]: value },
-    addEventListener: (_ev, fn) => listeners.push(fn),
-    click: () => listeners.forEach((fn) => fn()),
-  };
-}
-
-{
-  domBox.__setState(domState());
-  domBox.__reset();
-  domBox.__setClipboard(true);
-  const agentBtn = btn('projAgent', 'lumina');
-  const markerBtn = btn('projMarker', 'lumina');
-  domBox.__setDocument(fakeDoc({ 'data-proj-agent': [agentBtn], 'data-proj-marker': [markerBtn] }));
-  domBox.bindProjectListeners();
-
-  agentBtn.click();
-  await new Promise((r) => setTimeout(r, 0));
-  // v4.17.1 (R4/A30): Copy gives the SHORT section; the four paragraphs arrive from get_project_context.
-  eq('clicking it puts EXACTLY the short section on the clipboard',
-    domBox.__calls().clipboard[0],
-    composeProjectSection({ domain: 'alpha', project: 'lumina' }));
-  ok('...which is NOT the four-paragraph text any more (that arrives as agent_instructions)',
-    !domBox.__calls().clipboard[0].includes(TEMPLATE_FOUNDATIONS) && !domBox.__calls().clipboard[0].includes('save_working_state'));
-  // v3.67.2: a success is a TOAST that goes away on its own; nothing is
-  // recorded for the page to keep painting.
-  eq('...a success records NO in-flow outcome', domBox.__state().copied, null);
-  ok('...and the view repainted', domBox.__calls().render >= 1);
-  const t = toasts[toasts.length - 1] || {};
-  eq('the confirmation toast says the instructions were copied', t.title, 'Agent instructions copied');
-  ok('...and names where to paste them — the TOP of the file, and which file',
-    /very top/.test((t.lines || []).join(' '))
-    && (t.lines || []).join(' ').includes('CLAUDE.md') && (t.lines || []).join(' ').includes('AGENTS.md'),
-    JSON.stringify(t));
-  eq('...and the page paints nothing permanent for it', domBox.renderCopyOutcome(), '');
-
-  // The marker action still works, unchanged, through the SAME shared body.
-  markerBtn.click();
-  await new Promise((r) => setTimeout(r, 0));
-  eq('the marker action still copies exactly domain/project',
-    domBox.__calls().clipboard[1], 'alpha/lumina');
-  eq('...with its own confirmation toast', (toasts[toasts.length - 1] || {}).title, 'Marker line copied');
-}
-
-{
-  // A REFUSED CLIPBOARD MUST NOT LOSE THE TEXT. The block is a paragraph, so
-  // it gets a selectable mono block rather than being crammed into a sentence.
-  domBox.__setState(domState());
-  domBox.__reset();
-  domBox.__setClipboard(false);
-  await domBox.copyProjectAgentInstructions('lumina');
-  eq('a refusal is recorded as a failure', domBox.__state().copied.ok, false);
-  eq('...and keeps the whole short section', domBox.__state().copied.text,
-    composeProjectSection({ domain: 'alpha', project: 'lumina' }));
-  const painted = domBox.renderCopyOutcome();
-  ok('...which is printed for the user to select', painted.includes('dm-proj-copy-fallback'));
-  ok('...containing the real text', painted.includes('get_project_context'));
-  ok('...and says why the button appeared to do nothing',
-    painted.includes('refused clipboard access'));
-  domBox.__setClipboard(true);
-}
-
-{
-  // A DOMAIN SWITCH MID-COPY. Nothing may be written after the mount changed.
-  domBox.__setState(domState());
-  domBox.__reset();
-  domBox.__setMounted(false);
-  await domBox.copyProjectAgentInstructions('lumina');
-  eq('a copy that lands after the mount changed records nothing',
-    domBox.__state().copied, null);
-  eq('...and does not repaint', domBox.__calls().render, 0);
-  domBox.__setMounted(true);
-}
+// S3 (the copy buttons on the domain's page) left with v4.20.0 (F62): both
+// copies are entries of the project's one ··· menu (test-project-menu.js).
+const ACTIONS_SRC = read('src/public/next/shared/project-actions.js');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('S4 -- Agent memory: the project header');
@@ -738,9 +546,9 @@ section('S6 -- ONE text: nothing composes it a second time');
 // IMPORT the helper, and neither may carry the block's sentences itself.
 
 {
-  for (const [name, src] of [['domains.js', DOMAINS_SRC], ['memory.js', MEMORY_SRC]]) {
+  for (const [name, src] of [['project-actions.js', ACTIONS_SRC], ['memory.js', MEMORY_SRC]]) {
     ok(name + ' imports the shared helper',
-      /import \{[^}]*composeAgentInstructions[^}]*\} from '\.\.\/shared\/agent-instructions\.js';/.test(src));
+      /import \{[^}]*compose(?:AgentInstructions|ProjectSection)[^}]*\} from '\.(?:\.\/shared)?\/agent-instructions\.js';/.test(src));
     ok(name + ' does not carry a second copy of the block',
       !src.includes('At the START of every session call'));
     ok(name + ' does not carry a second copy of the banner wording',
@@ -1066,7 +874,7 @@ section('S9 -- v3.61.0: the drafting request -- composed, not appended, never du
   // constant's distinguishing sentences: nothing yet imports
   // composeDraftingAsk into a view, so today this is vacuously true, but it is
   // the tripwire that keeps it true once a view does.
-  for (const [name, src] of [['domains.js', DOMAINS_SRC], ['memory.js', MEMORY_SRC]]) {
+  for (const [name, src] of [['project-actions.js', ACTIONS_SRC], ['memory.js', MEMORY_SRC]]) {
     ok(name + ' does not carry a second copy of the drafting-ask sentence',
       !src.includes('Draft the unfilled foundations of the Curator project'));
     ok(name + ' does not carry a second copy of its approval-gate sentence',
@@ -1167,7 +975,7 @@ section('S10 -- v3.62.0: the read-first addendum, a FOURTH paragraph pinned the 
   // this paragraph's distinguishing sentence. Two copies of a MODEL-READ
   // instruction do not merely disagree -- they instruct two agents to behave
   // differently, which is this repository's most reliably recurring defect.
-  for (const [name, src] of [['domains.js', DOMAINS_SRC], ['memory.js', MEMORY_SRC]]) {
+  for (const [name, src] of [['project-actions.js', ACTIONS_SRC], ['memory.js', MEMORY_SRC]]) {
     ok(name + ' does not carry a second copy of the read-first sentence',
       !src.includes('arrive with their text; the rest arrive as an index'));
   }

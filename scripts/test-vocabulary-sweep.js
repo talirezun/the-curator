@@ -151,12 +151,11 @@ for (const [name, d] of MATRIX) {
       M.needsItems(d, { ...o, rest });
       const files = M.instructionFiles(d);
       return P.renderProjectsPage({ pro, tab: 'agents', title: 'p', sentence: 's', needs: 0, panelHtml: P.agentsPanel({
-        // v4.17.0 (P1, q1/r1): the grid's ◆ cells carry their door, the files their route mark (Pro), the line ONE door.
+        // v4.19.1 (F47): a state word with a fix carries its door; the files their route mark (Pro).
         pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), routes: true,
-        grid: (() => { const g = M.harnessGrid(d, o); return g ? { ...g, rows: g.rows.map((r) => ({ ...r, door: DRS.projectTarget('work', 'p', 'skills', { harness: r.id }) })) } : g; })(),
+        grid: M.harnessGrid(d, o),
         files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: RO.routeOf(f, { route: 'git', state: 'uncommitted', at: new Date().toISOString() }) })), filesNeed: files.some((f) => f.kind === 'needs-you'),
-        filesDoor: files.some((f) => f.kind === 'needs-you') ? DRS.projectTarget('work', 'p', 'instructions') : null,
-        update: M.updateReadyOf(d), skills: pro ? M.skillsFolders(d) : [], travel: M.NOT_TRAVEL_NOTICE,
+        skills: pro ? M.skillsFolders(d) : [], travel: M.NOT_TRAVEL_NOTICE,
         notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' }) });
     });
     renders(tag + ' · the instructions drawer', () => {

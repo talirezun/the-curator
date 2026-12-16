@@ -557,14 +557,10 @@ for (const pro of [false, true]) {
     const document = fake.document;
     let state = { activeSlug: 'early-computing', tab: 'projects' };
     let myMountToken = 1;
-    const PROJECT_BRIEF_TEMPLATE = '# Brief';
-    function freshChooser() { return {}; }
     function render() { fake.repaint(state); }
     ${extract(DOM, 'focusId')}
-    ${extract(DOM, 'freshProjectLifecycle')}
-    ${extract(DOM, 'openProjectLifecycle')}
     ${extract(DOM, 'openLifecycle')}
-    return { openProjectLifecycle, openLifecycle, getState: () => state };
+    return { openLifecycle, getState: () => state };
   `);
   function makeDoc() {
     const doc = { body: { id: 'BODY' }, activeElement: null, els: {} };
@@ -577,17 +573,13 @@ for (const pro of [false, true]) {
         const els = {};
         const el = (id) => (els[id] = { id, isConnected: true, focus() { doc.activeElement = this; }, scrollIntoView() {} });
         el('dm-proj-new-btn');
-        if (st.projectLc && (st.projectLc.mode === 'create' || st.projectLc.mode === 'rename')) el('dm-proj-name');
         if (st.lifecycle && (st.lifecycle.mode === 'create' || st.lifecycle.mode === 'rename')) el('dm-lc-name');
         doc.els = els;
       },
     };
   }
-  let f = makeDoc();
-  let l = lc(f);
-  l.openProjectLifecycle('create');
-  ok(f.document.activeElement && f.document.activeElement.id === 'dm-proj-name', 'New project: focus goes into the form\'s name field, never <body> (re-audit item 3)', f.document.activeElement && f.document.activeElement.id);
-  f = makeDoc(); l = lc(f);
+  const f = makeDoc();
+  const l = lc(f);
   l.openLifecycle('create');
   ok(f.document.activeElement && f.document.activeElement.id === 'dm-lc-name', 'New domain (the sidebar\'s): focus goes into the Name field, never <body> (re-audit item 3)', f.document.activeElement && f.document.activeElement.id);
 }

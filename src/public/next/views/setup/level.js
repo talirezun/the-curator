@@ -22,7 +22,7 @@ import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
-import { setupHeldWords, TEAM_SETUP } from '../../shared/words.js';
+import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
 import { LEVEL_WORDS, LEFT_WORDS, faceOf, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools, targetAttr } from './page.js';
 
@@ -114,7 +114,7 @@ export function cardText(it) {
     if (it.unconfirmed) return unconfirmedText(it);
     if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
     if (it.level === 'red') return 'The last connect did not finish, so ' + it.title + ' can’t use your brain.';
-    if (it.group === 'skills' && it.word === 'Update available') return 'Its Curator skills are from an earlier version of The Curator. They still work.';
+    if (it.group === 'skills' && it.word === 'Update available') return SKILLS_OLDER(it.older);
     if (it.group === 'skills') return it.detail;
     return it.title + ' is on this computer but can’t use your brain yet.';
   }

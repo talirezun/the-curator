@@ -174,7 +174,6 @@ async function loadHealth(slug) { calls.loadedHealth.push(slug); }
 async function loadBrowse(slug) { calls.loadedBrowse.push(slug); }
 async function loadProjects(slug) { calls.loadedProjects.push(slug); }
 async function loadKnowledgeBase() {}
-const PROJECT_BRIEF_TEMPLATE = 'TEMPLATE';
 function freshChooser() { return { ownership: null }; }
 // v4.5.0 final round: the New-project arrival opens the Projects tab and
 // remembers it (localStorage in the view). Inert here.
@@ -186,7 +185,6 @@ try {
   box = new Function('consumeDomainRequest', 'NEW_PROJECT_REASON', `
     ${PREAMBLE}
     ${extractFunction(domainsJs, 'loadDomainsList', 'views/domains.js')}
-    ${extractFunction(domainsJs, 'freshProjectLifecycle', 'views/domains.js')}
     ${extractOnEnter(domainsJs)}
     return { loadDomainsList, onEnter,
              __state: () => state, __setState: (s) => { state = s; },
@@ -209,7 +207,7 @@ function freshState(over) {
     domains: [], readonlySet: new Set(), activeSlug: null, loaded: false,
     loadError: null, healthLoading: false, aiAvailable: false, aiProvider: null,
     aiModel: null, semanticScan: null, health: null, healthSlug: null,
-    projectLc: null, cache: null, ...(over || {}),
+    cache: null, ...(over || {}),
   };
 }
 
@@ -380,7 +378,7 @@ section('§5  `reason` — the pointer lands, and no longer opens a form (v4.17.
     shellBox.requestDomain('gamma', opts);
     const st = await mount();
     eq(st.activeSlug, 'gamma', 'the pointer lands on the named domain (' + JSON.stringify(opts || null) + ')');
-    eq(st.projectLc, null, '…and opens no project create form on the page (' + JSON.stringify(opts || null) + ')');
+    eq(st.projectLc, undefined, '…and the page has no project form at all (' + JSON.stringify(opts || null) + ')');
   }
 }
 

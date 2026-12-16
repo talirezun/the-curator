@@ -199,7 +199,7 @@ export function changeLines(plan, pro) {
 // ── THE CLAUDE APP'S SKILLS, A PRESS PER FILE (v4.20.0, F33) ───────────────
 // One press used to start both downloads at once, and in the Mac app only the first arrived. A page
 // cannot see whether a file was saved, so each file has its own button, and both stay on the screen.
-const SKILL_FILES = ['my-curator', 'curator-continuity'];   // both, always (v4.19.0, F24)
+export const SKILL_FILES = ['my-curator', 'curator-continuity'];   // both, always (v4.19.0, F24)
 export function skillButtons(names = SKILL_FILES) {
   return (Array.isArray(names) ? names : []).filter((n) => SKILL_FILES.includes(n)).map((n) => ({
     kind: 'secondary', size: 'sm', label: 'Download ' + n + '.zip', id: 'su-skill-' + n, attrs: { 'data-su-act': 'download-skills', 'data-su-skills': n } }));
@@ -209,12 +209,13 @@ export function skillButtonsHtml(names) {
   const b = skillButtons(names);
   return b.length ? '<p class="su-acts">' + b.map(button).join('') + '</p>' : '';
 }
-/** The press: ONE file, and what to do with it. */
-export function downloadSkill(el, st, api) {
+/** The press: ONE file, and what to do with it. `only`: the files a card asks for, where its own steps already say how to upload (F34). */
+export function downloadSkill(el, st, api, only) {
   const n = SKILL_FILES.find((x) => x === el.getAttribute('data-su-skills'));
   if (!n) return;
   api.download([{ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' }]);
-  st.copied = 'Downloading ' + n + '.zip. Upload it in the Claude app: Customize › Skills › Upload a skill. The Claude app needs both files; press again for one that did not arrive.';
+  if (only) st.copied = 'Downloading ' + n + '.zip.' + (only.length > 1 ? ' The Claude app needs both files; press again for one that did not arrive.' : '');
+  else st.copied = 'Downloading ' + n + '.zip. Upload it in the Claude app: Customize › Skills › Upload a skill. The Claude app needs both files; press again for one that did not arrive.';
   api.render(); api.focus('su-skill-' + n);
 }
 

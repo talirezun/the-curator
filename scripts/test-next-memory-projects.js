@@ -1264,7 +1264,7 @@ section('S6 -- PATCH: rename and/or replace the brief');
   const r = await call('patch', '/:domain/projects/:project',
     { params: { domain: 'alpha', project: 'lumina' }, body: { rename: 'lumina-2' } });
   eq('a rename-only patch answers 200', r.status, 200);
-  eq('...and reports both names', JSON.stringify(r.body.renamed), '{"from":"lumina","to":"lumina-2"}');
+  eq('...and reports both names', JSON.stringify(r.body.renamed), '{"from":"lumina","to":"lumina-2","folder":"none"}');
   eq('...and no brief was written', r.body.briefSaved, false);
   ok('the store performed the rename', !!stub.__data.alpha['lumina-2'] && !stub.__data.alpha.lumina);
 }

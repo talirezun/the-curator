@@ -12,7 +12,7 @@
 import { drawerGroup } from '../../../shared/drawer.js';
 import { button } from '../../../shared/button.js';
 import { planModel } from '../model.js';
-import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines, skillButtons, skillButtonsHtml, downloadSkill } from './common.js';
+import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines, skillButtons, skillButtonsHtml, downloadSkill, SKILL_FILES as SKILLS } from './common.js';
 
 /** A refused part's quiet second line (its reason code's own words, else nothing). */
 function pro2(x) { return String((x && x.words && x.words.pro) || (x && x.reason) || ''); }
@@ -20,6 +20,27 @@ function pro2(x) { return String((x && x.words && x.words.pro) || (x && x.reason
 function labelOf(list, id) {
   const h = (Array.isArray(list) ? list : []).find((x) => x && x.id === id);
   return h ? String(h.label).replace(/ \(chat\)$/, '') : id;
+}
+
+const CLAUDE_APP = 'claude-desktop';
+/** Which skills the Claude app's account needs: the older and the missing ones; [] = up to date, null = not known. Pure. */
+export function uploadsOf(st, ov) {
+  const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((x) => x && x.id === 'connect') : null;
+  const it = sec && Array.isArray(sec.items) ? sec.items.find((x) => x && x.id === 'harness:' + st.harness) : null;
+  if (!it || typeof it.skills !== 'string' || it.skills === 'not-checked') return null;
+  const names = [...(it.skills === 'missing' ? SKILLS : []), ...(it.skillsMissing || []), ...(it.skillsOlder || [])];
+  return SKILLS.filter((n) => names.includes(n));
+}
+/** F34: the skills live in the Claude account, so the person uploads them: which one, the three steps, and a way to check. */
+function uploadHtml(st) {
+  const zips = st.names.map((n) => '<b>' + esc(n + '.zip') + '</b>').join(' and ');
+  const one = st.names.length === 1;
+  // One press is one file (F33). One file left: it is the card's one step, so its button is the primary one.
+  return '<ol class="su-num" data-never-pro><li>Download ' + zips + '</li>' +
+      '<li>In the Claude app, open <b>Customize › Skills › Upload a skill</b> and choose ' + (one ? 'it' : 'each file, one after the other') + '. It replaces the one that is there</li>' +
+      '<li>Come back and press <b>Check again</b></li></ol>' + saidLine(st.copied) +
+    '<div class="su-card-acts">' + skillButtons(st.names).map((b) => button({ ...b, size: 'md', kind: one ? 'primary' : 'secondary' })).join('') +
+      button({ kind: 'secondary', label: st.busy ? 'Checking…' : 'Check again', id: 'su-skills-check', disabled: st.busy, attrs: { 'data-su-act': 'skills-check' } }) + '</div>';
 }
 
 const KEPT = ['skills_newer_or_changed', 'skills_changed'];
@@ -31,13 +52,15 @@ export const flow = {
   steps: null,
   init(t) {
     return { harness: t.args.harness, domain: t.args.domain || null, project: t.args.project || null, label: t.args.harness, plan: null, planError: null,
-      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null, card: t.args.card === true };
+      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null, names: SKILLS.slice(), card: t.args.card === true };
   },
   /** Nothing would change: the need this was opened from is over. */
   settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.label, false).nothing,
   async load(st, api) {
     const h = await api.get('/api/setup/connect/harnesses').catch(() => null);
     st.label = labelOf(h && h.harnesses, st.harness);
+    const due = uploadsOf(st, api.overview());
+    if (due && due.length) st.names = due;
     const j = await api.post('/api/setup/connect/plan', { harnesses: [st.harness], role: 'build', parts: ['skills'] }).catch(() => null);
     st.loading = false;
     if (j && j.ok !== false) { st.plan = j; st.copyTexts.prompt = (j.otherWays && j.otherWays.prompt) || ''; }
@@ -49,6 +72,7 @@ export const flow = {
     // v4.17.1 (UI2, A31): inside a card, the simple body — what changes, ONE "Update", the agent link.
     if (st.card && !st.outcome) {
       if (st.loading) return cardChangesHtml({ loading: true });
+      if (st.harness === CLAUDE_APP) return uploadHtml(st);
       if (st.planError) return cardChangesHtml({ error: st.planError, pro });
       const pm = planModel(st.plan, st.label, pro);
       return cardChangesHtml({
@@ -95,7 +119,18 @@ export const flow = {
     if (await undoPress(act, st, api, { section: 'connect', item: 'harness:' + st.harness, flow: 'undo' })) return;
     if (act === 'retry') { st.outcome = null; st.undo = null; st.loading = true; st.planError = null; st.applyError = null; api.render(); await flow.load(st, api); api.focus('su-skills-go') || api.focus('su-title'); return; }
     if (act === 'direction') { st.dir = el.getAttribute('data-su-value') === 'agent' ? 'agent' : 'me'; api.render(); return; }
-    if (act === 'download-skills') { downloadSkill(el, st, api); return; }
+    if (act === 'skills-check') {
+      if (st.busy) return;
+      st.busy = true; st.copied = null; api.render();
+      await Promise.resolve(api.refresh()).catch(() => {});
+      st.busy = false;
+      const now = uploadsOf(st, api.overview());
+      if (now && !now.length) { st.outcome = { kind: 'ready', text: 'Both Curator skills in the Claude app are up to date.' }; api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: 'skills' }); }
+      else st.copied = now ? 'This computer still sees the earlier ' + now.join(' and ') + '. The Claude app may need a while, or a restart, to bring the new one here. Nothing is wrong meanwhile.' : 'The skills could not be read just now. Try again.';
+      st.names = now && now.length ? now : st.names;
+      api.render(); api.focus('su-skills-check') || api.focus('su-title'); return;
+    }
+    if (act === 'download-skills') { downloadSkill(el, st, api, st.card && st.harness === CLAUDE_APP ? st.names : undefined); return; }
     if (act === 'agent-go') {
       const ok = await api.copy(st.copyTexts.prompt || '');
       st.copied = ok ? 'Copied. Paste it into ' + st.label + '; it runs The Curator’s own setup and shows you the preview first.' : 'Could not copy here. Turn on Pro view to see the prompt.';

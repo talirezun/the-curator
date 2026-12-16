@@ -47,11 +47,11 @@ function extractConst(source, name) {
 const LIFT = [
   'renderMain', 'readDomainTab', 'rememberDomainTab', 'healthCountFor', 'domainInShared', 'domainPageItems', 'domainTabFor',
   'domainMenuCfg', 'domainHeaderHtml', 'pagesRowsNow', 'otherCountNow', 'columnsCfg', 'pagesPanelHtml', 'ensureBrowseStats',
-  'activeFiles', 'loadFiles', 'ensureFilesShown', 'domainFilesModel', 'openFileRow', 'projectManageHtml', 'projectsPanelHtml',
+  'activeFiles', 'loadFiles', 'ensureFilesShown', 'domainFilesModel', 'openFileRow', 'projectsPanelHtml',
   'focusId', 'switchDomainTab', 'openDomainTab', 'onDomainMenu', 'currentItemsForFocus', 'activeBrowse', 'activeProjects',
   'domainIsEmpty', 'domainDetailNow', 'goesToBrains', 'goesFromBrain', 'loadSharedList', 'openDomainDetail', 'closeDomainDetail',
   'onGoesTo', 'tabLabelFor', 'projectCount',
-  'browseWindow', 'renderBanner', 'renderCopyOutcome', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
+  'browseWindow', 'renderBanner', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
   'onDomainProChange', 'changeRecordsWanted', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles', 'sharedBrainOfDomain',
 ];
 const sandboxSrc = `
@@ -88,7 +88,6 @@ const sandboxSrc = `
   // section with the outcome the page banner must never hide.
   function renderHealthPanel() { return '<section class="dm-section dm-health"><h2>Wiki health</h2>' + (state.__healthHtml || '') + '</section>'; }
   const reviewDesk = { isOpen: () => false };
-  function renderProjectLifecycleCard() { return state.__projectCard || ''; }
   function identitySlotClass(n) { return 'cur-sb-dot-' + n; }
   function explainerMark(id) { return { btn: '<button type="button" class="xp" id="' + id + '-btn">ⓘ</button>', panel: '' }; }
   function explainerHtml() { return ''; }
@@ -98,14 +97,12 @@ const sandboxSrc = `
   const shell = { navigate(v) { calls.nav.push(v); } };
   function requestProject(slug, name) { calls.nav.push('request:' + slug + '/' + name); }
   function bindLifecycleListeners() {}
-  function bindProjectListeners() {}
   function bindKnowledgeListeners() {}
   function bindHealthListeners() {}
   function closeAllListboxes() {}
   function openSharedBrainFlow(kind, o) { calls.sbFlow.push(kind + ':' + (o && o.domain)); }
   function goToTeamBrain(id, o) { calls.nav.push('team:' + (id || '') + (o ? ':' + JSON.stringify(o) : '')); }
   function openLifecycle(mode) { calls.lifecycle.push(mode); }
-  function openProjectLifecycle(mode) { calls.projectLc.push(mode); }
   // v4.17.0 (owner A8): New project is a door into Setup's New project flow.
   function openSetupAt(t) { calls.nav.push('setup:' + JSON.stringify(t)); }
   function reportAsyncActionFailure(e) { throw e; }

@@ -860,6 +860,13 @@ export const SKILL_TEACHES = Object.freeze({ 'my-curator': 'how to use your brai
 export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator skills. The other one teaches it ' + (SKILL_TEACHES[missing] || 'the rest') + '.';
 /** One of the two skills is here: the same three phrasings on the project page (title, line, Pro row) as everywhere. */
 export const SKILLS_PART_WORDS = Object.freeze({ title: (agent) => agent + ' has 1 of the 2 Curator skills', line: 'add the missing one', row: 'One of its two skills is missing' });
+/** F34 (v4.20.0): an older skill by its name, and what the newest one adds. `version` is the stamp in both SKILL.md (test-skills-older.js): a new stamp needs a new sentence. */
+export const SKILLS_NEW = Object.freeze({ version: '4.19.0', text: 'New in them: working with other people on a Team project, and adding to your wiki without losing a point.' });
+export const SKILLS_OLDER = (names) => {
+  const l = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
+  const who = l.length > 1 ? 'Its skills ' + l.join(' and ') + ' are' : l.length ? 'Its skill ' + l[0] + ' is' : 'Its Curator skills are';
+  return who + ' from an earlier version of The Curator. ' + (l.length === 1 ? 'It still works. ' : 'They still work. ') + SKILLS_NEW.text;
+};
 export const SKILLS_NONE = (agent) => agent + ' is connected, but it has no Curator skills here.';
 export const SKILLS_BOTH_NOW = (agent) => agent + ' has both skills now';
 

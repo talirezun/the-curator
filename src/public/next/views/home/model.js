@@ -32,7 +32,7 @@ import { NOT_NOW, SNOOZED, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, ORCHESTRATO
   brainRow, HOME_U3, WAITING_FOR_GITHUB, projectRow } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
-import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
+import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow, statusTarget } from '../projects/doors.js';
 import { sectionMarker } from '../setup/model.js';
 
 /** A need Setup has no step for: Home's press opens the project (its row says what to copy). */
@@ -643,7 +643,7 @@ export function homeCards(o = {}) {
     // never a ◆ and never "Resumes" from an old check (audit M6).
     const old = r.state === 'old';
     return {
-      key: p.domain + '/' + p.project, title: str(p.project), count: needs,
+      key: p.domain + '/' + p.project, title: str(p.project), count: needs, firstNeed: needs > 0 && counted && counted[0] ? needClass(counted.find((x) => !x.stale) || counted[0]) : null,
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
       kind: waiting ? 'off' : needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
       word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? 'Needs you' : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
@@ -654,14 +654,19 @@ export function homeCards(o = {}) {
     // for it (Ready / Update available / Needs you / Folder not set / Not committed yet), never "N need a step".
     const L = o.left && o.left.known ? o.left : null;
     const line = L ? L.projects.find((l) => l.key === 'project:' + row.key) : null;
-    if (!line || row.word === 'Waiting for its first handoff') return row;
+    if (!line || row.word === 'Waiting for its first handoff') {
+      // v4.19.1 (F47): before Setup has answered, the word leads where the project's own first counted need does.
+      const first = row.kind === 'needs-you' ? row.firstNeed : null;
+      return first ? { ...row, door: statusTarget(row.target.domain, row.target.project, { word: row.word, needClass: first }) } : row;
+    }
     const kind = line.markKind === 'error' || line.markKind === 'needs-you' ? 'needs-you' : line.markKind === 'ready' ? 'ready' : line.markKind === 'update' ? 'update' : line.markKind === 'info' ? 'info' : line.markKind === 'unknown' ? 'unknown' : 'off';
-    return { ...row, kind, word: line.word };
+    return { ...row, kind, word: line.word, door: statusTarget(row.target.domain, row.target.project, line) };
   }).map((row) => {
     // v4.18.0: a project whose Tasks wait on you says Needs you on its card too (Needs you lists it).
     const tn = taskNeedRows(o.taskNeeds).find((x) => x.fix.target.domain + '/' + x.fix.target.project === row.key)
       || teamNeedRows(o.taskNeeds).find((x) => x.domain + '/' + x.project === row.key);
-    return tn ? { ...row, kind: 'needs-you', word: 'Needs you' } : row;
+    // Its fix is on the project's own page (a task, a role, a held change), never in Setup: the word goes there.
+    return tn ? { ...row, kind: 'needs-you', word: 'Needs you', door: tn.fix.kind === 'door' ? tn.fix.door : null, page: tn.fix.kind === 'door' ? null : tn.fix.target } : row;
   });
   const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
   // Reaudit N1: how many of each card's sources (ALL of them, not only the

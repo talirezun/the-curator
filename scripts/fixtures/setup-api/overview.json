@@ -219,6 +219,7 @@
           "skills": "current",
           "skillsWord": "Up to date",
           "skillsMissing": [],
+          "skillsOlder": [],
           "skillsNeeded": false,
           "manual": false,
           "settingsFile": "~/.codex/config.toml",
@@ -266,11 +267,13 @@
           "skills": "current",
           "skillsWord": "Up to date",
           "skillsMissing": [],
+          "skillsOlder": [],
           "skillsNeeded": false,
           "manual": false,
           "settingsFile": "~/.gemini/config/mcp_config.json",
           "reads": "AGENTS.md",
-          "removable": false
+          "removable": false,
+          "canHide": true
         }
       ],
       "actions": [
@@ -293,6 +296,7 @@
         "simple": "Now you can ask Codex what your brain knows.",
         "pro": "codex reads your brain."
       },
+      "hidden": [],
       "shown": true
     },
     {

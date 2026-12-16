@@ -458,8 +458,7 @@ ok(!/'Standing brief'|>Standing brief /.test(domCode), 'Domains: no "Standing br
 // Phase 3: the project row is a kit Row whose meta line is decided in
 // views/domain/model.js (projectRowModel) — "Brief written" moved there.
 const dmModel = code(readFileSync(join(NEXT, 'views', 'domain', 'model.js'), 'utf8'));
-ok(/'Brief written'/.test(dmModel) && /for="dm-proj-brief">The brief /.test(domCode),
-  '…the project row and the create form say "brief" / "The brief"');
+ok(/'Brief written'/.test(dmModel), '…the project row says "brief"');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§6  SELF-TEST — EACH SCANNER CATCHES ITS BREAK');

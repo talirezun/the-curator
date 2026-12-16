@@ -678,7 +678,7 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Connect
   const pk = M.harnessPicks(t2, { machineWord: 'Mac' })[0];
   // v4.17.0 (owner A8, package P1): RETIRED BY NAME '…and offers Connect…' (the pick) and '…offers "Connect…" on its row' —
   // connecting is Setup's; the pick and the row SAY the state, and the harness drawer's ONE door is Setup.
-  ok(pk.kind === 'off' && pk.word === 'Not connected here' && !pk.action, 'minor 8 (round 3): a harness not connected here: its pick says "Not connected here" (no Connect… on the page, A8)', JSON.stringify(pk));
+  ok(pk.kind === 'off' && pk.word === 'Not connected' && !pk.action, 'minor 8 (round 3): a harness not connected here: its pick says "Not connected" (no Connect… on the page, A8)', JSON.stringify(pk));
   ok(!M.harnessPicks(base(), { machineWord: 'Mac' })[0].action, 'CONTROL minor 8: not where it is connected');
   // Release 6.1: Simple's row offers the same "Connect…" (its one button).
   const r8 = M.harnessListRows(t2, { machineWord: 'Mac' })[0];
@@ -778,7 +778,7 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
   })) {
     const d = world(use);
     const st = M.harnessState(d.tools[0], d, { machineWord: 'Mac' });
-    ok(st.kind === 'off' && st.word === 'Not connected here' && !st.tip, 'CONTROL ' + name + ': still "Not connected here"', JSON.stringify(st));
+    ok(st.kind === 'off' && st.word === 'Not connected' && !st.tip, 'CONTROL ' + name + ': still "Not connected"', JSON.stringify(st));
   }
 }
 

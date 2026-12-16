@@ -9,7 +9,7 @@
 // outcome is Pro-only (Pro adds the flow, which says nothing the cards don't).
 
 import { button, infoTip } from '../../shared/button.js';
-import { markerShape, inUseNowMark } from '../../shared/status.js';
+import { markerShape, stateDoor, inUseNowMark } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
 import { flowDiagram, activityBars } from '../../shared/viz.js';
@@ -133,6 +133,11 @@ export function snoozedDrawerBody(list, fmtDay) {
 }
 
 
+/** A project's own page, at the task, the request or the held change it names (the Needs you row's press). */
+function pageAttrs(t) {
+  return { 'data-hm-act': 'tasks', 'data-hm-domain': t.domain, 'data-hm-project': t.project, ...(t.task ? { 'data-hm-task': t.task } : {}), ...(t.plan ? { 'data-hm-plan': '1' } : {}), ...(t.held ? { 'data-hm-held': t.held } : {}) };
+}
+
 function card(brain, c, loading) {
   const name = BRAIN_NAMES[brain];
   const head = '<header class="hm-card-head">' + brainTile(brain) + '<h2 class="hm-card-title">' + esc(name) + '</h2>' +
@@ -142,7 +147,8 @@ function card(brain, c, loading) {
   const rows = c.rows.length
     ? c.rows.map((r) => '<div class="hm-row"><span class="hm-row-ic" aria-hidden="true">' + icon(brain === 'you' ? 'domain' : brain === 'team' ? 'team' : 'project', { size: 15 }) + '</span>' +
         '<span class="hm-row-text"><span class="hm-row-title" title="' + esc(r.title) + '">' + esc(r.title) + '</span>' + (r.sub ? '<span class="hm-row-sub" title="' + esc(r.sub) + '">' + esc(r.sub) + '</span>' : '') + '</span>' +
-        mark(r.kind, r.word) + '</div>').join('') + (c.more ? '<p class="hm-more">and ' + fmtCount(c.more) + ' more</p>' : '')
+        // v4.19.1 (F47): a project's word that has a fix is the press to it.
+        stateDoor(mark(r.kind, r.word), r.door || null, { word: r.word, about: r.title, id: 'hm-card-door-' + r.key, ...(r.page ? { attrs: pageAttrs(r.page), act: 'open the project' } : {}) }) + '</div>').join('') + (c.more ? '<p class="hm-more">and ' + fmtCount(c.more) + ' more</p>' : '')
     : '<p class="hm-empty">' + esc(c.empty) + '</p>';
   return '<article class="hm-card" data-brain="' + brain + '">' + head + rows + '</article>';
 }

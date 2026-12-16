@@ -180,6 +180,8 @@ export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', '1 of 
   'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
   'Wrong project', 'Instructions cut off',
+  // v4.19.1: no entry found and no call for 3 days (owner A32) — the word the table's last column and the drawer draw.
+  'Lost its connection',
   // v4.18.0 (contract §1.1): a task that waits on you.
   'Blocked']);
 
@@ -191,6 +193,25 @@ export const UNSEEN_WORD = 'Can’t be seen from here';
 
 /** v4.13.0 (owner T1): proven connected here, no settings entry found. */
 export const ENTRY_NOT_FOUND_WORD = 'Connected · entry not found';
+/** v4.11.1: named only in the Claude app's own settings file. */
+export const APP_ONLY_WORD = 'Connected in the Claude app only';
+/** F35: the person does not use this agent harness on this computer; another computer saved the project with it. */
+export const HIDDEN_HERE_WORD = 'Hidden on this computer';
+
+/**
+ * v4.19.1 (F36) — ONE STATE, ONE WORD for an agent harness WITHOUT a settings
+ * entry of its own on this computer: Setup's line and the project page both
+ * ask this, in this order. null: neither holds (it is not connected, or it
+ * lost its connection: each has its own need). Pure.
+ *   appOnly  its name stands only in the Claude app's file: that is the Claude
+ *            app's connection, whoever calls from there
+ *   calls    it still calls The Curator from here
+ */
+export function noEntryState({ appOnly = false, calls = false } = {}) {
+  if (appOnly === true) return { kind: 'off', word: APP_ONLY_WORD };
+  if (calls === true) return { kind: 'unknown', word: ENTRY_NOT_FOUND_WORD, tip: 'projects.entry-not-found' };
+  return null;
+}
 
 /** kind → the words a marker may say (the first is the default). */
 export const MARKER_WORDS = Object.freeze({
@@ -221,7 +242,7 @@ export const MARKER_WORDS = Object.freeze({
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet', 'Coming next',
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Connected in the Claude app only', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',
@@ -345,3 +366,34 @@ export function inUseNowMark() {
   return '<span class="kit-mk kit-mk-waiting kit-mk-live" data-state="waiting" data-live="1">' + markerShape('waiting', 12)
     + '<span class="kit-mk-word">' + IN_USE_NOW + '</span></span>';
 }
+
+/**
+ * v4.19.1 (owner rule F47) — THE STATE THAT IS ITS OWN DOOR: a state word
+ * whose fix Setup has IS the press that opens Setup at that fix, drawn as one
+ * control (the mark, the word, a ›), never a dead word with a button beside it.
+ * Every screen draws it here; WHICH words have a fix is the closed list in
+ * views/projects/doors.js (`stateFix`). No target → the plain mark, unchanged.
+ *
+ *   html   TRUSTED: the marker (or a mark and its word) the caller drew
+ *   door   the Setup target (views/projects/door-wire.js opens it), or null
+ *   o      { word, about?, id?, cls?, attrs?, act? }
+ *          word   what the state says; about  what it is about ("Codex"): both are the button's name
+ *          id     a STABLE id, so focus comes back to it when Setup closes
+ *          attrs  with no Setup target, the page's OWN press that fixes it ({'data-…': …}); `act` names it
+ *          cls    a place that owns its own face (the sidebar)
+ * `keepWork`: a word pressed in passing never throws away an unfinished step in an open Setup.
+ */
+export function stateDoor(html, door, o) {
+  const x = o || {};
+  const own = x.attrs && typeof x.attrs === 'object' ? x.attrs : null;
+  const at = door && typeof door === 'object' ? { 'data-setup-door': JSON.stringify({ ...door, keepWork: true }), ...(own || {}) } : own;
+  if (!at) return html;
+  const word = String(x.word || '');
+  if (!word) throw new Error('stateDoor: the state needs its word (the button is named by it)');
+  const name = word + (x.about ? ' for ' + x.about : '') + ', ' + (door ? 'open Setup' : x.act || 'open');
+  const id = typeof x.id === 'string' && x.id ? x.id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) : '';
+  return '<button type="button" class="' + escapeHtml(x.cls || 'kit-mk-door') + '"' + (id ? ' id="' + id + '"' : '') +
+    Object.keys(at).filter((k) => /^data-[a-z0-9-]+$/.test(k)).map((k) => ' ' + k + '="' + escapeHtml(at[k]) + '"').join('') +
+    ' aria-label="' + escapeHtml(name) + '">' + html + (x.cls ? '' : DOOR_CHEV) + '</button>';
+}
+const DOOR_CHEV = '<svg class="kit-mk-door-go" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>';

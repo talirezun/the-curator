@@ -11,7 +11,7 @@
 import { button } from '../../shared/button.js';
 import { needClass, FLOW_OF_CLASS } from '../../shared/project-mark.js';
 import { LEFT_WORDS } from '../setup/left.js';
-import { optionButton } from '../setup/page.js';
+import { stateDoor, marker } from '../../shared/status.js';
 
 /** The one door's words, everywhere (DESIGN.md verb map: secondary, sm). */
 export const FIX_IN_SETUP = 'Fix in Setup';
@@ -25,7 +25,6 @@ export const SETUP_FLOWS = Object.freeze(['goals', 'connect', 'harness', 'custom
   'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token', 'undo',
   // v4.19.0: "Keep your computers in step"; a Team project (start, join, and leave or stop).
   'lane', 'team', 'team-join', 'team-leave']);
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
@@ -52,15 +51,75 @@ export function projectTarget(domain, project, cls, o = {}) {
   // Another copy is a need of its own at the same step: Setup asks which of the two is the project's (F63).
   if (flow === 'folder') return { ...t, flow, args: { domain, project }, ...(cls === 'copy' ? { need: { cls } } : {}) };
   if (flow === 'instructions') return { ...t, flow, args: { domain, project, ...h } };
-  // review m4: the project rides along, so the skills flow comes back to it (s04 → s04b).
-  if (flow === 'skills' && isStr(o.harness)) return { ...t, flow, args: { harness: o.harness, domain, project } };
-  if (flow === 'connect') return { ...t, flow, args: { domain, project, ...h } };
+  // v4.19.1 (F31): connecting an agent and its skills are the AGENT's own card in Setup. At the project's
+  // page the press landed on the project's instructions whenever those were left too. The project rides along.
+  if (flow === 'skills' && isStr(o.harness)) return { ...harnessSkillsTarget(o.harness), args: { harness: o.harness, domain, project } };
+  if (flow === 'connect' && isStr(o.harness)) return { ...harnessConnectTarget(o.harness), args: { harness: o.harness, domain, project } };
+  if (flow === 'connect') return { ...t, flow, args: { domain, project } };
   return isStr(o.harness) ? { ...t, args: h } : t;
 }
 
 /** v4.17.1 (A32): a harness's own Connect flow in Setup — Setup › Connect › that harness (the Reconnect door). */
 export function harnessConnectTarget(harness) {
   return { section: 'connect', item: 'harness:' + harness, flow: 'harness', args: { harness } };
+}
+
+/** v4.19.1 (F31): a harness's skills in Setup — its own card, where the update (or the Claude app's upload) is. */
+export function harnessSkillsTarget(harness) {
+  return { section: 'connect', item: 'harness:' + harness, flow: 'skills', args: { harness } };
+}
+
+/**
+ * v4.19.1 (owner rule F47) — THE CLOSED LIST: every state word that says
+ * something must be set, updated or fixed AND that Setup has a step for → the
+ * step. A word that is not here is a plain fact and stays plain ("Can
+ * continue", "Not checked here", "Connected · entry not found", a save under
+ * another name, "Not backed up yet", whose press is the page's own).
+ *   step  folder · instructions · skills · connect · card (the agent's own
+ *         page in Setup) · commit · 'part' = the step the place names (the
+ *         same word stands over two things: "Update available", "Not set up")
+ * scripts/test-state-doors.js renders the real views, Simple and Pro, and
+ * fails on a word of this list without its press.
+ */
+export const FIX_WORDS = Object.freeze({
+  'folder not set': 'folder',
+  'no instructions': 'instructions', 'instructions cut off': 'instructions', 'instructions old': 'instructions', old: 'instructions', missing: 'instructions',
+  'no skills': 'skills', '1 of 2 skills': 'skills',
+  'not connected': 'connect', 'not connected here': 'connect', 'lost its connection': 'connect', failed: 'connect',
+  'connected in the claude app only': 'card',
+  'not committed yet': 'commit',
+  'update available': 'part', 'needs you': 'part', 'needs a fix': 'part', 'not set up': 'part', 'not yet': 'part',
+});
+
+/** A word as a screen says it → its step in the closed list, or null (a plain fact). */
+export function fixStepOf(word, part) {
+  // "Update available · still works", "Set up later · No skills": the state word of the phrase.
+  for (const w of String(word || '').toLowerCase().split(' · ')) {
+    const s = Object.prototype.hasOwnProperty.call(FIX_WORDS, w) ? FIX_WORDS[w] : null;
+    if (s) return s === 'part' ? part || null : s;
+  }
+  return null;
+}
+
+/**
+ * WHERE A STATE WORD LEADS: its Setup target, or null when the word is a plain
+ * fact, or its place does not say enough (no agent for "Not connected").
+ *   subject  { domain, project, harness?, part? }  part: 'skills' | 'instructions' | 'connect' | 'folder'
+ */
+export function stateFix(word, subject) {
+  const s = subject || {};
+  const step = fixStepOf(word, s.part);
+  if (step === 'commit') return { section: 'agents-brain', left: 'commit' };
+  if (step === 'skills') return isStr(s.harness) ? projectItemId(s.domain, s.project) ? projectTarget(s.domain, s.project, 'skills', s) : harnessSkillsTarget(s.harness) : null;
+  if (step === 'connect') return isStr(s.harness) ? projectItemId(s.domain, s.project) ? projectTarget(s.domain, s.project, 'connect', s) : harnessConnectTarget(s.harness) : null;
+  if (step === 'card') return isStr(s.harness) ? { section: 'connect', item: 'harness:' + s.harness } : null;
+  if (step === 'folder' || step === 'instructions') return projectItemId(s.domain, s.project) ? projectTarget(s.domain, s.project, step) : null;
+  return null;
+}
+
+/** THE SHARED PART: a marker with its door — the state and where it leads, one control. A plain fact is the plain marker. */
+export function fixMarker(kind, word, subject, o) {
+  return stateDoor(marker(kind, word === undefined ? undefined : { word }), stateFix(word, subject), { word, ...(o || {}) });
 }
 
 /** The header's target: the project's own item in Setup (s07). */
@@ -80,7 +139,8 @@ export function statusTarget(domain, project, state) {
   const s = state || {};
   if (!projectItemId(domain, project)) return null;
   let t = null;
-  if (s.needClass) t = hasSetupFlow(s.needClass) ? projectTarget(domain, project, s.needClass) : null;
+  if (s.flow === 'team') t = { section: 'agents-brain', item: projectItemId(domain, project), flow: 'team', args: { domain, project } };
+  else if (s.needClass) t = hasSetupFlow(s.needClass) ? projectTarget(domain, project, s.needClass) : null;
   else if (s.word === 'Folder not set') t = projectTarget(domain, project, 'folder');
   else if (s.word === LEFT_WORDS.commit) t = { section: 'agents-brain', left: 'commit' };
   else if (s.counted === true) t = projectTarget(domain, project, 'instructions');
@@ -106,7 +166,7 @@ export function projectRowState(line, other, read = null) {
   const o = other || {};
   const known = line.markKind === 'unknown' && Array.isArray(read) ? read : null;
   const own = known ? (known.includes('instructions') ? { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: 'instructions' }
-    : { word: 'Ready', markKind: 'ready', counted: false }) : { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true, ...(line.needClass ? { needClass: line.needClass } : {}) };
+    : { word: 'Ready', markKind: 'ready', counted: false }) : { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true, ...(line.needClass ? { needClass: line.needClass } : {}), ...(line.flow ? { flow: line.flow } : {}) };
   if (!(o.count > 0) || line.word === 'Folder not set' || own.markKind === 'needs-you') return own;
   return { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: o.needClass || 'other' };
 }
@@ -115,10 +175,8 @@ export function projectRowState(line, other, read = null) {
 export function statusDoor(domain, project, state, markHtml) {
   const t = statusTarget(domain, project, state);
   if (!t) return '';
-  const id = ('mem-fix-' + domain + '--' + project).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
-  return optionButton({ cls: 'cur-sb-fix', id, inner: markHtml,
-    extra: ' data-setup-door="' + esc(JSON.stringify(t)) + '" data-mem-fix-domain="' + esc(domain) + '" data-mem-fix-project="' + esc(project) + '"' +
-      ' aria-label="' + esc(state.word + ' for ' + project + ', open Setup') + '"' });
+  return stateDoor(markHtml, t, { word: state.word, about: project, cls: 'cur-sb-fix', id: 'mem-fix-' + domain + '--' + project,
+    attrs: { 'data-mem-fix-domain': domain, 'data-mem-fix-project': project } });
 }
 
 /**

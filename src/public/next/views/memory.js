@@ -393,11 +393,12 @@ const thisMachine = () => 'computer';
 // v4.17.0 (owner A8, storyboard s01–s08): "pages show, Setup does" — every
 // setup press on this page is ONE door into Setup (views/projects/doors.js),
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
-import { needFix, classOfNeed, projectTarget, harnessConnectTarget, setupDoor, FIX_IN_SETUP, projectRowState, statusDoor } from './projects/doors.js';
+import { needFix, classOfNeed, projectTarget, FIX_IN_SETUP, projectRowState, statusDoor, stateFix } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark, needClass, raisesProject } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
+import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
 import { travelHtml, wireTravel } from '../shared/travel.js';
@@ -418,14 +419,13 @@ import {
   connectChecklist, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
+  harnessPicks, harnessState, harnessDoor, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
 import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, WORDS as COMPUTER_WORDS, friendlyGroupName,
   // v4.13.0 (N-10, N-11): the Handoffs tab's timeline, drawers and rows.
   handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
   // The Setup release (§5.4): the optional "Update available" row.
-  updateReadyOf,
   // v4.16.1: what the last save really lost (the red banner only for content).
   saveLoss, savedNotedLine,
 } from './projects/model.js';
@@ -3799,7 +3799,7 @@ export function sidebarBandSignature(projects, now = Date.now()) {
   }).join('|');
 }
 
-export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null, doorOf = null) {
+export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null, doorOf = null, menuOf = null) {
   const rows = Array.isArray(projects) ? projects.filter(Boolean) : [];
   const order = [];
   const byDomain = new Map();
@@ -3887,7 +3887,8 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
       const door = typeof doorOf === 'function' ? (doorOf(p) || '') : '';
       return renderSidebarRow({
         alias: 'mem',
-        asideHtml: door,
+        // v4.20.0 (F62): the project's ··· menu (Rename…, Delete…) stands last, in a place of its own: no row moves when it shows.
+        asideHtml: door + (typeof menuOf === 'function' ? menuOf(p) : ''),
         id: 'mem-row-' + String(domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
         name: p.project,
         // NO DOT AT ALL on a project with neither a brief nor a save: the
@@ -4182,7 +4183,8 @@ function renderSidebar(token) {
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
       + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
   const rows = filter + agentsHereRow() + renderProjectGroups(
-    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark, prjSidebarDoor);
+    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark, prjSidebarDoor,
+    (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }));
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -4735,28 +4737,9 @@ function prjAgentsModel() {
   const domain = state.activeDomain;
   const project = state.activeProject;
   const here = prjHereName();
-  // v4.17.0 (A8, q1): each harness that needs you here carries ONE door — in
-  // its grid cell (Simple) or its table row (Pro) — at the flow that fixes it.
-  const doorOf = (toolId) => {
-    const t = data && (data.tools || []).find((x) => x && x.id === toolId);
-    if (!t) return null;
-    const st = harnessState(t, data, { machineWord: word });
-    // v4.17.1 (A32): lost its connection — the door is Setup › Connect › this harness (per computer).
-    if (st.lost) return harnessConnectTarget(toolId);
-    if (st.kind !== 'needs-you' || toolInUse(t) === false) return null;
-    const cls = classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word);
-    // The folder is the PROJECT's one need: its door is the files line's, never a second one per harness.
-    if (cls === 'folder' && !data.repo) return null;
-    return projectTarget(domain, project, cls, { harness: toolId });
-  };
+  // v4.19.1 (F47): every state word with a fix is its own door into Setup (model.js, views/projects/doors.js).
   const grid = data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null;
-  if (grid && Array.isArray(grid.rows)) {
-    grid.rows = grid.rows.map((r) => ({ ...r, door: doorOf(r.id) }));
-  }
-  if (tbl && pro) tbl.rows = tbl.rows.map((r) => { const d = doorOf(r.tool); return d ? { ...r, doorHtml: setupDoor(d, { id: 'prj-row-door-' + String(r.tool).replace(/[^A-Za-z0-9_-]/g, '-') }) } : r; });
   const filesNeed = files.some((f) => f.kind === 'needs-you');
-  const filesDoor = folderNeed ? projectTarget(domain, project, 'folder')
-    : filesNeed ? projectTarget(domain, project, 'instructions') : null;
   const routes = prjRouteFacts();
   return {
     pro,
@@ -4766,10 +4749,8 @@ function prjAgentsModel() {
     // v4.12.0 (a1/a2, C-14): the grid agent harness × computer (Simple; Pro draws the table instead).
     grid,
     routes: !!routes,
-    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
+    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, door: stateFix(f.word, { domain, project, part: 'instructions' }), route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
     folderNeed,
-    filesDoor,
-    update: data ? updateReadyOf(data) : null,
     filesNeed,
     skills: pro && data ? skillsFolders(data) : [],
     state: !s || (s.loading && !data) ? 'loading' : data ? 'ok' : 'error',
@@ -4811,6 +4792,45 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (state.activeDomain && state.activeProject && isCurrentMount(myMountToken)) reloadActive(myMountToken).catch(() => {});
   });
 }
+
+/**
+ * v4.20.0 (F62): a project was renamed or deleted (shared/project-actions.js).
+ * The list is read again. A renamed project stays open under its new name; after
+ * a delete the next one in the list opens (the one before it at the end). Focus
+ * lands on that project's row, never on nothing.
+ */
+async function projectChanged(change) {
+  const token = myMountToken;
+  const rows = Array.from(document.querySelectorAll('#sidebar [data-mem-project]'))
+    .map((b) => ({ domain: b.dataset.memDomain, project: b.dataset.memProject }));
+  const at = rows.findIndex((r) => r.domain === change.domain && r.project === change.project);
+  const wasOpen = state.activeDomain === change.domain && state.activeProject === change.project;
+  const next = change.action === 'renamed' ? { domain: change.domain, project: change.to } : rows[at + 1] || rows[at - 1] || null;
+  forgetProject(change.domain, change.project);
+  setupKept.delete(keyOf(change.domain, change.project));
+  const got = await fetchIndex(token);
+  if (!isCurrentMount(token) || !got) return;
+  if (!got.error) {
+    state.projects = got.projects;
+    state.domainsScanned = got.domainsScanned;
+    if (lastIndex) lastIndex = { ...lastIndex, projects: got.projects, domainsScanned: got.domainsScanned };
+  }
+  const real = next && state.projects.find((p) => p && p.domain === next.domain && p.project === next.project);
+  if (wasOpen && real) await selectProject(real.domain, real.project, token);
+  else {
+    if (wasOpen) { state.activeDomain = null; state.activeProject = null; lastOpened = null; }
+    render(token);
+  }
+  if (!isCurrentMount(token)) return;
+  for (const el of [...(next ? document.querySelectorAll('#sidebar [data-mem-project]') : []), document.getElementById('mem-new-project'), document.getElementById('main')]) {
+    if (!el || (el.dataset.memProject !== undefined && (el.dataset.memDomain !== next.domain || el.dataset.memProject !== next.project))) continue;
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) { if (el.id !== 'main' && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return; }
+  }
+}
+onProjectChanged((change) => {
+  if (state && isCurrentMount(myMountToken)) projectChanged(change).catch((err) => reportAsyncMountFailure(myMountToken, err));
+});
 
 /**
  * v4.17.0 (r1, contract §3.4/§3.6): the route facts of this project's
@@ -5092,6 +5112,7 @@ function renderProjectsPage() {
     tab,
     tasksOn: !!tr,
     title: project,
+    menuHtml: projectMenu({ domain, project, place: 'page' }),
     sentence: tr ? (tasksSentence(tr) || (read ? prjSentence(read) : '')) : read ? prjSentence(read) : '',
     checking: prjCheckingShown(s),
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
@@ -5152,22 +5173,19 @@ function harnessDrawer(toolId) {
   const body = harnessDrawerBody({ ...dm, facts, word });
   const repo = data.repo && (data.repo.display || data.repo.path);
   const st = harnessState(t, data, { machineWord: word });
-  const door = st.lost ? harnessConnectTarget(toolId) : st.kind === 'needs-you'
-    ? projectTarget(state.activeDomain, state.activeProject, classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word), { harness: toolId }) : null;
   return drawerContent({
     kicker: 'agent harness', brain: 'agents', title: dm.label,
     infoHtml: kitInfoTip({ id: 'prj-dr-harness-info', key: 'projects.harness' }),
-    marker: { kind: dm.kind, word: dm.word },
+    // v4.19.1 (F47): the state is the door to its fix; no second press for it in the footer.
+    marker: { kind: dm.kind, word: dm.word, door: harnessDoor(t, data, st) },
     line: dm.line,
     body,
     footer: {
       // v4.17.0 (A8): "I use it" and "Remove from this computer's list" moved
-      // into Setup › Connect › the harness; the drawer keeps what only reads,
-      // and ONE door when this harness needs you here.
+      // into Setup › Connect › the harness; the drawer keeps what only reads.
       // v4.19.0 (12b, 12c): with nothing missing, the one press opens the project in it (the primary until it started once).
       end: (dm.inPlace ? [{ kind: dm.inPlace.start ? 'primary' : 'secondary', label: 'Open this project in ' + dm.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': toolId } }]
-        : repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
-        .concat(door ? [{ kind: 'secondary', label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(door) } }] : []),
+        : repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,
   });
@@ -5187,13 +5205,12 @@ function instructionsDrawer() {
   return drawerContent({
     kicker: 'instructions', brain: 'agents', title: 'This project’s instructions',
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
-    marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions' } : repo ? { kind: 'ready', word: 'Up to date' } : { kind: 'needs-you', word: 'Folder not set' },
+    marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions', door: projectTarget(state.activeDomain, state.activeProject, 'instructions') } : repo ? { kind: 'ready', word: 'Up to date' }
+      : { kind: 'needs-you', word: 'Folder not set', door: projectTarget(state.activeDomain, state.activeProject, 'folder') },
     line: repo ? instructionsCountLine(files) : 'The project’s folder is not set on this ' + thisMachine(),
     body: instructionsDrawerBody({ pro, files, folder: repo, knownCopies: data.knownCopies, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
-    // v4.17.0 (A8): read-only; ONE door when a file or the folder needs you.
-    footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [])
-      .concat(old || (!repo && !(data.projectUse && data.projectUse.inUse === false))
-        ? [{ kind: 'secondary', label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(projectTarget(state.activeDomain, state.activeProject, old ? 'instructions' : 'folder')) } }] : []) },
+    // v4.17.0 (A8): read-only; the state above is the door when a file or the folder needs you (v4.19.1).
+    footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : []) },
     returnFocusTo: 'prj-agents-instructions',
   });
 }

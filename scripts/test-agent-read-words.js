@@ -86,17 +86,15 @@ section('§1  the headings an agent reads say what the block says');
   ok(none.includes('## Brief\n\n_None yet._') && !RETIRED_HEADINGS.test(none), 'a project with no brief says "## Brief … None yet", not the old heading');
   ok(/ALWAYS READ/.test(md) && /when needed/.test(md) && !/READ FIRST|on request/.test(md), 'a foundation is marked ALWAYS READ or "when needed" (the words of paragraph 4)');
 
-  // The three templates a new brief starts from open on the SAME heading, and
+  // The two templates a new brief starts from open on the SAME heading, and
   // none of them tells an agent to look for "read first".
   const storeT = store.briefTemplate('harbor');
-  const domainsSrc = read('src/public/next/views/domains.js');
   const memorySrc = read('src/public/next/views/memory.js');
   const tpl = (src, name) => { const i = src.indexOf(name + ' = ['); return src.slice(i, src.indexOf('].join', i)); };
   ok(/^## Brief$/m.test(storeT) && !/Standing brief|read first/.test(storeT) && /"Always read"/.test(storeT), 'the store\'s briefTemplate: ## Brief, and the routing prompt says "Always read"');
-  const dT = tpl(domainsSrc, 'const PROJECT_BRIEF_TEMPLATE');
   const mT = tpl(memorySrc, 'export const BRIEF_TEMPLATE');
-  ok(dT.includes("'## Brief'") && mT.includes("'## Brief'") && !dT.includes('Standing brief') && !mT.includes('Standing brief'), 'the Domains form and the Agents\' brain editor start on ## Brief too');
-  ok(dT.length > 100 && mT.length > 100, 'the template sources were really found (not an empty slice)');
+  ok(mT.includes("'## Brief'") && !mT.includes('Standing brief'), 'the Agents\' brain editor starts on ## Brief too');
+  ok(mT.length > 100, 'the template source was really found (not an empty slice)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════

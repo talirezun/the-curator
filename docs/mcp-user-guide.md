@@ -334,7 +334,7 @@ handoff, size limits, and the security posture.
   `scope: "latest"`. It never guesses a project — a wrong guess does not merely read the wrong
   handoff, it overwrites one at the end of the session. The marker file is described in
   [working-state.md](working-state.md#the-curator-project-marker), and the app will write the
-  line for you: **Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**.
+  line for you: **Copy marker line**, in the project's **···** menu in **Agents' brain**.
 - **Save early and save often.** A save *overwrites*, so it is idempotent and cheap. That removes
   the single point of failure in "write the handoff at the end", which asks a degraded model near
   its context limit to remember.

@@ -41,7 +41,7 @@ import {
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, appPath, getUserDataDir } from '../brain/paths.js';
 import { describeInstall } from '../brain/install-mode.js';
 import {
-  getDomainsDir, getProjectRepo, getKnownProjectCopies, setProjectRepo, getSetupTools, setSetupTools,
+  getDomainsDir, getProjectRepo, getKnownProjectCopies, setProjectRepo, getHiddenHarnesses, getSetupTools, setSetupTools,
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
@@ -65,7 +65,7 @@ import { keptReadingNeeds, harnessState } from '../public/next/views/projects/mo
 import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
-  inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
+  inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState, mayHide,
   CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf,
 } from '../brain/in-use.js';
 
@@ -497,6 +497,29 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
 }
 
 /**
+ * F35 (v4.20.0): a harness the person hid on this computer (in-use.js mayHide,
+ * Setup's rule) leaves this project's page: its row and its to-fix lines. When
+ * another computer saved this project with it, the row stays for that computer
+ * and says "Hidden on this computer" here, never "Not connected".
+ */
+export async function dropHidden({ domain, project, pairs = [], machineIds = [], result, facts, hidden = null, now = Date.now() }) {
+  let ids = hidden;
+  if (!ids) { try { ids = getHiddenHarnesses(); } catch { ids = []; } }
+  if (!ids.length || !result || !Array.isArray(result.tools)) return result;
+  let assigned = [];
+  try { assigned = assignedToolIds(await workingState.readOrchestration(domain, project)); } catch { assigned = []; }
+  const saves = savesFromPairs(pairs, machineIds, (h) => { const n = normaliseHarness(h); return n && n.id ? n.id : null; });
+  const gone = new Set(result.tools.filter((t) => t && ids.includes(t.id) && mayHide(t.id, {
+    hasEntry: !!(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix') && t.bridge.appOnly !== true), openNow: !!(t.use && t.use.openNow),
+    assigned: assigned.includes(t.id), sessions: facts.sessions, saves, connected: facts.connected, now,
+  }) === null).map((t) => t.id));
+  for (const t of result.tools) if (gone.has(t.id) && t.saved && t.saved.at) t.hiddenHere = true;
+  result.tools = result.tools.filter((t) => !gone.has(t.id) || t.hiddenHere === true);
+  if (Array.isArray(result.toFix)) result.toFix = result.toFix.filter((f) => !(f && gone.has(f.tool)));
+  return result;
+}
+
+/**
  * v4.12.0 (C-1 · C-2): the synced computer files (validated by
  * computers.js readComputerFiles — untrusted input from other computers,
  * re-checked field by field) and this computer's resolved name (its setting,
@@ -651,6 +674,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
     // (in-use.js), served on each tool and each fix. Display only; additive.
     await attachInUse({ domain, project, pairs, machineIds: mf.ids, result, facts });
+    await dropHidden({ domain, project, pairs, machineIds: mf.ids, result, facts });
     // Copyable entries and skill links on each row (v3.78.0).
     const launch = launchLine();
     const zips = skillsDir() ? SKILL_NAMES.map((n) => ({ name: n, href: `/api/setup/skills/${n}.zip` })) : [];

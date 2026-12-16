@@ -31,7 +31,7 @@
  */
 
 import { row } from './row.js';
-import { marker } from './status.js';
+import { marker, APP_ONLY_WORD } from './status.js';
 import { count, tag } from './labels.js';
 import { renderFoldRow } from './section.js';
 import { skeletonRows } from './skeleton.js';
@@ -138,7 +138,7 @@ export function runsInWords(surfaces, o = {}) {
 /** The rows whose ⓘ tells the Claude app and Claude Code apart (v4.11.1, B). */
 export const CLAUDE_PAIR = Object.freeze(['claude-code', 'claude-desktop']);
 /** The word for an entry connected only through ANOTHER product's file (owner, 2026-12-03). */
-export const APP_ONLY_WORD = 'Connected in the Claude app only';
+export { APP_ONLY_WORD };
 /** The tag on the first row that needs you (v4.11.1, B): exactly one per list. */
 export const START_HERE = 'Start here';
 

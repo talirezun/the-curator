@@ -1350,6 +1350,24 @@ export function setSetupTools(ids) {
 }
 
 /**
+ * F35 (v4.20.0): the agent harnesses the person does not use on THIS computer.
+ * Never synced. Whether one is hidden now is in-use.js `mayHide`: connected,
+ * open, used or assigned again, it shows again.
+ */
+export function getHiddenHarnesses() {
+  const l = readRaw().hiddenHarnesses;
+  return Array.isArray(l) ? [...new Set(l.filter((x) => typeof x === 'string' && /^[a-z0-9-]{1,40}$/.test(x)))].slice(0, 40) : [];
+}
+export function setHarnessHidden(id, hidden) {
+  if (typeof id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(id) || typeof hidden !== 'boolean') { const e = new Error('Name one agent harness, and true or false.'); e.status = 400; throw e; }
+  const cfg = readRaw();
+  const next = getHiddenHarnesses().filter((x) => x !== id).concat(hidden ? [id] : []);
+  if (next.length) cfg.hiddenHarnesses = next; else delete cfg.hiddenHarnesses;
+  writeRaw(cfg);
+  return getHiddenHarnesses();
+}
+
+/**
  * This computer's friendly name (v4.12.0, C-1): a this-install setting, never
  * synced. Validated by computers.js cleanComputerName on read AND write; a
  * refused stored value reads as absent (the default name is then used).

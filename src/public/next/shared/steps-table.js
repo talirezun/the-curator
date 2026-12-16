@@ -16,7 +16,7 @@
  *                       button that opens its drawer (`data-kit-row-open`).
  *              sub      a plain line under the name ("Runs in Terminal ·
  *                       VS Code") — never pills (gate #9).
- *              cell     { kind, text?, line? }
+ *              cell     { kind, text?, line?, door?, doorId? }   door: the Setup target that fixes it (v4.19.1)
  *                         kind  a shared/status.js state; a needs-you cell is
  *                               tinted (the only amber).
  *                         text  a short word or figure beside the mark ("1 day",
@@ -36,7 +36,7 @@
  * DOM-free: returns strings. Bad data THROWS.
  */
 
-import { marker, markerShape, MARKER_WORDS, MARKER_KINDS, UNSEEN_WORD, safeKind } from './status.js';
+import { marker, markerShape, stateDoor, MARKER_WORDS, MARKER_KINDS, UNSEEN_WORD, safeKind } from './status.js';
 import { infoTip } from './button.js';
 
 function escapeHtml(s) {
@@ -56,20 +56,22 @@ function checkKind(where, kind) {
 }
 
 /** One check cell: the mark, its short word or figure, and an optional mono line. */
-export function stepsCell(c, label) {
+export function stepsCell(c, label, about) {
   const cell = c && typeof c === 'object' ? c : null;
   const dl = str(label) ? ' data-label="' + escapeHtml(label) + '"' : '';
   if (!cell) return '<td role="cell" class="kit-st-cell is-empty"' + dl + '><span class="kit-st-none">—</span></td>';
   const ck = checkKind('stepsTable', cell.kind);
-  if (ck !== cell.kind) return stepsCell({ ...cell, kind: ck }, label);
+  if (ck !== cell.kind) return stepsCell({ ...cell, kind: ck }, label, about);
   const unseen = cell.unseen === true && cell.kind === 'unknown';
   const text = str(cell.text);
   // A check that holds says "Done" (never "Ready": "Resumes" is the outcome's word).
   const word = cell.kind === 'ready' ? 'Done' : MARKER_WORDS[cell.kind][0];
   const mark = markerShape(cell.kind, 14, unseen ? 'unseen' : undefined);
   return '<td role="cell" class="kit-st-cell is-' + cell.kind + (cell.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-state="' + cell.kind + '"' + dl + '>'
-    + '<span class="kit-st-in"><span class="kit-st-mark">' + mark
-    + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span><span class="visually-hidden"> (' + escapeHtml(unseen ? UNSEEN_WORD : word) + ')</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>') + tipHtml(cell.tip) + '</span>'
+    + '<span class="kit-st-in"><span class="kit-st-mark">'
+    // v4.19.1 (F47): a check with a fix in Setup is its own door (`door`, from the model).
+    + stateDoor(mark + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span><span class="visually-hidden"> (' + escapeHtml(unseen ? UNSEEN_WORD : word) + ')</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>'),
+      cell.door || null, { word: text || word, about, id: cell.doorId }) + tipHtml(cell.tip) + '</span>'
     + (str(cell.line) ? '<span class="kit-st-line">' + escapeHtml(cell.line) + '</span>' : '')
     + '</span></td>';
 }
@@ -119,11 +121,9 @@ export function stepsTable(o) {
     const cells = r.cells && typeof r.cells === 'object' ? r.cells : {};
     return '<tr role="row" class="kit-st-row' + (endKind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
       + '<th scope="row" role="rowheader" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
-      + cols.map((c) => stepsCell(cells[c.id], c.label)).join('')
-      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(endKind, r.end.word !== undefined ? { word: r.end.word } : undefined)
-        + (str(r.end.tip) && str(r.targetId) && ID_RE.test(r.targetId) ? tipHtml({ id: r.targetId + '-end-tip', key: r.end.tip }) : '')
-        // v4.17.0 (A8): a row that needs you carries its ONE door into Setup (TRUSTED: views/projects/doors.js).
-        + (typeof r.doorHtml === 'string' && r.doorHtml ? '<div class="kit-st-door">' + r.doorHtml + '</div>' : '') + '</td>')
+      + cols.map((c) => stepsCell(cells[c.id], c.label, r.name)).join('')
+      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + stateDoor(marker(endKind, r.end.word !== undefined ? { word: r.end.word } : undefined), r.end.door || null, { word: r.end.word, about: r.name, id: r.end.doorId })
+        + (str(r.end.tip) && str(r.targetId) && ID_RE.test(r.targetId) ? tipHtml({ id: r.targetId + '-end-tip', key: r.end.tip }) : '') + '</td>')
       + '<td role="cell" class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
   }).join('');
   return '<div class="kit-st-wrap"><table role="table" class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'
@@ -159,7 +159,7 @@ export function fileChips(o) {
     return '<li class="kit-file is-' + kind + '" data-state="' + kind + '">'
       + '<span class="kit-file-mk">' + markerShape(kind, 14) + '</span>'
       + '<span class="kit-file-name">' + escapeHtml(f.name) + '</span>'
-      + (str(f.word) ? '<span class="kit-file-word">' + escapeHtml(f.word) + '</span>' : '')
+      + (str(f.word) ? '<span class="kit-file-word">' + (f.door ? stateDoor('<span>' + escapeHtml(f.word) + '</span>', f.door, { word: f.word, about: f.name, id: 'kit-file-door-' + f.name }) : escapeHtml(f.word)) + '</span>' : '')
       + (typeof f.routeHtml === 'string' && f.routeHtml ? '<span class="kit-file-meta">' + f.routeHtml + '</span>' : '') + '</li>';
   }).join('') + '</ul>';
 }

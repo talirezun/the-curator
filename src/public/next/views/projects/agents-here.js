@@ -8,8 +8,8 @@
 //   Simple (07a): one line per agent — name, one word, a chevron that OPENS
 //     its card in Setup (level 2). No button on a line.
 //   Pro (07b): the same agents as a table — Connection, Settings file,
-//     Skills, Reads, Last asked — and ONE "Fix in Setup" in the header when
-//     anything is left for an agent. Fixing still happens in Setup.
+//     Skills, Reads, Last asked. A state with a fix is its own door into Setup,
+//     at exactly that agent (v4.19.1, F31). Fixing still happens in Setup.
 //
 // Pages show, Setup does: nothing here writes.
 
@@ -17,8 +17,8 @@ import { objectPage } from '../../shared/object-page.js';
 import { brainKicker } from '../../shared/brains.js';
 import { row } from '../../shared/row.js';
 import { table } from '../../shared/table.js';
-import { marker } from '../../shared/status.js';
-import { setupDoor, FIX_IN_SETUP } from './doors.js';
+import { marker, APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
+import { fixMarker } from './doors.js';
 import { SKILLS_WORDS } from '../../shared/words.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,18 +38,18 @@ export function agentTarget(harness) {
 
 /**
  * The page's model from Setup's answer. Pure.
- * → { known, sentence, lines: [{key, harness, title, sub, word, kind}], left, door }
+ * → { known, sentence, lines: [{key, harness, title, sub, word, kind}], left }
  */
 export function agentsHereModel(left) {
   const L = left && left.known ? left : null;
-  if (!L) return { known: false, sentence: 'Checking the agents on this computer…', lines: [], left: 0, door: null };
-  const lines = (L.agents || []).map((l) => ({ key: l.key, harness: l.harness, title: l.title, sub: l.sub || '', word: l.word, kind: l.markKind || 'off', facts: l.facts || {}, dim: !!l.dim }));
-  const connected = lines.filter((l) => l.word === 'Connected' || l.kind === 'ready' || l.kind === 'update').length;
+  if (!L) return { known: false, sentence: 'Checking the agents on this computer…', lines: [], left: 0 };
+  const lines = (L.agents || []).map((l) => ({ key: l.key, harness: l.harness, title: l.title, sub: l.sub || '', word: l.word, kind: l.markKind || 'off', facts: l.facts || {}, dim: !!l.dim, lost: l.lost === true }));
+  const connected = lines.filter((l) => l.word === 'Connected' || l.word === ENTRY_NOT_FOUND_WORD || l.kind === 'ready' || l.kind === 'update').length;
   const failed = lines.filter((l) => l.word === 'Failed').map((l) => l.title);
   const left0 = (L.items || []).filter((i) => i.kind === 'agent');
   const sentence = !lines.length ? 'No agent harness on this computer yet. Setup connects one.'
     : connected + ' of ' + lines.length + ' connected on this computer.' + (failed.length ? ' ' + failed.join(' and ') + ' failed to connect.' : '');
-  return { known: true, sentence, lines, left: left0.length, door: left0.length ? agentTarget(left0[0].harness) : null };
+  return { known: true, sentence, lines, left: left0.length };
 }
 
 /** Simple (07a): one line per agent, each opens its card in Setup. */
@@ -63,7 +63,11 @@ export function agentLinesHtml(m) {
 /** Pro (07b): the same agents as a table. */
 export function agentTableHtml(m) {
   if (!m.lines.length) return '';
-  const cell = (k, w) => ({ html: marker(k, { word: w }), text: w });
+  const cell = (k, w, l, part) => ({ html: fixMarker(k, w, { harness: l.harness, part }, { about: l.title, id: 'prj-here-' + part + '-' + l.harness }), text: w });
+  // Connection is the connection's own state; what its skills lack shows in Skills (07b).
+  const conn = (l) => (l.lost ? cell('needs-you', 'Lost its connection', l, 'connect')
+    : ['Failed', 'Not connected', APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD].includes(l.word) ? cell(l.kind, l.word, l, 'connect')
+      : cell('ready', l.facts && l.facts.settingsFile ? 'Connected · settings entry' : 'Connected', l, 'connect'));
   return table({
     id: 'prj-agents-here', caption: 'Agent harnesses on this computer',
     columns: [{ id: 'name', label: 'Agent harness' }, { id: 'conn', label: 'Connection' }, { id: 'file', label: 'Settings file', wide: true },
@@ -75,11 +79,9 @@ export function agentTableHtml(m) {
         id: l.harness,
         cells: {
           name: l.title,
-          // Connection is the connection's own state; an optional update shows in Skills (07b).
-          conn: l.word === 'Failed' || l.word === 'Not connected' || l.kind === 'needs-you' && !sk ? cell(l.kind, l.word)
-            : cell('ready', f.settingsFile ? 'Connected · settings entry' : 'Connected'),
+          conn: conn(l),
           file: f.settingsFile ? { html: '<code>' + esc(f.settingsFile) + '</code>', text: f.settingsFile } : '—',
-          skills: sk && SKILLS_KIND[sk] ? cell(skillsKind(f), f.skillsWord || SKILLS_WORDS[sk]) : '—',
+          skills: sk && SKILLS_KIND[sk] ? cell(skillsKind(f), f.skillsWord || SKILLS_WORDS[sk], l, 'skills') : '—',
           reads: f.reads || '—',
           asked: f.lastAsked || 'never',
         },
@@ -97,8 +99,6 @@ export function agentsHerePage(m, o) {
     kickerHtml: brainKicker('agents', ''),
     title: AGENTS_HERE_TITLE,
     statusSentence: m.known ? m.sentence : '',
-    // ONE door, secondary, only when something is left for an agent (Pro: the table has no per-row button).
-    primaryAction: pro && m.door ? setupDoor(m.door, { label: FIX_IN_SETUP, id: 'prj-agents-door' }) : '',
     body,
   }) + '</div>';
 }

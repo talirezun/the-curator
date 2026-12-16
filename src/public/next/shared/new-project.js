@@ -22,6 +22,9 @@ export const NAME_MAX = 64;
 /** Names the store keeps for itself (working-state.js RESERVED_PROJECT_NAMES). */
 export const RESERVED = Object.freeze(['project.md', 'current.md', 'journal.jsonl', 'project.json', 'foundations']);
 
+/** Under the domain: a project is not shut in by it. */
+export const DOMAIN_WORDS = 'Where it’s stored. Your agents can use other domains too.';
+
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -72,8 +75,8 @@ export function newProjectDrawerContent(st) {
     ? '<fieldset class="cn-field np-domains"><legend class="cn-label">Domain</legend>' +
       domains.map((d) => '<label class="np-radio"><input type="radio" name="np-domain" value="' + escapeHtml(d) + '"' +
         (d === dom ? ' checked' : '') + (s.busy ? ' disabled' : '') + '> <span>' + escapeHtml(d) + '</span></label>').join('') +
-      '</fieldset>'
-    : '<p class="cn-hint">It will live in the domain <strong>' + escapeHtml(dom) + '</strong>.</p>';
+      '<p class="cn-hint">' + escapeHtml(DOMAIN_WORDS) + '</p></fieldset>'
+    : '<p class="cn-hint">It is stored in the domain <strong>' + escapeHtml(dom) + '</strong>. Your agents can use other domains too.</p>';
   const shown = name.trim() && !fault && slug !== name.trim() ? 'Will be created as “' + slug + '”.' : '';
   const field = '<div class="cn-field">' +
     '<label class="cn-label" for="' + NAME_INPUT_ID + '">Name</label>' +
@@ -85,7 +88,8 @@ export function newProjectDrawerContent(st) {
     kicker: 'Project', brain: 'agents', title: 'New project',
     infoHtml: infoTip({ id: 'np-info', key: 'domains.new-project' }),
     line: 'You land on its page, where you add the brief, documents and agent harnesses',
-    body: pick + field,
+    // F37 (owner, 2026-12-16): the name is what you came to give; the domain is filled in, and says what it means.
+    body: field + pick,
     footer: { end: [
       { kind: 'quiet', label: 'Cancel', attrs: { 'data-drawer-close': '1' } },
       { kind: 'primary', label: s.busy ? 'Creating…' : 'Create project', id: 'np-create', attrs: { 'data-np-act': 'create' } },

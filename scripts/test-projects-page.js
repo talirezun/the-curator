@@ -1285,8 +1285,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   }
   ok(/connectInSetup\(value, 'mem-setup-add'\)/.test(lift(mv, 'bindSetup')), '...the setup picker\'s every pick opens the ONE flow at that agent');
   const dm = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
-  ok(/id="dm-proj-connect">Connect an agent harness<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
-    'Domains\' post-create card opens the ONE flow (no pastes of its own)');
+  ok(!/dm-proj-connect|renderProjectCreated/.test(dm), 'the domain\'s page has no project form and no post-create card any more (v4.20.0)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
   // v4.17.0 (owner A8): Settings has no Agents tab and no connect notice — connecting is Setup › Connect.
   ok(!/connect: true/.test(st) && !/data-mcpi-act/.test(st), 'Settings carries no connect flow of its own (v4.17.0: Setup › Connect)');
@@ -2232,7 +2231,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     {
       const fi = M.needsItems(P0('folder-not-set'), { machineWord: 'Mac' }).find((x) => x.id === 'folder');
       const q = P.folderQuietHtml({ ...fi, fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{}' } } });
-      ok(/prj-folder-quiet/.test(q) && /data-state="off"/.test(q) && /Folder not set/.test(q) && (q.match(/<button/g) || []).length === 1 && /Fix in Setup/.test(q) && !/needs-you|kit-home-needs/.test(q),
+      ok(/prj-folder-quiet/.test(q) && /data-state="off"/.test(q) && /Folder not set/.test(q) && (q.match(/<button/g) || []).length === 1 && /aria-label="Folder not set, open Setup"/.test(q) && !/needs-you|kit-home-needs/.test(q),
         '★ owner Q2: "Folder not set" is a quiet grey line with its ONE door, never amber, never a Needs-you row');
       const txt = P.folderQuietText(fi);
       ok(/^The Curator can’t check .+ on .+\.$/.test(txt) && !/Folder not set|folder is not set|^So /.test(txt), '★ third review 3: the text after the mark does not say "folder not set" again: "The Curator can’t check AGENTS.md on ThinkPad."', txt);
@@ -2544,9 +2543,10 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     const g = M.harnessGrid(demo(), { ...MW });
     const html = P.harnessGridHtml(g);
     // v4.17.0 (A8, q1): RETIRED BY NAME 'the grid's ◆ cell links "Fix it in Handoffs"' — the cell carries ONE door into Setup.
-    const withDoor = P.harnessGridHtml({ ...g, rows: g.rows.map((r) => ({ ...r, door: DR.projectTarget('work', 'my-app', 'skills', { harness: r.id }) })) });
-    const needCells = (withDoor.match(/role="cell" data-state="needs-you"/g) || []).length;
-    ok(needCells > 0 && (withDoor.match(/data-setup-door=/g) || []).length === needCells && /Fix in Setup/.test(words(withDoor)) && !/Fix it in Handoffs|Next session/.test(words(withDoor)), 'the grid\'s ◆ cell carries ONE "Fix in Setup" door', words(withDoor).slice(0, 200));
+    // v4.19.1 (F47): RETIRED BY NAME 'one "Fix in Setup" button in the cell' — the cell's word IS the door.
+    const own = P.harnessGridHtml(M.harnessGrid({ ...demo(), domain: 'work', project: 'my-app' }, { ...MW }));
+    const needCells = own.split('role="cell" data-state="needs-you"').slice(1);
+    ok(needCells.length > 0 && needCells.every((c) => /^[^>]*>(?:<span class="prj-grid-cn">.*?<\/span>)?<span class="prj-grid-main"><button type="button" class="kit-mk-door"[^>]*data-setup-door=/.test(c)) && !/Fix in Setup|Fix it in Handoffs|Next session/.test(words(own)), 'the grid\'s ◆ word is itself the door into Setup, no button beside it', words(own).slice(0, 300));
   }
 
   // ── 2. the timeline is the tab's picture in BOTH modes; every dot a press
@@ -2737,14 +2737,13 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
 // v4.18.0 (owner: never show the same information twice): an older Curator section is said ONCE.
 section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
 {
-  const upd = { domain: 'd', project: 'p', counts: { toFix: 0, updateReady: 2 },
-    updates: [{ kind: 'block-update-ready', file: 'AGENTS.md', tool: 'codex' }, { kind: 'block-update-ready', file: 'CLAUDE.md', tool: 'claude-code' }] };
-  const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => ({ name, kind: 'update', word: 'Update available · still works' }));
+  const { stateFix } = await import('../src/public/next/views/projects/doors.js');
+  const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => ({ name, kind: 'update', word: 'Update available · still works', door: stateFix('Update available · still works', { domain: 'd', project: 'p', part: 'instructions' }) }));
   for (const pro of [false, true]) {
-    const html = P.agentsPanel({ ...agentsModel(pro), files, filesDoor: null, update: M.updateReadyOf(upd) });
-    ok((html.match(/Update available/g) || []).length === 2, (pro ? 'Pro' : 'Simple') + ': one "Update available" per file, said once');
+    const html = P.agentsPanel({ ...agentsModel(pro), files });
+    ok((html.match(/>Update available/g) || []).length === 2, (pro ? 'Pro' : 'Simple') + ': one "Update available" per file, said once');
     ok(!/Update ready|Agent instructions/.test(html) && !/prj-update-ready/.test(html), '… and no second card');
-    ok((html.match(/data-su-open="update"/g) || []).length === 1 && /kit-files-act">\s*<button[^>]*data-su-open="update"/.test(html), '… and ONE Update… control, in the files card\'s action column');
+    ok(!/data-su-open="update"/.test(html) && (html.match(/kit-file-word"><button[^>]*class="kit-mk-door"[^>]*data-setup-door=/g) || []).length === 2, '… and each file\'s word is the press into Setup (v4.19.1, F47): no Update… button beside it');
   }
 }
 

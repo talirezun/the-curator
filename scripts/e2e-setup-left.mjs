@@ -349,8 +349,8 @@ try {
   await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(true); });
   await until('the Pro table', () => !!document.querySelector('.prj-agents-page table'), null, 20000);
   await delay(300);
-  const tb = await page.evaluate(() => ({ rows: document.querySelectorAll('.prj-agents-page tbody tr').length, head: [...document.querySelectorAll('.prj-agents-page thead th')].map((t) => t.textContent.trim()), door: !!document.getElementById('prj-agents-door'), claudeSkills: (() => { const r = [...document.querySelectorAll('.prj-agents-page tbody tr')].find((x) => /Claude app/.test(x.textContent)); return r ? r.children[3].textContent.trim() : null; })() }));
-  step('Pro: the same 5 agents as a table (Connection, Settings file, Skills, Reads, Last asked) and ONE Fix in Setup', tb.rows === 5 && tb.head.join('|').includes('Settings file') && tb.head.join('|').includes('Last asked') && tb.door, JSON.stringify(tb));
+  const tb = await page.evaluate(() => ({ rows: document.querySelectorAll('.prj-agents-page tbody tr').length, head: [...document.querySelectorAll('.prj-agents-page thead th')].map((t) => t.textContent.trim()), door: !!document.querySelector('.prj-agents-page tbody [data-setup-door]'), claudeSkills: (() => { const r = [...document.querySelectorAll('.prj-agents-page tbody tr')].find((x) => /Claude app/.test(x.textContent)); return r ? r.children[3].textContent.trim() : null; })() }));
+  step('Pro: the same 5 agents as a table (Connection, Settings file, Skills, Reads, Last asked), and a state with a fix is the press that opens it (v4.20.0)', tb.rows === 5 && tb.head.join('|').includes('Settings file') && tb.head.join('|').includes('Last asked') && tb.door, JSON.stringify(tb));
   step('…the Claude app\'s Skills cell reads "Not checked here" (v4.19.0, F15)', tb.claudeSkills === 'Not checked here', tb.claudeSkills);
   await shot('07b-agents-pro-light-1440');
   await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(false); });
