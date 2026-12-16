@@ -540,8 +540,8 @@ also the task's `by`. The newest one stands. It is **outdated**, and MUST NOT be
 task, when the assignee's newest report has another `at` than `of` (compared with each other, so two
 computers' clocks never meet), when `of` is missing, when the task's pull request is another one, or
 when the task is not in review or merged. A commit pushed without a report is not in these files: a
-reader that knows the pull request's newest commit compares it with `commit`. A Team project does not
-exchange review results.
+reader that knows the pull request's newest commit compares it with `commit`. How a Team project
+exchanges results is in §7f.
 
 ## 7e. Team projects (v4.19.0)
 
@@ -638,8 +638,24 @@ file that is not plain UTF-8 text refuses the whole copy:
 | `projects/<key>/me.json` | every | `{ "joinedAt", "leftAt", "share": { "handoffs": bool }, "agents": [ { "id", "label", "lastSaved" } ], "orchestrates": offer, "orchestratesAgent", "declined": offer }`. `lastSaved` is rounded down to ten minutes; `agents` is empty once the person has left | 64 KiB |
 | `projects/<key>/SPEC.md` | the computer where the planning agent runs | The Tasks (`curator-spec: 2`), agents written `<harness>@<computer>` with no scope or machine name | 64 KiB |
 | `projects/<key>/answers.jsonl` | every | One line per `(task, kind)`, the newest: `{ "task", "kind", "answer", "text", "agent", "at" }`, `text` the §7e hash, `agent` `<harness>@<computer>` for an acceptance | 64 KiB |
-| `projects/<key>/reports.json` | every | An array of `{ "task", "agent", "state", "pr", "note", "at" }` for the tasks that computer's agents have. `state` is `in-progress`, `in-review`, `blocked` or `released`; `pr` is `#n` or `https://github.com/<owner>/<repo>/pull/<n>`; `note` at most 200 characters | 64 KiB |
+| `projects/<key>/reports.json` | every | An array of `{ "task", "agent", "state", "pr", "note", "at" }` for the tasks that computer's agents have. `state` is `in-progress`, `in-review`, `blocked` or `released`; `pr` is `#n` or `https://github.com/<owner>/<repo>/pull/<n>`; `note` at most 200 characters. Since v4.20.0 also results of reviews, after the reports (below) | 64 KiB |
 | `projects/<key>/tasks/T-<id>.md` | every, only with `share.handoffs` | The short handoff: `curator-task-handoff: 1`, `task`, `saved`, `agent` in front matter, then the text | 8 KiB |
+
+**The result of a review (v4.20.0).** `reports.json` may also hold entries of exactly
+`{ "task", "agent", "review", "commit", "about", "at" }`, written for the reviews that computer's agents have:
+`review` is `approved` or `changes-requested`, `commit` 7 to 40 hex characters or `null`, `at` the time of the
+review. They have no `state`, so a reader that does not know them (v4.19.0) steps over them; the reviewer's note
+and the pull request are never in them. `about` says what was reviewed: the SHA-256 of the JSON array
+`["curator-team-review", 1, key, task, reported, pr]`, where `reported` is the `at` of the newest report (as it is
+in `reports.json`) of the agent that has the task, `""` when it has not reported, and `pr` the pull request as `#n`
+or `""`. `null`: the sender could not tell.
+
+A reader MUST count an entry only when the branch was confirmed (below), the Tasks name that person, or that very
+agent, as the task's `review`, a named person accepted the review with that agent no later than `at`, and the
+person is not the one who builds (an orchestrator's own two agents may build and review). It is **outdated** unless
+`about` equals the value the reader works out from the newest report it holds itself, the task is in review or
+merged, and, while in review, the acceptance covers what is asked now. No two computers' clocks are compared. It
+moves no task and accepts nothing.
 
 A branch holds at most 200 files and 2 MiB. A reader refuses a copy that breaks a limit before it
 fetches a file, checks each file against its own git hash, and refuses JSON nested deeper than 8.

@@ -394,7 +394,7 @@ section('§5b “What the team sees”: every value that was sent has its line')
     ok(!proOnly.length, '★ ' + who + ': nothing but the codes is Pro-only', proOnly);
     const lost = [];
     const person = (v) => (team.people.find((p) => p.person === v) || {}).name;
-    const WORDS = { true: 'are sent', false: 'are not sent', build: 'the task', review: 'the review', accepted: 'accepted', declined: 'declined', 'given-back': 'gave back', 'in-review': 'In review', 'in-progress': 'In progress', todo: 'To do', merged: 'Merged', agent: 'an agent' };
+    const WORDS = { true: 'are sent', false: 'are not sent', build: 'the task', review: 'the review', accepted: 'accepted', declined: 'declined', 'given-back': 'gave back', 'in-review': 'In review', 'in-progress': 'In progress', todo: 'To do', merged: 'Merged', agent: 'an agent', 'changes-requested': 'asked for changes' };
     const seen = (v) => { const s = String(v); return page.includes(s) || (/^\d{4}-\d\d-\d\dT/.test(s) && page.includes(fmtAge(s, now))) || (typeof v === 'number' && !!person(v) && page.includes(person(v))) || (WORDS[s] && page.includes(WORDS[s])) || page.includes((team.people.flatMap((p) => p.agents).find((a) => a.id === s) || { label: '\u0000' }).label); };
     const refSeen = (v) => { const r = /^([a-z0-9._-]+)@([0-9a-f]{8})$/.exec(String(v)); return !!r && seen(r[1]) && page.includes(r[2]); };
     const walk = (v, at) => { if (v === null) return; if (typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, at + '.' + k); return; } if (!seen(v) && !refSeen(v)) lost.push(at + '=' + v); };
@@ -417,6 +417,11 @@ section('§5b “What the team sees”: every value that was sent has its line')
     orchestrates: { offer: 4, answer: 'accepted' }, orchestrator: { person: 200, agent: 'codex', since: 5 }, previous: [{ person: 100, since: 1 }], next: { person: 300, offer: 8 }, removed: [{ person: 400, until: { '1a2b3c4d': 'c'.repeat(40) }, at: '2026-12-09T10:00:00.000Z' }], stopped: '2026-12-11T10:00:00.000Z' };
   const team = { people: [{ person: 100, here: true, name: 'Ana Kos', agents: [{ id: 'codex', label: 'Codex' }] }, { person: 200, name: 'Ben Ito', agents: [] }, { person: 300, name: 'Cara Lund', agents: [] }] };
   const kinds = (l) => l.map((f) => ({ ...TV.matchTeamPath(f.path), path: f.path.replace(/^projects\/[^/]+\//, ''), text: f.text }));
+  {
+    // v4.20.0: the result of a review (the composer's six fields, test-team-privacy.js).
+    const p = check([{ kind: 'reports', path: 'reports.json', text: JSON.stringify([{ task: 'T-009', agent: 'codex', review: 'changes-requested', commit: '1a2b3c4', about: 'b'.repeat(64), at: new Date().toISOString() }, { task: 'T-010', agent: 'codex', review: 'approved', commit: null, about: null, at: new Date().toISOString() }]) }], team, 'a review');
+    ok(p.includes('Your agent’s review: asked for changes') && p.includes('commit 1a2b3c4') && p.includes('Your agent’s review: approved'), 'its result, commit and time in plain words', p);
+  }
   for (const answer of ['accepted', 'declined']) check(kinds([...TV.composeMember({ name: 'Ana Kos', computer: { id: '9256112a', name: 'MacBook Pro' }, appVersion: '4.19.0' }),
     ...TV.composeTeamProject({ rec: { ...rec, orchestrates: { offer: 4, answer } }, view: { orchestrator: null, tasks: [], mine: [], plan: null }, machine: 'm-1a2b3c4d', computerOf: () => '9256112a' })]), team, 'the whole record, ' + answer);
   // A field a later version adds is shown by its own name, and turns the checks above red.
@@ -428,7 +433,7 @@ section('§5b “What the team sees”: every value that was sent has its line')
     'team.name': /Project “ticket-search”/, 'team.key': /numbers[^]*accounts/, 'team.version': /numbers[^]*changes/, 'team.v': /few numbers/, 'team.orchestrator.person': /GitHub account/, 'team.orchestrator.agent': /Your Codex plans the tasks/, 'team.orchestrator.since': /numbers[^]*changes/,
     'spec.title': /The tasks of this project/, 'spec.goal': /goal/, 'spec.decisions': /decisions/, 'spec.task': /For each task/, 'spec.status': /how far it is/, 'spec.by': /who does, reviews/, 'spec.review': /reviews/, 'spec.merge': /merges/, 'spec.needs': /waits for/, 'spec.pr': /pull request/, 'spec.note': /its note/,
     'spec.orchestrator': /plans the tasks/, 'spec.saved': /last saved/, 'spec.agents': /Your agents/, 'spec.people': /numbers[^]*accounts/, 'spec.offers': /numbers[^]*changes/, 'spec.version': /numbers[^]*changes/, 'spec.team': /numbers[^]*changes/, 'spec.project': /few numbers/, 'spec.curator-spec': /few numbers/,
-    'reports.task': /tasks/i, 'reports.agent': /(Your agents|Codex on)/, 'reports.state': /how far/, 'reports.pr': /pull request/, 'reports.note': /note/, 'reports.at': /how far/,
+    'reports.task': /tasks/i, 'reports.agent': /(Your agents|Codex on)/, 'reports.state': /how far/, 'reports.pr': /pull request/, 'reports.note': /note/, 'reports.at': /how far/, 'reports.review': /reviews [^.]*the result, the time and the commit/, 'reports.commit': /the time and the commit/, 'reports.about': /numbers/,
     'answers.task': /answers to tasks/, 'answers.kind': /answers to tasks/, 'answers.answer': /answers to tasks/, 'answers.text': /numbers/, 'answers.agent': /Codex on/, 'answers.at': /answers to tasks/,
     'handoff.text': /short handoff for each task/, 'handoff.task': /short handoff for each task/, 'handoff.agent': /short handoff for each task/, 'handoff.saved': /short handoff for each task/, 'handoff.curator-task-handoff': /few numbers/ };
   // Nothing is there when a person starts or joins: each is written by a later press of its own (Leave, Stop, Remove, Change who plans, the answer to a request).
@@ -447,6 +452,7 @@ section('§5b “What the team sees”: every value that was sent has its line')
     parsed: { front: { version: 1, orchestrator: 'codex/m-1a2b3c4d', saved: '2026-12-01T10:00:00.000Z' }, tasks: [{ id: 'T-001', status: 'todo', by: 'codex/m-1a2b3c4d', review: '@ben-demo', merge: 'you', pr: '#4', needs: ['T-002'] }] } }) };
   const mine = fieldsOf([...a.files, ...whole, everyPart]); const his = fieldsOf([...b.files, ...whole.filter((f) => f.kind !== 'team')]);
   for (const k of [...b.files, ...a.files].some((f) => f.kind === 'reports') ? fieldsOf(b.files.filter((f) => f.kind === 'reports' || f.kind === 'handoff')) : []) mine.add(k);
+  for (const k of ['review', 'commit', 'about']) { mine.add('reports.' + k); his.add('reports.' + k); }   // a review's result (test-team-privacy.js)
   const JF = (await import('../src/public/next/views/setup/flows/team-join.js')).flow;
   const starts = { ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), data: { ok: true, on: false, state: 'none' }, name: 'Ana Kos', known: true, planner: { agent: 'codex/m', name: 'Codex · MacBook Pro' }, opts: { ok: true, brains: [{ id: 'b1', label: 'Platform team', repo: REPO, canWrite: true }], sees: { computer: 'MacBook Pro' } } };
   const joins = { ...JF.init({}), code: 'x', step: 3, domain: 'work', found: { ok: true, project: { name: 'ticket-search' }, brain: { label: 'Platform team', repo: REPO }, domains: ['work'] } };

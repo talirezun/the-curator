@@ -223,7 +223,7 @@ import {
   teamFileCap, teamRepoKey, isTeamRepo, isProjectKey, isComputerId, isPersonId, composeMember, composeTeamProject, vetTeamTree, publicAgent,
   planTextFor, prIsOwn, prInWords, TEAM_LIMITS, MAX_TEAM_HANDOFF_CHARS,
 } from './team-view.js';
-import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE, TEAM_REPORT_NOTE, TEAM_PR_NOTE, TEAM_PR_ELSEWHERE_NOTE } from './context-framing.js';
+import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE, TEAM_REPORT_NOTE, TEAM_REVIEW_NOTE, TEAM_PR_NOTE, TEAM_PR_ELSEWHERE_NOTE } from './context-framing.js';
 
 export const STATE_DIRNAME = 'state';
 export const BRIEF_FILENAME = 'project.md';
@@ -10951,9 +10951,12 @@ async function stampReviews(domain, project, records) {
     for (const r of records) {
       const t = r.review && tb.board ? tb.board.tasks.find((x) => x.id === r.id) : null;
       if (!t) continue;
-      const at = newestBuildReport(reports, t);
+      // In a Team project the builder may be another person: the view knows what of theirs arrived here.
+      if (tb.team && !t.about) continue;
+      const at = tb.team ? t.about.at : newestBuildReport(reports, t);
       r.of = at === null ? null : new Date(at).toISOString();
-      if (!r.pr && t.pr) r.pr = t.pr;
+      const pr = tb.team ? t.about.pr : t.pr;
+      if (!r.pr && pr) r.pr = pr;
     }
   } catch { /* unstamped */ }
 }
@@ -11512,8 +11515,8 @@ function teamTaskNotices(view, me, records) {
     const t = view.tasks.find((x) => x.id === r.id);
     const asked = view.offers.find((o) => o.task === r.id);
     if (!t) out.push({ task: r.id, code: 'not-in-tasks' });
-    // v4.20.0: a result counts among this person's own agents; it is not part of what a Team project sends.
-    else if (r.review && (view.offers.some((o) => o.task === r.id && o.kind === 'review') || t.review !== me || t.by === me || (t.person && t.person !== view.me.id) || !(view.plan && view.plan.source === 'own'))) out.push({ task: r.id, code: 'review-stays-here' });
+    // v4.20.0: a result counts, and is sent, only from the agent that has this review (buildTeamView).
+    else if (r.review && t.reviewBy !== me) out.push({ task: r.id, code: asked && asked.kind === 'review' ? 'waits-for-your-person' : 'review-not-yours' });
     else if (r.review && !r.state) continue;
     else if (asked && !(t.reviewAnswer === 'accepted' && t.review === me)) out.push({ task: r.id, code: 'waits-for-your-person' });
     else if (t.reviewAnswer === 'accepted' && t.review === me) continue;
@@ -11529,7 +11532,7 @@ function teamTaskWords(x) {
   if (x.code === 'not-in-tasks') return `${x.task} is not in the Tasks, so it does not move a task and is not sent.`;
   if (x.code === 'waits-for-your-person') return `${x.task} waits for your person to accept it in The Curator. Your report is kept here, moves nothing and is not sent.`;
   if (x.code === 'merged' || x.code === 'canceled') return `${x.task} is ${x.code} in the Tasks; only the orchestrator changes that.`;
-  if (x.code === 'review-stays-here') return `${x.task}: the result of your review is kept on this side and is not sent to the other people. Say it in \`handoff\` too.`;
+  if (x.code === 'review-not-yours') return `${x.task}: the Tasks do not name you as its reviewer, or your own side builds it. The result is kept here, does not count and is not sent.`;
   const who = x.code === 'someone-else-has-it' ? `: another person${x.login ? ` (@${x.login})` : ''} has it now` : '';
   return `${x.task} is not yours in the Tasks${who}. Your report is kept here as a note; it moves nothing and is not sent.`;
 }
@@ -11731,6 +11734,13 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   const text = !p ? null : !remote ? p.local.text : role === 'orchestrator' ? planTextFor(v) : null;
   const others = remote ? v.tasks.filter((t) => !yours.some((y) => y.t.id === t.id) && !v.offers.some((o) => o.task === t.id))
     .map((t) => ({ id: t.id, title: t.title, by: t.person ? personRefName(v, t.person) : null })) : null;
+  // v4.20.0: the result of a review, for the one who builds and the one who plans. Another person's is labelled like every word of theirs.
+  const rv = (t) => {
+    const x = t.reviewed;
+    if (!x) return {};
+    const { from, agent, at, note, result, ...more } = x; const when = new Date(at).toISOString();
+    return { reviewed: from ? { from, saved: when, authority_note: TEAM_REVIEW_NOTE, result, ...more } : { result, agent, at: when, ...more, ...(note ? { note: neutraliseProtocol(note) } : {}) } };
+  };
   // For the one who plans: what the person who HAS a task says about it. Only
   // open tasks, only from confirmed copies (O1), each part with whose it is.
   const saidOf = (t) => {
@@ -11745,7 +11755,8 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   const said = role === 'orchestrator' ? v.tasks.map((t) => [t.id, saidOf(t)]).filter(([, x]) => Object.keys(x).length) : [];
   // What was delivered, acceptance included: a newly accepted task is a change,
   // and so is a question or a pull request that arrived.
-  const sha = sha256Hex(Buffer.from(JSON.stringify([...(said.length ? [said.map(([id, x]) => [id, x.pr && x.pr.link, x.note && x.note.text, x.team_handoff && x.team_handoff.text])] : []),
+  const results = (role === 'orchestrator' ? v.tasks.filter(open) : yours.map((y) => y.t)).filter((t) => t.reviewed).map((t) => [t.id, t.reviewed.result, t.reviewed.at, t.reviewed.outdated]);
+  const sha = sha256Hex(Buffer.from(JSON.stringify([...(results.length ? [results] : []), ...(said.length ? [said.map(([id, x]) => [id, x.pr && x.pr.link, x.note && x.note.text, x.team_handoff && x.team_handoff.text])] : []),
     p ? p.version : 0, text, remote ? [v.spec.goal, v.spec.decisions, others] : null,
     yours.map((y) => [y.t.id, y.kind, y.t.title, y.t.note, ...(y.t.pr ? [y.t.pr] : [])])]), 'utf8'));
   const seenSpec = seenRaw && typeof seenRaw === 'object' && !Array.isArray(seenRaw) ? seenRaw[SPEC_FILENAME] : null;
@@ -11768,7 +11779,7 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
     if (unchanged) { yourTasks.push({ id: t.id, kind, state: t.state }); continue; }
     const th = t.teamHandoff;
     yourTasks.push({
-      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, ...prFor(t), review: kind === 'review' ? you : t.review,
+      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, ...prFor(t), review: kind === 'review' ? you : t.review, ...rv(t),
       merge: t.merge, note: t.note, handoff: await handoffFor(t),
       ...(asked ? { accepted: true, from: v.spec.from, ...((t.removed || []).length ? { removed: t.removed } : {}) } : {}),
       ...(th ? { team_handoff: { from: th.from, saved: th.saved, authority_note: TEAM_HANDOFF_NOTE, text: th.text, ...(th.removed.length ? { removed: th.removed } : {}) } } : {}),
@@ -11793,14 +11804,14 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   } else field.waiting_for_your_person = [];
   field.people = v.people.map((q) => ({
     person: q.id, login: q.login, name: q.shown, as_of: q.here ? null : q.asOf, here: q.here, verified: q.here ? true : q.verified, state: q.state,
-    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, answer: t.answer, ...(unchanged ? {} : saidOf(t)) })) } : {}),
+    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, answer: t.answer, ...(unchanged ? {} : { ...saidOf(t), ...(open(t) ? rv(t) : {}) }) })) } : {}),
   }));
   field.held_back = v.held.length;
   if (role === 'orchestrator') {
     field.agents = tb.agents.map((a) => ({
       agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
-      tasks: v.tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state })),
+      tasks: v.tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...(unchanged || !open(t) ? {} : rv(t)) })),
     }));
   }
   return { field, sha256: p ? sha : null };

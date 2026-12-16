@@ -123,6 +123,20 @@ section('a short handoff is trimmed and said, never refused; long scripts fit th
   ok(s.ok && s.files.every((f) => Buffer.byteLength(f.text) <= W.TV.teamFileCap(W.TV.matchTeamPath(f.path).kind)), 'the branch stays within its caps', s.reason);
 }
 
+section('the result of a review: six fields, and no word the reviewer wrote');
+{
+  const asked = await spec(`## Goal\ng\n\n## Tasks\n- [ ] T-001 Index | status: canceled | by: ${A.codex}\n- [ ] T-009 TEAMTITLE | status: canceled | by: @ben-demo\n- [ ] T-011 Old | status: canceled\n- [ ] T-012 Reviewed | status: in-review | by: ${A.codex} | review: @ben-demo | pr: #12\n`);
+  ok(asked.ok, 'Ana asks Ben for a review', asked);
+  await W.round();
+  ok((await answer(ben, B, 'T-012', 'accepted', B.opencode, { kind: 'review' })).ok, 'Ben accepts it');
+  await W.on(ben, () => W.WS.saveWorkingState(B.d, { project: B.p, scope: 'opencode', harness: 'opencode', headline: 'BENHEADLINE3', nowState: 'BENNOW3', tasks: [{ id: 'T-012', review: 'changes-requested', commit: 'ABCDEF1', note: 'BENREVIEWNOTE /Users/BENUSER/x', pr: 'https://internal.example/BENPRHOST/7' }] }));
+  await W.send(ben);
+  const f = W.hub.branches[`u200/${ben.id}`].files; const r = JSON.parse(f[`${P}reports.json`]).filter((x) => 'review' in x);
+  ok(r.length === 1 && Object.keys(r[0]).sort().join() === 'about,agent,at,commit,review,task', 'exactly: task, agent, review, commit, about, at', r);
+  ok(r[0].task === 'T-012' && r[0].agent === 'opencode' && r[0].review === 'changes-requested' && r[0].commit === 'abcdef1' && /^[0-9a-f]{64}$/.test(r[0].about) && r[0].at === new Date(r[0].at).toISOString(), 'each a checked value', r[0]);
+  ok(!/BENREVIEWNOTE|BENUSER|BENPRHOST|BENHEADLINE3|BENNOW3/.test(Object.entries(f).map((x) => x.join('\n')).join('\n')), 'the note, the address and the handoff of the review stay on Ben\'s computer');
+}
+
 section('a record that cannot be read stops the send');
 {
   const f = path.join(ben.dom, B.d, 'state', B.p, 'project.json');

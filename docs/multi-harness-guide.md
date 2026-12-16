@@ -255,7 +255,7 @@ flowchart LR
 
 | The team sees | Stays with you |
 |---|---|
-| The project's goal, decisions and tasks: who does each one, its note, its pull request and how far it is | Your **brief** |
+| The project's goal, decisions and tasks: who does each one, its note, its pull request and how far it is. When your agent reviews a task: the result, the time and the commit | Your **brief** |
 | A **short handoff** for each task, written by your agent. You can switch it off | Your **full handoffs** and save history |
 | Your name, your GitHub account, your agents, your computers' names, when each agent last saved, and the app's version | Your wiki **pages** and **conversations** |
 | | Your keys and tokens |
@@ -273,7 +273,7 @@ Your files are not part of this. The team shares them as it does today, for exam
 **What Accept does not protect.**
 
 - The project's decisions and the titles of other tasks reach your agent without a press. They are marked as information from another person, not as instructions.
-- What your agent writes for the team goes out without you reading it first. The Curator replaces folder paths and computer names inside these texts, and holds back what looks like a password or key. Nothing else. You can switch the short handoffs off (**Don't send**); the state of a task, its note and its pull request are still sent.
+- What your agent writes for the team goes out without you reading it first. The Curator replaces folder paths and computer names inside these texts, and holds back what looks like a password or key. Nothing else. You can switch the short handoffs off (**Don't send**); the state of a task, its note, its pull request and the result of a review are still sent. What your agent notes about a review stays with you, unless it writes it into the short handoff.
 - Accept is a rule inside The Curator. An agent that may change any file on your computer could also change The Curator's files. Give that permission only to agents you trust.
 - Whoever can write to the repository can join by themselves. Look at the list of people now and then.
 
