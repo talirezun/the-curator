@@ -312,7 +312,8 @@ try {
   world = macWorld();
   await reload('light');
   const rows5 = await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-opens-setup="1"]')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hm-need-title').textContent, level: r.getAttribute('data-level') })));
-  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'cedar-notes,lumina,sluice,Codex', JSON.stringify(rows5));
+  // v4.19.0 (owner: a name is introduced by what it is, shared/words.js projectRow): a project's row reads "Project ‹name›".
+  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'Project cedar-notes,Project lumina,Project sluice,Codex', JSON.stringify(rows5));
   for (const r of rows5) {
     presses = 0;
     await pressAt('.hm-need[data-need="' + r.key + '"] [data-setup-door]');

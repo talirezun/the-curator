@@ -23,8 +23,9 @@
  *        Setup's "N left" (views/setup/left.js) = the panel head "Setup · N
  *        left" = Home's rows that open Setup;
  *      · HOME'S COUNT: the rail's Home badge = Home's red + amber rows;
- *      · PER PROJECT, one answer: Setup counts it ⇔ ONE Home row titled by
- *        it; the sidebar says Setup's word for it; the project page's
+ *      · PER PROJECT, one answer: Setup counts it ⇔ ONE Home row titled
+ *        "Project ‹it›"; the sidebar says Setup's word for it, or "Needs you" when
+ *        the page holds a need Setup does not own, which Home then lists too (F18); the project page's
  *        Handoffs ◆ shows iff Home lists a need for it (a project with no
  *        folder here is never a need);
  *      · SETUP'S SECTION LINE: "N projects need you" in Setup's Agents' brain
@@ -242,10 +243,12 @@ async function onComputer(page, W, s, A, label, isA) {
     const key = 'project:' + p.domain + '/' + p.project;
     const counted = !!left && left.items.includes(key);
     const line = left && left.projects.find((l) => l.key === key);
-    const titled = (home.agentRows || []).filter((r) => r.title === p.project).length;
-    const named = (home.agentRows || []).filter((r) => r.title === p.project || r.detail.split(' · ')[0] === p.project).length;
+    // v4.19.0 (owner: a name is introduced by what it is, shared/words.js projectRow): Home's row for it is titled "Project ‹name›", exactly.
+    const title = 'Project ' + p.project;
+    const titled = (home.agentRows || []).filter((r) => r.title === title).length;
+    const named = (home.agentRows || []).filter((r) => r.title === title || r.detail.split(' · ')[0] === p.project).length;
     // v4.19.0 (A9): ◆ is amber only; a lone optional update is a grey row on Home and a quiet count on the tab.
-    const amber = (home.agentRows || []).some((r) => r.level !== 'grey' && (r.title === p.project || r.detail.split(' · ')[0] === p.project));
+    const amber = (home.agentRows || []).some((r) => r.level !== 'grey' && (r.title === title || r.detail.split(' · ')[0] === p.project));
     const nums = { setup: counted ? 1 : 0, setupWord: line ? line.word : '(not listed)', homeTitled: titled, homeNamed: named, sidebarWord: sb.word, page: tab };
     step(label, `${s.name}: ${p.project} — one answer: Setup ${nums.setup ? 'counts it' : 'does not count it'} (${nums.setupWord}), Home rows titled by it ${titled}, sidebar "${sb.word}", page ◆ ${tab}`,
       titled === (counted ? 1 : 0) && (!line || sb.word === line.word || (sb.word === 'Needs you' && tab > 0)) && (typeof tab === 'number' && (tab > 0) === amber), json({ ...nums, homeRows: home.agentRows }));
