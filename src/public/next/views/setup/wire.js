@@ -661,7 +661,7 @@ function followProject() {
 const needOfTarget = (t) => (t.valid && isOne(t.item) && NEED_FLOWS.indexOf(t.flow) !== -1 ? Object.assign({ key: t.item, flow: t.flow, target: t, doneId: null, cls: '', title: '', line: '' }, t.need) : null);
 /** The steps that fix a need of a project or an agent: a door that names one was pressed for that need. */
 const NEED_FLOWS = Object.freeze(['folder', 'instructions', 'skills', 'connect', 'harness']);
-const STEP_OF = Object.freeze({ instructions: ['instructions', 'instructions-all'], connect: ['harness', 'connect'], skills: ['skills'], 'team-token': ['team'], report: ['harness', 'connect'] });
+const STEP_OF = Object.freeze({ instructions: ['instructions', 'instructions-all'], connect: ['harness', 'connect'], skills: ['skills'], copy: ['folder'], 'team-token': ['team'], report: ['harness', 'connect'] });
 /** Inside the panel: a control's own target (the panel stays as it was opened). */
 async function go(t) {
   if (!t || !t.section) { render(); return; }
@@ -1160,7 +1160,7 @@ function itemHref() {
 const PREVIEW_OLD_MS = 8 * 60 * 1000;   // the server keeps a preview's token for 10 minutes
 const untouched = (f) => !!(f && f.auto && !f.touched);
 const oldPreview = (f) => untouched(f) && Date.now() - f.at > PREVIEW_OLD_MS;
-const NO_PREVIEW = Object.freeze(['team-token', 'report', 'commit', 'section']);
+const NO_PREVIEW = Object.freeze(['team-token', 'report', 'commit', 'section', 'copy']);
 
 /** The card whose change belongs on screen now, or null. */
 function previewKey() {
@@ -1253,6 +1253,7 @@ function cardTarget(key) {
     if (it.kind === 'agent' && it.group === 'connect') return { section: 'connect', item: it.key, flow: 'harness', step: 1, args: { harness: it.harness, role: 'knowledge', auto: true, card: true } };
     if (it.kind === 'agent' && it.group === 'skills') return { section: 'connect', item: it.key, flow: 'skills', step: 1, args: { harness: it.harness, card: true } };
     if (it.kind === 'agent' && it.group === 'report') return null;
+    if (it.kind === 'project' && it.group === 'copy') return { section: 'agents-brain', item: it.key, flow: 'folder', step: 1, args: { domain: it.domain, project: it.project }, need: { cls: 'copy' } };
     if (it.kind === 'project' && it.adds) return { section: 'agents-brain', item: it.key, flow: 'instructions', step: 1, args: { domain: it.domain, project: it.project, card: true } };
     if (it.kind === 'project') return { section: 'agents-brain', item: it.key, flow: 'instructions-all', step: 1, args: { domain: it.domain, project: it.project } };
     if (it.kind === 'section') return null;
@@ -1375,7 +1376,8 @@ function needView(line) {
   const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0 } : null;
   const settled = !done && needFlowOpen() && typeof S.flow.mod.settled === 'function' && S.flow.mod.settled(S.flow.st) === true;
   const unset = n.flow === 'folder' && n.cls !== 'copy' && !n.title;
-  return { key: n.key, title: n.title || (it ? it.detail : '') || own[n.flow] || name + ': its connection', line: n.line, text: it && !n.title ? '' : it ? cardText(it) : '',
+  const ended = { folder: n.cls === 'copy' ? name + '’s folder is chosen. The other copy is not asked about again.' : name + '’s folder is set.', instructions: name + ': its agent instructions are up to date.', skills: name + ': its Curator skills are up to date.' };
+  return { key: n.key, title: n.title || (it ? it.detail : '') || own[n.flow] || name + ': its connection', ended: done || n.flow !== 'folder' || n.cls !== 'copy' ? ended[n.flow] || name + ': this is settled.' : 'The question about the other copy of ' + name + ' is answered.', line: n.line, text: it && !n.title ? '' : it ? cardText(it) : '',
     word: it ? it.word : unset ? 'Folder not set' : 'Needs you', markKind: it ? it.markKind : unset ? 'off' : 'needs-you', done, settled,
     act: { verb: it ? it.verb : n.flow === 'folder' ? 'Choose the folder' : n.flow === 'instructions' ? 'Update' : n.flow === 'skills' ? 'Add' : 'Connect' } };
 }
@@ -1492,7 +1494,8 @@ function composeWide(m, pro, flowHtml) {
   const flow = { open: S.card, flowHtml: S.card && f && !step ? flowHtml() : undefined, flow: f ? f.id : '' };
   const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;
   const x = Object.assign(flow, { pro, os: osWordOf(S.overview), settling: S.settling, done: S.done, seen: S.seen ? [S.seen] : [], runs: S.runs, need: needView(line), dm: ans ? drillModel(ans, { pro }) : null });
-  let title = place.kid || (line ? line.title : '');
+  // A step under a project or an agent says whose it is beside the door that opens the page: "billing-export · Project folder".
+  let title = place.kid ? (line ? line.title + ' · ' + place.kid : place.kid) : (line ? line.title : '');
   let body;
   if (step) {
     if (step.id === 'remove' && line) title = REMOVE_TEXT.title(line.title);

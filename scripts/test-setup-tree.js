@@ -281,7 +281,7 @@ for (const w of [true, false]) {
   ok(dock().hidden && !dialog(), form + ': nothing typed, nothing asked');
 }
 await folderStep(); type('su-folder-path', '/tmp/typed'); await go(P('alpha-notes'));
-ok(!!dialog() && title() === 'Project folder', '★ another branch asks too: the tree stands beside the field', title());
+ok(!!dialog() && title() === 'tide-tables · Project folder', '★ another branch asks too: the tree stands beside the field', title());
 await answerWith('.cfd-cancel'); ok($('su-folder-path').value === '/tmp/typed', '…Keep editing keeps it');
 await go(P('alpha-notes')); await answerWith('.cfd-confirm'); ok(title() === 'alpha-notes' && focused(), '…Discard goes there');
 await folderStep(); type('su-folder-path', '/tmp/typed'); SU.setupStepAside('home'); await tick();
@@ -377,7 +377,7 @@ ok(wide() && title() === 'ticket-search' && /ticket-search updated/.test(right()
 await go(P('alpha-notes')); ok(!/ticket-search updated/.test(right()), 'the outcome stands at its own branch, not at every one');
 await go('left'); ok(/ticket-search updated/.test(right()) && /harbor-docs · agent instructions/.test(right()), '…and under What is left, with the next thing open');
 await fresh({ open: false }); await SU.openSetupAt({ section: 'agents-brain', item: P('tide-tables'), flow: 'folder', args: { domain: 'early-computing', project: 'tide-tables' }, from: 'page-btn' }); await tick();
-ok(wide() && on() === 'su-tn-kid' && title() === 'Project folder' && branch(P('tide-tables')).getAttribute('aria-expanded') === 'true' && dock().querySelector('.su-flow').contains(doc.activeElement), '★ “Folder not set”: the tree is at the project’s folder, the right side is that step, the keyboard in it', [on(), title(), doc.activeElement.id]);
+ok(wide() && on() === 'su-tn-kid' && title() === 'tide-tables · Project folder' && branch(P('tide-tables')).getAttribute('aria-expanded') === 'true' && dock().querySelector('.su-flow').contains(doc.activeElement), '★ “Folder not set”: the tree is at the project’s folder, the right side is that step, the keyboard in it', [on(), title(), doc.activeElement.id]);
 for (const w of [true, false]) {
   await fresh({ open: false, wide: w }); await SU.openSetupAt({ section: 'agents-brain', item: P('harbor-docs'), flow: 'skills', args: { harness: 'codex', domain: 'early-computing', project: 'harbor-docs' }, from: 'page-btn' }); await tick();
   ok(dock().querySelector('.su-flow').getAttribute('data-su-flow') === 'skills', '★ ' + (w ? 'wide' : 'narrow') + ': a notice about an agent’s skills lands on the skills, also when the project’s instructions wait too', dock().querySelector('.su-flow').getAttribute('data-su-flow'));
@@ -420,6 +420,7 @@ const needCard = () => dock().querySelector('[data-su-need]');
 const firstCard = () => dock().querySelector('.su-nextcard');
 const A = { domain: 'early-computing', project: 'alpha-notes' };
 const COPY = 'Another copy of alpha-notes is on this computer.';
+const DONE_COPY = 'alpha-notes’s folder is chosen. The other copy is not asked about again.';
 const copyDoor = { section: 'agents-brain', item: P('alpha-notes'), flow: 'folder', args: A, need: { cls: 'copy', title: COPY, line: '~/projects/alpha-notes. An agent opened there reads that copy’s instructions.' }, from: 'page-btn' };
 for (const w of [true, false]) {
   const form = w ? 'wide' : 'narrow';
@@ -429,7 +430,7 @@ for (const w of [true, false]) {
   ok(!/Nothing is left/.test(text(dock())) && !/^Not committed yet/.test(text(firstCard())), '…“Nothing is left” is not beside it, and “Not committed yet” is no headline');
   ok(/Which one is alpha-notes’s folder\?/.test(text(needCard())) && /~\/Projects\/alpha-notes/.test(text(needCard())) && /~\/old\/alpha-notes/.test(text(needCard())) && dock().querySelectorAll('.btn-primary:not(.btn-xs)').length <= 1, '…its one fix: both folders, each with its answer', text(needCard()));
   await press($('su-folder-use-0')); await tick(40);
-  ok(needCard() && needCard().getAttribute('data-su-need') === 'done' && text($('su-need')) === COPY && /Done/.test(text(needCard())) && /Confirmed: alpha-notes’s folder is ~\/Projects\/alpha-notes/.test(text(needCard())), '★ ' + form + ': keeping the folder that is set is an answer, and it is said: done', text(dock()).slice(0, 400));
+  ok(needCard() && needCard().getAttribute('data-su-need') === 'done' && text($('su-need')) === DONE_COPY && !text($('su-need')).includes(COPY) && /Done/.test(text(needCard())) && /Confirmed: alpha-notes’s folder is ~\/Projects\/alpha-notes/.test(text(needCard())), '★ ' + form + ': keeping the folder that is set is an answer, and it is said: done', text(dock()).slice(0, 400));
   ok((w ? title() : text(dock().querySelector('.su-crumb-t'))) === 'alpha-notes' && focused() && doc.activeElement !== $('page-btn'), '…one stays at the project, the focus on that line', doc.activeElement.id);
   await fresh(two); await SU.openSetupAt(copyDoor); await tick(); await press($('su-folder-use-1')); await tick(40);
   ok(/Folder set: ~\/old\/alpha-notes\./.test(text(needCard())) && needCard().getAttribute('data-su-need') === 'done', '…the other one: “Folder set”', text(needCard()));
@@ -456,7 +457,7 @@ for (const w of [true, false]) {
   await fresh({ wide: w, open: false, commit: 'alpha-notes' }); await SU.openSetupAt({ section: 'agents-brain', item: P('alpha-notes'), from: 'page-btn' }); await tick();
   ok(/Agent instructions updated/.test(text(dock())) && !/Nothing is left/.test(text(dock())) && !/^Not committed yet/.test(text(firstCard())), form + ', opened without a need: changes to commit are a quiet fact with their own way', text(dock()).slice(0, 300));
 }
-await fresh({ open: false }); await SU.openSetupAt({ ...copyDoor, need: { cls: 'copy', title: '<img src=x onerror=1>' + 'x'.repeat(400), line: 'a\nb' } }); await tick();
+await fresh({ open: false, folder: '/home/demo/Projects/alpha-notes', copies: ['/home/demo/old/alpha-notes'] }); await SU.openSetupAt({ ...copyDoor, need: { cls: 'copy', title: '<img src=x onerror=1>' + 'x'.repeat(400), line: 'a\nb' } }); await tick();
 ok(!dock().querySelector('img') && text($('su-need')).length === 200, 'a door’s words are plain text of a bounded length');
 await go(P('exhibit-site')); await go(P('alpha-notes')); ok(!needCard(), 'going elsewhere ends it: the branch is itself again');
 
@@ -473,15 +474,33 @@ ok(title() === 'alpha-journal' && doc.activeElement === branch(P('alpha-journal'
 await fresh(); await go('harness:codex'); world.ov = without('alpha-notes'); await SU.refreshSetup(); await tick();
 ok(title() === 'Codex' && doc.activeElement === branch('harness:codex'), 'another branch on screen: nothing moves');
 
-// A need that stands on the project's own page: Setup's list says the same word as the sidebar, and never "nothing is left" over it.
+// v4.20.1: ONE rule decides a project's mark. A need Setup can fix (another copy of its folder) counts in "N left" and the tree,
+// the count and the right side say the same; a need only the project's own page can answer is not counted, but never wears a green mark.
 for (const w of [true, false]) {
-  const ov = overviewOf(); const it = ov.sections[3].items.find((i) => i.id === P('alpha-notes')); it.mark = { kind: 'needs', page: { count: 1, needClass: 'copy' } };
-  await fresh({ ov, wide: w, folder: '/home/demo/a', copies: ['/home/demo/b'] });
+  const form = w ? 'wide' : 'narrow';
+  const withNeed = (needs, mark) => { const ov = overviewOf(); const it = ov.sections[3].items.find((i) => i.id === P('alpha-notes')); it.needs = needs; it.state = 'needs-you'; it.mark = mark; return ov; };
+  const none = { ov: overviewOf(), wide: w, folder: '/home/demo/a', copies: ['/home/demo/b'] };
+  await fresh(none); const before = SU.setupLeftNow().count;
+  await fresh({ ...none, ov: withNeed([{ cls: 'copy' }], { kind: 'needs', count: 1 }) });
+  const m = SU.setupLeftNow(); const line = m.projects.find((l) => l.key === P('alpha-notes'));
   const row = w ? branch(P('alpha-notes')) : $('su-li-project-early-computing-alpha-notes');
-  ok(/Needs you/.test(text(row)), '★ ' + (w ? 'wide' : 'narrow') + ': the project says Needs you here too', text(row));
+  ok(m.count === before + 1 && line.counted === true && line.markKind === 'needs-you' && /Needs you/.test(text(row)), '★ ' + form + ': another copy counts in “N left” and the tree, the count and the line say Needs you together', [before, m.count, line.markKind, text(row)]);
+  ok(w ? text($('su-tn-left')).replace(/\D/g, '') === String(m.count) : /Setup · \d+ left/.test(text(dock())) && text(dock()).includes('Setup · ' + m.count + ' left'), '…the head says the same count', text(dock()).slice(0, 120));
   await press(row);
-  ok(/Another copy of it is on this computer/.test(text(dock())) && !/Nothing is left/.test(text(dock())), '…its branch names that need', text(dock()).slice(0, 400));
-  { await press($(w ? 'su-row-copy' : 'su-card-2-go')); ok(text($('su-need')) === COPY && !!$('su-folder-use-0'), '…and leads to its fix', text(dock()).slice(0, 300)); }
+  ok(/Another copy of alpha-notes is on this computer/.test(text(dock())) && !/Nothing is left/.test(text(dock())) && /Needs you/.test(text(needCard() || firstCard())), '…its branch names that need, in Setup’s own words', text(dock()).slice(300, 1100));
+  await press($('su-card-2-go') || $('su-card-go') || $('su-need-go')); await tick(40);
+  ok(!!$('su-folder-use-0'), '…and leads to its fix: which one is the folder', text(dock()).slice(0, 300));
+  await press($('su-folder-use-0')); await tick(40);
+  world.ov = withNeed([], { kind: 'ready', count: 0 }); world.ov.sections[3].items.find((i) => i.id === P('alpha-notes')).state = 'ready'; world.copies = []; await SU.refreshSetup(); await tick(40);
+  const after = SU.setupLeftNow();
+  ok(after.count === before && after.projects.find((l) => l.key === P('alpha-notes')).markKind === 'ready', '★ ' + form + ': answered, the count falls and the line is green', [before, after.count]);
+  // A need only the page can answer: not counted, never green.
+  await fresh({ ...none, ov: withNeed([], { kind: 'needs', count: 1, page: { count: 1, needClass: 'sync-incoming' } }) });
+  const m2 = SU.setupLeftNow(); const l2 = m2.projects.find((l) => l.key === P('alpha-notes'));
+  const row2 = w ? branch(P('alpha-notes')) : $('su-li-project-early-computing-alpha-notes');
+  ok(m2.count === before && l2.counted === false && /Needs you/.test(text(row2)), '★ ' + form + ': a need only its page answers is not counted, and its project is never green', [before, m2.count, text(row2)]);
+  await press(row2);
+  ok(/Newer handoffs wait in your backup/.test(text(dock())) && !/Nothing is left/.test(text(dock())), '…its branch names that need', text(dock()).slice(0, 400));
 }
 
 SU.closeSetup();
