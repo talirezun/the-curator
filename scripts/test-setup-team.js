@@ -243,7 +243,8 @@ ok(/This invite code is not complete/.test(body()), 'a code cut or changed on th
 const brainCode = await asMe(ana, async () => (await import(mod('src/routes/sharedbrain.js'))).encodeInviteToken({ repo: REPO, name: 'Platform team', shared_domain: 'team', branch: 'main', data_handling_terms: 'contributor_retains' }));
 await type('su-team-code', brainCode);
 ok(/This invite code is for the Shared Brain “Platform team”\. It does not open a Team project\./.test(body()) && !!el('su-team-brain'), 'an old invitation, to the Shared Brain only: said, with both ways forward', body());
-await press('su-team-brain'); ok(globalThis.__pages.pop() === 'team::join', '…the page where that code works');
+await press('su-team-brain'); for (let i = 0; i < 400 && globalThis.__pages.at(-1) !== 'team::join'; i++) await settle();   // the page's code is loaded on the press
+ok(globalThis.__pages.pop() === 'team::join', '…the page where that code works');
 const asked0 = posts('/join/preview').length;
 await type('su-team-code', invitation.replace(/\n/g, ' ')); look('04a-join-invite');
 ok(posts('/join/preview').length === asked0 + 1 && /Project “ticket-search”, in the Shared Brain “search-team”/.test(body()) && /GitHub also sent you an email/.test(body()) && el('su-team-code').value.includes('invites you'), '★ 04a: the whole message pasted: the code is read out of it, at once', body());
