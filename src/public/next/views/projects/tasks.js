@@ -139,8 +139,47 @@ function monoOf(resp, t) {
   return monogram(a && a.harness, a ? a.name : t.by);
 }
 
+/**
+ * v4.20.0 (F58): WHAT GITHUB SAID about a task's pull request, in words, or ''.
+ * Merged is the code being in, and nothing more is claimed.
+ */
+export function pullWords(t, now = Date.now()) {
+  const g = (t && t.github) || {};
+  if (g.state === 'merged') return 'Merged on GitHub' + (str(g.mergedAt) ? ' ' + fmtAgeSkew(g.mergedAt, now) : '');
+  if (stateOf(t && t.state) !== 'in-review') return '';
+  if (g.state === 'closed') return 'closed on GitHub without a merge';
+  return '';
+}
+/** The answers that say nothing about the pull request: the app could not see it, or could not ask. */
+const PULL_UNSEEN = Object.freeze({
+  'no-token': { line: 'It needs a GitHub read-only token for this project’s repository.', fix: 'Add a token' },
+  'no-access': { line: 'GitHub does not show this repository to the saved read-only token. The token must include this repository, with Contents and Pull requests set to read.', fix: 'Change the token' },
+  'no-repo': { line: 'It does not know this project’s GitHub repository: the project’s folder is not set on this computer.' },
+  unreachable: { line: 'GitHub did not answer just now. The Curator asks again when you come back to this window.' },
+});
+/**
+ * The calm lines about GitHub (tasksModel `github`): what is merged and waits
+ * only for the plan, and, for a merge that waits for YOU, that the app cannot
+ * see it. Never a guess in either direction. Pure.
+ *   → [{ key, title, line, actions }] for shared/notice.js
+ */
+export function pullNotices(tasks, planner) {
+  const list = arr(tasks);
+  const out = [];
+  const merged = list.filter((t) => t.source === 'github').map((t) => t.id);
+  const name = (ids) => (ids.length > 3 ? fmtCount(ids.length) + ' tasks' : andList(ids));
+  if (merged.length) out.push({ key: 'merged', title: name(merged) + (merged.length === 1 ? ' is' : ' are') + ' merged on GitHub.',
+    line: (planner || 'The agent that plans') + ' updates the plan at its next check-in.', actions: [{ label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }] });
+  for (const [state, w] of Object.entries(PULL_UNSEEN)) {
+    const ids = list.filter((t) => t.needsYou === 'merge' && t.github && t.github.state === state).map((t) => t.id);
+    if (ids.length) out.push({ key: state, title: 'The Curator cannot see whether ' + name(ids) + (ids.length === 1 ? ' is' : ' are') + ' merged.', line: w.line,
+      actions: w.fix ? [{ label: w.fix, attrs: { 'data-prj-act': 'github-token' } }] : [] });
+  }
+  return out;
+}
+
 /** The line under a task's title: who · review · PR · after. `tm` = the team (team.js), or null. */
-export function taskMetaParts(t, tm = null) {
+export function taskMetaParts(t, tm = null, now = Date.now()) {
   const parts = [];
   const who = tm ? whoLine(tm, t).who : str(t.by);
   if (who) parts.push({ text: who });
@@ -149,6 +188,8 @@ export function taskMetaParts(t, tm = null) {
   const after = arr(t.after).length ? arr(t.after) : stateOf(t.state) === 'todo' ? arr(t.needs) : [];
   if (after.length) parts.push({ text: 'after ' + after.join(', ') });
   if (tm) for (const x of teamExtras(tm, t)) parts.push({ text: x });
+  const gh = pullWords(t, now);
+  if (gh) parts.push({ text: gh });
   return parts;
 }
 
@@ -199,6 +240,13 @@ export function taskNeeds(resp, o = {}) {
     // F57: the app knows who was ASKED to review, never that a review was done (a review is not reported anywhere).
     const reviewed = str(t.review) && !(tm && t.reviewAnswer && t.reviewAnswer !== 'accepted') ? ' ' + (tm && t.reviewPerson && !t.reviewPerson.here ? t.reviewPerson.name : t.review) + ' is asked to review it: look there first.' : '';
     const own = !tm || (tm.planner && tm.planner.here);
+    // F58: GitHub says it was closed, not merged: there is nothing to merge any more.
+    if (pullWords(t) && t.github.state === 'closed') {
+      const say = 'It was closed on GitHub without a merge.';
+      const sub = 'Tell ' + orchHarness + ' what should happen next.';
+      return { id: t.id, kind: 'merge', icon: 'merge', closed: true, say, sub, reason: t.id + ' ' + str(t.title) + (pr ? ' · pull request ' + pr.label : ''), detail: say + ' ' + sub,
+        fix: pr && /^https?:\/\//i.test(str(pr.url)) ? { label: 'Open ' + pr.label, act: 'task-open-pr', url: pr.url, icon: 'ext' } : { label: 'Open ' + t.id, act: 'task-open', icon: undefined } };
+    }
     const n0 = str(t.note).replace(/[.]$/, '');
     return { id: t.id, kind: 'merge', icon: 'merge',
       say: !n0 ? 'Look at the pull request, then merge it on GitHub.' : own ? 'It ' + n0 + '.' : '“' + t.note + '”', sub: reviewed.trim(),
@@ -258,7 +306,7 @@ export function tasksModel(resp, o = {}) {
   const live = (t) => { const a = agentOf(r, t.byAgent); return !!(a && a.presence === 'in-use-now' && stateOf(t.state) === 'in-progress'); };
   const view = (t) => ({ ...t, state: stateOf(t.state), mark: taskMark(t), mono: initials(t), live: live(t),
     ...(tm ? { who: whoLine(tm, t).who, reviewWords: reviewLine(t), extras: teamExtras(tm, t) } : {}),
-    meta: taskMetaParts(t, tm), age: str(t.since) ? fmtAgeSkew(t.since, now) : '' });
+    meta: taskMetaParts(t, tm, now), pullWords: pullWords(t, now), age: str(t.since) ? fmtAgeSkew(t.since, now) : '' });
   const orch = r.orchestration && r.orchestration.orchestrator ? r.orchestration.orchestrator : null;
   return {
     on: true,
@@ -272,6 +320,7 @@ export function tasksModel(resp, o = {}) {
     counts,
     total: tasks.length,
     mergeWaits,
+    github: pullNotices(tasks, harnessHalf(orch && orch.name)),
     needs,
     open: open.map(view),
     merged: merged.map(view),
@@ -423,7 +472,8 @@ export function boardCardHtml(t, col) {
   if (t.pr && str(t.pr.label) && t.state !== 'todo') meta.push('<span class="prj-task-pr">' + esc(t.pr.label) + '</span>');
   if (t.age && t.state !== 'merged') meta.push('<span>' + esc(t.age) + '</span>');
   if (t.state === 'in-review' && str(t.review)) meta.push('<span>' + esc(t.reviewWords || 'review: ' + harnessHalf(t.review)) + '</span>');
-  if (t.needsYou === 'merge') meta.push('<span>you merge</span>');
+  if (t.pullWords) meta.push('<span>' + esc(t.pullWords) + '</span>');
+  if (t.needsYou === 'merge' && !t.pullWords) meta.push('<span>you merge</span>');
   const after = arr(t.after).length ? arr(t.after) : t.state === 'todo' ? arr(t.needs) : [];
   if (after.length) meta.push('<span>' + esc('after ' + after.join(', ')) + '</span>');
   for (const x of t.extras || []) meta.push('<span>' + esc(x) + '</span>');
@@ -468,6 +518,7 @@ export function tasksPanel(m, o = {}) {
   out.push(goalHtml(m, pro));
   out.push(warningsHtml(m, pro));
   out.push(tasksNeedsHtml(m, o.extraNeeds, { opens: !(pro && m.total) }));
+  out.push(m.github.map((n) => notice({ tone: 'info', ...n })).join(''));
   if (!m.total) out.push(noTasksHtml(m));
   else if (pro) out.push('<section class="prj-tasks-sec" aria-label="' + esc(BOARD) + '"><h2 class="prj-eyebrow">' + esc(BOARD) + infoTip({ id: 'prj-tasks-info', key: 'projects.tasks' }) + '</h2>' + boardHtml(m) + '</section>');
   else out.push(taskListHtml(m, o));
@@ -511,6 +562,7 @@ export function taskDrawerParts(m, id, o = {}) {
   else if (!need && tm && str(t.waitsFor)) line = 'It ' + WAITS_FOR(t.waitsFor) + '.';
   else if (t.state === 'todo') line = after.length ? 'Starts after ' + after.join(', ') + '.' : 'Not started yet.';
   else if (t.state === 'canceled') line = 'Stopped on purpose.';
+  else if (t.source === 'github') line = (m.orchestrator ? m.orchestrator.harness : 'The agent that plans') + ' updates the plan at its next check-in.';
 
   // The agent's card: who wrote the latest handoff; without one, who has the task.
   const h = o.handoff || (t.handoff ? { headline: t.handoff.headline, when: t.handoff.saved, who: t.handoff.name, agent: t.handoff.agent } : null);
@@ -526,7 +578,7 @@ export function taskDrawerParts(m, id, o = {}) {
   const facts = [];
   if (other) facts.push({ icon: 'harness', title: (t.state === 'todo' ? 'Now assigned to ' : 'Now built by ') + by });
   if (str(o.startedAt)) facts.push({ icon: 'clock', title: 'Started ' + (fmtAgeSkew(o.startedAt, now) || 'earlier') });
-  if (t.pr && str(t.pr.label)) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label, sub: t.state === 'merged' ? 'merged' : reviewer ? (t.state === 'in-review' ? reviewer + ' is asked to review it' : 'review: ' + reviewer) : t.needsYou === 'merge' ? 'you merge it' : '' });
+  if (t.pr && str(t.pr.label)) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label, sub: t.pullWords ? t.pullWords : t.state === 'merged' ? 'merged' : reviewer ? (t.state === 'in-review' ? reviewer + ' is asked to review it' : 'review: ' + reviewer) : t.needsYou === 'merge' ? 'you merge it' : '' });
   else if (t.state === 'in-progress' || t.state === 'blocked') facts.push({ icon: 'git', title: 'No pull request yet', sub: reviewer ? reviewer + ' reviews it when it is open' : '' });
   if (t.state !== 'todo' && arr(t.needs).length) facts.push({ icon: 'project', title: 'Came after ' + t.needs.join(', ') });
 
@@ -534,10 +586,10 @@ export function taskDrawerParts(m, id, o = {}) {
   const hasCard = !!who && !(notTaken && t.state === 'todo' && !h);
   const body = handoffBody({
     pro: o.pro === true, md: o.md, whole: o.whole === true,
-    need: need ? { title: need.kind === 'blocked' ? 'Your answer is needed' : 'You merge this one', icon: need.icon, say: need.say, sub: need.sub } : null,
+    need: need ? { title: need.kind === 'blocked' ? 'Your answer is needed' : need.closed ? 'This one was not merged' : 'You merge this one', icon: need.icon, say: need.say, sub: need.sub } : null,
     who: hasCard ? who : '', mono: wa ? monogram(wa.harness, wa.name) : t.mono, where, when: at ? fmtAgeSkew(at, now) : '', say, facts,
     extraHtml: extra.body, text: h ? h.text : '', waiting: !!(h && h.waiting),
-    forAgents: t.source ? 'Its state comes from ' + (t.source === 'report' ? 'the agent’s own report' : 'the plan') + '.' + (m.spec.version !== null ? ' Plan version ' + m.spec.version + ' (SPEC.md).' : '') : '',
+    forAgents: t.source ? 'Its state comes from ' + (t.source === 'report' ? 'the agent’s own report' : t.source === 'github' ? 'GitHub; the plan still says In review' : 'the plan') + '.' + (m.spec.version !== null ? ' Plan version ' + m.spec.version + ' (SPEC.md).' : '') : '',
     trail: o.trail,
     note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',
   });

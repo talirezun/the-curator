@@ -8,6 +8,10 @@
 //                         the tab is on screen — never in the background.
 //                         A project the route does not know (404) reads as
 //                         "off": the tab stays Handoffs.
+//                         v4.20.0 (F58): when a page opens (`visit`) and when
+//                         the window comes back, and only while a task waits
+//                         for a merge, it has the server ask GitHub once. The
+//                         page is drawn first; the 30 s tick never asks.
 //   createBoardFlip()     the Board's ONE authored motion (picture 04): a card
 //                         whose column changed slides from where it was (FLIP,
 //                         500 ms, compositor only). No motion under
@@ -27,6 +31,9 @@ export function tasksPath(domain, project) {
   return '/api/memory/' + encodeURIComponent(String(domain || '')) + '/' + encodeURIComponent(String(project || '')) + '/tasks';
 }
 const keyOf = (d, p) => String(d || '') + '\n' + String(p || '');
+
+/** The route that asks GitHub about this project's pull requests (v4.20.0, F58). */
+export const pullCheckPath = (domain, project) => tasksPath(domain, project) + '/github';
 
 /**
  * The route's answer → on / off / error. A project the route does not know
@@ -77,19 +84,40 @@ export function createTasksStore(o = {}) {
     cache.set(k, e);
     try { await run; } finally { e.inflight = null; }
     changed(d, p);
+    askPulls(d, p);
     return e;
+  }
+
+  // F58: ONE question per look. `look` = the project whose page was opened, or
+  // whose window came back, and that was not asked about since. It is spent by
+  // the first reading that can answer "does a task wait for a merge?".
+  let look = null;
+  let visited = null;
+  let asking = false;
+  function askPulls(d, p) {
+    const k = keyOf(d, p);
+    const e = cache.get(k);
+    if (look !== k || asking || !e || e.inflight || !e.data || !visible()) return;
+    look = null;
+    if (e.error || !e.data.github || e.data.github.ask !== true) return;
+    asking = true;
+    fetchImpl(pullCheckPath(d, p), { method: 'POST', headers: { Accept: 'application/json' } }).then((r) => r.json())
+      .then((j) => (j && j.ok === true && j.changed === true ? api.refresh(d, p) : null)).catch(() => { /* the page stays as it is */ })
+      .then(() => { asking = false; const w = wantedNow(); if (look && w && look === keyOf(w.domain, w.project)) askPulls(w.domain, w.project); });
   }
 
   const api = {
     /** The cached reading (never fetches). */
     get(d, p) { return cache.get(keyOf(d, p)) || null; },
-    /** Fetch when never read, or older than `maxAge` (default: the refresh), or `force`. */
+    /** Fetch when never read, or older than `maxAge` (default: the refresh), or `force`. `visit`: the page's mount, so an opened page is told from a repaint. */
     ensure(d, p, opts = {}) {
       if (!d || !p || !fetchImpl) return;
+      if (opts.visit !== undefined) { const v = opts.visit + '\n' + keyOf(d, p); if (v !== visited) { visited = v; look = keyOf(d, p); } }
       const e = cache.get(keyOf(d, p));
       const age = e ? clock() - e.at : Infinity;
       const max = Number.isFinite(opts.maxAge) ? opts.maxAge : TASKS_REFRESH_MS;
       if (!e || opts.force === true || (!e.inflight && age > max)) read(d, p).catch(() => {});
+      else askPulls(d, p);
     },
     /** Read now, whatever is cached (a press changed it). → true when the route answered. */
     async refresh(d, p) {
@@ -123,7 +151,7 @@ export function createTasksStore(o = {}) {
       }).catch(() => { e.waiting = false; e.error = 'This handoff could not be read.'; }).then(() => changed(d, p));
       return e;
     },
-    stop() { if (timer) clearInterval(timer); timer = null; if (onSetup && typeof document !== 'undefined') { document.removeEventListener(SETUP_CHANGED, onSetup); document.removeEventListener('visibilitychange', onVisible); } },
+    stop() { if (timer) clearInterval(timer); timer = null; if (onSetup && typeof document !== 'undefined') { document.removeEventListener(SETUP_CHANGED, onSetup); document.removeEventListener('visibilitychange', onVisible); } if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('focus', onVisible); },
   };
 
   // Re-read: a Setup change, the window coming back, and a 30 s tick while visible.
@@ -131,11 +159,13 @@ export function createTasksStore(o = {}) {
   const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
   let timer = null;
   let onSetup = null;
-  const onVisible = () => { const w = wantedNow(); if (w && visible()) api.ensure(w.domain, w.project, { maxAge: 2000 }); };
+  const onVisible = () => { const w = wantedNow(); if (w && visible()) { look = keyOf(w.domain, w.project); api.ensure(w.domain, w.project, { maxAge: 2000 }); } };
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     onSetup = () => { const w = wantedNow(); if (w) api.ensure(w.domain, w.project, { force: true }); };
     document.addEventListener(SETUP_CHANGED, onSetup);
     document.addEventListener('visibilitychange', onVisible);
+    // Coming back from the browser beside the app fires no visibilitychange.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('focus', onVisible);
   }
   // The 30 s tick starts with the first read (never at import: a module that
   // only imports the page must not keep a process alive), and never holds one.

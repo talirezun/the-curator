@@ -16,12 +16,13 @@ import { readdir } from 'node:fs/promises';
 import * as ws from './working-state.js';
 import { agentNames, knownComputerFiles } from './computers.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
-import { getDomainsDir, getComputerName } from './config.js';
+import { getDomainsDir, getComputerName, getProjectRepo } from './config.js';
 import { prOf } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
 import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath, prIsOwn } from './team-view.js';
 import { getGithubConnectionForRepo, getSharedBrains } from './sharedbrain-config.js';
 import { readTeamApart } from './team-choices.js';
+import { withPulls, readPulls, pullNumberOf, isRepoName } from './pull-seen.js';
 
 // ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
 //
@@ -73,14 +74,23 @@ function presenceOf(lastSaved, now) {
   return null;
 }
 
-/** The repository URL a project's foundations mirror, for `pr.url`. Never throws. */
-async function repoUrlOf(domain, project) {
-  try {
-    const f = await ws.listFoundations(domain, project, {});
-    const r = f && f.repo && f.repo.remote;
-    if (r && r.owner && r.repo) return `https://github.com/${r.owner}/${r.repo}`;
-  } catch { /* none */ }
-  return null;
+/**
+ * v4.20.0 (F58): THE PROJECT'S GITHUB REPOSITORY as this computer knows it, for
+ * `pr.url` and for pull-check.js: where the project's own folder here comes from
+ * (its git origin), else the one repository its foundations are read from. Never
+ * from a text an agent wrote. Files only, no git and no request; never throws.
+ *   → { repo: "owner/name" | null, tokenSource: 'config' | 'sync' }  (which saved token reads it)
+ */
+export async function projectGitHub(domain, project) {
+  let sources = [];
+  try { sources = await ws.foundationGitHubSources(domain, project); } catch { sources = []; }
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  let repo = null;
+  try { const dir = getProjectRepo(domain, project); repo = dir ? (await import('./setup-check.js')).originRepoOf(dir) : null; } catch { repo = null; }
+  if (!repo && sources.length && sources.every((s) => same(s.repo, sources[0].repo))) repo = sources[0].repo;
+  if (!isRepoName(repo)) return { repo: null, tokenSource: 'config' };
+  const own = sources.find((s) => same(s.repo, repo));
+  return { repo: own ? own.repo : repo, tokenSource: own && own.tokenSource === 'sync' ? 'sync' : 'config' };
 }
 
 /**
@@ -89,7 +99,7 @@ async function repoUrlOf(domain, project) {
  * Off: { ok, on: false, eligible, agents }
  */
 export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
-  const tb = await ws.readTaskBoard(domain, project);
+  const tb = withPulls(await ws.readTaskBoard(domain, project), domain, project);
   const { orch } = tb;
   const names = await namesFor(tb.agents);
   // v4.19.0: in a Team project another person's agent is `u200:codex@1a2b3c4d`, a
@@ -119,7 +129,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const o = nm(orch.orchestrator) || {};
   const spec = tb.spec;
   const specPresent = !!(spec && spec.parsed && spec.parsed.ok);
-  const repoUrl = specPresent ? await repoUrlOf(domain, project) : null;
+  const { repo } = specPresent ? await projectGitHub(domain, project) : { repo: null };
+  const repoUrl = repo ? `https://github.com/${repo}` : null;
   const route = !spec ? null : o.here
     ? { route: 'curator', via: 'local', from: null, at: spec.saved }
     : { route: 'curator', via: spec.via === 'lane' || spec.via === 'team' ? spec.via : 'backup', from: spec.via === 'team' ? spec.from : o.computer || null, at: spec.sentAt || spec.saved };
@@ -148,6 +159,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     since: iso(t.since), source: t.source,
     ...(t.givenBackBy ? { givenBackBy: nameOf(t.givenBackBy) } : {}),
     ...(t.reportNote ? { reportNote: t.reportNote } : {}),
+    // v4.20.0 (F58): what GitHub said about its pull request: { state, seenAt, mergedAt?, closedAt? }.
+    ...(t.github ? { github: t.github } : {}),
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
     otherReports: t.otherReports.map((r) => ({ agent: r.agent, by: nameOf(r.agent), state: r.state, at: iso(r.at) })),
     handoff: handoffOf(t),
@@ -179,6 +192,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     tasks,
     counts,
     needsYou: tb.board ? tb.board.needsYou : [],
+    // Only while there is a pull request the page may ask GitHub about (POST …/tasks/github). Without it the page asks nothing.
+    ...(tb.board && tb.board.tasks.some((t) => t.state === 'in-review' && pullNumberOf(t.pr, repo) !== null) ? { github: { ask: true } } : {}),
     ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project) }) } : {}),
   };
 }
@@ -194,16 +209,17 @@ export async function orchestrationOverview({ withBoards = true, onlyOn = false 
   let projects = [];
   try { const r = await ws.listAllProjects(); projects = (r && r.projects) || []; } catch { projects = []; }
   const out = [];
+  const pulls = withBoards ? readPulls() : null;   // what GitHub said, as kept: never a request
   for (const p of projects.slice(0, 200)) {
     try {
       const orch = await ws.readOrchestration(p.domain, p.project);
       if (onlyOn && !orch.on) continue;
       if (!orch.on && Number.isInteger(p.savedCopies) && p.savedCopies < 2) continue;
-      const tb = withBoards && orch.on ? await ws.readTaskBoard(p.domain, p.project)
+      const tb = withBoards && orch.on ? withPulls(await ws.readTaskBoard(p.domain, p.project), p.domain, p.project, pulls)
         : { orch, agents: await ws.listProjectAgents(p.domain, p.project, { orchestrator: orch.orchestrator }), board: null, reports: [] };
       out.push({
         domain: p.domain, project: p.project, on: tb.orch.on, eligible: tb.agents.length >= 2,
-        orch: tb.orch, agents: tb.agents, board: tb.board, reports: tb.reports || [], ...(tb.orch.team ? { team: tb.orch.team } : {}),
+        orch: tb.orch, agents: tb.agents, board: tb.board, reports: tb.reports || [], ...(tb.orch.team ? { team: tb.team || tb.orch.team } : {}),
       });
     } catch { /* skipped, never thrown */ }
   }

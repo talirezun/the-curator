@@ -25,6 +25,8 @@ Second Brain.app/
 # ── Sync feature (local only — never commit) ──────────────────────────────────
 .knowledge-git/
 .state-lane/
+# What GitHub said about tasks' pull requests, per computer (src/brain/paths.js getPullRequestsPath)
+pull-requests-seen.json
 # Team projects: copies of other people's shared state, per computer (src/brain/paths.js getTeamDir)
 .team/
 .sync-config.json

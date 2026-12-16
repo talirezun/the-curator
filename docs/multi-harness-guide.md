@@ -113,11 +113,12 @@ While one agent plans, the project's first tab is called **Tasks** instead of Ha
 | **Merged** | Done: the change is part of the project |
 | **Canceled** | Stopped on purpose |
 
-A **pull request** is a finished change that waits on GitHub. To **merge** it means to add it to the project. Three rules worth knowing:
+A **pull request** is a finished change that waits on GitHub. To **merge** it means to add it to the project. Four rules worth knowing:
 
 - **You decide the important things.** The orchestrator is told to merge ordinary changes after an agent of **another AI company** has reviewed them. Anything that touches money, security or your data waits for you. These are instructions to the agent, not a lock.
-- **States come from the agents.** The Curator does not ask GitHub whether a change was really merged. A pull request on a task is only a link.
-- **The app never edits the plan.** To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
+- **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app.
+- **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a [GitHub read-only token](user-guide.md#github-read-only-token-v3652) that can see that repository. Without them the page says that it cannot see the pull request; it never guesses.
+- **The app never edits the plan.** After a merge the agent that plans updates it at its next `continue`; it is told what the app saw on GitHub. To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
 
 ### An example day
 

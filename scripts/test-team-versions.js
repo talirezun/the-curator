@@ -61,7 +61,10 @@ async function offDigest(root) {
   take(await MCP.saveSpecHandler({ domain: D, project: P, scope: 'claude-code', base_version: 1, text: '---\ncurator-spec: 1\nteam: 4\npeople: x=1\n---\n' + spec(2, 'in-progress') }, STORAGE));
   take(await WS.saveWorkingState(D, { project: P, scope: 'codex', headline: 'report', nowState: 'Half.', harness: 'codex', tasks: [{ id: 'T-001', state: 'in-review', note: 'n', handoff: 'Only a Team project reads this.' }, { id: 'T-002', state: 'blocked', handoff: 7 }] }));
   for (const a of [{}, { scope: 'codex' }, { scope: 'claude-code' }, { scope: 'codex', include: 'index' }]) take(await MCP.getProjectContextHandler({ domain: D, project: P, ...a }, STORAGE));
-  take(await tasksPayload(D, P));
+  // v4.20.0 (F58) adds one field to this answer; every other byte of it is still v4.18.1's.
+  const { github, ...board } = await tasksPayload(D, P);
+  if (!root) ok(JSON.stringify(github) === '{"ask":true}', 'control: the one field added since is `github`', github);
+  take(board);
   take(await WS.readOrchestration(D, P));
   take((await orchestrationOverview({})).map((x) => [x.project, x.on, x.eligible, x.board]));
   take(await WS.setOrchestration(D, P, { on: false, expect: 1 }));

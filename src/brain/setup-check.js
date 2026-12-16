@@ -1787,7 +1787,7 @@ export function originRepoOf(dir) {
     const text = readFileSync(cfg, 'utf8').slice(0, 64 * 1024);
     const sec = /\[remote\s+"origin"\]([^[]*)/.exec(text);
     const url = sec ? /^\s*url\s*=\s*(\S+)\s*$/m.exec(sec[1]) : null;
-    const m = url ? /github\.com[:/]([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/i.exec(url[1]) : null;
+    const m = url ? /(?:^|[@/])(?:www\.)?github\.com[:/]([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/i.exec(url[1]) : null;
     return m ? `${m[1]}/${m[2]}`.toLowerCase() : null;
   } catch { return null; }
 }

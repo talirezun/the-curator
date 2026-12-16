@@ -5278,6 +5278,7 @@ function taskPress(act, b) {
   const id = b.getAttribute('data-task') || '';
   // F56: a pull request without an address: the press opens the task.
   if (act === 'task-open') { showPrjDrawer({ kind: 'task', key: id, back: b.id || null }, myMountToken); return true; }
+  if (act === 'github-token') { openGithubTokenSettings(); return true; }   // F58: Settings, at the token's own row
   if (act === 'task-open-pr') { openTaskPr(b.getAttribute('data-href') || ''); return true; }
   if (act === 'task-copy-reply') {
     const tr = prjTasksResp();
@@ -10678,7 +10679,7 @@ function wireProjects(token) {
   maybeLoadSaves(token);
   // v4.18.0: the Tasks read (orchestration on → the first tab is Tasks), and
   // the Board's one slide when a card changed column since the last paint.
-  tasksStore.ensure(state.activeDomain, state.activeProject);
+  tasksStore.ensure(state.activeDomain, state.activeProject, { visit: token });
   boardFlip.after(document.querySelector('.prj-page'));
   prjMarkPressedDot();
   // v4.13.0: What they read, mounted in its slot (or unmounted when it went).

@@ -138,7 +138,7 @@ async function call(method, p, { params, body } = {}) {
   ok(sp.ok, 'a Spec with one task', sp);
   const on = await call('get', '/:domain/:project/tasks', { params: { domain: D, project: P } });
   ok(on.status === 200 && on.body.ok && on.body.on === true, 'GET tasks: on', on.body);
-  ok(JSON.stringify(Object.keys(on.body)) === JSON.stringify(['ok', 'on', 'orchestration', 'spec', 'tasks', 'counts', 'needsYou']), 'the §6 top-level keys, in order', Object.keys(on.body));
+  ok(JSON.stringify(Object.keys(on.body)) === JSON.stringify(['ok', 'on', 'orchestration', 'spec', 'tasks', 'counts', 'needsYou', 'github']), 'the §6 top-level keys, in order (v4.20.0: `github` while a pull request in review can be asked about)', Object.keys(on.body));
   const o = on.body.orchestration;
   ok(o.orchestrator.agent === O && o.orchestrator.name === 'Claude Code · ' + o.orchestrator.name.split(' · ')[1] && o.orchestrator.here === true && Number.isInteger(o.version), 'orchestrator {agent, name, here}, version', o.orchestrator);
   const a0 = o.agents.find((x) => x.agent === A);

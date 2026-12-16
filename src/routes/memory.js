@@ -2476,6 +2476,25 @@ router.get('/:domain/:project/tasks', async (req, res) => {
   }
 });
 
+// v4.20.0 (F58) — ASK GITHUB, read-only, about the pull requests of tasks in
+// review (src/brain/pull-check.js holds every limit). The project page calls it
+// when it opens and when its window comes back; GET …/tasks then has the answer.
+// The body is empty, and nothing of GitHub's own text or of a token is answered.
+router.post('/:domain/:project/tasks/github', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (!validProjectName(ws(), project)) {
+      return res.status(400).json({ ok: false, reason: 'invalid_project', error: 'That is not a usable project name.' });
+    }
+    const { checkPulls } = await import('../brain/pull-check.js');
+    res.json(await checkPulls(domain, project));
+  } catch (err) {
+    console.error('Memory tasks/github error:', (err && err.code) || 'failed');
+    res.status(500).json({ ok: false, error: 'The Curator could not ask GitHub just now.' });
+  }
+});
+
 const ORCHESTRATION_STATUS = new Map([
   ['moved', 409], ['config_unreadable', 409], ['unknown-agent', 400], ['invalid-on', 400], ['invalid-expect', 400],
   ['readonly', 403], ['locked', 409], ['backup_failed', 500], ['io', 500],

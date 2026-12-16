@@ -1283,7 +1283,7 @@ Open **Agents' brain** and pick a project in the sidebar. The page has a header 
 | **Agent harnesses** | Where is each agent connected, and what is missing? |
 | **What they read** | What does every agent read when it starts? |
 
-While one agent plans the work, the first tab is called **Tasks** ([what you see then](multi-harness-guide.md#what-you-see)). How to work with several agents, several computers or other people is in its own guide: [One project, several AI agents](multi-harness-guide.md).
+While one agent plans the work, the first tab is called **Tasks** ([what you see then](multi-harness-guide.md#what-you-see)). When you open it or come back to the window, the app asks GitHub whether a pull request that waits for a merge was merged, and shows it. How to work with several agents, several computers or other people is in its own guide: [One project, several AI agents](multi-harness-guide.md).
 
 **Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full; an older save keeps only its headline.
 
@@ -4459,7 +4459,7 @@ One row with the path, **Choose folder** and **Copy**, and how many domains and 
 
 #### GitHub read-only token
 
-It lets a project read its [foundations](#foundations--the-files-that-travel-with-a-project) from a GitHub repository, without a copy of that repository on this computer. The row says whether one is saved; Pro adds its last four characters and its kind.
+It lets a project read its [foundations](#foundations--the-files-that-travel-with-a-project) from a GitHub repository, without a copy of that repository on this computer. With it the app also sees whether a [task's pull request](multi-harness-guide.md#what-you-see) was merged. The row says whether one is saved; Pro adds its last four characters and its kind.
 
 **Add GitHub token**, paste, **Save**. Then **Test**: name a repository (`owner/repo`), and the app reads it once and says what it can see. **Disconnect** removes the token from this computer. It is sent only to GitHub and never shown again.
 
@@ -4467,7 +4467,7 @@ It lets a project read its [foundations](#foundations--the-files-that-travel-wit
 > 1. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.**
 > 2. **Resource owner**: the account or organization that owns the repository.
 > 3. **Repository access**: *Only select repositories*, then pick them. One token can cover several.
-> 4. **Permissions → Contents: Read-only.** Nothing else.
+> 4. **Permissions → Contents: Read-only**, and **Pull requests: Read-only** if your agents' tasks use pull requests. Nothing else.
 > 5. **Expiry**: at most a year. Set yourself a reminder.
 >
 > GitHub shows the `github_pat_…` value once. Copy it and paste it here.
