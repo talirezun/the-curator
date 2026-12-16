@@ -299,6 +299,7 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `harness` | string or `null` | the agent harness that saved, as a label |
 | `model` | string or `null` | the model, as a label |
 | `curator` | string, optional | *(since v3.77.0)* the writer's own version, `X.Y.Z`; absent on older lines |
+| `place` | string, optional | *(since v4.20.0)* only for a save by Claude Code, which runs in the Claude app and in a terminal under one name: `"app"` or `"terminal"`, where the writer's own process ancestry showed it. Absent when not known and on older lines; a reader then says neither, and treats any other value as absent. A label for a screen: nothing may depend on it |
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |

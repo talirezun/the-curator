@@ -618,7 +618,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     const facts = await useFactsHere(machineRows);
     const hereIds = new Set(mf.ids || []);
     const rowOfPair = (p) => rowOfSave(
-      { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), harnessId: CLAUDE_CODE_ROW },
+      { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), machine: p && p.machine, harnessId: CLAUDE_CODE_ROW },
       { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
     );
     const usedHere = harnessesUsedHere(facts, { domain, project }, Date.now());

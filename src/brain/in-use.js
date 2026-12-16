@@ -17,6 +17,8 @@
  * (test-mcp-usage.js §11).
  */
 
+import { placeOfSave } from './save-place.js';
+
 export const USED_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 export const SAVED_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const IN_USE_NOW_MS = 10 * 60 * 1000;
@@ -274,6 +276,9 @@ export function harnessOfSession(session, savesHereAnyProject = []) {
 export function rowOfSave(save, { sessions = [], connected = [] } = {}) {
   const h = save && typeof save.harnessId === 'string' ? save.harnessId : null;
   if (h !== CLAUDE_CODE_ROW) return h;
+  // v4.20.0: the save's own line says it, also for another computer's save.
+  const place = save.place || placeOfSave(save);
+  if (place) return place === 'app' ? CLAUDE_APP_ROW : CLAUDE_CODE_ROW;
   const at = typeof save.at === 'number' ? save.at : Date.parse(save.at);
   const rows = new Set([CLAUDE_CODE_ROW, CLAUDE_APP_ROW]);
   if (Number.isFinite(at)) {
@@ -299,12 +304,15 @@ export function rowOfSave(save, { sessions = [], connected = [] } = {}) {
 /**
  * v4.19.1 (F38): WHERE A CLAUDE SAVE CAME FROM, for its NAME (shared/agent-name.js), or null when
  * nothing says so. Stricter than rowOfSave, which must put every save on some row: here only what
+ * the save's line keeps (`place`, v4.20.0, the only one another computer's save has), what
  * the save says itself ("Claude Code (desktop app)"), or a session of this computer's log with a
  * save call within ±2 s of it whose app is known. Two sessions that disagree say nothing. A save of
  * another computer has no session here. Pure.
  */
 export function claudePlaceOf(save, { here = new Set(), sessions = [], connected = [] } = {}) {
   if (!save) return null;
+  if (save.place === 'app') return CLAUDE_APP_ROW;
+  if (save.place === 'terminal') return CLAUDE_CODE_ROW;
   const v = typeof save.variant === 'string' ? save.variant.toLowerCase() : '';
   if (/\b(desktop|code[ -]tab|claude app)\b/.test(v)) return CLAUDE_APP_ROW;
   if (/\b(terminal|cli|vs ?code|jetbrains)\b/.test(v)) return CLAUDE_CODE_ROW;

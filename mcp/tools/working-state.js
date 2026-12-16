@@ -107,6 +107,9 @@ import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 // boolean, not `refuseIfReadonly`'s formatted error object. Same predicate, one
 // verdict — `parseReadonlyFlag` under it is already split out so the two entry
 // points cannot disagree.
+// v4.20.0 — which Claude made a save: a label on its line, from this bridge's parent process.
+import { sessionApp } from '../../src/brain/mcp-usage.js';
+import { placeFor } from '../../src/brain/save-place.js';
 import { isDomainReadonly } from '../../src/brain/files.js';
 // v3.64.0 (package K) — the injection-defence prose moved DOWN into
 // `src/brain/` so an in-process caller (chat.js) can reuse the exact wording
@@ -1201,6 +1204,7 @@ export async function saveWorkingStateHandler(args, storage) {
     headline: args.headline,
     harness: args?.harness,
     model: args?.model,
+    place: placeFor(args?.harness, sessionApp()),
     replace: args?.replace === true,
     // v3.59.0 — advisory. The store decides whether a refresh runs (repo-owned
     // project, marker names this project, path reachable) and reports either
@@ -2669,6 +2673,7 @@ export async function saveSpecHandler(args, storage) {
   const baseVersion = typeof rawBv === 'string' && /^\s*\d+\s*$/.test(rawBv) ? Number(rawBv) : rawBv;
   const r = await saveSpec(project.domain, project.project, {
     scope: args?.scope, text: args?.text, baseVersion, harness: args?.harness, model: args?.model,
+    place: placeFor(args?.harness, sessionApp()),
   });
   if (!r.ok) {
     const out = { ok: false, reason: r.reason, error: r.message || r.reason };

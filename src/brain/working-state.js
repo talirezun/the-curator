@@ -214,6 +214,8 @@ import {
 } from './spec.js';
 // v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
 import { planLines, planFieldFor, foldPlan } from './plan-history.js';
+// v4.20.0 — which Claude made a save: one optional word on its line.
+import { notePlace, placeField } from './save-place.js';
 // v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
 // the fixed sentences that frame another person's text.
 import {
@@ -3509,6 +3511,7 @@ function parseJournalLines(text, { withSpec = false } = {}) {
     if (!t) continue;
     try {
       const rec = JSON.parse(t);
+      notePlace(rec);
       // v4.18.0 — a `kind: 'spec'` line records a Spec save (save_spec), not a
       // handoff: every handoff reader skips it, so a Spec save never becomes a
       // scope's "newest save" or headline. Save history asks for it.
@@ -3951,6 +3954,7 @@ export async function saveWorkingState(project, input = {}) {
       model: model.text || null,
       // v3.77.0 — the Curator version that wrote this save (additive).
       ...(curatorVersion() ? { curator: curatorVersion() } : {}),
+      ...placeField(input.place),
       headline: hl.text,
       bytes: Buffer.byteLength(doc, 'utf8'),
       // v4.18.0 — the task records this save tags (absent when none, so every
@@ -11202,6 +11206,7 @@ export async function saveSpec(domain, project, input = {}) {
       await appendFile(journalAbs, `${JSON.stringify({
         at: saved, scope, machine, harness: hl.text || null, model: md.text || null,
         ...(curatorVersion() ? { curator: curatorVersion() } : {}),
+        ...placeField(i.place),
         kind: 'spec', version, changed: changed.slice(0, SPEC_MAX_TASKS),
         headline: `Spec v${version}${changed.length ? `: ${changed.slice(0, 6).join(', ')}${changed.length > 6 ? '…' : ''} changed` : ''}`,
         bytes: Buffer.byteLength(text, 'utf8'), plan,

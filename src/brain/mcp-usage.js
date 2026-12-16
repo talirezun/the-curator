@@ -192,7 +192,8 @@ export const SESSION_LINE_KEYS = ['ts', 'ev', 'sid', 'client', 'via', 'pid', 'v'
  * line. ≤ BRIDGE_APP_MAX characters, so MAX_LINE_BYTES stays a proof:
  * 182 + `,"app":"…"` (9 + 24) = 215 bytes, and the coupled first write is
  * 215 + 291 + 2 = 508, still under the 512-byte PIPE_BUF floor.
- * Nothing in mcp/ branches on it (test-mcp-usage.js §11 sweeps for it).
+ * Nothing in mcp/ branches on it. v4.20.0: a Claude save's line keeps it as a
+ * label too (`place`, save-place.js); no reply and no refusal depends on it.
  */
 export const BRIDGE_APP_MAX = 24;
 export const BRIDGE_APP_OTHER = 'other';
@@ -251,6 +252,9 @@ export function setSessionApp(app) {
   const a = normaliseBridgeApp(app);
   if (a) _identity = { ..._identity, app: a };
 }
+
+/** v4.20.0: the app that started this bridge, or null. Its one reader is the label on a save (save-place.js). */
+export function sessionApp() { return _identity.app || null; }
 
 /** TEST-ONLY: forget the identity, as a process that never set one. */
 export function __resetSessionIdentity() { _identity = {}; }

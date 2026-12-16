@@ -115,3 +115,18 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
 - **State still supersedes.** Team files live under `state/` and never go through `writePage`. `project.json`'s `team` key is written only by the app on a person's press; `team-answers.<machine>.jsonl` is one file per computer (a record file); a Team project's `SPEC.md` says `curator-spec: 2`. After Stop the next save writes format 1 again.
 - **A read is proof.** A successful `get_project_context` or `get_working_state` of a project on this computer proves "Can continue" as a save does (`src/brain/project-reads.js`; the newest time per harness and project kept in `<user data>/.project-reads.json`, written only by the app's background work, never by a GET). A read older than a harness's newest removal does not count. The two facts stay apart so a screen can say which one it was.
 - **Setup installs both skills for every role** (`skillsForRole()` returns both names; Setup and `my-curator doctor` too). ONE function, `skillsAnswer()` (`setup-check.js`), words in `SKILLS_WORDS`: Up to date · Update available · Works (newer or changed by you, left byte for byte) · 1 of 2 skills · No skills · Not checked here. Amber only for an agent in use on a project. The Claude app's copy is read from its plugin folder (macOS `…/rpm/<id>/<id>`, Windows `%APPDATA%\Claude\rpm\<id>\<id>`, bounded, no links, only `manifest.json` and our two `SKILL.md`) and the older synced folder; the newest copy wins; line endings and a byte-order mark do not make a copy "changed".
+
+### v4.20.0: the plan's history, and which Claude made a save
+
+- **The plan at an earlier time.** `SPEC.md` is overwritten, so a Spec save's journal line carries `plan`
+  (`plan-history.js`; format: [spec §7c](../spec/working-state-v1.md)). A line holds what differs from what
+  **that journal** already says, never what differs from the last Spec: so the first save after the update,
+  a new planner's first save, and the save after an older version wrote in between all complete the history
+  with no special case. The cap (`PLAN_LINE_MAX_BYTES`, 6 KB) protects installed older versions, whose
+  listings look for the newest handoff in the last 16 KB of a journal only. `readPlanAt` says what it does not
+  know (`known`, `complete`, `unknown`, `missing`); never draw a state it does not vouch for.
+- **`place` on a save's line** (`save-place.js`): `app` or `terminal`, only for Claude Code, only from the
+  bridge's own parent process (the same `app` the usage log keeps). `clientInfo` is not read for it, so
+  "nothing branches on clientInfo" stands. What did change: until v4.19.0 nothing under `mcp/` read `app` at
+  all and it never left the computer; now this one word travels with the save by Backup and the fast lane.
+  It is a label for a screen, is in no MCP reply, and is not sent to a team.

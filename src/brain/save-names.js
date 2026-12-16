@@ -9,6 +9,7 @@
  */
 import { normaliseHarness } from './harness-names.js';
 import { agentName, CLAUDE } from '../public/next/shared/agent-name.js';
+import { placeOfSave } from './save-place.js';
 import { claudePlaceOf, sessionsFromUsage, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from './in-use.js';
 
 const CONNECTED_TTL_MS = 60 * 1000;
@@ -44,7 +45,7 @@ export function saveNamesFrom({ here = [], sessions = [], connected = [] } = {})
     const raw = save && typeof save.harness === 'string' ? save.harness : '';
     const n = normaliseHarness(raw);
     if (!n) return fallback;
-    return agentName(n.id, n.id === CLAUDE_CODE_ROW ? claudePlaceOf({ ...save, variant: n.variant }, facts) : null, n.label);
+    return agentName(n.id, n.id === CLAUDE_CODE_ROW ? claudePlaceOf({ place: placeOfSave(save), ...save, variant: n.variant }, facts) : null, n.label);
   };
   /** One name for several saves of one harness: theirs when they agree, else the one that claims nothing. */
   const nameOfAll = (saves, fallback = '') => {

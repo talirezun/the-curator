@@ -4425,7 +4425,7 @@ async function savesContext() {
   const hid = (raw) => { try { const n = raw ? normaliseHarness(raw) : null; return n && n.id ? n.id : null; } catch { return null; } };
   const rowOf = (save, harnessId) => {
     if (!harnessId || !here.has(save.machine)) return null;
-    return iu.rowOfSave({ at: save.at, harnessId }, { sessions, connected });
+    return iu.rowOfSave({ at: save.at, machine: save.machine, harnessId }, { sessions, connected });
   };
   // A save's name (v4.19.1, F38): the same on every screen; `rowOf` is only the row it is counted on.
   const { nameOf } = await saveNames();
