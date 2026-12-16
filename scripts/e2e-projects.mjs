@@ -275,7 +275,12 @@ try {
   };
   const tab = async (id) => {
     await pressAt('#prj-tab-' + id);
-    await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id);
+    await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id).catch(async (e) => {
+      // What stands there instead: a lost press is an app fault until this says otherwise.
+      throw new Error(e.message + ' — ' + JSON.stringify(await page.evaluate(() => ({ view: localStorage.getItem('curator-next-view'), panels: [...document.querySelectorAll('[data-prj-panel]')].map((x) => x.getAttribute('data-prj-panel')),
+        tabs: [...document.querySelectorAll('.prj-page [role="tab"]')].map((x) => x.id + ':' + x.getAttribute('aria-selected') + ':' + getComputedStyle(x).pointerEvents), reader: !!document.querySelector('#reader-root .reader-panel'), dock: (document.getElementById('setup-dock') || {}).hidden,
+        focus: (document.activeElement || {}).id, main: ((document.getElementById('main') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 300) }))));
+    });
     await delay(400);
   };
   const drawerOpen = () => page.evaluate(() => {
