@@ -18,7 +18,7 @@ import { markerShape } from '../../shared/status.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { BRAINS, railFooter } from '../../shared/brains.js';
 import { liveLine, optionButton, targetAttr } from './page.js';
-import { nextCard, filesSentence, LEFT_WORDS } from './left.js';
+import { nextCard, filesSentence, pageNeedWords, LEFT_WORDS } from './left.js';
 import { COMMIT_FACT, cardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
 
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
@@ -98,6 +98,11 @@ export function projectParts(dm, line, item, pro) {
   if (line.word === LEFT_WORDS.commit) {
     out.push({ kind: 'info', title: COMMIT_FACT.title, sub: COMMIT_FACT.sub, act: { id: 'su-row-commit', label: COMMIT_FACT.open + '…', kind: 'secondary', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } } });
   }
+  // A need the project's page shows; another copy has its step here, the others theirs on the page (the door beside the name).
+  if (line.page && (!line.counted || line.page === 'copy')) {
+    out.push({ kind: 'needs-you', title: pageNeedWords(line.page), sub: line.page === 'copy' ? 'Choose which one is its folder' : 'On the project’s page', act: line.page === 'copy' && dm.id
+      ? actOf('su-row-copy', 'Choose…', { section: 'agents-brain', item: line.key, flow: 'folder', args: { domain: line.domain, project: line.project }, need: { cls: 'copy' } }) : null });
+  }
   const first = by('first-handoff');
   if (first && first.kind !== 'ready') {
     out.push({ kind: first.kind, title: first.title, sub: first.sub, act: first.act && first.act.copy === 'start-prompt' && first.act.target && first.act.target.args
@@ -114,7 +119,7 @@ export function agentParts(dm, item) {
   // The next step below does what these two offer; a second button for it would be two controls for one action.
   const taken = item ? ['mcp', 'skills'] : [];
   return rows.filter((r) => r.id !== 'last-save' && !(r.id === 'runs' && r.kind !== 'ready'))
-    .map((r) => ({ kind: r.kind || 'info', title: r.title, sub: r.sub || '', act: r.act && r.act.target && taken.indexOf(r.id) === -1 ? actOf('su-row-' + idOf(r.id), r.act.words, r.act.target, 'secondary') : null }));
+    .map((r) => ({ kind: r.kind || 'info', title: r.id === 'skills' ? STEP_TITLE.skills : r.title, sub: r.sub || '', act: r.act && r.act.target && taken.indexOf(r.id) === -1 ? actOf('su-row-' + idOf(r.id), r.act.words, r.act.target, 'secondary') : null }));
 }
 
 // ── The branches ─────────────────────────────────────────────────────────
@@ -129,7 +134,7 @@ function stepHtml(item, x) {
   return cardHtml(cardOf(item, item.unconfirmed ? '' : STEP_TITLE[item.group]), { id: 'su-card-2', bare: true, says, open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
 }
 /** Team's brain's own extra way in: a project somebody else started. */
-export const joinHtml = (title, sub) => '<div class="su-parts su-parts-own">' + openPartHtml({ key: 'team-join', title, sub, word: '', markKind: 'off' }) + '</div>';
+export const joinHtml = (title, sub) => '<div class="su-parts su-parts-one">' + openPartHtml({ key: 'team-join', title, sub, word: '', markKind: 'off' }) + '</div>';
 const reading = '<p class="su-card-s" aria-busy="true">Reading…</p>';
 
 /** The need the person came for, first on its branch (level.js needCardHtml). */

@@ -23,8 +23,8 @@ import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP } from '../../shared/words.js';
-import { LEVEL_WORDS, LEFT_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
-import { liveLine, optionButton, headTools } from './page.js';
+import { LEVEL_WORDS, LEFT_WORDS, faceOf, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
+import { liveLine, optionButton, headTools, targetAttr } from './page.js';
 
 export function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,9 +216,9 @@ export function fixAllLineHtml(m) {
 /** One line: mark · title · quiet sub · one word · chevron; it only OPENS its card. */
 export function lineHtml(l) {
   return '<li>' + optionButton({ cls: 'su-li' + (l.dim ? ' is-dim' : ''), id: 'su-li-' + idOf(l.key), act: 'open-line', value: l.key,
-    inner: markerShape(l.markKind || 'off', 16) +
+    inner: markerShape(faceOf(l).markKind, 16) +
       '<span class="su-li-text"><span class="su-li-t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="su-li-s">' + esc(l.sub) + '</span>' : '') + '</span>' +
-      '<span class="su-li-word">' + esc(l.word) + '</span>' + ROW_CHEVRON }) + '</li>';
+      '<span class="su-li-word">' + esc(faceOf(l).word) + '</span>' + ROW_CHEVRON }) + '</li>';
 }
 export function linesHtml(label, lines) {
   if (!lines || !lines.length) return '';
@@ -298,13 +298,14 @@ export function itemPageHtml(line, item, e) {
     else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
     // An open step is something to do, whatever the overview says: "Nothing is left" never stands beside it.
     else if (open && x.flowHtml !== undefined) calm = '';
-    else calm = '<p class="su-card-s">' + esc(committing ? COMMIT_FACT.title + '. ' + COMMIT_FACT.sub + '.' : 'Nothing is left for ' + line.title + ' on this computer.') + '</p>' +
+    else calm = '<p class="su-card-s">' + esc(committing ? COMMIT_FACT.title + '. ' + COMMIT_FACT.sub + '.' : line.page ? pageNeedWords(line.page) + (line.page === 'copy' ? '. Choose which one is its folder.' : '. Its page has the way forward; nothing is left to set up here.') : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
       (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
   }
   const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
-    '<p class="su-card-k">' + (committing ? marker('ready', { word: 'Ready' }) : marker(line.markKind || 'ready', { word: line.word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
+    '<p class="su-card-k">' + (committing && !line.page ? marker('ready', { word: 'Ready' }) : marker(faceOf(line).markKind, { word: faceOf(line).word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
       : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
+        : line.page === 'copy' && !x.need ? '<div class="su-card-acts">' + button({ kind: 'primary', label: 'Choose', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'target', 'data-su-target': targetAttr({ section: 'agents-brain', item: line.key, flow: 'folder', args: { domain: line.domain, project: line.project }, need: { cls: 'copy' } }) } }) + '</div>'
         : committing ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: COMMIT_FACT.open, asks: true, id: 'su-card-2-commit', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } }) + '</div>'
         : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn });

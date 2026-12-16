@@ -173,6 +173,12 @@ section('§1 the tree, pure');
   // A server that lists 8 in use and 20 idle, and the ones its caps left out in `rest`: none is missing.
   const many = overviewOf(); many.sections[3].rest = [at(proj('far-away'))];
   ok(L.leftModel(many, {}).projects.some((l) => l.project === 'far-away'), '★ a project beyond the server’s caps is in the list');
+  // One more branch is one more section of the overview: a row, its state, and a step under it. Nothing in the tree knows its name.
+  const more = overviewOf(); more.sections.push({ id: 'some-new-place', title: 'A new place', place: 'main', counted: true, state: 'needs-you', summary: W(''), items: [] });
+  const m2 = L.leftModel(more, {});
+  const p2 = T.placeOf({ page: { kind: 'section', section: 'some-new-place' }, flow: flow('a-step', { mod: { title: 'One step' }, target: { section: 'some-new-place', item: null, args: {} } }) });
+  const r2 = T.treeRows(m2, p2, {}); const i2 = r2.findIndex((r) => r.key === 'section:some-new-place');
+  ok(r2[i2].title === 'A new place' && r2[i2].word === 'Needs you' && r2[i2 - 1].key.startsWith('harness:') && r2[i2 + 1].kid && r2[i2 + 1].title === 'One step' && m2.items.some((i) => i.key === 'section:some-new-place'), 'a section the tree has never heard of is a branch, counted, first because it needs something, with its step under it', r2.slice(i2 - 1, i2 + 2));
   const shutRows = T.treeRows(m, at0, { shut: { projects: true } });
   ok(!shutRows.some((r) => /^project:/.test(r.key)) && shutRows.find((r) => r.key === 'group:projects').open === false, 'a closed group hides its rows');
   const k = (from, kk, r = rows) => { const a = T.treeKey(r, from, kk); return a ? a.focus || 'fold ' + a.fold : null; };
@@ -206,7 +212,7 @@ await fresh(); await go(P('harbor-docs'));
 ok(/^Open the project/.test(text(byAct('open-page'))), 'control: the door stands beside the name', text(byAct('open-page')));
 byAct('open-page').press(); await tick();
 ok(globalThis.__asked.join() === 'early-computing/harbor-docs' && globalThis.__nav.join() === 'memory', '★ that project’s page opens', [globalThis.__asked, globalThis.__nav]);
-ok(narrow() && /harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))), '★ …and Setup is narrow beside it, at the same project', text(dock()).slice(0, 120));
+ok(narrow() && /harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))) && /^Setup · 3 left/.test(text($('su-title'))) && $('su-wide').getAttribute('aria-pressed') === 'false', '★ …and Setup is narrow beside it, at the same project', text(dock()).slice(0, 120));
 ok(focused(), 'the focus is not on nothing while the page comes');
 mounted(); ok(doc.activeElement.id === 'main', '…and in the page when it is there', doc.activeElement.id);
 ok(kept.get('curator-next-setup-dock') === 'wide' && !world.posts.includes('/api/config/setup-dock'), 'the person’s stored choice did not change');
@@ -222,18 +228,18 @@ ok(globalThis.__asked.join() === 'domain:early-computing' && globalThis.__nav.jo
 // ═══════════════════════════════════════════════════════════════════════════
 section('§4 a press on the rail');
 await fresh(); await go(P('harbor-docs')); $('rail-home').focus();
-SU.setupStepAside('home'); await tick();
+SU.setupStepAside('home'); doc.dispatchEvent(new CustomEvent('curator:viewed-project')); await tick();   // the page that leaves says its project once more
 ok(narrow() && /harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))) && !$('view-root').hasAttribute('inert') && !$('sidebar').hasAttribute('inert'), '★ the page opens beside a narrow Setup that kept its place, and the page can be used', text(dock()).slice(0, 100));
 ok(doc.activeElement === $('rail-home'), 'the focus stays on the rail');
 await press($('su-wide'));
 ok(wide() && title() === 'harbor-docs' && !world.posts.includes('/api/config/setup-dock'), '★ the two arrows bring the wide form back, at the same place');
-SU.setupStepAside('memory'); await tick();
+globalThis.__viewed = null; SU.setupStepAside('memory'); await tick();
 globalThis.__viewed = { domain: 'early-computing', project: 'alpha-notes' }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); await tick();
 ok(/harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))), '★ Agents’ brain opens on its own project: Setup keeps its place', text(dock().querySelector('.su-crumb-t')));
 globalThis.__viewed = { domain: 'early-computing', project: 'exhibit-site' }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); await tick();
 ok(/exhibit-site/.test(text(dock().querySelector('.su-crumb-t'))), '…and the next project the person chooses there is followed, as always');
-await fresh({ wide: false }); SU.setupStepAside('home'); await tick();
-ok(narrow(), 'control: a narrow Setup is not touched by the rail');
+await fresh({ wide: false }); await SU.openSetupAt({ section: 'agents-brain', item: P('harbor-docs'), from: 'page-btn' }); await tick(); SU.setupStepAside('home'); doc.dispatchEvent(new CustomEvent('curator:viewed-project')); await tick();
+ok(narrow() && /harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))), 'a narrow Setup keeps its place too when the page beside it leaves');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§5 × and Escape');
@@ -464,6 +470,17 @@ await fresh(); await go(P('alpha-notes')); world.ov = without('alpha-notes', 'al
 ok(title() === 'alpha-journal' && doc.activeElement === branch(P('alpha-journal')), '★ renamed: the same project under its new name, the focus on its row', [title(), doc.activeElement.id]);
 await fresh(); await go('harness:codex'); world.ov = without('alpha-notes'); await SU.refreshSetup(); await tick();
 ok(title() === 'Codex' && doc.activeElement === branch('harness:codex'), 'another branch on screen: nothing moves');
+
+// A need that stands on the project's own page: Setup's list says the same word as the sidebar, and never "nothing is left" over it.
+for (const w of [true, false]) {
+  const ov = overviewOf(); const it = ov.sections[3].items.find((i) => i.id === P('alpha-notes')); it.mark = { kind: 'needs', page: { count: 1, needClass: 'copy' } };
+  await fresh({ ov, wide: w, folder: '/home/demo/a', copies: ['/home/demo/b'] });
+  const row = w ? branch(P('alpha-notes')) : $('su-li-project-early-computing-alpha-notes');
+  ok(/Needs you/.test(text(row)), '★ ' + (w ? 'wide' : 'narrow') + ': the project says Needs you here too', text(row));
+  await press(row);
+  ok(/Another copy of it is on this computer/.test(text(dock())) && !/Nothing is left/.test(text(dock())), '…its branch names that need', text(dock()).slice(0, 400));
+  { await press($(w ? 'su-row-copy' : 'su-card-2-go')); ok(text($('su-need')) === COPY && !!$('su-folder-use-0'), '…and leads to its fix', text(dock()).slice(0, 300)); }
+}
 
 SU.closeSetup();
 console.log(`\ntest-setup-tree: ${passed} passed, ${failed} failed`);

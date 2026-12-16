@@ -83,7 +83,7 @@ export const flow = {
       hint: 'Kept on this computer only. Paste the folder’s full path.' });
     const paste = renderFoldRow({ key: 'su-folder-paste', open: st.pasteOpen || !st.pickable, label: 'Paste a path instead', hostClass: 'su-fold',
       bodyHtml: field + '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: st.busy ? 'Saving…' : 'Use this path', id: 'su-folder-typed', attrs: { 'data-su-act': 'use-typed' }, disabled: st.busy }) + '</p>' });
-    return lead + current + found + pick + (st.pickNote ? '<p class="su-line" data-never-pro>' + esc(st.pickNote) + '</p>' : '') + paste +
+    return (both.length ? '' : lead) + current + found + pick + (st.pickNote ? '<p class="su-line" data-never-pro>' + esc(st.pickNote) + '</p>' : '') + paste +
       (st.error ? refusalHtml(st.error, pro) : '');
   },
   /** The need this step was opened from is already over: nothing to choose. */

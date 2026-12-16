@@ -95,7 +95,7 @@ const S = {
   aside: false,               // this visit only: a page was opened, so Setup stands narrow beside it (the choice `wide` stays)
   chosen: null,               // the project chosen in the tree ('project:…'): × and Escape land on its page
   need: null,                 // F63: the need a door was pressed for: {key, flow, cls, title, line, doneId}; first on its branch until the person goes elsewhere
-  arrival: false,             // Agents' brain is opening because of a rail press: the project it opens on is not a choice
+  arrival: null,              // {known, first} — a page is being opened: what Agents' brain says of its project meanwhile is not a choice
   dm: null, dmAsking: null,   // {key, ans} — the chosen project's or agent's GET /item answer
   shut: {}, treeFocus: null, row: null, moved: false,
   settling: false,            // a step was just finished and the overview is being read again: no next step is offered yet
@@ -172,7 +172,10 @@ function onBack() {
  * stands narrow beside the page with its place kept; the stored choice stays, and the toggle brings the wide form back.
  */
 export function setupStepAside(view) {
-  S.arrival = S.form && view === 'memory';
+  if (!S.open) return;
+  // Agents' brain says its project once more while it is torn down, and again when it opens: neither is a choice (followProject).
+  const v = viewedProject();
+  S.arrival = { known: v ? 'project:' + v.domain + '/' + v.project : '', first: S.form && view === 'memory' && !v };
   if (!S.form) return;
   S.aside = true; S.chosen = null;
   S.mainTop = null;   // another page: there is no scroll place to give back
@@ -432,7 +435,7 @@ export function closeSetup(o) {
   S.open = false; S.door = false; S.view = null;
   // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
   S.page = null; S.card = null; S.done = []; S.facts = null; S.need = null;
-  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; S.grab = false; S.arrival = false;
+  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; S.grab = false; S.arrival = null;
   paintForm();   // before the focus goes back: nothing in an inert page can take it
   d.hidden = true;
   d.innerHTML = '';
@@ -564,7 +567,7 @@ export async function openSetupAt(raw) {
     return;
   }
   const mine = ++openSeq;
-  S.chosen = null; S.arrival = false;
+  S.chosen = null; S.arrival = null;
   // v4.17.1: Home's "changes to commit" row opens its own card (level 2).
   if (raw && typeof raw === 'object' && raw.left === 'commit') {
     openSetup({ focus: true, from: typeof raw.from === 'string' ? raw.from : undefined });
@@ -577,7 +580,7 @@ export async function openSetupAt(raw) {
   if (!S.overview) await refreshSetup().catch(() => null);
   if (mine !== openSeq) return;   // a later door, or a project chosen meanwhile, has the panel
   S.eager = S.form;
-  S.need = t.valid && isOne(t.item) && NEED_FLOWS.indexOf(t.flow) !== -1 ? Object.assign({ key: t.item, flow: t.flow, target: t, doneId: null, cls: '', title: '', line: '' }, t.need) : null;
+  S.need = needOfTarget(t);
   await go(t);
 }
 
@@ -634,8 +637,12 @@ function workInProgress() {
 function followProject() {
   const from = shownProject();
   const v = viewedProject();
-  // A rail press opened Agents' brain beside Setup: the project it opens on is the page's own, not a choice, so Setup keeps its place.
-  if (v && S.arrival) { S.arrival = false; return; }
+  if (v && S.arrival) {
+    const a = S.arrival;
+    if ('project:' + v.domain + '/' + v.project === a.known) return;
+    S.arrival = null;
+    if (a.first) return;   // a page opened beside Setup: the project it opens on is its own, so Setup keeps its place
+  }
   if (!from) return;
   if (!v) return;                                  // Agents' brain was left: the panel stays as it is
   const to = 'project:' + v.domain + '/' + v.project;
@@ -650,6 +657,8 @@ function followProject() {
 }
 
 /** The flows a branch's own next step already is, by its group (left.js). */
+/** The need a target was pressed for (F63), or null. */
+const needOfTarget = (t) => (t.valid && isOne(t.item) && NEED_FLOWS.indexOf(t.flow) !== -1 ? Object.assign({ key: t.item, flow: t.flow, target: t, doneId: null, cls: '', title: '', line: '' }, t.need) : null);
 /** The steps that fix a need of a project or an agent: a door that names one was pressed for that need. */
 const NEED_FLOWS = Object.freeze(['folder', 'instructions', 'skills', 'connect', 'harness']);
 const STEP_OF = Object.freeze({ instructions: ['instructions', 'instructions-all'], connect: ['harness', 'connect'], skills: ['skills'], 'team-token': ['team'], report: ['harness', 'connect'] });
@@ -788,7 +797,8 @@ function focusInDock() {
 
 function focusFirstField(keepScroll) {
   const d = dock();
-  const el = d ? d.querySelector('.su-flow input:not([type="hidden"]):not([disabled]), .su-flow .btn-primary:not([disabled])') : null;
+  // Wide, a choice that stands beside another one (who plans, who builds) starts at the first: the chosen option.
+  const el = d ? (S.form && d.querySelector('.su-flow .su-two [aria-checked="true"]')) || d.querySelector('.su-flow input:not([type="hidden"]):not([disabled]), .su-flow .btn-primary:not([disabled])') : null;
   if (el && typeof el.focus === 'function') { el.focus({ preventScroll: !!keepScroll }); return true; }
   return false;
 }
@@ -1422,7 +1432,7 @@ function composePanel() {
   const pg = S.page;
   if (S.form) return composeWide(m, pro, flowHtml);
   if (!m.known) {
-    return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null, wide: S.wide });
+    return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null, wide: S.form });
   }
   if (!pg) {
     body = levelOneHtml(m, { seen: S.seen ? [S.seen] : [], done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '',
@@ -1461,7 +1471,7 @@ function composePanel() {
     }, pg.section);
   }
   return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + (pg ? 2 : 1) + '">' +
-    '<div class="su-scroll">' + levelHead(m, { checking: S.checking, wide: S.wide }) + '<div class="su-body">' + heldHtml(S.held) + body + '</div></div>' +
+    '<div class="su-scroll">' + levelHead(m, { checking: S.checking, wide: S.form }) + '<div class="su-body">' + heldHtml(S.held) + body + '</div></div>' +
     '<footer class="su-foot"><span class="su-foot-note">' + escL('Reopen it any time from Setup on the left.') + '</span></footer></div>';
 }
 
@@ -1693,7 +1703,7 @@ function onPress(e) {
       render();
       return;
     }
-    case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); go(setupTarget(t)); } return; }
+    case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }
     case 'href': goHref(el.getAttribute('data-su-href')); return;
     case 'agents-only':
       saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup());
@@ -1864,7 +1874,7 @@ function bindOnce() {
 /** Tests: forget every state, as a fresh page would. */
 export function __resetSetup() {
   stopFlow(); stopOverviewPoll();
-  S.wide = false; S.aside = false; S.open = false; paintForm(); S.seen = ''; S.dm = null; S.dmAsking = null; S.shut = {}; S.treeFocus = null; S.row = null; S.chosen = null; S.arrival = false; S.settling = false; S.backing = false; S.need = null;
+  S.wide = false; S.aside = false; S.open = false; paintForm(); S.seen = ''; S.dm = null; S.dmAsking = null; S.shut = {}; S.treeFocus = null; S.row = null; S.chosen = null; S.arrival = null; S.settling = false; S.backing = false; S.need = null;
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false, messaging: null };
   S.page = null; S.card = null; S.done = []; S.facts = null; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
   S.sectionOpen = null; S.door = false; S.view = null; S.filter = {}; S.foldOpen = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;

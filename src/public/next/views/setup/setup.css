@@ -379,7 +379,7 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-find-none { flex: none; padding: 0 var(--space-7); }
 .su-tree { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--space-5) var(--space-4) var(--space-8); list-style: none; }
 .su-tree ul { margin: 0; padding: 0; list-style: none; }
-.su-tn { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 30px; /* Right: the room of a row's ··· menu, kept free in every row, so a menu moves nothing and covers no state. */ padding: var(--space-2) calc(var(--space-5) + var(--control-sm)) var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); font-size: var(--text-md); text-align: left; cursor: pointer; }
+.su-tn { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 30px; /* Right: the room of a row's ··· menu, kept free in every row, so a menu moves nothing and covers no state. */ padding: var(--space-2) var(--control-sm) var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); font-size: var(--text-md); text-align: left; cursor: pointer; }
 .su-tn:hover { background: var(--mat-row-hover); }
 .su-tn:active { background: var(--mat-row-active); }
 .su-tn:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
@@ -398,7 +398,7 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-tn.su-tk { position: relative; padding-left: 42px; }
 .su-tk::before { content: ""; position: absolute; left: 17px; top: 0; height: 50%; width: 12px; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 4px; }
 .su-tree li.su-tn-has { position: relative; }
-.su-tn-menu { position: absolute; top: 1px; right: var(--space-1); }
+.su-tn-menu { position: absolute; top: 1px; right: 0; }
 .su-dh-menu { flex: none; align-self: center; margin-left: calc(-1 * var(--space-4)); }
 .su-tree > li.su-gap { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); }
 
@@ -407,10 +407,13 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-dhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0 0 var(--space-8); }
 .su-dhead:has(> .visually-hidden:only-child) { margin: 0; }
 .su-dh { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.25 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-.su-dh:focus { outline: none; }
-.su-dh:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+/* A name or a line that only holds the focus (nothing to press): its ring is for the keyboard. */
+.su-dh:focus, #su-need:focus { outline: none; }
+.su-dh:focus-visible, #su-need:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+:root[data-input="pointer"] :is(.su-dh, #su-need):focus-visible { box-shadow: none; }
 /* The parts of a branch: marks in two columns, one frame. */
 .su-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.su-parts-one { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-8); }
 .su-parts > * { margin: 0 -1px -1px 0; border: solid var(--border-subtle); border-width: 0 1px 1px 0; }
 .su-part { display: flex; align-items: center; gap: var(--space-5); min-height: 56px; box-sizing: border-box; padding: var(--space-4) var(--space-7); background: transparent; color: var(--text); font: inherit; text-align: left; }
 .su-part.is-all { grid-column: 1 / -1; flex-wrap: wrap; }
@@ -433,7 +436,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10); align-items: start; }
 .su-two .su-pick { margin: 0; }
 @media (max-width: 1100px) {
-  .su-w { grid-template-columns: calc(272px * var(--font-scale)) minmax(0, 1fr); }
+  .su-w { grid-template-columns: calc(284px * var(--font-scale)) minmax(0, 1fr); }
   .su-scroll.su-d { padding: var(--space-10); }
 }
 @container sud (max-width: 760px) {

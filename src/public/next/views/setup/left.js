@@ -106,6 +106,18 @@ export function firstUnready(sec) {
   return it ? (W(it.summary) || W(it.title)) : '';
 }
 
+/**
+ * v4.20.0 (F63): a need of a project that stands on its own page and is not counted here (shared/project-mark.js
+ * raisesProject: newer handoffs that wait, a save under another name, another copy). Setup shows the same state the
+ * sidebar and the page do, and never says "nothing is left" over it. `line.page` is its class.
+ */
+const PAGE_NEED = Object.freeze({ 'sync-incoming': 'Newer handoffs wait in your backup', 'wrong-scope': 'An agent saves under another name', copy: 'Another copy of it is on this computer' });
+export const pageNeedWords = (cls) => PAGE_NEED[cls] || 'Its page shows something that needs you';
+/** The word and mark a line wears in Setup. Pure. */
+export function faceOf(l) {
+  return l && l.page && !l.counted && l.word !== 'Folder not set' ? { word: 'Needs you', markKind: 'needs-you' } : { word: l.word, markKind: l.markKind || 'off' };
+}
+
 /** Every project item of the overview (in use first, then the idle fold, then what the server's two caps left out of those: `rest`). */
 export function projectItems(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'agents-brain') : null;
@@ -145,7 +157,7 @@ function projectEntry(it, x) {
   const pf = planFacts(x.plan, ids.domain, ids.project);
   const settled = x.settled && typeof x.settled.has === 'function' && x.settled.has(key);
   const committing = !!(x.commit && Array.isArray(x.commit.projects) && x.commit.projects.some((c) => c && c.domain === ids.domain && c.project === ids.project));
-  const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false };
+  const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false, ...(it.mark && it.mark.kind === 'needs' && it.mark.page ? { page: str(it.mark.page.needClass) || 'other' } : {}) };
   const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
   // v4.19.0: Backup brought a Team project and its GitHub token cannot travel: this computer neither reads nor sends
   // until the token is added here, or the person says "Not on this computer" (then the line is as for any project).

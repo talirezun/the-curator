@@ -234,6 +234,8 @@ try {
     const idle = Array.from({ length: 25 }, (_, i) => P(i, { inUse: false }));
     const si = OV.agentsSection(idle, { now: NOW });
     ok(si.fold.count === 25 && si.fold.items.length === 20 && si.items.length === 0, '★ the idle fold counts 25 and lists 20 (the Pro table cap)', [si.fold.count, si.fold.items.length]);
+    const ids = (x) => x.items.concat(x.fold ? x.fold.items : [], x.rest || []).map((i) => i.id).sort().join();
+    ok(s.rest.length === 3 && si.rest.length === 5 && ids(s) === eleven.map((p) => `project:d/${p.project}`).sort().join() && si.order.join() === idle.map((p) => `project:d/${p.project}`).join(), '★ v4.20.0: what the caps leave out travels in `rest`, so Setup lists every project; `order` is the projects list\'s own', [s.rest.length, si.rest.length]);
     const mixed = [P(1), P(2, { entry: entry('d', 'p02', [FOLDER]) }), P(3)];
     const so = OV.agentsSection(mixed, { now: NOW, hereName: 'Mac mini' });
     ok(so.items.map((i) => i.id).join() === 'project:d/p02,project:d/p01,project:d/p03', '★ in use with a need first, then ready by last use', so.items.map((i) => i.id));

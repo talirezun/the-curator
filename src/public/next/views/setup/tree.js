@@ -19,6 +19,7 @@ import { ROW_CHEVRON } from '../../shared/row.js';
 import { KEEP_COMPUTERS_IN_STEP } from '../../shared/words.js';
 import { liveLine, optionButton } from './page.js';
 import { LEVEL_TEXT, esc } from './level.js';
+import { faceOf } from './left.js';
 
 export const TREE_WORDS = Object.freeze({ left: 'What is left', find: 'Find a project', none: 'No project has that name.', commit: 'Changes to commit' });
 /** The search field appears only above this many projects (owner, 2026-12-16). */
@@ -76,13 +77,13 @@ export function placeOf(s) {
 }
 
 const quiet = (w) => (w === 'Ready' || w === 'Connected' ? '' : w || '');
-const branch = (l) => ({ key: l.key, title: l.title, word: quiet(l.word), markKind: l.markKind || 'off', dim: l.dim === true });
+const branch = (l) => { const f = faceOf(l); return { key: l.key, title: l.title, word: quiet(f.word), markKind: f.markKind, dim: l.dim === true }; };
 
 /** The projects as the tree lists them: what needs something first, then the projects list's own order. Pure. */
 export function projectRows(m, order) {
   const need = new Map((m.items || []).map((i, n) => [i.key, n]));
   const at = new Map((Array.isArray(order) ? order : []).map((id, n) => [id, n]));
-  const rank = (l, i) => (need.has(l.key) ? need.get(l.key) : 1e6 + (at.has(l.key) ? at.get(l.key) : 1e5 + i));
+  const rank = (l, i) => (need.has(l.key) ? need.get(l.key) : (faceOf(l).markKind === 'needs-you' ? 1e5 : 1e6) + (at.has(l.key) ? at.get(l.key) : 1e4 + i));
   return m.projects.map((l, i) => ({ l, r: rank(l, i) })).sort((a, b) => a.r - b.r).map((x) => x.l);
 }
 

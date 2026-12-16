@@ -58,7 +58,7 @@ export function optionButton(o) {
 
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 /** A SetupTarget carried by a control (the wire parses it and opens it through setupTarget). */
-export const targetAttr = (t) => (t && typeof t === 'object' ? JSON.stringify({ section: t.section, item: t.item || null, flow: t.flow || null, step: t.step || 1, args: t.args || {} }) : '');
+export const targetAttr = (t) => (t && typeof t === 'object' ? JSON.stringify({ section: t.section, item: t.item || null, flow: t.flow || null, step: t.step || 1, args: t.args || {}, ...(t.need ? { need: t.need } : {}) }) : '');
 
 // A33 (v4.17.1, owner decision 2026-12-14): ONE width toggle beside the ×, the
 // kit's iconButton twice, pinned top right as one group. The name never changes

@@ -3034,7 +3034,7 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
 
 /* <main> carries tabindex="-1" (index.html) so the drawer can hand focus to
    the column after a choice. It is a landmark, not a control: no ring. */
-.main:focus { outline: none; }
+.main:focus { outline: none; box-shadow: none; }
 
 /* v3.85.0's `.mcpi-*` rules (Settings › MCP bridge) are gone (v3.89.0): the
    page is drawn with the section kit (shared/section.css) and holds no class
