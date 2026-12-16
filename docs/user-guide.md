@@ -687,20 +687,12 @@ The app uses an AI provider to read your documents and power Ask. You need an AP
 
 | Provider | Free tier? | Notes |
 |---|---|---|
-| **Google Gemini** | Yes, with strict daily quotas | Recommended. The lowest pay-as-you-go cost, and the app's default. |
-| **Anthropic Claude** | No — paid only | Roughly 10× the Gemini bill for the same workload. |
-| **OpenRouter** | Some models are free, with a daily request cap | One key onto many vendors. **It can build your knowledge**, on three hand-measured models, and its default is the cheapest route to that job of the three providers. Saving its key **no longer** moves your build lane on its own (changed in v3.45.0 — it does so only if nothing is building yet); to actually build on it, pick one of its models under *What builds your knowledge*. Read [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) first — its two lanes are the one place this gets subtle. |
+| **Google Gemini** | Yes, with strict daily quotas | The app's default, and the easiest start. |
+| **Anthropic Claude** | No, paid only | With **Haiku 5.5** the cheapest way to add sources, and it kept the most facts in our test. |
+| **OpenRouter** | Some models are free, with a daily request cap | One key for models of many companies. Read [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) first. |
 
 
-> ⚠️ **About "free" — read this before you commit to free-tier-only usage.**
->
-> The Gemini free tier exists, and it's enough to *try* the app and add a few articles. It is **not enough for serious use.** As of the [December 2025 quota tightening](https://ai.google.dev/gemini-api/docs/rate-limits), Gemini 2.5 Flash Lite (the model The Curator used by default until 7 Nov 2026; the default is now 3.5 Flash Lite, whose free-tier limits we have not checked) was capped at:
->
-> - **15 requests per minute** (RPM)
-> - **1,000 requests per day** (RPD)
-> - **250,000 tokens per minute** (TPM)
->
-> A typical batch add of 5–10 PDFs can hit those limits and stall mid-run with `429 RESOURCE_EXHAUSTED` errors. **For real use, enable billing in Google AI Studio.** The pay-as-you-go price is so low that most users pay €1–€10/month — see [§19](#19-api-keys-cost--free-tier) for actual numbers.
+> ⚠️ **About "free":** the Gemini free tier is enough to *try* the app and add a few articles, not for serious use. A batch of 5 to 10 PDFs can hit its limits and stop with `429 RESOURCE_EXHAUSTED`. For real use, turn on billing in Google AI Studio; what it costs is in [§19](#19-api-keys-cost--free-tier).
 
 ### How to create a Gemini key
 
@@ -1793,330 +1785,127 @@ To **Home**, with **Setup** open beside it. Setup's section **Get started** asks
 ### Home — what needs me, anywhere?
 
 ```
- The Curator / Home                                   [Ask] [Add a source]
- Home
- One agent here, one on your other computer
- This computer: Mac mini · Rename
- (the first sentence says where agents are, by count, never "working"; the backup time is in the Your backup box, and the header chip says changes waiting)
+ The Curator / Home                                          [Ask] [Add a source]
+ Home ⓘ
+ Two agents here, two on your other computer.  ● 2 changes since your last backup … [Back up now]
+ This computer: Studio Mac · Rename
 
- WHO IS WORKING WHERE ⓘ        this computer: live · other computers: as of their last backup
- ┌ Mac mini  this computer   live ──────────────┐   ┌ Your backup ┐   ┌ MacBook Pro  as of its backup 12 min ago ┐
- │ CX Codex · exhibit-site            ● in use now│   │   GitHub    │   │ AG Antigravity · open at that backup        │
- │ CA Claude app · Code tab · exhibit-site       │   └─────────────┘   │ CC Claude Code · last save exhibit-site 25 min│
- │      open now                                 │                     │ Backs up automatically every 15 min while    │
- │    its chat: last searched your brain 40 min  │                     │ The Curator is open there                     │
- │ CC Claude Code · harbor-api · used 3 days ago │                     │ We only know what it saved — not its setup   │
- │ Set up later here: Antigravity · used 66 days │                     └──────────────────────────────────────────────┘
- └───────────────────────────────────────────────┘
- in use now = asked The Curator in the last 10 min · open now = connected, not asking yet · used 3 days ago = when it last asked (an example)
+ WHO IS WORKING WHERE ⓘ
+ ┌ Studio Mac  this computer      live ┐   ┌ Your backup ───────────┐   ┌ Travel MacBook   as of its backup 30 min ago ┐
+ │ Claude Code            ● in use now │ ─ │ GitHub · you/my-brain  │ ─ │ Claude Code    open at that backup           │
+ │ Antigravity        used 40 min ago  │   │ [Keep computers in step…]│   │ OpenCode       open at that backup           │
+ └─────────────────────────────────────┘   └────────────────────────┘   └──────────────────────────────────────────────┘
+ NEEDS YOU ◆1
+   23 pages are ready to send to the Shared Brain Lab Notes        [Send 23 · ≈ $0.015–$0.086]
+ WHEN YOU HAVE TIME
+   Project exhibit-site · Update available · agent instructions    [Fix in Setup]
 
- NEEDS YOU ◆2
- ┃ ◎ Codex · Instructions old             [Fix it in Handoffs ›] [Not now · back in 3 days]
- ┃   Agents' brain · exhibit-site · in use on this computer now
- ┃ ✳ 3 choices wait in Early Computing            [Review…] [Not now · back in 3 days]
- ┃ ⏱ 1 snoozed · back Tue 8 Dec   Night Sky                                  Show
+ Your brain · Team's brain · Agents' brain: one card each, with Open ›
 ```
 
-- **Who is working where** comes first. **This computer** is live, from its own log of The
-  Curator's use and its own list of running connections. Each agent harness has one of three
-  words (v4.13.0): **● in use now** when it asked The Curator in the last 10 minutes (a grey dot —
-  never a colour of its own), **open now** while its connection to The Curator is running but it
-  has not asked yet, else **used ‹age›** (for example *used 3 days ago*). A legend under the picture says each word once, with a real example (*used 3 days ago — when it last asked (an example)*). **The
-  Claude app is shown once**: one row for its **Code tab** (an agent harness), with its chat as a
-  quiet line under it — *its chat: last searched your brain ‹age›* — never a row and never a need
-  of its own. A **Claude Code** row stands for the Terminal, VS Code and JetBrains. Harnesses not in
-  use here fold into one quiet line, *Set up later here: …*; a harness that is open now is never
-  in it. A harness in use on no project says *not on a project*. How far back the log reaches is in
-  the section's ⓘ.
-  **Your other computers** are never live. Each says *as of its backup ‹age›* (*as of its newest
-  save, ‹age›* when no backup time is known), and only what that backup recorded and its saves
-  prove: which agent harnesses were **open at that backup**, each one's last save, and — when it
-  backs up automatically — *Backs up automatically every 15 min while The Curator is open there*.
-  Never its setup: The Curator cannot see another computer's setup, so it never guesses it. When it
-  has saved a newer handoff that is on GitHub but not here yet, its page says *1 newer handoff waiting
-  on GitHub · Back up now brings it in*.
-  **One computer is one page** (v4.12.1): every copy of The Curator on this computer's own disk is
-  this computer — the app, a source checkout whose `domains/` folder is your knowledge folder, a
-  checkout set as a project's repository, one your agent harnesses' settings name. A copy found
-  only in someone else's computer file never joins it. The ⓘ of another computer sits on its
-  *as of …* line and gives the focus back when you close it with Escape.
-- **The backup chip** (v4.12.1), beside the header line, whenever changes here are not on GitHub
-  yet: *● 15 changes since your last backup, 4 days ago · Back up now* (the sentence beside it then says nothing more of the backup). A grey dot while nothing is wrong; a ◆ only
-  when the backup needs you — the need itself is then a row in **Needs you**. Beside it, one link
-  says the automatic backup's state on this computer (v4.13.0) — *automatic backup is off on this
-  computer*, *backs up automatically every 15 min*, or *automatic backup paused · Back up now to
-  decide* — and opens the one switch, in Backup › **Connection** ([§15](#15-backup-across-computers)).
-  **Your backup** in *Who is working where* says *backed up ‹age›* once (the chip says it instead while changes wait; if the map cannot be read, the first sentence says it). The rail's **Backup** icon, Home and the Backup page draw from **one reading** of the
-  backup's status, so their figures always agree; each figure says its unit — with a need the
-  rail's ◆ counts the **needs** (*◆ 1*), while the chip counts the **changes** (*◆ 15 changes not
-  backed up*), and the rail's tooltip says both (*1 thing needs you; 15 changes not backed up yet*).
-- **Another computer's newer handoffs** (since v4.12.1's fix round): when a project's last check saw
-  handoffs another computer saved that are waiting on GitHub, Home lists it as that **project's**
-  row (*Agents' brain · exhibit-site · waiting in your backup on GitHub*) with **Back up now** — never
-  as a Backup need, since changes waiting to come in are a state, not a need. After a backup that
-  ran later than that check, the row is gone (the backup brought them in).
-- **Needs you** is one list across the three brains (and Backup, when your backup needs you).
-  What **Back up now** answers is ONE row tagged **Backup** with **Back up now** on it: changes
-  not backed up, and another computer's newer handoffs waiting on GitHub (*… · Back up now also
-  brings in MacBook Pro's newer notes*). **Fix it in Handoffs ›** (it was *Fix it in Next time
-  ›*) is only for a project's own fix. Each row says where it is and has **one button**; the first
-  row's is the violet one, with its price on it when it costs money. A project's row is **one
-  need** of an agent harness **in use on this computer** (*Codex · Instructions old*); **Fix it in
-  Handoffs ›** opens that project's Handoffs tab with its fix in view. **Send 23** opens that Shared
-  Brain's page with Send's priced confirm open — nothing is sent until you confirm there.
-  **Review…** opens the domain. A Backup row (*The last backup failed*, *14 changes not backed up ·
-  the oldest is 4 days old*…) opens **Backup**.
-- **Not now · back in 3 days** (v4.13.0) puts an **optional** need aside: a domain's Health
-  choices, *Instructions old*, and the set-up prompts (*Set up later*, *No save
-  yet*). It is never offered on a Backup need, a failure, a refusal, anything that costs money (a
-  Team's brain send), *Saves under another name* or *Not connected* for a harness in use. A snoozed
-  need leaves the ◆ counts — Home's and the rail's — but **never leaves sight**:
-  one line under Needs you says *N snoozed · back ‹Tue 8 Dec›* with what they are, and **Show**
-  opens them in a drawer, each with **Show again**. The domain's own page shows a snoozed Health
-  need as a grey line with the day it comes back. **It comes back early if it changes** (a different
-  number of choices, a different reason word), and on the day shown at the latest. A snooze is kept
-  on **this computer only** (outside your knowledge folder, never backed up); your other computers
-  still show the need.
-- **In use, and Set up later.** An agent harness counts as *in use on this computer* when its
-  connection to The Curator is open now, or it called The Curator from here in the last 14 days, or
-  saved this project from here in the last 30, or you added it here through **Connect an agent
-  harness**. Only those raise ◆ — on Home, on the rail, in the Projects sidebar and on the Handoffs
-  tab, all from the same count. Anything else found on this computer (an old Antigravity install
-  you no longer open) moves to **Set up later** on the project's Agent harnesses tab: its problem is
-  still said there, with no ◆. **I use it** (in that harness's drawer) brings its ◆ back. A harness
-  used on this computer for *another* project keeps its row on every project (under **Set up later**
-  here); it never disappears.
-- **A project's folder is a need only for a project in use here** (a call that named it in the last 14
-  days, a save of it from here in the last 30, or added here). An idle project with no folder set shows
-  it quietly under **Set up later**, never a ◆. When several projects need their folder, Home says it
-  **once** — *"5 projects have no folder on ‹computer›"* — with **Fix in Setup**, where each project's folder is set. One count everywhere: Home's header, the **Needs you** badge, the rail, the
-  Agents' brain card and the Projects sidebar's ◆ marks all come from the same list.
-- **Nothing is invented.** Home reads only what this computer already has: each domain's last
-  Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
-  this computer. A project never checked here is **not checked** — never a need and never ✓. A
-  Shared Brain copy that is behind is a state, never a need.
-- **"Not checked" goes away on its own.** While the app is idle, The Curator runs the free,
-  local Health scan in the background for a domain that has none (or an old one), one domain at a
-  time, never during adding a source, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
-  *checking…*; when it lands, its card shows the result. It writes only the kept summary on this
-  computer — never your wiki.
-- **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was
-  read; otherwise *○ Nothing found · N not checked*. A project's reading older than a day reads
-  *Open to check* and raises no ◆.
-- The quiet line at the foot names your knowledge folder as you know it (*~/Curator*). A
-  temporary folder is never printed.
-- The rail's **Home** icon carries the same **◆ N**.
-- **Pro** adds a 24-hour activity strip under the picture (this computer's calls per hour per
-  harness, from its own log, each row saying its total, *N calls*, with a tooltip for what one bar
-  is; another computer's saves, as of its last backup) and the picture
-  *how your knowledge moves* under the cards. Everything else is the same in both modes.
+**Who is working where** shows each agent harness with the project it works on. **This computer** is live. *In use now* means that it asked The Curator in the last 10 minutes, *open now* that it is connected, and *used 3 days ago* when it last asked. The Claude app is one row, with its chat as a quiet line under it.
+
+**Your other computers** are never live: they show what arrived from them, *as of its backup*, or *last change 2 min ago* when they are [kept in step](#the-fast-lane-keep-your-computers-in-step-v4180). What The Curator knows about them is what they saved, never their setup. If you work in a [Team project](multi-harness-guide.md#situation-3-several-people-a-team-project), the other people stand there too, *as of their last update*. While one agent plans a project, each row names its task.
+
+**The backup line** beside the first sentence appears while something here is not on GitHub yet, with **Back up now** and whether automatic backup is on.
+
+Below are up to three lists. Each row has one button:
+
+| List | What is in it |
+|---|---|
+| **An agent can't work** (red) | Connecting an agent failed |
+| **Needs you** (amber) | What only you can do: a step in Setup, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
+| **When you have time** (grey) | Updates that are available, things to commit, choices in Health |
+
+- The number on **Home** in the rail counts the red and amber rows.
+- **Not now · back in 3 days** puts an optional row aside, on this computer. It stays visible as *1 snoozed*, with **Show**, and comes back early if it changes.
+- **An agent harness counts as in use here** when it is connected now, called The Curator in the last 14 days, or saved the project from here in the last 30. Only those can need you. Others read **Set up later**.
+- **Nothing is guessed.** A domain or project never checked on this computer reads *Not checked*, and Home says so instead of *Nothing needs you right now*. The free Health check runs by itself, one domain at a time, while the app is idle.
+
+**Pro** adds a strip with the calls of the last 24 hours and a picture of how your knowledge moves.
 
 ### Your computers — their names
 
-Each computer has a **friendly name** — *Mac mini*, *MacBook Pro* — shown wherever The Curator
-names a computer: Home, a project's header (*This computer: Mac mini · Rename · 2 computers*), the
-Agent harnesses grid, the handoffs and the saves, and Backup.
+Each computer has a name, such as *Studio Mac*, that you see wherever The Curator speaks of it.
 
-- **The default** is your computer's own name without the owner part (*Sam’s Mac mini* → *Mac
-  mini*). When the computer's name has no such part (*DESKTOP-J4K2*), the default is a plain word —
-  *Mac*, *Windows PC*, *Linux computer* — so your personal name never travels by default. **Rename**
-  opens one field; the computer's own name is shown there as a hint, on this computer only.
-- **It travels with Back up now.** The name is kept on this computer and published in one small
-  file in your knowledge folder (`.curator/computers/‹this install›.json`: the name, the platform,
-  and which other copies of The Curator run on the same computer). Only this computer writes its
-  own file. Your other computers see a new name **after this computer's next backup**. Without
-  Backup connected, nothing is written — the name stays on this computer.
-- **Two copies on one computer are one computer.** If you run the Mac app and a copy from source
-  on the same Mac, each tells the others they share a computer, so they show as one computer
-  everywhere — no hardware identifier is used.
-- **Renaming never moves your notes**: the folder each save is filed under does not change.
-- A computer you retired stays listed by its last backup; removing it is not offered yet.
+- **The first name** is your computer's own, without the owner's part (*Sam's Mac mini* becomes *Mac mini*). If there is no such part, it is a plain word (*Mac*, *Windows PC*), so your personal name never travels by itself. **Rename** changes it.
+- **It travels with Back up now**, in a small file in your knowledge folder. Your other computers see a new name after this computer's next backup.
+- **Two copies of The Curator on one computer count as one.**
+- Renaming never moves a handoff. A computer you no longer use stays in the list; it cannot be removed yet.
 
 ### Team's brain — the Shared Brains list
 
-```
- Team's brain / Shared Brains                    [Ask a Shared Brain] [+ Start or join]
- Shared Brains
- You're in 3 Shared Brains ◆ Pages wait to send
+A table with one row per Shared Brain: its name and your role (*admin* or *member*), the domain you send from, **You send** (*23 to send*, or everything sent) and **You get** (*Updated 1 day ago*). Each row has at most one button: **Send**, with its price, when pages wait, else **Get updates**. An older copy is a fact, never a warning: The Curator cannot know what the group wrote since without asking GitHub.
 
- SHARED BRAIN          FROM YOUR DOMAIN   YOU SEND             YOU GET
- Lab Notes   admin     Early Computing    ◆ 23 to send         ✓ Pulled 1 day ago   [✦ Send 23 · ≈ $…]
- Star Club   member    Night Sky          ✓ All sent           ○ Pulled 6 days ago  [Get updates]
- Book Circle reads only —                 —                    ✓ Pulled 1 day ago
-```
+**Start or join**, at the top right, has two doors:
 
-The table's **columns are the legend**: **You send** and **You get** (until v4.11.1 the heads were
-arrows, *Your pages → group* and *Group → your copy*). **One button per row**: a row that waits to
-send offers only **Send**, and its *○ Not pulled yet* is a state — **Get updates** is one press
-away on the brain's page. The violet button is the first Shared Brain that needs you. An AI-paid
-button is one shape: its price sits inside it after a dot. **There is no "In back up"**: The Curator cannot
-know what the group has written since your last pull without asking GitHub, so it says when you
-last pulled — ✓ for a recent pull, ○ (neutral, never a need) for an older one, with **Get updates**
-beside it. **Start or join** (top right) opens a drawer with two doors — **Join** and **Start a
-new one** (you'll be its admin; make the empty repository on GitHub first). The chosen door is
-tinted and carries ✓, under it a rail *Step 1 of 4*. **Join's first step is in the drawer**: paste
-the invite code someone sent you in **The invite code** — it is not a password — and it is read at
-once, on this computer, with no request (*✓ Invite for: Lab Notes · lab/lab-notes*, or why it cannot be
-read). **Continue to join** lights up then, and opens the setup wizard **at its token step** with
-the invite already in it; steps 2–4 continue on the page — *Step 2 of 4 · Your GitHub token*, then
-*What you share*, then *Join*, one count with the drawer's — so your GitHub token is never typed into
-a drawer that Esc or a click outside could close. (The wizard asks this computer's server to read
-the code again; if it refuses, the wizard goes back to its first step and says why.) **Continue to
-start** opens the wizard at its first step. If Shared Brain is off on this computer, the same press
-turns it on.
+| Door | What happens |
+|---|---|
+| **Join** | Paste the invite code someone sent you. It is read on this computer and says which Shared Brain it is for. Then your GitHub token, what you share, and **Join** |
+| **Start a new one** | You become its admin. Make the empty repository on GitHub first |
+
+An invitation to a *project* is something else: that is joined in **Setup › Join a Team project**.
 
 ### One Shared Brain's page
 
-Press a Shared Brain's name. Member and admin share **one page**; the breadcrumb **Shared
-Brains** goes back.
+Press a Shared Brain's name. Members and admins see the same page; **Shared Brains** at the top goes back.
 
-The header says how many pages wait — *◆ 23 to send* — and that number is said **twice only**: in
-the header and on the Send row.
+1. **The picture**: you and the others send pages into the shared wiki; your read-only copy comes from it. Your arrow turns amber when pages wait.
+2. **Send your pages**: how many are ready and from which domain, with the price on the button. The group gets an AI summary of each page, never your original files. You confirm before anything is sent.
+3. **Get the group's updates** brings the shared wiki into your copy.
+4. **Combine what people sent** *(admin only)* puts everybody's pages together. The AI is asked only where two people say different things, so the price is per difference (≈ $0.0005 each) and the outcome says what it cost.
+5. **Who wrote it**: everyone who has sent pages, with their share. Pro shows numbers. An admin removes a person in that person's drawer.
+6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes this connection; your files and your copy stay.
+7. **Projects**: which of your projects use this Shared Brain, and Team projects you can join.
 
-1. **The picture**: you (and your domains) and the others → the shared wiki → your read-only copy.
-   Your arrow turns amber with *◆ to send* when pages wait (the count is in the header); the arrow
-   to your copy says **get updates**. A long Shared Brain name wraps inside its box (the full name
-   shows when you point at it).
-2. **The Send row**, amber, only when pages wait: *“23 pages from Early Computing are ready to
-   send”*, then *your first send* — only when Who wrote it has no entry for you, from any computer — or *new or changed since ‹age›* (your last send, here or elsewhere; v4.11.2) and the one sentence **The group
-   gets an AI summary of each page, never your original files**, and **Send 23 · ≈ $…** — one
-   button with its price inside. Send asks first, with the price; nothing leaves until you confirm.
-   There is no separate “Before your first send” checklist (retired in v4.11.1): the Send row is the
-   next step.
-3. **Send and receive**: **Get the group's updates** (*Pulled N days ago*, **Get updates**; on a new
-   brain where nobody has sent and nothing was combined, *○ Nothing to get yet* and no button) and,
-   for an admin, **Combine what people sent** ⓘ (it was *Run combine*). Combine says what waits —
-   *● 1 person sent since*, a grey dot (work is there, nothing is wrong) — or *Nothing new to
-   combine · as of ‹age›* with no button; one that never ran with nobody who sent reads *○ Not run
-   yet · nobody has sent*. “Nothing new” is said only from a current reading: who wrote it is asked
-   again each time you open Team's brain, and when a reading turns ten minutes old while the page
-   is open (or was taken before your own last send) the page redraws it as *None seen · as of
-   ‹age›* and keeps **Combine**. Its price is **per difference** (≈ $0.0005 per difference): how
-   many differences a run meets is only known while it runs, so there is never a made-up total;
-   the outcome says what it did.
-4. **Who wrote it**: the people who have **sent** pages, each with their share; the shares always
-   add up to 100%. Someone you invited appears after their first send. It is read from GitHub once
-   and kept (*“As of 5 min ago · Check again”*); a send, a pull or a Combine reads it again. Pro
-   shows it as a table (**Pages sent**, **Share of pages sent** ⓘ — distinct pages each person has
-   sent, so two people who sent the same page both count it — **Sends** ⓘ, how many times they
-   sent, last and first sent); your own row's badge reads *You*. Before anyone has sent, it reads
-   *Nobody has sent yet · you appear here after your first send* (v4.11.2). An admin removes someone from **their** drawer.
-5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
-   state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
-   minutes: *✓ GitHub token works · checked just now* (the token read the repository, and GitHub's
-   repository permissions say it may send — v4.11.2: the same page open asks GitHub once, kept with
-   the reading). Those permissions are GitHub's answer for the repository; a fine-grained token
-   limited to reading its contents can still show ✓, and then a **Send** that GitHub refuses says so.
-   *✕ Can't send · read only* (GitHub's permissions say it may read but not send, so Send would
-   fail; the page says how to fix it — a **read-only member** never sends, so for them this reads
-   ✓ with no notice), *○ Can't check now* (offline, or GitHub is limiting requests — a rate limit is
-   never read as a rejected token), *✕ GitHub token rejected* (the page also says what to do — also when
-   GitHub answers "not found", which is what a token that lost access to a private repository sees).
-   Since the repository's permissions answer even before anyone has sent, *○ Can’t tell yet* is no
-   longer drawn on the row for a GitHub brain (v4.11.2). A failed read is never followed by an older *✓ GitHub token works*: the
-   newest verdict stays until a newer read replaces it (v4.11.2). Pro adds the facts under the row, in the same block: **Repository**
-   (*owner/name · branch*; a Shared Brain in a local folder says **Where it lives** · *a folder on
-   this computer · plain markdown the group shares*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
-   combine**, **Pages that failed to send** and **Admin code** (*kept on this computer*). The row's
-   › opens a drawer — your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the
-   admin code (**Rotate…**, admin only), the facts, and **Leave ‹name›…**, which asks first and
-   says what it removes (this connection only; your files and your copy stay). Typed tokens and
-   the shown-once new admin code always appear **on the page**, never inside the drawer, so
-   nothing secret can be lost by closing it.
+GitHub answers for the repository as a whole: a GitHub token that may only read can still show *GitHub token works*, and then a **Send** is refused with the reason. If GitHub cannot be asked, the row says so; that is not the same as a refused token.
 
-**Invite** (admins of a GitHub Shared Brain) is a header button: a three-step drawer — add them as
-a collaborator on GitHub (**Open GitHub**), **Copy the invite code**, they join with it. The code
-is not a password and not your admin code.
+**Invite** *(admin only)*: add the person on GitHub (**Open GitHub**), send them the invite code (**Copy the invite code**), and they join with it. The code is not a password and not your admin code.
 
 ## 7c. Simple and Pro
 
-*New in v4.2.0; since v4.3.0 two layouts of the same data.* The Curator has **one switch, Pro**.
-Off — the default — every screen gives you **the answer and the next step**. On, it gives you
-**every detail and control, in tables, open**.
+The Curator has **one switch, Pro**. Off, which is the default, every screen gives you **the answer and the next step**. On, it gives you **every detail and control**, mostly in tables.
 
-| | Simple (Pro off) | Pro (Pro on) |
+1. **Nothing you need is ever Pro-only.** A warning, a cost, a refusal, a question and the result of a press are in both.
+2. **Every everyday task finishes in Simple.** The few that need Pro are named below.
+3. **A button does the same thing in both**, under the same name.
+4. **A Pro setting you changed is said in Simple**, so nothing runs on a value you cannot see.
+
+**Where it is.** On the rail, above the sun and moon, on every screen. Press it, or Tab to it and press Space. Home's last line offers it too (*More detail in Pro view (free)*), and most pages have a quiet **Turn on Pro**.
+
+**Everyone starts in Simple. It is free**: nothing is locked behind it. It is saved on this computer and not backed up, so two computers can differ.
+
+| On the project page | Simple | Pro adds |
 |---|---|---|
-| **What it is for** | Getting the job done: where the work stands, which agent needs you, what to press | Working with all of it: every work-stream's note, every check per computer, the token budget |
-| **How it looks** | Short rows, one status each, one sentence per screen | Full tables you can sort and filter, more tabs, data open rather than folded |
-| **What it never lacks** | A warning, a cost, a refusal, a confirmation, the result of what you pressed — and every task can be finished here | — |
+| **Sidebar** | Your projects, each with Setup's word for it | A filter field, how many handoffs |
+| **Handoffs** | Needs you, Latest handoff, How it travels, the timeline, Earlier work, Every save | The time range, a lane per agent harness, saves per day, the name each save went under |
+| **Agent harnesses** | The grid, and the instruction files | A table instead of the grid, with every check; **Skills on this computer** |
+| **What they read** | Sizes in words | Sizes in tokens, and buttons for other window sizes |
+| **Tasks** *(while one agent plans)* | A list | A **Board** with columns |
 
-**The rules (v4.3.0).** *Until v4.2.x the rule was "Pro only reveals": the simple view was the Pro
-view with elements removed. Since v4.3.0 Simple and Pro may lay a screen out differently — Simple
-composes the answer, Pro shows the full table — over one set of data.* What did not change:
-
-1. **Nothing you need is ever Pro-only.** A warning, a cost, a refusal, a confirmation and the
-   result of a press are in both layouts, with the same meaning (Simple's wording may be shorter).
-   An automated test renders the Projects page both ways, tab by tab, and fails if one is missing
-   from Simple — and a tab drawn only in Pro may not hold one.
-2. **Every task finishes in Simple.** Connect an agent harness, fix one, add a document, choose a
-   document's start state, set the reading budget, edit the brief, add a brain, back up, read or
-   delete a handoff.
-3. **One name per thing.** *Handoffs*, *Agent harnesses*, *What they read*, *Brief*, *Foundations*, *Your brain and Team's brain*,
-   *Always read · When needed · Hidden* read the same in both. (*Agent harness* everywhere, Simple and Pro.) Since v4.4.0 the Domains page's lens reads **Wiki ·
-   Foundations · All** (it was *Wiki · Context · All*, beside a *Memory* filter). A few older
-   words remain on the screens not rebuilt yet.
-4. **No behaviour difference.** A button does the same thing in both layouts.
-5. **A Pro setting you changed is said in Simple.** A reading budget or a window that is not the
-   default is stated in words under the What they read tab's bar.
-
-**Where it is.** Two places, one setting:
-
-- **On the rail, directly above Settings** — the small switch captioned **Pro**, on every
-  screen. Press it (or Tab to it and press Space). Its tooltip, also its description for a
-  screen reader: *"Pro view: more detail and controls. Free."* Home's quiet line in Simple says
-  *"More detail in Pro view (free)"* with **Turn on**.
-- **Settings › General**, the **Pro** row of the Appearance card — the same switch: *"Shows full
-  tables, more tabs and every figure on every page. Saved on this computer."*
-
-Flip either one and the other follows. **Everyone starts in Simple.** **It is free** — not a paid
-tier, nothing locked behind it. **Saved on this computer**, in its settings file, so the app window
-and a browser tab on the same computer agree; it is **not backed up**, so two computers can differ, as
-the theme can. Turning it on plays one short shimmer down the rail (none if your system asks to
-reduce motion), and while it is on the switch glows and a thin line runs down the rail's edge — that
-is the only Pro mark; since v4.3.0 the revealed parts carry no **PRO** labels of their own.
-
-**What Pro changes today — the Projects page, the domain page, Ask and Settings.** The switch
-changes the [Projects page](#project-context--what-the-screen-shows) (v4.3.0), a [domain's
-page](#10-manage-your-domains) (v4.4.0), [Ask](#9-ask-your-brain) (v4.5.0) and
-[Settings](#16-settings) (v4.6.0).
-
-| On the Projects page | Simple | Pro |
+| On a domain's page | Simple | Pro adds |
 |---|---|---|
-| **Header** | Name and one status sentence | — |
-| **At a glance** | One picture per tab: the saves timeline (Handoffs · last 7 days), the grid agent harness × computer, What they read at the start | + 7 days · 30 days · All and lanes per agent harness on the timeline |
-| **Needs you** *(Handoffs tab)* | One row per problem: the effect as its title, one fix, a › to its drawer | — (the same rows) |
-| **Sidebar** | Your projects | + a filter field |
-| **Handoffs** | Needs you, the Latest handoff card, Who can continue on this computer, the saves timeline, Earlier work (N), Every save | + the range chips, lanes per agent harness × computer, saves per day, the name each save went under |
-| **Agent harnesses** | The grid (agent harness × computer; the Claude app as one row, its Code tab), This project's instructions as file chips; each harness's checklist in its drawer | + the steps table and Skills on this computer (no "Another computer" and no "Next time" column since v4.13.0) |
-| **What they read** | The picture to scale with Window size chips and Change window or budget…; the rows Brief · Foundations · Your brain and Team's brain, each opening its drawer | + token figures instead of words |
-| **The quiet line** | *"More in Pro"* with **Turn on Pro ›** | — |
+| **Sidebar** | Each domain with pages, age and health mark | Its last write |
+| **Add** | Each file's price, the total on the button, **Added recently** | Tokens and AI calls per file, **Change** beside the model |
+| **Pages** | What it holds, search, one row per page | A table with path, links and size; **Domain files**; the list **Wiki · Foundations · All** |
+| **Health** | One list | The same as a table, with the last repair |
 
-| On a domain's page | Simple | Pro |
+| In Ask | Simple | Pro adds |
 |---|---|---|
-| **Header** | Dot, name, the state line with its health mark, Goes to, Ask ‹domain›, ··· | — (the same; the six-tile strip is gone) |
-| **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a chat app** at the foot | + its last write |
-| **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
-| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, the short cost note, Added recently with each source's name (a row opens its report) | + tokens and AI calls per file, **Change** beside the model |
-| **Pages** | What it holds and Sources added (the picture); search; All · Entities · Concepts · Summaries; rows newest first with a kind tag (hidden under a type chip), a Source's original file, one figure and *"changed ‹age›"* | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Foundations · All lens; the **Domain files** chip |
-| **Domain files** *(was the Files tab)* | — (a Source row shows its original; the reader opens it) | CLAUDE.md, index.md, log.md, the originals and other notes, read-only |
+| **List** | Conversations, search, delete | **From**, **Select**, message counts |
+| **Answer** | Text, **Cited pages**, its cost, every notice | Model and time; each page's type and links; the model's thinking where it is sent |
+| **Question box** | Domain, **Ask** with its price, the quiet line | Project, answer length, model |
 
-| In Ask | Simple | Pro |
+| In Settings | Simple | Pro adds |
 |---|---|---|
-| **List** | New conversation, Search conversations, rows (title, domain, age), delete | + the From filter, Select, message counts |
-| **Head** | Domain, title, ⓘ, **Save to wiki** with its confirmation and outcome | + one sentence about the conversation |
-| **Answer** | Text, numbered citations, Sources, *Cost $x · Copy · Ask again*, every notice | + model, tokens, time; page type and path; the reasoning stream; **What was read for this answer** |
-| **Composer** | Text, Domain, Send, and the quiet line with a price range | + Project, Short · Balanced · Long, Model with prices |
+| **General** | Update, appearance, the map, the default domain, the system check | Every check in a table; a line about this install |
+| **AI model & keys** | One row per provider, your model with the price of a typical article, Ask, the limits in a sentence | Rates, **Used by**, **All models**, **Test on my knowledge**, the limits' fields |
+| **Knowledge folder** | The folder and how many pages | Each domain's pages; the token's last characters |
+| **Trash** | Everything | Each item's folder |
 
-| In Settings | Simple | Pro |
-|---|---|---|
-| **Header** | One status sentence, four tabs | + a figure strip on AI model & keys |
-| **General** | Software update, Appearance, Pro, System check (its summary and every check that needs you) | + every check in a table; this install's facts |
-| **AI model & keys** | One row per provider; Your AI model with *about $0.04–$0.07 for a typical article*; Ask's range; the spending limits in a sentence | + full key rows, per-million rates, Used by, All models, Test on my knowledge, the Spending limits fields |
-| **Knowledge folder** | The folder, *"4 domains · 5,202 pages"*, the GitHub read-only token | + each domain's pages in a table; the token's last four characters |
-| **Trash** | Everything | + each item's folder and the trash folder |
+In **Backup**, Pro adds the tabs **Changes** and **Connection**. On **Home** it adds the activity of the last 24 hours.
 
-**If a control this guide describes is not on your screen**, check whether Pro is on. Every
-control that appears only in Pro is marked *(Pro)* where this guide names it.
+**If a control this guide describes is not on your screen**, check whether Pro is on. What appears only in Pro is marked *(Pro)*.
 
 ---
 
@@ -2249,33 +2038,18 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 
 ### How to add
 
-![The Add panel of the Early Computing demo domain (the panel the Add tab hosts) with a two-file batch staged. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The section heads 'Batch add — 2 files' over '1.5 KB total · Gemini · Flash Lite 2.5', a Domain picker, a dashed drop zone reading Drop more files here, and WILL BE INGESTED (LARGEST FIRST) listing manchester-baby.md (875 B) and the-z3.md (615 B), each with a remove cross. A card reads Estimated cost ≈$0.0019, sized against this wiki's real page list, and Estimated tokens 5,192 in / 3,334 out · 2 AI calls, with the line 'Runs on Flash Lite 2.5 · ≈9k tokens · ≈$0.0019 · Change model' and a 'How this range was worked out' info mark. Under it an optional Budget cap field reading No cap, an unticked 'Overwrite existing pages for files already added' box, and three buttons: a violet-tinted Start batch, Add more files and Clear all.](images/curator-ingest.png)
-
-*The batch confirm gate, in the two-column shape it takes when the column is wide enough — here as the Add tab of a domain page. **Left is what you are about to spend on** — destination, drop zone, the file list. **Right is the decision** — the cost, the budget cap, the overwrite switch and the actions. The three buttons at the foot are the [button family](#buttons--what-the-look-tells-you) in one row: **Start batch** is tinted because it spends money, **Add more files** is an ordinary action, and **Clear all** is reversible. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
-
-> **On a domain's Add tab (2026-12-02)** the steps are shorter: drop or choose the files, read each
+> **On a domain's Add tab** the steps are shorter: drop or choose the files, read each
 > one's price, press **Add N to the wiki** — see [Add](#add). The steps below describe the
-> full-page **Add** view, which still opens if it was the last screen you used.
+> full page that **Add a source** on Home opens.
 
-1. Open **Your brain**, pick your destination domain, and open its **Add** tab (or the full-page **Add** view, if that is where you left off)
-2. Confirm the **destination domain**. On the Add tab it is the domain whose page you are on; in the full-page view it comes from the picker or the **destination list** in the panel beside the rail
+1. Press **Add a source** on Home
+2. Confirm the **destination domain**, in the picker or in the **destination list** beside the rail
 3. Drag your file onto the drop zone — *"Drop a source here / or browse your files"*, with *"2 or more files at once starts a batch"* underneath — or click **browse your files** to pick one. Changed your mind? A **×** beside the file name removes it before you add, so you can pick a different one — including the same file again — without reloading the page.
 4. Click **Add**
 5. Wait. A progress bar names the current step ("AI is analyzing the document…") with a percentage and a running timer beside it. This usually takes **15–60 seconds** depending on the document length. Do not close the browser or refresh the page. See *Understanding the progress bar* below if it looks like it's stuck.
 6. When it finishes you get a specific result, not a "Done!" — e.g. *"Wrote 7 new pages · updated 4 existing · +6.1 KB"* — followed by the full list of pages created or updated
 
-> **Where a drop counts (v3.64.0).** Only a file dropped **inside the INGEST section** — or on the
-> full-page view's own zone — is added to the adding. A file dropped elsewhere on the page is
-> **refused rather than opened**, because dropping a file on a web page normally navigates away
-> from the app and takes whatever you had in progress with it. A page-level drop that forwards
-> into the section is designed and deferred to v3.65.0.
-
-> **While something is being dragged, or adding a source or batch is running, the domain page stops
-> refreshing itself underneath the panel** and updates in place instead. That is not a nicety: a
-> re-render under a live drag replaces the very element you are dropping onto, and the drop goes
-> nowhere. It happened once, in this code, in v3.46.0.
-
-> The Ask sidebar also shows a drop zone. It is **not connected** — it says so on itself, and clicking **Add** on it brings you here. Adding from Ask isn't wired up yet.
+> **Where a drop counts.** On a domain's page only a file dropped inside the **Add** tab is taken; elsewhere on the page it is refused, so that the browser does not open it and leave the app.
 
 #### The Add screen has two shapes, and the cause is always on screen
 
@@ -2326,51 +2100,11 @@ account drop it rather than printing "about 1.0x". Developers: the two strings a
 
 #### Reading a destination row
 
-Both sidebars that list domains — **DESTINATION** here and **KNOWLEDGE** in
-[Domains](#the-domains-view) (there in Pro; Simple keeps the pages and the age) — carry the same
-status line, rewritten in v3.54.0.
-It used to read `3421 pages · last write 2026-09-03`, an absolute date you had
-to subtract from today. It now answers *"is this domain current?"* at a glance:
-
-```
-Projects
-3,445 pages  ·  ●  🕐  3 days ago
-Ingested · The Energy and Water Footprint of Generative AI
-```
-
-| Part | What it says |
-|---|---|
-| **The page count** | How many wiki pages the domain holds. A count that could not be read says `page count unknown` rather than `0` |
-| **The freshness dot** | The app-wide [freshness scale](#the-freshness-dot-one-scale-everywhere): **amber** for today, **filled grey** for this week, **hollow grey** for a week or more. A domain nothing has ever been written to gets a **dashed ring** instead. These rows read a date with no time of day, so they enter the scale at *today* and never show its two teal tiers |
-| **The age** | `today` · `yesterday` · `3 days ago` · `2 weeks ago` · `5 months ago`. A domain with no writes reads **nothing written yet** — never a made-up date |
-| **The last event** | What the most recent write actually was: `Ingested · <source title>` or `Compiled · <conversation title>`. When the log did not name which, it reads the neutral **Last write** rather than guessing. A domain that has never been written to has no second line at all |
-
-Three things are worth knowing about that reading:
-
-- **It is a calendar-day age, not a clock.** The date comes from the `## [YYYY-MM-DD]`
-  heading in the domain's `wiki/log.md`, which carries no time of day — so *"today"*
-  means today, and there is deliberately no *"7 hr ago"* precision the data cannot support.
-  As of v3.72.1 that date, a new page's `created:` field, and a new domain's index all
-  stamp your computer's **local** calendar day (was UTC through v3.72.0, so "today" could
-  read as yesterday or tomorrow depending on your time zone and the hour) — so *"today"*
-  now means your today, wherever you are.
-- **The dot and the words can never disagree**, because the dot is cut on the same
-  bands as the phrase beside it. The dot is also never the only carrier: the words
-  say the same thing, and a screen reader reads the words.
-- **The exact date is still there.** It is in the row's accessible name — so a screen
-  reader announces *"Projects, 3,445 pages · 3 days ago (2026-09-14), Added · …"* —
-  rather than in a tooltip, which a keyboard or touch user could never reach.
-
-> **Compile counts as a write.** Compiling a conversation thread to your wiki writes to
-> the same log as adding a source, which is why the verb is read from the log rather
-> than assumed. A domain you only ever compile into reads **Compiled · …**, and
-> always did the work — it just used to be labelled "last add".
+Each row shows a domain's name, how many pages it holds, a [dot for how recent it is](#the-freshness-dot-one-scale-everywhere) with the age in words, and what the last write was: *Added · ‹title›* or *Saved to wiki · ‹title›*. A domain nothing was ever written to says so. The age counts calendar days of this computer, because the wiki's log has no time of day.
 
 **The drop zone answers two different questions.** Hovering it looks one way — *you could drop here* — and dragging a file over it looks another, louder way — *let go and this happens*. They are deliberately distinct states, not one highlight doing double duty.
 
 **Dragging from Finder works, and you don't have to hit the zone exactly.** Drop a file **anywhere in the full-page Add view** — the drop zone, the destination list beside it, the space around them — and it lands in the same place as if you had aimed at the zone. In the **Add** tab of a domain page the same convenience is scoped to the tab: a drop inside it counts, and a drop elsewhere on the page is refused rather than opened. Dropping **two or more files at once starts a batch**, exactly as picking several from the file browser does; the two routes go through the same code, so anything true of one is true of the other.
-
-> **If you are on a version before v3.46 and drag does nothing, that is a known defect, not your computer.** Dragging over the zone destroyed the very element you were dragging onto, so the drop never registered — and because nothing then handled the drop, the app could navigate itself to the file and appear to vanish. Both halves are fixed: the zone now stays put for the whole drag, and the Mac app refuses to navigate away from itself. Until you update, **browse your files** / **Choose files** is the reliable route and handles multi-file batches perfectly well.
 
 **Dropping files onto a batch that is already running does nothing — and says so.** Once a batch has started, files cannot be added to it (see *Batch add* below for why processing is strictly one at a time), so a drop onto the running batch panel is refused with a short note telling you to wait for it to finish, or — if it has already finished — to **Dismiss** it and drop again. It is never silently swallowed.
 
@@ -2384,7 +2118,7 @@ Once you're in batch mode you stay there, even if you remove files until only on
 
 **1. You see a cost estimate first — nothing is spent yet.** As soon as you pick your files, The Curator shows a confirm screen: every file that will be included (largest first — see below), any files it won't accept (wrong file type, over 50MB), and an estimated cost range in dollars and tokens. **No file is uploaded and no AI call is made until you click Start batch.** You're free to cancel at this screen at no cost.
 
-> **The single most counter-intuitive thing about add cost: it depends on how big your wiki *already* is, not just on the files you're adding — and there's no single "roughly twice as much" rule of thumb.** Every add call re-sends the list of your domain's existing pages, so the AI can link to what's already there instead of creating duplicates. That overhead is a near-fixed cost per AI call, so it weighs far more heavily on a short note than on a long document. Measured against a real ~3,300-page wiki versus an empty one, the *same* document costs roughly **39x** more as a 2 KB note, **27x** more as a 5 KB short article, **15x** more as a 13 KB article, **3.3x** more as a 40 KB chapter, and **2.1x** more once a document is long enough to hit the per-ingest size cap. The confirm screen doesn't guess at any of this — it computes the real ratio **for the files in front of you** (the same files, run through the same estimator, against your domain versus an empty one) and shows that number, not a generic multiplier.
+> **The single most counter-intuitive thing about add cost: it depends on how big your wiki *already* is, not just on the files you're adding — and there's no single "roughly twice as much" rule of thumb.** Every add call re-sends the list of your domain's existing pages, so the AI can link to what's already there instead of creating duplicates. That overhead is a near-fixed cost per AI call, so it weighs far more heavily on a short note than on a long document. Measured against a real ~3,300-page wiki versus an empty one, the *same* document costs roughly **39x** more as a 2 KB note, **27x** more as a 5 KB short article, **15x** more as a 13 KB article, **3.3x** more as a 40 KB chapter, and **2.1x** more once a document is long enough to hit the per-ingest size cap. The confirm screen doesn't guess at any of this — it computes the real ratio **for the files in front of you** (against your domain and against an empty one) and shows that number, not a generic multiplier.
 >
 > **There's also a size where cost jumps, not just tapers.** Around 15,000 characters, a source crosses from being handled in a single AI call to The Curator's multi-phase pipeline (see below). That roughly doubles the input tokens for the same document — so two similar-looking files just either side of that line can show noticeably different estimated costs, and that's expected, not a bug.
 >
@@ -2462,7 +2196,7 @@ On the second, third, and subsequent adds, the AI reads what's already in the wi
 
 ### How big a document can The Curator handle?
 
-Gemini 2.5 Flash Lite has a **1,048,576-token context window** (~1 million tokens, roughly 700,000 English words). In principle, a single add could swallow an entire 300-page book.
+The models could read a whole book at once.
 
 In practice, The Curator's add-a-source pipeline currently caps the **input** at 80,000 characters (~20,000 tokens) per add to keep latency and cost predictable. **If your source is longer than that, you'll see a red ⚠ Attention entry on the result panel telling you exactly how much was processed and how much was dropped** — content past the cap is not seen by the AI. For long sources, split by chapter or use the multi-phase pipeline (kicks in automatically for inputs > 15k chars):
 
@@ -2479,7 +2213,7 @@ In practice, The Curator's add-a-source pipeline currently caps the **input** at
 | **200–300 pages / full books** | Multi-phase pipeline still works — possible but **not yet stress-tested at scale**. The 1M-token context is large enough; expect add to take 10–20 minutes. If a very long PDF stalls or runs out of token budget, split it into chapters. |
 | **Scanned PDFs (image-only)** | Won't work — there's no OCR step. Convert to text first. |
 
-> The 80k-char-per-call cap is conservative; future versions may raise it now that Gemini 2.5 Flash Lite's full 1M window is generally available. For now, splitting very long sources by chapter is the safe bet.
+> The 80k-char-per-call cap is conservative; For now, splitting very long sources by chapter is the safe bet.
 
 ### Tips for better results
 
@@ -2531,16 +2265,16 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"The AI invented N extra summary page(s) (...) — merged into the canonical summary '...' instead of creating duplicates"* | ℹ Info | The AI wrote its content for a second, differently-named summary page instead of the one the file name always produces for this source. | Merged the extra summary's content into the canonical one and never wrote the duplicate to disk. | Nothing. Re-adding this same source will keep updating the one canonical summary, as intended. |
 | *"Page path '...' was missing the .md extension — wrote it as '...'"* | ℹ Info | The AI returned a page path with no file extension (e.g. `concepts/some-idea` instead of `concepts/some-idea.md`). | Added the extension and wrote the page normally — previously this page would have been silently dropped. | Nothing. |
 | *"N page paths came back from the AI without the '.md' extension and were written correctly (a, b, c, …and N more)"* (v3.0.17, the grouped form — appears once 3 or more pages hit this in one add, see "When one line represents many pages" above) | ℹ Info | Same issue as the row above, happening on 3 or more pages in this add. | Same fix, applied to every affected page — grouped into one line instead of listing it N times. | Nothing. Every affected page is still listed individually, with its full path, in the change list above the warnings. |
-| *"The AI's first attempt at '...' came back unusable, so The Curator asked for a shorter version and saved that instead. This is real content, but it is briefer than the rest — open it and re-add if it reads too thin."* (v3.0.17) | ⚠ For review | The AI's first attempt at writing this one page ran past the response length limit, or came back unparseable. | Automatically retried with a strict "be brief" instruction, and that attempt succeeded. | Open the page from **Domains → PAGES**. It's genuine content, just shorter than the rest of the wiki — re-add the source later if it reads too thin. |
+| *"The AI's first attempt at '...' came back unusable, so The Curator asked for a shorter version and saved that instead. This is real content, but it is briefer than the rest — open it and re-add if it reads too thin."* (v3.0.17) | ⚠ For review | The AI's first attempt at writing this one page ran past the response length limit, or came back unparseable. | Automatically retried with a strict "be brief" instruction, and that attempt succeeded. | Open the page from the domain's **Pages** tab. It's genuine content, just shorter than the rest of the wiki — re-add the source later if it reads too thin. |
 | *"N pages had to be rewritten more briefly: the AI's first attempt at each came back unusable... (examples). These are real content, but they are briefer than the rest..."* (v3.0.17, grouped form) | ⚠ For review | Same as the row above, happening on 3 or more pages in this add. | Same brevity retry, applied to each page, grouped into one line. | Same as above — check the pages named as examples, or anything in the change list that reads unusually thin. |
-| *"Outline proposed `concepts/X.md` — possible semantic near-duplicate (Jaccard 0.XX) of existing `concepts/Y.md`. Keeping both."* (also *"Outline planned two near-duplicate concept slugs …"*) | ⚠ For review | A new concept's name shares at least half its words with an existing one, and is not just a different spelling of it. Same words in a different order count here (`domain-knowledge`, `knowledge-domains`), even at Jaccard 1.00. | Kept BOTH pages. The Curator never merges these on its own: the names look alike, but the ideas are often different. | Open **Domains → the domain → Health**, then **Compare pages for duplicates** in **AI help**. The AI-judged scan will tell you whether they're truly the same concept; if yes, merge via the Preview-then-Merge flow. |
-| *"N of M wikilinks (X%) don't resolve to an existing page. Examples: ..."* | ⚠ For review | The LLM mentioned something that has no page, and no name close enough to mean one. `[[AgentLink]]` or `[[Model Context Protocol]]` for a page that exists are not in this count: The Curator points them at the page, whatever order the pages were written in. | Wrote the pages as-is with the broken links visible. | Open **Domains → the domain → Health** → expand Broken links → use **Ask AI** to either find the right target or strip them. |
-| *"The summary `summaries/x.md` is missing a Key Takeaways section — the AI did not follow the summary layout."* | ⚠ For review | The model wrote no `## Key Takeaways` bullets; some write labels such as "Key Takeaways:" instead of headings. A missing `# Title` or source no longer reaches you: The Curator adds both itself, at no cost. | Left the page as written. | Open it in the Wiki tab, or re-add: if the model writes the section this time it is added, and nothing already on the page changes. The same model gets one more reading for this; after that the press is free and does nothing. |
+| *"Outline proposed `concepts/X.md` — possible semantic near-duplicate (Jaccard 0.XX) of existing `concepts/Y.md`. Keeping both."* (also *"Outline planned two near-duplicate concept slugs …"*) | ⚠ For review | A new concept's name shares at least half its words with an existing one, and is not just a different spelling of it. Same words in a different order count here (`domain-knowledge`, `knowledge-domains`), even at Jaccard 1.00. | Kept BOTH pages. The Curator never merges these on its own: the names look alike, but the ideas are often different. | Open the domain's **Health** tab and press **Compare N pairs** beside *Possible duplicates*. The AI says whether they are the same idea; if yes, merge them at the review desk. |
+| *"N of M wikilinks (X%) don't resolve to an existing page. Examples: ..."* | ⚠ For review | The LLM mentioned something that has no page, and no name close enough to mean one. `[[AgentLink]]` or `[[Model Context Protocol]]` for a page that exists are not in this count: The Curator points them at the page, whatever order the pages were written in. | Wrote the pages as-is with the broken links visible. | Open the domain's **Health** tab: **Find targets** beside *links point to pages that don't exist* finds the right page or turns them into plain text. |
+| *"The summary `summaries/x.md` is missing a Key Takeaways section — the AI did not follow the summary layout."* | ⚠ For review | The model wrote no `## Key Takeaways` bullets; some write labels such as "Key Takeaways:" instead of headings. A missing `# Title` or source no longer reaches you: The Curator adds both itself, at no cost. | Left the page as written. | Open it from the domain's **Pages** tab, or re-add: if the model writes the section this time it is added, and nothing already on the page changes. The same model gets one more reading for this; after that the press is free and does nothing. |
 | *"Two different sources map to the same summary name … — keeping both: this source's summary was written to `summaries/<name>-<6 hex>.md`"* (v3.84.0) | ⚠ For review | Two different files produce the same short summary name (long names that differ late, or names with no Latin letters). | Gave the second one its own summary instead of merging the two. | Nothing required; rename the source if you want a cleaner name. |
 | *"Stub page created: `<path>` — AI failed to write content for this page"* | ⚠ For review | The LLM failed to generate content for a planned page even after the page-by-page fallback and the v3.0.17 brevity retry above. | Wrote a clearly-marked stub with the LLM's planned summary preserved. | Re-add the source. The stub page has a `stub` tag so you can find it. |
 | *"Page 'entities/talirezun.md' is a spelling variant of the existing 'entities/tali-rezun.md' — redirected to canonical …; its content was merged into that page."* (v3.81.0; grouped form at 3 or more: *"N pages came back under a spelling variant of a page you already have …"*) | ✓ Auto-fixed | The AI named a page slightly differently from one you already have — a missing hyphen, different capitals, or a title such as `dr-`. | Wrote the content into the existing page instead of creating a near-copy, and everything that page held stays: new text goes into matching bullet sections or under *Merged from …*. Before v3.81.0 this happened silently. | Nothing. |
 | *"Page 'entities/trust-grader.md' already exists in the other folder as 'concepts/trust-grader.md' — redirected to canonical … (the page that existed first keeps its folder); its content was merged into that page."* (v3.81.0; grouped form at 3 or more) | ✓ Auto-fixed | The AI filed a page under `entities/` while a page of the same name already sat in `concepts/` (or the other way round). | Merged it into the page that was there first, so the wiki never holds two pages with one name; everything that page held stays. Before v3.81.0 this happened silently. | Usually nothing. If the existing page is in the wrong folder — a product filed as a concept, say — move the file into the other folder by hand (in Finder or Obsidian); the next add will then merge into it there. |
-| *"The AI wrote N page(s) that were not in its own plan (...). They were kept — check them"* | ℹ Info | The LLM wrote a page it never listed in its own outline — sometimes a legitimate addition, sometimes a near-duplicate under a slightly different name. | Kept the page rather than silently discarding content you paid for. | Open it from **Domains → PAGES**. If it duplicates an existing page, delete it (or merge it manually); otherwise, nothing to do. |
+| *"The AI wrote N page(s) that were not in its own plan (...). They were kept — check them"* | ℹ Info | The LLM wrote a page it never listed in its own outline — sometimes a legitimate addition, sometimes a near-duplicate under a slightly different name. | Kept the page rather than silently discarding content you paid for. | Open it from the domain's **Pages** tab. If it duplicates an existing page, delete it (or merge it manually); otherwise, nothing to do. |
 | *"Page 'X' could not be merged into 'Y' without losing text, so it was not written: 'Y' is unchanged and this page's content did not reach the wiki."* | ℹ Info | A last safety check found that combining the two pages would have dropped a line. This should be very rare. | Left the existing page byte-for-byte as it was and did not write the new page. | Re-add the source to try again. |
 | *"The AI returned 'X' more than once with different text. Both are kept on that page: the earlier copy is under 'Merged from X'."* | ℹ Info | A short source's reply held the same page twice, with different words. | Kept both versions on one page instead of throwing one away. | Tidy the page if you want to. |
 | *"Page 'X': N passages not added, because they looked mostly like what the page already says (for example '…'). A real new point can be among them: compare the source with the page."* (grouped form at 3 or more: *"On N pages (...), some new wording was not added …"*) | ℹ Info | The AI reused a page you already have and reworded what it says. | Kept what the page held and left out wording that looked like a repeat, so adds don't pile up near-identical text. This is a word count and it can be wrong: in one live check 17 of 19 new facts survived. | Compare the source with the page if the point matters, and add anything missing by hand. |
@@ -2558,7 +2292,7 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"While planning the page list, the AI ran past its response length limit… The Curator asked again for a shorter plan and that succeeded, so the adding completed. Note that the retry explicitly asks for FEWER, broader pages, so the page list below is coarser than a first-attempt plan would have been… Planning took N AI calls instead of 1, and your source document was sent to the AI twice."* (or the same message opening with *"The AI's first page plan came back as malformed JSON"*) (v3.0.17) | ℹ Info | On a large or unusual document, the AI's first attempt at planning which pages to write either ran past its own response limit or came back malformed. | Automatically asked again with a stricter, more concise prompt, and that succeeded — the adding completed normally. | Nothing required. But be aware: because the recovery prompt explicitly asks for fewer, broader pages, the resulting wiki is genuinely **coarser** than a first-attempt plan would have been — some detail may be grouped under one parent page instead of getting a page of its own. If a topic feels under-covered, re-add to try again (the AI's output varies from run to run), or split the source and add the parts separately. |
 | *"Adding a source is in progress for `<domain>` — please wait"* | ℹ Info | You clicked Backup, Update, or Delete-domain while adding a source was running. | Refused the conflicting operation with a 409. The Update / Backup / Delete buttons auto-grey while adding a source runs, so you usually won't see this. | Wait for the progress bar to finish, then retry. |
 | *"Another process is already writing to `<domain>` (file lock held)"* | ℹ Info | The MCP via Claude Desktop tried to write while an in-app add is running. | Refused the MCP write — the in-app add takes priority. | Wait for the in-app add to finish. The lock auto-clears after 30 minutes if a process crashed; you can manually delete `<domain>/.write-lock` if needed. |
-| *"This domain has grown large enough that the AI request had to be trimmed: N of M entity/concept pages were left out..."* | ℹ Info | **Very rare** — only appears on an extremely large domain (thousands of pages in a single folder), where the full list of existing page names would be too big for the AI to read in one request. | Kept only the most relevant existing pages in the AI's request instead of failing the adding outright. The full, untrimmed page list is still checked separately for near-duplicates after the AI responds, so this doesn't weaken duplicate protection. | Nothing, usually. If a near-duplicate page appears anyway, merge it from **Domains → the domain → Health → ✨ Find duplicate pages**. |
+| *"This domain has grown large enough that the AI request had to be trimmed: N of M entity/concept pages were left out..."* | ℹ Info | **Very rare** — only appears on an extremely large domain (thousands of pages in a single folder), where the full list of existing page names would be too big for the AI to read in one request. | Kept only the most relevant existing pages in the AI's request instead of failing the adding outright. The full, untrimmed page list is still checked separately for near-duplicates after the AI responds, so this doesn't weaken duplicate protection. | Nothing, usually. If a near-duplicate page appears anyway, let the AI compare them: *Possible duplicates* in the domain's **Health** tab. |
 
 Below the change list and warnings, you'll also see a compact **token & cost footer** — see the next section.
 
@@ -2566,7 +2300,7 @@ Below the change list and warnings, you'll also see a compact **token & cost foo
 
 Below the change list and any warnings, a small line reports the real API usage for this specific add — not an estimate. It looks something like:
 
-> `gemini · gemini-2.5-flash-lite   4 calls   38,204 in / 6,112 out   24,900 cached read`
+> `gemini · gemini-3.5-flash-lite   4 calls   38,204 in / 6,112 out   24,900 cached read`
 
 Reading it left to right:
 
@@ -3122,12 +2856,6 @@ The estimate is made on this computer, free, without any AI call. It is a range 
 **A domain is a topic: you add sources, The Curator writes them into linked pages.** Each domain
 has its own wiki, its own AI schema, its own conversations and its own cluster in Obsidian's graph.
 
-*Rebuilt in v4.4.0.* A domain's page used to be one long scroll of five numbered sections. It is
-now one page with **tabs**, the same anatomy as a project in **Projects**, with a **Simple** and a
-**Pro** layout ([§7c](#7c-simple-and-pro)) over the same data. Nothing you need is ever Pro-only:
-every warning, cost, refusal, confirmation and outcome is on screen in Simple too, and every task
-finishes there.
-
 ### The Domains view
 
 Click **Your brain** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE**
@@ -3151,14 +2879,7 @@ you scanned yesterday still shows its result, and a result from **before the wik
 never shown as a current count. The domain page's state line says the same in words (*"Health not
 checked yet"*, *"3 choices wait at the last check"*).
 
-*"Your brain" (2026-12-02):* the health mark is on every row in both layouts (it was Pro's), and
-the foot of the list holds **Connect a chat app** — the door to using this brain from the Claude
-app. It opens the **Connect a chat app** drawer. Since v4.11.2 its line says the state once The
-Curator has read this computer's setup (once per session, the same reading the drawer uses):
-*"None yet on this computer"* or *"Claude app connected"*. Until that reading arrives it says what it is
-for (*"Use this brain from the Claude app"*) — never a guessed state. A connect or a disconnect in
-the drawer updates the line at once, and a first reading that failed (offline) is tried once more
-the next time the list is drawn.
+The foot of the list holds **Connect a chat app**, the door to using this brain from the Claude app. It opens Setup beside the page; its line says *"None yet on this computer"* or *"Claude app connected"* once this computer was read.
 
 Above the list are **New domain** and **Use existing folder** — the second points the app at a
 `domains/` folder you already have rather than creating an empty one
@@ -3166,7 +2887,7 @@ Above the list are **New domain** and **Use existing folder** — the second poi
 
 ### What a domain's page shows you
 
-*"Your brain" (2026-12-02).* The top of the page is the same in both layouts:
+The top of the page is the same in both layouts:
 
 - the kicker **Your brain / Domains**, the domain's **identity dot**, its **name** and an **ⓘ**
   that says what a domain is (on a read-only copy, what a read-only copy is; **Esc** closes it);
@@ -3203,9 +2924,7 @@ Then the **tabs**, the same three in Simple and Pro:
 | **Health**, with **◆ N** when choices wait | What needs my decision? |
 
 **Pages opens first.** An **empty** domain opens on **Add**. The tab you last chose is remembered on
-this computer and wins when you come back. *Until "Your brain" the strip also held Projects, Shared
-Brain and (in Pro) Files; Files is now [part of Pages](#pages), and Shared Brain and Projects open
-from **Goes to** and **···** as panels on this page.* Under the panels Simple keeps one quiet line —
+this computer and wins when you come back. Under the panels Simple keeps one quiet line —
 *"More in Pro ⓘ"* — with **Turn on Pro ›**; the ⓘ says what Pro adds (every page in a table with its
 links and size, and this domain's own files).
 
@@ -3270,8 +2989,7 @@ Before a file is staged, the line under the card says what a typical article run
 
 ### Pages
 
-*"Your brain" (2026-12-02): Files merged into Pages.* The tab opens with its **picture**, then the
-list:
+The tab opens with its **picture**, then the list:
 
 ```
 WHAT IT HOLDS                                        │ SOURCES ADDED · 12 WEEKS
@@ -3289,7 +3007,7 @@ Summaries 53 pages                                   │ newest 2 days ago
 | | Simple | Pro |
 |---|---|---|
 | **Find** | A search box, and **All · Entities · Concepts · Summaries**, each with its count | The same, plus **Domain files** and the lens below |
-| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Entity*, *Concept*, *Summary*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and when its file changed (*"changed 2 days ago"*). A **Source** row also shows its **original file** (*turing-1936.pdf*). Under a type chip (*Ideas*, say) every row is that type, so the kind tag is not drawn | A table: **Page · Type · Path · Links in · Links out · Size · Changed** (no Type column under a type chip). Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
+| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Entity*, *Concept*, *Summary*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and when its file changed (*"changed 2 days ago"*). A **Source** row also shows its **original file** (*turing-1936.pdf*). Under a type chip (*Concepts*, say) every row is that type, so the kind tag is not drawn | A table: **Page · Type · Path · Links in · Links out · Size · Changed** (no Type column under a type chip). Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
 | **The picture** | What it holds, Sources added | + the pages' size (*2.4 MB of pages*) |
 
 **Every row opens the page in the reader on the right**, in both layouts. A Source's reader shows
@@ -3304,7 +3022,7 @@ When the domain holds `.md` files outside the three page folders, a line under t
 *"3 other files in this domain are not in this list (they are not in the three page folders)."* — in
 both layouts, so the Pages count and the list never disagree without a reason.
 
-**Domain files** *(Pro; was the Files tab until "Your brain")* — everything in the domain that is
+**Domain files** *(Pro)* — everything in the domain that is
 not a wiki page, **read-only**:
 
 | Kind | What it is |
@@ -3331,8 +3049,7 @@ index and log are Pro's (and in the domain's folder, plain markdown).
 | **All** | Both, in one table |
 
 The ⓘ beside the lens says what each kind is. The lens is remembered for the whole install.
-*Until v4.4.0 the lens read **Wiki · Context · All** and a **Memory** filter sat beside the type
-filters; both are named plainly now, and both are Pro's.* A wiki page and a handoff are different
+A wiki page and a handoff are different
 kinds of thing — one accumulates, one supersedes — which is why they are not one list by default.
 See [the three kinds of context](#the-three-kinds-of-context-it-carries).
 
@@ -3346,8 +3063,7 @@ of choices that wait (◆). Pro draws the same list as one table. Its outcomes a
 
 ### Shared Brain
 
-*(The domain page hosted a Shared Brain panel from v3.64.0 until the three brains were joined up on
-2026-12-02.)* A domain's Shared Brains now live in **Team's brain**: the domain's **Goes to** links
+A domain's Shared Brains now live in **Team's brain**: the domain's **Goes to** links
 open the Shared Brain's own page there (with Send's priced confirm open when pages wait), **··· ›
 Shared Brain…** opens it (or the list when the domain is in none or several), and **··· › Join a
 Shared Brain…** / **Start a new Shared Brain…** open Team's brain's **Start or join** drawer on that
@@ -3379,13 +3095,9 @@ and the form in one press.)* Six controls:
 | **Rename** | Renames the folder under `state/`. It is refused if a project of the new name already exists, if the new name is one a project may not have, and — see below — if the project you are renaming is the domain's own |
 | **Delete** | Removes the project's brief, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you back up, GitHub carries the deletion too |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
-| **Copy agent instructions** | Puts a short **paste-into-your-entry-file block** on your clipboard, with this project's names already filled in. It tells an agent to read your working state when a session opens and to save it as it goes — since v3.76.0, under a handoff named for its own tool, so two tools on one computer do not overwrite each other. It exists because on some harnesses the continuity skill is installed and **never activates** — measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with this block in `CLAUDE.md` ([§13b](#making-sure-your-agent-actually-does-it)) |
+| **Copy agent instructions** | Puts the short section for `CLAUDE.md` or `AGENTS.md` on your clipboard, with this project's names filled in, so that an agent opens the project first. Setup writes it for you; this is for pasting by hand. It matters: measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with it ([§13b](#making-sure-your-agent-actually-does-it)) |
 
-**After you create a project**, a card under the form says *"Connect your agent"* —
-*"Sets your agent up where it can; otherwise shows exactly what to paste."* — with a door into
-[Setup's connect flow](#connect-an-agent--one-flow) on the new project, and **Open
-in Projects**. *(Until v4.3.0 this card handed out **Copy marker line** and **Copy agent
-instructions** itself; they are steps of the flow now, and every project row above keeps both.)*
+**After you create a project** here, a card under the form leads to [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), which connects your agents to it.
 
 **One project on that list cannot be renamed or deleted: the domain's own** — the one named after
 the domain itself, which is where a domain's state lives when you have not made any other project,
@@ -3394,10 +3106,7 @@ sweep every other project in that domain into the new name, and deleting it woul
 with it. Its controls (under **Manage**) therefore **do not offer those two buttons at all**, and say why —
 *"The domain’s own project cannot be renamed or deleted."* — rather than offering a control whose
 only possible outcome is a refusal. **Copy marker line** and **Copy agent instructions** work on it
-as on any other, and its brief is edited in **Agents' brain**, as every project's is. You can still empty it: delete or move the work-streams inside it.
-
-*New in v3.58.0:* each copy control carries its own **ⓘ** — what it copies, where to paste it, and
-what happens then — and an **ⓘ** explains what a project is *and* what those two buttons are for.
+as on any other, and its brief is edited in **Agents' brain**, as every project's is. You can still empty it: delete its handoffs.
 
 A domain that had agent memory before v3.48.0 shows **one** project, named after the domain
 itself. Nothing was moved to produce that, and nothing ever will be: that is where a domain's own
@@ -3413,7 +3122,7 @@ the wiki, in the same commit, with no separate step.
 
 - **New domain** — give it a **Name**, an optional **Description**, and pick a **Template**: **Generic** (a balanced starting schema, the good default) · **Tech** · **Business** · **Personal**. The template writes the domain's starting schema, which tells the AI how to categorise what you add — you can edit it later. Nothing is written until you click **Create domain**.
 - **Rename** — **··· › Rename…** changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it read-only copies, and its folder name is also what marks it as a read-only copy — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the group's does.
-- **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
+- **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, its projects (briefs, handoffs and save history), its saved conversations and its sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
 
 *Since v3.73.0,* a deleted domain is **moved to The Curator's trash, not erased**: a hidden `.curator-trash` folder in your Curator data folder. The message after the delete shows its full path.
 
@@ -3433,22 +3142,22 @@ Changes are reflected everywhere in the app and in Obsidian instantly — no res
 
 Reading a page is not a place you navigate to — it's an **overlay** that opens over whatever you were doing, and closes again. There are two ways in.
 
-**From a conversation answer.** Click any `[source: …]` citation. The page the answer drew from opens immediately, so you can check the claim without losing the conversation underneath.
+**From an answer in Ask.** Press a citation's number, or the page under **Cited pages**. The page opens immediately, so you can check the claim without losing the conversation underneath.
 
 **From a domain's page list.** Open **Your brain**, pick a domain and open its **Pages** tab
-([§10](#pages)). Simple lists the wiki's pages by title, with a search box and **All · People &
-things · Ideas · Sources**; Pro lists them in a table with their path, links and size, and its
+([§10](#pages)). Simple lists the wiki's pages by title, with a search box and **All · Entities ·
+Concepts · Summaries**; Pro lists them in a table with their path, links and size, and its
 **Wiki · Foundations · All** lens adds the briefs, handoffs and foundations agents keep
 ([§10](#the-pages-tab--wiki--foundations--all)). **Every one of them opens in the same reader** —
 a wiki page, a brief, a handoff or a foundation. There is no second way to read a page in
-this app, and that is deliberate. Very large lists draw 150 rows at a time, with **Show 150 more**
+this app, and that is deliberate. Very large lists draw 150 rows at a time, with **Show more**
 under them.
 
 ### Inside the reader
 
 The overlay shows the page's path across the top, its title, a coloured type badge (`entity` / `concept` / `summary`) and any tags, then the page body **rendered as proper Markdown** — headings, bold, lists and code appear styled, not as raw `##` and `**` source. Below the body is a **BACKLINKS** list of every page that links to this one; **click a backlink row and the reader loads that page**, so you can walk the graph without leaving the overlay.
 
-**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. *(v4.5.1)* The one exception is a safety net: no reader in this release holds a text field, but if one ever does and you typed into it, a click outside it is ignored (a text selection that ends outside the panel would close it), and a rail press asks **Discard what you typed?** first — the focus is on **Keep editing**, so Enter keeps your text, and Keep editing puts you back in the field you were typing in; **Discard and go** closes it and goes. A field left exactly as it was drawn does not count as typing.
+**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. If you typed something into it, it asks before it throws that away.
 
 > `[[wikilinks]]` inside the page body are highlighted but **not clickable** in the reader today. Use the backlinks list, or open Obsidian, to follow links forward.
 
@@ -3460,7 +3169,7 @@ Every summary page is a lossy rendering — the AI kept what it judged important
 
 **From Claude, via the MCP server.** Say *"check the actual source for that figure"* and Claude calls `get_raw_source` to pull the extracted text of the original file. This works today and is the better route — see [§13 Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252).
 
-**In the app.** Open a summary page — from a domain's page list, or by clicking a citation chip in a conversation answer — and a small bar appears above the content showing the original filename, its size, and a **Reveal in Finder** button that opens your file browser with the file selected. (An earlier version of this guide said this bar existed only at `/old`. That was written before the v3.9.0 cutover and is wrong: the reader overlay has it.)
+**In the app.** Open a summary page — from a domain's page list, or by clicking a citation chip in a conversation answer — and a small bar appears above the content showing the original filename, its size, and a **Reveal in Finder** button that opens your file browser with the file selected.
 
 **Seeing "the original file isn't on this computer" is normal, not a problem.** Sources (the PDFs, `.txt`, and `.md` files you originally dropped in) are deliberately never backed up — only your wiki pages are. So on any computer other than the one you added a document on — including right after a Backup pull, or on a Shared Brain — this is the expected state, not a sign anything is broken or lost: your wiki page and everything it says are completely unaffected. The Curator still tells you what it knows — the filename, size, and when it was added — so you can go find the file again if you need it, even though it can't open it from here.
 
@@ -4134,7 +3843,7 @@ Here is the recommended way to use The Curator day-to-day:
 ### When you want to recall something
 
 1. Open The Curator
-2. Open **Ask**, pick the domain from the **DOMAINS** pills, and ask your question (or continue an old conversation)
+2. Press **Ask**, check the domain in the question box, and ask (or continue an old conversation)
 3. Get a cited answer pointing to specific wiki pages
 4. Click a citation to read that page in the overlay, or open it in Obsidian for the full graph context
 
@@ -4195,8 +3904,8 @@ Here is the recommended way to use The Curator day-to-day:
   backup (ⓘ).
 - The original files' row says its verdict plainly — *"only on Mac mini · a lost disk loses them"* —
   and **See which files ›** opens them: one verdict at the top, then by domain with their sizes, **Show in Finder** (or
-  **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Computer line —
-  *"Time Computer includes this folder"* or *"no backup disk is set up on this computer"* (nothing is said
+  **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Machine line —
+  *"Time Machine includes this folder"* or *"no backup disk is set up on this computer"* (nothing is said
   when it can't tell). When some original file names were garbled by an older upload (*Block Labsâ€
   OCC.pdf*), the domain's **Health** tab (not this drawer) offers **Fix N garbled file names**: a preview first, then the files are
   renamed and each summary's *source* line follows; it is undone from **Health › Recent
@@ -4304,47 +4013,17 @@ After **Back up now**, domain stats and page lists update automatically. Open **
 
 ### The Backup page — what it shows
 
-**Backup keeps one private GitHub repository as the copy of your knowledge folder that all your computers share; the page says in one sentence where that copy is, when this computer last reached it, and what is waiting in each direction.** For example:
+The page is described [above](#the-backup-page-v4120). With **Pro** on it has tabs: **Now**, the same as Simple; **Changes ↑N ↓M**, when something waits, with **Send only**, **Get only**, the changes by domain and the list of files; and **Connection**, with the repository, the GitHub token and **Disconnect…**. *Send only* sends without bringing changes in first; for everyday use prefer **Back up now**. Every question, error and result stands above the tabs.
 
-> *Backed up to github.com/you/knowledge-backup. Last backed up 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.*
+**Every count is counted one way.** The page, Home and the rail agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
 
-Under the sentence: **Back up now** (the one primary button) and **"···"** with **Replace GitHub token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
+**If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. That is not the same as *Not connected*.
 
-| Part | What it says |
-|---|---|
-| **Up · this computer → GitHub** | How many files changed here since the last back up, with **N to send** — or **Ready** when everything is on GitHub. Files in a commit made here and never pushed are counted too, and named as such. A file that looks like a key or password is never sent and never counted; the row says how many there are |
-| **Down · GitHub → this computer** | How many files another computer sent, "checked 4 minutes ago", with **N to bring in** — or **Nothing new**. When GitHub could not be asked it says *Could not be checked* and why, never 0 |
-| **Shared Brain** | One line per Shared Brain connection, and **Open**. Shared Brain is separate from this backup |
-| Questions, errors and outcomes | Above the rows, in full, in both modes: the deletion question, an error with its *Technical detail (for support)*, the Replace GitHub token form, the Disconnect confirm, *Two back up histories over one folder*, *Waiting on another write*, and the result of the last run |
-| **What Backup does not back up** | The files that stay on this computer, named |
-| The quiet lines | *The Curator has no revert control…* (a git client can undo a backup), where Replace GitHub token and Disconnect are, and *More in Pro: Send only and Get only, changes by domain, the list of files.* with **Turn on Pro ›** |
-
-With **Pro** on, the same page adds a strip of five figures and three tabs:
-
-| Pro adds | What it holds |
-|---|---|
-| Figures | **Not on GitHub** · **In commits** (committed here, not pushed) · **Not here yet** · **Last backed up** · **Domains** |
-| **Now** | The same Up, Down and Shared Brain rows |
-| **Changes** | **Back up now**, **Send only** and **Get only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
-| **Connection** | The repository and **Replace GitHub token…**; the folder this backup is bound to (it cannot change while Backup is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
-
-Every question, error and outcome sits above the tabs, so no tab ever hides one. *Send only* uploads without pulling first; *Get only* downloads without pushing. For everyday use, prefer **Back up now**.
-
-**Every count is counted one way.** The sentence, the Up row, Pro's figures, *By domain* and *Files* agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
-
-**When a count is being checked.** Coming back to Backup paints what it read last time at once, and re-reads. If the re-read takes longer than a moment, every figure painted from the old read says *checking…* — the sentence, the Up and Down chips, Pro's figures and the badge on the rail's Backup icon (dimmed) — until the new reading lands.
-
-**If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. It never shows *Not connected* or the connect form for a read that failed.
-
-**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer. An install connected before v3.72.1 reads **"not recorded"** until its next back up; that is expected, not an error.
+**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer.
 
 > The **Backup** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
 
 **If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
-
-![An earlier Backup view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last back up, and the buttons Back up now, Send only and Get only.](images/curator-sync.png)
-
-*This picture predates the Backup page described above (one sentence, the Up, Down and Shared Brain rows, Pro's tabs, no sidebar). It is regenerated from the synthetic demo workspace with `node scripts/screenshots.mjs`.*
 
 ### When Backup asks before deleting
 
@@ -4356,7 +4035,7 @@ Every question, error and outcome sits above the tabs, so no tab ever hides one.
 | **Show the pages** | Every page the Backup would delete, in the reader |
 | **Delete them** | The same back up runs, with your answer, for exactly that set of pages; if the set changed, it asks again |
 
-The question is on the page in both modes, above everything else. It stays until you answer it: leave the Backup page and come back, and it is still there. A back up started from another page (the Projects page's Backup button) shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Back up now**. Details and examples: [sync.md](sync.md#when-backup-asks-before-deleting).
+The question is on the page in both modes, above everything else. It stays until you answer it: leave the Backup page and come back, and it is still there. A backup started from another page shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Back up now**. Details and examples: [sync.md](sync.md#when-backup-asks-before-deleting).
 
 ### Another install already backs up this folder
 
@@ -4381,7 +4060,7 @@ Working with AI agents too? Follow [Set up the second computer](multi-harness-gu
 
 Your wiki pages and conversations arrive from GitHub. You don't need to create a domain first.
 
-**If you connected with Send this computer’s folder by mistake** (it is the first choice on the Backup page and in Setup), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
+**If you connected with Send this computer’s folder by mistake** (it is the first choice on the Backup page and in Setup), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work.
 
 ### The fast lane: keep your computers in step *(v4.18.0)*
 
@@ -4391,7 +4070,7 @@ Your wiki pages and conversations arrive from GitHub. You don't need to create a
 |---|---|
 | **What it carries** | Only your agents' own working files for each project: handoffs and save history, and, with [orchestration](#13f-orchestrate-a-project-several-agents-one-plan), the plan (`SPEC.md`) and the task reports |
 | **When it runs** | While The Curator is open, about every 90 seconds, so a save reaches your other computer within about 2 minutes. It never runs while a backup is running |
-| **Where to find it** | Three doors lead to the same card. **Home**: while Backup is connected, you have another computer and the lane is off, the Backup box carries **Keep computers in step…**. **Setup › Backup**: the line **Keep your computers in step**. **Setup › Add this computer**, step 1. Since v4.19.0 Home's door is the way in; before, it was only under Setup › Backup |
+| **Where to find it** | Three doors lead to the same card. **Home**: while Backup is connected, you have another computer and the lane is off, the Backup box carries **Keep computers in step…**. **Setup › Backup**: the line **Keep your computers in step**. **Setup › Add this computer**, step 1. |
 | **The one consent** | The card **Keep your computers in step automatically?** with **Keep them in step** and **Not now**. It is per computer and off until you press it. **Undo** on the card turns it off; **Disconnect** on the Backup page also turns it off and clears what it received. To turn it off later, **Setup › Backup** keeps one quiet line, **Keep your computers in step · On**, with **Turn off** (and **Turn on…** when it is off); no page carries a second switch |
 | **What it never touches** | Your wiki, the brief and foundations, your conversations, your files and your project's code. It does not change `main`, your working copy or what Back up now does. It only reads and writes the lane's own branches in your **private** backup repository, one per computer, and a read-only copy kept outside your knowledge folder. Files that look like secrets, and anything over 16 MB, are never sent |
 | **How it shows** | The route mark *kept in step · 2 min ago* on a handoff or task that arrived this way; Pro calls it the fast lane. The Backup page's own status stays as it is |
@@ -4446,17 +4125,13 @@ Your GitHub repository is not changed. You can reconnect at any time. Disconnect
 
 If Backup stops with a message, the [error catalogue](errors.md#backup) lists every Backup message with what it means and what to do.
 
-> **There is no commit-history or revert screen, and no card promising one.** The view used to carry a **History** area saying both were coming soon; v3.24.0 removed it, because a roadmap note on an operational panel only raises a question it cannot answer. The fact worth keeping moved behind the **ⓘ** beside the Backup title: every back up already *is* a real git commit, so nothing is missing from your data — a git client pointed at your brain folder can browse and revert today. The exact commands are in [docs/sync.md](sync.md).
+> **The Curator cannot undo a backup**, and has no history screen. Every backup is a real git commit, though, so a git client pointed at your knowledge folder can look back and revert. The commands are in [docs/sync.md](sync.md).
 
 ---
 
 ## 15b. Shared Brain
 
-> **Where it lives (2026-12):** the rail's **Team's brain** — one list of your Shared Brains and a
-> page per Shared Brain ([§7d](#7d-home-and-teams-brain)). The words on screen changed with it:
-> **Send** (was Push), **Get updates** (was Pull), **Combine** (was Run combine), **Who wrote it**
-> (was Members). The domain page's Shared Brain tab and the separate Shared Brain view are retired;
-> where this section names them, read Team's brain. The mechanism below is unchanged.
+> **Where it is:** **Team's brain** on the rail ([§7d](#7d-home-and-teams-brain)). Older texts say Push for **Send**, Pull for **Get updates** and Run combine for **Combine**.
 
 **Shared wikis with a group or team.** Opt-in beta. **Shared Brain** is a separate feature from Backup (above). Backup backs up YOUR full wiki to YOUR private repo. Shared Brain lets a **group of people** contribute to a **shared wiki** without merging private data.
 
@@ -4498,26 +4173,22 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 **Shared Brains live in Team's brain on the rail.** Press **Start or join** there, or, on a domain's page, **··· › Join a Shared Brain…** or **Start a new Shared Brain…**; from a domain, that domain is already ticked. On a fresh install the same press turns Shared Brain on first.
 
-Turning it on connects you to nothing. It only unlocks the view; nothing leaves your computer until you configure a brain and push a domain to it. Once enabled you choose your path:
+Turning it on connects you to nothing. It only unlocks the view; nothing leaves your computer until you send a domain's pages to a Shared Brain. You choose your path:
 
 | Path | Take this if… |
 |---|---|
 | **I have an invite code → Join** | You received an invite code (`sbi_...`) from your group admin |
 | **I'm starting a new Shared Brain → Set up** | You're starting one for your group, team, or research group |
 
-![The Shared Brain view, enabled but with nothing connected. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite code — From my group, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my group or team.' with an outlined Set up button.](images/curator-shared-brain.png)
-
-*The choice, and nothing else — the full Shared Brain page (in Pro, a domain's **Shared Brain** tab → **Open the Shared Brain page**). This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite code is here to paste it, while starting a group of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
-
-> **v3.6.1 — invite codes are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for group simulation; they are configured directly, not via an invite.)
+> **Invite codes are for GitHub only.** A code for anything else is refused as soon as you paste it.
 
 Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
 **When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace GitHub token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 
-> **Shared Brain pushes are managed here, not in Backup.** The Backup view shows a single line naming your Shared Brain and when you last pushed to it, with an **Open** button that brings you back to this view. It reports; it doesn't act. Keep the two straight: **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
+> **Keep the two apart:** **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
 
-> A Shared Brain you join arrives in **Your brain** as a `shared-<slug>` domain marked **RO** — read-only. You can read it and Ask with it like any other domain; you cannot add into it, compile into it, or fix its health, because the next Pull would overwrite whatever you changed. Fix things in the personal domain you contribute *from*, then push.
+> A Shared Brain you join arrives in **Your brain** as a `shared-<slug>` domain marked **RO** — read-only. You can read it and Ask with it like any other domain; you cannot add into it, compile into it, or fix its health, because the next **Get updates** would overwrite whatever you changed. Fix things in the personal domain you contribute *from*, then **Send**.
 
 ### Where to go from here
 
@@ -5466,9 +5137,7 @@ You do not need to restart the app; the change applies as soon as you switch the
 
 **The interface looks completely different / I want the old one back**
 
-That's the redesign — it became the primary interface in v3.9.0. Nothing was migrated and nothing moved on disk: same domains, same wiki, same settings, same folder. [§7](#7-finding-your-way-around) has a table mapping every old tab to where it is now.
-
-The old interface itself is gone as of v3.41.0 — see [§7](#the-previous-interface-is-gone-as-of-v3410). There is no fallback to switch to any more; learning the rail is the only path forward.
+You come from a version before v3.9.0. Nothing moved on disk: same domains, same wiki, same settings. Where things are now: [§7](#where-did-that-tab-go). The old interface was removed in v3.41.0.
 
 **The app opens to a blank page, or a panel says "could not finish loading"**
 
@@ -5477,8 +5146,6 @@ Rare, but it can happen after an update if a file didn't download completely. In
 **Your knowledge is not affected.** Every wiki page is a plain markdown file on your disk; a startup failure in the browser interface cannot touch them, and you can open your knowledge folder in Obsidian or a text editor while the app is broken.
 
 Reload the page first — a partly-downloaded file usually fixes itself. If that keeps happening, quit The Curator and open it again — the server restarts and re-serves the app files (browser install: right-click the Dock icon → **Quit**; Mac app: `⌘Q`). If it still fails, report the error shown at the bottom of the panel.
-
-> **Through v3.40.0** this panel pointed you at the previous interface (`/old`) as a working fallback, because it was a completely separate set of files that would load even when the redesigned shell wouldn't. **v3.41.0 deleted that interface**, so the panel no longer offers it — sending a user to `/old` today would just redirect them back to `/`, the very page that failed to load, which is why that step was removed rather than left in place pointing at a loop.
 
 **"Updates" says there's a new version but no install button appears**
 
@@ -5567,109 +5234,70 @@ You are on Gemini's free tier and have hit a daily/per-minute quota — see [§1
 
 ## 19. API keys, cost & free tier
 
-> **Read this section before you commit to using The Curator at scale.** It is the single most common source of frustration for new users.
-
-The Curator is **free software**. The only thing that costs money is the AI provider you call for the features that actually invoke an LLM. There are three providers you can plug in — Gemini, Claude, or OpenRouter — and a clear split between which features use tokens and which don't.
-
-The cost figures throughout this section are for **Gemini and Claude**, the two providers these numbers were originally measured across, and add is where nearly all the money goes. **OpenRouter can now build your knowledge too**, and its pinned default is cheaper than either column here — roughly a third of the cheapest Gemini option on input. All three of its models sit below the cheap end of this section's range, and one of them is free, so treating these figures as an upper bound for OpenRouter is safe. Its own caveats — a daily request cap and shared-pool availability on free models, and what happens when an account goes into arrears — are in [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
+The Curator is **free software**. What costs money is the AI provider behind your API key, and only for the features that use AI.
 
 ### Which features use tokens
 
-| ✅ Uses tokens (paid) | ❌ Free / local-only |
+| Uses your API key (paid) | Free, on this computer |
 |---|---|
-| **Add** — by far the biggest consumer | **Reading wiki pages** (the reader overlay, the PAGES list) |
-| **Ask** — every message + reply | **Domain management** (create / rename / delete) |
-| **Health — ✨ Ask AI on broken links** (Phase 1) | **Backup** (Back up now / Send only / Get only) |
-| **Health — ✨ Ask AI on pages nothing links to** (Phase 2) | **Health structural scan** + deterministic fixes (folder-prefix, hyphen variants, cross-folder dedup, missing backlinks) |
-| **Health — Semantic duplicate scan** (Phase 3, opt-in & cost-gated) | **Settings**, **API key management**, **updates** |
-| **Save to wiki** (Compile to Wiki until v4.5.0) — turning a conversation into wiki pages (opt-in & cost-gated since v3.27.0) | **All three cost estimates** — batch add, semantic-dupe scan and Save to wiki. Each is computed locally with no AI call and no network request |
-| | **My Curator MCP server** (local bridge — free; the *frontier model* you connect to it bills you separately on its own plan) |
-| | **Projects** and the **menu bar icon** — both read plain files on your own disk. No AI call, no network request, no cost |
+| **Adding a source**: by far the most | Reading pages, managing domains, the Map |
+| **Ask**: every question | **Backup** and the fast lane |
+| **Save to wiki** | Health's check and its **Free repairs** |
+| **Health**: **Suggest links**, **Find targets**, **Compare pairs** | Every cost estimate |
+| **Shared Brain**: **Send** and **Combine** | Projects, Tasks, the menu bar icon |
+| **Verify AI connection** (about $0.0001) | The **MCP**: your agent's own plan pays for your agent |
 
-So when you see a bill, the dominant line item is **add**. Ask, Compile and Health Ask-AI are negligible by comparison; everything else is genuinely free.
-
-**Three of those paid actions ask before they spend**, and none of the three costs anything to ask: batch add quotes a cost before the queue starts, the semantic-duplicate scan quotes one before it scans, and — since v3.27.0 — [Save to wiki quotes one before it saves](#what-it-costs-before-it-costs-it-v3270). Single-file add and Ask do not: they are the two you invoke deliberately and repeatedly, and a dialog on every message would be noise. Ask instead says a typical price, as a range, in [the quiet line](#the-quiet-line-under-the-composer) before you send, and the real cost on every answer.
+**Every paid action shows its price before you press**, on its button or in the question it asks, and afterwards what it really cost.
 
 ### Provider comparison
 
-| | **Google Gemini 2.5 Flash Lite** | **Anthropic Claude Haiku 4.5** |
-|---|---|---|
-| Default in The Curator | ✅ Yes (overall default) | ✅ Yes (the Anthropic default) |
-| Free tier | 15 RPM · 1,000 RPD · 250k TPM | ❌ No free tier |
-| Paid input price | **$0.10 / 1M tokens** | $1.00 / 1M tokens |
-| Paid output price | **$0.40 / 1M tokens** | $5.00 / 1M tokens |
-| Context window | **1,048,576 tokens (~1M)** | 200,000 tokens |
-| Cost vs Gemini | 1× | ~10× more expensive |
-| Where to get a key | [aistudio.google.com](https://aistudio.google.com/app/apikey) | [console.anthropic.com](https://console.anthropic.com/) |
+| | **Gemini 3.5 Flash Lite** | **Claude Haiku 5.5** | **Claude Haiku 4.5** | **Solar Pro 4** (OpenRouter) |
+|---|---|---|---|---|
+| In The Curator | Gemini default | Recommended for adding, with an Anthropic key | Anthropic default | OpenRouter default |
+| Price per 1M tokens, in / out | $0.30 / $2.50 | $0.10 / $0.50; five times that in a call over 100,000 tokens | $1.00 / $5.00 | $0.15 / $0.60 |
+| Free tier | Yes, small | No | No | Some other models are free |
+| Where to get a key | [aistudio.google.com](https://aistudio.google.com/app/apikey) | [console.anthropic.com](https://console.anthropic.com/) | the same | [openrouter.ai](https://openrouter.ai/settings/keys) |
 
-> Gemini has a free tier *and* the cheapest paid tier *and* the largest context window. That is why it is the default. Claude Haiku 4.5 is the right choice if you specifically want Anthropic — for example because you already have a corporate Anthropic account, or you prefer Anthropic's privacy stance — but expect a roughly 10× higher bill for the same workload.
-
-> **OpenRouter is absent from this comparison because it was not measured the same way, not because it cannot do the work.** It **can** run add as of this release, and its pinned default (`upstage/solar-pro4`, $0.03/$0.12 per 1M tokens) is cheaper on both axes than either column above. What is missing is a like-for-like end-to-end cost run of the kind the two columns are built from, so putting a third column here would be comparing a measured figure against an estimate. Its per-model prices, coverage and free-tier caveats are in [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
-
-> ⚠️ **Every number on this page assumes the defaults.** These two models are the cheapest on their provider, and you can now choose a different one ([§16b](#16b-choosing-your-ai-model)). Across the fourteen Gemini and Anthropic models the span is roughly **50× on input and 62× on output**, so picking a stronger model rescales every figure below it. (Most OpenRouter models sit below the cheap end of that span; `moonshotai/kimi-k2-0905` at $0.60 / $2.50 is the exception and sits inside it.) Two extras the headline price doesn't show: a model marked **thinks** bills invisible reasoning at the output rate, and the newest Anthropic models count about **1.33× more input tokens** for the same text. If you change your Settings model, treat the tables below as a baseline to multiply, not as your bill.
+Prices as of v4.19.0; the app shows the current ones. What each model keeps from your sources matters as much as its price: [§16b](#16b-choosing-your-ai-model).
 
 ### What the Gemini free tier actually gives you
 
-After the [December 2025 quota changes](https://ai.google.dev/gemini-api/docs/rate-limits), free-tier Gemini 2.5 Flash Lite is limited to:
-
-- **15 requests per minute (RPM)**
-- **1,000 requests per day (RPD)** — resets at midnight Pacific Time
-- **250,000 tokens per minute (TPM)**
-
-In Curator terms:
-
-- A single small-article add = ~1–4 LLM calls. So you can add **10 small articles per minute** before hitting RPM, or **maybe 200–400 articles per day** before hitting RPD.
-- A single book add can be 50–100 calls (multi-phase). The free tier will likely **fail mid-book** with `429 RESOURCE_EXHAUSTED`. In our testing, a 100-page PDF reliably exhausted the free-tier daily quota in one go.
-- Ask usage adds ~1 call per message.
-
-**TL;DR for free tier:** fine for trying the app and adding a few articles; not viable for serious or batch use. **Enable billing.**
+Google limits the number of requests per minute and per day, and changes the numbers: [the current limits](https://ai.google.dev/gemini-api/docs/rate-limits). A short article needs one to four requests, a book 50 to 100. So the free tier is good for trying the app and adding a few articles. A long PDF usually fails partway with `429 RESOURCE_EXHAUSTED`. For more than that, turn on billing at Google.
 
 ### What pay-as-you-go actually costs (real numbers)
 
-**Author's own usage** (Tali, project creator) for one month of heavy use on Gemini Flash Lite:
+Measured in November 2026 on a wiki of 3,407 pages, six real sources: **$0.020 per source with Claude Haiku 5.5**, **$0.033 with Gemini 3.5 Flash Lite**. On a small wiki it is less.
 
-- **~50 articles** added (each ≥10 pages)
-- Daily Ask usage on top
-- **Total bill: ~€5**
-
-That averages out to **~€0.10 per article** — including the wiki growing larger over time (which makes each add call read more existing context). Most casual users will pay closer to €1–€3/month.
-
-**Estimated cost on Anthropic Haiku 4.5** for the same workload:
-
-- ~10× input cost · ~12.5× output cost
-- Realistic monthly bill: **€40–€60**
+So fifty sources a month cost one to two dollars, plus your questions at roughly $0.001 to $0.009 each on the default model.
 
 ### Per-ingest math (back-of-envelope)
 
-For a typical 10-page article on a small or fresh domain:
+A typical 10-page article on a small domain is about 10,000 tokens in and 5,000 out:
 
-| | Gemini 2.5 Flash Lite | Claude Haiku 4.5 |
-|---|---|---|
-| Input tokens (article + existing entity/concept page names) | ~10k | ~10k |
-| Output tokens (5–15 wiki pages, frontmatter, links) | ~5k | ~5k |
-| Cost per add | **~$0.003** (≈€0.003) | **~$0.035** (≈€0.03) |
-| Cost per 100 adds | ~$0.30 | ~$3.50 |
+| | Gemini 3.5 Flash Lite | Claude Haiku 5.5 | Claude Haiku 4.5 |
+|---|---|---|---|
+| One add | about $0.016 | about $0.004 | about $0.035 |
+| A hundred adds | about $1.60 | about $0.40 | about $3.50 |
 
-**The index page (`index.md`) is sent to the AI on the planning step** — since v3.83.0 only up to 150,000 characters of it. Under that size (every wiki except a very large one) it goes exactly as it always did, character for character. Over it, the AI is sent every section heading plus the rows for the pages most related to the source you are adding, with one line saying how many rows were left out; the full list of page names is still sent, so linking is not affected. Nothing is reported in the adding result when this happens, because nothing the AI wrote is dropped. The cap exists because a *complete* index on a very large wiki would not fit in the AI's reading window. *Background:* in v3.0.16 an earlier attempt to remove it was tried and then reverted before release once live testing showed prompt caching (below) delivered roughly twice the saving with none of the open questions, so it wasn't worth the trade-off. If you're comparing notes with an earlier description of this release, that removal is not what shipped. This table's numbers are unaffected by v3.0.16 for that reason.
+Why your own figures differ:
 
-**A related, separate safety net:** on a genuinely huge domain (thousands of pages in one folder), the list of existing page names sent to the AI is capped to the most relevant ones so the request never overflows what the AI can read — this is a rare safety net, not something that fires on a normal-sized wiki, and it will show up as the *"This domain has grown large enough that the AI request had to be trimmed…"* note in §8's ingest-report reference below if it ever does.
-
-**Prompt caching (Anthropic only) — this is where v3.0.16's real cost saving comes from.** For a multi-page document that needs two or more AI calls (a "multi-phase" add — see [§8](#8-add-a-source)), the batch requests are now ordered so their shared instructions form a stable block, and Claude reuses a cached copy of that block across calls instead of paying full price on every one — the content sent is identical either way, just reordered. Measured live across several adds: roughly **50–70% less input-token cost** on the calls that could reuse the cache (the exact number depends on how many batches share it), and **-30.3%** on the total add cost for a typical multi-batch document. A short, single-call add gets no caching benefit — there's nothing to reuse it against. Gemini needs no such feature: it caches automatically and the saving already shows up in Google's own reported price. This table's numbers assume no caching (the worst case, and still accurate for a short article); the small per-call overhead from the LLM-not-found fallback chain (v2.4.0+) is also ignored.
+- **The size of your wiki counts.** With every add the AI also gets the list of pages you already have, so that it links to them instead of making doubles. A short note on a large wiki can cost many times what it costs on an empty one. The estimate takes your wiki into account.
+- **Long documents** are read in several calls. On Claude, the calls share a part that is billed at a lower rate, which saved about 30% of the cost of a typical long document.
+- **Models that think** bill the thinking as output.
+- On a very large wiki, only the part of the page list that fits the source is sent. Nothing the AI writes is dropped because of that.
 
 ### Practical guidance
 
-1. **Start on Gemini free tier** to make sure the app is right for you (1–5 adds, browse the wiki, try Ask).
-2. **As soon as you want to add a batch or a book, enable billing in Google AI Studio.** No credit card = no scaling. The bill will almost always be under €10/month for personal use.
-3. **Use Claude Haiku 4.5 only if you specifically need Anthropic.** It is 10× the price for ~equivalent quality on this workload.
-4. **Set an AI Studio budget alert** on your Google Cloud project (e.g. €20/month) so you can't be surprised.
-5. **Don't worry about Ask cost** — it's a fraction of add cost. Multi-turn conversations on a 2,000-page wiki cost cents.
+1. **Try the app on Gemini's free tier**: a few sources, a few questions.
+2. **Turn on billing before you add a batch or a book.**
+3. **With an Anthropic key, build with Haiku 5.5.** It is the cheapest here and kept the most facts in our test.
+4. **Set a budget alert** at your provider, so that nothing surprises you.
+5. Don't worry about the cost of questions. Adding is what counts.
 
 ### What about MCP / Health / semantic dupe scans?
 
-- **My Curator MCP** runs entirely on your computer and **costs you nothing** in API fees — it's just a local bridge to your wiki files (reading and, since v2.5.2, writing) and never calls an AI model itself. The frontier model you connect *to* it (Claude Desktop, etc.) bills you separately on its own plan.
-- The **Health** structural scan is local and **free**.
-- **Health Phase 1 / 2 (✨ Ask AI)** uses your configured provider; ~$0.0001–0.0005 per click. Trivial.
-- **Health Phase 3 (semantic dupe scan)** is **opt-in and cost-gated**. A 500-pair scan on Gemini Flash Lite costs ~$0.03; a confirm card shows the estimate before you run it. See [docs/ai-health.md](ai-health.md).
+- The **MCP** makes no AI calls itself. Your agent (Claude, Codex and so on) runs on its own plan.
+- Health's **check** is free. Its AI suggestions cost a fraction of a cent; comparing 500 pairs costs about $0.03, and asks first ([ai-health.md](ai-health.md)).
 
 ---
 
