@@ -1259,7 +1259,9 @@ function prjPanel() {
 /** The newest save this page knows of, so the history is read again only for a newer one. */
 const prjStamp = (tr) => [tr && tr.spec && tr.spec.version, ...((tr && tr.orchestration && tr.orchestration.agents) || []).map((a) => a.lastSaved || '')].join('|');
 function prjPanelInput(tr, m) {
-  const st = prjPanel(); const d = state.activeDomain; const p = state.activeProject; const now = Date.now();
+  const st = prjPanel(); const d = state.activeDomain; const p = state.activeProject;
+  // The minute, not the millisecond: the time line places every dot by it, and a quiet page must not move by a hair at each reading.
+  const now = Math.floor(Date.now() / 60000) * 60000;
   const out = { resp: tr, now, held: st.held, past: null, band: null, since: null, keptFrom: null };
   const wants = st.held.col === 'merged' || (st.held.person && st.held.person !== 'none') || !!st.held.find || (m.all.length > 0 && m.all.every((t) => t.state === 'merged' || t.state === 'canceled'));
   if (wants || st.at) { const s = planHistory.since(d, p, m.spec.version); if (s) { out.since = s.map; out.keptFrom = s.from; } }
