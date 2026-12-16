@@ -12964,6 +12964,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 EXECUTED.add('prjDrawerSig');
 
+NOT_EXECUTED.projectChanged = 'EXECUTED over a live document in test-project-menu.js §6 (after a rename or delete: which project is open, where the focus is)';
 ok('the census enumerated this view\'s top-level functions FROM DISK',
   TOP_LEVEL_FNS.length >= 30, 'found ' + TOP_LEVEL_FNS.length);
 try { blockStart();

@@ -1285,8 +1285,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   }
   ok(/connectInSetup\(value, 'mem-setup-add'\)/.test(lift(mv, 'bindSetup')), '...the setup picker\'s every pick opens the ONE flow at that agent');
   const dm = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
-  ok(/id="dm-proj-connect">Connect an agent harness<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
-    'Domains\' post-create card opens the ONE flow (no pastes of its own)');
+  ok(!/dm-proj-connect|renderProjectCreated/.test(dm), 'the domain\'s page has no project form and no post-create card any more (v4.20.0)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
   // v4.17.0 (owner A8): Settings has no Agents tab and no connect notice — connecting is Setup › Connect.
   ok(!/connect: true/.test(st) && !/data-mcpi-act/.test(st), 'Settings carries no connect flow of its own (v4.17.0: Setup › Connect)');

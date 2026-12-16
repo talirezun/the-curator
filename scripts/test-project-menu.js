@@ -11,10 +11,12 @@
  *  §3  refusals stay in the drawer: a taken name, a Team project (its one door), a lost server
  *  §4  one place: the list, the page; nothing left on the domain's page
  *  §5  the list's row: its own place, drawn on hover, focus and the chosen row
+ *  §6  after it: which project is open and where the focus is
  */
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { miniDocument } from './test-helpers/mini-dom.js';
+import { extractFunction } from './test-helpers/source-lift.js';
 
 let passed = 0; let failed = 0;
 const ok = (c, m, d) => { if (c) { passed++; console.log('  ✓ ' + m); } else { failed++; console.log('  ✗ ' + m + (d !== undefined ? '\n      ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 500) : '')); } };
@@ -171,6 +173,35 @@ section('§5 the list’s row');
   const rule = /\.cur-sb-pair:not\(\.active\):not\(:hover\):not\(:focus-within\) > \.prj-more \{([^}]*)\}/.exec(css);
   ok(rule && /opacity: 0/.test(rule[1]) && /pointer-events: none/.test(rule[1]) && !/display|visibility|width|position/.test(rule[1]), 'not drawn at rest, but its place is kept and Tab reaches it', rule && rule[1]);
   ok(!/\.prj-more \{[^}]*position: absolute/.test(css), 'it never lies over the row');
+}
+
+section('§6 the list afterwards (views/memory.js projectChanged)');
+{
+  const src = extractFunction(read('src/public/next/views/memory.js'), 'projectChanged');
+  const side = (names) => '<div id="sidebar"><button id="mem-new-project">New</button>' + names.map((n) => '<button id="r-' + n + '" data-mem-domain="a" data-mem-project="' + n + '">' + n + '</button>').join('') + '</div>';
+  const after = async (names, openName, change, left) => {
+    host.innerHTML = side(names);
+    doc.getElementById('main').focus();
+    const state = { projects: names.map((n) => ({ domain: 'a', project: n })), activeDomain: 'a', activeProject: openName };
+    const paint = () => { host.innerHTML = side(state.projects.map((p) => p.project)); };
+    const env = { state, myMountToken: 1, document: doc, forgetProject() {}, setupKept: new Map(), keyOf: (d, p) => d + p, isCurrentMount: () => true,
+      fetchIndex: async () => ({ projects: left.map((n) => ({ domain: 'a', project: n })), domainsScanned: 1, error: null }),
+      selectProject: async (d, p) => { state.activeDomain = d; state.activeProject = p; paint(); }, render: paint };
+    // eslint-disable-next-line no-new-func
+    await new Function(...Object.keys(env), 'let lastIndex = null; let lastOpened = null;\n' + src + '\nreturn projectChanged;')(...Object.values(env))(change);
+    return [state.activeProject, doc.activeElement && doc.activeElement.id].join(' · ');
+  };
+  const gone = (project) => ({ action: 'deleted', domain: 'a', project });
+  const r1 = await after(['x', 'y', 'z'], 'y', gone('y'), ['x', 'z']);
+  ok(r1 === 'z · r-z', 'the open one deleted: the next opens, focus on its row', r1);
+  const r2 = await after(['x', 'y'], 'y', gone('y'), ['x']);
+  ok(r2 === 'x · r-x', 'the last in the list: the one before it', r2);
+  const r3 = await after(['x', 'y', 'z'], 'x', gone('y'), ['x', 'z']);
+  ok(r3 === 'x · r-z', 'another one deleted: the open project stays open', r3);
+  const r4 = await after(['x'], 'x', gone('x'), []);
+  ok(r4 === ' · mem-new-project', 'the only one: no project is open, focus on New project', r4);
+  const r5 = await after(['x', 'y'], 'x', { action: 'renamed', domain: 'a', project: 'x', to: 'new' }, ['y', 'new']);
+  ok(r5 === 'new · r-new', 'the open one renamed: it stays open under its new name', r5);
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
