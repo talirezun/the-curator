@@ -400,6 +400,14 @@ project that are neither state nor a document — metadata the app writes on the
 | `version` | integer | exactly `1` |
 | `knowledgeDomains` | array of names or absent | which **wikis** this project's knowledge lives in, in the owner's order. Each entry is a domain name (§4). Duplicates collapse to their first position; at most `12` |
 | `readingBudgetBytes` | integer or absent (v3.67.0) | the owner's **reading budget**: how much document text an agent is handed at session start (§11). `0` (index only) or an integer from `8192` to `819200` (v3.70.0 raised the ceiling from `204800`; every value valid before stays valid) |
+| `formerNames` | array of names or absent (v4.20.0) | the names this project had before it was **renamed**, oldest first, at most `12`. A rename moves `state/<old>/` to `state/<new>/` and adds `<old>` here |
+
+**A former name is only a pointer.** A reader that is asked for a project nobody has may open the
+one project of that domain that lists the name; an existing project of that name always wins (a
+folder with a `project.md` is a project). A name two projects list belongs to neither. After a sync,
+`<scope>/<machine>/` folders another computer saved under the old name may be moved into the renamed
+project; a writer that does so never drops one of two journals that went apart (the reference
+implementation keeps the second as the scope `<scope>-from-<old>`).
 
 **The reading budget is a second, independent field.** A reader must parse it whether or not
 `knowledgeDomains` is present — a file holding only `readingBudgetBytes` carries a budget. Absent

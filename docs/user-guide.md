@@ -3082,18 +3082,20 @@ The **Projects** panel on a domain's page (*since "Your brain": open it from **�
 **··· › New project…**, with **‹ Back to ‹tab›** at its top; **N projects ›** in the header
 goes to **Agents' brain** in the rail instead*) lists each project as one row: its name, whether its
 brief is written, and when it was last saved to. Press a row to open that project in
-**Agents' brain** in the rail. Each row has one button, **Manage**, which opens that project's controls
-under it (press it again, **Close**, to put them away). A domain where nothing has been saved and
-no brief written yet lists **nothing** — there is no project to describe until one of those
-exists — and **New project** under the list creates one. *(**··· › New project…** opens the panel
-and the form in one press.)* Six controls:
+**Agents' brain** in the rail. A domain where nothing has been saved and no brief written yet lists
+**nothing** — there is no project to describe until one of those exists — and **New project** under the
+list creates one.
+
+**Renaming, deleting and copying live in Agents' brain** (v4.20.0), in one small **···** menu: at the
+right end of each project in the list (it shows when you point at the row or reach it with Tab, and
+always on the project you have open), and beside the project's name on its page.
 
 | Control | What it does |
 |---|---|
-| **New project** | The button **under the list** — press it and the create form opens in its place, under the projects you already have. Name it, and optionally write its **brief** in the editor that opens — seeded from the [project brief template](project-brief-template.md), so you are editing a skeleton rather than facing an empty box. The name follows the same rule as a work-stream name: lowercase letters, digits, dot, hyphen and underscore |
+| **New project** | Here under the list, and in **Agents' brain**. Give it a name; the domain under it is filled in and only says where the project is stored: your agents can use other domains too. The brief and the documents can wait. The name uses lowercase letters, digits, dot, hyphen and underscore |
 | **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Agents' brain**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
-| **Rename** | Renames the folder under `state/`. It is refused if a project of the new name already exists, if the new name is one a project may not have, and — see below — if the project you are renaming is the domain's own |
-| **Delete** | Removes the project's brief, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you back up, GitHub carries the deletion too |
+| **Rename…** | Gives the project another name; its handoffs, documents and settings come along. Nothing is lost on the way: an agent that still says the old name opens the same project, and what another computer saved under the old name joins it with the next backup. If the project's code folder still names the old one, the project shows that as a need and Setup shows the change before it makes it. Refused: a name that is taken, and a **Team project**, which keeps its name while people work on it together |
+| **Delete…** | Removes the project's brief, documents, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you back up, GitHub and your other computers follow. If an agent on another computer saves here before that computer has heard of it, that one handoff comes back as a project with this name |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
 | **Copy agent instructions** | Puts the short section for `CLAUDE.md` or `AGENTS.md` on your clipboard, with this project's names filled in, so that an agent opens the project first. Setup writes it for you; this is for pasting by hand. It matters: measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with it ([§13b](#making-sure-your-agent-actually-does-it)) |
 
@@ -3103,9 +3105,8 @@ and the form in one press.)* Six controls:
 the domain itself, which is where a domain's state lives when you have not made any other project,
 and where it lived before v3.48.0. Its folder **is** the domain's state root, so renaming it would
 sweep every other project in that domain into the new name, and deleting it would take all of them
-with it. Its controls (under **Manage**) therefore **do not offer those two buttons at all**, and say why —
-*"The domain’s own project cannot be renamed or deleted."* — rather than offering a control whose
-only possible outcome is a refusal. **Copy marker line** and **Copy agent instructions** work on it
+with it. In its **···** menu the two entries are therefore grey, with the reason under them: it is
+renamed or deleted with its domain, in Your brain. **Copy marker line** and **Copy agent instructions** work on it
 as on any other, and its brief is edited in **Agents' brain**, as every project's is. You can still empty it: delete its handoffs.
 
 A domain that had agent memory before v3.48.0 shows **one** project, named after the domain
@@ -3555,7 +3556,7 @@ In an agent harness that has the project's instruction file, say:
 
 Elsewhere, name the project (*"Resume Lumina."*) or paste **Copy "continue" prompt** from the project's page. What the agent does:
 
-1. If you named a project, it takes that one. Otherwise it looks for a **`.curator-project`** file in its folder or a folder above: one line, `domain/project`. Setup writes it; **Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**, gives you the line for pasting.
+1. If you named a project, it takes that one. Otherwise it looks for a **`.curator-project`** file in its folder or a folder above: one line, `domain/project`. Setup writes it; **Copy marker line**, in the project's **···** menu in **Agents' brain**, gives you the line for pasting.
 2. Without a name it lists your projects and asks. It does not guess.
 3. It reads the brief, the foundations marked **Always read** and the newest handoff.
 
@@ -3625,7 +3626,7 @@ An agent saves only if something reminds it. **The project's instruction file is
 
 **Why a skill alone is not enough.** Measured on 10 September 2026 (one task, four runs each): an agent in **Claude Code** saved in **0 of 4** runs with the skill alone and in **3 of 4** with the instructions as well. **opencode**, which loads skills by itself, saved in **4 of 4** either way.
 
-**To paste it yourself:** **Copy agent instructions**, in **Your brain → the domain → ··· › Projects… → Manage**, copies the section with this project's names in it. Paste it **at the very top** of the file your agent harness reads:
+**To paste it yourself:** **Copy agent instructions**, in the project's **···** menu in **Agents' brain**, copies the section with this project's names in it. Paste it **at the very top** of the file your agent harness reads:
 
 | Your agent harness | Paste it into | Watch out for |
 |---|---|---|

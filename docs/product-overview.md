@@ -1503,7 +1503,7 @@ the session-handoff discipline; **install that one if you want working state at 
 nothing forces an agent to save, and an agent that has not been told the discipline never writes.
 And because a harness can decline to activate the skill at all — measured, an agent on Claude Code
 saved in **0 of 4** headless runs with the skill alone and **3 of 4** with a six-line block pasted
-into `CLAUDE.md` — **Setup** writes that block, and **Copy agent instructions** (in **Your brain → the domain → ··· › Projects… → Manage**) hands it to you, filled in
+into `CLAUDE.md` — **Setup** writes that block, and **Copy agent instructions** (in the project's **···** menu in **Agents' brain**) hands it to you, filled in
 for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cursor rules
 ([the measurement and its limits](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 
