@@ -190,7 +190,18 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     lastRunAt = -Infinity;
   }
 
-  return { read, peek, poke, refresh, entryOf, noteSynced, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
+  /**
+   * F44: the fast lane brought something here, or lost its copy. A kept "newer handoffs" row is checked again
+   * at once, so Home and the widget say what the project page says; after a loss every project is, at the next read.
+   */
+  async function noteLane({ lost = false } = {}) {
+    if (lost) lastRunAt = -Infinity;
+    for (const e of [...kept.values()]) {
+      if (Array.isArray(e.needs) && e.needs.some((n) => n && n.kind === 'sync-incoming')) await refresh(e.domain, e.slug);
+    }
+  }
+
+  return { read, peek, poke, refresh, entryOf, noteSynced, noteLane, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
 }
 
 // ── The ONE instance ──────────────────────────────────────────────────────
@@ -270,6 +281,11 @@ export function noteBackupSucceeded(at) {
     _lastSynced = _lastSynced === null ? ms : Math.max(_lastSynced, ms);
     if (_shared) _shared.noteSynced(ms);
   } catch { /* never fails a backup */ }
+}
+
+/** The fast lane's word to the ONE instance (lane.js); nothing to do before the first check. Never throws. */
+export function noteLaneChanged(o) {
+  return _shared ? _shared.noteLane(o).catch(() => {}) : Promise.resolve();
 }
 
 /** TEST-ONLY: replace the instance's functions (null → the app's own) and drop the instance. */

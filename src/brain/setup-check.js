@@ -2172,7 +2172,7 @@ export function incomingMachine(relPath, domain, project) {
  *   template     — paragraph 1 of the agent-instructions block
  *   addedTools   — ids the user added here
  *   customTools  — `[{id, label}]` tools the user named that no adapter knows
- *   sync         — `{configured, lastSyncAt, pending, incoming: string[]|null, checkedAt}`
+ *   sync         — `{configured, lastSyncAt, pending, incoming: string[]|null, incomingHere?: string[], checkedAt}`
  *   thisVersion  — this app's version
  */
 export function collectProjectSetup(o) {
@@ -3371,7 +3371,10 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
   }
   const incoming = Array.isArray(sync?.incoming) ? sync.incoming : null;
   if (incoming) {
+    // F44: a handoff the fast lane already brought here (lane-arrived.js) waits for nobody.
+    const here = new Set(Array.isArray(sync.incomingHere) ? sync.incomingHere : []);
     for (const f of incoming) {
+      if (here.has(f)) continue;
       const m = incomingMachine(f, domain, project);
       if (m) {
         const r = rowFor(m);

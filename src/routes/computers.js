@@ -142,6 +142,12 @@ async function computersPayload({ machinesSeen = [] } = {}) {
   // Fix round 2 (H1): what GitHub holds that is not here yet, by computer.
   let incoming = [];
   if (sf.configured) { try { incoming = await sf.sync.incomingStatePaths(); } catch { incoming = []; } }
+  // F44: a handoff the fast lane already brought here does not wait (the setup check's own rule).
+  if (incoming.length) {
+    const full = (x) => [x.domain, 'state', ...x.segs].join('/');
+    const here = await (await import('../brain/lane-arrived.js')).arrivedByLane(incoming.map(full));
+    incoming = incoming.filter((x) => !here.has(full(x)));
+  }
   // v4.18.0 (P14): how each other computer's facts arrive — the fast lane
   // (its copy's newest arrival here) or Backup — for the project page's
   // column header. Read-only; never throws (orchestration-view.js).

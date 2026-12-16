@@ -534,7 +534,7 @@ export async function projectNeedsFor(domain, project, ctx = {}) {
       key: 'agents:' + domain + '/' + project + ':' + i,
       snoozeKey: r.tool && r.reason ? 'agents:' + domain + '/' + project + ':' + r.tool + ':' + reasonId(r.reason) : null,
       title: r.title, tool: r.tool || null, reason: r.reason || null, kind: r.kind || null,
-      computerName: r.computerName || null, live: r.live === true, use: r.use || '',
+      computerName: r.computerName || null, computer: r.computer || null, live: r.live === true, use: r.use || '',
     }));
   } catch (err) {
     console.error('[needs-summary]', domain, project, err && err.message);
@@ -574,6 +574,8 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
         const { readRemoteIncoming } = await import('../brain/tray-summary.js');
         const inc = readRemoteIncoming();
         sync.incoming = inc && inc.ok ? inc.files : null;
+        // F44: those the fast lane already brought here. They stay in GitHub's count and are no need.
+        sync.incomingHere = [...await (await import('../brain/lane-arrived.js')).arrivedByLane(sync.incoming || [])];
         sync.incomingCheckedAt = inc ? inc.checkedAt : null;
         sync.behindFiles = inc && inc.ok ? inc.behindFiles : null;
         // The remote check keeps at most 20 file paths; past that, a waiting
