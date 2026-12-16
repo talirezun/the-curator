@@ -34,6 +34,7 @@ import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow, statusTarget } from '../projects/doors.js';
 import { sectionMarker } from '../setup/model.js';
+import { faceOf } from '../setup/left.js';
 
 /** A need Setup has no step for: Home's press opens the project (its row says what to copy). */
 export const OPEN_THE_PROJECT = 'Open the project';
@@ -659,8 +660,10 @@ export function homeCards(o = {}) {
       const first = row.kind === 'needs-you' ? row.firstNeed : null;
       return first ? { ...row, door: statusTarget(row.target.domain, row.target.project, { word: row.word, needClass: first }) } : row;
     }
-    const kind = line.markKind === 'error' || line.markKind === 'needs-you' ? 'needs-you' : line.markKind === 'ready' ? 'ready' : line.markKind === 'update' ? 'update' : line.markKind === 'info' ? 'info' : line.markKind === 'unknown' ? 'unknown' : 'off';
-    return { ...row, kind, word: line.word, door: statusTarget(row.target.domain, row.target.project, line) };
+    // v4.20.0: with the need only the project's page can answer (left.js faceOf): never a green mark beside it.
+    const face = faceOf(line);
+    const kind = face.markKind === 'error' || face.markKind === 'needs-you' ? 'needs-you' : line.markKind === 'ready' ? 'ready' : line.markKind === 'update' ? 'update' : line.markKind === 'info' ? 'info' : line.markKind === 'unknown' ? 'unknown' : 'off';
+    return { ...row, kind, word: face.word, door: face.word !== line.word ? null : statusTarget(row.target.domain, row.target.project, line) };
   }).map((row) => {
     // v4.18.0: a project whose Tasks wait on you says Needs you on its card too (Needs you lists it).
     const tn = taskNeedRows(o.taskNeeds).find((x) => x.fix.target.domain + '/' + x.fix.target.project === row.key)

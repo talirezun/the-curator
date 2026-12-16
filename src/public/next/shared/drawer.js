@@ -100,7 +100,7 @@ export function drawerContent(o) {
     // v4.11.2 (gate F5): `solo` keeps the word for a screen reader only, when
     // the line beside it already says it ("✓ 2 resume", never "Resumes 2 resume").
     ? stateDoor(markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word, solo: opts.marker.solo === true } : (opts.marker.solo === true ? { solo: true } : undefined)),
-      opts.marker.door || null, { word: opts.marker.word, about: title, id: 'kit-drawer-state-door' }) : '';
+      opts.marker.door || null, { word: opts.marker.word, about: title, id: 'kit-drawer-state-door', said: opts.marker.said }) : '';
   const line = str(opts.line);
   const head = '<header class="kit-drawer-head">' +
       (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +

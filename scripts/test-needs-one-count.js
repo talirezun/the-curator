@@ -72,6 +72,12 @@ ok(needs5[0].title === '5 projects have no folder on ' + HERE, 'it says what and
 ok(needs5[0].fix.kind === 'door' && needs5[0].fix.target.length === 5 && needs5[0].fix.label === 'Fix in Setup' && needs5[0].fix.door.section === 'agents-brain', 'one action: Fix in Setup (Setup › Agents’ brain lists each project)');
 const needs1 = HM.homeNeeds({ now: NOW, projects: [five[0]] });
 ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind === 'door' && needs1[0].fix.door.flow === 'folder' && !needs1[0].count, 'one project keeps its own row, its door at that project’s folder');
+// v4.20.0: Home's project card wears Setup's mark with the page's own need in it (left.js faceOf), as the sidebar and the tree do.
+{
+  const at = (page, o = {}) => HM.homeCards({ now: NOW, projects: five, left: { known: true, items: [], projects: five.map((p) => ({ key: 'project:' + p.domain + '/' + p.project, word: 'Ready', markKind: 'ready', counted: false, ...(page ? { page } : {}), ...o })) } }).agents.rows[0];
+  ok(at('sync-incoming').kind === 'needs-you' && at('sync-incoming').word === 'Needs you' && !at('sync-incoming').door, '★ newer handoffs wait: Home’s card is never green, and no door into Setup, which has no step for it', at('sync-incoming'));
+  ok(at(null).kind === 'ready' && at(null).word === 'Ready', '…without such a need: Ready', at(null));
+}
 const html = PG.homePageHtml({ pro: false, needs: needs5, cards: HM.homeCards({ now: NOW, projects: five }), sentence: HM.homeSentence({ needsCount: HM.needsCount(needs5) }), snoozed: null, loading: false });
 ok((html.match(/<button(?![^>]*class="kit-mk-door")[^>]*data-setup-door=/g) || []).length === 1 && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5 and ONE door');
 

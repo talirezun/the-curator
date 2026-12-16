@@ -38,9 +38,10 @@ import { placeOf, treeRows, treeHtml, treeKey, projectRows, placeAfter, groupOfR
 import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorWords, joinHtml } from './wide.js';
 import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
+import { projectMenu } from '../../shared/project-actions.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
 import { leftModel, nextCard, railLeft } from './left.js';
-import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
+import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, hiddenHtml, HIDE_TEXT, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, factsOf, findItem } from './items.js';
@@ -1049,6 +1050,7 @@ async function openLine(key, o) {
     return;
   }
   S.page = { kind: 'item', key: k };
+  if (k === 'hidden') { render(); if (!(o && o.focus === false)) focusId('su-level-back') || focusId('su-dh'); return; }
   S.dmAsking = k;
   // Picture 09: an agent Setup cannot connect by itself — its entry is read now, so the copy press writes at once.
   if (/^harness:/.test(k) && !S.entry) {
@@ -1095,32 +1097,63 @@ async function loadLine(k) {
 function placeNow() {
   return placeOf({ page: S.page, view: S.view, flow: S.flow, itemTitle: (id) => { const h = findItem(S.overview, id); return h && h.item.title ? String(h.item.title.simple || h.item.title) : ''; } });
 }
-/**
- * THE PLACE OF A PROJECT'S ··· MENU (Rename…, Delete…), at the end of its row in the tree and beside its name.
- * The menu is one shared part built in v4191-doors (build/reports/NAV.md); it is put in here when the branches join.
- */
-const projectMenu = () => '';
+/** A project's ··· menu (shared/project-actions.js: Rename…, the two copies, Delete…), at the end of its row in the tree and beside its name. After a change Setup reads itself again (keepPlace). */
+const menuFor = (place) => (key, tab) => { const [domain, project] = key.slice(8).split('/'); return projectMenu({ domain, project, place, tab }); };
 const orderNow = () => { const sec = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === 'agents-brain') : null; return sec && Array.isArray(sec.order) ? sec.order : []; };
 const projectKeys = () => projectRows(setupLeftNow(), orderNow()).map((l) => l.key);
 /** The project on screen was renamed or deleted: go to its new name, or (wide) to the nearest one, the focus with it. */
 function keepPlace(before) {
   const k = S.page && S.page.kind === 'item' && /^project:/.test(S.page.key) ? S.page.key : '';
-  if (!k || before.indexOf(k) === -1 || !setupLeftNow().known) return;
+  if (!setupLeftNow().known) return;
   const after = projectKeys();
-  if (after.indexOf(k) !== -1) return;
+  if (!k || before.indexOf(k) === -1 || after.indexOf(k) !== -1) { keepRow(before, after); return; }
   const to = placeAfter(k, before, after);
   if (!to.renamed && !S.form) return;   // narrow: the panel's own words say that it is no longer listed
   const a = document.activeElement;
   const row = el0(rowId(k));
-  const had = !a || a === document.body || !!(row && row.closest('li') && row.closest('li').contains(a));
+  const had = !a || a === document.body || !!(row && row.closest('li') && row.closest('li').contains(a)) || !!(a.closest && a.closest('.su-dh-menu'));
   const inDock = !!(dock() && dock().contains(a));
   S.chosen = to.renamed && S.chosen === k ? to.key : null;
   if (to.key) openLine(to.key, { focus: false }).catch(() => {}); else toLevelOne({ focus: false });
   if (S.form && had) focusId(rowId(to.key || 'left')); else if (inDock && document.activeElement === document.body) focusId('su-title');
 }
+/** Another row of the tree was renamed or deleted through its ···: the focus goes to its new name, or to the nearest row. */
+function keepRow(before, after) {
+  const a = document.activeElement;
+  const li = S.form && a && a.closest ? a.closest('.su-tree li') : null;
+  const gone = li ? before.find((x) => after.indexOf(x) === -1 && el0(rowId(x)) && el0(rowId(x)).closest('li') === li) : '';
+  if (!gone) return;
+  S.treeFocus = placeAfter(gone, before, after).key || 'left';
+  render();
+  focusId(rowId(S.treeFocus));
+}
 const treeOpts = () => {
-  return { menuOf: projectMenu, order: orderNow(), find: S.filter.tree || '', shut: S.shut, focus: S.treeFocus };
+  return { menuOf: menuFor('setup'), order: orderNow(), find: S.filter.tree || '', shut: S.shut, focus: S.treeFocus };
 };
+
+/**
+ * F35: "I don't use this one", and Show again. The server decides whether it may be hidden (POST /hide) and keeps it for this
+ * computer only. Hidden, the page of the hidden ones opens with the way back in the focus; shown again, its own page.
+ */
+async function setHidden(harness, hidden, btn) {
+  if (S.hiding) return;
+  S.hiding = true;
+  const id = btn && btn.id;
+  const at = S.page && S.page.kind === 'item' ? S.page.key : null;
+  const j = await sendJson('POST', BASE + '/hide', { harness, hidden }).catch(() => null);
+  S.hiding = false;
+  if (!j || j.ok !== true) {
+    S.done.unshift({ id: 'd' + (++doneSeq), text: (j && j.words && j.words.simple) || 'The Curator did not answer. Nothing was changed.', kind: 'error', runIds: [], at });
+    render(); focusId(id);
+    return;
+  }
+  stopFlow(); S.need = null;
+  try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: 'connect', item: null, flow: null } })); } catch { /* not in a browser */ }
+  await refreshSetup({ plan: true }).catch(() => {});
+  if (!S.open || (S.page && S.page.key) !== at) return;   // the person is somewhere else by now
+  await openLine(hidden ? 'hidden' : 'harness:' + harness);
+  if (hidden) focusId('su-show-' + harness);
+}
 
 /** A press on a row of the tree: the branch shows on the right at once, the focus stays in the tree. */
 function chooseBranch(key) {
@@ -1443,6 +1476,8 @@ function composePanel() {
     const it = m.items.find((i) => i.key === 'commit');
     body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
       : liveLine('su-card-s', 'Nothing is waiting to be committed.', 'status', ' data-never-pro'));
+  } else if (pg.kind === 'item' && pg.key === 'hidden') {
+    body = crumbHtml(HIDE_TEXT.title) + doneLinesHtml(S.done) + hiddenHtml(m);
   } else if (pg.kind === 'item') {
     const line = m.projects.concat(m.agents).find((l) => l.key === pg.key);
     const item = m.items.find((i) => i.key === pg.key) || null;
@@ -1509,6 +1544,9 @@ function composeWide(m, pro, flowHtml) {
     const it = m.items.find((i) => i.key === 'commit');
     body = it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
       : liveLine('su-card-s', 'Nothing is waiting to be committed.', 'status', ' data-never-pro');
+  } else if (pg && pg.kind === 'item' && pg.key === 'hidden') {
+    title = HIDE_TEXT.title;
+    body = hiddenHtml(m);
   } else if (pg && pg.kind === 'item') {
     if (line && line.kind === 'project') {
       const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
@@ -1528,7 +1566,7 @@ function composeWide(m, pro, flowHtml) {
   // An outcome stands at its own branch, and all of this visit's under What is left.
   const done = place.row === 'left' ? S.done : doneLines().filter((d) => !d.at || d.at === place.row);
   const href = itemHref();
-  return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? projectMenu(line.key) : '',
+  return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? menuFor('setup-name')(line.key, true) : '',
     door: href ? 'Open the page' : line || !isOne(place.row) ? doorWords(place.row) : '', held: S.held, done, bodyHtml: body });
 }
 
@@ -1656,6 +1694,8 @@ function onPress(e) {
     case 'open-line': S.backTo = el.id || null; openLine(val); return;
     case 'card-open': openCard(val); return;
     case 'need-open': openNeed(); return;
+    case 'agent-hide': askThen(() => setHidden(val, true, el), 'This step holds text you typed that is not saved. Hiding this agent loses it.'); return;
+    case 'agent-show': setHidden(val, false, el); return;
     case 'level-back': goBack(); return;
     case 'fixall': {
       S.backTo = 'su-fixall';
@@ -1802,7 +1842,8 @@ function treePress(e) {
     const next = el0(rowId(key));
     if (!next) return;
     S.treeFocus = key;
-    dock().querySelectorAll('.su-tn').forEach((b) => b.setAttribute('tabindex', b === next ? '0' : '-1'));
+    // The row's own ··· menu goes into the Tab order with it.
+    dock().querySelectorAll('.su-tn').forEach((b) => { const t = b === next ? '0' : '-1'; b.setAttribute('tabindex', t); const more = b.parentNode.querySelector('.su-tn-menu button'); if (more && more.closest('li') === b.parentNode) more.setAttribute('tabindex', t); });
     next.focus({ preventScroll: false });
   };
   if (a.id === 'su-tree-find') { const r = rows.find((x) => x.level === 2); if (e.key !== 'ArrowDown' || !r) return false; e.preventDefault(); to(r.key); return true; }

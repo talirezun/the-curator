@@ -369,6 +369,12 @@ export function inUseNowMark() {
 }
 
 /**
+ * v4.20.0 (F63): the words of the need a door stands beside, carried with the press, so Setup shows the person
+ * the need they came for in the same words (door-wire.js reads them; Setup cleans and escapes them). Never part of WHERE the door leads.
+ */
+export const needSaid = (title, line) => (typeof title === 'string' && title ? { 'data-setup-need': JSON.stringify({ title, line: typeof line === 'string' ? line : '' }) } : {});
+
+/**
  * v4.19.1 (owner rule F47) — THE STATE THAT IS ITS OWN DOOR: a state word
  * whose fix Setup has IS the press that opens Setup at that fix, drawn as one
  * control (the mark, the word, a ›), never a dead word with a button beside it.
@@ -382,12 +388,13 @@ export function inUseNowMark() {
  *          id     a STABLE id, so focus comes back to it when Setup closes
  *          attrs  with no Setup target, the page's OWN press that fixes it ({'data-…': …}); `act` names it
  *          cls    a place that owns its own face (the sidebar)
+ *          said   the sentence this word stands beside: Setup shows the need in it (needSaid, F63)
  * `keepWork`: a word pressed in passing never throws away an unfinished step in an open Setup.
  */
 export function stateDoor(html, door, o) {
   const x = o || {};
   const own = x.attrs && typeof x.attrs === 'object' ? x.attrs : null;
-  const at = door && typeof door === 'object' ? { 'data-setup-door': JSON.stringify({ ...door, keepWork: true }), ...(own || {}) } : own;
+  const at = door && typeof door === 'object' ? { 'data-setup-door': JSON.stringify({ ...door, keepWork: true }), ...needSaid(x.said), ...(own || {}) } : own;
   if (!at) return html;
   const word = String(x.word || '');
   if (!word) throw new Error('stateDoor: the state needs its word (the button is named by it)');

@@ -113,9 +113,10 @@
    the row (a comfortable target however narrow the sidebar is) and never
    shrinks: the name gives way. */
 .cur-sb-pair { display: flex; align-items: stretch; border-radius: var(--radius-md); }
+.cur-sb-pair:hover { background: var(--mat-row-hover); }   /* the whole row, its state and its ··· included */
 .cur-sb-pair.active { background: var(--mat-row-active); }
 .cur-sb-pair > .cur-sb-row { flex: 1; min-width: 0; }
-.cur-sb-pair > .cur-sb-row.active { background: transparent; }
+.cur-sb-pair > .cur-sb-row.active, .cur-sb-pair > .cur-sb-row:hover { background: transparent; }
 .cur-sb-fix {
   display: flex;
   flex: none;

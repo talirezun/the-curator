@@ -181,6 +181,16 @@ ok((() => { try { ST.stateDoor('x', { section: 'connect' }, {}); return false; }
 ok(/keepWork&quot;:true/.test(ST.stateDoor('x', { section: 'connect' }, { word: 'w' })), 'an unfinished step in an open Setup is kept');
 ok(/\.kit-mk-door \{[^}]*border: 1px solid[^}]*cursor: pointer/.test(readFileSync(path.join(ROOT, 'src/public/next/shared/marker.css'), 'utf8')), 'it looks like a control: an edge and a pointer');
 
+{
+  const said = (h) => { const m = /data-setup-need="([^"]*)"/.exec(h); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null; };
+  const t = D.projectTarget('work', 'p', 'folder');
+  const line = 'The project’s folder is not set on this MacBook';
+  const h = drawerContent({ title: 'x', marker: { kind: 'needs-you', word: 'Folder not set', door: t, said: line }, line, body: '<p>x</p>' }).drawer.headHtml;
+  ok(said(h) && said(h).title === line && !JSON.parse(/data-setup-door="([^"]*)"/.exec(h)[1].replace(/&quot;/g, '"')).need, '★ a word beside a sentence carries it into Setup (F63), apart from where it leads', h);
+  ok(said(ST.stateDoor('x', t, { word: 'w' })) === null && said(ST.stateDoor('x', null, { word: 'w', said: line, attrs: { 'data-x': '1' } })) === null && D.needSaid === ST.needSaid, 'no sentence, or no door into Setup: nothing is carried; one rule for both kinds of door');
+  ok(/door: projectTarget\(state\.activeDomain, state\.activeProject, 'folder'\), said: noFolder/.test(readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8')), 'the instructions drawer says it');
+}
+
 section('§4 F36: one word for an agent without its own settings entry');
 {
   const tool = { id: 'claude-code', label: 'Claude Code', bridge: { state: 'none', word: 'connected in the Claude app only', appOnly: true }, use: { inUse: true, callsHere: true }, saved: { at: new Date().toISOString(), thisMachine: true, scope: 'claude-code' } };

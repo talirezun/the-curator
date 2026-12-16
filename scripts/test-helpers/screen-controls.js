@@ -131,6 +131,16 @@ function isList(a, b) {
 /** A state word that is its own door (shared/status.js stateDoor). */
 export const isStateDoor = (c) => /\.kit-mk-door(\.|$)/.test(c.kind);
 
+/**
+ * v4.20.0 (owner, F62): a project's ONE ··· menu stands at the end of its row in a list and beside its name, in Agents' brain and in
+ * Setup's tree. These two places, once each, and nothing else: the same menu twice in a list or twice by a name is a fault.
+ */
+const MENU_PLACE = /^pm-(list|setup|page|setup-name)--/;
+const isRowAndName = (a, b) => {
+  const at = [a, b].map((c) => (/^data-prj-menu-domain=/.test(c.action) ? (MENU_PLACE.exec(c.id) || [])[1] : '')).map((p) => (p === 'list' || p === 'setup' ? 'row' : p ? 'name' : ''));
+  return at[0] !== at[1] && !!at[0] && !!at[1];
+};
+
 /** The G1 faults on one screen: [{key, rule, detail}], one per distinct key. */
 export function screenFaults(html, { pro = true } = {}) {
   const cs = controlsOf(html, { pro });
@@ -144,6 +154,7 @@ export function screenFaults(html, { pro = true } = {}) {
       // v4.19.1 (owner rule F47): the same STATE said in two places leads to the same fix from both; only a
       // button for an action another control holds is a duplicate. test-state-doors.js holds one row to one press.
       if (isStateDoor(a) || isStateDoor(b)) continue;
+      if (a.action === b.action && isRowAndName(a, b)) continue;
       if (a.action && a.action === b.action) add('same-action:' + a.action, 'same-action', a, b);
       else if (a.label && a.label === b.label && !isList(a, b)) add('same-label:' + a.label, 'same-label', a, b);
     }

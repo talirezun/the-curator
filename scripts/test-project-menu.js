@@ -172,6 +172,8 @@ section('§5 the list’s row');
   const css = read('src/public/next/shared/sidebar.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = /\.cur-sb-pair:not\(\.active\):not\(:hover\):not\(:focus-within\) > \.prj-more \{([^}]*)\}/.exec(css);
   ok(rule && /opacity: 0/.test(rule[1]) && /pointer-events: none/.test(rule[1]) && !/display|visibility|width|position/.test(rule[1]), 'not drawn at rest, but its place is kept and Tab reaches it', rule && rule[1]);
+  const own = (sel) => (new RegExp('(?:^|[},\\n])\\s*' + sel.replace(/[.>:]/g, '\\$&') + '(?:,[^{]*)?\\s*\\{([^}]*)\\}').exec(css) || [])[1] || '';
+  ok(/background: var\(--mat-row-hover\)/.test(own('.cur-sb-pair:hover')) && /background: transparent/.test(own('.cur-sb-pair > .cur-sb-row:hover')), '★ on hover the whole row answers, its state and its ··· included, as the chosen row does', own('.cur-sb-pair:hover'));
   ok(!/\.prj-more \{[^}]*position: absolute/.test(css), 'it never lies over the row');
 }
 

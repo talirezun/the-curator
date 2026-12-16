@@ -5202,12 +5202,13 @@ function instructionsDrawer() {
   const old = files.find((f) => f.kind === 'needs-you') || null;
   const repo = data.repo && data.repo.exists !== false && (data.repo.display || data.repo.path) ? { display: data.repo.display || data.repo.path } : null;
   const there = files.filter((f) => f.present).map((f) => f.name);
+  const noFolder = 'The project’s folder is not set on this ' + thisMachine();
   return drawerContent({
     kicker: 'instructions', brain: 'agents', title: 'This project’s instructions',
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
     marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions', door: projectTarget(state.activeDomain, state.activeProject, 'instructions') } : repo ? { kind: 'ready', word: 'Up to date' }
-      : { kind: 'needs-you', word: 'Folder not set', door: projectTarget(state.activeDomain, state.activeProject, 'folder') },
-    line: repo ? instructionsCountLine(files) : 'The project’s folder is not set on this ' + thisMachine(),
+      : { kind: 'needs-you', word: 'Folder not set', door: projectTarget(state.activeDomain, state.activeProject, 'folder'), said: noFolder },
+    line: repo ? instructionsCountLine(files) : noFolder,
     body: instructionsDrawerBody({ pro, files, folder: repo, knownCopies: data.knownCopies, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
     // v4.17.0 (A8): read-only; the state above is the door when a file or the folder needs you (v4.19.1).
     footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : []) },

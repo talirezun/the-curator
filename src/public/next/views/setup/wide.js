@@ -19,7 +19,7 @@ import { ROW_CHEVRON } from '../../shared/row.js';
 import { BRAINS, railFooter } from '../../shared/brains.js';
 import { liveLine, optionButton, targetAttr } from './page.js';
 import { nextCard, filesSentence, pageNeedWords, LEFT_WORDS } from './left.js';
-import { COMMIT_FACT, cardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
+import { COMMIT_FACT, cardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
 
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 
@@ -149,10 +149,10 @@ export function projectHtml(line, item, x) {
 }
 
 export function agentHtml(line, item, x) {
-  if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os });
+  if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os }) + hideButtonHtml(line);
   const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item));
   const note = line.removed ? REMOVE_TEXT.after(line.title) : line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? REMOVE_TEXT.custom(line.title) : '';
-  return needHtml(x) + parts + stepHtml(item, x) + (note ? '<p class="su-card-s">' + esc(note) + '</p>' : '') + removeButtonHtml(line);
+  return needHtml(x) + parts + stepHtml(item, x) + (note ? '<p class="su-card-s">' + esc(note) + '</p>' : '') + removeButtonHtml(line) + hideButtonHtml(line);
 }
 
 /** Everything else that is left, one line each with its own way forward (the first one is the card above). */

@@ -79,7 +79,7 @@ function overviewOf(o = {}) {
 const planOf = (names = ['ticket-search', 'harbor-docs']) => ({ ok: true, projects: names.map((project) => ({ domain: 'early-computing', project, folder: project, ownership: 'own',
   files: [file('CLAUDE.md', 'older', { writes: true, diff: { after: '## Working state' } })] })) });
 
-const world = { ov: null, plan: null, posts: [], writes: [], plans: 0, runs: [], text: '## Working state', folder: null, copies: [], known: [] };
+const world = { hidden: [], hideSays: null, ov: null, plan: null, posts: [], writes: [], plans: 0, runs: [], text: '## Working state', folder: null, copies: [], known: [] };
 const answer = (b) => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(JSON.stringify(b)) });
 const row = (id, title, x) => ({ id, state: 'ready', words: W(title), route: null, act: null, ...x });
 const itemOf = (id) => (/^harness:/.test(id) ? { ok: true, id, kind: 'harness', title: W(id.slice(8)), rows: [row('mcp', 'Connected · settings entry'), row('skills', 'Update available', { state: 'update' }), row('last-call', '2 hr ago')], actions: [] }
@@ -95,6 +95,14 @@ globalThis.fetch = async (url, o = {}) => {
   if (isWrite(u, o)) world.writes.push(u);
   if (u.startsWith('/api/setup/connect/overview')) return answer(world.ov);
   if (u.startsWith('/api/setup/connect/item')) return answer(itemOf(decodeURIComponent(u.split('id=')[1])));
+  if (u === '/api/setup/connect/hide') {
+    if (world.hideSays) return answer({ ok: false, reason: 'hide_open', words: W(world.hideSays) });
+    const b = JSON.parse(o.body); world.hidden.push(b);
+    const sec = world.ov.sections[2];
+    if (b.hidden) { sec.hidden = [{ harness: b.harness, title: 'OpenCode' }]; sec.items = sec.items.filter((i) => i.id !== 'harness:' + b.harness); }
+    else { sec.hidden = []; sec.items = sec.items.concat([{ ...harness(b.harness, 'OpenCode', { state: 'needs-you' }), canHide: true }]); }
+    return answer({ ok: true, ...b });
+  }
   if (u === '/api/setup/connect/runs') return answer({ ok: true, runs: world.runs });
   if (u === '/api/setup/instructions-all/plan') { world.plans++; const p = JSON.parse(JSON.stringify(world.plan)); for (const x of p.projects) for (const f of x.files) f.diff = { after: world.text }; return answer({ token: 't' + world.plans, ...p }); }
   if (u === '/api/setup/instructions-all/apply') { world.applied = JSON.parse(o.body).token; world.plan = planOf(['harbor-docs']); return answer({ ok: true, runId: '20261216T100000Z-abcdef' }); }
@@ -501,6 +509,60 @@ for (const w of [true, false]) {
   ok(m2.count === before && l2.counted === false && /Needs you/.test(text(row2)), '★ ' + form + ': a need only its page answers is not counted, and its project is never green', [before, m2.count, text(row2)]);
   await press(row2);
   ok(/Newer handoffs wait in your backup/.test(text(dock())) && !/Nothing is left/.test(text(dock())), '…its branch names that need', text(dock()).slice(0, 400));
+}
+
+section('§15 the ··· menu of a project (F62): in the tree and beside its name');
+{
+  await fresh(); await go(P('alpha-notes'));
+  const more = (n) => branch(P(n)).closest('li').querySelector('.su-tn-menu button');
+  const named = dock().querySelector('.su-dh-menu button');
+  ok(ORDER.every((n) => more(n) && more(n).getAttribute('data-prj-menu-project') === n && more(n).getAttribute('data-prj-menu-domain') === 'early-computing') && !branch('harness:codex').closest('li').querySelector('.su-tn-menu'), '★ every project has it, nothing else does');
+  ok(named && named.getAttribute('data-prj-menu-project') === 'alpha-notes' && named.id !== more('alpha-notes').id, '★ and the chosen project beside its name, with an id of its own', named && named.id);
+  const tabs = () => dock().querySelectorAll('.su-tn-menu button').filter((b) => b.getAttribute('tabindex') !== '-1').map((b) => b.getAttribute('data-prj-menu-project')).join();
+  ok(tabs() === 'alpha-notes', 'Tab reaches the menu of the one row in the Tab order', tabs());
+  branch(P('alpha-notes')).focus(); const down = T.treeRows(SU.setupLeftNow(), { row: 'left' }, { order: ORDER.map(P) }); const nx = down[down.findIndex((r) => r.key === P('alpha-notes')) + 1];
+  await key('ArrowDown');
+  ok(doc.activeElement.id === T.rowId(nx.key) && tabs() === nx.title, '★ the arrows take it along', [doc.activeElement.id, tabs()]);
+  more(nx.title).focus(); const held = doc.activeElement; const e1 = await key('ArrowDown'); const e2 = await key('x');
+  ok(doc.activeElement === held && !e1.defaultPrevented && !e2.defaultPrevented && title() === 'alpha-notes', '★ a key on the ··· is the menu’s own: the tree does not move', doc.activeElement.id);
+  // Another row is renamed or deleted through its ···.
+  more('lecture-series').focus(); world.ov = without('lecture-series', 'lecture-notes'); await SU.refreshSetup(); await tick();
+  ok(title() === 'alpha-notes' && doc.activeElement === branch(P('lecture-notes')), '★ another project renamed: the one on screen stays, the focus on the new name', [title(), doc.activeElement.id]);
+  await fresh(); await go('harness:codex'); more('lecture-series').focus(); const order0 = T.projectRows(SU.setupLeftNow(), ORDER.map(P)).map((l) => l.key); world.ov = without('lecture-series'); await SU.refreshSetup(); await tick();
+  const near = T.placeAfter(P('lecture-series'), order0, order0.filter((k) => k !== P('lecture-series'))).key;
+  ok(title() === 'Codex' && doc.activeElement === branch(near), '★ another one deleted: the focus on the nearest row', [title(), doc.activeElement.id, near]);
+  await fresh(); await go(P('alpha-notes')); dock().querySelector('.su-dh-menu button').focus(); world.ov = without('alpha-notes', 'alpha-journal'); await SU.refreshSetup(); await tick();
+  ok(title() === 'alpha-journal' && doc.activeElement === branch(P('alpha-journal')), 'renamed from beside the name: the focus on its row', [title(), doc.activeElement.id]);
+  const css = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
+  const rule = /\.su-tn-has:not\(:hover\):not\(:focus-within\) > \.su-tn\[aria-selected="false"\] \+ \.su-tn-menu \{([^}]*)\}/.exec(css);
+  ok(rule && /opacity: 0/.test(rule[1]) && /pointer-events: none/.test(rule[1]) && !/display|visibility|width|position/.test(rule[1]), 'drawn on hover, focus and the chosen row; undrawn it keeps its place and takes no press');
+}
+
+section('§16 an agent the person does not use here (F35), and the way back');
+for (const w of [true, false]) {
+  const form = w ? 'wide' : 'narrow';
+  const ov = () => { const o = overviewOf(); o.sections[2].items.push({ ...harness('opencode', 'OpenCode', { state: 'needs-you' }), canHide: true }); return o; };
+  world.hidden = []; world.hideSays = null;
+  const line = (k) => (w ? branch(k) : $('su-li-' + k.replace(/[^A-Za-z0-9_-]/g, '-')));
+  await fresh({ wide: w, ov: ov() }); const left0 = SU.setupLeftNow().count;
+  ok(!line('hidden') && !$('su-hide'), form + ': nothing about hiding while nothing is hidden and no agent is chosen');
+  await press(line('harness:codex')); ok(!$('su-hide'), '…and not on an agent that is connected');
+  if (!w) await press($('su-level-back'));
+  await press(line('harness:opencode'));
+  ok($('su-hide') && text($('su-hide')) === 'I don’t use this one' && /btn-quiet|kit-btn/.test($('su-hide').className) && $('su-hide').getAttribute('data-kit-btn') === 'quiet', '★ ' + form + ': offered, quietly, where the server allows it');
+  world.hideSays = 'It is using The Curator right now, so it stays in the list.';
+  await press($('su-hide'));
+  ok(/stays in the list/.test(text(dock())) && doc.activeElement === $('su-hide') && !!line('harness:opencode') === w, 'refused: said in the server’s words, the focus stays', text(dock()).slice(0, 200));
+  world.hideSays = null;
+  await press($('su-hide')); await tick(40);
+  ok(JSON.stringify(world.hidden) === '[{"harness":"opencode","hidden":true}]' && SU.setupLeftNow().count === left0 - 1, '★ hidden: one request, and it no longer counts as left', [world.hidden, left0, SU.setupLeftNow().count]);
+  ok(/Hidden on this computer/.test(text(dock())) && doc.activeElement === $('su-show-opencode'), '★ the hidden ones open, the way back in the focus', [text(dock()).slice(0, 300), doc.activeElement.id]);
+  if (!w) await press($('su-level-back'));
+  const rows = w ? dock().querySelectorAll('.su-tn').map((n) => n.id) : dock().querySelectorAll('.su-li').map((n) => n.id);
+  const pre = w ? 'su-tn-' : 'su-li-';
+  ok(rows.indexOf(pre + 'harness-opencode') === -1 && rows.indexOf(pre + 'hidden') === rows.filter((r) => r.indexOf(pre + 'harness-') === 0).map((r) => rows.indexOf(r)).pop() + 1 && /Hidden ?1/.test(text(line('hidden'))), '★ one quiet line at the end of the agents', rows);
+  await press(line('hidden')); await press($('su-show-opencode')); await tick(40);
+  ok(world.hidden.length === 2 && world.hidden[1].hidden === false && !!$('su-hide') && /OpenCode/.test(text(dock())) && (w ? !line('hidden') : true) && focused(), '★ Show again: its own page opens, the line is gone', [world.hidden, doc.activeElement.id]);
 }
 
 SU.closeSetup();

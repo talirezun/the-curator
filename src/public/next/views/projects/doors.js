@@ -11,7 +11,7 @@
 import { button } from '../../shared/button.js';
 import { needClass, FLOW_OF_CLASS } from '../../shared/project-mark.js';
 import { LEFT_WORDS } from '../setup/left.js';
-import { stateDoor, marker } from '../../shared/status.js';
+import { stateDoor, marker, needSaid } from '../../shared/status.js';
 
 /** The one door's words, everywhere (DESIGN.md verb map: secondary, sm). */
 export const FIX_IN_SETUP = 'Fix in Setup';
@@ -41,9 +41,7 @@ export function projectItemId(domain, project) {
 export function projectTarget(domain, project, cls, o = {}) {
   const item = projectItemId(domain, project);
   const t = { section: 'agents-brain', item };
-  // Another copy of the project on this computer is cured by choosing which
-  // folder IS the project's (the folder flow); every other class as project-mark says.
-  const flow = cls === 'copy' ? 'folder' : cls ? FLOW_OF_CLASS[cls] || null : null;
+  const flow = cls ? FLOW_OF_CLASS[cls] || null : null;
   if (!item) return t;
   // A harness's own need names it, so two harnesses' needs are two places in
   // Setup (never two doors to one place on one screen).
@@ -200,11 +198,8 @@ export function setupDoor(target, o = {}) {
     attrs: { 'data-setup-door': JSON.stringify(target || { section: 'agents-brain' }), ...(o.attrs || {}) } });
 }
 
-/**
- * v4.20.0 (F63): the words of the need a door stands beside, carried with the press, so Setup shows the person
- * the need they came for in the same words (door-wire.js reads them; Setup cleans and escapes them). Never part of WHERE the door leads.
- */
-export const needSaid = (title, line) => (isStr(title) ? { 'data-setup-need': JSON.stringify({ title, line: isStr(line) ? line : '' }) } : {});
+/** The words of the need a door stands beside (F63): one rule, shared/status.js. */
+export { needSaid };
 
 /** A fix spec ({label, attrs}) that IS a door — for the needs-you rows. `said` = needSaid(…). */
 export function doorFix(target, said) {
@@ -231,7 +226,7 @@ export function needFix(it, domain, project, cls) {
 
 /** Does Setup have a flow for this need class? (The ONE test a door is offered by.) */
 export function hasSetupFlow(cls) {
-  return cls === 'copy' || !!(cls && FLOW_OF_CLASS[cls]);
+  return !!(cls && FLOW_OF_CLASS[cls]);
 }
 /** The page's own copy actions: a message or command the user pastes — not a setup write. */
 const COPY_ACTS = new Set(['copy-fix-message', 'copy-message', 'copy-marker', 'copy-command']);

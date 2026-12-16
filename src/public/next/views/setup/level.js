@@ -23,7 +23,7 @@ import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
-import { LEVEL_WORDS, LEFT_WORDS, faceOf, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
+import { LEVEL_WORDS, LEFT_WORDS, faceOf, hiddenLine, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools, targetAttr } from './page.js';
 
 export function esc(s) {
@@ -64,6 +64,24 @@ export const REMOVE_TEXT = Object.freeze({
 export function removeButtonHtml(line) {
   if (!line || line.kind !== 'agent' || line.removable !== true || line.removed === true || REMOVABLE.indexOf(line.harness) === -1) return '';
   return button({ kind: 'destructive', size: 'sm', label: LEVEL_TEXT.remove, asks: true, id: 'su-card-2-remove', attrs: { 'data-su-act': 'card-open', 'data-su-value': 'remove:' + line.harness } });
+}
+
+/** F35: an agent harness the person does not use here, and the way back. */
+export const HIDE_TEXT = Object.freeze({
+  act: 'I don’t use this one', title: 'Hidden on this computer', show: 'Show again', none: 'No agent harness is hidden on this computer.',
+  note: 'It shows again by itself when you connect it or use it here.', noteMany: 'Each one shows again by itself when you connect it or use it here.',
+});
+/** The last thing on an agent's page, only where the server allows it (`canHide`: not connected, not used, no task). */
+export function hideButtonHtml(line) {
+  return line && line.canHide === true ? '<p class="su-hide">' + button({ kind: 'quiet', size: 'sm', label: HIDE_TEXT.act, id: 'su-hide', attrs: { 'data-su-act': 'agent-hide', 'data-su-value': line.harness } }) + '</p>' : '';
+}
+/** The hidden ones, each with its way back. Both forms. */
+export function hiddenHtml(m) {
+  const list = m.hiddenAgents || [];
+  if (!list.length) return liveLine('su-card-s', HIDE_TEXT.none, 'status');
+  return '<ul class="su-list su-list-flat">' + list.map((h) => '<li class="su-fact">' + markerShape('off', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(h.title) + '</span></span>' +
+    button({ kind: 'secondary', size: 'sm', label: HIDE_TEXT.show, id: 'su-show-' + idOf(h.harness), attrs: { 'data-su-act': 'agent-show', 'data-su-value': h.harness, 'aria-label': HIDE_TEXT.show + ': ' + h.title } }) + '</li>').join('') +
+    '</ul><p class="su-card-s">' + esc(list.length > 1 ? HIDE_TEXT.noteMany : HIDE_TEXT.note) + '</p>';
 }
 
 /** A copy button that answers on itself (D10): both labels in one cell. */
@@ -234,7 +252,7 @@ export function levelOneHtml(m, x) {
   const body = doneLinesHtml(e.done) +
     (card ? cardHtml(card, { id: 'su-card', counter: card.index + ' of ' + card.of, open: cardOpen, flowHtml: cardOpen ? e.flowHtml : undefined, flow: e.flow }) : '') +
     fixAllLineHtml(m) +
-    linesHtml(LEVEL_TEXT.projects, m.projects) + linesHtml(LEVEL_TEXT.agents, m.agents) +
+    linesHtml(LEVEL_TEXT.projects, m.projects) + linesHtml(LEVEL_TEXT.agents, m.agents.concat(hiddenLine(m) || [])) +
     linesHtml(LEVEL_TEXT.more, (e.sections || []).concat(e.recent ? [{ key: 'recent', title: LEVEL_TEXT.recent, sub: LEVEL_TEXT.recentSub, word: '', markKind: 'off', dim: true }] : []));
   return body;
 }
@@ -314,7 +332,7 @@ export function itemPageHtml(line, item, e) {
   // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
   const optional = Array.isArray(x.optional) && x.optional.length ? linesHtml(LEVEL_TEXT.optional, x.optional) : '';
   const card2 = need ? need + (x.need.done && item && !x.settling ? cardHtml(card, { id: 'su-card', open: false }) : '') : calmCard;
-  return crumbHtml(line.title) + doneLinesHtml(x.done) + card2 + facts + optional;
+  return crumbHtml(line.title) + doneLinesHtml(x.done) + card2 + facts + optional + hideButtonHtml(line);
 }
 
 /** The project of a Team project press ("ticket-search · project.json" until the server names it). Pure. */

@@ -8,9 +8,10 @@
  *   projectMenu({ domain, project, place }) → the ··· button's HTML. That one
  *       call is the whole installation: the first one in a browser adds the one
  *       listener that opens the menu. `place` (a-z, "-") makes the ids unique
- *       when a project is named twice on a screen: 'list', 'page', 'setup'.
+ *       when a project is named twice on a screen: 'list', 'page', 'setup', 'setup-name'.
  *       In a list it is drawn on hover, on keyboard focus and on the chosen row
  *       (sidebar.css); it keeps its place always, so no row moves.
+ *       `tab: false` takes it out of the Tab order: a tree has one row in it at a time.
  *   onProjectChanged(fn) → fn({ action: 'renamed'|'deleted', domain, project,
  *       to? }) after it happened; returns a stop function. The host reads its
  *       list again and puts focus on a project that exists.
@@ -71,7 +72,7 @@ export function projectMenu(o) {
   return '<span class="prj-more" data-prj-more="' + place + '">' + iconButton({
     icon: 'more', size: 'sm', label: 'More for the project ' + project, id,
     attrs: { 'data-lb-trigger': id, 'data-prj-menu-domain': domain, 'data-prj-menu-project': project, 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
-  }) + '</span>';
+  }).replace(' data-lb-trigger=', (x.tab === false ? ' tabindex="-1"' : '') + ' data-lb-trigger=') + '</span>';
 }
 
 // ── The two steps, as drawers ──────────────────────────────────────────────

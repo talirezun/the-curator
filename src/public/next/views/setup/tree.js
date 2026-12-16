@@ -19,7 +19,7 @@ import { ROW_CHEVRON } from '../../shared/row.js';
 import { KEEP_COMPUTERS_IN_STEP } from '../../shared/words.js';
 import { liveLine, optionButton } from './page.js';
 import { LEVEL_TEXT, esc } from './level.js';
-import { faceOf } from './left.js';
+import { faceOf, hiddenLine } from './left.js';
 
 export const TREE_WORDS = Object.freeze({ left: 'What is left', find: 'Find a project', none: 'No project has that name.', commit: 'Changes to commit' });
 /** The search field appears only above this many projects (owner, 2026-12-16). */
@@ -41,7 +41,7 @@ export function flowTitle(f) {
 }
 
 const isOne = (k) => /^(project|harness):/.test(String(k || ''));
-const groupOf = (k) => (/^project:/.test(String(k || '')) ? 'projects' : /^harness:/.test(String(k || '')) ? 'agents' : null);
+const groupOf = (k) => (/^project:/.test(String(k || '')) ? 'projects' : /^harness:|^hidden$/.test(String(k || '')) ? 'agents' : null);
 
 /**
  * WHERE THE PANEL IS, as a row of the tree. Pure.
@@ -102,19 +102,20 @@ export function treeRows(m, place, o) {
     rows.push(Object.assign({ level: 1, dim: false, word: '' }, r, { on: here && !place.kid }));
     if (here && place.kid && !r.group) rows.push({ key: 'kid', title: place.kid, word: '', dim: false, level: (r.level || 1) + 1, parent: r.key, on: true, kid: true });
   };
-  const group = (id, title, lines, n) => {
+  const group = (id, title, lines, n, last) => {
     const key = 'group:' + id;
     const open = find && id === 'projects' ? true : shut[id] !== true;
     add({ key, title, word: String(n), group: id, open });
     if (!open) return;
     for (const l of lines) add(Object.assign(branch(l), { level: 2, parent: key }));
+    if (last) add(Object.assign(branch(last), { level: 2, parent: key }));
     if (place.row === key && place.kid) rows.push({ key: 'kid', title: place.kid, word: '', dim: false, level: 2, parent: key, on: true, kid: true });
   };
   add({ key: 'left', title: TREE_WORDS.left, word: m.count ? String(m.count) : '', markKind: m.red ? 'error' : m.amber ? 'needs-you' : m.count ? 'update' : 'ready' });
   const projects = projectRows(m, x.order);
   group('projects', LEVEL_TEXT.projects, find ? projects.filter((l) => String(l.title).toLowerCase().indexOf(find) !== -1) : projects, m.projects.length);
-  // An agent harness the person hid will be listed here, after the others, with its own word (v4191-doors adds hiding).
-  group('agents', LEVEL_TEXT.agents, m.agents, m.agents.length);
+  // After them the one line for those the person hid on this computer (F35).
+  group('agents', LEVEL_TEXT.agents, m.agents, m.agents.length, hiddenLine(m));
   const secs = m.sections.filter((s) => NO_BRANCH.indexOf(s.section) === -1);
   const pos = (s) => { const i = SECTION_ORDER.indexOf(s.section); return (s.counted ? 0 : 100) + (i === -1 ? 50 : i); };
   secs.slice().sort((a, b) => pos(a) - pos(b)).forEach((s, i) => add(Object.assign(branch(s), { gap: i === 0 })));
@@ -147,7 +148,8 @@ export function tabRow(rows, focus) {
 
 function rowHtml(r, tab, kids, menuOf) {
   // The place of a project's own ··· menu (Rename…, Delete…): beside the row, never inside it, in room every row keeps free.
-  const menu = menuOf && /^project:/.test(r.key) ? menuOf(r.key) : '';
+  // Tab reaches the menu of the one row that is in the Tab order; the arrows take it along (wire.js treePress).
+  const menu = menuOf && /^project:/.test(r.key) ? menuOf(r.key, r === tab) : '';
   const inner = (r.group ? ROW_CHEVRON : r.kid ? '' : markerShape(r.markKind || 'off', 14)) + '<b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '');
   const open = r.group ? r.open : kids ? true : null;
   return '<li role="none"' + (r.gap ? ' class="su-gap"' : menu ? ' class="su-tn-has"' : '') + '>' + optionButton({ cls: 'su-tn' + (r.group ? ' su-tg' : r.kid ? ' su-tk' : '') + (r.dim ? ' is-dim' : ''), id: rowId(r.key),

@@ -118,6 +118,12 @@ export function faceOf(l) {
   return l && l.page && !l.counted && l.word !== 'Folder not set' ? { word: 'Needs you', markKind: 'needs-you' } : { word: l.word, markKind: l.markKind || 'off' };
 }
 
+/** The one quiet line at the end of the agents: the harnesses the person hid on this computer, and the way back (F35). null when none is. */
+export function hiddenLine(m) {
+  const n = m && Array.isArray(m.hiddenAgents) ? m.hiddenAgents.length : 0;
+  return n ? { key: 'hidden', title: 'Hidden', sub: '', word: String(n), markKind: 'off', dim: true } : null;
+}
+
 /** Every project item of the overview (in use first, then the idle fold, then what the server's two caps left out of those: `rest`). */
 export function projectItems(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'agents-brain') : null;

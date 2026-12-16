@@ -400,6 +400,9 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-tk::before { content: ""; position: absolute; left: 17px; top: 0; height: 50%; width: 12px; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 4px; }
 .su-tree li.su-tn-has { position: relative; }
 .su-tn-menu { position: absolute; top: 1px; right: 0; }
+/* Drawn on hover, on keyboard focus and on the chosen row, as in the projects list (sidebar.css); undrawn it takes no press. The row answers as one, its menu included. */
+.su-tn-has:not(:hover):not(:focus-within) > .su-tn[aria-selected="false"] + .su-tn-menu { opacity: 0; pointer-events: none; }
+.su-tn-has:has(> .su-tn-menu:hover) > .su-tn[aria-selected="false"] { background: var(--mat-row-hover); }
 .su-dh-menu { flex: none; align-self: center; margin-left: calc(-1 * var(--space-4)); }
 .su-tree > li.su-gap { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); }
 
@@ -449,3 +452,5 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 @container sud (max-width: 520px) {
   .su-parts, .su-two { grid-template-columns: minmax(0, 1fr); }
 }
+/* F35: the last, quiet thing on an agent's page. */
+.su-hide { margin: var(--space-8) 0 0; }

@@ -19,7 +19,7 @@ function pro2(x) { return String((x && x.words && x.words.pro) || (x && x.reason
 
 function labelOf(list, id) {
   const h = (Array.isArray(list) ? list : []).find((x) => x && x.id === id);
-  return h ? String(h.label).replace(/ \(chat\)$/, '') : id;
+  return h ? String(h.label) : id;
 }
 
 const CLAUDE_APP = 'claude-desktop';
