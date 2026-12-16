@@ -39,7 +39,7 @@ import { parseHtml, textOf } from './pro-guard.js';
 const CONTROL_ROLES = new Set(['button', 'switch', 'combobox', 'link', 'menuitem', 'checkbox', 'radio', 'menuitemradio', 'menuitemcheckbox']);
 const INPUT_CONTROL = new Set(['button', 'submit', 'checkbox', 'radio', 'reset']);
 /** data-* attributes that say how a control LOOKS or what state it is in — never what it DOES. */
-const PRESENTATIONAL = /^data-(kit-btn|kit-size|kit-link|kit-tab|kit-seg|state|tone|detail|word|never-pro|size|icon|count|vocab-fault|status|prj-mode|lb-trigger|busy|pressed|primary|tip|tx-info|kit-tip-more|label|title|i|index|order|w|h)$/;
+const PRESENTATIONAL = /^data-(kit-btn|kit-size|kit-link|kit-tab|kit-seg|state|tone|detail|word|never-pro|size|icon|count|vocab-fault|status|prj-mode|lb-trigger|busy|pressed|primary|tip|tx-info|kit-tip-more|label|title|i|index|order|w|h|setup-need)$/;
 
 export function isControl(n) {
   if (!n || !n.tag || n.tag === '#text' || n.tag === '#root') return false;

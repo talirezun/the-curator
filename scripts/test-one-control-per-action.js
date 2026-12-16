@@ -165,8 +165,8 @@ function screen(name, htmlOrFn, pro) {
   }
   for (const c of controlsOf(html, { pro })) {
     // A row's open door is labelled by its ITEM (a harness's name), not by a verb —
-    // a list row of the kit, and a project's row in the sidebar.
-    if (!c.label || /(^| )data-(kit-row-open|mem-project)=/.test(c.action)) continue;
+    // a list row of the kit, a project's row in the sidebar, and a row of the wide Setup's tree.
+    if (!c.label || /(^| )data-(kit-row-open|mem-project)=|(^| )data-su-act=branch( |$)/.test(c.action)) continue;
     if (!kindsByLabel.has(c.label)) kindsByLabel.set(c.label, new Map());
     const k = faceOf(c.kind);
     if (!kindsByLabel.get(c.label).has(k)) kindsByLabel.get(c.label).set(k, name);
@@ -313,10 +313,13 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every line\'s card, Simple and Pro');
+section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every line\'s card — and the wide form (v4.20.0), Simple and Pro');
 {
   const LF = await import('../src/public/next/views/setup/left.js');
   const LV = await import('../src/public/next/views/setup/level.js');
+  const TR = await import('../src/public/next/views/setup/tree.js');
+  const WD = await import('../src/public/next/views/setup/wide.js');
+  const IT0 = await import('../src/public/next/views/setup/items.js');
   const MB = await import('./fixtures/setup-left/macbook.mjs');
   const dir = path.join(ROOT, 'scripts/fixtures/setup-api');
   const states = readdirSync(path.join(dir, 'v2')).filter((f) => /^overview-.*\.json$/.test(f)).sort()
@@ -327,8 +330,14 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
     if (!m.known) continue;
     for (const pro of [false, true]) {
       screen('Setup L1 · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.levelOneHtml(m, { done: [{ id: 'd1', text: 'OpenCode connected', kind: 'ready', runIds: ['20261213T101010Z-abcdef'] }], sections: m.sections, recent: true }) + '</div>', pro);
+      screen('Setup wide · ' + name + ' · What is left · ' + (pro ? 'Pro' : 'Simple'), WD.widePanelHtml(m, { pro, tree: TR.treeHtml(m, { row: 'left', kid: null }, {}), title: 'What is left', hideTitle: true, row: 'left', door: '', done: [], bodyHtml: WD.leftHtml(m, { pro, done: [], runs: [{ runId: '20261213T101010Z-abcdef', kind: 'apply', items: [{ outcome: 'written', words: { simple: 'CLAUDE.md written' } }] }] }) }), pro);
       for (const line of m.projects.concat(m.agents)) {
         const item = m.items.find((i) => i.key === line.key) || null;
+        // v4.20.0: the same branch in the wide form, beside the tree.
+        const rows = [['folder', 'Project folder set'], ['file:CLAUDE.md', 'Curator section up to date'], ['harness:codex', 'Codex · Can continue'], ['mcp', 'Connected · settings entry'], ['skills', 'Up to date']].map(([id, w]) => ({ id, state: 'ready', words: { simple: w, pro: w }, route: null, act: null }));
+        const dm = IT0.drillModel({ ok: true, id: line.key, kind: line.kind, title: line.title, rows: rows.filter((r) => (line.kind === 'project') === /^(folder|file|harness)/.test(r.id)), actions: [] }, { pro });
+        const at = { row: line.key, kid: null };
+        screen('Setup wide · ' + name + ' · ' + line.key + ' · ' + (pro ? 'Pro' : 'Simple'), WD.widePanelHtml(m, { pro, tree: TR.treeHtml(m, at, {}), title: line.title, row: line.key, door: WD.doorWords(line.key), done: [], bodyHtml: (line.kind === 'project' ? WD.projectHtml : WD.agentHtml)(line, item, { pro, dm, optional: [], settling: false }) }), pro);
         screen('Setup L2 · ' + name + ' · ' + line.key + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.itemPageHtml(line, item, { done: [], facts: [{ kind: 'ready', title: 'Folder', word: 'Ready' }] }) + '</div>', pro);
       }
     }

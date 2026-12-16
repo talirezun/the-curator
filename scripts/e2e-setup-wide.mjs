@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * e2e-setup-wide.mjs — A33 (v4.17.1, owner decision 2026-12-14, the PUSH-ASIDE
- * rule). LIVE_LOCAL: a real browser, REAL pointer presses (elementFromPoint
+ * e2e-setup-wide.mjs — the wide Setup (A33 v4.17.1; its form since v4.20.0,
+ * owner 2026-12-16, F47–F50). LIVE_LOCAL: a real browser, REAL pointer presses (elementFromPoint
  * hit-test + CDP mouse events, never el.click()), on the isolated demo world
  * (scripts/fixtures/world-v412: built by scripts/demo-domain.mjs into a temp
  * folder; fake HOME, own user-data and knowledge folder, CURATOR_NO_OPEN).
@@ -10,18 +10,20 @@
  * project name, a long harness name — so the hardest panel is the one measured.
  * Nothing is written to a harness.
  *
- *   §1 THE TOGGLE: one kit button left of ×, "Wide panel", aria-pressed; a real
- *      press widens to min(50vw, 100vw − rail − 640), the sidebar steps aside,
- *      the page keeps ≥ 640 and its primary action in view; focus stays on the
- *      toggle; the server holds the choice (GET /api/config/setup-dock); a
- *      reload opens Setup wide; a second press narrows.
- *   §2 THE OVERFLOW GATE: page and panel at 1132 / 1440 / 1920, normal and
- *      wide, and mid-move (the REAL CSS transitions frozen at 50/100/150 ms by
- *      the Web Animations API): ZERO text past its card or container, no box
- *      whose content is wider than it, the page ≥ 640 whenever docked.
- *      Home, Your brain and a project page are each measured beside wide Setup.
- *   §3 THE GATE AND THE MOTION: under 1132 px no toggle and a 420 px panel;
- *      the move is 200 ms ease-out; under prefers-reduced-motion it is instant.
+ *   §1 THE FORM: one kit button left of ×, "Wide panel", aria-pressed; a real
+ *      press gives Setup the whole work area beside the rail, the page behind it
+ *      keeps its width and takes no press and no focus; the focus stays on the
+ *      toggle; the server holds the choice; a reload opens Setup wide; a second
+ *      press narrows.
+ *   §1b THE WAY THROUGH: a project in the tree, "Open the project", the rail,
+ *      ×, Escape and Back, pressed in a real browser (the rules themselves are
+ *      held by test-setup-tree.js).
+ *   §2 THE OVERFLOW GATE: Setup at 1000 / 1440 / 1920, narrow and wide, and
+ *      Home, Your brain, Wiki health, Backup and a project page beside the
+ *      narrow Setup: ZERO text past its card or container, no box whose content
+ *      is wider than it, the page ≥ 640 whenever docked.
+ *   §3 THE GATE: under 800 px no toggle and a 420 px panel; from 800 px the
+ *      wide form; nothing is animated.
  *
  *   node scripts/e2e-setup-wide.mjs [--shots <dir>] [--keep]
  */
@@ -110,6 +112,7 @@ const CHECK = `(() => {
   const out = [];
   for (const root of document.querySelectorAll('#main, #setup-dock')) {
     const rcs = getComputedStyle(root);
+    if (root.id === 'main' && document.body.classList.contains('setup-wide')) continue;   // covered: nobody reads it
     if (rcs.display === 'none' || root.hidden) continue;
     const rr = root.getBoundingClientRect();
     const box = { left: rr.left, right: rr.right - (root.id === 'main' ? parseFloat(rcs.paddingRight) || 0 : 0) };
@@ -191,14 +194,6 @@ try {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await page.click(h.x, h.y);
   };
-  /** A real press with NO settle, then the page's CSS transitions frozen at `t` ms. */
-  const pressAndFreeze = async (sel, t) => {
-    const h = await hitOf(sel);
-    if (!h || !h.ok) throw new Error('press refused: ' + sel);
-    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: h.x, y: h.y, button: 'left', clickCount: 1 });
-    return page.evaluate((tt) => { const as = document.getAnimations().filter((a) => a instanceof CSSTransition); as.forEach((a) => { a.pause(); a.currentTime = tt; }); return as.map((a) => a.transitionProperty + ':' + a.effect.getTiming().duration); }, t);
-  };
-  const finish = () => page.evaluate(() => { document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* */ } }); });
   const shot = async (name) => {
     if (!SHOTS) return;
     await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.hidden = true; }));
@@ -249,11 +244,12 @@ try {
   const openSetup = async () => {
     if (await page.evaluate(() => !document.getElementById('setup-dock').hidden)) return;
     await pressAt('#rail-setup');
-    await until('Setup', () => /left|nothing left/.test((document.getElementById('su-title') || {}).textContent || ''), null, 20000);
+    await until('Setup', () => !!document.querySelector('#setup-dock .su-li, #setup-dock .su-tn'), null, 20000);
     await delay(400);
   };
   const openPreview = async () => {
-    await pressAt('#su-card-go');
+    // The wide form has read the change by itself; the narrow one asks first ("Update…").
+    if (await page.evaluate(() => !document.body.classList.contains('setup-wide'))) await pressAt('#su-card-go');
     await until('the migration preview', () => !!document.querySelector('#su-card [data-su-kept]') && !!document.getElementById('su-ia-go'), null, 20000);
     await delay(300);
   };
@@ -278,17 +274,13 @@ try {
   let ts = await toggleState();
   const after = await check();
   step('a real press widens: aria-pressed true, focus stays on the toggle', ts && ts.pressed === 'true' && ts.focus && ts.wide, JSON.stringify(ts));
-  step('wide = min(50vw, 100vw − 72 − 640) = 720 at 1440; the page beside it 648', after.dockW === 720 && after.pageW === 648, JSON.stringify({ before: [before.dockW, before.pageW], after: [after.dockW, after.pageW] }));
-  const side = await page.evaluate(() => { const s = document.getElementById('sidebar'); const cs = getComputedStyle(s); return { w: Math.round(s.getBoundingClientRect().width), vis: cs.visibility, op: cs.opacity }; });
-  step('the sidebar stepped aside (0 wide, hidden after its fade), the rail stays', side.w === 0 && side.vis === 'hidden' && await page.evaluate(() => document.getElementById('rail').getBoundingClientRect().width === 72), JSON.stringify(side));
-  const prim = await page.evaluate(() => {
-    const b = [...document.querySelectorAll('#main .btn-primary, #main .kit-btn[data-kit-btn="primary"]')].find((x) => x.getBoundingClientRect().width > 0);
-    if (!b) return { none: true };
-    const r = b.getBoundingClientRect(); const d = document.getElementById('setup-dock').getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { label: b.textContent.trim(), right: Math.round(r.right), dockLeft: Math.round(d.left), hit: !!hit && (hit === b || b.contains(hit)) };
+  step('wide = the window less the rail: 1368 at 1440', after.dockW === 1368, JSON.stringify({ before: before.dockW, after: after.dockW }));
+  const behind = await page.evaluate(() => {
+    const v = document.getElementById('view-root'); const r = v.getBoundingClientRect(); const s = document.getElementById('sidebar').getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, 300);
+    return { inert: v.hasAttribute('inert') && document.getElementById('sidebar').hasAttribute('inert'), side: Math.round(s.width), pad: getComputedStyle(document.getElementById('main')).paddingRight, covered: !!hit && document.getElementById('setup-dock').contains(hit), rail: document.getElementById('rail').getBoundingClientRect().width };
   });
-  step('the page\'s primary action stays in view and pressable, left of the panel', prim.none || (prim.right <= prim.dockLeft && prim.hit), JSON.stringify(prim));
+  step('the page waits behind it: its sidebar and width untouched, inert, covered; the rail stays', behind.inert && behind.side > 200 && behind.pad === '0px' && behind.covered && behind.rail === 72, JSON.stringify(behind));
   step('the server holds the choice: GET /api/config/setup-dock → wide', (await serverDock()) === 'wide');
   await shot('wide-dark-1440-domain');
   await load('dark', 'domains');
@@ -296,11 +288,11 @@ try {
   await delay(400);
   ts = await toggleState();
   const re = await check();
-  step('a reload opens Setup wide (the server answer, this computer)', ts && ts.pressed === 'true' && ts.wide && re.dockW === 720, JSON.stringify({ ts, dock: re.dockW }));
+  step('a reload opens Setup wide (the server answer, this computer)', ts && ts.pressed === 'true' && ts.wide && re.dockW === 1368, JSON.stringify({ ts, dock: re.dockW }));
   await pressAt('#setup-dock [data-su-wide-toggle]');
   await delay(350);
   ts = await toggleState();
-  step('a second press narrows: aria-pressed false, focus kept, 420 again, sidebar back', ts && ts.pressed === 'false' && ts.focus && !ts.wide && (await check()).dockW === 420 && await page.evaluate(() => document.getElementById('sidebar').getBoundingClientRect().width > 200), JSON.stringify(ts));
+  step('a second press narrows: aria-pressed false, focus kept, 420 again', ts && ts.pressed === 'false' && ts.focus && !ts.wide && (await check()).dockW === 420 && await page.evaluate(() => document.getElementById('sidebar').getBoundingClientRect().width > 200), JSON.stringify(ts));
   step('…and the server says normal', (await serverDock()) === 'normal');
   // Keyboard: Tab from the title reaches the toggle, Space presses it.
   await page.evaluate(() => document.getElementById('su-title').focus());
@@ -314,44 +306,72 @@ try {
   await pressAt('#setup-dock [data-su-wide-toggle]');
   await delay(350);
 
+  // ── §1b the way through ──────────────────────────────────────────────────
+  console.log('\n§1b the tree, “Open the project”, the rail, Escape and Back (1440, dark)');
+  {
+    const at = () => page.evaluate(() => ({ wide: document.body.classList.contains('setup-wide'), open: !document.getElementById('setup-dock').hidden, title: (document.querySelector('#su-dh, #setup-dock .su-crumb-t') || {}).textContent || '',
+      view: (document.querySelector('#rail .rail-btn.active') || { dataset: {} }).dataset.view || '', focus: document.activeElement === document.body ? '' : document.activeElement.id || document.activeElement.className, page: (document.querySelector('#view-root h1') || {}).textContent || '' }));
+    await load('dark', 'domains', { 'curator-next-setup-dock': 'wide' });
+    const top = await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = 160; return m.scrollTop; });
+    await openSetup();
+    const second = await page.evaluate(() => { const b = [...document.querySelectorAll('.su-tree [id^="su-tn-project"]')][2]; return b ? { id: b.id, name: b.querySelector('b').textContent } : null; });
+    await pressAt('#' + second.id); await delay(500);
+    let a = await at();
+    step('a project in the tree: its setup on the right, Setup stays wide, the focus in the tree', a.wide && a.title === second.name && a.focus === second.id && a.view === 'domains', JSON.stringify({ a, second }));
+    await page.evaluate(() => history.back()); await delay(500);
+    a = await at();
+    step('Back: Setup is narrow at the same project, the app is still there', a.open && !a.wide && a.title === second.name && a.focus !== '', JSON.stringify(a));
+    await pressAt('#setup-dock [data-su-wide-toggle]'); await delay(300);
+    await pressAt('#rail .rail-btn[data-view="home"]'); await until('Home', () => !!document.querySelector('.hm-page'), null, 20000); await delay(400);
+    a = await at();
+    step('a press on the rail: Home, with the narrow Setup beside it at the same project', a.open && !a.wide && a.title === second.name && a.view === 'home', JSON.stringify(a));
+    await pressAt('#setup-dock [data-su-wide-toggle]'); await delay(300);
+    await pressAt('#setup-dock [data-su-act="open-page"]'); await until('the project page', () => !!document.querySelector('.prj-page'), null, 30000).catch(() => null); await delay(500);
+    a = await at();
+    step('“Open the project”: Agents’ brain, Setup narrow beside it, the focus on something', a.open && !a.wide && a.view === 'memory' && a.focus !== '', JSON.stringify(a));
+    await load('dark', 'domains', { 'curator-next-setup-dock': 'wide' });
+    await page.evaluate((y) => { document.getElementById('main').scrollTop = y; }, top);
+    await openSetup(); await page.pressKey('Escape'); await delay(400);
+    a = await at();
+    step('Escape with nothing chosen: the page as it was, its scroll place too', !a.open && a.view === 'domains' && a.focus !== '' && await page.evaluate((y) => document.getElementById('main').scrollTop === y, top), JSON.stringify({ a, top }));
+    await openSetup(); await pressAt('#' + second.id); await delay(300); await page.pressKey('Escape'); await delay(900);
+    a = await at();
+    step('Escape with another project chosen: that project’s page', !a.open && a.view === 'memory' && a.focus !== '', JSON.stringify(a));
+  }
+
   // ── §2 the overflow gate ──────────────────────────────────────────────────
-  console.log('\n§2 the overflow gate (page + panel; long synthetic content; the migration preview open)');
+  console.log('\n§2 the overflow gate (long synthetic content; the migration preview open)');
   for (const theme of ['dark', 'light']) {
-    for (const w of [1132, 1440, 1920]) {
-      await page.setViewport(w, 900, 1);
-      await load(theme, 'domains', { 'curator-next-setup-dock': 'normal' });
-      await openSetup();
-      await openPreview();
-      await gate(`${theme} ${w} normal`);
-      await shot(`normal-${theme}-${w}-preview`);
-      for (const t of [50, 100, 150]) {
-        await pressAndFreeze('#setup-dock [data-su-wide-toggle]', t);
-        await gate(`${theme} ${w} mid-move t=${t} ms`);
-        if (w === 1440 && t === 100) await shot(`mid-move-${theme}-1440-100ms`);
-        await finish();
-        await pressAndFreeze('#setup-dock [data-su-wide-toggle]', 0);   // back to normal for the next frame
-        await finish();
-        await delay(80);
+    for (const w of [1000, 1440, 1920]) {
+      for (const form of ['normal', 'wide']) {
+        await page.setViewport(w, 900, 1);
+        await load(theme, 'domains', { 'curator-next-setup-dock': form });
+        await openSetup();
+        await openPreview();
+        await gate(`${theme} ${w} ${form}`);
+        await shot(`${form}-${theme}-${w}-preview`);
+        if (form !== 'wide') continue;
+        for (const [sel, label] of [['[id^="su-tn-project"]', 'a project'], ['[id^="su-tn-harness"]', 'an agent'], ['#su-tn-section-backup', 'Backup']]) {
+          if (!(await page.evaluate((x) => !!document.querySelector('.su-tree ' + x), sel))) continue;
+          await page.evaluate((x) => document.querySelector('.su-tree ' + x).scrollIntoView({ block: 'center' }), sel);
+          await pressAt('.su-tree ' + sel); await delay(600);
+          await gate(`${theme} ${w} wide, ${label}`);
+        }
       }
-      await pressAt('#setup-dock [data-su-wide-toggle]');
-      await delay(350);
-      await gate(`${theme} ${w} wide`);
-      await shot(`wide-${theme}-${w}-preview`);
-      await pressAt('#setup-dock [data-su-wide-toggle]');
-      await delay(300);
     }
   }
-  // Home, Your brain, a project page, each beside wide Setup.
+  // The pages beside the NARROW Setup: each follows its place, not the window (F39, F49).
   for (const theme of ['dark', 'light']) {
     for (const w of [1440, 1920]) {
       await page.setViewport(w, 900, 1);
-      for (const [view, ready, label] of [['home', '.hm-page', 'Home'], ['domains', '.dm-page, [data-view-root="domains"], .kit-op', 'Your brain'], ['memory', '.prj-page', 'project page']]) {
-        await load(theme, view, { 'curator-next-setup-dock': 'wide' });
+      for (const [view, ready, label, tab] of [['home', '.hm-page', 'Home'], ['domains', '.dm-page, [data-view-root="domains"], .kit-op', 'Your brain'], ['domains', '[data-kit-tab="health"]', 'Wiki health', '[data-kit-tab="health"]'], ['sync', '#view-root h1', 'Backup'], ['memory', '.prj-page', 'project page']]) {
+        await load(theme, view, { 'curator-next-setup-dock': 'normal' });
         await until(label, (s) => !!document.querySelector(s), ready, 30000).catch(() => null);
+        if (tab && await page.evaluate((x) => !!document.querySelector(x), tab)) { await pressAt(tab); await delay(900); }
         await openSetup();
         await delay(500);
-        await gate(`${theme} ${w} ${label} beside wide Setup`);
-        await shot(`wide-${theme}-${w}-${view}`);
+        await gate(`${theme} ${w} ${label} beside the narrow Setup`);
+        await shot(`beside-${theme}-${w}-${label.replace(/ /g, '-')}`);
       }
     }
   }
@@ -450,35 +470,24 @@ try {
     await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 
-  // ── §3 the gate and the motion ────────────────────────────────────────────
-  console.log('\n§3 under 1132 px; the motion');
-  await page.setViewport(1100, 900, 1);
+  // ── §3 the gate ───────────────────────────────────────────────────────────
+  console.log('\n§3 under 800 px; nothing moves');
+  await page.setViewport(780, 900, 1);
   await load('dark', 'domains', { 'curator-next-setup-dock': 'wide' });
   await openSetup();
   await delay(400);
-  const narrow = await page.evaluate(() => { const t = document.querySelector('#setup-dock [data-su-wide-toggle]'); return { drawn: !!t && t.getBoundingClientRect().width > 0, dock: Math.round(document.getElementById('setup-dock').getBoundingClientRect().width) }; });
-  step('1100 px: no toggle drawn, the panel is 420 (the remembered wide sleeps)', !narrow.drawn && narrow.dock === 420, JSON.stringify(narrow));
-  await gate('dark 1100 (remembered wide, not applied)');
-  await page.setViewport(1440, 900, 1);
+  const narrow = await page.evaluate(() => { const t = document.querySelector('#setup-dock [data-su-wide-toggle]'); return { drawn: !!t && t.getBoundingClientRect().width > 0, dock: Math.round(document.getElementById('setup-dock').getBoundingClientRect().width), tree: !!document.querySelector('.su-tree') }; });
+  step('780 px: no toggle drawn, the panel is the normal 420 (the remembered wide sleeps)', !narrow.drawn && narrow.dock === 420 && !narrow.tree, JSON.stringify(narrow));
+  await gate('dark 780 (remembered wide, not applied)');
+  await page.setViewport(800, 900, 1);
   await delay(400);
-  step('…and on a wider window the remembered choice comes back (720)', (await check()).dockW === 720);
+  step('…at 800 px it comes back: 728, the tree beside the branch', (await check()).dockW === 728 && await page.evaluate(() => !!document.querySelector('.su-tree')));
+  await gate('dark 800 wide');
+  await page.setViewport(1440, 900, 1);
+  await delay(300);
   await pressAt('#setup-dock [data-su-wide-toggle]');
-  await delay(350);
-  const trans = await pressAndFreeze('#setup-dock [data-su-wide-toggle]', 0);
-  const props = trans.join(' ');
-  step('the move: panel width, page edge and sidebar track, each 200 ms', /width:200/.test(props) && /padding-right:200/.test(props) && /grid-template-columns:200/.test(props) && /opacity:200/.test(props), props);
-  const easing = await page.evaluate(() => getComputedStyle(document.getElementById('setup-dock')).transitionTimingFunction);
-  step('…ease-out (the motion token)', /cubic-bezier\(0\.2, 0, 0, 1\)/.test(easing), easing);
-  await finish();
-  await pressAt('#setup-dock [data-su-wide-toggle]');
-  await delay(350);
-  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await delay(100);
-  const rm = await pressAndFreeze('#setup-dock [data-su-wide-toggle]', 0);
-  const rmW = await page.evaluate(() => Math.round(document.getElementById('setup-dock').getBoundingClientRect().width));
-  step('prefers-reduced-motion: no transition runs, the panel is wide at once', rm.every((x) => /:0$/.test(x)) && rmW === 720, JSON.stringify({ rm, rmW }));
-  await finish();
-  await page.send('Emulation.setEmulatedMedia', { features: [] });
+  const moving = await page.evaluate(() => { const d = document.getElementById('setup-dock'); return { n: document.getAnimations().filter((x) => x instanceof CSSTransition && /^(width|padding-right|grid-template-columns)$/.test(x.transitionProperty)).length, w: Math.round(d.getBoundingClientRect().width) }; });
+  step('the press changes the form at once: no layout is animated', moving.n === 0 && moving.w === 420, JSON.stringify(moving));
 } catch (e) {
   step('the run finished', false, e && e.stack ? e.stack : String(e));
   if (srv) console.log(srv.log().split('\n').slice(-15).join('\n'));

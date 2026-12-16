@@ -120,9 +120,10 @@ class N {
   /** A person's press: focus first (a button takes it), then the bubbling click. */
   press() { const b = this.closest('button, a, input'); if (b) b.focus(); return this.fire('click'); }
   click() { return this.fire('click'); }
-  fire(type) {
-    const e = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  fire(type, init) {
+    const e = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
     const path = []; for (let n = this; n; n = n.parentNode) path.push(n);   // the path is fixed at dispatch, as in a browser
+    for (const fn of (this.ownerDocument._cap[type] || []).slice()) fn(e);   // the document's capturing listeners come first
     for (const n of path) for (const fn of (n._on[type] || []).slice()) fn(e);
     for (const fn of (this.ownerDocument._on[type] || []).slice()) fn(e);
     return e;
@@ -149,7 +150,7 @@ function parse(doc, html) {
 
 /** A fresh document with this body. */
 export function miniDocument(bodyHtml = '') {
-  const doc = { _on: {}, _active: null, hidden: false, hasFocus: () => true };
+  const doc = { _on: {}, _cap: {}, _active: null, hidden: false, hasFocus: () => true };
   doc.documentElement = new N(doc, 1, 'HTML');
   doc.body = new N(doc, 1, 'BODY');
   doc.documentElement.appendChild(doc.body);
@@ -158,9 +159,9 @@ export function miniDocument(bodyHtml = '') {
   doc.querySelectorAll = (s) => doc.documentElement.querySelectorAll(s);
   doc.querySelector = (s) => doc.documentElement.querySelector(s);
   doc.getElementById = (id) => doc.documentElement.querySelectorAll('[id]').find((n) => n.id === id) || null;
-  doc.addEventListener = (t, fn) => { const l = (doc._on[t] = doc._on[t] || []); if (!l.includes(fn)) l.push(fn); };
-  doc.removeEventListener = (t, fn) => { doc._on[t] = (doc._on[t] || []).filter((x) => x !== fn); };
-  doc.dispatchEvent = (e) => { for (const fn of (doc._on[e.type] || []).slice()) fn(e); return true; };
+  doc.addEventListener = (t, fn, cap) => { const on = cap === true ? doc._cap : doc._on; const l = (on[t] = on[t] || []); if (!l.includes(fn)) l.push(fn); };
+  doc.removeEventListener = (t, fn, cap) => { const on = cap === true ? doc._cap : doc._on; on[t] = (on[t] || []).filter((x) => x !== fn); };
+  doc.dispatchEvent = (e) => { for (const fn of (doc._cap[e.type] || []).concat(doc._on[e.type] || [])) fn(e); return true; };
   doc.body.innerHTML = bodyHtml;
   return doc;
 }

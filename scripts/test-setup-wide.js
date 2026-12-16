@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * test-setup-wide.js — OFFLINE. A33 (v4.17.1, owner decision 2026-12-14, the
- * PUSH-ASIDE rule): ONE "Wide panel" toggle in the Setup head.
+ * test-setup-wide.js — OFFLINE. A33 (v4.17.1), the wide form of v4.20.0
+ * (owner 2026-12-16, F47–F50): ONE "Wide panel" toggle in the Setup head; wide
+ * is the whole work area beside the rail.
  *
- *   §1 the width arithmetic — the shipped `--setup-dock-w-wide` value is
- *      EVALUATED (not pattern-matched) against the shipped tokens at real window
- *      widths: about half the window, the page keeps >= 640, never under 420
- *      while docked; a dumb cross-check by hand for 1440 and 1920.
- *   §2 the 1132 gate — every rule that makes the panel wide lives inside
- *      `@media (min-width: 1132px)`, the toggle is not drawn under it, and
- *      1132 = rail + dock + page minimum from the same tokens; the move is ONE
- *      timing (200 ms) zeroed under reduced motion.
+ *   §1 the width — the shipped wide `--setup-dock-w` value is EVALUATED (not
+ *      pattern-matched) against the shipped tokens at real window widths: the
+ *      window less the rail, with a dumb cross-check by hand; the page behind
+ *      keeps its full width (no padding reserved), whatever its column rules.
+ *   §2 the gate and the standstill — 800 px is one number in shell.css and
+ *      wire.js, no toggle under it; nothing of v4.17.1's push-aside is left
+ *      (no moving sidebar, no transition, no token of it).
  *   §3 the head — the kit iconButton beside the ×, a fixed name with
  *      aria-pressed, the same element in Simple and Pro, at both levels.
  *   §4 the persistence route on the REAL server (isolated, CURATOR_NO_OPEN):
@@ -85,12 +85,12 @@ const noComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const RAIL = tokenPx(shell, 'app-rail-w');
 const DOCK = tokenPx(shell, 'setup-dock-w');
-const MIN = tokenPx(shell, 'setup-main-min');
+const css = noComments(shell);
 
 // ════════════════════════════════════════════════════════════════════════
-section('§1 the width arithmetic (the shipped value, evaluated)');
-const wideDecl = /--setup-dock-w-wide:\s*([^;]+);/.exec(noComments(shell));
-ok(!!wideDecl, 'shell.css declares --setup-dock-w-wide once', wideDecl && wideDecl[1]);
+section('§1 the width (the shipped value, evaluated)');
+const wideDecls = [...css.matchAll(/body\.setup-docked\.setup-wide\s*\{\s*--setup-dock-w:\s*([^;]+);\s*\}/g)];
+ok(wideDecls.length === 1, 'shell.css says the wide width once', wideDecls.map((m) => m[1]));
 /** Evaluate a CSS length expression (min/calc/vw/px/var) at window width `vw` — a tiny, closed evaluator. */
 function evalCss(expr, vw) {
   let e = expr.replace(/var\(--([a-z0-9-]+)\)/g, (_, n) => {
@@ -103,44 +103,29 @@ function evalCss(expr, vw) {
   if (!/^[0-9.+\-*/(), ]*$/.test(e.replace(/Math\.(min|max)/g, ''))) throw new Error('not a closed length: ' + e);
   return Function('"use strict"; return (' + e + ');')();
 }
-ok(RAIL === 72 && DOCK === 420 && MIN === 640, 'the tokens it reads: rail 72, dock 420, page minimum 640', JSON.stringify([RAIL, DOCK, MIN]));
-const expectWide = { 1132: 420, 1280: 568, 1440: 720, 1680: 840, 1920: 960, 2560: 1280 };
-for (const [w, want] of Object.entries(expectWide)) {
-  const got = wideDecl ? evalCss(wideDecl[1], Number(w)) : NaN;
-  const page = Number(w) - RAIL - got;
-  ok(Math.abs(got - want) < 0.01, `${w} px window → wide dock ${want} (evaluated ${got})`);
-  ok(page >= MIN - 0.01, `${w}: the page keeps ${page} ≥ ${MIN} beside it (the sidebar stepped aside)`);
-  ok(got >= DOCK - 0.01, `${w}: wide is never narrower than the normal ${DOCK}`);
+ok(RAIL === 72 && DOCK === 420, 'the tokens it reads: rail 72, the normal panel 420', JSON.stringify([RAIL, DOCK]));
+// By hand: 1440 − 72 = 1368, 1920 − 72 = 1848, 800 − 72 = 728.
+for (const [w, want] of Object.entries({ 800: 728, 1000: 928, 1440: 1368, 1920: 1848 })) {
+  const got = wideDecls[0] ? evalCss(wideDecls[0][1], Number(w)) : NaN;
+  ok(Math.abs(got - want) < 0.01, `${w} px window → wide Setup ${want}: everything but the rail (evaluated ${got})`);
 }
-// The dumb cross-check, by hand: half of 1440 is 720 and 1440 − 72 − 720 = 648; half of 1920 is 960, page 888.
-ok(1440 / 2 === 720 && 1440 - 72 - 720 === 648 && 1920 / 2 === 960 && 1920 - 72 - 960 === 888, 'cross-check by hand: 1440 → 720 / 648, 1920 → 960 / 888');
-ok(wideDecl && evalCss(wideDecl[1], 1440) !== evalCss(wideDecl[1], 1920), 'CONTROL: the value depends on the window (not a constant)');
+ok(/\.su-dock\s*\{[^}]*width:\s*var\(--setup-dock-w\)/.test(noComments(setupCss)), 'and the panel is drawn from that width');
+{
+  // The page behind: the rule that takes the reserved strip away must win over every rule that reserves one.
+  const spec = (sel) => (sel.match(/[.#[:]/g) || []).length;
+  const rules = [...css.matchAll(/([^{}]*body\.setup-docked[^{}]*\.main)\s*\{\s*padding-right:\s*([^;]+);\s*\}/g)].map((m) => ({ sel: m[1].trim(), v: m[2].trim(), at: m.index }));
+  const own = rules.find((r) => /\.setup-wide/.test(r.sel));
+  ok(own && own.v === '0' && rules.filter((r) => r !== own).every((r) => spec(own.sel) > spec(r.sel) || (spec(own.sel) === spec(r.sel) && own.at > r.at)), 'the page behind keeps its full width: its rule wins over every rule that reserves the strip', rules);
+}
 
 // ════════════════════════════════════════════════════════════════════════
-section('§2 the 1132 gate and the one timing');
-const css = noComments(shell);
-const gateBlocks = mediaBlocks(css, '(min-width: 1132px) {');
-const gate = gateBlocks.join('\n');
-ok(1132 === RAIL + DOCK + MIN, '1132 = rail 72 + dock 420 + page 640 (the tokens, not a literal)');
-ok(gateBlocks.length >= 1 && /body\.setup-docked\.setup-wide\s*\{\s*--setup-dock-w:\s*var\(--setup-dock-w-wide\)/.test(gate),
-  'the wide width is applied only inside @media (min-width: 1132px)');
-// Every rule that mentions setup-wide must be inside that block (outside it: none).
-const outside = css.split('@media (min-width: 1132px) {').map((chunk, i) => (i === 0 ? chunk : chunk.slice(chunk.indexOf('}\n}') + 3))).join('');
-ok(!/\.setup-wide/.test(outside), 'no .setup-wide rule outside the ≥ 1132 block', (outside.match(/[^\n]*\.setup-wide[^\n]*/g) || []).join(' | '));
-ok(/:root:not\(\[data-no-sidebar\]\)\s*body\.setup-docked\.setup-wide\s*#app-shell\s*\{\s*grid-template-columns:\s*var\(--app-rail-w\)\s+0px\s+minmax\(0,\s*1fr\)/.test(gate),
-  'the sidebar track goes to 0 (THREE tracks kept, so the grid interpolates); a no-sidebar view keeps its own two');
-ok(/body\.setup-docked\.setup-wide \.sidebar \{[^}]*opacity:\s*0;[^}]*visibility:\s*hidden;/.test(gate) && /body\.setup-moving\.setup-docked\.setup-wide \.sidebar \{ transition: opacity var\(--t-dock\), visibility 0s linear var\(--dur-dock\); \}/.test(gate),
-  'the sidebar fades, and leaves the focus order only AFTER the fade');
-ok(/body\.setup-docked\.setup-wide \.main \{ padding-right: var\(--setup-dock-w\); \}/.test(gate), 'the page edge follows the wide width (docked, never covered)');
-const under = mediaBlocks(css, '(max-width: 1131px) {').join('\n');
-ok(/#setup-dock \[data-su-wide-toggle\]\s*\{\s*display:\s*none;\s*\}/.test(under), 'under 1132 px the toggle is not drawn');
-ok(/--dur-dock:\s*200ms;/.test(motion) && /--t-dock:\s*var\(--dur-dock\) var\(--ease-out\)/.test(motion), 'ONE timing: --t-dock = 200 ms ease-out');
-const reduce = mediaBlocks(noComments(motion), '(prefers-reduced-motion: reduce) {').join('\n');
-ok(/--dur-dock:\s*0ms/.test(reduce), 'and reduced motion zeroes it (instant)');
-ok(/body\.setup-moving \.su-dock \{ transition: width var\(--t-dock\); \}/.test(noComments(setupCss)) && /body\.setup-moving\.setup-docked \.main \{ transition: padding-right var\(--t-dock\); \}/.test(css) &&
-  /body\.setup-moving #app-shell \{ transition: grid-template-columns var\(--t-dock\); \}/.test(gate),
-  'panel width, page edge and sidebar track move on that one timing — only while the press moves them (body.setup-moving)');
-ok(!/(^|\n)\s*(#app-shell|\.sidebar|body\.setup-docked \.main|\.su-dock)\s*\{[^}]*transition:[^}]*--t-dock/.test(css + noComments(setupCss)), 'CONTROL: no dock transition outside the move (opening Setup or resizing stays instant)');
+section('§2 the gate, and nothing moves');
+const wire = readFileSync(path.join(NEXT, 'views/setup/wire.js'), 'utf8');
+const gateAt = Number((/WIDE_MEDIA = '\(min-width: (\d+)px\)'/.exec(wire) || [])[1]);
+const under = mediaBlocks(css, `(max-width: ${gateAt - 1}px) {`).join('\n');
+ok(gateAt === 800 && /#setup-dock \[data-su-wide-toggle\]\s*\{\s*display:\s*none;\s*\}/.test(under), 'one number: from 800 px wire.js allows the wide form, under it shell.css draws no toggle', gateAt);
+ok(!/setup-moving|--t-dock|--dur-dock|setup-dock-w-wide/.test(css + noComments(motion) + noComments(setupCss) + wire), 'the push-aside of v4.17.1 is gone whole: no moving class, no timing token, no half width');
+ok(!/setup-wide[^{]*\.sidebar/.test(css) && !/setup-wide[^{]*\{[^}]*transition/.test(css + noComments(setupCss)), 'the sidebar stays where it is behind Setup, and nothing is animated');
 ok(/--control-md:\s*32px/.test(space), 'the head\'s room is measured in the kit control size (32 px)');
 
 // ════════════════════════════════════════════════════════════════════════
@@ -160,6 +145,7 @@ const closes = (h) => h.match(/<button[^>]*data-su-close[^>]*>[\s\S]*?<\/button>
 for (const wide of [false, true]) {
   const h = V.levelHead(m, { wide });
   const t = toggles(h), x = closes(h);
+  ok(wide ? />Setup<\/h2>/.test(h) && !/ left/.test(h) : / left<\/h2>/.test(h), wide ? 'wide: the head says “Setup”, the count stands in the tree’s first row' : 'normal: the head says what is left');
   ok(t.length === 1 && x.length === 1, `level head (${wide ? 'wide' : 'normal'}): exactly ONE toggle and ONE ×`);
   ok(/<div class="su-head-tools">\s*<button[^>]*data-su-wide-toggle[\s\S]*?<\/button><button[^>]*data-su-close/.test(h), 'the toggle sits immediately LEFT of the ×, in one group');
   ok(t[0] && /aria-label="Wide panel"/.test(t[0]) && /title="Wide panel"/.test(t[0]), 'its name and tooltip are the fixed "Wide panel"');
