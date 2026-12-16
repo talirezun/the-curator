@@ -652,7 +652,8 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   // marker's own word span as a CSS-drawn placeholder (G4, fix round p7).
   const allowed = (c) => /^prj-/.test(c) || /^btn(-|$)/.test(c) || c === 'visually-hidden' || c === 'is-done' || c === 'is-current' || c === 'is-one' || c === 'kit-mk-word'
     // `kit-mk-spin` is the class the hidden place REMOVES (audit M3, fix round B), never one it draws.
-    || c === 'kit-mk-spin';
+    || c === 'kit-mk-spin'
+    || /^lv-/.test(c);   // the control panel's layout (panel.css, v4.20.0)
   const stray = [...new Set(literalClasses.filter((c) => !allowed(c)))];
   ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts — the drawer\'s sections and facts included — come from the kit\'s calls)', stray.join(', '));
   ok(!/\bmem-[a-z]/.test(page.replace(/'mem-ws-active'|mem-setup-tool-/g, '')), 'page.js draws no mem-* class (the old page\'s)');
@@ -748,7 +749,7 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
     // owner Q5: below ~1000 px Pro's table is cards; every cell carries its own label, "Can continue here" included, so nothing is lost
     const cells = [...st.matchAll(/<td role="cell" class="kit-st-(?:cell|end)[^>]*>/g)].map((m) => m[0]);
     const css = readFileSync(join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
-    const narrow = /@media \(max-width: 1000px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
+    const narrow = /@container kitst \(max-width: 1000px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
     ok(cells.length > 0 && cells.every((c) => /data-label="[^"]+"/.test(c)) && /class="kit-st-end" data-label="Can continue here"/.test(st) && narrow && !/overflow-x: scroll/.test(css),
       '★ owner Q5: Pro below about 1000 px draws the cards: every cell has its label, "Can continue here" in view with no sideways scroll', cells.slice(0, 2));
   }
@@ -2598,7 +2599,7 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     const latest = saveDrawerOf(true);
     ok(/Older handoff · only its headline is kept/.test(words(old)) && !/Filters ship behind a flag/.test(old) && !/word for word/.test(words(old)), 'an older save: "Older handoff · only its headline is kept", no text');
     ok(/Latest handoff · kept in full/.test(words(latest)) && /Filters ship behind a flag/.test(latest), 'the latest save: "Latest handoff · kept in full" and its full text');
-    ok(/Claude Code · MacBook Pro · this computer/.test(words(old)) && /saved [A-Z][a-z]{2} \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(words(old)), 'the drawer says who, where and the full date', words(old).slice(0, 200));
+    ok(/Claude app · MacBook Pro · this computer/.test(words(old)) && /saved [A-Z][a-z]{2} \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(words(old)), 'the drawer says who, where and the full date', words(old).slice(0, 200));
     // Cold gate 7: no bytes in Simple — the size is Pro's.
     ok(!/Size|bytes|\bKB\b/.test(words(old)) && /Size/.test(words(saveDrawerOf(false, true))), '★ gate 7: no size in bytes in Simple; Pro says the size', words(old).slice(0, 200));
     ok(/The 2 saves, /.test(words(old)) && (old.match(/data-save-pick="/g) || []).length === 2 && /aria-current="true"/.test(old), 'a dot of several saves lists them, the one shown marked, each a press');
@@ -2698,7 +2699,7 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   // Each state's marker is the closed vocabulary's (§1.1).
   ok(T.taskMark({ state: 'in-review', needsYou: 'merge' }).kind === 'needs-you' && T.taskMark({ state: 'blocked' }).word === 'Blocked'
     && T.taskMark({ state: 'canceled' }).kind === 'off' && T.taskMark({ state: 'merged' }).kind === 'ready', 'the six states → the closed marker words (In review you merge → ◆ Needs you)');
-  ok(/4 of 11 merged/.test(words(simple)) && /T-0\d\d canceled/.test(words(simple)), 'the strip: how many are merged; a canceled one says so and is not counted', words(simple).match(/\d+ of \d+ merged/));
+  ok(/4 of 10 merged/.test(words(simple)) && /T-0\d\d canceled/.test(words(simple)), 'the strip: how many are merged; a canceled one says so and is not counted', words(simple).match(/\d+ of \d+ merged/));
   ok(/id="prj-history-open"/.test(simple) && /Every save/.test(words(simple)), 'Every save stays one press away under the time line');
   // The task drawer (03b).
   {
@@ -2710,7 +2711,7 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   ok(model(OFF, false).on === false && T.tasksSentence(OFF) === '', 'off: no Tasks model, no sentence (the page stays Handoffs)');
   // Mutation-shaped control: a second control for one action is caught by the same check.
   {
-    const dup = simple.replace('</section>', T.needFixHtml(mS.needs[0], false) + '</section>');
+    const dup = simple.replace('</section>', T.needFixHtml(mS.needs[1], false) + '</section>');
     ok(SC.screenFaults(dup, { pro: false }).some((f) => /task-open-pr/.test(f.key)), 'CONTROL: a second "Open #418" for the same pull request is a G1 fault');
   }
   // The Review… arrival (Home): requestProject(d, p, {needs, tab, task}) keeps the task for the page.

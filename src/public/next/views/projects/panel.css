@@ -140,3 +140,5 @@
 .pn .btn-ghost { color: var(--accent); padding-inline: var(--space-2); } .pn .btn-ghost:hover { color: var(--accent-hover, var(--accent)); }
 .lv-way-end > .btn-ghost { color: var(--text-3); font: var(--type-body-sm); }
 .lv .kit-ho-over { color: var(--text-2); font: var(--weight-semibold) var(--text-sm)/1.3 var(--font-sans); }
+.pn-find:focus-within { outline: 2px solid var(--border-focus); outline-offset: 1px; } .pn-find input:focus-visible { outline: none; box-shadow: none; }
+.pn-r.is-open .pn-c.is-need { background: linear-gradient(var(--status-attn-tint), var(--status-attn-tint)), var(--surface-raised); }

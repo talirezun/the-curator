@@ -125,7 +125,7 @@ function peopleOf(resp, tm, now, past) {
       const days = x.asOf ? Math.floor((now - Date.parse(x.asOf)) / 86400e3) : 0;
       const asOf = past ? (mine ? 'from your saves' : 'as plan ' + past.version + ' said')
         : mine ? (agents.length === 1 ? 'your agent' : 'your ' + fmtCount(agents.length) + ' agents')
-          : !x.asOf ? 'nothing yet' : days >= 1 ? 'nothing new for ' + (days === 1 ? 'a day' : days + ' days') : 'as of ' + (fmtAge(x.asOf, now) || 'earlier');
+          : !x.asOf ? 'nothing yet' : days >= 1 ? 'nothing new for ' + (days === 1 ? 'a day' : days + ' days') : (fmtAge(x.asOf, now) || 'earlier').replace(/^(?!just now)/, 'as of ');
       const names = mine ? agents.map((a) => harnessHalf(a.name)) : own.map((a) => str(a.label));
       const uniq = [...new Set(names.filter(Boolean))];
       const one = !mine && own.length === 1 ? [str(own[0].label), str(own[0].computer)].filter(Boolean).join(' · ') : uniq.join(', ');
@@ -236,13 +236,16 @@ function lineHtml(t, p, o = {}) {
       + '<span class="visually-hidden">, ' + esc(stateWord(t, p)) + '</span>' });
 }
 
+/** The planner's two letters, as its saves and cards have them. */
+const plannerMono = (p, name) => { const a = arr(p.resp.orchestration && p.resp.orchestration.agents).find((x) => x && x.role === 'orchestrator'); return monogram(a && a.harness, name); };
+
 /** The planner's card over the whole width: whose plan, which, when, and the goal in at most two lines. */
 function goalBar(p) {
   const { m, past } = p;
   const o = m.orchestrator;
   const planner = p.team && p.team.planner && !p.team.planner.here ? p.team.planner : null;
   const name = planner ? planner.name + '’s ' + (str(planner.agent) || 'agent') : o ? o.harness : 'The agent that plans';
-  const mono = monogram(null, planner ? str(planner.agent) || name : name);
+  const mono = planner ? monogram(null, str(planner.agent) || name) : plannerMono(p, name);
   if (past) {
     return '<div class="pn-goal is-still">' + monoTile(mono) + '<span><small>' + esc((past.planner || name) + '’s plan ' + past.version + ', saved ' + atWords(past.savedAt, p.now)) + '</small>'
       + '<span class="pn-goal-no">The goal as it was written then is not kept.</span></span></div>';
@@ -417,7 +420,7 @@ function oneHtml(p) {
   const o = m.orchestrator;
   const planner = o ? o.harness : 'The agent that plans';
   const place = o ? (o.here ? 'this computer' : str(o.name.split(' · ')[1])) : '';
-  const mono = monogram(null, planner);
+  const mono = plannerMono(p, planner);
   const live = p.tasks.filter((t) => t.state !== 'canceled');
   const finished = live.length > 0 && live.every((t) => t.state === 'merged');
   const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since).at || '') || 0).sort((a, b) => b - a)[0] : 0;

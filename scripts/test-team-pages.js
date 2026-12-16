@@ -151,7 +151,7 @@ await say();
   ok(JSON.stringify(m.needs) === JSON.stringify(pro.needs) && JSON.stringify(m.counts) === JSON.stringify(pro.counts) && m.sentence === pro.sentence, '★ Simple and Pro come from one model');
   const simple = TT.tasksPanel(m, {}); const board = TT.tasksPanel(pro, { pro: true });
   for (const h of [simple, board]) {
-    ok(/Ana Kos you your \d agents/.test(words(h)) && /Ben Ito as of .+? ago/.test(words(h)) && /Cara Lund as of .+? ago/.test(words(h)) && !/via Backup|kept in step/.test(words(h)), 'each person has a row, with the time their facts are from', words(h).slice(0, 600));
+    ok(/Ana Kos you your \d agents/.test(words(h)) && /Ben Ito (as of .+? ago|just now)/.test(words(h)) && /Cara Lund (as of .+? ago|just now)/.test(words(h)) && !/via Backup|kept in step/.test(words(h)), 'each person has a row, with the time their facts are from', words(h).slice(0, 600));
     ok(/Asked, not accepted yet/.test(card(h, 'T-009')) && /Asked, not accepted yet/.test(card(h, 'T-008')), 'an offered task says so on its card', [card(h, 'T-009'), card(h, 'T-008')]);
     ok(/Ben Ito is asked to review/.test(card(h, 'T-006')), 'a review asked of a person names the person', card(h, 'T-006'));
   }
@@ -279,7 +279,7 @@ section('§6 accepted, given back, declined');
   const last = sentOut[sentOut.length - 1];
   ok(last.body.answer === 'accepted' && last.body.agent === B.codex && last.body.kind === 'build' && Object.keys(last.body).sort().join() === 'agent,answer,kind,task,text', 'Ben accepts with Codex', last);
   ok(P.drawer().innerHTML === '' && P.st.toasts.at(-1).title === 'You took T-009' && /Say “continue” in Codex to start it\./.test(P.st.toasts.at(-1).lines.join(' ')), 'the drawer closes and says what is next', P.st.toasts.at(-1));
-  ok(!modelOf(P.st.resp, B).needs.some((n) => n.id === 'T-009') && /T-009/.test(P.panel()) && P.doc.activeElement.id === 'prj-task-T-009', '★ the need is gone, the task is his, and focus is on its row', P.doc.activeElement.id);
+  ok(!modelOf(P.st.resp, B).needs.some((n) => n.id === 'T-009') && /T-009/.test(P.panel()) && P.doc.activeElement.id === 'prj-tcard-T-009', '★ the need is gone, the task is his, and focus is on its row', P.doc.activeElement.id);
   await W.round();
   const a = modelOf(await read(ana, A), A).all.find((t) => t.id === 'T-009');
   ok(a.who === 'Ben Ito', 'Ana sees that he took it', a.who);
@@ -290,7 +290,7 @@ section('§6 accepted, given back, declined');
   const d = TT.taskDrawerParts(modelOf(r, A), 'T-009', { resp: r });
   ok(/Short handoff for the team/.test(words(d.body)) && /Written by Ben’s agent Codex/.test(words(d.body)) && /Next: the row height <b>test<\/b>\./.test(words(d.body)) && !/<b>test<\/b>/.test(d.body), 'Ana reads the short handoff, whose it is, as text', words(d.body));
   // Give it back: nothing is lost.
-  await P.refresh(); await P.press('prj-task-T-009');
+  await P.refresh(); await P.press('prj-tcard-T-009');
   ok(/Give T-009 back/.test(P.text()), 'his own task offers to give it back', P.text());
   await P.press('prj-team-back-build'); await wait(400);
   ok(sentOut.at(-1).body.answer === 'given-back' && P.st.toasts.at(-1).title === 'T-009 goes back to Ana' && /Your last handoff goes with it\./.test(P.st.toasts.at(-1).lines.join()), 'given back, with his handoff', P.st.toasts.at(-1));
@@ -298,7 +298,7 @@ section('§6 accepted, given back, declined');
   const a2 = modelOf(await read(ana, A), A).all.find((x) => x.id === 'T-009');
   ok(a2.who === 'Ben Ito gave it back' && a2.state === 'todo' && a2.teamHandoff && /row height/.test(a2.teamHandoff.text), '★ Ana sees who gave it back, and the handoff is still there', [a2.who, a2.teamHandoff]);
   // He may change his mind: the row opens the request again.
-  await P.refresh(); await P.press('prj-task-T-009');
+  await P.refresh(); await P.press('prj-tcard-T-009');
   ok(/The task is back with Ana\. You can still accept it\./.test(P.text()) && !P.$('prj-team-decline') && P.$('prj-team-accept') && !gateOpen(P), 'the row opens the request again, closed until read', P.text());
   P.$('reader-root').innerHTML = '';
   // Declining needs no reading time, and is one press.
@@ -396,7 +396,7 @@ section('§10 another person’s text is text');
   ok(!/<img|<script|<strong>bold|href="javascript/i.test(html), '★ no markup of theirs is drawn', html.match(/<img|<script|href="javascript[^"]*/gi));
   ok(html.includes('**bold**') && words(html).includes(x.note), 'what the agent gets is what is read, marks included', x.note);
   const same = { ...r, team: { ...r.team, people: r.team.people.map((p) => (p.person === 300 ? { ...p, name: 'Ana Lund' } : p)) } };
-  ok(modelOf(same, B).sentence.includes('Ana Kos’s') && words(TT.tasksPanel(modelOf(same, B), {})).includes('Ana Lund as of'), 'two people with one first name: full names', modelOf(same, B).sentence);
+  ok(modelOf(same, B).sentence.includes('Ana Kos’s') && words(TT.tasksPanel(modelOf(same, B), {})).includes('Ana Lund'), 'two people with one first name: full names', modelOf(same, B).sentence);
 }
 
 section('§11 who plans');

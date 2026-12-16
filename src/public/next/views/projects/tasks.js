@@ -185,7 +185,7 @@ export function taskNeeds(resp, o = {}) {
     if (pullWords(t) && t.github.state === 'closed') {
       const say = 'It was closed on GitHub without a merge.';
       const sub = 'Tell ' + orchHarness + ' what should happen next.';
-      return { id: t.id, kind: 'merge', icon: 'merge', closed: true, say, sub, reason: t.id + ' ' + str(t.title) + (pr ? ' · pull request ' + pr.label : ''), detail: say + ' ' + sub,
+      return { id: t.id, kind: 'merge', icon: 'merge', closed: true, say, sub, reason: t.id + ' ' + str(t.title), detail: say + ' ' + sub,
         fix: pr && /^https?:\/\//i.test(str(pr.url)) ? { label: 'Open ' + pr.label, act: 'task-open-pr', url: pr.url, icon: 'ext' } : { label: 'Open ' + t.id, act: 'task-open', icon: undefined } };
     }
     const line = ok ? (!note ? 'You merge it on GitHub.' : own ? 'It ' + note + ', so you merge it on GitHub.' : 'You merge it on GitHub: “' + note + '”.')

@@ -201,6 +201,8 @@ src/
                     it hosts). projects.css — layout only (`prj-*`). views/memory.js keeps the state,
                     requests and listeners and gathers them into the models (`prj*Model`).
                     Guards: scripts/test-projects-page.js; browser: scripts/e2e-projects.mjs.
+                    v4.20.0 (F55): panel.js (who builds what: model and markup), timeline.js (its saves, the way of a
+                    task), moments.js (a time in words), panel.css; guard scripts/test-panel.js.
                     Release 6.1 (phase 6): rebuilt on KIT v2 — the five bands (header, glance with
                     the relay / readiness grid / stack bar / steps rail, needs-you, tabs Now · Agent
                     harnesses · Starting kit, the folded Record band), "agent harness" everywhere;

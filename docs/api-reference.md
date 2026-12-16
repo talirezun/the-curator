@@ -8487,6 +8487,9 @@ the window the timeline draws; `savesAll` and `computersAll` are the whole
 history. `kept` = the saves in the window that can be opened in full (a pair's
 current save, or its `previous.md` copy); `latest` = the newest stream of each
 harness on each computer; `older = kept − latest`; `replaced = saves − kept`.
+In an orchestrated project a save also has `tasks: [{ id, state } | { id, review }]`
+(what it reports, or the result of a review) and a save of the plan has
+`kind: "spec"`, `version` and the `tasks` it changed (v4.20.0).
 `computers` counts **physical** computers (the `/api/computers` rule: one disk
 is one computer), not install ids. `rowId` only for a save made on this
 computer. `limit` ≤ 500. 400 `invalid_project` | `invalid_days`; 404
