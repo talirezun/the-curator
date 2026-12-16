@@ -111,7 +111,7 @@ const env = {
   // The selection: what selectProject tells the rest of the app, in its order (the event, then the paint).
   selectProject: (domain, project) => { globalThis.__viewed = { domain, project }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); paint(); return Promise.resolve(); },
 };
-const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjSidebarDoor', 'prjSetupLine', 'prjOpenNeedCount', 'prjOpenNeedQuiet', 'wire'], env);
+const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjOpenNeedCount', 'prjOpenNeedQuiet', 'wire'], env);
 const bound = new Map();   // the view's ledger: one listener per element and event
 function paint() {
   side.paints++;
@@ -264,14 +264,22 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
   // Setup has not checked anything yet (the first seconds after a start); the page has. One state, one word, on both sides.
   const line0 = { word: 'Not checked here', markKind: 'unknown', counted: false };
   const read = (rows) => PMK.projectMark({ domain: 'early-computing', project: 'x', savedAnywhere: true, inUse: true, checkedAt: Date.now(), needRows: rows });
-  const S = (rows) => { const m = read(rows); return DRS.projectRowState(line0, m.kind === 'needs' ? m.page : null, m); };
+  const S = (rows) => { const m = read(rows); return DRS.projectRowState(line0, m.kind === 'needs' ? m.page : null, rows.map(PMK.needClass)); };
   const r = (id) => ({ needId: id, title: id });
   const cls = (id) => PMK.needClass(r(id));
   ok(cls('instructions') === 'instructions' && cls('instructions-old') === 'instructions-old', 'control: the rows are of the classes they name', [cls('instructions'), cls('instructions-old')]);
+  // The view's own function, lifted: the OPEN project's finished check decides, nothing else does.
+  const keep = { ...state }; const p0 = { domain: 'early-computing', project: 'ticket-search' };
+  Object.assign(state, { activeDomain: p0.domain, activeProject: p0.project, projectRead: { rows: [r('instructions')] }, setup: { ...p0, data: {} } });
+  env.prjNeeds = (x) => x.rows; env.prjNeedRow = (it) => it;
+  ok(JSON.stringify(mem.prjReadClasses(p0)) === '["instructions"]' && mem.prjReadClasses({ ...p0, project: 'harbor-docs' }) === null, '★ the view reads the open project’s own rows, no other project’s', mem.prjReadClasses(p0));
+  state.setup = { ...p0, data: null };
+  ok(mem.prjReadClasses(p0) === null, 'a check still running decides nothing');
+  for (const k of Object.keys(state)) delete state[k]; Object.assign(state, keep); delete env.prjNeeds; delete env.prjNeedRow;
   ok(S([r('instructions')]).word === 'Needs you' && S([r('instructions')]).markKind === 'needs-you' && DRS.statusTarget('early-computing', 'x', S([r('instructions')])).flow === 'instructions', '★ the page read "no instructions": the list says Needs you, and the word leads to that fix', S([r('instructions')]));
   ok(S([r('instructions-old')]).word === 'Needs you' && S([]).word === 'Ready', '…an old section that can stop an agent: Needs you too (F19); nothing: Ready', [S([r('instructions-old')]), S([])]);
-  ok(DRS.projectRowState(line0, null, PMK.projectMark({ savedAnywhere: true, inUse: true, needRows: null })).word === 'Not checked here', 'not read by the page either: Not checked here');
-  ok(DRS.projectRowState({ word: 'Ready', markKind: 'ready' }, null, read([r('instructions')])).word === 'Ready', 'once Setup has checked it, Setup’s word stands');
+  ok(DRS.projectRowState(line0, null, null).word === 'Not checked here', 'not read by the page either: Not checked here');
+  ok(DRS.projectRowState({ word: 'Ready', markKind: 'ready' }, null, ['instructions']).word === 'Ready', 'once Setup has checked it, Setup’s word stands');
 }
 {
   // …and with the panel CLOSED the list hears Setup's answer when it is there: nothing but a reload asked again.

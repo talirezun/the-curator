@@ -12951,7 +12951,7 @@ EXECUTED.delete('bindFoldToggles'); NOT_EXECUTED.bindFoldToggles = 'v4.13.0: its
 
 
 // v4.19.0 (F18): the sidebar's one state per project and its press into Setup.
-for (const n of ['prjRowState', 'prjSidebarDoor', 'prjOpenNeedQuiet']) NOT_EXECUTED[n] = 'EXECUTED, pressed over a live document, in test-setup-follow.js §6-§7 (the status word, the stronger state, the tab at the same level)';
+for (const n of ['prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjOpenNeedQuiet']) NOT_EXECUTED[n] = 'EXECUTED, pressed over a live document, in test-setup-follow.js §6-§7 (the status word, the stronger state, the tab at the same level)';
 NOT_EXECUTED.viewedProject = 'v4.16.1: the project Agents\' brain shows, for Setup; overviewQuery is EXECUTED in test-setup-overview-project.js and the read is driven with real pointer presses by e2e-setup.mjs (the panel opened from Agents\' brain › a project names THAT project)';
 
 // v4.13.0 (P3): a drawer's identity for a repaint — its body AND its title, EXECUTED.

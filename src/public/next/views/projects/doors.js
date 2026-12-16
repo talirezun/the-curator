@@ -94,16 +94,16 @@ export function statusTarget(domain, project, state) {
  * with no folder here is never a need (A31 rule 4). Pure.
  *   line   views/setup/left.js's project line
  *   other  { count, needClass } of the needs Setup does not own
- *   read   the mark of this page's own reading (shared/project-mark.js). It
- *          decides only while Setup has not checked the project yet: the list
+ *   read   the need classes (shared/project-mark.js needClass) of the page's
+ *          own finished check, or null. They decide only while Setup has not checked the project yet: the list
  *          said "Not checked here" beside a page that had just checked it and
- *          showed four needs. Same classes, same words as Setup's line
+ *          showed four needs. Same classes and words as Setup's line
  *          (views/setup/left.js projectEntry), so nothing changes when Setup's
  *          answer arrives.
  */
 export function projectRowState(line, other, read = null) {
   const o = other || {};
-  const known = line.markKind === 'unknown' && read && Array.isArray(read.classes) ? read.classes : null;
+  const known = line.markKind === 'unknown' && Array.isArray(read) ? read : null;
   const own = known ? (known.includes('instructions') ? { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: 'instructions' }
     : { word: 'Ready', markKind: 'ready', counted: false }) : { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true };
   if (!(o.count > 0) || line.word === 'Folder not set' || own.markKind === 'needs-you') return own;

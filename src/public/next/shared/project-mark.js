@@ -232,7 +232,6 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   let firstFlow = null;
   let firstAny = null;
   let page = null;
-  const classes = [];
   for (const row of rows) {
     if (isStaleIncoming(row, q.checkedAt, lastSyncAt)) continue;   // a later backup brought them in
     const cls = needClass(row);
@@ -240,7 +239,6 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
     if (!countsHere(cls, q)) continue;   // A9 · v4.14.2 · the idle rule (THIS_COMPUTER_CLASSES)
     if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; continue; }
     count++;
-    classes.push(cls);
     if (raisesProject(cls)) page = { count: (page ? page.count : 0) + 1, needClass: page ? page.needClass : cls };
     const flow = FLOW_OF_CLASS[cls] || null;
     const words = W(firstWords(cls, row, hereName));
@@ -252,7 +250,7 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   if (count > 0) {
     // v4.17.1 (C3/C5): ONE word per state — "Needs you"; the count is `count`, never "N need a step".
     const w = 'Needs you';
-    return mark('needs', W(w, w + tail), { count, snoozed: nSnoozed, first: firstFlow || firstAny, classes, ...(page ? { page } : {}) });
+    return mark('needs', W(w, w + tail), { count, snoozed: nSnoozed, first: firstFlow || firstAny, ...(page ? { page } : {}) });
   }
-  return mark('ready', W('Can continue', 'Can continue' + tail), { snoozed: nSnoozed, classes });
+  return mark('ready', W('Can continue', 'Can continue' + tail), { snoozed: nSnoozed });
 }

@@ -3963,7 +3963,14 @@ function prjRowState(p) {
   if (!sl) return null;
   let mk = null;
   try { mk = prjMarkOf(p); } catch { mk = null; }
-  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null, mk);
+  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null, sl.markKind === 'unknown' ? prjReadClasses(p) : null);
+}
+
+/** The need classes the OPEN project's own finished check found (its Needs you rows), or null when it has not checked. */
+function prjReadClasses(p) {
+  const open = state.setup && state.setup.domain === p.domain && state.setup.project === p.project ? state.setup : null;
+  if (!open || !open.data || p.domain !== state.activeDomain || p.project !== state.activeProject || !state.projectRead) return null;
+  try { return prjNeeds(state.projectRead).map((it) => needClass(prjNeedRow(it, open.data))); } catch { return null; }
 }
 
 /** v4.19.0 (F18): the status word as a press into Setup, or '' (nothing for Setup to solve: the plain mark stays). */
