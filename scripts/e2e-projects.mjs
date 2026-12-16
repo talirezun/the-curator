@@ -1058,8 +1058,8 @@ try {
     await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
     // v4.17.0 (owner A8): RETIRED BY NAME 'Copy a message for your agent harness puts the update message on the
     // clipboard…' — updating an old block is Setup's (A6's "Let my agent do it"); the drawer keeps ONE door.
-    step('the old block: the drawer says it and carries ONE "Fix in Setup" (no copy press)', await page.evaluate(() =>
-      !document.querySelector('#reader-root #prj-dr-copy-message, #reader-root [data-setup-act="copy-block"]') && document.querySelectorAll('#reader-root [data-setup-door]').length === 1));
+    step('the old block: the drawer says it, and its state words lead to ONE place in Setup (v4.20.0; no copy press)', await page.evaluate(() =>
+      !document.querySelector('#reader-root #prj-dr-copy-message, #reader-root [data-setup-act="copy-block"]') && (() => { const d = [...document.querySelectorAll('#reader-root [data-setup-door]')]; return d.length >= 1 && d.every((x) => x.getAttribute('data-setup-door') === d[0].getAttribute('data-setup-door')); })()));
     await esc(); await closedReader();
   }
   // ── R12. nothing needs you (audit item 9: R1's second primary state) ──
