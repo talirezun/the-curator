@@ -300,7 +300,9 @@ try {
       await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: combo.theme }] });
       const ctx = { origin: s.origin, combo, unsentDir: world.W.computers.find((c) => c.key === s.key).domains };
       await goto(page, s.origin + '/');
-      const judge = await judgeSelfCheck(page);
+      // On a page that stands still; a late reading of the app's own may fall into one try, never into three.
+      let judge = null;
+      for (let i = 0; i < 3; i++) { await settled(page, { quiet: 600, max: 15000 }); judge = await judgeSelfCheck(page); if (!judge) break; }
       if (judge) throw new Error('the press judge is wrong, so no verdict below would count: ' + (judge.__error || judge));
       let screens = [];
       try { screens = await discover(page, ctx); } catch (e) { report.results.push({ computer: s.name, combo: combo.name, discoverError: String(e.message || e) }); log('discover failed', e.message); continue; }
