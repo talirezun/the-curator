@@ -137,10 +137,32 @@ export function handoffBody(d) {
   return out.join('');
 }
 
+const IN_PLAN = { todo: ['off', 'Set back to to do in the plan'], 'in-progress': ['state', 'Set to in progress in the plan'], 'in-review': ['waiting', 'Set to in review in the plan'], merged: ['ready', 'Set to merged in the plan'], blocked: ['needs-you', 'Set to blocked in the plan'], canceled: ['off', 'Canceled in the plan'] };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/**
+ * WHAT A SAVE OF THE PLAN DID TO A TASK (`change` of GET …/saves), in plain words, the most important
+ * first: the end of the task, who has it, who reviews it, another state, its pull request, its title.
+ *   nameOf(ref) → the name of an agent or a person; "you" for this person
+ * → { kind, title, also: [words] }, or null when the history does not know
+ */
+export function planWords(change, nameOf = (x) => x) {
+  const c = change && typeof change === 'object' ? change : null;
+  if (!c) return null;
+  const given = c.by ? 'given to ' + nameOf(c.by) : '';
+  const asked = c.review ? (nameOf(c.review) === 'you' ? 'You are' : cap(nameOf(c.review)) + ' is') + ' asked to review it' : '';
+  const pull = c.pr ? (/^#?\d+$/.test(String(c.pr)) ? 'Pull request #' + String(c.pr).replace('#', '') : 'A pull request') + ' noted in the plan' : '';
+  const state = IN_PLAN[c.state] || null;
+  if (c.new) return { kind: 'off', title: 'Planned' + (given ? ', ' + given : ''), also: [c.state !== 'todo' && state ? state[1] : '', asked, pull].filter(Boolean) };
+  const end = c.state === 'merged' || c.state === 'canceled';
+  const all = [end ? state : null, 'by' in c ? ['off', given ? cap(given) : 'Given to nobody for now'] : null, 'review' in c ? ['waiting', asked || 'Nobody is asked to review it any more'] : null,
+    state && !end ? state : null, 'pr' in c ? ['off', pull || 'Pull request taken out of the plan'] : null, c.title ? ['off', 'New title in the plan'] : null].filter(Boolean);
+  return all.length ? { kind: all[0][0], title: all[0][1], also: all.slice(1).map((x) => x[1]) } : null;
+}
+
 /**
  * THE WAY OF ONE TASK, from the saves the page already has (GET …/saves: a save names the
  * tasks it reports, a save of the plan the tasks it changed). Newest first.
- *   o = { skipAt (the save shown above), key(save) → press key, mono(save), when(save) }
+ *   o = { nameOf (planWords), skipAt (the save shown above), key(save) → press key, mono(save), when(save) }
  * → { trail: [{key, mono, title, when}], startedAt: ISO|null }
  * Started = the first report of the agent that has it now, since it was last given back.
  */
@@ -154,7 +176,8 @@ export function taskTrail(saves, t, o = {}) {
     if (st === 'released') break;
     startedAt = s.at;
   }
+  const inPlan = (s) => { const w = planWords((s.tasks.find((x) => x && x.id === id) || {}).change, o.nameOf); const n = Number.isInteger(s.version) ? 'plan ' + s.version : 'the plan'; return w ? w.title + ' · ' + n : 'Changed in ' + n; };
   const trail = mine.filter((s) => s.at !== o.skipAt).map((s) => ({ key: o.key(s), mono: o.mono(s), when: o.when(s),
-    title: s.kind === 'spec' ? (Number.isInteger(s.version) ? 'Changed in plan ' + s.version : 'Changed in the plan') : (s.tasks.find((x) => x.id === id).state === 'released' ? 'Given back: ' : '') + (str(s.headline) || 'A save without a headline') }));
+    title: s.kind === 'spec' ? inPlan(s) : (s.tasks.find((x) => x.id === id).state === 'released' ? 'Given back: ' : '') + (str(s.headline) || 'A save without a headline') }));
   return { trail, startedAt };
 }

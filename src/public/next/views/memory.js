@@ -438,7 +438,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
 import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt } from './projects/tasks.js';
-import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, roleWords } from './projects/panel.js';
+import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, refName, roleWords } from './projects/panel.js';
 import { panelTimeline, taskWay, tookWords } from './projects/timeline.js';
 import { taskTrail } from './projects/handoff-view.js';
 import { createTasksStore, createBoardFlip, createPlanHistory, planStops, stepsAround, wirePanel, drawFlow, openTaskPr } from './projects/tasks-wire.js';
@@ -5348,14 +5348,15 @@ function taskDrawer(id, whole) {
   const all = done ? savesOf(planHistory.saves(state.activeDomain, state.activeProject, prjStamp(tr))) : null;
   const r = savesOf(prjSavesResp(state.projectRead));
   const saves = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
+  const nameOf = (ref) => refName(ref, tr, m);
   let way = null; let trail = { trail: [], startedAt: null };
   if (done) {
     const since = planHistory.since(state.activeDomain, state.activeProject, m.spec.version);
     const mergedAt = mergedWhen(t, since ? since.map : null);
     const src = all || r;
-    const w = taskWay(past ? { ...t, teamReport: null } : t, { saves: src ? src.saves : [], mergedAt, partial: !!(src && src.partial) || !all, ...(past ? { until: Date.parse(past.at) } : {}) });
+    const w = taskWay(past ? { ...t, teamReport: null } : t, { saves: src ? src.saves : [], mergedAt, nameOf, partial: !!(src && src.partial) || !all, ...(past ? { until: Date.parse(past.at) } : {}) });
     way = { ...w, note: all ? w.note : 'Reading every save…', took: past ? '' : tookWords(t, { saves: src ? src.saves : [], mergedAt }) };
-  } else trail = taskTrail(saves, t, { skipAt: h ? h.saved : null, key: (s) => 'e' + saves.indexOf(s), mono: (s) => monogram(s.harnessId, saveWho(s)), when: (s) => fmtAge(s.at) || '' });
+  } else trail = taskTrail(saves, t, { nameOf, skipAt: h ? h.saved : null, key: (s) => 'e' + saves.indexOf(s), mono: (s) => monogram(s.harnessId, saveWho(s)), when: (s) => fmtAge(s.at) || '' });
   const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown, whole: whole === true, trail: trail.trail, startedAt: trail.startedAt, way, past });
   if (!parts) return null;
   const dom = String(id).replace(/[^A-Za-z0-9_-]/g, '-');

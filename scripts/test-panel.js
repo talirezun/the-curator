@@ -25,6 +25,7 @@ import { screenFaults } from './test-helpers/screen-controls.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const V = '../src/public/next/views/projects/';
+const HV = await import(V + 'handoff-view.js');
 const [T, PN, TL, W, P, MO, MORPH] = await Promise.all([import(V + 'tasks.js'), import(V + 'panel.js'), import(V + 'timeline.js'), import(V + 'tasks-wire.js'), import(V + 'page.js'), import(V + 'moments.js'), import('../src/public/next/shared/morph.js')]);
 
 let passed = 0; let failed = 0;
@@ -141,7 +142,13 @@ section('§5 an earlier moment');
   const t17 = T.taskDrawerParts(m, 'T-017', { past, now: NOW });
   ok(t17 && t17.footer.end.length === 0 && !/data-prj-act/.test(t17.body) && t17.marker.word === 'To do' && /As it stood yesterday at 14:00\./.test(t17.line), '★ its pop-up tells the same moment and offers no press', t17 && [t17.line, t17.marker]);
   ok(d.querySelector('[data-pn-who="p200"]') && /as plan 9 said/.test(words(d.querySelector('[data-pn-who="p200"]'))) && /from your saves/.test(words(d.querySelector('[data-pn-who="p100"]'))), 'whose word it is');
-  ok(/The goal as it was written then is not kept\./.test(words(d)) && !/40,000/.test(words(d)), '★ what the history does not hold is said, not filled in from today');
+  ok(/^CCGoal · Claude Code’s plan 9, saved yesterday at 11:40 ?Search 40,000 tickets in under 200 ms with the filters/.test(words(d.querySelector('.pn-goal'))) && !d.querySelector('#prj-goal'), 'the goal of that plan, whose and when; no press', words(d.querySelector('.pn-goal')));
+  for (const [n, r, saves] of [['several people', six, 'team-all'], ['one person', soloAnswer('day'), 'day']]) {
+    const mm = model(r); const show = (a) => words(draw(r, { past: PN.pastModel({ ...planAtAnswer(iso), ...a, tasks: r.team ? planAtAnswer(iso).tasks : [] }, r, mm), band: { at: iso }, saves: savesAnswer(saves) }));
+    const none = show({ goal: null });
+    ok(/The goal as it was written then is not kept\./.test(none) && !/40,000/.test(none), n + ': ★ a goal the history does not hold is said, not filled in from today', none.slice(0, 300));
+    ok(/Print \/t\/<id> …/.test(show({ goal: '**Print** `/t/<id>`', goalCut: true })) && /Not written yet\./.test(show({ goal: '' })), n + ': the beginning of a long goal is marked; no goal yet is said');
+  }
   ok(d.querySelector('.kit-relay-moment') && d.querySelector('.kit-relay-none') && d.querySelectorAll('.kit-relay .is-after').length > 0 && /no board yet: kept since Mon 09:30/.test(words(d)), 'the time line: the moment, what came after steps back, the hatched part before the history');
   ok(!/kit-relay-moment|kit-relay-none|is-after/.test(draw(six)), 'CONTROL: today’s time line has none of it');
   const half = PN.pastModel({ ...planAtAnswer(iso), complete: false, missing: 2, unknown: ['T-044'] }, six, m);
@@ -215,6 +222,20 @@ section('§8 the time line and the way');
     sv(2500, 'Antigravity', { headline: 'Branch made', tasks: [{ id: 'T-012', state: 'in-progress' }] }), sv(2400, 'Antigravity', { headline: 'One test left', tasks: [{ id: 'T-012', state: 'in-progress' }] }), sv(1500, 'Antigravity', { tasks: [{ id: 'T-012', state: 'in-review' }] }), sv(1450, 'Claude Code', { headline: 'All green', tasks: [{ id: 'T-012', review: 'approved' }] }), sv(10, 'Codex', { tasks: [{ id: 'T-099', state: 'in-progress' }] })];
   const w = TL.taskWay({ id: 'T-012', state: 'merged', pr: { label: '#66' } }, { saves, now: NOW, mergedAt: { at: at(1400), from: 'github' } });
   ok(w.steps.map((s) => s.title).join('|') === 'Merged on GitHub|Claude Code approved it|In review|Antigravity saved|Antigravity started|Changed in the plan|Codex gave it back|Planned', '★ the way of a finished task, newest first, from the plan to the merge', w.steps.map((s) => s.title));
+  // ★ The pop-up of the picture, from the world's own saves.
+  const named = { nameOf: (ref) => PN.refName(ref, six, model(six)) };
+  const t12 = six.tasks.find((x) => x.id === 'T-012');
+  const full = TL.taskWay({ ...t12, state: 'merged' }, { saves: savesAnswer('team-all').saves, now: NOW, mergedAt: PN.mergedWhen(t12), ...named });
+  ok(full.steps.map((s) => s.title + ': ' + s.sub).join('|') === 'Merged on GitHub: |Claude Code approved it: All checks green, one name made clearer|In review: The index is kept on disk and read again in 2 seconds|Antigravity saved: Restart keeps the index, one test left|Antigravity started: Branch made, the fault can be repeated|Given to Antigravity: Plan 6|Codex gave it back: Cannot repeat the fault on this computer|Planned, given to Codex: Plan 3', '★ every step has its own save’s sentence, and the approval stands between review and merge', full.steps);
+  const pw = (c) => { const x = HV.planWords(c, named.nameOf); return x && [x.title, ...x.also].join(' / '); };
+  ok(pw({ by: 'antigravity/mac-mini-4b1e00', state: 'todo', review: '@ben-demo' }) === 'Given to Antigravity / Ben Ito is asked to review it / Set back to to do in the plan' && pw({ state: 'merged', by: '@ben-demo' }) === 'Set to merged in the plan / Given to Ben Ito' && pw({ review: '@#200' }) === 'Ben Ito is asked to review it' && pw({ review: '@ana-demo', pr: '#66' }) === 'You are asked to review it / Pull request #66 noted in the plan' && pw({ by: null }) === 'Given to nobody for now' && pw({ title: true }) === 'New title in the plan', 'a change of the plan in plain words, the most important first', pw({ by: 'antigravity/mac-mini-4b1e00', state: 'todo', review: '@ben-demo' }));
+  ok(pw(undefined) === null && pw({}) === null && pw({ new: true, state: 'todo' }) === 'Planned', '★ what the history does not know is not said');
+  const twice = JSON.parse(JSON.stringify(six)); twice.orchestration.agents.push({ ...twice.orchestration.agents[1], agent: 'codex/mac-mini-4b1e00', name: 'Codex · Mac mini' });
+  ok(PN.refName('codex/mac-mini-4b1e00', twice, model(twice)) === 'Codex on Mac mini' && PN.refName('claude-code/macbook-pro-862f5b', twice, model(twice)) === 'Claude Code', 'a second Codex is named with its computer');
+  const rep = TL.taskWay({ id: 'T-012', state: 'in-progress' }, { saves: [sv(90, 'Codex', { headline: 'Same words', tasks: [{ id: 'T-012', state: 'in-progress' }] }), sv(80, 'Codex', { headline: 'Same words', tasks: [{ id: 'T-012', state: 'in-progress' }] }), sv(70, 'Codex', { headline: 'Other words', tasks: [{ id: 'T-012', state: 'in-progress' }] }), sv(60, 'Codex', { headline: 'Same words', tasks: [{ id: 'T-012', state: 'in-progress' }] })], now: NOW });
+  ok(rep.steps.map((s) => s.title + ' ' + s.sub).join('|') === 'Codex saved Same words|Codex saved Other words|Codex started Same words', '★ two steps in a row that say the same are one, at the time it began', rep.steps);
+  const both = TL.taskWay({ id: 'T-012', state: 'in-review', reviewed: { result: 'approved', by: 'Ben Ito', at: at(50), outdated: false, note: 'Fine' } }, { saves: [sv(80, 'Codex', { headline: 'Done and checked', tasks: [{ id: 'T-012', state: 'in-review' }, { id: 'T-012', review: 'changes-requested' }] })], now: NOW });
+  ok(both.steps.map((s) => s.title).sort().join('|') === 'Ben Ito approved it|Codex asks for changes|In review', '★ no result of a review is left out: not the second entry of one save, not a later one of somebody else', both.steps);
   ok(!w.steps.some((s) => /T-099/.test(s.sub)) && TL.tookWords({ id: 'T-012' }, { saves, mergedAt: { at: at(1400) } }) === '1 day after it was planned', 'only its own saves; how long it took', TL.tookWords({ id: 'T-012' }, { saves, mergedAt: { at: at(1400) } }));
   // ★ One function says it; an approval that does not cover what is there now reads as one nowhere.
   ok(PN.reviewWords('Ben', 'approved', true).kind === 'approved' && [false, undefined, null].every((c) => !/approved/.test(PN.reviewWords('Ben', 'approved', c).text)), '★ only a review that covers what is there now is an approval');

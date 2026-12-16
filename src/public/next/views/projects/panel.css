@@ -110,6 +110,8 @@
 .pn-band strong:focus { outline: none; }
 .lv.is-past { border-style: dashed; border-color: var(--brain, var(--accent)); }
 .pn-goal.is-still { grid-template-columns: 26px minmax(0, 1fr); cursor: default; } .pn-goal-no { color: var(--text-2); font: var(--type-body); }
+/* an earlier goal has no press that opens the rest, so all that is kept of it stands here */
+.pn-goal.is-still strong { display: block; overflow: visible; }
 .pn-empty { margin: 0; padding: var(--space-7) var(--space-8); color: var(--text-3); font: var(--type-body-sm); }
 .pn-c code, .pn-goal code { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-inset); font: .88em/1.3 var(--font-mono); }
 .pn-c, .pn-f-t, .lv-t, .lv-say, .pn-p { overflow-wrap: anywhere; }

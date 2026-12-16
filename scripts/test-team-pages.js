@@ -122,7 +122,7 @@ function page(c, o) {
     state: st, isPro: () => st.pro, myMountToken: 1, showToast: (t) => st.toasts.push(t), renderMarkdown: (t) => '<p>' + String(t).replace(/</g, '&lt;') + '</p>',
     tasksStore: { refresh: async () => { st.resp = await read(c, o); draw(); env.refreshPrjDrawer(1); return true; }, handoff: () => null },
     prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskTrail, savesOf: () => null, prjSavesResp: () => null, taskDrawerParts: TT.taskDrawerParts,
-    prjPanel: () => ({ at: null, held: {} }), prjPanelNow: (r, m) => PN.panelModel(r, m, {}), prjStamp: () => '', filtered: PN.filtered, filterWord: PN.filterWord, mergedWhen: PN.mergedWhen, taskWay: TL.taskWay, tookWords: TL.tookWords, planHistory: { saves: () => null, since: () => null }, planDrawer: () => null, travelDrawer: () => null,
+    prjPanel: () => ({ at: null, held: {} }), prjPanelNow: (r, m) => PN.panelModel(r, m, {}), prjStamp: () => '', filtered: PN.filtered, filterWord: PN.filterWord, mergedWhen: PN.mergedWhen, refName: PN.refName, taskWay: TL.taskWay, tookWords: TL.tookWords, planHistory: { saves: () => null, since: () => null }, planDrawer: () => null, travelDrawer: () => null,
     drawerContent: DR.drawerContent, kitInfoTip: () => '',
     openReader: (content) => { st.epoch++; st.opened.push(content.title); const root = doc.getElementById('reader-root'); const first = !root.firstChild; root.innerHTML = DR.drawerMarkup(content); if (first) doc.getElementById('kit-drawer-title').focus(); return st.epoch; },
     closeReader: () => { st.epoch++; doc.getElementById('reader-root').innerHTML = ''; }, isCurrentReader: (e) => e === st.epoch,

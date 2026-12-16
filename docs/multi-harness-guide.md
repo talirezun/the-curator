@@ -120,7 +120,7 @@ How to find your way:
 
 Amber always means **you**. With the keyboard, Tab goes from row to row and the arrow keys from task to task.
 
-**What Earlier can show.** The app keeps the state of every plan from the first plan saved with version 4.20 on. Before that there is no board, and the time line says so. Another person's work is shown as the plan of that time said it. The text of the goal at that time is not kept. Where another person plans, your computer has no earlier boards.
+**What Earlier can show.** The app keeps the state of every plan from the first plan saved with version 4.20 on. Before that there is no board, and the time line says so. Another person's work is shown as the plan of that time said it. The goal is kept with every plan too (its first 600 characters). Where another person plans, your computer has no earlier boards.
 
 **Home › Who is working where** shows each agent with its task, and Home reads it again every 30 seconds while you look at it.
 

@@ -20,12 +20,13 @@ import { button, infoTip } from '../../shared/button.js';
 import { icon } from '../../shared/icons.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { noteCard, monoTile, codeWords } from '../../shared/handoff.js';
-import { fmtAge, fmtAgeSkew, fmtCount } from '../../shared/format.js';
+import { fmtAge, fmtAgeSkew, fmtCount, plainGoal } from '../../shared/format.js';
 import { optionButton } from '../setup/page.js';
 import { atWords, clockOf, dayHead, dayOf, dayStartOf, shortAt } from './moments.js';
 import { monogram } from './model.js';
 import { harnessHalf, pullWords } from './tasks.js';
 
+export { plainGoal };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -44,15 +45,6 @@ export const COLUMNS = Object.freeze([
 /** What can be held besides a column: the blocked ones alone. */
 const HELD_STATES = { blocked: { label: 'Blocked', states: ['blocked'] } };
 const shapeOf = (kind, size) => markerShape(kind, size, kind === 'working' ? 'state' : undefined);
-
-/** The goal as a person reads it: no Markdown marks; `code` stays marked for codeWords. Line breaks become spaces. */
-export function plainGoal(text) {
-  let s = String(text || '').replace(/```[^\n]*\n?/g, '').replace(/!?\[([^\]\n]+)\]\([^)\n]*\)/g, '$1').replace(/\[\[([^\]|\n]+\|)?([^\]\n]+)\]\]/g, '$2')
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '').replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2').replace(/(^|[\s(])\*(?=\S)([^*\n]*\S)\*(?=[\s).,;:!?]|$)/g, '$1$2').replace(/\*\*/g, '')
-    .replace(/\s+/g, ' ').trim();
-  if ((s.match(/`/g) || []).length % 2) s = s.replace(/`/g, '');
-  return s;
-}
 
 // ═══ THE WORDS OF A REVIEW AND A MERGE ═════════════════════════════════════
 
@@ -246,6 +238,9 @@ function lineHtml(t, p, o = {}) {
 /** The planner's two letters, as its saves and cards have them. */
 const plannerMono = (p, name) => { const a = arr(p.resp.orchestration && p.resp.orchestration.agents).find((x) => x && x.role === 'orchestrator'); return monogram(a && a.harness, name); };
 
+/** An earlier plan whose goal the history does not hold. */
+const NO_GOAL = 'The goal as it was written then is not kept.';
+
 /** The planner's card over the whole width: whose plan, which, when, and the goal in at most two lines. */
 function goalBar(p) {
   const { m, past } = p;
@@ -254,8 +249,8 @@ function goalBar(p) {
   const name = planner ? planner.name + '’s ' + (str(planner.agent) || 'agent') : o ? o.harness : 'The agent that plans';
   const mono = planner ? monogram(null, str(planner.agent) || name) : plannerMono(p, name);
   if (past) {
-    return '<div class="pn-goal is-still">' + monoTile(mono) + '<span><small>' + esc((past.planner || name) + '’s plan ' + past.version + ', saved ' + atWords(past.savedAt, p.now)) + '</small>'
-      + '<span class="pn-goal-no">The goal as it was written then is not kept.</span></span></div>';
+    return '<div class="pn-goal is-still">' + monoTile(mono) + '<span><small>' + esc((past.goal !== null ? 'Goal · ' : '') + (past.planner || name) + '’s plan ' + past.version + ', saved ' + atWords(past.savedAt, p.now)) + '</small>'
+      + (past.goal !== null ? '<strong>' + codeWords(past.goal) + '</strong>' : '<span class="pn-goal-no">' + NO_GOAL + '</span>') + '</span></div>';
   }
   const where = !o || planner ? '' : o.here ? ' on this computer' : str(o.name.split(' · ')[1]) ? ' on ' + o.name.split(' · ')[1] : '';
   const line = 'Goal · ' + name + ' plans' + where + (m.spec.version !== null ? ' · plan ' + m.spec.version : '') + (m.spec.saved ? ', saved ' + (fmtAgeSkew(m.spec.saved, p.now) || 'earlier') : '');
@@ -431,7 +426,7 @@ function oneHtml(p) {
   const live = p.tasks.filter((t) => t.state !== 'canceled');
   const finished = live.length > 0 && live.every((t) => t.state === 'merged');
   const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since).at || '') || 0).sort((a, b) => b - a)[0] : 0;
-  const card = past ? noteCard({ still: true, mono, by: planner + '’s plan ' + past.version, title: 'Plan ' + past.version, line: 'Saved ' + atWords(past.savedAt, p.now) + '. The goal as it was written then is not kept.' })
+  const card = past ? noteCard({ still: true, mono, by: (past.planner || planner) + '’s plan ' + past.version, ...(past.goal !== null ? { over: 'Goal', title: past.goal, line: 'Saved ' + atWords(past.savedAt, p.now) } : { title: 'Plan ' + past.version, line: 'Saved ' + atWords(past.savedAt, p.now) + '. ' + NO_GOAL }) })
     : !p.tasks.length && !str(m.goal) ? noteCard({ still: true, mono, by: planner + ' plans · ' + place, title: 'Tell ' + planner + ' what you want to reach',
       line: 'Copy the text, paste it into ' + planner + ' and finish its last sentence: “What I want to reach: …” It writes the goal and the first tasks, and they appear here.' })
       : noteCard({ mono, by: [planner + ' plans', place, m.spec.saved ? fmtAgeSkew(m.spec.saved, p.now) : ''].filter(Boolean).join(' · '), over: 'Goal' + (last ? ' · last merge ' + atWords(last, p.now) : ''), title: plainGoal(m.goal) || 'Not written yet.', openId: 'goal', targetId: 'prj-goal' }, 'Open the plan: ');
@@ -481,7 +476,7 @@ function whoThen(ref, resp, m) {
   if (!s) return null;
   const team = resp.team;
   if (team && (s[0] === '@' || /^u\d/.test(s))) {
-    const p = arr(team.people).find((x) => (s[0] === '@' ? str(x.login).toLowerCase() === s.slice(1).toLowerCase() : String(x.person) === /^u(\d+)/.exec(s)[1]));
+    const p = arr(team.people).find((x) => (s.startsWith('@#') ? String(x.person) === s.slice(2) : s[0] === '@' ? str(x.login).toLowerCase() === s.slice(1).toLowerCase() : String(x.person) === /^u(\d+)/.exec(s)[1]));
     return p ? { person: { person: p.person, name: p.name, here: p.here === true }, name: p.name, mono: '' } : { person: null, name: s, mono: '' };
   }
   const a = arr(resp.orchestration && resp.orchestration.agents).find((x) => x && x.agent === s);
@@ -491,13 +486,26 @@ function whoThen(ref, resp, m) {
   return { person: me ? { person: me.person, name: me.name, here: true } : null, name, mono: monogram(a ? a.harness : s.split('/')[0], name) };
 }
 
+/** An agent or a person of the plan's history, as a sentence names them: "Ben Ito", "you", "Codex", and "Codex on Mac mini" where a second Codex is here. */
+export function refName(ref, resp, m) {
+  const w = whoThen(ref, resp, m);
+  if (!w) return '';
+  if (/^(@|u\d)/.test(str(ref))) return w.person && w.person.here ? 'you' : w.name;
+  const half = harnessHalf(w.name);
+  const twins = arr(resp.orchestration && resp.orchestration.agents).filter((a) => a && harnessHalf(a.name) === half);
+  const place = str(w.name.split(' · ')[1]);
+  return half + (twins.length > 1 && place ? ' on ' + place : '');
+}
+
 /** GET …/plan-at → the tasks as they stood, shaped like the board's own. Null when the app does not know that moment. */
 export function pastModel(at, resp, m) {
   if (!at || at.ok !== true || at.known !== true) return null;
   const word = { todo: ['off', 'To do'], 'in-progress': ['working', 'In progress'], 'in-review': ['waiting', 'In review'], merged: ['ready', 'Merged'], blocked: ['needs-you', 'Blocked'], canceled: ['off', 'Canceled'] };
   const orch = whoThen(at.orchestrator, resp, m);
   return {
-    at: at.at, version: at.version, savedAt: at.savedAt, missing: at.missing || 0, unknown: arr(at.unknown), complete: at.complete === true, planner: orch ? harnessHalf(orch.name) : '',
+    at: at.at, version: at.version, savedAt: at.savedAt,
+    goal: typeof at.goal === 'string' ? (plainGoal(at.goal) || 'Not written yet.') + (at.goalCut === true ? ' …' : '') : null,   // null: not kept, and said so
+    missing: at.missing || 0, unknown: arr(at.unknown), complete: at.complete === true, planner: orch ? harnessHalf(orch.name) : '',
     tasks: arr(at.tasks).map((t) => {
       const by = whoThen(t.by, resp, m); const rv = whoThen(t.review, resp, m);
       const [kind, w] = word[t.state] || word.todo;
