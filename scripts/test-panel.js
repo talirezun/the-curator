@@ -186,7 +186,7 @@ section('§7 one picture, text as text');
   ok(!/[*#`]|__|\]\(/.test(g) && /40,000 tickets/.test(g) && /docs with care/.test(g), '★ F42: no raw Markdown marks in the goal', g);
   const goal = words(dom(draw(soloAnswer('day'))).querySelector('#prj-goal'));
   ok(!/\*\*|`/.test(goal) && dom(draw(soloAnswer('day'))).querySelector('#prj-goal code').textContent === '/tickets/<id>', 'code is drawn as code');
-  ok(/-webkit-line-clamp: 3/.test(readFileSync(path.join(ROOT, V.slice(3), 'panel.css'), 'utf8')) && /40,000/.test(T.planDrawerBody(model(soloAnswer('day')), { md: (t) => t, now: NOW }).body), 'at most three lines; the whole goal is one press away');
+  ok(/\.is-plan \.kit-ho-title \{ -webkit-line-clamp: 3/.test(readFileSync(path.join(ROOT, 'src/public/next/shared/handoff.css'), 'utf8')) && /40,000/.test(T.planDrawerBody(model(soloAnswer('day')), { md: (t) => t, now: NOW }).body), 'at most three lines; the whole goal is one press away');
 }
 
 section('§7b F39, F40: the table of Agent harnesses');
