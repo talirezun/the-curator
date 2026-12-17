@@ -4,6 +4,7 @@ Essays by Dr. Tali Režun (the "From Lab to Life" series, newest first), each al
 
 ## What has been written about The Curator, and what does each argue?
 
+- 15. First Steps Towards the Software Factory (Dec 2026, v4.19.0 + v4.20.0 preview; A, T). Coordinating agents from different AI labs across harnesses, computers and teams via shared context you own: live cross-computer trial BL-0026, step-by-step setup, and how The Curator fits beside Jira. https://github.com/talirezun/the-curator/blob/main/research/articles/first-steps-towards-the-software-factory.md
 - 14. Constellation: An Answer You Can See (Dec 2026, v4.14.0; Y). An answer should show where it came from: the Map beside Ask lights the pages an answer read and quoted, how they connect, and lets you select, ask and keep research. https://github.com/talirezun/the-curator/blob/main/research/articles/constellation-an-answer-you-can-see.md
 - 13. My Second Brain Learned to Remember the Numbers (Nov 2026; Y). A brain must keep exact prices, dates, versions and reasons, not only ideas: Key Facts, use cases for company, product and open-source brains, and how it was tested and what that cost. https://github.com/talirezun/the-curator/blob/main/research/articles/my-second-brain-learned-to-remember-the-numbers.md
 - 12. Knowledge Accumulates, State Supersedes (research paper, Oct 2026; A). Three kinds of context told apart by their write rule (knowledge accumulates, state supersedes, foundations are replaced whole), the architecture, session-start budgets, small dated measurements. Also on ResearchGate. https://github.com/talirezun/the-curator/blob/main/research/articles/knowledge-accumulates-state-supersedes.md
@@ -26,7 +27,7 @@ Older essays predate later changes (fewer MCP tools; Shared Brain once planned o
 - New to The Curator: 1, then 11.
 - Your brain: 1, 2, 3, 14; numbers and technical documents: 13.
 - Team's brain: 5, 6.
-- Agents across sessions, harnesses and computers: 11, 10, 7.
+- Agents across sessions, harnesses and computers: 15, 11, 10, 7.
 - Design rationale: 12, then 2.
 
 ## Is there a research paper, and can I read without Substack?
