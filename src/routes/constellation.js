@@ -34,6 +34,7 @@ import { requestLayout, jobStateFor, layoutFailed, arrangeTiny, busyReason } fro
 import { combineGraphs, connect, parsePageRef } from '../brain/constellation-path.js';
 import { readWikiLinkIndex } from '../brain/wiki-read.js';
 import { factsFromEntries } from '../brain/constellation-facts.js';
+import { registerIdleCache } from '../brain/idle-caches.js';
 
 const router = Router();
 
@@ -53,8 +54,16 @@ function memo(key, make) {
   const p = make();
   graphMemo.set(key, { at: now, p });
   p.catch(() => graphMemo.delete(key));
+  // v4.20.0 (F67): an expired entry is DELETED, not only replaced at the next
+  // ask; before, the last graph of every domain stayed reachable for the life
+  // of the app. One unref'd timer per entry, never past GRAPH_MEMO_MS.
+  const t = setTimeout(() => { if (graphMemo.get(key)?.p === p) graphMemo.delete(key); }, GRAPH_MEMO_MS);
+  if (typeof t.unref === 'function') t.unref();
   return p;
 }
+// Named for /api/diagnostics/memory only: its own timers above release it, so
+// the touch is never called.
+registerIdleCache('map-graphs', { size: () => graphMemo.size, clear: () => graphMemo.clear() });
 const buildDomainGraph = (d) => memo(d, () => buildDomainGraphNow(d));
 const buildAllGraphs = () => memo('*', () => buildAllGraphsNow());
 /** TEST-ONLY: forget the memo. */
@@ -160,8 +169,14 @@ router.get('/landmarks', async (_req, res) => {
 });
 
 // The combined graph for Connect, kept while no domain's graph changed.
+// v4.20.0 (F67): released after 15 minutes without a Connect (idle-caches.js).
 let _combined = { graphs: null, G: null };
+const touchCombined = registerIdleCache('map-connect', {
+  size: () => (_combined.graphs ? _combined.graphs.length : 0),
+  clear: () => { _combined = { graphs: null, G: null }; },
+});
 async function combinedGraph() {
+  touchCombined();
   const graphs = await buildAllGraphs();
   const same = _combined.graphs && _combined.graphs.length === graphs.length
     && _combined.graphs.every((g, i) => g === graphs[i]);

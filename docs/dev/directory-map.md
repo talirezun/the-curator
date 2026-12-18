@@ -94,6 +94,7 @@ src/
                     (OVERWRITTEN each save), journal.jsonl (append-only). Deliberately NOT routed
                     through writePage: the wiki ACCUMULATES, state must SUPERSEDE.
     diagnostics.js— self-diagnostics (v3.0.1-beta.23): runQuickDiagnostics (free local checks) + runLiveApiCheck (opt-in LLM ping)
+    idle-caches.js— v4.20.0: the wiki-sized caches register here and are cleared after 15 minutes unused (one unref'd timer each); idleCacheSizes() for /api/diagnostics/memory
     mcp-clients.js— clientInfo.name → a canonical harness id (v3.63.0). PURE DATA, imports NOTHING
                     (it is on the MCP child's import graph). MANY-to-one, allow-listed, read from
                     BOTH protocol eras; a miss is `other` and the caller's string never reaches disk
@@ -187,7 +188,7 @@ src/
                     `write-config` and `claude-full-config` were REMOVED in v4.1.2 (audit M7)
     mcp-install.js— v3.85.0: `GET /api/mcp/install/status`, `POST /plan`, `POST /apply` — the one-click
                     install of the my-curator entry (gate: same-origin `Origin` required, macOS only)
-    diagnostics.js— GET /api/diagnostics/quick (free), POST /api/diagnostics/live (opt-in AI ping)
+    diagnostics.js— GET /api/diagnostics/quick (free), POST /api/diagnostics/live (opt-in AI ping), GET /spawns, GET /memory (v4.20.0, content-free)
     (wiki.js, phase 3: GET /:domain/list?include=stats — per-page size, clock, links in/out from the
                     reader's cached link index; GET /:domain/files and /:domain/file — the Domain
                     page's read-only Files tab, src/brain/domain-files.js)
@@ -530,7 +531,7 @@ src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, lea
 src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts (accepting, who plans, held changes)
 <user data>/.team/              : Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
-scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md)
+scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md); --state long (v4.20.0) via test-helpers/long-run.mjs
 src/brain/github-access.js      : every GitHub token of this computer as rows, the one look at GitHub, and the save through the writers that exist (v4.20.0)
 src/brain/github-access-seen.js : what GitHub last said about each saved token, kept on this computer (`github-access-seen.json`); no token in it, no network
 src/public/next/shared/github-step.js : the three steps that make and enter a GitHub token, the address of GitHub's form, and the check in words (v4.20.0)

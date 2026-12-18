@@ -4,6 +4,8 @@
  *
  *   GET  /api/diagnostics/quick      — FREE local checks (no network, no API
  *                                      call).
+ *   GET  /api/diagnostics/memory     — v4.20.0: heap and each named cache's
+ *                                      entry count; content-free, read-only.
  *   POST /api/diagnostics/live       — OPT-IN: one tiny LLM call (~a fraction
  *                                      of a cent). POST so the beta.20
  *                                      cross-origin guard applies and the
@@ -28,6 +30,7 @@ import path from 'path';
 import { runQuickDiagnostics, runLiveApiCheck, describeLiveCheck } from '../brain/diagnostics.js';
 import { getLogFilePath } from '../brain/logger.js';
 import { spawnStats } from '../brain/git-limit.js';
+import { idleCacheSizes, IDLE_RELEASE_MS } from '../brain/idle-caches.js';
 
 const router = express.Router();
 
@@ -40,6 +43,21 @@ const router = express.Router();
 // slow-machine brake. Content-free: no path, argument or output. Read-only.
 router.get('/spawns', (_req, res) => {
   res.json({ ok: true, ...spawnStats() });
+});
+
+// v4.20.0 (F67): what this long-running process holds. The runtime's own
+// figures (bytes) and each named wiki-sized cache: its entry count, how long
+// unused, how often released (src/brain/idle-caches.js). Content-free: no
+// page, path or name of the person's data. Read-only, no timer, no write.
+router.get('/memory', (_req, res) => {
+  const m = process.memoryUsage();
+  res.json({
+    ok: true,
+    process: { rss: m.rss, heapTotal: m.heapTotal, heapUsed: m.heapUsed, external: m.external, arrayBuffers: m.arrayBuffers },
+    uptimeSeconds: Math.round(process.uptime()),
+    releaseAfterMs: IDLE_RELEASE_MS,
+    caches: idleCacheSizes(),
+  });
 });
 
 router.get('/quick', async (_req, res) => {

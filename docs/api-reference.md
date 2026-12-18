@@ -2255,6 +2255,26 @@ v4.17.1. The git children this app has started since it started, for field diagn
 
 ---
 
+## GET /api/diagnostics/memory
+
+v4.20.0 (F67). What this long-running process holds, for field diagnosis ("the app uses a lot of memory"). Read-only, no timer, no write, and **content-free**: the runtime's own figures in bytes and each named cache's entry count — never a page, a path or a name of the person's data.
+
+**Success response** `200 OK`
+
+```json
+{
+  "ok": true,
+  "process": { "rss": 120000000, "heapTotal": 52000000, "heapUsed": 41000000, "external": 2500000, "arrayBuffers": 90000 },
+  "uptimeSeconds": 3600,
+  "releaseAfterMs": 900000,
+  "caches": [{ "name": "health-scan", "entries": 3, "unusedForMs": 42000, "released": 1 }]
+}
+```
+
+`caches` lists the wiki-sized caches of `src/brain/idle-caches.js` (`chat-cards`, `health-scan`, `map-connect`, `map-graphs`, `wiki-links`): each is cleared after `releaseAfterMs` without a use (`released` counts how often), and rebuilt on the next read. `rss` counts pages shared with other processes; judge `heapUsed`.
+
+---
+
 ## GET /api/diagnostics/quick
 
 Run the **free, local** self-diagnostics behind the Settings → General → System check panel (v3.0.1-beta.23+). No network call, no API cost; never touches wiki content (the folder-writable probe writes a self-deleting temp file).
