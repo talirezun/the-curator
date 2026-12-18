@@ -536,21 +536,23 @@ try {
     ok(model.agentChecklist(ag, fx, { machineWord: 'Mac', simple: true }).items.find((x) => x.key === 'instructions').reason.startsWith('The instructions are current, at the top of AGENTS.md'),
       'minor 1: an unedited block keeps its words');
 
-    // A7 — the Domain page's Copy, the real function by its source.
+    // A7 — Copy agent instructions, the real function by its source. Since F62 (bacd3215) it is the project's
+    // ··· menu (shared/project-actions.js copyFor); the Domain page's own copyForProject is retired.
     const { functionSource } = await import('./test-helpers/source-scan.js');
-    const domSrc = readFileSync(path.join(HERE, '..', 'src', 'public', 'next', 'views', 'domains.js'), 'utf8');
+    const paSrc = readFileSync(path.join(HERE, '..', 'src', 'public', 'next', 'shared', 'project-actions.js'), 'utf8');
     const clip = [];
-    const dstate = { activeSlug: 'projects', projects: { slug: 'projects', rows: [{ project: 'harbor-light', domainNeeded: true }, { project: 'solo' }] } };
-    const copyFor = new Function('state', 'navigator', 'writeClipboard', 'markCopied', 'myMountToken', 'isCurrentMount', 'render', 'showToast', 'composeProjectSection',
-      'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES', 'MARKER_COPY_SUCCESS_TITLE', 'MARKER_COPY_SUCCESS_LINES',
-      functionSource(domSrc, 'copyForProject') + '\nreturn copyForProject;')(
-      dstate, { clipboard: { writeText: async (x) => { clip.push(x); } } }, async (x) => { clip.push(x); return true; }, () => {}, 1, () => true, () => {}, () => {}, AI.composeProjectSection,
-      AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES, '', []);
-    await copyFor('harbor-light', 'agent').catch(() => {});
-    await copyFor('solo', 'agent').catch(() => {});
+    const rows = { projects: [{ project: 'harbor-light', domainNeeded: true }, { project: 'solo' }] };
+    const body = functionSource(paSrc, 'copyFor').replace("await import('./copy.js')", 'copyMod').replace("await import('./toast.js')", 'toastMod');
+    ok(!/import\(/.test(body), 'A7: copyFor reads only what this test hands it', body.slice(0, 300));
+    const copyFor = new Function('copyMod', 'toastMod', 'ask', 'urlOf', 'composeProjectSection', body + '\nreturn copyFor;')(
+      { writeClipboard: async (x) => { clip.push(x); return true; } }, { showToast: () => {} },
+      async (u) => { if (!/\/api\/memory\/projects\/projects$/.test(u)) throw new Error('asked ' + u); return rows; },
+      (domain) => '/api/memory/' + encodeURIComponent(domain) + '/projects', AI.composeProjectSection);
+    await copyFor('copy-instructions', 'projects', 'harbor-light', null);
+    await copyFor('copy-instructions', 'projects', 'solo', null);
     ok(clip.length === 2 && clip[0] === AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true })
       && clip[1] === AI.composeProjectSection({ domain: 'projects', project: 'solo' }),
-    'A7: the Domain page\'s Copy names the domain for a marked row, and not for an unmarked one', clip.map((x) => x.slice(150, 330)));
+    'A7: the project menu\'s Copy agent instructions names the domain for a marked row, and not for an unmarked one', clip.map((x) => x.slice(150, 330)));
 
     // A11 — the CLI prints the same block.
     const cli = (proj) => execFileSync(process.execPath, [path.join(HERE, '..', 'bin', 'curator.js'), 'install-hooks', 'claude-code', '--print-instructions', '--project', proj],

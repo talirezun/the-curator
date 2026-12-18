@@ -364,15 +364,19 @@ section('§M5 the audit\'s unpinned guards');
   ok(mk('body', true) === 'body', '…and never while a menu is open');
 
   // (c) the quiet line is re-stated after a project pick.
-  const quiet = { textContent: 'Answers from your Articles pages · runs on Flash Lite 3.5' };
+  // innerHTML is read back as its text, as a browser does (the line is now written as HTML, v4.19.1).
+  const quiet = { textContent: 'Answers from your Articles pages · runs on Flash Lite 3.5',
+    set innerHTML(h) { this.textContent = String(h).replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); } };
   const st = { activeProject: null, activeProjectFrom: null, activeProjectScope: null, projectLastUsed: null, projectKnowledge: null, activeDomain: 'articles',
     sending: false, chatModel: null, modelProvider: null, buildModelId: 'gemini-3.5-flash-lite', buildProvider: 'gemini', buildFellBackFrom: null,
     responseStyle: 'balanced', domains: [{ slug: 'articles', displayName: 'Articles' }], offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' } };
   const pick = new Function('document', 'state', 'writePinnedProject', 'patchProjectPicker', 'ensureProjectKnowledge', 'myMountToken',
-    'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel', 'patchSendPrice',
+    'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel', 'patchSendPrice', 'quietLineInner',
     ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'patchQuietLine', 'selectChatProject'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn selectChatProject;')(
     { getElementById: (id) => (id === 'chat-quiet-line' ? quiet : null) }, st, () => {}, () => {}, async () => {}, 1,
-    M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p, () => {});
+    M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p, () => {},
+    // v4.19.1 (a36ed9c1): the line is drawn by chat/page.js quietLineInner (its "add a key" words are a door to Setup).
+    P.quietLineInner);
   pick('my-app');
   ok(/ · scoped to project my-app$/.test(quiet.textContent), '★ picking a project re-states the quiet line at once (D1)', quiet.textContent);
   pick(null);
