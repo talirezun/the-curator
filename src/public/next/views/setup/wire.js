@@ -316,9 +316,14 @@ export function refreshSetup(o) {
 async function readOverviewOnce(o) {
   const my = ++readSeq;
   S.loading = !S.overview;
+  // The poll's own reading (o.quiet) is the person's no more than a clock's: it shows no "Checking…",
+  // and one that brings nothing new paints nothing (v4.20.0: two paints of the panel and of Home
+  // behind it every 20 s were most of what an untouched Setup cost to draw).
+  const quiet = !!(o && o.quiet);
   // D3: the kept state stays on screen; only "Checking…" appears at the end of the head's sentence.
-  if (S.overview && S.open && !S.checking) { S.checking = true; render(); }
-  const before = S.form ? overviewSig(S.overview) : null;
+  if (!quiet && S.overview && S.open && !S.checking) { S.checking = true; render(); }
+  const before = S.form || quiet ? overviewSig(S.overview) : null;
+  const planBefore = quiet ? JSON.stringify(S.plan) : null;
   const projectsBefore = S.open && S.overview ? projectKeys() : [];
   try {
     const j = await getJson(BASE + '/overview' + (S.ui.agentsOnly ? '?agentsOnly=1' : ''));
@@ -329,6 +334,7 @@ async function readOverviewOnce(o) {
   await refreshPlan(!!(o && o.plan)).catch(() => {});
   if (my === readSeq) S.checking = false;
   if (o && o.settled === true) S.settling = false;
+  if (quiet && before !== null && overviewSig(S.overview) === before && JSON.stringify(S.plan) === planBefore) { askAgainWhileChecking(); return S.overview; }
   notify();
   if (S.open) keepPlace(projectsBefore);
   if (S.open) render();
@@ -538,7 +544,7 @@ function startOverviewPoll() {
       focused: doc && typeof doc.hasFocus === 'function' ? doc.hasFocus() : true, busy: !!inFlight,
     });
     if (allowed) {
-      await refreshSetup().catch(() => {});
+      await refreshSetup({ quiet: true }).catch(() => {});
       const sig = overviewSig(S.overview);
       ovUnchanged = sig !== null && sig === ovLastSig ? ovUnchanged + 1 : 0;
       ovLastSig = sig;
