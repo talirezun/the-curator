@@ -65,7 +65,7 @@ section('§1 one person: the strip, the boxes, a review and a merge');
   ok(!/\b(live|published)\b/i.test(words(m)), 'merged never says live or published');
   const u = dom(draw(soloAnswer('unseen'))); const n = u.querySelector('.kit-home-needs');
   ok(/You merge it on GitHub: open #52/.test(words(n)) && /The Curator cannot see this repository, so tell Claude Code when you have merged\./.test(words(n)) && n.querySelectorAll('.kit-home-need-fix button').length === 1 && /Copy the text for Claude Code/.test(words(n)), '★ a repository it cannot see: no claim, one text to copy', words(n));
-  ok(/Add a token|Change the token/.test(words(T.taskDrawerParts(model(soloAnswer('unseen')), 'T-002', { resp: soloAnswer('unseen'), now: NOW }).body)), '… and the way to let it see stands in the task');
+  { const b = T.taskDrawerParts(model(soloAnswer('unseen')), 'T-002', { resp: soloAnswer('unseen'), now: NOW }).body; ok(/Add it in Setup|Fix in Setup/.test(words(b)) && /data-setup-door=/.test(b), '… and the way to let it see stands in the task: a door to Setup › GitHub access (v4.20.0)'); }
   ok(/^I have merged pull request #52 \(T-002/.test(T.mergedPrompt(soloAnswer('unseen').tasks[1], O)) && /note the merge in the plan/.test(T.mergedPrompt(soloAnswer('unseen').tasks[1], O)), 'the text itself');
   const f = dom(draw(soloAnswer('done')));
   ok(/All 6 tasks merged/.test(words(f)) && /Who built it/.test(words(f)) && /3 merged/.test(words(f)) && /last merge today at 14:08/.test(words(f)) && /Copy the text for the next goal/.test(words(f.querySelector('.btn-primary'))), 'everything merged: who built what, and the next goal is the one violet press');

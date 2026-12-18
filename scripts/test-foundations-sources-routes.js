@@ -513,7 +513,7 @@ try {
   ok(sfd.includes('is refused for a document that is MIRRORED from a folder or a GitHub repository (its index row has `source.kind: "repo"`) — that one is refreshed from its source, never edited here. A new document can be written into any project, including one that also mirrors a repository; if the name is taken by a mirrored document the save is refused, so choose another slug.'),
     'save_foundation carries the §6.1 sentence verbatim');
   ok(!/refused for a project whose foundations are mirrored/.test(sfd), '...and not the retired project-wide one');
-  ok(/refreshes the documents this project mirrors from that checkout: a folder source inside it, or a GitHub source whose origin it is \(advisory, skipped with a reason otherwise\)\./
+  ok(/refreshes the documents this project mirrors from that checkout: a folder source inside it, or a GitHub source whose origin it is \(else skipped\)\./   // v4.20.0: shortened to keep the save tool's description in its budget (d7c8c04a); the save still says why it skipped
     .test(TOOLS.saveWorkingStateDefinition.inputSchema.properties.repo_root.description), 'repo_root carries the §6.1 sentence');
   ok(/`foundations\.sources` names each mirror source/.test(TOOLS.getProjectContextDefinition.description)
     && /`source\.group`/.test(TOOLS.getProjectContextDefinition.description), 'get_project_context names foundations.sources and source.group');
