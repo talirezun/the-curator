@@ -72,6 +72,8 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Admin code | The code that administers a Shared Brain. Shown once. | "admin token" |
 | Invite code | The code that invites someone to a Shared Brain | "invite token"; "token" |
 | GitHub token | A GitHub personal access token, always named with its job: "GitHub token for Backup" | A bare "token" for a GitHub credential |
+| GitHub access | Setup's one page for every GitHub token on this computer, one row each: Backup, each Shared Brain, and Your code (read-only, one per GitHub owner, optional) | "GitHub read-only token" (Settings no longer holds a token) |
+| Kept copy | This computer's text of a file both computers changed in the same place, kept beside it as `<file>.kept-<computer>-<time>` by Backup (v4.20.0); the result says so | "conflict file" |
 | Token (model) | The model's unit of text. Pro only; Simple says "≈ N words". | "token" for any secret |
 
 ## Agents' brain, MCP and Setup
