@@ -1264,7 +1264,7 @@ A **GitHub owner** is the account or the organization a repository belongs to: `
 3. Delete the kept copy.
 4. Press **Back up now**.
 
-Only the newest kept copy of a file is kept. A handoff never needs this: the later save stands whole. Records (the adding record, the log, Health answers) keep both computers' entries by themselves. Details: [Backup](sync.md#when-both-computers-changed-the-same-file-v4200).
+Backup never deletes a kept copy: if the same file conflicts again before you looked, a second copy is added beside the first and the result says an earlier copy is still there. A handoff never needs this: the later save stands whole. Records (the adding record, the log, Health answers) keep both computers' entries by themselves. Details: [Backup](sync.md#when-both-computers-changed-the-same-file-v4200).
 
 ### The Tasks page, step by step
 
@@ -4535,6 +4535,26 @@ If you worked on Computer A without backing up, then worked on Computer B withou
   - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here.
   - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move.
 - Full details and the recovery commands: [sync.md → When both computers changed the same file](sync.md#when-both-computers-changed-the-same-file-v4200). The reliable habit is still to **Back up now at the start *and* end of every session.**
+
+### When both computers changed the same file: what to do *(v4.20.0)*
+
+**What it is.** You changed the same lines of one file on two computers before backing up. Backup keeps both texts: the other computer's text is in the file, and this computer's text is beside it in a **kept copy**, a file named `<file>.kept-<this computer>-<time>` in the same folder (for example `acme.md.kept-my-laptop-a1b2c3-20261218T101500Z`).
+
+**What you see.** The result of **Back up now** says it in one sentence, for example: *“acme.md” was changed on both computers: the other computer’s text is in place, and this computer’s is kept beside it as “acme.md.kept-…”.* With more than one file it says how many and names the first. Read the sentence before you close the result: no other screen lists kept copies.
+
+**What to do.**
+
+1. Open the file and its kept copy side by side, in Obsidian or any text editor. (The kept copy does not end in `.md`, so Obsidian may not list it; open it from Finder or File Explorer, or from your knowledge folder in a text editor.)
+2. Put into the file what you want to keep from the kept copy. Everything else in the file is already right.
+3. Delete the kept copy.
+4. Press **Back up now**. Your other computer gets the finished file, and the kept copy is gone there too.
+
+**Good to know.**
+
+- The kept copy is not a page: it is not in your wiki, in Health, in Obsidian's graph or in a Shared Brain. It does travel with the backup, so both computers have it until you delete it.
+- Backup never deletes a kept copy. If the same file conflicts again before you looked, a second copy is added beside the first, and the result says *An earlier kept copy is still there beside it*.
+- You never need this for a handoff (the later save stands whole) or for the lists the app keeps (sources read, the log, Health answers, the journal of saves: both computers' lines are kept).
+- Only lines changed on both computers make a kept copy. Changes in different places of one file are joined in the file by themselves.
 
 ### When Connect does not finish *(v4.1.2)*
 
