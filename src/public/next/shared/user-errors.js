@@ -237,6 +237,9 @@ export const SYNC_CODES = Object.freeze([
   // v4.2.1, the deletion guard (src/brain/sync-deletions.js): a question, shown
   // on the Sync page as a confirm card and elsewhere as this sentence.
   'sync-deletions-need-confirm', 'sync-pull-deletions-need-confirm',
+  // v4.20.0, the Backup repair's settle step (sync.js): one project renamed two
+  // ways, and what git stopped on that The Curator cannot settle on its own.
+  'sync-rename-clash', 'sync-merge-refused',
 ]);
 // Shared Brain's Replace token refusals (src/brain/sharedbrain-token.js, whose
 // SHAREDBRAIN_TOKEN_MESSAGES holds their sentences as data).

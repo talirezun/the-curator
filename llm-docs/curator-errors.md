@@ -23,6 +23,8 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-index-locked | A stopped backup left git’s lock file behind. | If no other backup is running, delete index.lock in the hidden .knowledge-git folder in The Curator’s data folder, then back up again. |
 | sync-deletions-need-confirm | This backup would delete over 5 files, a whole domain or over 10% from GitHub. Nothing was changed. | On the Backup page: Show the pages, then Cancel or Delete them. |
 | sync-pull-deletions-need-confirm | Getting GitHub’s copy would delete that many pages here. Nothing was changed. | Cancel keeps them. To send this computer’s folder again: Disconnect, connect with Merge. |
+| sync-rename-clash | A project got a different new name on each computer. Nothing changed. | Give it the other computer’s name here, then Back up now. |
+| sync-merge-refused | A path changed on both computers in a way Backup cannot combine. Nothing was sent. | Rename or move it here, then Back up now. If it was not put back, ask for help first. |
 | sync-failed | Backup stopped for a reason The Curator does not recognise. Part of the run (for example changes already brought in) may have finished. | Try again in a minute. If it repeats, send the Technical detail line to support. |
 | git-other | A git step The Curator runs failed in a way it does not recognise. | Try again. If it fails the same way, send the Technical detail line to support. |
 
@@ -37,13 +39,13 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-new-token-rejected | GitHub did not accept the new token. Backup keeps the token it had. | Check that you copied all of it and that it has not expired, then try again. |
 | sync-new-token-no-access | The new token is valid but cannot open Backup’s repository. Nothing was changed. | Give the token that repository with Contents: Read and write (fine-grained) or the repo scope (classic). |
 | sync-new-token-org-blocked | GitHub accepted the new token, but the organisation owning the repository keeps it out: single sign-on not authorised for it, or a fine-grained token awaiting an owner’s approval. Nothing was changed. | Single sign-on: on GitHub’s token page press Configure SSO and authorise it. Fine-grained: ask an organisation owner to approve it. Then try again. |
-| sync-token-check-redirected | GitHub answered the check with a redirect outside its API, or a chain of them, which The Curator does not follow. The GitHub token went nowhere else. Nothing was changed. | Check the repository still exists on GitHub, then try again. If it repeats, send the Technical detail line to support. |
-| sync-new-token-read-only | For a github.com repository, The Curator asks GitHub what the new token may do. This one can read the repository but not write to it, so Backup could not send changes. Nothing was changed. | Create a GitHub token with Contents: Read and write on that repository (fine-grained) or the repo scope (classic), then try again. |
+| sync-token-check-redirected | GitHub answered the check with a redirect The Curator does not follow. The GitHub token went nowhere else. Nothing was changed. | Check the repository still exists on GitHub, then try again. If it repeats, send the Technical detail line to support. |
+| sync-new-token-read-only | GitHub says the new token can read the repository but not write to it, so Backup could not send changes. Nothing was changed. | Create a GitHub token with Contents: Read and write on that repository (fine-grained) or the repo scope (classic), then try again. |
 | sync-token-check-rate-limited | GitHub is limiting requests, so it did not answer the check of the new token. Nothing was changed. | Wait a few minutes, then try again. |
 | sync-token-check-offline | The Curator could not reach GitHub to check the new token. Nothing was changed. | Check the internet connection, then try again. |
 | sync-token-check-failed | The new token could not be checked, for another reason. Nothing was changed. | Try again in a minute. If it repeats, send the Technical detail line to support. |
 | sync-token-save-failed | GitHub accepted the new token, but The Curator could not save it, and put back what it had started to change. Backup keeps the token it had. | Try again. If it repeats, send the Technical detail line to support. |
-| sync-token-save-partial | The GitHub token is kept in two places (the backup history folder and Backup’s settings file). The new one was saved in the first, the second could not be written, and putting the first back failed too. Until both match, Backup may fail. | Save the same new token once more in Setup › GitHub access, row Backup. If that fails too, send the Technical detail line to support. |
+| sync-token-save-partial | The new token was saved in the backup history folder but not in Backup’s settings file, and putting the old one back failed. Until both match, Backup may fail. | Save the same new token once more in Setup › GitHub access, row Backup. If that fails too, send the Technical detail line to support. |
 
 ## What do the AI provider error codes mean?
 

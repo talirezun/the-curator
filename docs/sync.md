@@ -761,11 +761,11 @@ If this feels complicated, the easiest recovery is to decide which computer has 
 
 ### "This backup stopped before changing anything: … changed on both computers in a way The Curator cannot settle on its own" (v4.20.0)
 
-Git could not merge one path (for example a file on this computer and a folder of the same name on the other). The merge was put back: your folder is exactly as it was and nothing was sent. Rename or move the path the sentence names on this computer, then press **Back up now**.
+Git could not merge one path (for example a file on this computer and a folder of the same name on the other). The merge was put back: your folder is exactly as it was and nothing was sent. Rename or move the path the sentence names on this computer, then press **Back up now**. Its code is `sync-merge-refused` ([error catalogue](errors.md#backup)). The same code comes with the rarer *A backup stopped part-way and could not be put back*: then ask for help before you back up again.
 
 ### "This backup stopped before changing anything: the project … was renamed to … on another computer and to … on this one" (v4.20.0)
 
-The same project got two new names. Nothing was changed. Rename it on this computer to the name the other computer gave it, then press **Back up now**: one project, with every handoff.
+The same project got two new names. Nothing was changed. Rename it on this computer to the name the other computer gave it, then press **Back up now**: one project, with every handoff. Its code is `sync-rename-clash` ([error catalogue](errors.md#backup)).
 
 ### Stale `.write-lock` or `.DS_Store` files showing up in your changes
 

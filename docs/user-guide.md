@@ -4535,8 +4535,8 @@ If you worked on Computer A without backing up, then worked on Computer B withou
   - **Lists the app keeps** (sources read, log entries, Health dismissals, the journal of saves) keep both computers' lines; a project's settings keep both computers' changes.
   - **A page deleted here and changed there** stays, with the change.
   - **A domain or folder renamed on one computer**: what the other computer changed or added follows into the renamed one.
-  - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here.
-  - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move.
+  - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here (`sync-rename-clash`).
+  - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move (`sync-merge-refused`).
 - Full details and the recovery commands: [sync.md → When both computers changed the same file](sync.md#when-both-computers-changed-the-same-file-v4200). The reliable habit is still to **Back up now at the start *and* end of every session.**
 
 ### When both computers changed the same file: what to do *(v4.20.0)*

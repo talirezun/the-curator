@@ -37,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import {
   USER_MESSAGES, SURFACE_MESSAGES, CATALOGUE_CODES,
 } from '../src/public/next/shared/user-errors.js';
-import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage } from '../src/brain/sync.js';
+import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, MERGE_NOT_PUT_BACK } from '../src/brain/sync.js';
 import { SHAREDBRAIN_TOKEN_MESSAGES } from '../src/brain/sharedbrain-token.js';
 import { deletionGuardMessage } from '../src/brain/sync-deletions.js';
 import { FOLDER_ACCESS_MESSAGES } from '../src/brain/folder-access.js';
@@ -114,6 +114,15 @@ const DELETION_SENTENCES = {
   'sync-pull-deletions-need-confirm': () => deletionGuardMessage(DELETION_EXAMPLE('in')),
 };
 
+// The settle step's refusals (v4.20.0), from sync.js's own sentence functions.
+const SETTLE_SENTENCES = {
+  'sync-rename-clash': () => [{ label: '', text: renameClashMessage({ from: '[project]', there: '[name on the other computer]', here: '[name on this computer]' }) }],
+  'sync-merge-refused': () => [
+    { label: '', text: mergeRefusedMessage(['[file name]']) },
+    { label: 'When a stopped backup cannot be put back', text: MERGE_NOT_PUT_BACK },
+  ],
+};
+
 function syncSentence(code, text, opts) {
   const d = describeSyncError(new Error(text), opts);
   if (d.code !== code) throw new Error(`build-error-catalogue: the text for ${code} now maps to ${d.code}; update SYNC_TRIGGERS`);
@@ -154,6 +163,7 @@ export function sentencesFor(code) {
   if (Object.prototype.hasOwnProperty.call(DELETION_SENTENCES, code)) {
     return [{ label: '', text: DELETION_SENTENCES[code]() }];
   }
+  if (Object.prototype.hasOwnProperty.call(SETTLE_SENTENCES, code)) return SETTLE_SENTENCES[code]();
   if (Object.prototype.hasOwnProperty.call(REPLACE_TOKEN_MESSAGES, code)) {
     const v = REPLACE_TOKEN_MESSAGES[code];
     return [{ label: '', text: typeof v === 'function' ? v(P.repo) : v }];
@@ -235,6 +245,12 @@ export const ENTRIES = {
   'sync-pull-deletions-need-confirm': { section: 'sync',
     means: 'Getting GitHub’s copy would delete that many pages here. Nothing was changed.',
     todo: 'Cancel keeps them. To send this computer’s folder again: Disconnect, connect with Merge.' },
+  'sync-rename-clash': { section: 'sync',
+    means: 'A project got a different new name on each computer. Nothing changed.',
+    todo: 'Give it the other computer’s name here, then Back up now.' },
+  'sync-merge-refused': { section: 'sync',
+    means: 'A path changed on both computers in a way Backup cannot combine. Nothing was sent.',
+    todo: 'Rename or move it here, then Back up now. If it was not put back, ask for help first.' },
   'sync-failed': { section: 'sync',
     means: 'Backup stopped for a reason The Curator does not recognise. Part of the run (for example changes already brought in) may have finished.',
     todo: 'Try again in a minute. If it repeats, send the Technical detail line to support.' },
@@ -263,10 +279,10 @@ export const ENTRIES = {
     means: 'GitHub accepted the new token, but the organisation owning the repository keeps it out: single sign-on not authorised for it, or a fine-grained token awaiting an owner’s approval. Nothing was changed.',
     todo: 'Single sign-on: on GitHub’s token page press Configure SSO and authorise it. Fine-grained: ask an organisation owner to approve it. Then try again.' },
   'sync-token-check-redirected': { section: 'token',
-    means: 'GitHub answered the check with a redirect outside its API, or a chain of them, which The Curator does not follow. The GitHub token went nowhere else. Nothing was changed.',
+    means: 'GitHub answered the check with a redirect The Curator does not follow. The GitHub token went nowhere else. Nothing was changed.',
     todo: 'Check the repository still exists on GitHub, then try again. If it repeats, send the Technical detail line to support.' },
   'sync-new-token-read-only': { section: 'token',
-    means: 'For a github.com repository, The Curator asks GitHub what the new token may do. This one can read the repository but not write to it, so Backup could not send changes. Nothing was changed.',
+    means: 'GitHub says the new token can read the repository but not write to it, so Backup could not send changes. Nothing was changed.',
     todo: 'Create a GitHub token with Contents: Read and write on that repository (fine-grained) or the repo scope (classic), then try again.' },
   'sync-token-check-rate-limited': { section: 'token',
     means: 'GitHub is limiting requests, so it did not answer the check of the new token. Nothing was changed.',
@@ -281,7 +297,7 @@ export const ENTRIES = {
     means: 'GitHub accepted the new token, but The Curator could not save it, and put back what it had started to change. Backup keeps the token it had.',
     todo: 'Try again. If it repeats, send the Technical detail line to support.' },
   'sync-token-save-partial': { section: 'token',
-    means: 'The GitHub token is kept in two places (the backup history folder and Backup’s settings file). The new one was saved in the first, the second could not be written, and putting the first back failed too. Until both match, Backup may fail.',
+    means: 'The new token was saved in the backup history folder but not in Backup’s settings file, and putting the old one back failed. Until both match, Backup may fail.',
     todo: 'Save the same new token once more in Setup › GitHub access, row Backup. If that fails too, send the Technical detail line to support.' },
 
   // ── AI providers and keys ──

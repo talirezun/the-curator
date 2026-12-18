@@ -5091,9 +5091,7 @@ async function pullCore(opts = {}) {
   // Nothing coming in (the common press): no merge, nothing to compare.
   const clash = preMergeHead && (commitsPulled > 0 || !incomingCounted) ? await renameClash(preMergeHead, target) : null;
   if (clash) {
-    throw refusal('sync-rename-clash',
-      `This backup stopped before changing anything: the project “${clash.from}” was renamed to “${clash.there}” on another computer and to “${clash.here}” on this one. Rename “${clash.here}” to “${clash.there}” here, then press Back up now.`,
-      clash);
+    throw refusal('sync-rename-clash', renameClashMessage(clash), clash);
   }
 
   // ── ORDERING IS LOAD-BEARING (HIGH-severity adversarial-audit finding,
@@ -5411,18 +5409,28 @@ async function savedSinceStop(p) {
 
 async function abortMerge() {
   try { await git(['merge', '--abort']); } catch (e) {
-    throw refusal('sync-merge-refused',
-      'A backup stopped part-way and could not be put back. Nothing was sent. Ask for help before backing up again.',
+    throw refusal('sync-merge-refused', MERGE_NOT_PUT_BACK,
       { cause: String((e && e.message) || e).slice(0, 300) });
   }
 }
 
-function mergeRefusal(paths) {
+// The sentences of the two refusals of the settle step, as data: the published
+// error catalogue (scripts/build-error-catalogue.mjs) calls these same functions.
+/** sync-rename-clash: one project renamed differently on two computers. */
+export function renameClashMessage(clash) {
+  return `This backup stopped before changing anything: the project “${clash.from}” was renamed to “${clash.there}” on another computer and to “${clash.here}” on this one. Rename “${clash.here}” to “${clash.there}” here, then press Back up now.`;
+}
+/** sync-merge-refused: what git stopped on that the settle step cannot settle. `paths` as git names them. */
+export function mergeRefusedMessage(paths) {
   // git's `~<branch or commit>` ending names a copy the put-back removed: name the path the person sees.
   const first = (paths[0] || '').replace(/~[^/]*$/, '');
-  return refusal('sync-merge-refused',
-    `This backup stopped before changing anything: “${first}”${paths.length > 1 ? ` and ${paths.length - 1} more` : ''} changed on both computers in a way The Curator cannot settle on its own (for example a file here and a folder of the same name there). Rename or move it on this computer, then press Back up now.`,
-    { paths: paths.slice(0, 20) });
+  return `This backup stopped before changing anything: “${first}”${paths.length > 1 ? ` and ${paths.length - 1} more` : ''} changed on both computers in a way The Curator cannot settle on its own (for example a file here and a folder of the same name there). Rename or move it on this computer, then press Back up now.`;
+}
+/** sync-merge-refused, the rarer case: git would not put the stopped merge back. */
+export const MERGE_NOT_PUT_BACK = 'A backup stopped part-way and could not be put back. Nothing was sent. Ask for help before backing up again.';
+
+function mergeRefusal(paths) {
+  return refusal('sync-merge-refused', mergeRefusedMessage(paths), { paths: paths.slice(0, 20) });
 }
 
 /**
