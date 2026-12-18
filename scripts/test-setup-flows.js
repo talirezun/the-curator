@@ -29,7 +29,6 @@ import { fileURLToPath } from 'node:url';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from '../src/public/next/views/setup/flows/index.js';
 import { setupTarget, FLOW_IDS } from '../src/public/next/views/setup/target.js';
 import { setStrictVocab } from '../src/public/next/shared/status.js';
-import { needsDecision } from '../src/public/next/views/setup/flows/backup-connect.js';
 
 setStrictVocab(true);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,7 +49,7 @@ function fakeApi(routes, values) {
     get: (u) => answer('GET', u), post: (u, b) => answer('POST', u, b), put: (u, b) => answer('PUT', u, b), del: (u) => answer('DELETE', u),
     render() {}, refresh: async () => OV, changed: (d) => log.changed.push(d), finish: (o) => log.finish.push(o), focus: () => false,
     open: (t) => log.open.push(t), page: (k, a) => log.page.push([k, a]), copy: async (t) => { log.copied.push(t); return true; }, download() {},
-    value: (id) => (values && values[id]) || '', overview: () => OV, pro: () => false, isCurrent: () => false, hidden: () => true,
+    value: (id) => (values && values[id]) || '', clear: (id) => { if (values) values[id] = ''; }, set: (id, v) => { if (values) values[id] = v; }, github() {}, external() {}, overview: () => OV, pro: () => false, isCurrent: () => false, hidden: () => true,
   };
   return { api, log };
 }
@@ -79,6 +78,8 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     // v4.19.0: Work with other people, after its read (no Shared Brain yet: the place on GitHub comes first).
     if (id === 'team' || id === 'team-leave') Object.assign(st, { ending: false }, { data: { ok: true, on: false, state: 'none' }, opts: { ok: true, state: 'none', brains: [], agents: [], sees: { name: null, computer: 'Mac mini', agents: [] }, version: 0 }, who: 'new', planner: { agent: 'codex/mac-mini-4b1e00', name: 'Codex · Mac mini' } });
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
+    // v4.20.0: one GitHub token, after its read.
+    if (id === 'github-token') mod.take(Object.assign(st, { row: 'backup' }), [{ id: 'backup', kind: 'backup', name: 'Backup', owner: 'ana-demo', can: 'rw', state: 'ok', level: null, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true }], saved: true }]);
     for (const pro of [false, true]) {
       let html = '', threw = null;
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
@@ -203,15 +204,11 @@ section('§3 secrets never stored (Backup)');
   const st = FLOWS['backup-connect'].init(T({ flow: 'backup-connect' }));
   await FLOWS['backup-connect'].press('bk-connect', el({}), st, api);
   ok(!JSON.stringify(st).includes(SECRET), 'the token is nowhere in the flow\'s state');
-  ok(log.req.filter((r) => JSON.stringify(r).includes(SECRET)).map((r) => r.url).join() === '/api/sync/preflight,/api/sync/setup', 'the token goes only to the two existing Backup routes', log.req.map((r) => r.url));
+  ok(log.req.filter((r) => JSON.stringify(r).includes(SECRET)).map((r) => r.url).join() === '/api/sync/preflight,/api/sync/setup', 'at Connect the token goes only to the two existing Backup routes', log.req.map((r) => r.url));
   ok(log.req.every((r) => !r.url.includes(SECRET)), 'never in a URL');
   ok(log.changed.length === 1 && log.finish.length === 1, 'connected: setup-changed once, the outcome in place');
   ok(!FLOWS['backup-connect'].html(FLOWS['backup-connect'].init(T({ flow: 'backup-connect' })), { pro: false }).match(/id="su-bk-token"[^>]*value=/), 'the token field never carries a value');
-  ok(needsDecision({ ok: true, foreignSyncRepo: { originUrl: 'x' } }, 'pull') && needsDecision({ ok: true, overwriteCount: 3 }, 'pull') && !needsDecision({ ok: true, overwriteCount: 0 }, 'pull'), 'a choice the Backup page owns is never decided in Setup');
-  const d = fakeApi({ '/api/sync/preflight': { m: 'POST', a: { ok: true, overwriteCount: 4 } } }, { 'su-bk-repo': 'https://github.com/you/brain', 'su-bk-token': SECRET });
-  const st2 = FLOWS['backup-connect'].init(T({ flow: 'backup-connect' })); st2.mode = 'pull';
-  await FLOWS['backup-connect'].press('bk-connect', el({}), st2, d.api);
-  ok(!d.log.req.some((r) => r.url === '/api/sync/setup') && /Open the Backup page/.test(FLOWS['backup-connect'].html(st2, { pro: false })), 'files GitHub\'s copy would overwrite → no connect; the Backup page decides');
+  // What has to be decided, and each answer to it: test-setup-backup-connect.js (v4.20.0).
 }
 
 section('§4 A6: two directions, one checklist');

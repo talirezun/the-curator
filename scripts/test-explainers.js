@@ -210,7 +210,7 @@ section('§1  SHAPE');
 const keys = Object.keys(EXPLAINERS);
 const REQUIRED = [
   'context.page', 'context.overview', 'context.documents', 'context.memory', 'context.knowledge',
-  'context.session-start', 'context.drafting-request', 'context.read-with',
+  'context.session-start', 'context.drafting-request', 
   'onboarding.frame', 'domains.page', 'domains.page-mirror', 'chat.page', 'domains.pages',
   'domains.health', 'settings.general', 'shared.page',
   // v3.71.1 — the remaining ⓘ (REPORT-v3711-copy.md has the location each replaces)
@@ -222,7 +222,6 @@ const REQUIRED = [
   'settings.update-recovery-installer', 'settings.appearance', 'settings.system-check',
   'settings.mcp', 'settings.health', 'settings.storage', 'settings.vault-folder',
   'settings.trash',
-  'settings.github-token',
   'team.who-wrote', 'team.send', 'home.page', 'domains.health-ai', 'domains.more-pro',   // Team's brain and Home (2026-12-02)
   'shared.enable', 'shared.token-check', 'shared.wizard-repo', 'shared.wizard-token',
   'shared.wizard-attribution',
@@ -424,13 +423,8 @@ ok(keys.filter((k) => (EXPLAINERS[k].visual || {}).type === 'frame').every((k) =
 section('§8b  v3.71.1 — THE REMAINING ⓘ');
 
 {
-  // One set of GitHub steps, two panels (Context's READ WITH and Settings →
-  // Knowledge base). They are the same procedure; if one is corrected the
-  // other must be, or a beginner meets two different recipes for one token.
-  const a = EXPLAINERS['context.read-with'].visual.steps;
-  const b = EXPLAINERS['settings.github-token'].visual.steps;
-  ok(JSON.stringify(a) === JSON.stringify(b),
-    'settings.github-token carries exactly context.read-with\'s four GitHub steps');
+  // v4.20.0 (F66): how a GitHub token is made stands on the screen where it is made (shared/github-step.js), in no explainer.
+  ok(!('context.read-with' in EXPLAINERS) && !('settings.github-token' in EXPLAINERS), 'no explainer holds a second recipe for a GitHub token');
   // The MCP tool count is counted from mcp/tools/index.js, never written in
   // prose (CLAUDE.md, The MCP), and an explainer carries no counts at all.
   const counted = keys.filter((k) => textsOf(EXPLAINERS[k]).some(([, t]) =>

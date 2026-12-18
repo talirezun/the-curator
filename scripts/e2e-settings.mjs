@@ -369,29 +369,18 @@ try {
     step('…focus not on <body>', await notBody(), await activeId());
     await shot('simple-storage-sync-refusal');
     await page.evaluate(() => { window.fetch = window.__realFetch; });
-    step('the folder sentence and the GitHub token row are in Simple', /\d+ domains? · [\d,]+ pages?/.test(await text()) && /GitHub read-only token/.test(await text()));
+    step('the folder sentence is in Simple; no GitHub token here (v4.20.0, Setup › GitHub access)', /\d+ domains? · [\d,]+ pages?/.test(await text()) && !/GitHub read-only token|GitHub token/.test(await text()) && await page.evaluate(() => !document.querySelector('#view-root input[type="password"]')));
   }
 
-  // ── 6b. The GitHub read token, start to finish in Simple ─────────────────
-  // A synthetic token (composed at run time, so no credential-shaped literal
-  // sits in the repository), saved to the ISOLATED config only.
+  // ── 6b. v4.20.0 (F66): the old door `github-token` opens Setup › GitHub access ──
   {
-    step('Simple: "No GitHub read-only token." in a sentence, with Add token', /No GitHub read-only token\./.test(await text()) && await page.evaluate(() => !!document.getElementById('gh-token-edit')));
-    await press('#gh-token-edit');
-    await until('the token field', () => !!document.getElementById('gh-token-input'));
-    step('Add token opens the field, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'gh-token-input'), await activeId());
-    await typeText('github' + '_pat_' + 'E2EFAKE0'.repeat(4));
-    await press('#gh-token-save');
-    await until('saved', () => /A GitHub read-only token is saved\./.test(document.getElementById('view-root').innerText), null, 10000);
-    step('a token saved in Simple: the sentence says so, Test is offered, no "ends in" detail line', !/ends in/.test(await text()) && await page.evaluate(() => !!document.getElementById('gh-token-test')));
-    step('…focus not on <body>', await notBody(), await activeId());
-    await shot('simple-storage-github-token');
-    await pressPro();
-    step('Pro adds the token\'s detail line (ends in …)', /ends in …/.test(await text()));
-    await pressPro();
-    await press('#gh-token-disconnect');
-    await until('disconnected', () => /No GitHub read-only token\./.test(document.getElementById('view-root').innerText), null, 10000);
-    step('Disconnect in Simple: back to "No GitHub read-only token.", focus not on <body>', await notBody(), await activeId());
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'github' } })));
+    await until('GitHub access in Setup', () => /These tokens are on this computer only/.test((document.getElementById('setup-dock') || {}).innerText || ''), null, 15000);
+    step('GitHub access opens beside Settings, nothing typed and no field yet', await page.evaluate(() => !document.querySelector('#setup-dock input[type="password"]')));
+    await shot('simple-github-access');
+    await press('#rail-setup');
+    await delay(500);
+    step('Setup closed: focus not on <body>', await notBody(), await activeId());
   }
 
   // ── 7. Trash: restore, and Delete forever with the typed name ───────────

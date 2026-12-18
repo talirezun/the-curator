@@ -184,12 +184,12 @@ export function sentencesFor(code) {
 // copy carries them on every answer it gives.
 export const SECTIONS = [
   ['sync', 'Backup', 'Messages on the Backup page and on its Connect form.'],
-  ['token', 'Backup: replacing the GitHub token', 'Messages in the Replace GitHub token panel on the Backup page. In every case but one (sync-token-save-partial), Backup keeps the GitHub token it had.'],
+  ['token', 'Backup: replacing the GitHub token', 'Messages in Setup › GitHub access when you give the row Backup a new GitHub token. In every case but one (sync-token-save-partial), Backup keeps the GitHub token it had.'],
   ['ai', 'AI providers and keys', 'Messages from Add a source, Ask, Save to wiki, Wiki health’s AI help and Verify AI connection, when the AI provider (Anthropic, Gemini or OpenRouter) refuses or fails.'],
   ['files', 'Files and folders', 'Messages when this computer will not let The Curator read or save a file in your knowledge folder.'],
   ['winfolders', 'Choosing a folder on Windows', 'Messages on Windows when you choose, type or create a folder: Settings › Knowledge folder, Domains › Use existing folder, and a new domain. In each case nothing was changed, except folder-path-long, which is a warning: the folder was accepted.'],
   ['sharedbrain', 'Shared Brain', 'Messages when GitHub refuses or fails a Shared Brain request.'],
-  ['sbtoken', 'Shared Brain: replacing the GitHub token', 'Messages in the Replace GitHub token panel on a Shared Brain’s card. In each case the Shared Brain keeps the GitHub token it had.'],
+  ['sbtoken', 'Shared Brain: replacing the GitHub token', 'Messages in Setup › GitHub access when you give a Shared Brain’s row a new GitHub token. In each case the Shared Brain keeps the GitHub token it had.'],
   ['network', 'Internet connection', 'Messages when The Curator cannot reach a service other than your AI provider.'],
   ['app', 'The Curator itself', 'Messages about the app, not about your knowledge: it is not running, an old version is still running, or something went wrong inside it.'],
 ];
@@ -198,10 +198,10 @@ export const ENTRIES = {
   // ── Sync ──
   'sync-token-rejected': { section: 'sync',
     means: 'GitHub did not accept the GitHub token saved for Backup. It has usually expired or been deleted. Your files stay on this computer.',
-    todo: 'Create a new GitHub token on GitHub, then open Backup and use Replace GitHub token. On the Connect form, check the GitHub token and press Connect again.' },
+    todo: 'Replace it in Setup › GitHub access, row Backup. While you connect Backup, check the GitHub token and press Connect again.' },
   'sync-token-no-access': { section: 'sync',
     means: 'GitHub knows the GitHub token, but it is not allowed to write to this repository.',
-    todo: 'Give the GitHub token Contents: Read and write on the repository (fine-grained) or the repo scope (classic), then use Replace GitHub token, which opens under this message.' },
+    todo: 'Give the GitHub token Contents: Read and write on the repository (fine-grained) or the repo scope (classic), then save it in Setup › GitHub access, row Backup.' },
   'sync-repo-not-found': { section: 'sync',
     means: 'GitHub has no repository at that address, or the GitHub token cannot see it.',
     todo: 'Open the address in your browser to check it exists, and that the GitHub token has access to it.' },
@@ -282,7 +282,7 @@ export const ENTRIES = {
     todo: 'Try again. If it repeats, send the Technical detail line to support.' },
   'sync-token-save-partial': { section: 'token',
     means: 'The GitHub token is kept in two places (the backup history folder and Backup’s settings file). The new one was saved in the first, the second could not be written, and putting the first back failed too. Until both match, Backup may fail.',
-    todo: 'Use Replace GitHub token again with the same new token. If that fails too, send the Technical detail line to support.' },
+    todo: 'Save the same new token once more in Setup › GitHub access, row Backup. If that fails too, send the Technical detail line to support.' },
 
   // ── AI providers and keys ──
   'ai-key-rejected': { section: 'ai',
@@ -383,10 +383,10 @@ export const ENTRIES = {
   // ── Shared Brain ──
   'github-token-rejected': { section: 'sharedbrain',
     means: 'GitHub did not accept the GitHub token this computer uses for this Shared Brain. It has usually expired or been deleted.',
-    todo: 'Create a new GitHub token on GitHub (an admin’s, and a member’s, needs Contents: Read and write), then use Replace GitHub token on that Shared Brain’s page in Team’s brain (This connection). It opens under the message. You stay a member, and an admin keeps their admin code.' },
+    todo: 'Replace it in Setup › GitHub access, at that Shared Brain’s row (an admin’s, and a member’s, needs Contents: Read and write). Fix in Setup beside the message opens it. You stay a member, and an admin keeps their admin code.' },
   'github-not-found': { section: 'sharedbrain',
     means: 'GitHub cannot find the Shared Brain’s repository, or the GitHub token cannot see it.',
-    todo: 'A member asks whoever invited them to check access; an admin checks the repository and the GitHub token on GitHub. If the GitHub token needs changing, use Replace GitHub token on that Shared Brain’s card.' },
+    todo: 'A member asks whoever invited them to check access; an admin checks the repository and the GitHub token on GitHub. If the GitHub token needs changing, replace it in Setup › GitHub access.' },
   'github-busy': { section: 'sharedbrain',
     means: 'GitHub is limiting requests from this GitHub token for now.',
     todo: 'Wait a few minutes, then try again.' },
@@ -557,12 +557,12 @@ export function renderDocsRegion() {
 
 const LLM_HEADINGS = {
   sync: 'What do the Backup error codes mean?',
-  token: 'What do the Replace GitHub token error codes mean?',
+  token: 'What do the error codes mean when I replace the GitHub token for Backup?',
   ai: 'What do the AI provider error codes mean?',
   files: 'What do the file and folder error codes mean?',
   winfolders: 'What do the Windows folder error codes mean?',
   sharedbrain: 'What do the Shared Brain error codes mean?',
-  sbtoken: 'What do the Shared Brain Replace GitHub token error codes mean?',
+  sbtoken: 'What do the error codes mean when I replace the GitHub token for a Shared Brain?',
   network: 'What do the internet connection error codes mean?',
   app: 'What do the error codes about The Curator itself mean?',
 };

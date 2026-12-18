@@ -116,7 +116,7 @@ try {
     const p = (await item('project:exhibit/exhibit-site')).body;
     const ids = p.rows.map((r) => r.id);
     ok(p.ok && p.kind === 'project' && p.rows.every(rowShape), 'project: every row has the DetailRow shape', p);
-    ok(ids.join() === 'folder,file:CLAUDE.md,file:AGENTS.md,harness:claude-code,harness:antigravity,first-handoff,brief,read-token', '★ project rows in the fixed order: folder · files · harnesses here · first-handoff · brief · read-token', ids);
+    ok(ids.join() === 'folder,file:CLAUDE.md,file:AGENTS.md,harness:claude-code,harness:antigravity,first-handoff,brief', '★ project rows in the fixed order: folder · files · harnesses here · first-handoff · brief', ids);
     const claude = p.rows.find((r) => r.id === 'file:CLAUDE.md');
     const agents = p.rows.find((r) => r.id === 'file:AGENTS.md');
     ok(claude.route.route === 'git' && claude.route.state === 'ok' && /Z$/.test(claude.route.at), '★ a committed file: route git, WHEN = its last commit', claude.route);
@@ -254,9 +254,9 @@ try {
     row('file:CLAUDE.md', 'ready', 'Curator section up to date'), row('file:AGENTS.md', 'ready', 'Curator section up to date'), ...agents.map((a, i) => row('harness:h' + i, i === 4 ? 'off' : 'ready', a + ' · x')), ...extra] });
   for (const pro of [false, true]) {
     const of = (extra) => IT.factsOf(IT.drillModel(ans(extra), { pro })).map((f) => f.title);
-    const all = of([row('first-handoff', 'ready', 'First handoff saved'), row('brief', 'info', 'A brief is saved'), row('read-token', 'off', 'GitHub token for foundations')]);
+    const all = of([row('first-handoff', 'ready', 'First handoff saved'), row('brief', 'info', 'A brief is saved')]);
     ok(JSON.stringify(all) === JSON.stringify(['Project folder', 'CLAUDE.md', 'AGENTS.md', ...agents]), (pro ? 'Pro' : 'Simple') + ': ★ a project’s facts name its folder, both files and all five agents, and nothing that belongs to the project’s page', all);
-    ok(of([row('first-handoff', 'waiting', 'Waiting for its first handoff')]).includes('First handoff') && of([row('read-token', 'needs-you', 'GitHub refused the token')]).includes('GitHub token for foundations'), (pro ? 'Pro' : 'Simple') + ': a first handoff still waited for and a token that needs you stay');
+    ok(of([row('first-handoff', 'waiting', 'Waiting for its first handoff')]).includes('First handoff'), (pro ? 'Pro' : 'Simple') + ': a first handoff still waited for stays');
   }
   ok(IT.factsOf(IT.drillModel(ans(), { pro: false })).every((f) => f.word !== 'Done'), 'a ready fact says "Ready"');
 }

@@ -27,7 +27,7 @@ export const FIND_OVER = 12;
 /** Sections that are no branch: their lines are the two groups, and Orchestrate is a part of each project. */
 const NO_BRANCH = Object.freeze(['connect', 'agents-brain', 'orchestrate']);
 /** After the groups, in this order (what needs something first). */
-const SECTION_ORDER = Object.freeze(['backup', 'team', 'your-brain', 'get-started', 'messaging']);
+const SECTION_ORDER = Object.freeze(['backup', 'team', 'github', 'your-brain', 'get-started', 'messaging']);
 
 /** What a flow without a title of its own is called as a row and as the right side's title. */
 const FLOW_TITLES = Object.freeze({ folder: 'Project folder', skills: 'Curator skills', instructions: 'Agent instructions', goals: 'What you came for',

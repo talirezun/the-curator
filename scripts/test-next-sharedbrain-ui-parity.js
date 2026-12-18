@@ -223,9 +223,9 @@ function extractConst(src, name, where) {
 }
 
 // wizardShellHtml() composes every panel builder, so all of them are loaded.
-const WIZ_CONSTS = ['PAT_EXPIRY_WARNING', 'ATTRIBUTION_FIXED_NOTE',
-  // v4.5.1 (Amendment 2): the "Your token" step's two cases.
-  'PAT_KIND_LEAD', 'PAT_CASE_FINE_TITLE', 'PAT_CASE_CLASSIC_TITLE', 'PAT_CLASSIC_BREADTH', 'PAT_KIND_SOURCE'];
+// v4.20.0 (F66): the wizard draws the shared steps of a GitHub token; the lifted functions find them as globals.
+Object.assign(globalThis, await import('../src/public/next/shared/github-step.js'));
+const WIZ_CONSTS = ['ATTRIBUTION_FIXED_NOTE'];
 const WIZ_FNS = [
   'freshState', 'isReadOnlyVerdict', 'wizardShellHtml',
   'panelStep1', 'panelStep2', 'panelStep3', 'panelStep4', 'panelStep5',
@@ -454,7 +454,7 @@ section('2. Phase 3 — the fifteen properties of the second deleted block');
   const goToStep = bodyOf(wizardCode, 'goToStep');
   ok(/refreshStep2Links\(\)/.test(goToStep),
     'wizard: step-2 links are populated inside goToStep — on ENTRY');
-  ok(/refreshPatCreateLink\(\)/.test(goToStep),
+  ok(/refreshPatSteps\(\)/.test(goToStep),
     '…and so is the step-3 link');
   ok(!/refreshStep2Links\(\)/.test(bodyOf(wizardCode, 'bindStep1')),
     '…and NOT in the button that leaves step 1, which a Back navigation never presses');

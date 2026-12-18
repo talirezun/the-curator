@@ -117,12 +117,17 @@ export function pullWords(t, now = Date.now()) {
 }
 /** The answers that say nothing about the pull request, because the app may not see it: what is missing, and the one press that gives it. */
 const PULL_UNSEEN = Object.freeze({
-  'no-token': { line: 'The Curator needs a GitHub read-only token for this project’s repository.', fix: 'Add a token' },
-  'no-access': { line: 'GitHub does not show this repository to the saved read-only token. The token must include this repository, with Contents and Pull requests set to read.', fix: 'Change the token' },
+  'no-token': { line: 'The Curator has no GitHub token for this project’s repository.', fix: 'Add it in Setup' },
+  'no-access': { line: 'GitHub does not show this repository to the saved GitHub token.', fix: 'Fix in Setup' },
   'no-repo': { line: 'The Curator does not know this project’s GitHub repository: the project’s folder is not set on this computer.' },
 });
 /** Is this a merge for the person that the app cannot see? → the reason's words, or null. */
 export const unseenPull = (t) => (t && t.needsYou === 'merge' && t.github && PULL_UNSEEN[t.github.state]) || null;
+/** v4.20.0 (F66): Setup › GitHub access at the row of the repository's owner (known from the pull request's own address), else the page. Pure. */
+export function codeDoor(t) {
+  const m = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/[^/]+\/pull\//.exec(str(t && t.pr && t.pr.url));
+  return { section: 'github', ...(m ? { flow: 'github-token', args: { row: 'code:' + m[1].toLowerCase() } } : {}) };
+}
 
 /** The text for the planning agent after a merge the app could not see. The person pastes it when it is true. */
 export function mergedPrompt(t, o = {}) {
@@ -435,7 +440,7 @@ export function taskDrawerParts(m, id, o = {}) {
     pro: o.pro === true, md: o.md, whole: o.whole === true,
     need: need ? { title: need.kind === 'blocked' ? 'Your answer is needed' : need.closed ? 'This one was not merged' : 'You merge this one', icon: need.icon, say: need.say, sub: need.sub } : null,
     who: hasCard ? who : '', mono: wa ? monogram(wa.harness, wa.name) : t.mono, where, when: at ? fmtAgeSkew(at, now) : '', say, facts,
-    extraHtml: (unseen && unseen.fix ? drawerNote('Then the app sees the merge by itself:', linkButton({ label: unseen.fix, attrs: { 'data-prj-act': 'github-token' } })) : '') + extra.body, text: h ? h.text : '', waiting: !!(h && h.waiting),
+    extraHtml: (unseen && unseen.fix ? drawerNote('Then the app sees the merge by itself:', linkButton({ label: unseen.fix, attrs: { 'data-setup-door': JSON.stringify(codeDoor(t)) } })) : '') + extra.body, text: h ? h.text : '', waiting: !!(h && h.waiting),
     forAgents: t.source ? 'Its state comes from ' + (t.source === 'report' ? 'the agent’s own report' : t.source === 'github' ? 'GitHub; the plan still says In review' : 'the plan') + '.' + (m.spec.version !== null ? ' Plan version ' + m.spec.version + ' (SPEC.md).' : '') : '',
     trail: way ? [] : o.trail,
     note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : t.state === 'merged' || t.state === 'canceled' ? 'No handoff of ' + t.id + ' is kept here.' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',

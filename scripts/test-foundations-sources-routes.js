@@ -288,7 +288,7 @@ try {
     're-listed: the mirrored row is already added AS its landed name');
 
   // GitHub, twice.
-  const ghRec = panel('github', { remote: 'acme/lumina', tokenSource: 'config' });
+  const ghRec = panel('github', { remote: 'acme/lumina' });
   const gurl = ADD.listUrl(ghRec);
   const scan3 = await call('GET', gurl);
   ok(scan3.status === 200 && !('inGitCheckout' in scan3.body) && scan3.body.mode === 'mirror', 'the GitHub listing answers, mode mirror', JSON.stringify(scan3.body).slice(0, 200));
@@ -297,8 +297,8 @@ try {
     'GitHub: docs/architecture.md would land as architecture-lumina.md', JSON.stringify(ghArch));
   tick(ghRec, scan3.body.candidates, ['docs/architecture.md', 'README.md']);
   const c3 = ADD.buildAddCommit(ghRec, {}, D, P);
-  ok(c3.url.endsWith('/foundations/add-remote') && !('token' in c3.body) && c3.body.tokenSource === 'config',
-    'the view posts add-remote {remote, tokenSource, files} — no token', JSON.stringify(c3.body));
+  ok(c3.url.endsWith('/foundations/add-remote') && !('token' in c3.body) && !('tokenSource' in c3.body),
+    'the view posts add-remote {remote, files}: no token, and no choice of one', JSON.stringify(c3.body));
   const r3 = await call('POST', c3.url, c3.body);
   ok(r3.status === 200 && r3.body.groupId === 's2' && Array.isArray(r3.body.added)
     && r3.body.added.every((a) => a && typeof a.path === 'string' && typeof a.slug === 'string'),
@@ -307,10 +307,11 @@ try {
     '...names WHICH token file, never the token');
   const read3 = ADD.readCommitResponse(r3.status, r3.body, ghRec);
   ok(read3.ok && read3.added.includes('architecture-lumina.md'), 'the view reads the landed slug out of {path, slug}', JSON.stringify(read3));
-  const ghRec2 = panel('github', { remote: 'acme/other', tokenSource: 'sync' });
+  const ghRec2 = panel('github', { remote: 'acme/other' });
   const scan4 = await call('GET', ADD.listUrl(ghRec2));
   tick(ghRec2, scan4.body.candidates, ['guide.md']);
-  const r4 = await call('POST', ADD.buildAddCommit(ghRec2, {}, D, P).url, ADD.buildAddCommit(ghRec2, {}, D, P).body);
+  // The app names no token file any more (v4.20.0); a source recorded with Backup's token is what an earlier version left.
+  const r4 = await call('POST', ADD.buildAddCommit(ghRec2, {}, D, P).url, { ...ADD.buildAddCommit(ghRec2, {}, D, P).body, tokenSource: 'sync' });
   ok(r4.status === 200 && r4.body.groupId === 's3' && r4.body.tokenSource === 'sync', 'a second repository is a THIRD source, s3 (read with the sync token file)',
     JSON.stringify(r4.body).slice(0, 300));
   const again3 = await call('GET', ADD.listUrl(ghRec));
@@ -429,9 +430,9 @@ try {
   const noG = await call('POST', `${base}/source`, { remote: { owner: 'acme', repo: 'second-brain' }, tokenSource: 'config' });
   ok(noG.status === 400 && noG.body.reason === 'group_required' && typeof noG.body.error === 'string',
     'with 3 sources and no group: 400 group_required, nothing changed', JSON.stringify(noG.body));
-  const swRec = { ...ADD.freshAddPanel('github', { mode: 'switch', group: 's1', groupLabel: 'second-brain', remote: { owner: 'acme', repo: 'second-brain' } }, {}), tokenSource: 'config' };
+  const swRec = { ...ADD.freshAddPanel('github', { mode: 'switch', group: 's1', groupLabel: 'second-brain', remote: { owner: 'acme', repo: 'second-brain' } }, {}) };
   const sw = ADD.buildAddCommit(swRec, {}, D, P);
-  ok(sw.url.endsWith('/foundations/source') && sw.body.group === 's1', 'the view posts source {group, remote, tokenSource}', JSON.stringify(sw.body));
+  ok(sw.url.endsWith('/foundations/source') && sw.body.group === 's1', 'the view posts source {group, remote}', JSON.stringify(sw.body));
   const swr = await call('POST', sw.url, sw.body);
   ok(swr.status === 200 && swr.body.rootCleared === true && swr.body.group && swr.body.group.id === 's1',
     'the folder source s1 now reads from GitHub; its folder is cleared', JSON.stringify(swr.body).slice(0, 300));

@@ -170,7 +170,9 @@ function extractFunction(source, name) {
   // Kit v1 (2026-11-27): `./format.js` joins — the one figure formatter. It
   // imports only ./age.js and ./format-usd.js (neither imports anything) and
   // touches no DOM, so it runs in plain Node.
-  const bad = lines.filter((line) => !/from '\.\/(age|monitor|platform|net|format)\.js'/.test(line));
+  // v4.20.0: `./github-step.js` joins — the one door for a missing GitHub token.
+  // It draws strings from the kit only (button, status, notice) and touches no DOM.
+  const bad = lines.filter((line) => !/from '\.\/(age|monitor|platform|net|format|github-step)\.js'/.test(line));
   if (bad.length) {
     console.log('  ✗ shared/foundations-init.js imports something outside the DOM-free kit — '
       + JSON.stringify(bad));
@@ -282,9 +284,9 @@ section('§1 — THE FOUR STORE MIRRORS ARE THE STORE\'S');
   // Asserted as an ALLOW-LIST rather than as an absence, so the property that
   // matters is the one measured: every import line, if there is one, names
   // `./age.js`. An import of a view, the shell or the listbox reddens this.
-  ok('shared/foundations-init.js imports ONLY from the DOM-free kit (./age.js, ./monitor.js, ./platform.js, ./net.js, ./format.js)',
+  ok('shared/foundations-init.js imports ONLY from the DOM-free kit (./age.js, ./monitor.js, ./platform.js, ./net.js, ./format.js, ./github-step.js)',
     initSrc.match(/^import\s[^\n]*/gm) === null
-      || initSrc.match(/^import\s[^\n]*/gm).every((line) => /from '\.\/(age|monitor|platform|net|format)\.js'/.test(line)),
+      || initSrc.match(/^import\s[^\n]*/gm).every((line) => /from '\.\/(age|monitor|platform|net|format|github-step)\.js'/.test(line)),
     JSON.stringify(initSrc.match(/^import\s[^\n]*/gm)));
   // Its local escapeHtml is byte-compared against the shell's, so the two
   // cannot drift into escaping different characters.
@@ -1653,15 +1655,15 @@ function writeRig(responder) {
     ok: false, reason: 'unauthorised', error: 'unauthorised' }) }));
   st.projectRead = { foundations: { present: true, ownership: 'curator', documents: [{ slug: 'n.md', source: { kind: 'curator' } }] } };
   st.fndAdd = Object.assign(FA.freshAddPanel('github', { mode: 'add' }, null), { domain: 'acme', project: 'lumina',
-    remote: 'o/r', tokenSource: 'sync', candidates: [{ path: 'docs/a.md', bytes: 1 }], picks: { 'docs/a.md': true } });
+    remote: 'o/r', candidates: [{ path: 'docs/a.md', bytes: 1 }], picks: { 'docs/a.md': true } });
   await api.commitAdd(1);
   eq('...at the add-remote route', calls.urls[0], '/api/memory/acme/lumina/foundations/add-remote');
-  eq('...naming the repository, the token FILE and the ticked paths — never a token, never an ownership',
+  eq('...naming the repository and the ticked paths — never a token, never an ownership',
     calls.inits[0].body, JSON.stringify({ remote: { owner: 'o', repo: 'r' },
-      tokenSource: 'sync', files: [{ path: 'docs/a.md' }] }));
+      files: [{ path: 'docs/a.md' }] }));
   const msg = String(st.fndAdd && st.fndAdd.error);
-  ok('a remote refusal is a SENTENCE naming which stored token was used',
-    /refused by GitHub/.test(msg) && /GitHub token for Backup/.test(msg), msg);
+  ok('a remote refusal is a SENTENCE naming whose token was used: the repository\'s owner (v4.20.0, one token per owner)',
+    /GitHub refused the saved GitHub token for o\./.test(msg) && !/Backup/.test(msg), msg);
 }
 {
   // THE TEMPLATES — curator-owned, re-choosing only an EMPTY project.
@@ -2456,7 +2458,7 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
   eq('a remote read-only copy is still `ownership: repo` — the store keeps ONE '
     + 'ownership per project and a remote read-only copy IS a read-only copy',
   JSON.stringify(FI.chooserBody(remoteChoice({ remote: 'o/r' }))),
-  JSON.stringify({ ownership: 'repo', tokenSource: 'config', remote: 'o/r' }));
+  JSON.stringify({ ownership: 'repo', remote: 'o/r' }));
   ok('...and it carries NO repoRoot — the store refuses the two together by '
     + 'name, because a read-only copy has one source',
   !('repoRoot' in FI.chooserBody(remoteChoice({ remote: 'o/r', repoRoot: '/x' }))));
@@ -2470,13 +2472,10 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
   eq('an absent ref and an absent path are OMITTED, never sent empty — the '
     + 'store reads absent as "the default branch" and "the whole repository"',
   JSON.stringify(FI.chooserBody(remoteChoice({ remote: 'o/r', remoteRef: '', remotePath: '' }))),
-  JSON.stringify({ ownership: 'repo', tokenSource: 'config', remote: 'o/r' }));
+  JSON.stringify({ ownership: 'repo', remote: 'o/r' }));
   eq('with no repository named there is no body at all', FI.chooserBody(remoteChoice({})), null);
-  eq('the token SOURCE rides, filtered to the two the store names',
-    FI.chooserBody(remoteChoice({ remote: 'o/r', tokenSource: 'sync' })).tokenSource, 'sync');
-  eq('...and an unknown word becomes `config` rather than being sent — the '
-    + 'store REFUSES an unrecognised one and this call records a decision',
-  FI.chooserBody(remoteChoice({ remote: 'o/r', tokenSource: 'made-up' })).tokenSource, 'config');
+  ok('no choice of a token rides (v4.20.0): the store reads with the one of the repository\'s owner',
+    !('tokenSource' in FI.chooserBody(remoteChoice({ remote: 'o/r', tokenSource: 'sync' }))));
   // THE ASSERTION THIS SECTION EXISTS FOR.
   // THE SAME PLANT ON THE BODY: a choice carrying a token must not put one on
   // the wire, and a fixture with no token could not tell the two apart.
@@ -2498,10 +2497,7 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
   ok('...and NO field for a token, in any shape at all',
     !/type="password"/.test(arm) && !/name="token"/.test(arm) && !/id="x-token"/.test(arm)
     && !/Paste/.test(arm), arm);
-  ok('the token source is two radios naming two FILES',
-    /data-fnd-token="config"/.test(arm) && /data-fnd-token="sync"/.test(arm), arm.slice(0, 1600));
-  ok('...and the form says outright that the token is never typed here',
-    /never typed here/.test(arm));
+  ok('...and no choice between two tokens (v4.20.0)', !/fnd-token|type="radio"[^>]*token|Read with/i.test(arm), arm.slice(0, 1600));
   ok('a blank ref and a blank folder say what blank MEANS rather than nothing',
     /placeholder="the default branch"/.test(arm) && /placeholder="the whole repository"/.test(arm),
     arm.slice(0, 1200));
@@ -2509,12 +2505,6 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
   // ── THE DISABLED CONTROL STATES ITS REASON (v3.61.1's finding) ─────────
   eq('with nothing named, the scan says why it is off',
     FI.scanBlockedReason(remoteChoice({})), 'Name the repository first.');
-  ok('...and with no read token on this build it says which one to add',
-    /add one in Settings/.test(FI.scanBlockedReason(
-      remoteChoice({ remote: 'o/r', hasReadToken: false }))));
-  ok('...and Personal Sync not being connected is a DIFFERENT sentence',
-    /Backup is not connected/.test(FI.scanBlockedReason(
-      remoteChoice({ remote: 'o/r', tokenSource: 'sync', hasSyncToken: false }))));
   eq('CONTROL: a build that does not report availability blocks NOTHING — '
     + '"we did not look" must not be rendered as "not set"',
   FI.scanBlockedReason(remoteChoice({ remote: 'o/r' })), '');
@@ -2549,9 +2539,9 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
     eq('exactly one request', urls.length, 1);
     ok('...to the repo-scan route, in REMOTE mode, with the repository escaped',
       urls[0].startsWith('/api/memory/repo-scan?source=remote&remote=o%2Fr'), urls[0]);
-    ok('...carrying the ref, the folder and the token SOURCE',
+    ok('...carrying the ref and the folder, and no choice of a token',
       /[?&]ref=main/.test(urls[0]) && /[?&]path=docs/.test(urls[0])
-      && /[?&]tokenSource=sync/.test(urls[0]), urls[0]);
+      && !/token/i.test(urls[0]), urls[0]);
     ok('...and NOT the token planted in its own arguments — the store reads a '
       + 'token from a FILE, and a token in an argument neither authorises a '
       + 'read nor appears in an answer',
@@ -2586,10 +2576,10 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
     const refuse = async (code) => FI.scanRemote({ remote: 'o/r', tokenSource: 'config' },
       async () => ({ ok: false, status: 403, json: async () => ({ ok: false, error: code }) }));
     ok('an unauthorised read names WHICH stored token was refused',
-      /^The GitHub read-only token in Settings was refused by GitHub/.test((await refuse('unauthorised')).error),
+      /^GitHub refused the saved GitHub token for o\./.test((await refuse('unauthorised')).error),
       (await refuse('unauthorised')).error);
-    ok('a missing token says which file is empty, not "auth failed"',
-      /no GitHub token to read with/.test((await refuse('no-token')).error));
+    ok('a missing token says whose, not "auth failed"',
+      /The Curator has no GitHub token for o yet\./.test((await refuse('no-token')).error));
     ok('a truncated tree says what to DO — the store throws before the first '
       + 'blob rather than mirroring part of a repository',
     /Name a folder inside it/.test((await refuse('remote-tree-truncated')).error));
@@ -2758,11 +2748,6 @@ section('§18 — v3.65.2: THE HOST-OWNED REASON, THE DOOR, AND ADD MODE, DRIVEN
   eq('...arms the scan on the live node', scan.disabled, false);
   eq('...and never writes a chooser `-why` node (there is none in this host)',
     chooserWhy.hidden, true);
-  choice.hasReadToken = false;
-  remote.fire('input');
-  eq('a missing GitHub read-only token is the next step before the scan',
-    reasons[reasons.length - 1], 'No GitHub read-only token yet — add one in Settings, or read with GitHub token for Backup.');
-  eq('...and it disables the scan with it', scan.disabled, true);
   remote.value = '';
   remote.fire('input');
   eq('an emptied repository field is the first step again', reasons[reasons.length - 1],
@@ -2782,23 +2767,19 @@ section('§18 — v3.65.2: THE HOST-OWNED REASON, THE DOOR, AND ADD MODE, DRIVEN
     why2.hidden === false && whySpan.textContent === 'Name the repository first.', whySpan.textContent);
 }
 {
-  // ── (2) THE DOOR TO SETTINGS IS THE HOST'S ────────────────────────────
-  const door = node({});
-  let opened = 0;
-  FI.bindFoundationsChooser({ doc: docModel({ 'x-token-door': door }, {}), id: 'x',
-    choice: { ...FI.freshChooser({}), ownership: 'remote', hasReadToken: false },
-    onChange: () => {}, onOpenTokenSettings: () => { opened++; } });
-  door.fire('click');
-  eq('"Add one in Settings" calls the host\'s door, once', opened, 1);
-  // The markup half: a host that cannot open Settings gets no door at all.
-  const noDoor = FI.renderFoundationsChooser({ id: 'x', optionsHidden: true,
-    choice: { ...FI.freshChooser({}), ownership: 'remote', hasReadToken: false } });
-  ok('...and a host that passes no `tokenDoor` renders no door — a button that goes nowhere is worse than none',
-    !/fnd-init-token-door/.test(noDoor) && /fnd-init-token-state">not saved yet</.test(noDoor));
+  // ── (2) v4.20.0 (F66): A REFUSAL THAT A TOKEN ANSWERS HAS ITS ONE DOOR ──
+  const told = (scanCode, remote = 'Acme-Demo/docs') => FI.renderFoundationsChooser({ id: 'x', optionsHidden: true,
+    choice: { ...FI.freshChooser({}), ownership: 'remote', remote, scanError: 'said', scanCode } });
+  const doorOf = (h) => { const m = /data-setup-door="([^"]*)"/.exec(h); return m ? JSON.parse(m[1].replace(/&quot;/g, '"')) : null; };
+  eq('no token: the door opens GitHub access at that owner\'s row, and says which repository it came for', JSON.stringify(doorOf(told('no-token'))),
+    JSON.stringify({ section: 'github', flow: 'github-token', args: { row: 'code:acme-demo', repo: 'Acme-Demo/docs' } }));
+  ok('a refused token and a repository it does not show have it too', !!doorOf(told('unauthorised')) && !!doorOf(told('remote-not-found')));
+  ok('offline, a limit, a folder that is too large or an odd address have none: no token would help', !doorOf(told('remote-unreachable')) && !doorOf(told('rate-limited')) && !doorOf(told('remote-tree-truncated')) && !doorOf(told('no-token', 'x')));
+  ok('and before anything was refused there is none', !doorOf(FI.renderFoundationsChooser({ id: 'x', optionsHidden: true, choice: { ...FI.freshChooser({}), ownership: 'remote', remote: 'o/r' } })));
   const create = FI.renderFoundationsChooser({ id: 'x',
     choice: { ...FI.freshChooser({}), ownership: 'remote' } });
-  ok('the CREATE FORM is unchanged where it has no ⓘ: its framed arm and its in-flow token note stay',
-    /class="fnd-init-arm">/.test(create) && /<p class="fnd-init-note"><span>The GitHub token is never typed here/.test(create)
+  ok('the CREATE FORM keeps its framed arm, and says nothing about a token before one is missing',
+    /class="fnd-init-arm">/.test(create) && !/token/i.test(create.replace(/data-[a-z-]+="[^"]*"/g, ''))
     && /id="x-why"/.test(create));
 }
 {
@@ -2937,132 +2918,11 @@ section('§18 — v3.65.2: THE HOST-OWNED REASON, THE DOOR, AND ADD MODE, DRIVEN
     async () => ({ ok: false, status: 409, json: async () => ({ ok: false, reason: 'no-token',
       error: 'No token in .curator-config.json.' }) }));
   ok('a refusal whose CODE is in `reason` and whose PROSE is in `error` becomes the sentence '
-    + 'for the code — the wire\'s real shape', /no GitHub token to read with/.test(got.error), got.error);
+    + 'for the code — the wire\'s real shape', /no GitHub token for o yet/.test(got.error) && got.code === 'no-token', got.error);
 }
 // (6) — v3.68.0: the copy is sent against the folder that was LISTED; that
 // property is now driven in §9 through `commitAdd` ("carrying the folder that
 // was LISTED").
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§19 — v3.65.3: READ WITH NAMES EACH TOKEN, AND THE DEFAULT IS DERIVED');
-// ═════════════════════════════════════════════════════════════════════════
-//
-// The maintainer, with a read-only token saved and tested: "two options … not
-// clear which is which", Personal Sync's token shown SELECTED, and "connected"
-// floating at the panel's far right edge. Each option now says what it is and
-// where it lives, carries its state beside it, and the checked radio is
-// derived from the facts until the owner presses one.
-{
-  const base = () => ({ ...FI.freshChooser({}), ownership: 'remote' });
-  eq('a fresh chooser has NOT chosen a token (null), so the facts decide',
-    FI.freshChooser({}).tokenSource, null);
-  eq('a saved GitHub read-only token → the GitHub read-only token is selected',
-    FI.selectedTokenSource({ ...base(), hasReadToken: true, hasSyncToken: true }), 'config');
-  eq('NO GitHub read-only token (a fact) → NOTHING is selected, never Personal Sync silently',
-    FI.selectedTokenSource({ ...base(), hasReadToken: false, hasSyncToken: true }), null);
-  eq('unknown (nobody looked, or the read failed) → the GitHub read-only token, as before',
-    FI.selectedTokenSource(base()), 'config');
-  eq('the owner’s own press wins over the facts: Sync stays Sync',
-    FI.selectedTokenSource({ ...base(), tokenSource: 'sync', hasReadToken: true }), 'sync');
-  eq('...and an explicit read-only press stays, even with no token saved (the reason says why)',
-    FI.selectedTokenSource({ ...base(), tokenSource: 'config', hasReadToken: false }), 'config');
-
-  const mk = (over) => FI.renderFoundationsChooser({ id: 'x', optionsHidden: true,
-    choice: { ...base(), remote: 'o/r', ...over }, tokenDoor: true });
-  const checkedOf = (html) => {
-    const m = html.match(/value="(config|sync)" data-fnd-token="\1"[^>]*\bchecked\b/g) || [];
-    return m.map((x) => x.match(/value="(config|sync)"/)[1]);
-  };
-  const saved = mk({ hasReadToken: true, readTokenLast4: 'rxRQ', hasSyncToken: true });
-  eq('RENDERED: with a saved GitHub read-only token exactly ONE radio is checked, the read-only one',
-    JSON.stringify(checkedOf(saved)), '["config"]');
-  const none = mk({ hasReadToken: false, hasSyncToken: true });
-  eq('RENDERED: with no GitHub read-only token NO radio is checked', JSON.stringify(checkedOf(none)), '[]');
-  ok('...and the door to Settings is there instead',
-    /<\/label><button type="button" class="btn btn-secondary btn-xs fnd-init-token-door"/.test(none));
-
-  // Each option names WHAT and WHERE, and its state sits INSIDE its own label.
-  const optOf = (html, v) => {
-    const i = html.indexOf('value="' + v + '"');
-    return i < 0 ? '' : html.slice(i, html.indexOf('</label>', i));
-  };
-  const cfg = optOf(saved, 'config');
-  const syn = optOf(saved, 'sync');
-  ok('the read-only option says what it is and where it lives',
-    /fnd-init-token-name">GitHub read-only token</.test(cfg)
-      && /fnd-init-token-where">— Settings › Knowledge folder</.test(cfg), cfg);
-  ok('...and its last four sit in ITS OWN label', /fnd-init-token-state">ends in …rxRQ</.test(cfg), cfg);
-  ok('the Personal Sync option says which token that is',
-    /fnd-init-token-name">GitHub token for Backup</.test(syn)
-      && /fnd-init-token-where">— the one that backs up your knowledge folder</.test(syn), syn);
-  ok('...and plainly why it is not the default', /every repository its account can see/.test(syn)
-    && /which is why it is not the default/.test(syn), syn);
-  ok('..."connected" sits inside the Personal Sync label, beside its name — not elsewhere',
-    /fnd-init-token-state">connected</.test(syn) && !/fnd-init-token-state">connected</.test(cfg), syn);
-  // EXACTLY ONE state word per option, and it is INSIDE that option's own
-  // <label> — a second copy floating after the label (the v3.65.2 shape: a
-  // word a panel's width from its option) is the defect, not a variant of it.
-  const lines = saved.split('<div class="fnd-init-token-line">').slice(1);
-  eq('CONTROL: two option lines rendered', lines.length, 2);
-  for (const ln of lines) {
-    const v = (ln.match(/value="(config|sync)"/) || [, '?'])[1];
-    const inLabel = ln.slice(0, ln.indexOf('</label>'));
-    const total = (ln.match(/class="fnd-init-token-state"/g) || []).length;
-    const inside = (inLabel.match(/class="fnd-init-token-state"/g) || []).length;
-    ok('option ' + v + ': exactly one state word, and it is inside its own label',
-      total === 1 && inside === 1, 'total ' + total + ', inside ' + inside);
-  }
-  ok('a last-four that is not token characters is not printed',
-    !/ends in/.test(optOf(mk({ hasReadToken: true, readTokenLast4: '<b>' }), 'config')));
-
-  // THE LAYOUT HALF: the label hugs its text and the state word is not pushed
-  // to the far edge. Read from the comment-stripped stylesheet.
-  const css = readFileSync(join(NEXT, 'shared/foundations-init.css'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
-  const ruleOf = (sel) => {
-    const re = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}', 'g');
-    let out = ''; let m; while ((m = re.exec(css))) out += m[1];
-    return out;
-  };
-  ok('the option label no longer stretches across the panel (no flex-grow)',
-    /flex:\s*0 1 auto/.test(ruleOf('.fnd-init-token-line > .fnd-init-token-opt'))
-      && !/flex:\s*1/.test(ruleOf('.fnd-init-token-line > .fnd-init-token-opt')),
-    ruleOf('.fnd-init-token-line > .fnd-init-token-opt'));
-  ok('the state word is not pushed to the far edge (no margin-left:auto)',
-    !/margin-left:\s*auto/.test(ruleOf('.fnd-init-token-state')), ruleOf('.fnd-init-token-state'));
-}
-{
-  // ── DRIVEN: NOTHING SELECTED MEANS NO REQUEST; A PRESS DECIDES ─────────
-  const choice = { ...FI.freshChooser({}), ownership: 'remote', remote: 'o/r',
-    hasReadToken: false, hasSyncToken: true };
-  const scan = node({});
-  const syncRadio = node({ dataset: { fndToken: 'sync' } });
-  const urls = [];
-  const reasons = [];
-  const doc = docModel({ 'x-scan': scan, 'x-remote': node({ value: 'o/r' }),
-    'x-remote-ref': node({ value: '' }), 'x-remote-path': node({ value: '' }) },
-  { '[data-fnd-token]': [syncRadio] });
-  FI.bindFoundationsChooser({ doc, id: 'x', choice, reasons: 'host', onChange: () => {},
-    onSelect: (r) => reasons.push(r),
-    fetchImpl: async (u) => { urls.push(String(u)); return { ok: true, json: async () => ({ ok: true,
-      candidates: [{ path: 'a.md', bytes: 1, suggestedRole: 'architecture' }], truncated: false }) }; } });
-  scan.fire('click');
-  await new Promise((r) => setTimeout(r, 0));
-  eq('with nothing selected, a scan press sends NO request', urls.length, 0);
-  eq('...and the reason names the missing token', FI.nextStepReason(choice),
-    'No GitHub read-only token yet — add one in Settings, or read with GitHub token for Backup.');
-  syncRadio.fire('change');
-  eq('pressing Personal Sync records THE OWNER’s choice', choice.tokenSource, 'sync');
-  scan.fire('click');
-  await new Promise((r) => setTimeout(r, 0));
-  ok('...and the scan then reads with GitHub token for Backup, named on the URL',
-    urls.length === 1 && /[?&]tokenSource=sync\b/.test(urls[0]), JSON.stringify(urls));
-  ok('...and the body a commit would send names the chosen source',
-    FI.chooserBody(choice).tokenSource === 'sync', JSON.stringify(FI.chooserBody(choice)));
-  const saved = { ...FI.freshChooser({}), ownership: 'remote', remote: 'o/r', hasReadToken: true };
-  eq('with a saved GitHub read-only token and no press, the commit body reads with it',
-    FI.chooserBody(saved).tokenSource, 'config');
-}
 
 // ── Done ─────────────────────────────────────────────────────────────────
 console.log('\n' + '─'.repeat(60));

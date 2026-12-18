@@ -283,7 +283,8 @@ export function homeNeeds(o = {}) {
       key: 'backup:' + n.id, brain: 'backup',
       title: backupNeedTitle(n),
       detail: [BACKUP_NEED_DETAIL[n.id] || '', fold ? 'Back up now also brings in ' + theirNotes : ''].filter(Boolean).join(' · '),
-      fix: backs ? { kind: 'back-up-now', label: BACK_UP_NOW } : { kind: 'backup', label: 'Open Backup' },
+      // v4.20.0: a refused token is replaced in one place, Setup › GitHub access.
+      fix: backs ? { kind: 'back-up-now', label: BACK_UP_NOW } : n.id === 'token-refused' ? { kind: 'door', label: FIX_IN_SETUP, door: { section: 'github', flow: 'github-token', args: { row: 'backup' } } } : { kind: 'backup', label: 'Open Backup' },
     });
   });
   // No Backup need, but notes wait on GitHub: one row per project, tagged
@@ -1209,8 +1210,12 @@ export function activityModel(p, o = {}) {
 
 export const LEVEL_TITLES = Object.freeze({ red: 'An agent can’t work', amber: 'Needs you', grey: 'When you have time' });
 
-function ownedBySetup(it) {
+function ownedBySetup(it, left) {
   if (!it) return false;
+  // v4.20.0 (F66): a token GitHub refused is one of Setup's own items (GitHub access), so it is one row here.
+  const listed = (re) => left.items.some((i) => re.test(i.key));
+  if (it.key === 'backup:token-refused') return listed(/^github:backup$/);
+  if (it.teamReason === 'team-token-refused') return listed(/^github:sb:/);
   if (it.key === SETUP_ROW_KEY || it.brain === 'setup' || it.key === 'agents:folders') return true;
   // v4.19.0: a computer without the GitHub token of a Team project is one of Setup's own items (setup/left.js).
   if (it.teamReason === 'team-no-connection') return true;
@@ -1220,11 +1225,11 @@ function ownedBySetup(it) {
 
 /** A Setup item → its Home row (one door: the item's own card in Setup). PURE. */
 export function leftRow(item) {
-  const door = item.kind === 'section' ? { section: item.section }
+  const door = item.kind === 'github' ? item.target : item.kind === 'section' ? { section: item.section }
     : item.kind === 'commit' ? { section: 'agents-brain', left: 'commit' }
       : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
   return {
-    key: 'left:' + item.key, brain: item.kind === 'section' ? 'setup' : 'agents', level: item.level, setup: true,
+    key: 'left:' + item.key, brain: item.kind === 'section' || item.kind === 'github' ? 'setup' : 'agents', level: item.level, setup: true,
     // second review 16: a project is named as one ("Project engine-sim"), as the sidebar and the needs list already do
     title: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title, detail: item.detail, short: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title,
     fix: { kind: 'door', label: FIX_IN_SETUP, door },
@@ -1241,7 +1246,7 @@ export function homeLevels(active, left) {
   const out = { red: [], amber: [], grey: [] };
   const L = left && left.known ? left : null;
   for (const it of Array.isArray(active) ? active : []) {
-    if (L && ownedBySetup(it)) continue;
+    if (L && ownedBySetup(it, L)) continue;
     if (it.brain === 'you' && it.fix && it.fix.kind === 'review') {
       out.grey.push({ ...it, level: 'grey', title: 'Your brain · ' + (it.name || it.short || ''), detail: fmtCount(it.choices || 0) + ((it.choices || 0) === 1 ? ' choice waits' : ' choices wait') + ' in Health', primary: false });
       continue;

@@ -32,6 +32,7 @@ import {
   getHiddenHarnesses, setHarnessHidden,
 } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
+import { accessRows } from '../brain/github-access.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
 import { APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../public/next/shared/status.js';
@@ -45,6 +46,7 @@ import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
+import { getSyncJob } from '../brain/sync-job.js';
 import { fmtAge, fmtAgeSkew, fmtCount } from '../public/next/shared/format.js';
 import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD, UNNAMED_COMPUTER, READY_WORDS } from '../public/next/shared/words.js';
 import { arrivals } from '../public/next/shared/arrivals.js';
@@ -65,7 +67,7 @@ export const OVERVIEW_VERSION = 2;
 /** Main sections, fixed order (rail order). */
 export const SECTION_ORDER = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain']);
 /** "More, when you need it", after the unchosen goal sections. */
-export const MORE_ORDER = Object.freeze(['backup', 'messaging', 'orchestrate']);
+export const MORE_ORDER = Object.freeze(['backup', 'github', 'messaging', 'orchestrate']);
 /** At most this many in-use project rows; the rest are one action. */
 export const AGENTS_ITEM_CAP = 8;
 /** The idle fold lists at most this many (the Pro table's cap). */
@@ -476,7 +478,7 @@ export async function backupFacts() {
   if (seamed !== undefined) {
     const b = seamed || {};
     const computers = Array.isArray(b.computers) ? b.computers : [];
-    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
+    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, tokenRefusedAt: b.tokenRefusedAt || null, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
   }
   try {
     const sync = await import('../brain/sync.js');
@@ -486,12 +488,20 @@ export async function backupFacts() {
     const { backupComputersSeen } = await import('./computers.js');
     const seen = await backupComputersSeen();
     const needs = st && Array.isArray(st.needs) ? st.needs : [];
+    const job = getSyncJob().last;
     return {
       configured: true, lastBackupAt: st && typeof st.lastSync === 'string' ? st.lastSync : null,
       autoBackup: getAutoBackup(), repoUrl: st && typeof st.repoUrl === 'string' ? st.repoUrl : null,
-      tokenRefused: needs.some((n) => n && n.id === 'token-refused'), computers: seen.computers, count: seen.count,
+      tokenRefused: needs.some((n) => n && n.id === 'token-refused'), tokenRefusedAt: job && job.state === 'failed' ? job.finishedAt || null : null, computers: seen.computers, count: seen.count,
     };
   } catch { return { configured: false, lastBackupAt: null, autoBackup: false, repoUrl: null, tokenRefused: false, computers: [], count: 0 }; }
+}
+
+/** The rows of GitHub access (src/brain/github-access.js), local. [] when they cannot be read: the overview never fails for it. */
+async function githubRowsNow(bk) {
+  const seamed = dep('githubAccess');
+  if (seamed !== undefined) return Array.isArray(seamed) ? seamed : [];
+  try { return await accessRows({ backup: bk }); } catch { return []; }
 }
 
 async function snoozeEntries(now) {
@@ -830,8 +840,10 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   let conns = [];
   try { conns = dep('sharedBrains') !== undefined ? (dep('sharedBrains') || []) : getSharedBrains(); } catch { conns = []; }
   conns = conns.filter((c) => c && SLUG_RE.test(String(c.id || '')));
+  // v4.20.0 (F66): every GitHub token here, from the kept answers: this reading never asks GitHub.
+  const github = await githubRowsNow(bk);
   const sbItems = conns.map((c) => {
-    const refused = c.token_refused === true || c.tokenRefused === true;
+    const refused = c.token_refused === true || c.tokenRefused === true || github.some((r) => r.id === 'sb:' + c.id && r.stopped);
     const last = c.last_pull_at || c.last_push_at || null;
     return mkItem({
       id: `sharedbrain:${c.id}`, kind: 'sharedbrain', state: refused ? 'needs-you' : 'ready', title: str(c.label) || 'Shared Brain',
@@ -844,6 +856,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     state: !conns.length ? 'needs-you' : sbItems.some((i) => i.state === 'needs-you') ? 'needs-you' : 'ready',
     summary: !conns.length ? W('Not a member of a Shared Brain yet') : W(plural(conns.length, 'Shared Brain', 'Shared Brains')),
     items: sbItems,
+    ...(sbItems.some((i) => i.state === 'needs-you') ? { tokenRefused: true } : {}),
     actions: [action('sb-join', 'Join a team', tgt('team', null, 'sb-join', {})), action('sb-start', 'Start a Shared Brain', tgt('team', null, 'sb-start', {}))],
     nowYouCan: conns.length && !sbItems.some((i) => i.state === 'needs-you') ? W('Now you can send pages to your Shared Brain and get updates.', 'Send and get updates.') : null,
   });
@@ -874,6 +887,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
 
   // Backup (A3)
   const sBackup = mkSection('backup', 'Backup', {
+    ...(bk.configured && bk.tokenRefused ? { tokenRefused: true } : {}),
     state: !bk.configured ? 'off' : bk.tokenRefused ? 'needs-you' : bk.lastBackupAt ? 'ready' : 'needs-you',
     summary: !bk.configured ? W('Not connected') : bk.tokenRefused ? W('GitHub token refused · Fix in Setup')
       : bk.lastBackupAt ? W('Backed up · ' + (bk.count >= 2 ? plural(bk.count, 'computer', 'computers') : 'this computer'), (bk.repoUrl || 'Backup') + ' · ' + plural(Math.max(bk.count, 1), 'computer', 'computers')) : W('Not backed up yet'),
@@ -908,7 +922,10 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     items: orchItems,
   });
 
-  const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
+  // The branch appears with the first token, or the first use a read token would have.
+  const sGithub = github.length ? [mkSection('github', 'GitHub access', { state: 'ready', summary: W(plural(github.filter((r) => r.saved).length, 'token', 'tokens')), rows: github })] : [];
+
+  const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, ...sGithub, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
   const head = overviewCounts(sections);
   // B amendment (§3.1): `shown` is a v4.16 compatibility field (= place is
   // "main"), kept for one release so v4.16 readers keep one count; v2
@@ -1187,7 +1204,6 @@ async function projectItem(p, now) {
   let brief = false;
   try { const b = await workingState.readProjectBrief(p.domain, p.project); brief = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { brief = false; }
   out.push(mkRow({ id: 'brief', state: 'info', words: brief ? W('A brief is saved', 'brief present') : W('No brief yet (optional)', 'no brief') }));
-  out.push(mkRow({ id: 'read-token', state: 'off', words: W('GitHub token for foundations', 'GitHub read token for repository foundations'), act: { words: W('Set it…'), target: tgt('agents-brain', id, 'read-token', { domain: p.domain, project: p.project }) } }));
   const mark = sAgentsMark(f, now, computer.name, await snoozeEntries(now));
   return {
     ok: true, id, kind: 'project', title: W(p.project, p.project + ' · ' + p.domain), mark,
@@ -1303,7 +1319,7 @@ async function sharedBrainItem(p) {
   try { conns = dep('sharedBrains') !== undefined ? (dep('sharedBrains') || []) : getSharedBrains(); } catch { conns = []; }
   const c = conns.find((x) => x && String(x.id) === p.connectionId);
   if (!c) return null;
-  const refused = c.token_refused === true || c.tokenRefused === true;
+  const refused = c.token_refused === true || c.tokenRefused === true || (await githubRowsNow(await backupFacts())).some((r) => r.id === 'sb:' + c.id && r.stopped);
   const last = c.last_pull_at || c.last_push_at || null;
   const id = `sharedbrain:${c.id}`;
   const shares = Array.isArray(c.local_domains) ? c.local_domains.filter((d) => SLUG_RE.test(d)) : [];

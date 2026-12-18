@@ -10,8 +10,8 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 
 | Code | What it means | What to do |
 |---|---|---|
-| sync-token-rejected | GitHub did not accept the GitHub token saved for Backup. It has usually expired or been deleted. Your files stay on this computer. | Create a new GitHub token on GitHub, then open Backup and use Replace GitHub token. On the Connect form, check the GitHub token and press Connect again. |
-| sync-token-no-access | GitHub knows the GitHub token, but it is not allowed to write to this repository. | Give the GitHub token Contents: Read and write on the repository (fine-grained) or the repo scope (classic), then use Replace GitHub token, which opens under this message. |
+| sync-token-rejected | GitHub did not accept the GitHub token saved for Backup. It has usually expired or been deleted. Your files stay on this computer. | Replace it in Setup › GitHub access, row Backup. While you connect Backup, check the GitHub token and press Connect again. |
+| sync-token-no-access | GitHub knows the GitHub token, but it is not allowed to write to this repository. | Give the GitHub token Contents: Read and write on the repository (fine-grained) or the repo scope (classic), then save it in Setup › GitHub access, row Backup. |
 | sync-repo-not-found | GitHub has no repository at that address, or the GitHub token cannot see it. | Open the address in your browser to check it exists, and that the GitHub token has access to it. |
 | sync-offline | The Curator could not reach GitHub. | Check the internet connection. Some networks block git; try another one. |
 | sync-remote-ahead | GitHub has changes this computer does not have yet, so sending this computer’s folder was refused. | Press Back up now, which brings in GitHub’s changes first, then back up again. |
@@ -26,7 +26,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-failed | Backup stopped for a reason The Curator does not recognise. Part of the run (for example changes already brought in) may have finished. | Try again in a minute. If it repeats, send the Technical detail line to support. |
 | git-other | A git step The Curator runs failed in a way it does not recognise. | Try again. If it fails the same way, send the Technical detail line to support. |
 
-## What do the Replace GitHub token error codes mean?
+## What do the error codes mean when I replace the GitHub token for Backup?
 
 | Code | What it means | What to do |
 |---|---|---|
@@ -43,7 +43,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-token-check-offline | The Curator could not reach GitHub to check the new token. Nothing was changed. | Check the internet connection, then try again. |
 | sync-token-check-failed | The new token could not be checked, for another reason. Nothing was changed. | Try again in a minute. If it repeats, send the Technical detail line to support. |
 | sync-token-save-failed | GitHub accepted the new token, but The Curator could not save it, and put back what it had started to change. Backup keeps the token it had. | Try again. If it repeats, send the Technical detail line to support. |
-| sync-token-save-partial | The GitHub token is kept in two places (the backup history folder and Backup’s settings file). The new one was saved in the first, the second could not be written, and putting the first back failed too. Until both match, Backup may fail. | Use Replace GitHub token again with the same new token. If that fails too, send the Technical detail line to support. |
+| sync-token-save-partial | The GitHub token is kept in two places (the backup history folder and Backup’s settings file). The new one was saved in the first, the second could not be written, and putting the first back failed too. Until both match, Backup may fail. | Save the same new token once more in Setup › GitHub access, row Backup. If that fails too, send the Technical detail line to support. |
 
 ## What do the AI provider error codes mean?
 
@@ -94,12 +94,12 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 
 | Code | What it means | What to do |
 |---|---|---|
-| github-token-rejected | GitHub did not accept the GitHub token this computer uses for this Shared Brain. It has usually expired or been deleted. | Create a new GitHub token on GitHub (an admin’s, and a member’s, needs Contents: Read and write), then use Replace GitHub token on that Shared Brain’s page in Team’s brain (This connection). It opens under the message. You stay a member, and an admin keeps their admin code. |
-| github-not-found | GitHub cannot find the Shared Brain’s repository, or the GitHub token cannot see it. | A member asks whoever invited them to check access; an admin checks the repository and the GitHub token on GitHub. If the GitHub token needs changing, use Replace GitHub token on that Shared Brain’s card. |
+| github-token-rejected | GitHub did not accept the GitHub token this computer uses for this Shared Brain. It has usually expired or been deleted. | Replace it in Setup › GitHub access, at that Shared Brain’s row (an admin’s, and a member’s, needs Contents: Read and write). Fix in Setup beside the message opens it. You stay a member, and an admin keeps their admin code. |
+| github-not-found | GitHub cannot find the Shared Brain’s repository, or the GitHub token cannot see it. | A member asks whoever invited them to check access; an admin checks the repository and the GitHub token on GitHub. If the GitHub token needs changing, replace it in Setup › GitHub access. |
 | github-busy | GitHub is limiting requests from this GitHub token for now. | Wait a few minutes, then try again. |
 | github-unavailable | GitHub is having problems on its side. | Wait a few minutes, then try again. |
 
-## What do the Shared Brain Replace GitHub token error codes mean?
+## What do the error codes mean when I replace the GitHub token for a Shared Brain?
 
 | Code | What it means | What to do |
 |---|---|---|

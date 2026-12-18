@@ -474,6 +474,15 @@ section('11. The checklist and the commit, DOM-free (v3.69.0)');
     eq('F9: …which is the store\'s own', FA.MAX_DOCUMENT_BYTES, WS.MAX_FOUNDATION_BYTES);
     eq('F9: and the project figure is foundations-init.js\'s too', FA.PROJECT_BUDGET_BYTES, FI.FOUNDATIONS_BUDGET_BYTES);
   }
+  {
+    // v4.20.0 (F66): the repository's owner decides which token reads. No choice, and one door when one is missing.
+    const gh = (over) => FA.renderAddPanel(Object.assign(FA.freshAddPanel('github', FA.doorsFor(facts).github, facts), { domain: 'd', project: 'p', remote: 'o/r' }, over), facts, 'github');
+    ok('the GitHub panel is drawn, with no choice of a token and no door while nothing is wrong', /fadd-remote/.test(gh({})) && !/type="radio"[^>]*token|Read with/i.test(gh({})) && !/data-setup-door/.test(gh({})));
+    const miss = gh({ scanError: 'said', scanCode: 'no-token' });
+    ok('a listing refused for want of a token has ONE door, to that owner\'s row in Setup › GitHub access',
+      (miss.match(/id="fadd-token-door"/g) || []).length === 1 && /data-setup-door="[^"]*code:o&quot;/.test(miss), miss.slice(-600));
+    ok('a listing that failed for another reason has none', !/fadd-token-door/.test(gh({ scanError: 'said', scanCode: 'rate-limited' })));
+  }
   ok('an already-added row (the SERVER\'s field) is never counted as ticked, even if its tick is set',
     JSON.stringify(FA.tickedPaths(rec)) === JSON.stringify(['b.md']));
   ok('...nor is a too-large row', !FA.tickedPaths(rec).includes('big.md'));
@@ -492,15 +501,15 @@ section('11. The checklist and the commit, DOM-free (v3.69.0)');
   const g = Object.assign(FA.freshAddPanel('github', { mode: 'add' }, facts), {
     remote: 'o/r', path: 'docs', candidates: [{ path: 'docs/x.md', bytes: 1 }], picks: { 'docs/x.md': true } });
   eq('GitHub, any repository: add-remote', FA.buildAddCommit(g, facts, 'd', 'p').url, '/api/memory/d/p/foundations/add-remote');
-  eq('...sending the repository (never the listing folder), the token FILE and the files — nothing else',
+  eq('...sending the repository (never the listing folder) and the files, nothing else: the server takes the owner\'s token',
     JSON.stringify(FA.buildAddCommit(g, facts, 'd', 'p').body),
-    JSON.stringify({ remote: { owner: 'o', repo: 'r' }, tokenSource: 'config', files: [{ path: 'docs/x.md' }] }));
+    JSON.stringify({ remote: { owner: 'o', repo: 'r' }, files: [{ path: 'docs/x.md' }] }));
   const sw = Object.assign(FA.freshAddPanel('github', { mode: 'switch', group: 's2',
-    remote: { owner: 'o', repo: 'r', ref: 'main' }, groupLabel: 'notes', groupCount: 3 }, facts), { tokenSource: 'sync' });
+    remote: { owner: 'o', repo: 'r', ref: 'main' }, groupLabel: 'notes', groupCount: 3 }, facts), {});
   eq('"Read from GitHub instead" posts to source', FA.buildAddCommit(sw, facts, 'd', 'p').url, '/api/memory/d/p/foundations/source');
-  eq('...naming ITS group, the repository and the token file',
+  eq('...naming ITS group and the repository',
     JSON.stringify(FA.buildAddCommit(sw, facts, 'd', 'p').body),
-    JSON.stringify({ group: 's2', remote: { owner: 'o', repo: 'r', ref: 'main' }, tokenSource: 'sync' }));
+    JSON.stringify({ group: 's2', remote: { owner: 'o', repo: 'r', ref: 'main' } }));
   eq('...and needs no listing to commit', FA.commitBlockedReason(sw), null);
   eq('...its primary counts the group', FA.commitWord(sw), 'Read 3 documents from GitHub');
   ok('a URL is accepted as the repository', JSON.stringify(FA.parseRepoInput('https://github.com/o/r.git')) === JSON.stringify({ owner: 'o', repo: 'r' }));

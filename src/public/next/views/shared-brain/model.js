@@ -21,6 +21,7 @@
 
 import { fmtCount, fmtPages, fmtAge } from '../../shared/format.js';
 import { formatUsdTypical } from '../../shared/format-usd.js';
+import { githubTokenUrl } from '../../shared/github-step.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -277,15 +278,13 @@ export function skippedRow(skips) {
 }
 
 /** The token's state in words (checked / not checked) — never only a chevron. */
-export const TOKEN_EXPIRY_WORDS = 'GitHub tokens expire without notice';
-export function tokenRow(verdict, checking) {
-  const said = checking ? 'Checking…'
-    : !verdict ? 'Not checked'
+export function tokenRow(verdict) {
+  const said = !verdict ? 'Not checked yet'
       : verdict.kind === 'ok' ? 'Checked just now: it works'
         : verdict.kind === 'unknown' ? 'Checked: not conclusive yet'
           : verdict.kind === 'rejected' ? 'Checked: GitHub rejected it'
             : 'The check could not run';
-  return { title: 'GitHub token', meta: said + ' · ' + TOKEN_EXPIRY_WORDS, action: checking ? 'Checking…' : 'Check now' };
+  return { title: 'GitHub token', meta: said };
 }
 
 export function leaveRow() {
@@ -402,10 +401,10 @@ export function inviteHelp(conn) {
     tokenCases: [
       { when: 'If the repository belongs to an organization they are a member of:',
         what: 'a fine-grained token for this repository only, with Contents: Read and write.',
-        link: { label: 'Fine-grained token', url: 'https://github.com/settings/personal-access-tokens/new' } },
+        link: { label: 'Fine-grained token', url: githubTokenUrl({ use: 'sharedbrain', owner: String((conn && conn.github_repo_owner) || ''), can: 'rw' }) } },
       { when: 'If you invited them as a collaborator on your personal repository:',
-        what: 'GitHub does not let fine-grained tokens write there, so a classic token with the repo scope. It reaches every private repository they can reach — they should set an expiry.',
-        link: { label: 'Classic token', url: 'https://github.com/settings/tokens/new?scopes=repo&description=The%20Curator' } },
+        what: 'GitHub does not let fine-grained tokens write there, so a classic token with the repo scope. It reaches every private repository they can reach — they should choose an end date.',
+        link: { label: 'Classic token', url: githubTokenUrl({ use: 'sharedbrain', older: true }) } },
     ],
     tokenNote: 'This follows GitHub’s documented limits on fine-grained tokens; it was not tested live.',
   };

@@ -32,6 +32,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+// v4.20.0: the token's one door (views/projects/doors.js), found by the lifted functions as a global.
+globalThis.setupDoor = (await import('../src/public/next/views/projects/doors.js')).setupDoor;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = readFileSync(join(ROOT, 'src/public/next/views/shared.js'), 'utf8');
@@ -518,7 +520,7 @@ section('§5 the drawers');
   const cd = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), admin: true, leavesLine: 'An AI summary of each page.' });
   const cw = words(cd.drawer.headHtml + cd.bodyHtml + cd.drawer.footHtml);
   ok(/Leave Lab Notes…/.test(cw), 'This connection: Leave ‹name›… is in the drawer (F11)');
-  ok(/Check now/.test(cw) && /Replace GitHub token…/.test(cw) && /Rotate…/.test(cw), 'This connection: token check, Replace GitHub token…, Rotate… (admin)');
+  ok(!/Check now|Replace GitHub token/.test(cw) && /Rotate…/.test(cw), 'This connection: no token field and no check to press (the page checks when it opens); Rotate… (admin)');
   const ask = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), leaveAsk: true, leaveWords: 'Your knowledge files stay.', leaveExtra: 'You are this Shared Brain’s admin.' });
   const aw = words(ask.bodyHtml + ask.drawer.footHtml);
   ok(/Leave Lab Notes\?/.test(aw) && /Your knowledge files stay/.test(aw) && /admin/.test(aw), 'Leave asks first and says what it removes');

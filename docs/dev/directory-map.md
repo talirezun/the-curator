@@ -80,8 +80,8 @@ src/
                     ingest, compile and MCP compile_to_wiki write), parseIndex, indexCoverage, rebuildIndexText, deriveDescription.
                     On the MCP child's import graph: never writes to stdout
     config.js     — persistent config (.curator-config.json): getApiKeys, setApiKeys, getEffectiveKey, getDomainsDir;
-                    setGithubReadToken/clearGithubReadToken/getGithubReadTokenStatus (v3.65.2) — the first writer
-                    `githubReadToken` ever had. v4.1.2: EVERY write refuses (`config_unreadable`) over a damaged
+                    setCodeToken/clearCodeToken/getCodeTokenOwners (v4.20.0) — one read-only GitHub token per owner
+                    (`githubReadTokens`); clearGithubReadToken removes the one token of v4.19.0. v4.1.2: EVERY write refuses (`config_unreadable`) over a damaged
                     file at the one writer (`writeRaw`); keeps a 0600 copy `<file>.unreadable-<sha12>`;
                     inspectSettingsFile / setAsideDamagedConfig (helpers shared with sharedbrain-config.js)
     setup-readings.js— Projects round 3 (P7-12): a project's LAST-KNOWN setup reading kept on THIS computer
@@ -153,9 +153,9 @@ src/
     sync.js       — sync endpoints
     config.js     — Settings/config endpoints (API keys, updates, domains path: refused `sync-connected`
                     while Sync is connected, v4.1.2); GET /api/config/settings-files + POST …/set-aside
-                    (v4.1.2, a damaged settings file); GET|PUT|DELETE
-                    /api/config/github-read-token + POST …/test (v3.65.2) — the only HTTP path a GitHub read-only
-                    token value arrives on; it never leaves the server again
+                    (v4.1.2, a damaged settings file)
+    github-access.js — /api/github-access (v4.20.0): the rows of Setup › GitHub access; check, save, remove.
+                    A token arrives in a body here and never leaves the server again
     memory.js     — GET /api/memory (one row per PROJECT), GET|POST /api/memory/:domain/projects
                     (`?as=project` v3.62.0 makes the LIST handler decline so the detail route can
                     answer about a project literally called `projects`; an unrecognised value is a
@@ -531,6 +531,9 @@ src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts
 <user data>/.team/              : Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
 scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md)
+src/brain/github-access.js      : every GitHub token of this computer as rows, the one look at GitHub, and the save through the writers that exist (v4.20.0)
+src/brain/github-access-seen.js : what GitHub last said about each saved token, kept on this computer (`github-access-seen.json`); no token in it, no network
+src/public/next/shared/github-step.js : the three steps that make and enter a GitHub token, the address of GitHub's form, and the check in words (v4.20.0)
 src/brain/pull-check.js         : asks GitHub, read-only, whether the pull requests of tasks in review were merged (v4.20.0); reached only from POST …/tasks/github
 src/brain/pull-seen.js          : that answer as kept in `<user data>/pull-requests-seen.json`, and the one place it meets the board (`withPulls`); no network
 src/brain/team-choices.js       : this computer's own choices about Team projects, kept in `<user data>/setup-team-choices.json` (`left`: "Leave it as it is"; `apart`: "Not on this computer", a project whose GitHub token this computer will not have)

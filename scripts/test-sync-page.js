@@ -143,7 +143,7 @@ section('§5 the panels');
   ok(/class="sync-backup"/.test(sFoot) && /class="sync-backup"/.test(pFoot), 'the foot holds the backup report in BOTH modes (under every tab)');
   ok(fw.includes(M.SYNC_UNDO_NOTE) && words(pFoot).includes(M.SYNC_UNDO_NOTE), 'the no-undo line in BOTH modes, never-pro');
   ok(/data-never-pro>The Curator has no revert control/.test(pFoot), '...marked data-never-pro');
-  ok(fw.includes(M.MENU_NOTE), 'where Replace token and Disconnect live');
+  ok(fw.includes(M.MENU_NOTE), 'where Disconnect lives');
   ok(fw.includes('More in Pro: Send only and Get only, changes by domain, the list of files. Turn on Pro ›'), 'Simple: the one quiet "More in Pro" line, with Turn on Pro');
   ok(!/More in Pro/.test(words(pFoot)), 'Pro: no "More in Pro"');
   ok(/data-syn-act="open-shared"/.test(sNow) && /data-syn-act="pro-on"/.test(sFoot), 'Open (Shared Brain) and Turn on Pro are page actions');
@@ -157,15 +157,15 @@ section('§5 the panels');
   ok(/&lt;script&gt;\.md/.test(files) && !/<script>/.test(files), 'a file path is escaped');
   ok(/id="syn-files-all"/.test(files), 'Show all when more are listed');
   ok(/aria-busy="true"/.test(P.filesRegion(null, '', null, 'loading')), 'reading: said, busy');
-  const conn = P.connectionPanel({ active: true, repo: 'github.com/you/k', folder: '~/Knowledge', busy: false });
+  const conn = P.connectionPanel({ active: true, repo: 'github.com/you/k', token: M.tokenFact({ token: 'works', tokenEndsAt: new Date(Date.now() + 243 * 864e5).toISOString() }), folder: '~/Knowledge', busy: false });
   const cw = words(conn);
-  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Replace GitHub token…/.test(cw), 'Connection: the repository and Replace token…');
+  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Open GitHub access/.test(cw) && !/Replace/.test(cw), 'Connection: the repository, and one door to its token');
   ok(/Folder this backup is bound to ~\/Knowledge · the folder cannot change while connected/.test(cw), 'the bound folder, ~-relative');
-  ok(cw.includes(M.TOKEN_FACT), 'the token fact: saved here; GitHub sends no expiry');
+  ok(/GitHub token works · 8 months left · on this computer only/.test(cw), 'the token fact: it works, how long, and where it is', cw);
   ok(/Disconnect this repository/.test(cw) && /data-syn-act="disconnect-open"[^>]*>|<button[^>]*data-kit-btn="destructive"[^>]*data-syn-act="disconnect-open"/.test(conn)
     && /<button[^>]*data-kit-btn="destructive"[^>]*>.*?Disconnect…/.test(conn), 'Disconnect… — the kit destructive outline that opens its confirm (SIMPLIFY #24)');
   ok(/Not recorded yet/.test(words(P.connectionPanel({ active: true, repo: 'r', folder: null }))), 'no folder recorded: said, not guessed');
-  ok((P.connectionPanel({ active: true, repo: 'r', folder: 'f', busy: true }).match(/aria-disabled="true"/g) || []).length === 2, 'busy: both actions aria-disabled');
+  ok((P.connectionPanel({ active: true, repo: 'r', folder: 'f', busy: true }).match(/aria-disabled="true"/g) || []).length === 1, 'busy: Disconnect is aria-disabled; the door to the token is not');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

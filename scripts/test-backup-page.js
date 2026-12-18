@@ -120,8 +120,8 @@ section('§2 ONE primary, chosen by state (C-11 · P7-10)');
     'a Back up now need: the need row holds the ONE primary (#btn-sync-now), the header none');
   const tok = NEEDY(); tok.overview.needs = [{ id: 'token-refused', fix: 'replace-token' }, { id: 'stale-changes', days: 4, count: 14, fix: 'back-up-now' }];
   const t = render(tok);
-  ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-syn-act="need-replace-token"/.test(t.needsHtml) && (t.html.match(/id="btn-sync-now"/g) || []).length === 1,
-    'a GitHub token need first: Replace GitHub token… is the primary; the later Back up now need keeps #btn-sync-now, secondary');
+  ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-setup-door=/.test(t.needsHtml) && t.needsHtml.includes('&quot;row&quot;:&quot;backup&quot;') && /Fix in Setup/.test(t.needsHtml) && (t.html.match(/id="btn-sync-now"/g) || []).length === 1,
+    'a GitHub token need first: Fix in Setup is the primary, at Backup\'s row of GitHub access (v4.20.0); the later Back up now need keeps #btn-sync-now, secondary');
   let threw = false;
   try { SP.backupPage({ pro: false, headline: { lead: 'x', rest: '' }, backUpHtml: SP.backUpNowButton('primary'), needsHtml: n.needsHtml, rowsHtml: '' }); } catch { threw = true; }
   ok(threw, 'a header primary beside a need THROWS (the needs-you fix wins the primary)');
@@ -276,10 +276,12 @@ section('§8 the drawers (b4 · b5)');
   ok(/GitHub refuses a file over 100 MB/.test(text(body)), 'why they are left out is said');
   const f = render(SAFE()).f;
   const facts = SM.connectionFacts(f);
-  ok(facts.map((x) => x.k).join(',') === 'Repository,This folder,GitHub token,Your computers' && /Mac mini · MacBook Pro/.test(facts[3].v), 'b5 facts (Simple): Repository · This folder · GitHub token · Your computers — no branch (G4)');
-  ok(SM.connectionFacts(f, { pro: true }).map((x) => x.k).join(',') === 'Repository,Branch,This folder,GitHub token,Your computers', 'b5 facts (Pro) add the Branch');
-  const cb = SP.connectionDrawerBody(facts, false);
-  ok(/Replace GitHub token…/.test(cb) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /data-explainer|kit-info|syn-undo-info/.test(cb), 'b5: Replace GitHub token… and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
+  ok(facts.map((x) => x.k).join(',') === 'Repository,This folder,Your computers' && /Mac mini · MacBook Pro/.test(facts[2].v), 'b5 facts (Simple): Repository · This folder · Your computers — no branch (G4)');
+  ok(SM.connectionFacts(f, { pro: true }).map((x) => x.k).join(',') === 'Repository,Branch,This folder,Your computers', 'b5 facts (Pro) add the Branch');
+  const soon = new Date(Date.now() + 243 * 864e5).toISOString();
+  const cb = SP.connectionDrawerBody(facts, false, '', null, SM.tokenFact({ token: 'works', tokenEndsAt: soon }));
+  ok(/works · 8 months left · on this computer only/.test(text(cb)) && !/does not (tell|say)/.test(text(cb)), 'the token\'s one line: that it works and how long, never "GitHub does not tell"', text(cb));
+  ok(/Open GitHub access/.test(cb) && !/Replace GitHub token/.test(cb) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /data-explainer|kit-info|syn-undo-info/.test(cb), 'b5: one door to the token and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
   // G4: no git words on the Simple page (rows, headline, needs) — the ⓘ
   // panels (<div class="xp" data-explainer>, opened on demand) are left out.
   const noXp = (html) => {

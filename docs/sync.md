@@ -125,19 +125,7 @@ A read-only copy can now be refreshed from the **repository** as well as from a 
 about it belong in *this* guide rather than only in the technical one, because both are about a
 credential you created for something else.
 
-**Your Backup token is not silently reused.** A refresh names **which file** its token comes
-from, and the default is a *different* one:
-
-| Where the token comes from | What you should know |
-|---|---|
-| **`githubReadToken` in `.curator-config.json`** — the default, and the recommended path | A second token, **fine-grained and read-only** (Contents: **Read**, nothing else), scoped to the repository you are mirroring. It can do nothing but read that one repository |
-| **Backup's token** — only when explicitly asked for | It was granted for **back up**. If you created a **classic** token, that grants access to **every repository you own** (see the two-options table above), so using it to read a *different* repository spends a permission you granted for one purpose on another. That is why it is never the default and never happens without being named |
-
-**Where you set the read-only one.** This is a different token from the one you created above for
-Backup — that one needs read *and* write, this one needs read only. As of v3.65.2 it has its
-own field: **Settings › Knowledge folder › GitHub read-only token**. Before that release the only way
-to add one was to hand-edit `.curator-config.json`; that is no longer necessary or the recommended
-path.
+**Your Backup token is not reused for it.** Code is read with a token of its own, one per GitHub owner, that can only read (**Contents: Read-only**). You set it in [Setup › GitHub access](user-guide.md#github-access), and that chapter says what each token is for. A source that an earlier version was told to read with Backup's token keeps doing so until its owner has a token of its own.
 
 **A refresh only ever reads.** The client the read-only copy uses can issue no HTTP verb but `GET` — there
 is no `PUT`, no `DELETE` and no path to one — so a read-only copy refresh cannot write to the repository it
@@ -198,48 +186,15 @@ Paste the URL you just copied into **Your backup repository on GitHub**.
 
 GitHub needs to verify that you have permission to read and write your repository. It does this using a **GitHub token** (GitHub calls it a personal access token) — think of it as a password specifically for this app.
 
-GitHub offers two kinds of token. **Either one works** — pick based on the tradeoff below.
+Press **Create the token on GitHub** in Setup. GitHub's form opens with the name, the owner, the permission (**Contents: Read and write**) and an end date in one year filled in. Pick your backup repository under *Only select repositories*, press **Generate token**, copy it, and paste it into the **GitHub token** field. The Curator asks GitHub what it opens before you can connect.
 
-| | **Fine-grained token** *(recommended)* | **Classic token** |
-|---|---|---|
-| Security | Scoped to **one repository** with the **minimum** permissions | Broad — `repo` scope grants access to **all** your repositories |
-| Expiration | Must have an expiry date (max 1 year), so you'll re-create it periodically | Can be set to **No expiration** — true set-and-forget |
-| GitHub's stance | The modern, recommended option | Legacy, still fully supported |
+What the token may do, its end date, the older (classic) kind and an organization's approval are explained in one place: [Setup › GitHub access](user-guide.md#github-access).
 
-If you're unsure, use a **fine-grained token** — it's safer because it can only touch the one repository you point it at. If you'd rather never think about this again, a **classic token with "No expiration"** is the lowest-maintenance option.
-
-#### Option A — Fine-grained token (recommended)
-
-1. Go to [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new)
-2. **Token name**: anything, e.g. `the-curator-sync`
-3. **Expiration**: choose the longest option you're comfortable with (up to **1 year** / a custom date). Set a calendar reminder to renew it before it expires, or you can switch to a classic token if you want one that never expires.
-4. **Repository access**: select **Only select repositories** → click the dropdown → pick the repository you created in Step 2.
-5. **Permissions** → **Repository permissions**: find **Contents** and set it to **Read and write** ← *this is the one that matters; without write access, back up will fail with a 403.*
-   - **Metadata: Read-only** is added automatically by GitHub when you pick any repository permission — leave it.
-   - You do **not** need any other permission. Leave everything else at "No access".
-6. Scroll down and click **Generate token**.
-7. **Copy the token immediately** — GitHub only shows it once. It starts with `github_pat_`.
-
-#### Option B — Classic token
-
-1. Go to [github.com/settings/tokens/new?scopes=repo&description=the-curator](https://github.com/settings/tokens/new?scopes=repo&description=the-curator)
-2. **Note** (name): anything, e.g. `the-curator-sync`
-3. **Expiration**: set to **No expiration** (so you don't have to repeat this every few months)
-4. Under **Select scopes**, tick **only** the top-level **`repo`** checkbox (this grants read/write to your private repositories)
-5. Scroll down and click **Generate token**
-6. **Copy the token immediately** — GitHub only shows it once. It starts with `ghp_`.
-
-> **Two things people get confused about with classic tokens:**
-> - **You cannot limit a classic token to one repository.** Ticking `repo` grants access to *all* your repositories — there is no per-repo option on the classic page. That's the inherent tradeoff, and the reason fine-grained is the safer choice. It's not a bug, and it doesn't stop back up from working.
-> - **You do not need the `workflow` scope** (or any other scope). The Curator only reads and writes ordinary files — it never touches GitHub Actions. Tick `repo` and nothing else.
-
-Paste whichever token you created into the **GitHub token** field.
-
-> Your token is stored in a file called `.sync-config.json` in your project folder, and in the Backup history's own settings. Both are gitignored — the token never leaves your computer. To change it later, use [Replace GitHub token](#replacing-the-token); you do not need to disconnect.
+> Your token is stored in a file called `.sync-config.json` in your project folder, and in the Backup history's own settings. Both are gitignored — the token never leaves your computer. To change it later, open [Setup › GitHub access](user-guide.md#github-access); you do not need to disconnect.
 
 ### Step 5 — Choose your starting direction
 
-Pick one. Setup offers the first and the last; **Merge — keep both** is on the Backup page, under **Files already here and on GitHub? Choose how they combine**:
+Pick **Send this computer’s folder** or **Start from GitHub’s copy**. Setup offers the third way, **Merge — keep both**, when both sides have files:
 
 | Option | Use it when | What it does to the folder on this computer |
 |---|---|---|
@@ -247,7 +202,7 @@ Pick one. Setup offers the first and the last; **Merge — keep both** is on the
 | **Merge — keep both** | Both sides have content — a second computer that has already been used, or a folder another install has been backing up | **Adds** what's in the repository. Nothing here is deleted |
 | **Start from GitHub’s copy** | This computer is new or empty and you want to download an existing wiki | **Replaces** files that exist on both sides with the repository's version |
 
-Click **Connect Backup** (on the Backup page: **Connect**).
+Click **Connect Backup**.
 
 Before it changes anything, The Curator checks the repository against your folder
 and tells you what it found. If **Start from GitHub’s copy** would replace files that are here with a
@@ -287,7 +242,7 @@ a *merge*, and merges can silently replace an edited page. One folder should hav
 exactly one back up history.
 
 If the other install is connected to a **different** repository, The Curator
-does not connect a second one. Instead the Connect form shows *"Another install
+does not connect a second one. Instead Setup shows *"Another install
 already backs up this folder"*, and says **where** the other connection is and
 **which repository** it backs up to. The other connection is a hidden folder
 named `.knowledge-git` next to your knowledge folder — for example
@@ -350,15 +305,15 @@ Once back up is working on your first computer, adding a second one takes about 
 
 1. Install The Curator on the second computer ([install](install.md))
 2. Open it and go to **Backup**
-3. Press **Connect Backup…** — same repository, same GitHub token (or create a new one if you lost the original)
-4. At Step 5, choose **Start from GitHub’s copy** to download the knowledge from GitHub — or **Merge — keep both** if this computer's knowledge folder already has anything in it
+3. Press **Connect Backup…** — same repository, with a GitHub token for this computer
+4. At Step 5, choose **Start from GitHub’s copy** to download the knowledge from GitHub — if this computer already has files that differ, Setup offers **Merge — keep both**
 
 Once it connects, all your wiki pages and conversations will appear on the new computer.
 
 **Then connect your agent harnesses here, too.** Backup brings the knowledge folder, projects, briefs, foundations and handoffs. It never brings a harness's connection, its skills or your API key: those are per computer. Setup's **Add this computer** walks the rest in three steps (Backup, each agent harness, each project's folder); what travels by which route is one table in [One project, several AI agents](multi-harness-guide.md#what-travels-between-your-computers). A project's `CLAUDE.md` or `AGENTS.md` comes with the project's own git, not with Backup: `git pull` in the project's folder.
 
 **If you left Step 5 on Send this computer’s folder** (the default), the push is refused because GitHub already holds
-a wiki, and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both
+a wiki, and Setup offers **Merge — keep both**. **Cancel** takes you back to the form, where you can choose **Start from GitHub’s copy** instead. Both
 work. Before v4.1.2 they did not: Merge then failed every time ("a branch named 'main' already
 exists") and starting from GitHub’s copy said it "would overwrite 0 files", so only **Overwrite my local files** got through.
 If an older version left such a half-finished connect behind, the next Merge or start from GitHub’s copy keeps that
@@ -410,7 +365,7 @@ The rail calls it **Backup**; the page is **Backup and your computers**. It answ
 | When | It says | Fix |
 |---|---|---|
 | Changes here have not reached GitHub for 3 days or more | *14 changes not backed up · the oldest is 4 days old* | **Back up now** |
-| The last backup failed (token refused, push refused, a merge that stopped) | *The last backup failed* / *GitHub refused the token* / *A backup stopped halfway* | **Back up now** or **Replace GitHub token…** |
+| The last backup failed (token refused, push refused, a merge that stopped) | *The last backup failed* / *GitHub refused the token* / *A backup stopped halfway* | **Back up now** or **Fix in Setup** |
 | A key or password is in the repository | *A key or password is in the backup* | **See which file** |
 | A folder has its own git history, so it is not backed up | *A folder is not backed up* | **See which folder** |
 | Connected but never backed up | *Not backed up yet* | **Back up now** |
@@ -425,11 +380,11 @@ These are **not** needs, only states: changes waiting to come in from another co
 
 - **Changes** — only when there are changes here: *14 changes here · 3 from MacBook Pro to bring in*, by domain. It opens a drawer with the changes by domain.
 - **Original files** — *97 original files are only on this computer*, marked ○ **Not in the backup**, with **See which files ›** (see below).
-- **Connection** — *Connected to you/my-brain*, *your knowledge folder*, and the token's state (*GitHub token works*); Pro adds the branch and the folder's path. It opens the connection drawer: the repository, the folder (*your knowledge folder*, with **Show in Finder** — or **Show in Explorer** on Windows — to open it; it can't change while connected; Pro shows its path and the branch), the token (*saved on this computer only; GitHub does not say when it expires*), your computers, **Replace GitHub token…**, and **Disconnect…** at the bottom left (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
+- **Connection** — *Connected to you/my-brain*, *your knowledge folder*, and the token's state (*GitHub token works*); Pro adds the branch and the folder's path. It opens the connection drawer: the repository, the folder (*your knowledge folder*, with **Show in Finder** — or **Show in Explorer** on Windows — to open it; it can't change while connected; Pro shows its path and the branch), the token (*works · 8 months left · on this computer only*) with **Open GitHub access**, your computers, and **Disconnect…** at the bottom left (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
 
 **With Pro on** the same page adds tabs, each only when it holds something: **Now** (the picture, the needs and the rows), **Changes ↑14 ↓3** (only when something moves: **Send only**, **Get only**, a **By domain** table and a **Files** table with a filter; the list shows the first 50, **Show all** for the rest, and stops at 200 files; the counts are always complete) and **Connection** (the drawer's facts on the page).
 
-**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace GitHub token panel after a token error, *Two back up histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, above the content, whichever tab is selected.
+**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the door to Setup after a token error, *Two back up histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, above the content, whichever tab is selected.
 
 **One counting rule.** A file Backup never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in no count; the picture says how many there are (*N files look like keys or passwords, so Backup never sends them*).
 
@@ -552,28 +507,13 @@ Both checks read what GitHub has at that moment, fetched for the purpose, not gi
 
 ## Replacing the token
 
-Since v3.99.2 you can give Backup a new GitHub token **without disconnecting**. Your back up history, your repository and your wiki files all stay as they are; only the token changes.
+Open the row **Backup** in [Setup › GitHub access](user-guide.md#github-access) and press **Replace…**: the chapter there shows the three steps. When GitHub refuses the saved token, the Backup page and Home have a **Fix in Setup** that opens this row. You never need to disconnect: your back up history, your repository and your files stay as they are.
 
-**When to use it**
+**What Save does**
 
-| Situation | What you see |
-|---|---|
-| The token expired, or you deleted or revoked it on GitHub | Backup stops with *"GitHub did not accept the GitHub token saved for Backup…"*, and the **Replace the GitHub token** panel opens right under the message. If the run finished while you were on another page, the notice says *"…then open Backup and use Replace GitHub token."*, and when the background check finds it, the Backup icon's tooltip says the same |
-| The token is valid but cannot write to the repository | Backup stops with *"GitHub did not accept the GitHub token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and the panel opens under it |
-| You want to renew a token before it expires, or switch between a classic and a fine-grained token | Nothing is wrong yet: choose **Replace GitHub token…** in the Backup page's **···** menu (with Pro on, also on the **Connection** tab) |
-
-**How**
-
-1. Create the new token on GitHub exactly as in [Step 4](#step-4--create-and-enter-a-personal-access-token): **Contents: Read and write** on this repository (fine-grained), or the **`repo`** scope (classic).
-2. On the **Backup** page, paste it into **New GitHub token** (the panel is already open if Backup just refused the old token; otherwise choose **Replace GitHub token…** in the **···** menu).
-3. Press **Check and save**. While it checks, the button reads *Checking with GitHub…*.
-
-**What Check and save does**
-
-- **It checks the new token with GitHub first.** For a repository on github.com, The Curator asks GitHub what the new token may do on the repository Backup already uses, and goes on only if the token can **read and write** it. (Asking git alone would not be enough: GitHub lets anyone read a public repository, so even a mistyped token would pass.) If the repository was renamed or moved to another owner, GitHub points the check to the repository's new address on its own API, and The Curator follows that; it never sends the token to any other address. For a repository on another host, it asks git to list the repository with the new token, which proves the token can read it; a token that cannot write is then caught by the next push. If the check fails for any reason, nothing is changed and Backup keeps the token it had.
-- **It saves the token in both places Backup keeps it**, together: the Backup history's own settings (what Back up now uses) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): use Replace GitHub token again with the same new token.
-- **It keeps your back up history.** Nothing is deleted, nothing is pulled or pushed. The next **Back up now** simply uses the new token.
-- It answers *"GitHub token replaced. Backup uses the new GitHub token from now on."* The new token is never shown again, never logged, and never sent back to the page.
+- **It checks the new token with GitHub first.** For a repository on github.com, The Curator asks GitHub what the new token may do on the repository Backup already uses, and goes on only if the token can **read and write** it. (Asking git alone would not be enough: GitHub lets anyone read a public repository, so even a mistyped token would pass.) If the repository was renamed or moved to another owner, The Curator follows GitHub's own API to the new address, and sends the token nowhere else. For a repository on another host, it asks git to list the repository with the new token, which proves that the token can read it. If the check fails for any reason, nothing is changed and Backup keeps the token it had.
+- **It saves the token in both places Backup keeps it**, together: the Backup history's own settings (what Back up now uses) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): save the same new token once more.
+- **It keeps your back up history.** Nothing is deleted, nothing is pulled or pushed. The next **Back up now** uses the new token.
 - It does not run while a backup or another change to your wiki is running. Wait for that to finish, then press it again.
 
 **When it refuses**
@@ -594,10 +534,10 @@ Every refusal says what to do, and all but one (*"…could save it in only one o
 | *"The new token couldn't be checked…"* | The check failed for another reason. The Technical detail line under it is for support |
 | *"The new token works, but The Curator couldn't save it…"* | GitHub accepted it, but writing it to this computer failed. Try again |
 | *"The Curator couldn't read which repository Backup uses…"* | Backup's own settings file is unreadable. This is the one case where you need **Disconnect…** (in the **···** menu) and **Connect** again with the new token (your wiki files stay as they are) |
-| *"The new token works, but The Curator could save it in only one of the two places…"* | The settings file could not be written AND putting the Backup history's address back failed, so the two places may disagree and Backup may fail until they match. Use Replace GitHub token again with the same new token; if that fails too, send the Technical detail line to support |
+| *"The new token works, but The Curator could save it in only one of the two places…"* | The settings file could not be written AND putting the Backup history's address back failed, so the two places may disagree and Backup may fail until they match. Save the same new token once more in Setup › GitHub access; if that fails too, send the Technical detail line to support |
 | *"Backup is not connected on this computer…"* | There is no Backup connection yet. Connect one first |
 
-> **For a repository on another host, a token that can only READ passes the check.** There the check asks git to *read* the repository, so a token that can only read it is accepted and saved. (On github.com it is refused with *"…it can only read this repository…"*, above.) The next push is then refused with *"GitHub did not accept the GitHub token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and the panel opens again: create a token with **Read and write** and replace it once more. Nothing is lost in between; your changes wait on this computer.
+> **For a repository on another host, a token that can only READ passes the check.** There the check asks git to *read* the repository, so a token that can only read it is accepted and saved. (On github.com it is refused with *"…it can only read this repository…"*, above.) The next push is then refused with *"GitHub did not accept the GitHub token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and **Fix in Setup** leads back to the token: create one with **Read and write**. Nothing is lost in between; your changes wait on this computer.
 
 > **Before v3.99.2** the only way to change Backup's token was to edit `.sync-config.json` by hand, or to **Disconnect** and connect again. Disconnecting deletes this computer's back up history folder (unless it joined another install's), so it is no longer the way to change a token.
 
@@ -639,17 +579,16 @@ Every Backup message is a plain sentence, and under it a smaller **Technical det
 <a id="github-rejected-the-token-saved-for-backup-or-on-older-versions-403-forbidden--authentication-failed"></a>
 ### "GitHub did not accept the GitHub token saved for Backup" (or, on older versions, "403 Forbidden" / "authentication failed")
 
-GitHub no longer accepts the token: it has expired, or it was deleted or revoked. Nothing is lost; your changes stay on this computer. Create a new token on GitHub and use [**Replace GitHub token**](#replacing-the-token) on the Backup page; the panel opens right under the message.
+GitHub no longer accepts the token: it has expired, or it was deleted or revoked. Nothing is lost; your changes stay on this computer. Replace it in [Setup › GitHub access](user-guide.md#github-access); **Fix in Setup** on the Backup page opens it.
 
 If the message is *"GitHub did not accept the GitHub token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, the token is valid but may not write here. This is the most common setup mistake:
 
 - **Fine-grained token**: make sure **Contents** is set to **Read and write** (not Read-only), and that the token's **Repository access** actually includes this repository. Re-create the token if either is wrong.
 - **Classic token**: make sure you ticked the top-level **`repo`** scope when creating the token.
 - **A repository owned by an organisation that uses single sign-on (SAML)**: the scopes can be right and GitHub still refuses until the token is authorised for that organisation. On your token settings page on GitHub, press **Configure SSO** next to the token and authorise it. A fine-grained token for an organisation may also need an owner's approval.
-- Then put the new token in with [**Replace GitHub token**](#replacing-the-token). Fine-grained tokens are managed at [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens); classic tokens at [github.com/settings/tokens](https://github.com/settings/tokens).
-- A **classic token set to "No expiration"** will never expire — use this option if you want to avoid re-doing this step.
+- Then put the new token in, in [Setup › GitHub access](user-guide.md#github-access). Fine-grained tokens are managed at [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens); classic tokens at [github.com/settings/tokens](https://github.com/settings/tokens).
 
-On the **Connect** form the same refusal reads *"GitHub rejected this token. Check that you copied all of it and that it has not expired, then press Connect again."*: there is nothing to replace yet, so fix the token and press **Connect** again.
+While you connect, the same refusal reads *"GitHub rejected this token. Check that you copied all of it and that it has not expired, then press Connect again."*: there is nothing to replace yet, so fix the token and press **Connect** again.
 
 ### "Git is not available to The Curator, so backing up cannot run"
 
@@ -718,7 +657,7 @@ Then create a **fresh, empty** private repo (no README/.gitignore/license) and c
 The Curator now runs every one of its own git commands with the credential helper switched off
 (`-c credential.helper= -c core.askPass=`, `GCM_INTERACTIVE=never`), in the Windows app and in the
 browser install alike, because its token already travels with the request. A rejected token is then
-the plain *"GitHub did not accept the GitHub token saved for Backup"* message with **Replace GitHub token**, not a window.
+the plain *"GitHub did not accept the GitHub token saved for Backup"* message with **Fix in Setup**, not a window.
 The Windows app also brings its own git (MinGit), so it needs no Git for Windows at all
 ([windows-app.md § Backup works out of the box](windows-app.md#backup-works-out-of-the-box)). If you still
 see a sign-in window (an older version, or a git started outside The Curator), the advice below applies.
@@ -742,7 +681,7 @@ Git for Windows ships with **Git Credential Manager**, which can intercept the p
 |---|---|---|
 | *"That repository address is not one Backup can use…"* | Not a repository address, or spaces in it | Paste the repository's own address, such as `https://github.com/your-name/your-wiki` |
 | *"That token is not in a shape GitHub issues…"* | Part of a token, or spaces | Copy the whole token again (`ghp_…` or `github_pat_…`) |
-| *"Backup is already connected on this computer…"* | Connect on an install that is connected | **Disconnect** first to use another repository; **Replace GitHub token** to change only the token |
+| *"Backup is already connected on this computer…"* | Connect on an install that is connected | **Disconnect** first to use another repository; [Setup › GitHub access](user-guide.md#github-access) to change only the token |
 | *"Your knowledge folder is not the one Backup backs up…"* | The folder changed after connecting | See [Changing the knowledge folder while Backup is connected](#changing-the-knowledge-folder-while-backup-is-connected) |
 | *"Backup could not start because git left a lock file behind…"* | A git command was stopped part-way, so `index.lock` stayed | Quit every Curator window, delete `index.lock` inside `.knowledge-git`, back up again. The app never deletes it itself: another program may be using it |
 
@@ -830,9 +769,4 @@ Files that look like secrets inside your knowledge folder are refused as well (s
 
 ## Token expiry
 
-Expiry options depend on which token type you chose:
-
-- **Classic tokens** offer 30 days, 60 days, 90 days, 1 year, or **No expiration**. For this set-and-forget use case, **No expiration** is the lowest-maintenance choice — back up is meant to be a quiet background habit, and since the token only has access to your repositories, the risk is low.
-- **Fine-grained tokens** must have an expiry date (custom, up to **1 year**). They cannot be truly permanent. The upside is they're scoped to a single repository, so the security tradeoff favours fine-grained even though you'll renew it occasionally.
-
-Whichever you choose, if the token has an expiry date, **make a calendar reminder to renew it** before it expires. Renewing is two minutes: create the new token on GitHub, then [**Replace GitHub token**](#replacing-the-token) on the Backup page. If you forget, Backup stops with *"GitHub did not accept the GitHub token saved for Backup…"* and opens the same panel for you; nothing is lost in the meantime. If you'd rather never deal with renewals, use a classic token set to "No expiration".
+GitHub fills in one year when you create the token from Setup. The row **Backup** in [Setup › GitHub access](user-guide.md#github-access) shows how long it still works, and needs you from 14 days before the end. A token can also have no end date, unless an organization forbids it. If it ends, Backup stops with *"GitHub did not accept the GitHub token saved for Backup…"*; nothing is lost in the meantime.

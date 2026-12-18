@@ -102,6 +102,7 @@ const S = {
   settling: false,            // a step was just finished and the overview is being read again: no next step is offered yet
   eager: false,               // a door opened this branch: its main button gets the focus once its change is read
   still: false,               // a press in the tree: the focus stays there
+  ghAsked: false,             // GitHub access is on screen and GitHub was asked for this visit
   mainTop: null, grab: false, backing: false, runsAsking: false,
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
@@ -719,7 +720,7 @@ async function go(t) {
 
 // ── Flows ──────────────────────────────────────────────────────────────
 
-function ctxNow() { return { pro: isPro(), overview: S.overview, wide: S.form }; }
+function ctxNow() { return { pro: isPro(), overview: S.overview, wide: S.form, githubRows: githubRows() }; }
 
 function startFlow(t, opts) {
   const mod = FLOWS[t.flow];
@@ -727,7 +728,8 @@ function startFlow(t, opts) {
   const parent = opts && opts.returnTo && S.flow ? S.flow : null;
   if (!parent) stopFlow(); else if (parent.mod.stop) parent.mod.stop(parent.st);
   const st = mod.init(t, ctxNow());
-  S.flow = { id: t.flow, mod, st, target: t, parent };
+  // `page`: where the flow it came from stood, so the way back is the same page (v4.20.0: a team's page → its GitHub token → back).
+  S.flow = { id: t.flow, mod, st, target: t, parent, page: parent ? S.page : null };
   if (!S.page || S.page.kind !== 'section' || S.page.section !== t.section) { S.page = { kind: 'section', section: t.section }; S.card = null; }
   S.sectionOpen = t.section;
   S.view = { section: t.section, kind: 'flow' };
@@ -752,6 +754,7 @@ function finish(o) {
   if (f && f.parent) {
     if (f.mod.stop) f.mod.stop(f.st);
     S.flow = f.parent;
+    if (f.page) S.page = f.page;
     S.sectionOpen = S.flow.target.section;
     S.view = { section: S.flow.target.section, kind: 'flow' };
     refreshSetup().then(() => { if (S.flow && typeof S.flow.mod.load === 'function') S.flow.mod.load(S.flow.st, api); if (S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api); }).catch(() => {});
@@ -836,6 +839,10 @@ const api = {
   commit: (c) => { if (c && Array.isArray(c.projects) && c.projects.length) { S.commit = { count: c.count, projects: c.projects, prompt: c.prompt || '' }; saveLocal(); } },
   settle: (keys) => { const add = (Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && TEAM_KEY_RE.test(k)); for (const k of add) S.settled.add(k); saveTeamLeft(add); },
   download,
+  /** Empty a field (a token after its use): what stands in it lives there only. */
+  clear: (id) => { const el = el0(id); if (el) el.value = ''; },
+  set: (id, v) => { const el = el0(id); if (el) el.value = String(v); },
+  github: (rows) => takeGithub(rows),
   value: (id) => { const el = typeof document !== 'undefined' ? document.getElementById(id) : null; return el ? el.value : ''; },
   overview: () => S.overview,
   pro: () => isPro(),
@@ -1227,6 +1234,7 @@ async function readPreviewAgain(f) {
 }
 /** What the branch on screen still lacks is asked for once (after the panel stands, so a door's own branch is not read twice). */
 function ensureBranch() {
+  askGithub();
   if (!S.form || !S.overview) return;
   const pg = S.page;
   if (!pg || pg.kind === 'recent') {
@@ -1234,6 +1242,23 @@ function ensureBranch() {
     S.runsAsking = true;
     Promise.resolve().then(() => (S.form && !S.page ? loadRuns() : null)).finally(() => { S.runsAsking = false; });
   } else if (pg.kind === 'item' && isOne(pg.key) && S.dmAsking !== pg.key) loadLine(pg.key).catch(() => {});
+}
+/** v4.20.0 (F66): the rows of GitHub access, as the overview holds them. */
+const githubSection = () => (S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === 'github') : null);
+const githubRows = () => { const s = githubSection(); return s && Array.isArray(s.rows) ? s.rows : []; };
+function takeGithub(rows) {
+  const s = githubSection();
+  if (!Array.isArray(rows) || !s) return;
+  s.rows = rows;
+  notify();
+}
+/** GitHub is asked once each time a person opens this page, and only while somebody looks. No timer. */
+function askGithub() {
+  const on = !!(S.page && S.page.kind === 'section' && S.page.section === 'github');
+  if (!on) { S.ghAsked = false; return; }
+  if (S.ghAsked || S.flow || (typeof document !== 'undefined' && document.hidden)) return;
+  S.ghAsked = true;
+  sendJson('POST', '/api/github-access/refresh', {}).then((j) => { if (j && j.ok === true) { takeGithub(j.rows); if (S.page && S.page.section === 'github') render(); } }).catch(() => {});
 }
 async function loadRuns() {
   const j = await getJson(BASE + '/runs').catch(() => null);
@@ -1333,6 +1358,7 @@ function openCard(key) {
   const m = setupLeftNow();
   const it = m.items.find((i) => i.key === key);
   if (it && it.kind === 'section') { openLine(key); return; }
+  if (it && it.kind === 'github') { go(setupTarget(it.target)); return; }
   // A Team project without its GitHub token here: the step is on that project's own team page.
   if (it && it.group === 'team-token') { openLine('team:' + it.domain + '/' + it.project); return; }
   // Wide: another thing that is left is its own branch, where its change opens by itself.
@@ -1501,10 +1527,10 @@ function composePanel() {
     const sec = !line && S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === pg.section) : null;
     // v4.18.0: a flow that names itself (Orchestrate this project) titles the page.
     const fl = S.flow && S.view && S.view.kind === 'flow' && S.flow.mod ? S.flow : null;
-    const own = fl && typeof fl.mod.titleOf === 'function' ? fl.mod.titleOf(fl.st) : fl && typeof fl.mod.title === 'string' ? fl.mod.title : '';
+    const own = fl && typeof fl.mod.headOf === 'function' ? fl.mod.headOf(fl.st) : fl && typeof fl.mod.titleOf === 'function' ? fl.mod.titleOf(fl.st) : fl && typeof fl.mod.title === 'string' ? fl.mod.title : '';
     body = crumbHtml(own || (line ? line.title : sec && typeof sec.title === 'string' && sec.title ? sec.title : 'Setup')) + sectionBodyHtml(S.overview, {
       pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
-      connectHead: S.flow && S.flow.mod === FLOWS.connect ? connectHead(S.flow.st, pro) : null, firstQuestion: !S.firstNo && !backupOn(),
+      githubRows: githubRows(), connectHead: S.flow && S.flow.mod === FLOWS.connect ? connectHead(S.flow.st, pro) : null, firstQuestion: !S.firstNo && !backupOn(),
     }, pg.section);
   }
   return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + (pg ? 2 : 1) + '">' +
@@ -1534,6 +1560,7 @@ function composeWide(m, pro, flowHtml) {
   let body;
   if (step) {
     if (step.id === 'remove' && line) title = REMOVE_TEXT.title(line.title);
+    if (typeof step.mod.headOf === 'function') title = step.mod.headOf(step.st);
     const back = typeof step.mod.back === 'function' ? step.mod.back(step.st, ctxNow()) : null;
     const nv = needFlowOpen() ? needView(line) : null;
     body = nv ? needCardHtml(nv, { flowHtml: flowHtml(), flow: step.id }) : wideFlowHtml(step.id, flowHtml(), !!(back || step.parent));
@@ -1561,7 +1588,7 @@ function composeWide(m, pro, flowHtml) {
     const s = S.overview.sections.find((q) => q && q.id === sec);
     title = title || (s && s.title) || 'Setup';
     body = sectionBodyHtml(S.overview, { pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
-      firstQuestion: !S.firstNo && !backupOn(), wide: true }, sec) + (sec === 'team' && !place.kid ? joinHtml(FLOWS['team-join'].title, TEAM_SETUP.joinSub) : '');
+      githubRows: githubRows(), firstQuestion: !S.firstNo && !backupOn(), wide: true }, sec) + (sec === 'team' && !place.kid ? joinHtml(FLOWS['team-join'].title, TEAM_SETUP.joinSub) : '');
   }
   // An outcome stands at its own branch, and all of this visit's under What is left.
   const done = place.row === 'left' ? S.done : doneLines().filter((d) => !d.at || d.at === place.row);
@@ -1821,7 +1848,7 @@ function onKey(e) {
   if (!d || !d.contains(document.activeElement)) return;
   if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'search') {
     // Enter in a flow's field presses that flow's primary.
-    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts [data-kit-btn]:not([disabled])');
+    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .su-gs-end .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts [data-kit-btn]:not([disabled])');
     if (p) { e.preventDefault(); p.click(); }
     return;
   }

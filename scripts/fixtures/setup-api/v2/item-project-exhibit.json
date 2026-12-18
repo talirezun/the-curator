@@ -194,17 +194,6 @@
       },
       "route": null,
       "act": null
-    },
-    {
-      "id": "read-token",
-      "state": "off",
-      "words": {
-        "simple": "GitHub token for foundations: not needed",
-        "pro": "no repository foundations configured"
-      },
-      "route": null,
-      "act": null,
-      "never_pro": false
     }
   ],
   "actions": [

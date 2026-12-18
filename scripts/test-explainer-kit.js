@@ -234,10 +234,6 @@ ok(VISUAL_TYPES.join(' ') === 'frame flow meter table steps', 'exactly five visu
   ok(/<span class="xp-who"><svg[^>]*>.*?<\/svg>you<\/span>/.test(h), '…and a cell may carry an icon beside its words');
 }
 {
-  const h = explainerHtml('context.read-with');
-  ok(/<ol class="xp-steps">(<li>[^<]+<\/li>){4}<\/ol>/.test(h), 'steps: an <ol> of four items, numbered by CSS');
-}
-{
   const h = explainerHtml('settings.general');
   ok(/<ol class="xp-flow">(<li>[^<]+<\/li>){3}<\/ol>/.test(h) && !/→/.test(visibleText(h.slice(h.indexOf('xp-flow')))),
     'flow: an <ol> of chips; the arrows are CSS, not text');

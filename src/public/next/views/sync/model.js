@@ -18,6 +18,8 @@
 
 import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
 import { AUTO_BACKUP } from '../../shared/words.js';
+import { tokenLine } from '../setup/github.js';
+import { FIX_IN_SETUP } from '../projects/doors.js';
 import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, SENT_SINCE_LAST_BACKUP } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
@@ -36,7 +38,7 @@ export const MORE_IN_PRO_LINE = 'More in Pro: Send only and Get only, changes by
 /** Said beside the actions in both modes: the app cannot undo a sync (v3.71.1). */
 export const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.';
 /** Where the two connection actions live, said under the undo note. */
-export const MENU_NOTE = 'Replace GitHub token and Disconnect are in “···”.';
+export const MENU_NOTE = 'Disconnect is in “···”.';
 
 /** One sentence per Pro tab. Explanation only. */
 export const TAB_LEDES = Object.freeze({
@@ -44,8 +46,10 @@ export const TAB_LEDES = Object.freeze({
   connection: 'The repository this folder is backed up to, and how.',
 });
 
-/** The token fact: true, and all the app knows (GitHub sends no expiry to it). */
-export const TOKEN_FACT = 'Saved on this computer. GitHub does not tell The Curator when it expires.';
+/** The token in one line: "works · 8 months left · on this computer only" (v4.20.0). PURE. */
+export const tokenFact = (f, now) => tokenLine({ state: f && f.token, endsAt: f && f.tokenEndsAt }, now);
+/** Its one place: Setup › GitHub access, at Backup's row. */
+export const TOKEN_DOOR = Object.freeze({ section: 'github', flow: 'github-token', args: Object.freeze({ row: 'backup' }) });
 
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const files = (k) => fmtCount(k) + ' file' + (k === 1 ? '' : 's');
@@ -291,13 +295,12 @@ export const STATUS_UNREAD_SENTENCE = 'The Backup status could not be read.';
 // originals may say everything.
 
 // The page's words (CONTRACT §9): the new verbs come from shared/verbs.js,
-// ONE place for each word; REPLACE_TOKEN and DISCONNECT are this page's own.
+// ONE place for each word; DISCONNECT is this page's own.
 export const BACKUP_VERBS = Object.freeze({
   SEE_WHICH_FILES,
   SHOW_IN_FINDER,
   SHOW_IN_EXPLORER,
   COPY_THE_LIST,
-  REPLACE_TOKEN: 'Replace GitHub token…',
   DISCONNECT: 'Disconnect…',
 });
 export { FIX_GARBLED_NAMES };
@@ -352,6 +355,7 @@ export function backupFacts(r) {
     remotePrivate: rem && typeof rem.private === 'boolean' ? rem.private : null,
     others: others.filter((o) => o && typeof o.name === 'string' && o.name),
     token: tok === 'works' || tok === 'refused' ? tok : 'unknown',
+    tokenEndsAt: ov && ov.token && typeof ov.token.endsAt === 'string' ? ov.token.endsAt : null,
     tokenCheckedAt: ov && ov.token && typeof ov.token.checkedAt === 'string' ? ov.token.checkedAt : null,
     needs: needs.filter((d) => d && typeof d.id === 'string'),
     // Fix round 3 (R6): the needs could not be read (the server failed
@@ -520,11 +524,11 @@ export function needItems(f) {
       case 'never-backed-up':
         return { id: d.id, icon: 'sync', reason: 'Not backed up yet', detail: 'nothing from this computer is on GitHub yet', fix: { act: 'back-up-now', label: 'Back up now' } };
       case 'token-refused':
-        return { id: d.id, icon: 'key', reason: 'GitHub refused the saved GitHub token', detail: 'nothing can be backed up until it is replaced', fix: { act: 'replace-token', label: BACKUP_VERBS.REPLACE_TOKEN } };
+        return { id: d.id, icon: 'key', reason: 'GitHub refused the saved GitHub token', detail: 'nothing can be backed up until it is replaced', fix: { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } };
       case 'last-run-failed': {
         const tokenCode = d.code === 'sync-token-rejected' || d.code === 'sync-token-no-access';
         return { id: d.id, icon: 'sync', reason: 'The last backup failed', detail: tokenCode ? 'GitHub did not accept the saved GitHub token' : 'nothing from here reached GitHub',
-          fix: tokenCode ? { act: 'replace-token', label: BACKUP_VERBS.REPLACE_TOKEN } : { act: 'back-up-now', label: 'Back up now' } };
+          fix: tokenCode ? { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } : { act: 'back-up-now', label: 'Back up now' } };
       }
       case 'merge-stopped':
         return { id: d.id, icon: 'sync', reason: 'A backup stopped halfway', detail: 'Back up now finishes it', fix: { act: 'back-up-now', label: 'Back up now' } };
@@ -743,7 +747,6 @@ export function connectionFacts(f, { pro = false } = {}) {
     // H4: Simple names no path and no "not recorded yet" — your knowledge
     // folder, which the drawer's Show in Finder opens; Pro says the path.
     { k: 'This folder', v: pro ? (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' : 'your knowledge folder · can’t change while connected' },
-    { k: 'GitHub token', v: 'saved on this computer only · GitHub does not say when it expires' },
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];
 }

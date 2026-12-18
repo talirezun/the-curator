@@ -24,8 +24,8 @@
  *     confirm and the shown-once token in the page, typed values surviving a
  *     Pro switch); remove a member from their drawer (a REAL revoke);
  *   · a member brain whose token GitHub rejects ("Star Club", from the list):
- *     skipped pages, This connection › Check now → the rejection notice, the
- *     Replace token panel in the page, the field focused;
+ *     skipped pages, the rejection notice on the page, Fix in Setup opens that
+ *     Shared Brain's row in GitHub access, no token field on the page;
  *   · an admin GitHub brain ("Reading Group"): the Invite drawer (Collaborators
  *     link, the invite code sbi_…, never the admin token);
  *   · 375 px: no sideways scroll, both modes; focus never on body after a press;
@@ -496,20 +496,19 @@ try {
     /1 page failed to send/.test(t) && /light-pollution/.test(t) && /Retry on next send/.test(t)
     && await page.evaluate((s) => !!document.querySelector(s + ' .tb-row.is-need [data-sb-action="unskip"]'), STAR_PAGE));
   await press('#tb-conn-open');
-  await until('This connection’s drawer', () => !!document.querySelector('#reader-root [data-tb-act="token-check"]'), null, 5000);
-  await press('#reader-root [data-tb-act="token-check"]');
-  await until('the verdict', (s) => /GitHub rejected the stored GitHub token\./.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000);
-  await delay(500);
+  await until('This connection’s drawer', () => /GitHub token/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
   t = await mainWords();
-  step('Check now → the rejection is a notice ON THE PAGE with its support line, in Simple', /GitHub rejected the stored GitHub token\./.test(t) && /Technical detail \(for support\)/.test(t));
-  step('…the drawer says GitHub token rejected', /GitHub token rejected/.test(await drawerWords()));
-  step('…Replace token is open in the page, under This connection (never in the drawer)',
-    await page.evaluate((id) => { const f = document.getElementById('sb-token-input-' + id); return !!f && !f.closest('#reader-root') && !!f.closest('.tb-panels'); }, SB_IDS.star));
-  await press('#reader-root [data-tb-act="token-replace"]');
+  step('the rejection is a notice ON THE PAGE with its support line, in Simple (v4.20.0: opening the page checks, no Check now)', /GitHub rejected the stored GitHub token\./.test(t) && /Technical detail \(for support\)/.test(t) && !/Check now/.test(t + await drawerWords()));
+  step('…the drawer says GitHub token rejected, with Open GitHub access', /GitHub token rejected/.test(await drawerWords()) && /Open GitHub access/.test(await drawerWords()));
+  step('…no token field on the page or in the drawer', await page.evaluate(() => !document.querySelector('#view-root input[type="password"], #reader-root input[type="password"]')));
+  await press('#reader-root [data-setup-door]');
+  await until('that Shared Brain’s row in GitHub access', () => !!document.querySelector('#setup-dock [data-su-flow="github-token"]'), null, 15000);
   await delay(500);
-  a = await active();
-  step('…the drawer’s Replace token closes it and the field takes the focus', a && a.id === 'sb-token-input-' + SB_IDS.star, JSON.stringify(a));
+  step('…Open GitHub access: the drawer is gone, Setup shows the one step with one password field, focus not on body',
+    await page.evaluate(() => document.querySelectorAll('#setup-dock input[type="password"]').length === 1 && !!document.activeElement && document.activeElement !== document.body), JSON.stringify(await active()));
   await shot('simple-member-rejected-token-1440');
+  await key('Escape', 'Escape', 27);
+  await delay(500);
 
   // ── 3. an admin GitHub brain: the invite drawer ─────────────────────────
   // Retired at the integration: "a real GitHub brain shows the Invite step, at

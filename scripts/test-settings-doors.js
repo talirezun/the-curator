@@ -10,8 +10,7 @@
  *
  *   §1 Chat's model-gone "Open Settings" → AI model & keys, #stg-model
  *      (audit minor 7; before: navigate('settings') alone, the remembered tab)
- *   §2 Projects › Documents' "Add one in Settings" → Knowledge folder,
- *      ON the GitHub read token row #stg-gh-token (nav request 1)
+ *   §2 the GitHub token's old door → Setup › GitHub access (v4.20.0)
  *   §3 Projects' "no setup text" toast says Settings › Agents (P5-D3)
  *   §4 Domains' no-picker refusal names Settings › Knowledge folder
  *   §5 Chat's no-provider sentence names Settings › AI model & keys
@@ -77,13 +76,11 @@ section('§1 Chat › model no longer offered › Open Settings');
     'the notice button is wired to that function (the one door)');
 }
 
-section('§2 Projects › Documents › "Add one in Settings" (the GitHub read token)');
+section('§2 the GitHub token left Settings (v4.20.0, F66)');
 {
-  const calls = runDoor(MEMORY, 'openGithubTokenSettings');
-  ok(calls.join() === 'request:github-token,navigate:settings', 'it asks for the `github-token` door, then navigates', calls.join());
+  ok(!/openGithubTokenSettings|requestSettingsSection\('github-token'\)/.test(MEMORY), 'Projects leads to Setup › GitHub access, never to Settings, for a token');
   const l = lands('github-token');
-  ok(l.tab === 'storage' && l.anchor === 'stg-gh-token', 'and Settings lands on Knowledge folder ON the token row', JSON.stringify(l));
-  ok(/tokDoor\.addEventListener\('click', openGithubTokenSettings\)/.test(MEMORY), 'the button is wired to it');
+  ok(l.tab === 'storage' && l.anchor === null && l.setup === 'github', 'an old door to it opens Setup › GitHub access', JSON.stringify(l));
 }
 
 section('§3 Projects › the "no setup text" toast');

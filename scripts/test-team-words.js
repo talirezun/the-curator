@@ -37,8 +37,6 @@ section('§1 the approved sentences');
   eq(W.invitationText({ owner: 'Ana Kos', project: 'ticket-search', download: 'D', code: 'sbi_x' }),
     'Ana Kos invites you to work on the project “ticket-search” with The Curator.\n1. You need The Curator 4.19 or later: D\n2. Open Setup, choose Join a Team project, and paste this invite code: sbi_x\nIf you are new to the team, GitHub also sends you an email. Accept that invitation first.', 'the invitation');
   eq(W.TEAM_PLACE.tokenWhat, 'A GitHub token is a password that GitHub makes for one app. With it, The Curator opens the team’s folder on GitHub in your name. It stays on this computer.', 'place: what a token is');
-  eq(W.TEAM_PLACE.tokenChoose('acme-demo', 'search-team'), 'On GitHub, choose: the organization “acme-demo”, only the repository “search-team”, and “Contents: Read and write”.', 'place: which token');
-  eq(W.TEAM_PLACE.broadBody('search-team'), 'The repository “search-team” is in a personal account. For that, GitHub has only the older kind of GitHub token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.', 'place: the broad token');
   eq(W.TEAM_PLACE.mustApprove('acme-demo'), 'The owner of the organization “acme-demo” must approve your GitHub token first. Ask them, then press Check and continue.', 'place: waits for approval');
   eq(W.TEAM_JOIN.emailNote, 'GitHub also sent you an email. Accept that invitation first. No email? Ask the person who invited you.', 'join: the email');
   eq(W.TEAM_JOIN.agentTitle('Codex', 'ThinkPad'), 'Codex on ThinkPad', 'join: agent and computer');

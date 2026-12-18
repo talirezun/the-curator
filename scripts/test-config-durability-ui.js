@@ -11,7 +11,7 @@
  *       the kept copy, by basename only.
  *   §2  A refused write is 409 `config_unreadable`, not a 500: through a real
  *       route that answers `500 {error: err.message}` (ui-state), the two
- *       github-read-token routes, and a route that THROWS (apiErrorHandler).
+ *       github-access route, and a route that THROWS (apiErrorHandler).
  *   §3  POST /api/config/settings-files/set-aside: body exactly {file}; a good
  *       or missing file is refused and untouched; a damaged one is set aside
  *       with a verified byte-for-byte copy, and the next write starts fresh.
@@ -76,14 +76,15 @@ const app = express();
 app.use(express.json());
 app.use('/api', userErrorBodies);
 app.use('/api/config', configRouter);
+app.use('/api/github-access', (await import('../src/routes/github-access.js')).default);
 // A route that THROWS the refusal (no catch of its own): apiErrorHandler's path.
 app.post('/api/test/throws', () => { C.setUiState({ onboardingDismissed: '1' }); });
 app.use('/api', apiErrorHandler);
 const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
 const PORT = server.address().port;
-async function call(method, url, body) {
+async function call(method, url, body, headers = {}) {
   const res = await fetch(`http://127.0.0.1:${PORT}${url}`, {
-    method, headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    method, headers: { 'content-type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
   });
   let json = null; try { json = await res.json(); } catch { /* not JSON */ }
   return { status: res.status, body: json || {} };
@@ -116,10 +117,8 @@ try {
     ok(u.status === 409 && u.body.code === 'config_unreadable', 'POST /ui-state (answers 500 {error: err.message} itself) → 409 config_unreadable', u);
     ok(/\.curator-config\.json\) could not be read, so nothing was saved/.test(u.body.error) && /unreadable-[0-9a-f]{12}/.test(u.body.error), '…its sentence names the file and the kept copy', u.body.error);
     ok(readFileSync(CFG, 'utf8') === DAMAGED, '…and nothing was written');
-    const g = await call('PUT', '/api/config/github-read-token', { token: 'ghp_' + 'a'.repeat(36) });
-    ok(g.status === 409 && g.body.code === 'config_unreadable', 'PUT /github-read-token → 409 (was an explicit 500)', g);
-    const gd = await call('DELETE', '/api/config/github-read-token');
-    ok(gd.status === 409 && gd.body.code === 'config_unreadable', 'DELETE /github-read-token → 409 (was an explicit 500)', gd);
+    const g = await call('DELETE', '/api/github-access/code', undefined, { Origin: `http://127.0.0.1:${PORT}` });
+    ok(g.status === 409 && g.body.reason === 'config_unreadable', 'DELETE /api/github-access/code → 409 (v4.20.0; the token routes of Settings are gone)', g);
     const t = await call('POST', '/api/test/throws', {});
     ok(t.status === 409 && t.body.code === 'config_unreadable' && /could not be read/.test(t.body.error), 'a route that throws the refusal → 409 through apiErrorHandler', t);
     // CONTROL: an ordinary 500 stays a 500.

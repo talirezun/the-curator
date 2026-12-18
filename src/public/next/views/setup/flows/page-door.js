@@ -17,13 +17,12 @@ export function pageDoorOf(flowId, args) {
     case 'first-source': return { page: 'domains', domain: a.domain || null, add: true };
     case 'new-project': return { page: 'new-project', domain: a.domain || null };
     case 'sb-join': case 'sb-start': return { page: 'team', door: flowId === 'sb-join' ? 'join' : 'start' };
-    case 'sb-invite': case 'sb-token': case 'sb-rotate': case 'sb-leave': return { page: 'team', id: a.id || null };
-    case 'backup-token': case 'backup-disconnect': return { page: 'backup', drawer: 'connection' };
-    case 'read-token': return { page: 'project', domain: a.domain, project: a.project };
+    case 'sb-invite': case 'sb-rotate': case 'sb-leave': return { page: 'team', id: a.id || null };
+    case 'backup-disconnect': return { page: 'backup', drawer: 'connection' };
     // v4.19.0: a joined Team project's own page; `plan`: at the request to plan its tasks.
     case 'project': return { page: 'project', domain: a.domain, project: a.project, ...(a.plan === true ? { plan: true } : {}) };
     default: return null;
   }
 }
 export const PAGE_DOOR_FLOWS = Object.freeze(['api-key', 'knowledge-folder', 'new-domain', 'first-source', 'new-project', 'sb-join', 'sb-start', 'sb-invite',
-  'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token']);
+  'sb-rotate', 'sb-leave', 'backup-disconnect']);

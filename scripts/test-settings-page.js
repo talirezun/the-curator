@@ -90,7 +90,7 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
   const want = {
     general: ['general', null], updates: ['general', 'stg-updates'],
     providers: ['providers', null], ai: ['providers', null], health: ['providers', 'stg-limits'], limits: ['providers', 'stg-limits'],
-    storage: ['storage', null], folder: ['storage', null], 'github-token': ['storage', 'stg-gh-token'],
+    storage: ['storage', null], folder: ['storage', null], 'github-token': ['storage', null],
     mcp: ['general', null], agents: ['general', null], trash: ['trash', null],
   };
   for (const [door, [tab, anchor]] of Object.entries(want)) {
@@ -245,7 +245,6 @@ section('§7 words that must be true');
   ok(M.folderSentence([{ pageCount: 3527 }, { pageCount: 1070 }, { pageCount: 600 }, { pageCount: 5 }]) === '4 domains · 5,202 pages', 'the folder sentence');
   ok(M.folderSentence([{ pageCount: 1 }, { pageCount: null }]) === '2 domains', 'a domain whose count was not read: no page total (never a wrong one)');
   ok(M.folderSentence(null) === '', 'not read: nothing');
-  ok(/is saved/.test(M.ghTokenSentence({ present: true })) && /No GitHub read-only token/.test(M.ghTokenSentence({ present: false })) && M.ghTokenSentence(null) === '', 'the token sentence: saved, not saved, not read');
   ok(M.checkChipKind('ok') === 'ready' && M.checkChipKind('warn') === 'needs-you' && M.checkChipKind('fail') === 'error' && M.checkChipKind('info') === null && M.checkChipKind('odd') === 'unknown', 'System check statuses in the closed chip vocabulary (D9); a reading (info) gets no chip (audit minor 4)');
   // Screen review 3: the Software update row states where you are.
   ok(M.updateStateLine({ version: '4.5.0' }).words === 'Not checked yet · running v4.5.0' && M.updateStateLine({ version: '4.5.0' }).kind === null,

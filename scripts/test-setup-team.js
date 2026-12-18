@@ -178,7 +178,7 @@ await press('su-team-new-repo'); ok(opened.pop() === 'https://github.com/new', '
 
 section('§2 the GitHub token');
 await type('su-team-repo', 'acme-demo/open-place'); await press('su-team-next', '03b-your-token');
-ok(/A GitHub token is a password that GitHub makes for one app/.test(body()) && /the organization “acme-demo”, only the repository “open-place”, and “Contents: Read and write”/.test(body()) && doc.activeElement.id === 'su-team-token' && el('su-team-token').getAttribute('type') === 'password', '03b: what a GitHub token is, what to choose, one password field with the focus', body());
+ok(/A GitHub token is a password that GitHub makes for one app/.test(body()) && /owner acme-demo reads and writes lasts one year/.test(body()) && /Only select repositories open-place/.test(body()) && doc.activeElement.id === 'su-team-token' && el('su-team-token').getAttribute('type') === 'password', '03b: what a GitHub token is, what to choose, one password field with the focus', body());
 await type('su-team-token', 'short'); await press('su-team-check');
 ok(/That does not look like a GitHub token/.test(body()), 'not a token', body());
 await type('su-team-token', tokens[100]); await press('su-team-check');
@@ -284,8 +284,11 @@ section('§4b a personal account: the broad token, said before it is made (03c, 
 {
   await be(ana); await page('code', 'docs-site'); await press(line('code', 'docs-site')); await press('su-team-who-new');
   await type('su-team-repo', 'ana-demo/search-team'); await press('su-team-next', '03c-classic-token');
-  ok(/This GitHub token opens all your repositories\./.test(body()) && /The repository “search-team” is in a personal account/.test(body()) && el('su-team-token').getAttribute('placeholder') === 'ghp_…', '03c: the breadth of the token, before it is made', body());
-  await press('su-team-create'); ok(opened.pop().startsWith('https://github.com/settings/tokens/new?scopes=repo'), '…and GitHub’s page for that kind');
+  // v4.20.0 (F66): it may be her own account, where the newer kind works. Only GitHub's own message leads to the older kind.
+  ok(/owner ana-demo/.test(body()) && el('su-team-token').getAttribute('placeholder') === 'github_pat_…' && /GitHub says “Cannot find the specified resource owner”\?/.test(body()), '03c: the owner of the account is not asked for a token that opens everything', body());
+  const older = dock().querySelector('[data-su-act="team-older"]'); ok(!!older, 'the way to the older kind'); older.press(); await settle(); look('03c-older');
+  ok(/This token opens everything your GitHub account can open\./.test(body()) && /The repository search-team belongs to the account ana-demo/.test(body()) && el('su-team-token').getAttribute('placeholder') === 'ghp_…', '…and then the breadth of that token, before it is made', body());
+  await press('su-team-create'); ok(/^https:\/\/github\.com\/settings\/tokens\/new\?.*scopes=repo/.test(opened.pop()), '…and GitHub’s page for that kind');
   await type('su-team-token', tokens[100]); await press('su-team-check');
   ok(!el('su-team-name') && /Ana Kos \(you\) · /.test(body()), 'her name is known from her first Team project: not asked again', body());
   await press('su-team-go', '02d-new-people-personal');
@@ -354,7 +357,8 @@ await press('su-team-plan-go'); ok(/Your Claude plans the tasks now\./.test(body
   gh.revoke(tokens[100]); clock += 61000; await asMe(ana, () => T.teamCheck(REPO, { force: true }));
   await page('code', 'ticket-search'); await press(line('code', 'ticket-search'), 'stopped-token');
   ok(/The tasks are not exchanged with the team right now\. GitHub did not accept your GitHub token/.test(body()) && !!el('su-team-replace') && !!el('su-team-try'), 'the exchange stopped: why, Try again, and the way to a new GitHub token', body());
-  await press('su-team-replace'); ok(/^team:/.test(globalThis.__pages.pop()), '…the page where the token is replaced');
+  await press('su-team-replace'); ok(/GitHub token/.test(crumb()) && sent.some(([m, u]) => m === 'POST' && u === '/api/github-access/refresh'), '…its row in GitHub access, where the token is replaced (v4.20.0)', crumb());
+  await press('su-level-back'); ok(!!el('su-team-try'), 'Back: this page again', body());
   await asMe(ana, () => { for (const c of CFG.getSharedBrains()) { const full = CFG.getSharedBrainWithToken(c.id); CFG.saveSharedBrain({ ...full, github_pat: (tokens[100] = gh.token(acc[100])) }); } });
   clock += 3600000; await press('su-team-try', 'try-again');
   ok(/Checked just now\./.test(body()) && !/not exchanged/.test(body()), 'Try again: it works', body());

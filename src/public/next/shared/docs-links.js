@@ -161,7 +161,7 @@ export const DOCS_LINKS = {
   // v4.11 (harness setup, owner D1 · D2): the two Connect doors' ⓘ cards.
   'connect.one-setup': { file: 'user-guide.md', anchor: '5b-connect-an-agent-harness-what-it-needs-and-what-you-do' },
   'connect.chat-app': { file: 'user-guide.md', anchor: 'connect-a-chat-app-your-brain' },
-  'settings.github-token': { file: 'user-guide.md', anchor: 'github-read-only-token' },
+  'github.access': { file: 'user-guide.md', anchor: 'github-access' },
   'app.what-is-this': { file: 'user-guide.md', anchor: '1-what-is-this-app' },
   'app.first-run': { file: 'user-guide.md', anchor: '5-first-run--the-setup-panel' },
   'domains.page': { file: 'user-guide.md', anchor: '10-manage-your-domains' },

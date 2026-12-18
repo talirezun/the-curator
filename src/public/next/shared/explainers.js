@@ -241,26 +241,6 @@ const E = {
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
   },
 
-  'context.read-with': {
-    label: 'How to create a GitHub read-only token',
-    title: 'A GitHub read-only token',
-    lead: 'A GitHub token that can only read the repositories you pick. You create it once.',
-    visual: {
-      type: 'steps',
-      caption: 'Create the GitHub token on GitHub',
-      steps: [
-        'GitHub → Settings → Developer settings → Fine-grained tokens',
-        'Repository access: Only select repositories',
-        'Permissions → Contents: Read-only',
-        'Choose an expiry, and note when to renew',
-      ],
-    },
-    points: [
-      { icon: 'lock', text: 'Save it in Settings › Knowledge folder; it is never typed here.' },
-    ],
-    guide: { key: 'settings.github-token', heading: 'GitHub read-only token' },
-  },
-
   // ── Framing tops and the gaps (P4 adopts these) ─────────────────────────
   'onboarding.frame': {
     label: 'How The Curator fits together',
@@ -817,7 +797,6 @@ const E = {
     lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
     points: [
       { icon: 'folder', text: '**Knowledge folder** — your knowledge; Obsidian opens it as a vault folder.' },
-      { icon: 'repo', text: '**GitHub read-only token** — lets Foundations mirror from GitHub.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },
@@ -832,30 +811,6 @@ const E = {
       { icon: 'refresh', text: '**Choose folder** points The Curator elsewhere; it moves nothing itself.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
-  },
-
-  // Knowledge base · GitHub read-only token — `settings-block-info-storage-github-token`.
-  // The same four steps as context.read-with; the points differ, because
-  // this IS the place the token is typed.
-  'settings.github-token': {
-    label: 'About the GitHub read-only token',
-    title: 'GitHub read-only token',
-    lead: 'A GitHub token that can only read the repositories you pick, so Foundations can mirror them.',
-    visual: {
-      type: 'steps',
-      caption: 'Create the GitHub token on GitHub',
-      steps: [
-        'GitHub → Settings → Developer settings → Fine-grained tokens',
-        'Repository access: Only select repositories',
-        'Permissions → Contents: Read-only',
-        'Choose an expiry, and note when to renew',
-      ],
-    },
-    points: [
-      { icon: 'lock', text: 'It stays on this computer and is never shown again.' },
-      { icon: 'check', text: 'Press **Test** to try one read of a repository.' },
-    ],
-    guide: { key: 'settings.github-token', heading: 'GitHub read-only token' },
   },
 
   // ── Shared Brain (views/shared.js, views/shared-brain-wizard.js) ─────────
@@ -948,9 +903,9 @@ const E = {
   'shared.token-check': {
     label: 'Why check the GitHub token',
     title: 'GitHub token',
-    lead: 'The **GitHub token** is the one you pasted when you joined. **Check now** tests it.',
+    lead: 'The **GitHub token** is the one you pasted when you joined. It is checked when this page opens.',
     points: [
-      { icon: 'clock', text: 'Fine-grained tokens expire on the date you chose.' },
+      { icon: 'clock', text: 'It ends on the date you chose on GitHub.' },
       { icon: 'search', text: 'The check reads the team’s records; it uses no AI.' },
     ],
     guide: { key: 'shared.security', heading: 'The two-primitives security model (read this before you start)' },
@@ -1195,8 +1150,8 @@ export const SCREEN_WORDS = [
   'measured for the build lane', 'measured on your knowledge', 'not measured', 'Worth testing for this job',
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
-  'Maximum candidate pairs per scan', 'Vault folder', 'GitHub read-only token', 'Choose folder', 'Test',
-  'GitHub token', 'Check now', 'Backup', 'Back up now',
+  'Maximum candidate pairs per scan', 'Vault folder', 'Choose folder',
+  'GitHub token', 'Backup', 'Back up now',
   // v3.76.0 — Settings › Trash.
   'Restore',
   // v3.77.0 — Context step 5 and MCP bridge block 5.

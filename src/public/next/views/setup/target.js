@@ -12,13 +12,13 @@
  * extension · skills {harness} · folder {domain, project} · instructions {domain, project} · add-computer ·
  * backup-connect · first-source {domain} · chat-app, and Tier 2: api-key · knowledge-folder · new-domain ·
  * new-project {domain?} · sb-join · sb-start · sb-invite {id} · sb-token {id} · sb-rotate {id} · sb-leave {id} ·
- * backup-token · backup-disconnect · read-token {domain, project} · orchestrate {domain, project} (v4.18.0) ·
+ * backup-disconnect · github-token {row, repo?} (v4.20.0; backup-token, sb-token {id} and read-token lead there) · orchestrate {domain, project} (v4.18.0) ·
  * team {domain, project} or {connection, key} · team-join {connection?, key?} · team-leave {domain, project} (v4.19.0).
  * Unknown flow → the section (`fallback: 'section'`); an item that is gone → the section and "That project
  * is no longer listed" (`fallback: 'gone'`, decided by the wire against the overview, see `itemGone`).
  *
  * @typedef {Object} SetupTarget
- * @property {string} section             'get-started'|'your-brain'|'team'|'connect'|'agents-brain'|'backup'|'messaging'|'orchestrate'
+ * @property {string} section             'get-started'|'your-brain'|'team'|'connect'|'agents-brain'|'backup'|'github'|'messaging'|'orchestrate'
  * @property {(string|null)} item         an item id (grammar in contract §3.1)
  * @property {(string|null)} flow
  * @property {number} step                1..3
@@ -29,7 +29,7 @@
  */
 
 /** The sections, in the overview's fixed order (contract §3.1). */
-export const SECTION_IDS = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain', 'backup', 'messaging', 'orchestrate']);
+export const SECTION_IDS = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain', 'backup', 'messaging', 'orchestrate', 'github']);
 
 /** A slug / domain / project / harness id (contract §3.1 grammar). */
 export const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
@@ -60,12 +60,11 @@ export const FLOW_ARGS = Object.freeze({
   'sb-join': { args: {}, req: [] },
   'sb-start': { args: {}, req: [] },
   'sb-invite': { args: { id: 'slug' }, req: ['id'] },
-  'sb-token': { args: { id: 'slug' }, req: ['id'] },
   'sb-rotate': { args: { id: 'slug' }, req: ['id'] },
   'sb-leave': { args: { id: 'slug' }, req: ['id'] },
-  'backup-token': { args: {}, req: [] },
   'backup-disconnect': { args: {}, req: [] },
-  'read-token': { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  // v4.20.0 (F66): every GitHub token is entered in Setup › GitHub access, one row each.
+  'github-token': { args: { row: 'ghrow', repo: 'ghrepo' }, req: ['row'] },
   // v4.17.0 review M4: put back one of Setup's runs (the harness item's runs row).
   undo: { args: { runId: 'run', harness: 'harness' }, req: ['runId'] },
   // v4.18.0 (contract §7): "Orchestrate this project" — who plans, who builds.
@@ -84,7 +83,7 @@ export const FLOW_ARGS = Object.freeze({
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
 export const PAGE_FLOWS = Object.freeze(['api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start',
-  'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token']);
+  'sb-invite', 'sb-rotate', 'sb-leave', 'backup-disconnect']);
 
 /** The section a flow lives in when the caller names none. */
 export const FLOW_SECTION = Object.freeze({
@@ -92,8 +91,8 @@ export const FLOW_SECTION = Object.freeze({
   folder: 'agents-brain', instructions: 'agents-brain', 'add-computer': 'backup', 'backup-connect': 'backup',
   'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
-  'sb-token': 'team', 'sb-rotate': 'team', 'sb-leave': 'team', 'backup-token': 'backup', 'backup-disconnect': 'backup',
-  'read-token': 'agents-brain', undo: 'connect', orchestrate: 'orchestrate', remove: 'connect', lane: 'backup',
+  'sb-rotate': 'team', 'sb-leave': 'team', 'backup-disconnect': 'backup', 'github-token': 'github',
+  undo: 'connect', orchestrate: 'orchestrate', remove: 'connect', lane: 'backup',
   team: 'agents-brain', 'team-join': 'team', 'team-leave': 'agents-brain',
 });
 
@@ -117,6 +116,16 @@ export function sectionOfItem(id) {
   return Object.prototype.hasOwnProperty.call(fixed, id) ? fixed[id] : null;
 }
 
+/** A row of GitHub access (src/brain/github-access.js parseRowId): backup · sb:<connection> · code · code:<owner>. */
+export const GH_ROW_RE = /^(?:backup|code|code:[a-z0-9][a-z0-9-]{0,38}|sb:[a-z0-9][a-z0-9-]{0,99})$/;
+/** The doors that existed before GitHub access did, each with its row. */
+function githubDoor(r) {
+  const a = r.args && typeof r.args === 'object' ? r.args : {};
+  if (r.flow === 'backup-token') return { section: 'github', flow: 'github-token', args: { row: 'backup' }, from: r.from };
+  if (r.flow === 'sb-token') return { section: 'github', flow: 'github-token', args: { row: 'sb:' + String(a.id || '').toLowerCase() }, from: r.from };
+  return r.flow === 'read-token' ? { section: 'github', from: r.from } : r;
+}
+
 function cleanArg(kind, v) {
   if (typeof v !== 'string') return null;
   const t = v.trim();
@@ -125,6 +134,8 @@ function cleanArg(kind, v) {
   if (kind === 'harness') return SLUG_RE.test(t) || CUSTOM_RE.test(t) ? t : null;
   if (kind === 'role') return ROLE_IDS.indexOf(t) !== -1 ? t : null;
   if (kind === 'run') return /^\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(t) ? t : null;
+  if (kind === 'ghrow') return GH_ROW_RE.test(t) ? t : null;
+  if (kind === 'ghrepo') return /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/.test(t) ? t : null;
   if (kind === 'teamkey') return /^u[0-9]{1,12}-[0-9a-f]{8}$/.test(t) ? t : null;
   if (kind === 'name') return t.length <= 60 && !/[\u0000-\u001f<>]/.test(t) ? t : null;
   return null;
@@ -142,7 +153,7 @@ const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,80}$/;
  * @returns {SetupTarget}
  */
 export function setupTarget(raw) {
-  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const r = githubDoor(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
   const from = typeof r.from === 'string' && ID_RE.test(r.from) ? r.from : null;
   const item = typeof r.item === 'string' && sectionOfItem(r.item) ? r.item : null;
   let section = typeof r.section === 'string' && SECTION_IDS.indexOf(r.section) !== -1 ? r.section : null;

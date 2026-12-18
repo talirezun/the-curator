@@ -1174,18 +1174,11 @@ default is the safer one:
 
 | `tokenSource` | Where it is read from | Why you might not want it |
 |---|---|---|
-| **`config`** (the default, and recommended) | `githubReadToken` in `.curator-config.json` | Nothing — this is the path the design recommends: a second, **fine-grained, read-only** (Contents: Read) token scoped to the source repository |
+| **`config`** (the default, and recommended) | `githubReadTokens` in `.curator-config.json`: one token per GitHub owner (v4.20.0). An owner without one is read with `githubReadToken`, the one token of v4.19.0 and earlier | Nothing — this is the path the design recommends: a **fine-grained, read-only** (Contents: Read-only) token for the source repositories of that owner |
 
-**Where that token is set, as of v3.65.2.** Before this release, nothing in the app wrote
-`githubReadToken` — the only way to add one was to edit `.curator-config.json` by hand, and every
-surface pointing at "config" was describing a field nobody could reach. It is now a real Settings
-field: **Settings › Knowledge folder › GitHub read-only token** — Add token / Replace token / Test /
-Disconnect, with the value itself never shown again after it is saved (only its last four
-characters and whether it is fine-grained or classic). See [the user guide's "Create the read-only
-token" box](user-guide.md#github-read-only-token-v3652) for the field and the token-creation steps,
-and [the API reference](api-reference.md#get-apiconfiggithub-read-token) for the four routes behind
-it. Hand-editing the JSON is no longer the way to add one.
-| `sync` | Backup's `.sync-config.json` | It was granted for *back up*. A **classic** `repo` token can read **every repository you own**, and spending a permission granted for one purpose on another is exactly what this arm must not do silently |
+| `sync` | Backup's `.sync-config.json` | It was granted for *back up*. A **classic** `repo` token can read **every repository you own**, and spending a permission granted for one purpose on another is exactly what this arm must not do silently. Nobody can choose it any more; a source recorded with it keeps it until its owner has a token of its own |
+
+**Where that token is set.** In [Setup › GitHub access](user-guide.md#github-access), for every token of the app. The value is never shown again after it is saved, not even a part of it.
 
 **The token is never logged**, never placed in a URL or a query string, never serialised, and never
 included in a thrown error. Errors name the token's **source** — `.curator-config.json` or Personal
@@ -3032,9 +3025,8 @@ every test run, so it cannot quietly drift from the code.
 **One more thing for people with two computers:** a project's copied foundations can now
 be refreshed from the **GitHub repository** itself, not only from a checkout on the one computer that
 has it. Read-only by construction, with a separate read-only token recommended rather than reusing
-your back up credential — set it once in **Settings › Knowledge folder › GitHub read-only token** (v3.65.2),
-which shows only its last four characters back and offers a one-click **Test** against a named
-repository before you rely on it.
+your back up credential — set it once in
+[Setup › GitHub access](user-guide.md#github-access), which shows what it opens before it is saved.
 
 **And connection steps, so you don't have to remember the preconditions.** What a harness needs per computer and per project is one chapter, [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do): four pieces (the connection, its own handoffs folder, an instruction file, the brief and foundations) over three routes (**Backup**, **the project's own git**, **this computer only**). Agents' brain › a project shows each one's state read-only, and **Fix in Setup** opens Setup, the only place that writes (a preview first; the MCP entry, the skills, and The Curator's section of `CLAUDE.md` / `AGENTS.md` and `.curator-project`).
 

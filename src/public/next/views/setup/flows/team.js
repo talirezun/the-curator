@@ -25,7 +25,7 @@ import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { PERSON_AS_OF, WAITING_FOR_GITHUB, TEAM_JOIN, TEAM_LEAVE, TEAM_NO_ACCESS, TEAM_PLACE, TEAM_PROJECT, TEAM_REMOVE, TEAM_SEAT, TEAM_SENT, TEAM_SETUP, TEAM_START, TEAM_TOKEN_REASONS, personLabel, refusalWords, repoQ, teamTrouble } from '../../../shared/words.js';
 import { copyButton } from '../level.js';
 import { choiceCard, esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml, refusalHtml } from './common.js';
-import { stack, lead, line, note, acts, github, question, PRIVATE, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, restRows, sharedPress, followField } from './team-parts.js';
+import { stack, lead, line, note, acts, github, question, PRIVATE, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, guestIn, checkPlace, sendToken, nameField, restRows, sharedPress, followField } from './team-parts.js';
 
 const url = (st, rest) => '/api/team/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + (rest ? '/' + rest : '');
 const idOf = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '-');
@@ -321,6 +321,7 @@ async function whosePlace(st, api) {
   const known = !!(j && j.ok === true && (j.ownerKind === 'organization' || j.ownerKind === 'person'));
   st.place = known ? { repo, owner: j.owner, name: j.name, ownerKind: j.ownerKind } : { repo, owner, name, ownerKind: null };
   st.placeFailed = !known;
+  st.older = guestIn(st.place, api);
 }
 async function readInvitation(st, api) {
   const j = await api.get(url(st, 'invitation')).catch(() => null);

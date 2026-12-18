@@ -73,6 +73,7 @@ import { domainPath } from '../brain/files.js';
 import { toUserError } from '../brain/user-errors.js';
 import { scrubPaths } from '../brain/scrub-paths.js';
 import { recordDomainIdentities } from '../brain/domain-identity.js';
+import { keepSeen } from '../brain/github-access-seen.js';
 import { replaceSharedBrainToken, SHAREDBRAIN_TOKEN_MESSAGES } from '../brain/sharedbrain-token.js';
 import { GITHUB_API, rateLimitReading, sanitizeDetail, githubReadHeaders } from '../brain/github-read-client.js';
 import { sharedBrainGithubFetch } from '../brain/sharedbrain-storage-factory.js';
@@ -1185,6 +1186,14 @@ export async function repoPushReading(conn) {
   return push === null ? { error: 'shape', push: null } : { push };
 }
 
+/** v4.20.0 (F66): what this read learned about the token is kept for Setup › GitHub access, so both say one thing. Never fails the read. */
+async function noteTokenSeen(conn, push) {
+  const repo = `${conn.github_repo_owner}/${conn.github_repo_name}`.toLowerCase();
+  const said = push.status === 401 ? { refused: true } : push.status === 403 || push.status === 404 ? { repos: { [repo]: { opens: false, push: false } } }
+    : typeof push.push === 'boolean' ? { repos: { [repo]: { opens: true, push: push.push } } } : null;
+  if (said) { try { await keepSeen(conn.github_pat, said); } catch { /* asked again when the page opens */ } }
+}
+
 /** The token verdict from the members read AND the push reading. Pure.
  *  `read-only`: GitHub let the token read but not send. */
 export function tokenVerdictWithPush(conn, outcome, push, at) {
@@ -1244,6 +1253,7 @@ router.get('/:id/members', gate, async (req, res) => {
   }
   try {
     const [result, push] = await Promise.all([listMembers(conn), repoPushReading(conn)]);
+    if (push) await noteTokenSeen(conn, push);
     // Wave 3: the revoke picker (an ADMIN's screen) reads this route too, and
     // a dead token there needs the admin's next step. `?surface=admin` picks
     // that wording; anything else is the default (the res.json wrapper's
@@ -1360,23 +1370,21 @@ router.post('/:id/admin-token/rotate', gate, (req, res) => {
 //
 // The token is never echoed: not in a success, not in an error (every detail
 // is scrubbed of it), and this handler logs nothing.
-router.post('/:id/token', gate, async (req, res) => {
-  const id = req.params.id;
-  if (!isUuid(id)) return res.status(400).json({ error: 'id must be a UUID' });
+// v4.20.0: Setup › GitHub access calls this too (routes/github-access.js), with the same protections.
+export async function replaceConnectionToken(id, token) {
+  if (!isUuid(id)) return { status: 400, body: { error: 'id must be a UUID' } };
   if (isUpdateInProgress() || hasActiveWrites()) {
-    const { status, body } = conflictResponse('replace a Shared Brain token');
-    return res.status(status).json(body);
+    return conflictResponse('replace a Shared Brain token');
   }
-  const token = req.body && typeof req.body.token === 'string' ? req.body.token : '';
   if (!token.trim()) {
-    if (!getSharedBrainWithToken(id)) return res.status(404).json({ error: 'connection not found' });
-    return res.status(400).json({
+    if (!getSharedBrainWithToken(id)) return { status: 404, body: { error: 'connection not found' } };
+    return { status: 400, body: {
       error: SHAREDBRAIN_TOKEN_MESSAGES['sharedbrain-token-missing'],
       code: 'sharedbrain-token-missing',
-    });
+    } };
   }
   const conn = getSharedBrainWithToken(id);
-  if (!conn) return res.status(404).json({ error: 'connection not found' });
+  if (!conn) return { status: 404, body: { error: 'connection not found' } };
   // Registered in the SAME synchronous turn as the entry check above, so
   // nothing can start between the two.
   const releaseRegistry = registerWrite(
@@ -1384,20 +1392,24 @@ router.post('/:id/token', gate, async (req, res) => {
   tokenReplacing.add(id);
   try {
     const out = await replaceSharedBrainToken(id, token);
-    if (out === null) return res.status(404).json({ error: 'connection not found' });
-    if (!out.ok) return res.status(out.status).json(out.body);
-    res.json({ ok: true, replaced: true, repo: out.repo });
+    if (out === null) return { status: 404, body: { error: 'connection not found' } };
+    if (!out.ok) return { status: out.status, body: out.body };
+    return { status: 200, body: { ok: true, replaced: true, repo: out.repo } };
   } catch {
     // replaceSharedBrainToken answers every expected outcome itself; this is
     // a bug. Its message is not sent: it could in principle carry the token.
-    res.status(500).json({
+    return { status: 500, body: {
       error: SHAREDBRAIN_TOKEN_MESSAGES['sharedbrain-token-check-failed'],
       code: 'sharedbrain-token-check-failed',
-    });
+    } };
   } finally {
     tokenReplacing.delete(id);
     releaseRegistry();
   }
+}
+router.post('/:id/token', gate, async (req, res) => {
+  const out = await replaceConnectionToken(req.params.id, req.body && typeof req.body.token === 'string' ? req.body.token : '');
+  res.status(out.status).json(out.body);
 });
 
 // ── Live PAT validation (server-proxy, Decision Q2) ──────────────────────

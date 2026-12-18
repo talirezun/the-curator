@@ -261,7 +261,13 @@ section('§6 the screen');
   const d = T.taskDrawerParts(T.tasksModel(await OV.tasksPayload(D, 'token'), { now }), 'T-001', {});
   ok(d.marker.kind === 'ready' && d.marker.word === 'Merged' && /updates the plan at its next check-in/.test(d.line) && !/You merge this one/.test(d.body), 'the drawer has the green mark and no merge to do', d.line);
   const nt = T.taskDrawerParts(T.tasksModel(await OV.tasksPayload(D, 'states'), { now }), 'T-004', {});
-  ok(/data-prj-act="github-token"/.test(nt.body) && /act === 'github-token'\) \{ openGithubTokenSettings\(\)/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'the task’s pop-up has the press that lets the app see it: Settings, at the token\'s row');
+  const dm = /data-setup-door="([^"]*)"[^>]*>\s*(?:<[^>]*>\s*)*([^<]*)</.exec(nt.body);
+  const door = dm ? JSON.parse(dm[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : {};
+  ok(door.section === 'github' && door.flow === 'github-token' && door.args && door.args.row === 'code:ana-org', 'the task’s pop-up has the press that lets the app see it: Setup › GitHub access, at the row of the pull request’s owner (v4.20.0)', dm && dm[1]);
+  ok(/Fix in Setup/.test(nt.body) && !/data-prj-act="github-token"/.test(nt.body), 'one door, in Setup’s words, never Settings', nt.body.slice(0, 400));
+  const bare = T.codeDoor({ id: 'T-1', needsYou: 'merge', github: { state: 'no-token' } });
+  ok(bare.section === 'github' && !bare.flow, 'no pull request address: Setup › GitHub access itself', bare);
+  ok(!/openGithubTokenSettings/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'no way from Projects to Settings for a token');
 }
 
 section('§7 when the page asks');

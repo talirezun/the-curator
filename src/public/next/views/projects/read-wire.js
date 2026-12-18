@@ -41,14 +41,13 @@ import {
   doorsFor, freshAddPanel, renderAddPanel, listUrl, buildAddCommit, readCommitResponse, outcomeToast,
   listBlockedReason, commitBlockedReason, countLine, budgetWarning, alreadyAdded, commitWord,
 } from '../../shared/foundations-add.js';
-import { pickFolder, failText, slugForFilename, roleForBasename, MAX_FOUNDATION_BYTES, FOUNDATION_SLUG_RE } from '../../shared/foundations-init.js';
+import { pickFolder, failText, remoteRefusalText, slugForFilename, roleForBasename, MAX_FOUNDATION_BYTES, FOUNDATION_SLUG_RE } from '../../shared/foundations-init.js';
 import { plainError } from '../../shared/net.js';
 import { notice } from '../../shared/notice.js';
 import { writeClipboard, markCopied } from '../../shared/copy.js';
 // v4.13.0 integration: each drawer carries its explainer ⓘ (shared/explainers.js),
 // as the old tab's sections did — the words come by key, never as free text.
 import { infoTip } from '../../shared/button.js';
-import { explainerMark } from '../../shared/explainer.js';
 import {
   pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
   windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_LABEL, WINDOW_CHOICES, shareOptions,
@@ -479,14 +478,6 @@ export function mountWhatTheyRead(el, ctx) {
     const rec = Object.assign(freshAddPanel(door, doors[door], fx), { domain, project });
     S.addRec = rec;
     paintAdd();
-    if (door === 'github') {
-      Promise.all([getJson('/api/config/github-read-token'), getJson('/api/sync/status')]).then(([t, sy]) => {
-        if (S.addRec !== rec) return;
-        if (t.ok && typeof t.data.present === 'boolean') { rec.hasReadToken = t.data.present; rec.readTokenLast4 = typeof t.data.last4 === 'string' ? t.data.last4 : null; }
-        if (sy.data && typeof sy.data.configured === 'boolean') rec.hasSyncToken = sy.data.configured;
-        paintAdd();
-      });
-    }
   }
   function paintAdd() {
     const rec = S.addRec;
@@ -496,7 +487,7 @@ export function mountWhatTheyRead(el, ctx) {
     const keepScroll = (doc.getElementById('fadd-cands') || {}).scrollTop || 0;
     show(drawer('documents', {
       kicker: 'foundations', title: rec.door === 'github' ? 'From GitHub' : 'From this computer',
-      body: renderAddPanel(rec, fx, doors[rec.door], { readWithInfo: rec.door === 'github' ? explainerMark('fadd-readwith-info', 'context.read-with') : null }).replace(/<button type="button" class="btn btn-ghost btn-xs" id="fadd-cancel"[^>]*>Cancel<\/button>/, ''),
+      body: renderAddPanel(rec, fx, doors[rec.door]).replace(/<button type="button" class="btn btn-ghost btn-xs" id="fadd-cancel"[^>]*>Cancel<\/button>/, ''),
       footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'doc-add' } }] },
     }), 'doc-from', { door: rec.door });
     const cands = doc.getElementById('fadd-cands');
@@ -520,7 +511,6 @@ export function mountWhatTheyRead(el, ctx) {
     text('fadd-root', 'root'); text('fadd-remote', 'remote'); text('fadd-ref', 'ref'); text('fadd-path', 'path');
     const sc = scrim();
     if (!sc) return;
-    sc.querySelectorAll('[data-fadd-token]').forEach((r) => r.addEventListener('change', () => { rec.tokenSource = r.getAttribute('data-fadd-token'); patch(); }));
     sc.querySelectorAll('[data-fadd-mode]').forEach((r) => r.addEventListener('change', () => {
       const m = r.getAttribute('data-fadd-mode') === 'mirror' ? 'mirror' : 'copy';
       rec.modeChosen = true;
@@ -563,7 +553,8 @@ export function mountWhatTheyRead(el, ctx) {
     if (S.addRec !== rec || S.destroyed) return;
     rec.scanning = false;
     if (!r.ok) {
-      rec.scanError = r.error; rec.candidates = null;
+      rec.scanCode = r.data && typeof r.data.reason === 'string' ? r.data.reason : null;
+      rec.scanError = (rec.door === 'github' ? remoteRefusalText(rec.scanCode, rec) : null) || r.error; rec.candidates = null;
     } else {
       const before = rec.picks || {};
       rec.candidates = Array.isArray(r.data.candidates) ? r.data.candidates : [];

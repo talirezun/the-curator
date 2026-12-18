@@ -61,7 +61,7 @@ const configFile = () => getCuratorConfigFile();
 // ordinary write — dismissing the setup guide was enough — replaced it, taking
 // every API key, the knowledge-folder pointer and the GitHub read token with
 // it (audit O2; B2 is the same class for every Shared Brain token).
-// setGithubReadToken and setContextWindowSettings already refused; this makes
+// The GitHub token's writer and setContextWindowSettings already refused; this makes
 // the refusal the rule at the chokepoint rather than a property of two writers.
 
 /** A write refused because the settings file on disk could not be read. */
@@ -1534,13 +1534,10 @@ export function setSharedBrainEnabled(enabled) {
 
 // ── The GitHub READ-ONLY token (v3.65.2) ────────────────────────────────────
 //
-// ── WHY THIS EXISTS AT ALL ──────────────────────────────────────────────────
-// Since v3.63.0 a project's Documents can be mirrored from a GitHub repository,
-// and the read defaults to a token stored under `githubReadToken` in this file
-// (`readGitHubReadToken('config')` in github-read-client.js). Until v3.65.2
-// NOTHING wrote that key: the Documents panel said "add a read-only token in
-// Settings" and there was no such field, so the default arm could only ever
-// refuse. These three functions are that field's writer.
+// ── WHAT IS LEFT OF IT (v4.20.0, F66) ──────────────────────────────────────
+// Until v4.19.0 ONE read-only token was kept under `githubReadToken`. Since
+// v4.20.0 each GitHub owner has its own (`githubReadTokens`, below); nothing
+// writes this key any more. An install that has one keeps reading with it.
 //
 // ── THE KEY NAME IS TYPED HERE, NOT IMPORTED, AND THAT IS DELIBERATE ────────
 // github-read-client.js exports GITHUB_READ_TOKEN_KEY, but it also holds a
@@ -1551,10 +1548,9 @@ export function setSharedBrainEnabled(enabled) {
 // drift apart silently.
 //
 // ── WHAT NEVER LEAVES THESE FUNCTIONS ───────────────────────────────────────
-// The value. Not in a return, not in a thrown message, not in a log line. A
-// refusal says what SHAPE was expected; the status says presence, the last
-// four characters and the kind — enough to recognise which token is saved,
-// never enough to use it.
+// The value, or any part of it. Not in a return, not in a thrown message, not
+// in a log line. A refusal says what SHAPE was expected; the status says
+// presence and the kind.
 const GITHUB_READ_TOKEN_FIELD = 'githubReadToken';
 
 /** Fine-grained (`github_pat_…`) and classic (`ghp_…`) PATs — the two shapes
@@ -1576,7 +1572,7 @@ export function githubTokenKind(value) {
 }
 
 /**
- * `{present, last4, kind}` — NEVER the value.
+ * `{present, kind}` — NEVER the value or a part of it (v4.20.0: not its last four characters either).
  *
  * `present` uses the SAME test `readGitHubReadToken` applies before it will
  * read with a token (a trimmed string of at least 20 characters), so this
@@ -1587,8 +1583,8 @@ export function githubTokenKind(value) {
 export function getGithubReadTokenStatus() {
   const raw = readRaw()[GITHUB_READ_TOKEN_FIELD];
   const v = typeof raw === 'string' ? raw.trim() : '';
-  if (v.length < 20) return { present: false, last4: null, kind: null };
-  return { present: true, last4: v.slice(-4), kind: githubTokenKind(v) };
+  if (v.length < 20) return { present: false, kind: null };
+  return { present: true, kind: githubTokenKind(v) };
 }
 
 /** A typed refusal. `code` is what a route maps to a status; the message
@@ -1626,26 +1622,6 @@ function readRawForCredentialWrite() {
 }
 
 /**
- * Save the read-only token. Validates the SHAPE (trimmed; no whitespace;
- * `github_pat_…` or `ghp_…`; bounded length), writes through the same 0600
- * atomic writer as the API keys, and returns the status — never the value.
- * Throws a GithubReadTokenError with `code: 'invalid_token'` on a bad shape.
- */
-export function setGithubReadToken(token) {
-  const v = typeof token === 'string' ? token.trim() : '';
-  const kind = githubTokenKind(v);
-  if (!kind) {
-    throw new GithubReadTokenError('invalid_token',
-      'That is not a GitHub personal access token. Paste the whole token: a fine-grained one starts '
-      + 'with "github_pat_", a classic one with "ghp_", and neither contains spaces.');
-  }
-  const cfg = readRawForCredentialWrite();
-  cfg[GITHUB_READ_TOKEN_FIELD] = v;
-  writeRaw(cfg);
-  return getGithubReadTokenStatus();
-}
-
-/**
  * Remove the key entirely (not `''` — an absent key is what the reader has
  * always treated as "none saved", and the file then says nothing about a
  * token at all). Every other key is carried through untouched. A config with
@@ -1663,6 +1639,72 @@ export function clearGithubReadToken() {
 
 /** The key name, for the suite that pins it against github-read-client.js. */
 export const __GITHUB_READ_TOKEN_FIELD = GITHUB_READ_TOKEN_FIELD;
+
+// ── One read-only token per GitHub owner (v4.20.0, F66) ──────────────────────
+//
+// A fine-grained token reaches ONE user or ONE organization, so a person whose
+// code lies with three owners needs three tokens. `githubReadTokens` holds them:
+// { "<owner, lower case>": "<token>" }. `githubReadToken` above is the one token
+// of v4.19.0 and earlier. It is never moved or dropped by an update: it goes on
+// reading for every owner without a token of its own, and goes only when a save
+// leaves no owner in use that still needs it (or the person removes it).
+// v4.19.0 carries `githubReadTokens` through its own writes untouched.
+const GITHUB_READ_TOKENS_FIELD = 'githubReadTokens';
+export const __GITHUB_READ_TOKENS_FIELD = GITHUB_READ_TOKENS_FIELD;
+const GITHUB_OWNER_RE = /^[a-z0-9][a-z0-9-]{0,38}$/i;
+
+/** A GitHub owner as the key its token is kept under, or null. */
+export function codeOwnerKey(owner) {
+  return typeof owner === 'string' && GITHUB_OWNER_RE.test(owner) ? owner.toLowerCase() : null;
+}
+/** The owners that have a usable token of their own: [{ owner, kind }]. NEVER a value. */
+export function getCodeTokenOwners() {
+  const map = readRaw()[GITHUB_READ_TOKENS_FIELD];
+  if (!isPlainObject(map)) return [];
+  return Object.keys(map).filter((o) => codeOwnerKey(o) === o && typeof map[o] === 'string' && map[o].trim().length >= 20)
+    .sort().map((owner) => ({ owner, kind: githubTokenKind(map[owner]) }));
+}
+
+/**
+ * Save the read-only token of one owner. The caller (github-access.js) has asked
+ * GitHub first. `ownersInUse` = every owner this computer reads code from, or
+ * null when that is not known for certain: the token of v4.19.0 is removed in the
+ * same write only when each of them now has one of its own.
+ * → { owners, legacy } (what is saved; never a value). Throws a GithubReadTokenError with a `code`.
+ */
+export function setCodeToken(owner, token, { ownersInUse = null } = {}) {
+  const key = codeOwnerKey(owner);
+  if (!key) throw new GithubReadTokenError('invalid_owner', 'That is not the name of a GitHub account or organization.');
+  const v = typeof token === 'string' ? token.trim() : '';
+  if (!githubTokenKind(v)) {
+    throw new GithubReadTokenError('invalid_token',
+      'That is not a GitHub personal access token. Paste the whole token: a fine-grained one starts '
+      + 'with "github_pat_", a classic one with "ghp_", and neither contains spaces.');
+  }
+  const cfg = readRawForCredentialWrite();
+  const map = isPlainObject(cfg[GITHUB_READ_TOKENS_FIELD]) ? { ...cfg[GITHUB_READ_TOKENS_FIELD] } : {};
+  map[key] = v;
+  cfg[GITHUB_READ_TOKENS_FIELD] = map;
+  if (Array.isArray(ownersInUse) && ownersInUse.length
+    && ownersInUse.every((o) => { const k = codeOwnerKey(o); return k !== null && Object.hasOwn(map, k) && githubTokenKind(map[k]) !== null; })) {
+    delete cfg[GITHUB_READ_TOKEN_FIELD];
+  }
+  writeRaw(cfg);
+  return { owners: getCodeTokenOwners(), legacy: getGithubReadTokenStatus().present };
+}
+
+/** Remove one owner's token; every other key stays. A file without it is not rewritten. → true when something was removed. */
+export function clearCodeToken(owner) {
+  const key = codeOwnerKey(owner);
+  const cfg = readRawForCredentialWrite();
+  const map = cfg[GITHUB_READ_TOKENS_FIELD];
+  if (!key || !isPlainObject(map) || !Object.hasOwn(map, key)) return false;
+  const rest = { ...map };
+  delete rest[key];
+  if (Object.keys(rest).length) cfg[GITHUB_READ_TOKENS_FIELD] = rest; else delete cfg[GITHUB_READ_TOKENS_FIELD];
+  writeRaw(cfg);
+  return true;
+}
 
 // ── Background mode (the menubar widget) ────────────────────────────────────
 //

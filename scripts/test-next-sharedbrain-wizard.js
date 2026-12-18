@@ -38,8 +38,8 @@
  *
  * ── COVERED, BEHAVIOURALLY (the real functions run, both directions) ──────
  *   §1  stepCountLabel + the REAL goToStep writing it into the DOM
- *   §2  resourceOwnerSentence — one sentence, two renderings — and the REAL
- *       refreshPatStepCopy composing it from the invite metadata, escaped
+ *   §2  the steps on GitHub, drawn by the shared step (v4.20.0) — and the REAL
+ *       refreshPatSteps composing them from the invite metadata, escaped
  *   §3  patCheckRequest: the exact body that carries a live credential
  *   §4  patVerdict / patVerdictAccepts over every response the route emits
  *   §5  bindStep3 DRIVEN against a recording fetch: the Check token button,
@@ -154,29 +154,29 @@ function stripComments(src) {
     .split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
 }
 
+// v4.20.0 (F66): the wizard draws the shared steps of a GitHub token; the lifted functions find them as globals.
+Object.assign(globalThis, await import('../src/public/next/shared/github-step.js'));
 const ICON_STUB = 'function icon(name, size) { return "<svg data-icon=\\"" + name + "\\"></svg>"; }\n';
 const ESCAPE = extractFunction(appJs, 'escapeHtml', 'app.js');
 
 const WIZ_CONSTS = [
-  'STEP_TOTAL', 'PAT_EXPIRY_WARNING', 'PAT_REFUSAL', 'INVITE_EDIT_RESET_NOTICE',
+  'STEP_TOTAL', 'PAT_REFUSAL', 'INVITE_EDIT_RESET_NOTICE',
   'DIRTY_TEXT_FIELD_IDS', 'DEFAULT_BRANCH', 'PRIMARY_BUTTON_IDS',
   // v3.71.1: step 4's visible hint (what is irreversible about attribution).
   'ATTRIBUTION_FIXED_NOTE',
   // v4.5.1: the dismiss gestures and the reason the discard bar gives.
   'DISMISS_GESTURES', 'DISMISS_REASON',
-  // v4.5.1 (Amendment 2): the "Your token" step's two cases.
-  'PAT_KIND_LEAD', 'PAT_CASE_FINE_TITLE', 'PAT_CASE_CLASSIC_TITLE', 'PAT_CLASSIC_BREADTH', 'PAT_KIND_SOURCE',
   // v4.11.2 (A9): a drawer join's one four-step sequence.
   'DRAWER_JOIN_LABELS', 'DRAWER_JOIN_INDEX',
 ];
 const PURE_FNS = [
-  'stepCountLabel', 'stepSequence', 'repoOwnerOf', 'resourceOwnerSentence', 'patCheckRequest',
+  'stepCountLabel', 'stepSequence', 'repoOwnerOf', 'patCheckRequest',
   'patVerdict', 'patVerdictAccepts', 'inviteEditResetNotice', 'plainInviteError',
   'isDirty', 'dismissDecision', 'discardConfirmText', 'primaryButtonId', 'enterTargetId',
   // v3.65.3
   'mirrorSlugForName', 'clashCheckRequest', 'clashMessage',
   // v4.5.1: a pre-ticked domain is not typing; a pasted GitHub link is a repo.
-  'selectionChangedFrom', 'normalizeRepoInput', 'repoFormatError', 'classicTokenUrl',
+  'selectionChangedFrom', 'normalizeRepoInput', 'repoFormatError',
   // v4.5.1 final round: navigate()'s question over a wizard holding typing.
   'wizardLeaveQuestion',
 ];
@@ -245,7 +245,7 @@ function makeEl(id, attrs) {
 const DOM_FNS = [
   'isFresh', 'byId', 'qsa', 'setInviteMetadata', 'resetPatVerdict', 'currentValidatedPat',
   'isSaveBlocking', 'requestDismiss', 'dirtySignals', 'showDiscardConfirm', 'hideDiscardConfirm',
-  'goToStep', 'refreshStep2Links', 'refreshPatCreateLink', 'refreshPatStepCopy',
+  'goToStep', 'refreshStep2Links', 'refreshPatSteps', 'onPatStepPress', 'repoOwnerOf',
   'hasPatToClear', 'onInviteTokenEdited', 'bindStep1', 'bindStep3',
   'fillInvitePreview', // v4.11.1: step 1's preview, shared with the drawer's read invite (V-2 a)
   'appendSupportLine', // wave 3: setValidation / setErrorText put the support line under the sentence
@@ -323,7 +323,7 @@ section('§0  The extraction is real, and the harness can fail');
 // ═════════════════════════════════════════════════════════════════════════
 ok(typeof pure.stepCountLabel === 'function' && typeof pure.enterTargetId === 'function',
   'the pure decision layer extracts and evaluates as real functions');
-ok(pure.PAT_EXPIRY_WARNING.length > 40 && /30 days/.test(pure.PAT_EXPIRY_WARNING),
+ok(pure.ATTRIBUTION_FIXED_NOTE.length > 40 && /cannot remove a name/.test(pure.ATTRIBUTION_FIXED_NOTE),
   'extractConst lifted a whole multi-clause sentence, not a fragment up to its first “;”');
 {
   // ANTI-VACUITY. Every section below asserts "the real function answers X".
@@ -357,7 +357,7 @@ eq(pure.STEP_TOTAL, 5, 'the total is the constant, not a literal typed into the 
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§2  Resource owner — the sentence that decides whether a group works');
+section('§2  The steps on GitHub — drawn on entry, from the invite\'s own repository');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const meta = { repo: 'acme-labs/cohort-brain', name: 'Group' };
@@ -365,49 +365,24 @@ section('§2  Resource owner — the sentence that decides whether a group works
   eq(pure.repoOwnerOf({ repo: '' }), '', 'no repo, no owner');
   eq(pure.repoOwnerOf(null), '', '…and no metadata at all is not a crash');
 
-  const plain = pure.resourceOwnerSentence(meta);
-  ok(plain.includes('acme-labs'), 'the sentence names the OWNER from the invite');
-  ok(/resource owner/i.test(plain) && /will not appear/i.test(plain),
-    '…names the FIELD, and says what happens if it is wrong — the failure is silent on GitHub');
-  const fallback = pure.resourceOwnerSentence(null);
-  ok(!/undefined|null/.test(fallback) && /resource owner/i.test(fallback),
-    'with no metadata it names the field and describes the owner rather than printing an empty name');
-
-  // ONE sentence, TWO renderings. The wrap callback is the whole reason
-  // this is not two strings that can drift.
-  const html = pure.resourceOwnerSentence(meta, (v) => '<strong>' + v + '</strong>');
-  eq(html, plain.replace('acme-labs', '<strong>acme-labs</strong>'),
-    'the HTML rendering is the plain one with only the owner wrapped — they cannot drift');
 }
 {
-  const box = makeBox({
-    state: { inviteMetadata: { repo: 'acme-labs/cohort-brain' } },
-    elements: { 'sbw-pat-owner': { tagName: 'SPAN' }, 'sbw-stepcount': { tagName: 'P' } },
-  });
-  box.api.refreshPatStepCopy();
-  ok(/<strong>acme-labs<\/strong>/.test(box.els.get('sbw-pat-owner').innerHTML),
-    'the REAL refreshPatStepCopy composes it into the panel');
-  // Panel entry, not panel exit — rule 1. Driven: goToStep(3) must fill it.
-  const box2 = makeBox({
-    state: { inviteMetadata: { repo: 'acme-labs/cohort-brain' } },
-    elements: { 'sbw-pat-owner': { tagName: 'SPAN' }, 'sbw-stepcount': { tagName: 'P' } },
-  });
-  eq(box2.els.get('sbw-pat-owner').innerHTML, '', 'before entering step 3 the slot is empty');
-  box2.api.goToStep(3, 1);
-  ok(/acme-labs/.test(box2.els.get('sbw-pat-owner').innerHTML),
-    '…and ENTERING step 3 fills it (rule 1: population on entry, never on leaving the previous panel)');
-}
-{
-  // The owner is the one value in that sentence that comes from data, and it
-  // reaches innerHTML. It is escaped at the sink.
-  const box = makeBox({
-    state: { inviteMetadata: { repo: '<img src=x onerror=alert(1)>/repo' } },
-    elements: { 'sbw-pat-owner': { tagName: 'SPAN' } },
-  });
-  box.api.refreshPatStepCopy();
-  const out = box.els.get('sbw-pat-owner').innerHTML;
-  ok(!/<img/.test(out) && /&lt;img/.test(out),
-    'a hostile owner name is ESCAPED before it reaches innerHTML');
+  // v4.20.0 (F66): the shared steps (shared/github-step.js) replace the two long lists. GitHub opens with
+  // the owner chosen, so the field that used to stop a whole group is filled in.
+  const mk = (repo) => makeBox({ state: { inviteMetadata: { repo } }, elements: { 'sbw-pat-steps': { tagName: 'DIV' }, 'sbw-stepcount': { tagName: 'P' }, 'sbw-pat-input': { tagName: 'INPUT', type: 'password', value: 'typed' } } });
+  const box = mk('acme-labs/cohort-brain');
+  eq(box.els.get('sbw-pat-steps').innerHTML, '', 'before entering step 3 the steps are not drawn');
+  box.api.goToStep(3, 1);
+  const h = box.els.get('sbw-pat-steps').innerHTML;
+  ok(/owner acme-labs/.test(h) && /cohort-brain/.test(h) && /reads and writes/.test(h) && /lasts one year/.test(h), 'ENTERING step 3 draws them with this invite\'s owner and repository (rule 1)');
+  ok(/Cannot find the specified resource owner/.test(h) && /data-sbw-gh="older"/.test(h), 'a guest has the way out GitHub itself points to');
+  eq(box.els.get('sbw-pat-input').value, 'typed', 'the field is not part of what is redrawn');
+  const press = (what) => box.api.onPatStepPress({ target: { closest: () => ({ getAttribute: () => what }) } });
+  press('older');
+  const o = box.els.get('sbw-pat-steps').innerHTML;
+  ok(/This token opens everything your GitHub account can open\./.test(o) && /reads and writes \(“repo”\)/.test(o), 'the older kind says what it opens');
+  const bad = mk('<img src=x onerror=alert(1)>/repo'); bad.api.refreshPatSteps();
+  ok(!/<img/.test(bad.els.get('sbw-pat-steps').innerHTML), 'a hostile owner name is ESCAPED before it reaches innerHTML');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -656,8 +631,6 @@ section('§6  The discard guard — a scrim click can no longer destroy a token'
   ok(!/space/i.test(pure.repoFormatError('gitlab.com/a/b')), 'the format error does not mention spaces when there are none');
   ok(/space/i.test(pure.repoFormatError('my org/brain')), '…and does when there are');
   ok(/owner\/name/.test(pure.repoFormatError('x')), '…and always names the owner/name shape');
-  ok(/^https:\/\/github\.com\/settings\/tokens\/new\?scopes=repo&description=/.test(pure.classicTokenUrl('Curator Shared Brain - C')),
-    'the classic token link asks for the repo scope only, with the name filled in');
 }
 {
   const sig = { typedFields: 1, generatedInvite: false };
@@ -961,25 +934,8 @@ const markup = new Function('explainerMark',
 }
 {
   const p3 = markup.panelStep3();
-  ok(/Resource owner/.test(p3), 'step 3 names the Resource owner field');
-  ok(/id="sbw-pat-owner"/.test(p3), '…with a slot the invite’s own owner is written into');
-  ok(/Expiration/.test(p3) && /30 days/.test(p3), '…names Expiration and GitHub’s 30-day default');
-  ok(/GitHub token stops working with no notice/.test(p3), '…and says what expiry does, not merely that it exists');
-  // v4.5.1 (Amendment 2): BOTH kinds, each for its case. The old pin ("the
-  // one GitHub page that works") was false for a collaborator on a personal
-  // repository, which GitHub documents a fine-grained token cannot reach.
-  ok(/fine-grained/.test(p3) && /an organization you are a member of, or to you: a fine-grained token/.test(p3),
-    '…says a FINE-GRAINED token for a repository owned by an organization you belong to, or by you');
-  ok(/Contents/.test(p3) && /Read and write/.test(p3) && /Only select repositories/.test(p3),
-    '…limited to that repository, with Contents: Read and write');
-  ok(/collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository: a classic token/.test(p3) && /<code>repo<\/code>/.test(p3),
-    '…and a CLASSIC token with the repo scope for a collaborator on a personal repository OR an outside collaborator on an organization’s (final round: GitHub lists both as fine-grained limits)');
-  ok(/every private repository your account can reach/.test(p3) && /Set an expiry/.test(p3),
-    '…saying its breadth plainly, and to set an expiry');
-  ok(/id="sbw-pat-create-link"[^>]*personal-access-tokens\/new/.test(p3) && /id="sbw-pat-classic-link"[^>]*settings\/tokens\/new\?scopes=repo/.test(p3),
-    '…with BOTH GitHub links');
-  ok(/documented limits on fine-grained tokens; it was not tested live/.test(p3),
-    '…and says this follows GitHub’s documented limits and was not tested live');
+  ok(/id="sbw-pat-steps"/.test(p3) && /Paste it here/.test(p3), 'step 3: a slot for the steps on GitHub, and the paste under it');
+  ok(/type="password" id="sbw-pat-input"/.test(p3) && !/id="sbw-pat-input"[^>]*value=/.test(p3), '…the field is a password field without a value');
   ok(/ghp_/.test(p3) && /github_pat_/.test(p3), '…and names both prefixes, so a pasted classic token does not look wrong');
   ok(/id="sbw-pat-check"/.test(p3) && /Check GitHub token/.test(p3), 'and the field has a Check token button beside it');
   // v3.71.1: the gloss is the `shared.wizard-token` explainer, in the ⓘ at
@@ -1112,8 +1068,8 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   }
   const rejected = c({ ok: false, error: '… → 401: Bad credentials', repoLabel: 'org/cohort' });
   ok(/EXPIRED/.test(rejected.message), 'the rejection names expiry, which is the likeliest cause and the one nobody is told about');
-  ok(/Replace GitHub token below/.test(rejected.message) && !/Leave this Shared Brain|re-join/.test(rejected.message),
-    '…and names Replace token, which opens under the verdict (v3.99.2), never Leave and re-join (refused for the same brain)');
+  ok(/Replace it in Setup › GitHub access/.test(rejected.message) && !/Leave this Shared Brain|re-join/.test(rejected.message),
+    '…and names the one place where it is replaced (v4.20.0), never Leave and re-join (refused for the same brain)');
 
   const off = c({ ok: false, error: 'fetch failed', repoLabel: 'org/cohort' });
   eq(off.kind, 'unreachable', 'a network failure is not a verdict on the token');
@@ -1229,14 +1185,10 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   ok(!cardBox.tokenCheckApplies(null), '…and not for nothing at all');
 
   const html = cardBox.renderTokenCheck({ storage_type: 'github' }, { tokenChecking: false, tokenCheck: null });
-  ok(/data-sb-action="token-check"/.test(html), 'the control renders with its action');
+  ok(!/<button/.test(html), 'no Check now: the page checks when it opens (v4.20.0)');
   ok(/expire on the date you chose/.test(html), '…and the hint states the expiry fact up front, before anything breaks');
-  ok(/costs no AI credits/.test(html), '…and what it costs, because every other button on this card spends something');
   eq(cardBox.renderTokenCheck({ storage_type: 'local' }, {}), '',
     'and nothing at all renders for a brain that has no token');
-
-  const busy = cardBox.renderTokenCheck({ storage_type: 'github' }, { tokenChecking: true, tokenCheck: null });
-  ok(/disabled/.test(busy) && /Checking…/.test(busy), 'while checking, the button says so and cannot be pressed again');
 
   const withVerdict = cardBox.renderTokenCheck(
     { storage_type: 'github' },
@@ -1253,16 +1205,10 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
 }
 {
   const code = stripComments(shared);
-  const handler = extractFunction(shared, 'onCheckStoredToken', 'shared.js');
-  ok(/\/api\/sharedbrain\/' \+ connId \+ '\/members/.test(handler),
-    'the check exercises the STORED credential through GET /:id/members');
-  ok(!/validate-pat/.test(handler),
-    '…and NOT through validate-pat, which needs a plaintext token this screen must never hold');
-  ok(/tokenCheckApplies\(conn\)/.test(handler),
-    'the affordance is re-checked at the ACTION, not only in the render');
-  ok(/card\.tokenChecking/.test(handler), 'and re-entry is refused on its own flag');
-  ok(!/card\.acting/.test(handler),
-    '…while taking no part in the per-connection action lock: this reads, so it must not block a Send');
+  const reader = extractFunction(shared, 'loadTeamPeople', 'shared.js');
+  ok(/\/api\/sharedbrain\/' \+ .*\/members/.test(reader) && !/validate-pat/.test(code),
+    'the STORED token is checked by the read of the people list (GET /:id/members), never through validate-pat, which needs a plaintext token this screen must never hold');
+  ok(!/sb-token-input|token-replace|\/token'/.test(code), 'and no field or request for a new token is left on this page (v4.20.0: Setup › GitHub access)');
   // Pinned against the route.
   ok(/router\.get\('\/:id\/members'/.test(routes), 'control: that route exists and is a GET');
   ok(/The full PAT is NEVER returned/.test(routes),
@@ -1462,7 +1408,6 @@ section('§13  v3.65.3 — the read-only copy name, the early refusal, the order
   ok(!/You can change this later/.test(code), 'D8: the false "(You can change this later.)" is gone');
   ok(/This is fixed when you join — to change it later you leave and join again/.test(code), '…replaced by what is true');
   const p3 = markup.panelStep3();
-  ok(!/btn-primary sbw-link-btn/.test(p3) && /btn btn-secondary sbw-link-btn/.test(p3), 'D13: the GitHub door is secondary');
   eq((p3.match(/btn-primary/g) || []).length, 1, '…leaving step 3 exactly ONE primary (Continue)');
   ok(/class="btn btn-ghost sbw-toggle-vis"[^>]*aria-pressed="false"[^>]*>Show<\/button>/.test(p3), 'D14: the toggle says "Show", with aria-pressed');
   ok(!/The admin never sees it/.test(p3), 'the sentence that read as nonsense to an admin is gone');

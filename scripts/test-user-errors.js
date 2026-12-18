@@ -597,8 +597,8 @@ try {
       [/Add key/, "'Add key'"],
       [/New conversation/, ' New conversation</button>'],  // the sidebar's button (words.js NEW_CONVERSATION is the same word; chat.js keeps the literal because the chat suites lift renderSidebar into a sandbox)  // the sidebar's button is New question (2026-12-07); this sentence and docs/errors.md say it too
       [/Save to wiki/, "'Save to wiki'"],
-      // v3.99.2: Shared Brain's Replace token, on the connection's card.
-      [/Replace GitHub token/, 'data-sb-action="token-replace-open">Replace GitHub token'],
+      // v4.20.0: the one place a GitHub token is replaced.
+      [/Setup › GitHub access/, "'GitHub access'"],
     ];
     for (const [re, needle] of CONTROLS) {
       const users = all.filter(([, s]) => re.test(s)).map(([k]) => k);
@@ -606,9 +606,7 @@ try {
     }
     const named = all.map(([, s]) => s).join(' ');
     ok('no sentence names "Restart now" (it only shows when an update is waiting)', !/Restart now/.test(named));
-    // v3.99.2: "Replace token" is named only by the Shared Brain token sentences,
-    // whose control is the card's (Sync's has its own sentences, in sync.js).
-    ok('only github-token-rejected names Replace token', all.filter(([, s]) => /Replace token/.test(s)).every(([k]) => /github-token-rejected$/.test(k)));
+    ok('no sentence names the Replace token controls that are gone (v4.20.0)', !all.some(([, s]) => /Replace (GitHub )?token/.test(s)));
     for (const [k, s] of all) {
       ok(`${k}: plain words (no errno, HTTP code, or stack)`, !RAW_IN_ERROR.test(s) && !/\bstderr\b|\bHEAD\b|\bENOENT\b|\bref\b/.test(s), s);
     }

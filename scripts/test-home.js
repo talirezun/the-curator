@@ -379,7 +379,13 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
     ok(card0 && card0.word === 'Needs you' && card0.count === 3, 'R1 control: a backup EARLIER than the reading — the card counts all 3', card0 && card0.word);
   }
   const tok = HM.homeNeeds({ sync: { configured: true, lastSync: ago(1), needs: [{ id: 'token-refused' }], needsCount: 1 }, now: NOW });
-  ok(tok[0].fix.kind === 'backup' && tok[0].fix.label === 'Open Backup', 'a need Back up now cannot answer (a refused token) opens Backup');
+  ok(tok[0].fix.kind === 'door' && tok[0].fix.door.flow === 'github-token' && tok[0].fix.door.args.row === 'backup', 'a refused token leads to its row in Setup › GitHub access (v4.20.0)', tok[0].fix);
+  {
+    const item = { key: 'github:backup', kind: 'github', level: 'amber', title: 'Backup · GitHub token', detail: 'x', target: { section: 'github', flow: 'github-token', args: { row: 'backup' } } };
+    const lv = HM.homeLevels(tok, { known: true, items: [item], count: 1 });
+    ok(lv.amber.length === 1 && lv.badge === 1 && lv.amber[0].fix.door.args.row === 'backup', 'Setup lists the same token: one row and one count, not two', lv.amber.map((r) => r.key));
+    ok(HM.homeLevels(tok, { known: true, items: [], count: 0 }).amber.length === 1, 'and while Setup does not list it, Home still does');
+  }
   const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
   ok(/data-hm-act="back-up-now"[^>]*>[^<]*Back up now/.test(html.replace(/<span[^>]*>|<\/span>/g, '')) || /data-hm-act="back-up-now"/.test(html), 'the row draws the Back up now press (data-hm-act="back-up-now")');
   // E2: the log's reach is the ⓘ's, never a footnote on the page.
@@ -713,8 +719,8 @@ section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Back
     '★ the page has its own Automatic backup row — Off / On / Paused, with the one line', JSON.stringify([off, on, paused]));
   ok(!rowsOf(null).some((r) => r.id === 'auto'), 'an older server (no reading) draws no guessed row');
   const body = SP17.connectionDrawerBody([{ k: 'Repository', v: 'github.com/example/my-brain' }], false, '', SM17.autoBackupModel({ enabled: false }));
-  const tokenRow = (body.match(/<div class="kit-drawer-row[^"]*"[^>]*>(?:(?!<div class="kit-drawer-row).)*Replace the GitHub token/s) || [''])[0];
-  ok(/Replace the GitHub token/.test(body) && !/data-state="ready"/.test(tokenRow), '★ no ✓ beside the action "Replace the GitHub token" (an action, not a state)', tokenRow.slice(0, 200));
+  const tokenRow = (body.match(/<div class="kit-drawer-row[^"]*"[^>]*>(?:(?!<div class="kit-drawer-row).)*For this backup/s) || [''])[0];
+  ok(/For this backup/.test(body) && !/data-state="ready"/.test(tokenRow), '★ no ✓ beside the GitHub token\'s door (an action, not a state)', tokenRow.slice(0, 200));
   ok(/data-tx-info="syn-auto-info"|id="syn-auto-info/.test(body), 'the switch’s ⓘ ("sends only") is beside its heading');
 }
 

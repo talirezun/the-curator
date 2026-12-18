@@ -181,6 +181,8 @@ import * as TP from './team/page.js';
 import { button, infoTip } from '../shared/button.js';
 import { fmtCount, fmtPages, fmtAge } from '../shared/format.js';
 import { goToChatScoped } from '../shared/chat-scope.js';
+import { setupDoor } from './projects/doors.js';
+import { wireSetupDoors } from './projects/door-wire.js';
 import { openSharedBrainWizard, closeSharedBrainWizardIfOpen, isSharedBrainWizardOpen } from './shared-brain-wizard.js';
 // The app's own confirm dialog — never a native window.confirm (the /next
 // rule test-next-confirm-dialog enforces). Used by the shown-once admin
@@ -710,14 +712,6 @@ function stopShared() {
   // Never leave a credential-holding overlay mounted behind the next
   // view — see the file-header comment above.
   closeSharedBrainWizardIfOpen();
-  // Replace token (v3.99.2): a typed-but-unsent GitHub token must not sit in
-  // memory after this mount. The unconditional backstop, as Sync has.
-  if (state && state.cards) {
-    for (const id of Object.keys(state.cards)) {
-      const c = state.cards[id];
-      if (c && c.tokenForm) c.tokenForm.token = '';
-    }
-  }
 }
 
 function ensureCard(id) {
@@ -733,13 +727,7 @@ function ensureCard(id) {
 
       // "Is the stored access token still good?" — see renderTokenCheck().
       // Never holds a token: only a verdict object {kind, message}.
-      tokenChecking: false,
       tokenCheck: null,
-
-      // Replace token (v3.99.2) — see renderReplaceToken(). `token` holds
-      // keystrokes only until the submit reads them: cleared at that moment,
-      // on Cancel, and in stopShared(); never written into markup.
-      tokenForm: freshTokenForm(),
 
       // ── Admin controls (see the "Admin controls" section below) ────────
       // adminTokenProvisioned: a successful rotate makes the revoke
@@ -1214,7 +1202,7 @@ function sectionRepoCell(conn) {
 
 // v3.71.1: the one sentence the token-check ⓘ used to carry that is a
 // CONSEQUENCE, not an explanation — so it renders on the page, unfolded.
-const TOKEN_EXPIRY_NOTE = 'When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning.';
+const TOKEN_EXPIRY_NOTE = 'When the GitHub token ends, Send and Get updates stop. Setup › GitHub access shows how long it still works.';
 
 // ═══════════════════════════════════════════════════════════════════════
 // THE DOMAIN PAGE'S SHARED BRAIN TAB (v4.7.0, CONTRACT-sharedbrain-v470)
@@ -1361,7 +1349,7 @@ export function sharedSectionShown() {
 
 /** Which row an outcome belongs under (card.lastAction → the row's key). */
 const SB_OUTCOME_ROW = Object.freeze({
-  push: 'send', pull: 'pull', unskip: 'skipped', leave: 'leave', 'token-check': 'token',
+  push: 'send', pull: 'pull', unskip: 'skipped', leave: 'leave',
   synthesize: 'synth', rotate: 'rotate', invite: 'invite',
 });
 const SB_OUTCOME_TITLE = Object.freeze({
@@ -1541,17 +1529,15 @@ function sbBlock(conn, kind, pro) {
     drawn.add('skipped');
   }
   if (github) {
-    const tr = SBM.tokenRow(verdict, card.tokenChecking);
+    const tr = SBM.tokenRow(verdict);
     const verdictLine = verdict && (verdict.kind === 'ok' || verdict.kind === 'unknown') ? ' ' + escapeHtml(groupWords(verdict.message)) : '';
     const why = explainerMark('sb-tab-token-info-' + id, 'shared.token-check');
     rows.push({
       key: 'token', title: tr.title, meta: tr.meta,
       status: verdict && verdict.kind === 'rejected' ? statusChip('error') : (verdict && verdict.kind === 'ok' ? statusChip('ready') : ''),
-      action: { label: tr.action, attrs: sbAct(id, 'token-check', !!card.tokenChecking) },
       lineHtml: escapeHtml(TOKEN_EXPIRY_NOTE) + verdictLine + ' ' + why.btn,
       neverPro: true,
-      underHtml: why.panel + renderReplaceToken(conn, card, false)
-        + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace GitHub token', sbAct(id, 'token-replace-open', false)) + '</div>'),
+      underHtml: why.panel + renderReplaceToken(conn, card, true),
     });
     drawn.add('token');
   }
@@ -1898,7 +1884,6 @@ function onTabAct(token, connId, act, el) {
 /** Which task a press belongs to (where its outcome is drawn). */
 function sbLastActionOf(action) {
   const a = String(action || '');
-  if (a === 'token-check') return 'token-check';
   if (a === 'token-copy') return 'rotate';
   // Opening or closing a confirm is not a task: the last outcome stays where it is.
   if (/-(open|cancel|hide|close)$/.test(a)) return null;
@@ -1996,7 +1981,7 @@ if (typeof onProChange === 'function') {
 function readOnlyCheck(repoLabel) {
   const where = repoLabel ? String(repoLabel) : 'the repository';
   return { kind: 'read-only', message: 'GitHub lets the stored GitHub token read ' + where + ' but not send to it, so Send will fail. ' +
-    'Give the GitHub token write access to its contents on GitHub, or paste a new one into Replace GitHub token below.' };
+    'It needs write access to the repository’s contents.' };
 }
 
 function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel }) {
@@ -2033,8 +2018,8 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
     return {
       kind: 'rejected',
       message: 'GitHub rejected the stored GitHub token. That is what an EXPIRED fine-grained token looks like; ' +
-        'a revoked one, or one whose access to ' + where + ' was withdrawn, looks the same. Create a new ' +
-        'GitHub token on GitHub, then paste it into Replace GitHub token below. You stay a member; nothing else changes.',
+        'a revoked one, or one whose access to ' + where + ' was withdrawn, looks the same. Replace it in ' +
+        'Setup › GitHub access. You stay a member; nothing else changes.',
       detail: u.detail || (raw || (text && text !== u.error ? text : '')),
       code: 'github-token-rejected',
     };
@@ -2065,14 +2050,9 @@ function renderTokenCheck(conn, card) {
         '<div class="sb-admin-row-text">' +
           '<div class="sb-admin-row-title">Your GitHub token</div>' +
           '<p class="sb-admin-hint">The GitHub token you pasted when you joined. Fine-grained tokens ' +
-            'expire on the date you chose when you created one — when that day comes, Send and Get updates stop ' +
-            'working and GitHub sends no warning. This reads the group’s contribution records with ' +
-            'the stored GitHub token; it costs no AI credits.</p>' +
+            'expire on the date you chose when you created one; when that day comes, Send and Get updates stop ' +
+            'working. Setup › GitHub access shows how long it still works.</p>' +
         '</div>' +
-        '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="token-check"' +
-          (card.tokenChecking ? ' disabled' : '') + '>' +
-          (card.tokenChecking ? 'Checking…' : 'Check now') +
-        '</button>' +
       '</div>' +
       (verdict
         ? '<p class="sb-token-check-verdict sb-token-check-' + escapeHtml(verdict.kind) + '" aria-live="polite">' +
@@ -2083,91 +2063,30 @@ function renderTokenCheck(conn, card) {
   );
 }
 
-// ── Replace token (v3.99.2) ──────────────────────────────────────────────
+// ── The GitHub token (v4.20.0, F66) ───────────────────────────────────────
 //
-// WHY. When GitHub rejects a connection's GitHub token (expired, revoked), the
-// only advice used to be "Leave and re-join" for a member and "run the setup
-// again" for an admin — and the app REFUSES a second membership of the same
-// brain (connectionClash), so neither worked. POST /api/sharedbrain/:id/token
-// checks a new token against this connection's own repository and saves it
-// only if GitHub accepts it and it can do what this connection does (a
-// contributor's or an admin's must be able to write); any refusal changes
-// nothing. Admin and member get the same control. The admin token (sbat_…) is
-// a different credential and is not touched.
-//
-// NEVER BEHIND A CHEVRON (v3.16.1): when this card shows a rejected token —
-// the stored-token check's 'rejected' verdict, or an action's error with code
-// github-token-rejected — the panel is OPEN right under the monitor and takes
-// the focus once, and a NEW refusal (a later failed push, pull or revoke)
-// opens it again even after a Cancel. Otherwise one quiet "Replace token"
-// button sits beside Check now (a contributing card's Access token row),
-// beside Pull updates (a mirror strip, which has no such row), or under the
-// token check (the full view's card). Built from the rotate-confirm block's own parts (the inline
-// confirm block, the password input, the hint, the confirm actions), so no
-// class is new.
-
-function freshTokenForm() {
-  return { open: false, dismissedKey: '', focusedKey: '', focusPending: false, token: '', submitting: false, error: null, detail: null, code: null };
+// It is entered and replaced in ONE place, Setup › GitHub access, at this Shared
+// Brain's row. This page shows how it stands (read when the page opens, in the
+// same read as the people list) and leads there: beside the notice when GitHub
+// refused it (never behind a chevron, v3.16.1), and once on This connection.
+function tokenDoor(conn, label) {
+  return setupDoor({ section: 'github', flow: 'github-token', args: { row: 'sb:' + String(conn.id || '').toLowerCase() } }, { label, id: 'sb-token-door-' + String(conn.id || '').replace(/[^A-Za-z0-9_-]/g, '') });
 }
 
-// A key naming the rejection this card shows now, or '' for none. Cancel
-// remembers it, so the panel stays closed for THAT rejection and opens again
-// for the next one.
+// A key naming what is wrong with the token on this card now, or '' for none.
 function tokenRejectionKey(card) {
   if (!card) return '';
-  if (card.tokenCheck && card.tokenCheck.kind === 'rejected') return 'check:' + (card.tokenCheck.message || '');
+  if (card.tokenCheck && (card.tokenCheck.kind === 'rejected' || card.tokenCheck.kind === 'read-only')) return 'check:' + (card.tokenCheck.message || '');
   if (card.error && typeof card.message === 'string' && card.message &&
       errorCodeOf(card.message) === 'github-token-rejected') return 'action:' + card.message;
   return '';
 }
 
-function sbTokenPanelOpen(conn, card) {
-  if (!tokenCheckApplies(conn) || !card) return false;
-  const f = card.tokenForm || freshTokenForm();
-  if (f.open || f.submitting) return true;
-  const key = tokenRejectionKey(card);
-  return !!key && key !== f.dismissedKey;
-}
-
-// `withOpener`: where the panel is closed, render the quiet button instead
-// (the token row). Elsewhere a closed panel renders nothing.
+// `withOpener`: the row of the token itself shows the door always; elsewhere only a refused token does.
 function renderReplaceToken(conn, card, withOpener) {
   if (!tokenCheckApplies(conn)) return '';
-  const f = (card && card.tokenForm) || freshTokenForm();
-  if (!sbTokenPanelOpen(conn, card)) {
-    return withOpener
-      ? '<button type="button" class="btn btn-secondary" data-sb-action="token-replace-open">Replace GitHub token</button>'
-      : '';
-  }
-  const id = String(conn.id || '');
-  const repo = String(conn.github_repo_owner || '') + '/' + String(conn.github_repo_name || '');
-  const readOnly = conn.read_only === true;
-  const isAdmin = conn.has_admin_token === true;
-  const busy = !!f.submitting;
-  return (
-    '<div class="sb-confirm-inline sb-confirm-block" id="sb-token-replace-' + escapeHtml(id) + '">' +
-      '<span><strong>Replace the GitHub token</strong> for ' + escapeHtml(repo) + '. ' +
-        escapeHtml(readOnly
-          ? 'This is a read-only membership, so a GitHub token that can read the repository (Contents: Read) is enough. '
-          : 'The GitHub token needs Contents: Read and write on that repository. ') +
-        escapeHtml('The Curator checks it with GitHub first and changes nothing unless GitHub accepts it. ' +
-          'You stay a member under the same identity' + (isAdmin ? ', and your admin code stays as it is.' : '.')) +
-      '</span>' +
-      '<input type="password" class="sb-revoke-input" id="sb-token-input-' + escapeHtml(id) + '" ' +
-        'data-sb-token-input="' + escapeHtml(id) + '" aria-label="New GitHub token" ' +
-        'placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false"' + (busy ? ' disabled' : '') + '>' +
-      '<p class="sb-admin-hint">Create it on GitHub under Settings › Developer settings › Personal access tokens, then paste the whole GitHub token here.</p>' +
-      (f.error
-        ? '<p class="sb-token-check-verdict sb-token-check-rejected" role="alert">' + escapeHtml(f.error) + '</p>' +
-          renderErrorDetail(f.detail, f.code)
-        : '') +
-      '<div class="sb-confirm-actions">' +
-        '<button type="button" class="btn btn-primary btn-xs" data-sb-action="token-replace-save"' + (busy ? ' disabled' : '') + '>' +
-          (busy ? 'Checking with GitHub…' : 'Check and save') + '</button>' +
-        '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="token-replace-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-      '</div>' +
-    '</div>'
-  );
+  const refused = !!tokenRejectionKey(card);
+  return refused || withOpener ? '<div class="sbp-acts">' + tokenDoor(conn, refused ? 'Fix in Setup' : 'Open GitHub access') + '</div>' : '';
 }
 
 function renderCard(conn) {
@@ -3490,107 +3409,6 @@ function copyShownAdminToken(token, connId) {
   });
 }
 
-// Deliberately does NOT take card.acting: this reads the collective's
-// contribution records and writes nothing, so it must neither block a Push
-// nor be blocked by one. Re-entry is refused on its own flag, exactly as
-// onShowInvite does.
-async function onCheckStoredToken(token, connId) {
-  const card = ensureCard(connId);
-  if (card.tokenChecking) return;
-  const conn = findConnection(connId);
-  if (!tokenCheckApplies(conn)) return;   // re-checked at the ACTION, not only in the render
-
-  const repoLabel = conn.github_repo_owner + '/' + conn.github_repo_name;
-  card.tokenChecking = true;
-  card.tokenCheck = null;
-  render(token);
-
-  let outcome;
-  try {
-    const res = await fetch('/api/sharedbrain/' + connId + '/members');
-    const data = await res.json().catch(() => ({}));
-    // V-3 (a): the token check IS the members read, so its answer also
-    // refreshes Team's brain's people reading and token verdict (one read).
-    if (tb && tb.people) {
-      const t = data && data.token && typeof data.token === 'object' && typeof data.token.verdict === 'string'
-        ? TM.tokenForConnection(conn, { verdict: data.token.verdict, checked_at: typeof data.token.checked_at === 'string' ? data.token.checked_at : new Date().toISOString() }) : null;
-      if (res.ok && Array.isArray(data.members)) {
-        const v = { members: data.members, self: data.self_fellow_id || null, at: new Date().toISOString(), token: t };
-        tb.people[connId] = v;
-        teamCache.people[connId] = v;
-      } else if (t && tb.people[connId] && typeof tb.people[connId] === 'object') {
-        tb.people[connId] = { ...tb.people[connId], token: t };
-      }
-    }
-    outcome = res.ok && data && data.token && data.token.verdict === 'read-only' && conn.read_only !== true
-      ? readOnlyCheck(repoLabel)
-      : res.ok
-      ? classifyTokenCheck({ ok: true, memberCount: Array.isArray(data.members) ? data.members.length : 0, repoLabel })
-      : classifyTokenCheck({ ok: false, error: data && data.error, detail: data && data.detail, code: data && data.code, repoLabel });
-  } catch (err) {
-    outcome = classifyTokenCheck({ ok: false, error: err.message, code: err.code, repoLabel });
-  }
-  card.tokenChecking = false;
-  card.tokenCheck = outcome;
-  card.tokenCheckAt = new Date().toISOString();
-  if (isCurrentMount(token)) render(token);
-}
-
-// POST /api/sharedbrain/:id/token (v3.99.2). The token is read from the
-// field and cleared from state and the field BEFORE the request, so only this
-// call's own variable holds it while GitHub is asked; a refusal asks for it
-// again rather than keeping it. Nothing in the answer carries it. Does not
-// take card.acting (Push/Pull stay as they are); the server refuses while a
-// push, pull, synthesis or revoke is running.
-async function onReplaceSharedBrainToken(token, connId) {
-  const card = ensureCard(connId);
-  if (!card.tokenForm) card.tokenForm = freshTokenForm();
-  if (card.tokenForm.submitting) return;
-  const conn = findConnection(connId);
-  if (!tokenCheckApplies(conn)) return;
-  const input = document.getElementById('sb-token-input-' + connId);
-  let pat = ((input ? input.value : card.tokenForm.token) || '').trim();
-  card.tokenForm.token = '';
-  if (input) input.value = '';
-  if (!pat) {
-    card.tokenForm = { ...card.tokenForm, open: true, focusPending: true,
-      error: 'Paste the new GitHub token from GitHub first. Nothing was changed.', detail: null, code: null };
-    render(token);
-    return;
-  }
-  card.tokenForm = { ...card.tokenForm, open: true, submitting: true, error: null, detail: null, code: null };
-  render(token);
-  let res = null;
-  let data = null;
-  try {
-    res = await fetch('/api/sharedbrain/' + encodeURIComponent(connId) + '/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: pat }),
-    });
-    data = await res.json().catch(() => null);
-  } catch (err) {
-    res = null;
-    data = userMessageFrom(err);
-  } finally {
-    pat = '';
-  }
-  if (res && res.ok && data && data.replaced === true) {
-    card.tokenForm = freshTokenForm();
-    card.tokenCheck = null;
-    card.message = 'GitHub token replaced. This Shared Brain uses the new GitHub token from now on; nothing else changed.';
-    card.error = false;
-    if (isCurrentMount(token)) render(token);
-    return;
-  }
-  const u = res
-    ? userMessageFrom(data, { status: res.status, fallback: 'The new GitHub token could not be saved. Nothing was changed.' })
-    : data;
-  card.tokenForm = { ...card.tokenForm, open: true, submitting: false, focusPending: true,
-    error: u.error || 'The new GitHub token could not be saved. Nothing was changed.', detail: u.detail || null, code: u.code || null };
-  if (isCurrentMount(token)) render(token);
-}
-
 // Re-derive and show the invite token.
 //
 // Deliberately does NOT set card.acting: this is a pure read that mutates
@@ -3817,10 +3635,6 @@ async function runRevoke(token, connId) {
     card.revokeProgress = null;
     card.message = outcome.headline;
     card.error = outcome.tone !== 'success';
-    // GitHub refused this computer's token: Replace token opens on this card.
-    if (acc.errorCode === 'github-token-rejected') {
-      card.tokenForm = { ...(card.tokenForm || freshTokenForm()), open: true, focusPending: true };
-    }
     // Terminal beats pending: cleared in the SAME synchronous block that
     // set the final outcome, before the single render below.
     card.acting = null;
@@ -3929,25 +3743,6 @@ function wireListeners(token) {
     });
   }
 
-  // Replace token's field (v3.99.2). What was typed is restored as a DOM
-  // PROPERTY (never a value attribute) so a repaint does not lose it; the
-  // panel takes the focus once per rejection it opened for, or when opened.
-  document.querySelectorAll('input[data-sb-token-input]').forEach((input) => {
-    const connId = input.dataset.sbTokenInput;
-    const card = ensureCard(connId);
-    input.value = (card.tokenForm && card.tokenForm.token) || '';
-    bindOnce(input, 'input', () => { card.tokenForm.token = input.value; });
-    bindOnce(input, 'keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); onReplaceSharedBrainToken(token, connId).catch(reportAsyncActionFailure); }
-    });
-    const f = card.tokenForm;
-    const key = tokenRejectionKey(card);
-    if (!input.disabled && (f.focusPending || (key && f.focusedKey !== key))) {
-      f.focusPending = false;
-      if (key) f.focusedKey = key;
-      try { input.focus(); } catch { /* not focusable right now */ }
-    }
-  });
 
   document.querySelectorAll('.sb-card-skips[data-sb-skips]').forEach((el) => {
     bindOnce(el, 'toggle', () => {
@@ -4039,22 +3834,6 @@ function onCardButton(token, connId, action) {
     case 'synthesize-cancel': card.synthesizeConfirmOpen = false; render(token); return;
     case 'synthesize-confirm': card.synthesizeConfirmOpen = false; startAction(token, connId, 'synthesize'); return;
     case 'unskip': onUnskip(token, connId); return;
-    case 'token-check': onCheckStoredToken(token, connId).catch(reportAsyncActionFailure); return;
-    case 'token-replace-open':
-      card.tokenForm = { ...freshTokenForm(), open: true, focusPending: true, dismissedKey: card.tokenForm ? card.tokenForm.dismissedKey : '' };
-      render(token);
-      return;
-    case 'token-replace-cancel':
-      card.tokenForm = { ...freshTokenForm(), dismissedKey: tokenRejectionKey(card), focusedKey: tokenRejectionKey(card) };
-      render(token);
-      // The focus goes back to the opener that now stands where the panel
-      // was, never to the page body.
-      try {
-        const opener = document.querySelector('.sb-card[data-conn-id="' + String(connId).replace(/["\\]/g, '') + '"] [data-sb-action="token-replace-open"]');
-        if (opener && typeof opener.focus === 'function') opener.focus();
-      } catch { /* not focusable right now */ }
-      return;
-    case 'token-replace-save': onReplaceSharedBrainToken(token, connId).catch(reportAsyncActionFailure); return;
     case 'leave-open': card.leaveConfirmOpen = true; render(token); return;
     case 'leave-cancel': card.leaveConfirmOpen = false; render(token); return;
     case 'leave-confirm': onLeave(token, connId); return;
@@ -4191,10 +3970,6 @@ async function runSseAction(token, connId, action) {
   const releases = domains.map((d) => beginDomainWrite(d, 'sharedbrain-' + action));
 
   let hadError = false;
-  // Set by THIS run's own rejection, so a second failed Pull after a Cancel
-  // opens Replace token again: the message is word-for-word the same, so a
-  // dismissal keyed on the text alone kept the panel shut (second audit).
-  let tokenRejected = false;
   try {
     const res = await fetch('/api/sharedbrain/' + connId + '/' + action, {
       method: 'POST',
@@ -4231,7 +4006,6 @@ async function runSseAction(token, connId, action) {
             const said = plainError(payload);
             card.message = 'Error: ' + said;
             rememberErrorDetail(card.message, errorDetailOf(said), errorCodeOf(said));
-            if (errorCodeOf(said) === 'github-token-rejected') tokenRejected = true;
             card.error = true;
             if (isCurrentMount(token)) render(token);
           } else if (payload.type === 'done' && action === 'push' && !Array.isArray(payload.results) && !('result' in payload)) {
@@ -4284,13 +4058,7 @@ async function runSseAction(token, connId, action) {
     hadError = true;
     card.message = plainError(err);
     card.error = true;
-    if (errorCodeOf(card.message) === 'github-token-rejected') tokenRejected = true;
   } finally {
-    // GitHub refused this connection's token on THIS run: Replace token opens
-    // (and takes the focus) whatever was dismissed before, as revoke does.
-    if (tokenRejected) {
-      card.tokenForm = { ...(card.tokenForm || freshTokenForm()), open: true, focusPending: true };
-    }
     // Released unconditionally, every handle this call took — a
     // write-gate handle must not outlive the request just because this
     // mount was abandoned, or a domain would stay marked busy forever;
@@ -4637,7 +4405,7 @@ function teamTokenFromReply(connId, body) {
   const conn = findConnection(connId);
   const v = TM.tokenForConnection(conn, { verdict: t.verdict, checked_at: typeof t.checked_at === 'string' ? t.checked_at : new Date().toISOString() });
   const card = conn ? ensureCard(connId) : null;
-  if (card && !card.tokenChecking) {
+  if (card) {
     if (v.verdict === 'read-only') {
       card.tokenCheck = readOnlyCheck(conn.github_repo_owner + '/' + conn.github_repo_name);
       card.tokenCheckAt = v.checked_at;
@@ -4735,15 +4503,15 @@ function teamPeopleOf(id) {
   return p && typeof p === 'object' && Array.isArray(p.members) ? p : null;
 }
 
-/** Is a flow with its own primary open on this card (a confirm, the Replace
- *  token panel, the revoke panel or the shown-once admin token)? */
+/** Is a flow with its own primary open on this card (a confirm,
+ *  the revoke panel or the shown-once admin token)? */
 function teamFlowOpen(card, conn) {
   return !!(card && (card.pushConfirmOpen || card.synthesizeConfirmOpen || card.rotateConfirmOpen || card.shownAdminToken
-    || card.revokeOpen || (card.tokenForm && card.tokenForm.open) || (conn && sbTokenPanelOpen(conn, card))));
+    || card.revokeOpen));
 }
 /** One simple confirm at a time on Team's brain: opening Send's or Combine's
  *  confirm closes the other one (on every Shared Brain). Confirms that hold a
- *  typed value (rotate, Replace token, revoke) are never closed by this. */
+ *  typed value (rotate, revoke) are never closed by this. */
 function teamOneConfirm(action) {
   if (action !== 'push-open' && action !== 'synthesize-open') return;
   for (const id of Object.keys(state.cards)) {
@@ -4957,7 +4725,7 @@ function teamBrainModel(conn) {
   const repl = renderReplaceToken(conn, card, false);
   if (repl) panels.push(repl + under('token'));
   if (card.rotateConfirmOpen) panels.push(sbRotateConfirm(conn, card, busy));
-  if (card.message && (card.lastAction === 'rotate' || card.lastAction === 'leave' || card.lastAction === 'token-check')) panels.push(teamOutcome(card));
+  if (card.message && (card.lastAction === 'rotate' || card.lastAction === 'leave')) panels.push(teamOutcome(card));
   drawn.add('rotate'); drawn.add('leave'); drawn.add('token');
   if (card.message && !drawn.has(SB_OUTCOME_ROW[card.lastAction])) notices.push(teamOutcome(card));
 
@@ -5006,7 +4774,7 @@ function teamTokenState(conn, card) {
   const p = tb.people[conn.id];
   const reading = p === undefined || p === 'loading';
   const t = p && typeof p === 'object' ? p.token : null;
-  const mk = TM.tokenMark(t, { checking: !!card.tokenChecking, reading });
+  const mk = TM.tokenMark(t, { reading });
   if (!mk) return TP.stateMark('off', 'Can’t check now');
   return TP.stateMark(mk.kind, mk.text, mk.checkedAt ? { asOfAt: mk.checkedAt, asOf: mk.checked, agePrefix: 'checked' } : undefined);
 }
@@ -5068,9 +4836,10 @@ function teamDrawerContent(d) {
     const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
     const sk = SBM.skippedRow(skips);
     return TP.connectionDrawer({
-      name: conn.label || 'this Shared Brain', github, checking: !!card.tokenChecking,
+      name: conn.label || 'this Shared Brain', github,
       tokenLine: TOKEN_EXPIRY_NOTE + (verdict && verdict.message ? ' ' + groupWords(verdict.message) : ''),
-      tokenKind: card.tokenChecking ? 'working' : verdict ? (verdict.kind === 'ok' ? 'ready' : verdict.kind === 'rejected' ? 'error' : 'unknown') : undefined,
+      tokenKind: verdict ? (verdict.kind === 'ok' ? 'ready' : verdict.kind === 'rejected' ? 'error' : 'unknown') : undefined,
+      tokenDoorHtml: github ? tokenDoor(conn, 'Open GitHub access') : '',
       // The same mark the page draws (one reading, V-3 a).
       tokenStateHtml: teamTokenState(conn, card),
       tokenNoticeHtml: verdict && verdict.kind === 'rejected' ? renderErrorDetail(verdict.detail, verdict.code) : '',
@@ -5205,15 +4974,6 @@ function teamDrawerAct(token, act, el) {
       });
       return;
     }
-    case 'token-check':
-      if (!connId) return;
-      onCheckStoredToken(token, connId).then(() => refreshTeamDrawer(token)).catch(reportAsyncActionFailure);
-      refreshTeamDrawer(token);
-      return;
-    case 'token-replace':
-      closeReader(); tb.drawer = null;
-      onCardButton(token, connId, 'token-replace-open');
-      return;
     case 'rotate':
       closeReader(); tb.drawer = null;
       card.lastAction = 'rotate';
@@ -5430,7 +5190,14 @@ if (typeof onProChange === 'function') {
 // v4.19.0: a Team project joined in Setup (the panel beside this page) while its
 // Join… is on screen: that press asks once more, so the row never offers it again.
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('curator:setup-changed', () => {
+  wireSetupDoors();
+  document.addEventListener('curator:setup-changed', (e) => {
+    // v4.20.0: a new GitHub token was saved in Setup: what was said about the old one goes, and the page reads again.
+    if (e && e.detail && e.detail.section === 'github' && viewMounted && isCurrentMount(myMountToken)) {
+      for (const c of Object.values(state.cards || {})) { c.tokenCheck = null; if (c.error && errorCodeOf(c.message) === 'github-token-rejected') { c.message = null; c.error = false; } }
+      if (tb.openId && !inSection()) loadTeamPeople(myMountToken, tb.openId, true, true);
+      render(myMountToken);
+    }
     const shown = tb.openId && tb.projects && tb.projects[tb.openId];
     if (inSection() || !viewMounted || !isCurrentMount(myMountToken) || !shown || !(shown.found || []).some((p) => p && p.joined !== true)) return;
     tb.projectsAsked = null;

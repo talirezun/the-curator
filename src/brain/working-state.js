@@ -7100,16 +7100,18 @@ export async function foundationFolderSources(domain, project) {
 }
 
 /** v4.20.0 — the GitHub repositories this project's foundations are read from, and which saved token reads each:
- *  `[{repo: "owner/name", tokenSource}]`. READ-ONLY, no request; `[]` on any refusal. */
-export async function foundationGitHubSources(domain, project) {
+ *  `[{repo: "owner/name", tokenSource}]`. READ-ONLY, no request; `[]` on any refusal, or with `strict` an error:
+ *  who decides that a token is no longer needed must not take "could not look" for "none" (github-access.js). */
+export async function foundationGitHubSources(domain, project, { strict = false } = {}) {
   try {
     const view = projectView(domain, project);
     const mf = view.ok ? await readManifest(view.paths.manifestAbs) : null;
+    if (strict && !(mf && (mf.status === 'ok' || mf.status === 'absent'))) throw new Error('the documents list could not be read');
     if (!mf || mf.status !== 'ok') return [];
     const groups = mf.manifest.sources && mf.manifest.sources.length ? mf.manifest.sources : [mf.manifest.v1Header && mf.manifest.v1Header.repo];
     return groups.filter((g) => g && g.remote && g.remote.owner && g.remote.repo)
       .map((g) => ({ repo: `${g.remote.owner}/${g.remote.repo}`, tokenSource: g.tokenSource === 'sync' ? 'sync' : 'config' }));
-  } catch { return []; }
+  } catch (err) { if (strict) throw err; return []; }
 }
 
 export async function listFoundations(domain, project, opts = {}) {
@@ -8211,7 +8213,7 @@ async function readGroupRemote(domain, paths, plan, work, ctx) {
   // group the first time it is mirrored, so a per-group refresh reads the
   // same one; a caller that names one wins for this call.
   const tokenSource = plan.tokenSource === 'sync' ? 'sync' : 'config';
-  const tok = gh.readGitHubReadToken(tokenSource);
+  const tok = gh.readGitHubReadToken(tokenSource, remote.owner);
   if (!tok.ok) {
     const localWhy = plan.localRefusal?.message || 'The checkout is not on this computer.';
     return {
@@ -8252,7 +8254,7 @@ async function readGroupRemote(domain, paths, plan, work, ctx) {
       // `message` field and the token's SOURCE. Never its value.
       message: String(err?.message ?? err).slice(0, 400)
         + (reason === 'remote-not-found' && plan.tokenDefaulted
-          ? ' No token source is recorded for this repository, so the one in Settings was used — if it is private, read it with the token that can see it.'
+          ? ' No token source is recorded for this repository, so the one saved for its owner was used. Setup › GitHub access shows what it opens.'
           : ''),
     };
   };
@@ -8739,7 +8741,7 @@ export async function initFoundations(domain, project, opts = {}) {
     return {
       ok: false, reason: 'invalid-token-source',
       message: `"${String(inp.tokenSource).slice(0, 40)}" is not a token source. Pass "config" for the read-only `
-        + 'GitHub token in Settings, or "sync" for Backup’s own GitHub token. Nothing was written.',
+        + 'GitHub token of the repository’s owner, or "sync" for Backup’s own GitHub token. Nothing was written.',
     };
   }
   // Recorded on the group only when the caller NAMED one (v3.69.0).
@@ -9007,7 +9009,7 @@ export async function setFoundationsSource(domain, project, opts = {}) {
     return {
       ok: false, reason: 'invalid-token-source',
       message: `"${String(inp.tokenSource).slice(0, 40)}" is not a token source. Pass "config" for the read-only `
-        + 'GitHub token in Settings, or "sync" for Backup’s own GitHub token. Nothing was changed.',
+        + 'GitHub token of the repository’s owner, or "sync" for Backup’s own GitHub token. Nothing was changed.',
     };
   }
 
@@ -9383,7 +9385,7 @@ export async function scanRemoteForFoundations(opts = {}) {
     return { ok: false, reason: 'invalid-remote', message: 'The branch or folder named is not one this can read.' };
   }
   const tokenSource = o.tokenSource === 'sync' ? 'sync' : 'config';
-  const tok = gh.readGitHubReadToken(tokenSource);
+  const tok = gh.readGitHubReadToken(tokenSource, remote.owner);
   if (!tok.ok) {
     return {
       ok: false, reason: 'no-token', tokenSource,
@@ -9814,7 +9816,7 @@ export async function addFoundationsFromRemote(domain, project, opts = {}) {
     return {
       ok: false, reason: 'invalid-token-source',
       message: `"${String(inp.tokenSource).slice(0, 40)}" is not a token source. Pass "config" for the read-only `
-        + 'GitHub token in Settings, or "sync" for Backup’s own GitHub token. Nothing was written.',
+        + 'GitHub token of the repository’s owner, or "sync" for Backup’s own GitHub token. Nothing was written.',
     };
   }
   const loaded = await loadGitHubReader();

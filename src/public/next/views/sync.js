@@ -34,7 +34,7 @@
 //   POST   /api/sync/token {token}             → Replace token (2026-11-19)
 // Every error answers {error, detail?, code?}: `error` is the sentence shown,
 // `detail` is shown under it as "Technical detail (for support):", and the
-// codes in tokenErrorCodes() open the Replace token panel beside the error.
+// Connecting and the GitHub token are Setup's (v4.20.0): this page shows and leads there.
 // Plus two read-only calls used ONLY to render honest context, not owned
 // by this view's write surface:
 //   GET /api/domains                 → real domain names and identity slots (Pro's By domain)
@@ -144,7 +144,7 @@ import { deletionCardHtml, deletionListHtml } from '../shared/sync-deletion-card
 // The monitor (v3.65.0, M11) that drew the connection strip is gone with the
 // rebuild (phase 5): the object page's ONE sentence says the repository and
 // the last sync, Pro's Connection tab the rest.
-import { backupReportHtml, backupWarningsHtml, connectNeedsReview, connectReviewHtml, reviewFolders } from './sync-backup.js';
+import { backupReportHtml, backupWarningsHtml } from './sync-backup.js';
 // v4.12.0: the Backup page's parts — the this-computer line and name drawer
 // (shared/computer-name.js), the garbled-names flow (views/sync/garbled.js),
 // the drawer kit and the toast.
@@ -204,7 +204,7 @@ function freshState() {
     actionMessage: null,
     actionError: null,
     actionErrorDetail: null, // the route's `detail`: shown, smaller, under the error
-    actionErrorCode: null,   // the route's `code`: a token code opens Replace token
+    actionErrorCode: null,   // the route's `code`
     // v4.2.1: the deletion guard's question (the outcome it arrived on):
     // {kind, details, confirmed}. Shown as the confirm card instead of the error.
     deletionAsk: null,
@@ -224,29 +224,7 @@ function freshState() {
     // read stays on screen under the error; Try again re-reads.
     statusReadFailed: null,
     statusRetrying: false,
-    // Replace token (2026-11-19). `token` holds keystrokes only until the
-    // submit reads them: it is cleared at that moment, on cancel, and in the
-    // teardown, and never written into markup (see renderTokenPanel).
-    tokenForm: { open: false, dismissed: false, token: '', submitting: false, error: null, detail: null, code: null, focusPending: false },
     disconnectConfirmOpen: false,
-    // `decision` is the connect flow's second screen, and it exists because
-    // of the v3.32.0 incident: a refusal that leaves only a destructive door
-    // open is not a guard. Shapes: null (no decision pending),
-    // {kind:'overwrite', count, sample, createCount}, {kind:'adopt', originUrl},
-    // {kind:'foreign', originUrl}, {kind:'remote-empty'|'remote-not-empty'}.
-    // Every one of them offers at least one NON-destructive way forward.
-    setupForm: {
-      repoUrl: '', token: '', mode: 'push', submitting: false, error: null, errorDetail: null, errorCode: null,
-      checking: false, decision: null, asideOutcome: null,
-      // "Use that repository instead" replaced what the person typed: kept
-      // here, said on the adopt card and put back by its Cancel (audit 9 —
-      // the typed address is never overwritten silently).
-      typedRepoUrl: null,
-      // v4.17.0 (P2, A8): the form is drawn only once the person chose to
-      // connect HERE (the page's link) — otherwise the page's ONE connect
-      // control is the door into Setup › Backup.
-      manual: false,
-    },
   };
 }
 
@@ -290,26 +268,7 @@ let state = freshState();
 // disconnect, Replace token and a write finishing elsewhere included.
 let lastRead = null;
 // A knowledge-folder switch drops it (app.js dropKeptData).
-onKeptDataDrop(() => { lastRead = null; asideKept = null; });
-
-// ── THE SET-ASIDE OUTCOME, KEPT UNTIL THIS COMPUTER CONNECTS (fix round) ──
-// "That connection is set aside" says where the other connection went and
-// how to undo it: the one record of a rename the person may need to reverse.
-// It is shown under the connect form until a status read says this install
-// is CONNECTED — across Connect presses, a decision card and a visit
-// elsewhere (audit 6: it was shown once and gone at the next press). It is
-// an outcome, not a reading, so it is NOT in `lastRead` (test-nav-transition
-// §2): onEnter puts it back into the fresh form from here.
-let asideKept = null;
-/** The kept set-aside outcome (a copy), or null. */
-export function keptAsideOutcome() { return asideKept ? { ...asideKept } : null; }
-/** Keep an outcome; a CONNECTED status read drops it (forgetAsideIfConnected). */
-function keepAsideOutcome(o) { asideKept = o ? { ...o } : null; }
-/** PURE over the status: a connected read ends the outcome's life. */
-export function forgetAsideIfConnected(status) {
-  if (status && status.configured === true) asideKept = null;
-  return asideKept;
-}
+onKeptDataDrop(() => { lastRead = null; });
 
 /** A copy of the readings in `st`, stamped. PURE. */
 export function snapshotSyncReadings(st, now) {
@@ -567,8 +526,6 @@ registerView('sync', {
     // A run started on an earlier mount (or another view) is still going, or
     // finished while the user was elsewhere: show it, never an idle page.
     seedFromSyncRun(state, currentSyncRun(), lastSyncOutcome());
-    // The set-aside outcome stays until this computer connects (asideKept).
-    state.setupForm.asideOutcome = keptAsideOutcome();
     unsubscribeSyncRun = onSyncRunChange(() => onSyncRunChanged(mountToken));
     loadGate = createLoadingGate({
       onChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
@@ -600,17 +557,6 @@ registerView('sync', {
       if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
       if (unsubscribeStatus) { unsubscribeStatus(); unsubscribeStatus = null; }
       if (idleRetry !== null) { clearTimeout(idleRetry); idleRetry = null; }
-      // L2 fix (re-audit finding): don't let a typed-but-unsubmitted (or
-      // in-flight, later-abandoned) GitHub token sit in memory after the
-      // user leaves this view. onConnect()'s success path already clears
-      // state.setupForm.token, but that clear sits behind an early return
-      // that skips it entirely if the connect happens to resolve after
-      // the user has already navigated away — this is the unconditional
-      // backstop.
-      state.setupForm.token = '';
-      // The same backstop for Replace token's field.
-      if (state.tokenForm) state.tokenForm.token = '';
-
       // Timer hygiene (load-bearing): an armed delay timer that survives
       // this teardown would paint a loader into whatever view comes next.
       if (loadGate) { loadGate.cancel(); loadGate = null; }
@@ -649,8 +595,6 @@ function onSyncRunChanged(mountToken) {
   const wasActing = state.acting;
   const run = currentSyncRun();
   seedFromSyncRun(state, run, lastSyncOutcome());
-  // A refused token: the panel opens beside the error and takes the focus once.
-  if (!run && tokenPanelOpen(state)) state.tokenForm.focusPending = true;
   render(mountToken);
   if (!run && state.focusAfterConfirm) {
     // A new question (the set changed) takes the focus on its own heading.
@@ -863,7 +807,6 @@ function applyStatusReading(token, r) {
       throw e;
     }
     state.statusReadFailed = null;
-    forgetAsideIfConnected(data);
     state.status = data;
     state.statusError = data.error || null;
     state.statusErrorDetail = (data && typeof data.detail === 'string' && data.detail) || null;
@@ -1090,13 +1033,8 @@ async function loadSharedBrainSummary(token) {
 // ── Render ───────────────────────────────────────────────────────────────
 
 function render(token) {
-  // A repaint rebuilds the Replace token field; whoever was typing in it keeps
-  // the focus (a write finishing elsewhere repaints this page).
-  let refocus = false;
-  try { refocus = !!document.activeElement && document.activeElement.id === 'sync-token-input'; } catch { refocus = false; }
-  if (refocus && state.tokenForm) state.tokenForm.focusPending = true;
-  // The same for the deletion card's heading (audit m4): a repaint after the
-  // run settles (the counts re-read) rebuilds it, and the focus must stay.
+  // The deletion card's heading keeps the focus (audit m4): a repaint after the
+  // run settles (the counts re-read) rebuilds it.
   try {
     if (document.activeElement && document.activeElement.id === 'sync-deletion-title') state.deletionFocusedToken = null;
   } catch { /* no document focus to read */ }
@@ -1119,7 +1057,6 @@ function safeActive() {
 export function focusKeyOf(a) {
   if (!a || (typeof document !== 'undefined' && a === document.body)) return null;
   const id = a.id || '';
-  if (id === 'sync-token-input') return null; // the token form's own focusPending owns it
   if (id) {
     const caret = typeof a.selectionStart === 'number' ? { start: a.selectionStart, end: a.selectionEnd } : null;
     return { id, caret };
@@ -1202,214 +1139,7 @@ function errorHtml(message, detail, code, id) {
   return SP.errorNotice(message, detail, code && isCatalogueCode(code) ? code : '', id);
 }
 
-/** v4.17.0 (P2, A8): the connect form is on screen only when the person chose
- *  to connect here, or a connect is under way / answered here (a decision, an
- *  error, a set-aside outcome — each must stay visible). */
-function connectFormOpen(f) {
-  return !!(f && (f.manual || f.decision || f.error || f.asideOutcome || f.submitting || f.checking));
-}
-
-function renderUnconfigured() {
-  const f = state.setupForm;
-  if (!connectFormOpen(f)) return SP.notConnectedHtml();
-  return (
-    '<div class="sync-setup-card">' +
-      '<div class="sync-setup-title">Connect a GitHub repository</div>' +
-      '<p class="settings-hint-text">Paste an empty private repo and a GitHub token with Contents: Read and write access. ' +
-      '“Send this computer’s folder” sends it up first; “Start from GitHub’s copy” starts from what’s already in the repo.</p>' +
-      '<div class="sync-setup-field">' +
-        '<span class="sync-setup-label">Repository URL</span>' +
-        '<input type="text" class="mono sync-setup-input" id="setup-repo-url" placeholder="https://github.com/you/your-wiki" value="' + escapeHtml(f.repoUrl) + '">' +
-      '</div>' +
-      '<div class="sync-setup-field">' +
-        '<span class="sync-setup-label">GitHub token</span>' +
-        // L2 fix (re-audit finding): no `value="..."` attribute here — a
-        // GitHub PAT serialized into markup is readable in DevTools'
-        // Elements panel and in any copied outerHTML, which a live
-        // type="password" field's actual VALUE is not normally exposed
-        // through. wireListeners() sets `.value` as a DOM property right
-        // after this markup is inserted, so the previously-typed token is
-        // still restored across re-renders — it just never touches HTML.
-        '<input type="password" class="mono sync-setup-input" id="setup-token" autocomplete="off" spellcheck="false" placeholder="ghp_… or a fine-grained token">' +
-      '</div>' +
-      '<div class="sync-setup-field">' +
-        '<span class="sync-setup-label">Starting direction</span>' +
-        '<div class="theme-segmented">' +
-          '<button type="button" class="theme-seg-btn' + (f.mode === 'push' ? ' active' : '') + '" data-mode="push">Send this computer’s folder</button>' +
-          // THE THIRD OPTION IS THE POINT OF THIS RELEASE. Before it there
-          // were exactly two doors out of a first connect — send this folder
-          // up, or check the repository out over this folder — and when the
-          // first was refused (the repository already had commits) the second
-          // was the only one left, and it destroyed four hours of work. Merge
-          // is the door that was missing.
-          '<button type="button" class="theme-seg-btn' + (f.mode === 'merge' ? ' active' : '') + '" data-mode="merge">Merge — keep both</button>' +
-          '<button type="button" class="theme-seg-btn' + (f.mode === 'pull' ? ' active' : '') + '" data-mode="pull">Start from GitHub’s copy</button>' +
-        '</div>' +
-        '<p class="settings-hint-text sync-mode-hint">' + escapeHtml(MODE_HINTS[f.mode] || '') + '</p>' +
-      '</div>' +
-      (f.error ? syncErrorHtml(f.error, f.errorDetail, '', f.errorCode) : '') +
-      // The set-aside outcome stays until this computer connects (asideKept),
-      // above any decision card too: it holds the only record of how to undo.
-      asideOutcomeHtml(f.asideOutcome) +
-      renderSetupDecision(f) +
-      (f.decision ? '' :
-        SP.kitButton({ kind: 'primary', id: 'btn-sync-connect', disabled: !!(f.submitting || f.checking), label: f.checking ? 'Checking…' : f.submitting ? 'Connecting…' : 'Connect' })) +
-    '</div>'
-  );
-}
-
-// One sentence per mode, shown under the toggle. The destructive one says
-// what it does in the plainest words available; "Pull an existing wiki" on
-// its own reads like a download.
-const MODE_HINTS = {
-  push:  'Sends this computer\u2019s knowledge folder up as the first version. Nothing here is changed.',
-  merge: 'Combines what is in this folder with what is in the repository. Nothing here is deleted, and files you deleted locally may come back.',
-  pull:  'Replaces the contents of this folder with the repository\u2019s version. Local-only files are kept; files that exist in both are overwritten.',
-};
-
-/**
- * The decision panel — the connect flow's answer to "the guard fired and the
- * user still lost data".
- *
- * EVERY BRANCH OFFERS A NON-DESTRUCTIVE ROUTE, and the destructive one is
- * never the primary button, never preselected, and never rendered without a
- * COUNT and a sample of the actual paths beside it. That last part is the
- * difference between a warning and a fact: "this may overwrite files" is
- * something people click through; "this replaces these 4 files, here they
- * are" is not.
- */
-function renderSetupDecision(f) {
-  const d = f.decision;
-  if (!d) return '';
-  const busy = f.submitting;
-
-  if (d.kind === 'adopt') {
-    return (
-      '<div class="sync-decision sync-decision-info">' +
-        '<div class="sync-decision-title">This folder is already backed up</div>' +
-        '<p class="sync-decision-body">Another copy of The Curator on this computer already backs up this knowledge folder ' +
-        'to the same repository. This copy will use that same backup history instead of starting a second ' +
-        'one \u2014 nothing in your folder is changed.</p>' +
-        // Reached by "Use that repository instead": what was typed is said and
-        // Cancel puts it back (never overwritten silently, audit 9).
-        (d.typedRepoUrl
-          ? '<p class="sync-decision-body" data-sync-typed>You typed <code>' + escapeHtml(d.typedRepoUrl) + '</code>. Connect uses <code>' +
-            escapeHtml(d.repoUrl || state.setupForm.repoUrl || '') + '</code> instead; Cancel puts your address back.</p>'
-          : '') +
-        '<div class="sync-decision-actions">' +
-          SP.kitButton({ kind: 'primary', id: 'btn-decide-go', disabled: !!busy, label: busy ? 'Connecting\u2026' : 'Connect' }) +
-          SP.kitButton({ kind: 'quiet', id: 'btn-decide-cancel', label: 'Cancel' }) +
-        '</div>' +
-      '</div>'
-    );
-  }
-
-  if (d.kind === 'foreign') return foreignDecisionHtml(d);
-
-  if (d.kind === 'overwrite') {
-    const n = d.count;
-    return (
-      '<div class="sync-decision sync-decision-danger">' +
-        '<div class="sync-decision-title">Starting from GitHub’s copy would overwrite ' + n + ' file' + (n === 1 ? '' : 's') + '</div>' +
-        '<p class="sync-decision-body">These files are in your knowledge folder with different content from the ' +
-        'repository\u2019s version. Starting from GitHub’s copy replaces them, and the version currently on this computer is not ' +
-        'recoverable afterwards.</p>' +
-        (d.sample && d.sample.length
-          ? '<ul class="sync-decision-files">' +
-              d.sample.map((x) => '<li>' + escapeHtml(x) + '</li>').join('') +
-              (n > d.sample.length ? '<li class="sync-decision-more">\u2026and ' + (n - d.sample.length) + ' more</li>' : '') +
-            '</ul>'
-          : '') +
-        '<div class="sync-decision-actions">' +
-          SP.kitButton({ kind: 'primary', id: 'btn-decide-merge', disabled: !!busy, label: busy && f.mode === 'merge' ? 'Merging\u2026' : 'Merge \u2014 keep both' }) +
-          SP.kitButton({ kind: 'destructive', id: 'btn-decide-overwrite', disabled: !!busy, label: busy && f.mode === 'pull' ? 'Overwriting\u2026' : 'Overwrite my local files' }) +
-          SP.kitButton({ kind: 'quiet', id: 'btn-decide-cancel', label: 'Cancel' }) +
-        '</div>' +
-      '</div>'
-    );
-  }
-
-  if (d.kind === 'review') return connectReviewHtml(d.backup, { busy, leavingOut: !!f.leaveOut });
-
-  // remote-empty / remote-not-empty and anything else setup() refuses with a
-  // written sentence. Rendered as text plus a way back, never as a dead end.
-  return (
-    '<div class="sync-decision sync-decision-warn">' +
-      '<div class="sync-decision-title">Cannot connect that way</div>' +
-      '<p class="sync-decision-body">' + escapeHtml(d.message || '') + '</p>' +
-      '<div class="sync-decision-actions">' +
-        SP.kitButton({ kind: 'secondary', id: 'btn-decide-cancel', label: 'OK' }) +
-      '</div>' +
-    '</div>'
-  );
-}
-
-/**
- * "Another install already syncs this folder" (Amendment 1): never a dead end.
- * It names the folder that holds the other connection and the repository it
- * points at, and offers the two ways out: USE that repository (the connect
- * joins its history; nothing in the folder changes), or SET that connection
- * ASIDE (a confirm, then the folder is renamed beside the knowledge folder —
- * never deleted — and the outcome says how to undo). Both modes: the
- * not-connected page reads no mode.
- */
-function foreignDecisionHtml(d) {
-  const folder = d.folder ? escapeHtml(d.folder) : 'a folder beside your knowledge folder';
-  // The CLEAN address (no credential, not the masked https://***@… form), on
-  // its own line so it never wraps mid-sentence (screen review 2, audit 11).
-  const repoText = d.repoUrl || d.originUrl || '';
-  const repo = repoText ? '<code class="sync-decision-repo">' + escapeHtml(repoText) + '</code>' : 'a repository The Curator could not read';
-  const aside = d.aside || {};
-  const busy = !!aside.busy;
-  const err = aside.error ? syncErrorHtml(aside.error, aside.detail || '', '', aside.code || '') : '';
-  if (aside.confirm) {
-    const toName = escapeHtml(d.asideName || '.knowledge-git-set-aside-‹date›');
-    return (
-      '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign-aside">' +
-        '<div class="sync-decision-title" id="sync-aside-title" tabindex="-1">Set that connection aside?</div>' +
-        '<p class="sync-decision-body">The Curator will rename the folder ' + folder + ' to ' + toName + ', in the same place. Nothing is deleted, and your knowledge folder is not touched. ' +
-        'The other copy of The Curator stops backing up this folder until that folder is renamed back. ' +
-        'Then this computer can connect to the repository you typed.</p>' +
-        err +
-        '<div class="sync-decision-actions">' +
-          SP.kitButton({ kind: 'primary', id: 'btn-aside-go', disabled: !!busy, label: busy ? 'Setting it aside…' : 'Set it aside' }) +
-          SP.kitButton({ kind: 'quiet', id: 'btn-aside-keep', disabled: !!busy, label: 'Keep it' }) +
-        '</div>' +
-      '</div>'
-    );
-  }
-  return (
-    '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign">' +
-      '<div class="sync-decision-title" id="sync-foreign-title" tabindex="-1">Another copy of The Curator already backs up this folder</div>' +
-      '<p class="sync-decision-body">Another copy of The Curator (often an older one, run from the folder above your knowledge folder) ' +
-      'keeps its Backup connection in ' + folder + '. It backs this knowledge folder up to a different repository from the one you typed:</p>' +
-      '<p class="sync-decision-body sync-decision-repo-line">' + repo + '</p>' +
-      '<p class="sync-decision-body">Connecting this one too would put two ' +
-      'independent backup histories over the same files, which is how pages get silently replaced.</p>' +
-      '<p class="sync-decision-body">Use that repository instead: this computer joins its history, and your files stay as they are. ' +
-      'Or set that connection aside: its folder is renamed, never deleted, and you can rename it back.</p>' +
-      err +
-      '<div class="sync-decision-actions">' +
-        (d.repoUrl ? SP.kitButton({ kind: 'primary', id: 'btn-foreign-use', label: 'Use that repository instead' }) : '') +
-        SP.kitButton({ kind: 'secondary', id: 'btn-foreign-aside', label: 'Set that connection aside…' }) +
-        SP.kitButton({ kind: 'quiet', id: 'btn-decide-cancel', label: 'Cancel' }) +
-      '</div>' +
-    '</div>'
-  );
-}
-
-/** The set-aside outcome, under the connect form until the next connect press. */
-function asideOutcomeHtml(o) {
-  if (!o) return '';
-  const body = o.already
-    ? 'The other connection was already set aside' + (o.to ? ': it is ' + o.to + '.' : '.')
-    : o.from + ' is now ' + o.to + '.';
-  return '<div class="sync-decision sync-decision-info" data-sync-aside-outcome role="status">' +
-    '<div class="sync-decision-title">That connection is set aside</div>' +
-    '<p class="sync-decision-body">' + escapeHtml(body) + ' Nothing was deleted. ' + (o.undo ? escapeHtml(o.undo) + ' ' : '') +
-    'Press Connect to go on.</p>' +
-  '</div>';
-}
+function renderUnconfigured() { return SP.notConnectedHtml(); }
 
 // The words of the split install (v3.32.0), kept: Disconnect is in Connection (the drawer; Pro's tab).
 const SPLIT_TITLE = 'Two backup histories over one folder';
@@ -1485,9 +1215,6 @@ function renderConfigured(s) {
   } else if (state.actionError) {
     alerts.push(errorHtml(state.actionError, state.actionErrorDetail, state.actionErrorCode, 'sync-action-error'));
   }
-  // Replace token: OPEN right under the error when GitHub refused the token
-  // (never behind a chevron, v3.16.1), or when "Replace token…" was chosen.
-  alerts.push(renderTokenPanel(s, disabled));
   alerts.push(renderDisconnect());
   // AN OUTCOME STAYS ON THE PAGE (v3.71.1).
   if (state.actionMessage) alerts.push(SP.outcomeNotice(state.actionMessage));
@@ -1532,6 +1259,7 @@ function renderConfigured(s) {
     panels += SP.connectionPanel({
       active: tab === 'connection',
       repo: SM.repoShown(s.repoUrl),
+      token: SM.tokenFact(f),
       folder: s.workTreeShown || s.workTree || null,
       busy: disabled,
     });
@@ -1652,7 +1380,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow, noAutoRead) {
       title: 'Connected to ' + f.repo,
       marker: { kind: t.kind === 'unknown' ? 'unknown' : t.kind, word: t.kind === 'ready' ? 'Works' : t.kind === 'error' ? 'Refused' : 'Unknown' },
       line: t.word + (t.when ? ' · ' + t.when : ''),
-      body: SP.connectionDrawerBody(SM.connectionFacts(f, { pro: isPro() }), !!(state.acting || crossWriteBusy()), revealFolderWord(), SM.autoBackupModel(state.auto || s.auto)),
+      body: SP.connectionDrawerBody(SM.connectionFacts(f, { pro: isPro() }), !!(state.acting || crossWriteBusy()), revealFolderWord(), SM.autoBackupModel(state.auto || s.auto), SM.tokenFact(f)),
       footer: { start: [{ kind: 'destructive', label: 'Disconnect', asks: true, id: 'syn-dr-disconnect', attrs: { 'data-syn-dr': 'disconnect' } }] },
       returnFocusTo: back,
     });
@@ -1685,10 +1413,8 @@ function wireBackupDrawer(kind, token, back) {
   root.querySelectorAll('[data-syn-act="reveal"]').forEach((b) => b.addEventListener('click', () => revealDomain(b.getAttribute('data-domain'), b)));
   root.querySelectorAll('[data-syn-act="reveal-folder"]').forEach((b) => b.addEventListener('click', () => revealFolder(b)));
   root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList(b)));
-  root.querySelectorAll('[data-syn-act="token-open"]').forEach((b) => b.addEventListener('click', () => {
-    if (b.getAttribute('aria-disabled') === 'true') return;
-    state.drawer = null; closeReader(); openTokenPanel(token);
-  }));
+  // A door in the drawer (Open GitHub access): door-wire.js closes the drawer and opens Setup; here only the note that it is gone.
+  root.querySelectorAll('[data-setup-door]').forEach((b) => b.addEventListener('click', () => { state.drawer = null; }));
   root.querySelectorAll('[data-syn-act="auto-toggle"]').forEach((b) => b.addEventListener('click', () => toggleAutoBackup(token, b)));
   root.querySelectorAll('[data-syn-dr="disconnect"]').forEach((b) => b.addEventListener('click', () => {
     state.drawer = null; closeReader(); openDisconnect(token);
@@ -1746,61 +1472,6 @@ async function copyOriginalsList(btn) {
 function filesRegionHtml(fr) {
   const st = state.pendingState === 'loading' && !state.pending ? 'loading' : state.pendingState === 'error' && !state.pending ? 'error' : 'ready';
   return SP.filesRegion(fr, st === 'ready' ? SM.filesShownLine(fr, state.filesFilter) : '', state.filesSort, st);
-}
-
-// The error sentence, and under it the technical detail for support: visible,
-// smaller, muted, selectable (the error contract). Both escaped; the detail is
-// in a <code> so it reads as quoted text, not as the app's own words.
-// v3.99.2: the catalogue code goes on the same line, as net.js's support line
-// writes it ("<detail> (code: sync-offline)", or "code: sync-offline" alone),
-// so support can look the code up. A code outside the catalogue is not shown.
-function syncErrorHtml(message, detail, style, code) {
-  const c = code && isCatalogueCode(code) ? code : '';
-  const body = detail
-    ? '<code>' + escapeHtml(detail) + '</code>' + (c ? ' (code: ' + escapeHtml(c) + ')' : '')
-    : (c ? 'code: ' + escapeHtml(c) : '');
-  return '<div class="settings-inline-error"' + (style ? ' style="' + style + '"' : '') + '>' + escapeHtml(message) + '</div>' +
-    (body ? '<div class="sync-error-detail">Technical detail (for support): ' + body + '</div>' : '');
-}
-
-// The codes that mean "GitHub refused the token Sync has": the panel opens.
-function tokenErrorCodes() {
-  return ['sync-token-rejected', 'sync-token-no-access'];
-}
-
-export function tokenPanelOpen(st) {
-  const f = st.tokenForm || {};
-  if (f.open) return true;
-  return !f.dismissed && !!st.actionError && tokenErrorCodes().indexOf(st.actionErrorCode) !== -1;
-}
-
-// Replace token (2026-11-19), built from the connect form's own parts: the
-// decision panel, the setup field, label and input, and the app's buttons.
-// The input carries NO value attribute (the L2 rule on the connect form): what
-// was typed is restored as a DOM property in wireListeners and cleared on submit.
-function renderTokenPanel(s, disabled) {
-  const f = state.tokenForm;
-  // Closed: nothing here. "Replace token…" is in "···" (both modes) and on
-  // Pro's Connection tab (phase 5; it was a quiet button under the actions).
-  if (!tokenPanelOpen(state)) return '';
-  const busy = f.submitting || state.acting === 'token';
-  return (
-    '<div class="sync-decision sync-decision-info syn-alert" id="sync-token-panel" data-never-pro>' +
-      '<div class="sync-decision-title">Replace the GitHub token</div>' +
-      '<p class="sync-decision-body">Paste a new GitHub token for ' + escapeHtml(s.repoUrl || 'this repository') +
-      ' with Contents: Read and write. The Curator checks it with GitHub first and changes nothing unless ' +
-      'GitHub accepts it. Your backup history stays as it is.</p>' +
-      '<div class="sync-setup-field">' +
-        '<label class="sync-setup-label" for="sync-token-input">New GitHub token</label>' +
-        '<input type="password" class="sync-setup-input" id="sync-token-input" autocomplete="off" spellcheck="false" placeholder="ghp_… or a fine-grained token"' + (busy ? ' disabled' : '') + '>' +
-      '</div>' +
-      (f.error ? syncErrorHtml(f.error, f.detail, '', f.code) : '') +
-      '<div class="sync-decision-actions">' +
-        SP.kitButton({ kind: 'primary', id: 'btn-token-save', disabled: !!(busy || disabled), label: busy ? 'Checking with GitHub…' : 'Check and save' }) +
-        SP.kitButton({ kind: 'quiet', id: 'btn-token-cancel', disabled: !!busy, label: 'Cancel' }) +
-      '</div>' +
-    '</div>'
-  );
 }
 
 // One line per Shared Brain connection (v3.72.1, F11). The time is the last
@@ -1890,68 +1561,6 @@ function wireListeners() {
   if (!state.status || !state.status.configured) {
     // The page's own delegated presses (Try again after a failed read).
     wirePage(myMountToken);
-    // M7 fix: renderUnconfigured() sets each input's `value` attribute from
-    // state.setupForm.{repoUrl,token} — but nothing ever wrote the user's
-    // keystrokes BACK into that state, so any re-render (the mode toggle
-    // below, or a failed-connect error render in onConnect's catch) wiped
-    // both fields, since it rebuilt them from the still-empty defaults.
-    // Reproduced: type a repo URL + token, click "Pull only" — both fields
-    // came back blank. Keeping state.setupForm live-synced here means every
-    // future render (including the error-path one) reflects what's
-    // actually been typed.
-    const repoInput = document.getElementById('setup-repo-url');
-    if (repoInput) repoInput.addEventListener('input', (e) => { state.setupForm.repoUrl = e.target.value; });
-    const tokenInput = document.getElementById('setup-token');
-    if (tokenInput) {
-      // L2 fix: restore a previously-typed token as a live DOM property
-      // (never an HTML attribute — see renderUnconfigured's comment) now
-      // that the markup no longer carries `value="..."`.
-      tokenInput.value = state.setupForm.token || '';
-      tokenInput.addEventListener('input', (e) => { state.setupForm.token = e.target.value; });
-    }
-
-    document.querySelectorAll('.sync-setup-field .theme-seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => { state.setupForm.mode = btn.dataset.mode; render(myMountToken); });
-    });
-    const connectBtn = document.getElementById('btn-sync-connect');
-    if (connectBtn) connectBtn.addEventListener('click', () => onConnect(myMountToken));
-
-    // Decision-panel buttons. `confirmOverwrite` is passed as a literal
-    // `true` from exactly ONE of them and nowhere else in this file — the
-    // one the user reaches only after seeing the count and the file list.
-    const dMerge = document.getElementById('btn-decide-merge');
-    if (dMerge) dMerge.addEventListener('click', () => runSetup('merge', false, myMountToken));
-    const dOver = document.getElementById('btn-decide-overwrite');
-    if (dOver) dOver.addEventListener('click', () => runSetup('pull', true, myMountToken));
-    const dGo = document.getElementById('btn-decide-go');
-    if (dGo) dGo.addEventListener('click', () => { state.setupForm.leaveOut = null; runSetup(state.setupForm.mode, false, myMountToken); });
-    const dLeave = document.getElementById('btn-decide-leave-out');
-    if (dLeave) dLeave.addEventListener('click', () => {
-      state.setupForm.leaveOut = reviewFolders(state.setupForm.decision.backup);
-      runSetup(state.setupForm.mode, false, myMountToken);
-    });
-    const fUse = document.getElementById('btn-foreign-use');
-    if (fUse) fUse.addEventListener('click', () => onForeignUse(myMountToken));
-    const fAside = document.getElementById('btn-foreign-aside');
-    if (fAside) fAside.addEventListener('click', () => onForeignAsideAsk(myMountToken, true));
-    const aKeep = document.getElementById('btn-aside-keep');
-    if (aKeep) aKeep.addEventListener('click', () => onForeignAsideAsk(myMountToken, false));
-    const aGo = document.getElementById('btn-aside-go');
-    if (aGo) aGo.addEventListener('click', () => onForeignAsideGo(myMountToken));
-    const dCancel = document.getElementById('btn-decide-cancel');
-    if (dCancel) dCancel.addEventListener('click', () => {
-      // "Use that repository instead" replaced the typed address: Cancel puts it back.
-      if (state.setupForm.typedRepoUrl) {
-        state.setupForm.repoUrl = state.setupForm.typedRepoUrl;
-        state.setupForm.typedRepoUrl = null;
-      }
-      state.setupForm.decision = null;
-      state.setupForm.error = null;
-      state.setupForm.errorDetail = null;
-      state.setupForm.errorCode = null;
-      render(myMountToken);
-      focusFirst(['btn-sync-connect', 'setup-repo-url']);
-    });
     return;
   }
 
@@ -1985,7 +1594,7 @@ function wireListeners() {
     // the way that puts them back (measured: Disconnect, then Merge).
     state.actionMessage = 'Cancelled. Nothing was changed: no file was deleted here or on GitHub.' +
       (ask.details && ask.details.direction === 'in'
-        ? ' To put these pages back on GitHub, open Connection and choose Disconnect, then connect to the same repository again and choose Merge \u2014 keep both, then press Back up now.'
+        ? ' To put these pages back on GitHub, open Connection and choose Disconnect, then connect to the same repository again with “Send this computer’s folder” and choose Merge — keep both.'
         : '');
     render(myMountToken);
     const now = document.getElementById('btn-sync-now');
@@ -2020,25 +1629,6 @@ function wireListeners() {
     state.deletionFocusedToken = state.deletionAsk.details.confirmToken;
     try { delTitle.focus(); } catch { /* not focusable right now */ }
   }
-
-  const tokInput = document.getElementById('sync-token-input');
-  if (tokInput) {
-    tokInput.value = state.tokenForm.token || '';
-    tokInput.addEventListener('input', (e) => { state.tokenForm.token = e.target.value; });
-    tokInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onReplaceToken(myMountToken); } });
-    if (state.tokenForm.focusPending) {
-      state.tokenForm.focusPending = false;
-      try { tokInput.focus(); } catch { /* not focusable right now */ }
-    }
-  }
-  const tokCancel = document.getElementById('btn-token-cancel');
-  if (tokCancel) tokCancel.addEventListener('click', () => {
-    state.tokenForm = { ...freshState().tokenForm, dismissed: true };
-    render(myMountToken);
-    focusFirst(['sync-more', 'btn-sync-now']);
-  });
-  const tokSave = document.getElementById('btn-token-save');
-  if (tokSave) tokSave.addEventListener('click', () => onReplaceToken(myMountToken));
 }
 
 // ── Phase 5: the page's own presses ──────────────────────────────────────────
@@ -2055,13 +1645,6 @@ function focusFirst(ids) {
     }
   } catch { /* not focusable right now */ }
   return false;
-}
-
-/** Replace token… — from "···" or the Connection tab. */
-function openTokenPanel(token) {
-  if (state.acting || crossWriteBusy()) return;
-  state.tokenForm = { ...state.tokenForm, open: true, dismissed: false, error: null, detail: null, code: null, focusPending: true };
-  render(token);
 }
 
 /** Disconnect… — today's confirm, with focus on its safe answer. */
@@ -2101,18 +1684,11 @@ function wirePage(token) {
     const act = t.getAttribute('data-syn-act');
     if (t.getAttribute('aria-disabled') === 'true') return;
     if (act === 'open-shared') navigate('shared');
-    else if (act === 'connect-here') {
-      state.setupForm.manual = true;
-      render(token);
-      focusFirst(['setup-repo-url']);
-    }
     // v4.12.0: a need's fix (the Back up now one carries #btn-sync-now and is
     // wired by id in wireListeners), a row's link, the report.
-    else if (act === 'need-replace-token') openTokenPanel(token);
     else if (act === 'need-open-report') openBackupDrawer('report', token, t.id || null);
     else if (act === 'need-back-up-now') { if (t.id !== 'btn-sync-now') onAction('sync', token); }
     else if (act === 'open-originals' || act === 'open-changes' || act === 'open-connection') openBackupDrawer(act.slice(5), token, 'syn-open-' + act.slice(5));
-    else if (act === 'token-open') openTokenPanel(token);
     else if (act === 'disconnect-open') openDisconnect(token);
     else if (act === 'pending-retry') { state.pendingState = 'loading'; render(token); refreshExtras(token, true); }
     else if (act === 'status-retry') retryStatus(token);
@@ -2169,372 +1745,7 @@ function wirePage(token) {
   }
 }
 
-// POST /api/sync/token. The token is read from the field and cleared from
-// state and the field BEFORE the request, so it is held only by this call's
-// own variable while the check runs; a failure asks for it again rather than
-// keeping it. Nothing in the answer carries it.
-async function onReplaceToken(token) {
-  if (state.tokenForm.submitting || state.acting) return;
-  const input = document.getElementById('sync-token-input');
-  let pat = ((input ? input.value : state.tokenForm.token) || '').trim();
-  state.tokenForm.token = '';
-  if (input) input.value = '';
-  if (!pat) {
-    state.tokenForm.error = 'Paste the new GitHub token from GitHub first. Nothing was changed.';
-    state.tokenForm.detail = null;
-    state.tokenForm.code = null;
-    state.tokenForm.focusPending = true;
-    render(token);
-    return;
-  }
-  state.tokenForm.submitting = true;
-  state.tokenForm.error = null;
-  state.tokenForm.detail = null;
-  state.tokenForm.code = null;
-  state.acting = 'token';
-  render(token);
-  let res = null;
-  let data = {};
-  try {
-    res = await fetch('/api/sync/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: pat }),
-    });
-    try { data = await res.json(); } catch { data = {}; }
-  } catch {
-    res = null;
-  } finally {
-    pat = '';
-  }
-  if (!isCurrentMount(token)) return;
-  state.acting = null;
-  if (res && res.ok) {
-    state.tokenForm = freshState().tokenForm;
-    // The earlier "token rejected" is answered: it must not come back on a re-seed.
-    markOutcomeSeen(lastSyncOutcome());
-    state.actionError = null;
-    state.actionErrorDetail = null;
-    state.actionErrorCode = null;
-    state.actionMessage = 'GitHub token replaced. Backup uses the new GitHub token from now on.';
-    // The form and its (focused) button go with the success, and the reads below
-    // repaint the page: paint now and hand the focus to "···" BEFORE any await,
-    // so it is never on body, not even between the repaints.
-    render(token);
-    focusFirst(['sync-more', 'btn-sync-now']);
-    await Promise.all([loadStatus(token), loadBackup(token)]);
-    if (!isCurrentMount(token)) return;
-    render(token);
-    // The form and its button went with the success: focus to "···" (never body).
-    const a = safeActive();
-    if (!a || a === document.body) focusFirst(['sync-more', 'btn-sync-now']);
-    await refreshSyncRemoteBadge();
-    refreshExtras(token);
-    return;
-  }
-  state.tokenForm.submitting = false;
-  state.tokenForm.open = true;
-  state.tokenForm.focusPending = true;
-  state.tokenForm.error = res
-    ? ((data && data.error) || 'The new GitHub token could not be saved. Nothing was changed.')
-    : 'The Curator could not be reached, so the GitHub token was not changed. Try again.';
-  state.tokenForm.detail = (data && typeof data.detail === 'string' && data.detail) || null;
-  state.tokenForm.code = (data && typeof data.code === 'string' && data.code) || null;
-  render(token);
-}
-
 // ── Actions ───────────────────────────────────────────────────────────────
-
-/** The foreign-install decision from the preflight's or the refusal's facts. */
-function foreignDecision(f) {
-  const x = f || {};
-  return {
-    kind: 'foreign',
-    originUrl: x.originUrl || null,
-    repoUrl: typeof x.repoUrl === 'string' && x.repoUrl ? x.repoUrl : null,
-    folder: typeof x.folder === 'string' && x.folder ? x.folder : null,
-    asideName: (typeof x.folder === 'string' && x.folder ? x.folder.split(/[\\/]/).pop() : '.knowledge-git') + '-set-aside-' + todayStamp(),
-    aside: null,
-  };
-}
-function todayStamp() {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-}
-
-/**
- * Paint a decision card and put focus on its first action: the press that
- * asked (Connect) is gone from the page with the card in its place, so focus
- * would otherwise fall to body.
- */
-function showDecision(token) {
-  render(token);
-  try {
-    const a = document.activeElement;
-    if (a && a !== document.body && document.contains(a)) return;
-    const first = document.querySelector('.sync-decision .sync-decision-actions button:not([disabled])');
-    if (first) first.focus();
-  } catch { /* nothing to focus */ }
-}
-
-/** "Use that repository instead": the connect form takes that address and checks again. */
-function onForeignUse(token) {
-  const d = state.setupForm.decision;
-  if (!d || d.kind !== 'foreign' || !d.repoUrl) return;
-  const typed = (state.setupForm.repoUrl || '').trim();
-  if (typed && typed !== d.repoUrl) state.setupForm.typedRepoUrl = typed;
-  state.setupForm.repoUrl = d.repoUrl;
-  state.setupForm.decision = null;
-  render(token);
-  const input = document.getElementById('setup-repo-url');
-  if (input) input.value = d.repoUrl;
-  onConnect(token);
-}
-
-/** "Set that connection aside…" → the confirm; "Keep it" ← back. */
-function onForeignAsideAsk(token, open) {
-  const d = state.setupForm.decision;
-  if (!d || d.kind !== 'foreign') return;
-  d.aside = open ? { confirm: true } : null;
-  render(token);
-  focusFirst(open ? ['btn-aside-keep', 'btn-aside-go'] : ['btn-foreign-aside', 'btn-decide-cancel']);
-}
-
-/** Set it aside: POST /api/sync/set-aside-foreign, then the outcome and the Connect button. */
-async function onForeignAsideGo(token) {
-  const d = state.setupForm.decision;
-  if (!d || d.kind !== 'foreign' || (d.aside && d.aside.busy)) return;
-  d.aside = { confirm: true, busy: true };
-  render(token);
-  focusFirst(['sync-aside-title']);
-  let res = null;
-  let data = null;
-  try {
-    res = await fetch('/api/sync/set-aside-foreign', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ folder: d.folder || undefined }),
-    });
-    data = await res.json().catch(() => null);
-  } catch { res = null; }
-  if (!isCurrentMount(token)) return;
-  if (res && res.ok && data && data.ok) {
-    state.setupForm.decision = null;
-    state.setupForm.asideOutcome = { from: data.from, to: data.to, undo: data.undo, already: !!data.already };
-    keepAsideOutcome(state.setupForm.asideOutcome);
-    render(token);
-    focusFirst(['btn-sync-connect', 'setup-repo-url']);
-    return;
-  }
-  d.aside = {
-    confirm: true, busy: false,
-    error: (data && data.error) || 'The Curator could not be reached, so nothing was moved. Try again.',
-    detail: (data && typeof data.detail === 'string' && data.detail) || '',
-    code: (data && typeof data.code === 'string' && data.code) || '',
-  };
-  render(token);
-  focusFirst(['btn-aside-go', 'btn-aside-keep']);
-}
-
-async function onConnect(token) {
-  // L3 fix (re-audit finding): prefer the LIVE DOM value over state — a
-  // password manager or browser autofill can assign an input's `.value`
-  // directly without dispatching an `input` event, so state.setupForm
-  // (which only updates via the 'input' listeners in wireListeners) can
-  // lag behind what's actually sitting in the field. Falling back to state
-  // covers the input somehow not being in the DOM at all (shouldn't
-  // happen on this branch, but cheap to keep). Re-sync state from
-  // whichever source won, so a subsequent render (the error path below)
-  // reflects reality either way.
-  const repoInput = document.getElementById('setup-repo-url');
-  const tokenInput = document.getElementById('setup-token');
-  const repoUrl = (repoInput ? repoInput.value : state.setupForm.repoUrl) || '';
-  const pat = (tokenInput ? tokenInput.value : state.setupForm.token) || '';
-  state.setupForm.repoUrl = repoUrl;
-  state.setupForm.token = pat;
-  if (!repoUrl.trim() || !pat.trim()) {
-    state.setupForm.error = 'Both the repository URL and a GitHub token are required.';
-    state.setupForm.errorDetail = null;  // not an earlier failure's support line
-    state.setupForm.errorCode = null;
-    render(token);
-    return;
-  }
-  // ── PREFLIGHT FIRST, ALWAYS ──────────────────────────────────────────
-  // The whole defect this replaces is that Connect went straight to an
-  // operation that could replace files, with no number in front of it. The
-  // preflight writes nothing outside a tempdir (see preflightSetup in
-  // brain/sync.js) and its only cost is one fetch, paid once per install.
-  //
-  // A preflight that FAILS does not block the connect: it is an
-  // improvement to the information, not a new gate, and a user whose
-  // preflight failed for a transient reason must still be able to connect.
-  // The server-side refusal in setup() is the real guard, and it cannot be
-  // skipped — this is the half that turns that refusal into a choice.
-  state.setupForm.checking = true;
-  state.setupForm.error = null;
-  state.setupForm.errorDetail = null;
-  state.setupForm.errorCode = null;
-  state.setupForm.decision = null;
-  render(token);
-  let pre = null;
-  try {
-    const res = await fetch('/api/sync/preflight', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repoUrl: repoUrl.trim(), token: pat.trim() }),
-    });
-    const data = await res.json();
-    if (res.ok && data && data.ok) pre = data;
-    else if (!res.ok) {
-      if (!isCurrentMount(token)) return;
-      state.setupForm.checking = false;
-      state.setupForm.error = data && data.error ? data.error : 'Could not reach that repository.';
-      state.setupForm.errorDetail = (data && typeof data.detail === 'string' && data.detail) || null;
-      state.setupForm.errorCode = (data && typeof data.code === 'string' && data.code) || null;
-      render(token);
-      return;
-    }
-  } catch { /* transient — fall through to the connect, which has its own guard */ }
-  if (!isCurrentMount(token)) return;
-  state.setupForm.checking = false;
-
-  if (pre) {
-    if (pre.foreignSyncRepo && !pre.foreignSyncRepo.matchesRequestedRepo) {
-      state.setupForm.decision = foreignDecision(pre.foreignSyncRepo);
-      showDecision(token);
-      return;
-    }
-    if (pre.foreignSyncRepo) {
-      state.setupForm.decision = {
-        kind: 'adopt', originUrl: pre.foreignSyncRepo.originUrl,
-        typedRepoUrl: state.setupForm.typedRepoUrl, repoUrl: state.setupForm.repoUrl,
-      };
-      showDecision(token);
-      return;
-    }
-    if (state.setupForm.mode === 'pull' && pre.overwriteCount > 0) {
-      state.setupForm.decision = {
-        kind: 'overwrite',
-        count: pre.overwriteCount,
-        sample: pre.overwriteSample || [],
-        createCount: pre.createCount || 0,
-      };
-      showDecision(token);
-      return;
-    }
-    // Before anything goes up: what is not a domain, and what stays behind.
-    if (state.setupForm.mode !== 'pull' && connectNeedsReview(pre.backup)) {
-      state.setupForm.decision = { kind: 'review', backup: pre.backup };
-      showDecision(token);
-      return;
-    }
-  }
-
-  await runSetup(state.setupForm.mode, false, token);
-}
-
-/**
- * POST /api/sync/setup and render whatever comes back.
- *
- * `confirmOverwrite` is threaded explicitly rather than read off state, so
- * that grepping this file for the literal `true` at its call sites shows
- * every path that can authorise an overwrite. There is one.
- */
-async function runSetup(mode, confirmOverwrite, token) {
-  let connected = false;
-  const repoUrl = (state.setupForm.repoUrl || '').trim();
-  const pat = (state.setupForm.token || '').trim();
-  state.setupForm.mode = mode;
-  state.setupForm.submitting = true;
-  state.setupForm.error = null;
-  state.setupForm.errorDetail = null;
-  state.setupForm.errorCode = null;
-  render(token);
-  try {
-    const res = await fetch('/api/sync/setup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repoUrl, token: pat, mode, confirmOverwrite: confirmOverwrite === true, leaveOut: state.setupForm.leaveOut || undefined }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      // A 409 carries setup()'s own refusal code and numbers. Render it as
-      // the same decision panel the preflight would have produced — so the
-      // route's guard is not merely an error, it is the same offer of a
-      // non-destructive route. This is the path a client that skipped the
-      // preflight lands on, which is why it must render a CHOICE and not a
-      // red box.
-      if (!isCurrentMount(token)) return;
-      if (res.status === 409 && data && data.code === 'pull-would-overwrite') {
-        const det = data.details || {};
-        state.setupForm.decision = {
-          kind: 'overwrite',
-          count: det.overwriteCount || 0,
-          sample: det.overwriteSample || [],
-          createCount: det.createCount || 0,
-        };
-      } else if (res.status === 409 && data && data.code === 'foreign-sync-repo') {
-        const det = data.details || {};
-        state.setupForm.decision = foreignDecision({ originUrl: det.otherOriginUrl, repoUrl: det.otherRepoUrl, folder: det.otherFolder });
-      } else if (res.status === 409 && data && data.code) {
-        state.setupForm.decision = { kind: data.code, message: data.error };
-      } else {
-        const e = new Error(data.error || 'Could not connect.');
-        e.detail = (data && typeof data.detail === 'string' && data.detail) || null;
-        e.code = (data && typeof data.code === 'string' && data.code) || null;
-        throw e;
-      }
-      state.setupForm.submitting = false;
-      showDecision(token);
-      return;
-    }
-    if (!isCurrentMount(token)) return;
-    // v3.72.1 (F4): a pull-mode connect brings domains in — the sidebar's
-    // list is re-read with the status, not left at the pre-connect set.
-    await Promise.all([loadStatus(token), loadDomains(token), loadBackup(token)]);
-    if (!isCurrentMount(token)) return;
-    state.setupForm = freshState().setupForm;
-    connected = true;
-    // The Down count and the lists belong to the connection just made
-    // (phase 5): read them now, or the Down row would have nothing to say.
-    refreshExtras(token);
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    state.setupForm.decision = null;
-    const u = userMessageFrom(err);
-    state.setupForm.error = u.error;
-    state.setupForm.errorDetail = u.detail || null;
-    state.setupForm.errorCode = u.code || null;
-  } finally {
-    // Unlike domains.js's busyKey (a SINGLE persistent `state` object that
-    // survives across mounts, where an ungated reset is required — see H2),
-    // this view's `state` is REASSIGNED WHOLESALE on every onEnter
-    // (`state = freshState()`). A fresh mount therefore already starts with
-    // `submitting: false` regardless of what a stale mount's finally does —
-    // so gating here isn't just safe, it's REQUIRED: an ungated reset would
-    // reach through the `state` closure variable into whatever the CURRENT
-    // (possibly already-mid-connect) mount's state object is and wrongly
-    // clear ITS OWN in-flight submitting flag.
-    // `checking` is cleared here too: onConnect sets it, and a throw
-    // between that and runSetup's own reset would otherwise leave the
-    // Connect button reading "Checking…" and disabled with nothing running.
-    if (isCurrentMount(token)) {
-      state.setupForm.submitting = false;
-      state.setupForm.checking = false;
-      render(token);
-    }
-  }
-  // THE PRESS'S CONTROL WENT WITH THE FORM (audit M3): after a successful
-  // connect (normal or adopt) the focus fell to <body>. It goes to Back up now,
-  // the connected page's one primary action.
-  if (connected && isCurrentMount(token)) {
-    const a = safeActive();
-    let lost = true;
-    try { lost = !a || a === document.body || !document.contains(a); } catch { lost = true; }
-    if (lost) focusFirst(['btn-sync-now']);
-  }
-}
 
 async function onAction(kind, token, opts) {
   // ONE sync at a time. A run started on an earlier mount, or by another

@@ -554,19 +554,11 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: the row really carries that id, so the return is not a guess",
   "§21 — TIER 0: the foundations block, driven :: NO `domain` travels with it — that field switches on the reader's raw-source bar, which asks about a wiki page and could only answer \"no\" here",
   "§21 — TIER 0: the foundations block, driven :: GitHub [empty]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [named, no token]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [named, token]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: ...its words are the FIRST unmet step: the repository, then the token",
+  "§21 — TIER 0: the foundations block, driven :: GitHub [named, refused for a token]: exactly ONE node carries id=\"fadd-why\"",
+  "§21 — TIER 0: the foundations block, driven :: GitHub [named]: exactly ONE node carries id=\"fadd-why\"",
+  "§21 — TIER 0: the foundations block, driven :: ...its words are the FIRST unmet step: the repository, and nothing once it is named",
   "§21 — TIER 0: the foundations block, driven :: each of the three fields is ONE wrapper holding its label then its input",
-  "§21 — TIER 0: the foundations block, driven :: READ WITH carries an ⓘ: the read-with explainer, its steps, and the guide card",
   "§21 — TIER 0: the foundations block, driven :: there is NO token field — a token is never typed or sent here",
-  "§21 — TIER 0: the foundations block, driven :: token ABSENT: \"not saved yet\", nothing checked, and a door opens Settings",
-  "§21 — TIER 0: the foundations block, driven :: ...the door sits OUTSIDE the radio's <label>, so pressing it never toggles the radio",
-  "§21 — TIER 0: the foundations block, driven :: ...and a Personal Sync that is not connected is DISABLED with its reason as its state word",
-  "§21 — TIER 0: the foundations block, driven :: token PRESENT: named by its last four, CHECKED, no door",
-  "§21 — TIER 0: the foundations block, driven :: ...and a connected Personal Sync says \"connected\"",
-  "§21 — TIER 0: the foundations block, driven :: a last-four that is not four token characters is NOT printed",
-  "§21 — TIER 0: the foundations block, driven :: UNKNOWN (nobody asked yet): read-only checked, NO state word, no door",
   "§21 — TIER 0: the foundations block, driven :: a document ALREADY in the project is listed ticked AND disabled, badged",
   "§21 — TIER 0: the foundations block, driven :: ...while a new one has its checkbox, UNticked by default",
   "§21 — TIER 0: the foundations block, driven :: a file over the per-document limit is shown, disabled, WITH its numbers",
@@ -3694,9 +3686,9 @@ try { blockStart();
       ['local copy', Object.assign(FA.freshAddPanel('local', { mode: 'copy' }, facts0), {
         root: '/n', listedRoot: '/n', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
       ['github add', Object.assign(FA.freshAddPanel('github', { mode: 'add' }, facts0), {
-        remote: 'o/r', tokenSource: 'sync', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
+        remote: 'o/r', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
       ['github switch', Object.assign(FA.freshAddPanel('github', { mode: 'switch', group: 's1',
-        remote: { owner: 'o', repo: 'r' } }, facts0), { tokenSource: 'config' }), facts0],
+        remote: { owner: 'o', repo: 'r' } }, facts0), {}), facts0],
       ['local mirror', Object.assign(FA.freshAddPanel('local', { mode: 'mirror' }, facts0), {
         root: '/n', listedRoot: '/n', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
     ];
@@ -3708,10 +3700,10 @@ try { blockStart();
         !/"token"|"text"/.test(JSON.stringify(req.body)), JSON.stringify(req.body));
     }
     // v3.69.0: the switch is per GROUP (§4.4) and lists nothing, so its body
-    // is the group, the repository and the token FILE — and no ownership.
-    ok('the SOURCE (switch) body carries the three fields that route allows and no ownership',
+    // is the group and the repository — and no ownership, and no choice of a token (v4.20.0).
+    ok('the SOURCE (switch) body carries the two fields that route allows and no ownership',
       JSON.stringify(Object.keys(FA.buildAddCommit(cases[2][1], facts0, 'd', 'p').body).sort())
-        === JSON.stringify(['group', 'remote', 'tokenSource']),
+        === JSON.stringify(['group', 'remote']),
       JSON.stringify(FA.buildAddCommit(cases[2][1], facts0, 'd', 'p').body));
   }
   const init = posts.find((x) => x.url.includes("'/foundations/init'"));
@@ -8186,7 +8178,7 @@ try { blockStart();
       /becomes a new source/.test(gh) && !/switch/i.test((gh.match(/id="fadd-note">[^<]*/) || [''])[0]));
     ok('...before a list its primary is NOT RENDERED — the reason line says why',
       !/id="fadd-go"/.test(gh) && /Name the repository first/.test(gh));
-    const listed = withPanel([fndDoc()], 'github', { remote: 'o/r', hasReadToken: true,
+    const listed = withPanel([fndDoc()], 'github', { remote: 'o/r',
       candidates: [
         { path: 'docs/architecture.md', bytes: 4096, suggestedSlug: 'architecture.md',
           alreadyAdded: true, alreadyAs: 'architecture.md', landsAs: 'architecture.md' },
@@ -11174,44 +11166,19 @@ try { blockStart();
   const gh = (over) => panel('github', over, [], none);
 
   // ── ONE REASON LINE, ONE ID ────────────────────────────────────────────
-  for (const [name, over] of [['empty', {}], ['named, no token', { remote: 'o/r', hasReadToken: false }],
-    ['named, token', { remote: 'o/r', hasReadToken: true }]]) {
+  for (const [name, over] of [['empty', {}], ['named, refused for a token', { remote: 'o/r', scanError: 'said', scanCode: 'no-token' }],
+    ['named', { remote: 'o/r' }]]) {
     eq('GitHub [' + name + ']: exactly ONE node carries id="fadd-why"', count(gh(over), /id="fadd-why"/g), 1);
   }
-  ok('...its words are the FIRST unmet step: the repository, then the token',
+  ok('...its words are the FIRST unmet step: the repository, and nothing once it is named',
     />Name the repository first — owner\/repo, or its URL\.</.test(gh({}))
-    && />Choose which saved token to read the repository with\.</.test(gh({ remote: 'o/r', hasReadToken: false }))
-    && /id="fadd-why" hidden/.test(gh({ remote: 'o/r', hasReadToken: true })));
+    && /id="fadd-why" hidden/.test(gh({ remote: 'o/r' })));
   ok('each of the three fields is ONE wrapper holding its label then its input',
     count(gh({}), /<div class="fnd-init-field"><label[^>]*for="fadd-(remote|ref|path)"/g) === 3);
-  // v3.71.0: the `context.read-with` explainer — its four steps, and the
-  // guide's GitHub read-only token section (why not classic) behind the card.
-  ok('READ WITH carries an ⓘ: the read-with explainer, its steps, and the guide card',
-    /id="fadd-readwith-info-btn"/.test(gh({})) && gh({}).includes(explainerHtml('context.read-with'))
-    && /Fine-grained tokens/.test(gh({})) && /#github-read-only-token"/.test(gh({})));
   ok('there is NO token field — a token is never typed or sent here',
     !/type="password"/.test(gh({})) && !/name="token"|id="fadd-token"/.test(gh({})));
 
-  // ── THE TOKEN ROW'S FOUR STATES (v3.65.2/.3, kept) ─────────────────────
-  const absent = gh({ hasReadToken: false, hasSyncToken: false });
-  ok('token ABSENT: "not saved yet", nothing checked, and a door opens Settings',
-    /Read-only token[\s\S]{0,200}not saved yet/.test(absent) && !/data-fadd-token="config" checked/.test(absent)
-    && /id="fadd-token-door"/.test(absent));
-  ok('...the door sits OUTSIDE the radio\'s <label>, so pressing it never toggles the radio',
-    /<\/label><button type="button" class="btn btn-secondary btn-xs" id="fadd-token-door"/.test(absent));
-  ok('...and a Personal Sync that is not connected is DISABLED with its reason as its state word',
-    /data-fadd-token="sync" disabled[\s\S]{0,400}not connected/.test(absent));
-  const present = gh({ hasReadToken: true, readTokenLast4: 'ab12', hasSyncToken: true });
-  ok('token PRESENT: named by its last four, CHECKED, no door',
-    /data-fadd-token="config" checked/.test(present) && /ends in …ab12/.test(present)
-    && !/fadd-token-door/.test(present));
-  ok('...and a connected Personal Sync says "connected"', /connected/.test(present) && !/available/.test(present));
-  ok('a last-four that is not four token characters is NOT printed',
-    !/&lt;x&gt;|<x>/.test(gh({ hasReadToken: true, readTokenLast4: '<x>' })));
-  const unknown = gh({});
-  ok('UNKNOWN (nobody asked yet): read-only checked, NO state word, no door',
-    /data-fadd-token="config" checked/.test(unknown) && !/not saved yet|ends in/.test(unknown)
-    && !/fadd-token-door/.test(unknown));
+  // v4.20.0 (F66): no choice of a token, and one door when one is missing: test-foundations-add.js, over the real panel.
 
   // ── THE CHECKLIST ──────────────────────────────────────────────────────
   const listed = (picks, docs, payloadOver, extra) => panel('local', Object.assign({
@@ -11252,57 +11219,6 @@ try { blockStart();
   ok('a bare folder never arms the add: before the list the reason is the list step',
     !/id="fadd-go"/.test(panel('local', { root: '' }, [], none))
     && /Choose a folder first\./.test(panel('local', { root: '' }, [], none)));
-} catch (e) { blockCrashed(e); }
-
-// ── §21m2 — THE TOKEN FACTS, READ ONCE PER OPEN (v3.65.2's reads, v3.68.0's panel)
-try { blockStart();
-  const mk = (responses) => {
-    const calls = { urls: [], render: 0 };
-    const st = {};
-    const api = new Function('state', 'fetch', 'isCurrentMount', 'render',
-      extractFunction(viewSrc, 'loadAddTokenFacts', 'memory.js') + '\nreturn { loadAddTokenFacts };')(
-      st,
-      async (url) => { calls.urls.push(url); const r = responses[url];
-        if (r instanceof Error) throw r;
-        return { ok: r !== undefined && r !== 500, json: async () => r }; },
-      () => true, () => { calls.render++; });
-    return { api, st, calls };
-  };
-  const fresh = () => FA.freshAddPanel('github', { mode: 'init' }, null);
-  {
-    const r = mk({ '/api/config/github-read-token': { ok: true, present: true, last4: 'ab12' },
-      '/api/sync/status': { configured: false } });
-    const rec = fresh(); r.st.fndAdd = rec;
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('it reads the two facts, and only those two',
-      r.calls.urls.slice().sort().join(' '), '/api/config/github-read-token /api/sync/status');
-    eq('...presence', rec.hasReadToken, true);
-    eq('...the last four, and never more', rec.readTokenLast4, 'ab12');
-    eq('...Personal Sync', rec.hasSyncToken, false);
-    eq('...and one repaint', r.calls.render, 1);
-  }
-  {
-    const r = mk({ '/api/config/github-read-token': new Error('offline'), '/api/sync/status': 500 });
-    const rec = fresh(); r.st.fndAdd = rec;
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('a read that FAILED leaves presence UNKNOWN — no door in front of a fine token', rec.hasReadToken, undefined);
-    eq('...and Personal Sync UNKNOWN, never "not connected"', rec.hasSyncToken, undefined);
-  }
-  {
-    const r = mk({ '/api/config/github-read-token': { ok: true, present: true, last4: '<x>' },
-      '/api/sync/status': { configured: true } });
-    const rec = fresh(); r.st.fndAdd = rec;
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('a last-four that is not four token characters is dropped', rec.readTokenLast4, null);
-  }
-  {
-    const r = mk({ '/api/config/github-read-token': { ok: true, present: true, last4: 'ab12' },
-      '/api/sync/status': { configured: true } });
-    const rec = fresh(); r.st.fndAdd = fresh();   // the panel was closed and reopened
-    await r.api.loadAddTokenFacts(rec, 1);
-    eq('an answer for a panel that is no longer open is DROPPED', rec.hasReadToken, undefined);
-    eq('...and paints nothing', r.calls.render, 0);
-  }
 } catch (e) { blockCrashed(e); }
 
 // ── §21k — the refresh: one busy paint, one result paint, and a re-read ──
@@ -12616,7 +12532,6 @@ const EXECUTED = new Set([
   // v3.65.2 — the GitHub panel's two token facts, read once per open;
   // driven in §21m2 (presence, last four, unknown-on-failure, a stale answer).
   // v3.68.0: the GitHub door's token facts (the v3.65.2 reads, new panel) — §21m2.
-  'loadAddTokenFacts',
   // v3.65.0 — the install's domain list. One cheap read per mount, with two
   // readers: the rail's identity colour and step ③'s picker. Driven in §16d
   // (the list as an argument, and the fallback when it has not arrived).
@@ -12912,7 +12827,6 @@ NOT_EXECUTED.connectInSetup = 'v4.17.0 (A8): the ONE door into Setup\'s connect 
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
 // v4.6.0 final round: the Documents token door, lifted and EXECUTED (with the shell recorded and its landing resolved by settings/model.js) in scripts/test-settings-doors.js §2.
 NOT_EXECUTED.openInAgentReader = 'Agents setup: openReader over openInAgentContent (EXECUTED in test-agents-setup.js); driven in a real browser by e2e-projects.mjs';
-NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-doors.js §2';
 // v4.12.0 package C: the computers' names, the sessions and "I use it" — glue
 // over the CONTRACT's reads; their models are EXECUTED in test-presence-view.js,
 // test-sessions-view.js and test-in-use-count.js, and the glue is driven in a
@@ -13733,9 +13647,9 @@ try { blockStart();
 // v4.3.0 fix round (audit M4): +46, the pins that passed only on a gone
 // renderer's '' (each by name; `vacuousReason` in the json says where the
 // behaviours that still exist are pinned now).
-eq('the retired list is phase 2\'s 387 (the five-step page\'s markup) + the 46 vacuous pins the v4.3.0 audit found + the 99 the lasting rule found (re-audit 2 item 5) − the 9 whose blocks v4.13.0 removed + the 383 v4.13.0 retired (What they read → read-wire.js)', RETIRED.size, 906);
-eq('v4.13.0: the json list itself is unchanged (532), and the v4.13.0 lists are exactly 383 added and 9 dropped',
-  RETIRED_JSON.pins.length + '/' + RETIRED_V4130.length + '/' + RETIRED_DROPPED_V4130.length, '532/383/9');
+eq('the retired list is phase 2\'s 387 (the five-step page\'s markup) + the 46 vacuous pins the v4.3.0 audit found + the 99 the lasting rule found (re-audit 2 item 5) − the 9 whose blocks v4.13.0 removed + the 375 of v4.13.0 (What they read → read-wire.js; 8 of its 383 were about choosing a token, which v4.20.0 removed)', RETIRED.size, 898);
+eq('v4.13.0: the json list itself is unchanged (532), and the v4.13.0 lists are exactly 375 added (383, less the 8 about choosing a token, gone in v4.20.0) and 9 dropped',
+  RETIRED_JSON.pins.length + '/' + RETIRED_V4130.length + '/' + RETIRED_DROPPED_V4130.length, '532/375/9');
 // Re-audit 2 item 5: an `independent` entry is an exemption BY NAME; one that
 // no longer sits after a gone call (or no longer runs) is stale and fails.
 ok('every `independent` exemption is still needed (it passed after a gone call this run)',

@@ -129,7 +129,7 @@ ok(docsText.includes(esc(conn.error)), 'the Connect form\'s wording of the same 
 // v3.99.2 audit: the off-page wording, the read-only and rate-limit refusals,
 // the failed-undo refusal, and a generic sentence that claims nothing.
 const elsewhere = SYNC.describeSyncError(new Error(INCIDENT), { context: 'elsewhere' });
-ok(docsText.includes(esc(elsewhere.error)) && /open Backup and use Replace GitHub token/.test(elsewhere.error), 'the off-page wording of sync-token-rejected is on the page', elsewhere.error);
+ok(docsText.includes(esc(elsewhere.error)) && /replace it in Setup › GitHub access/i.test(elsewhere.error), 'the off-page wording of sync-token-rejected is on the page', elsewhere.error);
 for (const c of ['sync-new-token-read-only', 'sync-token-check-rate-limited', 'sync-token-save-partial']) {
   ok(CODES.includes(c) && docsCodes.includes(c) && llmCodes.includes(c), `${c}: a catalogue code, on both pages`);
 }
