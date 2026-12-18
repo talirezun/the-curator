@@ -25,6 +25,17 @@
  *      after the rename here, one project (#2)
  *  §10 a foundation document saved under the old name joins the project (#3)
  *  §11 a brief rewritten under the old name moves into the renamed project (#4)
+ *  Round two (AUDIT420-2):
+ *  §12 a DOMAIN renamed on one computer: the other computer's page change,
+ *      new page, log entry, index line, source record and handoff land in the
+ *      renamed domain, nothing in the old folder (B1)
+ *  §13 a merge v4.19.0 left stopped, a save after the stop: the newest
+ *      handoff, never committed, is kept (I1)
+ *  §14 the same with a stop the recovery does not know and work after it:
+ *      Backup finishes, never refused for ever (I2)
+ *  §15 a repository that converts line endings: the settle step still works (I3)
+ *  §16 300 files both computers hold the same: no git process per file (I4)
+ *  §17 the saved time is read from the provenance line, not the headline (M1)
  */
 import { execFileSync } from 'child_process';
 import { mkdtemp, mkdir, writeFile, readFile, rm, appendFile, readdir } from 'fs/promises';
@@ -209,6 +220,7 @@ try {
     const r = await press(B);
     ok('refused', !r.ok);
     eq('in one plain sentence, with its code', [r.err && r.err.curatorSyncCode, /^This backup stopped before changing anything: “dom\/wiki\/notes/.test((r.err && r.err.message) || '')], ['sync-merge-refused', true]);
+    ok('it names a path that exists here (no ~<commit> ending)', !/~/.test((r.err && r.err.message) || ''), r.err && r.err.message);
     ok('put back: no merge left stopped, nothing unmerged', !mergeHead(B) && !/^(?:DU|UD|AU|UA|UU|AA) /m.test(git(B, 'status', '--porcelain')));
     ok('nothing lost: B’s file and log entry are on disk and in HEAD', ((await text(B, 'wiki/notes/x.md')) || '').includes('B text') && (show(B, 'HEAD', 'wiki/log.md') || '').includes('source of bravo'));
     ok('nothing sent', !(show(B, 'origin/main', 'wiki/log.md') || '').includes('source of bravo'));
@@ -251,6 +263,12 @@ try {
     ok('… and the knowledge domains', JSON.stringify(meta).includes('"dom"'), JSON.stringify(meta));
     const r2 = await press(B);
     ok('a second press keeps no second copy', r2.ok && (await kept('state/lumina/project.md')).length === 1);
+    // A second conflict on the same file: still one copy, the newest.
+    at(A); await WS.saveProjectBriefText('dom', 'lumina', doc('ALPHA2'), { replace: true }); await press(A);
+    at(B); await WS.saveProjectBriefText('dom', 'lumina', doc('BRAVO2'), { replace: true });
+    const r3 = await press(B);
+    const after = await kept('state/lumina/project.md');
+    ok('a second conflict: one kept copy, this computer’s newest text', r3.ok && after.length === 1 && ((await text(B, 'state/lumina/' + after[0])) || '').includes('BRAVO2'), after);
   }
 
   section('§8 a project deleted and a new one made: git guesses no rename (N6)');
@@ -335,6 +353,108 @@ try {
     const said = r.ok ? r.r.pullResult.settled || '' : '';
     ok('the backup says where the brief is', said.includes('project-from-lumina.md'), said);
     at(B); eq('the old name opens the renamed project', (await WS.resolveProject({ domain: 'dom', project: 'lumina' })).project, 'aurora');
+  }
+
+  section('§12 a domain renamed on one computer (AUDIT420-2 B1)');
+  {
+    const { A, B } = await world();
+    // A real log: many entries, as any domain that has been used has.
+    at(A); for (let i = 0; i < 40; i++) await logEntry(A, 'old' + i);
+    await press(A); await press(B);
+    const F = await import('../src/brain/files.js');
+    at(A); await F.renameDomain('dom', 'newdom', 'New dom');
+    await appendFile(path.join(A.domains, 'newdom', 'wiki', 'entities', 'acme.md'), '- ALPHA: after the rename\n');
+    await press(A);
+    at(B);
+    await appendFile(P(B, 'wiki/entities/beta.md'), '- BRAVO fact in beta\n');
+    await writeFile(P(B, 'wiki/entities/zulu.md'), '# Zulu\n\n- BRAVO new page\n');
+    await appendFile(P(B, 'wiki/index.md'), '- [[zulu]] — BRAVO index line\n');
+    await logEntry(B, 'bravo'); await manifestLine(B, 'bravo');
+    await save('lumina', 'B later');
+    const r = await press(B);
+    ok('B backs up', r.ok, r.err && r.err.message);
+    const N = (rel) => path.join('..', 'newdom', rel);   // relative to dom/ in P()
+    for (const [label, rel, mark] of [['page change', 'wiki/entities/beta.md', 'BRAVO fact'], ['new page', 'wiki/entities/zulu.md', 'BRAVO new page'],
+      ['index line', 'wiki/index.md', 'BRAVO index line'], ['log entry', 'wiki/log.md', 'source of bravo'], ['source record', 'wiki/.raw-manifest.jsonl', 'bravo.pdf']]) {
+      ok(`B’s ${label} is in the renamed domain`, ((await readFile(path.join(B.domains, 'newdom', rel), 'utf8').catch(() => '')) || '').includes(mark));
+    }
+    ok('A’s change after the rename is kept', ((await readFile(path.join(B.domains, 'newdom', 'wiki/entities/acme.md'), 'utf8').catch(() => '')) || '').includes('ALPHA: after'));
+    ok('B’s newest handoff is in the renamed domain', ((await readFile(path.join(B.domains, 'newdom', pair(B, 'lumina', 'one')), 'utf8').catch(() => '')) || '').includes('B later'));
+    eq('nothing is left in the old folder (git)', git(B, 'ls-tree', '-r', '--name-only', 'HEAD', 'dom/').trim(), '');
+    void N;
+  }
+
+  section('§13 a merge v4.19.0 left stopped, then a save, then the update (AUDIT420-2 I1)');
+  {
+    const { A, B } = await world();
+    at(A); await WS.renameProject('dom', 'lumina', 'aurora'); await press(A);
+    at(B); await WS.renameProject('dom', 'lumina', 'aurora'); await save('aurora', 'B before stop');
+    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
+    let stopped = false;
+    try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { stopped = true; }
+    ok('v4.19.0’s merge stopped', stopped && mergeHead(B));
+    at(B); await save('aurora', 'B NEWEST');
+    const r = await press(B);
+    ok('the next press finishes it', r.ok && !mergeHead(B), r.err && r.err.message);
+    eq('the newest handoff, saved after the stop, stands everywhere', await everywhere(B, pair(B, 'aurora', 'one'), 'B NEWEST'), [true, true, true]);
+    ok('… and its journal line', (await everywhere(B, pair(B, 'aurora', 'one', 'journal.jsonl'), 'B NEWEST'))[2]);
+  }
+
+  section('§14 an unknown stop left by v4.19.0, with work after it (AUDIT420-2 I2)');
+  {
+    const { A, B } = await world();
+    at(A); await writeFile(P(A, 'wiki/notes'), 'a file\n'); await appendFile(P(A, 'wiki/entities/acme.md'), '- ALPHA acme\n'); await logEntry(A, 'alpha'); await press(A);
+    at(B); await mkdir(P(B, 'wiki/notes'), { recursive: true }); await writeFile(P(B, 'wiki/notes/a.md'), '# a\n'); await save('lumina', 'B before');
+    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
+    try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { /* stops */ }
+    ok('v4.19.0’s merge stopped', mergeHead(B));
+    at(B); await appendFile(P(B, 'wiki/entities/acme.md'), '- BRAVO acme after the stop\n'); await logEntry(B, 'bravo'); await save('lumina', 'B after');
+    let r = null;
+    for (let i = 0; i < 3; i++) { r = await press(B); if (r.ok) break; }
+    ok('Backup goes through (never refused for ever)', r.ok && !mergeHead(B), r.err && r.err.message);
+    ok('B’s work after the stop is sent', (await everywhere(B, 'wiki/log.md', 'source of bravo'))[2] && (await everywhere(B, 'wiki/entities/acme.md', 'BRAVO acme'))[2] && (await everywhere(B, pair(B, 'lumina', 'one'), 'B after'))[2]);
+    ok('the backup says what it did', r.ok && /stopped part-way/.test(r.r.pullResult.settled || ''), r.ok && r.r.pullResult.settled);
+  }
+
+  section('§15 a repository that converts line endings (AUDIT420-2 I3)');
+  {
+    const { A, B } = await world();
+    git(B, 'config', 'core.autocrlf', 'true'); git(B, 'rm', '-r', '-q', '--cached', '.'); git(B, 'reset', '-q', '--hard');
+    at(A); await WS.deleteWorkStream('dom', 'lumina', 'one', { confirm: 'one' }); await press(A); await press(B);
+    at(B); await save('lumina', 'B newest'); await logEntry(B, 'bravo');
+    at(A);
+    const e = (await T.listTrash()).entries.find((x) => x.kind === 'scopes');
+    await T.restoreFromTrash(e.kind, e.id, {}); await logEntry(A, 'alpha'); await press(A);
+    const r = await press(B);
+    ok('B backs up', r.ok, r.err && r.err.message);
+    ok('B’s newest handoff stands on GitHub', (await everywhere(B, pair(B, 'lumina', 'one'), 'B newest'))[2]);
+    ok('B’s log entry and A’s are on GitHub', (await everywhere(B, 'wiki/log.md', 'source of bravo'))[2] && (await everywhere(B, 'wiki/log.md', 'source of alpha'))[2]);
+  }
+
+  section('§16 300 files both computers hold the same (AUDIT420-2 I4)');
+  {
+    const { A, B } = await world();
+    const GL = await import('../src/brain/git-limit.js');
+    for (const m of [A, B]) {
+      await mkdir(path.join(m.domains, 'shared-team', 'wiki', 'entities'), { recursive: true });
+      await writeFile(path.join(m.domains, 'shared-team', 'CLAUDE.md'), '# shared\n');
+      for (let i = 0; i < 300; i++) await writeFile(path.join(m.domains, 'shared-team', 'wiki', 'entities', `p${i}.md`), `# P${i}\n\nthe same text ${i}\n`);
+    }
+    await appendFile(P(A, 'wiki/log.md'), '\n## [2026-03-03] ingest | a\n'); await press(A);
+    at(B); await appendFile(P(B, 'wiki/log.md'), '\n## [2026-03-03] ingest | b\n');
+    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'local');
+    const before = GL.spawnStats().total;
+    at(B); await sync.pull();
+    const n = GL.spawnStats().total - before;
+    ok(`one pull starts few git processes (${n}; v4.19.0 started 55)`, n <= 90, n);
+    ok('… and still keeps both log entries', ((await text(B, 'wiki/log.md')) || '').includes('ingest | a') && ((await text(B, 'wiki/log.md')) || '').includes('ingest | b'));
+  }
+
+  section('§17 the saved time comes from the provenance line (AUDIT420-2 M1)');
+  {
+    const doc = (head, at) => `# Working state — one\n\nState saved: 2026-12-01T09:00:00.000Z before the deploy ${head}\n\n_Machine: m · Scope: one · Saved: ${at}_\n\nbody\n`;
+    const newer = Buffer.from(doc('new', '2026-12-10T00:00:00.000Z')); const older = Buffer.from(doc('old', '2026-12-05T00:00:00.000Z'));
+    ok('a headline with a time in it does not decide', sync.laterSave(older, newer, true) === newer && sync.laterSave(newer, older, false) === newer);
   }
 } catch (e) {
   failed++; console.log('  ✗ the suite threw: ' + (e && e.stack));
