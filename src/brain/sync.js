@@ -1079,6 +1079,49 @@ async function bothChangedSameLines(base, ours, theirs, opts) {
     return r.code !== 0;
   } catch { return true; } finally { await rm(dir, { recursive: true, force: true }).catch(() => {}); }
 }
+/**
+ * N6: git paired a file one side deleted with an identical file it added
+ * elsewhere (a "rename") and carried the other side's change of the old file
+ * into the new one: a decision of a deleted project landed in a new project
+ * that only shares the skeleton text. Unless it is the app's own project
+ * rename (the new project names the old one in `formerNames`), it is put back
+ * as if git had guessed nothing: the new file as the renaming side made it,
+ * the old file as the side that changed it (a change is never dropped).
+ * `renamer`: the side that moved; `changer`: the other; `changed`: what the
+ * changer changed since `base`. Returns the old paths put back.
+ */
+async function undoRenameGuesses(base, renamer, changer, changed, written, opts) {
+  let raw = '';
+  try { raw = (await gitArgv(['diff', '-M100%', '--name-status', '-z', '--diff-filter=R', base, renamer], opts)).stdout; } catch { return []; }
+  const f = raw.split('\0');
+  const undone = [];
+  for (let i = 0; i + 2 < f.length; i += 3) {
+    if (!/^R/.test(f[i])) break;
+    const from = f[i + 1]; const to = f[i + 2];
+    if (!changed.has(from)) continue;
+    const a = /^([^/]+)\/state\/([^/]+)\//.exec(from); const b = /^([^/]+)\/state\/([^/]+)\//.exec(to);
+    if (a && b && a[1] === b[1]) {
+      try {
+        const meta = JSON.parse((await showBlob(renamer, `${b[1]}/state/${b[2]}/project.json`, opts)).toString('utf8'));
+        if (Array.isArray(meta.formerNames) && meta.formerNames.includes(a[2])) continue;   // the app's rename: git's carry is right
+      } catch { /* no claim: a guess */ }
+    }
+    const newText = await showBlob(renamer, to, opts);
+    const oldText = await showBlob(changer, from, opts);
+    const committed = await showBlob('HEAD', to, opts);
+    if (newText === null || oldText === null || committed === null || committed.equals(newText)) continue;
+    let current = null;
+    try { current = await readFile(path.join(getDomainsDir(), to)); } catch { /* removed since */ }
+    if (!current || !current.equals(committed) || existsSync(path.join(getDomainsDir(), from))) continue;
+    await writeFileAtomic(path.join(getDomainsDir(), to), newText);
+    await mkdir(path.dirname(path.join(getDomainsDir(), from)), { recursive: true });
+    await writeFileAtomic(path.join(getDomainsDir(), from), oldText);
+    written.push(to, from);
+    undone.push(from);
+  }
+  return undone;
+}
+
 /** Is `lost` already kept beside `abs` (any `<name>.kept-…` with the same bytes)? */
 async function keptAlready(abs, lost) {
   const dir = path.dirname(abs); const pre = path.basename(abs) + '.kept-';
@@ -1090,7 +1133,7 @@ async function keptAlready(abs, lost) {
 const keptStamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
 async function settleMerge(preMergeHead, opts = {}) {
-  const out = { records: [], pairs: [], kept: [], sharedIdentity: false };
+  const out = { records: [], pairs: [], kept: [], renamesUndone: [], sharedIdentity: false };
   let ours; let theirs;
   try {
     ours = (await gitArgv(['rev-parse', '--verify', '-q', 'HEAD^1'], opts)).stdout.trim();
@@ -1107,6 +1150,12 @@ async function settleMerge(preMergeHead, opts = {}) {
   const mine = await changedSince(base, ours, opts);
   const other = await changedSince(base, theirs, opts);
   const written = [];
+  if (base && !opts.recordsOnly) {
+    out.renamesUndone = [
+      ...await undoRenameGuesses(base, theirs, ours, mine, written, opts),
+      ...await undoRenameGuesses(base, ours, theirs, other, written, opts),
+    ];
+  }
   for (const p of [...mine].filter((x) => other.has(x)).sort()) {
     const o = await showBlob(ours, p, opts);
     const t = await showBlob(theirs, p, opts);
@@ -1153,6 +1202,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     const parts = [];
     if (out.records.length) parts.push(`kept both computers' records in ${out.records.length} file${out.records.length === 1 ? '' : 's'}`);
     if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
+    if (out.renamesUndone.length) parts.push(`put back ${out.renamesUndone.length} file${out.renamesUndone.length === 1 ? '' : 's'} git took for a rename`);
     if (out.kept.length) parts.push(`kept this computer's text beside ${out.kept.length} file${out.kept.length === 1 ? '' : 's'} both computers changed`);
     await guardedCommit(`Sync: ${parts.join('; ')}`, opts);
   }
@@ -4108,7 +4158,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // the thing this whole section exists to prevent — and docs/sync.md says
     // so where the user can read it.
     const { stdout: localHead } = await git(['rev-parse', 'HEAD'], { gitDir });
-    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-X', 'no-renames', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
+    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-X', 'find-renames=100%', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
               { gitDir, timeout: 120000 });
     // `-X ours` drops the remote side's records the same way; keep both.
     await reconcileRecordFiles(localHead.trim(), { gitDir });
@@ -4937,11 +4987,13 @@ async function pullCore(opts = {}) {
   // untracked-file collision.
   // The commit that was assessed, and no other (v4.2.1). `-X theirs` as
   // `git pull --no-rebase -X theirs origin main` used, which this replaces.
-  // `-X no-renames` (v4.20.0, N6): git's rename GUESS paired a deleted
-  // project's document with a similar one in a new project and carried this
-  // computer's change into the wrong project; the app's own renames are
-  // settled by project-names.js, never by git.
-  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-X', 'no-renames', '-m', commitMessage(MERGE_SUBJECT), target];
+  // `-X find-renames=100%` (v4.20.0, N6): git's rename GUESS paired a deleted
+  // project's document with a SIMILAR one in a new project and carried this
+  // computer's change into the wrong project. Only a file moved unchanged is
+  // a rename now; the settle step puts back one that is not the app's own
+  // project rename. (`-X no-renames` is ignored by the ort strategy: git
+  // 2.48 still auto-merged a 96% rename with it, measured 2026-12-18.)
+  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-X', 'find-renames=100%', '-m', commitMessage(MERGE_SUBJECT), target];
   let pullOut;
   try {
     ({ stdout: pullOut } = await git(mergeArgs, { timeout: 120000 }));
