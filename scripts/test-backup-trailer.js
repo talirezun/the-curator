@@ -149,7 +149,7 @@ const mergeHashes = new Set([...commits(A), ...commits(B)].filter((k) => /^Merge
 ok(mergeHashes.size >= 2, 'sites: connect merge + pull merge', mergeHashes.size);
 ok(all.some((s) => /^The Curator sync — /.test(s)), 'site: Back up now commit');
 ok(all.some((s) => /^Auto-save before sync — /.test(s)), 'site: pull auto-save');
-ok(all.some((s) => /^Sync: kept both computers' records/.test(s)), 'site: record reconcile', all.join(' | '));
+ok(all.some((s) => /^Backup: kept both computers' records/.test(s)), 'site: record reconcile', all.join(' | '));
 audit(A);
 audit(B);
 const bySubjectIds = [...seen.entries()].map(([k, v]) => `${k}:${[...v].join('/')}`).join(' ; ');

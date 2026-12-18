@@ -244,7 +244,7 @@ export function buildLauncherScript(execPath, serverPath) {
     '#',
     '# ELECTRON_RUN_AS_NODE makes the app binary behave as a plain Node',
     '# runtime instead of launching a second copy of The Curator.',
-    `# ${MCP_RUNTIME_FLAGS.join(' ')} keeps the bridge's young-object space small.`,
+    `# ${MCP_RUNTIME_FLAGS.join(' ')} keeps the MCP server's young-object space small.`,
     `exec env ELECTRON_RUN_AS_NODE=1 ${q(execPath)} ${MCP_RUNTIME_FLAGS.join(' ')} ${q(serverPath)} "$@"`,
     '',
   ].join('\n');

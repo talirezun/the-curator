@@ -319,7 +319,7 @@ try {
     ok(!existsSync(f) || !/curator|merge=/i.test(readFileSync(f, 'utf8')), `the app writes nothing to info/attributes (computer ${c.name.toUpperCase()})`);
   }
   ok(isAncestor(remote, headBefore, remoteHead(remote)), 'no history rewritten: the earlier remote head is an ancestor of the new one');
-  ok(/Sync: kept both computers' records/.test(sh(`git --git-dir="${remote}" log --format=%s main`)),
+  ok(/Backup: kept both computers' records/.test(sh(`git --git-dir="${remote}" log --format=%s main`)),
     'the reconciliation is its own commit, named for what it did');
 
   section('5. Both computers create the same file (no common base) — both records kept');

@@ -1146,8 +1146,27 @@ async function bothChangedSameLines(base, ours, theirs, opts) {
  * `renamer`: the side that moved; `changer`: the other; `changed`: what the
  * changer changed since `base`. Returns the old paths put back.
  */
-async function undoRenameGuesses(renames, renamer, changer, changed, written, dirty, opts) {
+async function undoRenameGuesses(renames, renamer, changer, changed, written, dirty, opts, baseFiles = new Map(), renamerChanges = new Map()) {
   const undone = [];
+  // Round three R4: a project renamed by a computer that writes no
+  // `formerNames` (v4.19.0): EVERY file of the old project that the renamer
+  // removed went to the new project under the same name. A delete and a new
+  // project leaves the old project's own files behind as deletions.
+  const moved = new Map();
+  const wholeMove = (d, x, y) => {
+    const k = `${d}/${x}>${y}`;
+    if (!moved.has(k)) {
+      const pre = `${d}/state/${x}/`;
+      let all = false;
+      for (const f of baseFiles.keys()) {
+        if (!f.startsWith(pre) || renamerChanges.get(f) !== null) continue;
+        if (renames.get(f) !== `${d}/state/${y}/${f.slice(pre.length)}`) { all = false; break; }
+        all = true;
+      }
+      moved.set(k, all);
+    }
+    return moved.get(k);
+  };
   for (const [from, to] of renames) {
     if (!changed.get(from)) continue;
     // ONLY the N6 case (AUDIT420-2 B1): two different projects of ONE
@@ -1155,6 +1174,7 @@ async function undoRenameGuesses(renames, renamer, changer, changed, written, di
     // calls a rename is the other computer's real move: git's carry stands.
     const a = /^([^/]+)\/state\/([^/]+)\//.exec(from); const b = /^([^/]+)\/state\/([^/]+)\//.exec(to);
     if (!(a && b && a[1] === b[1] && a[2] !== b[2])) continue;
+    if (wholeMove(a[1], a[2], b[2])) continue;
     try {
       const meta = JSON.parse((await showBlob(renamer, `${b[1]}/state/${b[2]}/project.json`, opts)).toString('utf8'));
       if (Array.isArray(meta.formerNames) && meta.formerNames.includes(a[2])) continue;   // the app's rename: git's carry is right
@@ -1216,12 +1236,17 @@ async function settleMerge(preMergeHead, opts = {}) {
   const other = await blobChanges(base, theirs, opts);
   const dirty = await dirtyPaths(opts);
   const written = [];
+  let baseKept = null;
+  const baseAll = async () => {
+    if (!baseKept) { try { baseKept = base ? await blobChanges('', base, opts) : new Map(); } catch { baseKept = new Map(); } }
+    return baseKept;
+  };
   const renT = base ? await renamesSince(base, theirs, opts) : new Map();
   const renO = base ? await renamesSince(base, ours, opts) : new Map();
   if (base && !opts.recordsOnly) {
     out.renamesUndone = [
-      ...await undoRenameGuesses(renT, theirs, ours, mine, written, dirty, opts),
-      ...await undoRenameGuesses(renO, ours, theirs, other, written, dirty, opts),
+      ...await undoRenameGuesses(renT, theirs, ours, mine, written, dirty, opts, await baseAll(), other),
+      ...await undoRenameGuesses(renO, ours, theirs, other, written, dirty, opts, await baseAll(), mine),
     ];
   }
   // Both sides changed it, to two different texts (identical: nothing to
@@ -1240,8 +1265,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     const headIds = await blobChanges(ours, 'HEAD', opts);
     const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
     const committedId = (p) => (headIds.has(p) ? headIds.get(p) : oursIds.get(p) || null);
-    let baseIds = new Map();
-    if (base) { try { baseIds = await blobChanges('', base, opts); } catch { baseIds = new Map(); } }
+    const baseIds = await baseAll();
     const blobs = await readBlobs(todo.flatMap((x) => [mine.get(x.op), other.get(x.tp), committedId(x.p), baseIds.get(x.bp)]), opts);
     for (const x of todo) {
       const p = x.p;
@@ -1253,7 +1277,9 @@ async function settleMerge(preMergeHead, opts = {}) {
       const b0 = baseIds.has(x.bp) ? blobs.get(baseIds.get(x.bp)) || null : null;
       // I1: the commit holds a THIRD text (saved after a stop, finished by
       // this press): newer than both parents, never thrown away.
-      const third = cid !== oid && cid !== tid;
+      // Only after a press FINISHED a stopped merge (round three R1): in an
+      // ordinary merge git's joined text is always neither side's.
+      const third = opts.finished === true && cid !== oid && cid !== tid;
       const abs = path.join(getDomainsDir(), p);
       const kind = recordKind(p);
       const pair = kind ? null : pairFileOf(p);
@@ -1278,12 +1304,14 @@ async function settleMerge(preMergeHead, opts = {}) {
       if (committed.equals(lost)) continue;
       if (!(await bothChangedSameLines(b0, o, t, opts))) continue;
       if (await keptAlready(abs, lost)) continue;   // this merge was settled before
-      // At most one kept copy per file, the newest (AUDIT420-2 M2).
-      for (const old of await keptCopiesOf(abs)) { await rm(path.join(path.dirname(abs), old), { force: true }); written.push(path.posix.join(path.posix.dirname(p), old)); }
-      const copy = `${p}.kept-${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
+      // A kept text the person has not seen is never removed (round three
+      // R3): an earlier copy with other text stays, and the result says so.
+      const earlier = (await keptCopiesOf(abs)).length;
+      let copy = `${p}.kept-${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
+      for (let n = 2; existsSync(path.join(getDomainsDir(), copy)) && n < 100; n++) copy = copy.replace(/(-\d+)?$/, `-${n}`);
       await writeFileAtomic(path.join(getDomainsDir(), copy), lost);
       written.push(copy);
-      out.kept.push({ path: p, copy });
+      out.kept.push({ path: p, copy, earlier });
     }
   }
   // Two computers under one identity: the other side carries a commit signed with this install's id.
@@ -1301,7 +1329,8 @@ async function settleMerge(preMergeHead, opts = {}) {
     if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
     if (out.renamesUndone.length) parts.push(`put back ${out.renamesUndone.length} file${out.renamesUndone.length === 1 ? '' : 's'} git took for a rename`);
     if (out.kept.length) parts.push(`kept this computer's text beside ${out.kept.length} file${out.kept.length === 1 ? '' : 's'} both computers changed`);
-    await guardedCommit(`Sync: ${parts.join('; ')}`, opts);
+    // "Backup", the feature's one name (docs/glossary.md); only tests read this subject.
+    await guardedCommit(`Backup: ${parts.join('; ')}`, opts);
   }
   return out;
 }
@@ -1332,6 +1361,8 @@ export function settledSentence(s) {
   const undone = s.renamesUndone || [];
   if (undone.length) said.push(`${undone.length === 1 ? 'One file' : `${undone.length} files`} of a deleted project stayed where ${undone.length === 1 ? 'it was' : 'they were'}: git had taken ${undone.length === 1 ? 'it' : 'them'} for a move into another project (“${undone[0].split('/').slice(-1)[0]}”).`);
   if (s.finishedAsItStood && s.finishedAsItStood.length) said.push(`A backup an earlier version left stopped part-way was finished with this computer’s folder as it stood; look at “${s.finishedAsItStood[0]}”${s.finishedAsItStood.length > 1 ? ` and ${s.finishedAsItStood.length - 1} more` : ''}.`);
+  const earlier = kept.reduce((n, k) => n + (k.earlier || 0), 0);
+  if (earlier) said.push(`${earlier === 1 ? 'An earlier kept copy is' : `${earlier} earlier kept copies are`} still there beside ${kept.length === 1 ? 'it' : 'them'}: compare and delete what you no longer need.`);
   for (const b of s.briefs || []) said.push(`The brief changed here under the old name “${b.from}” is kept in “${b.to}” as “${b.file}”.`);
   if (s.sharedIdentity) said.push('Another computer backs up under this computer’s name (it was copied from this one), so the two share one place for their handoffs: the later handoff is kept each time.');
   return said.length ? said.join(' ') : null;
@@ -5034,7 +5065,7 @@ async function pullCore(opts = {}) {
     const date = new Date().toLocaleString();
     await guardedCommit(`Auto-save before sync — ${date}`);
   }
-  const settledStopped = finishing ? await settleMerge(null) : null;
+  const settledStopped = finishing ? await settleMerge(null, { finished: true }) : null;
 
   // The prune's baseline — see pruneGhostDomainDirs(). Captured HERE, after
   // the auto-save commit and before the merge, so the deletion diff below
@@ -5399,7 +5430,11 @@ async function settleStoppedMerge() {
   if (!mergeInProgress()) return false;
   const lines = await unmergedLines();
   if (lines.length && !lines.every(knownUnmerged)) {
-    try { await git(['merge', '--abort']); return false; } catch { /* work since the stop is in the way: finish below */ }
+    // Round three R2: a file of the stop written since (a handoff, a page) is
+    // never put back over: put back only when nothing unmerged was saved into.
+    let since = false;
+    for (const l of lines) if (await savedSinceStop(l.slice(3))) { since = true; break; }
+    if (!since) { try { await git(['merge', '--abort']); return false; } catch { /* work since the stop is in the way: finish below */ } }
     // AUDIT420-2 I2: never a refusal for ever. Finished as an earlier version
     // did (the folder as it stands, nothing of it dropped), then settled like
     // any merge, and said.
