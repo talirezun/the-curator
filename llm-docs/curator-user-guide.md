@@ -781,7 +781,7 @@ If you worked on both without backing up, **Back up now** merges, usually cleanl
 
 ## Backup says it kept a copy of a file. What is a kept copy, and what do I do?
 
-You changed the same part of one file on two computers before backing up. Backup keeps both: the other computer's text is in the file, and this computer's text is beside it as `<file>.kept-<this computer>-<time>`. The result of **Back up now** says so and names the file. The kept copy is not a page (not in the wiki, not in Obsidian's graph) and travels with the backup, so both computers have it. At most one per file, the newest.
+You changed the same part of one file on two computers before backing up. Backup keeps both: the other computer's text is in the file, and this computer's text is beside it as `<file>.kept-<this computer>-<time>`. The result of **Back up now** says so and names the file. The kept copy is not a page (not in the wiki, not in Obsidian's graph) and travels with the backup, so both computers have it. Backup never deletes a kept copy: if the same file conflicts again before you looked, a second copy is added beside the first, and the result says an earlier copy is still there. Delete each copy once you have taken what you need.
 
 1. Open the file and its kept copy side by side (Obsidian or any text editor).
 2. Put into the file what you want to keep.
