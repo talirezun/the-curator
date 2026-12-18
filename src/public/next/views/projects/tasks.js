@@ -125,8 +125,9 @@ const PULL_UNSEEN = Object.freeze({
 export const unseenPull = (t) => (t && t.needsYou === 'merge' && t.github && PULL_UNSEEN[t.github.state]) || null;
 /** v4.20.0 (F66): Setup › GitHub access at the row of the repository's owner (known from the pull request's own address), else the page. Pure. */
 export function codeDoor(t) {
-  const m = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/[^/]+\/pull\//.exec(str(t && t.pr && t.pr.url));
-  return { section: 'github', ...(m ? { flow: 'github-token', args: { row: 'code:' + m[1].toLowerCase() } } : {}) };
+  // With the repository too: its owner has a row there even when no project folder on this computer names it.
+  const m = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\/pull\//.exec(str(t && t.pr && t.pr.url));
+  return { section: 'github', ...(m ? { flow: 'github-token', args: { row: 'code:' + m[1].toLowerCase(), repo: m[1] + '/' + m[2] } } : {}) };
 }
 
 /** The text for the planning agent after a merge the app could not see. The person pastes it when it is true. */

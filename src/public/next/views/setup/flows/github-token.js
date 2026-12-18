@@ -9,8 +9,8 @@
 // row; its id names the row, so no paint can carry it across.
 
 import { button } from '../../../shared/button.js';
-import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, isWholeToken, looksLikeToken, STEP_WORDS } from '../../../shared/github-step.js';
-import { rowName, stepTitle, keeperOf, lifeOf, lifeHtml, dayOf } from '../github.js';
+import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, isWholeToken, looksLikeToken, repoTyped, STEP_WORDS } from '../../../shared/github-step.js';
+import { rowName, stepTitle, keeperOf, lifeOf, lifeHtml, dayOf, ADD_CODE_ROW, GITHUB_EMPTY } from '../github.js';
 import { fieldHtml, refusalHtml, esc } from './common.js';
 
 const FIELD = 'su-gh-token';
@@ -74,6 +74,8 @@ export const flow = {
     const row = String((t && t.args && t.args.row) || '');
     const st = { row, repo: String((t && t.args && t.args.repo) || ''), data: null, older: null, see: null, checking: false, shape: false, error: null, busy: false, removing: false, seq: 0, timer: null };
     st.listed = (ctx && ctx.githubRows || []).some((r) => r.id === row);
+    // Your code with no row yet (GitHub access's own button): the repository is asked first, then its owner's row is the step.
+    st.asking = row === ADD_CODE_ROW && !st.listed && !st.repo;
     this.take(st, ctx && ctx.githubRows);
     return st;
   },
@@ -85,6 +87,7 @@ export const flow = {
     if (r && r.state === 'unused') st.removing = true;
   },
   async load(st, api) {
+    if (st.asking) { api.render(); return; }
     const j = await api.post('/api/github-access/refresh', bodyOf(st)).catch(() => null);
     const rows = j && j.ok ? j.rows : null;
     if (!api.isCurrent(st)) return;
@@ -99,6 +102,7 @@ export const flow = {
   back(st, ctx) { return st.removing ? (rowOf(st).state === 'unused' || (ctx && ctx.wide) ? null : 'gh-keep') : st.older === 'chosen' ? 'gh-newer' : null; },
   html(st) {
     const r = rowOf(st);
+    if (st.asking) return askHtml(st);
     if (st.gone) return refusalHtml({ simple: 'That token is no longer listed here.' });
     if (!st.data) return '<p class="su-card-s" aria-busy="true">Reading…</p>';
     if (st.removing) return removeHtml(r, st);
@@ -120,6 +124,13 @@ export const flow = {
     readField(el, st, api, (token) => api.post('/api/github-access/check', { ...bodyOf(st), token }));
   },
   async press(act, el, st, api) {
+    if (act === 'gh-repo') {
+      const p = repoTyped(api.value(REPO_FIELD));
+      if (!p) { st.error = { simple: REPO_WORDS.shape }; api.render(); api.focus(REPO_FIELD); return; }
+      // From here the step is the one of that owner's row, as if a page had come for this repository.
+      st.asking = false; st.error = null; st.row = 'code:' + p.owner.toLowerCase(); st.repo = p.owner + '/' + p.name; st.data = null;
+      api.render(); await this.load(st, api); return;
+    }
     const id = fieldId(st.row);
     const r = rowOf(st);
     if (act === 'gh-create') { api.external(githubTokenUrl({ use: r.kind, owner: r.owner || '', can: r.can, older: !!st.older })); return; }
@@ -163,9 +174,23 @@ export const flow = {
   },
 };
 
+const REPO_FIELD = 'su-gh-repo';
+const REPO_WORDS = Object.freeze({
+  label: 'A repository of your code on GitHub',
+  hint: 'owner/name, or its address on GitHub. The token is made for that owner.',
+  go: 'Continue',
+  shape: 'Type the repository as owner/name, or paste its address on GitHub.',
+});
+/** Your code without a row yet: which repository (and so which owner) the token is for. Nothing is asked of GitHub yet. */
+function askHtml(st) {
+  return '<p class="su-lead su-gs-lead">' + esc(GITHUB_EMPTY.code) + '</p>' +
+    fieldHtml({ id: REPO_FIELD, label: REPO_WORDS.label, placeholder: 'owner/name', hint: REPO_WORDS.hint, error: st.error ? st.error.simple : '' }) +
+    '<div class="su-gs-end">' + button({ kind: 'primary', label: REPO_WORDS.go, id: 'su-gh-repo-go', attrs: { 'data-su-act': 'gh-repo' } }) + '</div>';
+}
+
 /** The question before Remove (nobody has drawn it: as in the app's other confirms, the solid red button stands only here). */
 function removeHtml(r, st) {
-  const what = r.state === 'unused' ? 'Nothing here uses it any more.' : 'The Curator then reads no documents' + (r.owner && !r.legacy ? ' at ' + r.owner : ' with it') + ' and does not see when a change is merged.';
+  const what = r.state === 'unused' ? 'Nothing on this computer uses it now.' : 'The Curator then reads no documents' + (r.owner && !r.legacy ? ' at ' + r.owner : ' with it') + ' and does not see when a change is merged.';
   return '<p class="su-lead su-gs-lead" data-never-pro>' + esc(what) + ' The token still exists on GitHub: delete it there too if you don’t need it.</p>' +
     (st.error ? refusalHtml(st.error, false) : '') +
     '<p class="su-acts su-acts-main">' + button({ kind: 'destructive', solid: true, inConfirm: true, label: st.busy ? 'Removing…' : 'Remove the token', id: 'su-gh-remove-go', disabled: st.busy, attrs: { 'data-su-act': 'gh-remove-go' } }) +

@@ -51,13 +51,13 @@ const code = (o = {}) => ({ ...base, id: 'code:acme-demo', kind: 'code', name: '
 const world = { rows: [], sent: [], check: null, save: null, sections: {} };
 const overview = () => { const sec = (id, title, x) => ({ id, title, place: 'more', counted: false, state: 'ready', summary: W(''), items: [], actions: [], ...x });
   return { ok: true, v: 2, counted: 0, ready: 0, sections: [sec('get-started', 'Get started'), sec('connect', 'Connect your AI agent'), sec('agents-brain', 'Agents’ brain'), sec('backup', 'Backup', { items: [{ id: 'backup', kind: 'backup', state: 'ready', title: W('Backup'), summary: W('') }], ...world.sections.backup }),
-    sec('team', 'Team’s brain', world.sections.team), ...(world.rows.length ? [sec('github', 'GitHub access', { rows: world.rows })] : [])] }; };
+    sec('team', 'Team’s brain', world.sections.team), sec('github', 'GitHub access', { rows: world.rows, ...(world.rows.length ? {} : { state: 'off' }) })] }; };   // always a branch, as the server builds it (owner, 2026-12-18)
 const answer = (b) => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(JSON.stringify(b)) });
 globalThis.fetch = async (url, o = {}) => {
   const u = String(url); const m = o.method || 'GET';
   if (/github-access/.test(u)) world.sent.push({ m, u, body: o.body || '' });
   if (u.startsWith('/api/setup/connect/overview')) return answer(overview());
-  if (u === '/api/github-access/refresh') return answer({ ok: true, rows: world.rows, reached: true });
+  if (u === '/api/github-access/refresh') return answer({ ok: true, rows: world.refresh ? world.refresh(JSON.parse(o.body || '{}')) : world.rows, reached: true });
   if (u === '/api/github-access/check') { const r = typeof world.check === 'function' ? await world.check() : world.check; if (r instanceof Error) throw r; return answer(r); }
   if (u.startsWith('/api/github-access/') && m === 'PUT') { const r = world.save; if (r instanceof Error) throw r; return answer(r); }
   if (u.startsWith('/api/github-access/') && m === 'DELETE') { world.rows = world.rows.filter((x) => encodeURIComponent(x.id) !== u.split('/').pop()); return answer({ ok: true, rows: world.rows }); }
@@ -84,7 +84,7 @@ const everywhere = () => dock().innerHTML + [...kept.values()].join() + logged.j
 async function fresh(rows, o = {}) {
   SU.closeSetup(); await tick(); SU.__resetSetup(); kept.clear();
   if (o.wide !== false) kept.set('curator-next-setup-dock', 'wide');
-  world.rows = rows; world.sections = o.sections || {}; world.check = null; world.save = null; opened.length = 0;
+  world.rows = rows; world.sections = o.sections || {}; world.check = null; world.save = null; world.refresh = null; opened.length = 0;
   await SU.initSetup(); await tick(); SU.closeSetup(); world.sent = [];
 }
 const open = async (row) => { await SU.openSetupAt({ section: 'github', ...(row ? { flow: 'github-token', args: { row } } : {}), from: 'page-btn' }); await tick(); };
@@ -223,7 +223,7 @@ section('§7 What is left');
   await press($(T.rowId('left'))); ok(/Backup · GitHub token/.test(text(dock().querySelector('.su-d'))), 'What is left names it'); await press($('su-card-go')); ok(!!field('backup'), 'and its button opens the step');
   await fresh([code({ state: 'missing', level: 'grey', repos: [{ repo: 'acme-demo/support-bot', name: 'support-bot', opens: false }, { repo: 'acme-demo/api-gateway', name: 'api-gateway', opens: true }] })]);
   ok(L().count === 1 && L().grey === 1 && L().amber === 0 && /support-bot is not in this token/.test(L().items[0].detail), 'a missing repository: counted, when you have time', L().items);
-  await fresh([]); ok(!L().sections.some((s) => s.section === 'github'), 'no token and no use: no branch');
+  await fresh([]); { const g = L().sections.find((s) => s.section === 'github'); ok(g && g.counted === false && g.markKind === 'off' && L().count === 0, 'no token and no use: still a branch, quiet and never counted', g); }
 }
 
 section('§8 the doors');
@@ -233,6 +233,37 @@ section('§8 the doors');
   ok(t({ section: 'team', item: 'sharedbrain:1111', flow: 'sb-token', args: { id: '1111' } }) === 'github/github-token/sb:1111', 'a Shared Brain\'s token');
   ok(t({ section: 'agents-brain', flow: 'read-token', args: { domain: 'a', project: 'b' } }) === 'github/null/', 'the read token: the page');
   ok(TG.setupTarget({ section: 'github', flow: 'github-token', args: { row: '../x' } }).fallback === 'section', 'a malformed row opens the page, never a guess');
+}
+
+section('§10 nothing yet: the branch is there, and a first token for your code can be added (owner, 2026-12-18)');
+{
+  await fresh([]);
+  await SU.openSetupAt({ section: 'get-started', from: 'page-btn' }); await tick();
+  const tree = dock().querySelector('.su-tree');
+  ok(!!$(T.rowId('section:github')) && /GitHub access/.test(text(tree)), 'GitHub access stands in the tree with the other branches', text(tree));
+  ok(SU.setupLeftNow().count === 0, 'and is not in What is left');
+  await press($(T.rowId('section:github')));
+  ok(/Backup and a Shared Brain add theirs/.test(body()) && /read-only token/.test(body()) && !/No GitHub token is needed/.test(body()), 'the page says what it is for', body());
+  const add = $('su-gh-add-code');
+  ok(!!add && dock().querySelectorAll('.su-d .btn-primary').length === 1, 'one way to add one: the page\'s one main button');
+  ok(!screenFaults(dock().innerHTML, { pro: false }).length, 'no two controls for one thing', screenFaults(dock().innerHTML, { pro: false }));
+  world.sent = [];   // opening the page asked once (§2); from here only the step
+  await press(add);
+  ok(!!$('su-gh-repo') && !world.sent.length, 'it asks for a repository of your code first, and asks GitHub nothing yet', world.sent);
+  $('su-gh-repo').value = 'not a repository'; await press($('su-gh-repo-go'));
+  ok(/owner\/name/.test(body()) && !world.sent.length, 'something that is no repository is said, and nothing is sent');
+  world.refresh = (b) => (b.row === 'code:acme-demo' && b.repo === 'acme-demo/support-bot' ? [code({ saved: false, state: 'none', removable: false, repos: [{ repo: 'acme-demo/support-bot', name: 'support-bot', opens: null }] })] : []);
+  $('su-gh-repo').value = 'https://github.com/acme-demo/support-bot'; await press($('su-gh-repo-go'));
+  const r = world.sent.find((x) => /refresh$/.test(x.u));
+  ok(r && JSON.parse(r.body).row === 'code:acme-demo' && JSON.parse(r.body).repo === 'acme-demo/support-bot', 'then the step of that owner\'s row, for that repository', r);
+  ok(!!field('code:acme-demo') && /Only select repositories|support-bot/.test(body()), 'the one step that adds every token: the field for the token', body().slice(0, 300));
+  world.check = see(code({ repos: [{ repo: 'acme-demo/support-bot', name: 'support-bot' }] })); world.save = { ok: true, rows: [] };
+  await paste('code:acme-demo', TOK); await press($('su-gh-save'));
+  const put = world.sent.find((x) => x.m === 'PUT');
+  ok(put && put.u === '/api/github-access/code%3Aacme-demo' && JSON.parse(put.body).repo === 'acme-demo/support-bot', 'Save names the owner\'s row and the repository', put && put.u);
+  await fresh([bk()]); await open();
+  ok(!!$('su-gh-add-code') && !$('su-gh-add-code').classList.contains('btn-primary'), 'with Backup only, the same press stands under its row, not the main one');
+  await fresh([code()]); await open(); ok(!$('su-gh-add-code'), 'once your code has a row, its own Add / Replace is the way');
 }
 
 section('§9 the pasted token is in its field and in two request bodies, never in the step\'s memory');
