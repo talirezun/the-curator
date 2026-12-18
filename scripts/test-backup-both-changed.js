@@ -364,6 +364,7 @@ try {
     const F = await import('../src/brain/files.js');
     at(A); await F.renameDomain('dom', 'newdom', 'New dom');
     await appendFile(path.join(A.domains, 'newdom', 'wiki', 'entities', 'acme.md'), '- ALPHA: after the rename\n');
+    await appendFile(path.join(A.domains, 'newdom', 'wiki', 'log.md'), '\n## [2026-02-03] ingest | source of alpha2\n- entities/acme.md\n');
     await press(A);
     at(B);
     await appendFile(P(B, 'wiki/entities/beta.md'), '- BRAVO fact in beta\n');
@@ -378,6 +379,7 @@ try {
       ['index line', 'wiki/index.md', 'BRAVO index line'], ['log entry', 'wiki/log.md', 'source of bravo'], ['source record', 'wiki/.raw-manifest.jsonl', 'bravo.pdf']]) {
       ok(`B’s ${label} is in the renamed domain`, ((await readFile(path.join(B.domains, 'newdom', rel), 'utf8').catch(() => '')) || '').includes(mark));
     }
+    ok('A’s log entry after the rename is kept beside B’s', ((await readFile(path.join(B.domains, 'newdom', 'wiki/log.md'), 'utf8').catch(() => '')) || '').includes('source of alpha2'));
     ok('A’s change after the rename is kept', ((await readFile(path.join(B.domains, 'newdom', 'wiki/entities/acme.md'), 'utf8').catch(() => '')) || '').includes('ALPHA: after'));
     ok('B’s newest handoff is in the renamed domain', ((await readFile(path.join(B.domains, 'newdom', pair(B, 'lumina', 'one')), 'utf8').catch(() => '')) || '').includes('B later'));
     eq('nothing is left in the old folder (git)', git(B, 'ls-tree', '-r', '--name-only', 'HEAD', 'dom/').trim(), '');

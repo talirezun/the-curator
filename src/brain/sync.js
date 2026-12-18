@@ -1005,6 +1005,56 @@ async function showBlob(rev, p, opts) {
   } catch { return null; }
 }
 
+/**
+ * What `rev` holds that `base` did not: Map<path, blob id or null (deleted)>,
+ * one git process (I4: never a process per file). No base: every file of rev.
+ */
+async function blobChanges(base, rev, opts) {
+  const out = new Map();
+  if (!base) {
+    const { stdout } = await gitArgv(['ls-tree', '-r', '-z', rev], opts);
+    for (const e of stdout.split('\0').filter(Boolean)) { const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/s.exec(e); if (m) out.set(m[2], m[1]); }
+    return out;
+  }
+  const { stdout } = await gitArgv(['diff', '--raw', '-z', '--no-renames', '--no-abbrev', base, rev], opts);
+  const f = stdout.split('\0');
+  for (let i = 0; i + 1 < f.length; i += 2) {
+    const m = /^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) \w/.exec(f[i]);
+    if (!m) break;
+    out.set(f[i + 1], /^0+$/.test(m[1]) ? null : m[1]);
+  }
+  return out;
+}
+/** The bytes of many blobs in ONE git process: Map<id, Buffer>. */
+async function readBlobs(ids, opts) {
+  const want = [...new Set(ids.filter(Boolean))];
+  const out = new Map();
+  if (!want.length) return out;
+  const { stdout } = await gitArgv(['cat-file', '--batch'], { ...opts, raw: true, input: want.join('\n') + '\n' });
+  let at = 0;
+  while (at < stdout.length) {
+    const nl = stdout.indexOf(10, at);
+    if (nl < 0) break;
+    const head = stdout.toString('utf8', at, nl).split(' ');
+    if (head[1] !== 'blob') { at = nl + 1; continue; }
+    const size = parseInt(head[2], 10);
+    out.set(head[0], stdout.subarray(nl + 1, nl + 1 + size));
+    at = nl + 1 + size + 1;
+  }
+  return out;
+}
+/**
+ * Paths whose working-tree file is NOT what HEAD holds, as git sees it (I3:
+ * line-ending filters applied, so a CRLF folder over LF blobs is not
+ * "changed"). One git process.
+ */
+async function dirtyPaths(opts) {
+  const { stdout } = await gitArgv(['status', '--porcelain', '-z', '--untracked-files=no', '--no-renames'], opts);
+  const out = new Set();
+  for (const e of stdout.split('\0').filter(Boolean)) out.add(e.slice(3));
+  return out;
+}
+
 async function changedSince(base, rev, opts) {
   const args = base
     ? ['diff', '--name-only', '-z', '--no-renames', base, rev]
@@ -1053,9 +1103,15 @@ export function pairFileOf(p) {
   if (scope === 'foundations' || machine === 'foundations' || s.some((x) => !x || x === '.' || x === '..')) return null;
   return { scope, machine };
 }
-/** The time a pair file says it was saved, in ms, or null. */
+/**
+ * The time a pair file says it was saved, in ms, or null: from the handoff's
+ * provenance line (`_Machine: … · Saved: <time> …_`) or a task handoff's
+ * front matter (`saved: <time>`), never from free text such as the headline.
+ */
 export function savedTimeOf(buf) {
-  const m = /\b[Ss]aved:\s*(\d{4}-\d\d-\d\dT[0-9:.]+Z)/.exec(Buffer.isBuffer(buf) ? buf.toString('utf8', 0, 4096) : String(buf || ''));
+  const t0 = Buffer.isBuffer(buf) ? buf.toString('utf8', 0, 8192) : String(buf || '');
+  const m = /^_Machine: [^\n]*?· Saved: (\d{4}-\d\d-\d\dT[0-9:.]+Z)/m.exec(t0)
+    || /^---\n(?:[^\n]*\n){0,8}?saved: (\d{4}-\d\d-\d\dT[0-9:.]+Z)\n/.exec(t0);
   const t = m ? Date.parse(m[1]) : NaN;
   return Number.isFinite(t) ? t : null;
 }
@@ -1090,29 +1146,24 @@ async function bothChangedSameLines(base, ours, theirs, opts) {
  * `renamer`: the side that moved; `changer`: the other; `changed`: what the
  * changer changed since `base`. Returns the old paths put back.
  */
-async function undoRenameGuesses(base, renamer, changer, changed, written, opts) {
-  let raw = '';
-  try { raw = (await gitArgv(['diff', '-M100%', '--name-status', '-z', '--diff-filter=R', base, renamer], opts)).stdout; } catch { return []; }
-  const f = raw.split('\0');
+async function undoRenameGuesses(renames, renamer, changer, changed, written, dirty, opts) {
   const undone = [];
-  for (let i = 0; i + 2 < f.length; i += 3) {
-    if (!/^R/.test(f[i])) break;
-    const from = f[i + 1]; const to = f[i + 2];
-    if (!changed.has(from)) continue;
+  for (const [from, to] of renames) {
+    if (!changed.get(from)) continue;
+    // ONLY the N6 case (AUDIT420-2 B1): two different projects of ONE
+    // domain's state/. A domain renamed, a page moved, anything else git
+    // calls a rename is the other computer's real move: git's carry stands.
     const a = /^([^/]+)\/state\/([^/]+)\//.exec(from); const b = /^([^/]+)\/state\/([^/]+)\//.exec(to);
-    if (a && b && a[1] === b[1]) {
-      try {
-        const meta = JSON.parse((await showBlob(renamer, `${b[1]}/state/${b[2]}/project.json`, opts)).toString('utf8'));
-        if (Array.isArray(meta.formerNames) && meta.formerNames.includes(a[2])) continue;   // the app's rename: git's carry is right
-      } catch { /* no claim: a guess */ }
-    }
+    if (!(a && b && a[1] === b[1] && a[2] !== b[2])) continue;
+    try {
+      const meta = JSON.parse((await showBlob(renamer, `${b[1]}/state/${b[2]}/project.json`, opts)).toString('utf8'));
+      if (Array.isArray(meta.formerNames) && meta.formerNames.includes(a[2])) continue;   // the app's rename: git's carry is right
+    } catch { /* no claim: a guess */ }
     const newText = await showBlob(renamer, to, opts);
     const oldText = await showBlob(changer, from, opts);
     const committed = await showBlob('HEAD', to, opts);
     if (newText === null || oldText === null || committed === null || committed.equals(newText)) continue;
-    let current = null;
-    try { current = await readFile(path.join(getDomainsDir(), to)); } catch { /* removed since */ }
-    if (!current || !current.equals(committed) || existsSync(path.join(getDomainsDir(), from))) continue;
+    if (dirty.has(to) || !existsSync(path.join(getDomainsDir(), to)) || existsSync(path.join(getDomainsDir(), from))) continue;
     await writeFileAtomic(path.join(getDomainsDir(), to), newText);
     await mkdir(path.dirname(path.join(getDomainsDir(), from)), { recursive: true });
     await writeFileAtomic(path.join(getDomainsDir(), from), oldText);
@@ -1122,6 +1173,20 @@ async function undoRenameGuesses(base, renamer, changer, changed, written, opts)
   return undone;
 }
 
+/** Files git counts as renamed from `base` to `rev` (its own detection): Map<from, to>. One git process. */
+async function renamesSince(base, rev, opts) {
+  const out = new Map();
+  try {
+    const f = (await gitArgv(['diff', '-M', '--name-status', '-z', '--diff-filter=R', base, rev], opts)).stdout.split('\0');
+    for (let i = 0; i + 2 < f.length; i += 3) { if (!/^R/.test(f[i])) break; out.set(f[i + 1], f[i + 2]); }
+  } catch { /* none */ }
+  return out;
+}
+/** The names of the kept copies beside `abs`. */
+async function keptCopiesOf(abs) {
+  const pre = path.basename(abs) + '.kept-';
+  try { return (await readdir(path.dirname(abs))).filter((n) => n.startsWith(pre)); } catch { return []; }
+}
 /** Is `lost` already kept beside `abs` (any `<name>.kept-…` with the same bytes)? */
 async function keptAlready(abs, lost) {
   const dir = path.dirname(abs); const pre = path.basename(abs) + '.kept-';
@@ -1147,47 +1212,79 @@ async function settleMerge(preMergeHead, opts = {}) {
   const favorTheirs = opts.favor !== 'ours';
   let me = null;
   try { me = machineId(); } catch { /* no own pair: ties keep theirs */ }
-  const mine = await changedSince(base, ours, opts);
-  const other = await changedSince(base, theirs, opts);
+  const mine = await blobChanges(base, ours, opts);
+  const other = await blobChanges(base, theirs, opts);
+  const dirty = await dirtyPaths(opts);
   const written = [];
+  const renT = base ? await renamesSince(base, theirs, opts) : new Map();
+  const renO = base ? await renamesSince(base, ours, opts) : new Map();
   if (base && !opts.recordsOnly) {
     out.renamesUndone = [
-      ...await undoRenameGuesses(base, theirs, ours, mine, written, opts),
-      ...await undoRenameGuesses(base, ours, theirs, other, written, opts),
+      ...await undoRenameGuesses(renT, theirs, ours, mine, written, dirty, opts),
+      ...await undoRenameGuesses(renO, ours, theirs, other, written, dirty, opts),
     ];
   }
-  for (const p of [...mine].filter((x) => other.has(x)).sort()) {
-    const o = await showBlob(ours, p, opts);
-    const t = await showBlob(theirs, p, opts);
-    if (o === null || t === null) continue;   // a deletion on one side: the changed side stood (recovery)
-    const committed = await showBlob('HEAD', p, opts);
-    if (committed === null) continue;
-    const abs = path.join(getDomainsDir(), p);
-    let current = null;
-    try { current = await readFile(abs); } catch { /* removed since */ }
-    if (!current || !current.equals(committed)) continue;   // changed since the merge: not ours to touch
-    const kind = recordKind(p);
-    if (!kind && opts.recordsOnly) continue;
-    const pair = kind ? null : pairFileOf(p);
-    if (kind || pair) {
-      const want = kind
-        ? mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t, committed)
-        : laterSave(o, t, pair.machine === me);
-      if (want.equals(committed)) continue;
-      await writeFileAtomic(abs, want);
-      written.push(p);
-      (kind ? out.records : out.pairs).push(p);
-      continue;
+  // Both sides changed it, to two different texts (identical: nothing to
+  // settle, nothing read). `p` is where the merge put it; a file one side
+  // moved (a renamed domain or folder) and the other changed is the same
+  // file under two names (AUDIT420-2 B1): { p, op, tp, bp } = its path in
+  // the commit, in ours, in theirs, in the base.
+  const both = [];
+  for (const [p, id] of mine) if (id && other.get(p) && id !== other.get(p)) both.push({ p, op: p, tp: p, bp: p });
+  if (base) {
+    for (const [from, to] of renT) if (mine.get(from) && other.get(to) && mine.get(from) !== other.get(to)) both.push({ p: to, op: from, tp: to, bp: from });
+    for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
+  }
+  const todo = both.filter((x) => !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
+  if (todo.length) {
+    const headIds = await blobChanges(ours, 'HEAD', opts);
+    const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
+    const committedId = (p) => (headIds.has(p) ? headIds.get(p) : oursIds.get(p) || null);
+    let baseIds = new Map();
+    if (base) { try { baseIds = await blobChanges('', base, opts); } catch { baseIds = new Map(); } }
+    const blobs = await readBlobs(todo.flatMap((x) => [mine.get(x.op), other.get(x.tp), committedId(x.p), baseIds.get(x.bp)]), opts);
+    for (const x of todo) {
+      const p = x.p;
+      const oid = mine.get(x.op); const tid = other.get(x.tp);
+      const o = blobs.get(oid); const t = blobs.get(tid);
+      const cid = committedId(p);
+      const committed = cid ? blobs.get(cid) : null;
+      if (!o || !t || !committed || !existsSync(path.join(getDomainsDir(), p))) continue;
+      const b0 = baseIds.has(x.bp) ? blobs.get(baseIds.get(x.bp)) || null : null;
+      // I1: the commit holds a THIRD text (saved after a stop, finished by
+      // this press): newer than both parents, never thrown away.
+      const third = cid !== oid && cid !== tid;
+      const abs = path.join(getDomainsDir(), p);
+      const kind = recordKind(p);
+      const pair = kind ? null : pairFileOf(p);
+      if (kind || pair) {
+        let want;
+        if (kind) {
+          want = mergeRecordFile(kind, b0, o, t, committed);
+          // Lines saved after the stop: what the commit adds to the side git preferred.
+          if (third && kind !== 'project') want = mergeRecordFile(kind, t, want, committed, committed);
+        } else {
+          want = laterSave(o, t, pair.machine === me);
+          if (third) want = laterSave(want, committed, true);   // the commit's text only when strictly later
+        }
+        if (want.equals(committed)) continue;
+        await writeFileAtomic(abs, want);
+        written.push(p);
+        (kind ? out.records : out.pairs).push(p);
+        continue;
+      }
+      if (third || !keptCopyApplies(p)) continue;
+      const lost = favorTheirs ? o : t;
+      if (committed.equals(lost)) continue;
+      if (!(await bothChangedSameLines(b0, o, t, opts))) continue;
+      if (await keptAlready(abs, lost)) continue;   // this merge was settled before
+      // At most one kept copy per file, the newest (AUDIT420-2 M2).
+      for (const old of await keptCopiesOf(abs)) { await rm(path.join(path.dirname(abs), old), { force: true }); written.push(path.posix.join(path.posix.dirname(p), old)); }
+      const copy = `${p}.kept-${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
+      await writeFileAtomic(path.join(getDomainsDir(), copy), lost);
+      written.push(copy);
+      out.kept.push({ path: p, copy });
     }
-    if (!keptCopyApplies(p) || o.equals(t)) continue;
-    const lost = favorTheirs ? o : t;
-    if (committed.equals(lost)) continue;
-    if (!(await bothChangedSameLines(base ? await showBlob(base, p, opts) : null, o, t, opts))) continue;
-    if (await keptAlready(abs, lost)) continue;   // this merge was settled before
-    const copy = `${p}.kept-${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
-    await writeFileAtomic(path.join(getDomainsDir(), copy), lost);
-    written.push(copy);
-    out.kept.push({ path: p, copy });
   }
   // Two computers under one identity: the other side carries a commit signed with this install's id.
   const own = syncInstallId();
@@ -1198,7 +1295,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     } catch { /* not said */ }
   }
   if (written.length) {
-    for (const p of written) await gitArgv(['--literal-pathspecs', 'add', '--', p], opts);
+    for (const p of written) await gitArgv(['--literal-pathspecs', 'add', '-A', '--', p], opts);
     const parts = [];
     if (out.records.length) parts.push(`kept both computers' records in ${out.records.length} file${out.records.length === 1 ? '' : 's'}`);
     if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
@@ -1232,6 +1329,9 @@ export function settledSentence(s) {
       ? `“${kept[0].path.split('/').pop()}” was changed on both computers: the other computer’s text is in place, and this computer’s is kept beside it as “${first}”.`
       : `${kept.length} files were changed on both computers: the other computer’s text is in place, and this computer’s is kept beside each one (“${first}” and ${kept.length - 1} more).`);
   }
+  const undone = s.renamesUndone || [];
+  if (undone.length) said.push(`${undone.length === 1 ? 'One file' : `${undone.length} files`} of a deleted project stayed where ${undone.length === 1 ? 'it was' : 'they were'}: git had taken ${undone.length === 1 ? 'it' : 'them'} for a move into another project (“${undone[0].split('/').slice(-1)[0]}”).`);
+  if (s.finishedAsItStood && s.finishedAsItStood.length) said.push(`A backup an earlier version left stopped part-way was finished with this computer’s folder as it stood; look at “${s.finishedAsItStood[0]}”${s.finishedAsItStood.length > 1 ? ` and ${s.finishedAsItStood.length - 1} more` : ''}.`);
   for (const b of s.briefs || []) said.push(`The brief changed here under the old name “${b.from}” is kept in “${b.to}” as “${b.file}”.`);
   if (s.sharedIdentity) said.push('Another computer backs up under this computer’s name (it was copied from this one), so the two share one place for their handoffs: the later handoff is kept each time.');
   return said.length ? said.join(' ') : null;
@@ -4158,7 +4258,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // the thing this whole section exists to prevent — and docs/sync.md says
     // so where the user can read it.
     const { stdout: localHead } = await git(['rev-parse', 'HEAD'], { gitDir });
-    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-X', 'find-renames=100%', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
+    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
               { gitDir, timeout: 120000 });
     // `-X ours` drops the remote side's records the same way; keep both.
     await reconcileRecordFiles(localHead.trim(), { gitDir });
@@ -4846,7 +4946,7 @@ async function pullCore(opts = {}) {
   const settledBefore = await settleMerge(null);
   // A merge an earlier press (or an earlier version) left stopped: settled
   // here, or put back and merged again below (v4.20.0).
-  _settleNotes = { briefs: [] };
+  _settleNotes = { briefs: [], finishedAsItStood: [] };
   const finishing = await settleStoppedMerge();
 
   // ── THIS FETCH IS FOR REPORTING ONLY, AND ITS FAILURE MUST NOT ABORT THE
@@ -4990,13 +5090,11 @@ async function pullCore(opts = {}) {
   // untracked-file collision.
   // The commit that was assessed, and no other (v4.2.1). `-X theirs` as
   // `git pull --no-rebase -X theirs origin main` used, which this replaces.
-  // `-X find-renames=100%` (v4.20.0, N6): git's rename GUESS paired a deleted
-  // project's document with a SIMILAR one in a new project and carried this
-  // computer's change into the wrong project. Only a file moved unchanged is
-  // a rename now; the settle step puts back one that is not the app's own
-  // project rename. (`-X no-renames` is ignored by the ort strategy: git
-  // 2.48 still auto-merged a 96% rename with it, measured 2026-12-18.)
-  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-X', 'find-renames=100%', '-m', commitMessage(MERGE_SUBJECT), target];
+  // git's own rename detection stands (AUDIT420-2 B1: turning it down
+  // stranded a renamed domain's incoming work in the old folder). The one
+  // guess that is wrong for this app, a deleted project's file paired with a
+  // new project's file (N6), is put back by the settle step.
+  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', commitMessage(MERGE_SUBJECT), target];
   let pullOut;
   try {
     ({ stdout: pullOut } = await git(mergeArgs, { timeout: 120000 }));
@@ -5024,6 +5122,8 @@ async function pullCore(opts = {}) {
     kept: settledAll.flatMap((x) => x.kept),
     sharedIdentity: settledAll.some((x) => x.sharedIdentity),
     briefs: _settleNotes.briefs,
+    renamesUndone: settledAll.flatMap((x) => x.renamesUndone || []),
+    finishedAsItStood: _settleNotes.finishedAsItStood || [],
   });
 
   // NOW it's safe: whatever origin had for these paths has already been
@@ -5188,14 +5288,23 @@ function knownUnmerged(line) {
   const code = line.slice(0, 2); const p = line.slice(3);
   if (isHygieneJunkPath(p)) return true;
   if (code === 'DU' || code === 'UD') return true;
+  // A file one side added (or renamed) where the other side moved its folder
+  // (a renamed domain: "file location"), or renamed while the other deleted
+  // it: git put it where it belongs; it stays. Not a copy git moved aside
+  // under `<name>~<commit>` (a file here, a folder there): that one is unknown.
+  if ((code === 'AU' || code === 'UA') && !/~[^/]+$/.test(p)) return true;
   return (code === 'AA' || code === 'UU') && (!!pairFileOf(p) || !!recordKind(p));
 }
 
 /** Resolves every (known) unmerged line in the index; the commit is the caller's. */
-async function settleUnmerged(lines) {
+async function settleUnmerged(lines, { keepLaterWork = false } = {}) {
   for (const line of lines) {
     const code = line.slice(0, 2); const p = line.slice(3);
-    if (code === 'AA' || code === 'UU') {
+    if ((code === 'AA' || code === 'UU') && keepLaterWork && await savedSinceStop(p)) {
+      // AUDIT420-2 I1: a merge an earlier version left stopped, and a save
+      // into this file since: that text was never committed anywhere. It is
+      // kept as it is; the settle step weighs it as a third side.
+    } else if (code === 'AA' || code === 'UU') {
       // Theirs as git's preference had it; the settle step then keeps the
       // later save (pair) or both computers' records (record file).
       try { await git(['--literal-pathspecs', 'checkout', '--theirs', '--', p]); } catch { await git(['--literal-pathspecs', 'checkout', '--ours', '--', p]); }
@@ -5254,6 +5363,16 @@ async function keepBriefInRenamedProject(p, deletedIn) {
 /** Notes of this press's recovery for the result sentence (reset at each pull). */
 let _settleNotes = { briefs: [] };
 
+/** Was this unmerged file written after the stop (its text is neither side's, as git hashes it)? */
+async function savedSinceStop(p) {
+  try {
+    const { stdout: st } = await gitArgv(['ls-files', '-u', '-z', '--', `:(literal)${p}`]);
+    const sides = new Set(st.split('\0').filter(Boolean).map((e) => e.split(' ')[1]));
+    const { stdout: h } = await gitArgv(['hash-object', `--path=${p}`, '--', path.join(getDomainsDir(), p)]);
+    return !sides.has(h.trim());
+  } catch { return false; }
+}
+
 async function abortMerge() {
   try { await git(['merge', '--abort']); } catch (e) {
     throw refusal('sync-merge-refused',
@@ -5263,7 +5382,8 @@ async function abortMerge() {
 }
 
 function mergeRefusal(paths) {
-  const first = paths[0] || '';
+  // git's `~<branch or commit>` ending names a copy the put-back removed: name the path the person sees.
+  const first = (paths[0] || '').replace(/~[^/]*$/, '');
   return refusal('sync-merge-refused',
     `This backup stopped before changing anything: “${first}”${paths.length > 1 ? ` and ${paths.length - 1} more` : ''} changed on both computers in a way The Curator cannot settle on its own (for example a file here and a folder of the same name there). Rename or move it on this computer, then press Back up now.`,
     { paths: paths.slice(0, 20) });
@@ -5278,8 +5398,16 @@ function mergeRefusal(paths) {
 async function settleStoppedMerge() {
   if (!mergeInProgress()) return false;
   const lines = await unmergedLines();
-  if (lines.length && !lines.every(knownUnmerged)) { await abortMerge(); return false; }
-  await settleUnmerged(lines);
+  if (lines.length && !lines.every(knownUnmerged)) {
+    try { await git(['merge', '--abort']); return false; } catch { /* work since the stop is in the way: finish below */ }
+    // AUDIT420-2 I2: never a refusal for ever. Finished as an earlier version
+    // did (the folder as it stands, nothing of it dropped), then settled like
+    // any merge, and said.
+    for (const l of lines) await git(['--literal-pathspecs', 'add', '-A', '--', l.slice(3)]);
+    _settleNotes.finishedAsItStood = lines.map((l) => l.slice(3));
+    return true;
+  }
+  await settleUnmerged(lines, { keepLaterWork: true });
   return true;
 }
 
