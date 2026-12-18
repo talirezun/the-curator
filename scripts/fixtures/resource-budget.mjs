@@ -30,6 +30,15 @@ export const IDLE_DRAWING_PCT = 1;
  *  else may grow: a slow computer is asked for the same work or less (git-limit.js, the brake). */
 export const SLOW_CPU_FACTOR = 6;   // measured on an Apple M-series Mac's efficiency cores: 154 s against 26 s
 
+/** resource-gate.mjs --state long (v4.20.0, F67): a long run with polls at ten times their real pace and a
+ *  wiki of 3 x 1,500 pages read once a minute. Heap is measured after a forced garbage collection; RSS is
+ *  reported, never judged (±20 MB of noise within a minute, measured). First set from MEMORY420's 6-minute
+ *  run (-1.1 MB an hour, handles flat) and the MCP figures with the graph released; LOWER them once a 30-minute run
+ *  has been read. `heapSlopeMB`: least-squares slope from minute 3 to the end, per real hour (the polls run 10x,
+ *  so a wall hour is ten real ones). `mcpHeapGrowthMB`: the MCP after its searches and an idle past the graph's
+ *  10 minutes, against right after it started. */
+export const LONG_RUN = Object.freeze({ minMinutes: 30, pace: 10, heapSlopeMB: 2, heapGrowthMB: 10, externalGrowthMB: 10, resourcesGrowth: 4, mcpHeapGrowthMB: 10 });
+
 /** Memory of a process just started, before any work (measured on a Mac: MCP 55 MB, server 74 MB). On Linux
  *  the same modules, none of the model providers', read 94 and 114 MB (two GitHub runs, 2026-12-16). */
 export const AT_START = Object.freeze(process.platform === 'linux'

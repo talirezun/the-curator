@@ -18,8 +18,10 @@ import * as RW from './real-world.mjs';
 
 const FX = path.join(RW.REPO, 'scripts', 'fixtures');
 
-export async function buildIdleWorld(base, { pages = 40 } = {}) {
+export async function buildIdleWorld(base, { pages = 40, beforeCommit = null } = {}) {
   const world = await RW.buildRealWorld(base, { pagesPerDomain: pages });
+  // resource-gate.mjs --state long: more knowledge, written before Backup's first commit so it starts in step.
+  if (beforeCommit) await beforeCommit(world);
   const gitDir = path.join(base, 'knowledge-git');
   const remote = path.join(base, 'knowledge-remote.git');
   RW.git(['init', '-q', '--bare', '-b', 'main', remote]);
@@ -56,12 +58,13 @@ export async function startMeasured(world, { background = false, slow = false, e
   });
   const startMs = Date.now() - t0;
   let n = 0;
-  const sample = () => new Promise((resolve, reject) => {
+  // `extra`: { gc: true } forces a garbage collection first (resource-probe.mjs).
+  const sample = (extra = {}) => new Promise((resolve, reject) => {
     const id = ++n;
     const t = setTimeout(() => { server.child.off('message', on); reject(new Error('the server did not answer a sample within 20 s')); }, 20_000);
     const on = (m) => { if (m && m.sample === id) { clearTimeout(t); server.child.off('message', on); resolve(m); } };
     server.child.on('message', on);
-    server.child.send({ sample: id });
+    server.child.send({ sample: id, ...extra });
   });
   /** One request as the page makes it. Records what a browser could have stored on disk. */
   const seen = [];
@@ -87,7 +90,7 @@ export async function readOverview(s) {
   await s.get('/api/setup/connect/overview');
   await s.get('/api/setup/instructions-all/plan', { method: 'POST', body: {} });
 }
-async function readHome(s) {
+export async function readHome(s) {
   const [, , memory] = await Promise.all(HOME_READS.map((u) => s.get(u)));
   const list = ((memory && memory.projects) || []).slice().sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || ''))).slice(0, 12);
   await Promise.all(list.map((p) => s.get('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last')));

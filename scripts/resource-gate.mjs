@@ -4,6 +4,10 @@
  *
  *   node scripts/resource-gate.mjs [--minutes 5] [--state none|home|setup|all] [--slow] [--json <file>] [--where]
  *   node scripts/resource-gate.mjs --state drawing [--seconds 20]     only the pages' own drawing (about 4 minutes)
+ *   node scripts/resource-gate.mjs --state long [--minutes 30] [--mcp-idle-minutes 11]
+ *        v4.20.0 (F67): does memory come back on a long day? Server and MCP, heap after a forced garbage
+ *        collection, a wiki of 3 x 1,500 pages, the page's timers at ten times their pace. Never part of
+ *        `--state all`; under 30 minutes it is not a release result. scripts/test-helpers/long-run.mjs.
  *
  * A RELEASE GATE, not part of `npm test`: it waits in real time (three states × --minutes, plus about
  * a minute). The short half that runs on every commit is scripts/test-resource-budget.js. Budgets:
@@ -37,18 +41,20 @@
 import fs from 'node:fs';
 import * as I from './test-helpers/idle-server.mjs';
 import { openIdlePages, PAGES } from './test-helpers/idle-page.mjs';
-import { PAGE_LOAD, PER_IDLE_HOUR, SLOW_CPU_FACTOR, IDLE_DRAWING_PCT } from './fixtures/resource-budget.mjs';
+import { PAGE_LOAD, PER_IDLE_HOUR, SLOW_CPU_FACTOR, IDLE_DRAWING_PCT, LONG_RUN } from './fixtures/resource-budget.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; };
-const MINUTES = Number(opt('minutes', '5'));
 const STATE = opt('state', 'all');
+const LONG = STATE === 'long';
+const MINUTES = Number(opt('minutes', LONG ? String(LONG_RUN.minMinutes) : '5'));
+const MCP_IDLE_MINUTES = Number(opt('mcp-idle-minutes', '11'));
 const SLOW = argv.includes('--slow');
 const WHERE = argv.includes('--where');
 const SECONDS = Number(opt('seconds', '20'));
-const STATES = STATE === 'all' ? ['none', 'home', 'setup'] : STATE === 'drawing' ? [] : [STATE];
+const STATES = STATE === 'all' ? ['none', 'home', 'setup'] : STATE === 'drawing' || LONG ? [] : [STATE];
 const DRAWING = (STATE === 'all' || STATE === 'drawing') && !SLOW;
-if (!(MINUTES > 0) || !(SECONDS > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|home|setup|drawing|all] [--seconds N] [--slow] [--json file] [--where]'); process.exit(2); }
+if (!(MINUTES > 0) || !(SECONDS > 0) || !(MCP_IDLE_MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|home|setup|drawing|long|all] [--seconds N] [--mcp-idle-minutes N] [--slow] [--json file] [--where]'); process.exit(2); }
 if (SLOW && !I.slowPrefix()) { console.error('--slow: this system has no command that slows one process down.'); process.exit(2); }
 
 const MB = 1048576;
@@ -141,6 +147,11 @@ try {
     await stop();
   }
   if (DRAWING) await drawing();
+  if (LONG) {
+    const { longRun } = await import('./test-helpers/long-run.mjs');
+    await longRun({ base, minutes: MINUTES, mcpIdleMinutes: MCP_IDLE_MINUTES, slow: SLOW, LONG_RUN, check, report, setServer: (x) => { s = x; } });
+    await stop();
+  }
   console.log('\nNot covered: the window, GPU and tray processes of the desktop app' + (DRAWING ? '' : ', and the page\'s own drawing') + '. See the header.');
 } catch (err) {
   fails++;
