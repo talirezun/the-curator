@@ -156,3 +156,9 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   `of` in one sentence. A merged, canceled or given-back task never shows its review as outdated. Every doubt (no stamp) reads outdated. The result never moves a task and never merges anything. In a Team project another person's result arrives
   labelled (`from`, `saved`, `authority_note`, then `result`), for the one who builds and the one who plans. The two role paragraphs gained one
   sentence for it (re-pinned, still unmeasured); the measured four are untouched.
+
+### v4.20.0: a renamed project keeps its old name for agents (F62)
+
+- **A rename is a move of `state/<old>/` to `state/<new>/` plus a pointer** (`formerNames` in `project.json`, oldest first, at most 12; [spec](../spec/working-state-v1.md)). The pointer is written BEFORE the folder moves; if it cannot be written, nothing moves.
+- **The resolver follows a former name, never a guess.** `resolveProject` in `working-state.js`: a project of that exact name always wins; else the one project of THAT domain that lists the name opens (`resolvedBy: 'renamed'`, `renamedFrom`); with no domain named, only when exactly one domain has it. A name two projects list belongs to neither, and nothing is created for an unknown name. So an agent with an old `.curator-project` or an old handoff keeps saving into the same project.
+- **Another computer's saves under the old name join after a backup** (`<scope>/<machine>/` folders moved into the renamed project; two journals that went apart are both kept). The code folder's `.curator-project` and instruction section are rewritten only by Setup's previewed step (`section-write.js` accepts a former name as an update). A live Team project keeps its name (`team-live`).
