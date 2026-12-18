@@ -268,7 +268,26 @@ try {
     at(B); await WS.saveProjectBriefText('dom', 'lumina', doc('BRAVO2'), { replace: true });
     const r3 = await press(B);
     const after = await kept('state/lumina/project.md');
-    ok('a second conflict: one kept copy, this computer’s newest text', r3.ok && after.length === 1 && ((await text(B, 'state/lumina/' + after[0])) || '').includes('BRAVO2'), after);
+    const texts = await Promise.all(after.map((n) => text(B, 'state/lumina/' + n)));
+    // Round three (R3): a kept text the person has not seen is never deleted; a second copy is added and said.
+    ok('a second conflict: the first kept text stays, the newest is added', r3.ok && after.length === 2 && texts.some((t) => (t || '').includes('BRAVO extra')) && texts.some((t) => (t || '').includes('BRAVO2')), after);
+    ok('… and the result says an earlier copy is still there', r3.ok && /earlier kept cop/.test(r3.r.pullResult.settled || ''), r3.ok && r3.r.pullResult.settled);
+  }
+
+  section('§7b a page both changed, and this computer changed another place too (round three R1)');
+  {
+    const { A, B } = await world();
+    const page = '# Acme\n\n## Key Facts\n\n- Founded 1990\n- Makes anvils\n\n## History\n\n' + Array.from({ length: 6 }, (_, i) => `- year ${i}: things happened`).join('\n') + '\n\n## Related\n\n- [[beta]]\n';
+    at(A); await writeFile(P(A, 'wiki/entities/acme.md'), page); await press(A); await press(B);
+    at(A); await writeFile(P(A, 'wiki/entities/acme.md'), page.replace('- Makes anvils\n', '- Makes anvils\n- ALPHA: revenue 10 M\n')); await press(A);
+    at(B); await writeFile(P(B, 'wiki/entities/acme.md'), page.replace('- Makes anvils\n', '- Makes anvils\n- BRAVO: headcount 40\n') + '- [[bravo-link]]\n');
+    const r = await press(B);
+    ok('B backs up', r.ok, r.err && r.err.message);
+    const copies = (await readdir(path.dirname(P(B, 'wiki/entities/acme.md')))).filter((n) => n.startsWith('acme.md.kept-'));
+    const inCopy = copies.length ? ((await text(B, 'wiki/entities/' + copies[0])) || '').includes('BRAVO: headcount') : false;
+    ok('the conflicting line of this computer is kept beside the page', inCopy || ((await text(B, 'wiki/entities/acme.md')) || '').includes('BRAVO: headcount'), copies);
+    ok('… and the result says so', /acme\.md/.test((r.ok && r.r.pullResult.settled) || ''), r.ok && r.r.pullResult.settled);
+    ok('B’s other change (the link) is in the page', ((await text(B, 'wiki/entities/acme.md')) || '').includes('[[bravo-link]]'));
   }
 
   section('§8 a project deleted and a new one made: git guesses no rename (N6)');
@@ -418,6 +437,22 @@ try {
     ok('the backup says what it did', r.ok && /stopped part-way/.test(r.r.pullResult.settled || ''), r.ok && r.r.pullResult.settled);
   }
 
+  section('§14b an inherited stop that CAN be put back, with a save after it (round three R2)');
+  {
+    const { A, B } = await world();
+    at(A); await WS.renameProject('dom', 'lumina', 'aurora'); await writeFile(P(A, 'wiki/notes'), 'a file\n'); await press(A);
+    at(B); await WS.renameProject('dom', 'lumina', 'aurora'); await save('aurora', 'B before stop');
+    await mkdir(P(B, 'wiki/notes'), { recursive: true }); await writeFile(P(B, 'wiki/notes/a.md'), '# a\n');
+    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
+    try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { /* stops */ }
+    ok('v4.19.0’s merge stopped', mergeHead(B));
+    at(B); await save('aurora', 'B NEWEST');
+    const r = await press(B);
+    ok('the newest handoff, saved after the stop, is still on this computer', ((await text(B, pair(B, 'aurora', 'one'))) || '').includes('B NEWEST'));
+    ok('… and its journal line', ((await text(B, pair(B, 'aurora', 'one', 'journal.jsonl'))) || '').includes('B NEWEST'));
+    ok('the press ends usable (no merge left stopped)', !mergeHead(B), r.err && r.err.message);
+  }
+
   section('§15 a repository that converts line endings (AUDIT420-2 I3)');
   {
     const { A, B } = await world();
@@ -450,6 +485,20 @@ try {
     const n = GL.spawnStats().total - before;
     ok(`one pull starts few git processes (${n}; v4.19.0 started 55)`, n <= 90, n);
     ok('… and still keeps both log entries', ((await text(B, 'wiki/log.md')) || '').includes('ingest | a') && ((await text(B, 'wiki/log.md')) || '').includes('ingest | b'));
+  }
+
+  section('§18 a project renamed by a computer still on v4.19.0 (no formerNames; round three R4)');
+  {
+    const { A, B } = await world();
+    at(A); await WS.renameProject('dom', 'lumina', 'aurora');
+    const meta = JSON.parse((await text(A, 'state/aurora/project.json')) || '{}'); delete meta.formerNames;
+    await writeFile(P(A, 'state/aurora/project.json'), JSON.stringify(meta, null, 2) + '\n');
+    await press(A);
+    at(B); await save('lumina', 'B later');
+    const r = await press(B);
+    ok('B backs up', r.ok, r.err && r.err.message);
+    eq('one project, not two', await projects(B), ['atlas', 'aurora']);
+    ok('B’s newest handoff is in the renamed project', ((await text(B, pair(B, 'aurora', 'one'))) || '').includes('B later'));
   }
 
   section('§17 the saved time comes from the provenance line (AUDIT420-2 M1)');
