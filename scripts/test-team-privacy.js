@@ -75,7 +75,7 @@ for (const w of ['TEAMGOAL', 'TEAMDECISION', 'TEAMTITLE', 'TEAMTASKNOTE', 'TEAMN
 {
   // v4.20.0: the plan's history in Ana's journal (control) stays in the journal.
   const j = readFileSync(path.join(ana.dom, A.d, 'state', A.p, 'claude-code', ana.machine, 'journal.jsonl'), 'utf8');
-  ok(/"plan":\{"of":\d+,"tasks":\[\{"id":"T-001"/.test(j) && !/"plan"|"of":/.test(bytes), 'the plan’s history is kept here and not sent');
+  ok(/"plan":\{"of":\d+,"tasks":\[\{"id":"T-001"/.test(j) && /"goal":"[^"]*TEAMGOAL/.test(j) && !/"plan"|"of":|goalCut/.test(bytes), 'the plan’s history, its goals included, is kept here and not sent');
 }
 
 section('a closed list of files and fields');

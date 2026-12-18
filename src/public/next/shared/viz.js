@@ -484,8 +484,9 @@ export function relay(o) {
   if (latest) {
     const ln = at.get(latest);
     const words = (str(opts.latestWord) || 'latest') + ' · ' + (fmtAge(latest.at, now) || '');
-    g += '<text class="kit-viz-t-cap is-latest kit-relay-latest-cap" x="' + num(ln.x) + '" y="' + (ln.y - 21) + '" text-anchor="middle">' + escapeHtml(words) + '</text>';
-    boxes.push(boxOf(ln.x, ln.y - 21, words, 'middle'));
+    // v4.20.0: `latestWord: false` — the ring alone says "latest", so no task number is pushed out by these words.
+    if (opts.latestWord !== false) { g += '<text class="kit-viz-t-cap is-latest kit-relay-latest-cap" x="' + num(ln.x) + '" y="' + (ln.y - 21) + '" text-anchor="middle">' + escapeHtml(words) + '</text>';
+    boxes.push(boxOf(ln.x, ln.y - 21, words, 'middle')); }
   }
   // Time marks: "now" always; any other whose words would touch a kept one is left out.
   const tickWords = [];
@@ -493,6 +494,15 @@ export function relay(o) {
     .map((t) => ({ at: t ? ms(t.at) : NaN, label: t ? str(t.label) : '' }))
     .filter((t) => Number.isFinite(t.at) && t.at >= from && t.at <= now && t.label);
   const tickBoxes = [];
+  // v4.20.0: AN EARLIER MOMENT. `moment` { at, label } = the line the page stands at (what is later steps back);
+  // `keptFrom` (ms) = where the board's history begins (hatched before it).
+  const mom = opts.moment && Number.isFinite(ms(opts.moment.at)) ? { at: Math.min(now, Math.max(from, ms(opts.moment.at))), label: str(opts.moment.label) } : null;
+  const kept = Number.isFinite(ms(opts.keptFrom)) ? Math.min(now, ms(opts.keptFrom)) : null;
+  if (mom) tickBoxes.push(boxOf(X(mom.at), 11, mom.label, 'middle', 7.4));
+  if (kept !== null && kept > from) {
+    g = '<defs><pattern id="kit-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="kit-relay-hatch" x1="0" y1="0" x2="0" y2="7"/></pattern></defs>'
+      + '<rect class="kit-relay-none" fill="url(#kit-hatch)" x="' + L + '" y="22" width="' + num(X(kept) - L) + '" height="' + (h - 30) + '"/>' + g;
+  }
   const nowTick = tickList.filter((t) => t.at === now).slice(-1)[0] || null;
   if (nowTick) tickBoxes.push(boxOf(X(nowTick.at), 11, nowTick.label, 'middle', 6.6));
   for (const t of tickList) {
@@ -513,15 +523,20 @@ export function relay(o) {
     const xn = X(now);
     g += '<line class="kit-relay-now" x1="' + num(xn) + '" x2="' + num(xn) + '" y1="16" y2="' + (h - 4) + '" stroke-dasharray="3 3"/>';
   }
+  const later = (n) => (mom && n.s.at > mom.at ? ' is-after' : '');
+  if (mom) {
+    const xm = X(mom.at);
+    g += '<line class="kit-relay-moment" x1="' + num(xm) + '" x2="' + num(xm) + '" y1="18" y2="' + (h - 4) + '"/><text class="kit-relay-moment-t" x="' + num(xm) + '" y="11" text-anchor="middle">' + escapeHtml(mom.label) + '</text>';
+  }
   // v4.13.0 (m3): a bundle's caption ("6 saves") under its node, left out
   // when it would print over words already drawn (the text alternative says it).
   for (const n of nodes) {
     if (n.count || !str(n.s.caption)) continue;
     const cy = n.y + n.r + 13;
-    const b = boxOf(n.x, cy, n.s.caption, 'middle', 6.2);
+    const b = boxOf(n.x, cy, n.s.caption, 'middle', opts.latestWord === false ? 7.4 : 6.2);   // the panel's numbers are in the mono face, which is wider
     if (hits(b)) continue;
     boxes.push(b);
-    g += '<text class="kit-viz-t-cap kit-relay-cap" x="' + num(n.x) + '" y="' + cy + '" text-anchor="middle">' + escapeHtml(n.s.caption) + '</text>';
+    g += '<text class="kit-viz-t-cap kit-relay-cap' + later(n) + '" x="' + num(n.x) + '" y="' + cy + '" text-anchor="middle">' + escapeHtml(n.s.caption) + '</text>';
   }
   // v4.13.0 (F6, L-1): ONE press target per drawn node, as data — a real
   // <button> over the node (the SVG itself is aria-hidden). A count node's
@@ -545,14 +560,17 @@ export function relay(o) {
     if (n.count) {
       // A count node: the cluster's older saves, said by their number.
       const k = n.saves.length;
-      g += '<circle class="kit-relay-save kit-relay-count' + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="1.4"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + ' data-count="' + k + '"/>';
-      g += '<text class="kit-viz-t-mono kit-relay-count-t" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + (k > 99 ? '99+' : '×' + k) + '</text>';
+      g += '<circle class="kit-relay-save kit-relay-count' + later(n) + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="1.4"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + ' data-count="' + k + '"/>';
+      g += '<text class="kit-viz-t-mono kit-relay-count-t' + later(n) + '" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + (k > 99 ? '99+' : '×' + k) + '</text>';
       if (s.outside) g += '<rect class="kit-viz-need-fill" x="' + num(x + r + 1) + '" y="' + (y - 4) + '" width="8" height="8" rx="1.5" transform="rotate(45 ' + num(x + r + 5) + ' ' + y + ')"/>';
       continue;
     }
-    if (isLatest) g += '<circle class="kit-relay-halo" cx="' + num(x) + '" cy="' + y + '" r="22"/>';
-    g += '<circle class="kit-relay-save' + (isLatest ? ' is-latest' : '') + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="' + (isLatest ? 2 : 1.4) + '"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + '/>';
-    g += '<text class="kit-viz-t-mono' + (isLatest ? ' is-latest' : '') + '" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + escapeHtml(String(s.harness).toUpperCase()) + '</text>';
+    // v4.20.0: `done` — not a save but a merge GitHub reports: the finished mark in its ring.
+    const dn = s.done === true; const af = later(n);
+    if (isLatest) g += '<circle class="kit-relay-halo' + af + '" cx="' + num(x) + '" cy="' + y + '" r="22"/>';
+    g += '<circle class="kit-relay-save' + af + (dn ? ' is-done' : '') + (isLatest ? ' is-latest' : '') + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="' + (isLatest ? 2 : 1.4) + '"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + '/>';
+    if (dn) g += '<path class="kit-relay-check' + af + '" d="M' + num(x - r * 0.4) + ' ' + num(y + 0.5) + 'l' + num(r * 0.28) + ' ' + num(r * 0.3) + ' ' + num(r * 0.54) + ' -' + num(r * 0.58) + '"/>';
+    else g += '<text class="kit-viz-t-mono' + af + (isLatest ? ' is-latest' : '') + '" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + escapeHtml(String(s.harness).toUpperCase()) + '</text>';
     if (s.outside) {
       // The ◆ sits at the node's right, at its height — clear of the line
       // above and of the latest node's halo.
@@ -577,15 +595,16 @@ export function relay(o) {
   const laneName = (s) => lanes[s.li].name;
   const when = (s) => fmtAge(s.at, now) || 'at an unreadable time';
   const facts = [];
-  if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the handoff the next agent continues from.');
+  if (latest && latest.done === true) facts.push('Latest: ' + (str(latest.caption) || 'a task') + ' merged on GitHub, ' + when(latest) + '.');
+  else if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the handoff the next agent continues from.');
   else facts.push('No save in the chain yet — the next agent starts fresh.');
   // Audit m2: a dot may stand for several saves (`saveCount`, the page's bundle:
   // one lane × day × harness). The words count SAVES; the dots are named as points.
-  const nSaves = (s) => (Number.isInteger(s.saveCount) && s.saveCount > 1 ? s.saveCount : 1);
+  const nSaves = (s) => (s.done === true ? 0 : Number.isInteger(s.saveCount) && s.saveCount > 1 ? s.saveCount : 1);
   const total = (arr) => arr.reduce((a, s) => a + nSaves(s), 0);
-  const points = chain.length === total(chain) ? '' : ' (' + plural(chain.length, 'point', 'points') + ' on the line)';
+  const points = chain.filter((s) => s.done !== true).length === total(chain) ? '' : ' (' + plural(chain.filter((s) => s.done !== true).length, 'point', 'points') + ' on the line)';
   facts.push((opts.partial === true ? 'At least ' : '') + plural(total(chain), 'save', 'saves') + ' in the chain' + points + ', oldest first:');
-  for (const s of chain) facts.push((nSaves(s) > 1 ? plural(nSaves(s), 'save', 'saves') + ' by ' : '') + s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
+  for (const s of chain) facts.push(s.done === true ? (str(s.caption) || 'A task') + ' merged on GitHub, ' + when(s) + '.' : (nSaves(s) > 1 ? plural(nSaves(s), 'save', 'saves') + ' by ' : '') + s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
   for (const n of nodes.filter((q) => q.count)) {
     const k = n.saves.length;
     const by = new Map();
@@ -603,7 +622,7 @@ export function relay(o) {
     facts.push('Lane ' + str(ln.name) + (str(ln.sub) ? ' (' + str(ln.sub) + ')' : '') + ': ' + (k ? plural(k, 'save', 'saves') : 'no save') + '.');
   });
   if (tickWords.length) facts.push('Time marks: ' + tickWords.join(', ') + '.');
-  const svg = svgOpen(w, h, 'kit-relay') + g + '</svg>';
+  const svg = svgOpen(w, h, 'kit-relay' + (opts.latestWord === false ? ' is-mono' : '')) + g + '</svg>';
   return figure('relay', str(opts.label) || 'Handoffs across computers',
     press.length ? '<div class="kit-relay-box" style="width:' + num(w) + 'px;height:' + num(h) + 'px">' + svg + '<div class="kit-relay-hits">' + press.join('') + '</div></div>' : svg, facts, opts);
 }

@@ -212,7 +212,10 @@ export function safeHref(h) {
 }
 
 export function linkButton(o) {
-  const opts = o || {};
+  const opts = { ...(o || {}) };
+  // v4.20.0: an `id` (attrsHtml drops one it finds among `attrs`, and a drawer could not hand focus back to it).
+  const own = opts.id || (opts.attrs && opts.attrs.id);
+  const id = typeof own === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(own) ? ' id="' + own + '"' : '';
   const label = str(opts.label);
   if (!label) throw new Error('linkButton: a label is required');
   refuseInfoWording('linkButton', label);
@@ -221,10 +224,10 @@ export function linkButton(o) {
   if (opts.href !== undefined) {
     const href = safeHref(opts.href);
     if (href === null) throw new Error('linkButton: unsafe href');
-    return '<a class="kit-link" href="' + escapeHtml(href) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') +
+    return '<a class="kit-link"' + id + ' href="' + escapeHtml(href) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') +
       attrsHtml(opts.attrs) + '>' + escapeHtml(label) + tail + '</a>';
   }
-  return '<button type="button" class="kit-link" data-kit-link' + attrsHtml(opts.attrs) + '>' + escapeHtml(label) + tail + '</button>';
+  return '<button type="button" class="kit-link"' + id + ' data-kit-link' + attrsHtml(opts.attrs) + '>' + escapeHtml(label) + tail + '</button>';
 }
 
 /** Sentences in a toggletip, as a reader counts them. */

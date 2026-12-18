@@ -96,3 +96,44 @@
 .kit-drawer-facts.is-codes { margin-top: var(--space-5); padding-left: 20px; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: var(--space-2) var(--space-6); font-size: var(--text-xs); }
 .kit-drawer-facts.is-codes dt { color: var(--text-2); }
 .kit-drawer-facts.is-codes dd { font-family: var(--font-mono); }
+
+/* ── v4.19.1 (F52) · a handoff read by a person ──────────────────────────────
+   One card per part. A card that names nobody is grey, also inside a drawer that
+   carries a brain (the brain's colours are inherited custom properties). */
+.kit-drawer-card:not([data-brain]) { --brain: var(--text-2); --brain-line: var(--border); --brain-tint: var(--surface-sunken); }
+.kit-drawer-card.is-need { border-color: var(--status-attn-border); }
+.kit-drawer-card.is-need > .kit-drawer-card-h { background: var(--status-attn-tint); border-color: var(--status-attn-border); }
+.kit-drawer-card.is-need .kit-drawer-card-ic { color: var(--st-need); }
+.kit-drawer-card-h > .kit-ho-mono { background: var(--surface-raised); }
+.kit-drawer-card-body > .kit-drawer-say { margin: 0; color: var(--text); font: var(--weight-semibold) var(--text-lg)/1.45 var(--font-sans); overflow-wrap: anywhere; }
+.kit-drawer-card .kit-drawer-card-body > p + p { margin-top: var(--space-3); color: var(--text-2); font: var(--type-body); overflow-wrap: anywhere; }
+.kit-drawer-say code, .kit-drawer-prose code { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-inset); font: .88em/1.3 var(--font-mono); overflow-wrap: anywhere; }
+.kit-drawer-prose { color: var(--text); font: var(--weight-regular) var(--text-base)/1.55 var(--font-sans); overflow-wrap: anywhere; }
+.kit-drawer-card .kit-drawer-card-body > .kit-drawer-prose + .kit-drawer-prose { margin-top: var(--space-5); }
+.kit-drawer-prose > :first-child { margin-top: 0; }
+.kit-drawer-prose > :last-child { margin-bottom: 0; }
+.kit-drawer-prose ul, .kit-drawer-prose ol { margin: var(--space-3) 0; padding-left: 22px; display: grid; gap: var(--space-3); }
+.kit-drawer-prose pre { overflow-x: auto; }
+.kit-drawer-trail { list-style: none; margin: 0; padding: 0; }
+.kit-drawer-trail li { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--space-4); align-items: center; }
+.kit-drawer-trail li + li::before { content: ""; position: absolute; left: 13px; top: 0; height: calc(50% - 11px); border-left: 1.5px solid var(--border-strong); }
+.kit-drawer-trail li:not(:last-child)::after { content: ""; position: absolute; left: 13px; bottom: 0; height: calc(50% - 11px); border-left: 1.5px solid var(--border-strong); }
+.kit-drawer-trail .kit-row { border-top: 0; min-height: 40px; padding: var(--space-3) 0; }
+.kit-drawer-trail .kit-row-title { font-weight: var(--weight-regular); font-size: var(--text-md); white-space: normal; }
+.kit-drawer-end { margin: 0; }
+
+/* v4.20.0: ‹ 3 of 14 merged › at the head's right, left of Close; and the way of one thing. */
+.kit-drawer-head { position: relative; }
+.kit-drawer-head.is-paged .kit-drawer-kicker { padding-right: 250px; }
+.kit-drawer-pager { position: absolute; top: -4px; right: 44px; display: flex; align-items: center; gap: var(--space-3); color: var(--text-2); font: var(--type-body-sm); }
+.kit-drawer-way { list-style: none; margin: 0; padding: 0; }
+.kit-drawer-way > li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-5); margin: 0; padding: 0 0 var(--space-6); }
+.kit-drawer-way > li:last-child { padding-bottom: 0; }
+.kit-drawer-way > li:not(:last-child)::before { content: ""; position: absolute; left: 6px; top: 19px; bottom: -1px; border-left: 2px solid var(--border-strong); }
+.kit-drawer-way-m { display: inline-flex; padding-top: 3px; color: var(--text-2); }
+.kit-drawer-way > li[data-state="ready"] .kit-drawer-way-m { color: var(--st-done); } .kit-drawer-way > li[data-state="needs-you"] .kit-drawer-way-m { color: var(--st-need); }
+.kit-drawer-way b { display: block; color: var(--text); font: var(--weight-semibold) var(--text-md)/1.45 var(--font-sans); }
+.kit-drawer-way small { display: block; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: anywhere; }
+.kit-drawer-way time { color: var(--text-3); font-size: var(--text-xs); line-height: 1.8; white-space: nowrap; }
+.kit-drawer-body .kit-drawer-way-note { margin: var(--space-5) 0 0; padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); color: var(--text-3); font: var(--type-body-sm); }
+@media (max-width: 560px) { .kit-drawer-head.is-paged { padding-top: 36px; } .kit-drawer-head.is-paged .kit-drawer-kicker { padding-right: 0; } }

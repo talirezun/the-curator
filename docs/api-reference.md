@@ -4105,6 +4105,9 @@ One person, one or several computers. The owner turns orchestration on for a pro
 - A task's `state` is decided by one rule (`taskBoard`, `src/brain/spec.js`): the Spec is the base; Merged and Canceled come only from it; otherwise the assignee's newest report newer than the Spec wins (`released` reads To do, `givenBackBy`); another agent's report never moves a task (`otherReports`, for Pro); Blocked and In review with `merge: you` set `needsYou` (`blocked` / `merge`); a task waiting on another is To do with `after`.
 - `reviewed` (v4.20.0) is there only when the agent the plan names as reviewer **reported** a result (`save_working_state` `tasks: [{id, review, commit?}]`); without it the review was only asked for. `outdated: true`: it does not cover what is there now (the assignee reported again, the pull request changed, or the task went back to work). It never moves the task. In a Team project another person's result has the same form with `from` (`{person, name, agent, computer, asOf}`), `by` is that person's name and there is no `note`.
 - `presence`: `in-use-now` (a save within 10 minutes), `used` (within 14 days) or null.
+- **What GitHub said (v4.20.0).** A task may carry `github: { state, seenAt, mergedAt?, closedAt? }`, the answer kept on this computer; `state` is `merged`, `open`, `closed` (without a merge), `no-access`, `no-token`, `no-repo` or `unreachable`, and only `merged` ever means merged. An In review task whose pull request is merged reads `state: 'merged'`, `source: 'github'`, `needsYou: null`, `since` = GitHub's time; the plan file is unchanged. The top level carries `github: { ask: true }` only while the route below has something to ask. This GET never asks GitHub.
+
+**`POST /api/memory/:domain/:project/tasks/github`** (v4.20.0) — asks GitHub, read-only, about the pull requests of this project's tasks in review. No body. → `{ ok: true, asked, changed }`: `asked` is the number of requests made, `changed` says that `GET …/tasks` now answers differently. Only a checked number (`#12`, or the own repository's address) in the repository this computer knows: the project folder's git origin, else the one repository its foundations come from. At most 20 a call, one request at a time for a pull request, 5 seconds between two, silence for as long as GitHub asks. Trouble with GitHub is a state on the task, never an error here and never GitHub's text.
 
 **`POST /api/memory/:domain/:project/orchestration`** — Setup only. Body exactly `{on, orchestrator?, excluded?, expect}`; `expect` is the `orchestration.version` you read (0 when never set). → `{ ok: true, version, runId }`. `runId` is a Setup run (`kind: 'apply'`, one item `part: 'orchestration'`): Setup's Undo puts `project.json` back by compare-and-swap for 30 days on this computer; the previous bytes are copied first, and a failed copy stops the write. Refusals: `moved` (409, carries `current: {version, on, orchestrator}`), `config_unreadable` (409 — an unreadable `project.json` is never overwritten), `unknown-agent` (400 — not an agent with a save on this project, or the orchestrator listed as excluded), `readonly` (403), `unexpected_fields` (400). Turning it off keeps every file.
 
@@ -4158,6 +4161,7 @@ collision (see below the table).
 | `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every computer's saved copy, read fresh. Read-only |
 | `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm}` |
 | `GET` | `/api/memory/:domain/:project/tasks` | **New in v4.18.0.** The Tasks tab and Setup's Orchestrate flow: orchestration, the Spec's head and its tasks with each one's state by the rule (see *Orchestration* below). Read-only |
+| `POST` | `/api/memory/:domain/:project/tasks/github` | **New in v4.20.0.** Asks GitHub, read-only, whether the pull requests of tasks in review were merged — `{ok, asked, changed}` |
 | `POST` | `/api/memory/:domain/:project/orchestration` | **New in v4.18.0.** Setup › Orchestrate this project only: turn orchestration on or off — `{on, orchestrator?, excluded?, expect}` → `{ok, version, runId}`; undoable 30 days on this computer |
 | `PATCH` | `/api/memory/:domain/:project/knowledge/domains` | **New in v3.65.0.** Which wikis this project's knowledge lives in — `{knowledgeDomains}`, a list or `null` |
 | `GET` | `/api/memory/:domain/:project/foundations/:slug` | One foundation, verbatim (v3.59.0; gains `?raw=1` in v3.61.0) |
@@ -8465,11 +8469,12 @@ sentences stay in `evidence`.
 
 **New in v4.20.0.** The plan's tasks at an earlier time, from the save history. Read-only, local.
 
-`{ ok, domain, project, at, known, reason, from, complete, version, savedAt, orchestrator, tasks, unknown, missing }`
+`{ ok, domain, project, at, known, reason, from, complete, version, savedAt, orchestrator, goal, goalCut, tasks, unknown, missing }`
 
 - `known: false`: no plan can be told for that time, and `reason` says why: `no-plan-yet`, `no-plan`, `before-history` (saved before v4.20.0), `other-person` (another person of the Team project plans since), `not-orchestrated`. `tasks` is then empty.
 - `complete: false` (`reason: "incomplete"`): `tasks` holds what is known, `missing` counts the rest and `unknown` names those that are known by id.
 - `from`: the first moment for which the whole plan is known, or `null`.
+- `goal`: the goal as that plan had it, plain text of at most 600 characters (`goalCut: true`: only its beginning), `""` when none was written, `null` when the history does not hold it.
 - Each task: `{ id, title, state, source: "spec"|"report", by, review, pr, since, planState }`. `state` applies the workers' reports saved by then; `since` is when that state began (for `merged`: when the plan first said it), `null` when that is older than the history. `reviewed` as in `GET …/tasks` (without `by`), as it stood then.
 
 400 `invalid-at`.
@@ -8487,6 +8492,11 @@ the window the timeline draws; `savesAll` and `computersAll` are the whole
 history. `kept` = the saves in the window that can be opened in full (a pair's
 current save, or its `previous.md` copy); `latest` = the newest stream of each
 harness on each computer; `older = kept − latest`; `replaced = saves − kept`.
+In an orchestrated project a save also has `tasks: [{ id, state } | { id, review }]`
+(what it reports, or the result of a review) and a save of the plan has
+`kind: "spec"`, `version` and the `tasks` it changed (v4.20.0), each with `change` where the
+history knows it: `{ new: true, state, by?, review?, pr? }` for a new task, else the new value of
+what changed (`state`, `by`, `review`, `pr`; `null`: taken out; `title: true`).
 `computers` counts **physical** computers (the `/api/computers` rule: one disk
 is one computer), not install ids. `rowId` only for a save made on this
 computer. `limit` ≤ 500. 400 `invalid_project` | `invalid_days`; 404

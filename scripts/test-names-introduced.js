@@ -112,8 +112,8 @@ section('§4 two people with the same first name');
   ok(W.personLabel('Cara Lund', people) === 'Cara' && W.personLabel('Ana Kos', people) === 'Ana', 'the others stay first names');
   ok(W.personLabel('ben ito', ['Ben Ito', 'BEN RAY']) === 'ben ito', 'the first name is compared without case');
   ok(W.TEAM_REMOVE.button('Ben Ray', people) === 'Remove Ben Ray', 'the button too: "Remove Ben Ray"');
-  ok(W.TEAM_TASKS.plansMine('Claude Code', ['Ben Ito', 'Ben Ray']) === 'Your Claude Code plans the tasks · Ben Ito and Ben Ray work with you.', 'the Tasks line');
-  ok(W.TEAM_TASKS.plansTheirs('Ana', 'Claude Code', ['Cara']) === 'Ana’s Claude Code plans the tasks · you and Cara work with Ana.', 'the contract’s Tasks line for a member');
+  ok(W.TEAM_TASKS.plansMine('Claude Code', 2) === 'Orchestrated: your Claude Code plans, 2 people work with you.', 'the Tasks line');
+  ok(W.TEAM_TASKS.plansTheirs('Ana', 'Claude Code', 3) === 'Orchestrated: Ana’s Claude Code plans, 3 people work on it.', 'the contract’s Tasks line for a member');
   ok(W.personLabel('ben-demo', ['ben-demo', 'ben-demo']) === 'ben-demo', 'two equal names: the caller passes the GitHub login and it shows whole');
   ok(W.personLabel('Solo', ['Solo']) === 'Solo' && W.personLabel('', []) === '', 'one person, no person: total');
 }

@@ -8,6 +8,10 @@
 //                         the tab is on screen — never in the background.
 //                         A project the route does not know (404) reads as
 //                         "off": the tab stays Handoffs.
+//                         v4.20.0 (F58): when a page opens (`visit`) and when
+//                         the window comes back, and only while a task waits
+//                         for a merge, it has the server ask GitHub once. The
+//                         page is drawn first; the 30 s tick never asks.
 //   createBoardFlip()     the Board's ONE authored motion (picture 04): a card
 //                         whose column changed slides from where it was (FLIP,
 //                         500 ms, compositor only). No motion under
@@ -27,6 +31,9 @@ export function tasksPath(domain, project) {
   return '/api/memory/' + encodeURIComponent(String(domain || '')) + '/' + encodeURIComponent(String(project || '')) + '/tasks';
 }
 const keyOf = (d, p) => String(d || '') + '\n' + String(p || '');
+
+/** The route that asks GitHub about this project's pull requests (v4.20.0, F58). */
+export const pullCheckPath = (domain, project) => tasksPath(domain, project) + '/github';
 
 /**
  * The route's answer → on / off / error. A project the route does not know
@@ -77,19 +84,40 @@ export function createTasksStore(o = {}) {
     cache.set(k, e);
     try { await run; } finally { e.inflight = null; }
     changed(d, p);
+    askPulls(d, p);
     return e;
+  }
+
+  // F58: ONE question per look. `look` = the project whose page was opened, or
+  // whose window came back, and that was not asked about since. It is spent by
+  // the first reading that can answer "does a task wait for a merge?".
+  let look = null;
+  let visited = null;
+  let asking = false;
+  function askPulls(d, p) {
+    const k = keyOf(d, p);
+    const e = cache.get(k);
+    if (look !== k || asking || !e || e.inflight || !e.data || !visible()) return;
+    look = null;
+    if (e.error || !e.data.github || e.data.github.ask !== true) return;
+    asking = true;
+    fetchImpl(pullCheckPath(d, p), { method: 'POST', headers: { Accept: 'application/json' } }).then((r) => r.json())
+      .then((j) => (j && j.ok === true && j.changed === true ? api.refresh(d, p) : null)).catch(() => { /* the page stays as it is */ })
+      .then(() => { asking = false; const w = wantedNow(); if (look && w && look === keyOf(w.domain, w.project)) askPulls(w.domain, w.project); });
   }
 
   const api = {
     /** The cached reading (never fetches). */
     get(d, p) { return cache.get(keyOf(d, p)) || null; },
-    /** Fetch when never read, or older than `maxAge` (default: the refresh), or `force`. */
+    /** Fetch when never read, or older than `maxAge` (default: the refresh), or `force`. `visit`: the page's mount, so an opened page is told from a repaint. */
     ensure(d, p, opts = {}) {
       if (!d || !p || !fetchImpl) return;
+      if (opts.visit !== undefined) { const v = opts.visit + '\n' + keyOf(d, p); if (v !== visited) { visited = v; look = keyOf(d, p); } }
       const e = cache.get(keyOf(d, p));
       const age = e ? clock() - e.at : Infinity;
       const max = Number.isFinite(opts.maxAge) ? opts.maxAge : TASKS_REFRESH_MS;
       if (!e || opts.force === true || (!e.inflight && age > max)) read(d, p).catch(() => {});
+      else askPulls(d, p);
     },
     /** Read now, whatever is cached (a press changed it). → true when the route answered. */
     async refresh(d, p) {
@@ -123,7 +151,7 @@ export function createTasksStore(o = {}) {
       }).catch(() => { e.waiting = false; e.error = 'This handoff could not be read.'; }).then(() => changed(d, p));
       return e;
     },
-    stop() { if (timer) clearInterval(timer); timer = null; if (onSetup && typeof document !== 'undefined') { document.removeEventListener(SETUP_CHANGED, onSetup); document.removeEventListener('visibilitychange', onVisible); } },
+    stop() { if (timer) clearInterval(timer); timer = null; if (onSetup && typeof document !== 'undefined') { document.removeEventListener(SETUP_CHANGED, onSetup); document.removeEventListener('visibilitychange', onVisible); } if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('focus', onVisible); },
   };
 
   // Re-read: a Setup change, the window coming back, and a 30 s tick while visible.
@@ -131,11 +159,13 @@ export function createTasksStore(o = {}) {
   const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
   let timer = null;
   let onSetup = null;
-  const onVisible = () => { const w = wantedNow(); if (w && visible()) api.ensure(w.domain, w.project, { maxAge: 2000 }); };
+  const onVisible = () => { const w = wantedNow(); if (w && visible()) { look = keyOf(w.domain, w.project); api.ensure(w.domain, w.project, { maxAge: 2000 }); } };
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     onSetup = () => { const w = wantedNow(); if (w) api.ensure(w.domain, w.project, { force: true }); };
     document.addEventListener(SETUP_CHANGED, onSetup);
     document.addEventListener('visibilitychange', onVisible);
+    // Coming back from the browser beside the app fires no visibilitychange.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('focus', onVisible);
   }
   // The 30 s tick starts with the first read (never at import: a module that
   // only imports the page must not keep a process alive), and never holds one.
@@ -204,4 +234,130 @@ export function createBoardFlip() {
     },
     reset() { last = null; },
   };
+}
+
+// ═══ THE PANEL (v4.20.0, F55): the plan's history, and the page's own presses ═══
+
+/** The board at a time (GET …/plan-at) and every save (the moments one can step to). */
+export const planAtPath = (d, p, at) => '/api/memory/' + encodeURIComponent(String(d || '')) + '/' + encodeURIComponent(String(p || '')) + '/plan-at?at=' + encodeURIComponent(at);
+const everySavePath = (d, p) => '/api/memory/' + encodeURIComponent(String(d || '')) + '/' + encodeURIComponent(String(p || '')) + '/saves?days=all&offset=0&limit=500';
+
+/**
+ * WHAT WAS: read only when a person asks (Earlier, the finished tasks, a finished task's pop-up), kept
+ * per project and per version of the plan, never polled.
+ *   o = { fetchImpl?, onChange(domain, project) }
+ * → at(d, p, iso)        GET …/plan-at's answer, null while it is read, { ok: false } when it failed
+ *   saves(d, p, stamp)   every save, or null while it is read (`stamp`: the newest save known, so a newer one is read)
+ *   since(d, p, stamp)   { map: id → when the plan first said its state, from } of the newest plan, or null
+ */
+export function createPlanHistory(o = {}) {
+  const fetchImpl = o.fetchImpl || (typeof fetch === 'function' ? (...a) => globalThis.fetch(...a) : null);
+  const kept = new Map();
+  const last = new Map();                                // the last answer per question, while a newer one is read
+  function ask(key, group, url, d, p) {
+    let e = kept.get(key);
+    if (e && e.failedAt && Date.now() - e.failedAt > TASKS_REFRESH_MS) { kept.delete(key); e = null; }   // asked again later, never in a loop: each answer paints the page
+    if (e) return e.data || (e.done ? null : last.get(group) || null);
+    if (!fetchImpl) return null;
+    const x = { data: null, done: false };
+    if (kept.size > 60) kept.clear();
+    kept.set(key, x);
+    fetchImpl(url, { headers: { Accept: 'application/json' } }).then((r) => r.json()).then((j) => { x.data = j && typeof j === 'object' ? j : { ok: false }; })
+      .catch(() => { x.data = { ok: false }; }).then(() => { x.done = true; if (x.data.ok !== true) x.failedAt = Date.now(); if (x.data.ok) last.set(group, x.data); if (typeof o.onChange === 'function') o.onChange(d, p); });
+    return last.get(group) || null;
+  }
+  return {
+    at: (d, p, iso) => ask('at\n' + keyOf(d, p) + '\n' + iso, 'at\n' + keyOf(d, p) + '\n' + iso, planAtPath(d, p, iso), d, p),
+    saves: (d, p, stamp) => ask('saves\n' + keyOf(d, p) + '\n' + stamp, 'saves\n' + keyOf(d, p), everySavePath(d, p), d, p),
+    since(d, p, version, now) {
+      const g = 'since\n' + keyOf(d, p);
+      const a = ask(g + '\n' + version, g, planAtPath(d, p, now || new Date().toISOString()), d, p);
+      if (!a) return null;
+      return { map: new Map((a.known === true && Array.isArray(a.tasks) ? a.tasks : []).filter((t) => t && t.state === 'merged' && t.since).map((t) => [t.id, t.since])), from: a.from || null, reason: a.reason || null };
+    },
+  };
+}
+
+/**
+ * The moments one can step to: every plan whose board is kept (from `from` on), oldest first.
+ *   saves = GET …/saves?days=all's answer → [{ version, at }]
+ */
+export function planStops(saves, from) {
+  const t0 = Date.parse(from || '');
+  const list = (saves && Array.isArray(saves.saves) ? saves.saves : []).filter((s) => s && s.kind === 'spec' && Number.isInteger(s.version) && Number.isFinite(Date.parse(s.at)) && Number.isFinite(t0) && Date.parse(s.at) >= t0);
+  const by = new Map();
+  for (const s of list) by.set(s.version, s.at);
+  return [...by].map(([version, at]) => ({ version, at })).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+/** The steps around `at`: the plan before the one that was in force, and the next one. */
+export function stepsAround(stops, at) {
+  const t = Date.parse(at);
+  const i = stops.filter((s) => Date.parse(s.at) <= t).length - 1;
+  return { prev: i > 0 ? stops[i - 1] : null, next: stops[i + 1] || null };
+}
+
+/** One tab stop per row of task presses; the arrows move inside it, Home and End go to its ends. → true when it moved. */
+export function roveKey(e) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key];
+  if (!step || e.altKey || e.ctrlKey || e.metaKey || !e.target || typeof e.target.closest !== 'function') return false;
+  const box = e.target.closest('[data-pn-rove], .pn-r, .pn-day');
+  if (!box || !e.target.matches('[data-task][data-kit-row-open]')) return false;
+  const list = [...box.querySelectorAll('[data-task][data-kit-row-open]')].filter((b) => b.getClientRects().length);
+  const i = list.indexOf(e.target);
+  const to = list[Math.max(0, Math.min(list.length - 1, i + step))];
+  if (!to || i === -1) return false;
+  e.preventDefault();
+  if (to !== e.target) to.focus();
+  return true;
+}
+
+/** The lines from the plan to each builder's box, measured from the boxes. Drawn only when a shape changed. → true when drawn */
+export function drawFlow(root) {
+  const svg = root && typeof root.querySelector === 'function' ? root.querySelector('[data-pn-flow]') : null;
+  const main = svg && svg.closest('.kit-ho-main');
+  const card = main && main.querySelector('.kit-ho-note');
+  if (!card) return false;
+  const b = svg.getBoundingClientRect();
+  if (!b.width) return false;
+  const y0 = card.getBoundingClientRect(); const mid = Math.round(y0.top + y0.height / 2 - b.top);
+  const w = Math.round(b.width);
+  const html = '<circle cx="3" cy="' + mid + '" r="4"/>' + [...main.querySelectorAll('.lv-b')].map((el) => {
+    const r = el.getBoundingClientRect(); const y = Math.round(r.top + r.height / 2 - b.top);
+    const k = /^[a-z]+$/.test(el.getAttribute('data-k') || '') ? el.getAttribute('data-k') : 'off';
+    return '<path data-k="' + k + '" d="M4 ' + mid + 'C' + Math.round(w / 2) + ' ' + mid + ' ' + Math.round(w / 2) + ' ' + y + ' ' + w + ' ' + y + '"/>';
+  }).join('');
+  if (svg.__flow === html) return false;
+  svg.__flow = html;
+  svg.innerHTML = html;
+  return true;
+}
+
+/**
+ * THE PANEL'S PRESSES, one set of listeners per page element.
+ *   o = { held() → {person, col, find}, hold(next), earlier(), at(iso), now(), resized() }
+ */
+export function wirePanel(page, o) {
+  const near = (e, sel) => { const b = e.target && typeof e.target.closest === 'function' ? e.target.closest(sel) : null; return b && page.contains(b) ? b : null; };
+  page.addEventListener('click', (e) => {
+    let b;
+    if ((b = near(e, '[data-pn-more]'))) { const id = b.getAttribute('data-pn-person'); o.hold({ person: id, col: b.getAttribute('data-pn-more') === 'merged' ? 'merged' : '', find: '' }, b.getAttribute('data-pn-more') === 'merged' ? 'prj-show-all' : 'prj-person-' + id); return; }
+    if ((b = near(e, '[data-pn-person]'))) { const id = b.getAttribute('data-pn-person'); const h = o.held(); o.hold({ ...h, person: h.person === id ? '' : id, col: h.col }, 'prj-person-' + id); return; }
+    if ((b = near(e, '[data-pn-open]'))) { const chip = [...page.querySelectorAll('[data-task][data-kit-row-open]')].find((x) => x.getAttribute('data-task') === b.getAttribute('data-pn-open')); if (chip) { chip.focus(); chip.click(); } return; }
+    if ((b = near(e, '[data-pn-col]'))) { const id = b.getAttribute('data-pn-col'); const h = o.held(); o.hold({ ...h, col: h.col === id ? '' : id }, b.id); return; }
+    if (near(e, '[data-pn-all]')) { const h = o.held(); o.hold({}, h.col ? 'prj-col-' + h.col : h.person ? 'prj-person-' + h.person : 'prj-find'); return; }
+    if (near(e, '[data-pn-earlier]')) { o.earlier(); return; }
+    if ((b = near(e, '[data-pn-at]'))) { o.at(b.getAttribute('data-pn-at')); return; }
+    if (near(e, '[data-pn-now]')) o.now();
+  });
+  page.addEventListener('input', (e) => { if (near(e, '[data-pn-find]')) o.hold({ ...o.held(), find: e.target.value }, null); });
+  page.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && near(e, '[data-pn-find]') && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; o.hold({ ...o.held(), find: '' }, null); return; }
+    roveKey(e);
+  });
+  // The place changed its width (Setup beside it, the window): the lines and the time line follow. No timer.
+  if (typeof ResizeObserver === 'function') {
+    let w = 0;
+    const ro = new ResizeObserver(() => { if (!page.isConnected) { ro.disconnect(); return; } drawFlow(page); const n = Math.round(page.clientWidth / 16); if (n !== w) requestAnimationFrame(() => o.resized()); w = n; });
+    ro.observe(page);
+  }
 }

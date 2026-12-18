@@ -200,6 +200,7 @@ import { acquireFileLock, registerWrite } from './write-registry.js';
 import { moveToTrash } from './trash.js';
 // v4.20.0 (F62): the names a project had before a rename (an ESM cycle, used at call time only).
 import { formerNamesIn, currentNameOf, freeName, FORMER_MAX } from './project-names.js';
+import { mergedOnGitHub } from './pull-seen.js';
 // v3.61.0: the four SKELETON documents `initFoundations` seeds a curator-owned
 // project with. ONE copy, reached by the store, the routes and the MCP alike
 // — a template copied per surface is this repo's most-repeated defect class
@@ -215,7 +216,7 @@ import {
   sanitiseTaskReports, readTaskReports, readTaskReviews, newestBuildReport, removedTaskIds, changedTaskIds,
 } from './spec.js';
 // v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
-import { planLines, planFieldFor, foldPlan } from './plan-history.js';
+import { planLines, planFieldFor, foldPlan, planChanges } from './plan-history.js';
 // v4.20.0 — which Claude made a save: one optional word on its line.
 import { notePlace, placeField } from './save-place.js';
 // v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
@@ -3534,6 +3535,14 @@ async function readTail(absPath, maxBytes) {
   } finally {
     if (fh) { try { await fh.close(); } catch { /* ignore */ } }
   }
+}
+
+/** The tasks a journal line is about: [{id, state?}] (untrusted: another computer's file). {} when none. */
+function saveTasks(e) {
+  const list = e.kind === 'spec'
+    ? (Array.isArray(e.changed) ? e.changed : []).filter((id) => typeof id === 'string' && /^T-\d{3,9}$/.test(id)).slice(0, 200).map((id) => ({ id }))
+    : readTaskReports(e.tasks).map((t) => ({ id: t.id, state: t.state })).concat(readTaskReviews(e.tasks).map((t) => ({ id: t.id, review: t.result })));
+  return list.length ? { tasks: list } : {};
 }
 
 function parseJournalLines(text, { withSpec = false } = {}) {
@@ -7090,6 +7099,19 @@ export async function foundationFolderSources(domain, project) {
   } catch { return []; }
 }
 
+/** v4.20.0 — the GitHub repositories this project's foundations are read from, and which saved token reads each:
+ *  `[{repo: "owner/name", tokenSource}]`. READ-ONLY, no request; `[]` on any refusal. */
+export async function foundationGitHubSources(domain, project) {
+  try {
+    const view = projectView(domain, project);
+    const mf = view.ok ? await readManifest(view.paths.manifestAbs) : null;
+    if (!mf || mf.status !== 'ok') return [];
+    const groups = mf.manifest.sources && mf.manifest.sources.length ? mf.manifest.sources : [mf.manifest.v1Header && mf.manifest.v1Header.repo];
+    return groups.filter((g) => g && g.remote && g.remote.owner && g.remote.repo)
+      .map((g) => ({ repo: `${g.remote.owner}/${g.remote.repo}`, tokenSource: g.tokenSource === 'sync' ? 'sync' : 'config' }));
+  } catch { return []; }
+}
+
 export async function listFoundations(domain, project, opts = {}) {
   const view = projectView(domain, project);
   if (!view.ok) return view;
@@ -10518,6 +10540,7 @@ export async function listProjectSaves(domain, opts = {}) {
   let partial = walk.pairs.length > SAVES_MAX_PAIRS || walk.unlisted > 0;
   const pairs = [];
   const saves = [];
+  const plans = [];   // every plan save's line, so that one can say what it changed (v4.20.0)
   for (const p of walk.pairs.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, SAVES_MAX_PAIRS)) {
     const rel = `${r.prefix}${p.scope}/${p.machine}`;
     const cur = await readCapped(await resolveStateRead(domain, `${rel}/${CURRENT_FILENAME}`), 16 * 1024);
@@ -10526,7 +10549,9 @@ export async function listProjectSaves(domain, opts = {}) {
     const jAbs = await resolveStateRead(domain, `${rel}/${JOURNAL_FILENAME}`);
     const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
     if (tail && tail.truncated) partial = true;
-    for (const e of tail ? parseJournalLines(tail.text, { withSpec: true }) : []) {
+    const recs = tail ? parseJournalLines(tail.text, { withSpec: true }) : [];
+    for (const l of planLines(recs)) plans.push({ ...l, pair: rel });
+    for (const e of recs) {
       const at = Date.parse(e.at);
       if (!Number.isFinite(at)) continue;
       saves.push({
@@ -10537,6 +10562,8 @@ export async function listProjectSaves(domain, opts = {}) {
         // v4.18.0 — a Spec save (save_spec) in the orchestrator's own journal:
         // Save history shows Spec changes with no new file (§3.1).
         ...(e.kind === 'spec' ? { kind: 'spec', version: Number.isInteger(e.version) ? e.version : null } : {}),
+        // v4.19.1 — which tasks this save is about: a worker's reports, or the tasks a Spec save changed.
+        ...saveTasks(e),
       });
     }
     pairs.push({
@@ -10547,6 +10574,11 @@ export async function listProjectSaves(domain, opts = {}) {
       currentHarness: pv ? pv.harness : null,
       previousAt: prev && prev.writtenAt ? Date.parse(prev.writtenAt) : null,
     });
+  }
+  const changes = new Map([...planChanges(plans)].map(([l, told]) => [`${l.pair}|${l.version}|${l.at}`, told]));
+  for (const s of saves) {
+    const told = s.kind === 'spec' && s.tasks ? changes.get(`${r.prefix}${s.scope}/${s.machine}|${s.version}|${s.at}`) : null;
+    if (told) s.tasks = s.tasks.map((t) => (told.has(t.id) ? { ...t, change: told.get(t.id) } : t));
   }
   saves.sort((a, b) => b.at - a.at);
   return { ok: true, project: r.inner, domain, pairs, saves, partial };
@@ -10952,6 +10984,8 @@ export async function readPlanAt(domain, project, at) {
   return {
     ...base, known: true, reason: s.complete ? null : 'incomplete', from: iso(from), complete: s.complete,
     version: best.last.version, savedAt: iso(best.last.at), orchestrator: best.agent,
+    // The goal as that plan had it (bounded; goalCut: only its beginning). null: the history does not hold it.
+    goal: s.goal ? neutraliseProtocol(s.goal.text) : null, goalCut: !!(s.goal && s.goal.cut),
     tasks: board.tasks.map((b, i) => ({
       id: b.id, title: neutraliseProtocol(b.title), state: b.state, source: b.source, by: b.by, review: b.review, pr: b.pr,
       // When this state began: the report's time, or the plan save that first said it; null = before the history.
@@ -11264,7 +11298,7 @@ export async function saveSpec(domain, project, input = {}) {
     let journalWritten = true;
     try {
       const past = await readTail(journalAbs, MAX_JOURNAL_TAIL_BYTES);
-      const plan = planFieldFor(planLines(past ? parseJournalLines(past.text, { withSpec: true }) : []), nextSpec.tasks, changed);
+      const plan = planFieldFor(planLines(past ? parseJournalLines(past.text, { withSpec: true }) : []), nextSpec.tasks, changed, nextSpec.goal);
       await appendFile(journalAbs, `${JSON.stringify({
         at: saved, scope, machine, harness: hl.text || null, model: md.text || null,
         ...(curatorVersion() ? { curator: curatorVersion() } : {}),
@@ -11894,7 +11928,12 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     }
     return h;
   };
-  if (tb.team) return teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor });
+  const seenMerged = mergedOnGitHub(domain, project, tasks);   // v4.20.0 (F58): the app's kept answer; no request
+  if (tb.team) {
+    const r = await teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor });
+    if (seenMerged && r && r.field) r.field.merged_on_github = seenMerged;
+    return r;
+  }
   // v4.20.0 (F59): the review's result reaches the one who builds and the one who plans, also in a cheap check-in.
   const rv = (t) => (t.reviewed ? { reviewed: { ...t.reviewed, at: new Date(t.reviewed.at).toISOString(), ...(t.reviewed.note ? { note: neutraliseProtocol(t.reviewed.note) } : {}) } } : {});
   const yourTasks = [];
@@ -11929,5 +11968,6 @@ async function orchestrationContext(domain, project, { callerScope, include, see
       tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...rv(t) })),
     }));
   }
+  if (seenMerged) out.merged_on_github = seenMerged;
   return { field: out, sha256: spec ? spec.sha256 : null };
 }

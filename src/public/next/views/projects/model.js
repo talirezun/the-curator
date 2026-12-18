@@ -3244,15 +3244,16 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
   const idx = list.indexOf(s);
   const same = list.length > 1;
   const saved = fullDate(s.at) + (same ? ' · ' + (idx === 0 ? 'the last' : 'one') + ' of ' + fmtCount(list.length) + ' saves that day' : '');
-  const facts = [{ k: 'Agent harness', v: saveWho(s) + (savePlace(s) ? ' · ' + savePlace(s) : '') }, { k: 'Computer', v: comp }, { k: 'Saved', v: saved }];
+  const more = [];
+  if (savePlace(s)) more.push({ icon: 'harness', title: savePlace(s), sub: 'where it ran' });
   // Cold gate 7: no bytes in Simple — the size is a Pro fact.
-  if (o.pro && Number.isFinite(s.bytes)) facts.push({ k: 'Size', v: fmtSize(s.bytes) });
+  if (o.pro && Number.isFinite(s.bytes)) more.push({ icon: 'page', title: 'Size ' + fmtSize(s.bytes) });
   const headline = isStr(s.headline) ? s.headline : (one && isStr(one.headline) ? one.headline : '');
   return {
     title: headline || 'A save by ' + saveWho(s),
     kept,
     keptWord: kept === 'full' ? LATEST_HANDOFF + ' · kept in full' : 'Older handoff · only its headline is kept',
-    facts,
+    who: saveWho(s), mono: monogram(s.harnessId, saveWho(s)), where: comp, when: fmtAge(s.at, Number.isFinite(o.now) ? o.now : Date.now()) || '', savedWords: 'saved ' + saved, more, pro: o.pro === true,
     text: kept === 'full' && one && one.ok === true && typeof one.text === 'string' ? one.text : null,
     waiting: kept === 'full' && !one,
     error: one && one.ok !== true ? (one.error || 'This save could not be read.') : '',

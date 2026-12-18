@@ -46,7 +46,7 @@ export function teamTasks(o = {}) {
     ok: true, on: true,
     orchestration: { orchestrator: { agent: ben ? 'u100:claude-code@' + KEY : CC, name: anaAgent('Claude Code', 'MacBook Pro'), here: !ben }, agents, version: 0, source: 'team', warnings: [] },
     spec: { present: true, version: 14, saved: ago(2), by: anaAgent('Claude Code', 'MacBook Pro'), route: { route: 'curator', via: ben ? 'team' : 'local', from: ben ? 'Ana Kos' : null, at: ago(2) }, title: 'Search', goal, decisions: '', warnings: [], sha256: 'f'.repeat(64), from: plan },
-    tasks, counts, needsYou: tasks.filter((t) => t.needsYou).map((t) => t.id),
+    tasks, counts, needsYou: tasks.filter((t) => t.needsYou).map((t) => t.id), github: { ask: true },
     team: {
       state: 'active', owner: 'Ana Kos', you: ben ? 'Ben Ito' : 'Ana Kos', login: ben ? 'ben-demo' : 'ana-demo', youAreOwner: !ben, brain: { id: 'b1', label: 'Platform team' }, unconfirmed: [],
       people: [person(ANA, 'ana-demo', ben ? 2 : 1, true, [['claude-code', 'Claude Code', 'MacBook Pro'], ['opencode', 'OpenCode', 'Mac mini']]), person(BEN, 'ben-demo', 14, false, [['codex', 'Codex', 'ThinkPad'], ['claude-code', 'Claude Code', 'ThinkPad']]),

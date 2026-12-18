@@ -437,8 +437,11 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // v4.18.0 (contract §6/§7): THE TASKS TAB — while orchestration is on, the
 // first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
-import { tasksModel, tasksSentence, taskDrawerParts, replyPrompt } from './projects/tasks.js';
-import { createTasksStore, createBoardFlip, openTaskPr } from './projects/tasks-wire.js';
+import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt } from './projects/tasks.js';
+import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, refName, roleWords } from './projects/panel.js';
+import { panelTimeline, taskWay, tookWords } from './projects/timeline.js';
+import { taskTrail } from './projects/handoff-view.js';
+import { createTasksStore, createBoardFlip, createPlanHistory, planStops, stepsAround, wirePanel, drawFlow, openTaskPr } from './projects/tasks-wire.js';
 import { createTeamPage, TEAM_DRAWERS } from './projects/team-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
@@ -1237,10 +1240,69 @@ const tasksStore = createTasksStore({
   wanted: () => (state.activeDomain && state.activeProject && !state.agentsHere && typeof document !== 'undefined' && document.querySelector && document.querySelector('.prj-page') ? { domain: state.activeDomain, project: state.activeProject } : null),
 });
 const boardFlip = createBoardFlip();
+/** v4.20.0: what the plan was (Earlier, the time of a merge). Read on a press only. */
+const planHistory = createPlanHistory({ onChange: (d, p) => { if (isCurrentMount(myMountToken) && state.activeDomain === d && state.activeProject === p) { render(myMountToken, 'idle'); refreshPrjDrawer(myMountToken); } } });
 /** The Tasks answer of the open project when orchestration is ON, else null (the tab stays Handoffs). */
 function prjTasksResp() {
   const e = tasksStore.get(state.activeDomain, state.activeProject);
   return e && e.data && e.data.on === true ? e.data : null;
+}
+/**
+ * v4.20.0: WHAT THE PANEL DRAWS, held per project: the filter, and the moment one looks at (null: now).
+ * It is this view's memory only: another project, or a reload, starts at now with everything shown.
+ */
+function prjPanel() {
+  const k = keyOf(state.activeDomain, state.activeProject);
+  if (!state.prjPanel || state.prjPanel.key !== k) state.prjPanel = { key: k, held: {}, at: null };
+  return state.prjPanel;
+}
+/** The newest save this page knows of, so the history is read again only for a newer one. */
+const prjStamp = (tr) => [tr && tr.spec && tr.spec.version, ...((tr && tr.orchestration && tr.orchestration.agents) || []).map((a) => a.lastSaved || '')].join('|');
+function prjPanelInput(tr, m) {
+  const st = prjPanel(); const d = state.activeDomain; const p = state.activeProject;
+  // The minute, not the millisecond: the time line places every dot by it, and a quiet page must not move by a hair at each reading.
+  const now = Math.floor(Date.now() / 60000) * 60000;
+  const out = { resp: tr, now, held: st.held, past: null, band: null, since: null, keptFrom: null };
+  const wants = st.held.col === 'merged' || (st.held.person && st.held.person !== 'none') || !!st.held.find || (m.all.length > 0 && m.all.every((t) => t.state === 'merged' || t.state === 'canceled'));
+  if (wants || st.at) { const s = planHistory.since(d, p, m.spec.version); if (s) { out.since = s.map; out.keptFrom = s.from; } }
+  if (!st.at) return out;
+  const stops = planStops(planHistory.saves(d, p, prjStamp(tr)), out.keptFrom);
+  // The first press of Earlier: the plan before today's, or the only one there is.
+  if (st.at === 'before') {
+    if (!out.keptFrom && !out.since) { out.band = { at: new Date(now).toISOString(), waiting: true }; return out; }
+    if (!stops.length) { const s = planHistory.since(d, p, m.spec.version); const saves = planHistory.saves(d, p, prjStamp(tr)); out.band = saves || !out.keptFrom ? { at: null, none: noPastWords(s && !s.from ? { ok: true, reason: s.reason, from: null } : { ok: true, from: out.keptFrom }) } : { at: out.keptFrom, waiting: true }; return out; }
+    st.at = stops[Math.max(0, stops.length - 2)].at;
+  }
+  const a = planHistory.at(d, p, st.at);
+  const past = a ? pastModel(a, tr, m) : null;
+  out.past = past;
+  out.band = !a ? { at: st.at, waiting: true } : !past ? { at: st.at, none: noPastWords(a) } : { at: st.at, ...stepsAround(stops, st.at) };
+  return out;
+}
+/** The panel's model as it stands on screen: what ‹ and › go through. */
+function prjPanelNow(tr, m) {
+  const i = prjPanelInput(tr, m);
+  return panelModel(tr, m, { now: i.now, pro: isPro(), held: i.held, past: i.past, since: i.since, keptFrom: i.keptFrom });
+}
+/** The place's own width for the time line (its card's padding taken off); the window's only before the first paint. */
+function prjPanelWidth() {
+  const el = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.prj-page .prj-tasks') || document.querySelector('.prj-page') : null;
+  const w = el && el.clientWidth ? el.clientWidth : typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth - 412 : 1028;
+  return Math.max(300, Math.min(1400, Math.floor(w / 16) * 16 - 48));
+}
+function prjHold(next, focusId) {
+  prjPanel().held = { person: next.person || '', col: next.col || '', find: next.find || '' };
+  render(myMountToken);
+  if (focusId) prjFocus(focusId);
+}
+/** Look at another moment (an ISO time, 'before' = the plan before today's, null = now). An open pop-up of the other moment closes. */
+function prjGoTo(at) {
+  prjPanel().at = at;
+  if (prjDrawerOpen) { closeReader(); prjDrawerOpen = null; }
+  render(myMountToken);
+  const page = document.querySelector('.prj-page');
+  const band = document.getElementById('prj-band');
+  if (band) { if (typeof band.scrollIntoView === 'function') band.scrollIntoView({ block: 'nearest' }); prjFocus('prj-band'); } else if (page) prjFocus('prj-earlier');
 }
 function prjTasksModel(tr) {
   return tasksModel(tr, { pro: isPro(), domain: state.activeDomain, project: state.activeProject });
@@ -4367,6 +4429,8 @@ function prjDays() {
   if (!isPro()) return 7;
   return state.handoffDays === 30 || state.handoffDays === 'all' ? state.handoffDays : 7;
 }
+/** The panel's stretch: the day, unless Pro chose another. */
+const prjPanelDays = () => (isPro() && [7, 30, 'all'].includes(state.handoffDays) ? state.handoffDays : 1);
 function prjSavesKey(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
@@ -4448,6 +4512,14 @@ function prjIndexSaves(resp, timeline, older) {
   if (r) r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).forEach((s, i) => idx.set('e' + i, [s]));
   for (const g of (older && older.groups) || []) for (const row of g.rows) idx.set(row.key, [row.save]);
   prjSaveIndex = idx;
+}
+
+/** v4.20.0: the panel's own dots, beside the rows of Every save and Earlier work. */
+function prjIndexPanel(t) {
+  if (!t) return;
+  for (const [k, b] of t.byKey) prjSaveIndex.set(k, b.saves);
+  const own = t.saves.filter((x) => t.byKey.has(x.key));
+  if (own.length) state.timelineLatestKey = own[own.length - 1].key;
 }
 
 /** ONE SAVE'S READ (CONTRACT §1.10), cached by its identity. */
@@ -4739,6 +4811,13 @@ function prjAgentsModel() {
   const here = prjHereName();
   // v4.19.1 (F47): every state word with a fix is its own door into Setup (model.js, views/projects/doors.js).
   const grid = data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null;
+  // F40: while the project is orchestrated, each row says whether it plans or builds, and where.
+  const tr = prjTasksResp();
+  if (tr) {
+    const withRole = (r, id, ids) => { const w = roleWords(tr, id, ids); return w ? { ...r, sub: [w, r.sub].filter(Boolean).join(' · ') } : r; };
+    if (grid && Array.isArray(grid.rows)) { const ids = grid.rows.map((r) => r.id); grid.rows = grid.rows.map((r) => withRole(r, r.id, ids)); }
+    if (tbl) { const ids = tbl.rows.map((r) => r.tool); tbl.rows = tbl.rows.map((r) => withRole(r, r.tool, ids)); }
+  }
   const filesNeed = files.some((f) => f.kind === 'needs-you');
   const routes = prjRouteFacts();
   return {
@@ -4991,7 +5070,15 @@ function prjPanelHtmlOf(tab, read) {
   const tr = prjTasksResp();
   if (tr) {
     const e = tasksStore.get(state.activeDomain, state.activeProject);
-    return nowPanel({ ...prjNowModel(read), tasks: prjTasksModel(tr), tasksError: e && e.error ? e.error : null, tasksDoneOpen: state.tasksDoneOpen === true });
+    const tm = prjTasksModel(tr);
+    const now = prjNowModel(read);
+    const input = prjPanelInput(tr, tm);
+    const past = !!input.past;
+    const saves = { saves: past ? planHistory.saves(state.activeDomain, state.activeProject, prjStamp(tr)) : prjSavesResp(read), days: past ? 7 : prjPanelDays(), machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), keptFrom: input.keptFrom,
+      width: prjPanelWidth(), error: prjSavesError(read) };
+    saves.model = panelTimeline(prjPanelNow(tr, tm), saves);
+    prjIndexPanel(saves.model);
+    return nowPanel({ ...now, tasks: tm, panel: input, panelSaves: saves, tasksError: e && e.error ? e.error : null, ...(past ? { deleteHtml: '', folderQuiet: null } : {}) });
   }
   return nowPanel(prjNowModel(read));
 }
@@ -5217,7 +5304,7 @@ function instructionsDrawer() {
 }
 
 /** The latest note, in full (P7-1, mockup c). */
-function noteDrawer() {
+function noteDrawer(w = {}) {
   const read = state.projectRead;
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
@@ -5229,9 +5316,6 @@ function noteDrawer() {
   const eff = effectiveSave(cur || newest);
   const computer = nd && nd.machineIsThisMachine === true ? (prjHereName() || 'this ' + thisMachine()) : newest.machine ? prjMachineName(newest.machine) : '';
   const split = cur ? splitHandoffPreamble(cur.text || '') : null;
-  const c = cur ? noteCardModel(split.body) : null;
-  const items = (body) => String(body || '').split('\n').filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+\S/.test(l)).length;
-  const parts = c ? (c.lead ? [{ heading: '', body: c.lead }] : []).concat(c.parts).map((p) => ({ heading: p.heading, count: /next steps|open question/i.test(p.heading || '') ? items(p.body) : null, html: renderMarkdown(p.body) })) : [];
   const entries = nd && nd.journal && Array.isArray(nd.journal.entries) ? nd.journal.entries : [];
   const earlierN = entries.filter((e) => (e.harnessLabel || e.harness) === who).length - 1;
   const onThis = (x) => !!x && x.domain === state.activeDomain && x.project === state.activeProject;
@@ -5239,10 +5323,9 @@ function noteDrawer() {
     kicker: 'Agents’ brain · ' + (state.activeProject || '') + ' · ' + LATEST_HANDOFF.toLowerCase(), brain: 'agents',
     title: (split && split.headline) || newest.headline || newest.scope || LATEST_HANDOFF,
     // R1 (fix round 2): a note dated ahead says why in the drawer ("its clock is ahead by 2 hr").
-    line: [who, computer, formatAge(eff.seconds), Number.isFinite(eff.seconds) && eff.seconds < 0 ? clockAheadNote(Date.now() - eff.seconds * 1000) : ''].filter(Boolean).join(' · '),
+    line: Number.isFinite(eff.seconds) && eff.seconds < 0 ? clockAheadNote(Date.now() - eff.seconds * 1000) : '',
     body: noteDrawerBody({
-      parts,
-      waitHtml: cur ? '' : '<p class="prj-wait" aria-busy="true">Reading the handoff…</p>',
+      who: who || 'An agent harness', mono: prjMonoOf(newest, who, (setupFor() || {}).data), where: computer, when: formatAge(eff.seconds), text: split ? split.body : '', waiting: !cur, md: renderMarkdown, whole: w.whole === true,
       earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier save' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
       // v4.18.0 (P13): how the save was normalised — Pro only, one quiet line, here and nowhere else.
       pro: isPro(),
@@ -5261,26 +5344,56 @@ function noteDrawer() {
  * v4.18.0 (picture 03b) — ONE TASK: its facts, then the latest handoff tagged
  * with it (task-based continuity: whoever gets the task next starts here).
  */
-function taskDrawer(id) {
+function taskDrawer(id, whole) {
   const tr = prjTasksResp();
   if (!tr) return null;
   const m = prjTasksModel(tr);
-  const t = (tr.tasks || []).find((x) => x && x.id === id);
+  const panel = prjPanelNow(tr, m);
+  const t = panel.tasks.find((x) => x && x.id === id);
   if (!t) return null;
-  const h = t.handoff && typeof t.handoff === 'object' ? t.handoff : null;
+  const past = panel.past;
+  const list = filtered(panel).map((x) => x.id);
+  const pager = { at: list.indexOf(id) + 1, of: list.length, word: filterWord(panel), attr: 'data-task-step' };
+  const done = !!past || t.state === 'merged';
+  const h = !past && t.handoff && typeof t.handoff === 'object' ? t.handoff : null;
   let handoff = null;
   if (h) {
     const got = h.agent ? tasksStore.handoff(state.activeDomain, state.activeProject, h.agent, h.saved) : null;
     const split = got && got.text ? splitHandoffPreamble(got.text) : null;
-    handoff = { headline: h.headline || (split && split.headline) || '', when: h.saved || null, who: h.name || '',
-      route: h.route && typeof h.route === 'object' ? routeOf(null, h.route) : null,
-      textHtml: split ? renderMarkdown(split.body) : '', waiting: !!(got && got.waiting) };
+    handoff = { headline: h.headline || (split && split.headline) || '', when: h.saved || null, who: h.name || '', agent: h.agent || '', text: split ? split.body : '', waiting: !!(got && got.waiting), error: got && got.error ? got.error : '' };
   }
-  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown });
+  // Its earlier saves, from the saves the page already has; a finished task's way asks for every save, once.
+  const all = done ? savesOf(planHistory.saves(state.activeDomain, state.activeProject, prjStamp(tr))) : null;
+  const r = savesOf(prjSavesResp(state.projectRead));
+  const saves = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
+  const nameOf = (ref) => refName(ref, tr, m);
+  let way = null; let trail = { trail: [], startedAt: null };
+  if (done) {
+    const since = planHistory.since(state.activeDomain, state.activeProject, m.spec.version);
+    const mergedAt = mergedWhen(t, since ? since.map : null);
+    const src = all || r;
+    const w = taskWay(past ? { ...t, teamReport: null } : t, { saves: src ? src.saves : [], mergedAt, nameOf, partial: !!(src && src.partial) || !all, ...(past ? { until: Date.parse(past.at) } : {}) });
+    way = { ...w, note: all ? w.note : 'Reading every save…', took: past ? '' : tookWords(t, { saves: src ? src.saves : [], mergedAt }) };
+  } else trail = taskTrail(saves, t, { nameOf, skipAt: h ? h.saved : null, key: (s) => 'e' + saves.indexOf(s), mono: (s) => monogram(s.harnessId, saveWho(s)), when: (s) => fmtAge(s.at) || '' });
+  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown, whole: whole === true, trail: trail.trail, startedAt: trail.startedAt, way, past });
   if (!parts) return null;
-  return drawerContent({ kicker: parts.kicker, brain: 'agents', title: parts.title, marker: parts.marker, line: parts.line,
+  const dom = String(id).replace(/[^A-Za-z0-9_-]/g, '-');
+  return drawerContent({ kicker: parts.kicker, brain: 'agents', title: parts.title, marker: parts.marker, line: parts.line, pager,
     infoHtml: kitInfoTip({ id: 'prj-task-drawer-info', key: 'projects.tasks' }),
-    body: parts.body, footer: parts.footer, returnFocusTo: 'prj-task-' + String(id).replace(/[^A-Za-z0-9_-]/g, '-') });
+    body: parts.body, footer: parts.footer, returnFocusTo: ['prj-tcard-', 'prj-task-'].map((x) => x + dom).find((x) => document.getElementById(x)) || 'prj-tcard-' + dom });
+}
+
+/** v4.20.0: the whole goal and the decisions (a press on the planner's card). */
+function planDrawer() {
+  const tr = prjTasksResp();
+  if (!tr) return null;
+  const b = planDrawerBody(prjTasksModel(tr), { md: renderMarkdown, now: Date.now() });
+  return drawerContent({ kicker: 'plan', brain: 'agents', title: b.title, line: b.line, body: b.body, returnFocusTo: 'prj-goal' });
+}
+/** v4.20.0: how this project travels, the whole picture behind the time line's one line. */
+function travelDrawer() {
+  const t = prjTravel();
+  return t ? drawerContent({ kicker: 'how it travels', brain: 'agents', title: 'How this project travels', body: travelHtml(t, { pro: isPro() }), returnFocusTo: 'prj-travel-open' }) : null;
 }
 
 /** v4.19.0: what somebody asks of this person, who plans, a change by the wrong person (pictures 07b, 08c). */
@@ -5295,12 +5408,22 @@ function teamDrawer(w) {
 /** v4.18.0: a task press — open its pull request, copy a reply for the orchestrator. → true when handled. */
 function taskPress(act, b) {
   const id = b.getAttribute('data-task') || '';
+  // F56: a pull request without an address: the press opens the task.
+  if (act === 'task-open') { showPrjDrawer({ kind: 'task', key: id, back: b.id || null }, myMountToken); return true; }
+  if (act === 'copy-goal' || act === 'copy-goal-next') { prjCopy(b, goalPrompt({ domain: state.activeDomain, project: state.activeProject, next: act === 'copy-goal-next' }), 'Copied — paste it and finish its last sentence'); return true; }
+  if (act === 'panel-at') { prjGoTo(b.getAttribute('data-at')); return true; }
+  if (act === 'task-copy-merged') {
+    const tr = prjTasksResp(); const t = tr && (tr.tasks || []).find((x) => x && x.id === id);
+    if (t) prjCopy(b, mergedPrompt(t, { domain: state.activeDomain, project: state.activeProject }), 'Copied — paste it after you have merged');
+    return true;
+  }
+  if (act === 'github-token') { openGithubTokenSettings(); return true; }   // F58: Settings, at the token's own row
   if (act === 'task-open-pr') { openTaskPr(b.getAttribute('data-href') || ''); return true; }
   if (act === 'task-copy-reply') {
     const tr = prjTasksResp();
     const t = tr && (tr.tasks || []).find((x) => x && x.id === id);
     const orch = tr && tr.orchestration && tr.orchestration.orchestrator ? String(tr.orchestration.orchestrator.name || '').split(' · ')[0] : '';
-    if (t) prjCopy(b, replyPrompt(t, { domain: state.activeDomain, project: state.activeProject }), 'Copied — paste it into ' + (orch || 'the orchestrator') + ' and add your answer');
+    if (t) prjCopy(b, replyPrompt(t, { domain: state.activeDomain, project: state.activeProject, orchestrator: orch }), 'Copied — paste it into ' + (orch || 'the orchestrator') + ' and add your answer');
     return true;
   }
   return false;
@@ -5344,8 +5467,10 @@ function saveDrawer(w) {
   const m = saveDrawerModel(one && one.ok && one.headline && !s.headline ? { ...s, headline: one.headline } : s, list, one, opts);
   if (m.text !== null) {
     const split = splitHandoffPreamble(m.text);
-    m.textHtml = renderMarkdown(split.body || m.text);
+    m.text = split.body || m.text;
   }
+  m.md = renderMarkdown;
+  m.whole = w.whole === true;
   const read = state.projectRead;
   const readonly = !!(read && read.readonly);
   const latestKey = state.timelineLatestKey;
@@ -5356,9 +5481,9 @@ function saveDrawer(w) {
     infoHtml: kitInfoTip({ id: 'prj-dr-save-info', key: 'context.memory' }),
     body: saveDrawerBody(m),
     footer: {
-      start: m.kept === 'full' && !readonly && s.stream ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
+      start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
       end: isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
-        : [{ kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }],
+        : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }],
     },
     returnFocusTo: 'prj-save-' + String(w.key).split('+')[0],
   });
@@ -5396,11 +5521,12 @@ function prjDrawerBack(which, own) {
 function prjDrawerContent(w) {
   return w.kind === 'harness' ? harnessDrawer(w.key)
     : w.kind === 'instructions' ? instructionsDrawer()
-        : w.kind === 'note' ? noteDrawer()
+        : w.kind === 'note' ? noteDrawer(w)
           : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
               : w.kind === 'older' ? olderDrawer()
-                : w.kind === 'task' ? taskDrawer(w.key)
+                : w.kind === 'task' ? taskDrawer(w.key, w.whole)
+                  : w.kind === 'goal' ? planDrawer() : w.kind === 'travel' ? travelDrawer()
                   : TEAM_DRAWERS.includes(w.kind) ? teamDrawer(w) : null;
 }
 
@@ -5413,7 +5539,8 @@ function prjDrawerSig(c) {
 /** Open (or repaint) a page drawer and bind its controls. */
 function showPrjDrawer(which, token) {
   // v4.19.0: a task somebody asks this person to take opens as that request.
-  if (which.kind === 'task' && which !== prjDrawerOpen) { const t = teamPage.forTask(which.key); if (t) which = { ...which, ...t }; }
+  // Never at an earlier moment: there nothing can be accepted.
+  if (which.kind === 'task' && which !== prjDrawerOpen && !prjPanel().at) { const t = teamPage.forTask(which.key); if (t) which = { ...which, ...t }; }
   const teamish = which.kind === 'task' || TEAM_DRAWERS.includes(which.kind);
   if (teamish && which !== prjDrawerOpen) teamPage.begin(which);
   let content = prjDrawerContent(which);
@@ -5421,7 +5548,7 @@ function showPrjDrawer(which, token) {
   const back = prjDrawerBack(which, content.returnFocusTo);
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, back: back || null, epoch, lastBody: prjDrawerSig(content) };
+  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, whole: which.whole === true, back: back || null, epoch, lastBody: prjDrawerSig(content) };
   prjMarkPressedDot();
   if (which.kind === 'harness') setupReader = { kind: 'tool', key: which.key, epoch };
   const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
@@ -5433,6 +5560,17 @@ function showPrjDrawer(which, token) {
     else if (s.startsWith('note:')) { const p = prjPairOf(s); openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err)); }
     else if (s.startsWith('older:')) showPrjDrawer({ kind: 'save', key: s.slice(6), pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
   });
+  // v4.20.0: ‹ and › through the tasks of the filter; focus stays on the arrow (its end: on the other one).
+  root.querySelectorAll('[data-task-step]').forEach((b) => b.addEventListener('click', () => {
+    const tr = prjTasksResp();
+    if (!tr || !prjDrawerOpen || prjDrawerOpen.kind !== 'task') return;
+    const list = filtered(prjPanelNow(tr, prjTasksModel(tr))).map((t) => t.id);
+    const to = list[list.indexOf(prjDrawerOpen.key) + Number(b.getAttribute('data-task-step'))];
+    if (!to) return;
+    showPrjDrawer({ kind: 'task', key: to, back: prjDrawerOpen.back }, token);
+    const again = [b.id, b.id === 'kit-drawer-next' ? 'kit-drawer-prev' : 'kit-drawer-next'].map((x) => document.getElementById(x)).find((x) => x && !x.disabled);
+    if (again) again.focus();
+  }));
   // v4.13.0 (m5): one of the dot's saves → that save, in the same drawer.
   root.querySelectorAll('[data-save-pick]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.getAttribute('data-save-pick'));
@@ -5449,6 +5587,12 @@ function showPrjDrawer(which, token) {
     else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (taskPress(act, b)) { /* v4.18.0: the task drawer's footer */ }
+    else if (act === 'handoff-whole' && prjDrawerOpen) {
+      // F52: the parts, or the whole text word for word, in the same drawer.
+      showPrjDrawer({ ...prjDrawerOpen, whole: !prjDrawerOpen.whole }, token);
+      const again = document.getElementById('prj-handoff-whole') || document.getElementById('prj-handoff-parts');
+      if (again) again.focus();
+    }
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'save-latest' && state.timelineLatestKey) showPrjDrawer({ kind: 'save', key: state.timelineLatestKey, pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'show-edits') {
@@ -10687,8 +10831,9 @@ function wireProjects(token) {
   maybeLoadSaves(token);
   // v4.18.0: the Tasks read (orchestration on → the first tab is Tasks), and
   // the Board's one slide when a card changed column since the last paint.
-  tasksStore.ensure(state.activeDomain, state.activeProject);
+  tasksStore.ensure(state.activeDomain, state.activeProject, { visit: token });
   boardFlip.after(document.querySelector('.prj-page'));
+  drawFlow(document.querySelector('.prj-page'));
   prjMarkPressedDot();
   // v4.13.0: What they read, mounted in its slot (or unmounted when it went).
   prjMountWhatTheyRead(token);
@@ -10718,7 +10863,7 @@ function wireProjects(token) {
         if (teamPage.arrive(want)) return;
         if ((tr.tasks || []).some((x) => x && x.id === want.task)) {
           const sid = String(want.task).replace(/[^A-Za-z0-9_-]/g, '-');
-          const back = ['prj-task-' + sid, 'prj-tcard-' + sid, 'prj-task-fix-' + sid].find((x) => document.getElementById(x)) || null;
+          const back = ['prj-task-' + sid, 'prj-tcard-' + sid + sid, 'prj-task-fix-' + sid].find((x) => document.getElementById(x)) || null;
           showPrjDrawer({ kind: 'task', key: want.task, back }, token);
         }
         else { const home = document.querySelector('.prj-page .kit-home-needs button'); if (home) home.focus(); }
@@ -10742,11 +10887,7 @@ function wireProjects(token) {
   const page = document.querySelector('.prj-page');
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
-  // v4.18.0: the Tasks' "N merged · N canceled" fold keeps its open state across a paint.
-  page.addEventListener('toggle', (e) => {
-    const d = e.target;
-    if (d && d.getAttribute && d.getAttribute('data-fold-key') === 'prj-tasks-done') state.tasksDoneOpen = !!d.open;
-  }, true);
+  wirePanel(page, { held: () => prjPanel().held, hold: prjHold, earlier: () => prjGoTo('before'), at: (iso) => prjGoTo(iso), now: () => prjGoTo(null), resized: () => { if (isCurrentMount(myMountToken) && prjTasksResp()) render(myMountToken, 'idle'); } });
   // v4.17.0 (r2): a broken lane's ONE door ("Fix in Setup") opens Setup at its target.
   wireTravel(page, (t) => openSetupAt({ ...t, from: 'prj-travel' }));
 
@@ -10782,6 +10923,7 @@ function wireProjects(token) {
       return;
     }
     if (s === 'instructions') { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
+    if (s === 'goal' || s === 'travel') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
     if (s === 'older') { showPrjDrawer({ kind: 'older', back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
@@ -10837,6 +10979,9 @@ function wireProjects(token) {
     // v4.13.0 (F6): a timeline dot is a press → that save in the drawer.
     const dot = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-save-key]') : null;
     if (dot && page.contains(dot)) {
+      // v4.20.0: another person's report, or a merge: the dot is a task, and the task opens.
+      const keys = String(dot.getAttribute('data-save-key') || '').split('+');
+      if (keys.every((k) => k.startsWith('t:'))) { showPrjDrawer({ kind: 'task', key: keys[keys.length - 1].slice(2), back: dot.id || null }, token); return; }
       showPrjDrawer({ kind: 'save', key: dot.getAttribute('data-save-key') || '', pick: 0, back: dot.id || null }, token);
       return;
     }
@@ -10844,7 +10989,7 @@ function wireProjects(token) {
     const rng = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-filter^="range-"]') : null;
     if (rng && page.contains(rng)) {
       const v = String(rng.getAttribute('data-kit-filter')).slice(6);
-      state.handoffDays = v === 'all' ? 'all' : Number(v) === 30 ? 30 : 7;
+      state.handoffDays = v === 'all' ? 'all' : [1, 30].includes(Number(v)) ? Number(v) : 7;
       render(token);
       const again = document.querySelector('[data-kit-filter="range-' + v + '"]');
       if (again) again.focus();

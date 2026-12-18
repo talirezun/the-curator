@@ -148,6 +148,15 @@ export function travelHtml(model, o = {}) {
   '</section>';
 }
 
+/** THE SAME ANSWER IN ONE LINE (v4.20.0): the first way's own words, and whether any way is broken (then the picture is drawn, never this line). */
+export function travelLine(model, o = {}) {
+  const lanes = (model && Array.isArray(model.lanes) ? model.lanes : []).filter((l) => l && typeof l === 'object');
+  const first = lanes.find((l) => l.route !== 'here' && l.state !== 'off') || null;
+  const said = first && first.words ? words(first.words, o.pro === true) : '';
+  const title = first ? laneTitle(first, o.pro === true) : '';
+  return { broken: lanes.some((l) => l.state === 'broken'), words: said ? (said.toLowerCase().indexOf(title.toLowerCase()) === 0 ? said : title + ' · ' + said) : 'How it travels' };
+}
+
 /** Wire the view's one control: a broken lane's "Fix in Setup" door. @param {ParentNode} root @param {(target: *) => void} onFix */
 export function wireTravel(root, onFix) {
   if (!root || typeof root.addEventListener !== 'function') return;

@@ -116,6 +116,13 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
 - **A read is proof.** A successful `get_project_context` or `get_working_state` of a project on this computer proves "Can continue" as a save does (`src/brain/project-reads.js`; the newest time per harness and project kept in `<user data>/.project-reads.json`, written only by the app's background work, never by a GET). A read older than a harness's newest removal does not count. The two facts stay apart so a screen can say which one it was.
 - **Setup installs both skills for every role** (`skillsForRole()` returns both names; Setup and `my-curator doctor` too). ONE function, `skillsAnswer()` (`setup-check.js`), words in `SKILLS_WORDS`: Up to date · Update available · Works (newer or changed by you, left byte for byte) · 1 of 2 skills · No skills · Not checked here. Amber only for an agent in use on a project. The Claude app's copy is read from its plugin folder (macOS `…/rpm/<id>/<id>`, Windows `%APPDATA%\Claude\rpm\<id>\<id>`, bounded, no links, only `manifest.json` and our two `SKILL.md`) and the older synced folder; the newest copy wins; line endings and a byte-order mark do not make a copy "changed".
 
+## v4.20.0: the app learns of a merge from GitHub (F58)
+
+- **The app asks, read-only, and only while a person looks** (owner, 2026-12-16). `pull-check.js` is reached from one route, which the project page calls when it opens and when its window comes back, and only while a task In review names a pull request of the project's own repository. No timer, no tick, nothing while hidden; Home, the widget, the MCP and the CLI read the kept answer and can never cause a request. The page is drawn before it asks.
+- **The repository comes from what this computer knows, never from an agent's text** (`projectGitHub()`): the project folder's git origin, else the one repository its foundations come from. `pullNumberOf()` takes a bare number or that repository's own address and nothing else.
+- **Only `merged: true` is merged.** 401, 403 and 404 are `no-access`; a missing field, another number, a timeout or GitHub's limits are `unreachable`. Neither is ever read as "not merged", and no screen says "live" or "published".
+- **One place lays the answer over the board** (`withPulls()` in `orchestration-view.js`), so every count agrees. The plan is not written: `readTaskBoard()` and the MCP still say In review, and `get_project_context` adds `orchestration.merged_on_github`, labelled as seen by the app and when, until the agent that plans saves it.
+
 ### v4.20.0: the plan's history, and which Claude made a save
 
 - **The plan at an earlier time.** `SPEC.md` is overwritten, so a Spec save's journal line carries `plan`
@@ -125,6 +132,12 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   with no special case. The cap (`PLAN_LINE_MAX_BYTES`, 6 KB) protects installed older versions, whose
   listings look for the newest handoff in the last 16 KB of a journal only. `readPlanAt` says what it does not
   know (`known`, `complete`, `unknown`, `missing`); never draw a state it does not vouch for.
+- **The goal of every version** is in the same field (`plan.goal`, at most 600 characters of `plainGoal`'s text, `keptGoal()` in
+  `shared/format.js`, so the page and the store read it one way). The tasks go first; a new goal without room is written as `null`,
+  and a line of an older version makes it unknown: the older goal is never told as the one that stood. It stays in the journal, so a
+  Team project does not send it.
+- **A changed task is always written**, also when only its note changed: a reader takes a changed id without a record as not known.
+- **What a save changed** (`planChanges()`) is told only between two versions that follow each other, over all journals.
 - **`place` on a save's line** (`save-place.js`): `app` or `terminal`, only for Claude Code, only from the
   bridge's own parent process (the same `app` the usage log keeps). `clientInfo` is not read for it, so
   "nothing branches on clientInfo" stands. What did change: until v4.19.0 nothing under `mcp/` read `app` at

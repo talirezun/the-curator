@@ -103,7 +103,7 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (643 suites total — 587 OFFLINE
+The Curator has an extensive battle-test suite (646 suites total — 590 OFFLINE
 + 15 LIVE_CI + 41 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
@@ -518,7 +518,7 @@ It answers with the status codes GitHub's own pages name (409 for an empty repos
 | `test-team-accept.js` · `test-team-routes.js` | The hash an acceptance is bound to; the import graph (nothing in `mcp/` or the CLI can reach `team-record.js`); the door (Origin, exact body keys) |
 | `test-team-privacy.js` · `test-team-text.js` | What leaves, field by field; the cleaning of other people's text |
 | `test-team-merge.js` | Two computers of one person, the real presses and the real app sync over real git with a local bare remote |
-| `test-team-pr.js` · `test-team-mcp-context.js` · `test-team-people.js` · `test-team-versions.js` · `test-team-pages.js` · `test-team-words.js` · `test-team-brain.js` · `test-setup-team.js` | The pull request an agent receives; `get_project_context`; who plans and what a no, a leave, a stop and a removal do; formats; the screens' models and words |
+| `test-team-pr.js` · `test-team-mcp-context.js` · `test-team-people.js` · `test-team-versions.js` · `test-team-pages.js` · `test-handoff-view.js` · `test-team-words.js` · `test-team-brain.js` · `test-setup-team.js` | The pull request an agent receives; `get_project_context`; who plans and what a no, a leave, a stop and a removal do; formats; the screens' models and words |
 | `test-live-team-check.js` | `scripts/live-team-check.mjs` run against the fake GitHub |
 | `scripts/e2e-team-people.mjs` (LIVE_LOCAL) | Four invented people on five computers, 13 steps from start to stop, every press a real pointer press, the same facts read in every place that shows them |
 

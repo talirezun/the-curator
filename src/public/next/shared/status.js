@@ -228,7 +228,7 @@ export const MARKER_WORDS = Object.freeze({
   // 'Coming next' (a section that is not built yet: Orchestrate).
   // v4.18.0 (P15): 'Changed' — the Claude app's account skills match no shipped
   // version: changed by the person (or newer). They work; never downgraded, never ◆.
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Changed', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
+  'ready': Object.freeze(['Ready', 'Done', 'merged', 'Saved', 'Up to date', 'Changed', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
     // v4.17.0 (§3.7): HOW a harness is connected — through its settings entry or
     // through the Claude app's extension (the .mcpb). One word each, never ◆.
     'Connected · settings entry', 'Connected · extension',
@@ -242,7 +242,7 @@ export const MARKER_WORDS = Object.freeze({
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Connected in the Claude app only', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
+  'off': Object.freeze(['Off', 'Not set up', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Connected in the Claude app only', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',
@@ -313,6 +313,9 @@ export const UNSEEN_SHAPE = '<circle cx="8" cy="8" r="6.2" fill="none" stroke="c
 /** The shape alone, as an <svg>, in its state colour (for parts that draw a
  *  state inside their own figure). Decorative: the caller says the word.
  *  `variant: 'unseen'` draws the static can't-be-seen glyph (kind unknown). */
+/** v4.20.0: a STATE that something is in progress (a word without "…"): a half-filled disc that stands still. The arc is work in flight. */
+const STATE_SHAPE = '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.4a3.6 3.6 0 0 1 0 7.2z" fill="currentColor"/>';
+
 export function markerShape(kind, size, variant) {
   if (!Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind)) {
     vocabFault('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + MARKER_KINDS.join(', ') + ')');
@@ -321,7 +324,7 @@ export function markerShape(kind, size, variant) {
   const s = Number.isFinite(size) && size > 0 ? Math.round(size) : 14;
   const unseen = variant === 'unseen' && kind === 'unknown';
   return '<svg class="kit-mk-shape kit-mk-' + kind + (unseen ? ' kit-mk-unseen' : '') + '" width="' + s + '" height="' + s + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
-    (unseen ? UNSEEN_SHAPE : MARKER_SHAPES[kind]) + '</svg>';
+    (unseen ? UNSEEN_SHAPE : variant === 'state' && kind === 'working' ? STATE_SHAPE : MARKER_SHAPES[kind]) + '</svg>';
 }
 
 /**
@@ -344,7 +347,7 @@ export function marker(kind, o) {
     }
     word = typeof opts.word === 'string' && opts.word ? opts.word : word;
   }
-  const shape = markerShape(kind, undefined, kind === 'unknown' && opts.word === UNSEEN_WORD ? 'unseen' : undefined);
+  const shape = markerShape(kind, undefined, kind === 'unknown' && opts.word === UNSEEN_WORD ? 'unseen' : kind === 'working' && !word.endsWith('…') ? 'state' : undefined);
   let count = '';
   if (opts.count !== undefined && opts.count !== null) {
     if (!Number.isInteger(opts.count) || opts.count < 0) throw new Error('marker: a count must be a whole number ≥ 0');

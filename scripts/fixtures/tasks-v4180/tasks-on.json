@@ -14,7 +14,7 @@
       "pr": { "label": "#418", "url": "https://github.com/example/ticket-search/pull/418" }, "review": "Codex · MacBook Pro", "needs": [], "after": [], "note": "touches security",
       "since": "2026-12-14T09:31:00Z", "source": "report", "handoff": { "saved": "2026-12-14T09:31:00Z", "headline": "Signed links need a security look" } },
     { "id": "T-005", "title": "Rate limit for search", "state": "blocked", "by": "Antigravity · Mac mini", "byAgent": "antigravity/mac-mini-4b1e", "needs": [], "after": [],
-      "note": "30 or 60 searches a minute per person?", "since": "2026-12-14T09:26:00Z", "source": "report", "handoff": null },
+      "note": "Protects the search server", "reportNote": "30 or 60 searches a minute per person?", "since": "2026-12-14T09:26:00Z", "source": "report", "handoff": null },
     { "id": "T-004", "title": "Results page", "state": "in-progress", "by": "Codex · MacBook Pro", "byAgent": "codex/macbook-pro-862f5b", "needs": ["T-001"], "after": [],
       "since": "2026-12-14T09:38:00Z", "source": "report", "handoff": { "agent": "codex/macbook-pro-862f5b", "saved": "2026-12-14T09:38:00Z", "headline": "Results page: list renders, paging next" } },
     { "id": "T-009", "title": "Highlight matches", "state": "in-progress", "by": "OpenCode · Mac mini", "byAgent": "opencode/mac-mini-4b1e", "needs": [], "after": [], "since": "2026-12-14T09:39:00Z", "source": "report" },

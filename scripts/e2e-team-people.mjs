@@ -109,9 +109,9 @@ async function readAll(c) {
   await TC.visitProject(page, W, c);
   const list = await page.evaluate(() => ({
     needs: [...document.querySelectorAll('[id^="prj-task-fix-T-"]')].map((b) => b.id.replace('prj-task-fix-', '')),
-    rows: Object.fromEntries([...document.querySelectorAll('.prj-task[data-task]')].map((r) => [r.getAttribute('data-task'), r.getAttribute('data-task-state')])),
+    rows: Object.fromEntries([...document.querySelectorAll('[data-prj-board] [data-task][data-task-state]')].map((r) => [r.getAttribute('data-task'), r.getAttribute('data-task-state')])),
     // Who plans is the header's one sentence, above the tabs.
-    plans: ((document.querySelector('#main .prj-page') || {}).innerText || '').replace(/\s+/g, ' ').match(/(?:Your|\S+’s) [^.·]{1,60} plans the tasks · [^.]*\./g) || [],
+    plans: ((document.querySelector('#main .prj-page') || {}).innerText || '').replace(/\s+/g, ' ').match(/Orchestrated: (?:your|\S+’s) [^.,]{1,60} plans, [^.]*\./g) || [],
   }));
   await TC.openTeamPage(page, W, c);
   const setup = await TC.dockText(page);
@@ -258,7 +258,7 @@ try {
   await phase(7, 'Cara gives her task back', [5], async () => {
     await cara.agent.save({ tasks: [{ id: 'T-010', state: 'in-progress', handoff: 'The crank turns, the shadow is missing.' }] });
     await TC.visitProject(page, W, cara);
-    await pressSel(page, '#prj-task-T-010');
+    await pressSel(page, '#prj-tcard-T-010');
     await TC.until(page, 'Give it back', () => !!document.getElementById('prj-team-back-build'));
     await pressSel(page, '#prj-team-back-build');
     const t = await TC.waitFor(async () => { const x = (await TC.tasksNow(a)).tasks.find((y) => y.id === 'T-010'); return x && x.state === 'todo' && x.givenBackBy ? x : null; });

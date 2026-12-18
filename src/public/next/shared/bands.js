@@ -178,6 +178,7 @@ export function quietLine(o) {
  * The FIRST fix is the view's one primary (the caller passes it so). No items
  * → '' (the card is not drawn). Amber: this is the needs-you surface.
  */
+/* v4.20.0: an item's `detailHtml` is TRUSTED kit markup in place of `detail` (a mark before the words, one quiet link in them). */
 export function needsHome(o) {
   const opts = o || {};
   const items = Array.isArray(opts.items) ? opts.items : [];
@@ -193,7 +194,7 @@ export function needsHome(o) {
     return '<li class="kit-home-need" data-state="needs-you"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
       '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>' +
       '<span class="kit-home-need-text"><span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
-        (str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
+        (str(it.detailHtml) ? '<span class="kit-home-need-detail">' + it.detailHtml + '</span>' : str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
       '<span class="kit-home-need-fix">' + fix + '</span>' +
       (op ? '<button type="button" class="kit-home-need-open"' + (str(op.elId) && /^[A-Za-z][A-Za-z0-9_-]*$/.test(op.elId) ? ' id="' + op.elId + '"' : '') + ' data-kit-row-open="' + escapeHtml(op.id) + '" aria-label="' + escapeHtml(str(op.label) || 'Open its steps') + '">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' : '') +

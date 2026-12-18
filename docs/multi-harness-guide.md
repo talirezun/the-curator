@@ -102,7 +102,27 @@ The Curator cannot start or interrupt an agent. An agent looks at the tasks when
 
 ### What you see
 
-While one agent plans, the project's first tab is called **Tasks** instead of Handoffs. It shows the goal, a bar of progress, what **Needs you**, and each task with its agent. Press a task to read its latest handoff. Pro adds a **Board** with columns. **Home › Who is working where** shows each agent with its task, and Home reads it again every 30 seconds while you look at it.
+While one agent plans, the project's first tab is called **Tasks** instead of Handoffs. At the top stands what **Needs you**, below it one picture: **who builds what**.
+
+- **You alone:** one press per task, the goal, and a box for each agent with the task it is on and what comes after.
+- **Several people, or more than 12 tasks:** one row per person (alone: per agent), one column per state, and four large numbers. Other people's rows say from when their facts are: *as of 14 min ago*.
+
+How to find your way:
+
+| You press | You get |
+|---|---|
+| A task, anywhere | Its pop-up: its state, its latest handoff and its way so far. **‹** and **›** go to the next task of the list |
+| A person | Everything of theirs; the others fold to one line. Press again, or **Show all**, to let go |
+| A number, such as **14 Merged** | Those tasks; the finished ones by day |
+| **Find a task** | Type a number (*17*) or words of the title. Esc clears it |
+| A save on the time line | That save. Its pop-up can also show the tasks at that time |
+| **Earlier** | The whole page as an earlier plan had it, plan by plan. Nothing can be answered there. **Back to now** returns |
+
+Amber always means **you**. With the keyboard, Tab goes from row to row and the arrow keys from task to task.
+
+**What Earlier can show.** The app keeps the state of every plan from the first plan saved with version 4.20 on. Before that there is no board, and the time line says so. Another person's work is shown as the plan of that time said it. The goal is kept with every plan too (its first 600 characters). Where another person plans, your computer has no earlier boards.
+
+**Home › Who is working where** shows each agent with its task, and Home reads it again every 30 seconds while you look at it.
 
 | State | What it means |
 |---|---|
@@ -113,11 +133,12 @@ While one agent plans, the project's first tab is called **Tasks** instead of Ha
 | **Merged** | Done: the change is part of the project |
 | **Canceled** | Stopped on purpose |
 
-A **pull request** is a finished change that waits on GitHub. To **merge** it means to add it to the project. Three rules worth knowing:
+A **pull request** is a finished change that waits on GitHub. To **merge** it means to add it to the project. Four rules worth knowing:
 
 - **You decide the important things.** The orchestrator is told to merge ordinary changes after an agent of **another AI company** has reviewed them. Anything that touches money, security or your data waits for you. These are instructions to the agent, not a lock.
-- **States come from the agents.** The Curator does not ask GitHub whether a change was really merged. A pull request on a task is only a link.
-- **The app never edits the plan.** To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
+- **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app.
+- **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a [GitHub read-only token](user-guide.md#github-read-only-token-v3652) that can see that repository. Without them the page says that it cannot see the repository and gives you a text to paste after the merge; it never guesses.
+- **The app never edits the plan.** After a merge the agent that plans updates it at its next `continue`; it is told what the app saw on GitHub. To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
 
 ### An example day
 

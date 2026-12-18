@@ -35,6 +35,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (c.parentURL && c.parentURL.includes("/src/public/next/") && /(^|\\/)app\\.js$/.test(s)) return { url: "data:text/javascript," + encodeURIComponent("export const navigate=()=>{};export const icon=()=>\'\';export const escapeHtml=(s)=>String(s);export const afterViewMount=()=>{};export const currentMountToken=()=>1;export const closeReader=()=>{};"), shortCircuit: true }; return n(s,c); }'));
 const V = path.join(ROOT, 'src/public/next/');
 const TT = await import(V + 'views/projects/tasks.js');
+const PN = await import(V + 'views/projects/panel.js');
+const TL = await import(V + 'views/projects/timeline.js');
 const TM = await import(V + 'views/projects/team.js');
 const TW = await import(V + 'views/projects/team-wire.js');
 const DR = await import(V + 'shared/drawer.js');
@@ -87,6 +89,7 @@ ${o.goal || 'Search 40,000 tickets in under 200 ms, with the filters people alre
 `;
 const say = async (o) => { const r = await spec(plan(o)); if (!r.ok) throw new Error(JSON.stringify(r)); await W.round(); };
 const read = async (c, o) => (await (await request(c)('/api/memory/' + o.d + '/' + o.p + '/tasks')).json());
+const { taskTrail } = await import(V + 'views/projects/handoff-view.js');
 const modelOf = (r, o, pro = false) => TT.tasksModel(r, { pro, domain: o.d, project: o.p });
 
 // ── the page: the real showPrjDrawer, refreshPrjDrawer, teamDrawer, taskDrawer and the real glue of memory.js ──
@@ -118,7 +121,9 @@ function page(c, o) {
     createTeamPage: (d) => TW.createTeamPage({ ...d, fetchImpl: request(c) }), TEAM_DRAWERS: TW.TEAM_DRAWERS,
     state: st, isPro: () => st.pro, myMountToken: 1, showToast: (t) => st.toasts.push(t), renderMarkdown: (t) => '<p>' + String(t).replace(/</g, '&lt;') + '</p>',
     tasksStore: { refresh: async () => { st.resp = await read(c, o); draw(); env.refreshPrjDrawer(1); return true; }, handoff: () => null },
-    prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskDrawerParts: TT.taskDrawerParts, drawerContent: DR.drawerContent, kitInfoTip: () => '',
+    prjTasksResp: () => st.resp, prjTasksModel: (r) => modelOf(r, o, st.pro), taskTrail, savesOf: () => null, prjSavesResp: () => null, taskDrawerParts: TT.taskDrawerParts,
+    prjPanel: () => ({ at: null, held: {} }), prjPanelNow: (r, m) => PN.panelModel(r, m, {}), prjStamp: () => '', filtered: PN.filtered, filterWord: PN.filterWord, mergedWhen: PN.mergedWhen, refName: PN.refName, taskWay: TL.taskWay, tookWords: TL.tookWords, planHistory: { saves: () => null, since: () => null }, planDrawer: () => null, travelDrawer: () => null,
+    drawerContent: DR.drawerContent, kitInfoTip: () => '',
     openReader: (content) => { st.epoch++; st.opened.push(content.title); const root = doc.getElementById('reader-root'); const first = !root.firstChild; root.innerHTML = DR.drawerMarkup(content); if (first) doc.getElementById('kit-drawer-title').focus(); return st.epoch; },
     closeReader: () => { st.epoch++; doc.getElementById('reader-root').innerHTML = ''; }, isCurrentReader: (e) => e === st.epoch,
     prjFocus: (id) => { const el = doc.getElementById(id); if (el) el.focus(); },
@@ -145,22 +150,20 @@ section('§1 one model, two layouts (05, 06)');
 await say();
 {
   const r = await read(ana, A); const m = modelOf(r, A); const pro = modelOf(r, A, true);
-  const line = (id) => words(m.open.concat(m.merged).find((t) => t.id === id).meta.map((x) => x.text).join(' · '));
-  ok(m.sentence === 'Your Claude plans the tasks · Ben and Cara work with you.', 'Ana: who plans and who works with her', m.sentence);
-  ok(/^As of their last update: Ben .+ · Cara .+$/.test(m.team.asOf) && !/Ana/.test(m.team.asOf), 'the one line of the others’ times', m.team.asOf);
-  ok(line('T-004') === 'Claude · MacBook Pro' && line('T-009') === 'waits for Ben Ito to accept' && line('T-008') === 'waits for Cara Lund to accept · after T-004', 'her own agent carries no name; an offered task waits for a person', [line('T-004'), line('T-009')]);
-  ok(line('T-006') === 'Codex · MacBook Pro · review: Ben Ito · #415', 'a review asked of a person names the person', line('T-006'));
+  const card = (h, id) => { const x = new RegExp('<button[^>]*id="prj-tcard-' + id + '"[^]*?</button>').exec(h); return x ? words(x[0]) : ''; };
+  ok(m.sentence === 'Orchestrated: your Claude plans, 2 people work with you.', 'Ana: who plans and how many work with her', m.sentence);
   ok(JSON.stringify(m.needs) === JSON.stringify(pro.needs) && JSON.stringify(m.counts) === JSON.stringify(pro.counts) && m.sentence === pro.sentence, '★ Simple and Pro come from one model');
   const simple = TT.tasksPanel(m, {}); const board = TT.tasksPanel(pro, { pro: true });
-  for (const h of [simple, board]) ok((words(h).match(/As of their last update/g) || []).length === 1 && !/via Backup|kept in step/.test(words(h)), 'the times once, and no second way of saying when the Tasks came');
-  ok(/waits for Cara Lund to accept/.test(words(board)) && /To do/.test(words(board)), 'Pro’s card says it too; the task is To do');
-  const b = modelOf(await read(ben, B), B);
-  ok(b.sentence === 'Ana’s Claude plans the tasks · you and Cara work with Ana.', 'Ben: the same project from his side', b.sentence);
+  for (const h of [simple, board]) {
+    ok(/Ana Kos you your \d agents/.test(words(h)) && /Ben Ito (as of .+? ago|just now)/.test(words(h)) && /Cara Lund (as of .+? ago|just now)/.test(words(h)) && !/via Backup|kept in step/.test(words(h)), 'each person has a row, with the time their facts are from', words(h).slice(0, 600));
+    ok(/Asked, not accepted yet/.test(card(h, 'T-009')) && /Asked, not accepted yet/.test(card(h, 'T-008')), 'an offered task says so on its card', [card(h, 'T-009'), card(h, 'T-008')]);
+    ok(/Ben Ito is asked to review/.test(card(h, 'T-006')), 'a review asked of a person names the person', card(h, 'T-006'));
+  }
+  const b = modelOf(await read(ben, B), B); const bh = TT.tasksPanel(b, {});
+  ok(b.sentence === 'Orchestrated: Ana’s Claude plans, 3 people work on it.', 'Ben: the same project from his side', b.sentence);
   ok(b.needs[0].reason === 'Ana Kos asks you to do T-009 Highlight matches' && /Your agents do nothing until you accept\.$/.test(b.needs[0].detail) && b.needs[1].reason === 'Ana Kos asks your agent to review T-006 Filter chips', 'Ben is asked for a task and for a review', b.needs.map((n) => n.reason));
-  ok(!b.open.some((t) => t.id === 'T-009' || t.id === 'T-006') && b.counts.todo === 2, '★ what is asked of him is said once, above; the counts still hold it', b.open.map((t) => t.id));
-  ok(b.open.find((t) => t.id === 'T-007').meta.map((x) => x.text).includes('waits for Ana Kos') && !b.needs.some((n) => n.id === 'T-007'), 'Ana’s merge is not Ben’s need: it waits for Ana Kos', b.open.find((t) => t.id === 'T-007').meta);
-  const bp = TT.tasksPanel(modelOf(await read(ben, B), B, true), { pro: true });
-  ok((bp.match(/data-task="T-009"[^>]*data-col/g) || []).length === 1 && !/id="prj-tcard-T-009"/.test(bp), 'Pro: its card is on the Board and opens nothing (its one door is “Read the task…”)');
+  ok(b.counts.todo === 2 && /class="pn-c is-need is-asked" id="prj-tcard-T-009"/.test(bh) && /Waits for your yes/.test(card(bh, 'T-009')), '★ what is asked of him is amber in his own row, and the counts hold it', card(bh, 'T-009'));
+  ok(!/is-need/.test(/<button[^>]*id="prj-tcard-T-007"/.exec(bh)[0]) && !b.needs.some((n) => n.id === 'T-007'), 'Ana’s merge is not Ben’s need');
 }
 
 {
@@ -280,7 +283,7 @@ section('§6 accepted, given back, declined');
   const last = sentOut[sentOut.length - 1];
   ok(last.body.answer === 'accepted' && last.body.agent === B.codex && last.body.kind === 'build' && Object.keys(last.body).sort().join() === 'agent,answer,kind,task,text', 'Ben accepts with Codex', last);
   ok(P.drawer().innerHTML === '' && P.st.toasts.at(-1).title === 'You took T-009' && /Say “continue” in Codex to start it\./.test(P.st.toasts.at(-1).lines.join(' ')), 'the drawer closes and says what is next', P.st.toasts.at(-1));
-  ok(!modelOf(P.st.resp, B).needs.some((n) => n.id === 'T-009') && /T-009/.test(P.panel()) && P.doc.activeElement.id === 'prj-task-T-009', '★ the need is gone, the task is his, and focus is on its row', P.doc.activeElement.id);
+  ok(!modelOf(P.st.resp, B).needs.some((n) => n.id === 'T-009') && /T-009/.test(P.panel()) && P.doc.activeElement.id === 'prj-tcard-T-009', '★ the need is gone, the task is his, and focus is on its row', P.doc.activeElement.id);
   await W.round();
   const a = modelOf(await read(ana, A), A).all.find((t) => t.id === 'T-009');
   ok(a.who === 'Ben Ito', 'Ana sees that he took it', a.who);
@@ -291,15 +294,15 @@ section('§6 accepted, given back, declined');
   const d = TT.taskDrawerParts(modelOf(r, A), 'T-009', { resp: r });
   ok(/Short handoff for the team/.test(words(d.body)) && /Written by Ben’s agent Codex/.test(words(d.body)) && /Next: the row height <b>test<\/b>\./.test(words(d.body)) && !/<b>test<\/b>/.test(d.body), 'Ana reads the short handoff, whose it is, as text', words(d.body));
   // Give it back: nothing is lost.
-  await P.refresh(); await P.press('prj-task-T-009');
+  await P.refresh(); await P.press('prj-tcard-T-009');
   ok(/Give T-009 back/.test(P.text()), 'his own task offers to give it back', P.text());
   await P.press('prj-team-back-build'); await wait(400);
   ok(sentOut.at(-1).body.answer === 'given-back' && P.st.toasts.at(-1).title === 'T-009 goes back to Ana' && /Your last handoff goes with it\./.test(P.st.toasts.at(-1).lines.join()), 'given back, with his handoff', P.st.toasts.at(-1));
-  ok(/you gave it back/.test(P.panel()), 'his list says so'); await W.round();
+  ok(/You gave it back/.test(P.panel()), 'his list says so'); await W.round();
   const a2 = modelOf(await read(ana, A), A).all.find((x) => x.id === 'T-009');
   ok(a2.who === 'Ben Ito gave it back' && a2.state === 'todo' && a2.teamHandoff && /row height/.test(a2.teamHandoff.text), '★ Ana sees who gave it back, and the handoff is still there', [a2.who, a2.teamHandoff]);
   // He may change his mind: the row opens the request again.
-  await P.refresh(); await P.press('prj-task-T-009');
+  await P.refresh(); await P.press('prj-tcard-T-009');
   ok(/The task is back with Ana\. You can still accept it\./.test(P.text()) && !P.$('prj-team-decline') && P.$('prj-team-accept') && !gateOpen(P), 'the row opens the request again, closed until read', P.text());
   P.$('reader-root').innerHTML = '';
   // Declining needs no reading time, and is one press.
@@ -397,7 +400,7 @@ section('§10 another person’s text is text');
   ok(!/<img|<script|<strong>bold|href="javascript/i.test(html), '★ no markup of theirs is drawn', html.match(/<img|<script|href="javascript[^"]*/gi));
   ok(html.includes('**bold**') && words(html).includes(x.note), 'what the agent gets is what is read, marks included', x.note);
   const same = { ...r, team: { ...r.team, people: r.team.people.map((p) => (p.person === 300 ? { ...p, name: 'Ana Lund' } : p)) } };
-  ok(modelOf(same, B).sentence.includes('Ana Kos’s') && modelOf(same, B).sentence.includes('Ana Lund'), 'two people with one first name: full names', modelOf(same, B).sentence);
+  ok(modelOf(same, B).sentence.includes('Ana Kos’s') && words(TT.tasksPanel(modelOf(same, B), {})).includes('Ana Lund'), 'two people with one first name: full names', modelOf(same, B).sentence);
 }
 
 section('§11 who plans');

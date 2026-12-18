@@ -102,7 +102,11 @@ export function drawerContent(o) {
     ? stateDoor(markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word, solo: opts.marker.solo === true } : (opts.marker.solo === true ? { solo: true } : undefined)),
       opts.marker.door || null, { word: opts.marker.word, about: title, id: 'kit-drawer-state-door', said: opts.marker.said }) : '';
   const line = str(opts.line);
-  const head = '<header class="kit-drawer-head">' +
+  // v4.20.0: `pager` { at, of, word, attr }: ‹ 3 of 14 merged ›, through the list the page shows. `attr` carries the step.
+  const pg = opts.pager && Number.isInteger(opts.pager.at) && opts.pager.of > 1 ? opts.pager : null;
+  const turn = (d, face, name, id) => button({ kind: 'secondary', size: 'sm', label: face, id, disabled: pg.at + d < 1 || pg.at + d > pg.of, attrs: { [pg.attr]: String(d), 'aria-label': name } });
+  const pager = pg ? '<nav class="kit-drawer-pager" aria-label="Tasks of this list">' + turn(-1, '‹', 'The one before', 'kit-drawer-prev') + '<span>' + escapeHtml(pg.at + ' of ' + pg.of + ' ' + str(pg.word)) + '</span>' + turn(1, '›', 'The next one', 'kit-drawer-next') + '</nav>' : '';
+  const head = '<header class="kit-drawer-head' + (pager ? ' is-paged' : '') + '">' + pager +
       (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +
       '<div class="kit-drawer-title-row"><h2 class="kit-drawer-title" id="kit-drawer-title" tabindex="-1">' + escapeHtml(title) + '</h2>' + info + '</div>' +
       (mk || line ? '<p class="kit-drawer-state">' + mk + (line ? '<span class="kit-drawer-line">' + escapeHtml(line) + '</span>' : '') + '</p>' : '') +
@@ -206,6 +210,8 @@ export function drawerGroup(o) {
  *
  *   title · rest?   the head's words ("Ana Kos (you)" · "MacBook Pro")
  *   icon?           the head's glyph; without it the brain's own
+ *   mono?           an agent harness's two letters instead of a glyph (v4.19.1)
+ *   need?           true: what this person must do (the amber head, v4.19.1)
  *   action?         ONE button in the head; each row may have one too
  *   bodyHtml?       TRUSTED kit markup above the rows (a field)
  *   rows            [{ icon | mono, title, sub? (text or [texts]), end?, action?, texts?: [{label?, text}] }]
@@ -217,10 +223,11 @@ export function drawerCard(o) {
   const title = str(opts.title);
   if (!title) throw new Error('drawer: a card needs a title');
   const brain = opts.brain === undefined || opts.brain === null ? null : brainOf(opts.brain);
-  const tile = '<span class="kit-drawer-card-ic" aria-hidden="true">' + iconSvg(str(opts.icon) || (brain ? brain.glyph : 'page'), { size: 15 }) + '</span>';
+  const need = opts.need === true;
+  const tile = str(opts.mono) ? '<span class="kit-ho-mono" aria-hidden="true">' + escapeHtml(opts.mono) + '</span>' : '<span class="kit-drawer-card-ic" aria-hidden="true">' + iconSvg(str(opts.icon) || (brain ? brain.glyph : 'page'), { size: 15 }) + '</span>';
   const act = (a) => (a ? button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, icon: a.icon, attrs: a.attrs, id: a.id }) : '');
   const rows = (Array.isArray(opts.rows) ? opts.rows : []).filter(Boolean);
-  return '<section class="kit-drawer-card"' + (brain ? ' data-brain="' + brain.id + '"' : '') + ' aria-label="' + escapeHtml(title) + '">' +
+  return '<section class="kit-drawer-card' + (need ? ' is-need' : '') + '"' + (need ? ' data-state="needs-you"' : '') + (brain ? ' data-brain="' + brain.id + '"' : '') + ' aria-label="' + escapeHtml(title) + '">' +
     '<h3 class="kit-drawer-card-h">' + tile + '<span class="kit-drawer-card-name"><b>' + escapeHtml(title) + '</b>' + (str(opts.rest) ? ' · ' + escapeHtml(opts.rest) : '') + '</span>' + act(opts.action) + '</h3>' +
     (typeof opts.bodyHtml === 'string' && opts.bodyHtml ? '<div class="kit-drawer-card-body">' + opts.bodyHtml + '</div>' : '') +
     (rows.length ? '<ul class="kit-drawer-card-list">' + rows.map((r) => {
@@ -232,6 +239,18 @@ export function drawerCard(o) {
         '<span class="kit-drawer-card-text">' + escapeHtml(r.title) + subs.map((s) => '<small>' + escapeHtml(s) + '</small>').join('') + '</span>' + end +
         (Array.isArray(r.texts) ? r.texts : []).map((t) => '<div class="kit-drawer-card-long">' + (str(t.label) ? '<small>' + escapeHtml(t.label) + '</small>' : '') + '<p>' + escapeHtml(t.text) + '</p></div>').join('') + '</li>';
     }).join('') + '</ul>' : '') + '</section>';
+}
+/**
+ * THE WAY OF ONE THING (v4.20.0): its steps, newest first, joined by a line, each
+ * with its state's own mark. steps = [{ kind: a marker kind or 'state', title, sub?, when? }]
+ */
+export function drawerWay(steps, note) {
+  const list = (Array.isArray(steps) ? steps : []).filter((x) => x && str(x.title));
+  if (!list.length) return '';
+  return '<ol class="kit-drawer-way">' + list.map((x) => {
+    const k = x.kind === 'state' ? 'working' : safeKind('drawer way', x.kind, MARKER_KINDS);
+    return '<li data-state="' + k + '"><span class="kit-drawer-way-m">' + markerShape(k, 13, x.kind === 'state' ? 'state' : undefined) + '</span><span><b>' + escapeHtml(x.title) + '</b>' + (str(x.sub) ? '<small>' + escapeHtml(x.sub) + '</small>' : '') + '</span><time>' + escapeHtml(str(x.when)) + '</time></li>';
+  }).join('') + '</ol>' + (str(note) ? '<p class="kit-drawer-way-note">' + escapeHtml(note) + '</p>' : '');
 }
 /** The cards of one screen: under each other, side by side where the panel is wide enough (by its own width, no rule for the wide panel). */
 export const drawerCards = (html) => '<div class="kit-drawer-cards">' + html + '</div>';

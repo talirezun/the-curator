@@ -1068,6 +1068,7 @@ On this computer, **outside** `domains/` (user data; never synced, never in a wi
 | `.team/team.lock` | One exchange at a time | the transport |
 | `.sharedbrain-config.json` | The connection (token 0600, `github_user {id, login}` kept beside it) | `sharedbrain-config.js` |
 | `setup-team-choices.json` | `{v:1, left:[…], apart:[…]}`: "Leave it as it is", and "Not on this computer" (a project whose GitHub token this computer will not have) | `team-choices.js` |
+| `pull-requests-seen.json` (v4.20.0, any orchestrated project) | `{v:1, projects: {"<domain>/<project>": {repo, pulls: {"<n>": {state, seenAt, mergedAt?, closedAt?}}}}}`: what GitHub last said. No token, no title | `pull-check.js` through `pull-seen.js` |
 | A Setup run folder, kind `team` | The bytes of `project.json` before a press, for Undo (30 days) | `routes/team.js` before the press |
 
 On GitHub, one branch per person AND computer, written only by that computer with that person's token (path list: `matchTeamPath`, per-file layout: [spec §7f](spec/working-state-v1.md#7f-the-teams-branch-on-github-v4190)):
@@ -3357,7 +3358,9 @@ flowchart LR
 | `src/brain/lane.js` | The fast lane's send and receive: only while the app is open, every `LANE_INTERVAL_MS` (90 s), only when this computer turned it on (config `fastLane`, off by default), never while a Backup run holds the gate. One branch per computer (`curator-state/<machine>`), parented history, `--force-with-lease`, git ≥ 2.29 (`LANE_MIN_GIT`), files ≤ 16 MB, credential-shaped paths never sent. Every git call goes through `sync.js`'s chokepoints. Route: `GET`/`POST /api/sync/lane` |
 | `src/brain/lane-read.js` | The lane's read side, with no git and no credential (the MCP reaches it): the ONE place a reader folds the read-only cache into what it reads, called from `working-state.js`'s `resolveStateRead` and its listings. The lane copy wins only when it is newer and continues the local journal; otherwise Backup's copy wins |
 | `src/brain/setup-install/` (remove) | Remove from this computer is Connect's reverse through the same installer: `plan.js` builds a `kind: 'remove'` plan (the harness's own remove command where it has one, else the `my-curator` entry cut from its settings file; skill folders only when no other connected harness reads them and every file is a known shipped version), `execute.js` runs it with the same backup, compare-and-swap, run row and 30-day Undo. Routes: `POST /api/setup/connect/remove-plan`, `/remove`. A custom harness has no writer, so no Remove |
-| `src/public/next/views/projects/tasks.js`, `tasks-wire.js` | The Tasks tab (Simple list, Pro Board) and the task drawer |
+| `src/brain/pull-check.js` | v4.20.0: asks GitHub (GET only) about the pull requests of tasks in review, when the project page opens or its window comes back. The only module that asks |
+| `src/brain/pull-seen.js` | v4.20.0: the kept answer, laid over the board in one place (`withPulls()`), so the page, Home and the widget count the same; `get_project_context` reads it as `orchestration.merged_on_github`. No network |
+| `src/public/next/views/projects/tasks.js`, `panel.js`, `timeline.js`, `moments.js`, `tasks-wire.js` | The Tasks tab (v4.20.0: one control panel for Simple and Pro, its time line, an earlier moment) and the task drawer |
 | `src/public/next/views/setup/flows/orchestrate.js`, `lane.js`, `remove.js`, `add-computer.js` | Setup's Orchestrate this project flow, the lane's line and its consent card (in Add this computer), and the Remove preview |
 
 The MCP has **25 tools** (`mcp/tools/index.js`'s `tools` array): `save_spec` is the 25th, a write tool that calls `refuseIfReadonly()` and, as a working-state writer, never `invalidateGraph()`.

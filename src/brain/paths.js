@@ -837,6 +837,15 @@ export function getTeamChoicesPath() {
 }
 
 /**
+ * v4.20.0 (F58): what GitHub last said about the pull requests of tasks in
+ * review (`src/brain/pull-seen.js`). OUTSIDE `domains/` and never synced: it is
+ * what THIS computer saw. Lost, the project page asks once more. Pure resolver.
+ */
+export function getPullRequestsPath() {
+  return userDataPath('pull-requests-seen.json');
+}
+
+/**
  * What "Find duplicate pages" remembers, one JSON file per domain, written by
  * `src/brain/duplicate-checks.js`.
  *

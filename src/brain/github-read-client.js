@@ -160,14 +160,24 @@ export function rateLimitReading(response) {
   };
 }
 
+/** How long GitHub asks to be left alone, in ms, or null: `retry-after` (its secondary limit), else an exhausted limit's reset. Pure. */
+export function waitMsOf(response, now = Date.now()) {
+  const after = Number(response?.headers?.get ? response.headers.get('retry-after') : NaN);
+  if (after > 0) return after * 1000;
+  const rl = rateLimitReading(response);
+  const left = Number(rl.reset) * 1000 - now;
+  return rl.exhausted && left > 0 ? left : null;
+}
+
 // ── The typed error ──────────────────────────────────────────────────────
 
 export class GitHubReadError extends Error {
-  constructor(code, message, status) {
+  constructor(code, message, status, waitMs = null) {
     super(message);
     this.name = 'GitHubReadError';
     this.code = code;
     if (typeof status === 'number') this.status = status;
+    if (waitMs) this.waitMs = waitMs;
   }
 }
 
@@ -351,7 +361,7 @@ export function createGitHubReadClient(cfg = {}) {
         try { await response.text(); } catch { /* drain */ }
         throw new GitHubReadError(READ_ERROR_CODES.RATE_LIMIT,
           `GitHub's rate limit is exhausted (reading ${what}). It resets at unix-ts ${rl.reset || 'unknown'} — nothing was copied.`,
-          response.status);
+          response.status, waitMsOf(response));
       }
       if (rl.remaining !== null && rl.remaining < 50 && onWarn && !warnedRateLimit) {
         warnedRateLimit = true;
@@ -383,7 +393,7 @@ export function createGitHubReadClient(cfg = {}) {
           `GitHub refused the token from ${tokenSource === 'sync' ? 'Backup' : '.curator-config.json'} `
           + `with ${response.status} while reading ${what}. A fine-grained token can only read the repository it was `
           + `scoped to; a classic token needs the "repo" scope.${detail ? ` GitHub said: ${detail}` : ''}`,
-          response.status);
+          response.status, waitMsOf(response));
       }
       if (response.status === 404) {
         throw new GitHubReadError(READ_ERROR_CODES.NOT_FOUND,
@@ -395,7 +405,7 @@ export function createGitHubReadClient(cfg = {}) {
       throw new GitHubReadError(READ_ERROR_CODES.HTTP,
         `GitHub answered ${response.status} while reading ${what}${detail ? `: ${detail}` : ''}`
         + (retryable ? ` (after ${attempt} attempts)` : ''),
-        response.status);
+        response.status, waitMsOf(response));
     }
   }
 
@@ -502,6 +512,23 @@ export function createGitHubReadClient(cfg = {}) {
       }
       const buf = decodeBase64Content(body.content);
       return { buf, bytes: buf.length, sha: typeof body.sha === 'string' ? body.sha : null };
+    },
+
+    /**
+     * v4.20.0 — one pull request: `{state: 'open'|'closed', merged, mergedAt, closedAt, head}` (`head`: its newest commit, or null).
+     * `merged` is GitHub's own explicit word; an answer without it, or about
+     * another number, is malformed and never read as "not merged".
+     */
+    async getPull(owner, repo, number) {
+      if (!Number.isInteger(number) || number < 1 || number > 999999999) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'that is not a pull request number.');
+      }
+      const body = await get(`${coords(owner, repo)}/pulls/${number}`, `pull request ${number} of ${owner}/${repo}`);
+      if (!body || body.number !== number || typeof body.merged !== 'boolean' || (body.state !== 'open' && body.state !== 'closed')) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub's answer about pull request ${number} of ${owner}/${repo} was not one.`);
+      }
+      const when = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null);
+      return { state: body.state, merged: body.merged, mergedAt: when(body.merged_at), closedAt: when(body.closed_at), head: body.head && /^[0-9a-f]{40,64}$/.test(body.head.sha) ? body.head.sha : null };
     },
 
     /** How many HTTP requests this client has made. For disclosure, not control. */

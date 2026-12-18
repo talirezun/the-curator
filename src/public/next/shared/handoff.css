@@ -170,3 +170,12 @@
 
 /* v4.12.0: a pick's state, then "in use now" beside it when it is. */
 .kit-ho-pick-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); justify-self: end; min-width: 0; }
+
+/* v4.20.0: the same frame with a plan in it (views/projects/panel.js): a wider right side, the goal in at most three lines. */
+.kit-ho.is-plan .kit-ho-main { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1.3fr); }
+.kit-ho.is-plan .kit-ho-title { -webkit-line-clamp: 3; }
+.kit-ho.is-plan .kit-ho-note.is-still .kit-ho-title { -webkit-line-clamp: none; }   /* no press opens the rest */
+.kit-ho.is-plan .kit-ho-title code { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-inset); font: .88em/1.3 var(--font-mono); }
+.kit-ho.is-plan .kit-ho-line1 { white-space: normal; }
+@container kitho (max-width: 680px) { .kit-ho.is-plan .kit-ho-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-7); } .kit-ho.is-plan .kit-ho-foot { padding-inline: var(--space-7); } }
+.kit-ho.is-plan .kit-ho-over { color: var(--text-2); font: var(--weight-semibold) var(--text-sm)/1.3 var(--font-sans); }

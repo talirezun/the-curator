@@ -346,3 +346,15 @@ implementing either mode; nothing in it describes shipped behaviour.
   candidates, the git common dir, Claude Code's per-folder entries, the knowledge folder an entry names, installs, and the
   instance registry.
 
+### v4.20.0: the control panel of an orchestrated project (F55)
+
+The Tasks tab is ONE picture (`views/projects/panel.js`), the same in Simple and Pro. Pro adds pull requests, "after …", the agents' names and their last sentence, never a state or a need. The Board and the list are gone.
+
+- **Layout by two numbers.** One person with at most 12 tasks (`FIND_FROM`): a strip, the goal, a box per agent. From two people, or above 12 tasks: one row per person (alone: per agent), one column per state. Rows keep their place: you, then by name, "Nobody yet" last.
+- **Amber is exactly the server's `needsYou`**, the list Home, the sidebar and the widget count. Another person's blocked task is not amber and says what it waits for.
+- **Asked is not reviewed.** A review is drawn as an approval only from `reviewed` with `outdated` not true (`reviewFacts()`). An approval that names a commit is outdated as soon as GitHub shows another newest commit (`reviewAgainst()` in `pull-seen.js`). In a Team project another person's result does not travel yet, so it reads "is asked to review".
+- **One press on a task opens its pop-up**, at every size; nothing is highlighted. A builder's box passes its press to the task's one control in the strip, so a task stays one control.
+- **An earlier moment is the whole page** (`GET …/plan-at`): no Needs you, no press that answers. What the history does not hold is said (a goal it does not hold, tasks it misses, the stretch before it began), never filled in from today.
+- **The way of a task says what a plan save changed** (`planWords()` in `handoff-view.js`, from `change` of `GET …/saves`), the most important first: its end, who has it, who reviews it, another state, the pull request, the title. "Changed in the plan" only where nothing known changed. Each save has its own sentence; a step that repeats the one before it is none; no result of a review is left out.
+- **Widths follow the place** (`@container`), never the window: Setup may be open beside it. The same now holds for the table of Agent harnesses (F39).
+- **No new timer.** The history is read on a press only. A reading that says the same leaves every node of the page as it is (`test-panel.js` §10).

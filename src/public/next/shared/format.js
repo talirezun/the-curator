@@ -231,3 +231,25 @@ export function clockAheadNote(isoOrMs, now = Date.now()) {
 export function fmtUsd(x) {
   return formatUsdHonest(x);
 }
+
+/** The goal as a person reads it: no Markdown marks; `code` stays marked for codeWords. Line breaks become spaces. */
+export function plainGoal(text) {
+  let s = String(text || '').replace(/```[^\n]*\n?/g, '').replace(/!?\[([^\]\n]+)\]\([^)\n]*\)/g, '$1').replace(/\[\[([^\]|\n]+\|)?([^\]\n]+)\]\]/g, '$2')
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '').replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2').replace(/(^|[\s(])\*(?=\S)([^*\n]*\S)\*(?=[\s).,;:!?]|$)/g, '$1$2').replace(/\*\*/g, '')
+    .replace(/\s+/g, ' ').trim();
+  if ((s.match(/`/g) || []).length % 2) s = s.replace(/`/g, '');
+  return s;
+}
+
+/** How much of a goal the plan's history keeps (src/brain/plan-history.js): characters as plainGoal shows them. */
+export const GOAL_KEPT_CHARS = 600;
+/** The goal as the history keeps it: plainGoal's text, at most GOAL_KEPT_CHARS, cut at a word. → { goal, cut } */
+export function keptGoal(text) {
+  const raw = String(text || '');
+  const s = plainGoal(raw.slice(0, GOAL_KEPT_CHARS * 8)).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
+  if (s.length <= GOAL_KEPT_CHARS) return { goal: s, cut: raw.length > GOAL_KEPT_CHARS * 8 };
+  const at = s.slice(0, GOAL_KEPT_CHARS + 1).lastIndexOf(' ');
+  // A text without spaces is cut where it is, but never inside one character.
+  const head = at > GOAL_KEPT_CHARS / 2 ? s.slice(0, at) : s.slice(0, GOAL_KEPT_CHARS).replace(/[\ud800-\udbff]$/, '');
+  return { goal: head.replace(/[\s,;:–—-]+$/, ''), cut: true };
+}

@@ -69,10 +69,12 @@ import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT, FIX_IN_SETUP } from './doors.js';
 import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
-import { travelHtml } from '../../shared/travel.js';
+import { travelHtml, travelLine } from '../../shared/travel.js';
 // v4.18.0 (contract §7): while orchestration is on, the first tab is TASKS
 // (same id `now`, Q3) and nowPanel draws views/projects/tasks.js instead.
 import { tasksPanel } from './tasks.js';
+import { panelTimeline, PANEL_RANGES } from './timeline.js';
+import { handoffBody } from './handoff-view.js';
 import { TASKS } from '../../shared/words.js';
 
 function esc(s) {
@@ -359,7 +361,7 @@ export function nowPanel(m) {
   if (m.tasks && m.tasks.on === true) {
     let extra = [];
     try { extra = needSpecs(m.needs); } catch { extra = []; }
-    return tasksPanel(m.tasks, { pro: !!m.pro, error: m.tasksError || null, doneOpen: m.tasksDoneOpen === true, extraNeeds: extra, handoffsHtml: tasksHandoffsHtml(m) })
+    return tasksPanel(m.tasks, { ...(m.panel || {}), pro: !!m.pro, error: m.tasksError || null, extraNeeds: extra, timelineHtml: (p) => panelTimelineHtml(p, m) })
       + folderQuietHtml(m.folderQuiet)
       + (m.deleteHtml ? flow(m.deleteHtml, 'deleteHtml') : '');
   }
@@ -461,17 +463,27 @@ export function handoffRowsHtml(m) {
   return rows.length ? card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE) : '';
 }
 
-/** v4.18.0 (picture 03): under the Tasks, where the handoffs went — each task
- *  opens with its latest handoff; Every save and Earlier work stay rows. */
-export const TASK_HANDOFFS_TITLE = 'Each task opens with its latest handoff';
-export function tasksHandoffsHtml(m) {
-  const rows = [];
-  const line = m.every && m.every.line ? m.every.line : '';
-  rows.push(row({ id: 'history', icon: 'handoff', title: TASK_HANDOFFS_TITLE, meta: line || 'Open ' + EVERY_SAVE + ', newest first', opens: true, targetId: 'prj-history-open' }));
-  const o = m.older || {};
-  if (Number.isInteger(o.total) && o.total > 0) rows.push(row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(o.total) + ')', meta: o.line || '', opens: true, targetId: 'prj-older-open' }));
-  return card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE);
+/**
+ * v4.20.0: THE SAVES OF AN ORCHESTRATED PROJECT, under the panel `p`: how it travels in one quiet line (the whole
+ * picture when a way is broken), the time line at the width of its place, and the doors to every save.
+ */
+export function panelTimelineHtml(p, m) {
+  const given = m.panelSaves || {};
+  const t = given.model !== undefined ? given.model : panelTimeline(p, given);
+  const past = !!p.past;
+  const tl = m.travel ? travelLine(m.travel, { pro: !!m.pro }) : null;
+  const broken = !past && !!tl && tl.broken;
+  const way = past ? (t && t.keptWords ? '<span class="lv-way">' + HATCH + esc(t.keptWords) + '</span>' : '')
+    : tl && !broken ? button({ kind: 'quiet', size: 'sm', label: tl.words, icon: 'curator', id: 'prj-travel-open', attrs: { 'data-kit-row-open': 'travel' } }) : '';
+  const chips = m.pro && !past && t ? '<span class="prj-range" role="group" aria-label="Range">' + PANEL_RANGES.map((r) => filterChip({ id: 'range-' + r.days, label: r.label, on: r.days === t.days })).join('') + '</span>' : '';
+  const head = '<div class="lv-h"><h2 class="prj-eyebrow">' + esc(t ? t.label : 'Handoffs') + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'context.overview' }) + '<span class="lv-way-end">' + way + chips + '</span></div>';
+  const err = given.error;
+  const fig = t ? '<div class="prj-card lv-relay">' + relay({ label: t.label, width: given.width, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from, ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: false, nowLine: true,
+    ...(t.moment ? { moment: t.moment, keptFrom: t.keptFrom } : {}) }) + '</div>' : '<div class="prj-card prj-relay"><p class="prj-sub">' + esc(err ? 'The saves could not be read.' : given.saves ? 'No save yet.' : 'Reading the saves…') + '</p></div>';
+  const older = m.older && m.older.total > 0 ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(m.older.total) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open' } }) : '';
+  return (broken ? travelHtml(m.travel, { pro: !!m.pro }) : '') + '<section class="lv-sec" aria-label="Handoffs">' + head + fig + '<p class="lv-links">' + linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open' } }) + older + '</p></section>';
 }
+const HATCH = '<svg class="lv-hatch" width="22" height="12" viewBox="0 0 22 12" aria-hidden="true" focusable="false"><path d="M-2 12 10 0M4 12 16 0M10 12 22 0M16 12 28 0"/></svg>';
 
 /** The week's saves per day, for Pro's History row (gate #11: labelled). */
 export function historyBars(days) {
@@ -480,14 +492,16 @@ export function historyBars(days) {
     + activityBars({ label: 'Saves per day, last 7 days', buckets: days.map((d) => ({ label: d.label, n: d.n })), unit: 'saves', width: 120, height: 22, lowerBound: days.lowerBound === true }) + '</span>';
 }
 
-/** The note drawer's body (P7-1, mockup c): the note in parts, then where its
- *  earlier notes are. Parts are TRUSTED markdown (shared/markdown.js). */
+/**
+ * The latest handoff's drawer (F52): handoff-view.js's parts, then where its earlier
+ * saves are. m = { who, mono, where, when, text, waiting, md, pro, whole, trail,
+ * earlier (words), savedNote (Pro), deleteHtml }.
+ */
 export function noteDrawerBody(m) {
-  const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
-  return (m.waitHtml || parts || '<p class="prj-sub">This handoff is empty.</p>')
-    + (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
-    // v4.18.0 (P13): Pro only, one quiet line (model.js savedNotedLine says '' in Simple).
-    + (m.pro && isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '')
+  return handoffBody({ ...m, trailName: 'Earlier handoffs', note: m.text || m.waiting ? '' : 'This handoff is empty.',
+    endHtml: (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
+      // v4.18.0 (P13): Pro only, one quiet line (model.js savedNotedLine says '' in Simple).
+      + (m.pro && isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '') })
     + flow(m.deleteHtml, 'deleteHtml');
 }
 
@@ -519,22 +533,21 @@ export function everySaveDrawerBody(m) {
  */
 export function saveDrawerBody(m) {
   const out = [];
-  // The marker's words are this drawer's own (status.js's closed list has no "kept"), drawn beside its shape.
-  out.push('<p class="prj-save-kept" data-kept="' + (m.kept === 'full' ? 'full' : 'headline') + '">' + markerShape(m.kept === 'full' ? 'ready' : 'off', 12) + '<span>' + esc(m.keptWord) + '</span></p>');
-  out.push(drawerSection({ label: 'This save', body: drawerFacts(m.facts || []) }));
+  const full = m.kept === 'full';
+  if (m.error) out.push(notice({ tone: 'error', title: 'This save could not be read.', line: m.error }));
+  let pick = '';
   if (m.bundle) {
     const shown = m.bundle.rows.slice(0, 3);
     const rest = m.bundle.rows.slice(3);
     const line = (r) => '<li><button type="button" class="prj-save-pick" data-save-pick="' + r.i + '"' + (r.current ? ' aria-current="true"' : '') + '>'
       + '<span class="prj-save-mark" data-on="' + (r.current ? '1' : '0') + '" aria-hidden="true"></span>' + esc(r.time + ' · ' + r.headline) + '</button></li>';
-    out.push(drawerSection({ label: m.bundle.label, body: '<ul class="prj-save-list">' + shown.map(line).join('') + '</ul>'
-      + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-save-more', label: 'Show ' + fmtCount(rest.length) + ' more', bodyHtml: '<ul class="prj-save-list">' + rest.map(line).join('') + '</ul>' })) : '') }));
+    pick = drawerSection({ label: m.bundle.label, body: '<ul class="prj-save-list">' + shown.map(line).join('') + '</ul>'
+      + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-save-more', label: 'Show ' + fmtCount(rest.length) + ' more', bodyHtml: '<ul class="prj-save-list">' + rest.map(line).join('') + '</ul>' })) : '') });
   }
-  if (m.error) out.push(notice({ tone: 'error', title: 'This save could not be read.', line: m.error }));
-  if (m.textHtml) out.push(drawerSection({ label: LATEST_HANDOFF, body: '<div class="prj-save-text">' + m.textHtml + '</div>' }));
-  else if (m.waiting) out.push('<p class="prj-wait" aria-busy="true">Reading the handoff…</p>');
-  if (m.replacedBy) out.push(drawerNote('Replaced by a later handoff: ' + m.replacedBy));
-  out.push(drawerNote(m.keptNote || ''));
+  // Who, where and when once, in the card; whether its text is still kept is its first line.
+  out.push(handoffBody({ md: m.md, pro: m.pro, whole: m.whole, who: m.who, mono: m.mono, where: m.where, when: m.when, text: m.text, waiting: m.waiting, extraHtml: pick,
+    facts: [{ icon: full ? 'handoff' : 'clock', title: m.keptWord, sub: m.savedWords }].concat(m.more || []),
+    endHtml: (m.replacedBy ? drawerNote('Replaced by a later handoff: ' + m.replacedBy) : '') + drawerNote(m.keptNote || '') }));
   return out.join('');
 }
 
