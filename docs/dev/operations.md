@@ -51,6 +51,8 @@ node scripts/resource-gate.mjs --minutes 5         # an idle hour of the app's s
 node scripts/resource-gate.mjs --minutes 5 --slow  # the same on a slowed-down computer (macOS, Linux)
                     # --state none|home|setup  --json <file>  --where (who wrote, who started git)
                     # Budgets: scripts/fixtures/resource-budget.mjs. It does NOT see the Electron processes.
+node scripts/resource-gate.mjs --state drawing      # v4.20.0 (F53): each page of test-helpers/idle-page.mjs in a headless Chrome, left alone;
+                    # renderer + GPU, % of one core, against IDLE_DRAWING_PCT (1 %). About 4 minutes. Part of --state all, not of --slow.
 node scripts/resource-gate.mjs --state long         # v4.20.0: does memory come back on a long day? 30 min (--minutes), server + MCP,
                     # heap after a forced GC, 3 x 1,500 invented pages, the page's timers at 10x. Budgets LONG_RUN. Calm hour only,
                     # never in --state all; under 30 minutes not a release result. Read the Electron processes by hand with
