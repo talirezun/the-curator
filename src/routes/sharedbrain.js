@@ -1189,7 +1189,9 @@ export async function repoPushReading(conn) {
 /** v4.20.0 (F66): what this read learned about the token is kept for Setup › GitHub access, so both say one thing. Never fails the read. */
 async function noteTokenSeen(conn, push) {
   const repo = `${conn.github_repo_owner}/${conn.github_repo_name}`.toLowerCase();
-  const said = push.status === 401 ? { refused: true } : push.status === 403 || push.status === 404 ? { repos: { [repo]: { opens: false, push: false } } }
+  // One 403/404 is not kept as "no access" (AUDIT420-2 part 3): GitHub can
+  // answer a moment late; Setup's own check asks twice before it says so.
+  const said = push.status === 401 ? { refused: true }
     : typeof push.push === 'boolean' ? { repos: { [repo]: { opens: true, push: push.push } } } : null;
   if (said) { try { await keepSeen(conn.github_pat, said); } catch { /* asked again when the page opens */ } }
 }

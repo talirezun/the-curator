@@ -81,7 +81,7 @@ export function endOf(value) {
  * → { reached, limited, known, account, endsAt, repos: [{ repo, opens, push, blocked? }] }
  *   known  true · false (GitHub refused it) · null (no usable answer)
  *   opens  true only for GitHub's own answer about a repository; false for 403
- *          and 404; null for everything else. `push` likewise.
+ *          and 404 asked twice; null for everything else. `push` likewise.
  */
 export async function lookAt(token, repos) {
   const list = [...new Set((repos || []).filter((r) => { const [o, n, x] = String(r).split('/'); return !x && isValidOwner(o) && isValidRepo(n); }))];
@@ -103,17 +103,25 @@ export async function lookAt(token, repos) {
     const some = out.repos.slice(i, i + AT_ONCE);
     const got = await Promise.all(some.map((row) => ask('/repos/' + row.repo.split('/').map(encodeURIComponent).join('/'), token)));
     let stop = false;
-    got.forEach((r, n) => {
-      const row = some[n];
+    const denied = [];
+    const apply = (row, r, last) => {
       if (note(r)) { stop = true; return; }
       if (r.status === 401) { out.known = false; stop = true; return; }
-      if (r.status === 403 || r.status === 404) { row.opens = false; row.push = false; if (r.status === 403) row.blocked = true; return; }
+      if (r.status === 403 || r.status === 404) {
+        if (!last) { denied.push(row); return; }
+        row.opens = false; row.push = false; if (r.status === 403) row.blocked = true; return;
+      }
       const b = r.body;
       if (r.status === 200 && b && Number.isFinite(b.id) && typeof b.full_name === 'string' && b.full_name.includes('/')) {
         out.known = true; row.opens = true;
         row.push = b.permissions && typeof b.permissions.push === 'boolean' ? b.permissions.push : null;
       }
-    });
+    };
+    got.forEach((r, n) => apply(some[n], r, false));
+    // A single 403/404 is asked once more before it reads "no access": GitHub
+    // answers a repository a moment late after an invitation or a new token
+    // (the same rule as sharedbrain-team.js; AUDIT420-2 part 3).
+    for (const row of denied) { if (stop) break; apply(row, await ask('/repos/' + row.repo.split('/').map(encodeURIComponent).join('/'), token), true); }
     if (stop) break;
   }
   if (out.known === false) for (const row of out.repos) { row.opens = null; row.push = null; }

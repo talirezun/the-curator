@@ -178,6 +178,10 @@ section('§3 what a token opens');
   ok(moved.repos[1].opens === true, 'a renamed repository is followed inside the API');
   const gone = await look((p) => (p === '/repos/acme-demo/docs-site' ? reply(403, { message: 'Resource protected by organization SAML' }) : null));
   ok(gone.repos[1].opens === false && gone.repos[1].blocked === true, 'a 403 that is no limit: it does not open, and an owner may have to let it in');
+  // v4.20.0 (AUDIT420-2 part 3): one 403/404 is asked once more before it reads "no access".
+  let late = 0;
+  const once = await look((p) => (p === '/repos/acme-demo/docs-site' && late++ === 0 ? reply(404, { message: 'Not Found' }) : null));
+  ok(once.repos[1].opens === true && late === 2, 'a single 404 is asked again: GitHub answered the second time, so it opens', once.repos[1]);
   const bad = await A.lookAt(TOK.bad, R);
   ok(bad.known === false && none(bad), 'a token GitHub does not know');
   for (const [v, want] of [['2027-08-16 12:00:00 UTC', '2027-08-16T12:00:00.000Z'], ['2027-08-16 12:00:00 +0200', '2027-08-16T10:00:00.000Z'], ['', null], ['soon', null], [null, null]]) ok(A.endOf(v) === want, `end "${v}" → ${want}`, A.endOf(v));

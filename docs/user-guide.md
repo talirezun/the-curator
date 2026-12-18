@@ -4131,6 +4131,7 @@ If you worked on Computer A without backing up, then worked on Computer B withou
   - **The brief, a foundation document, a wiki page, `index.md`**: the other computer's text is in place, and this computer's is kept beside it as `<file>.kept-<this computer>-<time>` (not a page, so not in your graph). Compare the two, keep what you want, delete the copy.
   - **Lists the app keeps** (sources read, log entries, Health dismissals, the journal of saves) keep both computers' lines; a project's settings keep both computers' changes.
   - **A page deleted here and changed there** stays, with the change.
+  - **A domain or folder renamed on one computer**: what the other computer changed or added follows into the renamed one.
   - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here.
   - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move.
 - Full details and the recovery commands: [sync.md → When both computers changed the same file](sync.md#when-both-computers-changed-the-same-file-v4200). The reliable habit is still to **Back up now at the start *and* end of every session.**
