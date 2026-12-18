@@ -82,6 +82,13 @@ const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padS
 
 async function applyCombo(page, origin, combo) {
   await setUiDetail(page, combo.mode === 'pro');
+  // Setup's width is kept on the server (v4.20.0, /api/config/setup-dock), and its toggle is pressed like every
+  // other button: every screen starts from the narrow panel the walk discovered its lines in.
+  await evalSafe(page, async () => {
+    localStorage.setItem('curator-next-setup-dock', 'normal');
+    const r = await fetch('/api/config/setup-dock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setupDock: 'normal' }) });
+    return r.status;
+  });
   await evalSafe(page, (c) => {
     localStorage.setItem('curator-next-theme', c.theme);
     localStorage.setItem('curator-next-pro', c.mode === 'pro' ? '1' : '0');
@@ -157,7 +164,7 @@ async function discover(page, ctx) {
   add('Setup (over Home)', [{ view: 'home' }, { setup: true }], 'setup');
   const lines = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock [data-su-act="open-line"]')].map((l) => l.getAttribute('data-su-value')).filter(Boolean));
   if (!Array.isArray(lines) || !lines.length) throw new Error('Setup shows no line to open');
-  // A line is `.su-li` in the narrow panel and `.su-part` in the wide tree (v4.20.0): its press is the same.
+  // A line is `.su-li` in the narrow panel and `.su-part` in the wide form's branch (v4.20.0).
   const open = (k) => ({ press: '#setup-dock [data-su-act="open-line"][data-su-value="' + k.replace(/"/g, '\\"') + '"]' });
   for (const k of [...new Set(lines)]) add('Setup (over Home) › ' + k, [{ view: 'home' }, { setup: true }, open(k)], 'setup');
   // …and one project's page beside the project itself (the panel is the same over every project).
