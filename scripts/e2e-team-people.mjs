@@ -141,7 +141,7 @@ function verdicts(c, want, r) {
       { want: want.people, server: peopleOf(r.team.team), home: r.home.people, agent: (r.agent.people || []).map((p) => p.name + ':' + p.state), setup: r.setup.slice(0, 500) }],
     ['who plans is the same for the project page and the agent',
       !!planner && !!r.agent.orchestrator && r.agent.orchestrator.here === planner.here && (planner.here || r.agent.orchestrator.person === planner.name)
-        && r.list.plans.length === 1 && r.list.plans[0].includes(planner.here ? 'Your ' : planner.name.split(' ')[0] + '’s '), { planner, agent: r.agent.orchestrator, page: r.list.plans }],
+        && r.list.plans.length === 1 && (planner.here ? /^Orchestrated: your /i.test(r.list.plans[0]) : r.list.plans[0].includes(planner.name.split(' ')[0] + '’s ')), { planner, agent: r.agent.orchestrator, page: r.list.plans }],
     ['every task is drawn in the state the server says', drawn.length > 0 && drawn.every(([id, s]) => states[id] === s), { drawn, states }],
   ];
 }

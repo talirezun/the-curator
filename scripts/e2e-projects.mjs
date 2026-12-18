@@ -455,10 +455,13 @@ try {
   await until('the handoff drawer', () => /latest handoff/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   const nd = await drawerOpen();
   step('the note drawer opens (role=dialog), titled by the note’s headline', !!nd && nd.role === 'dialog' && nd.title.length > 3, JSON.stringify(nd));
-  step('…with its parts, Delete (left, asks first) and Copy “continue” prompt (right, its one primary)', await page.evaluate(() => {
-    const f = document.querySelector('#reader-root .kit-drawer-foot'); if (!f) return false;
-    return !!f.querySelector('.kit-drawer-foot-start [data-ws-delete]') && !!f.querySelector('.kit-drawer-foot-end .btn-primary[data-prj-act="copy-continue"]')
-      && document.querySelectorAll('#reader-root .kit-drawer-grp').length >= 1; }));
+  {
+    const parts = await page.evaluate(() => {
+      const f = document.querySelector('#reader-root .kit-drawer-foot');
+      return { foot: !!f, del: !!(f && f.querySelector('.kit-drawer-foot-start [data-ws-delete]')), copy: !!(f && f.querySelector('.kit-drawer-foot-end .btn-primary[data-prj-act="copy-continue"]')),
+        grp: document.querySelectorAll('#reader-root .kit-drawer-grp').length, card: document.querySelectorAll('#reader-root .kit-drawer-card').length }; });
+    step('…with its parts, Delete (left, asks first) and Copy “continue” prompt (right, its one primary)', parts.foot && parts.del && parts.copy && parts.grp >= 1, JSON.stringify(parts));
+  }
   await footCheck('the note drawer');
   await shot('drawer-r3-note');
   // Fix round B (audit Tests): main's thresholds restored — 25 Tabs and 10 Shift+Tabs.
@@ -1388,7 +1391,8 @@ try {
       const six = teamAnswer({ now: Date.now() });
       await play(six);
       await until('six people', () => document.querySelectorAll('[data-pn-who]').length === 7, null, 8000);
-      const ids = await page.evaluate(() => ({ amber: [...document.querySelectorAll('.pn-c.is-need')].map((x) => x.getAttribute('data-task')).sort().join(), side: document.querySelector('#main').scrollWidth - document.querySelector('#main').clientWidth, moving: document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.prj-tasks').contains(a.effect && a.effect.target)).length }));
+      const ids = await page.evaluate(() => ({ amber: [...document.querySelectorAll('.pn-c.is-need')].map((x) => x.getAttribute('data-task')).sort().join(), side: document.querySelector('#main').scrollWidth - document.querySelector('#main').clientWidth, moving: document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.prj-tasks').contains(a.effect && a.effect.target)).length,
+        what: document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.prj-tasks').contains(a.effect && a.effect.target)).map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.effect.target.getAttribute('class') || a.effect.target.tagName, String(a.effect.getTiming().iterations), Math.round(a.currentTime || 0)].join(':')) }));
       step('F55: amber is exactly what waits for this person; no sideways scroll; nothing moves', ids.amber === six.needsYou.slice().sort().join() && ids.side <= 1 && ids.moving === 0, JSON.stringify(ids));
       await pressAt('#prj-person-p200'); await delay(200);
       step('F55: a person: their row is open, the others are one line, focus stays', await page.evaluate(() => document.activeElement.id === 'prj-person-p200' && document.querySelectorAll('.pn-r.is-small').length === 6));
