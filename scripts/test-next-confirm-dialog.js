@@ -244,18 +244,22 @@ const callSites = [];
 for (const file of nextJsFiles) {
   if (file.endsWith(path.join('shared', 'confirm.js'))) continue;
   const code = stripComments(readFileSync(file, 'utf8'));
-  code.split('\n').forEach((line, idx) => {
+  const lines = code.split('\n');
+  lines.forEach((line, idx) => {
     if (/\bconfirmThen\s*\(/.test(line) && !/^\s*(?:import|export)\b/.test(line)) {
-      callSites.push({ file: path.relative(ROOT, file), line: idx + 1, text: line.trim() });
+      // The whole statement (up to the line that ends it, at most 6 lines): a call written over two lines
+      // attaches its .catch on the second (setup/wire.js askThen, v4.20.0).
+      let end = idx; while (end < idx + 5 && end < lines.length - 1 && !/;\s*$/.test(lines[end])) end++;
+      callSites.push({ file: path.relative(ROOT, file), line: idx + 1, text: line.trim(), statement: lines.slice(idx, end + 1).join(' ') });
     }
   });
 }
 ok(callSites.length >= 3,
   `sanity: found ${callSites.length} confirmThen() call sites (chat delete + update install + restart)`);
-const dropped = callSites.filter((c) => !/\b(?:await|return)\s+confirmThen\s*\(/.test(c.text));
+const dropped = callSites.filter((c) => !/\b(?:await|return)\s+confirmThen\s*\(/.test(c.text) && !/\)\s*\.catch\s*\(/.test(c.statement));
 ok(dropped.length === 0,
   dropped.length === 0
-    ? 'every confirmThen() call site is awaited or returned — none drops the promise'
+    ? 'every confirmThen() call site is awaited, returned or given a .catch — none drops the promise'
     : `confirmThen() promise dropped at:\n      ${dropped.map((d) => `${d.file}:${d.line}: ${d.text}`).join('\n      ')}`);
 
 // And nobody treats the result as a decision.
