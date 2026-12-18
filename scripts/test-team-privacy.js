@@ -129,7 +129,7 @@ section('the result of a review: six fields, and no word the reviewer wrote');
   ok(asked.ok, 'Ana asks Ben for a review', asked);
   await W.round();
   ok((await answer(ben, B, 'T-012', 'accepted', B.opencode, { kind: 'review' })).ok, 'Ben accepts it');
-  await W.on(ben, () => W.WS.saveWorkingState(B.d, { project: B.p, scope: 'opencode', harness: 'opencode', headline: 'BENHEADLINE3', nowState: 'BENNOW3', tasks: [{ id: 'T-012', review: 'changes-requested', commit: 'ABCDEF1', note: 'BENREVIEWNOTE /Users/BENUSER/x', pr: 'https://internal.example/BENPRHOST/7' }] }));
+  await W.on(ben, () => W.WS.saveWorkingState(B.d, { project: B.p, scope: 'opencode', harness: 'opencode', headline: 'BENHEADLINE3', nowState: 'BENNOW3', tasks: [{ id: 'T-012', review: 'changes-requested', of: null, commit: 'ABCDEF1', note: 'BENREVIEWNOTE /Users/BENUSER/x', pr: 'https://internal.example/BENPRHOST/7' }] }));
   await W.send(ben);
   const f = W.hub.branches[`u200/${ben.id}`].files; const r = JSON.parse(f[`${P}reports.json`]).filter((x) => 'review' in x);
   ok(r.length === 1 && Object.keys(r[0]).sort().join() === 'about,agent,at,commit,review,task', 'exactly: task, agent, review, commit, about, at', r);

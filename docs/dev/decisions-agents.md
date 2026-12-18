@@ -145,10 +145,14 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   all and it never left the computer; now this one word travels with the save by Backup and the fast lane.
   It is a label for a screen, is in no MCP reply, and is not sent to a team.
 - **The result of a review (F59).** "Asked to review" is the plan's `review:`; "reviewed" is only what that agent
-  reported (`tasks: [{id, review, commit?}]`). `taskBoard` decides whose counts (the reviewer the plan names now,
-  never the assignee) and whether it still covers the task. The store stamps `of`, the time of the assignee's newest
-  report the reviewer's computer held, so a new report makes an old approval outdated without comparing two
-  computers' clocks, and an approval given before that report arrived never covers it. Every doubt (no stamp) reads
-  outdated. The result never moves a task and never merges anything. In a Team project another person's result arrives
+  reported (`tasks: [{id, review, of, commit?}]`). `taskBoard` decides whose counts (the reviewer the plan names now,
+  never the assignee) and whether it still covers the task. The reviewer names what it READ (`of`: the written time
+  of the builder's handoff it was given; a Team project's `your_tasks` carries it as `of` on each review, own-side
+  reviews included); the store stamps `of` as the assignee's newest report AT OR BEFORE that time, so a report saved
+  after the read is never covered even when this computer already holds it (audit 4.20 finding 5: several agents on
+  one computer), and no two computers' clocks are compared (both times are the builder's). A reviewer that names
+  nothing is stamped nothing and reads outdated: the store keeps no record of what an agent read (the usage log is
+  content-free, per connection and on this computer's clock), so guessing "it read the newest" is the one wrong
+  answer; the save reply says so in `task_report`. Every doubt (no stamp) reads outdated. The result never moves a task and never merges anything. In a Team project another person's result arrives
   labelled (`from`, `saved`, `authority_note`, then `result`), for the one who builds and the one who plans. The two role paragraphs gained one
   sentence for it (re-pinned, still unmeasured); the measured four are untouched.

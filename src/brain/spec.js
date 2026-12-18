@@ -312,7 +312,7 @@ export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
     return { records: [], items: [], notes, named: new Map() };
   }
   const records = [];
-  // v4.20.0: what each reviewer says it reviewed (`of`, the builder's report time it read), id → ms.
+  // v4.20.0: what each reviewer says it reviewed (`of`, the builder's report time it read), id → ms or null.
   // Kept apart from the records: only the store's resolution of it (stampReviews) is ever written.
   const named = new Map();
   let bad = 0;
@@ -330,7 +330,9 @@ export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
       const c = e.commit.trim().toLowerCase();
       if (COMMIT_RE.test(c)) rec.commit = c; else notes.push(`${label}: ${id} commit dropped, it is not 7 to 40 hex characters`);
     }
-    if (review && e.of !== undefined && e.of !== null && e.of !== '') {
+    // `of: null` names something too: the builder had reported nothing when it was read.
+    if (review && e.of === null) named.set(id, null);
+    else if (review && e.of !== undefined && e.of !== '') {
       const ms = typeof e.of === 'string' ? Date.parse(e.of.trim()) : NaN;
       if (Number.isFinite(ms)) named.set(id, ms); else notes.push(`${label}: ${id} of dropped, it is not a time`);
     }

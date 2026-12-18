@@ -11047,7 +11047,8 @@ async function stampReviews(domain, project, records, named = new Map(), me = nu
       const newest = tb.team ? t.about.at : newestBuildReport(reports, t);
       // The builder's newest report at or before what was read. In a Team project only the newest
       // is known here: an earlier time is kept as named, and matches only a computer that holds no newer one.
-      const at = newest !== null && read >= newest ? newest
+      const at = read === null ? null
+        : newest !== null && read >= newest ? newest
         : tb.team ? (newest === null ? null : read)
           : newestBuildReport(reports.filter((x) => x.at <= read), t);
       r.of = at === null ? null : new Date(at).toISOString();

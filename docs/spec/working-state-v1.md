@@ -547,8 +547,9 @@ moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec 
 **The result of a review (v4.20.0).** The agent the plan names as a task's `review` reports on its own
 save: `{"id": "T-004", "review": "approved", "commit": "1a2b3c4", "pr": "#415", "of": "2026-12-16T11:02:09.120Z", "note": "…"}`.
 `review` is `approved` or `changes-requested`; `commit` (7 to 40 hex characters) is the commit it was
-read at, when known; `of` is written by the store, not the agent: the `at` of the assignee's newest
-report on that task that had reached the reviewer's computer, or `null` when there was none. The line's
+read at, when known; `of` is written by the store: the `at` of the assignee's newest report on that
+task at or before the time the reviewer says it read (the written time of the assignee's handoff it was
+given), or `null` when there was none. A reviewer that does not say what it read gets no `of`. The line's
 `at` is the time of the review. An entry without `state` moves no task; a reader that does not know
 `review` skips it (one with a `state` as well is read as that agent's report, which moves no task either).
 
@@ -663,9 +664,9 @@ file that is not plain UTF-8 text refuses the whole copy:
 `review` is `approved` or `changes-requested`, `commit` 7 to 40 hex characters or `null`, `at` the time of the
 review. They have no `state`, so a reader that does not know them (v4.19.0) steps over them; the reviewer's note
 and the pull request are never in them. `about` says what was reviewed: the SHA-256 of the JSON array
-`["curator-team-review", 1, key, task, reported, pr]`, where `reported` is the `at` of the newest report (as it is
-in `reports.json`) of the agent that has the task, `""` when it has not reported, and `pr` the pull request as `#n`
-or `""`. `null`: the sender could not tell.
+`["curator-team-review", 1, key, task, reported, pr]`, where `reported` is the `at` (as it is in `reports.json`) of
+the report of the agent that has the task that the reviewer read, `""` when it had not reported, and `pr` the pull
+request as `#n` or `""`. `null`: the sender could not tell, or the reviewer did not say what it read.
 
 A reader MUST count an entry only when the branch was confirmed (below), the Tasks name that person, or that very
 agent, as the task's `review`, a named person accepted the review with that agent no later than `at`, and the
