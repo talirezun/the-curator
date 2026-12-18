@@ -69,6 +69,7 @@ flowchart LR
 3. [Installation](#3-installation) · 3b. [The Mac app and the browser install](#3b-the-mac-app-and-the-browser-install)
 4. [Get your API key (Gemini, Claude or OpenRouter)](#4-get-your-api-key-gemini-claude-or-openrouter)
 5. [First run — the Setup panel](#5-first-run--the-setup-panel)
+   5c. [**Step by step: what is new in v4.20.0**](#5c-step-by-step-what-is-new-in-v4200) (the wide Setup, GitHub tokens, Backup, the Tasks page, reviews, projects, Team projects)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Simple and Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -1087,6 +1088,395 @@ Exit codes: 0 done or nothing to do, 1 a part was refused (the first refusal's r
 **Other harnesses (Custom).** Where a few well-known ones keep their files, for the setup text the prompt gives your agent: Gemini CLI `~/.gemini/settings.json` · Cursor `~/.cursor/mcp.json` · Cline `~/.cline/data/settings/cline_mcp_settings.json` · Zed `settings.json` (`context_servers`) · GitHub Copilot `~/.copilot/mcp-config.json`. Makers rename and move things often; the app never asserts a location it has not checked.
 
 **Hooks** (optional, per computer) are a command, not part of Setup: [`my-curator install-hooks`](#13c-making-capture-real--the-command-the-hooks-and-the-meter). **Developers:** the technical model (channels, the one-writer rule, the installer's safety) is [multi-harness-architecture.md](multi-harness-architecture.md).
+
+---
+
+## 5c. Step by step: what is new in v4.20.0
+
+This chapter teaches each new thing of version 4.20.0 from the start. Every part has the same shape: **what it is** in one sentence, **when you need it**, the **steps** with the exact words on the buttons, **what you see when it worked**, and **what to do when it did not**. You can read one part alone.
+
+Four words come back often:
+
+| Word | What it means |
+|---|---|
+| **Setup** | The panel on the right side of the window where everything is set up. Open it with **Setup** at the bottom of the rail (the column of icons on the left). |
+| **Agent harness** | The app an AI agent runs in: Claude Code, the Claude app, Codex, Antigravity, OpenCode, Cursor. |
+| **GitHub token** | A password that GitHub makes for one app, with only the rights you give it. You make it on GitHub and paste it into The Curator. |
+| **Repository** | A folder on GitHub, with its history. Your backup is one; a Shared Brain is one; your code is often one. |
+
+In this chapter:
+[The wide Setup](#the-wide-setup-a-map-of-everything) ·
+[GitHub access: your GitHub tokens](#github-access-step-by-step) ·
+[Connect Backup](#connect-backup-step-by-step) ·
+[When both computers changed the same file](#when-both-computers-changed-the-same-file-a-kept-copy) ·
+[The Tasks page](#the-tasks-page-step-by-step) ·
+[Merged on GitHub](#merged-on-github-how-the-app-sees-your-merge) ·
+[Reviews, and "reviewed an earlier state"](#reviews-asked-approved-and-reviewed-an-earlier-state) ·
+[New, rename and delete a project](#new-rename-and-delete-a-project) ·
+[Hide an agent harness](#hide-an-agent-harness-you-dont-use-step-by-step) ·
+[Another copy of a project](#another-copy-of-a-project-step-by-step) ·
+[Which skill is old](#which-skill-is-old-and-how-to-update-it) ·
+[A Team project, from the first day](#a-team-project-from-the-first-day)
+
+### The wide Setup: a map of everything
+
+**What it is.** Setup can fill the whole window. Then it shows a map of everything on this computer on the left, and the setup of the one thing you chose on the right.
+
+**When you need it.** When you want to see all your projects and agents at once, or go through several of them one after another.
+
+**Steps**
+
+1. Open **Setup** (bottom of the rail).
+2. Press **Wide panel**: the button with two arrows pointing out, beside the × at the top right. Your window must be at least 800 pixels wide, otherwise the button is not shown.
+3. The left side is a list, top to bottom:
+   - **What is left**: the things that need you on this computer.
+   - Your **projects**, in the same order as the projects list in Agents' brain. Above 12 projects a field **Find a project** appears: type part of a name.
+   - Your **agents** (agent harnesses).
+   - One line each for **Get started**, **Your brain**, **Team's brain**, **Backup**, **GitHub access** and the rest.
+4. Press a line. Its setup appears on the right: each part with a mark (✓ when it is fine), then the **one next step**. Nothing is written until you press that step's button.
+5. To look at the page itself, press **Open the project ›** beside the name (for other lines it says **Open Agents' brain**, **Open Backup** and so on). The page opens, and Setup stays beside it at its normal width, at the same step.
+
+**Keys.** Arrow up and down move through the list. **Enter** opens a line. **Home** and **End** jump to the first and the last line. A letter jumps to the next line that starts with it.
+
+**Leaving it.**
+
+| You press | What happens |
+|---|---|
+| The two arrows again (pointing in) | Setup goes back to its normal width, at the same place and the same step. What you typed stays |
+| The browser's or the mouse's **Back** | The same: back to the normal width |
+| **×** or **Esc** | Setup closes. You land on the project you chose, or on the page you were on before |
+| Another place on the rail | Setup keeps its place for when you open it again |
+
+**When it did not work.**
+
+| You see | Why | What to do |
+|---|---|---|
+| No **Wide panel** button | The window is narrower than 800 pixels | Make the window wider |
+| **Discard what you typed?** with **Keep editing** and **Discard** | You typed something in a step and did not apply it yet | **Keep editing** to finish it; **Discard** to leave without it |
+| Your project is not in the list | The list shows every project; above 12, type its name in **Find a project** | If it is still missing, it is in a domain that is not on this computer |
+
+### GitHub access, step by step
+
+**What it is.** **Setup › GitHub access** is the one page for every GitHub token on this computer. One row per token. Every other page that uses a token shows how it stands and leads here.
+
+**When you need it.** When you connect Backup, join or start a Shared Brain or a Team project, want The Curator to see when you merged a change on GitHub, or when a row says that a token stopped working or ends soon.
+
+**The three kinds of token**
+
+| Token | What it is for | Which repositories | What it may do on GitHub |
+|---|---|---|---|
+| **Backup** | your knowledge folder, between your computers | your backup repository only | **Contents: Read and write** |
+| **Shared Brain** (one per Shared Brain) | its pages, and its Team projects | its repository only | **Contents: Read and write**; somebody who only reads: **Contents: Read-only** |
+| **Your code** (optional, one per GitHub owner) | documents copied from GitHub into a project, and whether a task's change was merged | the ones its row names | **Contents: Read-only** |
+
+A **GitHub owner** is the account or the organization a repository belongs to: `ana-kos/website` belongs to `ana-kos`. A modern token (GitHub calls it *fine-grained*) works for one owner only. So if your code is at three owners, **Your code** has three rows.
+
+**What a row shows.** Its name (**Backup**, **Shared Brain · Platform team**, **Your code · acme-demo**), whether it **reads and writes** or **only reads**, the repositories it opens, and how long it still works (*8 months left*). A row that needs you says why in one sentence.
+
+**Add or replace a token: the three steps**
+
+1. On the row, press **Add**, **Replace**, or **Add ‹repository›** (when only one repository is missing). The step opens, headed for example **GitHub token for Backup**.
+2. **Open GitHub.** Press **Create the token on GitHub**. GitHub's own page opens in your browser, already filled in: the name (*The Curator Backup*), the owner, what it may do, and **lasts one year**. Sign in to GitHub if it asks.
+3. **On GitHub, pick this repository.** Under *Repository access* choose **Only select repositories** and pick the one the step names. Press **Generate token** at the bottom, then copy the token. GitHub shows it only once. It starts with `github_pat_` (or `ghp_` for the older kind).
+4. **Paste it here**, in the field of the step. The Curator asks GitHub right away (*Checking with GitHub…*) and shows, one line each, what the token opens: *Opens website*, and how long it works.
+5. Press **Save**. The button is only active when the token does everything this row needs.
+
+**What you see when it worked.** The row shows the token's repositories, a green mark and its time left. The old token, if there was one, stayed in use until GitHub had confirmed the new one. What you pasted goes only to GitHub and is never shown again, not even a part of it.
+
+**When it did not work.** In every case below nothing was saved, and a row that had a token keeps it.
+
+| The step says | Why | What to do |
+|---|---|---|
+| *That doesn't look like a whole GitHub token.* | Only a part was copied | Copy it again on GitHub. It starts with `github_pat_` or `ghp_` |
+| **GitHub doesn't know this token** | A typing slip, or the token was deleted or has ended | Copy the whole token again. If it ended, press **Create the token again** |
+| **It cannot open ‹repository›** | The repository was not picked on GitHub, or an organization has not approved the token yet | Pick it on GitHub under *Only select repositories*, or ask an owner of the organization to approve; then press **Check again** |
+| **It cannot write there** | The token may only read, and this row needs to write | Press **Create the token again**: the form asks for **Contents: Read and write** |
+| **GitHub could not be reached** | No internet, or GitHub is down | Check the connection, then **Check again** |
+| **GitHub asks to wait a little** | Too many questions to GitHub in a short time | **Check again** in a few minutes |
+| *GitHub says "Cannot find the specified resource owner"?* | You are a guest in somebody's personal repository. GitHub gives guests only the older kind of token | Press **Then you need the older kind**. Read the warning: that token opens everything your account can open. The Curator uses it for that one repository. Choose an end date on GitHub |
+
+**An organization may have to approve.** If the repository belongs to an organization, an owner of it may have to approve your token first. Leave the step open, and press **Check again** after the approval. If you close the step, you paste the token again.
+
+**When a row needs you later.**
+
+| The row says | What it means | What to do |
+|---|---|---|
+| **Stopped working** · *GitHub refused it* | The token was deleted, or GitHub no longer accepts it | **Replace** |
+| **Stopped working** · *It ended on 16 Aug 2027* | Its end date has passed | **Replace** |
+| *Ends in 9 days* | From 14 days before the end, Setup counts it | **Replace** before that day, and nothing stops |
+| **Can't write there** | The token may only read | **Replace** with one that may write |
+| **Can't open it** | GitHub does not let it in; an organization may have to approve | Approve, or **Replace** |
+| *‹repository› is not in this token* | You started to plan a project whose repository the token does not include | **Add ‹repository›** |
+
+**Remove a token.** A **Your code** token: its step has **Remove the token**, then **Remove the token** again to confirm. Backup's token goes when you **Disconnect…** on the Backup page; a Shared Brain's when you **Leave** it. The token still exists on GitHub: delete it there too (GitHub › Settings › Developer settings › Personal access tokens).
+
+**Good to know.** Each computer has its own tokens; Backup never carries them. On a second computer you add them again. A token you saved in an earlier version under Settings › Knowledge folder is still there, as the row **Your code**: you enter nothing again.
+
+### Connect Backup, step by step
+
+**What it is.** Backup keeps your knowledge folder (your wiki, conversations and your projects' handoffs) in your own private GitHub repository, and brings it to your other computers.
+
+**Before you start** you need a GitHub account and an empty private repository: on GitHub press **New**, give it a name, choose **Private**, tick nothing else, **Create repository**, and copy its address.
+
+**Steps**
+
+1. Press **Backup** at the bottom of the rail, then **Connect Backup…**. Setup opens beside the page.
+2. **Your backup repository on GitHub**: paste the address.
+3. Choose one:
+   - **Send this computer's folder**: for your first computer. This folder becomes the backup.
+   - **Start from GitHub's copy**: for a computer that joins. Your knowledge folder comes from your backup.
+4. Make the token right in the step: **Create the token on GitHub**, pick your backup repository under *Only select repositories*, **Generate token**, copy, paste. The Curator says what the token opens ([the token steps](#github-access-step-by-step)).
+5. Press **Connect Backup**.
+
+**What you see when it worked.** *Connected to your backup on GitHub.* From now on, press **Back up now** on the Backup page when you start and when you stop working: it brings in what is new on GitHub, then sends what is new here.
+
+**What Setup asks first.** Nothing is sent or replaced before you answer.
+
+| Setup asks | What it means | Your choice |
+|---|---|---|
+| **Starting from GitHub's copy would overwrite …** | Some files here differ from GitHub's | **Merge — keep both** combines them and deletes nothing here (files you deleted here may come back). **Overwrite my local files** replaces them; what is here now can't be brought back |
+| **It can't be connected that way** | GitHub already has files, so sending this folder would overwrite them | **Merge — keep both** |
+| **Before you connect** | Folders that are not domains would go up too | **Connect**, or **Connect, and leave out** those folders |
+| **This folder is already backed up** | Another copy of The Curator on this computer backs up the same folder to the same repository | **Connect**: this copy joins that history; nothing in your folder changes |
+| **Another copy of The Curator already backs up this folder** | …to a different repository, often an older install | **Use that repository instead**, or **Set that connection aside** (its folder is renamed, never deleted) |
+
+**When it did not work.**
+
+| You see | What to do |
+|---|---|
+| *Paste your backup repository's address first.* | Paste the address from GitHub |
+| *Paste a GitHub token first.* | Make and paste the token (step 4) |
+| *Backup could not be connected. Nothing was changed.* | Read the sentence under it; the [error list](errors.md#backup) says each one |
+| *Connected …, but not everything could be backed up: Backup shows what.* | Open the Backup page: it names the files and why |
+
+**The second computer.** Install The Curator there, then the same steps with the **same repository**, a token for this computer, and **Start from GitHub's copy**. Do not create a domain first. Your domains and projects appear.
+
+### When both computers changed the same file: a kept copy
+
+**What it is.** If you changed the same part of one file on two computers before backing up, Backup keeps both texts: the other computer's in the file, and this computer's beside it in a **kept copy** named `<file>.kept-<this computer>-<time>`.
+
+**What you see.** The result of **Back up now** says so in one sentence and names the file. The kept copy is not a page: it does not show in your wiki or in Obsidian's graph. It travels with the backup, so both computers have it.
+
+**What to do.**
+
+1. Open the file and its kept copy side by side (in Obsidian, or any text editor).
+2. Put into the file what you want to keep.
+3. Delete the kept copy.
+4. Press **Back up now**.
+
+Only the newest kept copy of a file is kept. A handoff never needs this: the later save stands whole. Records (the adding record, the log, Health answers) keep both computers' entries by themselves. Details: [Backup](sync.md#when-both-computers-changed-the-same-file-v4200).
+
+### The Tasks page, step by step
+
+**What it is.** When one agent plans the work for the others ([Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate)), the project's first tab is called **Tasks**. It is one page that shows every task, who has it, and what waits for you.
+
+**How to read it, top to bottom**
+
+1. **Needs you**, in amber. Amber always means *you*: a question from an agent (**Waits for your answer**), a change only you merge (**You merge this one**), a task that waits for your yes. Each row has one button.
+2. **The goal**: what the agent that plans works towards.
+3. **Who builds what.**
+   - You alone, with at most 12 tasks: a box per agent with the task it is on and what comes after.
+   - Several people, or more than 12 tasks: one row per person (alone: per agent), one column per state, and large numbers on top.
+
+**The six states**
+
+| State | What it means |
+|---|---|
+| **To do** | Not started. *after T-004* means it waits for another task |
+| **In progress** | An agent is on it |
+| **In review** | The work is there and another agent checks it |
+| **Blocked** | Only you can go on: an agent asks you something |
+| **Merged** | Done: the change is part of the project |
+| **Canceled** | Stopped on purpose |
+
+**Finding your way**
+
+| You press | You get |
+|---|---|
+| A task, anywhere | Its pop-up: its state, its latest handoff and its way so far. **‹** and **›** go to the next task |
+| A person | Everything of theirs; the rest folds to one line. **Show all** lets go |
+| A large number, such as **14 Merged** | Those tasks |
+| **Find a task** | Type a number (*17*) or words of the title. **Esc** clears it |
+| **Earlier** | The whole page as an earlier plan had it. Nothing can be answered there. **Back to now** returns |
+
+**What Earlier can show.** The app keeps each plan from the first plan saved with version 4.20 on. Before that there is no board, and the page says so (*The app keeps earlier boards from the next saved plan on.*). When another person plans, your computer has no earlier boards (*Another person plans this project, …*).
+
+**Answering a blocked task.** Its row in **Needs you** says the agent's question. Press its button: it copies a reply for the agent that plans. Paste it into that agent and write your answer at the end.
+
+### Merged on GitHub: how the app sees your merge
+
+**What it is.** When a task is in review and names a pull request (a finished change waiting on GitHub), The Curator asks GitHub whether you merged it. It only reads; it never changes anything on GitHub.
+
+**When it asks.** When you open the project's page, and when you come back to the window. Never in the background.
+
+**What you need, once.**
+
+1. The project's folder set on this computer (Setup › the project › folder), or a project whose documents come from that GitHub repository.
+2. A **Your code** token for the repository's owner in [GitHub access](#github-access-step-by-step).
+
+**What you see when it worked.** After you merge on GitHub and come back to the window, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app. The plan file is not changed: the agent that plans updates it at its next `continue`, and is told what the app saw.
+
+**When it cannot see it.** The row says *Merge it on GitHub, then tell ‹agent›.* and one line why:
+
+| The line says | What to do |
+|---|---|
+| *The Curator has no GitHub token for this project's repository.* | **Add it in Setup**: it opens the right row of GitHub access |
+| *GitHub does not show this repository to the saved GitHub token.* | **Fix in Setup**: add the repository to the token, or replace it |
+| *The Curator does not know this project's GitHub repository: the project's folder is not set on this computer.* | Set the project's folder in Setup |
+
+Until then, after you merged press **Copy the text for ‹agent›** and paste it into the agent that plans. *GitHub did not answer just now* means it asks again when you come back to the window.
+
+### Reviews: asked, approved, and "reviewed an earlier state"
+
+**What it is.** The agent that plans gives each task a reviewer, an agent from another AI company. The task says what the app really knows about that review.
+
+| The task says | What it means | What you do |
+|---|---|---|
+| *Codex is asked to review* | A reviewer is named, but has not reported yet | Say `continue` in that agent |
+| *Codex approved it* | The reviewer read the work and approved it | The change can be merged |
+| *Codex asks for changes* | The reviewer wants changes | The builder fixes them; its next report starts a new round |
+| *Codex reviewed an earlier state* | The builder reported again after the review: the review does not cover what is there now | Ask for a new review before a merge: say `continue` in the reviewer |
+
+**Why a review can be outdated.** The reviewer names the builder's report it read. If the builder saves a newer report after that, the review is about an older state. A review that names a commit is also outdated when GitHub shows a newer commit.
+
+**Who counts.** Only the agent the plan names as reviewer, never the agent that built the task. In a Team project only the person named as reviewer, with the agent that person accepted the review with. The team sees the result, the time and the commit, never the reviewer's note.
+
+### New, rename and delete a project
+
+**What it is.** A **project** is a notebook your agents share. It lives in a **domain** (a wiki), but your agents can read other domains too.
+
+**Make a new one**
+
+1. **Agents' brain** on the rail → **+ New project** at the top of the list.
+2. Type a name (small letters, digits and dashes). The line under it says *Will be created as "…"*.
+3. The domain under it is filled in. It only says where the project is stored.
+4. Press **Create project**. You land on its page; the brief and the documents can wait.
+
+**Rename one**
+
+1. Find the small **···** menu: at the right end of the project's row in Agents' brain (it shows when you point at the row, and always on the open project), beside the name on its page, or in the wide Setup's map.
+2. **Rename…**. Type the **New name**. The line under it helps: *It will be called "…"*, or *This is its name now.*
+3. Press **Rename**.
+
+**What happens:** its handoffs, documents and settings come along. An agent that still uses the old name opens it too, and your other computers get the new name with their next backup. The project's code folder may still say the old name: Setup shows that under the project, with what it would change, and changes it only when you press.
+
+**Delete one**
+
+1. **···** → **Delete…**.
+2. Read **What happens**: its brief, documents and every agent's handoffs and history go to the Trash. The wiki pages of the domain are not touched. With Backup on, your next backup removes it from GitHub too, and your other computers then remove it.
+3. Type the project's name to confirm, then **Delete project**.
+
+**Bring it back:** **Settings › Trash › Restore**.
+
+**When it did not work.**
+
+| You see | Why |
+|---|---|
+| *This is the domain's own project. It is renamed or deleted with its domain, in Your brain.* | Each domain has one project of its own name |
+| *This is a read-only copy of a Shared Brain, so its projects are not changed here.* | Change it where it comes from |
+| *This domain already has a project called "…"* | Choose another name |
+| A Team project asks you to leave or stop it first | A live Team project keeps its name; Setup › the project › **Work with other people** |
+
+### Hide an agent harness you don't use, step by step
+
+**What it is.** The Curator lists every agent harness it finds on this computer. One you never use can be hidden here.
+
+**Steps**
+
+1. Open **Setup**, then the agent's line under **Agents**.
+2. At the end of its page press **I don't use this one**. The button is there only when nothing would be lost: it has no settings entry of The Curator's, no open connection, no task, and no use here in the last 14 days.
+3. It is no longer listed or counted on this computer.
+
+**Get it back.** The line **Hidden on this computer**, at the end of Setup's agents, lists the hidden ones, each with **Show again**. One also shows again by itself when you connect it or use it here.
+
+**When it did not work.**
+
+| You see | What to do |
+|---|---|
+| *It is connected on this computer. Remove it from The Curator first.* | **Remove from this computer…** on its page ([§5b](#remove-from-this-computer-v4180)) |
+| *It is using The Curator right now, so it stays in the list.* | Quit that harness, then try again |
+| *It has a task on one of your projects, so it stays in the list.* | Give the task to another agent first |
+| *It used The Curator here in the last 14 days, so it stays in the list.* | It is in use: keep it |
+
+### Another copy of a project, step by step
+
+**What it is.** *Another copy of ‹project› is on this computer* means The Curator found a second folder holding the same project's code (a second checkout of the same repository).
+
+**Steps**
+
+1. Press **Fix in Setup** on the row (or the word **Needs you**).
+2. Setup asks **Which one is ‹project›'s folder?** and shows both: the one set now (**Keep this folder**) and the other one (**Use this folder**).
+3. Press the button of the right one.
+
+**What you see when it worked.** *‹project›'s folder is … The other copy stays where it is; you are not asked about it again.* The count in Setup falls by one. If the other copy is gone by then: *There is no other copy of ‹project› on this computer any more.*
+
+**Good to know.** Nothing is moved or deleted; The Curator only records which folder is the project's. A copy that appears later asks once more. Two spellings of the same folder (for example `projects` and `Projects` on a Mac, which does not tell capitals apart) are one folder, never "another copy".
+
+### Which skill is old, and how to update it
+
+**What it is.** A **skill** is a short instruction file that teaches an agent how to use The Curator. There are two: `my-curator` (how to use your brain) and `curator-continuity` (how to continue from a handoff). Each version of The Curator ships its own.
+
+**What you see.** **Update available** beside an agent, and on its card: *Its skill my-curator is from an earlier version of The Curator. It still works.*, followed by one sentence on what is new.
+
+**Most agent harnesses:** press **Update…** on the card, read what changes, press **Update**. A copy that you changed yourself is never replaced.
+
+**The Claude app** keeps its skills in your Claude account, so you upload them yourself. The card shows three steps:
+
+1. Press **Download my-curator.zip** (and/or **Download curator-continuity.zip**: only the old ones are offered). One press, one file.
+2. In the Claude app open **Customize › Skills › Upload a skill** and choose the file. It replaces the one that is there.
+3. Come back and press **Check again**.
+
+When this computer still sees the old one: *The Claude app may need a while, or a restart, to bring the new one here. Nothing is wrong meanwhile.*
+
+### A Team project, from the first day
+
+**What it is.** A **Team project** is one list of tasks for several people who trust each other, each with their own agents, on their own computers and their own AI plans. It runs through a private GitHub repository.
+
+**What you need.** Each person: The Curator 4.19 or later, a GitHub account, and at least one connected agent. The person who starts it: a project on which one of their agents has saved once.
+
+**Start it (the owner)**
+
+1. **Setup** → the project → under **Optional**, **Work with other people**.
+2. Choose people you already share a Shared Brain with, or **New people**.
+3. For new people: **Create a repository on GitHub** (private, empty; best in a free GitHub organization), paste its address, **Continue**. Then the token step: **Create the token on GitHub**, pick that repository, paste, **Check and continue**.
+4. Read what the team sees, then **Start the Team project**.
+5. Give each person access on GitHub (the button opens the right page; in an organization they need the role **Write**).
+6. **Copy the invitation** and send it. It holds no password.
+
+**Join it (everybody else)**
+
+1. Accept GitHub's invitation (an email from GitHub).
+2. **Setup** → **More, when you need it** → **Join a Team project**. Paste the invitation, **Continue**.
+3. The token step: **Create the token on GitHub**, pick the team's repository, paste.
+4. Check the name and what is shared, then **Join the project**. Joining starts no work.
+
+**A task, from offer to done**
+
+1. The agent that plans gives a task to you. Home and the project show **Read the task…**.
+2. Read it, choose which of your agents does it, press **Accept**, or **Decline**.
+3. Say `continue` in that agent. It works on your computer, on your AI plan.
+4. The others see the new state and a short handoff within a few minutes while The Curator is open on both sides.
+5. Can't go on? Open the task and **Give ‹task› back**.
+
+**What the team sees and never sees**
+
+| The team sees | Stays with you |
+|---|---|
+| The goal, decisions and tasks; who does each, its note, its pull request, how far it is; a short handoff per task (you can switch it off); a review's result, time and commit; your name, GitHub account, agents and computer names | Your brief, full handoffs, wiki pages, conversations, keys and tokens |
+
+**Read it yourself:** Setup › the project › **Work with other people** › **Everything that was sent**.
+
+**When it did not work.**
+
+| You see | What to do |
+|---|---|
+| *GitHub does not let you into the team's folder.* | Accept the email invitation; or **Copy a message to ask for access**. In an organization an owner may have to approve the token. Then **Try again** |
+| *GitHub did not accept your GitHub token for the team's folder.* | Replace it in [GitHub access](#github-access-step-by-step) |
+| *The GitHub token on this computer belongs to another person than the one who joined.* | Use a token of your own GitHub account |
+| *This computer needs your GitHub token to take part in the …* | On your second computer: **Add the GitHub token** of the same account, or **Not on this computer** |
+| *Everyone on the internet could read the team's folder, so nothing is sent.* | Make the repository private on GitHub |
+
+More: [Several people, a Team project](multi-harness-guide.md#situation-3-several-people-a-team-project).
 
 ---
 
