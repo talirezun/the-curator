@@ -76,7 +76,8 @@ for (const f of FIX) {
   const ov = fx(f);
   const html = panelHtml(ov, {});
   const mains = ov.sections.filter((s) => s.place === 'main').map((s) => s.id);
-  const more = ov.sections.filter((s) => s.place === 'more').map((s) => s.id);
+  // More in the panel's own order (model.js SECTION_ORDER): GitHub access, always a branch since v4.20.0, comes last.
+  const more = ov.sections.filter((s) => s.place === 'more').map((s) => s.id).sort((a, b) => M.SECTION_ORDER.indexOf(a) - M.SECTION_ORDER.indexOf(b));
   const order = [...html.matchAll(/data-su-sec="([a-z-]+)"/g)].map((m) => m[1]);
   ok(order.join() === mains.concat(more).join(), f + ': main sections in order, then More', order.join());
   ok(!more.length || html.indexOf('More, when you need it') > html.indexOf('data-su-sec="' + mains[mains.length - 1] + '"'), f + ': "More, when you need it" after the main sections');
