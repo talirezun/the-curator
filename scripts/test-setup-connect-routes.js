@@ -542,6 +542,8 @@ fs.writeFileSync(f, JSON.stringify(d));
     ok('overview: 200 with sections, one count, a next section', ov.status === 200 && ov.body.ok && Array.isArray(ov.body.sections) && ov.body.counted >= 3 && ov.body.ready <= ov.body.counted);
     ok('overview is content-free: no page title, no body, no secret, no path', !/PLANTED|Exhibit Machines|sk-PLANTED/.test(JSON.stringify(ov.body)) && !JSON.stringify(ov.body).includes(TMP));
     const sec = Object.fromEntries(ov.body.sections.map((s) => [s.id, s]));
+    ok('GitHub access is always a branch, never counted: with no token and no use it is where the first one is added (owner, 2026-12-18)',
+      !!sec.github && sec.github.counted === false && sec.github.place === 'more' && Array.isArray(sec.github.rows) && (sec.github.rows.length > 0 || (sec.github.state === 'off' && /No token yet/.test(sec.github.summary.simple))), JSON.stringify(sec.github));
     ok('Orchestrate is never counted (M)', sec.orchestrate.counted === false && ov.body.sections.filter((s) => s.shown && s.counted).every((s) => s.id !== 'orchestrate'));
     ok('"counted" equals the number of shown, counted sections and "ready" those that are ready', ov.body.counted === ov.body.sections.filter((s) => s.shown && s.counted).length && ov.body.ready === ov.body.sections.filter((s) => s.shown && s.counted && s.state === 'ready').length);
     ok('Connect your AI agent is ready once Codex has an entry, skills and a session', sec.connect.state === 'ready' && /Codex/.test(sec.connect.nowYouCan.simple));

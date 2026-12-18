@@ -803,7 +803,7 @@ The first time Setup uses a word it says what it means in one quiet line: a **do
 
 ### GitHub access
 
-*(v4.20.0)* **Setup › GitHub access** is the one page for every GitHub token on this computer: one row per token you really use. Every other page shows how its token stands and leads here. The page appears in Setup with your first token, or when a project could use one.
+*(v4.20.0)* **Setup › GitHub access** is the one page for every GitHub token on this computer: one row per token you really use. Every other page shows how its token stands and leads here. The page is always in Setup's list, also before you have a token.
 
 | Token | What for | Which repositories | Permission on GitHub |
 |---|---|---|---|
@@ -811,7 +811,7 @@ The first time Setup uses a word it says what it means in one quiet line: a **do
 | **Shared Brain** (one each) | its pages, and its Team projects | its repository only | **Contents: Read and write**; somebody who only reads: **Contents: Read-only** |
 | **Your code** (one per GitHub owner) | [documents](#foundations--the-files-that-travel-with-a-project) from GitHub, and whether a task's [pull request](multi-harness-guide.md#what-you-see) was merged | those its row names | **Contents: Read-only** |
 
-**Your code is optional.** Nothing reminds you of it if you never set it. A fine-grained token reaches one GitHub owner (your account, or one organization), so code at three owners has three rows.
+**Your code is optional.** Nothing reminds you of it if you never set it. To add the first one when no row of your code is listed yet (no project here uses one, or its folder is on another computer), press **Add a token for your code…**, type one of its repositories (`owner/name`, or its address on GitHub) and press **Continue**: the steps below follow for that owner. A fine-grained token reaches one GitHub owner (your account, or one organization), so code at three owners has three rows.
 
 **Give a row a new token.** Press **Replace…** (or **Add…**) on its row:
 

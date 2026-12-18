@@ -333,7 +333,7 @@ export function leftModel(ov, x) {
     // v4.20.0 (F66): GitHub access counts each token that needs something, once and only there.
     if (sec.id === 'github') {
       const needs = githubNeeds(sec.rows);
-      sections.push({ key: 'section:github', kind: 'section', section: 'github', title: str(sec.title) || 'GitHub access', sub: '', ...githubFace(sec.rows), dim: false, counted: needs.length > 0 });
+      sections.push({ key: 'section:github', kind: 'section', section: 'github', title: str(sec.title) || 'GitHub access', sub: '', ...githubFace(sec.rows), dim: !(Array.isArray(sec.rows) && sec.rows.length), counted: needs.length > 0 });
       for (const n of needs) items.push({ ...n, key: 'github:' + n.id, kind: 'github', group: 'github', sub: '', target: { section: 'github', item: null, flow: 'github-token', args: { row: n.id } } });
       continue;
     }

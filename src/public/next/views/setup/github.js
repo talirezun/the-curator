@@ -87,6 +87,7 @@ export function githubNeeds(rows, now = Date.now()) {
 }
 /** The branch in the tree: { word, markKind }. A stopped token makes it red; What is left stays amber, because agents still work. Pure. */
 export function githubFace(rows) {
+  if (!(rows || []).length) return { word: 'Not yet', markKind: 'off' };
   const needs = (rows || []).filter((r) => r && r.level);
   if (!needs.length) return { word: 'Ready', markKind: 'ready' };
   if (needs.some((r) => r.stopped && r.kind !== 'code')) return { word: 'Needs you', markKind: 'error' };
@@ -108,7 +109,7 @@ function rowHtml(r, o) {
   const trouble = troubleOf(r, o.now);
   const red = r.stopped && r.kind !== 'code';
   const cls = red ? 'is-err' : r.level === 'amber' ? 'is-attn' : '';
-  const says = !r.saved ? '<span>Optional: shows when a change is merged on GitHub</span>' : r.state === 'unused' ? '<span>Nothing here uses it any more</span>'
+  const says = !r.saved ? '<span>Optional: shows when a change is merged on GitHub</span>' : r.state === 'unused' ? '<span>Nothing on this computer uses it now</span>'
     : can(r) + (r.kind === 'sharedbrain' && r.teams ? '<span>, also for its ' + (r.teams === 1 ? 'Team project' : r.teams + ' Team projects') + '</span>' : '');
   const life = !r.saved || r.state === 'unused' || (r.place && !trouble) ? '' : trouble ? '<span class="su-gh-life">' + esc(trouble.word) + '</span>'
     : r.state === 'unchecked' ? '<span class="su-gh-life">Not checked yet</span>' : lifeHtml(lifeOf(r.endsAt, o.now, r.state === 'ends'));
@@ -123,12 +124,24 @@ function rowHtml(r, o) {
     (names ? '<ul class="su-gh-repos" aria-label="Repositories">' + names + '</ul>' : '') + (trouble ? '<p class="su-gh-why">' + esc(trouble.why) + '</p>' : '') + (pro ? '<p class="su-gh-pro">' + esc(pro) + '</p>' : '') + '</li>';
 }
 
+/** The flow that adds a token for code no row names yet: it asks for the repository first (flows/github-token.js). */
+export const ADD_CODE_ROW = 'code';
+/** The words of the page with no row, and of its one button. */
+export const GITHUB_EMPTY = Object.freeze({
+  lead: 'A GitHub token lets The Curator reach your work on GitHub. Backup and a Shared Brain add theirs when you connect them.',
+  code: 'For your code, a read-only token lets The Curator read project documents there and see when a change is merged.',
+  add: 'Add a token for your code',
+});
+
 /** The page. At most one primary button: the first token that stopped. Pure. */
 export function githubPageHtml(rows, o) {
   const x = { pro: false, now: Date.now(), ...(o || {}) };
   const list = Array.isArray(rows) ? rows : [];
   const first = list.find((r) => r.stopped);
-  return (list.length ? '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>'
-    : '<p class="su-lead">No GitHub token is needed on this computer.</p>') +
+  // No row of your code yet (none in use here, or the project folders are on another computer): the one way to add the first.
+  const add = list.some((r) => r.kind === 'code') ? '' : '<p class="su-acts">' + button({ kind: list.length ? 'secondary' : 'primary', size: list.length ? 'sm' : 'md', label: GITHUB_EMPTY.add, asks: true, id: 'su-gh-add-code',
+    attrs: { 'data-su-act': 'target', 'data-su-target': JSON.stringify({ section: 'github', item: null, flow: 'github-token', step: 1, args: { row: ADD_CODE_ROW } }) } }) + '</p>';
+  return (list.length ? '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' + (add ? '<p class="su-lead">' + esc(GITHUB_EMPTY.code) + '</p>' + add : '')
+    : '<p class="su-lead">' + esc(GITHUB_EMPTY.lead) + '</p><p class="su-lead">' + esc(GITHUB_EMPTY.code) + '</p>' + add) +
     '<p class="su-gh-here">' + icon('computer', { size: 16 }) + '<span>These tokens are on this computer only. Your other computers have their own.</span></p>';
 }

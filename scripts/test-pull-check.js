@@ -264,6 +264,7 @@ section('§6 the screen');
   const dm = /data-setup-door="([^"]*)"[^>]*>\s*(?:<[^>]*>\s*)*([^<]*)</.exec(nt.body);
   const door = dm ? JSON.parse(dm[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : {};
   ok(door.section === 'github' && door.flow === 'github-token' && door.args && door.args.row === 'code:ana-org', 'the task’s pop-up has the press that lets the app see it: Setup › GitHub access, at the row of the pull request’s owner (v4.20.0)', dm && dm[1]);
+  ok(door.args && door.args.repo === 'ana-org/site', 'and with the repository, so the owner has a row even when no project folder here names it (owner, 2026-12-18)', door.args);
   ok(/Fix in Setup/.test(nt.body) && !/data-prj-act="github-token"/.test(nt.body), 'one door, in Setup’s words, never Settings', nt.body.slice(0, 400));
   const bare = T.codeDoor({ id: 'T-1', needsYou: 'merge', github: { state: 'no-token' } });
   ok(bare.section === 'github' && !bare.flow, 'no pull request address: Setup › GitHub access itself', bare);

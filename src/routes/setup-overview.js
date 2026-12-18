@@ -922,8 +922,10 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     items: orchItems,
   });
 
-  // The branch appears with the first token, or the first use a read token would have.
-  const sGithub = github.length ? [mkSection('github', 'GitHub access', { state: 'ready', summary: W(plural(github.filter((r) => r.saved).length, 'token', 'tokens')), rows: github })] : [];
+  // GitHub access is always a branch (owner, 2026-12-18): a person with no token yet adds the first one here, and
+  // nothing else in the app has a token field. Never counted (placeSections); a token that needs something is (left.js).
+  const sGithub = [mkSection('github', 'GitHub access', { state: github.length ? 'ready' : 'off',
+    summary: github.length ? W(plural(github.filter((r) => r.saved).length, 'token', 'tokens')) : W('No token yet'), rows: github })];
 
   const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, ...sGithub, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
   const head = overviewCounts(sections);
