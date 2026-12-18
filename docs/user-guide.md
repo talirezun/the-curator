@@ -766,7 +766,7 @@ computer; *Your agent is connected, but none has worked here yet.*; or *No agent
 - **What is counted.** Each project and agent that needs something, changes to commit, and **Get started** and **Your brain** until they are ready. **Backup** counts once Backup has seen a second computer. A GitHub token that stopped, ends within 14 days or misses a repository counts under **GitHub access**. By default **Team's brain** does not count; **Messaging** and **Orchestrate** never do. The same number stands under **Setup** on the rail.
 - **Setup is one quiet row on Home.** While a required section is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup** that opens Setup at the next section. On a fresh install it reads **Not yet** and never ◆. It becomes a ◆ need, counted once in the rail's Home count, only when a section you started is not ready. An install that already works gets no new ◆ from Setup: a key in `.env` counts as set, pages make a working brain without an in-app conversation, and an agent that already talks to The Curator here counts as connected.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
-- **Wide panel.** Beside the × at the top right, **Wide panel** (arrows pointing out) widens Setup to about half the window. The page's own sidebar steps aside to make the room, the page keeps at least 640 px with its main button in view, and the move takes 0.2 seconds (none if your system asks for reduced motion). Press it again (arrows pointing in) for the normal width. This computer remembers your choice. In a window narrower than 1,132 px the button is not shown and Setup keeps its normal width.
+- **Wide panel** *(v4.20.0)*. Beside the × at the top right, **Wide panel** (arrows pointing out) gives Setup the whole window beside the rail. On the left stands a tree: what needs you first, then your projects in the projects list's order, your agents, and one line each for the rest (**Find a project** appears above 12 projects). Press an entry and its setup stands at once on the right: its parts as marks, then the one next step, already read, so nothing is written until you press. The page behind waits unchanged and keeps its place. **Open the project ›** (or **Open Agents' brain**, **Open Backup** …) beside the name shows that page with Setup at its normal width beside it, at the same step. Arrows up and down move through the tree, **Enter** opens an entry, **Home** and **End** go to the ends, a letter jumps to the next entry starting with it; focus never lands on nothing. The browser's **Back** returns from wide to normal; **×** or **Esc** closes Setup on the project you chose, or on the page as it was. If you typed something not yet applied, Setup asks first (**Keep editing** or **Discard**). The two arrows keep the place and the step, with what you typed. This computer remembers your choice. In a window narrower than 800 px the button is not shown.
 
 ### Pages show, Setup does
 
@@ -992,6 +992,12 @@ Two harnesses opening the same folder share the same files. **Creating a file ca
 Setup compares the installed skills with the versions this app has shipped. **A copy equal to this app's** is ready. **A known older copy** is ready with a quiet **Update available · still works** and one press, **Update the skills**. **A copy that matches no known version** (newer than this app, or edited by you) is ready and is never replaced without your say-so, so a computer running an older app can never downgrade newer skills. **Missing** is a need. The Claude app's skills are the upload above.
 
 **Both skills, always (v4.19.0).** Setup installs `my-curator` and `curator-continuity` whatever you connect an agent for (knowledge, building, joining a team); before, an agent connected without a project got only the first. An agent that has one of the two reads **1 of 2 skills** everywhere (Agent harnesses, Setup, Home, the project page and `my-curator doctor`), with one press, **Add**, for the missing one; a copy that is newer than this app's, or changed by you, is left byte for byte. The word is amber only for an agent that is in use on a project, otherwise a quiet update mark.
+
+**Which skill is old, and what is new (v4.20.0).** An agent harness with an older skill says which one: *Its skill my-curator is from an earlier version of The Curator. It still works.*, followed by one sentence on what the newest skills add. For the **Claude app** the skills live in your Claude account, so you upload them yourself, and its card in Setup shows the three steps: **Download** the zip of each old skill (one press, one file), in the Claude app open **Customize › Skills › Upload a skill** and choose it (it replaces the one there), then come back and press **Check again**. If this computer still sees the earlier copy, the card says so: the Claude app may need a while or a restart to bring the new one here, and nothing is wrong meanwhile.
+
+### Hide an agent harness you don't use (v4.20.0)
+
+An agent harness that The Curator only found on this computer (no settings entry of its own, no open connection, no task, no use in the last 14 days) has a quiet **I don't use this one** at the end of its page in Setup. It is then no longer listed or counted on this computer. The line **Hidden on this computer**, at the end of Setup's agents, lists the hidden ones, each with **Show again**; one also shows again by itself when you connect it or use it here. A harness that is connected has **Remove from this computer…** instead (below).
 
 ### Remove from this computer (v4.18.0)
 
@@ -1259,7 +1265,7 @@ The screen has three columns: a narrow **icon rail down the left edge**, a **sid
 | Window width | What changes |
 |---|---|
 | **1404 px and wider** | Nothing: an open **Setup** panel stands beside the page |
-| **1100 to 1403 px** | On a page with a sidebar, **Setup** lies over the right edge instead of beside it. Close it with its ×, or press **Wide panel** (from 1132 px): then the sidebar steps aside and Setup stands beside the page |
+| **1100 to 1403 px** | On a page with a sidebar, **Setup** lies over the right edge instead of beside it. Close it with its ×, or press **Wide panel** for Setup across the whole window |
 | **800 to 1099 px** | The same, and the sidebar is a little narrower |
 | **Under 800 px** | The sidebar folds away. A **Sidebar** button at the top of the rail slides it out over the page; it closes when you pick something, click beside it, press **Esc** or press the button again |
 | **Under 600 px** (a phone) | The rail becomes a **top bar**: a menu button, the name of the place you are in, and **Sidebar**. The menu opens every place; a small ◆ on it says that something needs you |
@@ -1367,7 +1373,7 @@ At the top of the **Handoffs** tab, one row per problem: what is wrong as the ti
 |---|---|
 | **Can continue** | Nothing to do: it has read or saved this project on this computer |
 | **Ready to start** | Nothing is missing, it has just not opened this project here yet. Say "continue" in it |
-| **Not connected** · **Not connected here** | It cannot reach The Curator from this computer. Amber only when it works on this project here |
+| **Not connected** | It cannot reach The Curator from this computer. Amber only when it works on this project here |
 | **No skills** · **1 of 2 skills** | One or both Curator skills are missing on this computer |
 | **No instructions** · **Instructions old** | The project's instruction file has no Curator section, or one that no longer works |
 | **Saves under another name** | Its save went under another name, so it starts blank next time |
@@ -1376,6 +1382,8 @@ At the top of the **Handoffs** tab, one row per problem: what is wrong as the ti
 | **Connected · entry not found** | Not a need. It works from here, but The Curator cannot find its settings entry |
 | **Folder not set** | Not a need. This project's folder is not set on this computer; a quiet line offers the door to Setup |
 | **Update available** | Never a need: older skills or an older instruction section still work |
+
+**A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set** or **Not committed yet**, in the table, on a file, in a drawer or on Home's project cards, has a border and opens Setup at the step that fixes it, for that one agent harness. No separate **Fix in Setup** or **Update…** button stands beside it any more; a row in **Needs you** keeps its one button. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
 
 The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put aside on Home (**Not now · back in 3 days**) stays visible here in grey.
 
