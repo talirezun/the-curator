@@ -261,11 +261,18 @@ try {
     await page.evaluate(() => document.getElementById('su-bk-repo').select());
     await typeText(repo);
     if (!await page.evaluate(() => !!document.getElementById('su-bk-token').value)) { await press('#su-bk-token'); await typeText(FAKE_TOKEN); }
-    await until('the token looked at', () => { const b = document.getElementById('su-bk-go'); return !!b && !b.disabled; }, null, 15000).catch(async (e) => {
-      console.log('  (the form when it timed out: ' + JSON.stringify(await page.evaluate(() => ({ repo: (document.getElementById('su-bk-repo') || {}).value, token: !!(document.getElementById('su-bk-token') || {}).value,
-        go: !!document.getElementById('su-bk-go'), check: !!document.getElementById('su-bk-check'), decide: !!document.getElementById('su-bk-decide') }))) + ')');
-      throw e;
-    });
+    const ready = () => { const b = document.getElementById('su-bk-go'); return !!b && !b.disabled; };
+    const usable = await until('the token looked at', ready, null, 15000).then(() => true, () => false);
+    if (!usable) {
+      const form = await page.evaluate(() => ({ repo: (document.getElementById('su-bk-repo') || {}).value, token: !!(document.getElementById('su-bk-token') || {}).value,
+        go: !!document.getElementById('su-bk-go'), check: !!document.getElementById('su-bk-check'), decide: !!document.getElementById('su-bk-decide') }));
+      // The token is still in its field, Connect Backup stays disabled and no Check again is offered (seen after
+      // Cancel on the adopt question): red, then the token is typed again so the rest of the run still says something.
+      step('Connect Backup can be pressed with the token that is in its field (no retyping)', false, JSON.stringify(form));
+      await page.evaluate(() => { const t = document.getElementById('su-bk-token'); t.value = ''; });
+      await press('#su-bk-token'); await typeText(FAKE_TOKEN);
+      await until('the token looked at, typed again', ready, null, 15000);
+    }
     await press('#su-bk-go');
   };
   const closeSetup = async () => { await key('Escape', 'Escape', 27); await delay(500); };

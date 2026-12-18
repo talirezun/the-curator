@@ -460,7 +460,7 @@ try {
       const f = document.querySelector('#reader-root .kit-drawer-foot');
       return { foot: !!f, del: !!(f && f.querySelector('.kit-drawer-foot-start [data-ws-delete]')), copy: !!(f && f.querySelector('.kit-drawer-foot-end .btn-primary[data-prj-act="copy-continue"]')),
         grp: document.querySelectorAll('#reader-root .kit-drawer-grp').length, card: document.querySelectorAll('#reader-root .kit-drawer-card').length }; });
-    step('…with its parts, Delete (left, asks first) and Copy “continue” prompt (right, its one primary)', parts.foot && parts.del && parts.copy && parts.grp >= 1, JSON.stringify(parts));
+    step('…with its parts, Delete (left, asks first) and Copy “continue” prompt (right, its one primary)', parts.foot && parts.del && parts.copy && parts.card >= 1, JSON.stringify(parts));
   }
   await footCheck('the note drawer');
   await shot('drawer-r3-note');
@@ -1391,6 +1391,9 @@ try {
       const six = teamAnswer({ now: Date.now() });
       await play(six);
       await until('six people', () => document.querySelectorAll('[data-pn-who]').length === 7, null, 8000);
+      // A task whose column changed slides once (500 ms, tasks-wire.js createBoardFlip): that is a real change, allowed
+      // by the motion rule. What must not be there is motion that stays, so it is read after the slide has ended.
+      await delay(700);
       const ids = await page.evaluate(() => ({ amber: [...document.querySelectorAll('.pn-c.is-need')].map((x) => x.getAttribute('data-task')).sort().join(), side: document.querySelector('#main').scrollWidth - document.querySelector('#main').clientWidth, moving: document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.prj-tasks').contains(a.effect && a.effect.target)).length,
         what: document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.prj-tasks').contains(a.effect && a.effect.target)).map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.effect.target.getAttribute('class') || a.effect.target.tagName, String(a.effect.getTiming().iterations), Math.round(a.currentTime || 0)].join(':')) }));
       step('F55: amber is exactly what waits for this person; no sideways scroll; nothing moves', ids.amber === six.needsYou.slice().sort().join() && ids.side <= 1 && ids.moving === 0, JSON.stringify(ids));

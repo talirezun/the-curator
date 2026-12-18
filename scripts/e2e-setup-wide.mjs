@@ -400,7 +400,9 @@ try {
         const rows = [...line.querySelectorAll('.kit-file')].map((li) => {
           const r = li.getBoundingClientRect();
           const wd = li.querySelector('.kit-file-word');
-          const wr = wd ? [...(() => { const g = document.createRange(); g.selectNodeContents(wd); return g.getClientRects(); })()].filter((t) => t.width >= 1) : [];
+          // The lines of its TEXT only: since the word became a door (a36ed9c1) the range also returns the door's own box,
+          // which is taller than the text and starts higher, and is no second line.
+          const wr = wd ? (() => { const out = []; const tw = document.createTreeWalker(wd, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!n.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); out.push(...g.getClientRects()); } return out; })().filter((t) => t.width >= 1) : [];
           return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, wordLines: new Set(wr.map((t) => Math.round(t.top))).size, tops: wr.map((t) => Math.round(t.top) + '/' + Math.round(t.height)).join(' '), word: wd ? wd.textContent.trim() : '', iso: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(li.textContent), titled: !!li.querySelector('[title]') };
         });
         const overlaps = dr ? rows.filter((r) => !(r.right <= dr.left + 0.5 || r.left >= dr.right - 0.5 || r.bottom <= dr.top + 0.5 || r.top >= dr.bottom - 0.5)).length : 0;
