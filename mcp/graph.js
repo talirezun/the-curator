@@ -6,12 +6,19 @@
  * and incoming backlinks — so a frontier LLM can reason about the topology of
  * the user's knowledge, not just retrieve pages.
  *
- * Cached in-process for the life of one MCP server invocation.
- * Claude Desktop spawns a fresh process per session, so the cache is naturally
- * scoped to a single conversation.
+ * Cached in-process for at most CACHE_TTL_MS per domain, then RELEASED.
+ * A Claude session keeps its MCP process for the whole app session, and a
+ * graph holds every page body (about 4.5x the wiki's size on disk): before
+ * v4.20.0 an expired entry was only rebuilt on the next call and never
+ * removed, so one search_cross_domain kept ~80 MB on an 18 MB wiki for the
+ * rest of the session (F67, measured). Now each entry is deleted when its TTL
+ * ends (an unref'd one-shot timer, plus a sweep on every call), and at most
+ * GRAPH_CACHE_MAX_DOMAINS domains are kept (least recently used leaves).
  */
 
 const graphCache = new Map();   // domain → { builtAt, fileCount, nodes, edges, tags, pages }
+const releaseTimers = new Map(); // domain → the one-shot timer that releases its graph
+const GRAPH_CACHE_MAX_DOMAINS = 32;
 
 // The three page folders, in the order a page LIST is presented (the index's
 // section order: Summaries, Entities, Concepts). Kept literal here rather than
@@ -32,7 +39,7 @@ function compareSlugCodeUnits(a, b) {
   if (a !== b) return a < b ? -1 : 1;
   return 0;
 }
-const CACHE_TTL_MS = 10 * 60_000;   // 10 min — Claude Desktop spawns a fresh process per session,
+let CACHE_TTL_MS = 10 * 60_000;     // 10 min — Claude Desktop spawns a fresh process per session,
                                     // so within-session files rarely change; this avoids the cost
                                     // of re-reading hundreds of .md files on every tool call.
 
@@ -62,8 +69,34 @@ const CACHE_TTL_MS = 10 * 60_000;   // 10 min — Claude Desktop spawns a fresh 
  * call sites across mcp/tools/**.
  */
 export function invalidateGraph(domain) {
-  if (typeof domain === 'string' && domain) graphCache.delete(domain);
-  else graphCache.clear();
+  if (typeof domain === 'string' && domain) releaseGraph(domain);
+  else for (const d of [...graphCache.keys()]) releaseGraph(d);
+}
+
+function releaseGraph(domain) {
+  graphCache.delete(domain);
+  const t = releaseTimers.get(domain);
+  if (t) { clearTimeout(t); releaseTimers.delete(domain); }
+}
+
+/** Delete every entry whose TTL has ended (a timer can fire late; this does not). */
+function sweepExpired(now = Date.now()) {
+  for (const [d, g] of graphCache) {
+    if (now - g.builtAt >= CACHE_TTL_MS) releaseGraph(d);
+  }
+}
+
+function keepGraph(domain, graph) {
+  releaseGraph(domain);
+  graphCache.set(domain, graph);
+  while (graphCache.size > GRAPH_CACHE_MAX_DOMAINS) {
+    releaseGraph(graphCache.keys().next().value);
+  }
+  const t = setTimeout(() => {
+    if (graphCache.get(domain) === graph) releaseGraph(domain);
+  }, CACHE_TTL_MS);
+  if (typeof t.unref === 'function') t.unref();
+  releaseTimers.set(domain, t);
 }
 
 /** Test-only: how many domains are currently cached. */
@@ -71,7 +104,18 @@ export function __cachedDomains() {
   return [...graphCache.keys()].sort();
 }
 
+/** Test-only: shorten the TTL (ms); returns the previous one. */
+export function __setGraphTtlForTest(ms) {
+  const prev = CACHE_TTL_MS;
+  CACHE_TTL_MS = ms;
+  return prev;
+}
+
+/** Test-only: the domain cap. */
+export const __GRAPH_CACHE_MAX_DOMAINS = GRAPH_CACHE_MAX_DOMAINS;
+
 export async function buildGraph(domain, storage) {
+  sweepExpired();
   const cached = graphCache.get(domain);
 
   // Reachability, restated: the count is taken BEFORE any early return, so
@@ -91,7 +135,12 @@ export async function buildGraph(domain, storage) {
     // Different file count ⇒ something wrote to the wiki ⇒ rebuild. A count
     // we could not take (null) is not evidence of change, so it keeps the
     // pre-existing TTL behaviour rather than thrashing the cache.
-    if (currentCount === null || currentCount === cached.fileCount) return cached;
+    if (currentCount === null || currentCount === cached.fileCount) {
+      // Least recently used leaves first: a hit moves the domain to the end.
+      graphCache.delete(domain);
+      graphCache.set(domain, cached);
+      return cached;
+    }
   }
 
   const files = await storage.listWikiFiles(domain);
@@ -188,7 +237,7 @@ export async function buildGraph(domain, storage) {
     || compareSlugCodeUnits(a.slug, b.slug));
 
   const graph = { builtAt: Date.now(), fileCount: files.length, nodes, edges, tags, pages };
-  graphCache.set(domain, graph);
+  keepGraph(domain, graph);
   return graph;
 }
 
