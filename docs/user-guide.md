@@ -4126,7 +4126,14 @@ If you worked on Computer A without backing up, then worked on Computer B withou
 
 - **Back up now** on either computer commits your local changes, merges the remote version in, then pushes — so the two computers reconcile in one click
 - In most cases this resolves itself cleanly, because the two computers touched different parts of the wiki
-- ⚠️ **If the same part of the same page was edited on both computers**, the merge does **not** stop to ask you: it silently keeps the **GitHub (remote)** version for the conflicting section and drops the local one from the file, while still reporting success. Your pre-merge local version is committed to local git history first, so it is recoverable — see [sync.md → What if you forget to back up?](sync.md#what-if-you-forget-to-back-up) for the exact recovery commands and the full explanation. The reliable habit is to **Back up now at the start *and* end of every session.**
+- **If both computers changed the same file** *(v4.20.0)*, nothing newer is lost and the backup's result says what happened in one sentence:
+  - **A handoff**: the later save stands, whole.
+  - **The brief, a foundation document, a wiki page, `index.md`**: the other computer's text is in place, and this computer's is kept beside it as `<file>.kept-<this computer>-<time>` (not a page, so not in your graph). Compare the two, keep what you want, delete the copy.
+  - **Lists the app keeps** (sources read, log entries, Health dismissals, the journal of saves) keep both computers' lines; a project's settings keep both computers' changes.
+  - **A page deleted here and changed there** stays, with the change.
+  - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here.
+  - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move.
+- Full details and the recovery commands: [sync.md → When both computers changed the same file](sync.md#when-both-computers-changed-the-same-file-v4200). The reliable habit is still to **Back up now at the start *and* end of every session.**
 
 ### When Connect does not finish *(v4.1.2)*
 

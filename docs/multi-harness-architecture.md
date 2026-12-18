@@ -118,8 +118,17 @@ blank project, not an error.
   `.health-dismissed.jsonl` and `log.md` are recomputed after git's merge as a three-way set of records
   (`reconcileRecordFiles`, `sync-records.js`), never `-X theirs` and never `merge=union`. Wiki pages,
   `index.md`, `project.md` and `current.md` are not record files.
+- **One settle step after every merge (v4.20.0).** Right after git's merge, before anything is
+  committed on top (`settleMerge`, `sync.js`): record files as above; a pair file (`current.md`, a
+  task's short handoff) keeps its LATER save whole, so a rename on both computers, a Trash restore or a
+  copied install never puts an older handoff over a newer one; any other file both computers changed in
+  the same lines keeps git's text and this computer's beside it (`<file>.kept-<machine>-<time>`), said
+  in the backup's result; `project.json` is merged key by key. Only exact renames count
+  (`-X find-renames=100%`), and a rename git guessed across projects is put back. A stopped merge is
+  settled (a change beats a deletion) or put back (`git merge --abort`) and refused in one sentence.
 - **The honest carve-out.** The brief and foundations have no `<machine>` segment, because they are one
-  thing per project. They take the splice risk on purpose: one person edits them, rarely.
+  thing per project. They take the splice risk on purpose: one person edits them, rarely. Since v4.20.0
+  the losing computer's text is kept beside the file and the backup says so.
 - **One agent harness on two computers is two writers**, so two folders: `codex/<computer-1>/` and
   `codex/<computer-2>/`. Two agent harnesses that fall back to one shared scope on the same computer would
   overwrite each other; that is why the agent instructions name each harness's own scope.
@@ -496,6 +505,7 @@ the fix and is never minted automatically.
 | State supersedes, knowledge accumulates; `state/` never through `writePage` | before v4 | A handoff must be able to say "no longer true" | `working-state.js`; `scripts/test-working-state*.js` |
 | `<machine>` segment on tiers 2 and 3; remembered, not recomputed | v3.23.x | Prevents silent splices under `-X theirs` | `docs/spec/working-state-v1.md` §3; `test-spec-working-state.js` |
 | Record files re-merged three-way, never `-X theirs` or `merge=union` | 2026-11-14 | Appends from two computers were silently dropped | `sync-records.js`; `test-sync-line-records.js` |
+| One settle step after every merge: later handoff, kept copy, key-wise `project.json`, exact renames only, a stopped merge settled or put back | v4.20.0 | Two audits proved newer handoffs, records and texts lost after an OK backup | `settleMerge` in `sync.js`; `test-backup-both-changed.js` |
 | Automatic backup is opt-in and sends only | v4.13.0 | A receive merges; merging is the person's decision | `auto-backup.js`; `docs/sync.md` |
 | Agent instructions name agent harnesses by mapping only | v4.16.0 | An identity claim about another vendor's agent made Antigravity refuse every request (HTTP 429), found by a 14-day bisection ending 2026-12-11 | `test-no-antigravity-refusal.js` |
 | Setup is the only writer of another application's files: on press, after a preview, backed up, undoable 30 days | v4.16.0 | Multi-harness work needs per-harness entries, skills and instruction files on every computer | `src/brain/setup-install/`; `test-setup-install-*.js` |

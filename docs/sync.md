@@ -79,9 +79,9 @@ Backup resolves any conflicting hunk with `git pull --no-rebase -X theirs` — o
 
 That's why the handoff and its journal live at `state/[<project>/]<scope>/<machine>/current.md` and `…/journal.jsonl` — a real path segment for the computer, not decoration. Two computers never write the same file, so there's never a conflicting hunk to silently resolve away, and each computer's handoff survives independently.
 
-**And losing an edit is the *milder* of the two things that can happen — which is worth knowing before you decide to hand-edit a state file on two computers.** `-X theirs` isn't "take their whole file"; it's a preference that only applies where both sides changed the *same lines*. Where one side left a section untouched, the other side's edit merges in cleanly. So instead of one version winning, you can get a **splice** — a single tidy file containing one computer's heading and timestamp with another computer's section dropped into it. Git reports a clean, successful merge, because as far as git is concerned it was one. The result reads as a perfectly normal document that neither computer actually wrote, and nothing in The Curator flags it, because the checks that exist look for a *malformed* file and a spliced one isn't malformed.
+**Since v4.20.0 both of the outcomes below are closed for a handoff** (the later save stands whole, see [When both computers changed the same file](#when-both-computers-changed-the-same-file-v4200)); they are kept here because they explain why the computer segment exists. **And losing an edit is the *milder* of the two things that can happen — which is worth knowing before you decide to hand-edit a state file on two computers.** `-X theirs` isn't "take their whole file"; it's a preference that only applies where both sides changed the *same lines*. Where one side left a section untouched, the other side's edit merges in cleanly. So instead of one version winning, you can get a **splice** — a single tidy file containing one computer's heading and timestamp with another computer's section dropped into it. Git reports a clean, successful merge, because as far as git is concerned it was one. The result reads as a perfectly normal document that neither computer actually wrote, and nothing in The Curator flags it, because the checks that exist look for a *malformed* file and a spliced one isn't malformed.
 
-**The one exception:** `state/project.md`, the standing project brief, has *no* computer segment — one file per project, because the brief belongs to the project rather than to any one computer. Edit it from two computers between backs up and you're back in the conflicting-hunk case above: the loser's edit is dropped with no warning. In practice this is a small risk — the brief changes on the order of weeks — but it is a real one rather than a theoretical one, and it grew in v3.48.0: the brief gained the app's own editor and the `save_project_brief` MCP tool beside hand-editing, so three routes now reach one file with no computer segment. If you edit it in the app or in Obsidian, back up soon after — the same advice this guide already gives for any wiki page.
+**The one exception:** `state/project.md`, the standing project brief, has *no* computer segment — one file per project, because the brief belongs to the project rather than to any one computer. Edit it from two computers between backs up and you're back in the conflicting-hunk case above (since v4.20.0 the losing computer's text is kept beside it as `project.md.kept-…` and the backup says so). In practice this is a small risk — the brief changes on the order of weeks — but it is a real one rather than a theoretical one, and it grew in v3.48.0: the brief gained the app's own editor and the `save_project_brief` MCP tool beside hand-editing, so three routes now reach one file with no computer segment. If you edit it in the app or in Obsidian, back up soon after — the same advice this guide already gives for any wiki page.
 
 **Foundations (v3.59.0) share the same carve-out, and for a project's foundations the
 mitigation that covers the brief — "it changes rarely, and only one function writes it" — doesn't
@@ -550,14 +550,18 @@ If you forget to **Back up now** on one computer and then do new work on another
 - When you click **Back up now**, the app automatically commits any uncommitted local changes first (as an *"Auto-save before back up"* commit), then **merges** the GitHub version in, then pushes
 - In most cases this works cleanly — edits from both computers land in the same file, because they touched different parts of it
 
-⚠️ **What happens when both computers edited the same part of the same page.** The merge runs as `git pull --no-rebase -X theirs` ([`src/brain/sync.js`](../src/brain/sync.js), `pull()`). The `-X theirs` flag means git does **not** stop and ask you — for any section that genuinely conflicts, it silently keeps the **GitHub (remote)** version and drops the local one from the file on disk. Backup reports success; nothing in the UI tells you a local edit was overridden.
+### When both computers changed the same file (v4.20.0)
 
-Read precisely, because the scope matters:
+The merge prefers the GitHub (remote) version where both computers changed the same lines (`-X theirs`, [`src/brain/sync.js`](../src/brain/sync.js), `pull()`). Since v4.20.0 one **settle step** runs right after every merge, before anything else is committed, so that preference never loses a newer text without a word:
 
-- **Record files keep both computers' records.** Adding record (`wiki/.raw-manifest.jsonl`), Health dismissals, `wiki/log.md` and working-state journals are merged record by record: something added on either computer is kept, and something removed on either computer (an undismissed Health row) stays removed. Before this, one computer's new lines were dropped. In a Team project (v4.19.0) what you decided on two computers is joined the same way: a person you removed on either stays removed, a project you stopped on either stays stopped, and the project says what was combined.
-- This affects **only genuinely conflicting sections** of a page edited on both computers since the last back up. Everything else from both sides merges normally.
-- **Your local version is not destroyed.** The auto-save commit runs *before* the merge, so the pre-merge content is still in the local git history and can be recovered.
-- To recover it, look at the auto-save commit for that page:
+- **Record files keep both computers' records.** The adding record (`wiki/.raw-manifest.jsonl`), Health dismissals, `wiki/log.md`, working-state journals and a person's answers in a Team project are merged record by record: something added on either computer is kept, and something removed on either computer (an undismissed Health row) stays removed. In a Team project what you decided on two computers is joined the same way (a person removed on either stays removed). `project.json` is merged setting by setting: a reading budget set on one computer and the knowledge domains on the other are both kept.
+- **A handoff keeps its later save.** A handoff file (`state/…/<scope>/<machine>/current.md`, and a task's short handoff beside it) has one writer, so the save with the later time in the file stands, whole, whichever side git preferred. This covers the same project renamed on both computers, a work stream put back from the Trash on the other computer, and a copied install. If another computer backs up under this computer's name (it was copied from this one, for example by Migration Assistant), the result says so.
+- **Any other file both computers changed in the same place** (the brief, a foundation document, a wiki page, `index.md`): the other computer's text is in place, and **this computer's text is kept beside it** as `<file>.kept-<this computer>-<time>`. The ending is not `.md`, so the copy is never a page in your wiki or in Obsidian's graph; it travels with the backup, so both computers have it. The backup's result says so in one sentence. Compare the two, keep what you want in the file, and delete the copy.
+- **A file deleted on one computer and changed on the other** stays, with its change: a change is never dropped. Backup finishes in the same press (before v4.20.0 it stopped, and the next press lost this computer's log entries and source records).
+- **A file git took for a rename**: only a file moved unchanged counts as moved (`-X find-renames=100%`); when one computer deleted a project and made a new one whose document has the same text, a change made on the other computer to the old project's document stays in the old project, never in the new one.
+- **The same project renamed to two different names** on two computers: the backup stops before changing anything and says what happened and what to do ("rename it here to the other name, then press Back up now"). A brief changed under the old name on the other computer is kept in the renamed project as `project-from-<old>.md`; handoffs and foundation documents saved under the old name join the renamed project (a document it already has with other text is kept as `<name>-from-<old>.md`).
+- **Anything else git cannot merge** (a file on one computer and a folder of the same name on the other): the merge is put back, so the folder is exactly as it was and nothing is sent, and Backup says which file to rename or move. "A backup stopped part-way. Press Back up now to finish it." now appears only for a merge that has nothing left to settle; a merge an older version left stopped is settled, or put back and merged again, by the next press.
+- **Your local version is in history as well.** The auto-save commit runs *before* the merge, so the pre-merge content is in the local git history:
 
   ```bash
   # macOS default location; adjust the work-tree if you moved your knowledge folder
@@ -567,6 +571,8 @@ Read precisely, because the scope matters:
   ```
 
   In repo-mode installs (running from a git checkout rather than an installed `.app`) `.knowledge-git` sits in the project folder instead.
+
+**Not covered:** git stopped by a crash or a power loss while it writes the files of a merge (no merge left to finish, a half-written folder). That is rare and not repaired in v4.20.0.
 
 This behaviour is deliberate — an unattended local app cannot leave a half-merged wiki with conflict markers sitting in your Obsidian vault — but it means **the safe habit is to Back up now at the start *and* end of every session**, so the same page is never edited in two places between backs up.
 
@@ -750,6 +756,14 @@ This is uncommon but can happen. To fix it:
 5. Run the command shown to complete the merge
 
 If this feels complicated, the easiest recovery is to decide which computer has the "correct" version, and overwrite the other computer by using **Get only** — inline beside **Back up now** — after discarding local changes.
+
+### "This backup stopped before changing anything: … changed on both computers in a way The Curator cannot settle on its own" (v4.20.0)
+
+Git could not merge one path (for example a file on this computer and a folder of the same name on the other). The merge was put back: your folder is exactly as it was and nothing was sent. Rename or move the path the sentence names on this computer, then press **Back up now**.
+
+### "This backup stopped before changing anything: the project … was renamed to … on another computer and to … on this one" (v4.20.0)
+
+The same project got two new names. Nothing was changed. Rename it on this computer to the name the other computer gave it, then press **Back up now**: one project, with every handoff.
 
 ### Stale `.write-lock` or `.DS_Store` files showing up in your changes
 
