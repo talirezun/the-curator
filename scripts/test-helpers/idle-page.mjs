@@ -56,7 +56,7 @@ export async function openIdlePages({ headless = true, dpr = 2 } = {}) {
     let up = false;
     for (let i = 0; i < 150 && !up; i++) { try { up = (await fetch(origin + '/api/version')).ok; } catch { /* not yet */ } if (!up) await delay(200); }
     if (!up) throw new Error('the server did not start');
-    browser = await launchBrowser({ headless });
+    browser = await launchBrowser({ headless, extraArgs: ['--disable-features=BackForwardCache'] });
     conn = await CdpConnection.connect(browser.wsUrl);
     const page = await CdpPage.create(conn);
     await page.setViewport(1440, 900, dpr);
