@@ -90,6 +90,10 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for detailed guidelines.
   By Dr. Tali Režun  
   *How The Curator became a research instrument: a three-dimensional map beside Ask that lights the pages each answer read and quoted, numbers them like the Sources list, and lets you select, question and keep research — with the design of the map, what it does and does not do yet, and where its limits are.*
 
+- **[First Steps Towards the Software Factory: When AI Agents From Different Labs Learn to Work Together](./articles/first-steps-towards-the-software-factory.md)**  
+  By Dr. Tali Režun  
+  *Coding agents now write the code; the next thing to automate is how they work together across harnesses, subscriptions, computers and teams. Documents the first live cross-computer, cross-lab orchestration trial (BL-0026) on The Curator v4.19.0, previews the v4.20.0 orchestration control panel, walks through setup step by step, and explains where Jira still fits.*
+
 ### Case Studies
 
 *(Coming soon)*
@@ -206,6 +210,14 @@ If you're referencing articles from this research series, please cite them as fo
   year = {2026},
   month = {December},
   url = {https://github.com/talirezun/the-curator/blob/main/research/articles/constellation-an-answer-you-can-see.md}
+}
+
+@article{rezun2026software-factory,
+  author = {Režun, Tali},
+  title = {First Steps Towards the Software Factory: When {AI} Agents From Different Labs Learn to Work Together},
+  year = {2026},
+  month = {December},
+  url = {https://github.com/talirezun/the-curator/blob/main/research/articles/first-steps-towards-the-software-factory.md}
 }
 ```
 
