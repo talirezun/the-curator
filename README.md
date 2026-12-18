@@ -85,7 +85,7 @@ flowchart LR
 - **Keep two or three computers in step**: handoffs and tasks arrive in about 2 minutes, everything else with Backup.
 - **Connect an agent harness in one press** from Setup, with a preview and Undo ([details](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). An optional icon in the menu bar or tray shows what needs you ([icon](docs/user-guide.md#6b-the-menu-bar-icon-mac-app)).
 
-**Start here: [One project, several AI agents](docs/multi-harness-guide.md)**: a quick start, one computer, several computers, several people, words to copy, and what to do when something is wrong.
+**New in v4.20.0, step by step: [the onboarding chapter](docs/user-guide.md#5c-step-by-step-what-is-new-in-v4200)**. **Start here: [One project, several AI agents](docs/multi-harness-guide.md)**: a quick start, one computer, several computers, several people, words to copy, and what to do when something is wrong.
 
 > **Honest boundary.** Nothing forces an agent to save. Measured: Claude Code saved in **0 of 4** headless runs with the skill alone;
 > the short section **Copy agent instructions** gives you (Setup also writes it for you), in the instruction file your agent harness loads
