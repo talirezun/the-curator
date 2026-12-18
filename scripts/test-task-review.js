@@ -137,8 +137,10 @@ section('§5 the review covers what the reviewer read, not what this computer kn
   t5 = await r5();
   ok(t5.reviewed.outdated === false && t5.reviewed.commit === 'abc1235', 'reviewed b2: it stands', t5.reviewed);
   // The reviewer names a later time than the builder's newest report (a save of the builder without a task): it covers that report.
-  await report('opencode', [{ id: 'T-005', review: 'approved', of: new Date(Date.parse(b2) + 1).toISOString() }]);
-  ok((await r5()).reviewed.outdated === false, 'a time after the newest report covers it (the builder’s own clock)');
+  // Round three: a time that is not a save the builder recorded (here: later than its newest report,
+  // as a reviewer's own "now") is judged as a review without `of`, and `of` is asked for.
+  const now = await report('opencode', [{ id: 'T-005', review: 'approved', of: new Date(Date.parse(b2) + 1).toISOString() }]);
+  ok((await r5()).reviewed.outdated === false && /send `of`/.test(now.task_report.join(' ')), '★ a time that is no recorded builder save: judged as without `of`, which is asked for', now.task_report);
   // Names nothing: the safe default.
   const none = await report('opencode', [{ id: 'T-005', review: 'approved' }]);
   ok((await r5()).reviewed.outdated === false && /send `of`/.test(none.task_report.join(' ')), '★ no `of`, builder report unchanged: approved stays (as before this release), and `of` is suggested', none.task_report);

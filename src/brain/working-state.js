@@ -11038,7 +11038,15 @@ async function stampReviews(domain, project, records, named = new Map(), me = nu
       const pr = tb.team ? t.about.pr : t.pr;
       if (!r.pr && pr) r.pr = pr;
       const newest = tb.team ? t.about.at : newestBuildReport(reports, t);
-      const read = named.get(r.id);
+      let read = named.get(r.id);
+      // Round three: `of` counts as precise only when it is the time of a save
+      // the builder recorded (not, for example, the reviewer's own "now");
+      // any other time is judged as a review without `of`.
+      if (read !== undefined && read !== null) {
+        const recorded = tb.team ? read <= newest
+          : reports.some((x) => x && t.by && x.agent === t.by && x.at === read);
+        if (!recorded) read = undefined;
+      }
       // Words only to the reviewer whose result counts; any other is told so by taskReportFor.
       const counts = tb.team ? t.reviewBy === me : t.review === me && t.by !== me;
       if (read === undefined) {
