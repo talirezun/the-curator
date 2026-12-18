@@ -25,7 +25,10 @@
  * NOTHING IS DROPPED when handoffs join: a pair (one agent on one computer) that
  * stands on both sides is replaced only when the other side's save history
  * continues it; two histories that went apart are both kept, the arriving one as
- * a handoff of its own, `<name>-from-<old>`.
+ * a handoff of its own, `<name>-from-<old>`. The old name's foundation
+ * documents join through the store and files at its root move along (v4.20.0,
+ * AUDIT420-1 #3): never over another file; another text is kept beside it as
+ * `<name>-from-<old>.md`.
  *
  * Reachable from mcp/: never writes to stdout, no git, no network.
  */
@@ -35,7 +38,7 @@ import { readFile, readdir, mkdir, rename, rm, rmdir, stat } from 'fs/promises';
 import { listDomains, domainPath, isDomainReadonly } from './files.js';
 import { acquireFileLock } from './write-registry.js';
 import {
-  isSafeSegment, slugSegment, stateRoot, resolveInsideState, setFormerNames,
+  isSafeSegment, slugSegment, stateRoot, resolveInsideState, setFormerNames, saveFoundation,
   BRIEF_FILENAME, PROJECT_META_FILENAME, FOUNDATIONS_DIRNAME, JOURNAL_FILENAME, MAX_PROJECT_META_BYTES,
 } from './working-state.js';
 import { getProjectRepos, setProjectRepo } from './config.js';
@@ -152,6 +155,69 @@ async function joinPair(domain, from, to, scope, machine) {
   return dstScope;
 }
 
+/** A free name beside `dir`: `<stem>-from-<old><ext>`, then -2, -3 … (never an existing file). */
+async function freeBeside(dir, name, from) {
+  const ext = path.extname(name); const stem = name.slice(0, name.length - ext.length);
+  for (let n = 1; n < 100; n++) {
+    const cand = `${stem}-from-${from}${n > 1 ? `-${n}` : ''}${ext}`;
+    if (!existsSync(path.join(dir, cand))) return cand;
+  }
+  return null;
+}
+const sameBytes = async (a, b) => { try { return (await readFile(a)).equals(await readFile(b)); } catch { return false; } };
+
+/**
+ * AUDIT420-1 #3: the foundation documents a former name holds join the
+ * project through the store (so its documents list has them): a document the
+ * project lacks keeps its name, the same text is not kept twice, another text
+ * is kept as `<name>-from-<old>.md`. Never overwrites. A document the store
+ * refuses stays where it is (on disk, in the backup). Outside the domain lock:
+ * the store takes it. → how many joined.
+ */
+async function joinFoundations(domain, from, to) {
+  const src = resolveInsideState(domain, `${from}/${FOUNDATIONS_DIRNAME}`);
+  const dst = resolveInsideState(domain, `${to}/${FOUNDATIONS_DIRNAME}`);
+  if (!src || !dst || !(await isDir(src))) return 0;
+  let roles = {};
+  try {
+    const m = JSON.parse(await readFile(path.join(src, 'manifest.json'), 'utf8'));
+    for (const d of (Array.isArray(m.documents) ? m.documents : [])) if (d && typeof d.slug === 'string') roles[d.slug] = d.role;
+  } catch { roles = {}; }
+  let joined = 0;
+  for (const e of await readdir(src, { withFileTypes: true }).catch(() => [])) {
+    if (!e.isFile() || !e.name.endsWith('.md')) continue;
+    const at = path.join(src, e.name);
+    if (await sameBytes(at, path.join(dst, e.name))) { await rm(at, { force: true }); joined++; continue; }
+    const name = existsSync(path.join(dst, e.name)) ? await freeBeside(dst, e.name, from) : e.name;
+    if (!name) continue;
+    let text;
+    try { text = await readFile(at, 'utf8'); } catch { continue; }
+    const r = await saveFoundation(domain, to, { slug: name, role: roles[e.name] || 'other', text }).catch(() => null);
+    if (r && r.ok) { await rm(at, { force: true }); joined++; }
+  }
+  // Only a documents list is left: every document it named has joined.
+  const left = (await readdir(src).catch(() => ['?'])).filter((n) => n !== 'manifest.json');
+  if (!left.length) await rm(src, { recursive: true, force: true });
+  return joined;
+}
+
+/** Files at the root of the old folder (not its brief): moved, never over another; another text beside. */
+async function joinRootFiles(domain, from, to) {
+  const src = resolveInsideState(domain, from);
+  const dst = resolveInsideState(domain, to);
+  if (!src || !dst) return 0;
+  let n = 0;
+  for (const e of await readdir(src, { withFileTypes: true }).catch(() => [])) {
+    if (!e.isFile() || e.name === BRIEF_FILENAME) continue;
+    const at = path.join(src, e.name);
+    if (await sameBytes(at, path.join(dst, e.name))) { await rm(at, { force: true }); continue; }
+    const name = existsSync(path.join(dst, e.name)) ? await freeBeside(dst, e.name, from) : e.name;
+    if (!name) continue;
+    await rename(at, path.join(dst, name)); n++;
+  }
+  return n;
+}
+
 /**
  * After a backup: what arrived, or was left, under a former name joins its
  * project, and this computer's settings follow. Best effort, never throws.
@@ -169,7 +235,7 @@ export async function settleFormerNames() {
         await carrySettings(domain, from, to);
         const root = resolveInsideState(domain, from);
         if (!root || !(await isDir(root))) continue;
-        let joined = 0;
+        let joined = await joinFoundations(domain, from, to);
         const release = await acquireFileLock(domainPath(domain), { op: 'join-former-name' });
         if (!release) continue;                       // a write is going: the next backup does it
         try {
@@ -180,9 +246,10 @@ export async function settleFormerNames() {
             }
             await rmdir(path.join(root, scope)).catch(() => {});
           }
+          joined += await joinRootFiles(domain, from, to);
           await rmdir(root).catch(() => {});          // only when nothing is left in it
         } finally { await release(); }
-        if (joined) done.push({ domain, from, to, joined });
+        if (joined) done.push({ domain, from, to, joined });   // handoffs, documents and files that joined
       }
     } catch { /* this domain waits for the next backup */ }
   }
