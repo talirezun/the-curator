@@ -853,12 +853,19 @@ A **GitHub owner** is the account or organization a repository belongs to (`ana-
 | "That doesn't look like a whole GitHub token" | Only part was copied | Copy it again on GitHub; it starts with `github_pat_` or `ghp_` |
 | "GitHub doesn't know this token" | Typing slip, or the token was deleted or ended | Copy the whole token; if it ended, **Create the token again** |
 | "It cannot open ‹repository›" | Not picked on GitHub, or an organization has not approved it yet | Pick it under *Only select repositories*, or ask an organization owner to approve; then **Check again** |
-| "It cannot write there" | The token only reads; this row needs to write | **Create the token again** (asks for Contents: Read and write) |
+| "It cannot write there" | The token only reads (Contents: Read-only); this row needs to write. The app asks GitHub the way a push does, and sends nothing | **Create the token again** (asks for Contents: Read and write), or change the token on GitHub with **Update**, then **Check again** |
+| "GitHub gave no clear answer about writing there" | GitHub could not be asked whether the token may write | **Check again**; Save waits for GitHub's answer |
 | "GitHub could not be reached" | No internet | **Check again** |
 | "GitHub asks to wait a little" | Too many questions to GitHub | **Check again** in a few minutes |
 | GitHub says "Cannot find the specified resource owner" | You are a guest in somebody's personal repository; GitHub gives guests only the older (classic) kind | Press **Then you need the older kind**. That token opens everything the account can open; The Curator uses it for that repository only. Choose an end date on GitHub |
 
 **An organization may have to approve** a token: leave the step open and press **Check again** after the approval; closing it means pasting again.
+
+**End date.** One year is filled in; GitHub also allows a token with no end date unless an organization sets a limit. The row then says *No end date* (*End date not known* only before GitHub has answered).
+
+**Change a token without a new one.** A fine-grained token's repositories and permissions can be changed on GitHub (Settings → Developer settings → Personal access tokens → Fine-grained tokens → the token → **Update**). The token stays the same; open GitHub access again and the app asks GitHub what it opens now.
+
+**A Your code token no project here uses yet** lists the repository you gave it (*all your repositories* for an older-kind token that opens them all) and says "Saved. No project on this computer uses it yet".
 
 **Later, a row can need you:**
 

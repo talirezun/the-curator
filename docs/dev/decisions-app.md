@@ -387,5 +387,16 @@ The Tasks tab is ONE picture (`views/projects/panel.js`), the same in Simple and
 - **Connect Backup is whole in Setup** (`flows/backup-connect.js`): the questions the Backup page asked are asked there, with the
   same numbers and names, and `setup()` in `sync.js` still refuses on its own. What a person left out stays left out through
   "Merge — keep both", and that press asks about folders that are no domains too (`test-setup-backup-connect.js`).
-- **To decide after the live checks:** `CODE_PERMISSIONS` (L1) in `shared/github-step.js`, `NO_LINE_MEANS_NO_END` (L4) in
-  `views/setup/github.js`.
+- **To decide after the live checks:** `CODE_PERMISSIONS` (L1) in `shared/github-step.js`.
+- **"Can write" is decided by git's push door, never by `permissions.push` alone** (L2, owner's live check 2026-12-18):
+  GET /repos answers the PERSON's role, and a fine-grained token with Contents: Read-only read `push: true`. Every place that
+  needs a token that writes (`github-access.js lookAt({write})`, `sync.js` Replace token, `sharedbrain-token.js`,
+  `routes/sharedbrain.js` validate-pat and the members' push reading, `routes/team.js` connect) asks
+  `github-write-check.js tokenWrites()` once `push` is true: GET `github.com/<owner>/<repo>.git/info/refs?service=git-receive-pack`
+  with the token as the password, the first request of every `git push`, which sends nothing. 200 with the receive-pack
+  advertisement = writes; 403/404 = cannot; anything else = "could not check", never "can write". The Team transport needs
+  no such check: its own writes are refused with 403 (`team-needs-write`) before anything lands.
+- **"No end date" is a fact (L4, 2026-12-18):** GitHub sends `GitHub-Authentication-Token-Expiration` to a token that has an
+  end, so an accepted `/user` answer without it is `noEnd` (kept in `github-access-seen.js`); "End date not known" only
+  before GitHub answered. A Your code row nothing here reads with lists the repositories GitHub confirmed for it (`named`,
+  or `allRepos` for a classic token with the `repo` scope); the tree and the row read one mark (`markOf`).

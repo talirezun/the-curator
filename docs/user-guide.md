@@ -821,7 +821,9 @@ The first time Setup uses a word it says what it means in one quiet line: a **do
 
 The old token stays until GitHub has confirmed that the new one does its job. If GitHub cannot be reached, gives no clear answer, or the token opens too little, nothing is changed. What you pasted is sent only to GitHub, and never shown again, not even a part of it.
 
-**The end date.** One year is filled in. GitHub also allows a token without an end, unless an organization forbids it; organizations normally allow at most 366 days. The row shows how long a token still works. From **14 days** before its end, or when GitHub refuses it, the row needs you and Setup counts it.
+**The end date.** One year is filled in. GitHub also allows a token with no end date, unless an organization sets a limit. The row shows how long a token still works, or *No end date* when GitHub names none (*End date not known* only when GitHub has not answered yet).
+
+**Change a token on GitHub instead of making a new one.** A fine-grained token's repositories and permissions can be changed on GitHub: GitHub › Settings › Developer settings › Personal access tokens › Fine-grained tokens, open the token, change it, and press **Update**. The token stays the same, so nothing is pasted again; open **GitHub access** again and The Curator asks GitHub what it opens now. From **14 days** before its end, or when GitHub refuses it, the row needs you and Setup counts it.
 
 **A new project is not in the token.** When you start to orchestrate a project whose repository your token does not include, the row names it with **Add ‹repository›…**. Setup counts it as *when you have time*.
 
@@ -1171,7 +1173,7 @@ In this chapter:
 
 A **GitHub owner** is the account or the organization a repository belongs to: `ana-kos/website` belongs to `ana-kos`. A modern token (GitHub calls it *fine-grained*) works for one owner only. So if your code is at three owners, **Your code** has three rows.
 
-**What a row shows.** Its name (**Backup**, **Shared Brain · Platform team**, **Your code · acme-demo**), whether it **reads and writes** or **only reads**, the repositories it opens, and how long it still works (*8 months left*). A row that needs you says why in one sentence.
+**What a row shows.** Its name (**Backup**, **Shared Brain · Platform team**, **Your code · acme-demo**), whether it **reads and writes** or **only reads**, the repositories it opens, and how long it still works (*8 months left*, or *No end date*). A row that needs you says why in one sentence. A **Your code** token that no project on this computer uses yet still lists the repository you gave it (*all your repositories* for an older-kind token that opens them all) and says *Saved. No project on this computer uses it yet*.
 
 **Add or replace a token: the three steps**
 
@@ -1190,7 +1192,8 @@ A **GitHub owner** is the account or the organization a repository belongs to: `
 | *That doesn't look like a whole GitHub token.* | Only a part was copied | Copy it again on GitHub. It starts with `github_pat_` or `ghp_` |
 | **GitHub doesn't know this token** | A typing slip, or the token was deleted or has ended | Copy the whole token again. If it ended, press **Create the token again** |
 | **It cannot open ‹repository›** | The repository was not picked on GitHub, or an organization has not approved the token yet | Pick it on GitHub under *Only select repositories*, or ask an owner of the organization to approve; then press **Check again** |
-| **It cannot write there** | The token may only read, and this row needs to write | Press **Create the token again**: the form asks for **Contents: Read and write** |
+| **It cannot write there** | The token may only read (on GitHub, *Contents: Read-only*), and this row needs to write. The Curator asks GitHub the way a backup does before it sends, and sends nothing | Press **Create the token again**: the form asks for **Contents: Read and write**. Or change the token on GitHub (**Update**, see above), then **Check again** |
+| **GitHub gave no clear answer about writing there** | GitHub could not be asked whether this token may write | **Check again** in a moment; **Save** waits until GitHub has answered |
 | **GitHub could not be reached** | No internet, or GitHub is down | Check the connection, then **Check again** |
 | **GitHub asks to wait a little** | Too many questions to GitHub in a short time | **Check again** in a few minutes |
 | *GitHub says "Cannot find the specified resource owner"?* | You are a guest in somebody's personal repository. GitHub gives guests only the older kind of token | Press **Then you need the older kind**. Read the warning: that token opens everything your account can open. The Curator uses it for that one repository. Choose an end date on GitHub |
