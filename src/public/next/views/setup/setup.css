@@ -382,7 +382,8 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-tree ul { margin: 0; padding: 0; list-style: none; }
 .su-tn { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 30px; /* Right: the room of a row's ··· menu, kept free in every row, so a menu moves nothing and covers no state. */ padding: var(--space-2) var(--control-sm) var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); font-size: var(--text-md); text-align: left; cursor: pointer; }
 .su-tn:hover { background: var(--mat-row-hover); }
-.su-tn:active { background: var(--mat-row-active); }
+/* The press outweighs the row's hover from its menu below, so it always paints. */
+.su-tn:active, .su-tn-has:has(> .su-tn-menu:hover) > .su-tn[aria-selected="false"]:active { background: var(--mat-row-active); }
 .su-tn:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
 .su-tn[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); font-weight: var(--weight-semibold); }
 .su-tn[aria-selected="true"]:focus-visible { box-shadow: inset var(--ring-focus); }

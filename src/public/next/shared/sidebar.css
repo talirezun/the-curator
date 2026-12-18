@@ -159,7 +159,9 @@
    the length of the hold is honest, and pressing an ALREADY-selected row then
    changes nothing but the nudge instead of appearing to deselect. Declared
    after `.active` because the two tie on specificity. */
-.cur-sb-row:active { background: var(--mat-row-active); transform: translateX(var(--press-shift)); }
+/* v4.20.0: a row inside a pair (a project with its ···) clears its own hover; the second selector weighs as much and comes later, so the press still paints. */
+.cur-sb-row:active, .cur-sb-pair > .cur-sb-row:active { background: var(--mat-row-active); }
+.cur-sb-row:active { transform: translateX(var(--press-shift)); }
 
 /* ── THE IDENTITY DOT — SHAPE ONLY ────────────────────────────────────────
    THE SAME SHAPE AS THE FRESHNESS MARK, and this comment used to say it was

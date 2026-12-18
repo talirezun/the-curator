@@ -88,7 +88,6 @@ export const ALLOW = [
   { word: 'standing brief', in: /standing brief ## Goal|— standing brief/, why: 'the agent-facing brief file template the app writes (read-wire.js BRIEF_TEMPLATE)' },
   { word: 'ingests', in: /activityBars: a unit is required/, file: /shared\/viz\.js$/, why: 'a developer error message (unit examples), never drawn' },
   { word: 'Resuming', in: /Resuming…/, file: /views\/health-compare\.js$/, why: 'a paused Compare all JOB resuming (never an agent harness continuing from a handoff)' },
-  { word: 'Resuming', in: /Resuming — the one line to learn/, file: /shared\/explainers\.js$/, why: 'the label of a link to the user guide section of that exact name (test-explainers pins the label to the doc heading; rename both together)' },
   // — Time Machine is a macOS product ————————————————————————————————
   { word: 'Machine', in: /Time Machine/, why: 'Apple’s Time Machine' },
 ];
