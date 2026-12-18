@@ -121,13 +121,24 @@ const HTMLT = T('htm', 'L');        // 200, but an HTML page (a login wall), not
 const NOID = T('nid', 'M');         // 200 JSON with full_name but no id
 const EMPTY = T('emp', 'N');        // 200 JSON {}
 const SLOW = T('slo', 'P');         // accepted, can write; the answer is HELD until released
-const ALL = [OLD, NEW, BAD, NOACC, FORB, RO, LIMIT, BOOM, DROP, HEX, NEW2, HTMLT, NOID, EMPTY, SLOW];
+const ROFG = T('rfg', 'Q');         // L2: push true (the PERSON's role), but git's push door refuses the token (fine-grained, Contents: Read-only)
+const DOORDROP = T('ddr', 'R');     // L2: push true; git's push door drops the connection
+const ALL = [OLD, NEW, BAD, NOACC, FORB, RO, LIMIT, BOOM, DROP, HEX, NEW2, HTMLT, NOID, EMPTY, SLOW, ROFG, DOORDROP];
 const leaks = (text) => ALL.filter((t) => String(text).includes(t));
 
 // ── The fake GitHub API ───────────────────────────────────────────────────
 const fake = { log: [], hold: null, repoHold: null };
 const ghServer = http.createServer((req, res) => {
   const auth = req.headers.authorization || '';
+  // L2: git's push door (github-write-check.js), the token as the password.
+  if (/^\/[^/]+\/[^/]+\.git\/info\/refs\?service=git-receive-pack$/.test(req.url)) {
+    const pass = auth.startsWith('Basic ') ? Buffer.from(auth.slice(6), 'base64').toString('utf8').split(':').slice(1).join(':') : '';
+    fake.log.push({ method: req.method, url: req.url, token: pass, door: true });
+    if (pass === DOORDROP) { req.socket.destroy(); return; }
+    const can = pass === NEW || pass === NEW2 || pass === SLOW;
+    res.writeHead(can ? 200 : 403, { 'Content-Type': can ? 'application/x-git-receive-pack-advertisement' : 'text/plain' });
+    return res.end(can ? '0000' : 'Write access to repository not granted.');
+  }
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   fake.log.push({ method: req.method, url: req.url, token });
   const json = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
@@ -143,7 +154,7 @@ const ghServer = http.createServer((req, res) => {
   if (repoPath && token === HTMLT) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<html>Sign in</html>'); }
   if (repoPath && token === NOID) return json(200, { full_name: 'acme/readers', permissions: { pull: true, push: true } });
   if (repoPath && token === EMPTY) return json(200, {});
-  const okToken = token === NEW || token === RO || token === NEW2 || token === SLOW;
+  const okToken = token === NEW || token === RO || token === NEW2 || token === SLOW || token === ROFG || token === DOORDROP;
   if (!okToken) return json(401, { message: 'Bad credentials' });
   if (repoPath) {
     const [, , owner, name] = u.pathname.split('/');
@@ -268,6 +279,14 @@ try {
   await refuse('no access (403, not a rate limit)', ADMIN_ID, { token: FORB }, 400, 'sharedbrain-new-token-no-access');
   const roR = await refuse('GitHub read-only token for an admin (who sends)', ADMIN_ID, { token: RO }, 400, 'sharedbrain-new-token-read-only');
   ok(roR.json && /Read and write/.test(roR.json.error), 'read-only: says what the token needs', roR.json);
+  {
+    // L2 (owner, 2026-12-18): GitHub says push: true for the PERSON; git's push door refuses the TOKEN.
+    const n0 = fake.log.length;
+    const fg = await refuse('L2: push true, git\'s push door refuses the token', ADMIN_ID, { token: ROFG }, 400, 'sharedbrain-new-token-read-only');
+    ok(fg.json && /Read and write/.test(fg.json.error), 'L2: says what the token needs', fg.json);
+    ok(fake.log.slice(n0).some((x) => x.door && x.token === ROFG && x.url === '/acme/cohort-brain.git/info/refs?service=git-receive-pack'), 'L2: the door was asked, for this repository, with this token', fake.log.slice(n0).map((x) => x.url));
+    await refuse('L2: git\'s push door unreachable: could not check, nothing saved', ADMIN_ID, { token: DOORDROP }, 502, 'sharedbrain-token-check-failed');
+  }
   await refuse('rate limited', ADMIN_ID, { token: LIMIT }, 503, 'sharedbrain-token-check-rate-limited');
   await refuse('GitHub 5xx', ADMIN_ID, { token: BOOM }, 502, 'sharedbrain-token-check-failed');
   await refuse('GitHub unreachable', ADMIN_ID, { token: DROP }, 502, 'sharedbrain-token-check-offline');

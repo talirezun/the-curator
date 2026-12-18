@@ -279,10 +279,19 @@ try {
   {
     const hung = [];
     const fake = http.createServer((rq, rs) => {
+      // L2: git's push door (github-write-check.js): acme/ok may be written; acme/okro is push: true for the
+      // PERSON but the token may only read (the owner's live check, 2026-12-18); acme/okdown drops the door.
+      const door = rq.url.match(/^\/acme\/([^/?]+)\.git\/info\/refs\?service=git-receive-pack$/);
+      if (door) {
+        if (door[1] === 'okdown') { rq.socket.destroy(); return; }
+        const can = door[1] === 'ok';
+        rs.writeHead(can ? 200 : 403, { 'Content-Type': can ? 'application/x-git-receive-pack-advertisement' : 'text/plain' });
+        return rs.end(can ? '0000' : 'Write access to repository not granted.');
+      }
       const m = rq.url.match(/^\/repos\/acme\/([^/?]+)/);
       const which = m ? m[1] : '';
       const json = (status, body, headers = {}) => { rs.writeHead(status, { 'Content-Type': 'application/json', ...headers }); rs.end(JSON.stringify(body)); };
-      if (which === 'ok') return json(200, { id: 1, full_name: 'acme/ok', private: true, permissions: { push: true } });
+      if (which === 'ok' || which === 'okro' || which === 'okdown') return json(200, { id: 1, full_name: 'acme/' + which, private: true, permissions: { push: true } });
       if (which === 'ro') return json(200, { id: 2, full_name: 'acme/ro', permissions: { push: false } });
       if (which === 'nope') return json(404, { message: 'Not Found' });
       if (which === 'bad') return json(401, { message: 'Bad credentials' });
@@ -299,6 +308,10 @@ try {
     ok(okA.body.valid === true && okA.body.hasWriteAccess === true && okA.body.repoFullName === 'acme/ok', 'a write token: valid, write access', okA.body);
     const ro = await v('acme/ro');
     ok(ro.body.valid === true && ro.body.hasWriteAccess === false, 'a read-only token: valid, no write access');
+    const okro = await v('acme/okro');
+    ok(okro.body.valid === true && okro.body.hasWriteAccess === false && /read-only/.test(okro.body.message), 'L2: push true but git\'s push door refuses the token: valid, NO write access', okro.body);
+    const okdown = await v('acme/okdown');
+    ok(okdown.body.valid === false && okdown.body.hasWriteAccess === false && okdown.body.code === 'sharedbrain-pat-check-failed', 'L2: the push door gives no answer: could not check, never write access', okdown.body);
     const nope = await v('acme/nope');
     ok(nope.body.valid === false && nope.body.code === 'sharedbrain-pat-no-access' && /Repository not found/.test(nope.body.error), '404: no-access, the same sentence', nope.body);
     const bad = await v('acme/bad');
@@ -489,6 +502,14 @@ try {
       const FELLOW = '22222222-2222-4222-8222-222222222222';
       const SUB = '00000000-0000-4000-8000-0000000000f1';
       const ghServer = http.createServer((rq, rs) => {
+        // L2: git's push door, kept apart from `seen` (which counts the API's requests).
+        if (/\.git\/info\/refs\?service=git-receive-pack$/.test(rq.url)) {
+          (fake.door = fake.door || []).push(rq.url);
+          if (fake.mode === 'down') { rq.socket.destroy(); return; }
+          const can = fake.doorSays !== 'no';
+          rs.writeHead(can ? 200 : 403, { 'Content-Type': can ? 'application/x-git-receive-pack-advertisement' : 'text/plain' });
+          return rs.end(can ? '0000' : 'Write access to repository not granted.');
+        }
         fake.seen.push(rq.url);
         const json = (st, b) => { rs.writeHead(st, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify(b)); };
         if (fake.mode === '401') return json(401, { message: 'Bad credentials' });
@@ -540,6 +561,13 @@ try {
         fake.push = true;
         const gBack = await req('GET', `/${gid}/members`);
         ok(gBack.body.token && gBack.body.token.verdict === 'works', 'control: push true again → "works"', JSON.stringify(gBack.body.token));
+        // L2 (owner, 2026-12-18): push true is the PERSON's role; the token may only read → "read-only", never "works".
+        fake.doorSays = 'no';
+        const gFg = await req('GET', `/${gid}/members`);
+        ok(gFg.body.token && gFg.body.token.verdict === 'read-only', 'L2: push true, git\'s push door refuses the token → "read-only"', JSON.stringify(gFg.body.token));
+        delete fake.doorSays;
+        const gBack2 = await req('GET', `/${gid}/members`);
+        ok(gBack2.body.token && gBack2.body.token.verdict === 'works', 'L2 control: the door lets it in → "works"', JSON.stringify(gBack2.body.token));
         // M1 (v4.11.2 fix round): a RATE-LIMITED push check is "Can't check
         // now" (unreachable), never "Token rejected"; the members stay cached
         // and the push alone is asked again on the next read.

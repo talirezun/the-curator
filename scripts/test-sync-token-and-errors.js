@@ -482,9 +482,18 @@ section('§4b  A github.com repository: the GitHub API decides, and the token mu
   // The audit's repro, measured: `git ls-remote https://<made-up>@github.com/
   // octocat/Hello-World.git` exits 0, because GitHub never checks a credential
   // for a public repository. A stub of api.github.com answers here instead.
-  const api = { answers: new Map(), seen: [] };
+  const api = { answers: new Map(), seen: [], door: [], doorAnswers: new Map() };
   const apiServer = http.createServer((req, res) => {
     const auth = req.headers.authorization || '';
+    // L2: git's push door (github-write-check.js), on the same stand-in, the token as the password.
+    if (/^\/[^/]+\/[^/]+\.git\/info\/refs\?service=git-receive-pack$/.test(req.url)) {
+      const pass = auth.startsWith('Basic ') ? Buffer.from(auth.slice(6), 'base64').toString('utf8').split(':').slice(1).join(':') : '';
+      api.door.push({ url: req.url, pass });
+      const d = api.doorAnswers.get(pass) || 200;
+      res.writeHead(d, { 'Content-Type': d === 200 ? 'application/x-git-receive-pack-advertisement' : 'text/plain' });
+      res.end(d === 200 ? '0000' : d === 403 ? 'Write access to repository not granted.' : 'no');
+      return;
+    }
     api.seen.push({ url: req.url, auth, accept: req.headers.accept || '' });
     const tok = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     let a = api.answers.get(tok) || { status: 401, body: { message: 'Bad credentials' } };
@@ -514,6 +523,10 @@ section('§4b  A github.com repository: the GitHub API decides, and the token mu
     APPROVAL = T('approval'), RENAMED = T('renamed'), RELATIVE = T('relative'), RENAMEDRO = T('renamedro'),
     AWAY = T('away'), LOOP = T('loop'), NOWHERE = T('nowhere');
   api.answers.set(WRITER, { status: 200, body: { full_name: 'owner/wiki', permissions: { admin: false, push: true, pull: true } } });
+  // L2 (owner, 2026-12-18): a fine-grained token with Contents: Read-only reads the PERSON's push: true.
+  const READONLYFG = T('readonlyfg'), DOORGONE = T('doorgone'), DOORODD = T('doorodd');
+  for (const t of [READONLYFG, DOORGONE, DOORODD]) api.answers.set(t, { status: 200, body: { full_name: 'owner/wiki', permissions: { admin: false, push: true, pull: true } } });
+  api.doorAnswers.set(READONLYFG, 403); api.doorAnswers.set(DOORGONE, 502); api.doorAnswers.set(DOORODD, 401);
   api.answers.set(READER, { status: 200, body: { full_name: 'owner/wiki', permissions: { admin: false, push: false, pull: true } } });
   api.answers.set(NOPERM, { status: 200, body: { full_name: 'owner/wiki' } });
   api.answers.set(HIDDEN, { status: 404, body: { message: 'Not Found' } });
@@ -536,7 +549,7 @@ section('§4b  A github.com repository: the GitHub API decides, and the token mu
     after: { status: 307, body: {}, location: (req) => `${apiBase}${req.url}x` } });
   api.answers.set(NOWHERE, { status: 301, body: {} });
   const API_TOKENS = [WRITER, READER, NOPERM, HIDDEN, SSO, LIMITED, TOOMANY, BROKEN, MADEUP,
-    APPROVAL, RENAMED, RELATIVE, RENAMEDRO, AWAY, LOOP, NOWHERE];
+    APPROVAL, RENAMED, RELATIVE, RENAMEDRO, AWAY, LOOP, NOWHERE, READONLYFG, DOORGONE, DOORODD];
   const apiLeaks = (t) => API_TOKENS.filter((x) => String(t).includes(x)).concat(leaks(t));
 
   const rig = path.join(TMP, 'rig-github-com');
@@ -557,6 +570,9 @@ section('§4b  A github.com repository: the GitHub API decides, and the token mu
       ['a rate limit (403, remaining 0)', LIMITED, 'sync-token-check-rate-limited'],
       ['a rate limit (429)', TOOMANY, 'sync-token-check-rate-limited'],
       ['GitHub failing (502)', BROKEN, 'sync-token-check-failed'],
+      ['L2: push true, but git\'s push door refuses the token (403)', READONLYFG, 'sync-new-token-read-only'],
+      ['L2: push true, git\'s push door fails (502): could not check', DOORGONE, 'sync-token-check-failed'],
+      ['L2: push true, git\'s push door answers 401: could not check', DOORODD, 'sync-token-check-failed'],
     ]) {
       const before = snapshot(gd, cf);
       const n = api.seen.length;
@@ -570,7 +586,17 @@ section('§4b  A github.com repository: the GitHub API decides, and the token mu
       const said = JSON.stringify(ref || {}) + (err ? err.message : '');
       ok(apiLeaks(said).length === 0, `${label}: no token in what is said`, apiLeaks(said));
       ok(ref && /Nothing was changed|nothing was changed|still has the token/.test(ref.message), `${label}: says nothing was changed`, ref && ref.message);
-      ok(ref && typeof ref.detail === 'string' && /HTTP \d{3}/.test(ref.detail), `${label}: the API status is the detail, for support`, ref && ref.detail);
+      ok(ref && typeof ref.detail === 'string' && (/HTTP \d{3}/.test(ref.detail) || /push check/.test(ref.detail)), `${label}: the API status (or the push check) is the detail, for support`, ref && ref.detail);
+    }
+    {
+      // L2: the door is asked only after push: true, once, with the token as the password; a writer passes it.
+      const d = api.door.length;
+      await replaceToken(READONLYFG).catch(() => {});
+      ok(api.door.length === d + 1 && api.door[d].pass === READONLYFG && api.door[d].url === '/owner/wiki.git/info/refs?service=git-receive-pack',
+        'L2: git\'s push door asked once, for owner/wiki, the token as the password', api.door.slice(d).map((x) => x.url));
+      const e = api.door.length;
+      await replaceToken(READER).catch(() => {});
+      ok(api.door.length === e, 'L2: push false is "cannot write" already: the door is not asked');
     }
     {
       const sso = sync.syncRefusalOf(await replaceToken(SSO).catch((e) => e));

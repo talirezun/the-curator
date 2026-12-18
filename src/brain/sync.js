@@ -20,6 +20,7 @@ import { toUserError } from './user-errors.js';
 import { installId as thisInstallId, INSTALL_ID_RE, machineId } from './working-state.js';
 import { publishComputerFile, computerFactsEqual } from './computers.js';
 import { getComputerName } from './config.js';
+import { tokenWrites } from './github-write-check.js';
 import {
   summarizeDeletions, confirmedTokens, deletionGuardMessage, DELETION_CODES, isDeletionCode,
 } from './sync-deletions.js';
@@ -6056,8 +6057,17 @@ async function checkTokenWithGithubApi({ owner, repo }, token, repoLabel) {
   const detail = scrubToken(`GitHub API answered HTTP ${res.status}${ghMessage ? `: ${ghMessage}` : ''}`, token);
   const fail = (code, message) => { const out = refusal(code, message); out.curatorSyncDetail = detail; return out; };
   if (res.status === 200) {
-    if (body && body.permissions && body.permissions.push === true) return;
-    throw fail('sync-new-token-read-only', RTM['sync-new-token-read-only']);
+    if (!(body && body.permissions && body.permissions.push === true)) throw fail('sync-new-token-read-only', RTM['sync-new-token-read-only']);
+    // L2 (2026-12-18): `permissions.push` is the PERSON's role; a fine-grained
+    // token with Contents: Read-only reads true there. git's own push door
+    // decides for the token (github-write-check.js); a check that gets no
+    // clear answer saves nothing.
+    const w = await tokenWrites({ owner, repo, token, base: _githubApiBaseForTest ? apiOrigin : null });
+    if (w === 'yes') return;
+    const said = scrubToken(`GitHub push check (git-receive-pack) → ${w === 'no' ? 'refused' : 'no clear answer'}`, token);
+    const out = refusal(w === 'no' ? 'sync-new-token-read-only' : 'sync-token-check-failed', RTM[w === 'no' ? 'sync-new-token-read-only' : 'sync-token-check-failed']);
+    out.curatorSyncDetail = said;
+    throw out;
   }
   const rateLimited = res.status === 429 ||
     (res.status === 403 && (res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(ghMessage)));

@@ -77,6 +77,7 @@ import { keepSeen } from '../brain/github-access-seen.js';
 import { replaceSharedBrainToken, SHAREDBRAIN_TOKEN_MESSAGES } from '../brain/sharedbrain-token.js';
 import { GITHUB_API, rateLimitReading, sanitizeDetail, githubReadHeaders } from '../brain/github-read-client.js';
 import { sharedBrainGithubFetch } from '../brain/sharedbrain-storage-factory.js';
+import { tokenWrites } from '../brain/github-write-check.js';
 import {
   registerWrite,
   acquireFileLock,
@@ -1183,7 +1184,15 @@ export async function repoPushReading(conn) {
   let body = null;
   try { body = await r.json(); } catch { return { error: 'network', push: null }; }
   const push = body && body.permissions && typeof body.permissions.push === 'boolean' ? body.permissions.push : null;
-  return push === null ? { error: 'shape', push: null } : { push };
+  if (push === null) return { error: 'shape', push: null };
+  // L2 (2026-12-18): `push: true` is the PERSON's role; a fine-grained token
+  // with Contents: Read-only reads true there. A connection that sends asks
+  // git's own push door for the token (github-write-check.js).
+  if (push === true && conn.read_only !== true) {
+    const w = await tokenWrites({ owner: conn.github_repo_owner, repo: conn.github_repo_name, token: conn.github_pat, fetchImpl: sharedBrainGithubFetch(), timeoutMs: PUSH_CHECK_TIMEOUT_MS });
+    return w === 'yes' ? { push: true } : w === 'no' ? { push: false } : { error: 'network', push: null };
+  }
+  return { push };
 }
 
 /** v4.20.0 (F66): what this read learned about the token is kept for Setup › GitHub access, so both say one thing. Never fails the read. */
@@ -1535,7 +1544,24 @@ router.post('/validate-pat', gate, async (req, res) => {
     // Step 2: Determine write access. GitHub returns `permissions.push` on
     // authenticated repo lookups; true means the token has write access.
     if (!body || typeof body !== 'object') body = {};
-    const hasWriteAccess = !!(body && body.permissions && body.permissions.push);
+    let hasWriteAccess = !!(body && body.permissions && body.permissions.push);
+    // L2 (2026-12-18): `permissions.push` is the PERSON's role; a fine-grained
+    // token with Contents: Read-only reads true there. git's own push door
+    // decides for the token (github-write-check.js); no clear answer is
+    // "could not check, try again", never write access.
+    if (hasWriteAccess) {
+      const w = await tokenWrites({ owner, repo: name, token: pat, fetchImpl: sharedBrainGithubFetch(), timeoutMs: validatePatTimeoutMs });
+      if (w === 'unknown') {
+        return res.json({
+          valid: false,
+          hasWriteAccess: false,
+          error: 'GitHub gave no clear answer about whether this token may write to the repository, so it could not be ' +
+                 'checked. Check your internet connection and press Check token again.',
+          code: 'sharedbrain-pat-check-failed',
+        });
+      }
+      hasWriteAccess = w === 'yes';
+    }
 
     res.json({
       valid: true,

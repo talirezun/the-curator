@@ -132,6 +132,15 @@ let code; let startRun;
   const stranger = await post(car, '/connect', { repo: REPO, name: 'Cara Lund', token: tokens[300] });
   ok(stranger.status === 403 && stranger.body.reason === 'no-access' && stranger.body.login === 'cara-demo', 'not let in: the way forward, with the username for the message', stranger.body);
   ok((await post(ana, '/connect', { repo: REPO, name: 'Ana Kos', token: 'short' })).body.reason === 'invalid-token' && (await post(ana, '/connect', { repo: REPO, name: 'Ana Kos', token: `gh${'p_'}${'0'.repeat(36)}` })).body.reason === 'token-refused', 'no token at all; a token GitHub does not know');
+  {
+    // L2 (owner, 2026-12-18): GitHub's repository answer says push: true for the PERSON; a fine-grained token with
+    // Contents: Read-only may not push. git's push door decides, and nothing is saved.
+    const readOnly = gh.token(acc[100], { kind: 'fine-grained', contents: 'read' });
+    const n = gh.log.length;
+    const ro = await post(ana, '/connect', { repo: REPO, name: 'Ana Kos', token: readOnly });
+    ok(ro.status === 403 && ro.body.reason === 'no-write', 'L2: a token that may only read is refused at connect, though its person may write', ro.body);
+    ok(gh.log.slice(n).some((l) => l.path === `/${REPO}.git/info/refs?service=git-receive-pack` && l.status === 403), 'L2: git\'s push door was asked, and refused it', gh.log.slice(n).map((l) => l.path + ' ' + l.status));
+  }
   const c = await post(ana, '/connect', { repo: REPO, name: 'Ana Kos', token: tokens[100] });
   ok(c.body.ok && c.body.login === 'ana-demo' && c.body.label === 'search-team', 'Ana connects the place', c.body);
   const again = await post(ana, '/connect', { repo: REPO, name: 'Ana Kos', token: tokens[100] });

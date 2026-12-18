@@ -36,6 +36,7 @@
 import { getSharedBrainWithToken, replaceSharedBrainPat, connectionIdentity } from './sharedbrain-config.js';
 import { GITHUB_API, rateLimitReading, sanitizeDetail } from './github-read-client.js';
 import { sharedBrainGithubFetch } from './sharedbrain-storage-factory.js';
+import { tokenWrites } from './github-write-check.js';
 
 // The same shape Sync's Replace token accepts (classic `ghp_…`, fine-grained
 // `github_pat_…`, the old 40-hex form), with this store's own 400-char ceiling.
@@ -191,6 +192,14 @@ export async function replaceSharedBrainToken(id, newToken, opts = {}) {
   if (needsWrite && !(body.permissions && body.permissions.push === true)) {
     return refusal('sharedbrain-new-token-read-only', M['sharedbrain-new-token-read-only'](repo),
       `GitHub GET repos/${repo} → ${r.status}: permissions.push is not true`, token);
+  }
+  // L2 (2026-12-18): `permissions.push` is the PERSON's role; a fine-grained
+  // token with Contents: Read-only reads true there. git's own push door
+  // decides for the token (github-write-check.js); no clear answer saves nothing.
+  if (needsWrite) {
+    const w = await tokenWrites({ owner, repo: name, token, fetchImpl: doFetch, timeoutMs: opts.timeoutMs || TOKEN_CHECK_TIMEOUT_MS });
+    if (w === 'no') return refusal('sharedbrain-new-token-read-only', M['sharedbrain-new-token-read-only'](repo), `GitHub push check for ${repo} (git-receive-pack): refused`, token);
+    if (w !== 'yes') return refusal('sharedbrain-token-check-failed', M['sharedbrain-token-check-failed'], `GitHub push check for ${repo} (git-receive-pack): no clear answer`, token);
   }
 
   // 2. Save: the token alone, re-read and re-checked at write time.

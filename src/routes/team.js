@@ -53,6 +53,7 @@ import {
 import { getSharedBrains, getSharedBrainWithToken, getGithubConnectionForRepo, keepGithubUser, saveSharedBrain, newUuid, connectionClash } from '../brain/sharedbrain-config.js';
 import { getSharedBrainEnabled, setSharedBrainEnabled } from '../brain/config.js';
 import { GITHUB_API, githubReadHeaders, rateLimitReading, parseGitHubRemote, isValidOwner, isValidRepo } from '../brain/github-read-client.js';
+import { tokenWrites } from '../brain/github-write-check.js';
 import { sharedBrainGithubFetch } from '../brain/sharedbrain-storage-factory.js';
 import { isDomainActive } from '../brain/write-registry.js';
 import { newRunId, backupBytes, defaultIO, RUN_ID_RE, UNDO_DAYS } from '../brain/setup-install/common.js';
@@ -380,6 +381,12 @@ router.post('/connect', gate, wrap(async (req, res) => {
   // Names, tasks and handoffs would be open to everyone on the internet.
   if (place.body.private !== true) return refuse(res, 'team-not-private');
   if (place.body.permissions.push !== true) return refuse(res, 'no-write', { login });
+  // L2 (2026-12-18): `permissions.push` is the PERSON's role; a fine-grained
+  // token with Contents: Read-only reads true there. git's own push door
+  // decides for the token (github-write-check.js); no clear answer saves nothing.
+  const writes = await tokenWrites({ owner: repo.owner, repo: repo.name, token, fetchImpl: seams.fetch || sharedBrainGithubFetch(), timeoutMs: GITHUB_MS });
+  if (writes === 'no') return refuse(res, 'no-write', { login });
+  if (writes !== 'yes') return refuse(res, 'github-trouble');
   if (seat) {
     // The folder of the team's pages: the one that is there, so the pages of a Shared Brain are found under their own name.
     const dirs = await github(`/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/contents/collective`, token);

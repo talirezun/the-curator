@@ -61,10 +61,12 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
   let remaining = 5000;
 
   const account = (id, login) => { const a = { id, login }; accounts.set(id, a); return a; };
-  function token(a, { kind = 'classic' } = {}) {
+  /** `contents: 'read'` plays a fine-grained token with Contents: Read-only (L2): the repository's
+   *  `permissions.push` still says the PERSON's role, as GitHub does; writes and git's push door refuse it. */
+  function token(a, { kind = 'classic', contents = 'write' } = {}) {
     // Built here so that no credential-shaped literal sits in a source file.
     const t = (kind === 'classic' ? ['gh', 'p_'] : ['github', '_pat_']).join('') + sha1(`${a.id}-${kind}-${++seq}`).slice(0, 36);
-    tokens.set(t, { account: a, kind, revoked: false });
+    tokens.set(t, { account: a, kind, revoked: false, contents });
     return t;
   }
   const revoke = (t) => { tokens.get(t).revoked = true; };
@@ -115,6 +117,20 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
     const done = (r) => { entry.status = r.status; r.headers = { 'x-ratelimit-remaining': String(remaining), 'x-ratelimit-used': String(5000 - remaining), 'x-ratelimit-reset': String(Math.floor(now() / 1000) + 1800), ...r.headers }; return r; };
     if (sw.before) await sw.before({ method, path: p });
     if (sw.offline) { entry.status = -1; throw new TypeError('fetch failed'); }
+    // git's push door (github-write-check.js): GET /<owner>/<repo>.git/info/refs?service=git-receive-pack,
+    // the token as the password. 401 without one (measured on github.com, 2026-12-18), 403 when it may not push.
+    const gp = /^\/([^/]+\/[^/]+)\.git\/info\/refs$/.exec(p);
+    if (gp) {
+      const basic = /^Basic (.+)$/.exec(headers.authorization || '');
+      const pass = basic ? Buffer.from(basic[1], 'base64').toString('utf8').split(':').slice(1).join(':') : '';
+      const gt = pass ? tokens.get(pass) : null;
+      const gr = repos.get(gp[1].toLowerCase());
+      if (!gt || gt.revoked) return done({ status: 401, body: 'Unauthorized', headers: { 'content-type': 'text/plain' } });
+      const grole = gr ? RANK[gr.people[gt.account.id] || 'none'] : 0;
+      if (!gr || (gr.private && grole < 1)) return done({ status: 404, body: 'Repository not found.', headers: { 'content-type': 'text/plain' } });
+      if (grole < 2 || gt.contents === 'read') return done({ status: 403, body: 'Write access to repository not granted.', headers: { 'content-type': 'text/plain' } });
+      return done({ status: 200, body: '001f# service=git-receive-pack\n0000', headers: { 'content-type': 'application/x-git-receive-pack-advertisement' } });
+    }
     const auth = /^Bearer (.+)$/.exec(headers.authorization || '');
     const tk = auth ? tokens.get(auth[1]) : null;
     if (auth && (!tk || tk.revoked)) return done(J(401, { message: 'Bad credentials' }));
@@ -144,6 +160,7 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
     if (!r || (r.private && role < 1)) return counted(J(404, { message: 'Not Found' }));
     const rest = m[2] || '';
     const write = method !== 'GET';
+    if (write && tk && tk.contents === 'read') return counted(J(403, { message: 'Resource not accessible by personal access token' }));
     if (write && role < 2) return counted(tk.kind === 'classic' ? J(404, { message: 'Not Found' }) : J(403, { message: 'Resource not accessible by personal access token' }));
     const input = body ? JSON.parse(body) : {};
     const empty = r.refs.size === 0 || (r.firstAt && now() - r.firstAt < sw.emptyLagMs);
