@@ -125,6 +125,9 @@ const FOREIGN = { ...CLEAN, foreignSyncRepo: { originUrl: 'https://***@github.co
   await u.press('bk-connect'); await u.press('bk-use');
   ok(u.sent[1].b.repoUrl === 'https://github.com/ben-demo/x' && u.fields[REPO_ID] === 'https://github.com/ben-demo/x' && !u.setups().length && /You typed https:\/\/github\.com\/ana-demo\/my-knowledge/.test(words(u.html())), 'Use that repository: checked again, and what was typed is said', words(u.html()).slice(-400));
   await u.press('bk-cancel'); ok(u.st.repo === MINE && u.fields[REPO_ID] === MINE && u.st.decision === null, 'Cancel puts the typed address back');
+  await new Promise((r) => setTimeout(r, 0));
+  const back = u.sent.filter((s) => s.u === '/api/github-access/look').pop();
+  ok(back && back.b.repo === 'ana-demo/my-knowledge' && back.b.token === TOK && !/id="su-bk-go"[^>]*disabled/.test(u.html()), 'and the token in its field is looked at again for it: Connect can be pressed, nothing retyped', u.sent.map((s) => s.u));
   ok(decisionOf({ ...FOREIGN, foreignSyncRepo: { ...FOREIGN.foreignSyncRepo, repoUrl: null, originUrl: null } }, 'push').repoUrl === null, 'an address that cannot be read is never offered');
 }
 

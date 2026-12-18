@@ -201,8 +201,12 @@ export async function backupPress(a, el, st, api, fixedMode) {
   if (a === 'bk-connect') return start(st, api, mode);
   if (!d) return false;
   if (a === 'bk-cancel') {
-    if (st.typed) { st.repo = st.typed; st.typed = null; forget(st); api.set(REPO_ID, st.repo); }
-    st.decision = null; st.leaveOut = null; st.error = null; api.render(); api.focus('su-bk-go') || api.focus(REPO_ID); return false;
+    const back = !!st.typed;
+    if (back) { st.repo = st.typed; st.typed = null; forget(st); api.set(REPO_ID, st.repo); }
+    st.decision = null; st.leaveOut = null; st.error = null; api.render();
+    // The address went back: the token still in its field is looked at again for it, so Connect can be pressed without retyping.
+    if (back && String(api.value(TOKEN_ID) || '').trim()) readField({ value: api.value(TOKEN_ID) }, st, api, look(st, api));
+    api.focus('su-bk-go') || api.focus(REPO_ID); return false;
   }
   if (a === 'bk-decided') {
     const merge = el.getAttribute('data-su-value') === 'merge' || d.then === 'merge';
