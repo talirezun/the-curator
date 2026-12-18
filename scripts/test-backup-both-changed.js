@@ -501,6 +501,20 @@ try {
     ok('B’s newest handoff is in the renamed project', ((await text(B, pair(B, 'aurora', 'one'))) || '').includes('B later'));
   }
 
+  section('§18b a project with no handoff deleted and a new one made: still not a rename (third audit T1)');
+  {
+    const { A, B } = await world();
+    const doc = '# Decisions\n\n' + Array.from({ length: 30 }, (_, i) => `- skeleton prompt ${i}`).join('\n') + '\n';
+    at(A); await WS.createProject('dom', 'first', {}); await WS.saveFoundation('dom', 'first', { slug: 'decisions.md', role: 'other', text: doc }); await press(A); await press(B);
+    at(A); await WS.deleteProject('dom', 'first', { confirm: 'first' }); await WS.createProject('dom', 'second', {});
+    await WS.saveFoundation('dom', 'second', { slug: 'decisions.md', role: 'other', text: doc }); await press(A);
+    at(B); await WS.saveFoundation('dom', 'first', { slug: 'decisions.md', role: 'other', text: doc + '- BRAVO: a decision of first only\n' });
+    const r = await press(B);
+    ok('B backs up', r.ok, r.err && r.err.message);
+    eq('B’s line did not land in the new project', (await everywhere(B, 'state/second/foundations/decisions.md', 'BRAVO')), [false, false, false]);
+    ok('B’s line is kept in its own project’s document', (await everywhere(B, 'state/first/foundations/decisions.md', 'BRAVO'))[2]);
+  }
+
   section('§17 the saved time comes from the provenance line (AUDIT420-2 M1)');
   {
     const doc = (head, at) => `# Working state — one\n\nState saved: 2026-12-01T09:00:00.000Z before the deploy ${head}\n\n_Machine: m · Scope: one · Saved: ${at}_\n\nbody\n`;

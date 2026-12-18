@@ -1157,13 +1157,17 @@ async function undoRenameGuesses(renames, renamer, changer, changed, written, di
     const k = `${d}/${x}>${y}`;
     if (!moved.has(k)) {
       const pre = `${d}/state/${x}/`;
-      let all = false;
+      let all = false; let pairMoved = false;
       for (const f of baseFiles.keys()) {
         if (!f.startsWith(pre) || renamerChanges.get(f) !== null) continue;
         if (renames.get(f) !== `${d}/state/${y}/${f.slice(pre.length)}`) { all = false; break; }
         all = true;
+        if (pairFileOf(f) || /\/journal\.jsonl$/.test(f)) pairMoved = true;
       }
-      moved.set(k, all);
+      // Third audit T1: at least one handoff moved too. A fresh project is
+      // only skeleton text, so a delete-and-create of one that has no handoff
+      // would otherwise read as a rename; a project somebody worked in has one.
+      moved.set(k, all && pairMoved);
     }
     return moved.get(k);
   };
