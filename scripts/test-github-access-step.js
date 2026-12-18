@@ -122,6 +122,27 @@ section('§2 the page');
   const life = (d) => P.lifeOf(new Date(Date.UTC(2026, 11, 16) + d * 864e5).toISOString(), Date.UTC(2026, 11, 16), d < 14).words;
   ok(life(365) === '12 months left' && life(40) === '40 days left' && life(9) === 'Ends in 9 days' && life(1) === 'Ends tomorrow' && life(0.2) === 'Ends today', 'how long, in words', [365, 40, 9, 1, 0.2].map(life));
   ok(P.lifeOf(null).words === 'End date not known', 'no date from GitHub: not known, and never "no end"');
+  // L4 (owner, 2026-12-18): a fine-grained token without an end. GitHub named none: a fact, no warning.
+  ok(P.lifeOf(null, Date.now(), false, true).words === 'No end date' && P.lifeOf(null, Date.now(), false, true).pct === null, 'L4: GitHub named no end: "No end date", no bar');
+  const noEnd = P.githubPageHtml([bk({ endsAt: null, noEnd: true, tokenKind: 'fine-grained' })], { pro: true, now: Date.now() });
+  ok(/No end date/.test(noEnd) && /Fine-grained · no end date/.test(noEnd) && !/not known/.test(noEnd), 'L4: the row says it in Simple, and Pro adds it to its line', noEnd);
+  ok(/End date not known/.test(P.githubPageHtml([bk({ endsAt: null })], { now: Date.now() })), 'L4 control: without GitHub\'s answer it stays "not known"');
+  const unusedNoEnd = P.githubPageHtml([code({ repos: [], state: 'unused', endsAt: null, noEnd: true, named: ['ana-demo/curator'] })], { now: Date.now() });
+  ok(/No end date/.test(unusedNoEnd), 'L4: also on a row that nothing here uses yet (the owner saw none there)', unusedNoEnd);
+  // Item 2: a Your code token that no project here reads with yet names what the person gave it.
+  const given = P.githubPageHtml([code({ owner: 'ana-demo', id: 'code:ana-demo', repos: [], state: 'unused', named: ['ana-demo/curator'] })], { now: Date.now() });
+  ok(/<li>curator<\/li>/.test(given) && /only reads/.test(given) && /Saved\. No project on this computer uses it yet/.test(given) && !/Nothing on this computer uses it now/.test(given),
+    'a code token nothing here uses: the repository the person gave, and a line that does not read as if nothing happened', given);
+  const all = P.githubPageHtml([code({ owner: 'ana-demo', id: 'code:ana-demo', repos: [], state: 'unused', named: ['ana-demo/curator'], allRepos: true })], { now: Date.now() });
+  ok(/all your repositories/.test(all) && !/<li>curator<\/li>/.test(all), 'a token that opens every repository says so', all);
+  // Item 3: the tree and the row read one mark.
+  for (const [k, rows] of [['an unused, checked code token', [code({ repos: [], state: 'unused', named: [] })]], ['only an optional row', [code({ saved: false, state: 'none', checkedAt: null })]], ['a working Backup', [bk()]], ['not checked yet', [bk({ state: 'unchecked', checkedAt: null })]]]) {
+    const face = P.githubFace(rows);
+    const marks = rows.map(P.markOf);
+    ok((face.markKind === 'ready') === marks.includes('ready'), `the tree is green only when a row is green: ${k}`, { face, marks });
+  }
+  ok(P.markOf(code({ repos: [], state: 'unused' })) === 'ready' && P.githubFace([code({ repos: [], state: 'unused' })]).markKind === 'ready', 'an unused token that GitHub knows: green on the row and in the tree, one answer');
+  ok(P.githubFace([code({ saved: false, state: 'none', checkedAt: null })]).word === 'Not yet', 'a page of only optional rows nobody set: "Not yet", never green');
 }
 
 section('§3 paste, check, Save');

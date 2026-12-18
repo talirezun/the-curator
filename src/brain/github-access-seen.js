@@ -35,7 +35,7 @@ function entryOf(e) {
   }
   return {
     checkedAt: e.checkedAt, refused: e.refused === true, account: typeof e.account === 'string' && LOGIN_RE.test(e.account) ? e.account : null,
-    endsAt: isoOr(e.endsAt), repos,
+    endsAt: isoOr(e.endsAt), ...(e.noEnd === true && !isoOr(e.endsAt) ? { noEnd: true } : {}), ...(e.allRepos === true ? { allRepos: true } : {}), repos,
   };
 }
 
@@ -77,7 +77,10 @@ export function keepSeen(token, said, owner = null, now = Date.now()) {
       const was = f.tokens.get(id);
       const e = entryOf({
         checkedAt: new Date(now).toISOString(), refused: said.refused === true,
-        account: said.account || (was && was.account), endsAt: said.endsAt || (was && was.endsAt),
+        account: said.account || (was && was.account), endsAt: said.endsAt || (said.noEnd ? null : was && was.endsAt),
+        // L4: GitHub named no end for this token (a fact of the token, kept like its end).
+        noEnd: said.endsAt ? false : said.noEnd === true || !!(was && was.noEnd),
+        allRepos: said.refused ? !!(was && was.allRepos) : said.allRepos === true || (said.allRepos === undefined && !!(was && was.allRepos)),
         repos: { ...(was ? was.repos : {}), ...(said.repos || {}) },
       });
       f.tokens.delete(id);   // the newest last: the oldest falls out at the cap

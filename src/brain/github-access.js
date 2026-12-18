@@ -29,6 +29,7 @@ import { projectGitHub } from './orchestration-view.js';
 import { getSharedBrains, getSharedBrainWithToken, keepGithubUser } from './sharedbrain-config.js';
 import { testGithubApiBase } from './sharedbrain-storage-factory.js';
 import { readSeen, keepSeen } from './github-access-seen.js';
+import { tokenWrites } from './github-write-check.js';
 
 /** From this many days before its end a token needs its person (owner, 2026-12-16). */
 export const WARN_DAYS = 14;
@@ -78,14 +79,22 @@ export function endOf(value) {
 
 /**
  * What GitHub says about a token. `repos` = ["owner/name", …].
- * → { reached, limited, known, account, endsAt, repos: [{ repo, opens, push, blocked? }] }
+ * → { reached, limited, known, account, endsAt, noEnd, repos: [{ repo, opens, push, blocked? }] }
+ *   noEnd  (L4) GitHub accepted the token on /user and named no end: GitHub
+ *          sends `GitHub-Authentication-Token-Expiration` with every answer to a
+ *          token that has an end (changelog 2021-07-26), so its absence there
+ *          is "No end date". Anything short of that answer stays "not known".
  *   known  true · false (GitHub refused it) · null (no usable answer)
  *   opens  true only for GitHub's own answer about a repository; false for 403
  *          and 404 asked twice; null for everything else. `push` likewise.
+ *   write  (L2) the row writes: a `push: true` from the repository's answer is
+ *          only the PERSON's role, so it stands only after git's own push door
+ *          lets this token in (github-write-check.js); refused → false, no
+ *          clear answer → null ("check again"), never true.
  */
-export async function lookAt(token, repos) {
+export async function lookAt(token, repos, { write = false } = {}) {
   const list = [...new Set((repos || []).filter((r) => { const [o, n, x] = String(r).split('/'); return !x && isValidOwner(o) && isValidRepo(n); }))];
-  const out = { reached: false, limited: false, known: null, account: null, endsAt: null, repos: list.map((repo) => ({ repo, opens: null, push: null })) };
+  const out = { reached: false, limited: false, known: null, account: null, endsAt: null, noEnd: false, repos: list.map((repo) => ({ repo, opens: null, push: null })) };
   const note = (r) => {
     if (r.status > 0) out.reached = true;
     if (r.limited) out.limited = true;
@@ -98,6 +107,10 @@ export async function lookAt(token, repos) {
   if (me.status === 200 && me.body && /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/.test(String(me.body.login))) {
     out.known = true; out.account = me.body.login;
     if (Number.isSafeInteger(me.body.id)) out.accountId = me.body.id;
+    out.noEnd = !out.endsAt && !!me.headers;
+    // A classic token with the "repo" scope opens every repository its account can (GitHub names a classic token's scopes in X-OAuth-Scopes).
+    const scopes = me.headers ? String(me.headers.get('x-oauth-scopes') || '') : '';
+    out.allRepos = scopes.split(',').map((x) => x.trim()).includes('repo');
   }
   for (let i = 0; i < out.repos.length; i += AT_ONCE) {
     const some = out.repos.slice(i, i + AT_ONCE);
@@ -125,13 +138,22 @@ export async function lookAt(token, repos) {
     if (stop) break;
   }
   if (out.known === false) for (const row of out.repos) { row.opens = null; row.push = null; }
+  if (out.endsAt) out.noEnd = false;
+  if (write && out.known === true) {
+    const go = (_deps && _deps.fetchImpl) || undefined;
+    for (const row of out.repos.filter((x) => x.push === true)) {
+      const [owner, name] = row.repo.split('/');
+      const w = await tokenWrites({ owner, repo: name, token, fetchImpl: go, timeoutMs: TIMEOUT_MS });
+      row.push = w === 'yes' ? true : w === 'no' ? false : null;
+    }
+  }
   return out;
 }
 
 /** A reading as the kept answer, or null when it says nothing. */
 function keepable(l) {
   if (l.known === null) return null;
-  return { refused: l.known === false, account: l.account, endsAt: l.endsAt,
+  return { refused: l.known === false, account: l.account, endsAt: l.endsAt, noEnd: l.known === true && l.noEnd === true, allRepos: l.known === true && l.allRepos === true,
     repos: Object.fromEntries(l.repos.filter((r) => typeof r.opens === 'boolean').map((r) => [r.repo.toLowerCase(), { opens: r.opens, ...(typeof r.push === 'boolean' ? { push: r.push } : {}) }])) };
 }
 
@@ -296,7 +318,9 @@ function wire(r, { accounts, kept }) {
     ...(r.kind === 'backup' && !r.repos.length ? { place: r.shown } : {}),
     ...(r.kind === 'sharedbrain' ? { teams: r.teams } : {}),
     saved: !!r.token, removable: r.removable === true, ...(r.legacy ? { legacy: true } : {}),
-    endsAt: s ? s.endsAt : null, checkedAt: s ? s.checkedAt : null, refusedAt: r.state === 'refused' ? r.refusedAt || (s && s.checkedAt) || null : null,
+    // A code token that nothing on this computer reads with yet: the repositories the person gave it, as GitHub confirmed them.
+    ...(r.kind === 'code' && !r.repos.length && s ? { named: Object.keys(s.repos).filter((k) => s.repos[k].opens === true && (!owner || k.startsWith(owner + '/'))).sort(), allRepos: s.allRepos === true } : {}),
+    endsAt: s ? s.endsAt : null, noEnd: !!(s && s.noEnd && !s.endsAt), checkedAt: s ? s.checkedAt : null, refusedAt: r.state === 'refused' ? r.refusedAt || (s && s.checkedAt) || null : null,
     account: s ? s.account : null, tokenKind: r.token && (r.repos.length || r.kind === 'code') ? (githubTokenKind(r.token) || (r.token.startsWith('github_pat_') ? 'fine-grained' : 'classic')) : null,
     // Who the owner is, when known: the step asks a guest for GitHub's older kind, and never asks the owner himself.
     own: owner !== null && accounts.has(owner), ownerKind: owner ? kept.owner(owner) : null, knowsAccount: accounts.size > 0,
@@ -338,7 +362,7 @@ export function refreshAccess({ row = null, ...o } = {}) {
     const src = await sources({ ...o, row });
     let asked = 0; let reached = true;
     for (const r of src.rows.filter((x) => (row ? x.id === row : true) && dueOf(x, now()))) {
-      const l = await lookAt(r.token, r.repos.map((x) => x.repo));
+      const l = await lookAt(r.token, r.repos.map((x) => x.repo), { write: r.can === 'rw' });
       asked++;
       const k = keepable(l);
       if (k) await keepSeen(r.token, k, null, now());
@@ -375,13 +399,13 @@ export async function checkToken(id, token, o = {}) {
   if (!r) return null;
   // A backup that is not on github.com: its token is for that place, so GitHub is not asked; the save asks the place itself.
   if (isElsewhere(r)) return { ok: true, kind: null, known: null, account: null, reached: true, limited: false, endsAt: null, writes: true, repos: [], place: r.shown, enough: true };
-  const l = await lookAt(token.trim(), r.repos.map((x) => x.repo));
+  const l = await lookAt(token.trim(), r.repos.map((x) => x.repo), { write: r.can === 'rw' });
   return seeOf(r, l, githubTokenKind(token));
 }
 function seeOf(r, l, kind) {
   const repos = r.repos.map((x, i) => ({ repo: x.repo, name: x.name, ...pick(l.repos.find((y) => y.repo === x.repo) || l.repos[i] || {}) }));
   return {
-    ok: true, kind, known: l.known, account: l.account, reached: l.reached, limited: l.limited, endsAt: l.endsAt, writes: r.can === 'rw', repos,
+    ok: true, kind, known: l.known, account: l.account, reached: l.reached, limited: l.limited, endsAt: l.endsAt, noEnd: l.known === true && l.noEnd === true, writes: r.can === 'rw', repos,
     enough: enough(r, l),
   };
 }
@@ -393,7 +417,7 @@ export async function lookFor(repo, token, can = 'rw') {
   const p = parseGitHubRemote(repo);
   if (!p) return null;
   const full = `${p.owner}/${p.repo}`;
-  const l = await lookAt(token.trim(), [full]);
+  const l = await lookAt(token.trim(), [full], { write: can === 'rw' });
   return { ...seeOf({ kind: 'first', can, repos: [{ repo: full, name: p.repo }] }, l, githubTokenKind(token)), ...(await ownerKindOf(p.owner, l)) };
 }
 /** A refused look says whose repository it is, so the words fit: an organization may have to approve a token. Public, asked without one. */
@@ -431,7 +455,7 @@ export async function saveToken(id, token, { backup = null, repo = null, replace
   const written = (out) => (out && out.ok === true ? { ok: true } : { ok: false, reason: 'refused-by-writer', status: (out && out.status) || 400, body: (out && out.body) || null });
   if (isElsewhere(r)) return written(await replaceBackup(v));
   if (!kind) return { ok: false, reason: 'shape' };
-  const l = await lookAt(v, r.repos.map((x) => x.repo));
+  const l = await lookAt(v, r.repos.map((x) => x.repo), { write: r.can === 'rw' });
   if (r.kind === 'code') {
     // What the old token opened is not known for a repository: ask with the old token before deciding. No answer, no change.
     const gap = l.known === true ? l.repos.filter((x) => x.opens === false && r.token && !(r.seen && r.seen.repos[x.repo])).map((x) => x.repo) : [];

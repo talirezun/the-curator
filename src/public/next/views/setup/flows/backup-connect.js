@@ -113,7 +113,7 @@ function decisionHtml(st) {
 const placeOf = (st) => repoTyped(st.repo);
 function seen(st) {
   const r = placeOf(st);
-  return seeHtml(st.see, { name: 'Backup', kept: false, owner: r ? r.owner : '', org: st.see.ownerKind === 'person' ? false : null, needs: 'Backup needs to', life: st.see && st.see.reached !== false && !st.see.limited && !st.see.place ? lifeLine(st.see.endsAt) : '' });
+  return seeHtml(st.see, { name: 'Backup', kept: false, owner: r ? r.owner : '', org: st.see.ownerKind === 'person' ? false : null, needs: 'Backup needs to', life: st.see && st.see.reached !== false && !st.see.limited && !st.see.place ? lifeLine(st.see.endsAt, st.see.noEnd === true) : '' });
 }
 export function backupForm(st, ctx, fixedMode) {
   const mode = fixedMode || (st.mode === 'pull' ? 'pull' : 'push');

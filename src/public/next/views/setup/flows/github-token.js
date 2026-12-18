@@ -19,9 +19,9 @@ export const fieldId = (row) => FIELD + '-' + String(row).replace(/[^A-Za-z0-9_-
 export function tokenField(id, older, busy) {
   return fieldHtml({ id, label: 'GitHub token', secret: true, busy, placeholder: older ? 'ghp_…' : 'github_pat_…' }).replace('<label class="cn-label"', '<label class="visually-hidden"');
 }
-/** "Works until 16 Dec 2027" with its bar, or "End date not known". */
-export function lifeLine(endsAt) {
-  const l = lifeOf(endsAt);
+/** "Works until 16 Dec 2027" with its bar, "No end date" (GitHub named none), or "End date not known". */
+export function lifeLine(endsAt, noEnd = false) {
+  const l = lifeOf(endsAt, Date.now(), false, noEnd);
   return endsAt ? '<span>Works until ' + esc(dayOf(endsAt)) + '</span>' + lifeHtml(l) : '<span>' + esc(l.words) + '</span>';
 }
 const WAIT_MS = 600;   // a paste of another length than GitHub issues today: asked about once it stands still
@@ -60,7 +60,7 @@ function seen(st) {
   const r = rowOf(st);
   return seeHtml(st.see, { name: keeperOf(r), kept: r.saved, had: new Set(r.saved ? r.repos.filter((x) => x.opens === true || r.kind !== 'code').map((x) => x.repo) : r.kind === 'code' ? [] : r.repos.map((x) => x.repo)),
     owner: r.owner, org: r.own ? false : r.ownerKind === 'person' ? false : null, needs: r.kind === 'backup' ? 'Backup needs to' : 'This Shared Brain needs to',
-    life: st.see && st.see.reached !== false && !st.see.limited && !st.see.place ? lifeLine(st.see.endsAt) : '' });
+    life: st.see && st.see.reached !== false && !st.see.limited && !st.see.place ? lifeLine(st.see.endsAt, st.see.noEnd === true) : '' });
 }
 
 export const flow = {

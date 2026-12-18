@@ -33,7 +33,7 @@ for (const k of ['log', 'warn', 'error', 'info']) { const was = console[k]; cons
 
 // Built from pieces: no literal credential shape stands in this file.
 const T = (n) => 'github' + '_pat_' + n + 'FAKE' + (n.toLowerCase() + '0123456789').repeat(5).slice(0, 40);
-const TOK = { old: T('OLD'), ana: T('ANA'), org: T('ORG'), org2: T('ORGB'), bad: T('BAD'), back: T('BACK'), back2: T('BACKB'), brain: T('BRAIN'), ro: T('RONLY') };
+const TOK = { old: T('OLD'), ana: T('ANA'), org: T('ORG'), org2: T('ORGB'), bad: T('BAD'), back: T('BACK'), back2: T('BACKB'), brain: T('BRAIN'), ro: T('RONLY'), fgro: T('FGRO'), forever: T('NOEND'), classic: T('CLASSIC') };
 const ALL = Object.values(TOK);
 
 // ── The stand-in: which token opens what, and whether it may write there.
@@ -51,13 +51,24 @@ const fetchImpl = async (url, init) => {
   if (t instanceof Error) throw t;
   if (t) return t;
   if (/^\/users\//.test(p)) return reply(200, { type: /acme/.test(p) ? 'Organization' : 'User' });
+  // L2: git's push door on github.com, the token as the password. 'rw' may push; 'rw-ro' is the owner's
+  // live finding (2026-12-18): the PERSON may write (push: true), the fine-grained token only reads.
+  const door = /^\/([^/]+\/[^/]+)\.git\/info\/refs$/.exec(p);
+  if (door) {
+    const basic = String(init.headers.Authorization || '').replace(/^Basic /, '');
+    const pass = Buffer.from(basic, 'base64').toString('utf8').split(':').slice(1).join(':');
+    const dw = can.get(pass);
+    const x = dw ? dw.repos[door[1].toLowerCase()] : undefined;
+    return x === 'rw' ? new Response('0000', { status: 200, headers: { 'content-type': 'application/x-git-receive-pack-advertisement' } })
+      : new Response(dw ? 'Write access to repository not granted.' : 'Unauthorized', { status: dw ? (x === undefined ? 404 : 403) : 401 });
+  }
   const who = can.get(String(init.headers.Authorization || '').replace('Bearer ', ''));
   if (!who) return reply(401, { message: 'Bad credentials' });
-  const h = who.ends ? { 'github-authentication-token-expiration': who.ends } : {};
+  const h = { ...(who.ends ? { 'github-authentication-token-expiration': who.ends } : {}), ...(who.scopes ? { 'x-oauth-scopes': who.scopes } : {}) };
   if (p === '/user') return reply(200, { login: who.login, id: who.id }, h);
   const r = p.replace('/repos/', '').toLowerCase();
   const x = who.repos[r];
-  return x === undefined ? reply(404, { message: 'Not Found' }, h) : reply(200, { id: 5, full_name: r, permissions: { push: x === 'rw' } }, h);
+  return x === undefined ? reply(404, { message: 'Not Found' }, h) : reply(200, { id: 5, full_name: r, permissions: { push: x === 'rw' || x === 'rw-ro' } }, h);
 };
 A.__setGithubAccessForTest({ fetchImpl, now: () => clock });
 globalThis.fetch = ((real) => (u, i) => { if (!/^http:\/\/127\.0\.0\.1:\d+\//.test(String(u))) throw new Error('a real request'); return real(u, i); })(globalThis.fetch);
@@ -217,12 +228,70 @@ section('§4 a new token, and the old one on every doubt');
   r = await A.saveToken('backup', TOK.ro, B);
   ok(!r.ok && r.see.repos[0].opens === true && r.see.repos[0].push === false && !calls.length, 'a token that can only read never reaches Backup', r.see);
   ok((await A.saveToken('backup', TOK.back2, B)).ok && calls.join() === TOK.back2, 'one that can write is handed to the writer Backup has');
+  {
+    // L2 (owner's live check, 2026-12-18): GitHub's repository answer says push: true (the PERSON's role) for a
+    // fine-grained token with Contents: Read-only. git's push door decides for the TOKEN.
+    calls.length = 0;
+    grant(TOK.fgro, { 'ana-demo/my-knowledge': 'rw-ro' });
+    const see = await A.checkToken('backup', TOK.fgro, B);
+    ok(see.repos[0].opens === true && see.repos[0].push === false && see.enough === false, 'L2: push true, the push door refuses the token: "cannot write", not enough', see);
+    r = await A.saveToken('backup', TOK.fgro, B);
+    ok(!r.ok && r.reason === 'not-enough' && !calls.length, 'L2: and it never reaches Backup', r);
+    const first = await A.lookFor('ana-demo/my-knowledge', TOK.fgro, 'rw');
+    ok(first.repos[0].push === false && first.enough === false, 'L2: the same for Connect Backup (a first connection)', first);
+    ok((await A.lookFor('ana-demo/my-knowledge', TOK.back2, 'rw')).enough === true, 'L2 control: a token the door lets in is enough');
+    for (const [k, f] of [['offline', () => new TypeError('fetch failed')], ['a 502', () => new Response('', { status: 502 })], ['a 200 that is no git answer', () => new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })], ['a 401', () => new Response('', { status: 401 })]]) {
+      trouble = (p) => (/\.git\/info\/refs$/.test(p) ? f() : null);
+      const u = await A.lookFor('ana-demo/my-knowledge', TOK.back2, 'rw');
+      trouble = null;
+      ok(u.repos[0].opens === true && u.repos[0].push === null && u.enough === false, `L2: the push door, ${k}: "could not check", never "can write"`, u.repos[0]);
+    }
+    const n = asked.length;
+    await A.lookFor('ana-demo/my-knowledge', TOK.back2, 'r');
+    ok(!asked.slice(n).some((a) => /info\/refs/.test(a.url)), 'L2: a row that only reads never asks the push door');
+    const d = asked.length;
+    await A.lookFor('ana-demo/my-knowledge', TOK.ro, 'rw');
+    ok(!asked.slice(d).some((a) => /info\/refs/.test(a.url)), 'L2: push false is "cannot write" already: the door is not asked');
+    const e = asked.length;
+    await A.lookFor('ana-demo/my-knowledge', TOK.back2, 'rw');
+    const q = asked.slice(e).find((a) => /info\/refs/.test(a.url));
+    ok(q && q.url === 'https://github.com/ana-demo/my-knowledge.git/info/refs?service=git-receive-pack' && q.method === 'GET' && q.redirect === 'manual' && /^Basic /.test(q.auth) && !q.url.includes(TOK.back2),
+      'L2: the door is github.com\'s git address, GET, no redirect followed, the token in the header only', q);
+  }
   r = await A.saveToken('backup', TOK.back2, { ...B, replaceBackup: async () => ({ status: 503, body: { error: 'words', code: 'sync-token-check-offline' } }) });
   ok(!r.ok && r.reason === 'refused-by-writer' && r.body.code === 'sync-token-check-offline', 'what that writer refuses is refused, in its words');
   writeFileSync(SYNC, JSON.stringify({ repoUrl: 'https://git.example.test/ana/kb.git', token: TOK.back }));
   asked.length = 0;
   ok((await A.checkToken('backup', TOK.back2, B)).place === 'git.example.test/ana/kb' && (await A.saveToken('backup', TOK.back2, B)).ok && !asked.length, 'a backup that is not on GitHub: its token is never sent to GitHub', asked);
   writeFileSync(SYNC, JSON.stringify({ repoUrl: 'https://github.com/ana-demo/my-knowledge', token: TOK.back }));
+}
+
+section('§4b a token without an end, and a code token nothing here reads with yet (owner, 2026-12-18)');
+{
+  grant(TOK.forever, { 'zeta-demo/curator': 'r' }, { ends: null, login: 'zeta-demo', id: 9 });
+  const l = await A.lookAt(TOK.forever, ['zeta-demo/curator']);
+  ok(l.known === true && l.endsAt === null && l.noEnd === true, 'L4: GitHub accepted it and named no end: "no end", a fact', l);
+  ok((await A.lookAt(TOK.back2, [])).noEnd === false, 'L4 control: a token with an end is not "no end"');
+  trouble = () => new TypeError('fetch failed');
+  const off = await A.lookAt(TOK.forever, []);
+  trouble = null;
+  ok(off.noEnd === false && off.endsAt === null, 'L4: no answer from GitHub: not known, never "no end"', off);
+  const bad = await A.lookAt(TOK.bad, []);
+  ok(bad.noEnd === false, 'L4: a token GitHub refuses is never "no end"');
+  // The person adds a token for code whose folder is on no project here: the step names the repository.
+  const B = { backup: { configured: false } };
+  const saved = await A.saveToken('code:zeta-demo', TOK.forever, { ...B, repo: 'zeta-demo/curator' });
+  ok(saved.ok, 'saved for the repository the person gave', saved);
+  const z = (await rows(B)).find((x) => x.id === 'code:zeta-demo');
+  ok(z && z.state === 'unused' && z.repos.length === 0 && JSON.stringify(z.named) === '["zeta-demo/curator"]' && z.allRepos === false && z.noEnd === true && z.endsAt === null,
+    'the row keeps what GitHub confirmed: that repository, and no end date', z);
+  // A classic token with the "repo" scope opens all of the account's repositories.
+  grant(TOK.classic, { 'yota-demo/site': 'r' }, { login: 'yota-demo', id: 11, scopes: 'repo, read:org' });
+  ok((await A.saveToken('code:yota-demo', TOK.classic, { ...B, repo: 'yota-demo/site' })).ok, 'a classic token is saved the same way');
+  const y = (await rows(B)).find((x) => x.id === 'code:yota-demo');
+  ok(y && y.allRepos === true && y.noEnd === false, 'a classic token with the "repo" scope: all your repositories (it has an end here)', y);
+  ok(!JSON.stringify(await rows(B)).includes(TOK.forever) && !JSON.stringify(await rows(B)).includes(TOK.classic), 'no token in a row');
+  for (const o of ['zeta-demo', 'yota-demo']) A.removeToken('code:' + o);   // the later sections count the rows of before
 }
 
 section('§5 the states');
