@@ -4903,6 +4903,7 @@ async function pullCore(opts = {}) {
   // error, which is the same text `git pull`'s internal fetch printed.
   let filesPulled = 0;
   let commitsPulled = 0;
+  let incomingCounted = false;
   let filePreview = [];
   // From FETCH_HEAD, never `refs/remotes/origin/main` (audit M1): see
   // fetchRemoteMainCommit().
@@ -4912,6 +4913,7 @@ async function pullCore(opts = {}) {
     commitsPulled = incoming.commits;
     filesPulled   = incoming.files;
     filePreview   = incoming.preview;
+    incomingCounted = true;
   } catch { /* a count that cannot be made is reported as 0, as before */ }
 
   // Stage local changes, then THE DELETION GUARD, before the auto-save
@@ -4950,7 +4952,8 @@ async function pullCore(opts = {}) {
 
   // The same project renamed differently on two computers: stop before the
   // merge, which would make two projects that both claim the old name.
-  const clash = preMergeHead ? await renameClash(preMergeHead, target) : null;
+  // Nothing coming in (the common press): no merge, nothing to compare.
+  const clash = preMergeHead && (commitsPulled > 0 || !incomingCounted) ? await renameClash(preMergeHead, target) : null;
   if (clash) {
     throw refusal('sync-rename-clash',
       `This backup stopped before changing anything: the project “${clash.from}” was renamed to “${clash.there}” on another computer and to “${clash.here}” on this one. Rename “${clash.here}” to “${clash.there}” here, then press Back up now.`,
