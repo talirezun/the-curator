@@ -63,6 +63,9 @@
  * which is the NORMAL case for "Firm decisions — do not re-litigate", a
  * section whose entire purpose is to persist across saves, and which the
  * capture skill instructs every save to re-send in full — the merge SPLICES.
+ * (v4.20.0: CLOSED by the settle step after every merge, which keeps the
+ * later save of a pair file whole; §2a and §2b now pin that. The text below
+ * is the measurement that led there.)
  * Measured in §2b: the resulting current.md carries machine A's headline,
  * A's provenance line, A's timestamp and A's prose, with machine B's firm
  * decisions substituted in. A document that existed on neither computer,
@@ -494,9 +497,13 @@ try {
       // Direction as its own fact. On a pull, `-X theirs` merges FETCH_HEAD
       // into local HEAD, so "theirs" is ORIGIN — the docblock's "keeps origin
       // and discards the local write".
-      assertTrue(isA,
-        '2a: direction matches the docblock — origin (A) wins, the LOCAL write (B) is discarded',
-        `matchesA=${isA}`);
+      // CHANGED v4.20.0 (the Backup repair, AUDIT420-NORENAME N3): a pair file
+      // has one writer, so the settle step after the merge keeps the LATER
+      // save whole, whichever side git preferred. B saved after A here.
+      // Before, origin (A) won and B's newer handoff was discarded.
+      assertTrue(isB,
+        '2a: the LATER save (B) stands whole; before v4.20.0 origin (A) won and the newer local write was discarded',
+        `matchesB=${isB}`);
 
       // "…and the journal with it" (CLAUDE.md v3.17.0 finding 7b).
       const jnl = await readText(statePath(cB.domainsDir, 'main', SHARED, JOURNAL_FILENAME));
@@ -572,20 +579,18 @@ try {
       const after = await readText(statePath(dB.domainsDir, 'main', SHARED));
       assertTrue(!after.includes('<<<<<<<'), '2b: the merged file carries no conflict marker');
 
-      // THE FINDING. Not "one side lost" — a third document.
-      assertTrue(sha256(after) !== sha256(aText) && sha256(after) !== sha256(bText),
-        '2b: FINDING — the merged handoff matches NEITHER machine: a document that never existed',
+      // THE FINDING, CLOSED v4.20.0: git's merge spliced a third document (A's
+      // headline, provenance and prose with B's decisions); the settle step
+      // after the merge now keeps the LATER save whole (B saved after A).
+      assertTrue(sha256(after) === sha256(bText),
+        '2b: no splice any more — the merged handoff is the later save (B), whole',
         `A=${sha256(aText).slice(0, 12)} B=${sha256(bText).slice(0, 12)} merged=${sha256(after).slice(0, 12)}`);
-      assertTrue(after.includes('handoff from A #1'),
-        '2b: it carries A\'s headline (that hunk conflicted, so origin won)');
-      assertTrue(after.includes(`Saved: ${sA.savedAt}`),
-        '2b: and A\'s provenance line — machine, scope and timestamp all say "this is A\'s save"');
+      assertTrue(after.includes('handoff from B #1') && after.includes(`Saved: ${sB.savedAt}`),
+        '2b: its headline and provenance are B\'s, matching its text');
       assertTrue(after.includes('REVERSED: two writers per scope after all'),
-        '2b: but the FIRM DECISIONS are B\'s — that hunk was one-sided, so -X theirs never applied');
-      assertTrue(!after.includes(STICKY[0]),
-        '2b: A\'s actual standing decision is gone, replaced by a decision A never made');
-      assertTrue(after.includes('A was here at 1.') && !after.includes('B was here at 1.'),
-        '2b: while the prose body is A\'s — the two halves come from different computers');
+        '2b: B\'s changed decisions stand');
+      assertTrue(after.includes('B was here at 1.') && !after.includes('A was here at 1.'),
+        '2b: and the prose body is B\'s — one computer\'s document, not two halves');
 
       // What an agent then reads. This is the whole product surface.
       activate(dB);
