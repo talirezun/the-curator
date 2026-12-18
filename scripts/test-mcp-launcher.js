@@ -374,7 +374,7 @@ ok(script.includes(`'\\''`), "a single quote in a path is escaped as the POSIX '
 // escaping holds. The payload is a harmless `echo PWNED` rather than anything
 // destructive, precisely because the point of the test is that it MIGHT run.
 const execLine = script.split('\n').find(l => l.startsWith('exec ')) || '';
-const quotedMatch = execLine.match(/ELECTRON_RUN_AS_NODE=1 (.+) '\/x\/server\.js'/);
+const quotedMatch = execLine.match(/ELECTRON_RUN_AS_NODE=1 (.+) --max-semi-space-size=1 '\/x\/server\.js'/);
 ok(!!quotedMatch, 'the shim carries a recognisable exec line (guarded — a shape change must red by NAME, not by TypeError)');
 if (quotedMatch) {
   // Broken quoting makes /bin/sh EXIT NONZERO on a syntax error, which
@@ -387,6 +387,23 @@ if (quotedMatch) {
   ok(roundTrip !== null && !/^PWNED/m.test(roundTrip), 'the injected command cannot escape the quoting');
 } else {
   failed += 2; console.log('  ✗ (2 quoting assertions skipped — the exec line could not be parsed)');
+}
+
+// v4.20.0 (F67): the runtime flag sits between the binary and the script,
+// and the runtime the shim starts really receives it. Run through /bin/sh with
+// this node standing in for the app binary (ELECTRON_RUN_AS_NODE is ignored by
+// node), and a probe script that prints the runtime's own options.
+{
+  const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'curator-shimflag-'));
+  try {
+    const probe = path.join(probeDir, 'probe.js');
+    fs.writeFileSync(probe, 'process.stdout.write(JSON.stringify(process.execArgv))');
+    const shimFile = path.join(probeDir, 'shim');
+    fs.writeFileSync(shimFile, launcher.buildLauncherScript(process.execPath, probe), { mode: 0o700 });
+    const argv = JSON.parse(execFileSync('/bin/sh', [shimFile], { encoding: 'utf8' }));
+    ok(argv.includes('--max-semi-space-size=1'), 'the runtime started by the shim receives --max-semi-space-size=1', JSON.stringify(argv));
+    eq(JSON.stringify([...launcher.MCP_RUNTIME_FLAGS]), JSON.stringify(['--max-semi-space-size=1']), 'the shim carries exactly one runtime flag');
+  } finally { fs.rmSync(probeDir, { recursive: true, force: true }); }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
