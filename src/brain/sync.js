@@ -17,7 +17,7 @@ import { scrubPaths } from './scrub-paths.js';
 import { clearLaneCache } from './lane-read.js';
 import { createHash } from 'crypto';
 import { toUserError } from './user-errors.js';
-import { installId as thisInstallId, INSTALL_ID_RE } from './working-state.js';
+import { installId as thisInstallId, INSTALL_ID_RE, machineId } from './working-state.js';
 import { publishComputerFile, computerFactsEqual } from './computers.js';
 import { getComputerName } from './config.js';
 import {
@@ -1014,57 +1014,177 @@ async function changedSince(base, rev, opts) {
 }
 
 /**
- * Re-merges the record files of the merge commit at HEAD. Returns the paths it
- * rewrote.
+ * THE SETTLE STEP after every merge (v4.20.0, the Backup repair). One step, run
+ * on the merge commit at HEAD, before anything is committed on top of it:
  *
- * `preMergeHead`: the HEAD this sync's merge started from, so a merge commit
- * whose first parent is anything else is left alone. `null` is the SELF-HEAL
- * call at the start of pull(): it reconciles whatever merge commit HEAD is, so a
- * sync killed between its merge and this step is completed on the next sync
- * (provided nothing was committed on top since; otherwise the earlier merge is
- * no longer HEAD and is not revisited). Idempotent: a merge already reconciled
- * is followed by its own commit, so HEAD is no longer it.
+ *  · RECORD files (sync-records.js) both parents changed are re-merged as sets
+ *    of records, so neither computer's line is dropped. `project.json` is
+ *    merged key by key (and its `team` by team-merge.js).
+ *  · A PAIR file (`state/[<project>/]<scope>/<machine>/current.md`, a task's
+ *    short handoff beside it) has one writer, so the LATER SAVE stands, by the
+ *    time saved in the file: git's side preference must never put an older
+ *    handoff over a newer one (a rename on both computers, a work stream put
+ *    back from the Trash, a copied install). Equal or unreadable: this
+ *    computer's own pair keeps ours, another computer's keeps theirs.
+ *  · ANY OTHER FILE both computers changed in the same place (a brief, a
+ *    foundation document, a wiki page, index.md): git's answer stands, and
+ *    the text it replaced is kept beside it, `<file>.kept-<machine>-<time>`
+ *    (not `.md`, so never a page in the wiki or its graph), and the backup
+ *    says so in one sentence.
+ *  · A commit on the other side signed with THIS install's id means two
+ *    computers back up under one identity (a copied install): said, once.
  *
- * A file is written only when it still holds exactly what the merge committed.
- * One the user (or an ingest) has changed since is left alone, so this can never
- * overwrite work that is not in git yet.
+ * Returns { records, pairs, kept, sharedIdentity }. `preMergeHead` as before:
+ * the HEAD this sync's merge started from (a merge whose first parent is
+ * anything else is left alone); `null` settles whatever merge HEAD is (the
+ * self-heal at the start of pull(), and a stopped merge a press finishes).
+ * `opts.favor` is the side git preferred ('theirs' for pull, 'ours' for the
+ * first connect), so the kept copy is the side that lost.
+ *
+ * A file is written only when it still holds exactly what the merge committed:
+ * work that is not in git yet is never overwritten.
  */
-async function reconcileRecordFiles(preMergeHead, opts = {}) {
+const PAIR_FILE_RE = /^(?:current\.md|task-[^/]+\.md)$/;
+/** The pair a synced path belongs to, or null. */
+export function pairFileOf(p) {
+  const s = typeof p === 'string' ? p.split('/') : [];
+  if ((s.length !== 5 && s.length !== 6) || s[1] !== 'state' || !PAIR_FILE_RE.test(s[s.length - 1])) return null;
+  const scope = s[s.length - 3]; const machine = s[s.length - 2];
+  if (scope === 'foundations' || machine === 'foundations' || s.some((x) => !x || x === '.' || x === '..')) return null;
+  return { scope, machine };
+}
+/** The time a pair file says it was saved, in ms, or null. */
+export function savedTimeOf(buf) {
+  const m = /\b[Ss]aved:\s*(\d{4}-\d\d-\d\dT[0-9:.]+Z)/.exec(Buffer.isBuffer(buf) ? buf.toString('utf8', 0, 4096) : String(buf || ''));
+  const t = m ? Date.parse(m[1]) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+/** Of two versions of one pair file, the later save. `ownPair`: a tie keeps ours. */
+export function laterSave(ours, theirs, ownPair) {
+  const a = savedTimeOf(ours); const b = savedTimeOf(theirs);
+  if (a !== null && b !== null && a !== b) return a > b ? ours : theirs;
+  return ownPair ? ours : theirs;
+}
+/** Files the settle step never keeps a copy of: one writer, or app bookkeeping. */
+function keptCopyApplies(p) {
+  return !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
+}
+/** Did both sides change the same lines (git merge-file reports a conflict)? */
+async function bothChangedSameLines(base, ours, theirs, opts) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'curator-settle-'));
+  try {
+    const [b, o, t] = ['base', 'ours', 'theirs'].map((n) => path.join(dir, n));
+    await writeFileAtomic(b, base || Buffer.alloc(0)); await writeFileAtomic(o, ours); await writeFileAtomic(t, theirs);
+    const r = await gitArgv(['merge-file', '-p', '-q', o, b, t], { ...opts, okCodes: Array.from({ length: 255 }, (_, i) => i + 1) });
+    return r.code !== 0;
+  } catch { return true; } finally { await rm(dir, { recursive: true, force: true }).catch(() => {}); }
+}
+/** Is `lost` already kept beside `abs` (any `<name>.kept-…` with the same bytes)? */
+async function keptAlready(abs, lost) {
+  const dir = path.dirname(abs); const pre = path.basename(abs) + '.kept-';
+  let names = [];
+  try { names = (await readdir(dir)).filter((n) => n.startsWith(pre)); } catch { return false; }
+  for (const n of names) { try { if ((await readFile(path.join(dir, n))).equals(lost)) return true; } catch { /* unreadable: not it */ } }
+  return false;
+}
+const keptStamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+
+async function settleMerge(preMergeHead, opts = {}) {
+  const out = { records: [], pairs: [], kept: [], sharedIdentity: false };
   let ours; let theirs;
   try {
     ours = (await gitArgv(['rev-parse', '--verify', '-q', 'HEAD^1'], opts)).stdout.trim();
     theirs = (await gitArgv(['rev-parse', '--verify', '-q', 'HEAD^2'], opts)).stdout.trim();
-  } catch { return []; }
-  if (!ours || !theirs) return [];
-  if (preMergeHead !== null && ours !== preMergeHead) return [];
+  } catch { return out; }
+  if (!ours || !theirs) return out;
+  if (preMergeHead !== null && ours !== preMergeHead) return out;
   let base = '';
   try { base = (await gitArgv(['merge-base', ours, theirs], opts)).stdout.trim(); } catch { /* unrelated histories */ }
 
+  const favorTheirs = opts.favor !== 'ours';
+  let me = null;
+  try { me = machineId(); } catch { /* no own pair: ties keep theirs */ }
   const mine = await changedSince(base, ours, opts);
   const other = await changedSince(base, theirs, opts);
-  const rewritten = [];
+  const written = [];
   for (const p of [...mine].filter((x) => other.has(x)).sort()) {
-    const kind = recordKind(p);
-    if (!kind) continue;
     const o = await showBlob(ours, p, opts);
     const t = await showBlob(theirs, p, opts);
-    if (o === null || t === null) continue;   // a deletion on one side: git's answer stands
+    if (o === null || t === null) continue;   // a deletion on one side: the changed side stood (recovery)
     const committed = await showBlob('HEAD', p, opts);
     if (committed === null) continue;
     const abs = path.join(getDomainsDir(), p);
     let current = null;
     try { current = await readFile(abs); } catch { /* removed since */ }
     if (!current || !current.equals(committed)) continue;   // changed since the merge: not ours to touch
-    const merged = mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t, committed);
-    if (merged.equals(committed)) continue;
-    await writeFileAtomic(abs, merged);
-    await gitArgv(['--literal-pathspecs', 'add', '--', p], opts);
-    rewritten.push(p);
+    const kind = recordKind(p);
+    if (!kind && opts.recordsOnly) continue;
+    const pair = kind ? null : pairFileOf(p);
+    if (kind || pair) {
+      const want = kind
+        ? mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t, committed)
+        : laterSave(o, t, pair.machine === me);
+      if (want.equals(committed)) continue;
+      await writeFileAtomic(abs, want);
+      written.push(p);
+      (kind ? out.records : out.pairs).push(p);
+      continue;
+    }
+    if (!keptCopyApplies(p) || o.equals(t)) continue;
+    const lost = favorTheirs ? o : t;
+    if (committed.equals(lost)) continue;
+    if (!(await bothChangedSameLines(base ? await showBlob(base, p, opts) : null, o, t, opts))) continue;
+    if (await keptAlready(abs, lost)) continue;   // this merge was settled before
+    const copy = `${p}.kept-${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
+    await writeFileAtomic(path.join(getDomainsDir(), copy), lost);
+    written.push(copy);
+    out.kept.push({ path: p, copy });
   }
-  if (rewritten.length) {
-    await guardedCommit(`Sync: kept both computers' records in ${rewritten.length} file${rewritten.length === 1 ? '' : 's'}`, opts);
+  // Two computers under one identity: the other side carries a commit signed with this install's id.
+  const own = syncInstallId();
+  if (own && favorTheirs && !opts.recordsOnly) {
+    try {
+      const { stdout } = await gitArgv(['log', '--format=%B%x00', `${ours}..${theirs}`, '-n', '200'], opts);
+      out.sharedIdentity = stdout.split('\0').some((b) => trailerComputerOf(b.trim()) === own);
+    } catch { /* not said */ }
   }
-  return rewritten;
+  if (written.length) {
+    for (const p of written) await gitArgv(['--literal-pathspecs', 'add', '--', p], opts);
+    const parts = [];
+    if (out.records.length) parts.push(`kept both computers' records in ${out.records.length} file${out.records.length === 1 ? '' : 's'}`);
+    if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
+    if (out.kept.length) parts.push(`kept this computer's text beside ${out.kept.length} file${out.kept.length === 1 ? '' : 's'} both computers changed`);
+    await guardedCommit(`Sync: ${parts.join('; ')}`, opts);
+  }
+  return out;
+}
+
+/**
+ * The record half of the settle step alone: the first connect's merge of two
+ * unrelated histories (setup(), `-X ours`), where every file both sides hold
+ * differs from an empty base and a kept copy beside each would be noise.
+ */
+async function reconcileRecordFiles(preMergeHead, opts = {}) {
+  return (await settleMerge(preMergeHead, { ...opts, recordsOnly: true })).records;
+}
+
+/**
+ * The one sentence a settled merge adds to the backup's result, or null.
+ * `briefs`: briefs kept under a renamed project's name (recovery).
+ */
+export function settledSentence(s) {
+  if (!s) return null;
+  const said = [];
+  const kept = s.kept || [];
+  if (kept.length) {
+    const first = kept[0].copy.split('/').pop();
+    said.push(kept.length === 1
+      ? `“${kept[0].path.split('/').pop()}” was changed on both computers: the other computer’s text is in place, and this computer’s is kept beside it as “${first}”.`
+      : `${kept.length} files were changed on both computers: the other computer’s text is in place, and this computer’s is kept beside each one (“${first}” and ${kept.length - 1} more).`);
+  }
+  for (const b of s.briefs || []) said.push(`The brief changed here under the old name “${b.from}” is kept in “${b.to}” as “${b.file}”.`);
+  if (s.sharedIdentity) said.push('Another computer backs up under this computer’s name (it was copied from this one), so the two share one place for their handoffs: the later handoff is kept each time.');
+  return said.length ? said.join(' ') : null;
 }
 
 // ── Domains .gitignore ────────────────────────────────────────────────────────
@@ -3988,7 +4108,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // the thing this whole section exists to prevent — and docs/sync.md says
     // so where the user can read it.
     const { stdout: localHead } = await git(['rev-parse', 'HEAD'], { gitDir });
-    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
+    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-X', 'no-renames', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
               { gitDir, timeout: 120000 });
     // `-X ours` drops the remote side's records the same way; keep both.
     await reconcileRecordFiles(localHead.trim(), { gitDir });
@@ -4671,9 +4791,13 @@ async function pullCore(opts = {}) {
   await ensureDomainsGitignore();
   const safety = await refreshSyncSafety();
 
-  // Self-heal: a sync killed between its merge and the record step below left
-  // HEAD on an unreconciled merge. Before the auto-save, which would bury it.
-  await reconcileRecordFiles(null);
+  // Self-heal: a sync killed between its merge and the settle step below left
+  // HEAD on an unsettled merge. Before the auto-save, which would bury it.
+  const settledBefore = await settleMerge(null);
+  // A merge an earlier press (or an earlier version) left stopped: settled
+  // here, or put back and merged again below (v4.20.0).
+  _settleNotes = { briefs: [] };
+  const finishing = await settleStoppedMerge();
 
   // ── THIS FETCH IS FOR REPORTING ONLY, AND ITS FAILURE MUST NOT ABORT THE
   // SYNC (RELEASE-BLOCKER fix) ────────────────────────────────────────────
@@ -4746,16 +4870,19 @@ async function pullCore(opts = {}) {
   // computer (what the remote removed). Over the threshold and unconfirmed:
   // the index goes back to HEAD and nothing is committed or merged.
   const { stdout } = await git(['status', '--porcelain']);
-  const dirty = !!stdout.trim();
+  const dirty = !!stdout.trim() || finishing;
   if (dirty) await stageAll(safety);
   await guardDeletions(target, confirmed, ['out', 'in'], gitignoreBefore);
 
   // Auto-commit local changes so the pull merge succeeds — unchanged,
-  // pre-existing behaviour (real content, unrelated to hygiene).
+  // pre-existing behaviour (real content, unrelated to hygiene). With a
+  // stopped merge this commit IS that merge, so it is settled like any other
+  // (v4.20.0: before, its records were never re-merged and a line was lost).
   if (dirty) {
     const date = new Date().toLocaleString();
     await guardedCommit(`Auto-save before sync — ${date}`);
   }
+  const settledStopped = finishing ? await settleMerge(null) : null;
 
   // The prune's baseline — see pruneGhostDomainDirs(). Captured HERE, after
   // the auto-save commit and before the merge, so the deletion diff below
@@ -4770,6 +4897,15 @@ async function pullCore(opts = {}) {
     const { stdout: headSha } = await git(['rev-parse', 'HEAD']);
     preMergeHead = headSha.trim() || null;
   } catch { /* no commits yet — prune nothing */ }
+
+  // The same project renamed differently on two computers: stop before the
+  // merge, which would make two projects that both claim the old name.
+  const clash = preMergeHead ? await renameClash(preMergeHead, target) : null;
+  if (clash) {
+    throw refusal('sync-rename-clash',
+      `This backup stopped before changing anything: the project “${clash.from}” was renamed to “${clash.there}” on another computer and to “${clash.here}” on this one. Rename “${clash.here}” to “${clash.there}” here, then press Back up now.`,
+      clash);
+  }
 
   // ── ORDERING IS LOAD-BEARING (HIGH-severity adversarial-audit finding,
   // fixed here) ──────────────────────────────────────────────────────────
@@ -4801,7 +4937,11 @@ async function pullCore(opts = {}) {
   // untracked-file collision.
   // The commit that was assessed, and no other (v4.2.1). `-X theirs` as
   // `git pull --no-rebase -X theirs origin main` used, which this replaces.
-  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', commitMessage(MERGE_SUBJECT), target];
+  // `-X no-renames` (v4.20.0, N6): git's rename GUESS paired a deleted
+  // project's document with a similar one in a new project and carried this
+  // computer's change into the wrong project; the app's own renames are
+  // settled by project-names.js, never by git.
+  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-X', 'no-renames', '-m', commitMessage(MERGE_SUBJECT), target];
   let pullOut;
   try {
     ({ stdout: pullOut } = await git(mergeArgs, { timeout: 120000 }));
@@ -4819,9 +4959,17 @@ async function pullCore(opts = {}) {
     pullOut = await recoverHygieneMergeConflict(err, mergeArgs);
   }
 
-  // Record files both computers appended to: keep both sides' records, which
-  // `-X theirs` just dropped. Before any later commit, while HEAD is the merge.
-  const recordsMerged = await reconcileRecordFiles(preMergeHead);
+  // The settle step: records of both computers, the later handoff, this
+  // computer's text kept beside a file both changed. Before any later commit,
+  // while HEAD is the merge.
+  const settled = await settleMerge(preMergeHead);
+  const recordsMerged = settled.records;
+  const settledAll = [settledBefore, settledStopped, settled].filter(Boolean);
+  const settledSaid = settledSentence({
+    kept: settledAll.flatMap((x) => x.kept),
+    sharedIdentity: settledAll.some((x) => x.sharedIdentity),
+    briefs: _settleNotes.briefs,
+  });
 
   // NOW it's safe: whatever origin had for these paths has already been
   // merged in (or the recovery above resolved the one conflict shape our
@@ -4883,6 +5031,9 @@ async function pullCore(opts = {}) {
     prunedKept: keptLocalContent,
     // Record files whose records from both computers were kept (sync-records.js).
     recordsMerged,
+    // v4.20.0: what the settle step kept, in one sentence (null when nothing).
+    settled: settledSaid,
+    keptCopies: settledAll.flatMap((x) => x.kept.map((k) => k.copy)),
     details: pullOut,
   }, safety);
   Object.defineProperty(pulledResult, ASSESSED_REMOTE, { value: target, enumerable: false });
@@ -4911,12 +5062,17 @@ async function pullCore(opts = {}) {
  *      --porcelain` reports the path with a "U" in one of its two status
  *      columns (DU/UD/AU/UA/UU/AA).
  *
- * BOTH shapes are recovered ONLY when EVERY implicated path matches our own
- * junk patterns (isHygieneJunkPath) — content we already decided to stop
- * tracking, by definition disposable. The instant any implicated path looks
- * like it could be real wiki content, this re-throws the ORIGINAL error
- * unchanged: auto-resolving a genuine merge conflict risks silently
- * discarding the user's work, which must never happen.
+ * Shape A is recovered ONLY when every implicated path matches our own junk
+ * patterns (isHygieneJunkPath); otherwise the ORIGINAL error is re-thrown.
+ *
+ * Shape B (v4.20.0, the Backup repair) settles what it knows (knownUnmerged):
+ * junk files; a file deleted on one computer and changed on the other, where
+ * the CHANGED side stays (dropping it would discard work); a pair or record
+ * file both computers added, which the settle step decides. Anything else is
+ * PUT BACK (`git merge --abort`: the folder is HEAD again, which holds every
+ * local change, committed just before) and refused in one sentence. Before,
+ * such a merge was left stopped and the next press committed the folder as it
+ * stood, losing this computer's records and newer handoffs (AUDIT420-1 #1, N1).
  */
 async function recoverHygieneMergeConflict(err, mergeArgs) {
   const untrackedPaths = extractUntrackedOverwritePaths(err.message);
@@ -4938,22 +5094,17 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
   // against isHygieneJunkPath) is the source of truth for exactly which
   // paths are unresolved — more reliable than re-parsing the error text,
   // which is not guaranteed to enumerate every conflicting path.
-  const { stdout: statusOut } = await git(['-c', 'core.quotePath=false', 'status', '--porcelain']);
-  const lines = statusOut.split('\n').filter(line => /^(?:DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
-  const unmerged = lines.map(line => line.slice(3));
-  // v4.20.0 (F62): one computer deleted a project (or a handoff) and another
-  // saved into it before it heard of that. The save is newer than the deletion
-  // and is never dropped, so the file stays; before this, the backup stopped.
-  const savedAfterDelete = (line) => /^(?:DU|UD) /.test(line) && /^[^/"]+\/state\//.test(line.slice(3));
-
-  if (unmerged.length === 0 || !lines.every((l) => isHygieneJunkPath(l.slice(3)) || savedAfterDelete(l))) throw err;
-
-  for (const p of unmerged) {
-    // --literal-pathspecs: defense in depth alongside isHygieneJunkPath's
-    // own pathspec-magic character rejection (same reasoning as
-    // untrackStaleWriteLocks/DSStore above).
-    await git(['--literal-pathspecs', 'add', '-A', '--', p]);
+  const lines = await unmergedLines();
+  if (lines.length === 0) throw err;
+  // v4.20.0: a stop the recovery does not know is put back (the folder is
+  // HEAD again, nothing lost: everything was committed just before) and
+  // refused in one sentence; it is never left for the next press to commit
+  // as it stands.
+  if (!lines.every(knownUnmerged)) {
+    await abortMerge();
+    throw mergeRefusal(lines.filter((l) => !knownUnmerged(l)).map((l) => l.slice(3)));
   }
+  await settleUnmerged(lines);
   // v4.12.0 (C-8): not --no-edit (MERGE_MSG's text): the one builder, so this
   // merge carries the trailer too.
   try {
@@ -4961,9 +5112,155 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
   } catch (commitErr) {
     if (!commitErr.message.includes('nothing to commit')) throw commitErr;
   }
-  return lines.some(savedAfterDelete)
-    ? '(merge completed — kept handoffs saved after another computer deleted their project)'
-    : '(merge completed — auto-resolved a conflict on hygiene-only files: .write-lock/.DS_Store)';
+  return lines.every((l) => isHygieneJunkPath(l.slice(3)))
+    ? '(merge completed — auto-resolved a conflict on hygiene-only files: .write-lock/.DS_Store)'
+    : '(merge completed — a file deleted on one computer and changed on the other was kept with its change)';
+}
+
+/** Unmerged paths of a stopped merge, as porcelain lines (`XY path`). */
+async function unmergedLines() {
+  const { stdout } = await git(['-c', 'core.quotePath=false', 'status', '--porcelain']);
+  return stdout.split('\n').filter((line) => /^(?:DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
+}
+
+/**
+ * What the recovery settles (v4.20.0): our own hygiene files; a file deleted
+ * on one computer and changed on the other (the changed side stays, never
+ * dropped); and a pair or record file both added or changed (its one writer's
+ * later save, or both computers' records, decided by the settle step).
+ */
+function knownUnmerged(line) {
+  const code = line.slice(0, 2); const p = line.slice(3);
+  if (isHygieneJunkPath(p)) return true;
+  if (code === 'DU' || code === 'UD') return true;
+  return (code === 'AA' || code === 'UU') && (!!pairFileOf(p) || !!recordKind(p));
+}
+
+/** Resolves every (known) unmerged line in the index; the commit is the caller's. */
+async function settleUnmerged(lines) {
+  for (const line of lines) {
+    const code = line.slice(0, 2); const p = line.slice(3);
+    if (code === 'AA' || code === 'UU') {
+      // Theirs as git's preference had it; the settle step then keeps the
+      // later save (pair) or both computers' records (record file).
+      try { await git(['--literal-pathspecs', 'checkout', '--theirs', '--', p]); } catch { await git(['--literal-pathspecs', 'checkout', '--ours', '--', p]); }
+    } else if ((code === 'DU' || code === 'UD') && await keepBriefInRenamedProject(p, code === 'DU' ? 'HEAD' : 'MERGE_HEAD')) {
+      continue;
+    }
+    // --literal-pathspecs: defense in depth alongside isHygieneJunkPath's
+    // own pathspec-magic character rejection.
+    await git(['--literal-pathspecs', 'add', '-A', '--', p]);
+  }
+}
+
+/**
+ * AUDIT420-1 #4: a brief changed here while the other computer renamed the
+ * project (or the other way round) is not a new project under the old name:
+ * it is kept in the renamed project as `project-from-<old>.md`, and the old
+ * folder is left to settleFormerNames, which joins its handoffs.
+ * `deletedIn`: the side that removed the old brief. → true when moved.
+ */
+async function keepBriefInRenamedProject(p, deletedIn) {
+  const m = /^([^/]+)\/state\/([^/]+)\/project\.md$/.exec(p);
+  if (!m) return false;
+  const [, domain, from] = m;
+  let to = null;
+  try {
+    const { stdout } = await gitArgv(['grep', '-l', '-F', '-e', JSON.stringify(from), deletedIn, '--', `${domain}/state/*/project.json`], { okCodes: [1] });
+    for (const hit of stdout.split('\n').filter(Boolean)) {
+      const rel = hit.slice(deletedIn.length + 1);
+      const mm = /^[^/]+\/state\/([^/]+)\/project\.json$/.exec(rel);
+      if (!mm || mm[1] === from) continue;
+      const meta = JSON.parse((await showBlob(deletedIn, rel, {})).toString('utf8'));
+      if (Array.isArray(meta.formerNames) && meta.formerNames.includes(from)) { to = mm[1]; break; }
+    }
+  } catch { return false; }
+  if (!to) return false;
+  const src = path.join(getDomainsDir(), p);
+  let text;
+  try { text = await readFile(src); } catch { return false; }
+  let name = `project-from-${from}.md`;
+  for (let n = 2; n < 100; n++) {
+    const at = path.join(getDomainsDir(), domain, 'state', to, name);
+    let have = null;
+    try { have = await readFile(at); } catch { /* free */ }
+    if (have === null || have.equals(text)) break;
+    name = `project-from-${from}-${n}.md`;
+  }
+  const rel = `${domain}/state/${to}/${name}`;
+  await mkdir(path.join(getDomainsDir(), domain, 'state', to), { recursive: true });
+  await writeFileAtomic(path.join(getDomainsDir(), rel), text);
+  await git(['--literal-pathspecs', 'rm', '-q', '-f', '--', p]);
+  await git(['--literal-pathspecs', 'add', '--', rel]);
+  _settleNotes.briefs.push({ from, to, file: name });
+  return true;
+}
+
+/** Notes of this press's recovery for the result sentence (reset at each pull). */
+let _settleNotes = { briefs: [] };
+
+async function abortMerge() {
+  try { await git(['merge', '--abort']); } catch (e) {
+    throw refusal('sync-merge-refused',
+      'A backup stopped part-way and could not be put back. Nothing was sent. Ask for help before backing up again.',
+      { cause: String((e && e.message) || e).slice(0, 300) });
+  }
+}
+
+function mergeRefusal(paths) {
+  const first = paths[0] || '';
+  return refusal('sync-merge-refused',
+    `This backup stopped before changing anything: “${first}”${paths.length > 1 ? ` and ${paths.length - 1} more` : ''} changed on both computers in a way The Curator cannot settle on its own (for example a file here and a folder of the same name there). Rename or move it on this computer, then press Back up now.`,
+    { paths: paths.slice(0, 20) });
+}
+
+/**
+ * A press that finds a merge an earlier press (or version) left stopped:
+ * known unmerged paths are settled and the caller's auto-save commits the
+ * merge (then settled like any other); an unknown one puts the merge back,
+ * and this press merges again. → true when a merge is being finished.
+ */
+async function settleStoppedMerge() {
+  if (!mergeInProgress()) return false;
+  const lines = await unmergedLines();
+  if (lines.length && !lines.every(knownUnmerged)) { await abortMerge(); return false; }
+  await settleUnmerged(lines);
+  return true;
+}
+
+/**
+ * AUDIT420-1 #2: the same project renamed to two different names, one on
+ * each side since the merge base. → { domain, from, here, there } or null.
+ */
+async function renameClash(ours, theirs) {
+  let base = '';
+  try { base = (await gitRead(['merge-base', ours, theirs])).stdout.trim(); } catch { return null; }
+  if (!base) return null;
+  const claimsAdded = async (rev) => {
+    const out = new Map();
+    let names = [];
+    try { names = zList((await gitRead(['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', base, rev, '--', '*/state/*/project.json'])).stdout); } catch { return out; }
+    for (const rel of names) {
+      const m = /^([^/]+)\/state\/([^/]+)\/project\.json$/.exec(rel);
+      if (!m) continue;
+      try {
+        const meta = JSON.parse((await showBlob(rev, rel, {})).toString('utf8'));
+        const former = Array.isArray(meta.formerNames) ? meta.formerNames.filter((n) => typeof n === 'string') : [];
+        for (const n of former) out.set(`${m[1]}/${n}`, { project: m[2], former });
+      } catch { /* not a claim */ }
+    }
+    return out;
+  };
+  const here = await claimsAdded(ours);
+  if (!here.size) return null;
+  const there = await claimsAdded(theirs);
+  for (const [key, h] of here) {
+    const t = there.get(key);
+    if (!t || t.project === h.project || t.former.includes(h.project) || h.former.includes(t.project)) continue;
+    const [domain, from] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
+    return { domain, from, here: h.project, there: t.project };
+  }
+  return null;
 }
 
 // v3.5.1: extended to the two new hygiene-junk classes, PRECISELY — each
@@ -5694,6 +5991,7 @@ export const __testing = {
   ensureDomainsGitignore,
   DOMAINS_GITIGNORE_RULES,
   reconcileRecordFiles,
+  settleMerge,
   isCleanIndexError,
   buildBackupReport,
   recoverHygieneMergeConflict,

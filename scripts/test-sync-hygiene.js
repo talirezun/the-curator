@@ -1152,31 +1152,24 @@ try {
     __setSyncTestOverrides({ gitDir: gitDirB, configFile: configB });
     __setDomainsDirOverride(domainsB);
 
+    // v4.20.0 (the Backup repair, AUDIT420-NORENAME N1): a page deleted here
+    // and changed there is SETTLED, never thrown at the next press to commit
+    // as it stands: the CHANGED side stays (dropping it would discard work).
     let threw = null;
     try {
       await withGitLockRetry((o) => pull(o));
     } catch (e) {
       threw = e;
     }
-    assertTrue(threw !== null, 'pull() THROWS rather than auto-resolving a modify/delete conflict touching a real (non-hygiene) path');
-    assertTrue(threw !== null && /real-page\.md/.test(threw.message) && /CONFLICT \(modify\/delete\)/.test(threw.message),
-      'the thrown error message names the real page and is the genuine modify/delete CONFLICT shape (proves this reached Shape B\'s gate, not something unrelated)');
-
-    const friendly = threw ? friendlyError(threw) : null;
-    assertTrue(friendly !== null, 'friendlyError() maps this to a non-null, user-actionable message (not raw git text passed through silently, not swallowed)');
-    assertTrue(friendly && !/Please move or remove them before you merge/.test(friendly),
-      'the user-facing message is NOT the raw git preflight text');
-    assertTrue(friendly && /manual look|ask for help/i.test(friendly),
-      'the friendly message tells the user this needs manual attention');
-
-    // Direct unit coverage of the gating primitive on this exact real path,
-    // and confirmation that the harness genuinely produced an unmerged
-    // "DU" entry for it (proving Shape B's own detection logic — a
-    // git-status-porcelain scan — would have found exactly this path).
+    assertTrue(threw === null, 'pull() settles a modify/delete on a real page in the same press', threw && threw.message);
     assertTrue(!isHygieneJunkPath('articles/real-page.md'), 'isHygieneJunkPath correctly rejects a real wiki page path');
+    let kept = null;
+    try { kept = await readFile(path.join(domainsB, 'articles', 'real-page.md'), 'utf8'); } catch { /* missing */ }
+    assertTrue(kept === 'IMPORTANT USER CONTENT — must never be silently discarded\n', 'the changed side stays: the other computer\'s edit of the page is on disk', kept);
     const statusAfter = execSync(`git -c core.quotePath=false --git-dir="${gitDirB}" --work-tree="${domainsB}" status --porcelain`).toString('utf8');
-    assertTrue(/^DU articles\/real-page\.md$/m.test(statusAfter),
-      'git status --porcelain on B shows the real page as an unresolved "DU" (deleted-by-us) conflict — exactly what Shape B\'s recovery logic scans for and correctly refuses to touch');
+    assertTrue(!/^(?:DU|UD|AU|UA|UU|AA) /m.test(statusAfter) && !existsSync(path.join(gitDirB, 'MERGE_HEAD')), 'the merge is finished: nothing unmerged, no MERGE_HEAD', statusAfter);
+    const committedPage = execSync(`git --git-dir="${gitDirB}" --work-tree="${domainsB}" show HEAD:articles/real-page.md`).toString('utf8');
+    assertTrue(committedPage === kept, 'and committed, so the next backup sends it');
   }
 
   // ── 15b. Unit tests — isSafeTrackedPathSuffix / isSafeTrackedTailPath ─────

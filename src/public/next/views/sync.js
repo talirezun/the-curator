@@ -1850,59 +1850,67 @@ function describePruneKept(kept) {
     + ' local files (' + nameList(kept) + ')';
 }
 
+// v4.20.0: what the settle step kept (a file both computers changed, a brief
+// kept in a renamed project, one identity on two computers), the server's one
+// sentence, after the outcome — never Pro-only.
 function describeResult(kind, data) {
-  // H6 (fix round 2): the Backup page counts CHANGES (one per changed file)
-  // before and after a backup — one unit; the file list is Pro's.
-  const changeCount = (n) => n + ' change' + (n === 1 ? '' : 's');
-  // What was not backed up goes in the same sentence as what was. A "Sync
-  // complete" alone over a folder that never reached GitHub was the defect.
-  const warning = kind === 'sync' ? (data.pushResult || {}).warning : data.warning;
-  const said = (text) => (warning ? text + ' ' + warning : text);
-  if (kind === 'push') {
-    if (data.pushed === false) return said(data.message || 'Everything is already up to date.');
-    // V-4 / D2: the backup's own words, never "Sync complete" or "pushed".
-    return said('Backed up — sent ' + changeCount(data.filesChanged || 0) + ' to GitHub.');
-  }
+  const settledOf = kind === 'sync' ? (data || {}).pullResult : kind === 'pull' ? data : null;
+  const settled = settledOf && typeof settledOf.settled === 'string' && settledOf.settled ? settledOf.settled : '';
+  const outcome = (() => {
+    // H6 (fix round 2): the Backup page counts CHANGES (one per changed file)
+    // before and after a backup — one unit; the file list is Pro's.
+    const changeCount = (n) => n + ' change' + (n === 1 ? '' : 's');
+    // What was not backed up goes in the same sentence as what was. A "Sync
+    // complete" alone over a folder that never reached GitHub was the defect.
+    const warning = kind === 'sync' ? (data.pushResult || {}).warning : data.warning;
+    const said = (text) => (warning ? text + ' ' + warning : text);
+    if (kind === 'push') {
+      if (data.pushed === false) return said(data.message || 'Everything is already up to date.');
+      // V-4 / D2: the backup's own words, never "Sync complete" or "pushed".
+      return said('Backed up — sent ' + changeCount(data.filesChanged || 0) + ' to GitHub.');
+    }
 
-  if (kind === 'pull') {
-    const n = data.filesChanged || 0;
-    const pruned = describePruned(data.pruned);
-    const kept = describePruneKept(data.prunedKept);
-    if (n === 0 && !pruned && !kept) return said('Already up to date — nothing new on GitHub.');
+    if (kind === 'pull') {
+      const n = data.filesChanged || 0;
+      const pruned = describePruned(data.pruned);
+      const kept = describePruneKept(data.prunedKept);
+      if (n === 0 && !pruned && !kept) return said('Already up to date — nothing new on GitHub.');
+      const parts = [];
+      if (n > 0) parts.push('Brought in ' + changeCount(n) + ' from GitHub');
+      if (pruned) parts.push(pruned);
+      if (kept) parts.push(kept);
+      return said(parts.join(', ') + '.');
+    }
+
+    // Bidirectional. sync() runs pull() FIRST, then push(), and both results
+    // are reported in that order so the sentence matches what happened.
+    const pullResult = data.pullResult || {};
+    const pushResult = data.pushResult || {};
+    const pulled = pullResult.filesChanged || 0;
+    const pushed = pushResult.filesChanged || 0;
+
     const parts = [];
-    if (n > 0) parts.push('Brought in ' + changeCount(n) + ' from GitHub');
+    // V-4 (D2): what was SENT first ("Backed up — sent 1 file to GitHub"),
+    // then what was brought in.
+    if (pushResult.pushed && pushed > 0) parts.push('sent ' + changeCount(pushed) + ' to GitHub');
+    if (pulled > 0) parts.push('brought in ' + changeCount(pulled) + ' from GitHub');
+    // `pushed === true` is checked as well as the count: push() reports
+    // filesChanged 0 with pushed:false when there was nothing to send, and
+    // claiming a push that never ran is the same class of dishonesty as the
+    // count that is missing entirely.
+    const pruned = describePruned(pullResult.pruned);
     if (pruned) parts.push(pruned);
+    const kept = describePruneKept(pullResult.prunedKept);
     if (kept) parts.push(kept);
-    return said(parts.join(', ') + '.');
-  }
 
-  // Bidirectional. sync() runs pull() FIRST, then push(), and both results
-  // are reported in that order so the sentence matches what happened.
-  const pullResult = data.pullResult || {};
-  const pushResult = data.pushResult || {};
-  const pulled = pullResult.filesChanged || 0;
-  const pushed = pushResult.filesChanged || 0;
-
-  const parts = [];
-  // V-4 (D2): what was SENT first ("Backed up — sent 1 file to GitHub"),
-  // then what was brought in.
-  if (pushResult.pushed && pushed > 0) parts.push('sent ' + changeCount(pushed) + ' to GitHub');
-  if (pulled > 0) parts.push('brought in ' + changeCount(pulled) + ' from GitHub');
-  // `pushed === true` is checked as well as the count: push() reports
-  // filesChanged 0 with pushed:false when there was nothing to send, and
-  // claiming a push that never ran is the same class of dishonesty as the
-  // count that is missing entirely.
-  const pruned = describePruned(pullResult.pruned);
-  if (pruned) parts.push(pruned);
-  const kept = describePruneKept(pullResult.prunedKept);
-  if (kept) parts.push(kept);
-
-  if (!parts.length) {
-    return warning ? 'Nothing new to back up. ' + warning : 'Backed up — everything was already up to date.';
-  }
-  return warning
-    ? 'Backed up, with a gap: ' + parts.join(', ') + '. ' + warning
-    : 'Backed up — ' + parts.join(', ') + '.';
+    if (!parts.length) {
+      return warning ? 'Nothing new to back up. ' + warning : 'Backed up — everything was already up to date.';
+    }
+    return warning
+      ? 'Backed up, with a gap: ' + parts.join(', ') + '. ' + warning
+      : 'Backed up — ' + parts.join(', ') + '.';
+  })();
+  return settled ? outcome + ' ' + settled : outcome;
 }
 
 async function onDisconnect(token) {

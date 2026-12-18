@@ -17,8 +17,10 @@
  *
  *   'lines'  each non-blank line is one record (JSONL). Manifest, Health
  *            dismissals, working-state journals, a person's answers to a team.
- *   'project' project.json: only its `team` (a person's presses in a Team
- *            project) is decided, by team-merge.js; the rest stays as git left it.
+ *   'project' project.json: key by key (v4.20.0): a setting only one computer
+ *            changed keeps that change, one both changed keeps git's (theirs),
+ *            `formerNames` is merged as a set; its `team` (a person's presses in a
+ *            Team project) is decided by team-merge.js.
  *   'log'    each `## ` heading outside a code fence starts one entry block,
  *            kept whole. log.md.
  *
@@ -163,6 +165,35 @@ export function mergeLogBlocks(base, ours, theirs) {
 
 /** Buffers in, a Buffer out. `base` is null when the two sides share no base; `committed` is git's own result. */
 export function mergeRecordFile(kind, base, ours, theirs, committed) {
-  if (kind === 'project') return mergeProjectFile(base, ours, theirs, committed);
+  if (kind === 'project') return mergeProjectFile(base, ours, theirs, mergeProjectKeys(base, ours, theirs, committed));
   return kind === 'log' ? mergeLogBlocks(base, ours, theirs) : mergeLineRecords(base, ours, theirs);
+}
+
+const parseJson = (b) => { try { const v = JSON.parse(Buffer.isBuffer(b) ? b.toString('utf8') : String(b ?? '')); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * project.json, key by key (v4.20.0, AUDIT420-NORENAME N5): before, a reading
+ * budget set on one computer and the knowledge domains on the other lost one
+ * of the two. `team` is left to team-merge.js. A file that does not parse on
+ * any side is left as git made it. Returns bytes for mergeProjectFile.
+ */
+export function mergeProjectKeys(base, ours, theirs, committed) {
+  const B = parseJson(base) || {}; const O = parseJson(ours); const T = parseJson(theirs); const M = parseJson(committed);
+  if (!O || !T || !M) return committed;
+  const out = { ...M };
+  for (const k of new Set([...Object.keys(O), ...Object.keys(T), ...Object.keys(B)])) {
+    if (k === 'team') continue;
+    let v;
+    if (k === 'formerNames' && Array.isArray(O[k]) && Array.isArray(T[k])) {
+      // A set: a name either side added stays, a name either side let go (a project made again under it) goes.
+      const b = Array.isArray(B[k]) ? B[k] : [];
+      const gone = new Set(b.filter((n) => !O[k].includes(n) || !T[k].includes(n)));
+      v = [...new Set([...T[k], ...O[k]])].filter((n) => !gone.has(n));
+    }
+    else if (same(O[k], B[k])) v = T[k];
+    else if (same(T[k], B[k])) v = O[k];
+    else v = T[k];
+    if (v === undefined) delete out[k]; else out[k] = v;
+  }
+  return same(out, M) ? committed : Buffer.from(`${JSON.stringify(out, null, 2)}\n`, 'utf8');
 }
