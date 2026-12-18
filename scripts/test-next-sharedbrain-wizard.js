@@ -1409,7 +1409,7 @@ section('§13  v3.65.3 — the read-only copy name, the early refusal, the order
   ok(/This is fixed when you join — to change it later you leave and join again/.test(code), '…replaced by what is true');
   const p3 = markup.panelStep3();
   eq((p3.match(/btn-primary/g) || []).length, 1, '…leaving step 3 exactly ONE primary (Continue)');
-  ok(/class="btn btn-ghost sbw-toggle-vis"[^>]*aria-pressed="false"[^>]*>Show<\/button>/.test(p3), 'D14: the toggle says "Show", with aria-pressed');
+  ok(!/sbw-toggle-vis|>Show<|type = 'text'|type="text"[^>]*sbw-pat-input/.test(p3 + code), 'v4.20.0 (F66): no "Show" — the GitHub token is never drawn as text');
   ok(!/The admin never sees it/.test(p3), 'the sentence that read as nonsense to an admin is gone');
   const p4 = markup.panelStep4();
   ok(/Leave empty to appear as “Anonymous Fellow”/.test(p4), 'D15: the substitution is said at the field');

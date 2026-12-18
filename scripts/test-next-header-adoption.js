@@ -546,8 +546,8 @@ const TITLE_ALLOW = {
   ok('memory.js: the other-machine caution is in the guide, not a tooltip',
     /reading against your own\s+checkout before you act/.test(readFileSync(join(HERE, '..', 'docs', 'user-guide.md'), 'utf8'))
     && !/title="Saved on a different computer/.test(RAW['memory.js']));
-  ok('shared-brain-wizard.js: its one title= duplicates an aria-label, so it hides nothing',
-    /title="Show\/hide" aria-label="Show or hide the GitHub token"/.test(SRC['shared-brain-wizard.js']));
+  ok('shared-brain-wizard.js: no title= at all (v4.20.0: its one, on "Show", left with that button)',
+    !/\btitle="/.test(SRC['shared-brain-wizard.js']));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

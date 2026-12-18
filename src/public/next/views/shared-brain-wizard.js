@@ -1438,11 +1438,7 @@ function panelStep3() {
         '<div class="sbw-input-row">' +
           '<label class="visually-hidden" for="sbw-pat-input">Paste your GitHub token here</label>' +
           '<input type="password" id="sbw-pat-input" class="sbw-input mono" placeholder="github_pat_… or ghp_…" autocomplete="off" spellcheck="false">' +
-          // A WORD, not a bare glyph (D14): "Show"/"Hide" says what a press
-          // does, and aria-pressed says which state it is in. The title and
-          // accessible name are kept verbatim — the name CONTAINS the visible
-          // word (WCAG 2.5.3), and test-next-header-adoption pins the pair.
-          '<button type="button" class="btn btn-ghost sbw-toggle-vis" data-target="sbw-pat-input" title="Show/hide" aria-label="Show or hide the GitHub token" aria-pressed="false">Show</button>' +
+          // v4.20.0 (F66): no "Show". A GitHub token is never drawn as text, here as everywhere else.
           // A CHECK THE USER CAN ASK FOR. The debounced check behind the
           // field is silent about itself: paste something wrong and the
           // only signal is a grey Continue. This button issues the same
@@ -1579,16 +1575,6 @@ function bindChrome() {
     });
   });
 
-  qsa('.sbw-toggle-vis').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const input = byId(btn.dataset.target);
-      if (!input) return;
-      input.type = input.type === 'password' ? 'text' : 'password';
-      const shown = input.type === 'text';
-      btn.textContent = shown ? 'Hide' : 'Show';
-      btn.setAttribute('aria-pressed', shown ? 'true' : 'false');
-    });
-  });
 }
 
 // ── The early clash check (v3.65.3) ───────────────────────────────────────
