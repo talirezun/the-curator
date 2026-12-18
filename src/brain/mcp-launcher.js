@@ -202,6 +202,9 @@ export function classifyLaunchOrigin(execPath, homeDir, platform = process.platf
   return { ephemeral: false, reason: null, message: null };
 }
 
+/** Runtime options of the macOS bridge (see buildLauncherScript). Frozen. */
+export const MCP_RUNTIME_FLAGS = Object.freeze(['--max-semi-space-size=1']);
+
 /**
  * The shim's contents.
  *
@@ -214,6 +217,18 @@ export function classifyLaunchOrigin(execPath, homeDir, platform = process.platf
  * `"$@"` is forwarded so the launcher stays a transparent stand-in for the
  * node invocation it replaces — a future client that passes an argument is
  * not silently ignored.
+ *
+ * MCP_RUNTIME_FLAGS (v4.20.0, F67) sit between the binary and the script,
+ * where a runtime reads its own options. `--max-semi-space-size=1` was
+ * measured on the app's own runtime: the bridge's footprint idle 41 → 32 MB,
+ * after one cross-domain search over an 18 MB wiki 123 → 58 MB, first search
+ * +3-6% time, none after. It must be on the command line: setting it from
+ * inside the process changes nothing (measured). Only this shim carries it:
+ * the Windows and source-install entries ARE their command lines, so a new
+ * argument there would mark every install "needs update" and widen Check
+ * entry's allow-list. The shim is rewritten at launch and the Claude app's
+ * config string never changes, so no migration: a new Claude session after
+ * the app's next launch gets it.
  *
  * Both paths are single-quoted with the standard POSIX escape (`'` becomes
  * `'\''`). `/Applications/The Curator.app/…` contains a space in every real
@@ -229,7 +244,8 @@ export function buildLauncherScript(execPath, serverPath) {
     '#',
     '# ELECTRON_RUN_AS_NODE makes the app binary behave as a plain Node',
     '# runtime instead of launching a second copy of The Curator.',
-    `exec env ELECTRON_RUN_AS_NODE=1 ${q(execPath)} ${q(serverPath)} "$@"`,
+    `# ${MCP_RUNTIME_FLAGS.join(' ')} keeps the bridge's young-object space small.`,
+    `exec env ELECTRON_RUN_AS_NODE=1 ${q(execPath)} ${MCP_RUNTIME_FLAGS.join(' ')} ${q(serverPath)} "$@"`,
     '',
   ].join('\n');
 }

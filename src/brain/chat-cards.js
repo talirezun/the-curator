@@ -56,6 +56,7 @@ import { statedDateInSummary, statedDateInSource, PUBLISHED_VALUE_RE, readDateAt
 import { localDateStamp } from './local-date.js';
 import { wikiPath } from './files.js';
 import { relPathOf } from './page-path.js';
+import { registerIdleCache } from './idle-caches.js';
 
 export const PLAN_CARDS_BUDGET_CHARS = 40_000;
 /** Of the card budget: source cards in full up to this share (the stable block)… */
@@ -393,6 +394,7 @@ export function wikiDayOf(frontmatter) {
 const FACTS = new Map();   // path → { content, today, facts }
 const FACTS_MAX = 50_000;
 function factsOf(p, today) {
+  touchCardCaches();
   const hit = FACTS.get(p.path);
   if (hit && hit.content === p.content && hit.today === today) return hit.facts;
   const { frontmatter, body } = parseFrontmatter(p.content);
@@ -620,6 +622,14 @@ let fileReads = 0;
 /** Test seam: how many page files loadCards has read from disk. */
 export function __cardFileReads() { return fileReads; }
 export function __clearCardCache() { DOMAIN_FILES.clear(); FACTS.clear(); fileReads = 0; }
+// v4.20.0 (F67): the three page-copy caches (FACTS, LOWER, DOMAIN_FILES) hold the
+// wiki's text more than once; released together after 15 minutes without a chat
+// (src/brain/idle-caches.js). Each is keyed by content or stat, so a clear only
+// makes the next chat read the pages again.
+const touchCardCaches = registerIdleCache('chat-cards', {
+  size: () => FACTS.size + LOWER.size + [...DOMAIN_FILES.values()].reduce((n, m) => n + m.size, 0),
+  clear: () => { DOMAIN_FILES.clear(); FACTS.clear(); LOWER.clear(); },
+});
 
 async function statFolder(base, rel) {
   let entries = [];
@@ -632,6 +642,7 @@ async function readCardPages(domain) {
   const base = wikiPath(domain);
   const rels = ['log.md'];
   for (const f of ['entities', 'concepts', 'summaries']) rels.push(...await statFolder(base, f));
+  touchCardCaches();
   const prev = DOMAIN_FILES.get(domain) || new Map();
   const next = new Map();
   await Promise.all(rels.map(async (rel) => {
@@ -724,6 +735,7 @@ const GAP_CUE_RE = /\b(?:planned|plans? to|next steps?|roadmap|coming|upcoming|f
 const foldText = (t) => String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const LOWER = new Map();   // path → { content, lower }
 function lowerOf(p) {
+  touchCardCaches();
   const hit = LOWER.get(p.path);
   if (hit && hit.content === p.content) return hit.lower;
   const lower = foldText(p.content).toLowerCase();

@@ -133,6 +133,19 @@ console.log('§ the trace never runs long (fix round 4, F9)');
   ok(traceTiming([]).totalMs === 1000 && traceTiming(null).totalMs === 1000, 'no links: the one second tail');
 }
 
+console.log('§ the map keeps the layouts of the domains it lists only (v4.20.0, F67)');
+{
+  const { keepDomains } = await import('../src/public/next/shared/constellation/stage.js');
+  const m = new Map([['a', 1], ['gone', 2], ['b', 3]]);
+  keepDomains(m, ['a', 'b', 'new']);
+  ok(m.size === 2 && m.has('a') && m.has('b') && !m.has('gone'), 'a domain no longer listed leaves; the listed ones stay', [...m.keys()]);
+  keepDomains(m, []);
+  ok(m.size === 0, 'an empty list keeps nothing');
+  const src = readFileSync(path.join(ROOT, 'src/public/next/shared/constellation/stage.js'), 'utf8');
+  ok(/keepDomains\(LAYOUT_CACHE, domains\.map/.test(src) && /keepDomains\(FACTS_CACHE, domains\.map/.test(src),
+    'both caches are trimmed to the listed domains after each landmarks read (SOURCE PIN, said as such: the stage needs WebGL)');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

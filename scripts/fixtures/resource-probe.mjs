@@ -4,7 +4,13 @@
 // since it started: CPU seconds, resident memory, the bytes it wrote (by call
 // site), and the child processes it started. Content-free: sizes, program
 // names, git subcommands, the app's own file:line. Never keeps the process alive.
+// v4.20.0: `{ sample: n, gc: true }` forces a full garbage collection first, so
+// `heapUsed` is what the process really keeps (resource-gate.mjs --state long;
+// also preloaded into the MCP server there). `external` and `resources` (active
+// handles and requests, timers left out) come with every sample.
 import cp from 'node:child_process';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 
@@ -36,14 +42,22 @@ for (const name of ['spawnSync', 'execFileSync']) {
 }
 syncBuiltinESMExports();
 
+let gcFn = null;
+function forceGc() {
+  if (!gcFn) { v8.setFlagsFromString('--expose-gc'); gcFn = vm.runInNewContext('gc'); }
+  gcFn(); gcFn();
+}
+
 if (process.send) {
   process.on('message', (m) => {
     if (!m || m.sample === undefined) return;
+    if (m.gc) forceGc();
     const cpu = process.cpuUsage();
     const mem = process.memoryUsage();
     const W = globalThis.__curatorWriteCounter;
     process.send({
-      sample: m.sample, at: Date.now(), cpuMs: (cpu.user + cpu.system) / 1000, rss: mem.rss, heapUsed: mem.heapUsed,
+      sample: m.sample, at: Date.now(), cpuMs: (cpu.user + cpu.system) / 1000, rss: mem.rss, heapUsed: mem.heapUsed, external: mem.external,
+      resources: process.getActiveResourcesInfo().filter((r) => r !== 'Timeout' && r !== 'Immediate').length,
       writes: W ? W.rows() : null, children: [...children], where: [...where],
     });
   });

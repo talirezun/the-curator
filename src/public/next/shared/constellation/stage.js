@@ -102,6 +102,17 @@ const WORLD = 1000;            // the whole brain fits a sphere of this radius
 const LABEL_FONT = '12px ui-sans-serif, -apple-system, system-ui, sans-serif';
 const LAYOUT_CACHE = new Map(); // domain → { etag, data } (ETag reuse across mounts)
 const FACTS_CACHE = new Map();  // domain → { etag, data } (the layers' facts route, CN-25)
+/**
+ * v4.20.0 (F67): keep only the domains the map lists now. The two caches above
+ * live for the life of the page, and a domain removed, renamed or left kept its
+ * whole layout here. Not an LRU: the map shows every domain at once, so a cap
+ * below the domain count would throw away the ETag reuse it exists for.
+ */
+export function keepDomains(cache, names) {
+  const keep = new Set(names);
+  for (const k of [...cache.keys()]) if (!keep.has(k)) cache.delete(k);
+  return cache;
+}
 /** How often a stale or still-arranging map is asked for again, at the next quiet moment. */
 const REFRESH_MS = 30000;
 /** A read page gets the faint ring only when at least this many pages link TO
@@ -654,6 +665,8 @@ export async function mountStage(el, o) {
       const c = d.centre || { x: 0, y: 0, z: 0 };
       return { domain: String(d.domain), label: String(d.label || d.domain), slot: d.identitySlot, hex: hexOf(d.identitySlot, k), mirror: !!d.mirror, count: +d.count || 0, centre: [+c.x || 0, +c.y || 0, +c.z || 0], radius: +d.radius || 1, ready: d.ready !== false, nodes: null, edges: null, bridges: [] };
     });
+    keepDomains(LAYOUT_CACHE, domains.map((d) => d.domain));
+    keepDomains(FACTS_CACHE, domains.map((d) => d.domain));
     // nothing to draw yet: each domain is asked for (which puts it first in the queue) and says why it is missing
     const none = !domains.some((d) => d.ready && d.count > 0);
     await Promise.all(domains.map(async (d) => {

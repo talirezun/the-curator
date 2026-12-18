@@ -48,6 +48,7 @@ import {
 // and only one of them ever got hardened (v3.2.0 audit finding H1).
 import { resolveInsideWiki } from './wiki-read.js';
 import { relPathOf } from './page-path.js';
+import { registerIdleCache } from './idle-caches.js';
 // The lexical-variant gate, IMPORTED rather than re-implemented (v3.9.1). It
 // used to run only in the planner, so `applyBrokenLinkFixes` — which takes its
 // plan from the client — applied whatever retarget it was handed. A second
@@ -384,6 +385,12 @@ export async function walkMdFiles(rootDir, ext = '.md') {
 // last-writer-wins on an immutable value is harmless, so no lock is taken.
 const HEALTH_SCAN_CACHE_MAX = 8;
 const healthScanCache = new Map(); // wikiDir → { signature, result }
+// v4.20.0 (F67): released after 15 minutes without a scan (src/brain/idle-caches.js);
+// a clear only makes the next scan read the wiki again.
+const touchHealthScanCache = registerIdleCache('health-scan', {
+  size: () => healthScanCache.size,
+  clear: () => healthScanCache.clear(),
+});
 
 /**
  * A cheap signature for everything `scanWikiUncached(domain)` reads, so a
@@ -522,6 +529,7 @@ async function computeWikiSignature(wikiDir) {
 }
 
 function cacheGet(wikiDir, signature) {
+  touchHealthScanCache();
   const entry = healthScanCache.get(wikiDir);
   if (!entry || entry.signature !== signature) return null;
   // Touch for LRU: delete + re-set moves it to the end of Map's iteration
@@ -532,6 +540,7 @@ function cacheGet(wikiDir, signature) {
 }
 
 function cacheSet(wikiDir, signature, result) {
+  touchHealthScanCache();
   if (!healthScanCache.has(wikiDir) && healthScanCache.size >= HEALTH_SCAN_CACHE_MAX) {
     const oldest = healthScanCache.keys().next().value;
     healthScanCache.delete(oldest);

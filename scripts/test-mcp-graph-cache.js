@@ -21,6 +21,10 @@
  * §5      the >10-pages refusal must name the recovery path, because the
  *        obvious one (same title, two calls) silently writes two summaries.
  *
+ * §8      v4.20.0 (F67): a graph is released when its TTL ends (no further
+ *        call needed; its page bodies become collectable, proven with a
+ *        forced GC and a WeakRef), and at most 32 domains are kept (LRU).
+ *
  * ISOLATION: CURATOR_TEST_DOMAINS_DIR (the MCP adapter's rung 1) plus
  * __setDomainsDirOverride() (the app-side resolver the write path uses) both
  * point at one mkdtemp. The real .curator-config.json is fingerprinted at both
@@ -47,7 +51,7 @@ process.env.CURATOR_TEST_DOMAINS_DIR = ROOT;
 process.env.CURATOR_TEST_USER_DATA_DIR = await mkdtemp(path.join(os.tmpdir(), 'curator-graphcache-ud-'));
 
 const { createStorageAdapter } = await import('../mcp/storage/local.js');
-const { buildGraph, invalidateGraph, __cachedDomains } = await import('../mcp/graph.js');
+const { buildGraph, invalidateGraph, __cachedDomains, __setGraphTtlForTest, __GRAPH_CACHE_MAX_DOMAINS } = await import('../mcp/graph.js');
 const { compileToWikiHandler } = await import('../mcp/tools/compile.js');
 const { fixWikiIssueHandler } = await import('../mcp/tools/health.js');
 const { getNodeHandler } = await import('../mcp/tools/nodes.js');
@@ -404,6 +408,50 @@ console.log('\n§7  A fix applied through the real fix_wiki_issue handler is vis
 }
 
 // ── isolation check ─────────────────────────────────────────────────────
+console.log('\n§8  A graph is RELEASED when its TTL ends, and the cache is bounded (v4.20.0, F67)');
+{
+  // Before v4.20.0 an expired entry was only rebuilt on the next call and
+  // never removed: one search kept every page body for the whole session.
+  const v8 = await import('v8');
+  const vm = await import('vm');
+  v8.setFlagsFromString('--expose-gc');
+  const gc = vm.runInNewContext('gc');
+  const prevTtl = __setGraphTtlForTest(150);
+  invalidateGraph();
+  let g = await buildGraph(DOMAIN, storage);
+  const ref = new WeakRef(g.nodes);
+  g = null;
+  ok('the graph is kept inside its TTL', __cachedDomains().includes(DOMAIN));
+  await new Promise(r => setTimeout(r, 400));
+  ok('after the TTL the entry is gone WITHOUT another call (the timer released it)',
+    !__cachedDomains().includes(DOMAIN), JSON.stringify(__cachedDomains()));
+  gc(); await new Promise(r => setImmediate(r)); gc();
+  ok('and the page bodies are collectable (nothing else holds them)', ref.deref() === undefined);
+
+  // The cap: one more domain than the cap, least recently used leaves first.
+  __setGraphTtlForTest(60_000);
+  invalidateGraph();
+  const capDomains = [];
+  for (let i = 0; i <= __GRAPH_CACHE_MAX_DOMAINS; i++) {
+    const d = `zztest-cap-${String(i).padStart(2, '0')}`;
+    capDomains.push(d);
+    await mkdir(path.join(ROOT, d, 'wiki', 'entities'), { recursive: true });
+    await writeFile(path.join(ROOT, d, 'wiki', 'entities', 'x.md'), '---\ntype: entity\n---\n# X\n');
+  }
+  await buildGraph(capDomains[0], storage);
+  for (const d of capDomains.slice(1, -1)) await buildGraph(d, storage);
+  await buildGraph(capDomains[0], storage);          // a hit: domain 0 becomes the newest
+  await buildGraph(capDomains.at(-1), storage);      // one over the cap
+  const kept = __cachedDomains();
+  ok(`at most ${__GRAPH_CACHE_MAX_DOMAINS} domains are kept`, kept.length === __GRAPH_CACHE_MAX_DOMAINS, `kept=${kept.length}`);
+  ok('the least recently used domain left, the recently read one stayed',
+    !kept.includes(capDomains[1]) && kept.includes(capDomains[0]) && kept.includes(capDomains.at(-1)));
+  invalidateGraph();
+  ok('invalidateGraph() empties the cache and its timers', __cachedDomains().length === 0);
+  for (const d of capDomains) await rm(path.join(ROOT, d), { recursive: true, force: true });
+  __setGraphTtlForTest(prevTtl);
+}
+
 console.log('\n§6  Isolation');
 {
   ok('the real credential files are byte-identical', fingerprint() === FP_BEFORE);

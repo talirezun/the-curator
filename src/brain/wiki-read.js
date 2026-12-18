@@ -74,6 +74,7 @@ import { existsSync, lstatSync, realpathSync } from 'fs';
 import path from 'path';
 import { wikiPath } from './files.js';
 import { relPathOf } from './page-path.js';
+import { registerIdleCache } from './idle-caches.js';
 // listWikiInventory() below reuses health.js's listMd — the SAME gated,
 // symlink-aware directory listing scanWiki() uses to build its page
 // inventory — rather than a third hand-rolled readdir. See listWikiInventory's
@@ -469,6 +470,12 @@ async function walkAllMdFiles(rootDir) {
 // doesn't force a full backlink rebuild on its own.
 // ─────────────────────────────────────────────────────────────────────────
 const backlinkCache = new Map(); // domain → { signature: {count, sumMtimeMs, sumSizeBytes}, entries: [...] }
+// v4.20.0 (F67): released after 15 minutes without a read (src/brain/idle-caches.js);
+// a clear only makes the next read rebuild from disk.
+const touchBacklinkCache = registerIdleCache('wiki-links', {
+  size: () => backlinkCache.size,
+  clear: () => backlinkCache.clear(),
+});
 
 function isAppManagedRootFile(relPath) {
   return relPath === 'index.md' || relPath === 'log.md';
@@ -572,6 +579,7 @@ function narrowDeclaredSource(v) {
 }
 
 async function getOrBuildIndex(domain, wikiDir) {
+  touchBacklinkCache();
   const cheapSig = await computeCheapSignature(wikiDir);
   const cached = backlinkCache.get(domain);
   if (cached && sameSignature(cached.signature, cheapSig)) return cached;
