@@ -151,8 +151,8 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   reviews included); the store stamps `of` as the assignee's newest report AT OR BEFORE that time, so a report saved
   after the read is never covered even when this computer already holds it (audit 4.20 finding 5: several agents on
   one computer), and no two computers' clocks are compared (both times are the builder's). A reviewer that names
-  nothing is stamped nothing and reads outdated: the store keeps no record of what an agent read (the usage log is
-  content-free, per connection and on this computer's clock), so guessing "it read the newest" is the one wrong
-  answer; the save reply says so in `task_report`. Every doubt (no stamp) reads outdated. The result never moves a task and never merges anything. In a Team project another person's result arrives
+  nothing keeps the judgement from before this fix (orchestrator decision, 2026-12-18): the stamp is the newest
+  report known at the save, so no approval that stood yesterday turns outdated on update; the save reply suggests
+  `of` in one sentence. A merged, canceled or given-back task never shows its review as outdated. Every doubt (no stamp) reads outdated. The result never moves a task and never merges anything. In a Team project another person's result arrives
   labelled (`from`, `saved`, `authority_note`, then `result`), for the one who builds and the one who plans. The two role paragraphs gained one
   sentence for it (re-pinned, still unmeasured); the measured four are untouched.

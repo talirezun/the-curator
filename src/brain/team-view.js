@@ -859,7 +859,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     const fits = !!row.about && !!c.about && c.about === reviewAbout({ key, task: row.id, ...row.about });
     row.claim = c;
     row.reviewed = {
-      result: c.result, agent: c.person ? personRef(c.person) : c.agent, at: c.at, outdated: !(fits && asked && ['in-review', 'merged'].includes(row.state)),
+      result: c.result, agent: c.person ? personRef(c.person) : c.agent, at: c.at, outdated: row.state === 'merged' || row.state === 'canceled' || !!row.givenBackBy ? false : !(fits && asked && ['in-review', 'merged'].includes(row.state)),
       ...(c.commit ? { commit: c.commit } : {}), ...(c.note ? { note: c.note } : {}), ...(c.from ? { from: c.from } : {}),
     };
   }

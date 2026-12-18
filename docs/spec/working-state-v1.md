@@ -549,7 +549,7 @@ save: `{"id": "T-004", "review": "approved", "commit": "1a2b3c4", "pr": "#415", 
 `review` is `approved` or `changes-requested`; `commit` (7 to 40 hex characters) is the commit it was
 read at, when known; `of` is written by the store: the `at` of the assignee's newest report on that
 task at or before the time the reviewer says it read (the written time of the assignee's handoff it was
-given), or `null` when there was none. A reviewer that does not say what it read gets no `of`. The line's
+given), or `null` when there was none. A reviewer that does not say what it read is stamped with the assignee's newest report known at the save. The line's
 `at` is the time of the review. An entry without `state` moves no task; a reader that does not know
 `review` skips it (one with a `state` as well is read as that agent's report, which moves no task either).
 
@@ -557,7 +557,8 @@ A reader counts a result **only** from the agent the plan now names in `review`,
 also the task's `by`. The newest one stands. It is **outdated**, and MUST NOT be shown as covering the
 task, when the assignee's newest report has another `at` than `of` (compared with each other, so two
 computers' clocks never meet), when `of` is missing, when the task's pull request is another one, or
-when the task is not in review or merged. A commit pushed without a report is not in these files: a
+when the task is not in review or merged; never when the task is merged, canceled or given back
+(`released`). A commit pushed without a report is not in these files: a
 reader that knows the pull request's newest commit compares it with `commit`. How a Team project
 exchanges results is in §7f.
 
@@ -666,13 +667,14 @@ review. They have no `state`, so a reader that does not know them (v4.19.0) step
 and the pull request are never in them. `about` says what was reviewed: the SHA-256 of the JSON array
 `["curator-team-review", 1, key, task, reported, pr]`, where `reported` is the `at` (as it is in `reports.json`) of
 the report of the agent that has the task that the reviewer read, `""` when it had not reported, and `pr` the pull
-request as `#n` or `""`. `null`: the sender could not tell, or the reviewer did not say what it read.
+request as `#n` or `""`. `null`: the sender could not tell.
 
 A reader MUST count an entry only when the branch was confirmed (below), the Tasks name that person, or that very
 agent, as the task's `review`, a named person accepted the review with that agent no later than `at`, and the
 person is not the one who builds (an orchestrator's own two agents may build and review). It is **outdated** unless
 `about` equals the value the reader works out from the newest report it holds itself, the task is in review or
-merged, and, while in review, the acceptance covers what is asked now. No two computers' clocks are compared. It
+merged, and, while in review, the acceptance covers what is asked now; never when the task is merged, canceled
+or given back. No two computers' clocks are compared. It
 moves no task and accepts nothing.
 
 A branch holds at most 200 files and 2 MiB. A reader refuses a copy that breaks a limit before it

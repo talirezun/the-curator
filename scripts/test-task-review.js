@@ -141,17 +141,21 @@ section('§5 the review covers what the reviewer read, not what this computer kn
   ok((await r5()).reviewed.outdated === false, 'a time after the newest report covers it (the builder’s own clock)');
   // Names nothing: the safe default.
   const none = await report('opencode', [{ id: 'T-005', review: 'approved' }]);
-  ok((await r5()).reviewed.outdated === true && /did not say which report/.test(none.task_report.join(' ')), '★ a review that names nothing reads outdated, and the reviewer is told', none.task_report);
+  ok((await r5()).reviewed.outdated === false && /send `of`/.test(none.task_report.join(' ')), '★ no `of`, builder report unchanged: approved stays (as before this release), and `of` is suggested', none.task_report);
+  await report('codex', [{ id: 'T-005', state: 'in-review', pr: '#5' }]);
+  ok((await r5()).reviewed.outdated === true, 'no `of`, and the builder reports after the save: outdated, as before');
   const bad = await report('opencode', [{ id: 'T-005', review: 'approved', of: 'yesterday' }]);
-  ok((await r5()).reviewed.outdated === true && bad.notes.some((n) => /of dropped/.test(n)), 'a value that is not a time: dropped, said, outdated', bad.notes);
+  ok((await r5()).reviewed.outdated === false && bad.notes.some((n) => /of dropped/.test(n)), 'a value that is not a time: dropped and said; judged as without `of`', bad.notes);
   // A reviewer the plan does not name is told it does not count, not about `of`.
   const stranger = await report('claude-code', [{ id: 'T-005', review: 'approved' }]);
-  ok(!/did not say/.test(stranger.task_report.join(' ')) && /does not name you/.test(stranger.task_report.join(' ')), 'an agent the plan does not name hears only that', stranger.task_report);
+  ok(!/send `of`/.test(stranger.task_report.join(' ')) && /does not name you/.test(stranger.task_report.join(' ')), 'an agent the plan does not name hears only that', stranger.task_report);
   // Before any report of the builder: what was read is "nothing", and the first report outdates it.
   await spec(...K, `T-005 Pay | status: in-review | pr: #5 | by: ${builder} | review: ${other}`, `T-006 Docs | status: in-review | by: ${builder} | review: ${other}`);
   await report('opencode', [{ id: 'T-006', review: 'approved', of: b1 }]);
   ok((await WS.readTaskBoard(D, P)).board.tasks.find((k) => k.id === 'T-006').reviewed.outdated === false, 'nothing reported, nothing missed: it stands');
   await report('codex', [{ id: 'T-006', state: 'in-review' }]);
   ok((await WS.readTaskBoard(D, P)).board.tasks.find((k) => k.id === 'T-006').reviewed.outdated === true, 'the first report after it outdates it');
+  await report('codex', [{ id: 'T-006', state: 'released' }]);
+  ok((await WS.readTaskBoard(D, P)).board.tasks.find((k) => k.id === 'T-006').reviewed.outdated === false, 'a task given back never shows its review as outdated');
 }
 done('test-task-review');

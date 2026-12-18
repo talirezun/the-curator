@@ -87,7 +87,7 @@ ok((await all('T-001')).every((r) => r.outdated === true), '★ and so does ever
   await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', of: b1 }]); await round();
   ok((await all('T-001')).every((r) => r.result === 'approved' && r.outdated === true), '★ approved for what she read (b1), known b2 at the save: outdated on all three', await all('T-001'));
   const none = await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round();
-  ok((await all('T-001')).every((r) => r.outdated === true) && /did not say which report/.test(none.taskReport.join(' ')), 'naming nothing: outdated everywhere, and she is told', none.taskReport);
+  ok((await all('T-001')).every((r) => r.outdated === false) && /send `of`/.test(none.taskReport.join(' ')), 'naming nothing, nothing newer: approved as before this release, and `of` is suggested', none.taskReport);
 }
 await review(car, C, 'antigravity', [{ id: 'T-001', review: 'changes-requested' }]); await round();
 ok((await all('T-001')).every((r) => r.result === 'changes-requested' && !r.outdated), 'reviewed again: the newest result stands');

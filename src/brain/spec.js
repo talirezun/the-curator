@@ -413,8 +413,10 @@ function reviewOf(row, t, rs) {
     const v = (Array.isArray(r.reviews) ? r.reviews : []).find((x) => x && x.id === t.id);
     if (!v) continue;
     const label = (x) => { const p = prOf(x); return p ? p.label : null; };
-    const outdated = v.of === undefined || v.of !== newestBuildReport(rs, t)
+    let outdated = v.of === undefined || v.of !== newestBuildReport(rs, t)
       || (!!v.pr && !!row.pr && label(v.pr) !== label(row.pr)) || !['in-review', 'merged'].includes(row.state);
+    // A finished or given-back task never shows its review as outdated (orchestrator decision).
+    if (row.state === 'merged' || row.state === 'canceled' || row.givenBackBy) outdated = false;
     return { result: v.result, agent: r.agent, at: r.at, outdated, ...(v.commit ? { commit: v.commit } : {}), ...(v.note ? { note: v.note } : {}) };
   }
   return null;

@@ -11037,14 +11037,17 @@ async function stampReviews(domain, project, records, named = new Map(), me = nu
       if (tb.team && !t.about) continue;
       const pr = tb.team ? t.about.pr : t.pr;
       if (!r.pr && pr) r.pr = pr;
+      const newest = tb.team ? t.about.at : newestBuildReport(reports, t);
       const read = named.get(r.id);
       // Words only to the reviewer whose result counts; any other is told so by taskReportFor.
       const counts = tb.team ? t.reviewBy === me : t.review === me && t.by !== me;
       if (read === undefined) {
-        if (counts) words.push(`${r.id}: you did not say which report of the builder you reviewed (\`of\`), so the result reads as outdated. Save it again with \`of\`: the written time of the builder's handoff you read.`);
+        // Orchestrator decision: without `of` the judgement stays as before this release (the builder's
+        // newest report known at the save), so no approval that stood yesterday turns outdated on update.
+        r.of = newest === null ? null : new Date(newest).toISOString();
+        if (counts) words.push(`${r.id}: send \`of\` (the written time of the builder's handoff you read) to make the result exact.`);
         continue;
       }
-      const newest = tb.team ? t.about.at : newestBuildReport(reports, t);
       // The builder's newest report at or before what was read. In a Team project only the newest
       // is known here: an earlier time is kept as named, and matches only a computer that holds no newer one.
       const at = read === null ? null
