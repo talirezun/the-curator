@@ -1385,6 +1385,8 @@ At the top of the **Handoffs** tab, one row per problem: what is wrong as the ti
 
 **A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set** or **Not committed yet**, in the table, on a file, in a drawer or on Home's project cards, has a border and opens Setup at the step that fixes it, for that one agent harness. No separate **Fix in Setup** or **Update…** button stands beside it any more; a row in **Needs you** keeps its one button. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
 
+**Another copy of ‹project› is on this computer** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac, which is not case-sensitive) are one folder, never "another copy". The need counts in Setup's **N left** until it is answered.
+
 The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put aside on Home (**Not now · back in 3 days**) stays visible here in grey.
 
 **When nothing needs you**, **Copy "continue" prompt** is the page's one main button.
