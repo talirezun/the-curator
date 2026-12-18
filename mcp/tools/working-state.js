@@ -1143,7 +1143,7 @@ export const saveWorkingStateDefinition = {
       // "camelCase is accepted" (both spellings still are).
       tasks: {
         type: 'array', items: { type: 'object' },
-        description: "Orchestrated only: [{id, state, pr?, note?, handoff?}], state in-progress|in-review|blocked|released; as its reviewer {id, review: approved|changes-requested, commit?}. Team project: `handoff` says what the next person needs; nothing private.",
+        description: "Orchestrated: [{id, state, pr?, note?, handoff?}], state in-progress|in-review|blocked|released; reviewer: {id, review: approved|changes-requested, of, commit?}, `of` the handoff time you reviewed. Team: `handoff` for the next person; nothing private.",
       },
       foundations_read: {
         type: 'object',

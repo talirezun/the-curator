@@ -306,12 +306,15 @@ export function prOf(v, repoUrl = null) {
  */
 export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
   const notes = [];
-  if (raw === undefined || raw === null) return { records: [], items: [], notes };
+  if (raw === undefined || raw === null) return { records: [], items: [], notes, named: new Map() };
   if (!Array.isArray(raw)) {
     notes.push(`${label}: dropped 1 value that was not a list of {id, state}`);
-    return { records: [], items: [], notes };
+    return { records: [], items: [], notes, named: new Map() };
   }
   const records = [];
+  // v4.20.0: what each reviewer says it reviewed (`of`, the builder's report time it read), id → ms.
+  // Kept apart from the records: only the store's resolution of it (stampReviews) is ever written.
+  const named = new Map();
   let bad = 0;
   const seen = new Set();
   for (const e of raw) {
@@ -327,6 +330,10 @@ export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
       const c = e.commit.trim().toLowerCase();
       if (COMMIT_RE.test(c)) rec.commit = c; else notes.push(`${label}: ${id} commit dropped, it is not 7 to 40 hex characters`);
     }
+    if (review && e.of !== undefined && e.of !== null && e.of !== '') {
+      const ms = typeof e.of === 'string' ? Date.parse(e.of.trim()) : NaN;
+      if (Number.isFinite(ms)) named.set(id, ms); else notes.push(`${label}: ${id} of dropped, it is not a time`);
+    }
     if (typeof e.pr === 'string' && e.pr.trim()) rec.pr = e.pr.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 300);
     if (typeof e.note === 'string' && e.note.trim()) rec.note = e.note.trim().replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, MAX_TASK_NOTE_CHARS);
     records.push(rec);
@@ -341,7 +348,8 @@ export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
     notes.push(`${label}: dropped ${over} entr${over === 1 ? 'y' : 'ies'} over the ${MAX_TASK_REPORTS}-task cap`);
   }
   const items = records.map((r) => [r.id, r.state, r.review && `review: ${r.review}`, r.commit && `commit ${r.commit}`, r.pr, r.note].filter(Boolean).join(' · '));
-  return { records, items, notes };
+  for (const id of named.keys()) if (!records.some((r) => r.id === id)) named.delete(id);
+  return { records, items, notes, named };
 }
 
 /** Journal `tasks` back to records (untrusted: another computer's file). */

@@ -9,6 +9,7 @@
  *   §5 a finished task keeps it; nothing is sent when nothing changed; the file's cap
  *   §6 an agent gets it labelled
  *   §7 v4.19.0 and this version read each other (the old reader's rule here; the real old code with BASELINE=<checkout>)
+ *   §2 also: a result covers the report the reviewer READ (`of`, from its `your_tasks`), not the newest one at the save
  * MUTATIONS in team-view.js, each red: the sender (`c.verified === true` before parseReviews) §3; the reviewer
  * (`x.agent === who.agent` in newestOf) §3; same person (`by.person === rv.person`) §3; outdated (`fits`) §2.
  */
@@ -37,6 +38,9 @@ const round = async (...cs) => { const l = cs.length ? cs : [ana, ben, car]; con
 const plan = (text) => at(ana, () => spec(text)).then((r) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r; });
 const answer = async (c, o, task, agent, kind, ans = 'accepted') => { const r = await at(c, () => X.answer(c, o, task, ans, agent, { kind })); if (!r.ok) throw new Error(JSON.stringify(r)); return r; };
 const save = (c, o, scope, tasks) => at(c, () => W.on(c, async () => { const r = await WS.saveWorkingState(o.d, { project: o.p, scope, harness: scope, headline: 'h', nowState: 'n', tasks }); if (!r.ok) throw new Error(JSON.stringify(r)); return r; }));
+// A reviewer reads its context first and sends back what its review is of (`your_tasks[].of`, audit 4.20 finding 5).
+const ofOf = async (c, o, scope, id) => { const x = await at(c, () => W.on(c, () => MCP.getProjectContextHandler({ domain: o.d, project: o.p, scope }, STORAGE))); const t = ((x.orchestration || {}).your_tasks || []).find((k) => k.id === id); return t ? t.of : undefined; };
+const review = async (c, o, scope, tasks) => save(c, o, scope, await Promise.all(tasks.map(async (e) => (e.review ? { ...e, of: await ofOf(c, o, scope, e.id) } : e))));
 const row = (c, o, id = 'T-001') => at(c, () => X.view(c, o)).then((v) => v.tasks.find((t) => t.id === id));
 const all = async (id) => [(await row(ana, A, id)).reviewed, (await row(ben, B, id)).reviewed, (await row(car, C, id)).reviewed];
 const file = (c, name = 'reports.json') => W.hub.branches[`u${c.who.id}/${c.id}`].files[`${P}${name}`];
@@ -55,7 +59,7 @@ ok((await all('T-001')).every((r) => r === undefined) && (await row(ana, A)).sta
 const early = await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round();
 ok(early.taskNotices[0].code === 'waits-for-your-person' && !(file(car) || '').includes('"review"') && (await row(car, C)).reviewed === undefined, 'before Cara accepts the review her agent’s result is not sent and does not count', early.taskNotices);
 await answer(car, C, 'T-001', C.anti, 'review');
-const told = await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', commit: '1A2B3C4D', note: 'PRIVATENOTE' }]); await round();
+const told = await review(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', commit: '1A2B3C4D', note: 'PRIVATENOTE' }]); await round();
 ok(!told.taskNotices || !told.taskNotices.length, 'Cara’s agent is told nothing is wrong', told.taskNotices);
 let [ra, rb, rc] = await all('T-001');
 ok([ra, rb, rc].every((r) => r && r.result === 'approved' && r.commit === '1a2b3c4d' && r.outdated === false) && ra.at === rc.at && rb.at === rc.at, '★ approved, the commit and the time, the same on all three computers', [ra, rb, rc]);
@@ -71,20 +75,30 @@ ok((await row(ben, B)).reviewed.outdated === true, 'Ben reported again: outdated
 await round(ben);
 ok((await all('T-001')).every((r) => r.outdated === true), '★ …and everywhere, though his clock says it was hours BEFORE the review', await all('T-001'));
 await save(ben, B, 'codex', [{ id: 'T-001', state: 'in-review', pr: '#2' }]);
-await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round(car);
+await review(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round(car);
 ok((await all('T-001'))[1].outdated === true, 'a report on its way while Cara reviewed: Ben sees outdated');
 await round();
 ok((await all('T-001')).every((r) => r.outdated === true), '★ and so does everybody once it arrives, though Cara saved later', await all('T-001'));
-await save(car, C, 'antigravity', [{ id: 'T-001', review: 'changes-requested' }]); await round();
+{
+  // Audit 4.20 finding 5: Cara's agent reads (b1), Ben's newer report (b2) ARRIVES at Cara, then she approves what she read.
+  const b1 = await ofOf(car, C, 'antigravity', 'T-001');
+  await save(ben, B, 'codex', [{ id: 'T-001', state: 'in-review', pr: '#2' }]); await round(ben);
+  ok(await ofOf(car, C, 'antigravity', 'T-001') !== b1, 'b2 has arrived at Cara’s computer');
+  await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', of: b1 }]); await round();
+  ok((await all('T-001')).every((r) => r.result === 'approved' && r.outdated === true), '★ approved for what she read (b1), known b2 at the save: outdated on all three', await all('T-001'));
+  const none = await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round();
+  ok((await all('T-001')).every((r) => r.outdated === true) && /did not say which report/.test(none.taskReport.join(' ')), 'naming nothing: outdated everywhere, and she is told', none.taskReport);
+}
+await review(car, C, 'antigravity', [{ id: 'T-001', review: 'changes-requested' }]); await round();
 ok((await all('T-001')).every((r) => r.result === 'changes-requested' && !r.outdated), 'reviewed again: the newest result stands');
 await save(ben, B, 'codex', [{ id: 'T-001', state: 'in-progress' }]); await round();
 ok((await all('T-001')).every((r) => r.outdated), 'back to work: outdated');
 await save(ben, B, 'codex', [{ id: 'T-001', state: 'in-review', pr: '#3' }]); await round();
 ok((await all('T-001')).every((r) => r.outdated) && (await row(car, C)).reviewAnswer === 'waiting', 'another pull request: outdated, and Cara is asked again');
-const part = await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round();
+const part = await review(car, C, 'antigravity', [{ id: 'T-001', review: 'approved' }]); await round();
 ok((await all('T-001')).every((r) => r && r.outdated) && part.ok, 'a result for what she was not asked yet never stands');
 await answer(car, C, 'T-001', C.anti, 'review'); await round();
-await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', commit: 'abcdef1' }]); await round();
+await review(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', commit: 'abcdef1' }]); await round();
 ok((await all('T-001')).every((r) => r.result === 'approved' && !r.outdated), 'accepted and reviewed again: it stands', await all('T-001'));
 {
   const keep = file(car);
@@ -117,7 +131,7 @@ section('§3 who is believed');
 await answer(ben, B, 'T-002', B.codex, 'build'); await save(ben, B, 'codex', [{ id: 'T-002', state: 'in-review', pr: '#8' }]); await round();
 await answer(ben, B, 'T-002', B.opencode, 'review'); const own = await save(ben, B, 'opencode', [{ id: 'T-002', review: 'approved' }]); await round();
 ok((await all('T-002')).every((r) => r === undefined) && own.taskNotices[0].code === 'review-not-yours' && !file(ben).includes('"review"'), '★ a person never reviews what that person builds, with no agent of theirs; not sent, and said', own.taskNotices);
-await save(ana, A, 'codex', [{ id: 'T-003', state: 'in-review', pr: '#9' }]); await save(ana, A, 'claude-code', [{ id: 'T-003', review: 'approved' }]); await round();
+await save(ana, A, 'codex', [{ id: 'T-003', state: 'in-review', pr: '#9' }]); await review(ana, A, 'claude-code', [{ id: 'T-003', review: 'approved' }]); await round();
 {
   const [a, b, c] = await all('T-003');
   ok(a.agent === A.plan && b.from.person === 100 && c.agent === 'u100' && [a, b, c].every((r) => r.result === 'approved' && !r.outdated), 'the planner’s own two agents: one builds, the other reviews, and everybody sees it', [a, b, c]);
@@ -153,7 +167,7 @@ section('§6 an agent gets it labelled');
 await plan(text('status: in-review | pr: #3')); await round();
 await answer(ben, B, 'T-001', B.codex, 'build').catch(() => null); await round();
 await save(ben, B, 'codex', [{ id: 'T-001', state: 'in-review', pr: '#3' }]); await round();
-await answer(car, C, 'T-001', C.anti, 'review'); await save(car, C, 'antigravity', [{ id: 'T-001', review: 'changes-requested', commit: 'abcdef1' }]); await round();
+await answer(car, C, 'T-001', C.anti, 'review'); await review(car, C, 'antigravity', [{ id: 'T-001', review: 'changes-requested', commit: 'abcdef1' }]); await round();
 {
   const ask = (c, o, scope, extra = {}) => at(c, () => W.on(c, () => MCP.getProjectContextHandler({ domain: o.d, project: o.p, scope, ...extra }, STORAGE)));
   const b = (await ask(ben, B, 'codex')).orchestration; const r = b.your_tasks.find((t) => t.id === 'T-001').reviewed;
@@ -162,7 +176,7 @@ await answer(car, C, 'T-001', C.anti, 'review'); await save(car, C, 'antigravity
   ok(p.reviewed && p.reviewed.from.name === 'Cara Lund' && p.state === 'in-review', 'the one who plans, beside the task of the one who builds', p);
   const seen = { 'SPEC.md': a.spec.sha256 };
   ok((await ask(ana, A, 'claude-code', { include: 'index', seen_hashes: seen })).orchestration.spec.unchanged === true, 'nothing new: the cheap check-in says unchanged');
-  await save(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', commit: 'abcdef2' }]); await round();
+  await review(car, C, 'antigravity', [{ id: 'T-001', review: 'approved', commit: 'abcdef2' }]); await round();
   const n = (await ask(ana, A, 'claude-code', { include: 'index', seen_hashes: seen })).orchestration;
   ok(n.spec.unchanged !== true && JSON.stringify(n.people).includes('"approved"'), 'a new result is a change', n.spec);
 }

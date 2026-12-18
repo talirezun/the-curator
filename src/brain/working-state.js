@@ -3807,7 +3807,7 @@ export async function saveWorkingState(project, input = {}) {
   // in the Spec is KEPT and named in `taskReport` (never refused).
   const tk = sanitiseTaskReports(input.tasks, { label: 'tasks' });
   push(tk.notes);
-  if (tk.records.some((r) => r.review)) await stampReviews(project, projectSlug, tk.records);
+  const reviewWords = tk.records.some((r) => r.review) ? await stampReviews(project, projectSlug, tk.records, tk.named, `${scope}/${machine}`) : [];
   data.tasks = tk.items;
   // v4.19.0 — `tasks[].handoff`: the short text for the TEAM. Only in a Team
   // project; anywhere else the field is ignored, exactly as before it existed.
@@ -4034,6 +4034,7 @@ export async function saveWorkingState(project, input = {}) {
   let taskReport = null;
   if (tk.records.length) {
     try { taskReport = await taskReportFor(project, projectSlug, `${scope}/${machine}`, tk.records); } catch { taskReport = null; }
+    if (reviewWords.length) taskReport = Object.assign([...(taskReport || []), ...reviewWords], taskReport && taskReport.items ? { items: taskReport.items } : {});
   }
 
   return {
@@ -11007,26 +11008,53 @@ export function workersOf(agents, orch) {
 
 /**
  * v4.20.0 (F59) — WHAT A REVIEW WAS ABOUT, stamped by the store on the reviewer's own
- * line: `of`, the time of the builder's newest report as this computer knows it (null: none
- * yet), and the pull request when the reviewer did not name it. A report the reviewer had not
- * received yet is therefore not covered. Without a board nothing is stamped, and the
- * result then reads as outdated, never as approved. Never throws.
+ * line: `of`, the time of the builder's report the reviewer READ (null: none), and the
+ * pull request when the reviewer did not name it.
+ *
+ * The reviewer names what it read (`named`: id → the builder's `writtenAt` it was given,
+ * by get_project_context or get_working_state). The store resolves it to the builder's
+ * newest report at or before that time, so a report the builder saved AFTER the reviewer
+ * read is never covered, even when it is known here at the save (several agents on one
+ * computer: audit 4.20 finding 5). Both times are the builder's own clock.
+ *
+ * A reviewer that names nothing gets no stamp, which reads as outdated: the store keeps
+ * no record of what an agent read (the usage log is content-free and per connection,
+ * never per agent scope, and its times are this computer's clock while the builder may
+ * write on another), so "it read the newest report" can not be told; saying "approved"
+ * for work nobody may have seen is the one wrong answer. Without a board nothing is
+ * stamped either. Returns the words for `task_report`. Never throws.
  */
-async function stampReviews(domain, project, records) {
+async function stampReviews(domain, project, records, named = new Map(), me = null) {
+  const words = [];
   try {
     const tb = await readTaskBoard(domain, project);
-    const reports = await collectTaskReports(domain, project);
+    const reports = tb.team ? [] : await collectTaskReports(domain, project);
     for (const r of records) {
+      delete r.of;
       const t = r.review && tb.board ? tb.board.tasks.find((x) => x.id === r.id) : null;
       if (!t) continue;
       // In a Team project the builder may be another person: the view knows what of theirs arrived here.
       if (tb.team && !t.about) continue;
-      const at = tb.team ? t.about.at : newestBuildReport(reports, t);
-      r.of = at === null ? null : new Date(at).toISOString();
       const pr = tb.team ? t.about.pr : t.pr;
       if (!r.pr && pr) r.pr = pr;
+      const read = named.get(r.id);
+      // Words only to the reviewer whose result counts; any other is told so by taskReportFor.
+      const counts = tb.team ? t.reviewBy === me : t.review === me && t.by !== me;
+      if (read === undefined) {
+        if (counts) words.push(`${r.id}: you did not say which report of the builder you reviewed (\`of\`), so the result reads as outdated. Save it again with \`of\`: the written time of the builder's handoff you read.`);
+        continue;
+      }
+      const newest = tb.team ? t.about.at : newestBuildReport(reports, t);
+      // The builder's newest report at or before what was read. In a Team project only the newest
+      // is known here: an earlier time is kept as named, and matches only a computer that holds no newer one.
+      const at = newest !== null && read >= newest ? newest
+        : tb.team ? (newest === null ? null : read)
+          : newestBuildReport(reports.filter((x) => x.at <= read), t);
+      r.of = at === null ? null : new Date(at).toISOString();
+      if (at !== newest && counts) words.push(`${r.id}: the builder reported again${newest !== null ? ` (written ${new Date(newest).toISOString()})` : ''} after the report you reviewed, so the result reads as outdated. Read its newest report and review again.`);
     }
-  } catch { /* unstamped */ }
+  } catch { /* unstamped: reads as outdated */ }
+  return words;
 }
 
 /** v4.18.0 — save_working_state `tasks`: which do not move a task, in words. */
@@ -11797,6 +11825,8 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
     const own = t.answer === null && t.by === you && !!p && p.source === 'own';
     if (own || (t.by === you && v.mine.some((m) => m.task === t.id && m.kind === 'build' && m.agent === you))) yours.push({ t, kind: 'build', asked: !own });
     if (t.review === you && v.mine.some((m) => m.task === t.id && m.kind === 'review' && m.agent === you)) yours.push({ t, kind: 'review', asked: true });
+    // v4.20.0: a review your own side's Spec gives you (no person to accept it), so it carries its `of` too.
+    else if (t.review === you && t.by !== you && !!p && p.source === 'own') yours.push({ t, kind: 'review', asked: false });
   }
   const remote = !!p && p.source === 'team';
   const text = !p ? null : !remote ? p.local.text : role === 'orchestrator' ? planTextFor(v) : null;
@@ -11843,11 +11873,14 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
     return { pr: null, ...(words ? { pr_elsewhere: { from: t.prFrom, authority_note: TEAM_PR_ELSEWHERE_NOTE, text: words } } : {}) };
   };
   const yourTasks = [];
+  // v4.20.0 (audit 4.20 finding 5): what a review is of, for the reviewer to send back as `of`:
+  // the builder's newest report as it arrived here (its own clock), null before the first one.
+  const ofFor = (t, kind) => (kind === 'review' && t.about ? { of: t.about.at === null ? null : new Date(t.about.at).toISOString() } : {});
   for (const { t, kind, asked } of yours) {
-    if (unchanged) { yourTasks.push({ id: t.id, kind, state: t.state }); continue; }
+    if (unchanged) { yourTasks.push({ id: t.id, kind, state: t.state, ...ofFor(t, kind) }); continue; }
     const th = t.teamHandoff;
     yourTasks.push({
-      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, ...prFor(t), review: kind === 'review' ? you : t.review, ...rv(t),
+      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, ...prFor(t), review: kind === 'review' ? you : t.review, ...ofFor(t, kind), ...rv(t),
       merge: t.merge, note: t.note, handoff: await handoffFor(t),
       ...(asked ? { accepted: true, from: v.spec.from, ...((t.removed || []).length ? { removed: t.removed } : {}) } : {}),
       ...(th ? { team_handoff: { from: th.from, saved: th.saved, authority_note: TEAM_HANDOFF_NOTE, text: th.text, ...(th.removed.length ? { removed: th.removed } : {}) } } : {}),
