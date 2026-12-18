@@ -1,6 +1,6 @@
 # The Curator: installing and using the app
 
-These files describe version 4.19.0.
+These files describe version 4.20.0.
 
 ## How should the assistant guide someone?
 
@@ -184,7 +184,9 @@ A key is like a password: never share it, and never paste it into this chat. It 
 
 The **Setup** panel opens on the right, once, and never blocks the app. Its head says **"Setup · N left"**: what Setup can fix on this computer. It shows one card, the next thing to do, and under it one line per project and per agent on this computer. A card's button (**Set up…**, **Connect…**, **Update…**, **Add…**) shows first what will change; a second press does it and leaves a line with **Undo**. **Let my agent do it** copies a prompt instead. **Fix everything on this computer…** does several at once.
 
-On a first run it asks "Already using The Curator on another computer?". **More, when you need it** holds Your brain, Team's brain, Backup, Messaging, Orchestrate, **Join a Team project** and **Recent changes** (Undo for 30 days). Close it with ×; open it again with **Setup** at the bottom of the rail or any **Fix in Setup** button.
+On a first run it asks "Already using The Curator on another computer?". **More, when you need it** holds Your brain, Team's brain, Backup, Messaging, Orchestrate, **Join a Team project** and **Recent changes** (Undo for 30 days). Close it with ×; open it again with **Setup** at the bottom of the rail, any **Fix in Setup** button, or a state word with a border (**Not connected**, **1 of 2 skills**, **Folder not set** …): such a word opens Setup at the step that fixes it.
+
+**Wide panel** (the arrows beside ×, from 800 px of window) gives Setup the whole window: a tree on the left (needs first, then your projects in the list's order, your agents, the rest; **Find a project** above 12 projects), the chosen entry's setup on the right with its one next step. **Open the project ›** shows that page with Setup at normal width beside it, at the same step. **Esc** or × closes it on the project you chose; browser **Back** returns to normal width. Text you typed and did not apply is asked about first (**Keep editing** or **Discard**).
 
 ## How do I connect Claude Code, the Claude app, Codex, Antigravity, OpenCode or Cursor?
 
@@ -198,7 +200,7 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 
 | Harness | What is special | After connecting | Project file it reads |
 |---|---|---|---|
-| Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then press **Download my-curator.zip** and **Download curator-continuity.zip**, and upload both ZIP files in the Claude app: Customize → Skills → Upload a skill | Open it again | None for its chat |
+| Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then the card shows three steps: download each skill's ZIP (one press, one file), upload it in the Claude app (Customize → Skills → Upload a skill; it replaces the old one), come back and press **Check again**. An older skill is named ("Its skill my-curator is from an earlier version") | Open it again | None for its chat |
 | Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line | Start a new session | `CLAUDE.md` |
 | Codex | | Restart Codex | `AGENTS.md` |
 | Antigravity | | Restart Antigravity | `AGENTS.md` (also `GEMINI.md`, never `CLAUDE.md`) |
@@ -206,6 +208,8 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 | Cursor and every other | Not one press. In the full list pick **Custom agent harness** (or "Cursor (custom)"), type its name, **Copy the prompt**, paste it into that harness; it adds the entry after you agree | As the harness says | `AGENTS.md` |
 
 On Linux the Claude app has no official build. Verified on a real Windows PC with version 4.18.1: OpenCode, Codex, the Claude app and Antigravity each connected and saved. A website such as ChatGPT in the browser cannot connect: it cannot start a program on your computer.
+
+**A harness you don't use** that was only found here (no entry, not used for 14 days, no task): its page in Setup has **I don't use this one**. It is then no longer listed or counted on this computer; **Hidden on this computer**, at the end of Setup's agents, has **Show again**, and it returns by itself when you connect or use it.
 
 **Most likely problem:** "Waiting for … to start it" or "Not started yet". The harness reads its settings only when it starts: quit it completely, open it, ask it something about The Curator, then **Check again**. If Setup will not write a file it says why; then use **Let my agent do it**. If an agent "didn't confirm the connection", Setup took its change back: press **Copy what happened** and send it to us.
 
@@ -220,6 +224,10 @@ Setup never installs hooks, never commits, never puts a key into these files, an
 5. The save appears as a dot on the project's **Handoffs** tab, and the harness says **Can continue**.
 
 Optional: write the **Brief** (tab **What they read**): what the project is, its rules, its settled decisions.
+
+## How do I rename or delete a project?
+
+The project's **···** menu: at the right end of its row in **Agents' brain** (it shows when you point at the row, and always on the open project), beside its name on its page, or in Setup's wide tree. **Rename…**: type the new name (small letters, digits and dashes); the old name is kept in the project, so an agent or another computer that still uses it finds the same project, and what they save under it joins it after a backup. Setup then offers to update the name in the code folder's files. **Delete…**: type the name, **Delete project**; it goes to **Settings → Trash**, where **Restore** brings it back. The domain's own project is renamed or deleted with its domain; a read-only Shared Brain copy cannot be changed. A live Team project keeps its name.
 
 ## My agent does not see the project, or does not save. What do I check?
 
@@ -249,11 +257,13 @@ In a terminal, `my-curator doctor` prints what is connected here (only with the 
 | A red banner "can't read its settings file" | A damaged settings file | Its own answer below |
 | An error with a code | | The error file |
 
+**"Another copy of ‹project› is on this computer"**: a second checkout of the same repository was found. **Fix in Setup** asks which one is the project's folder (**Keep this folder** is an answer). Once answered, the copies there now are never asked about again; two spellings of one folder are one folder.
+
 **Home** lists everything that needs you, one row each. An optional row offers **Not now · back in 3 days**. **Settings → General → Run system check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
 
 ## What do the states of an agent harness on a project mean?
 
-**Can continue**: everything is in place and it has read or saved the project from this computer. **Ready to start**: connected, nothing to fix, not used on this project here yet; say "continue" in it. **Needs you**: a piece is missing here. **Not on this project**: it never saved the project anywhere; quiet. **Not connected here · removed from this computer**: you removed it; quiet. **1 of 2 skills**: press **Add…** in Setup. **Update available**: it still works. **Connected · entry not found**: it works, but its settings entry is not where The Curator looks. Home's "in use now" means it asked The Curator in the last 10 minutes, "open now" that its connection is open. Another computer is always shown "as of its backup".
+**Can continue**: everything is in place and it has read or saved the project from this computer. **Ready to start**: connected, nothing to fix, not used on this project here yet; say "continue" in it. **Needs you**: a piece is missing here. **Not connected**: it cannot reach The Curator from this computer; press the word and Setup opens at its Connect step. **Not on this project**: it never saved the project anywhere; quiet. **Not connected here · removed from this computer**: you removed it; quiet. **1 of 2 skills**: press **Add…** in Setup. **Update available**: it still works. **Connected · entry not found**: it works, but its settings entry is not where The Curator looks. Home's "in use now" means it asked The Curator in the last 10 minutes, "open now" that its connection is open. Another computer is always shown "as of its backup".
 
 ## How do I go back, undo something, or remove The Curator?
 
@@ -532,7 +542,7 @@ Ask whether Pro is on before describing a (Pro) control.
 | Each answer | the text, numbered citations, **Sources** chips named by page title, the foot line **Cost $x · Copy · Ask again**, and every notice (fallback, cut-off, provider error, a page the budget left out); "answered by ‹model›" when another model wrote it | model, tokens, time; each source's type and path; the reasoning stream; the **What was read for this answer** table (Pro) |
 | Composer | the text box, **Domain**, **Send**, and one quiet line | **Project**, length (**Short · Balanced · Long**) and **Model** with prices (Pro) |
 
-**The quiet line** under the composer says what the next question runs on, for example "Answers from your Early Computing pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer". The range runs from a short answer on a small wiki to full reading budgets; a free model says "free", an unpriced one shows no figure (never $0.00). Every non-default Pro setting is stated here ("runs on Haiku 4.5, your pick"). With no key it says "add an API key in Settings to ask".
+**The quiet line** under the composer says what the next question runs on, for example "Answers from your Early Computing pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer". The range runs from a short answer on a small wiki to full reading budgets; a free model says "free", an unpriced one shows no figure (never $0.00). Every non-default Pro setting is stated here ("runs on Haiku 4.5, your pick"). With no key it says "add an API key to ask", and those words open Setup where the key is added.
 
 The AI answers only from your wiki; on a topic you have not added it says so. A citation that resolves to no page is an **unverified mention**. A decision gets a recommendation up front, a list a de-duplicated list. "This answer was cut off" means the model hit its length limit; ask a narrower follow-up.
 
@@ -651,11 +661,10 @@ A merge never loses text: the kept page is the base, bullets join same-named sec
 Backup keeps your knowledge folder in your own private GitHub repository. It is free and takes about three minutes, once.
 
 1. **A private, empty repository.** On https://github.com/new choose a name and **Private**, tick nothing else (no README, .gitignore or license), **Create repository**, and copy its address.
-2. **A GitHub token** (a password GitHub makes for one app). On https://github.com/settings/personal-access-tokens/new : **Only select repositories** and that one; **Contents: Read and write**; **Generate token**; copy it at once, it is shown only once. It starts with `github_pat_`. A classic token (`ghp_`, with `repo`) also works, but it opens all your repositories.
-3. **Connect.** In The Curator: **Backup** in the rail → **Connect Backup…**. Setup opens: paste the address and the token, choose **Send this computer’s folder** (this is your first computer) or **Start from GitHub’s copy** (another computer already sent it), press **Connect Backup**. You see "Connected to your backup on GitHub."
-4. Press **Back up now** when you start and when you stop working. It brings in what is new on GitHub, then sends what is new here.
+2. **Connect.** In The Curator: **Backup** in the rail → **Connect Backup…**. Setup opens: paste the address; press **Create the token on GitHub** (GitHub's form opens filled in: **Contents: Read and write**, one year), pick that repository under *Only select repositories*, **Generate token**, copy it (shown once) and paste it; The Curator says what it opens. Choose **Send this computer’s folder** (this is your first computer) or **Start from GitHub’s copy** (another computer already sent it), press **Connect Backup**. You see "Connected to your backup on GitHub."
+3. Press **Back up now** when you start and when you stop working. It brings in what is new on GitHub, then sends what is new here.
 
-**Most likely problems.** "This needs a choice about the files already here": press **Open the Backup page**, then "Files already here and on GitHub? Choose how they combine"; **Merge — keep both** deletes nothing. A refused token: it lacks **Contents: Read and write** or the right repository. Git missing on a Mac: run `xcode-select --install` in Terminal once. A failed connect leaves nothing behind.
+**Most likely problems.** "This needs a choice about the files already here": press **Open the Backup page**, then "Files already here and on GitHub? Choose how they combine"; **Merge — keep both** deletes nothing. A refused token: it lacks **Contents: Read and write** or the right repository (tokens: the GitHub tokens answer below). Git missing on a Mac: run `xcode-select --install` in Terminal once. A failed connect leaves nothing behind.
 
 **Back up automatically** (Backup, under Connection; per computer) sends every 15 minutes while the app is open. It only sends; **Back up now** also brings in.
 
@@ -710,7 +719,7 @@ Files that look like secrets and folders with their own git history are left out
 
 **Before you start:** **Back up now**, then `git pull` in the project's folder. **When you stop:** let the agent save ("save where we are"), then **Back up now**, then commit and `git push` the code. On the other computer do the first line again and say "continue". The agent should name the computer the handoff came from.
 
-If you worked on both without backing up, **Back up now** merges, usually cleanly. If the same part of one page changed on both, GitHub's version of that part stays; yours is in the local git history.
+If you worked on both without backing up, **Back up now** merges, usually cleanly. Since 4.20 it never loses the newer text: a handoff keeps its later save whole; records (the adding record, the log, Health answers, journals) keep both computers' entries; a file deleted on one computer and changed on the other stays with its change; a domain renamed on one computer takes the other's changes along. When both computers changed the same part of another file (a page, `index.md`, the brief, a foundation), the other computer's text is in the file and this computer's text is kept beside it as `<file>.kept-<computer>-<time>` (not a page, so not in Obsidian's graph; at most one per file), and the backup's result says so. Compare the two, keep what you want, delete the copy.
 
 ## Antigravity says "models unavailable" (HTTP 429, RESOURCE_EXHAUSTED) after I added The Curator's instructions. What do I do?
 
@@ -718,7 +727,7 @@ Update the Curator section in `AGENTS.md` or `GEMINI.md`: in Setup press **Updat
 
 ## How do I replace the GitHub token Backup uses, or fix "GitHub rejected the token saved for Backup"?
 
-The token expired or was deleted; nothing was lost. On GitHub make a new one (**Contents: Read and write** on the same repository). In The Curator: **Backup**, the panel **Replace the GitHub token** is open under the message (or **···** → **Replace GitHub token…**). Paste it into **New GitHub token**, press **Check and save**. It is checked with GitHub first and saved only if accepted; history and files stay. Do this on each computer that used the old token.
+The token expired or was deleted; nothing was lost. Press **Fix in Setup** under the message, or open **Setup → GitHub access**, row **Backup**, **Replace…**: **Create the token on GitHub**, pick the same repository, paste. The old token stays until GitHub has confirmed the new one; history and files stay. No need to disconnect. Do this on each computer that used the old token.
 
 ## What is Shared Brain, and how do I join or start one?
 
@@ -726,7 +735,7 @@ A Shared Brain (opt-in beta, in **Team's brain**) is one wiki a group builds tog
 
 **Two things easy to confuse.** An **invite code** (starts with `sbi_`) comes from the admin, gives no access by itself and is safe to share in the group. A **GitHub token** is yours alone: make your own and give it to nobody.
 
-**Which token:** if the repository belongs to an organization you are in, or to you, a fine-grained one for that repository with **Contents: Read and write**. If you are a collaborator on somebody's personal repository, a classic one with `repo`: it opens all your private repositories, so set an end date.
+**Which token:** the join step opens GitHub's form filled in (**Contents: Read and write** on that repository only). A guest in somebody's personal repository needs the older classic kind, which opens all their repositories: set an end date. See the GitHub tokens answer below.
 
 **Join.** Accept GitHub's invitation. **Team's brain** → **Start or join** → **Join**, paste the invite code, **Continue to join**, paste your GitHub token, choose the domain you share, finish. A `shared-…` domain appears in **Your brain**, marked **RO** (read-only).
 
@@ -736,7 +745,7 @@ A Shared Brain (opt-in beta, in **Team's brain**) is one wiki a group builds tog
 
 | Problem | What to do |
 |---|---|
-| GitHub refuses the token | On the Shared Brain's page **This connection** → **Replace token**, paste a new one, **Check and save**. You stay the same member |
+| GitHub refuses the token | **Fix in Setup** on its page, or **Setup → GitHub access** → that Shared Brain's row → **Replace…**. You stay the same member |
 | "Can't send · read only" | Your token or role can only read: ask for write access, leave, join again with a token that can write |
 | You want to go | **This connection** → **Leave**. Only this computer's connection goes; pages already sent stay in the shared wiki |
 
@@ -744,15 +753,19 @@ Full guide: https://github.com/talirezun/the-curator/blob/main/docs/shared-brain
 
 ## What is in Settings?
 
-Preferences only; setting things up is in Setup. **General**: Software update, Appearance (text size, menu bar or tray icon), Map beside Ask, System check, default domain for agents. **AI model & keys**: your providers, your AI model, spending limits. **Knowledge folder**: the folder, **Choose folder**, a GitHub read-only token for foundations. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
+Preferences only; setting things up is in Setup. **General**: Software update, Appearance (text size, menu bar or tray icon), Map beside Ask, System check, default domain for agents. **AI model & keys**: your providers, your AI model, spending limits. **Knowledge folder**: the folder, **Choose folder**. GitHub tokens are in Setup, not in Settings. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
 
-## How do I add a GitHub read-only token, for read-only copies of foundations?
+## Which GitHub tokens does The Curator use, and where do I set them?
 
-**Settings → Knowledge folder → GitHub read-only token**. A project's Foundations step reads with it when you add a document **From GitHub**. **Add token**, paste, **Save** (never shown again). **Test** reads one repository with it; **Replace token** swaps it; **Disconnect** removes it.
+All of them in **Setup → GitHub access**, one row per token you use; every other page shows how its token stands and leads there. Each computer has its own; Backup never carries them.
 
-Creating it on GitHub: Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Resource owner: whoever owns the repository. Repository access: only the repositories to copy (several can share one token). Repository permissions: Contents, Read-only. Fine-grained tokens expire within a year; set a reminder. A classic token (`ghp_…`) works but reads every repository your account owns.
+| Token | What for | Which repositories | Permission on GitHub |
+|---|---|---|---|
+| Backup | your knowledge folder, between your computers | the backup repository only | Contents: Read and write |
+| Shared Brain (one each) | its pages and its Team projects | its repository only | Contents: Read and write (a reader: Read-only) |
+| Your code (optional, one per GitHub owner) | documents **From GitHub** in a project's foundations; whether a task's pull request was merged | those the row names | Contents: Read-only |
 
-There, **READ WITH** offers up to two saved tokens: this read-only token (selected automatically when saved) and Backup's own token (never the default, since a classic one can read everything). With none saved, **Add one in Settings** opens this row.
+**Replace…** or **Add…** on a row: **Create the token on GitHub** (the form opens filled in, ending in one year), pick the repository under *Only select repositories*, **Generate token**, paste it here, **Save**. The Curator shows what the token opens and until when; the old token stays until GitHub confirmed the new one. A fine-grained token reaches one owner (your account or one organization), so code at three owners needs three rows. From 14 days before a token ends, or when GitHub refuses it, the row needs you. **A guest** in somebody's personal repository gets *Cannot find the specified resource owner*: **Then you need the older kind** opens the classic form (it opens everything the account can; set an end date). **An organization** may have to approve the token first: leave the step open and press **Check again**. **Remove**: Your code's step has **Remove the token**; Backup's goes with **Disconnect…**, a Shared Brain's with **Leave**; delete it on GitHub too. A read-only token saved in Settings by an earlier version keeps working as the row **Your code**.
 
 ## What does the red "can't read its settings file" banner mean?
 
@@ -792,7 +805,7 @@ For one person whose two or more agents have already saved on the project. One a
 2. **Who plans**: choose one agent. **Who builds**: the others are ticked; untick one to leave it out.
 3. Press **Orchestrate** with the project's name, then **Copy “continue” prompt** and paste it into the planning agent. It writes the first tasks; the app never does.
 
-The project's first tab is now called **Tasks**: To do, In progress, In review, Merged, Blocked, Canceled. A blocked task, or a merge that touches money, security or your data, shows as **Needs you**. After you merge the pull request on GitHub and come back to the window, the task shows **Merged on GitHub**; this needs the project's folder on this computer and the GitHub read-only token (Settings, Knowledge folder), and without them the page says that it cannot see it. No agent wakes by itself: say "continue" in each one so that it reads its task. If nothing happens, check that the agent can continue the project on this computer. Turn it off on the same line (**Turn it off**); all files stay. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+The project's first tab is now called **Tasks**: To do, In progress, In review, Merged, Blocked, Canceled. A blocked task, or a merge that touches money, security or your data, shows as **Needs you**. The tab is one picture: what needs you, then who builds what (from two people or above 12 tasks, one row per person and one column per state). Press a task for its pop-up (state, latest handoff, its way so far); **Earlier** shows the whole page as an earlier plan had it, **Back to now** returns. A task in review says *‹agent› is asked to review* until the reviewer reports, then *approved it* or *asks for changes*; *reviewed an earlier state* means the builder reported again since, so ask for a new review before a merge. After you merge the pull request on GitHub and come back to the window, the task shows **Merged on GitHub**; this needs the project's folder on this computer and a **Your code** token in Setup → GitHub access, and without them the page says that it cannot see it. No agent wakes by itself: say "continue" in each one so that it reads its task. If nothing happens, check that the agent can continue the project on this computer. Turn it off on the same line (**Turn it off**); all files stay. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
 
 ## How do I work on a project with a colleague (a Team project)?
 
@@ -815,7 +828,7 @@ For people who trust each other: one list of tasks, everyone with their own agen
 
 | The team sees | The team never sees |
 |---|---|
-| The tasks, their goal and decisions, how far each is; a short handoff per task that your agent writes (each person can switch it off); your name, agents and computer names | Your brief, full handoffs, wiki pages, conversations, keys and tokens |
+| The tasks, their goal and decisions, how far each is; a short handoff per task that your agent writes (each person can switch it off); when your agent reviews a task: the result, the time and the commit (never the reviewer's note); your name, agents and computer names | Your brief, full handoffs, wiki pages, conversations, keys and tokens |
 
 | Most likely problem | What to do |
 |---|---|

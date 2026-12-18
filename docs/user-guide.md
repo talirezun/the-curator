@@ -2525,7 +2525,7 @@ The **Ask** button carries the price of the next question, for example *≈ $0.0
 
 **The price is a range** because one answer can send a thousand tokens (a small wiki, the first question) or about twenty-two thousand (a large wiki, a long conversation). On a model that thinks before it answers, read the high end as "at least". **The real cost is on every answer.** A free model says so, and a model without a published price says *price not published*, never $0.00.
 
-The line also names every Pro setting that is not the default, so Simple never runs on something you cannot see: *your pick*, *answers Long*, *scoped to project my-app*. Without an API key it says *add an API key in Settings to ask*. If the model you set is not available, it names the one that will answer.
+The line also names every Pro setting that is not the default, so Simple never runs on something you cannot see: *your pick*, *answers Long*, *scoped to project my-app*. Without an API key it says *add an API key to ask*, and those words open Setup where the key is added. If the model you set is not available, it names the one that will answer.
 
 ### Save to wiki
 
