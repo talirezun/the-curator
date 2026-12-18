@@ -110,7 +110,7 @@ try {
     ok(body.computer && body.computer.name === 'Mac mini' && body.computer.named === true && body.computer.platform === 'darwin', 'computer: the name this computer shows', body.computer);
     ok(body.goals && body.goals.source === 'default' && body.goals.chosen.join() === 'your-brain,connect,agents-brain', 'goals: the default is Your brain + Connect + Agents\' brain', body.goals);
     const ids = body.sections.map((s) => s.id);
-    ok(ids.join() === 'get-started,your-brain,connect,agents-brain,team,backup,messaging,orchestrate', 'sections in rail order, then More (unchosen, backup, messaging, orchestrate)', ids);
+    ok(ids.join() === 'get-started,your-brain,connect,agents-brain,team,backup,github,messaging,orchestrate', 'sections in rail order, then More (unchosen, backup, GitHub access, messaging, orchestrate): GitHub access is always a branch (v4.20.0)', ids);
     const keys = ['id', 'title', 'place', 'counted', 'state', 'summary', 'items', 'actions', 'nowYouCan'];
     ok(body.sections.every((s) => keys.every((k) => Object.hasOwn(s, k)) && isW(s.summary) && ['main', 'more'].includes(s.place)), 'every section has every field; summary is {simple, pro}');
     const itemKeys = ['id', 'kind', 'state', 'title', 'summary', 'mark', 'route', 'use', 'act'];

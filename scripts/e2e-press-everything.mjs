@@ -155,9 +155,10 @@ async function discover(page, ctx) {
   // Its old sections had a head to open; with those gone this walk had opened no Setup page at all over Home.
   await runRecipe(page, ctx, [{ view: 'home' }, { setup: true }]);
   add('Setup (over Home)', [{ view: 'home' }, { setup: true }], 'setup');
-  const lines = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-li[data-su-act="open-line"]')].map((l) => l.getAttribute('data-su-value')).filter(Boolean));
+  const lines = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock [data-su-act="open-line"]')].map((l) => l.getAttribute('data-su-value')).filter(Boolean));
   if (!Array.isArray(lines) || !lines.length) throw new Error('Setup shows no line to open');
-  const open = (k) => ({ press: '#setup-dock .su-li[data-su-value="' + k.replace(/"/g, '\\"') + '"]' });
+  // A line is `.su-li` in the narrow panel and `.su-part` in the wide tree (v4.20.0): its press is the same.
+  const open = (k) => ({ press: '#setup-dock [data-su-act="open-line"][data-su-value="' + k.replace(/"/g, '\\"') + '"]' });
   for (const k of [...new Set(lines)]) add('Setup (over Home) › ' + k, [{ view: 'home' }, { setup: true }, open(k)], 'setup');
   // …and one project's page beside the project itself (the panel is the same over every project).
   const own = lines.find((k) => projectList.some((p) => k.startsWith('project:') && k.endsWith('/' + p)));

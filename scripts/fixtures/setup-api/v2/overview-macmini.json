@@ -836,6 +836,22 @@
       "nowYouCan": null
     },
     {
+      "id": "github",
+      "title": "GitHub access",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "No GitHub token yet",
+        "pro": "No GitHub token yet"
+      },
+      "items": [],
+      "actions": [],
+      "nowYouCan": null,
+      "rows": [],
+      "shown": false
+    },
+    {
       "id": "messaging",
       "title": "Messaging",
       "place": "more",

@@ -106,7 +106,7 @@ section('§2 every section a full row, by place; one open');
 {
   const m = M.panelModel(OV, {});
   ok(m.main.map((s) => s.id).join() === 'get-started,your-brain,connect,agents-brain,backup', 'S3: every main section, ready or not, in the server\'s order', m.main.map((s) => s.id).join());
-  ok(m.more.map((s) => s.id).join() === 'team,messaging,orchestrate', 'place "more" → "More, when you need it"');
+  ok(m.more.map((s) => s.id).join() === 'team,messaging,orchestrate,github', 'place "more" → "More, when you need it" (GitHub access is always a branch, v4.20.0)');
   ok(m.open === 'agents-brain', 'the server\'s next section opens by itself');
   ok(m.dots.length === OV.counted && m.dots.join() === 'ready,ready,ready,needs-you,ready', 'one dot per counted section, in order', m.dots.join());
   ok(m.next === 'Next: exhibit-site needs you', 's02: the head names the next item', m.next);
@@ -274,7 +274,8 @@ section('§9 the glossary\'s words on every render');
   const renders = [panelHtml(FIRST, {}), panelHtml(OV, {}), panelHtml(OV, { open: 'connect', pro: true, connect: { step: 2, plan: PLAN_BUILD, harnesses: HARN, harness: 'codex', role: 'build', label: 'Codex' } })];
   const bad = [];
   for (const h of renders) {
-    const t = visible(h);
+    // "GitHub token" is the glossary's word (GitHub's own); a bare "token" stays retired.
+    const t = visible(h).replace(/GitHub tokens?/g, '');
     for (const w of RETIRED_WORDS) {
       const re = new RegExp('(^|[^A-Za-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^A-Za-z])');
       if (re.test(t)) bad.push(w);

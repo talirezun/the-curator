@@ -479,8 +479,8 @@
       "counted": false,
       "state": "off",
       "summary": {
-        "simple": "No token yet",
-        "pro": "No token yet"
+        "simple": "No GitHub token yet",
+        "pro": "No GitHub token yet"
       },
       "items": [],
       "actions": [],
