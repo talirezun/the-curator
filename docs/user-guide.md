@@ -5800,15 +5800,16 @@ Project: https://github.com/talirezun/the-curator
 User Guide: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md
 
 Steps:
-1. Verify git and Node.js are installed (the current Node LTS recommended, 18 is the minimum); if not, install them (Homebrew on macOS, system package manager on Linux).
-2. git clone https://github.com/talirezun/the-curator.git into the user's home directory.
-3. cd the-curator && npm install
-4. On macOS: bash scripts/build-app.sh to build "The Curator.app", then move/copy it to /Applications and remind me to drag it from Finder into my Dock.
-5. On Linux: skip the .app build; explain how to start the server (`CURATOR_NO_OPEN=1 npm start`, stopped with Ctrl+C) and remind me to open http://localhost:3333.
-6. Open the URL once the server is running so I can complete the in-app setup (API key + first domain).
-7. Tell me what to do if I want to enable GitHub sync (point me to docs/sync.md).
+1. On Windows: do NOT install Node.js or clone. Open Windows PowerShell (not Command Prompt) and run the one-line installer `irm https://raw.githubusercontent.com/talirezun/the-curator/main/install.ps1 | iex` in it. It needs no administrator rights, brings its own Node.js and git, installs The Curator into the-curator in my user folder, adds "The Curator" and "Stop The Curator" icons and opens the app in the browser. Remind me that running the same line again repairs or updates it. Then skip to step 6.
+2. On macOS: do NOT clone or build from source. Download the app for this Mac's chip: https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-AppleSilicon.dmg (Apple chip) or https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-Intel.dmg (Intel). Open the .dmg, copy "The Curator" into /Applications and open it. It is not notarised yet: if macOS blocks the first launch, tell me to approve it in System Settings → Privacy & Security → Open Anyway. Then skip to step 6.
+3. On Linux: verify git and Node.js are installed (the current Node LTS recommended, 18 is the minimum); if not, install them with the system package manager.
+4. git clone https://github.com/talirezun/the-curator.git into the user's home directory, then cd the-curator && npm install
+5. Start the server with `CURATOR_NO_OPEN=1 npm start` (stopped with Ctrl+C) and remind me to open http://localhost:3333.
+6. Once the app is open, let me complete the in-app setup (API key + first domain).
+7. Tell me what to do if I want to back up my knowledge to my own GitHub with Backup (point me to docs/sync.md).
+8. Afterwards tell me to open Setup › Connect your AI agent in The Curator to connect my agent harnesses.
 
-Do not edit any files outside ~/the-curator. Do not commit anything to my git config. Do not ask me for my API key — I will paste it into the app's Settings myself. After the install finishes, summarise what you did in 5 bullet points.
+Do not edit files outside the-curator folder (on Windows the installer also writes its own runtime and logs under %LOCALAPPDATA%\TheCurator and creates two icons; on macOS the app goes into /Applications; that is expected). Do not commit anything to my git config. Do not ask me for my API key — I will paste it into the app's Settings myself. After the install finishes, summarise what you did in 5 bullet points.
 ```
 
 ### What you should know
