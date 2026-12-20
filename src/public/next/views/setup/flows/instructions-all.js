@@ -12,7 +12,7 @@
 //
 // THE FLOW INTERFACE: views/setup/flows/common.js. Extra api used here:
 // api.done({text, runIds}) records the outcome line (with Undo) and closes the
-// card; api.commit(summary) keeps B6's "changes to commit"; api.settle(keys)
+// card (B6's "changes to commit" is read from facts, v4.21.0); api.settle(keys)
 // stores the team choices that settle a project.
 
 import { button } from '../../../shared/button.js';
@@ -166,7 +166,6 @@ export const flow = {
       st.runId = j.runId || null;
       const kept = pv.team.map((t) => t.key).filter((k) => st.team[k] !== 'update');
       if (kept.length) api.settle(kept);
-      if (j.commit) api.commit(j.commit);
       const names = pv.writes.map((w) => w.project);
       const text = (names.length > 2 ? names.length + ' projects' : names.join(' and ')) + ' updated' +
         (kept.length ? ' · ' + kept.map((k) => k.split('/')[1]).join(' and ') + ' left as ' + (kept.length === 1 ? 'it is' : 'they are') : '');

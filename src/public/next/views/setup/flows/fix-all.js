@@ -86,7 +86,6 @@ export const flow = {
       const j = await api.post(url, { token: p.j.token }).catch(() => null);
       if (!j || j.ok === false) { failed++; continue; }
       if (j.runId) runIds.push(j.runId);
-      if (p.kind === 'instructions' && j.commit) api.commit(j.commit);
       if (p.kind === 'connect' && j.connected && j.connected[p.harness] === false) failed++; else done++;
     }
     st.busy = false;

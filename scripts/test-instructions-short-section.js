@@ -289,7 +289,7 @@ try {
     const state = path.join(TMP, 'install-state');
     mkdirSync(state, { recursive: true });
     const ctx = { runsFile: path.join(state, 'runs.jsonl'), backupsDir: path.join(state, 'backups'), lockFile: path.join(state, 'lock'), platform: process.platform, home: HOME };
-    ALL.__setDepsForTest({ repos, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map([['beacon-yard', ['projects', 'other']]]) });
+    ALL.__setDepsForTest({ repos, listed: async () => true, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map([['beacon-yard', ['projects', 'other']]]) });
 
     eq('owner of an https / ssh / no-.git URL', [ALL.ownerOfUrl('https://github.com/Owner-One/x'), ALL.ownerOfUrl('git@github.com:team-two/y.git'), ALL.ownerOfUrl('https://u:tok@github.com/a/b.git'), ALL.ownerOfUrl('')], ['owner-one', 'team-two', 'a', null]);
     // v4.17.1 review M2: only an origin owner that clearly differs from the Backup's is a team's.
@@ -338,7 +338,7 @@ try {
     // A file changed after the preview is never written over (through the route).
     const express = (await import('express')).default;
     const R = (await import('../src/routes/setup-instructions-all.js')).default;
-    ALL.__setDepsForTest({ repos, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map([['beacon-yard', ['projects', 'other']]]), ctx, refresh: async () => {}, undoAnswer: async () => ({ ok: true, words: null }) });
+    ALL.__setDepsForTest({ repos, listed: async () => true, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map([['beacon-yard', ['projects', 'other']]]), ctx, refresh: async () => {}, undoAnswer: async () => ({ ok: true, words: null }) });
     const app = express();
     app.use(express.json());
     app.use('/api/setup/instructions-all', R);

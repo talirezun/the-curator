@@ -73,5 +73,49 @@ ok(wide['min-width'] === 'min-content', 'above the phone width, a one-line row\'
 const nm = decls(ho, '.kit-ho-pick-open, .kit-ho-pick-name') || {};
 ok(nm['overflow-wrap'] === 'break-word' && nm['min-width'] === 'min-content', 'control: the name gives way between words, never letter by letter', nm);
 
+console.log('\n§3 Agents\' brain › a project › Agent harnesses: the table, wide and narrow (owner pictures 23, 24)');
+// Measured in a real browser on the app's own page (invented data) and on the real views with every
+// fixture: no sideways overflow at any width from 320 to 1700 px; at 1700 px every head is one or
+// two lines (was four or five). These are the CSS facts behind it.
+const st = css('src/public/next/shared/steps-table.css');
+const NARROW = '@container kitst (max-width: 1000px)';
+const nRow = decls(st, '.kit-st-row', NARROW) || {};
+ok(nRow['grid-template-columns'] === 'minmax(0, 1fr)', 'narrow: ONE fact a line in the card, never two loose columns', nRow);
+const kids = decls(st, '.kit-st-row > *', NARROW) || {};
+ok(kids['min-width'] === '0', 'narrow: every part of the card may shrink to the card (nothing runs off its right edge)', kids);
+const cell = decls(st, '.kit-st-cell, .kit-st-end', NARROW) || {};
+ok(/^minmax\(0, [0-9.]+rem\) minmax\(0, 1fr\)$/.test(cell['grid-template-columns'] || '') && cell['white-space'] === 'normal', 'narrow: the label beside its value, both able to wrap (the outcome\'s words never `nowrap` there)', cell);
+const phone = decls(st, '.kit-st-cell, .kit-st-end', '@container kitst (max-width: 420px)') || {};
+ok(phone['grid-template-columns'] === 'minmax(0, 1fr)', 'phone width: the label above its value', phone);
+const sub = decls(st, '.kit-st-sub', NARROW) || {};
+ok(sub['overflow-wrap'] === 'break-word', 'narrow: a long sub line breaks between words inside the card', sub);
+const lead = (() => { const top = st.replace(/@container[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''); return decls(top, '.kit-st-h.kit-st-lead') || {}; })();
+ok(lead.width === '30%', 'wide: the harness column takes about a third, so the check columns\' heads keep one or two lines', lead);
+
+console.log('\n§4 one status sentence per harness');
+{
+  const { register } = await import('node:module');
+  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s);}`;
+  register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+  const M = await import('../src/public/next/views/projects/model.js');
+  const appOnly = { id: 'claude-code', bridge: { state: 'none', word: 'not connected in the terminal', appOnly: true } };
+  const row = { end: { kind: 'off', word: 'Not connected in the terminal' } };
+  const said = M.oneStatusSentence('Gets no tasks on Mac mini M1 · Not connected here; the Claude app has its own connection. — Mac mini M1 · saved 4 days ago', row, appOnly);
+  ok(said === 'Gets no tasks on Mac mini M1 — Mac mini M1 · saved 4 days ago', 'the sub line keeps its facts and drops the state the outcome already says', said);
+  ok(M.oneStatusSentence('Not connected in the terminal · Runs in Terminal', row, { id: 'codex' }) === 'Runs in Terminal', 'a part that holds the outcome\'s own word is never said twice');
+  ok(M.oneStatusSentence('Its instructions don’t mention this project yet. — this computer · saved 2 weeks ago', { end: { word: 'No instructions' } }, { id: 'codex' }) === 'Its instructions don’t mention this project yet. — this computer · saved 2 weeks ago', 'control: a reason that is not the outcome\'s words stays');
+  const d = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/agents-setup/ready.json'), 'utf8'));
+  const t = d.tools.find((x) => x.id === 'claude-code');
+  t.bridge = { ...appOnly.bridge }; if (t.parts) t.parts.mcp = { ...t.bridge };
+  // Its CLAUDE.md is current (the owner's case): its only trouble is the connection, so the outcome says it.
+  const cur = d.tools.find((x) => x.id === 'antigravity').block;
+  t.block = { ...cur, files: [{ ...cur.files[0], name: 'CLAUDE.md' }] }; if (t.parts) t.parts.block = { ...(t.parts.block || {}), state: 'ok' };
+  t.toFix = []; d.toFix = (d.toFix || []).filter((f) => !(f && f.tool === 'claude-code'));
+  const r = M.stepsTableModel(d, { machineWord: 'Mac', pro: true }).rows.find((x) => x.tool === 'claude-code');
+  const words = [r.sub, ...Object.values(r.cells).map((c) => (c && c.text) || ''), r.end.word].join(' | ');
+  const times = (words.match(/not connected in the terminal|has its own connection|claude app only/gi) || []).length;
+  ok(times === 1, 'Claude Code (terminal), named only in the Claude app\'s file: its state is said ONCE in its row', words);
+}
+
 console.log(`\n${failed ? '✗' : '✓'} test-row-layout: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

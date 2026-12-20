@@ -148,9 +148,12 @@ const answerWith = async (cls) => { doc.querySelector(cls).press(); await tick()
 async function fresh(o = {}) {
   if (dialog()) await answerWith('.cfd-confirm');
   SU.closeSetup(); await tick(); SU.__resetSetup();
-  kept.clear(); if (o.commit) kept.set('curator-setup-commit-v1', JSON.stringify({ count: 1, projects: [{ domain: 'early-computing', project: o.commit }], prompt: 'p' }));
+  kept.clear();
   if (o.wide !== false) kept.set('curator-next-setup-dock', 'wide');
-  world.ov = o.ov || overviewOf(); world.plan = o.plan || planOf(); world.posts = []; world.writes = []; world.plans = 0; world.runs = o.runs || []; world.folder = o.folder || null; world.copies = o.copies || []; world.applied = null; world.text = '## Working state';
+  world.ov = o.ov || overviewOf();
+  // v4.21.0 (F1): "changes to commit" is the server's fact on the project's item, never a note kept in the browser.
+  if (o.commit) { const s2 = world.ov.sections.find((x) => x.id === 'agents-brain'); const it = s2.items.find((x) => x.id === P(o.commit)); if (it) it.commit = { folder: o.commit, files: ['CLAUDE.md'] }; }
+  world.plan = o.plan || planOf(); world.posts = []; world.writes = []; world.plans = 0; world.runs = o.runs || []; world.folder = o.folder || null; world.copies = o.copies || []; world.applied = null; world.text = '## Working state';
   win.width = 1440; history.list = [null]; history.at = 0; history.pushes = 0;
   globalThis.__nav = []; globalThis.__asked = []; globalThis.__mounts = []; globalThis.__viewed = { domain: 'early-computing', project: 'lecture-series' };
   $('main').scrollTop = 0;

@@ -548,6 +548,17 @@ export async function restoreFromTrash(kind, id, opts = {}) {
       await release();
     }
   }
+  // v4.21.0 (F2): a project's code folder on this computer comes back with it, unless its name has a folder here now.
+  if (kind === 'projects') {
+    try {
+      const rec = await readOriginRecord(f.abs);
+      const folder = rec && typeof rec.folder === 'string' ? rec.folder : null;
+      if (folder) {
+        const { getProjectRepo, setProjectRepo } = await import('./config.js');
+        if (!getProjectRepo(o.domain, name)) setProjectRepo(o.domain, name, folder);
+      }
+    } catch { /* the folder is chosen again in Setup */ }
+  }
   try { await rm(originRecordPath(f.abs), { force: true }); } catch { /* best-effort */ }
   // v4.18.0: a restore lifts the fast lane's deletion record for what came back.
   if (kind === 'scopes' || kind === 'projects') {

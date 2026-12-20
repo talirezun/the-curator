@@ -58,6 +58,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   let waiting = null;        // the first run's delay timer (E9)
   let firstDone = false;
   let syncedAt = null;       // this computer's last backup (ms), from noteSynced
+  const forgotten = new Map(); // `${domain}/${project}` → when it was forgotten (F5): a run that began before keeps no answer for it
 
   // v4.17.0 gate (bug 5): a "newer handoffs" row read before the last backup
   // is stale (that backup brought them in) — never served, by the ONE rule
@@ -91,26 +92,35 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     const next = new Map();
     for (const r of ordered) {
       const key = `${r.domain}/${r.project}`;
+      if ((forgotten.get(key) || -Infinity) >= startedAt) continue;
       const entry = await checkOne(r.domain, r.project, inUse.has(key), ctx, reads);
       if (entry) next.set(key, { ...entry, lastWriteAt: r.lastWriteAt || null });
       else if (kept.has(key)) next.set(key, { ...kept.get(key), inUse: inUse.has(key) });   // a failed check keeps the last answer
     }
     // A refresh that landed while this run was going is newer than anything it read.
     for (const [k, v] of kept) if (v && v.refreshedAt && v.refreshedAt >= startedAt && !next.has(k)) next.set(k, v);
+    // F5: a project forgotten while this run was going (renamed away, deleted) keeps no answer from it.
+    for (const [k, at] of forgotten) { if (at >= startedAt) next.delete(k); else forgotten.delete(k); }
     kept = next;
     if (typeof afterRun === 'function') { try { await afterRun(); } catch { /* the next run */ } }
   }
 
   async function checkOne(domain, project, inUse, ctx = {}, reads = null) {
     let needs = null;
-    try { needs = await compute(domain, project, ctx); } catch { needs = null; }
+    let commit = null;
+    try {
+      const got = await compute(domain, project, ctx);
+      // v4.21.0 (F1): the check may answer {needs, commit}: the Curator files that wait to be committed, read from facts.
+      if (Array.isArray(got)) needs = got;
+      else if (got && Array.isArray(got.needs)) { needs = got.needs; commit = got.commit && Array.isArray(got.commit.files) && got.commit.files.length ? got.commit : null; }
+    } catch { needs = null; }
     if (needs === null) return null;
     // `knowledgeOnly` (the domain's own project, which never needs a folder):
     // carried so every reader of this answer passes projectMark the same facts.
     let knowledgeOnly = false;
     if (typeof knowledgeOnlyOf === 'function') { try { knowledgeOnly = (await knowledgeOnlyOf(domain, project)) === true; } catch { knowledgeOnly = false; } }
     const readHereAt = reads && typeof reads.newest === 'function' ? reads.newest(domain, project) : null;
-    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true, knowledgeOnly, ...(readHereAt ? { readHereAt } : {}) };
+    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true, knowledgeOnly, ...(readHereAt ? { readHereAt } : {}), ...(commit ? { commit } : {}) };
   }
 
   /**
@@ -131,6 +141,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     const entry = await checkOne(domain, project, inUse, {}, reads);
     if (!entry) return null;
     entry.refreshedAt = now();
+    forgotten.delete(key);   // the name is a project again (renamed back, made anew)
     entry.lastWriteAt = kept.has(key) ? kept.get(key).lastWriteAt || null : null;
     kept.set(key, entry);
     return entry;
@@ -201,7 +212,18 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     }
   }
 
-  return { read, peek, poke, refresh, entryOf, noteSynced, noteLane, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
+  /**
+   * v4.21.0 (F5): a project was renamed away or deleted here: its kept answer goes at once, so Home, Setup and
+   * the widget never speak of a name that is gone (a run that is going drops it too: it is not in `kept` when it ends).
+   */
+  function forget(domain, project) {
+    if (typeof domain !== 'string' || typeof project !== 'string') return false;
+    const key = `${domain}/${project}`;
+    forgotten.set(key, now());
+    return kept.delete(key);
+  }
+
+  return { read, peek, poke, refresh, forget, entryOf, noteSynced, noteLane, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
 }
 
 // ── The ONE instance ──────────────────────────────────────────────────────
