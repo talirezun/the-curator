@@ -240,7 +240,7 @@ ok(/That is no longer listed on this computer\./.test(text(dock())), 'a project 
 section('§6 F18 — the status word leads to its fix');
 const commitState = { count: 1, projects: [{ domain: 'early-computing', project: 'ticket-search' }], prompt: 'p' };
 await fresh();
-ok(!!word('exhibit-site') && /Update available/.test(text(word('exhibit-site'))) && word('exhibit-site').getAttribute('aria-label') === 'Update available for exhibit-site, open Setup', 'exhibit-site · Update available is a press with its own name', word('exhibit-site') && word('exhibit-site').outerHTML);
+ok(!!word('exhibit-site') && text(word('exhibit-site')).trim() === 'Update' && word('exhibit-site').getAttribute('data-said') === 'Update available' && word('exhibit-site').getAttribute('aria-label') === 'Update for exhibit-site (Update available), open Setup', 'exhibit-site · Update available is a press named by its action and its state (the action chip, v4.21.0)', word('exhibit-site') && word('exhibit-site').outerHTML);
 ok(word('exhibit-site').parentNode === rowBtn('exhibit-site').parentNode && !rowBtn('exhibit-site').querySelector('button') && !/Update available/.test(text(rowBtn('exhibit-site'))), '…a sibling of the row, never inside it, and said once');
 ok(!word('ticket-search') && /Ready/.test(text(rowBtn('ticket-search'))), '✓ Ready stays a plain mark in the row');
 word('exhibit-site').press(); await tick();
@@ -320,11 +320,16 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
     const html = PG.renderProjectsPage({ pro: false, tab: 'now', title: name, domain: 'early-computing', project: name, panelHtml: '', needs: mem.prjOpenNeedCount(drawn), needsQuiet: mem.prjOpenNeedQuiet(drawn) });
     const strip = /<button[^>]*data-kit-tab="now"[\s\S]*?<\/button>/.exec(html)[0];
     const row = word(name) || rowBtn(name);
-    return { side: /data-state="needs-you"/.test(row.outerHTML) ? 'amber' : /data-state="update"/.test(row.outerHTML) ? 'quiet' : 'none',
+    // v4.21.0 colour table (HARNESSTAB): every door is the ACTION CHIP (◆ · action · ›, amber drawing);
+    // what it means stays in data-said. So the sidebar is read by MEANING: a counted need ("Needs you"),
+    // an action chip for an uncounted state (an optional update, Folder not set), or nothing.
+    const said = row.getAttribute && row.getAttribute('data-said');
+    const chip = /kit-mk-need-act/.test(row.getAttribute ? row.getAttribute('class') || '' : '');
+    return { side: chip && said && said !== 'Needs you' ? 'chip:' + said : /data-state="needs-you"/.test(row.outerHTML) ? 'amber' : /data-state="update"/.test(row.outerHTML) ? 'quiet' : 'none',
       tab: /kit-count-need/.test(strip) ? 'amber' : /kit-count/.test(strip) ? 'quiet' : 'none', n: Number((/kit-count[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(strip) || [0, 0])[1]), strip };
   };
   const lone = await at7('exhibit-site', []);
-  ok(lone.side === 'quiet' && lone.tab === 'quiet' && lone.n === 1 && /update available/.test(lone.strip), '★ a lone optional update: quiet in the sidebar AND on the Handoffs tab, never an amber 1', lone);
+  ok(lone.side === 'chip:Update available' && lone.tab === 'quiet' && lone.n === 1 && /update available/.test(lone.strip), '★ a lone optional update: the action chip in the sidebar (its meaning stays “Update available”, never “Needs you”), quiet on the Handoffs tab, never an amber 1', lone);
   const lv = HM.homeLevels([], SU.setupLeftNow());
   ok(lv.grey.some((r) => r.title === 'Project exhibit-site') && !lv.amber.some((r) => r.title === 'Project exhibit-site') && lv.badge === lv.red.length + lv.amber.length && lv.tone === null, '…grey on Home, not in the rail’s Home figure', [lv.badge, lv.tone]);
   ok(SU.setupLeftFigure().red === 0 && !/needs-you/.test((dock().innerHTML || '')), '…and no need on Setup’s head or rail', SU.setupLeftFigure());
@@ -341,7 +346,7 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
   const ready = await at7('ticket-search', []);
   ok(ready.side === 'none' && ready.tab === 'none', 'control: a ready project: neither', ready);
   const nofolder = await at7('tide-tables', [other], []);
-  ok(nofolder.side === 'none' && nofolder.tab === 'none' && /Folder not set/.test(text(word('tide-tables'))), 'no folder here: “Folder not set”, and no figure on the tab', nofolder);
+  ok(nofolder.side === 'chip:Folder not set' && nofolder.tab === 'none' && /Set folder/.test(text(word('tide-tables'))), 'no folder here: the “Set folder” chip (meaning “Folder not set”, not a counted need), and no figure on the tab', nofolder);
 }
 
 
