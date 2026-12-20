@@ -465,12 +465,13 @@ section('§7  ICONS — one set, closed');
   // meaning, in the same change — or this check is red.
   const ICON_SET = {
     you: 'your brain', team: 'team’s brain', agents: 'agents’ brain', page: 'page', source: 'source', domain: 'domain', project: 'project',
-    harness: 'agent harness', curator: 'the Curator', computer: 'computer', handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
+    harness: 'agent harness', curator: 'the Curator', folder: 'folder', computer: 'computer', handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
     sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',
     chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
     more: 'more', x: 'close', plus: 'add', copy: 'copy', ext: 'external', clock: 'time', search: 'search',
     lasso: 'select pages',   // Amendment 7 (owner Q2, 2026-12-06): the ONE added entry
     // v4.17.0 (§3.6, package K): `curator` — the route mark for "through The Curator" — sits after `harness`.
+    // v4.21.0 (owner H4): `folder` — a skills folder on the Agent harnesses tab — sits after `curator`.
     widen: 'make wider', narrow: 'make narrower',   // A33 (v4.17.1): the Setup panel's one width toggle
   };
   ok(JSON.stringify(ICON_NAMES) === JSON.stringify(Object.keys(ICON_SET)), 'the icon set is EXACTLY the listed ' + Object.keys(ICON_SET).length + ' names, in order', ICON_NAMES.join(','));

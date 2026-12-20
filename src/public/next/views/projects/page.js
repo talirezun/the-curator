@@ -56,7 +56,7 @@ import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, stateDoor, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
-import { WORDS as CW, HANDOFF_RANGES } from './model.js';
+import { WORDS as CW, HANDOFF_RANGES, fileMark } from './model.js';
 import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE, ALREADY_DONE } from '../../shared/words.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
@@ -64,10 +64,13 @@ import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, draw
 import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
-import { stepsTable, filesLine } from '../../shared/steps-table.js';
+import { stepsTable } from '../../shared/steps-table.js';
 import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT, FIX_IN_SETUP } from './doors.js';
+import { RAIL_FOOTER } from '../../shared/brains.js';
+/** v4.21.0 (owner): a Setup door wears Setup's own rail glyph (one glyph per thing); the gear is Settings'. */
+export const SETUP_GLYPH = (RAIL_FOOTER.find((r) => r.id === 'setup') || {}).glyph || 'spark';
 import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
 import { travelHtml, travelLine } from '../../shared/travel.js';
 // v4.18.0 (contract §7): while orchestration is on, the first tab is TASKS
@@ -201,7 +204,7 @@ export function renderProjectsPage(m) {
     statusMark: mark,
     // v4.17.0 (owner A8, s01): the header's ONE action, always — the door to
     // this project in Setup. "Connect an agent harness" moved into Setup.
-    actions: setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, icon: 'gear', size: 'md', id: 'prj-setup' }),
+    actions: setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, icon: SETUP_GLYPH, size: 'md', id: 'prj-setup' }),
     subline: typeof m.subline === 'string' ? m.subline : '',
     tabs: strip,
     content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + String(m.panelHtml || '') + '</div>',
@@ -636,8 +639,8 @@ export function harnessGridHtml(g) {
 
 /**
  * m = { pro, state: 'loading'|'error'|'ok', error, recheckError, machineWord,
- *       table: {columns, rows, computers}, files: [chips], filesNeed,
- *       skills: [rows] (Pro), notices, travel, checkedWords, checking,
+ *       table: {columns, rows, computers}, files: [{name, kind, word, door, route, readers}], filesNeed,
+ *       skills: [rows] (both layouts since v4.21.0), notices, travel, checkedWords, checking,
  *       pickerHtml, customHtml, repoHtml }
  */
 export function agentsPanel(m) {
@@ -669,25 +672,14 @@ export function agentsPanel(m) {
   } else if (useTable) {
     // The grid's other-computer columns join the table (the same facts, one picture).
     const t = tableWithComputers(m.table, m.grid);
-    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', the four things it needs, and what other computers saved',
+    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ': connected, its last read or save, and what other computers saved',
       lead: { label: 'Agent harness' }, end: { label: 'Can continue here' }, columns: t.columns, rows: t.rows }));
   } else {
     out.push(gridHtml);
   }
-  // This project's instruction files: ONE line, its chips (with their route
-  // in Pro, r1), ONE door when something here needs you, › to the read-only
-  // drawer. With no folder every file would say "not set", so it says the
-  // folder once: "◆ Project folder · not set on ‹computer›" (q1).
-  if (has && Array.isArray(m.files) && m.files.length) {
-    const noFolder = m.files.every((f) => f && f.word === 'folder not set');
-    const files = noFolder
-      ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word), door: m.files[0].door }]
-      // v4.18.0 (P6): each file's ONE meta line, in the layout's words (Simple never shows the Pro time).
-      : m.files.map((f) => ({ ...f, routeHtml: f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : '' }));
-    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
-      // v4.19.1 (F47): each file's word is its own door into Setup; no button beside it says the same.
-      action: '' }));
-  }
+  // v4.21.0 (owner H4, design B): what the agent harnesses READ — the instruction
+  // files and the skills folders — is ONE list in both layouts, each thing once.
+  if (has) out.push(readsSectionHtml(m));
   // A model with no grid (an older reading): another computer is a ROW in
   // Simple, as before the grid (Pro's table has no column for it then).
   const comps = m.table && Array.isArray(m.table.computers) ? m.table.computers : [];
@@ -696,14 +688,55 @@ export function agentsPanel(m) {
     out.push(card('<div class="prj-list">' + comps.map((c, i) => row({ id: 'comp:' + (c.index === undefined ? i : c.index), icon: 'computer', title: c.name, meta: c.line,
       status: marker('unknown', { word: UNSEEN_WORD }), opens: true })).join('') + '</div>', 'Other computers'));
   }
-  if (m.pro && Array.isArray(m.skills) && m.skills.length) {
-    out.push(eyebrow('Skills on this ' + word, { count: m.skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }), aside: '<span class="prj-sub">one folder can serve several agent harnesses</span>' }));
-    // A skills folder is a FACT (a path): plain text. Its STATE, when it has a fix, is the door to that fix (v4.19.1, F31).
-    out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
-      status: stateDoor(marker(s.kind, s.word ? { word: s.word } : undefined), s.door || null, { word: s.word, about: s.folder, id: 'prj-skills-door-' + s.id }) })).join('') + '</div>', 'Skills on this ' + word));
-  }
   out.push(notices(m.notices));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
+}
+
+export const READS_TITLE = 'Instructions and skills';
+/**
+ * v4.21.0 (owner H4, design B, approved 2026-12-20) — WHAT THE AGENT HARNESSES
+ * READ: this project's instruction files and the skills folders on this
+ * computer, ONE list in Simple and Pro, ONE row shape (kind · name · who reads
+ * it · ONE state). Each thing is said here once; the harness table above no
+ * longer repeats it per harness. A row's ONE door: its state, when Setup can fix
+ * it (no › then); otherwise a file row opens the instructions drawer, and a
+ * skills folder, whose drawer would add nothing, opens nothing.
+ *   m = { files: [{name, kind, word, door?, routeHtml?, readers?}], skills: [skillsFolders rows],
+ *         folderNeed, hereName, machineWord }
+ */
+export function readsSectionHtml(m) {
+  const word = m.machineWord || 'computer';
+  const files = Array.isArray(m.files) ? m.files.filter((f) => f && f.name) : [];
+  const skills = Array.isArray(m.skills) ? m.skills : [];
+  if (!files.length && !skills.length) return '';
+  const noFolder = files.length > 0 && files.every((f) => f.word === 'folder not set');
+  const routes = files.map((f) => (f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : ''));
+  const sameRoute = routes.length > 0 && routes[0] && routes.every((r) => r === routes[0]);
+  const group = (label, aside) => '<p class="prj-reads-group">' + esc(label) + (aside ? '<span class="prj-reads-aside">' + aside + '</span>' : '') + '</p>';
+  const state = (kind, w, door, about, id) => stateDoor(marker(kind, { word: w }), door || null, { word: w, about, id });
+  let opened = false;
+  const fileRows = noFolder
+    ? [row({ id: 'file:folder', icon: 'project', title: 'Project folder', meta: 'not set on ' + (m.hereName || 'this ' + word),
+      status: state(m.folderNeed ? 'needs-you' : 'off', 'Folder not set', files[0].door, 'Project folder', 'prj-reads-folder') })]
+    : files.map((f, i) => {
+      const mk = fileMark(f);
+      const meta = [Array.isArray(f.readers) && f.readers.length ? 'read by ' + f.readers.join(', ') : '', mk.note].filter(Boolean).join(' · ');
+      const routeHtml = !sameRoute && routes[i] ? routes[i] : '';
+      const opens = !f.door;
+      const first = opens && !opened;
+      if (opens) opened = true;
+      return row({ id: opens ? 'instructions:' + f.name : 'file:' + f.name, icon: 'page', title: f.name, wrapMeta: true,
+        ...(routeHtml ? { metaHtml: (meta ? esc(meta) + ' · ' : '') + routeHtml } : { meta }),
+        status: state(mk.kind, mk.word, f.door, f.name, 'kit-file-door-' + f.name), opens,
+        ...(opens ? { targetId: first ? 'prj-agents-instructions' : 'prj-agents-instructions-' + String(f.name).replace(/[^A-Za-z0-9_-]/g, '-') } : {}) });
+    });
+  const skillRows = skills.map((s) => row({ id: 'skills:' + s.id, icon: 'folder', title: s.folder, meta: s.meta, wrapMeta: true,
+    status: state(s.kind, s.word, s.door, s.folder, 'prj-skills-door-' + s.id) }));
+  const body = (files.length ? group('Instruction files', '· in the project folder' + (sameRoute ? ' ' + routes[0] : '')) + fileRows.join('') : '')
+    + (skillRows.length ? group('Skills', '· on this ' + esc(word)) + skillRows.join('') : '');
+  return eyebrow(READS_TITLE, { count: (noFolder ? 1 : files.length) + skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }),
+    aside: '<span class="prj-sub">one file or folder can serve several agent harnesses</span>' })
+    + card('<div class="prj-list prj-reads" id="prj-agents-reads">' + body + '</div>', READS_TITLE);
 }
 
 /**
@@ -724,7 +757,9 @@ export function tableWithComputers(table, grid) {
       const cells = { ...(r.cells || {}) };
       for (const c of cols) {
         const x = g && g.cells ? g.cells[c.id] : null;
-        cells['pc-' + c.id] = x ? { kind: KINDS.includes(x.kind) ? x.kind : 'off', text: x.text || '', line: x.quiet || '' } : null;
+        // v4.21.0 (owner H4): a save there that proves it can continue says WHEN ("saved 4 days ago"); "Can continue" is the outcome column's word, never said twice in a row.
+        cells['pc-' + c.id] = !x ? null : x.kind === 'ready' && x.quiet ? { kind: 'ready', text: x.quiet, line: '' }
+          : { kind: KINDS.includes(x.kind) ? x.kind : 'off', text: x.text || '', line: x.quiet || '' };
       }
       return { ...r, cells };
     }),

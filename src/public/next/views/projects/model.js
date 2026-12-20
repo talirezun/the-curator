@@ -2324,6 +2324,33 @@ export const STEP_COLUMNS = Object.freeze([
   Object.freeze({ id: 'saved', label: 'Last read or save', sub: 'of this project, here' }),
 ]);
 
+/**
+ * v4.21.0 (owner H4, design B): the TABLE shows only what belongs to a harness —
+ * its connection and its last read or save here (other computers join as columns).
+ * Its skills folder and its instruction file are said ONCE, on their own rows under
+ * "Instructions and skills" (agentsPanel), never again in a column per harness.
+ * The drawer keeps all four checks (STEP_COLUMNS).
+ */
+export const TABLE_COLUMNS = Object.freeze(STEP_COLUMNS.filter((c) => c.id === 'connected' || c.id === 'saved'));
+
+/**
+ * v4.21.0 (owner H4): an instruction file's state as a MARKER — the same words as a
+ * skills folder ("Up to date" for a fact that holds), never "current". The table's
+ * file words (fileWord) stay for Setup and the drawer. Pure.
+ *   f = { kind, word } from instructionFiles → { kind, word, note }
+ */
+export function fileMark(f) {
+  const w = String((f && f.word) || '').toLowerCase();
+  const k = f && f.kind;
+  if (w === 'folder not set') return { kind: k === 'needs-you' ? 'needs-you' : 'off', word: 'Folder not set', note: '' };
+  if (k === 'ready') return w === 'your own instructions' ? { kind: 'ready', word: 'Changed', note: 'your own instructions' }
+    : { kind: 'ready', word: 'Up to date', note: /your edits/.test(w) ? 'with your edits' : '' };
+  if (k === 'update') return { kind: 'update', word: 'Update available', note: 'still works' };
+  if (k === 'needs-you') return { kind: 'needs-you', word: w === 'old' ? 'Instructions old' : w === 'another project' ? 'Wrong project' : 'No instructions', note: w === 'missing' ? 'the file is missing' : '' };
+  if (k === 'off') return { kind: 'off', word: 'Not yet', note: '' };
+  return { kind: 'unknown', word: 'Not checked here', note: '' };
+}
+
 /** An instruction file's word (current · current + your edits · old · …). */
 export function fileWord(rec) {
   if (!rec) return { kind: 'unknown', word: 'not checked' };
@@ -2495,7 +2522,10 @@ export function stepsTableModel(data, o = {}) {
   // v4.12.1 (N-7, owner 2026-12-05): Pro no longer adds a column per other
   // computer — the grid above says each computer's state by name, once.
   // RETIRED (named): "Pro: the other computer is a fifth column, named".
-  const columns = STEP_COLUMNS.map((c) => ({ ...c }));
+  const columns = TABLE_COLUMNS.map((c) => ({ ...c }));
+  // v4.21.0 (H4): a row carries only the cells its table shows (the skills and file checks live on their own rows).
+  const shown = new Set(columns.map((c) => c.id));
+  for (const r of rows) r.cells = Object.fromEntries(Object.entries(r.cells || {}).filter(([k]) => shown.has(k)));
   const computers = groups.map((g) => {
     let best = null;
     for (const i of g.installs || []) for (const s of i.saves || []) if (s && isStr(s.at) && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;
@@ -2568,8 +2598,9 @@ export function skillsFolders(data) {
       : up.optional ? { kind: 'update', word: 'Update available', ...(skillsVersionWords(t) ? { note: skillsVersionWords(t) } : {}) }
       : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
         // v4.17.1 (A14): Claude Code on macOS gets its skills from its plugin — say WHERE, never a bare "Unknown".
-        : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Can’t be seen from here', note: 'Claude Code gets its skills from its plugin' }
-        : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
+        // v4.21.0 (owner H4): the folder is on THIS computer, so the word is "Not checked here", never "Can’t be seen from here" (another computer's word).
+        : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Not checked here', note: 'Claude Code gets its skills from its plugin' }
+        : p.state === 'cant-check' ? { kind: 'unknown', word: 'Not checked here' } : { kind: 'off', word: 'Not set up' };
     if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st, of: t.id });
     const rec = by.get(folder);
     rec.readers.push(labelOf(t));

@@ -1792,7 +1792,7 @@ The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180).
 | Tab | Simple | Pro adds |
 |---|---|---|
 | **Handoffs** | **Needs you** · **Latest handoff** with **Who can continue on this computer** · **How it travels** · the timeline · **Earlier work (N)** · **Every save** | The time range, a lane for each agent harness, saves per day, the name each save went under |
-| **Agent harnesses** | The grid: agent harness × computer, then this project's instruction files | A table **instead of** the grid, with the four checks for each agent harness, and **Skills on this computer** |
+| **Agent harnesses** | The grid: agent harness × computer, then **Instructions and skills** (the instruction files and the skills folders, each once) | A table **instead of** the grid (connected, last read or save, each other computer, Can continue here); the same **Instructions and skills** list |
 | **What they read** | The picture in words, then **Brief**, **Foundations**, **Your brain and Team's brain** | The same in tokens, and buttons that redraw the picture for another context window size |
 
 #### The sidebar marks
@@ -1913,9 +1913,9 @@ Paste it into any connected agent harness. In one that has the project's instruc
 
 ##### Agent harnesses — who can open this notebook
 
-**Simple** shows a grid: one row per agent harness, this computer first, then each other computer *as of* the last thing that arrived from it. A cell has one mark and one word ([the list](#needs-you--the-one-home-of-needs-you-items)), with **Fix in Setup** where something is missing here. Of another computer The Curator knows only what it saved, never its setup. **Pro** shows a table instead: **Connected**, **Knows The Curator**, **Knows this project**, **Last read or save**, with the same other computers beside it. An agent harness you do not use here reads **Set up later** and never asks for anything.
+**Simple** shows a grid: one row per agent harness, this computer first, then each other computer *as of* the last thing that arrived from it. A cell has one mark and one word ([the list](#needs-you--the-one-home-of-needs-you-items)), with **Fix in Setup** where something is missing here. Of another computer The Curator knows only what it saved, never its setup. **Pro** shows a table instead: **Connected**, **Last read or save**, each other computer (what a save there proves, for example *saved 4 days ago*) and **Can continue here**. An agent harness you do not use here reads **Set up later** and never asks for anything.
 
-Under it, one card has **this project's instruction files** (`CLAUDE.md`, `AGENTS.md`) with their state and the route they travel by; **Update…** appears there when a newer section is available. **Check again** reads everything once more. More: [§13e](#13e-connecting-an-agent-harness-in-the-app).
+Under it, **Instructions and skills** (Simple and Pro) lists **this project's instruction files** (`CLAUDE.md`, `AGENTS.md`) and **the skills folders on this computer**, each once: which agent harnesses read it, its one state (**Up to date**, **Update available**, **Instructions old**, **Not checked here**…) and, for a file, the route it travels by. A state Setup can fix is itself the press into Setup. **Check again** reads everything once more. More: [§13e](#13e-connecting-an-agent-harness-in-the-app).
 
 ##### What they read — what every agent reads first
 
@@ -2322,7 +2322,7 @@ The Curator has **one switch, Pro**. Off, which is the default, every screen giv
 |---|---|---|
 | **Sidebar** | Your projects, each with Setup's word for it | A filter field, how many handoffs |
 | **Handoffs** | Needs you, Latest handoff, How it travels, the timeline, Earlier work, Every save | The time range, a lane per agent harness, saves per day, the name each save went under |
-| **Agent harnesses** | The grid, and the instruction files | A table instead of the grid, with every check; **Skills on this computer** |
+| **Agent harnesses** | The grid, and **Instructions and skills** | A table instead of the grid; the same **Instructions and skills** |
 | **What they read** | Sizes in words | Sizes in tokens, and buttons for other window sizes |
 | **Tasks** *(while one agent plans)* | Who builds what, how far each task is, what needs you | The same picture, with pull request numbers, *after T-004*, each agent's last sentence, and the time range |
 
@@ -4082,7 +4082,7 @@ An agent saves only if something reminds it. **The project's instruction file is
 | GitHub Copilot CLI | its own instructions file | it reads `CLAUDE.md` and `GEMINI.md` too |
 | Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **the first one wins**: beside an `AGENTS.md`, a section in `CLAUDE.md` is never read |
 
-**Check it:** the project's **Agent harnesses** tab says for each file whether the section is there and current ([§13e](#13e-connecting-an-agent-harness-in-the-app)); `my-curator doctor` says the same in a terminal. The best check is the agent's first reply: it should name the rules of your brief.
+**Check it:** the project's **Agent harnesses** tab says for each file whether the section is there and **Up to date** ([§13e](#13e-connecting-an-agent-harness-in-the-app)); `my-curator doctor` says the same in a terminal. The best check is the agent's first reply: it should name the rules of your brief.
 
 **What the section says** (since v4.17.1): which project this is, to call `get_project_context` first and again on `continue`, and to follow the instructions that come back. The longer rules (when to save, under which name) are in that answer, so they are always current. An older, longer section still works; Setup offers **Update…** for it and keeps your own lines.
 
@@ -4246,10 +4246,11 @@ The three routes, the table of what each one carries, and a day on two computers
 
 **Agents' brain › a project › Agent harnesses** shows state and never does the setup. It follows the six design rules of the app and the rule of Setup: *pages show, Setup does* ([§5](#5-first-run--the-setup-panel)).
 
-- **A grid in Simple, a table in Pro**, one row per harness on this computer, with the same facts and the same words: the connection, the skills, the instruction file in the project's folder, and whether it has saved a handoff from here. Another computer is a row, never a live fact; it is "as of its backup".
+- **Two sections, each fact once (v4.21.0).** **Which agent harness can pick this project up**: a grid in Simple, a table in Pro, one row per harness on this computer: whether it is connected, when it last read or saved this project here, what a save on another computer proves ("as of its backup", never a live fact), and **Can continue here**. **Instructions and skills**, in both layouts: one list of the project's instruction files (`AGENTS.md`, `CLAUDE.md`) and the skills folders on this computer, each row with what it is (a page for a file, a folder for a folder), which harnesses read it, and one state: **Up to date**, **Update available**, a reason such as **Instructions old**, or **Not checked here** (for example Claude Code's folder: it takes its skills from its plugin). A file or folder is said once, there, never again in a column per harness.
+- **Every row has one door.** A state that Setup can fix is itself the press into Setup (no › beside it); otherwise a harness row opens its drawer and a file row opens the instructions drawer.
 - **One door.** Where a harness needs something, its row says what and offers **Fix in Setup**, which opens Setup docked beside the page at that harness and that step. The project's header always carries **Setup for this project**. The tab holds no installer, no wizard and no second **Connect an agent harness** button.
 - **Route marks** say how each piece reaches another computer (via Backup, from the project's repository, this computer only) and when, honestly: this computer is live; another computer is "as of" its last backup.
-- **In Pro, a window narrower than about 1000 px** shows one card per harness instead of the table, with the same facts.
+- **In Pro, when the table's place is narrower than about 760 px** each harness is one card: its name and outcome on one line, then one line of facts, each with its label.
 - **The number beside Needs you** counts the rows under it, nothing else.
 - **Can continue** is green once that harness has read the project or saved it from this computer; an entry written but never used reads *Waiting for ‹harness› to start it*.
 - **Adding a harness** that is not one of the four is a **Custom agent harness**: a name and a prompt, in Setup.
