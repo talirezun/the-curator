@@ -22,6 +22,10 @@
   text-transform: uppercase;
   color: var(--text-3);
 }
+/* v4.21.0 (owner picture 24): the harness column takes at most about a third, so the check columns'
+   heads keep one or two lines, never four or five. */
+.kit-st-h.kit-st-lead { width: 30%; }
+.kit-st-h { letter-spacing: 0.04em; }
 .kit-st-h small { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-xs)/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
 .kit-st-h.kit-st-lead { padding-left: var(--space-8); }
 .kit-st-row > * { border-top: 1px solid var(--border-subtle); }
@@ -113,6 +117,29 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
+  /* v4.21.0 (owner picture 23): a COMPACT card. One fact a line, its label beside its value
+     ("Connected · ✓"), never two loose columns with big gaps, and nothing wider than the card:
+     every part may shrink, the outcome's words wrap, a long sub line breaks between words. */
+  .kit-st-row { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-4); }
+  .kit-st-row > * { min-width: 0; }
+  .kit-st-sub { overflow-wrap: break-word; }
+  .kit-st-cell, .kit-st-end {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: baseline;
+    min-height: 0;
+    padding: var(--space-2) var(--space-6) var(--space-2) var(--space-8);
+    white-space: normal;
+  }
+  .kit-st-cell[data-label]::before, .kit-st-end[data-label]::before { margin-bottom: 0; overflow-wrap: break-word; }
+  .kit-st-in { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); row-gap: var(--space-1); min-width: 0; }
+  .kit-st-mark { min-width: 0; flex-wrap: wrap; }
+  .kit-st-line { min-width: 0; }
+}
+/* v4.21.0: a phone-narrow card (320 px and up): the label above its value, still one fact a line. */
+@container kitst (max-width: 420px) {
+  .kit-st-cell, .kit-st-end { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); }
 }
 /* The instructions line: tile · chips · one action · ›. */
 /* v4.18.0 (P6): the door has its OWN column (top-aligned), never over the rows. */

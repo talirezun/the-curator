@@ -102,7 +102,7 @@ try {
 
     // The all-projects preview: the card and Fix everything show the words.
     const repo = mk('words', { 'CLAUDE.md': v416WithWords() }, 'https://github.com/owner-one/words.git', ['CLAUDE.md']);
-    ALL.__setDepsForTest({ repos: { 'projects/quiet-notes': repo }, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
+    ALL.__setDepsForTest({ repos: { 'projects/quiet-notes': repo }, listed: async () => true, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
     const plan = await ALL.planAll({});
     const f = plan.projects[0].files.find((x) => x.name === 'CLAUDE.md');
     ok(f && f.writes === true && f.choice === 'update' && /stay in the file, after the short section/.test(f.words.simple) && f.words.simple.includes(OWN_WORDS) && /not or never/.test(f.words.simple), 'the plan\'s own words (Simple) say the person\'s words stay, and name them', f && f.words);
@@ -120,7 +120,7 @@ try {
     ok(ft.includes(OWN_WORDS) && /keeps your words/.test(ft), 'Fix everything shows the same words for the same file', ft.slice(0, 600));
     // CONTROL: a file with no added words says the plain sentence and no kept-words line.
     const plainRepo = mk('nowords', { 'CLAUDE.md': fx('v4160-claude.md') }, 'https://github.com/owner-one/nowords.git', ['CLAUDE.md']);
-    ALL.__setDepsForTest({ repos: { 'projects/quiet-notes': plainRepo }, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
+    ALL.__setDepsForTest({ repos: { 'projects/quiet-notes': plainRepo }, listed: async () => true, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
     const plan2 = await ALL.planAll({});
     const t2 = textOf(IA.flow.html({ ...st, plan: { ok: true, token: 't', projects: plan2.projects } }, { pro: false }));
     ok(/Nothing else in the file changes/.test(t2) && !/keeps your words/.test(t2), 'CONTROL: no added words → "Nothing else in the file changes", no kept-words line', t2.slice(-300));
@@ -134,7 +134,7 @@ try {
     const team = mk('team-real', { 'CLAUDE.md': v416For('team-real') }, 'https://github.com/acme/team-real.git', ['CLAUDE.md']);
     const repos = { 'projects/solo': noRemote, 'projects/team-real': team };
     // With a Backup: the no-origin repository is yours; a clearly other owner is a team's.
-    ALL.__setDepsForTest({ repos, backupOwner: 'me', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
+    ALL.__setDepsForTest({ repos, listed: async () => true, backupOwner: 'me', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
     const p = await ALL.planAll({});
     const P = (k) => p.projects.find((x) => `${x.domain}/${x.project}` === k);
     const solo = P('projects/solo').files[0];
@@ -142,7 +142,7 @@ try {
     const tr = P('projects/team-real').files[0];
     ok(P('projects/team-real').ownership === 'team' && tr.choice === 'keep' && tr.left === 'team_tracked', 'CONTROL: origin owner "acme" ≠ Backup owner "me" → a team\'s, left until the person chooses', tr);
     // Without a Backup: nothing to compare with → yours (never "Shared with your team").
-    ALL.__setDepsForTest({ repos: { 'projects/solo': noRemote, 'projects/teamish': teamish }, backupOwner: null, home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
+    ALL.__setDepsForTest({ repos: { 'projects/solo': noRemote, 'projects/teamish': teamish }, listed: async () => true, backupOwner: null, home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
     const q = await ALL.planAll({});
     ok(q.projects.every((x) => x.ownership === 'yours' && x.files.every((f) => f.choice === 'update' && f.writes === true && !f.left)), 'no Backup: every repository is the person\'s own and updated by the one press (owner_unknown is gone)', q.projects.map((x) => [x.project, x.ownership, x.files.map((f) => [f.choice, f.left || ''])]));
     ok(!JSON.stringify(q).includes('owner_unknown'), 'the plan never carries owner_unknown');
@@ -168,7 +168,7 @@ try {
     const state = path.join(TMP, 'state-m3');
     mkdirSync(state, { recursive: true });
     const ctx = { runsFile: path.join(state, 'runs.jsonl'), backupsDir: path.join(state, 'backups'), lockFile: path.join(state, 'lock'), platform: process.platform, home: HOME };
-    ALL.__setDepsForTest({ repos, backupOwner: 'me', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
+    ALL.__setDepsForTest({ repos, listed: async () => true, backupOwner: 'me', home: HOME, domainsDir: DOMAINS, platform: process.platform, ambiguous: new Map() });
     // The person chooses Update for the team's tracked AGENTS.md too.
     const choices = { 'projects/team-untracked/AGENTS.md': 'update' };
     const p = await ALL.planAll(choices);

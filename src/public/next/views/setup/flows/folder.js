@@ -119,8 +119,10 @@ async function save(p, st, api) {
   if (st.busy) return null;
   if (!p) { st.error = { simple: 'Paste the folder’s full path first.', pro: 'empty path' }; st.pasteOpen = true; api.render(); api.focus(PATH_ID); return null; }
   st.busy = true; st.error = null; st.draft = p; api.render();
-  const j = await api.put('/api/setup/projects/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + '/repo', { path: p }).catch(() => null);
+  // v4.21.0 (F7): the same folder chosen again after "‹other› already uses this folder" is the answer.
+  const j = await api.put('/api/setup/projects/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + '/repo', { path: p, ...(st.shared === p ? { shared: true } : {}) }).catch(() => null);
   st.busy = false;
+  if (j && j.reason === 'folder_in_use') st.shared = p;
   if (!j || j.ok !== true) {
     st.error = j && j.words ? j.words : { simple: (j && j.error) || 'The folder was not saved. Nothing was changed.', pro: (j && j.reason) || 'repo PUT failed' };
     st.pasteOpen = true;

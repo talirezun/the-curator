@@ -41,7 +41,7 @@ import {
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, appPath, getUserDataDir } from '../brain/paths.js';
 import { describeInstall } from '../brain/install-mode.js';
 import {
-  getDomainsDir, getProjectRepo, getKnownProjectCopies, setProjectRepo, getHiddenHarnesses, getSetupTools, setSetupTools,
+  getDomainsDir, getProjectRepo, getProjectRepos, getKnownProjectCopies, setProjectRepo, getHiddenHarnesses, getSetupTools, setSetupTools,
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
@@ -61,6 +61,8 @@ import { saveNamesFrom } from '../brain/save-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
+import { pendingCommitOf } from '../brain/setup-commit.js';
+import { nameStanding } from '../brain/project-names.js';
 import { keptReadingNeeds, harnessState } from '../public/next/views/projects/model.js';
 import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
@@ -213,6 +215,11 @@ async function checkProject(req, res) {
   const domains = await listDomains();
   if (!domains.includes(domain)) {
     res.status(404).json({ ok: false, reason: 'unknown_domain', error: `Unknown domain: ${domain}` });
+    return null;
+  }
+  // v4.21.0 (F2): a project that is not here (deleted, in the Trash, never made) has no Setup: nothing is read, kept or recorded for it.
+  if (!await workingState.projectIsListed(domain, project)) {
+    res.status(404).json({ ok: false, reason: 'project_not_found', error: `No project "${project}" in "${domain}" on this computer.` });
     return null;
   }
   return { domain, project };
@@ -550,7 +557,8 @@ export async function computerNamingFacts(machines = []) {
  * functions Home and the Projects page use on a reading (keptReadingNeeds,
  * withReason via harnessState), so Home needs no visit to the project page.
  * Also keeps the reading (setup-readings), so the page opens on it. Never
- * throws: `null` when the check could not run.
+ * throws: `null` when the check could not run. v4.21.0: `{needs, commit}`
+ * when Curator files Setup changed here wait to be committed (setup-commit.js).
  */
 export async function projectNeedsFor(domain, project, ctx = {}) {
   try {
@@ -569,13 +577,20 @@ export async function projectNeedsFor(domain, project, ctx = {}) {
       }
       return { ...r, reason: reason || undefined };
     });
-    return rows.map((r, i) => ({
+    // v4.21.0 (F1): the Curator files a Setup press changed here that git says are not committed, read
+    // from facts each time (setup-commit.js). One request covers the project file too (F6).
+    let commit = null;
+    const folder = getProjectRepo(domain, project);
+    if (folder) { try { commit = await pendingCommitOf(folder, { standing: (repo, name) => inspectGitFile(repo, name) }); } catch { commit = null; } }
+    const kept = commit && commit.files.includes('.curator-project') ? rows.filter((r) => r && r.kind !== 'marker-uncommitted') : rows;
+    const needs = kept.map((r, i) => ({
       needId: r.needId || null,
       key: 'agents:' + domain + '/' + project + ':' + i,
       snoozeKey: r.tool && r.reason ? 'agents:' + domain + '/' + project + ':' + r.tool + ':' + reasonId(r.reason) : null,
       title: r.title, tool: r.tool || null, reason: r.reason || null, kind: r.kind || null,
       computerName: r.computerName || null, computer: r.computer || null, live: r.live === true, use: r.use || '',
     }));
+    return commit ? { needs, commit } : needs;
   } catch (err) {
     console.error('[needs-summary]', domain, project, err && err.message);
     return null;
@@ -669,6 +684,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
       computerFiles, thisComputerName, rowOfPair, nameOf: saveNamesFrom({ here: mf.ids, sessions: facts.sessions, connected: facts.connected }).nameOf, usedHere: [...usedHere], usedElsewhere,
       callStamps: facts.stamps, now: Date.now(),
+      nameStanding: (said) => nameStanding(domain, project, said),
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
@@ -936,6 +952,19 @@ export async function refreshNeedsOf(domain, project) {
   } catch { /* the next run checks it */ }
 }
 
+// v4.21.0 (F1): "They're committed" — git is asked again for this project now (the ONE needs summary);
+// the row goes only when git says so. Reads only; never commits.
+router.post('/projects/:domain/:project/recheck', async (req, res) => {
+  try {
+    const ctx = await checkProject(req, res);
+    if (!ctx) return;
+    await refreshNeedsOf(ctx.domain, ctx.project);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 router.put('/projects/:domain/:project/repo', async (req, res) => {
   try {
     const ctx = await checkProject(req, res);
@@ -967,6 +996,21 @@ router.put('/projects/:domain/:project/repo', async (req, res) => {
     if (place) {
       const w = setupReasonWords(place);
       return res.status(409).json({ ok: false, reason: place, error: w.simple, words: w });
+    }
+    // v4.21.0 (F7): another project here already uses this folder: said BEFORE it is recorded; the same folder chosen
+    // again ({shared: true}) is the person's answer. (One folder, two projects: its .curator-project names one of them.)
+    if (!(req.body && req.body.shared === true)) {
+      const others = [];
+      for (const [k, v] of Object.entries(getProjectRepos())) {
+        if (k === `${ctx.domain}/${ctx.project}` || folderKey(v) !== folderKey(p)) continue;
+        const [d, n] = k.split('/');
+        if (await workingState.projectIsListed(d, n)) others.push(n);
+      }
+      if (others.length) {
+        const who = others.length === 1 ? others[0] : others.slice(0, -1).join(', ') + ' and ' + others[others.length - 1];
+        const simple = `${who} already ${others.length === 1 ? 'uses' : 'use'} this folder, and agents opened there work on the project its .curator-project names. Choose it again to use it for ${ctx.project} too.`;
+        return res.status(409).json({ ok: false, reason: 'folder_in_use', usedBy: others, error: simple, words: { simple, pro: `${who}: same folder (folder_in_use). Send {path, shared: true} to record it anyway.` } });
+      }
     }
     const saved = await chooseProjectFolder(ctx.domain, ctx.project, p);
     // v4.17.0: Setup's row and Home's count update at once, not after up to

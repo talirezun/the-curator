@@ -51,7 +51,7 @@ const { W, proj, harness, file, macOverview, macPlan } = await import('./fixture
 
 section('§1 the count rule');
 const ov = macOverview();
-const m = L.leftModel(ov, { plan: macPlan(), settled: new Set(), commit: null });
+const m = L.leftModel(ov, { plan: macPlan(), settled: new Set() });
 ok(m.known && m.count === 7, 'the MacBook has 7 left (the pictures\' "Setup · 7 left"): OpenCode, 2 team repositories, 3 older sections, Codex\'s skills', m.items.map((i) => i.key));
 ok(!m.items.some((i) => /projects\/projects|projects\/posts/.test(i.key)), 'a project with no folder here is never counted');
 ok(m.projects.filter((l) => l.word === 'Folder not set').length === 2 && m.projects.filter((l) => l.word === 'Folder not set').every((l) => l.dim && !l.counted), '…it is a quiet "Folder not set" line (one word, A31 rule 4)');
@@ -152,19 +152,37 @@ ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).l
 section('§6 the team choice settles; the commit row (B6)');
 const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/agentlink', 'projects/silver-harbor']) });
 ok(settled.count === 5 && settled.amber === 0 && settled.projects.find((l) => l.title === 'agentlink').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): 5 left, no amber');
-const commit = { count: 2, projects: [{ domain: 'projects', project: 'cedar-notes', folder: 'cedar-notes', files: ['CLAUDE.md'] }, { domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'commit them' };
+// v4.21.0 (F1): the commit row is read from the server's facts on each project item (`commit`:
+// the Curator files a Setup press changed that git says are not committed), never from a note kept in the browser.
+const projectsOf = (o) => { const sec = o.sections.find((x) => x.id === 'agents-brain'); return [].concat(sec.items || [], (sec.fold && sec.fold.items) || [], sec.rest || []); };
+const withFacts = (o, facts) => { const c = JSON.parse(JSON.stringify(o)); for (const it of projectsOf(c)) { const n = String(it.id).split('/').pop(); if (facts[n]) it.commit = { folder: n, files: facts[n] }; } return c; };
 const afterRun = { ok: true, projects: macPlan().projects.map((p) => ({ ...p, files: p.files.map((f) => (f.writes ? { ...f, state: 'current', writes: false } : f)) })) };
-const withCommit = L.leftModel(ov, { plan: afterRun, settled: new Set(), commit });
+const ovC = withFacts(ov, { 'cedar-notes': ['CLAUDE.md'], lumina: ['CLAUDE.md', 'AGENTS.md'] });
+const withCommit = L.leftModel(ovC, { plan: afterRun, settled: new Set() });
 const ci = withCommit.items.find((i) => i.kind === 'commit');
 ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lumina have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lumina have changes to commit", grey (never one per file)');
 ok(withCommit.projects.find((l) => l.title === 'lumina').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
+ok(ci && /- cedar-notes: CLAUDE\.md\n- lumina: CLAUDE\.md and AGENTS\.md\n$/.test(ci.prompt) && /commit ONLY the file\(s\) named/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
+// v4.21.0 (F1, the owner's case): a project that left the overview (deleted, in the Trash) gives no row; a browser note is never read.
+const gone = (o, names) => { const c = JSON.parse(JSON.stringify(o)); const sec = c.sections.find((x) => x.id === 'agents-brain');
+  const keep = (arr) => (Array.isArray(arr) ? arr.filter((i) => !names.some((n) => String(i && i.id).endsWith('/' + n))) : arr);
+  sec.items = keep(sec.items); if (sec.fold) sec.fold.items = keep(sec.fold.items); sec.rest = keep(sec.rest); return c; };
+const oneGone = L.leftModel(gone(ovC, ['lumina']), { plan: afterRun, settled: new Set() });
+ok((oneGone.items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes has changes to commit', 'a deleted project is never named in "has changes to commit"', oneGone.items.map((i) => i.title));
+const allGone = L.leftModel(gone(ovC, ['lumina', 'cedar-notes']), { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'a kept note' } });
+ok(!allGone.items.some((i) => i.kind === 'commit') && !HM.homeLevels([], allGone).grey.some((r) => /changes to commit/.test(r.title)), 'no project with facts: no row on Setup or Home, whatever a kept note says');
+ok(!L.leftModel(ov, { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'a kept note' } }).items.some((i) => i.kind === 'commit'), 'git says committed (no facts): no row, whatever a kept note says');
+const renamedOv = JSON.parse(JSON.stringify(ovC)); projectsOf(renamedOv).find((i) => String(i.id).endsWith('/lumina')).title = 'Lumina site';
+ok((L.leftModel(renamedOv, { plan: afterRun, settled: new Set() }).items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes and Lumina site have changes to commit', 'the row names a project as its own line does (its live title)');
+const noFolder = JSON.parse(JSON.stringify(ovC)); for (const it of projectsOf(noFolder)) it.folderSet = false;
+ok(!L.leftModel(noFolder, { plan: afterRun, settled: new Set() }).items.some((i) => i.kind === 'commit'), 'a project with no folder here has no row (a new project of an old name)');
 const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: 'grey', word: ci.word, markKind: 'info', verb: 'Copy' }, { id: 'c' });
 ok(/Copy the request for my agent/.test(ch) && !/btn-primary/.test(ch), 'its card\'s press is "Copy the request for my agent" (secondary + copy, per the verb map)');
 ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skills old', tool: 'codex' }, { title: 'Codex · Instructions old', tool: 'codex' }] }, { inUse: false })) === JSON.stringify([{ cls: 'instructions-old', tool: 'codex', reason: null }]),
   'the overview\'s counted needs: no this-computer class for an idle project, never "Skills old" (A9)');
 
 section('§7 one order inside a level (01b): projects, then agents, then the commit row');
-const withC = L.leftModel(ov, { plan: macPlan(), settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'curator', folder: 'curator', files: ['CLAUDE.md'] }], prompt: 'x' } });
+const withC = L.leftModel(withFacts(ov, { 'cedar-notes': ['CLAUDE.md'] }), { plan: macPlan(), settled: new Set() });
 const greyKinds = withC.items.filter((i) => i.level === 'grey').map((i) => i.kind);
 ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: cedar-notes, lumina, sluice, Codex, then the commit row', greyKinds);
 const lvC = HM.homeLevels([], withC);

@@ -55,7 +55,7 @@
  */
 import * as AI from '../../public/next/shared/agent-instructions.js';
 import { classifySection, domainRenderings } from '../setup-check.js';
-import { wasNamed } from '../project-names.js';
+import { wasNamed, nameIsGone } from '../project-names.js';
 import { ABSENT, P, decodeUtf8, hasBom, readExact, replaceFile } from './common.js';
 
 /** The current section for this project (heading, blank line, six lines; LF; final newline). */
@@ -270,7 +270,8 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   let k = classifySection(norm, { domain, project, domainNeeded: domainNeeded === true });
   // v4.20.0 (F62): the project was renamed. Read as the section it was, so the person's own words in it are known and kept.
   let renamed = false;
-  if (k.state === 'wrong-project' && wasNamed(domain, project, k.namesProject)) {
+  // v4.21.0 (F7): a section that names a project gone from this computer is read the same way, so the previewed step can replace it.
+  if (k.state === 'wrong-project' && (wasNamed(domain, project, k.namesProject) || nameIsGone(domain, k.namesProject))) {
     const old = k.namesProject.split('/').pop();
     for (const needed of [domainNeeded === true, domainNeeded !== true]) {
       const was = classifySection(norm, { domain, project: old, domainNeeded: needed });
@@ -311,6 +312,8 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
     return replace('known', {
       ...(k.additions && k.additions.length ? { additions: k.additions.map((x) => ({ text: x.text, ...(x.negation ? { negation: true } : {}) })), keepsWords: true } : {}),
       ...(k.antigravity ? { antigravity: true } : {}),
+      // v4.21.0 (F6): the section named the project's earlier (or a gone) name: the marker is planned with it.
+      ...(renamed ? { renamed: true } : {}),
     }, /-edited$/.test(k.state) && Array.isArray(k.addedRaw) ? k.addedRaw : []);
   }
   if (k.state === 'custom') {
@@ -403,7 +406,7 @@ export function planMarker({ file, domain, project, io, platform }) {
   const first = (text.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || '');
   const names = new Set(domain === project ? [domain, `${domain}/${domain}`] : [project, `${domain}/${project}`]);
   if (names.has(first)) return { action: 'none', basis: cur.sha };
-  if (first && wasNamed(domain, project, first)) {
+  if (first && (wasNamed(domain, project, first) || nameIsGone(domain, first))) {
     const at = text.indexOf(first);
     const nextText = text.slice(0, at) + line + text.slice(at + first.length);
     const bom = hasBom(cur.bytes) ? cur.bytes.subarray(0, 3) : Buffer.alloc(0);

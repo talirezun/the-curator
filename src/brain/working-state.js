@@ -2395,6 +2395,22 @@ async function summariseProject(domain, project, now) {
 }
 
 /**
+ * v4.21.0 (F2): is `project` a project of `domain` on this computer now? The
+ * domain's own project always is (it is addressable before its first save);
+ * any other only while it is listed — never one in the Trash, deleted, or a
+ * name that was never made. The one question Setup's routes and its one press
+ * ask before they read or write a project's folder. Never throws.
+ */
+export async function projectIsListed(domain, project) {
+  try {
+    if (!isSafeSegment(domain) || !isSafeSegment(project)) return false;
+    if (project === domain) return true;
+    const r = await listProjects(domain, { namesOnly: true });
+    return !!(r && Array.isArray(r.projects) && r.projects.some((x) => x && x.project === project));
+  } catch { return false; }
+}
+
+/**
  * Every project in ONE domain, newest-written first.
  *
  * The domain's own project is included whenever it has anything at all — a
@@ -2665,6 +2681,12 @@ export async function resolveProject(input = {}) {
     }
     const listed = await listProjects(wantDomain, { namesOnly: true });
     const hit = (listed.projects || []).find((p) => p.project === wantProject);
+    // v4.21.0 (F8): a folder under the old name with no brief (another computer's handoff that arrived before the
+    // rename did) is the renamed project's, never a second project: the rename answers first.
+    if (hit && hit.hasBrief === false) {
+      const renamedTo = await currentNameOf(wantDomain, wantProject);
+      if (renamedTo) return { ok: true, domain: wantDomain, project: renamedTo, isDefaultProject: false, resolvedBy: 'renamed', renamedFrom: wantProject };
+    }
     if (hit) {
       return { ok: true, domain: wantDomain, project: wantProject, isDefaultProject: false, resolvedBy: 'explicit' };
     }
@@ -2691,6 +2713,11 @@ export async function resolveProject(input = {}) {
   }
   const all = await listAllProjects({ namesOnly: true });
   const hits = projectNameHits(wantProject, all.projects || [], domains);
+  // v4.21.0 (F8): the same rule without a domain: a briefless folder under a renamed project's old name is that project.
+  if (hits.length === 1 && hits[0].hasBrief === false && hits[0].project !== hits[0].domain) {
+    const renamedTo = await currentNameOf(hits[0].domain, wantProject);
+    if (renamedTo) return { ok: true, domain: hits[0].domain, project: renamedTo, isDefaultProject: false, resolvedBy: 'renamed', renamedFrom: wantProject };
+  }
   if (hits.length === 1) {
     return {
       ok: true, domain: hits[0].domain, project: hits[0].project,
@@ -3231,7 +3258,8 @@ export async function deleteProject(domain, project, opts = {}) {
   // folder, so Sync sees exactly what it saw before: the project is gone.
   let trashPath;
   try {
-    trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug });
+    // v4.21.0 (F2): this computer's record of the project's code folder goes to the Trash with it (`opts.folder`), beside it, never inside.
+    trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug, ...(typeof opts.folder === 'string' && opts.folder ? { folder: opts.folder } : {}) });
     // v4.18.0: an explicit deletion record, so the fast lane hides every
     // computer's older pairs of this project (absence alone never hides).
     await recordStateDeletion({ op: 'delete', domain, prefix: `${slug}/`, scope: null });

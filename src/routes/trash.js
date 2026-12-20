@@ -89,6 +89,8 @@ router.post('/:kind/:id/restore', async (req, res) => {
     if (target) release = registerWrite(target, 'restore-from-trash');
     const out = await restoreFromTrash(kind, id, { as });
     if (!out || out.ok !== true) return refusal(res, out);
+    // v4.21.0 (F5): a project that comes back is checked at once (its folder came back with it), so Home and Setup say so now.
+    if (kind === 'projects' && out.domain && out.project) { try { const { refreshNeedsOf } = await import('./setup.js'); await refreshNeedsOf(out.domain, out.project); } catch { /* the next run */ } }
     res.json({ ...out, restored: true, syncConfigured: syncConfigured() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

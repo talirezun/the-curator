@@ -29,8 +29,11 @@
 //             repository (left by default until the person chooses).
 //   x.settled the "domain/project" keys whose team choice was made here
 //             ("Leave it as it is" settles a project for good, A31).
-//   x.commit  the last all-projects run's commit summary ({count, projects,
-//             prompt}) while its changes wait to be committed, or null.
+//   (v4.21.0, F1) a project item's `commit` ({folder, files}) — the Curator
+//             files a Setup press changed in its folder that git says are not
+//             committed, read from facts by the server (brain/setup-commit.js).
+//             Never a note kept in the browser: a deleted project, a commit
+//             or an Undo ends the row by itself.
 
 import { noEntryState } from '../../shared/status.js';
 import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
@@ -163,7 +166,7 @@ function projectEntry(it, x) {
   const has = (c) => !!(needs && needs.some((n) => n && n.cls === c));
   const pf = planFacts(x.plan, ids.domain, ids.project);
   const settled = x.settled && typeof x.settled.has === 'function' && x.settled.has(key);
-  const committing = !!(x.commit && Array.isArray(x.commit.projects) && x.commit.projects.some((c) => c && c.domain === ids.domain && c.project === ids.project));
+  const committing = !!commitOfItem(it);
   const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false, ...(it.mark && it.mark.kind === 'needs' && it.mark.page ? { page: str(it.mark.page.needClass) || 'other' } : {}) };
   const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
   // v4.19.0: Backup brought a Team project and its GitHub token cannot travel: this computer neither reads nor sends
@@ -266,6 +269,8 @@ export function filesSentence(files) {
   let saidSection = false;
   for (const f of list) {
     const n = f.name;
+    // v4.21.0 (F6): the project file joins the one press only after a rename.
+    if (n === '.curator-project') { if (f.state === 'older') parts.push(n + ' says the old name'); continue; }
     if (f.state === 'missing') parts.push(n + ' is missing');
     else if (f.state === 'no-section') { parts.push(n + ' has no Curator section'); saidSection = true; }
     else if (f.state === 'older') { parts.push(n + (saidSection ? ' has an earlier one' : ' has an earlier Curator section')); saidSection = true; }
@@ -283,12 +288,31 @@ export function namesOf(list) {
   return n.slice(0, 2).join(', ') + ' and ' + (n.length - 2) + ' more';
 }
 
-function commitEntry(c) {
-  if (!c || !Array.isArray(c.projects) || !c.projects.length) return null;
-  const names = c.projects.map((p) => p && (p.project || p.folder)).filter(Boolean);
+/** A project item's commit fact ({folder, files}) from the server, or null. Pure. */
+function commitOfItem(it) {
+  const c = it && it.commit;
+  const files = c && Array.isArray(c.files) ? c.files.filter((f) => str(f)) : [];
+  return files.length && it.folderSet !== false ? { folder: str(c.folder), files } : null;
+}
+
+/**
+ * The request an agent is given to commit them (B6): ONLY the files named,
+ * one line per folder. `list` = [{folder, files}]. Pure; the one wording,
+ * also the apply answer's (routes/setup-instructions-all.js commitSummary).
+ */
+export function commitPrompt(list) {
+  const lines = (Array.isArray(list) ? list : []).filter((x) => x && Array.isArray(x.files) && x.files.length)
+    .map((x) => `- ${x.folder}: ${x.files.join(' and ')}`).join('\n');
+  return 'The Curator updated its short section in these projects’ instruction files. In each project folder below, commit ONLY the file(s) named, with the message "Update The Curator section", and push. Change nothing else; if a folder has other uncommitted changes, leave them alone and tell me.\n\n' + lines + '\n';
+}
+
+function commitEntry(list) {
+  if (!list.length) return null;
+  const names = list.map((p) => p.title || p.project || p.folder).filter(Boolean);
   const title = namesOf(names) + (names.length === 1 ? ' has changes to commit' : ' have changes to commit');
   return { key: 'commit', kind: 'commit', level: 'grey', word: LEFT_WORDS.commit, markKind: 'info', title,
-    detail: 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: str(c.prompt), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
+    detail: 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: commitPrompt(list),
+    projects: list.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
 }
 
 const RANK = { red: 0, amber: 1, grey: 2 };
@@ -309,10 +333,13 @@ export function leftModel(ov, x) {
   const projects = [];
   const agents = [];
   const items = [];
+  const toCommit = [];
   for (const it of projectItems(ov)) {
     const e = projectEntry(it, xx);
     projects.push(e.line);
     if (e.item) items.push(e.item);
+    const c = commitOfItem(it);
+    if (c) toCommit.push({ ...c, domain: e.line.domain, project: e.line.project, title: e.line.title });
   }
   for (const it of harnessItems(ov)) {
     const e = agentEntry(it);
@@ -322,7 +349,7 @@ export function leftModel(ov, x) {
   // F35: the harnesses the person hid on this computer: [{ harness, title }], for the one quiet line that brings them back.
   const conn = ov.sections.find((x) => x && x.id === 'connect');
   const hiddenAgents = (conn && Array.isArray(conn.hidden) ? conn.hidden : []).map((h) => ({ harness: str(h && h.harness), title: str(h && h.title) })).filter((h) => h.harness && h.title);
-  const c = commitEntry(xx.commit);
+  const c = commitEntry(toCommit);
   if (c) items.push(c);
   // The other sections (an API key, a first domain, a chosen goal, a counted
   // Backup): a counted section that is not ready is ONE amber item — what a

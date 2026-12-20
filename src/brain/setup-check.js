@@ -2190,6 +2190,9 @@ export function incomingMachine(relPath, domain, project) {
  */
 export function collectProjectSetup(o) {
   const { domain, project } = o;
+  // v4.21.0 (F4, F7): how a name read from the folder stands ('former' | 'gone' | 'other'); the route asks
+  // project-names.js nameStanding. Without it every other name is 'other' (as before).
+  const standingOf = (said) => { try { return typeof o.nameStanding === 'function' ? o.nameStanding(said) || 'other' : 'other'; } catch { return 'other'; } };
   const pairs = Array.isArray(o.pairs) ? o.pairs : [];
   const hereIds = new Set(o.machine?.ids || []);
   const hereInstalls = new Set(o.machine?.installIds || []);
@@ -2481,13 +2484,33 @@ export function collectProjectSetup(o) {
             : `The instruction file ${f} in ${repoDisplay} doesn’t mention this project, so ${label} doesn’t know it and may overwrite another agent’s handoffs.`,
           simpleDetail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste the agent instructions at the very top (create the file if it isn’t there), then commit and push.`,
         }, blockFixes(f, 'Add The Curator instructions'));
+      } else if (best.wrongProject && standingOf(best.namesProject) === 'former') {
+        // v4.21.0 (F4): the section names this project's own earlier name: agents opened here still find
+        // this project (the old name resolves to it), so it is the quiet update every screen says, never "another project".
+        const old = String(best.namesProject).split('/').pop();
+        Object.assign(row.block, { state: STATES.OPTIONAL, word: 'Update available', note: best.name, updateReady: true, oldName: old });
+        updates.push(item({ ...at, kind: 'block-old-name', file: best.name, oldName: old,
+          text: `${best.name} in ${repoDisplay} still names this project by its old name (${old}). Agents opened here still find ${domain}/${project}; an update writes the new name.`,
+          simpleText: `The instruction file ${best.name} still says this project’s old name (${old}). Agents still find it. Update it with one press.`,
+          detail: 'Update The Curator’s section to the new name (Setup does it with one press), then commit and push.',
+        }, blockFixes(best.name, 'Use the project’s new name in The Curator section')));
       } else if (best.wrongProject) {
-        Object.assign(row.block, { state: STATES.FIX, word: `names ${best.namesProject}`, note: best.name });
-        blockItem = item({ ...at, kind: 'block-wrong', file: best.name,
-          text: `${best.name} in ${repoDisplay} has the Curator instructions for ${best.namesProject}, so ${label} opens that project instead of ${domain}/${project}.`,
-          detail: 'Replace them with this project’s instructions at the very top, then commit and push.',
-          simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
-        }, blockFixes(best.name, 'Use this project’s Curator instructions'));
+        // v4.21.0 (F7): a project that is gone from this computer is said as gone; Setup's step can replace it.
+        const gone = standingOf(best.namesProject) === 'gone';
+        Object.assign(row.block, { state: STATES.FIX, word: `names ${best.namesProject}`, note: best.name, ...(gone ? { gone: true } : {}) });
+        if (gone) {
+          blockItem = item({ ...at, kind: 'block-wrong', gone: true, file: best.name,
+            text: `${best.name} in ${repoDisplay} has the Curator instructions for ${best.namesProject}, a project that is no longer on this computer, so ${label} looks for a project that is gone instead of ${domain}/${project}.`,
+            detail: 'Replace them with this project’s instructions (Setup does it with one press), then commit and push.',
+            simpleText: `The instruction file ${best.name} in ${repoDisplay} names a project that is gone (${best.namesProject}), so ${label} can’t open ${domain}/${project}. Update it with one press.`,
+          }, blockFixes(best.name, 'Use this project’s Curator instructions'));
+        } else {
+          blockItem = item({ ...at, kind: 'block-wrong', file: best.name,
+            text: `${best.name} in ${repoDisplay} has the Curator instructions for ${best.namesProject}, so ${label} opens that project instead of ${domain}/${project}.`,
+            detail: 'Replace them with this project’s instructions at the very top, then commit and push.',
+            simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
+          }, blockFixes(best.name, 'Use this project’s Curator instructions'));
+        }
       } else if (best.section === 'custom' || best.section === 'twice') {
         // v4.17.1 (B1/R1): working-state instructions the app never wrote are
         // the person's (lumina's own section, a team's AGENTS.md): the agent
@@ -2757,6 +2780,24 @@ export function collectProjectSetup(o) {
           simpleDetail: `Your agent harness can add the one-line project file${gitRepo ? ', commit it and push it' : ''}: copy the message and paste it there.`,
           detail,
         }, [...fixes, msg('marker-missing', { pull: !!(gitRepo && otherComputerSaved) })]));
+      } else if (!mk.namesThis && mk.line && standingOf(mk.line) === 'former') {
+        // v4.21.0 (F4): this project's own earlier name. Agents opened here still find this project
+        // (the CLI and the MCP resolve the old name), so it is an optional update, said the same on every screen.
+        const old = String(mk.line).split('/').pop();
+        updates.push(item({ ...at, kind: 'marker-old-name', oldName: old,
+          text: `${repoDisplay}/.curator-project still says this project’s old name (${old}). Agents opened here still find ${domain}/${project}.`,
+          simpleText: `This folder’s project file still says the old name (${old}). Agents still find this project. Update it with one press.`,
+          detail: `Change it to ${line}${gitRepo ? ', then commit and push' : ''} (Setup does it with one press).`,
+        }, [FIX.copyMarker()]));
+      } else if (!mk.namesThis && mk.line && standingOf(mk.line) === 'gone') {
+        // v4.21.0 (F7): a project that is no longer on this computer: nobody opens it; Setup's step marks the folder as this project.
+        const said = mk.line;
+        toFix.push(item({ ...at, kind: 'marker-wrong', gone: true,
+          text: `${repoDisplay}/.curator-project says ${said}, a project that is no longer on this computer, so agents here find no project.`,
+          simpleText: `This folder is marked as a project that is gone (${said}). Agents opened in ${base} find no project. Setup can mark it as this one.`,
+          simpleDetail: `Setup changes the project file to ${line} with one press, after a preview${gitRepo ? '; then commit and push it' : ''}.`,
+          detail: `Change it to ${line}${gitRepo ? ', then commit and push' : ''}.`,
+        }, [FIX.copyMarker(), msg('marker-wrong', { said })]));
       } else if (!mk.namesThis) {
         const said = mk.line || '(nothing)';
         const rewrite = gitRepo ? `${create} && ${commitPushCommand('.curator-project', 'Point .curator-project at this project')}` : create;

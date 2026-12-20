@@ -2183,6 +2183,9 @@ export const REASON_OF_KIND = Object.freeze({
   'marker-missing': 'No instructions',
   'marker-wrong': 'No instructions',
   'marker-uncommitted': null,
+  // v4.21.0 (F4): the project's own earlier name in its folder: an optional update (agents still find it), never a need.
+  'block-old-name': null,
+  'marker-old-name': null,
   'marker-unpushed': null,
   'sync-incoming': null,
 });
@@ -2451,6 +2454,22 @@ export function surfacesOf(t, found) {
  * "Setup can't be seen from here") and a COLUMN in Pro (each harness's last
  * save there: "2 days", "never saved there"). The same facts in both modes.
  */
+/**
+ * v4.21.0 (owner picture 23): the row's sub line keeps its facts (where it
+ * saved, what it gets) but never repeats the state the row's outcome already
+ * says: a part that holds the outcome's word, or, for a harness named only in
+ * the Claude app's file, the sentence about that other connection. Pure.
+ */
+export function oneStatusSentence(meta, row, t) {
+  const endWord = String((row && row.end && row.end.word) || '').trim().toLowerCase();
+  const keep = (x) => {
+    const l = x.toLowerCase();
+    if (endWord && l.includes(endWord)) return false;
+    return !(isAppOnly(t) && /claude app/.test(l) && /connect/.test(l));
+  };
+  return String(meta || '').split(' — ').map((seg) => seg.split(' · ').map((x) => x.trim()).filter((x) => x && keep(x)).join(' · ')).filter(Boolean).join(' — ');
+}
+
 export function stepsTableModel(data, o = {}) {
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
   const groups = physicalOf(data).filter((g) => !g.thisComputer);
@@ -2465,7 +2484,11 @@ export function stepsTableModel(data, o = {}) {
     // Simple the confirmed places; Pro every place, marking the ones found
     // on this computer (`o.found`: {toolId: {surfaceId: true|false|null}},
     // from the install status; absent, Pro marks none).
-    r.sub = [lr && lr.kind !== 'ready' ? lr.meta : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
+    r.sub = [lr && lr.kind !== 'ready' ? oneStatusSentence(lr.meta, r, t) : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
+    // v4.21.0 (owner picture 23): the row says its state ONCE, in "Can continue here": a check cell whose word
+    // is the outcome's own keeps its mark (and the word for a screen reader), never the same words again.
+    const endWord = String((r.end && r.end.word) || '').trim().toLowerCase();
+    for (const [k, c] of Object.entries(r.cells || {})) if (c && endWord && String(c.text || '').trim().toLowerCase() === endWord) r.cells[k] = { ...c, text: undefined };
     r.others = otherComputersOf(t, data);
     return r;
   });

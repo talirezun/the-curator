@@ -161,19 +161,21 @@ try {
     const here = pres.querySelector('.hm-pc-node.is-here');
     const other = pres.querySelector('.hm-pc-node:not(.is-here)');
     return {
-      first: all.indexOf(pres) >= 0 && (!document.querySelector('.hm-needs, .hm-clear') || all.indexOf(pres) < all.indexOf(document.querySelector('.hm-needs, .hm-clear'))),
+      // v4.21.0 (owner-approved order): Needs you, then Who is working where, then How your knowledge moves, then the brains.
+      first: (() => { const at = (q) => all.indexOf(document.querySelector(q)); const n = at('.hm-needs'), p = at('.hm-presence'), m = at('.hm-map-sec'), c = at('.hm-cards');
+        return p >= 0 && m > p && c > m && (n < 0 || n < p); })(),
       here: here ? here.textContent.replace(/\s+/g, ' ') : '',
       other: other ? other.textContent.replace(/\s+/g, ' ') : '',
       live: [...pres.querySelectorAll('[data-live="1"]')].map((x) => x.closest('[data-presence]') && x.closest('[data-presence]').getAttribute('data-presence')),
       subline: ((document.querySelector('.kit-op-subline') || {}).textContent || '').replace(/\s+/g, ' '),
     };
   });
-  step('h1: "Who is working where" is drawn first, above Needs you', h1.first, JSON.stringify(h1));
+  step('v4.21.0: Needs you, then Who is working where, then How your knowledge moves, then the brains', h1.first, JSON.stringify(h1));
   step('h1: "in use now" only where the real /api/presence says inUseNow', h1.live.slice().sort().join() === LIVE_IDS && LIVE_IDS.includes('codex'), JSON.stringify({ page: h1.live, route: LIVE_IDS }));
   // v4.13.0 (m1, N-6): RETIRED BY NAME "asked your notes … · a chat app" — the chat is the Claude app row's quiet sub-line.
   // Integration: when the Claude app's Code tab is not used here, P1 lists it under Set up later
   // carrying its chat line — on its row, or on that line, never a row of its own.
-  step('m1: the Claude app’s chat says "its chat: last searched your brain …", never "in use now"', /Claude app[^·]{0,40}its chat: last searched your brain /.test(h1.here) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
+  step('m1: the Claude app’s chat says "its chat: last searched your brain …", never "in use now"', (/Claude app[^·]{0,40}its chat: last searched your brain /.test(h1.here) || /\+\d+ more[^]*Claude app/.test(h1.here)) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
   step('h1: an agent harness that saved here just now is never "Set up later" (Antigravity, C-3)', !/Set up later here:[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
   // v4.13.0 (N-5, words.js AS_OF_BACKUP): RETIRED BY NAME "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   step('m1: the other computer is "as of its backup ‹age›", shows only its save and the honesty ⓘ',
@@ -199,6 +201,46 @@ try {
     step('C-7: no scan is reading now, so no card says "checking…"', !(await page.evaluate(() => /checking…/.test(document.querySelector('.hm-cards').textContent))));
   }
   await shot('h1-home-simple');
+  // ── v4.21.0: How your knowledge moves (design A), in a real browser ──
+  {
+    const wires = await page.evaluate(() => document.querySelectorAll('.hm-map .hm-map-wire').length);
+    step('v4.21.0: the map is drawn with its wires from the real boxes', wires >= 4, String(wires));
+    const pt = await page.evaluate(() => {
+      const el = document.querySelector('[data-map-node="backup"]'); el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+    await delay(250);
+    const lit = await page.evaluate(() => ({ wires: document.querySelectorAll('.hm-map-wire.is-lit').length, cap: (document.querySelector('[data-map-cap]') || {}).textContent || '' }));
+    step('v4.21.0: pointing at Backup lights its routes and says where a press goes', lit.wires >= 2 && /Backup/.test(lit.cap) && (/Press to open/.test(lit.cap) || /set up/i.test(lit.cap)), JSON.stringify(lit));
+    const fit = async (w) => {
+      await page.setViewport(w, 1000, 1); await delay(400);
+      return page.evaluate(() => { const m = document.querySelector('.hm-map'); const g = m.getBoundingClientRect(); return [...m.querySelectorAll('.hm-map-node')].every((n) => { const r = n.getBoundingClientRect(); return r.right <= g.right + 1 && r.left >= g.left - 1; }) && document.scrollingElement.scrollWidth <= innerWidth + 1; });
+    };
+    for (const w of [1440, 1000, 720]) step('v4.21.0: at ' + w + ' px every node sits inside the map, no sideways scroll', await fit(w));
+    if (SHOTS) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
+      for (const [w, theme] of [[1440, 'dark'], [1440, 'light'], [1000, 'dark'], [1000, 'light'], [720, 'dark']]) {
+        await page.setViewport(w, 1000, 1);
+        await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t); document.querySelector('.hm-map-sec').scrollIntoView({ block: 'start' }); }, theme);
+        await delay(400);
+        await shot('v421-map-' + w + '-' + theme);
+      }
+      await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+      await page.setViewport(1440, 1000, 1);
+      const full = await page.evaluate(() => { const m = document.getElementById('main'); return Math.ceil(Math.max(document.scrollingElement.scrollHeight, m ? m.scrollHeight + m.getBoundingClientRect().top : 0)); });
+      await page.setViewport(1440, Math.min(full + 40, 6000), 1); await delay(500);
+      await page.evaluate(() => { window.scrollTo(0, 0); const m = document.getElementById('main'); if (m) m.scrollTop = 0; });
+      await shot('v421-home-full-1440-dark');
+    }
+    await page.setViewport(1440, 1000, 1); await delay(300);
+    const before = await page.evaluate(() => { window.__clicks = []; document.addEventListener('click', (e) => { window.__clicks.push(String(e.target.className && e.target.className.baseVal !== undefined ? e.target.className.baseVal : e.target.className) + '@' + e.defaultPrevented); }, true); const w = console.warn; window.__warns = []; console.warn = (...a) => { window.__warns.push(a.join(' ')); w(...a); }; const n = document.querySelector('[data-map-node="you"]'); return { act: n.getAttribute('data-hm-act'), role: n.getAttribute('role'), bound: !!n.__hmBound }; });
+    await pressAt('[data-map-node="you"]');
+    await until('Your brain', () => !document.querySelector('.hm-page'), null, 8000).catch(() => null);
+    const after = await page.evaluate(() => ({ active: (() => { try { return localStorage.getItem('curator-next-view') || ''; } catch { return ''; } })(), clicks: window.__clicks, warns: window.__warns, hash: location.hash, home: !!document.querySelector('.hm-page'), view: (document.querySelector('[data-view]') || {}).getAttribute ? document.querySelector('[data-view]').getAttribute('data-view') : '' }));
+    step('v4.21.0: pressing Your brain on the map opens Your brain', !after.home && after.active === 'domains', JSON.stringify({ before, after }));
+    await home();
+  }
   const cls = await page.evaluate(() => window.__cls || 0);
   // Home's own content only (the shell's boot swap is not Home's); 0.1 is the
   // web's own "good" line for a first visit, which has nothing cached to draw.

@@ -213,14 +213,16 @@ import { listDomains, isDomainReadonly, readSchema, extractDomainDisplayName } f
 import * as workingState from '../brain/working-state.js';
 import { sessionStartReport } from '../brain/session-start.js';
 import { normaliseHarness } from '../brain/harness-names.js';
-import { saveScopeVerdict } from '../brain/setup-check.js';
+import { saveScopeVerdict, readMarkerLine } from '../brain/setup-check.js';
 import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import path from 'path';
+import { statSync, readFileSync } from 'node:fs';
 import { getTrashDir } from '../brain/paths.js';
 import { forgetSetupReading } from '../brain/setup-readings.js';
 import { carrySettings } from '../brain/project-names.js';
+import { getProjectRepo, setProjectRepo } from '../brain/config.js';
 import {
   readUsageLinesUnion, summariseSessions, MAX_LINE_BYTES, MAX_LINE_BYTES_LABEL,
 } from '../brain/mcp-usage.js';
@@ -1977,6 +1979,11 @@ router.post('/:domain/projects', async (req, res) => {
       } : {}),
     });
     if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
+    // v4.21.0 (F2): a new project never inherits a folder, a kept reading or kept needs left by an earlier
+    // project of the same name (deleted on another computer, or before v4.21.0): its folder is chosen in Setup.
+    try { if (getProjectRepo(domain, project)) setProjectRepo(domain, project, null); } catch { /* Setup shows the folder; the person changes it */ }
+    forgetSetupReading(domain, project).catch(() => {});
+    try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
 
     // ── A TIER-0 FAILURE IS DISCLOSED, NEVER A 5xx AND NEVER A ROLLBACK ──
     // The project EXISTS at this point: it has a brief, a marker line and a
@@ -2084,6 +2091,9 @@ router.patch('/:domain/projects/:project', async (req, res) => {
       if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
       current = next;
       carried = await carrySettings(domain, project, next);
+      // v4.21.0 (F5): the old name's kept needs go at once; the new name is checked now (at most 3 s, never fails the rename).
+      try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
+      try { const { refreshNeedsOf } = await import('./setup.js'); await refreshNeedsOf(domain, next); } catch { /* the next run */ }
     }
 
     if (wantsBrief) {
@@ -2121,6 +2131,31 @@ router.patch('/:domain/projects/:project', async (req, res) => {
 // RECOVERABLE since v3.73.0: the project's folder is moved to The Curator's
 // trash (`<user data>/.curator-trash/projects/`), and `trashPath` says where.
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * v4.21.0 (F3): what a deleted project leaves in its code folder on this
+ * computer — read only, no git: the folder (shown with ~), whether its
+ * `.curator-project` still names the project, and which instruction files
+ * still hold The Curator's section. The app writes nothing there; the
+ * person decides (Setup › Recent changes › Undo while it is offered, or
+ * remove them). → {display, exists, marker, files}
+ */
+export function folderLeftOf(folder, domain, project) {
+  const home = process.env.CURATOR_TEST_SETUP_HOME || process.env.HOME || process.env.USERPROFILE || '';
+  const display = home && (folder === home || folder.startsWith(home + path.sep)) ? '~' + folder.slice(home.length) : folder;
+  let exists = false;
+  try { exists = statSync(folder).isDirectory(); } catch { exists = false; }
+  if (!exists) return { display, exists: false, marker: false, files: [] };
+  const m = readMarkerLine(folder, { domain, project });
+  const files = [];
+  for (const n of ['CLAUDE.md', 'AGENTS.md']) {
+    try {
+      const t = readFileSync(path.join(folder, n), 'utf8').slice(0, 512 * 1024);
+      if (t.includes('get_project_context') && t.includes('.curator-project')) files.push(n);
+    } catch { /* not there */ }
+  }
+  return { display, exists: true, marker: m.present === true, files };
+}
+
 router.delete('/:domain/projects/:project', async (req, res) => {
   try {
     const { domain, project } = req.params;
@@ -2157,12 +2192,19 @@ router.delete('/:domain/projects/:project', async (req, res) => {
       });
     }
 
-    const out = await store.deleteProject(domain, project, { confirm });
+    // v4.21.0 (F2): this computer's record of its code folder goes to the Trash with it.
+    let folder = null;
+    try { folder = getProjectRepo(domain, project); } catch { folder = null; }
+    const out = await store.deleteProject(domain, project, { confirm, ...(folder ? { folder } : {}) });
     if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
     // Projects round 3 (audit m4): its last-known setup reading goes with it.
     forgetSetupReading(domain, project).catch(() => {});
+    if (folder) { try { setProjectRepo(domain, project, null); } catch { /* the record stays; Setup never answers for a project that is not here */ } }
+    // F5: Home, Setup and the widget stop speaking of it at once.
+    try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
     // v3.73.0: the project was MOVED to the trash; say where, so the view can.
-    res.json({ ok: true, domain, project, deleted: true, trashPath: out && out.trashPath ? out.trashPath : null });
+    // v4.21.0 (F3): its code folder here, and what The Curator left in it, so the person knows what to do.
+    res.json({ ok: true, domain, project, deleted: true, trashPath: out && out.trashPath ? out.trashPath : null, folderLeft: folder ? folderLeftOf(folder, domain, project) : null });
   } catch (err) {
     console.error('Memory delete-project error:', err);
     res.status(500).json({ ok: false, error: err.message });

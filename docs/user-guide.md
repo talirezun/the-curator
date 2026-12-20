@@ -751,7 +751,7 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 > - **The Handoffs ◆ follows Setup.** A project page's **Handoffs** tab carries a ◆ only when the project really needs you; since v4.19.0 a lone **Update available** is a quiet count there, as in the sidebar. None for a project with no folder on this computer, one while a team project waits for your choice.
 > - **Outcomes and Undo.** Each thing done while Setup is open is one line with its own **Undo**. After you close Setup, **More, when you need it › Recent changes** lists every change Setup made on this computer in the last 30 days, each with **Undo**.
 > - **Remove from this computer** (v4.18.0): one red outline button on an agent harness's own item, the reverse of Connect, with a preview and Undo for 30 days; see [§5b](#remove-from-this-computer-v4180).
-> - **Changes to commit.** After instruction files change in a git repository, ONE row says *‹projects› have changes to commit*. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row.
+> - **Changes to commit.** After instruction files change in a git repository, ONE row says *‹projects› have changes to commit*. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row. *(Since v4.21.0 the row is read from git each time: it goes by itself once the files are committed, or the project is deleted; **They're committed** asks git again at once.)*
 > - **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, a backup need), **When you have time** (grey — Update available, Not connected, changes to commit, Health reviews titled *Your brain · ‹domain›*). One row per project or agent. The rail's Home badge counts red + amber, red when an agent can't work.
 > - **Every copy button answers on itself**: it reads **Copied ✓** for about two seconds (or **Couldn't copy**), and a screen reader hears it.
 > - **One word per state everywhere.** A project in Agents' brain's sidebar says Setup's word for it (**Needs you**, **Update available**, **Ready**, **Folder not set**, **Not committed yet**); "N need a step" is retired. Since v4.19.0 a word that asks for something is its own press: **Update available**, **Needs you**, **Folder not set** or **Not committed yet** selects that project and opens Setup at the step that solves it; the rest of the row only selects the project, and ✓ stays a plain mark. A need only the project's page can solve (a save under another name, newer handoffs waiting) shows a plain **Needs you**: open the project and look at **Handoffs**. **Agents' brain › Agent harnesses** (the sidebar's first row) lists the agents on this computer: in Simple one line each that opens its card in Setup; in Pro a table with where each one's settings live, its skills, the instruction file it reads and when it last asked.
@@ -1361,15 +1361,18 @@ Until then, after you merged press **Copy the text for ‹agent›** and paste i
 2. **Rename…**. Type the **New name**. The line under it helps: *It will be called "…"*, or *This is its name now.*
 3. Press **Rename**.
 
-**What happens:** its handoffs, documents and settings come along. An agent that still uses the old name opens it too, and your other computers get the new name with their next backup. The project's code folder may still say the old name: Setup shows that under the project, with what it would change, and changes it only when you press.
+**What happens:** its handoffs, documents and settings come along. An agent that still uses the old name opens it too, and your other computers get the new name with their next backup. The project's code folder may still say the old name: Setup shows that under the project as *still says the old name · agents still find it* (an update, never "another project"), with what it would change, and changes it only when you press. One press updates CLAUDE.md, AGENTS.md and the `.curator-project` file together, and Setup then shows **‹project› has changes to commit** with one request for your agent that names all three. The row goes by itself once git says they are committed (**They're committed** asks git again at once).
 
 **Delete one**
 
 1. **···** → **Delete…**.
-2. Read **What happens**: its brief, documents and every agent's handoffs and history go to the Trash. The wiki pages of the domain are not touched. With Backup on, your next backup removes it from GitHub too, and your other computers then remove it.
+2. Read **What happens**: its brief, documents and every agent's handoffs and history go to the Trash. The wiki pages of the domain are not touched. Its code folder is not touched either: The Curator's section in CLAUDE.md and AGENTS.md and the `.curator-project` file stay there. With Backup on, your next backup removes it from GitHub too, and your other computers then remove it.
 3. Type the project's name to confirm, then **Delete project**.
+4. The message after it names the folder and what is still in it. Remove those lines there, or use **Undo** in **Setup › Recent changes** while it is offered. Setup and Home say nothing more about a deleted project, and Setup never writes in its folder.
 
-**Bring it back:** **Settings › Trash › Restore**.
+**Bring it back:** **Settings › Trash › Restore**. Its folder on this computer comes back with it. A new project made later under the same name starts with no folder: choose it in Setup.
+
+**Two projects, one folder.** Choosing a folder another project already uses says so first (*‹project› already uses this folder…*); choose it again to use it for both. If that other project is deleted on this computer later, Setup can mark the folder as this one with one press, after a preview.
 
 **When it did not work.**
 
@@ -1641,7 +1644,7 @@ The screen has three columns: a narrow **icon rail down the left edge**, a **sid
 
 | On the rail | What it is for |
 |---|---|
-| **Home** (the mark at the top goes there too) | Who is working where, then **Needs you**: one list across everything, each row with one button. A first launch opens here. See [§7d](#7d-home-and-teams-brain) |
+| **Home** (the mark at the top goes there too) | **Needs you**: one list across everything, each row with one button; then Who is working where and how your knowledge moves. A first launch opens here. See [§7d](#7d-home-and-teams-brain) |
 | **Your brain** | Your domains: the pages, adding sources, Health. See [§10](#10-manage-your-domains) |
 | **Team's brain** | Your **Shared Brains**: one list, and one page for each. See [§7d](#7d-home-and-teams-brain) |
 | **Agents' brain** | Your projects: where the work stands, which agents can go on, and what they read first. See [below](#project-context--what-the-screen-shows) |
@@ -2230,18 +2233,27 @@ To **Home**, with **Setup** open beside it. Setup's section **Get started** asks
  Two agents here, two on your other computer.  ● 2 changes since your last backup … [Back up now]
  This computer: Studio Mac · Rename
 
+ NEEDS YOU ◆1
+   23 pages are ready to send to the Shared Brain Lab Notes        [Send 23 · ≈ $0.015–$0.086]
+
  WHO IS WORKING WHERE ⓘ
  ┌ Studio Mac  this computer      live ┐   ┌ Your backup ───────────┐   ┌ Travel MacBook   as of its backup 30 min ago ┐
  │ Claude Code            ● in use now │ ─ │ GitHub · you/my-brain  │ ─ │ Claude Code    open at that backup           │
  │ Antigravity        used 40 min ago  │   │ [Keep computers in step…]│   │ OpenCode       open at that backup           │
  └─────────────────────────────────────┘   └────────────────────────┘   └──────────────────────────────────────────────┘
- NEEDS YOU ◆1
-   23 pages are ready to send to the Shared Brain Lab Notes        [Send 23 · ≈ $0.015–$0.086]
+
+ HOW YOUR KNOWLEDGE MOVES
+   THIS COMPUTER                                   YOUR GITHUB        ELSEWHERE
+   [3 agent harnesses] ─ [My Curator · MCP] ─ [Your brain    ] ─ [Backup      ] ─ [Travel MacBook]
+                                               [Agents' brain ]                  ┄ [Phone & web · Not set up]
+                                                                 ─ [“Lab Notes”] ─ [Your team · 4]
+
+ Your brain · Team's brain · Agents' brain: one card each
  WHEN YOU HAVE TIME
    Project exhibit-site · Update available · agent instructions    [Fix in Setup]
-
- Your brain · Team's brain · Agents' brain: one card each, with Open ›
 ```
+
+Home reads from the top: what needs you, who is working now, how it all connects, what is in each brain, and what can wait.
 
 **Who is working where** shows each agent harness with the project it works on. **This computer** is live. *In use now* means that it asked The Curator in the last 10 minutes, *open now* that it is connected, and *used 3 days ago* when it last asked. The Claude app is one row, with its chat as a quiet line under it. Claude Code in a terminal or an editor is a row of its own.
 
@@ -2262,7 +2274,11 @@ Below are up to three lists. Each row has one button:
 - **An agent harness counts as in use here** when it is connected now, called The Curator in the last 14 days, or saved the project from here in the last 30. Only those can need you. Others read **Set up later**.
 - **Nothing is guessed.** A domain or project never checked on this computer reads *Not checked*, and Home says so instead of *Nothing needs you right now*. The free Health check runs by itself, one domain at a time, while the app is idle.
 
-**Pro** adds a strip with the calls of the last 24 hours and a picture of how your knowledge moves.
+**How your knowledge moves** is a map of where your knowledge goes, in three places: **this computer** (your agent harnesses reach your brain through **My Curator**, the connection they use, called MCP), **your GitHub** (Backup, and each Shared Brain) and **elsewhere** (your other computers, your team, and Claude and ChatGPT on your phone and the web). A solid line is a way your knowledge travels now; a dashed one is not set up yet. Point at a place to see what travels there; press it to go there: its page, or the right step in Setup when it is not set up yet. The map grows as you set things up, and stays the same size: many computers become one card that lists them, many agent harnesses one card that counts them. Who is on what is in **Who is working where**, never twice. When a backup has just run, its line lights once.
+
+**Who is working where** shows at most four agent harnesses here (the ones in use, open or used today) and names the rest on one line, and at most two of your other computers, then one line with the others' names.
+
+**Pro** adds a strip with the calls of the last 24 hours.
 
 ### Your computers — their names
 
@@ -3535,7 +3551,7 @@ always on the project you have open), and beside the project's name on its page.
 | **New project** | Here under the list, and in **Agents' brain**. Give it a name; the domain under it is filled in and only says where the project is stored: your agents can use other domains too. The brief and the documents can wait. The name uses lowercase letters, digits, dot, hyphen and underscore |
 | **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Agents' brain**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
 | **Rename…** | Gives the project another name; its handoffs, documents and settings come along. Nothing is lost on the way: an agent that still says the old name opens the same project, and what another computer saved under the old name joins it with the next backup. If the project's code folder still names the old one, the project shows that as a need and Setup shows the change before it makes it. Refused: a name that is taken, and a **Team project**, which keeps its name while people work on it together |
-| **Delete…** | Removes the project's brief, documents, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you back up, GitHub and your other computers follow. If an agent on another computer saves here before that computer has heard of it, that one handoff comes back as a project with this name |
+| **Delete…** | Removes the project's brief, documents, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0), with its code folder on this computer (v4.21.0) — and if you back up, GitHub and your other computers follow. Its code folder is never touched: the message after the delete says what The Curator left there. If an agent on another computer saves here before that computer has heard of it, that one handoff comes back as a project with this name |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
 | **Copy agent instructions** | Puts the short section for `CLAUDE.md` or `AGENTS.md` on your clipboard, with this project's names filled in, so that an agent opens the project first. Setup writes it for you; this is for pasting by hand. It matters: measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with it ([§13b](#making-sure-your-agent-actually-does-it)) |
 

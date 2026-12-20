@@ -306,6 +306,8 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
   ok(bad2.status === 400 || bad2.status === 404, 'a bad domain is refused', bad2.status);
   const unk = await get('nope/p/last');
   ok(unk.status === 404, 'an unknown domain is 404', unk.status);
+  // v4.21.0 (F2): Setup answers only for a project that is here.
+  await fetch('http://127.0.0.1:' + srv.address().port + '/api/memory/work/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: 'fresh' }) });
   const none = await get('work/fresh/last');
   ok(none.status === 200 && none.body && none.body.ok === false && none.body.reason === 'no-reading', 'a good pair with no reading: 200 {ok:false, reason:"no-reading"}', JSON.stringify(none));
   const R = await import('../src/brain/setup-readings.js');

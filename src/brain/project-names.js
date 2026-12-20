@@ -33,7 +33,7 @@
  * Reachable from mcp/: never writes to stdout, no git, no network.
  */
 import path from 'path';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
 import { readFile, readdir, mkdir, rename, rm, rmdir, stat } from 'fs/promises';
 import { listDomains, domainPath, isDomainReadonly } from './files.js';
 import { acquireFileLock } from './write-registry.js';
@@ -43,6 +43,7 @@ import {
 } from './working-state.js';
 import { getProjectRepos, setProjectRepo } from './config.js';
 import { forgetSetupReading } from './setup-readings.js';
+import { getTrashDir } from './paths.js';
 import { readTeamLeft, addTeamLeft } from './team-choices.js';
 
 /** Former names kept per project (the newest). */
@@ -98,6 +99,64 @@ export function wasNamed(domain, project, said) {
     // A project somebody made under the old name since is another project.
     return !existsSync(resolveInsideState(domain, `${name}/${BRIEF_FILENAME}`) || '\0');
   } catch { return false; }
+}
+
+/**
+ * v4.21.0 (F7): does `said` ("domain/name", or the bare name, read from a
+ * folder's .curator-project or Curator section) name a project that was
+ * DELETED on this computer: it is in The Curator's Trash (its origin record
+ * names it), no folder of that name is in its domain's state (no project,
+ * not even another computer's handoff), and no project there was called so
+ * before? A folder marked for a deleted project is then this project's to
+ * mark, through the same previewed step as a former name. A name this
+ * computer never had (another person's project, a project not backed up
+ * here yet) is NEVER gone: it stays "another project". Sync: the installer
+ * asks it while it plans. Never throws; false when unsure.
+ */
+/** Is `domain/name` a project in The Curator's Trash on this computer (an origin record names it)? Sync, small. */
+function deletedHere(domain, name) {
+  try {
+    const dir = path.join(getTrashDir(), 'projects');
+    for (const f of readdirSync(dir)) {
+      if (!f.endsWith('.origin.json') || !f.startsWith(`${domain}--${name}--`)) continue;
+      try { const o = JSON.parse(readFileSync(path.join(dir, f), 'utf8')); if (o && o.domain === domain && o.project === name) return true; } catch { /* unreadable: not proof */ }
+    }
+  } catch { /* no trash */ }
+  return false;
+}
+
+export function nameIsGone(domain, said) {
+  try {
+    if (typeof said !== 'string' || !said) return false;
+    const m = /^([^/]+)\/([^/]+)$/.exec(said);
+    const d = m ? m[1] : domain;
+    const n = m ? m[2] : said;
+    if (!isSafeSegment(d) || !isSafeSegment(n) || n === d) return false;
+    const abs = resolveInsideState(d, n);
+    if (!abs || existsSync(abs)) return false;
+    if (!deletedHere(d, n)) return false;
+    const root = stateRoot(d);
+    let names = [];
+    try { names = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && isSafeSegment(e.name)).map((e) => e.name); } catch { names = []; }
+    for (const p of names) {
+      const meta = resolveInsideState(d, `${p}/${PROJECT_META_FILENAME}`);
+      try {
+        if (meta && statSync(meta).size <= MAX_PROJECT_META_BYTES && formerNamesIn(JSON.parse(readFileSync(meta, 'utf8')), p).includes(n)) return false;
+      } catch { /* no record */ }
+    }
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * v4.21.0 (F4, F7): how a name read from a project's folder stands, for the
+ * words every screen says: 'former' (this project's own earlier name: agents
+ * still find it), 'gone' (no such project here any more), 'other' (another
+ * project, or one this computer cannot place). Sync. Never throws.
+ */
+export function nameStanding(domain, project, said) {
+  if (wasNamed(domain, project, said)) return 'former';
+  return nameIsGone(domain, said) ? 'gone' : 'other';
 }
 
 /** Somebody makes a project called `name` again: no other project may answer for it any more. */

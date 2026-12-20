@@ -149,6 +149,7 @@ export const ROUTE_REASONS = Object.freeze({
   plan_changed: { simple: 'What would change is no longer what you were shown. Nothing was written — preview again.', pro: 'The plan differs from the one that was previewed (plan_changed). Nothing was written.' },
   busy: { simple: 'Another Setup change is running on this computer. Wait a moment, then try again.', pro: 'The cross-process Setup lock is held (busy).' },
   unknown_domain: { simple: 'That domain does not exist.', pro: 'Unknown domain (unknown_domain).' },
+  project_not_found: { simple: 'That project is not on this computer (deleted, in the Trash, or never made), so nothing was changed.', pro: 'Unknown project (project_not_found).' },
   run_not_found: { simple: 'That change is not on this computer\'s list.', pro: 'No such run (run_not_found).' },
   plan_failed: { simple: 'The Curator could not work out what to change, so it changed nothing.', pro: 'The planner threw (plan_failed).' },
   apply_failed: { simple: 'Setup stopped before finishing. Check the list below to see what was changed.', pro: 'The executor threw (apply_failed).' },
@@ -216,6 +217,8 @@ export async function validateRequest(body, { forQuery = false } = {}) {
   if (domain) {
     const domains = await listDomains();
     if (!domains.includes(domain)) return { error: 'unknown_domain', unknownDomain: true };
+    // v4.21.0 (F2): a project that is not here (deleted, in the Trash, never made) is never planned or written.
+    if (project && !await workingState.projectIsListed(domain, project)) return { error: 'project_not_found', unknownProject: true };
   }
   let replaceEdited;
   if (body.replaceEdited !== undefined) {
@@ -227,6 +230,7 @@ export async function validateRequest(body, { forQuery = false } = {}) {
 
 export function badRequest(res, v) {
   if (v.unknownDomain) return fail(res, 404, 'unknown_domain');
+  if (v.unknownProject) return fail(res, 404, 'project_not_found');
   return res.status(400).json({ ok: false, reason: 'bad_request', error: v.error, words: ROUTE_REASONS.bad_request });
 }
 
@@ -1250,6 +1254,7 @@ async function validateProjectBody(body, keys) {
   if (typeof body.project !== 'string' || !PROJECT_RE.test(body.project) || !workingState.isSafeSegment(body.project)) return { error: 'project is not a usable name.' };
   const domains = await listDomains();
   if (!domains.includes(body.domain)) return { error: 'unknown_domain', unknownDomain: true };
+  if (!await workingState.projectIsListed(body.domain, body.project)) return { error: 'project_not_found', unknownProject: true };
   return { domain: body.domain, project: body.project };
 }
 
@@ -1277,7 +1282,7 @@ function publicScan(scan) {
 
 router.post('/instructions/scan', gate, async (req, res) => {
   const v = await validateProjectBody(req.body, INSTR_SCAN_KEYS);
-  if (v.error) return v.unknownDomain ? fail(res, 404, 'unknown_domain') : badRequest(res, v);
+  if (v.error) return badRequest(res, v);
   try { res.json({ ok: true, ...publicScan(await scanFor(v.domain, v.project)) }); } catch (e) { fail(res, 500, 'plan_failed', { error: e && e.message }); }
 });
 
@@ -1294,7 +1299,7 @@ function repoWordsFor(plan, keepLocal) {
 
 router.post('/instructions/plan', gate, async (req, res) => {
   const v = await validateProjectBody(req.body, INSTR_PLAN_KEYS);
-  if (v.error) return v.unknownDomain ? fail(res, 404, 'unknown_domain') : badRequest(res, v);
+  if (v.error) return badRequest(res, v);
   const b = req.body;
   if (!Array.isArray(b.files) || !b.files.length || b.files.length > 2 || !b.files.every((f) => typeof f === 'string' && WRITABLE_FILES.includes(f))) {
     return badRequest(res, { error: 'files may only name CLAUDE.md and AGENTS.md (GEMINI.md is never written).' });
