@@ -291,7 +291,13 @@ export function onSetupOverview(cb) {
   subs.add(cb);
   return () => subs.delete(cb);
 }
+/** v4.21.0: Setup's first WHOLE reading (the overview and, when a folder is set, the instructions plan)
+ *  has been told to every surface. Home waits for this, not for the overview alone: the plan landing a
+ *  moment later added rows above Who is working where and moved it (e2e-home's layout shift, 0.233). */
+let told = false;
+export function setupTold() { return told; }
 function notify() {
+  told = true;
   const f = setupFigure(S.overview);
   const left = setupLeftNow();
   for (const cb of Array.from(subs)) { try { cb(S.overview, f, left); } catch (e) { try { console.error('[setup] listener failed', e); } catch { /* */ } } }

@@ -40,7 +40,7 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
-import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './setup/wire.js';
+import { onSetupOverview, setupOverview, setupLeftNow, setupTold, SETUP_CHANGED } from './setup/wire.js';
 import { retirementChecked } from '../shared/model-retirement.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
@@ -185,7 +185,8 @@ function folderWord(p) {
  *  per-harness rows ("Antigravity: its skills are not installed yet") for a moment, then swapped them. */
 export const SETUP_WAIT_MS = 4000;
 function setupReading(ms) {
-  if (setupOverview()) return Promise.resolve(true);
+  // v4.21.0: the whole first reading (overview + plan, as told to every surface), not the overview alone.
+  if (setupTold()) return Promise.resolve(true);
   return new Promise((resolve) => {
     let off = () => {};
     const t = setTimeout(() => { off(); resolve(false); }, ms);
