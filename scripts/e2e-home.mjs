@@ -235,9 +235,9 @@ try {
     await page.setViewport(1440, 1000, 1); await delay(300);
     const before = await page.evaluate(() => { window.__clicks = []; document.addEventListener('click', (e) => { window.__clicks.push(String(e.target.className && e.target.className.baseVal !== undefined ? e.target.className.baseVal : e.target.className) + '@' + e.defaultPrevented); }, true); const w = console.warn; window.__warns = []; console.warn = (...a) => { window.__warns.push(a.join(' ')); w(...a); }; const n = document.querySelector('[data-map-node="you"]'); return { act: n.getAttribute('data-hm-act'), role: n.getAttribute('role'), bound: !!n.__hmBound }; });
     await pressAt('[data-map-node="you"]');
-    await until('Your brain', () => /domains/.test(location.hash) || !!document.querySelector('[data-view="domains"], .dm-page, .domains-page'), null, 8000).catch(() => null);
-    const after = await page.evaluate(() => ({ clicks: window.__clicks, warns: window.__warns, hash: location.hash, home: !!document.querySelector('.hm-page'), view: (document.querySelector('[data-view]') || {}).getAttribute ? document.querySelector('[data-view]').getAttribute('data-view') : '' }));
-    step('v4.21.0: pressing Your brain on the map opens Your brain', /domains/.test(after.hash) || !after.home, JSON.stringify({ before, after }));
+    await until('Your brain', () => !document.querySelector('.hm-page'), null, 8000).catch(() => null);
+    const after = await page.evaluate(() => ({ active: (() => { const a = document.querySelector('a[aria-current="page"]'); return a ? a.getAttribute('href') : ''; })(), clicks: window.__clicks, warns: window.__warns, hash: location.hash, home: !!document.querySelector('.hm-page'), view: (document.querySelector('[data-view]') || {}).getAttribute ? document.querySelector('[data-view]').getAttribute('data-view') : '' }));
+    step('v4.21.0: pressing Your brain on the map opens Your brain', !after.home && after.active === '#you', JSON.stringify({ before, after }));
     await home();
   }
   const cls = await page.evaluate(() => window.__cls || 0);
