@@ -95,6 +95,13 @@
   z-index: 1;
   flex: none;
 }
+.kit-row-ctl { position: relative; z-index: 1; flex: none; }
+/* v4.21.0 (Settings): the row's ONE control (segmented, switch, listbox, a
+   kit button) and the ⓘ right after the title. */
+.kit-row-ctl { display: inline-flex; align-items: center; gap: var(--space-4); }
+.kit-row-title-line { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.kit-row-title-line .kit-row-title { min-width: 0; }
+.kit-row-title-line > :not(.kit-row-title) { flex: none; position: relative; z-index: 1; }
 .kit-row-chev {
   flex: none;
   color: var(--text-faint);
@@ -107,6 +114,7 @@
   .kit-row { flex-wrap: wrap; row-gap: var(--space-3); }
   .kit-row-text { flex: 1 1 calc(100% - 24px); }
   .kit-row-status { margin-left: auto; }
+  .kit-row-ctl { margin-left: auto; flex-wrap: wrap; }
   /* G12 (p2): a row with no chip or action keeps its chevron at the right
      edge when it wraps, never alone at the left under the text. */
   .kit-row-text + .kit-row-chev { margin-left: auto; }

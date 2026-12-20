@@ -47,6 +47,13 @@
  *   metaEnd  (Ask fix round 1, D4) true: the meta sits at the row's RIGHT on
  *            the title's line (a drawer's page and its kind), never under it.
  *            Without it the markup is byte-identical.
+ *   info     (v4.21.0, Settings) TRUSTED markup of ONE ⓘ button (shared/explainer.js
+ *            explainerMark's `btn`) drawn right after the title; its panel is the
+ *            caller's to place. Without it the markup is byte-identical.
+ *   control  (v4.21.0, Settings) TRUSTED markup of the row's ONE control, built
+ *            only from kit parts (segmented, switch, listbox, a kit button), drawn
+ *            where `action` would be. A row has `action` OR `control`, never both
+ *            (THROWS). Without it the markup is byte-identical.
  *
  * DOM-free at import; wireRows() touches only the root it is given.
  */
@@ -105,12 +112,15 @@ export function row(o) {
       ? '<a class="kit-row-title kit-row-open"' + tid + ' href="' + escapeHtml(href) + '" data-kit-row-open="' + escapeHtml(id) + '">' + titleHtml + '</a>'
       : '<button type="button" class="kit-row-title kit-row-open"' + tid + ' data-kit-row-open="' + escapeHtml(id) + '">' + titleHtml + '</button>';
   const a = opts.action;
+  const control = typeof opts.control === 'string' && opts.control ? opts.control : '';
+  if (control && a && typeof a === 'object' && a.label) throw new Error('row: an action OR a control, never both');
   const actionHtml = a && typeof a === 'object' && a.label
     ? '<button type="button" class="btn btn-xs btn-secondary kit-row-act"' + attrsHtml(a.attrs) + '>' + escapeHtml(a.label) + '</button>'
-    : '';
+    : control ? '<span class="kit-row-ctl">' + control + '</span>' : '';
+  const info = typeof opts.info === 'string' && opts.info ? opts.info : '';
   return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + (opts.wrapMeta ? ' kit-row-wrap-meta' : '') + (opts.quiet === true ? ' kit-row-quiet' : '') + (opts.metaEnd === true ? ' kit-row-meta-end' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
       (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + tile +
-      '<span class="kit-row-text">' + target +
+      '<span class="kit-row-text">' + (info ? '<span class="kit-row-title-line">' + target + info + '</span>' : target) +
         (typeof opts.metaHtml === 'string' && opts.metaHtml
           ? '<span class="kit-row-meta kit-row-meta-tags">' + opts.metaHtml + '</span>'
           : meta ? '<span class="kit-row-meta" title="' + escapeHtml(meta) + '">' + escapeHtml(meta) + '</span>' : '') +
