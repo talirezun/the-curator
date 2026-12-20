@@ -512,7 +512,6 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-code { margin: var(--space-5) 0 0; font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: 600; letter-spacing: 0.08em; color: var(--text); }
 .su-ph-upd { display: flex; align-items: center; gap: var(--space-3); } .su-ph-upd svg { color: var(--st-need); }
 .su-ph-tip { display: inline-flex; vertical-align: middle; }
-.su-ph-pic-lead { margin: 0 0 var(--space-4); font: var(--type-body-sm); color: var(--text-2); }
 .su-ph-pic { display: block; width: 100%; max-width: 380px; height: auto; }
 .su-ph-pic-page { fill: var(--surface-raised); stroke: var(--border-strong); }
 .su-ph-pic-bar { fill: var(--border-subtle); }

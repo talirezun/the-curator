@@ -21,10 +21,9 @@
 // is pending, its steps are read from GET /api/cloud/status for the progress
 // line, and only then.
 
-import { button, linkButton } from '../../../shared/button.js';
+import { button, linkButton, infoTip } from '../../../shared/button.js';
 import { markerShape, stateDoor } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
-import { renderInfoMark } from '../../../shared/text.js';
 import { fmtAge } from '../../../shared/format.js';
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, STEP_WORDS } from '../../../shared/github-step.js';
 import { dayOf } from '../github.js';
@@ -160,9 +159,8 @@ export function pictureTip(id, which, perms) {
   const pic = which === 'github'
     ? pagePicture('github.com · New fine-grained token', ['Token name: The Curator Phone and web', 'Expiration: 365 days', 'Contents: Read-only'], ['Generate token', 'Copy'])
     : pagePicture('dash.cloudflare.com · Create Custom Token', (perms && perms.length ? perms : PERMS_DEFAULT).concat(['Account Resources: All accounts']), ['Continue to summary', 'Create Token', 'Copy']);
-  const m = renderInfoMark(id, which === 'github' ? 'What it looks like on GitHub' : 'What it looks like on Cloudflare',
-    '<p class="su-ph-pic-lead">' + esc(which === 'github' ? 'Filled in for you (✓). You pick your Backup repository under “Only select repositories”, then press the numbered buttons.' : 'Filled in for you (✓). You press the numbered buttons.') + '</p>' + pic, { html: true });
-  return '<span class="su-ph-tip">' + m.btn + m.panel + '</span>';
+  // The kit's ⓘ (shared/button.js infoTip): the words from shared/explainers.js, the drawing as its figure.
+  return '<span class="su-ph-tip">' + (which === 'github' ? infoTip({ id, key: 'setup.phone-github-page', figure: pic }) : infoTip({ id, key: 'setup.phone-cloudflare-page', figure: pic })) + '</span>';
 }
 
 // ── The parts of the screen ──────────────────────────────────────────────

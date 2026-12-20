@@ -270,6 +270,14 @@ export function infoTip(o) {
     // reads as two sentences even without the stylesheet (audit F5).
     if (d) detail = ' <span class="kit-tip-detail">' + escapeHtml(d) + '</span>';
   }
-  const mark = renderInfoMark(id, e.label, '<span class="kit-tip-lead" data-explainer="' + escapeHtml(opts.key) + '">' + body + '</span>' + detail + more, { html: true });
+  // v4.21.0 (Phone & web): `figure` — a drawing the CALLER made (an SVG of a page to fill in), shown under the
+  // explainer's words. Markup only, never words in place of the explainer's; never a second ⓘ.
+  let figure = '';
+  if (opts.figure !== undefined) {
+    const f = String(opts.figure || '');
+    if (/data-tx-info|<script|\son[a-z]+=/i.test(f)) throw new Error('infoTip: a figure is a drawing, never a mark, a script or a handler');
+    if (f) figure = '<span class="kit-tip-figure">' + f + '</span>';
+  }
+  const mark = renderInfoMark(id, e.label, '<span class="kit-tip-lead" data-explainer="' + escapeHtml(opts.key) + '">' + body + '</span>' + detail + figure + more, { html: true });
   return '<span class="kit-tip">' + mark.btn + mark.panel + '</span>';
 }

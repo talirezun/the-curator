@@ -254,6 +254,7 @@ const REQUIRED = [
   // v4.18.0 (contract §10): the Tasks tab and a task's drawer.
   'projects.tasks',
   'settings.map',
+  'setup.phone-github-page', 'setup.phone-cloudflare-page',
 ];
 for (const k of REQUIRED) ok(keys.includes(k), `COPY.md §2–§3 entry "${k}" is present`);
 ok(keys.every((k) => REQUIRED.includes(k)), `…and nothing else (${keys.length} entries) — a new entry is added here as well, on purpose`);

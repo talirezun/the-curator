@@ -55,6 +55,7 @@
 /* v4.12.1 fix round 1 (audit F5): a tip's row fact (`detail`) is its own line
    under the explainer's lead — never run together ("◆.Its skills"). */
 .kit-tip-detail { display: block; margin-top: var(--space-3); }
+.kit-tip-figure { display: block; margin-top: var(--space-3); }
 .kit-tip > [role="group"] {
   position: absolute;
   top: calc(100% + 6px);

@@ -471,6 +471,19 @@ const E = {
 
   // General · Map beside Ask — the row's ⓘ (v4.21.0: the four-choice table left the page;
   // the chosen choice's own line stays visible under the row).
+  // v4.21.0 Phone & web: the ⓘ beside each filled-in page carries a drawing of it (infoTip `figure`).
+  'setup.phone-github-page': {
+    label: 'What it looks like on GitHub',
+    title: 'GitHub’s page, filled',
+    lead: 'Filled in for you. Pick your Backup repository under “Only select repositories”, then press the numbered buttons.',
+    guide: { key: 'setup.phone-github', heading: 'Step 2: A GitHub token that can only read' },
+  },
+  'setup.phone-cloudflare-page': {
+    label: 'What it looks like on Cloudflare',
+    title: 'Cloudflare’s page, filled',
+    lead: 'Filled in for you. Press the numbered buttons.',
+    guide: { key: 'setup.phone-cloudflare', heading: 'Step 3: Your free Cloudflare account' },
+  },
   'settings.map': {
     label: 'What each map choice looks like',
     title: 'Map beside Ask',

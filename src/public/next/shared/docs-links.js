@@ -56,6 +56,9 @@ export const DOCS_LINKS = {
   // to hard-code; scripts/test-docs-links.js pins that, so this migration
   // cannot have moved a live link by accident.
   'app.two-installs': { file: 'user-guide.md', anchor: 'two-installs-one-knowledge-folder' },
+  // v4.21.0 Phone & web: the two pages the person fills in, each with its own step in the guide.
+  'setup.phone-github': { file: 'user-guide.md', anchor: 'step-2-a-github-token-that-can-only-read' },
+  'setup.phone-cloudflare': { file: 'user-guide.md', anchor: 'step-3-your-free-cloudflare-account' },
   'settings.mcp-bridge': { file: 'mcp-user-guide.md', anchor: null },
 
   // ── Settings ───────────────────────────────────────────────────────────
