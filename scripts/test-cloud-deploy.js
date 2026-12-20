@@ -367,10 +367,14 @@ section('§4  update in place');
   ok(!requests.slice(n).some((r) => r.body.includes(GH_TOKEN)), 'an update sends no GitHub token');
   ok(cf.kv.size === 1, 'no second storage');
   // Another computer (no admin secret here): a new key, and pairing codes move here.
+  ok(!('tokenResent' in u) && !worker.received.some((x) => x.path === '/admin/github-token'), 'an update with the key here sends no GitHub token');
   CC.clearAdminSecret();
   const moved = await CD.update({ cfToken: CF_TOKEN });
   const mine = CC.readAdminSecret(d.worker);
   ok(moved.ok && mine && cf.scripts.get(d.worker).secrets.get(CD.WORKER_CONTRACT.secrets.admin) === mine.secret, 'a computer without the key makes a new one and sends it');
+  // AUDIT421 M3: a token kept by the server is sealed under the old key; the new key's computer sends its token again.
+  const resent = worker.received.filter((x) => x.path === '/admin/github-token');
+  ok(moved.tokenResent === true && resent.length === 1 && JSON.parse(resent[0].body).token === GH_TOKEN, 'and sends this computer’s GitHub read token again, through the new key', moved);
   // Another account's token.
   cf.accounts = [{ id: OTHER_ACCOUNT, name: 'B' }];
   const wrong = await CD.update({ cfToken: CF_TOKEN });

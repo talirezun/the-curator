@@ -447,6 +447,7 @@ export function update({ cfToken, onStep = null } = {}) {
     st.set('secrets', 'doing');
     // A computer without the admin secret makes a new one: pairing codes move here.
     let mine = readAdminSecret(s.worker);
+    const madeKey = !mine;
     if (!mine) {
       const secret = makeAdminSecret(s.worker);
       const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.admin, text: secret, type: 'secret_text' } });
@@ -459,7 +460,14 @@ export function update({ cfToken, onStep = null } = {}) {
     const c = await check(own, mine.secret);
     if (!c.ok) return c;
     st.set('check', 'done');
-    return { ok: true, address: own.address, version: c.version };
+    // AUDIT421 M3: a GitHub token sent earlier through the admin channel was sealed under the OLD admin
+    // secret, so the server would quietly fall back to the deploy-time token. Send this computer's again.
+    let tokenResent = null;
+    if (madeKey) {
+      const gh = readPhoneToken();
+      if (gh.ok) { try { tokenResent = (await admin(own, mine.secret, 'githubToken', { token: gh.token })).ok === true; } catch { tokenResent = false; } }
+    }
+    return { ok: true, address: own.address, version: c.version, ...(tokenResent !== null ? { tokenResent } : {}) };
   });
 }
 
