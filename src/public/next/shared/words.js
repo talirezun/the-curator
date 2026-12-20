@@ -855,7 +855,7 @@ export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator 
 /** One of the two skills is here: the same three phrasings on the project page (title, line, Pro row) as everywhere. */
 export const SKILLS_PART_WORDS = Object.freeze({ title: (agent) => agent + ' has 1 of the 2 Curator skills', line: 'add the missing one', row: 'One of its two skills is missing' });
 /** F34 (v4.20.0): an older skill by its name, and what the newest one adds. `version` is the stamp in both SKILL.md (test-skills-older.js): a new stamp needs a new sentence. */
-export const SKILLS_NEW = Object.freeze({ version: '4.20.0', text: 'New in them: a review names the report it read, so a later change shows the review as outdated.' });
+export const SKILLS_NEW = Object.freeze({ version: '4.21.0', text: 'New in them: on Claude or ChatGPT on your phone or the web, an agent only reads your notes and never claims it saved.' });
 export const SKILLS_OLDER = (names) => {
   const l = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
   const who = l.length > 1 ? 'Its skills ' + l.join(' and ') + ' are' : l.length ? 'Its skill ' + l[0] + ' is' : 'Its Curator skills are';
