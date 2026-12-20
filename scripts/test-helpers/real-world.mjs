@@ -212,6 +212,13 @@ export async function buildRealWorld(base, opts = {}) {
 
   // ── knowledge folder: the 11 projects ────────────────────────────────
   if (o.knowledge) await buildKnowledge({ domains, userData, home, base, now: o.now, pagesPerDomain: o.pagesPerDomain, machine: mac.machine });
+  // The folder records name projects the replay above CREATES: a project made here forgets any record left
+  // under its name (AUDIT421 I4), so the owner's records are written again once the projects exist, as on
+  // the real computer, where each folder was chosen after its project was made.
+  if (o.knowledge) {
+    const cfgFile = path.join(userData, '.curator-config.json');
+    writeFileSync(cfgFile, JSON.stringify({ ...JSON.parse(readFileSync(cfgFile, 'utf8')), projectRepos: repos }, null, 2) + '\n', { mode: 0o600 });
+  }
 
   const env = serverEnv({ home, domains, userData, base });
   const world = { base, home, domains, userData, repos, machine: mac.machine, env };
