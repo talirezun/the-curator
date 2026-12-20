@@ -512,7 +512,8 @@ export async function phoneFacts() {
     const { cloudStatus } = await import('../brain/cloud-deploy.js');
     const { cloudNodeState } = await import('../brain/cloud-config.js');
     const n = cloudNodeState();
-    if (!n.setUp) return { setUp: false, asOfBackup: null, updateAvailable: false };
+    // AUDIT421 I2: a Remove that left the index branch on GitHub is said on the row until it is finished.
+    if (!n.setUp) return { setUp: false, asOfBackup: null, updateAvailable: false, ...(cloudStatus().removeLeft ? { removeLeft: true } : {}) };
     return { setUp: true, asOfBackup: n.asOfBackup || null, updateAvailable: cloudStatus().updateAvailable === true };
   } catch { return { setUp: false, asOfBackup: null, updateAvailable: false }; }
 }

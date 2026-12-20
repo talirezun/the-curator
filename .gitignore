@@ -39,6 +39,7 @@ github-access-seen.json
 # ── Phone & web (v4.21.0): the server's admin secret (0600) and what this computer last published
 .cloud-admin.json
 cloud-published.json
+cloud-remove-left.json
 
 # ── Private working documents (internal planning — never commit) ──────────────
 SHARED-BRAIN-UPGRADE.md

@@ -1066,6 +1066,14 @@ export function getCloudPublishedPath() {
 }
 
 /**
+ * v4.21.0 (AUDIT421 I2): what a Remove of Phone & web left to do on this
+ * computer (the index branch on GitHub). No secret, this computer only. Pure resolver.
+ */
+export function getCloudRemoveLeftPath() {
+  return userDataPath('cloud-remove-left.json');
+}
+
+/**
  * `<domains>/.curator/cloud`, the Phone & web settings: one small non-secret
  * file per computer (`<install-id>.json`), synced with Backup, newest wins
  * (one writer per FILE). Null without a domains folder.

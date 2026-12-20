@@ -219,6 +219,11 @@ const screens = [];
   c.page = 'remove'; screens.push(['remove', PF.flow.html(c, { pro: false })]);
   c.removed = { ok: true, effects: ['server', 'storage', 'branch', 'local'].map((id) => ({ id, done: true })), tokenGone: true }; screens.push(['removed', PF.flow.html(c, { pro: false })]);
   const b = PF.flow.init(); b.status = { ...STATUS, before: { backup: false } }; screens.push(['no Backup', PF.flow.html(b, { pro: false })]);
+  // AUDIT421 I2: the server is gone, the index branch is left: the partial result and the row afterwards.
+  const pr = PF.flow.init(); pr.status = { ...STATUS, setUp: false, removeLeft: ['branch'], removeLeftWords: CD.CF_WORDS['remove-branch-left'][0] }; pr.page = 'remove';
+  pr.removed = { ok: false, left: ['branch'], words: CD.CF_WORDS['remove-branch-left'][0], fix: CD.CF_WORDS['remove-branch-left'][1], effects: [{ id: 'server', done: true }, { id: 'storage', done: true }, { id: 'branch', done: false }, { id: 'local', done: true }] };
+  screens.push(['removed, branch left', PF.flow.html(pr, { pro: false })]);
+  const rl = PF.flow.init(); rl.status = pr.status; screens.push(['row, branch left', PF.flow.html(rl, { pro: false })]);
   for (const [name, h] of screens) {
     ok(primaries(h) <= 1, name + ': at most one primary', primaries(h));
     const f = screenFaults('<div class="su-flow">' + h + '</div>', { pro: name.includes('Pro') });
@@ -235,6 +240,11 @@ const screens = [];
   ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('claude.ai') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
   ok(/kit-mk-need-act/.test(screens[7][1]) && /data-said="Update available"/.test(screens[7][1]), 'an update the person can do is the ◆ (the one status rule)');
   ok(screens[12][1].includes(H(PF.PHONE_WORDS.noBackup)) && screens[12][1].includes('Open Backup'), 'no Backup: one sentence and one button to Backup');
+  {
+    const [pl, rw] = [screens.find((x) => x[0] === 'removed, branch left')[1], screens.find((x) => x[0] === 'row, branch left')[1]];
+    ok(pl.includes('not deleted yet') && pl.includes('su-ph-remove-rest') && !pl.includes('su-ph-cf-'), 'a Remove that left the branch says so and finishes with one press, no Cloudflare token', pl.slice(0, 300));
+    ok(rw.includes('not deleted yet') && rw.includes('su-ph-remove-rest') && !rw.includes('su-ph-cf-'), 'opened again later, the row still says what is left and offers to finish it');
+  }
   ok(PF.checksOf({ ok: true, version: '1', asOf: null, lastAskedAt: null }).map((x) => x.kind).join() === 'ready,waiting,waiting', 'checking: answers, index waiting, no question yet');
 
   const ov = (phone) => ({ ok: true, v: 2, sections: [{ id: 'connect', items: [], phone }] });
@@ -242,6 +252,9 @@ const screens = [];
   const l0 = m0.agents.find((l) => l.key === 'phone');
   ok(l0 && l0.word === 'Not set up' && l0.markKind === 'off' && m0.count === 0, 'not set up: a quiet row, never counted');
   ok(ST.actionMarkKind(l0.markKind, l0.word) === 'off', 'and the tree draws it as a ring, never a nag');
+  const mL = LF.leftModel(ov({ setUp: false, removeLeft: true }), {});
+  const lL = mL.agents.find((l) => l.key === 'phone');
+  ok(lL && lL.word === 'Needs you' && lL.markKind === 'needs-you' && /index branch/.test(lL.sub), 'a Remove that left the branch: the row says Needs you until it is finished', lL);
   const m1 = LF.leftModel(ov({ setUp: true, asOfBackup: '2026-12-20T09:42:00Z', updateAvailable: false }), {});
   const l1 = m1.agents.find((l) => l.key === 'phone');
   ok(l1 && l1.markKind === 'ready' && /^as of backup \d\d:\d\d$/.test(l1.sub), 'set up: Connected, as of backup HH:MM', l1);

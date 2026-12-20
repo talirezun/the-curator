@@ -92,6 +92,7 @@ export const PHONE_WORDS = Object.freeze({
   updateLead: 'A newer version of your server is in this copy of The Curator. Sending it needs a fresh Cloudflare token from the same filled-in page; the server keeps its keys.',
   remove: 'Remove Phone & web',
   removeAsk: 'Remove…',
+  removeRest: 'Remove the rest',
   keep: 'Keep it',
 });
 
@@ -306,6 +307,13 @@ export const REMOVE_EFFECTS = Object.freeze([
   { id: 'local', words: 'This computer forgot the server and its key.' },
   { id: 'token', words: 'This computer forgot the Phone & web GitHub token.' },
 ]);
+const restButton = (st) => primary({ label: st.busy ? 'Removing…' : PHONE_WORDS.removeRest, id: 'su-ph-remove-rest', disabled: st.busy, attrs: act('ph-remove-rest') });
+/** AUDIT421 I2: Remove deleted the server but not the index branch on GitHub; the row says so until it is finished. */
+function removeLeftHtml(st) {
+  const s = st.status || {};
+  return liveLine('su-line', markerShape('needs-you', 14) + ' <span>' + esc(s.removeLeftWords || 'Phone & web is removed, but one part is left.') + '</span>', 'status', ' data-never-pro') +
+    (st.error ? refusalHtml(st.error, false) : '') + restButton(st);
+}
 function removeHtml(st) {
   const r = st.removed;
   if (r) {
@@ -313,7 +321,9 @@ function removeHtml(st) {
     if (r.tokenGone !== undefined) done.set('token', r.tokenGone);
     return '<ul class="su-steps" data-never-pro>' + REMOVE_EFFECTS.map((e) => '<li>' + markerShape(done.get(e.id) ? 'ready' : 'error', 16) + '<span>' + esc(e.words) + '</span></li>').join('') + '</ul>' +
       '<p class="su-lead">Two things only you can do:</p><p class="su-acts">' + ext('Delete the GitHub token', 'github-tokens', 'su-ph-byhand-gh') + ext('Open claude.ai', 'claude', 'su-ph-byhand-claude') + '</p>' +
-      (r.ok ? primary({ label: 'Done', id: 'su-ph-removed', attrs: act('ph-removed') }) : refusalHtml({ simple: (r.words || 'Some parts could not be removed yet.') + ' ' + (r.fix || '') }) + cfStepsHtml(st, { label: st.busy ? 'Removing…' : 'Remove again', id: 'su-ph-remove-go', attrs: act('ph-remove-go') }));
+      (r.ok ? primary({ label: 'Done', id: 'su-ph-removed', attrs: act('ph-removed') }) : refusalHtml({ simple: (r.words || 'Some parts could not be removed yet.') + ' ' + (r.fix || '') }) +
+        // AUDIT421 I2: the server is gone, only the index branch is left: no Cloudflare token is needed.
+        (Array.isArray(r.left) && r.left.length ? restButton(st) : cfStepsHtml(st, { label: st.busy ? 'Removing…' : 'Remove again', id: 'su-ph-remove-go', attrs: act('ph-remove-go') })));
   }
   return '<p class="su-lead" data-never-pro>Remove takes Phone & web away. Claude and ChatGPT then read nothing.</p><ul class="su-steps" data-never-pro>' +
     REMOVE_EFFECTS.map((e) => '<li>' + markerShape('off', 16) + '<span>' + esc(e.words.replace(/ is deleted\.$/, ' will be deleted.').replace(/^This computer forgot/, 'This computer forgets')) + '</span></li>').join('') +
@@ -367,6 +377,8 @@ export const flow = {
     const pro = !!(ctx && ctx.pro);
     if (!st.status) return '<p class="su-card-s" aria-busy="true">Reading…</p>';
     if (st.status.ok === false) return refusalHtml({ simple: 'Phone & web could not be read just now.' });
+    if (st.page === 'remove' && st.removed) return removeHtml(st);
+    if (!st.status.setUp && Array.isArray(st.status.removeLeft) && st.status.removeLeft.length) return removeLeftHtml(st);
     if (st.status.setUp && st.step !== 4 && st.step !== 5) return connectedHtml(st, pro);
     const before = beforeOf(st.status);
     const gloss = '<p class="su-gloss" data-su-gloss>' + esc(PHONE_WORDS.gloss) + '</p>';
@@ -441,6 +453,23 @@ export const flow = {
       g.row = (j.rows || []).find((r) => r.id === 'phone') || g.row; g.replace = false;
       st.step = 3; api.render(); api.focus('su-title'); return;
     }
+    // AUDIT421 I2: finish a Remove that left the index branch (no Cloudflare token).
+    if (a === 'ph-remove-rest') {
+      if (st.busy) return;
+      st.busy = true; st.error = null; api.render();
+      const j = await api.post('/api/cloud/remove', { token: '' }).catch(() => null);
+      st.busy = false;
+      if (!api.isCurrent(st)) return;
+      if (j && (j.ok || j.code === 'remove-partial')) {
+        st.page = 'remove';
+        st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left };
+        if (j.ok) { const d = await api.del('/api/github-access/phone').catch(() => null); st.removed.tokenGone = !!(d && d.ok); if (d && Array.isArray(d.rows)) api.github(d.rows); }
+        const s = await api.get('/api/cloud/status').catch(() => null);
+        if (s && s.ok) st.status = s;
+        api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
+      } else st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer. Nothing was changed.' };
+      api.render(); api.focus(st.removed ? 'su-title' : 'su-ph-remove-rest'); return;
+    }
     // Step 3 and Update / Remove: the Cloudflare token, used for ONE call.
     if (a === 'ph-account') { st.account = v; api.render(); api.focus('su-ph-acc-' + v); return; }
     if (a === 'ph-deploy' || a === 'ph-update-go' || a === 'ph-remove-go') {
@@ -469,7 +498,7 @@ export const flow = {
       if (a === 'ph-remove-go') {
         if (j && (j.ok || j.code === 'remove-partial')) {
           api.clear(CF_FIELD); cfReset(st);
-          st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix };
+          st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left };
           if (j.ok) { const d = await api.del('/api/github-access/phone').catch(() => null); st.removed.tokenGone = !!(d && d.ok); if (d && Array.isArray(d.rows)) api.github(d.rows); }
           api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
           api.render(); api.focus('su-title'); return;

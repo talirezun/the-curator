@@ -44,7 +44,7 @@ import { appPath } from './paths.js';
 import { installId } from './working-state.js';
 import {
   readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, clearAdminSecret,
-  readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable,
+  readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable, markRemoveLeft, readRemoveLeft, clearRemoveLeft,
 } from './cloud-config.js';
 
 // ── The contract with WP3's worker (ONE constant; WP3 updates it when it lands) ──
@@ -126,6 +126,7 @@ export const CF_WORDS = Object.freeze({
   'backup-running': ['A backup is running now.', 'Wait until it has finished, then press again.'],
   config_unreadable: ['Your settings file could not be read, so nothing was saved: saving now would have erased everything in it.', 'Fix the file, or move it out of the way, and try again.'],
   'remove-partial': ['Some parts could not be removed yet.', 'Press “Remove” again: what is already gone is skipped.'],
+  'remove-branch-left': ['Your server is deleted, but the hidden index branch on GitHub is not deleted yet.', 'Press “Remove the rest” when this computer is online and no Backup is running. No Cloudflare token is needed.'],
   busy: ['Phone & web is already working on something.', 'Wait until it has finished.'],
   failed: ['Something went wrong, and nothing more is known.', 'Press again.'],
 });
@@ -470,9 +471,11 @@ export function update({ cfToken, onStep = null } = {}) {
  */
 export function remove({ cfToken, onStep = null } = {}) {
   return oneAtATime('remove', onStep, async (st) => {
+    const s = readCloudSettings();
+    // AUDIT421 I2: the server is gone but the branch was left: finish that, with no Cloudflare token.
+    if ((!s || !s.on) && readRemoveLeft()) return finishRemoval(st);
     if (!cfTokenShape(cfToken)) return refusal('cf-shape');
     const token = cfToken.trim();
-    const s = readCloudSettings();
     if (!s || !s.on) return refusal('not-set-up');
     st.mustMatch = true;
     const where = await reach(token, s.accountId, st);
@@ -498,22 +501,46 @@ export function remove({ cfToken, onStep = null } = {}) {
     st.set('local', 'doing');
     const serverGone = effects[0].done && effects[1].done;
     if (serverGone) {
+      // Off everywhere now (no computer publishes again). What this computer published is
+      // forgotten only with the branch; until then a note keeps Remove able to finish it.
       clearAdminSecret();
-      clearPublished();
       writeCloudRemoved();
+      if (branch.done) { clearPublished(); clearRemoveLeft(); } else markRemoveLeft(['branch']);
     }
     effects.push({ id: 'local', done: serverGone, words: 'This computer forgot the server and its key.' });
     st.set('local', serverGone ? 'done' : 'failed');
 
     const ok = effects.every((e) => e.done);
     return {
-      ...(ok ? { ok: true } : refusal('remove-partial')), effects,
-      byHand: [
-        { id: 'github-token', words: 'Delete the Phone & web token on GitHub.', link: GITHUB_TOKENS_LINK },
-        { id: 'claude', words: 'Remove “My Curator” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK },
-      ],
+      ...(ok ? { ok: true } : serverGone ? refusal('remove-partial', { words: CF_WORDS['remove-branch-left'][0], fix: CF_WORDS['remove-branch-left'][1], left: ['branch'] }) : refusal('remove-partial')),
+      effects, byHand: BY_HAND,
     };
   });
+}
+
+const BY_HAND = Object.freeze([
+  Object.freeze({ id: 'github-token', words: 'Delete the Phone & web token on GitHub.', link: GITHUB_TOKENS_LINK }),
+  Object.freeze({ id: 'claude', words: 'Remove “My Curator” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK }),
+]);
+
+/** The rest of a Remove that deleted the server but not the index branch. */
+async function finishRemoval(st) {
+  for (const id of ['token', 'account', 'server', 'storage']) st.set(id, 'done');
+  st.set('branch', 'doing');
+  const branch = await deleteIndexBranch();
+  st.set('branch', branch.done ? 'done' : 'failed');
+  if (branch.done) { clearPublished(); clearRemoveLeft(); }
+  st.set('local', 'done');
+  const effects = [
+    { id: 'server', done: true, words: 'Your server on Cloudflare is deleted.' },
+    { id: 'storage', done: true, words: 'Its sign-in storage is deleted.' },
+    { id: 'branch', done: branch.done, words: 'The hidden index branch on GitHub is deleted.', ...(branch.code ? { code: branch.code } : {}) },
+    { id: 'local', done: true, words: 'This computer forgot the server and its key.' },
+  ];
+  return {
+    ...(branch.done ? { ok: true } : refusal('remove-partial', { words: CF_WORDS['remove-branch-left'][0], fix: CF_WORDS['remove-branch-left'][1], left: ['branch'] })),
+    effects, byHand: BY_HAND,
+  };
 }
 
 /** `git push origin --delete curator-cloud` and the local refs, through Backup's git. → { done, code? } */
@@ -594,7 +621,12 @@ export async function sendReadToken() {
 /** The row's local answer: no request, no secret. */
 export function cloudStatus() {
   const s = readCloudSettings();
-  if (!s || !s.on) return { setUp: false, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name) };
+  if (!s || !s.on) {
+    const left = readRemoveLeft();
+    return { setUp: false, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
+      // AUDIT421 I2: Remove deleted the server but not the index branch; the row says so and offers to finish.
+      ...(left ? { removeLeft: left, removeLeftWords: CF_WORDS['remove-branch-left'][0] } : {}) };
+  }
   const mine = readAdminSecret(s.worker);
   return {
     setUp: true, address: s.address, worker: s.worker, domains: s.domains, deployedAt: s.deployedAt, deployedVersion: s.deployedVersion,

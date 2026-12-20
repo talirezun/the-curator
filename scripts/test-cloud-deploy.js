@@ -163,7 +163,7 @@ freshCloudflare();
 const cloudFiles = () => { const d = paths.cloudSettingsDir(DOMAINS); return existsSync(d) ? readdirSync(d) : []; };
 const reset = () => {
   rmSync(paths.cloudSettingsDir(DOMAINS), { recursive: true, force: true });
-  CC.clearAdminSecret(); CC.clearPublished();
+  CC.clearAdminSecret(); CC.clearPublished(); CC.clearRemoveLeft();
   freshCloudflare(); gitCalls.length = 0; gitMode = 'ok'; repoAnswer = 'ana/brain-backup'; running = false;
 };
 
@@ -418,11 +418,33 @@ section('§6  remove leaves nothing');
   const p = await CD.remove({ cfToken: CF_TOKEN });
   ok(p.ok === false && p.code === 'remove-partial' && p.effects.find((e) => e.id === 'branch').done === false && p.effects.find((e) => e.id === 'server').done, 'a branch that cannot be deleted: remove-partial, the rest done', p.effects);
   ok(!JSON.stringify(p).includes('could not reach'), 'git’s own words are not passed on');
+  // AUDIT421 I2: the server is gone, the branch is not. Off everywhere (no computer publishes), but
+  // this computer remembers what is left, says it plainly, and a second press finishes it.
+  ok(CC.readCloudSettings().on === false && CC.cloudPublishEnabled() === false, 'after a partial Remove nothing publishes any more (off everywhere)');
+  ok(/index branch on GitHub is not deleted yet/.test(p.words) && /Remove the rest/.test(p.fix) && JSON.stringify(p.left) === '["branch"]', 'the answer says plainly what is left and how to finish', [p.words, p.fix]);
+  const stLeft = CD.cloudStatus();
+  ok(stLeft.setUp === false && JSON.stringify(stLeft.removeLeft) === '["branch"]' && /not deleted yet/.test(stLeft.removeLeftWords), 'the row still says what is left after the page is closed', stLeft);
+  gitMode = 'ok'; gitCalls.length = 0;
+  const before = requests.length;
+  const again = await CD.remove({ cfToken: '' });
+  ok(again.ok === true && again.effects.every((e) => e.done), 'Remove pressed again finishes it, with no Cloudflare token', again);
+  ok(gitCalls.some((a) => a.join(' ') === 'push --no-verify origin --delete curator-cloud') && requests.length === before, 'the second press deletes the branch through git and asks Cloudflare nothing', gitCalls);
+  ok(!existsSync(paths.getCloudRemoveLeftPath()) && !existsSync(paths.getCloudPublishedPath()) && CD.cloudStatus().removeLeft === undefined, 'then nothing is left: no note, no publish record');
+  ok((await CD.remove({ cfToken: CF_TOKEN })).code === 'not-set-up', 'and a third press has nothing to do');
+  // A press while the branch still fails keeps the note.
+  reset();
+  await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  gitMode = 'fail';
+  await CD.remove({ cfToken: CF_TOKEN });
+  const still = await CD.remove({ cfToken: '' });
+  ok(still.ok === false && still.code === 'remove-partial' && JSON.stringify(CC.readRemoveLeft()) === '["branch"]', 'pressed again while it still fails: still not done, still noted', still);
+  gitMode = 'ok';
   // Running again on a branch already gone: "remote ref does not exist" counts as done.
-  CC.writeCloudSettings({ on: true, worker: 'curator-000000', subdomain: 'ana', accountId: ACCOUNT, domains: ['work'] });
+  reset();
+  await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
   gitMode = 'missing';
-  const again = await CD.remove({ cfToken: CF_TOKEN });
-  ok(again.ok === true, 'remove again: what is already gone is skipped', again.effects);
+  const gone = await CD.remove({ cfToken: CF_TOKEN });
+  ok(gone.ok === true, 'remove on a branch already gone: what is already gone is skipped', gone.effects);
   reset();
   await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
   running = true;

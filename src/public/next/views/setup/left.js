@@ -138,14 +138,18 @@ export function projectItems(ov) {
 /**
  * v4.21.0 (WP5): the agents' row "Phone & web" (Claude and ChatGPT on a phone and the web), from the overview's
  * Connect section (`phone`: setup-overview.js phoneFacts). One word per state: Not set up · Connected (the mark
- * alone in the tree) · Update available. Quiet and never counted: it is optional. Pure.
+ * alone in the tree) · Update available · Needs you (a Remove left the index branch). Quiet and never
+ * counted: it is optional. Pure.
  */
-export const PHONE_WORDS = Object.freeze({ title: 'Phone & web', sub: 'Claude and ChatGPT', off: 'Not set up', update: 'Update available' });
+export const PHONE_WORDS = Object.freeze({ title: 'Phone & web', sub: 'Claude and ChatGPT', off: 'Not set up', update: 'Update available',
+  // AUDIT421 I2: Remove deleted the server but not the index branch on GitHub.
+  left: 'Needs you', leftSub: 'Remove left the index branch on GitHub' });
 export function phoneLine(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'connect') : null;
   if (!sec || !sec.phone || typeof sec.phone !== 'object') return null;
   const p = sec.phone;
   const line = { key: 'phone', kind: 'phone', title: PHONE_WORDS.title, sub: PHONE_WORDS.sub, word: PHONE_WORDS.off, markKind: 'off', dim: true, counted: false };
+  if (p.removeLeft === true) return Object.assign(line, { dim: false, sub: PHONE_WORDS.leftSub, word: PHONE_WORDS.left, markKind: 'needs-you' });
   if (p.setUp !== true) return line;
   const t = typeof p.asOfBackup === 'string' ? new Date(p.asOfBackup) : null;
   const at = t && !Number.isNaN(t.getTime()) ? String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '';

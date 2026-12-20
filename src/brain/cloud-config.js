@@ -38,7 +38,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { writeFileAtomicSync } from './atomic-write.js';
 import { getDomainsDir } from './config.js';
-import { getCloudAdminSecretPath, getCloudPublishedPath, getCuratorConfigFile, cloudSettingsDir } from './paths.js';
+import { getCloudAdminSecretPath, getCloudPublishedPath, getCloudRemoveLeftPath, getCuratorConfigFile, cloudSettingsDir } from './paths.js';
 import { installId } from './working-state.js';
 
 /** The key of `.curator-config.json` that holds the Phone & web GitHub read token (the GitHub access row "Phone & web"). */
@@ -83,7 +83,9 @@ export function addressOf(worker, subdomain) {
 export function cleanSettings(v) {
   if (!v || typeof v !== 'object' || v.v !== FORMAT || typeof v.at !== 'string' || !Number.isFinite(Date.parse(v.at))) return null;
   const by = INSTALL_RE.test(String(v.by)) ? v.by : null;
-  if (v.on !== true) return { v: FORMAT, at: v.at, by, on: false };
+  // A removal names the server it removed (v4.21.0, AUDIT421 I3), so a change made on another
+  // computer before the removal reached it (a later `at`) can never bring that server back.
+  if (v.on !== true) return { v: FORMAT, at: v.at, by, on: false, ...(WORKER_RE.test(String(v.worker)) ? { worker: v.worker } : {}) };
   if (!WORKER_RE.test(String(v.worker)) || !SUBDOMAIN_RE.test(String(v.subdomain)) || !ID_RE.test(String(v.accountId))) return null;
   return {
     v: FORMAT, at: v.at, by, on: true,
@@ -109,10 +111,16 @@ export function readCloudSettings({ domainsDir = getDomainsDir() } = {}) {
   let names = [];
   try { names = dir && existsSync(dir) ? readdirSync(dir).filter((n) => /^[0-9a-f]{4,16}\.json$/.test(n)) : []; } catch { names = []; }
   let best = null;
+  const all = [];
   for (const n of names.sort()) {
     const r = readJsonFile(path.join(dir, n));
     const c = r.state === 'ok' ? cleanSettings(r.value) : null;
-    if (!c) continue;
+    if (c) all.push(c);
+  }
+  // A server named by any removal is gone, whatever a record written later says of it.
+  const removed = new Set(all.filter((c) => !c.on && c.worker).map((c) => c.worker));
+  for (const c of all) {
+    if (c.on && removed.has(c.worker)) continue;
     if (!best || Date.parse(c.at) > Date.parse(best.at) || (Date.parse(c.at) === Date.parse(best.at) && String(c.by) > String(best.by))) best = c;
   }
   return best;
@@ -155,9 +163,35 @@ export function setCloudDomains(domains, o = {}) {
   return writeCloudSettings({ ...s, domains }, o);
 }
 
-/** Record that Phone & web is off (a newer file wins over every computer's older one). */
+/** Record that Phone & web is off (a newer file wins over every computer's older one). `worker`: the server removed. */
 export function writeCloudRemoved(o = {}) {
-  return writeCloudSettings({ on: false }, o);
+  const s = readCloudSettings(o);
+  return writeCloudSettings({ on: false, ...(s && s.on ? { worker: s.worker } : {}) }, o);
+}
+
+// ── A removal not finished (this computer only) ─────────────────────────
+//
+// v4.21.0 (AUDIT421 I2): when Remove deleted the server and its storage but
+// not the hidden index branch (offline, a Backup running), Phone & web is off
+// everywhere, and THIS computer keeps a note of what is left, so Remove can be
+// pressed again and finish it (no Cloudflare token needed: the server is gone).
+
+/** Note what Remove left: ['branch']. */
+export function markRemoveLeft(parts) {
+  const left = (Array.isArray(parts) ? parts : []).filter((p) => p === 'branch');
+  if (!left.length) { clearRemoveLeft(); return; }
+  mkdirSync(path.dirname(getCloudRemoveLeftPath()), { recursive: true });
+  writeFileAtomicSync(getCloudRemoveLeftPath(), JSON.stringify({ v: FORMAT, left, at: new Date().toISOString() }) + '\n', { encoding: 'utf8', mode: 0o600 });
+}
+/** → ['branch'] | null */
+export function readRemoveLeft() {
+  const r = readJsonFile(getCloudRemoveLeftPath());
+  if (r.state !== 'ok' || r.value.v !== FORMAT || !Array.isArray(r.value.left)) return null;
+  const left = r.value.left.filter((p) => p === 'branch');
+  return left.length ? left : null;
+}
+export function clearRemoveLeft() {
+  try { rmSync(getCloudRemoveLeftPath(), { force: true }); } catch { /* nothing to do */ }
 }
 
 // ── The admin secret (this computer only) ───────────────────────────────
