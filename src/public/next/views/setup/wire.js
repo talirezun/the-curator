@@ -1572,9 +1572,11 @@ function composeWide(m, pro, flowHtml) {
   // A step under a project or an agent says whose it is beside the door that opens the page: "billing-export · Project folder".
   let title = place.kid ? (line ? line.title + ' · ' + place.kid : place.kid) : (line ? line.title : '');
   let body;
+  let sub = '';
   if (step) {
     if (step.id === 'remove' && line) title = REMOVE_TEXT.title(line.title);
     if (typeof step.mod.headOf === 'function') title = step.mod.headOf(step.st);
+    if (typeof step.mod.subOf === 'function') sub = step.mod.subOf(step.st);
     const back = typeof step.mod.back === 'function' ? step.mod.back(step.st, ctxNow()) : null;
     const nv = needFlowOpen() ? needView(line) : null;
     body = nv ? needCardHtml(nv, { flowHtml: flowHtml(), flow: step.id }) : wideFlowHtml(step.id, flowHtml(), !!(back || step.parent));
@@ -1607,7 +1609,7 @@ function composeWide(m, pro, flowHtml) {
   // An outcome stands at its own branch, and all of this visit's under What is left.
   const done = place.row === 'left' ? S.done : doneLines().filter((d) => !d.at || d.at === place.row);
   const href = itemHref();
-  return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? menuFor('setup-name')(line.key, true) : '',
+  return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, sub, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? menuFor('setup-name')(line.key, true) : '',
     door: href ? 'Open the page' : line || !isOne(place.row) ? doorWords(place.row) : '', held: S.held, done, bodyHtml: body });
 }
 
@@ -1874,7 +1876,7 @@ function onKey(e) {
   if (!d || !d.contains(document.activeElement)) return;
   if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'search') {
     // Enter in a flow's field presses that flow's primary.
-    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .su-gs-end .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts [data-kit-btn]:not([disabled])');
+    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts [data-kit-btn]:not([disabled])');
     if (p) { e.preventDefault(); p.click(); }
     return;
   }

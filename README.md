@@ -70,7 +70,7 @@ flowchart LR
 - **Ask it anything**, in plain language, with answers that cite the pages they came from, and keep a good answer as new pages with **Save to wiki** ([Ask](docs/user-guide.md#9-ask-your-brain)).
 - **See the answer on the Map** *(the Constellation release, v4.14.0)*: a 3D map beside Ask lights the pages each answer read and quoted, numbered, so you see how they connect; select pages on the map and ask about them ([the Map](docs/user-guide.md#the-map-beside-ask-map)).
 - **Keep the numbers**: a source full of figures, prices or specs gets a Key Facts section with each figure as written and its period, so a brain holds how a company or product evolved over years ([what add keeps](docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail)). **Health** finds broken links and duplicate pages, and every fix it writes can be undone for 30 days ([Health](docs/user-guide.md#17-wiki-health)).
-- **Read your brain from your phone** *(v4.21.0)*: Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com search and read your pages and your projects, through a small read-only server on your own free Cloudflare account that reads your last backup. Nothing is hosted by us; about 10 minutes to set up ([Phone & web, step by step](docs/user-guide.md#15c-your-brain-on-your-phone-phone--web)).
+- **Read your brain from your phone** *(v4.21.0)*: Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com search and read your pages and your projects, through a small read-only server on your own free Cloudflare account that reads your last backup. Nothing is hosted by us; about 10 minutes to set up ([Claude & ChatGPT, step by step](docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt)).
 
 **Team's brain**
 
@@ -135,7 +135,7 @@ Health's structural scan cost nothing. Google Gemini has a free tier to try it. 
 
 The app runs on your computer and listens on `127.0.0.1` only, with a cross-origin guard on every change. It calls
 only the AI provider you chose and GitHub (your own repositories, and the project's releases for updates), and, only if you
-set up Phone & web, Cloudflare's API with a token you paste for that one press (your own account; the token is not kept). Keys and
+set up Claude & ChatGPT, Cloudflare's API with a token you paste for that one press (your own account; the token is not kept). Keys and
 tokens stay in owner-only (`0600`) files that are never committed.
 
 ## Licensing

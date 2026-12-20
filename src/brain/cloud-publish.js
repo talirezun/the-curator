@@ -56,7 +56,7 @@ export const CLOUD_REF = `refs/heads/${CLOUD_BRANCH}`;
 export const PUBLISHED_REF = 'refs/curator-cloud/published';
 export const BUILT_REF = 'refs/curator-cloud/built';
 export const FETCHED_REF = 'refs/curator-cloud/remote';
-export const NOT_UPDATED = 'Phone & web index not updated';
+export const NOT_UPDATED = 'Claude & ChatGPT index not updated';
 /** The chain on curator-cloud is cut (one parentless commit) after this many publishes or this long. */
 export const REROOT_AFTER_PUBLISHES = 30;
 export const REROOT_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
@@ -76,7 +76,7 @@ export const REASONS = Object.freeze({
   'build-failed': 'the index could not be built on this computer.',
   'git-failed': 'git could not write the index on this computer.',
   'bad-name': 'a file name in the index could not be written.',
-  'server-gone': 'your server did not answer, so the index branch was not made again. If Phone & web was removed on another computer, Back up now there.',
+  'server-gone': 'your server did not answer, so the index branch was not made again. If Claude & ChatGPT was removed on another computer, Back up now there.',
 });
 
 // ── the local record (work package 4 owns it) ─────────────────────────────

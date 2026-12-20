@@ -86,7 +86,7 @@ export const CF_PERMISSIONS = Object.freeze([
   Object.freeze({ key: 'workers_kv_storage', type: 'edit', name: 'Workers KV Storage · Edit' }),
   Object.freeze({ key: 'account_settings', type: 'read', name: 'Account Settings · Read' }),
 ]);
-export const CF_TOKEN_NAME = 'The Curator - Phone and web';
+export const CF_TOKEN_NAME = 'The Curator - Claude and ChatGPT';
 export const CF_TOKEN_LINK = 'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys='
   + encodeURIComponent(JSON.stringify(CF_PERMISSIONS.map(({ key, type }) => ({ key, type }))))
   + '&accountId=*&zoneId=all&name=' + encodeURIComponent(CF_TOKEN_NAME);
@@ -114,20 +114,20 @@ export const CF_WORDS = Object.freeze({
   'not-answering': ['Your server was created, but it does not answer yet.', 'A new workers.dev address can take a minute or two. Press “Check again”.'],
   'wrong-version': ['Your server answers, but with another version than the one just sent.', 'Press “Update” again in a minute.'],
   'no-bundle': ['This copy of The Curator has no server to send.', 'Update The Curator, then press again.'],
-  'no-read-token': ['Phone & web has no GitHub token yet.', 'Add it in step 2: “Create the token on GitHub”, then paste it.'],
+  'no-read-token': ['Claude & ChatGPT has no GitHub token yet.', 'Add it in step 2: “Create the token on GitHub”, then paste it.'],
   'read-token-unreadable': ['Your settings file could not be read, so the GitHub token could not be taken from it.', 'Fix the settings file, or move it out of the way, and try again.'],
-  'no-backup': ['Phone & web reads the copy Backup keeps on GitHub.', 'Connect Backup first, back up once, then come back.'],
-  'not-set-up': ['Phone & web is not set up on any of your computers.', 'Set it up in Setup › Connect your AI agent › Phone & web.'],
-  'already-set-up': ['Phone & web is already set up.', 'Use “Update” to send a new version, or “Remove” first.'],
+  'no-backup': ['Claude and ChatGPT read the copy Backup keeps on GitHub.', 'Connect Backup first, back up once, then come back.'],
+  'not-set-up': ['Claude & ChatGPT is not set up on any of your computers.', 'Set it up in Setup › Connect your AI agent › Claude & ChatGPT.'],
+  'already-set-up': ['Claude & ChatGPT is already set up.', 'Use “Update” to send a new version, or “Remove” first.'],
   'no-domains': ['No domain is ticked for your phone.', 'Tick at least one domain in step 1.'],
-  'no-admin': ['Pairing codes are shown on the computer that set up Phone & web.', 'Open The Curator there, or press “Update” here (with a Cloudflare token) to move them to this computer.'],
+  'no-admin': ['Pairing codes are shown on the computer that set up Claude & ChatGPT.', 'Open The Curator there, or press “Update” here (with a Cloudflare token) to move them to this computer.'],
   'admin-refused': ['Your server did not accept this computer’s key.', 'Press “Update” (with a Cloudflare token) to give this computer a new key.'],
   'admin-failed': ['Your server could not be reached just now.', 'Check this computer’s internet connection and press again.'],
   'backup-running': ['A backup is running now.', 'Wait until it has finished, then press again.'],
   config_unreadable: ['Your settings file could not be read, so nothing was saved: saving now would have erased everything in it.', 'Fix the file, or move it out of the way, and try again.'],
   'remove-partial': ['Some parts could not be removed yet.', 'Press “Remove” again: what is already gone is skipped.'],
   'remove-branch-left': ['Your server is deleted, but the hidden index branch on GitHub is not deleted yet.', 'Press “Remove the rest” when this computer is online and no Backup is running. No Cloudflare token is needed.'],
-  busy: ['Phone & web is already working on something.', 'Wait until it has finished.'],
+  busy: ['Claude & ChatGPT is already working on something.', 'Wait until it has finished.'],
   failed: ['Something went wrong, and nothing more is known.', 'Press again.'],
 });
 /** { ok: false, code, words, fix, ...extra } */
@@ -528,8 +528,10 @@ export function remove({ cfToken, onStep = null } = {}) {
 }
 
 const BY_HAND = Object.freeze([
-  Object.freeze({ id: 'github-token', words: 'Delete the Phone & web token on GitHub.', link: GITHUB_TOKENS_LINK }),
+  Object.freeze({ id: 'github-token', words: 'Delete the Claude & ChatGPT token on GitHub.', link: GITHUB_TOKENS_LINK }),
   Object.freeze({ id: 'claude', words: 'Remove “My Curator” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK }),
+  // WP8 W20: ChatGPT needs its plugin removed too.
+  Object.freeze({ id: 'chatgpt', words: 'Remove “My Curator” from your plugins on chatgpt.com.', link: 'https://chatgpt.com/' }),
 ]);
 
 /** The rest of a Remove that deleted the server but not the index branch. */
@@ -603,7 +605,7 @@ export async function issuePairingCode({ timeZone = null } = {}) {
   return { ok: true, code, expiresAt: typeof r.body.expiresAt === 'string' ? r.body.expiresAt : null };
 }
 
-/** Sign out every phone and web app. → { ok, signedOut } | refusal */
+/** Sign out every app (Claude and ChatGPT, phone and web). → { ok, signedOut } | refusal */
 export async function signOutAll() {
   const r = await adminHere('signOutAll', {});
   return r.ok ? { ok: true, signedOut: Number.isSafeInteger(r.body.signedOut) ? r.body.signedOut : null } : r;

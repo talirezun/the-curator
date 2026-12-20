@@ -497,7 +497,17 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-gs-see > li { flex-wrap: wrap; } .su-gs-see > li > span:nth-child(2) { flex: 1 1 150px; min-width: 0; } .su-gs-see > li > small { font: var(--type-body-sm); color: var(--text-2); } .su-gs-see > li.is-bad { background: var(--status-err-tint); } .su-gs-see > li.is-off > span { color: var(--text-3); }
 .su-gs-see .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: 220px; } .su-gs-see .su-gh-bar { flex: 1; min-width: 0; margin: 0; }
 .su-gs-why { margin: var(--space-6) 0 0; font: var(--type-body-sm); color: var(--text); } .su-gs-why b { font-weight: var(--weight-semibold); }
-.su-gs-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-6); margin: var(--space-8) 0 0 40px; } .su-gs-end > small { font: var(--type-body-sm); color: var(--text-2); }
+/* v4.21.0 THE ACTION-ROW RULE: a flow ends in ONE `.su-acts.su-acts-main` row at the content's edge (common.js mainActs);
+   `.su-gs-end` (a row at the 40 px step indent) is retired. A control that belongs to one step keeps the step's gap: */
+.su-gs > li > .su-acts { margin-top: var(--space-5); }
+.su-gs > li > .su-gs-t + .su-acts { margin-top: var(--space-3); }
+.su-gs > li > .kit-notice { margin-top: var(--space-6); }
+/* The destructive outline of an action row is last, a little apart from the secondaries. */
+.su-acts > .btn-danger { margin-left: var(--space-4); }
+/* Room under the steps rail, so the lead line is not stuck to its frame. */
+.su-flow > .su-rail { margin-bottom: var(--space-8); }
+/* A flow's name and what it covers (the wide head): "Claude & ChatGPT on your phone and the web". */
+.su-dh-sub { font-weight: var(--weight-regular); font-size: var(--text-md); color: var(--text-2); }
 .su-gs-first { max-width: 640px; margin: 0 0 var(--space-10); }
 .su-gs-create { margin: var(--space-6) 0 0; } .su-gs-lead { margin: 0 0 var(--space-8); } .su-gs-err { margin: var(--space-6) 0 0 40px; }
 .su-panel .su-nextcard.su-gs-decide { max-width: 640px; margin: var(--space-8) 0 0; } .su-gs-decide:focus, #su-bk-decide-t:focus { outline: none; }
@@ -509,6 +519,13 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-addr { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
 .su-ph-k { font: var(--type-body-sm); color: var(--text-2); }
 .su-ph-v { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
+.su-ph-vt { font-family: var(--font-sans); }
+.su-ph-addrs + .su-eyebrow, .su-steps + .su-eyebrow { margin-top: var(--space-10); }
+/* The pairing code: the code, its Copy, and one caption that says who it is for (W10, W13). */
+.su-ph-codebox { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-7); margin: var(--space-5) 0 0; padding: var(--space-5) var(--space-7); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); max-width: 520px; box-sizing: border-box; }
+.su-ph-codebox .su-ph-code { margin: 0; font-size: var(--text-2xl); }
+.su-ph-codebox > small { flex-basis: 100%; color: var(--text-2); font: var(--type-body-sm); }
+.su-ph-codebox b { color: var(--text); font-weight: var(--weight-semibold); }
 .su-ph-code { margin: var(--space-5) 0 0; font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: 600; letter-spacing: 0.08em; color: var(--text); }
 .su-ph-upd { display: flex; align-items: center; gap: var(--space-3); } .su-ph-upd svg { color: var(--st-need); }
 .su-ph-tip { display: inline-flex; vertical-align: middle; }

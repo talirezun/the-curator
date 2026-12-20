@@ -143,13 +143,13 @@ export function cloudConfigUnreadable({ domainsDir = getDomainsDir() } = {}) {
 export function writeCloudSettings(fields, { domainsDir = getDomainsDir(), now = Date.now() } = {}) {
   const id = installId();
   const file = settingsFileOf(cloudSettingsDir(domainsDir), id);
-  if (!file) throw new Error('Phone & web settings need a knowledge folder and this computer’s id.');
-  if (readJsonFile(file).state === 'damaged') throw new CloudConfigUnreadableError('The Phone & web settings');
+  if (!file) throw new Error('Claude & ChatGPT settings need a knowledge folder and this computer’s id.');
+  if (readJsonFile(file).state === 'damaged') throw new CloudConfigUnreadableError('The Claude & ChatGPT settings');
   // Never older than the newest record: a computer whose clock runs behind must still win with its own change.
   const newest = readCloudSettings({ domainsDir });
   const at = new Date(Math.max(now, newest ? Date.parse(newest.at) + 1 : 0)).toISOString();
   const rec = cleanSettings({ ...fields, v: FORMAT, at, by: id });
-  if (!rec) throw new Error('Phone & web settings were not complete, so nothing was saved.');
+  if (!rec) throw new Error('Claude & ChatGPT settings were not complete, so nothing was saved.');
   const { address, ...kept } = rec;   // the address is derived on read, never stored twice
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileAtomicSync(file, JSON.stringify(kept, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
@@ -159,7 +159,7 @@ export function writeCloudSettings(fields, { domainsDir = getDomainsDir(), now =
 /** Change the ticked domains of a server that is set up. → the settings */
 export function setCloudDomains(domains, o = {}) {
   const s = readCloudSettings(o);
-  if (!s || !s.on) throw Object.assign(new Error('Phone & web is not set up.'), { code: 'not-set-up' });
+  if (!s || !s.on) throw Object.assign(new Error('Claude & ChatGPT is not set up.'), { code: 'not-set-up' });
   return writeCloudSettings({ ...s, domains }, o);
 }
 
@@ -207,9 +207,9 @@ export function readAdminSecret(worker) {
 
 /** A new admin secret for `worker`, kept 0600 atomically. → the secret (for the deploy that sends it to Cloudflare). */
 export function makeAdminSecret(worker) {
-  if (!WORKER_RE.test(String(worker))) throw new Error('Not a Phone & web server name.');
+  if (!WORKER_RE.test(String(worker))) throw new Error('Not a Claude & ChatGPT server name.');
   const file = getCloudAdminSecretPath();
-  if (readJsonFile(file).state === 'damaged') throw new CloudConfigUnreadableError('The Phone & web admin file');
+  if (readJsonFile(file).state === 'damaged') throw new CloudConfigUnreadableError('The Claude & ChatGPT admin file');
   const secret = randomBytes(32).toString('base64url');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileAtomicSync(file, JSON.stringify({ v: FORMAT, worker, secret }) + '\n', { encoding: 'utf8', mode: 0o600 });

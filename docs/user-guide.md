@@ -53,7 +53,7 @@ flowchart LR
 | repair links and duplicate pages | [§17 Health](#17-wiki-health) |
 | build one wiki with a group | [Shared Brain guide](shared-brain-user-guide.md) |
 | keep everything safe on GitHub | [§15 Backup](#15-backup-across-computers) |
-| ask my brain from my phone, or from claude.ai or chatgpt.com | [§15c Phone & web](#15c-your-brain-on-your-phone-phone--web) |
+| ask my brain from my phone, or from claude.ai or chatgpt.com | [§15c Claude & ChatGPT](#15c-your-brain-on-your-phone-claude--chatgpt) |
 | know what it costs | [§19 Cost](#19-api-keys-cost--free-tier) |
 | solve a problem | [Agents, computers, teams](multi-harness-guide.md#when-something-is-wrong) · [everything else](#18-troubleshooting) |
 
@@ -83,7 +83,7 @@ flowchart LR
 11. [Read a wiki page](#11-read-a-wiki-page)
 12. [See your knowledge graph in Obsidian](#12-see-your-knowledge-graph-in-obsidian)
 13. [Three ways to talk to your knowledge (Ask · Obsidian · MCP)](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp)
-15c. [**Your brain on your phone (Phone & web)**](#15c-your-brain-on-your-phone-phone--web): Claude and ChatGPT on your phone and the web read your brain
+15c. [**Your brain on your phone (Claude & ChatGPT)**](#15c-your-brain-on-your-phone-claude--chatgpt): Claude and ChatGPT on your phone and the web read your brain
 17. [Wiki health](#17-wiki-health)
 
 **PATH 2 — I work with a team**
@@ -794,7 +794,7 @@ Setup is **one place to do, many places to see**. Home, Your brain, Team's brain
 
 **One word per state.** A line says **Ready**, **Needs you**, **Not yet**, **Checking…** or **Coming next**; a project or an agent can also say **Update available**, **Folder not set**, **Not committed yet** or **Not connected**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike. While you connect an agent harness, its page follows the checklist (*"Claude app · 1 step left"*), then **Connected**, and **Not connected** after an Undo.
 
-**Phone & web** *(v4.21.0)* is the last line under **Agents**: Claude and ChatGPT on your phone and the web, reading your brain through a small server of your own. It is optional, so it says **Not set up** with an empty ring and is never counted; once set up it says **Connected** with the backup it reads, or **Update available**. Every step: [§15c](#15c-your-brain-on-your-phone-phone--web).
+**Claude & ChatGPT** *(v4.21.0)* is the last line under **Agents**: Claude and ChatGPT on your phone and the web, reading your brain through a small server of your own. It is optional, so it says **Not set up** with an empty ring and is never counted; once set up it says **Connected** with the backup it reads, or **Update available**. Every step: [§15c](#15c-your-brain-on-your-phone-claude--chatgpt).
 
 The first time Setup uses a word it says what it means in one quiet line: a **domain**, an **agent harness**, the **MCP server**, **skills** and a **handoff**.
 
@@ -815,7 +815,7 @@ The first time Setup uses a word it says what it means in one quiet line: a **do
 | **Backup** | your knowledge folder, between your computers | your backup repository only | **Contents: Read and write** |
 | **Shared Brain** (one each) | its pages, and its Team projects | its repository only | **Contents: Read and write**; somebody who only reads: **Contents: Read-only** |
 | **Your code** (one per GitHub owner) | [documents](#foundations--the-files-that-travel-with-a-project) from GitHub, and whether a task's [pull request](multi-harness-guide.md#what-you-see) was merged | those its row names | **Contents: Read-only** |
-| **Phone & web** *(v4.21.0)* | lets your own server read your brain for Claude and ChatGPT on your phone and the web ([§15c](#15c-your-brain-on-your-phone-phone--web)) | your backup repository only | **Contents: Read-only** |
+| **Claude & ChatGPT** *(v4.21.0)* | lets your own server read your brain for Claude and ChatGPT on your phone and the web ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)) | your backup repository only | **Contents: Read-only** |
 
 **Your code is optional.** Nothing reminds you of it if you never set it. To add the first one when no row of your code is listed yet (no project here uses one, or its folder is on another computer), press **Add a token for your code…**, type one of its repositories (`owner/name`, or its address on GitHub) and press **Continue**: the steps below follow for that owner. A fine-grained token reaches one GitHub owner (your account, or one organization), so code at three owners has three rows.
 
@@ -839,7 +839,7 @@ The old token stays until GitHub has confirmed that the new one does its job. If
 
 **Each computer has its own tokens.** Backup never carries them. A second computer gets its own.
 
-**Remove one.** A token of **Your code** has **Remove the token** in its step. Backup's goes with **Disconnect…** on the Backup page, a Shared Brain's with **Leave** on its page, Phone & web's with **Remove…** in Phone & web (a new one on its row goes straight to your server). The token still exists on GitHub: delete it there too.
+**Remove one.** A token of **Your code** has **Remove the token** in its step. Backup's goes with **Disconnect…** on the Backup page, a Shared Brain's with **Leave** on its page, the Claude & ChatGPT token with **Remove…** on its row (a new one on its row goes straight to your server). The token still exists on GitHub: delete it there too.
 
 **From an earlier version.** The GitHub read-only token you saved in Settings is still there and goes on reading; you enter nothing again. It is the row **Your code**. Give its owners tokens of their own when you want to.
 
@@ -1507,7 +1507,7 @@ In this chapter:
 
 ### Your brain on your phone and on the web
 
-**What it is.** Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com can now **read** your brain and your projects, through a small server of your own on a free Cloudflare account. **Where:** Setup › Connect your AI agent › **Phone & web**. **You need:** Backup connected and backed up once, a free Cloudflare account, about 10 minutes. Every step, with pictures: [§15c Your brain on your phone](#15c-your-brain-on-your-phone-phone--web).
+**What it is.** Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com can now **read** your brain and your projects, through a small server of your own on a free Cloudflare account. **Where:** Setup › Connect your AI agent › **Claude & ChatGPT**. **You need:** Backup connected and backed up once, a free Cloudflare account, about 10 minutes. Every step, with pictures: [§15c Your brain on your phone](#15c-your-brain-on-your-phone-claude--chatgpt).
 
 ### Claude Code in the terminal is its own agent harness
 
@@ -1538,7 +1538,7 @@ The steps: [New, rename and delete a project](#new-rename-and-delete-a-project).
 
 **What it is.** Home now reads from the top: **Needs you** (red, then amber), **Who is working where**, **Activity** (Pro), a new map **How your knowledge moves**, the three brain cards, and **When you have time**.
 
-The map shows where your knowledge goes, in three places: **this computer** (your agent harnesses reach your brain through My Curator), **your GitHub** (Backup and your Shared Brains) and **elsewhere** (your other computers, your team, Phone & web). Each place is a door: press it to go there, or to the Setup step that sets it up. Who is working where shows at most four agent harnesses and two other computers, and names the rest on one line. Every detail: [§7d Home](#home--what-needs-me-anywhere).
+The map shows where your knowledge goes, in three places: **this computer** (your agent harnesses reach your brain through My Curator), **your GitHub** (Backup and your Shared Brains) and **elsewhere** (your other computers, your team, Claude & ChatGPT). Each place is a door: press it to go there, or to the Setup step that sets it up. Who is working where shows at most four agent harnesses and two other computers, and names the rest on one line. Every detail: [§7d Home](#home--what-needs-me-anywhere).
 
 ### The Agent harnesses tab: two sections
 
@@ -1916,7 +1916,7 @@ Connecting is Setup's job: **Setup for this project**, or **Fix in Setup** where
 
 #### Connect a chat app (Your brain)
 
-A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. **Connect a chat app**, at the foot of Your brain's sidebar, opens **Setup › Connect your AI agent** beside the page, with the Claude app and **Knowledge** already picked. The skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer. Claude on the web and on your phone cannot start The Curator's MCP server on your computer; since v4.21.0 they **read** your brain through **Phone & web** instead ([§15c](#15c-your-brain-on-your-phone-phone--web)).
+A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. **Connect a chat app**, at the foot of Your brain's sidebar, opens **Setup › Connect your AI agent** beside the page, with the Claude app and **Knowledge** already picked. The skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer. Claude on the web and on your phone cannot start The Curator's MCP server on your computer; since v4.21.0 they **read** your brain through **Claude & ChatGPT** instead ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)).
 
 ### How to choose the right context
 
@@ -2336,7 +2336,7 @@ To **Home**, with **Setup** open beside it. Setup's section **Get started** asks
  HOW YOUR KNOWLEDGE MOVES
    THIS COMPUTER                                   YOUR GITHUB        ELSEWHERE
    [3 agent harnesses] ─ [My Curator · MCP] ─ [Your brain    ] ─ [Backup      ] ─ [Travel MacBook]
-                                               [Agents' brain ]                  ┄ [Phone & web · Not set up]
+                                               [Agents' brain ]                  ┄ [Claude & ChatGPT · Not set up]
                                                                  ─ [“Lab Notes”] ─ [Your team · 4]
 
  Your brain · Team's brain · Agents' brain: one card each
@@ -3880,7 +3880,7 @@ Open your knowledge folder in Obsidian to see clusters and connections, and to e
 
 It has **25 tools: 17 that read and 8 that write**. Seven of them are about projects, not pages.
 
-**Which AIs can use it:** every agent harness that can start a local MCP server, with all 25 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Phone & web**, a small server of your own on Cloudflare that reads your last backup ([§15c](#15c-your-brain-on-your-phone-phone--web)). Everything else stays on your computer, except what your agent itself sends to its model.
+**Which AIs can use it:** every agent harness that can start a local MCP server, with all 25 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Claude & ChatGPT**, a small server of your own on Cloudflare that reads your last backup ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). Everything else stays on your computer, except what your agent itself sends to its model.
 
 #### Connecting your tools
 
@@ -4362,7 +4362,7 @@ The three routes, the table of what each one carries, and a day on two computers
 **What it reads, and what it never does.** It reads the harnesses' settings files for one fact, whether they name `my-curator`, and never shows their contents or any other server's entry (those files hold other tools' API keys). It reads your project's marker and instruction files and runs read-only `git` in the folder. It writes nothing; every fix is Setup's, previewed first.
 
 <a id="the-agent-harnesses-tab--three-things-and-one-save-from-this-computer"></a><a id="how-many-computers"></a><a id="why-a-repository-folder"></a><a id="adding-a-harness"></a><a id="adding-a-tool"></a><a id="a-harness-that-isnt-listed"></a><a id="a-tool-that-isnt-listed"></a>
-**Two copies of The Curator on one Mac count once:** the number of computers is of those that saved this project. **A harness that isn't listed** connects as a [Custom agent harness](#connect-a-harness-two-directions) if it can run a local MCP server. ChatGPT and Claude in a browser or on a phone cannot; they read your brain through [Phone & web](#15c-your-brain-on-your-phone-phone--web).
+**Two copies of The Curator on one Mac count once:** the number of computers is of those that saved this project. **A harness that isn't listed** connects as a [Custom agent harness](#connect-a-harness-two-directions) if it can run a local MCP server. ChatGPT and Claude in a browser or on a phone cannot; they read your brain through [Claude & ChatGPT](#15c-your-brain-on-your-phone-claude--chatgpt).
 
 ---
 
@@ -4776,11 +4776,11 @@ The full setup walkthrough, daily workflow, troubleshooting, and admin operation
 
 ---
 
-## 15c. Your brain on your phone (Phone & web)
+## 15c. Your brain on your phone (Claude & ChatGPT)
 
-*(v4.21.0)* **Phone & web lets Claude and ChatGPT on your phone and on the web read your brain.** You open the Claude app on your phone, or claude.ai or chatgpt.com in a browser, and ask: *"What does my brain say about pricing?"* or *"Where did we leave the website project?"*. The answer comes from your own pages and your own projects.
+*(v4.21.0)* **Claude and ChatGPT on your phone and on the web can read your brain.** (In Setup it is the row **Claude & ChatGPT**, with the line *on your phone and the web* under it. It was named “Phone & web” until v4.21.0.) You open the Claude app on your phone, or claude.ai or chatgpt.com in a browser, and ask: *"What does my brain say about pricing?"* or *"Where did we leave the website project?"*. The answer comes from your own pages and your own projects.
 
-Until v4.21.0 this was not possible: The Curator runs on your computer, and a website or a phone cannot start a program there. Phone & web closes that gap with a small server of your own, on your own free Cloudflare account, that reads the copy of your brain that [Backup](#15-backup-across-computers) already keeps on GitHub.
+Until v4.21.0 this was not possible: The Curator runs on your computer, and a website or a phone cannot start a program there. A small server of your own closes that gap: it runs on your own free Cloudflare account and reads the copy of your brain that [Backup](#15-backup-across-computers) already keeps on GitHub.
 
 ```
  Claude or ChatGPT  (your phone, or claude.ai / chatgpt.com)
@@ -4795,7 +4795,7 @@ Until v4.21.0 this was not possible: The Curator runs on your computer, and a we
    + a hidden branch "curator-cloud": a search index The Curator makes after each backup
         ▲
         │  Back up now (or automatic backup)
- The Curator on your computer  (Setup › Connect your AI agent › Phone & web)
+ The Curator on your computer  (Setup › Connect your AI agent › Claude & ChatGPT)
 ```
 
 **Four things to know before you start:**
@@ -4803,7 +4803,7 @@ Until v4.21.0 this was not possible: The Curator runs on your computer, and a we
 - **It only reads.** Claude and ChatGPT can search your pages, read them and read where a project stands. They cannot add, change, save or delete anything. Saving a handoff or adding to your wiki stays on your computer.
 - **It reads your last backup, not your computer.** Your computer can be off. The phone sees your brain as of your last backup, and every answer says so: *"as of backup 10:42 on 20 Dec 2026, from Studio Mac"*. What you changed after that backup is not there yet.
 - **Nothing of yours passes through us.** Your pages travel only between your GitHub, your Cloudflare account and the AI you ask (Anthropic or OpenAI). The Curator's maker runs no server and sees nothing.
-- **You need Backup first.** Phone & web reads the copy Backup keeps on GitHub. If Backup is not connected, or has never backed up, Phone & web says so and offers **Open Backup** ([§15](#15-backup-across-computers)).
+- **You need Backup first.** Your server reads the copy Backup keeps on GitHub. If Backup is not ready, a note stands above step 1, for example *Your Backup is not on GitHub yet.*, with one button, **Open Backup** ([§15](#15-backup-across-computers)). Put Backup on GitHub and back up once, then come back.
 
 ### What it costs
 
@@ -4813,19 +4813,19 @@ Until v4.21.0 this was not possible: The Curator runs on your computer, and a we
 | Your server on it | Free, on Cloudflare's free plan |
 | A GitHub token that can only read your Backup repository | Free. You make it on GitHub in one minute |
 | Your time | About 10 minutes, once |
-| Claude or ChatGPT | The plan you already have. Adding your own server (a "custom connector") is something Claude and ChatGPT decide per plan, see [step 4](#step-4-add-it-to-claude-or-chatgpt) |
+| Claude or ChatGPT | The plan you already have. Adding your own server (a "custom connector") is something Claude and ChatGPT decide per plan, see [step 4](#step-4-add-it-to-an-app) |
 
 The Curator's maker charges nothing and hosts nothing.
 
 ### Where to find it
 
-Open **Setup** (the bottom entry of the rail) › **Connect your AI agent**. In the list of agents, the last row is **Phone & web · Claude and ChatGPT**. It says **Not set up** with an empty ring until you set it up: Phone & web is optional, so it is never counted in *Setup · N left* and never asks for you on Home.
+Open **Setup** (the bottom entry of the rail) › **Connect your AI agent**. In the list of agents, the last row is **Claude & ChatGPT · on your phone and the web**. It says **Not set up** with an empty ring until you set it up: it is optional, so it is never counted in *Setup · N left* and never asks for you on Home.
 
 There are two more ways in:
-- Under the list of agent harnesses, the line *Claude or ChatGPT on your phone or the web?* has **Set up Phone & web**.
-- On **Home**, the map **How your knowledge moves** has a **Phone & web** place under *Elsewhere*. Press it to open the same flow. Without Backup it says *Set up Backup first*.
+- Under the list of agent harnesses, the line *Claude or ChatGPT on your phone or the web?* has **Set up Claude & ChatGPT**.
+- On **Home**, the map **How your knowledge moves** has a **Claude & ChatGPT** place under *Elsewhere*. Press it to open the same flow. Without Backup it says *Set up Backup first*.
 
-The flow has **five steps** on a steps rail at its top: **What it reads · GitHub token · Cloudflare · Add to Claude · Checking**. In steps 2 and 3, **Back** at the top returns one step: your ticks stay, and a token you pasted is cleared, so it is never kept on the screen.
+The flow has **five steps** on a steps rail at its top: **What it reads · GitHub token · Cloudflare · Add to an app · Checking**. When all three checks of step 5 are green, the rail shows five ticks, then **Done**. In steps 2 and 3, **Back** at the top returns one step: your ticks stay, and a token you pasted is cleared, so it is never kept on the screen.
 
 ### Step 1: What it reads
 
@@ -4833,7 +4833,7 @@ The flow has **five steps** on a steps rail at its top: **What it reads · GitHu
 
 *(Invented data.)*
 
-1. Read the first line: *Phone & web lets Claude and ChatGPT on your phone and the web read your brain. Your own free Cloudflare account answers them. They can't change anything.*
+1. Read the first line: *Claude and ChatGPT on your phone and the web read your brain, through a small server on your own free Cloudflare account. They can’t change anything.*
 2. Your domains are listed, **all ticked**. **Untick** each domain your phone must not read. An unticked domain is left out of everything the server holds: no page, no project, not even its name.
 3. *Shared Brain copies are never included.* A Shared Brain's read-only copy is never on your phone, whatever you tick.
 4. Press **Continue**. With nothing ticked the button waits and says *Tick at least one domain.*
@@ -4842,10 +4842,10 @@ The flow has **five steps** on a steps rail at its top: **What it reads · GitHu
 
 ![Step 2: the GitHub token, filled in for you](images/curator-phone-2-github-token.png)
 
-Your server needs to read your Backup repository on GitHub, so it needs a GitHub token. This one can **only read**, and only your Backup repository. It is kept in **Setup › GitHub access** as the row **Phone & web** (with every other GitHub token, [§5](#github-access)).
+Your server needs to read your Backup repository on GitHub, so it needs a GitHub token. This one can **only read**, and only your Backup repository. It is kept in **Setup › GitHub access** as the row **Claude & ChatGPT** (with every other GitHub token, [§5](#github-access)).
 
 1. **Open GitHub.** Press **Create the token on GitHub**. GitHub's own page *New fine-grained personal access token* opens, already filled in:
-   - **Token name:** *The Curator Phone and web*
+   - **Token name:** *The Curator Claude and ChatGPT*
    - **Resource owner:** the account that owns your Backup repository
    - **Expiration:** 365 days
    - **Repository permissions › Contents:** *Read-only* (GitHub adds *Metadata: Read-only* by itself)
@@ -4855,7 +4855,7 @@ Your server needs to read your Backup repository on GitHub, so it needs a GitHub
 3. **Paste it here.** Paste it into the field in The Curator. It is checked with GitHub at once: you see *Opens my-knowledge* and how long it works (*Works until 20 Dec 2027*). It is checked before it is saved, and never shown again.
 4. Press **Save and continue**.
 
-**Already have one?** If a working Phone & web token is already saved (for example you set it up before and removed only the server), the step says *Saved in GitHub access as "Phone & web"* with its end date, and **Continue**.
+**Already have one?** If a working Claude & ChatGPT token is already saved (for example you set it up before and removed only the server), the step says *Saved in GitHub access as "Claude & ChatGPT"* with its end date, and **Continue**.
 
 **If the check says no:**
 
@@ -4874,7 +4874,7 @@ The Curator creates your server on your own Cloudflare account. For that it need
 
 **No Cloudflare account yet?** Press **Sign up free (email only)** in the step. Cloudflare's sign-up page opens: give an email address and a password, confirm the email Cloudflare sends you, then come back to The Curator. Nothing else on Cloudflare needs setting up by hand.
 
-1. **Open Cloudflare.** Press **Create the Cloudflare token**. Cloudflare's page *Create Custom Token* opens with everything filled in. The step shows the same as ticks: *Filled in for you: Workers Scripts · Edit, Workers KV Storage · Edit, Account Settings · Read, name The Curator - Phone and web.* (Cloudflare asks you to sign in first if you are not signed in.) The ⓘ opens a drawing of Cloudflare's page with the buttons you press.
+1. **Open Cloudflare.** Press **Create the Cloudflare token**. Cloudflare's page *Create Custom Token* opens with everything filled in. The step shows the same as ticks: *Filled in for you: Workers Scripts · Edit, Workers KV Storage · Edit, Account Settings · Read, name The Curator - Claude and ChatGPT.* (Cloudflare asks you to sign in first if you are not signed in.) The ⓘ opens a drawing of Cloudflare's page with the buttons you press.
 2. **On Cloudflare, you do:** press **Continue to summary**, then **Create Token**, then **Copy**. Cloudflare shows the token only once.
 3. **Paste it here.** Paste it into the field. The Curator checks at once that it looks like a whole Cloudflare token (*That doesn't look like a Cloudflare token…* when it does not; copy the whole line again). It is checked with Cloudflare when you press the button, and never shown again.
 4. Press **Create my server**. A progress line ticks each step, in about half a minute:
@@ -4906,53 +4906,58 @@ When it has finished, the token field is emptied and the flow goes to step 4. Th
 
 If anything fails before the server answers, The Curator takes back what that press made on Cloudflare, so nothing half-made is left behind.
 
-### Step 4: Add it to Claude or ChatGPT
+### Step 4: Add it to an app
 
 ![Step 4: your server's name and address, and the pairing code](images/curator-phone-4-add-to-claude.png)
 
-The step shows your server's **Name** (*My Curator*) and **Address** (`https://curator-xxxxxx.<your-name>.workers.dev/mcp`), each with **Copy**. You add the address **once, on the web**, on this computer. Then it is on your phone too.
+*Your server is ready. Add it to Claude, ChatGPT or both, on the web: the phone app of the same account then has it too. Each app signs in with its own pairing code.*
 
-**In Claude** (claude.ai):
+The step shows your server's **Name** (*My Curator*) and **Address** (`https://curator-xxxxxx.<your-name>.workers.dev/mcp`), each with **Copy**. You add the address **once, on the web**, on this computer. Then it is on your phone too. Below them are two steps, one for each app. Do one or both.
+
+**One code signs in one app.** Claude and ChatGPT each need their own pairing code. Press **Show a code for Claude**, sign Claude in, and only then press **Show a code for ChatGPT**. A code works once.
+
+**Step 1: Claude** (claude.ai):
 
 1. Press **Copy** beside the Address.
 2. Press **Open claude.ai**. It opens claude.ai's connector settings: **Settings › Connectors**. (On some accounts the menu is called **Customize › Connectors**.)
 3. Press **Add custom connector**.
-4. Paste the address into **Server URL**. Claude reads the rest from your server: the name *My Curator* (*"The server supplied this name. Check it before you add."*) and the sign-in method. You leave **Other options** alone.
-5. Press **Add**, then **Connect**.
-6. A sign-in page from **your own server** opens, titled with the app's name, for example **Connect Claude to My Curator**. It says *It can only read: it cannot change anything* and to which address access goes.
-7. Back in The Curator, press **Show pairing code**. A code of 8 digits appears in large type, for example **4821 7730**. *It works once, for 10 minutes.*
-8. Type the code into **Pairing code** on the sign-in page and press **Allow**.
+4. Paste the Address as the **Server URL**, then press **Add** and **Connect**. Claude reads the rest from your server: the name *My Curator* (*"The server supplied this name. Check it before you add."*).
+5. **Leave as it is:** **Sign-in method** on **OAuth (Detected)** and **OAuth client** on *Claude’s OAuth client*. **Never choose No sign-in**: your server answers only an app that signed in with a pairing code.
+6. Claude may say ***“This connector isn’t verified by Anthropic”***. That is expected: the server is your own. Press **Connect**.
+7. Claude then asks for a pairing code. A sign-in page from **your own server** opens, titled with the app's name, for example **Connect Claude to My Curator**. It says *It can only read: it cannot change anything*.
+8. Back in The Curator, press **Show a code for Claude**. A code of 8 digits appears in a box under this step, in large type, for example **4821 7730**, with **Copy**. The box says *For Claude. Type it on your server’s sign-in page and press Allow. It works once, until 10:52.*
+9. Type the code into **Pairing code** on the sign-in page and press **Allow**.
 
-<!-- SCREENSHOT (owner, to add): claude.ai › Settings › Connectors › Add custom connector, Server URL pasted, name "My Curator" detected. Save as docs/images/curator-phone-claude-add.png -->
-<!-- SCREENSHOT (owner, to add): your server's sign-in page "Connect Claude to My Curator" with the Pairing code field. Save as docs/images/curator-phone-sign-in.png -->
+<!-- SCREENSHOT: curator-phone-claude-form.png — the claude.ai "Add custom connector" form with the Address pasted, Sign-in method OAuth (Detected) -->
+<!-- SCREENSHOT: curator-phone-signin.png — your server's sign-in page asking for the pairing code, with Allow -->
 
 Claude now lists **My Curator** among your connectors.
 
-**In ChatGPT** (chatgpt.com, on the web):
+**Step 2: ChatGPT** (chatgpt.com, on the web):
 
 1. Press **Copy** beside the Address.
 2. Press **Open chatgpt.com**, then open **Settings › Plugins** and press **Add custom MCP server**.
 3. **Name:** type *My Curator* (or press **Copy** beside the Name in The Curator and paste). Icon and description are up to you.
-4. **Connection:** **Server URL**, and paste the address.
-5. **Authentication:** leave it on **OAuth**. *Advanced OAuth settings* shows what ChatGPT found on your server; you change nothing there.
-6. Tick **I understand and want to continue**, then press **Create as a plugin**.
-7. The same sign-in page from your own server opens. Press **Show pairing code** in The Curator, type the code and press **Allow**.
+4. **Connection:** **Server URL**, and paste the Address.
+5. **Authentication:** **Leave as it is**, on **OAuth**. *Advanced OAuth settings* shows what ChatGPT found on your server; you change nothing there.
+6. Tick **I understand…**, then press **Create as a plugin**.
+7. ChatGPT then asks for a pairing code: the same kind of sign-in page from your own server opens. Press **Show a code for ChatGPT** in The Curator (this is a new code: Claude's was used up), type it and press **Allow**.
 
-<!-- SCREENSHOT (owner, to add): chatgpt.com › Settings › Plugins › Add custom MCP server, filled in. Save as docs/images/curator-phone-chatgpt-add.png -->
+<!-- SCREENSHOT: curator-phone-chatgpt-form.png — the chatgpt.com "Add custom MCP server" form, Authentication OAuth, I understand ticked -->
 
 If you do not see **Add custom MCP server**, your ChatGPT plan does not offer it: OpenAI decides that per plan. Claude works the same way on its own plans.
 
 **On your phone there is nothing to do.** A connector added on the web is on your phone too, in the Claude app or the ChatGPT app signed in to the same account. Open a new chat on the phone and ask.
 
 **Calm, expected messages:**
-- Claude may say ***"This connector isn't verified by Anthropic"***. That is expected: the server is your own, not a published one. It is the server The Curator just made on your own Cloudflare account.
+- Claude may say ***“This connector isn’t verified by Anthropic”***. That is expected: the server is your own, not a published one. The Curator shows it as a calm note in Claude's step. Press **Connect**.
 - On the phone, each tool may say **Needs approval** the first time Claude wants to use it. Press allow. In the connector's settings you can set a tool to always allow; every tool only reads.
 
-<!-- SCREENSHOT (owner, to add): the Claude phone app, the My Curator connector page ("This connector isn't verified by Anthropic", tools "Needs approval"), and an answer with "as of backup". Save as docs/images/curator-phone-on-phone.png -->
+<!-- SCREENSHOT: curator-phone-on-phone.png — an answer in the Claude phone app that ends "as of backup HH:MM" -->
 
 Press **Continue**.
 
-**The pairing code, in detail.** The code comes from your own server and is shown only in The Curator, on the computer that set Phone & web up. It works **once** and for **10 minutes**; **Show a new pairing code** gives a fresh one. After **5 wrong tries** sign-in is locked for 15 minutes; a new code lifts the lock. You need a code each time you add Phone & web to another app or account, and after **Sign out every phone and web app**. An app that has signed in stays signed in; one that has asked nothing for about two months, or after a year in any case, asks for a new code.
+**The pairing code, in detail.** The code comes from your own server and is shown only in The Curator, on the computer that set Claude & ChatGPT up, in a box under the step that asked. It works **once** and for **10 minutes**; the button then reads **Show a new code** and gives a fresh one. **One code signs in one app**, so Claude and ChatGPT each need their own. After **5 wrong tries** sign-in is locked for 15 minutes; a new code lifts the lock. You need a code each time you add your server to another app or account, and after **Sign out every app**. An app that has signed in stays signed in; one that has asked nothing for about two months, or after a year in any case, asks for a new code.
 
 ### Step 5: Checking
 
@@ -4960,13 +4965,13 @@ The same kind of live checklist as for every agent harness. Nothing asks your se
 
 | Line | Turns green when |
 |---|---|
-| **Your server answers** · version 1 | Your server on Cloudflare answers with the version this copy of The Curator sent |
+| **Your server answers** · version 2 | Your server on Cloudflare answers with the version this copy of The Curator sent |
 | **Your index is there** · as of backup 10:42 on 20 Dec 2026 | The search index of your brain is on GitHub. It is sent by the set-up press in step 3. If it is not there yet, it says *Your index is not there yet · It is sent after your next backup.* |
 | **A question has arrived** · last asked … | You asked something from Claude or ChatGPT. Until then: *No question has arrived yet · Ask something, for example "Use My Curator: list my domains", then check again.* |
 
 **Your index is normally already there.** Step 3 sent it. If the line is still waiting (a backup was running, or GitHub did not answer), press **Back up now** on the Backup page: when your index is behind, **Back up now** sends it even if there is nothing new to back up. Automatic backup never sends it on its own. Then press **Check again**.
 
-When all three are green, press **Done**. Setup says *Phone & web is connected.*
+When all three are green, press **Done**. Setup says *Claude & ChatGPT is connected.*
 
 ### Using it
 
@@ -4998,10 +5003,10 @@ These read tools have the same names, words and answers as on your computer, so 
 
 | It says | What to do |
 |---|---|
-| *Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on.* | On your computer press **Back up now** (it sends the index when it is behind), or **Change domains** and **Save and send the index**; then ask again |
-| *GitHub refused the token your server reads with: it has ended or was removed.* | In The Curator, **Setup › GitHub access › Phone & web**, **Replace…** the token. The new one is sent to your server at once; no Cloudflare token is needed |
+| *Your brain is not on your phone yet: The Curator publishes it after the next backup…* | On your computer press **Back up now** (it sends the index when it is behind), or **Change domains** and **Save and send the index**; then ask again |
+| *GitHub refused the token your server reads with: it has ended or was removed.* | In The Curator, **Setup › GitHub access › Claude & ChatGPT**, **Replace…** the token. The new one is sent to your server at once; no Cloudflare token is needed |
 | *The token your server reads with cannot see your Backup repository.* | Same row: check that the token includes your Backup repository |
-| *Your phone copy was made by a newer Curator than this server reads.* | In The Curator, **Setup › Connect your AI agent › Phone & web**, press **Update** |
+| *Your phone copy was made by a newer Curator than this server reads.* | In The Curator, **Setup › Connect your AI agent › Claude & ChatGPT**, press **Update** |
 | *Your phone copy was made by an older Curator than this server reads.* | Back up once from a computer with the newest Curator |
 | *GitHub asked your server to slow down* / *GitHub did not answer your server* | Wait a minute and ask again |
 | *… is answered by The Curator on the owner's computer only. Ask again without it.* | The AI asked for an option only your computer answers; ask again in simpler words, or on your computer |
@@ -5009,48 +5014,53 @@ These read tools have the same names, words and answers as on your computer, so 
 
 ### Once it is set up: the row in Setup
 
-![Phone & web, connected](images/curator-phone-connected.png)
+![Claude & ChatGPT, connected](images/curator-phone-connected.png)
 
-Open **Setup › Connect your AI agent › Phone & web** again. Opening it asks your server how it is (and only then: there is no timer). It shows:
+Open **Setup › Connect your AI agent › Claude & ChatGPT** again. Opening it asks your server how it is (and only then: there is no timer). It shows one line, then one list, then one row of buttons.
 
-- **Connected · as of backup 10:42 · last asked 1 hr ago**: your server answers, the backup it reads, and when a question last arrived. Your server keeps only that time, never the question.
-- **Name** and **Address**, each with **Copy**, to add Phone & web to another app or account.
-- **Show pairing code**, for that sign-in.
-- **Change domains**: *Your phone and the web read these domains: …* lists what your server reads now. Press **Change domains** to see the same list as step 1 with your current ticks, tick or untick, then **Save and send the index** (or **Keep as it is** to change nothing). Your index is sent at once, and the row says *Saved. Your phone now reads the domains ticked here.* At least one domain must stay ticked, and a Shared Brain's copy is never offered. If a backup is running, it says so; press again when it has finished.
-- **Sign out every phone and web app**: every app that signed in is signed out at once (*Every phone and web app is signed out (2). Each signs in again with a new pairing code.*). Use it when you lose a phone or no longer trust a device.
+**The line:** *Your server answers · as of backup 18:49 · last asked 2 min ago*: your server answers, the backup it reads, and when a question last arrived. Your server keeps only that time, never the question.
+
+**The list:**
+- **Name** and **Address**, each with **Copy**, to add your server to another app or account.
+- **Reads**: the domains your server reads now. Press **Change** to see the same list as step 1 with your current ticks, tick or untick, then **Save and send the index** (or **Keep as it is** to change nothing). Your index is sent at once, and the row says *Saved. Your phone now reads the domains ticked here.* At least one domain must stay ticked, and a Shared Brain's copy is never offered. If a backup is running, it says so; press again when it has finished.
+
+**The buttons**, in one row:
+- **Show a code**: a pairing code for one app that signs in (see step 4; one code signs in one app).
+- **Sign out every app**: every app that signed in is signed out at once (*Every app is signed out (2). Each signs in again with a new pairing code.*). Use it when you lose a phone or no longer trust a device. This version does not show which app is signed in.
 - **Remove…** (below).
-- **Pro** adds one quiet line of facts: the server's name on Cloudflare, its version, when it was sent, and the domains it reads.
+
+**Pro** adds one quiet line of facts: the server's name on Cloudflare, its version, when it was sent, and the domains it reads.
 
 In the Setup list the row says **Connected** with *as of backup 10:42* under it.
 
 **Update available.** When a newer Curator carries a newer server, the row says **Update available** and the page shows **◆ Update ›** with *Your server has an older version than this copy of The Curator.* Nothing updates by itself. Press it, then the same three Cloudflare steps as in step 3 (a fresh token from **Create the Cloudflare token**), then **Update my server**. Your server keeps its keys and its sign-ins. When it is done: *Your server is updated.*
 
-**On another computer.** The settings of Phone & web travel with Backup, so each of your computers on v4.21.0 or later keeps the index up to date after its own backups, and Home's map shows it there too. Pairing codes and **Sign out every phone and web app** work on the computer that set it up. Pressed elsewhere, they say *Pairing codes are shown on the computer that set up Phone & web*; to move them to this computer, press **Update** here (with a Cloudflare token). A computer on an older Curator cannot update the index, so answers then stay at the last backup made from a newer one.
+**On another computer.** The settings of Claude & ChatGPT travel with Backup, so each of your computers on v4.21.0 or later keeps the index up to date after its own backups, and Home's map shows it there too. Pairing codes and **Sign out every app** work on the computer that set it up. Pressed elsewhere, they say *Pairing codes are shown on the computer that set up Claude & ChatGPT*; to move them to this computer, press **Update** here (with a Cloudflare token). A computer on an older Curator cannot update the index, so answers then stay at the last backup made from a newer one.
 
-**Your GitHub token's year.** The token lasts one year. **GitHub access** shows how long it still works and needs you from 14 days before its end. Replace it there (**Replace…**): the new one goes straight to your server. While Phone & web is on, its token cannot be removed in GitHub access; **Remove…** in Phone & web removes both.
+**Your GitHub token's year.** The token lasts one year. **GitHub access** shows how long it still works and needs you from 14 days before its end. Replace it there (**Replace…**): the new one goes straight to your server. While Claude & ChatGPT is on, its token cannot be removed in GitHub access; **Remove…** in Claude & ChatGPT removes both.
 
-### Remove Phone & web
+### Remove Claude & ChatGPT
 
 ![Remove: every effect, said before you press](images/curator-phone-remove.png)
 
-1. Open **Setup › Connect your AI agent › Phone & web** and press **Remove…**.
-2. Read the list. Each line says what will happen:
+1. Open **Setup › Connect your AI agent › Claude & ChatGPT** and press **Remove…**.
+2. Read the first line: *Remove takes your server away. Claude and ChatGPT then read nothing.* Then the list. Each line says what will happen:
    - *Your server on Cloudflare will be deleted.*
    - *Its sign-in storage will be deleted.*
    - *The hidden index branch on GitHub will be deleted.*
    - *This computer forgets the server and its key.*
-   - *This computer forgets the Phone & web GitHub token.*
-   - *By hand, afterwards: delete the token on GitHub, and remove "My Curator" from your connectors on claude.ai and ChatGPT.*
-3. Deleting the server needs a fresh Cloudflare token: the same three steps as in step 3 (**Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste).
-4. Press **Remove Phone & web** (red). Or **Keep it** to go back without changing anything.
-5. Each line gets its tick as it is done. Then **Two things only you can do:**
-   - **Delete the token on GitHub** opens GitHub's token list: delete *The Curator Phone and web*.
-   - **Open claude.ai**: in Settings › Connectors, remove *My Curator*. In ChatGPT, remove the plugin in Settings › Plugins.
-6. Press **Done**. Setup says *Phone & web is removed.*
+   - *This computer forgets the Claude & ChatGPT GitHub token.*
+3. Under the heading **A new Cloudflare token deletes the server** the page explains: *The Cloudflare token that created your server was used once and not kept, for your safety. Deleting it needs a new one from the same filled-in page.* Do the same steps as in step 3: **Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste.
+4. Press **Remove Claude & ChatGPT** (red). Or press **Back** to go to the row without changing anything.
+5. Each line gets its tick as it is done. Then the page says **Three things only you can do**, each with its own button:
+   - **GitHub**: delete the token *The Curator Claude and ChatGPT*. **Open GitHub tokens** opens GitHub's token list.
+   - **Claude**: Settings › Connectors › My Curator › **Remove**. **Open claude.ai** opens it.
+   - **ChatGPT**: Settings › Plugins › My Curator › **Remove**. **Open chatgpt.com** opens it.
+6. Press **Done**. Setup says *Claude & ChatGPT is removed.*
 
 If a part could not be removed (*Some parts could not be removed yet*), the lines that are done keep their tick. Press **Remove again** with a token: what is already gone is skipped. While a backup is running, Remove waits: *A backup is running now. Wait until it has finished, then press again.*
 
-If your server is already deleted and only the hidden index branch on GitHub is left (this computer was offline, or a backup was running), Setup says *Your server is deleted, but the hidden index branch on GitHub is not deleted yet.* Press **Remove the rest**: no Cloudflare token is needed. Until you do, the Phone & web row says **Needs you**. Back up once afterwards, so your other computers learn that Phone & web is off; until then they do not make the index branch again, because your server no longer answers.
+If your server is already deleted and only the hidden index branch on GitHub is left (this computer was offline, or a backup was running), Setup says *Your server is deleted, but the hidden index branch on GitHub is not deleted yet.* Press **Remove the rest**: no Cloudflare token is needed. Until you do, the Claude & ChatGPT row says **Needs you**. Back up once afterwards, so your other computers learn that Claude & ChatGPT is off; until then they do not make the index branch again, because your server no longer answers.
 
 ### Privacy and safety
 
@@ -5060,7 +5070,7 @@ If your server is already deleted and only the hidden index branch on GitHub is 
 - **What is on GitHub.** Besides your domains (as Backup already keeps them), a hidden branch `curator-cloud` holds the search index made from the domains you ticked. It never enters your knowledge folder, your other computers or your history; Remove deletes it.
 - **No logs.** Your server keeps no log of questions. It keeps the time of the last question, your sign-ins and the pairing code (stored scrambled, never as the code itself).
 - **The Cloudflare token is used once.** It is sent to Cloudflare for the one press and forgotten. Your server's own key stays in a file on this computer that only you can read, never backed up.
-- **Lost a phone?** Press **Sign out every phone and web app**. To stop all reading at once, delete the Phone & web token on GitHub.
+- **Lost a phone?** Press **Sign out every app**. To stop all reading at once, delete the Claude & ChatGPT token on GitHub.
 
 ### Not in this version
 
@@ -5071,9 +5081,9 @@ If your server is already deleted and only the hidden index branch on GitHub is 
 - No automatic updates of your server: **Update** is your press.
 - No version hosted by us, for people who would rather not use Cloudflare.
 - The phone does not see what changed after your last backup.
-- Pairing codes are shown only on the computer that set Phone & web up (or the one that pressed **Update** last).
+- Pairing codes are shown only on the computer that set Claude & ChatGPT up (or the one that pressed **Update** last).
 
-**For developers:** how the index, the server, the deploy and the sign-in are built is in [architecture.md › Phone & web](architecture.md#phone--web-the-cloud-connector-v4210) and [docs/dev/cloud-index.md](dev/cloud-index.md).
+**For developers:** how the index, the server, the deploy and the sign-in are built is in [architecture.md › Claude & ChatGPT](architecture.md#claude--chatgpt-the-cloud-connector-v4210) and [docs/dev/cloud-index.md](dev/cloud-index.md).
 
 ---
 

@@ -136,12 +136,12 @@ export function projectItems(ov) {
   return all.filter((i) => i && /^project:[^/]+\/[^/]+$/.test(String(i.id || '')));
 }
 /**
- * v4.21.0 (WP5): the agents' row "Phone & web" (Claude and ChatGPT on a phone and the web), from the overview's
+ * v4.21.0 (WP5): the agents' row "Claude & ChatGPT" (on your phone and the web; "Phone & web" until WP8 W21), from the overview's
  * Connect section (`phone`: setup-overview.js phoneFacts). One word per state: Not set up · Connected (the mark
  * alone in the tree) · Update available · Needs you (a Remove left the index branch). Quiet and never
  * counted: it is optional. Pure.
  */
-export const PHONE_WORDS = Object.freeze({ title: 'Phone & web', sub: 'Claude and ChatGPT', off: 'Not set up', update: 'Update available',
+export const PHONE_WORDS = Object.freeze({ title: 'Claude & ChatGPT', sub: 'on your phone and the web', off: 'Not set up', update: 'Update available',
   // AUDIT421 I2: Remove deleted the server but not the index branch on GitHub.
   left: 'Needs you', leftSub: 'Remove left the index branch on GitHub' });
 export function phoneLine(ov) {
