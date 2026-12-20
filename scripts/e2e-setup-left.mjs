@@ -206,7 +206,7 @@ try {
     await pressAt(sel);
     await until('level 2 of ' + r.title, () => (document.querySelector('#setup-dock .su-panel') || {}).getAttribute && document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '2').catch(() => null);
     const land = await page.evaluate(() => ({ back: !!document.getElementById('su-level-back'), crumb: (document.querySelector('.su-crumb-t') || {}).textContent || '', go: !!document.getElementById('su-card-2-go'), copy: !!document.getElementById('su-commit-copy') }));
-    step(kind + ' · "' + r.title + '": Fix in Setup lands on ITS card at level 2 with a real Back (one landing)', land.back && (kind === 'commit' || kind === 'section' || land.crumb === r.title), JSON.stringify(land));
+    step(kind + ' · "' + r.title + '": Fix in Setup lands on ITS card at level 2 with a real Back (one landing)', land.back && (kind === 'commit' || kind === 'section' || land.crumb === r.title || (kind === 'project' && land.crumb === r.title.replace(/^Project /, ''))), JSON.stringify(land));
     if (kind === 'commit') {
       const w0 = await page.evaluate(() => document.getElementById('su-commit-copy').getBoundingClientRect().width);
       await pressAt('#su-commit-copy');
