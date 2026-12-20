@@ -2562,7 +2562,7 @@ function renderVerifyBlock() {
     control: '<button type="button" class="btn btn-ai btn-xs" id="btn-verify-ai"' + (state.liveVerifyAttrs || '') + '>' +
       icon('star', 13) + ' Verify AI connection</button>',
   });
-  return '<div class="settings-field-block" data-stg-verify>' +
+  return '<div class="settings-field-block stg-verify" data-stg-verify>' +
       '<div class="stg-card">' + verifyRow + '</div>' +
       (state.liveRunsOnHtml ? '<div class="settings-verify-runs-on">' + state.liveRunsOnHtml + '</div>' : '') +
       (state.liveConfirmOpen ? renderLiveConfirm() : '') +
@@ -5716,9 +5716,10 @@ function renderBuildBlock(k, crossBusy) {
   // `data-used-by` is the hook render() keys the open state on, and the
   // `toggle` listener in wireGlobalListeners writes it back to state.
   const jobs = typeof buildLaneJobs === 'function' ? buildLaneJobs() : [];
-  const proOpen = typeof state !== 'undefined' && !!state && state.uiPro === true;
+  // (v4.21.0: Pro no longer opens "Used by" by itself.)
   const usedByHtml = (jobs.length === 0 || simple) ? '' : (
-    '<details class="settings-usedby" data-used-by="1"' + (state.usedByOpen === true || proOpen ? ' open' : '') + '>' +
+    // v4.21.0: closed until pressed, also in Pro — the lede above already names every job.
+    '<details class="settings-usedby" data-used-by="1"' + (state.usedByOpen === true ? ' open' : '') + '>' +
       '<summary class="settings-usedby-summary">' +
         icon('chevronRight', 12) +
         '<span class="settings-usedby-title">Used by</span>' +

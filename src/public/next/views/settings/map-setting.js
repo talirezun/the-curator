@@ -77,8 +77,9 @@ export function mapSettingBodyHtml(raw, o) {
         title: MAP_SETTING_TITLE,
         info: info.btn,
         wrapMeta: true,
-        metaHtml: '<span class="stg-map-state" data-stg-map-state>' + markerShape(line.kind, 14) + '<span>' + esc(line.words) + '</span></span>'
-          + '<span class="stg-map-line" data-stg-map-line> · ' + esc(chosen.line) + '</span>',
+        // ONE span: the meta line is a flex row, so two spans would sit as two columns.
+        metaHtml: '<span class="stg-map-state" data-stg-map-state>' + markerShape(line.kind, 14) + '<span>' + esc(line.words)
+          + '<span class="stg-map-line" data-stg-map-line> · ' + esc(chosen.line) + '</span></span></span>',
         control: segmented({ id: 'stg-map-mode', label: MAP_SETTING_TITLE, active: s.mode, items: MAP_CHOICES.map((c) => ({ id: c.id, label: c.label })) }),
       }) +
       info.panel +

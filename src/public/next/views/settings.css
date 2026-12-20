@@ -2928,3 +2928,5 @@
 .stg-card > :empty { display: none; }
 /* A dependent row ("Hide the Dock icon"), indented under the row it depends on. */
 .stg-indent { padding-left: var(--space-12); border-top: 1px dashed var(--border-subtle); }
+/* Verify AI connection sits under the keys, a step apart from the key note. */
+.stg-verify { margin-top: var(--space-6); }
