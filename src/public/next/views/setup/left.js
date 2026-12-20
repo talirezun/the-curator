@@ -283,21 +283,9 @@ export function namesOf(list) {
   return n.slice(0, 2).join(', ') + ' and ' + (n.length - 2) + ' more';
 }
 
-// v4.21.0 (owner): the commit summary is a memory of a past run, kept on this
-// computer. It speaks only of projects that still exist here (a project in the
-// Trash or deleted gives no row), and names each by the name its own line
-// shows, never by an id or a folder kept in that memory.
-function liveCommit(c, lines) {
-  if (!c || !Array.isArray(c.projects) || !c.projects.length) return null;
-  const live = new Map((lines || []).map((l) => [l.domain + '/' + l.project, l]));
-  const projects = c.projects.filter((p) => p && live.has(p.domain + '/' + p.project))
-    .map((p) => ({ ...p, title: str(live.get(p.domain + '/' + p.project).title) || p.project }));
-  return projects.length ? { ...c, count: projects.length, projects } : null;
-}
-
 function commitEntry(c) {
   if (!c || !Array.isArray(c.projects) || !c.projects.length) return null;
-  const names = c.projects.map((p) => p && (p.title || p.project || p.folder)).filter(Boolean);
+  const names = c.projects.map((p) => p && (p.project || p.folder)).filter(Boolean);
   const title = namesOf(names) + (names.length === 1 ? ' has changes to commit' : ' have changes to commit');
   return { key: 'commit', kind: 'commit', level: 'grey', word: LEFT_WORDS.commit, markKind: 'info', title,
     detail: 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: str(c.prompt), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
@@ -321,11 +309,8 @@ export function leftModel(ov, x) {
   const projects = [];
   const agents = [];
   const items = [];
-  const pIds = projectItems(ov).map((it) => ({ it, ids: splitId(it.id) }));
-  const commit = liveCommit(xx.commit, pIds.map((p) => ({ domain: p.ids.domain, project: p.ids.project, title: W(p.it.title) || p.ids.project })));
-  const xc = { ...xx, commit };
-  for (const { it } of pIds) {
-    const e = projectEntry(it, xc);
+  for (const it of projectItems(ov)) {
+    const e = projectEntry(it, xx);
     projects.push(e.line);
     if (e.item) items.push(e.item);
   }
@@ -337,7 +322,7 @@ export function leftModel(ov, x) {
   // F35: the harnesses the person hid on this computer: [{ harness, title }], for the one quiet line that brings them back.
   const conn = ov.sections.find((x) => x && x.id === 'connect');
   const hiddenAgents = (conn && Array.isArray(conn.hidden) ? conn.hidden : []).map((h) => ({ harness: str(h && h.harness), title: str(h && h.title) })).filter((h) => h.harness && h.title);
-  const c = commitEntry(commit);
+  const c = commitEntry(xx.commit);
   if (c) items.push(c);
   // The other sections (an API key, a first domain, a chosen goal, a counted
   // Backup): a counted section that is not ready is ONE amber item — what a
