@@ -89,7 +89,7 @@ do not (`test-cloud-index.js` §3 compares every search and `get_node` with a fr
 computer, as one commit on the branch `curator-cloud` of the Backup repository (force-push with a lease).
 Its parent is the last published commit, because git sends only what the PARENT lacks (a parentless commit
 sent the whole 8.9 MB index for a one-page edit); the chain is cut after 30 publishes or 7 days, so the
-branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back.
+branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back. Creating the server (`cloud-deploy.js deploy`) publishes nothing: the first index arrives with the first Backup push that sends something after Phone & web is on, so a person whose folder has no change waits for the next one (Setup's step 5 says "It is sent after your next backup").
 
 ## Measured (2026-12-20, synthetic 3,500-page domain, 8.1 MB of pages, Node 22, the maintainer's Mac)
 
