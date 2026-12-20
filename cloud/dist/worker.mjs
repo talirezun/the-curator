@@ -7083,7 +7083,7 @@ const normaliseSlug = __m2.normaliseSlug;
  * `cloud-index.js` builds, and the code the Worker (WP3) runs, so the phone's
  * answers and the computer's answers come from one place.
  *
- * Every function takes `read(path) → Promise<string|null>`, the index's own
+ * Every function takes `read(path) → Promise<string|{json}|null>`, the index's own
  * files by their path in the index (see the format in cloud-index.js). The
  * reader parses each file once and counts the files it opened (`touched`),
  * which is what a Worker pays for: one subrequest and one JSON parse per file.
@@ -7184,7 +7184,9 @@ function createCloudIndexReader(read, { prefetch = null } = {}) {
     if (cache.has(p)) return cache.get(p);
     touched.add(p);
     const text = await read(p);
-    const v = text === null || text === undefined ? null : JSON.parse(text);
+    // A Worker may hand over a file it already parsed (kept across calls), as
+    // `{ json: value }`; the value is used as is and never changed here.
+    const v = text === null || text === undefined ? null : typeof text === 'string' ? JSON.parse(text) : text.json;
     cache.set(p, v);
     return v;
   }
@@ -7876,8 +7878,8 @@ const BRANCH = 'curator-cloud';
 const API = 'https://api.github.com';
 const HEAD_TTL_MS = 15_000;
 const BATCH = 100;                       // aliases per GraphQL request
-const MEMORY_BYTES = 32 * 1024 * 1024;   // isolate memory for files (128 MB per isolate)
-const MAX_FILES_PER_CALL = 400;   // a walk that needs more is refused, not slowed
+const MEMORY_BYTES = 16 * 1024 * 1024;   // text size kept per isolate; parsed, about 2-3x that (128 MB per isolate)
+const MAX_FILES_PER_CALL = 200;   // a walk that needs more is refused, not slowed (CPU: ~4 KB a file)
 const MAX_GITHUB_REQUESTS_PER_CALL = 40; // under the free plan's 50, with room for KV
 
 /** A failure the person can act on: `message` is shown to the model as is. */
@@ -8035,12 +8037,21 @@ function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     }
   }
 
-  /** One file's text, or null when the index has no such file. */
+  /**
+   * One file, PARSED (`{ json: value }`, the reader's form), or null when the index has no such file. The parsed value
+   * replaces the text in this isolate's memory, so a file is parsed once per
+   * backup, not once per call (a free Worker has 10 ms of CPU). Nothing that
+   * reads it may change it: the reader and the tools only build new objects.
+   */
   async function read(p) {
     if (!isIndexPath(p)) throw new BranchError('refused-path', 'That is not something the phone copy holds.');
     await head();
     if (!memory.files.has(p)) await prefetch([p]);
-    return memory.files.get(p);
+    const v = memory.files.get(p);
+    if (v === null || typeof v !== 'string') return v;
+    const box = { json: JSON.parse(v) };
+    memory.files.set(p, box);
+    return box;
   }
 
   return { read, prefetch, head, call };
@@ -8237,7 +8248,13 @@ async function callTool(name, rawArgs, branch, ctx) {
       }
     }
   } catch (err) {
-    if (err instanceof BranchError) return { content: [{ type: 'text', text: err.message }], isError: true };
+    if (err instanceof BranchError) {
+      const text = err.reason === 'too-many-reads' && name === 'get_connected_nodes'
+        ? 'This page has too many neighbours for the phone to walk in one question. Use get_backlinks, or get_node (its outgoing_links), '
+          + 'or depth 1 with direction "outgoing"; the full walk works in The Curator on the owner\'s computer.'
+        : err.message;
+      return { content: [{ type: 'text', text }], isError: true };
+    }
     return { content: [{ type: 'text', text: `Error running ${name}: ${err && err.message ? err.message : String(err)}` }], isError: true };
   }
   const text = enforceSizeLimit(name, result);
@@ -8804,7 +8821,9 @@ async function adminRoute(request, env, path) {
     };
     try {
       const branch = openBranch({ token: gh.token, repo: repoOf(env) });
-      const m = JSON.parse(await branch.read('manifest.json'));
+      const box = await branch.read('manifest.json');
+      const m = box ? box.json : null;
+      if (!m) throw new BranchError('not-published', 'no index');
       out.asOf = m.asOf || null; out.indexCurator = m.curator || null;
       out.asOfWords = asOfWords(m.asOf, cfg.timeZone);
     } catch (err) {
@@ -8899,6 +8918,4 @@ const __default = {
 return { __test, providerFor, SERVER_VERSION, "default": __default };
 })();
 export default __m11.default;
-export const __test = __m11.__test;
-export const providerFor = __m11.providerFor;
-export const SERVER_VERSION = __m11.SERVER_VERSION;
+// entry module: __m11

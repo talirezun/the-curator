@@ -176,7 +176,13 @@ export async function callTool(name, rawArgs, branch, ctx) {
       }
     }
   } catch (err) {
-    if (err instanceof BranchError) return { content: [{ type: 'text', text: err.message }], isError: true };
+    if (err instanceof BranchError) {
+      const text = err.reason === 'too-many-reads' && name === 'get_connected_nodes'
+        ? 'This page has too many neighbours for the phone to walk in one question. Use get_backlinks, or get_node (its outgoing_links), '
+          + 'or depth 1 with direction "outgoing"; the full walk works in The Curator on the owner\'s computer.'
+        : err.message;
+      return { content: [{ type: 'text', text }], isError: true };
+    }
     return { content: [{ type: 'text', text: `Error running ${name}: ${err && err.message ? err.message : String(err)}` }], isError: true };
   }
   const text = enforceSizeLimit(name, result);

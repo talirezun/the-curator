@@ -24,8 +24,8 @@ export const BRANCH = 'curator-cloud';
 const API = 'https://api.github.com';
 const HEAD_TTL_MS = 15_000;
 const BATCH = 100;                       // aliases per GraphQL request
-const MEMORY_BYTES = 32 * 1024 * 1024;   // isolate memory for files (128 MB per isolate)
-export const MAX_FILES_PER_CALL = 400;   // a walk that needs more is refused, not slowed
+const MEMORY_BYTES = 16 * 1024 * 1024;   // text size kept per isolate; parsed, about 2-3x that (128 MB per isolate)
+export const MAX_FILES_PER_CALL = 200;   // a walk that needs more is refused, not slowed (CPU: ~4 KB a file)
 export const MAX_GITHUB_REQUESTS_PER_CALL = 40; // under the free plan's 50, with room for KV
 
 /** A failure the person can act on: `message` is shown to the model as is. */
@@ -183,12 +183,21 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     }
   }
 
-  /** One file's text, or null when the index has no such file. */
+  /**
+   * One file, PARSED (`{ json: value }`, the reader's form), or null when the index has no such file. The parsed value
+   * replaces the text in this isolate's memory, so a file is parsed once per
+   * backup, not once per call (a free Worker has 10 ms of CPU). Nothing that
+   * reads it may change it: the reader and the tools only build new objects.
+   */
   async function read(p) {
     if (!isIndexPath(p)) throw new BranchError('refused-path', 'That is not something the phone copy holds.');
     await head();
     if (!memory.files.has(p)) await prefetch([p]);
-    return memory.files.get(p);
+    const v = memory.files.get(p);
+    if (v === null || typeof v !== 'string') return v;
+    const box = { json: JSON.parse(v) };
+    memory.files.set(p, box);
+    return box;
   }
 
   return { read, prefetch, head, call };

@@ -155,8 +155,11 @@ export async function buildCloudWorker() {
     out.push('})();');
   }
   const entry = idOf.get(ENTRY);
+  // ONLY the default export: workerd refuses a main module whose other named
+  // exports are not handlers ("Incorrect type for map entry"). The offline
+  // suites reach the entry's other exports through the name on the last line.
   out.push(`export default ${entry}.default;`);
-  for (const e of modules.get(ENTRY).exports) if (e.exported !== 'default') out.push(`export const ${e.exported} = ${entry}.${e.exported};`);
+  out.push(`// entry module: ${entry}`);
   return out.join('\n') + '\n';
 }
 

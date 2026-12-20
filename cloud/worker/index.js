@@ -156,7 +156,9 @@ async function adminRoute(request, env, path) {
     };
     try {
       const branch = openBranch({ token: gh.token, repo: repoOf(env) });
-      const m = JSON.parse(await branch.read('manifest.json'));
+      const box = await branch.read('manifest.json');
+      const m = box ? box.json : null;
+      if (!m) throw new BranchError('not-published', 'no index');
       out.asOf = m.asOf || null; out.indexCurator = m.curator || null;
       out.asOfWords = asOfWords(m.asOf, cfg.timeZone);
     } catch (err) {

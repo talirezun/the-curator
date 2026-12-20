@@ -4,7 +4,7 @@
  * `cloud-index.js` builds, and the code the Worker (WP3) runs, so the phone's
  * answers and the computer's answers come from one place.
  *
- * Every function takes `read(path) → Promise<string|null>`, the index's own
+ * Every function takes `read(path) → Promise<string|{json}|null>`, the index's own
  * files by their path in the index (see the format in cloud-index.js). The
  * reader parses each file once and counts the files it opened (`touched`),
  * which is what a Worker pays for: one subrequest and one JSON parse per file.
@@ -105,7 +105,9 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     if (cache.has(p)) return cache.get(p);
     touched.add(p);
     const text = await read(p);
-    const v = text === null || text === undefined ? null : JSON.parse(text);
+    // A Worker may hand over a file it already parsed (kept across calls), as
+    // `{ json: value }`; the value is used as is and never changed here.
+    const v = text === null || text === undefined ? null : typeof text === 'string' ? JSON.parse(text) : text.json;
     cache.set(p, v);
     return v;
   }

@@ -89,6 +89,7 @@ ok(dist === await buildCloudWorker(), 'cloud/dist/worker.mjs is what the sources
 const importLines = dist.split('\n').filter((l) => /^\s*import\b/.test(l));
 ok(importLines.length === 1 && importLines[0].includes('"cloudflare:workers"'), 'the bundle imports only cloudflare:workers', importLines.join(' | '));
 ok(!/\bfrom ["']node:|\brequire\(|process\.env/.test(dist), 'no Node module, require or process.env in the bundle');
+ok((dist.match(/^export\b/gm) || []).length === 1 && /^export default __m\d+\.default;$/m.test(dist), 'the bundle exports only its default handler (workerd refuses other named exports of a main module)');
 const defs = await cloudDefinitions();
 const local = localTools.map((t) => t.definition);
 ok(defs.length === 13, '13 read tools under their local names', String(defs.length));

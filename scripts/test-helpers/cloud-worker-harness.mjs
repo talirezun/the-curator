@@ -23,7 +23,12 @@ export async function loadWorker(tmpDir, text = null) {
   if (!src.includes(line)) throw new Error('harness: the bundle imports something else from cloudflare:workers');
   globalThis.Cloudflare = { compatibilityFlags: { global_fetch_strictly_public: true } };
   const file = path.join(tmpDir, `worker-${randomBytes(4).toString('hex')}.mjs`);
-  await writeFile(file, src.replace(line, 'class __ext_WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }'));
+  const entry = (/^\/\/ entry module: (__m\d+)$/m.exec(src) || [])[1];
+  if (!entry) throw new Error('harness: the bundle does not name its entry module');
+  // Test-only: the entry's named exports (SERVER_VERSION, __test) are added here,
+  // never in the bundle (workerd allows only handlers as a main module's exports).
+  await writeFile(file, src.replace(line, 'class __ext_WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')
+    + `export const SERVER_VERSION = ${entry}.SERVER_VERSION;\nexport const __test = ${entry}.__test;\n`);
   return import(pathToFileURL(file).href);
 }
 
