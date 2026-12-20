@@ -386,6 +386,11 @@ section('§4 a press with nothing new to back up sends an index that is behind (
 CP.__setCloudRecordForTest(() => { throw new Error('record unreadable'); });
 ok(await CP.publishAfterBackup() === null, 'an unreadable record is "off": nothing runs');
 CP.__setCloudRecordForTest(undefined);
+// AUDIT421 M5: the real gate (cloud-config.js cloudPublishEnabled), not the seam: set up with no domain ticked is off.
+CC.writeCloudSettings({ ...CC.readCloudSettings(), domains: [] });
+ok(CC.readCloudSettings().on === true && await CP.cloudPublishRecord() === null && await CP.publishAfterBackup() === null, 'set up with no domain ticked: the real gate says off, nothing runs');
+CC.writeCloudSettings({ ...CC.readCloudSettings(), domains: ['alpha'] });
+ok(JSON.stringify(await CP.cloudPublishRecord()) === JSON.stringify({ domains: ['alpha'], address: 'https://curator-abc123.demo.workers.dev/mcp' }), 'and on again with a domain: the record names the domains and the server address', await CP.cloudPublishRecord());
 CC.writeCloudRemoved();
 ok(await CP.cloudPublishEnabled() === false && await CP.publishAfterBackup() === null, 'Phone & web removed: publishing is off again');
 

@@ -256,6 +256,13 @@ let deployed;
   ok(admin && sc.secrets.get(C.secrets.admin) === admin.secret, 'the admin secret is kept here and set on the server');
   ok(process.platform === 'win32' || statSync(paths.getCloudAdminSecretPath()).mode % 0o1000 === 0o600, 'the admin file is 0600');
   ok(paths.getCredentialFiles().some((f) => f.abs === paths.getCloudAdminSecretPath()), 'the admin file is in the startup sweep');
+  {
+    // AUDIT421 M5: Backup never stages a credential file of this app, also when the knowledge folder IS the
+    // user-data folder: every file of the startup sweep (the admin file among them) is refused by name.
+    const { isCredentialPath } = await import('../src/brain/sync-safety.js');
+    const fixed = paths.getCredentialFiles().filter((f) => !/\.unreadable-/.test(f.rel));
+    ok(fixed.length >= 4 && fixed.every((f) => isCredentialPath(f.rel) && isCredentialPath(`work/${f.rel}`)), 'every credential file of the sweep, the admin file included, is refused by Backup (sync-safety)', fixed.filter((f) => !isCredentialPath(f.rel)).map((f) => f.rel));
+  }
   ok(sc.sub === true, 'the worker is opened on workers.dev');
   const s = CC.readCloudSettings();
   ok(s.on && s.worker === name && s.accountId === ACCOUNT && JSON.stringify(s.domains) === '["home","work"]' && s.deployedVersion === C.version && s.adminOn === installId() && s.deployedAt, 'settings: set up, name, account, ticked domains, version, last deploy, who holds the key', s);
