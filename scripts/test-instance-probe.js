@@ -24,6 +24,13 @@
  * a clean quit really exits, and a stale record is produced by a real
  * SIGKILL, which is the one way to leave a marker behind.
  *
+ * §3c (v4.21.0, AUDIT421 M13) puts a real server on the recorded port of a
+ * record whose pid is alive: a Curator with ANOTHER pid (removed, never
+ * reported), a Curator older than v4.21.0 with no /instance route serving this
+ * folder (reported, kept) or another folder (removed), a port that never
+ * answers and a reset connection (nothing said, kept). Each arm was mutated
+ * and went red.
+ *
  * §7 asserts the property the design argument turns on — NOTHING is written
  * inside the domains folder — by comparing a recursive listing before and
  * after. It is asserted behaviourally rather than by reading the path
@@ -384,6 +391,59 @@ section('3b. A stale record with a reused pid: no warning, and it is removed');
   writeFileSync(f2, JSON.stringify({ pid: reused, port: null, kind: 'a terminal checkout', startedAt: 1, version: 'old', domainsPath: probe.canonicalDomainsPath(DOMAINS) }), 'utf8');
   ok(!(await probe.listOtherInstances(DOMAINS)).some((o) => o.pid === reused) && existsSync(f2), 'a record that cannot be verified: nothing said, nothing deleted');
   rmSync(f2, { force: true });
+}
+
+// ── §3c. What answers on the recorded port decides (AUDIT421 M13 and its three guards) ──
+section('3c. The recorded port: a Curator with another pid, an older Curator, a timeout, a reset');
+{
+  const bucket = probe.getBucketDir(DOMAINS);
+  const reused = process.ppid;   // a LIVE pid that is not the process answering on the port
+  const f = path.join(bucket, `${reused}.json`);
+  const put = (port) => writeFileSync(f, JSON.stringify({ pid: reused, port, kind: 'the Mac app', app: true, platform: 'darwin', startedAt: 1, version: '4.20.0', domainsPath: probe.canonicalDomainsPath(DOMAINS) }), 'utf8');
+  const reported = async () => (await probe.listOtherInstances(DOMAINS)).some((o) => o.pid === reused);
+  const listen = async (srv) => { await new Promise((r) => srv.listen(0, '127.0.0.1', r)); return srv.address().port; };
+  const stop = (srv) => new Promise((r) => { if (srv.closeAllConnections) srv.closeAllConnections(); srv.close(() => r()); });
+
+  // A Curator with ANOTHER pid on the recorded port: this app itself took the port of a killed copy.
+  const self = http.createServer((q, res) => { if (q.url === probe.IDENTITY_PATH) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(probe.instanceIdentity())); } else { res.statusCode = 404; res.end(); } });
+  put(await listen(self));
+  ok(!(await reported()), '★ a Curator answering with ANOTHER pid (this app itself) is not reported: the app never warns about itself');
+  ok(!existsSync(f), 'and that stale record is removed');
+  await stop(self);
+
+  // A Curator older than v4.21.0 (no /instance route: Express's 404), serving THIS folder: the update pair.
+  const older = (folder) => http.createServer((q, res) => {
+    if (q.url === probe.OLDER_PATH) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ok: true, domainsPath: folder, othersTotal: 0, others: [] })); }
+    else { res.statusCode = 404; res.setHeader('content-type', 'text/html'); res.end(`<pre>Cannot GET ${q.url}</pre>`); }
+  });
+  const o1 = older(DOMAINS);
+  put(await listen(o1));
+  ok(await reported(), '★ M13: a live older Curator (v4.20.0, no /instance) serving this folder on the recorded port is reported');
+  ok(existsSync(f), 'M13: and its record is kept');
+  await stop(o1);
+  const o2 = older(path.join(TMP_ROOT, 'another-folder'));
+  put(await listen(o2));
+  ok(!(await reported()) && !existsSync(f), 'an older Curator serving ANOTHER folder on that port: not reported, record removed');
+  await stop(o2);
+
+  // A port that accepts and never answers: no clear answer in time.
+  const held = [];
+  const mute = net.createServer((s) => { held.push(s); });
+  put(await listen(mute));
+  const t0 = Date.now();
+  ok(!(await reported()), 'a port that never answers: nothing said');
+  ok(existsSync(f), '★ a timeout is not "gone": the record is kept');
+  ok(Date.now() - t0 < probe.PROBE_TIMEOUT_MS * 3, `and the read waits about one timeout (${Date.now() - t0} ms)`);
+  for (const s of held) s.destroy();
+  await new Promise((r) => mute.close(r));
+
+  // A connection reset (accepted, then cut): an error that is not a refusal.
+  const cut = net.createServer((s) => { s.resetAndDestroy(); });
+  put(await listen(cut));
+  ok(!(await reported()), 'a connection reset: nothing said');
+  ok(existsSync(f), '★ an error other than a refused connection is not "gone": the record is kept');
+  await new Promise((r) => cut.close(r));
+  rmSync(f, { force: true });
 }
 
 // ── §4. This process: registered, listed, and excluded from "others" ────────

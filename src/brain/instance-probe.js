@@ -296,36 +296,66 @@ function kindOf(record) {
  * nothing, because Windows reuses pids quickly and a killed app leaves its record behind. So a record
  * of ANOTHER process counts only when its port answers on 127.0.0.1 as a Curator with that very pid
  * (GET /api/config/instance, `instanceIdentity()`). One short local request per candidate, only when
- * a record exists; no timer. → 'same' (it is that Curator) | 'gone' (nothing there, or something
- * else answers: the record is stale) | 'unknown' (no port, or no clear answer in time: say nothing).
+ * a record exists; no timer. → 'same' (it is that Curator) | 'gone' (the record is stale: delete it)
+ * | 'unknown' (no clear answer: say nothing, keep the record).
+ *
+ * The rule, case by case (AUDIT421 M13 and its three guards):
+ *   - the connection is REFUSED: nothing listens there → 'gone'.
+ *   - a Curator answers with ANOTHER pid (this app itself, when it took the port of a killed copy
+ *     whose pid was reused): the record's process is not there → 'gone'. Never 'same': the app would
+ *     warn about itself.
+ *   - no identity answer (a 404, not JSON): a Curator older than v4.21.0 has no /instance route. Its
+ *     GET /api/config/instances (every Curator has it) answers `{ok, domainsPath, others}`: then an
+ *     older Curator IS live on that port. Serving this folder → 'same' (the very pair an update makes:
+ *     the checkout updated, the app not yet; deleting its record said nothing while both wrote).
+ *     Serving another folder → 'gone'. Not a Curator at all (another program took the port) → 'gone'.
+ *   - a timeout, a reset or any other error: no clear answer → 'unknown'.
  */
 export const PROBE_TIMEOUT_MS = 700;
 export const IDENTITY_PATH = '/api/config/instance';
+/** The route every Curator has had since v3.46.0 (one older than v4.21.0 has no IDENTITY_PATH). */
+export const OLDER_PATH = '/api/config/instances';
 /** What GET /api/config/instance answers: enough to tell this process from a stale record. */
 export function instanceIdentity() { return { curator: true, pid: process.pid }; }
-async function realProbe(record) {
-  const port = record.port;
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) return 'unknown';
+/** One GET on 127.0.0.1 → {refused} | {failed} | {status, json} (json null when the body is not JSON). */
+async function localGet(port, urlPath) {
   // Loaded only when a record of another process is to be checked: this module is reached by the tray's
   // summary and the session-start hook, which start no network module (test-tray-summary, test-session-start).
   const http = (await import('node:http')).default;
   return new Promise((resolve) => {
     let done = false;
     const end = (v) => { if (!done) { done = true; resolve(v); } };
-    const req = http.get({ host: '127.0.0.1', port, path: IDENTITY_PATH, timeout: PROBE_TIMEOUT_MS, headers: { accept: 'application/json' } }, (res) => {
+    const req = http.get({ host: '127.0.0.1', port, path: urlPath, timeout: PROBE_TIMEOUT_MS, headers: { accept: 'application/json' } }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { if (body.length < 4096) body += c; });
       res.on('end', () => {
-        let j = null;
-        try { j = JSON.parse(body); } catch { j = null; }
-        end(j && j.curator === true && j.pid === record.pid ? 'same' : 'gone');
+        let json = null;
+        try { json = JSON.parse(body); } catch { json = null; }
+        end({ status: res.statusCode, json });
       });
-      res.on('error', () => end('unknown'));
+      res.on('error', () => end({ failed: true }));
     });
-    req.on('timeout', () => { req.destroy(); end('unknown'); });
-    req.on('error', (err) => end(err && (err.code === 'ECONNREFUSED' || err.code === 'ECONNRESET') ? 'gone' : 'unknown'));
+    req.on('timeout', () => { req.destroy(); end({ failed: true }); });
+    req.on('error', (err) => end(err && err.code === 'ECONNREFUSED' ? { refused: true } : { failed: true }));
   });
+}
+async function realProbe(record) {
+  const port = record.port;
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return 'unknown';
+  const r = await localGet(port, IDENTITY_PATH);
+  if (r.refused) return 'gone';
+  if (r.failed) return 'unknown';
+  const j = r.json;
+  if (j && j.curator === true && Number.isInteger(j.pid)) return j.pid === record.pid ? 'same' : 'gone';
+  // No identity: an older Curator, or another program. Ask what every Curator answers.
+  const o = await localGet(port, OLDER_PATH);
+  if (o.refused) return 'gone';
+  if (o.failed) return 'unknown';
+  const k = o.json;
+  if (!k || typeof k !== 'object' || !Array.isArray(k.others) || typeof k.ok !== 'boolean') return 'gone';
+  if (typeof k.domainsPath !== 'string' || !k.domainsPath) return 'unknown';
+  return canonicalDomainsPath(k.domainsPath) === record.domainsPath ? 'same' : 'gone';
 }
 let _probe = realProbe;
 /** TEST-ONLY: replace the port probe `(record) → Promise<'same'|'gone'|'unknown'>`; null → the real one. */
