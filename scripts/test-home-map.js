@@ -70,7 +70,7 @@ section('§2 growth: a quiet node until it is set up, each with its one Setup do
   ok(!node(m, 'computers').door && !node(m, 'cloud').door, 'without Backup, another computer and Phone & web have no door yet (Backup\'s is the one)');
   ok(!node(m, 'agents') && !node(m, 'mcp'), 'no Agents\' brain node without a project, no My Curator node without a harness');
   const g = MM.mapModel({ projects: 2, harnesses: H(1), backup: { configured: true } });
-  ok(node(g, 'mcp') && node(g, 'agents') && !node(g, 'backup').off && node(g, 'computers').door.setup.flow === 'add-computer' && node(g, 'cloud').door.setup.item === 'phone-web',
+  ok(node(g, 'mcp') && node(g, 'agents') && !node(g, 'backup').off && node(g, 'computers').door.setup.flow === 'add-computer' && node(g, 'cloud').door.setup.item === 'phone' && node(g, 'cloud').door.setup.flow === 'phone',
     'set up: My Curator and Agents\' brain appear, Backup is real, another computer and Phone & web open their Setup step');
 }
 
