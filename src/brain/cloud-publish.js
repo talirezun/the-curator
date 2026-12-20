@@ -70,19 +70,18 @@ let _recordForTest; // undefined: the real record
 export function __setCloudRecordForTest(v) { _recordForTest = v; }
 
 /**
- * Phone & web's local record on this computer: `{ domains: [...] }` (the
- * ticked domains) when it is set up here, else null. Read from
- * `cloud-config.js`'s `cloudPublishRecord()` (work package 4); until that
- * module exists the answer is null. Never throws, starts no git child.
+ * Phone & web on this computer: `{ domains: [...] }` (the ticked domains) when
+ * it is set up (cloud-config.js `cloudPublishEnabled()`, work package 4; the
+ * domains from `readCloudSettings()`), else null. Files only: never throws,
+ * starts no git child.
  */
 export async function cloudPublishRecord() {
   let r = null;
   try {
     if (_recordForTest !== undefined) r = typeof _recordForTest === 'function' ? await _recordForTest() : _recordForTest;
     else {
-      let mod = null;
-      try { mod = await import('./cloud-config.js'); } catch { mod = null; }
-      r = mod && typeof mod.cloudPublishRecord === 'function' ? await mod.cloudPublishRecord() : null;
+      const cc = await import('./cloud-config.js');
+      r = cc.cloudPublishEnabled() ? { domains: (cc.readCloudSettings() || {}).domains } : null;
     }
   } catch { r = null; }
   if (!r || typeof r !== 'object' || !Array.isArray(r.domains)) return null;
@@ -293,6 +292,7 @@ async function publishNow({ domains }) {
     } catch (err) { throw classifyPush(String(err && err.message)); }
     if (theirs && theirs.asOf && asOf && Date.parse(theirs.asOf) > Date.parse(asOf)) {
       await git(['update-ref', PUBLISHED_REF, theirs.sha]).catch(() => {});
+      await remember({ asOf: theirs.asOf, commit: theirs.sha, computer: null });
       await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
       return { ...summary, pushed: false, why: 'newer-elsewhere', commit: theirs.sha, gitCalls, ms: Date.now() - t0 };
     }
@@ -301,7 +301,13 @@ async function publishNow({ domains }) {
   }
   if (r.code !== 0) throw classifyPush(`${r.stdout}\n${r.stderr}`, porcelainRefusal(r.stdout));
   try { await git(['update-ref', PUBLISHED_REF, commit]); } catch { /* the next publish's lease fails once and recovers */ }
+  await remember({ asOf: built.manifest.asOf || asOf, commit, computer });
   return { ...summary, pushed: true, commit, gitCalls, ms: Date.now() - t0 };
+}
+
+/** What the index on GitHub is as of (cloud-config.js recordPublished: Home's "as of backup"). Never throws. */
+async function remember(rec) {
+  try { (await import('./cloud-config.js')).recordPublished(rec); } catch { /* Home says less; the index is published */ }
 }
 
 function classifyPush(text, refusal = null) {

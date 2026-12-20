@@ -348,11 +348,17 @@ ok(stableCount(5, null, 4096) === 8 && stableCount(9, 8, 4096) === 8 && stableCo
   'counts are powers of two, kept until the size passes twice or a quarter of what they were made for');
 const gone = assignIds(['a', 'c', 'd'], ['a', 'b', 'c']);
 ok(JSON.stringify(gone) === JSON.stringify({ ids: ['a', 'd', 'c'], order: [0, 2, 1], renumbered: false }), 'a removed page frees its ID for the next new page', JSON.stringify(gone));
-const many = assignIds(['p0'], Array.from({ length: 40 }, (_, i) => `p${i}`));
-ok(many.renumbered === true && JSON.stringify(many.ids) === '["p0"]', 'more than a quarter of the IDs free: numbered afresh');
-const shardsChanged = [...inc2.files.keys()].filter((k) => k.startsWith('d/beta/t/') && inc2.files.get(k) !== built.files.get(k)).length;
-const shardsAll = [...inc2.files.keys()].filter((k) => k.startsWith('d/beta/t/')).length;
-ok(shardsChanged <= Math.ceil(shardsAll / 2), `a page added rewrites only the shards of its words (${shardsChanged} of ${shardsAll})`);
+const many = assignIds(['p39'], Array.from({ length: 40 }, (_, i) => `p${i}`));
+ok(many.renumbered === true && JSON.stringify(many.ids) === '["p39"]', 'more than a quarter of the IDs free: numbered afresh');
+{
+  const { tokens, words } = await import('../mcp/search-score.js');
+  const { termShard, nameShard, nameKey } = await import('../src/brain/cloud-index-read.js');
+  const nb = domOf(inc2, 'beta').shards;
+  const own = new Set([...tokens('b-new-page\n# New page\n\nfreshword encryption\n'), ...tokens('fresh')].map((w) => `d/beta/t/${String(termShard(w, nb)).padStart(4, '0')}.json`));
+  for (const k of [nameKey(words('b-new-page')), nameKey(words('New page'))]) own.add(`d/beta/t/${String(nameShard(k, nb)).padStart(4, '0')}.json`);
+  const changed = [...inc2.files.keys()].filter((k) => k.startsWith('d/beta/t/') && inc2.files.get(k) !== built.files.get(k));
+  ok(changed.every((k) => own.has(k)), `a page added rewrites only the shards of its own words (${changed.length} of ${nb})`, changed.filter((k) => !own.has(k)).join(', '));
+}
 const r2 = readerOf(inc2.files);
 ok((await r2.searchWiki({ query: 'freshword', domain: 'beta' })).total_matches === 1, 'the new page is searchable');
 await rm(path.join(P, 'beta', 'wiki', 'entities', 'b-new-page.md'));

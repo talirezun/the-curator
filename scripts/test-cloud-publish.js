@@ -146,7 +146,7 @@ function runVariant(appRoot, mode) {
   });
   let out = null; try { out = JSON.parse(r.stdout); } catch { out = null; }
   const neutral = (s) => s.split(root).join('<ROOT>').split(remote).join('<REMOTE>').split(appRoot).join('<APP>')
-    .replace(/\b[0-9a-f]{40,64}\b/g, '<ID>').replace(/\d{1,2}:\d{2}( [AP]M)?/g, '<TIME>').replace(/\b\d{9,}\b/g, '<NUM>');
+    .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<ISO>').replace(/incoming-[A-Za-z0-9]+/g, 'incoming-<R>').replace(/\b[0-9a-f]{40,64}\b/g, '<ID>').replace(/\d{1,2}:\d{2}( [AP]M)?/g, '<TIME>').replace(/\b\d{9,}\b/g, '<NUM>');
   const text = existsSync(trace) ? readFileSync(trace, 'utf8') : '';
   const after = text.slice(text.indexOf('=== PUSH ===') + 1);
   const commands = after.split('\n').filter((l) => /trace: (built-in|exec|run_command):/.test(l))
@@ -161,6 +161,13 @@ function runVariant(appRoot, mode) {
     }
   };
   walk(root, '');
+  // Each run is its own install: its id (a computer file's name) is made neutral too.
+  const ids = (() => { try { return readdirSync(path.join(root, 'vault/.curator/computers')).map((f) => f.replace(/\.json$/, '')); } catch { return []; } })();
+  const neutralId = (s) => ids.reduce((t, id) => t.split(id).join('<INSTALL>'), s);
+  for (let i = 0; i < commands.length; i++) commands[i] = neutralId(commands[i]);
+  commands.sort();
+  for (let i = 0; i < files.length; i++) files[i] = neutralId(files[i]);
+  files.sort();
   return { out, stderr: r.stderr, commands, files: files.sort(), remote };
 }
 
@@ -201,13 +208,16 @@ const home = fresh('computer');
 const gitDir = path.join(home, '.knowledge-git');
 sync.__setSyncTestOverrides({ gitDir, configFile: path.join(home, '.sync-config.json') });
 __setDomainsDirOverride(vault);
+process.env.CURATOR_TEST_DOMAINS_DIR = vault;   // the MCP adapter (the index's reader of pages) reads the same folder
 await sync.setup(R.url, 't', 'push');
 const lgit = (args) => gitRun([`--git-dir=${gitDir}`, `--work-tree=${vault}`, ...args]);
 const remoteTree = (ref = 'curator-cloud') => new Map(rgit(R.remote, ['ls-tree', '-r', ref]).split('\n').filter(Boolean).map((l) => { const [meta, p] = l.split('\t'); return [p, meta.split(' ')[2]]; }));
 const remoteText = (p, ref = 'curator-cloud') => { try { return rgit(R.remote, ['show', `${ref}:${p}`]); } catch { return null; } };
 const readerOfRemote = () => createCloudIndexReader(async (p) => remoteText(p));
 
-CP.__setCloudRecordForTest({ domains: ['alpha'] });
+const CC = await import('../src/brain/cloud-config.js');
+CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: ['alpha'] });
+ok(await CP.cloudPublishEnabled() === true && JSON.stringify((await CP.cloudPublishRecord()).domains) === '["alpha"]', 'Phone & web set up here (cloud-config.js): publishing is on, for the ticked domains');
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-001.md'), page('entity', ['lumen'], '# alpha page 1\n\nAbout lumen, edited once. [[alpha-page-002]]\n'));
 const first = await sync.push();
 ok(first.pushed === true && first.cloudIndex && first.cloudIndex.ok === true && first.cloudIndex.pushed === true, 'a Backup push publishes the index', first.cloudIndex);
@@ -219,6 +229,11 @@ ok(man.asOf === mainTime, `asOf is the backup commit's time (${man.asOf})`, `${m
 ok(man.source && man.source.commit === mainSha, 'the manifest names the backup commit it was built from');
 ok(JSON.stringify(man.list_domains.domains) === '["alpha"]' && ![...remoteTree().keys()].some((p) => p.includes('beta')), 'only the ticked domain is in the index');
 ok(rgit(R.remote, ['ls-tree', '-r', '--name-only', 'main']).split('\n').every((p) => !p.startsWith('d/') && p !== 'manifest.json'), 'main holds none of the index files');
+{
+  const { readPublished } = await import('../src/brain/cloud-config.js');
+  const rec = readPublished();
+  ok(rec && rec.asOf === mainTime && rec.commit === rgit(R.remote, ['rev-parse', 'curator-cloud']).trim(), 'the publish record (Home\'s "as of backup") names the backup time and the index commit', rec);
+}
 ok(lgit(['rev-parse', 'refs/curator-cloud/published']).trim() === rgit(R.remote, ['rev-parse', 'curator-cloud']).trim(),
   'this computer remembers what it published (refs/curator-cloud/published)');
 {
@@ -237,7 +252,7 @@ ok(lgit(['rev-parse', 'refs/curator-cloud/published']).trim() === rgit(R.remote,
 }
 
 // A second backup: one page added, beta ticked too.
-CP.__setCloudRecordForTest({ domains: ['alpha', 'beta'] });
+CC.setCloudDomains(['alpha', 'beta']);
 const treeBefore = remoteTree();
 const idsBefore = JSON.parse(remoteText('d/alpha/slugs.json')).ids;
 writeFileSync(path.join(vault, 'beta/wiki/concepts/beta-extra.md'), page('concept', ['fennel'], '# Beta extra\n\nfennel harbor.\n'));
@@ -260,7 +275,8 @@ ok(one.pushed === true && one.gitCalls <= 5, `a one-page change is published wit
 ok(JSON.stringify(one.reused) === '["alpha"]', 'the unchanged domain is reused', one.reused);
 const idsB2 = JSON.parse(remoteText('d/beta/slugs.json')).ids;
 ok(idsB.every((s, i) => idsB2[i] === s) && idsB2.length === idsB.length + 1, 'beta keeps every page ID; the new page takes the next one');
-ok(one.newBlobs < one.files / 3, `only the changed files are new blobs (${one.newBlobs} of ${one.files})`);
+const alphaFiles = [...remoteTree().keys()].filter((p) => p.startsWith('d/alpha/')).length;
+ok(one.newBlobs > 0 && one.newBlobs <= one.files - alphaFiles, `only changed files are new blobs: none of alpha's ${alphaFiles} (${one.newBlobs} of ${one.files})`);
 
 // ── §3 never fails a backup ──────────────────────────────────────────────────
 
@@ -303,6 +319,8 @@ ok(again.cloudIndex && again.cloudIndex.pushed === true && remoteText('manifest.
 CP.__setCloudRecordForTest(() => { throw new Error('record unreadable'); });
 ok(await CP.publishAfterBackup() === null, 'an unreadable record is "off": nothing runs');
 CP.__setCloudRecordForTest(undefined);
+CC.writeCloudRemoved();
+ok(await CP.cloudPublishEnabled() === false && await CP.publishAfterBackup() === null, 'Phone & web removed: publishing is off again');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
