@@ -14,7 +14,7 @@
 // "Custom agent harness" path (flows/custom.js). A custom harness found on
 // this computer (an existing Cursor entry) is listed as "Cursor (custom)".
 
-import { button } from '../../../shared/button.js';
+import { button, linkButton } from '../../../shared/button.js';
 import { marker } from '../../../shared/status.js';
 import { icon } from '../../../shared/icons.js';
 import { drawerGroup, drawerSection } from '../../../shared/drawer.js';
@@ -99,6 +99,8 @@ function step1(st, ctx) {
   return railHtml('Connect your AI agent', CONNECT_STEPS, 1) +
     '<p class="su-gloss" data-su-gloss>' + esc(GLOSS_AGENT_HARNESS) + '</p>' +
     drawerSection({ label: 'Which agent harness?', body: list }) +
+    // v4.21.0 (WP5): Claude and ChatGPT on a phone and the web have their own row, Phone & web (flows/phone.js).
+    '<p class="su-line su-phone-door">Claude or ChatGPT on your phone or the web? ' + linkButton({ label: 'Set up Phone & web', id: 'su-phone-door', attrs: { 'data-su-act': 'phone' } }) + '</p>' +
     (cards ? drawerSection({ label: 'What for?', body: cards }) : '<p class="su-line" data-never-pro>A custom agent harness is connected by a prompt you copy into it. Continue to get it.</p>') +
     (st.fault ? refusalHtml(st.fault, false) : '') +
     mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy });
@@ -350,6 +352,7 @@ export const flow = {
           : { ok: false, words: { simple: 'Paste the invite first.', pro: 'Empty invite.' } };
         api.render(); return;
       }
+      case 'phone': api.open({ section: 'connect', item: 'phone', flow: 'phone' }); return;
       case 'continue': if (pickList(st.harnesses, st.harness).isCustom) { api.open({ section: 'connect', flow: 'custom', args: {} }); return; } await plan(st, api); return;
       case 'back': stopPoll(st); st.step = 1; st.plan = null; st.planError = null; st.applyError = null; st.copied = null; api.render(); api.focus('su-continue'); return;
       case 'direction': st.dir = v === 'agent' ? 'agent' : 'me'; api.render(); return;

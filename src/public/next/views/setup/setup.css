@@ -503,3 +503,24 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-panel .su-nextcard.su-gs-decide { max-width: 640px; margin: var(--space-8) 0 0; } .su-gs-decide:focus, #su-bk-decide-t:focus { outline: none; }
 .su-gs-decide .sync-decision-files { margin: var(--space-5) 0 var(--space-6); } .su-gs-decide code { overflow-wrap: anywhere; }
 .su-gs-last { margin-top: var(--space-10); }
+
+/* v4.21.0 (WP5): Phone & web (flows/phone.js) — the name and address with Copy, the pairing code, the small annotated pictures. */
+.su-ph-addrs { display: grid; gap: var(--space-3); margin: var(--space-5) 0; }
+.su-ph-addr { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.su-ph-k { font: var(--type-body-sm); color: var(--text-2); }
+.su-ph-v { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
+.su-ph-code { margin: var(--space-5) 0 0; font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: 600; letter-spacing: 0.08em; color: var(--text); }
+.su-ph-upd { display: flex; align-items: center; gap: var(--space-3); } .su-ph-upd svg { color: var(--st-need); }
+.su-ph-tip { display: inline-flex; vertical-align: middle; }
+.su-ph-pic-lead { margin: 0 0 var(--space-4); font: var(--type-body-sm); color: var(--text-2); }
+.su-ph-pic { display: block; width: 100%; max-width: 320px; height: auto; }
+.su-ph-pic-page { fill: var(--surface-raised); stroke: var(--border-strong); }
+.su-ph-pic-bar { fill: var(--border-subtle); }
+.su-ph-pic-h { font: 600 var(--text-2xs) var(--font-mono); fill: var(--text-2); }
+.su-ph-pic-t { font: var(--text-2xs) var(--font-mono); fill: var(--text); }
+.su-ph-pic-ok { fill: none; stroke: var(--status-ok); stroke-width: 1.8; }
+.su-ph-pic-btn { fill: var(--accent); }
+.su-ph-pic-bt { font: 600 var(--text-2xs) var(--font-mono); fill: var(--surface-raised); }
+.su-ph-pic-n { fill: var(--st-need); }
+.su-ph-pic-nt { font: 700 var(--text-2xs) var(--font-mono); fill: var(--surface-raised); }
+@media (max-width: 520px) { .su-ph-addr { grid-template-columns: minmax(0, 1fr) auto; } .su-ph-k { grid-column: 1 / -1; } .su-ph-code { font-size: var(--text-2xl); } }
