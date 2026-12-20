@@ -161,14 +161,16 @@ try {
     const here = pres.querySelector('.hm-pc-node.is-here');
     const other = pres.querySelector('.hm-pc-node:not(.is-here)');
     return {
-      first: all.indexOf(pres) >= 0 && (!document.querySelector('.hm-needs, .hm-clear') || all.indexOf(pres) < all.indexOf(document.querySelector('.hm-needs, .hm-clear'))),
+      // v4.21.0 (owner-approved order): Needs you, then Who is working where, then How your knowledge moves, then the brains.
+      first: (() => { const at = (q) => all.indexOf(document.querySelector(q)); const n = at('.hm-needs'), p = at('.hm-presence'), m = at('.hm-map-sec'), c = at('.hm-cards');
+        return p >= 0 && m > p && c > m && (n < 0 || n < p); })(),
       here: here ? here.textContent.replace(/\s+/g, ' ') : '',
       other: other ? other.textContent.replace(/\s+/g, ' ') : '',
       live: [...pres.querySelectorAll('[data-live="1"]')].map((x) => x.closest('[data-presence]') && x.closest('[data-presence]').getAttribute('data-presence')),
       subline: ((document.querySelector('.kit-op-subline') || {}).textContent || '').replace(/\s+/g, ' '),
     };
   });
-  step('h1: "Who is working where" is drawn first, above Needs you', h1.first, JSON.stringify(h1));
+  step('v4.21.0: Needs you, then Who is working where, then How your knowledge moves, then the brains', h1.first, JSON.stringify(h1));
   step('h1: "in use now" only where the real /api/presence says inUseNow', h1.live.slice().sort().join() === LIVE_IDS && LIVE_IDS.includes('codex'), JSON.stringify({ page: h1.live, route: LIVE_IDS }));
   // v4.13.0 (m1, N-6): RETIRED BY NAME "asked your notes … · a chat app" — the chat is the Claude app row's quiet sub-line.
   // Integration: when the Claude app's Code tab is not used here, P1 lists it under Set up later
