@@ -82,6 +82,7 @@ const LVL = await import('../src/public/next/views/setup/level.js');
 const SS = await import('../src/public/next/views/setup-step.js');
 const { renderListboxHtml } = await import('../src/public/next/shared/listbox.js');
 const HM = await import('../src/public/next/views/home/model.js');
+const MAPM = await import('../src/public/next/views/home/map-model.js');
 const { homePageHtml } = await import('../src/public/next/views/home/page.js');
 const BM = await import('../src/public/next/views/sync/model.js');
 const BP = await import('../src/public/next/views/sync/page.js');
@@ -445,7 +446,7 @@ section('§3 Home and Backup (Simple and Pro)');
         activity: DATA.presence ? HM.activityModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.activityModel(null),
         backupLink: HM.backupLinkModel(s),
         chip: HM.backupChip(s), setupChip: HM.setupChip ? HM.setupChip({ sections: [] }) : null,
-        cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
+        cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), map: MAPM.homeMap(DATA), folder: '~/Curator' }), pro);
     }
   }
   // v4.17.1 (A31): Home in three levels, from Setup's answer (the MacBook of the pictures).
@@ -458,7 +459,7 @@ section('§3 Home and Backup (Simple and Pro)');
       const levels = HM.homeLevels(HM.homeNeeds(DATA), left);
       screen('Home · three levels · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA), levels,
         presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), chip: HM.backupChip(DATA.sync),
-        cards: HM.homeCards(DATA), sentence: HM.homeSentence({ ...DATA, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
+        cards: HM.homeCards(DATA), sentence: HM.homeSentence({ ...DATA, needsCount: levels.badge, red: levels.red }), map: MAPM.homeMap(DATA), folder: '~/Curator' }), pro);
     }
   }
   // Backup, composed as views/sync.js renderConfigured composes it (test-backup-page.js render()).

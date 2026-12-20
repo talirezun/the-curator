@@ -1644,7 +1644,7 @@ The screen has three columns: a narrow **icon rail down the left edge**, a **sid
 
 | On the rail | What it is for |
 |---|---|
-| **Home** (the mark at the top goes there too) | Who is working where, then **Needs you**: one list across everything, each row with one button. A first launch opens here. See [§7d](#7d-home-and-teams-brain) |
+| **Home** (the mark at the top goes there too) | **Needs you**: one list across everything, each row with one button; then Who is working where and how your knowledge moves. A first launch opens here. See [§7d](#7d-home-and-teams-brain) |
 | **Your brain** | Your domains: the pages, adding sources, Health. See [§10](#10-manage-your-domains) |
 | **Team's brain** | Your **Shared Brains**: one list, and one page for each. See [§7d](#7d-home-and-teams-brain) |
 | **Agents' brain** | Your projects: where the work stands, which agents can go on, and what they read first. See [below](#project-context--what-the-screen-shows) |
@@ -2233,18 +2233,27 @@ To **Home**, with **Setup** open beside it. Setup's section **Get started** asks
  Two agents here, two on your other computer.  ● 2 changes since your last backup … [Back up now]
  This computer: Studio Mac · Rename
 
+ NEEDS YOU ◆1
+   23 pages are ready to send to the Shared Brain Lab Notes        [Send 23 · ≈ $0.015–$0.086]
+
  WHO IS WORKING WHERE ⓘ
  ┌ Studio Mac  this computer      live ┐   ┌ Your backup ───────────┐   ┌ Travel MacBook   as of its backup 30 min ago ┐
  │ Claude Code            ● in use now │ ─ │ GitHub · you/my-brain  │ ─ │ Claude Code    open at that backup           │
  │ Antigravity        used 40 min ago  │   │ [Keep computers in step…]│   │ OpenCode       open at that backup           │
  └─────────────────────────────────────┘   └────────────────────────┘   └──────────────────────────────────────────────┘
- NEEDS YOU ◆1
-   23 pages are ready to send to the Shared Brain Lab Notes        [Send 23 · ≈ $0.015–$0.086]
+
+ HOW YOUR KNOWLEDGE MOVES
+   THIS COMPUTER                                   YOUR GITHUB        ELSEWHERE
+   [3 agent harnesses] ─ [My Curator · MCP] ─ [Your brain    ] ─ [Backup      ] ─ [Travel MacBook]
+                                               [Agents' brain ]                  ┄ [Phone & web · Not set up]
+                                                                 ─ [“Lab Notes”] ─ [Your team · 4]
+
+ Your brain · Team's brain · Agents' brain: one card each
  WHEN YOU HAVE TIME
    Project exhibit-site · Update available · agent instructions    [Fix in Setup]
-
- Your brain · Team's brain · Agents' brain: one card each, with Open ›
 ```
+
+Home reads from the top: what needs you, who is working now, how it all connects, what is in each brain, and what can wait.
 
 **Who is working where** shows each agent harness with the project it works on. **This computer** is live. *In use now* means that it asked The Curator in the last 10 minutes, *open now* that it is connected, and *used 3 days ago* when it last asked. The Claude app is one row, with its chat as a quiet line under it. Claude Code in a terminal or an editor is a row of its own.
 
@@ -2265,7 +2274,11 @@ Below are up to three lists. Each row has one button:
 - **An agent harness counts as in use here** when it is connected now, called The Curator in the last 14 days, or saved the project from here in the last 30. Only those can need you. Others read **Set up later**.
 - **Nothing is guessed.** A domain or project never checked on this computer reads *Not checked*, and Home says so instead of *Nothing needs you right now*. The free Health check runs by itself, one domain at a time, while the app is idle.
 
-**Pro** adds a strip with the calls of the last 24 hours and a picture of how your knowledge moves.
+**How your knowledge moves** is a map of where your knowledge goes, in three places: **this computer** (your agent harnesses reach your brain through **My Curator**, the connection they use, called MCP), **your GitHub** (Backup, and each Shared Brain) and **elsewhere** (your other computers, your team, and Claude and ChatGPT on your phone and the web). A solid line is a way your knowledge travels now; a dashed one is not set up yet. Point at a place to see what travels there; press it to go there: its page, or the right step in Setup when it is not set up yet. The map grows as you set things up, and stays the same size: many computers become one card that lists them, many agent harnesses one card that counts them. Who is on what is in **Who is working where**, never twice. When a backup has just run, its line lights once.
+
+**Who is working where** shows at most four agent harnesses here (the ones in use, open or used today) and names the rest on one line, and at most two of your other computers, then one line with the others' names.
+
+**Pro** adds a strip with the calls of the last 24 hours.
 
 ### Your computers — their names
 

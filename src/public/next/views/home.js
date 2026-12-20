@@ -24,7 +24,7 @@
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
-  requestDomain, setHomeNeedsCount, reportAsyncMountFailure,
+  requestDomain, setHomeNeedsCount, reportAsyncMountFailure, requestSettingsSection,
 } from '../app.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 import * as HM from './home/model.js';
@@ -47,6 +47,9 @@ import { visibleTimeout } from '../shared/while-visible.js';
 import { wireSetupDoors } from './projects/door-wire.js';
 // v4.18.0 (contract §8): the ONE authored motion — planned by the model, drawn here.
 import { drawWires, playMotion, motionBusy, prefersReducedMotion } from './home/motion.js';
+import { homeMap, mapEvents } from './home/map-model.js';
+import { bindMap, playMapEvent } from './home/map-wire.js';
+import { harnessItems } from './setup/left.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -260,6 +263,8 @@ export async function readHome() {
     background: background && background.ok === true ? background : null,
     computers: computers && computers.ok === true ? computers : null,
     needsComputing: !!(needsSummary && needsSummary.computing === true),
+    // v4.21.0: the map counts every project, not only the ones Home reads.
+    projectCount: list.length,
     team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   };
 }
@@ -284,7 +289,10 @@ function modelOf(data) {
     chip: HM.backupChip(s),
     cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: levels.red.length ? HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red, quiet: true })
       // Presence unreadable: no map, so no Your backup box either; the backup time takes the sentence (said once).
-      : (HM.aliveSentence(presence) || (presence ? HM.whereSentence(presence) : (HM.backupSentence(data.sync) || HM.whereSentence(presence)))), flow: HM.homeFlow(data),
+      : (HM.aliveSentence(presence) || (presence ? HM.whereSentence(presence) : (HM.backupSentence(data.sync) || HM.whereSentence(presence)))),
+    // v4.21.0: How your knowledge moves, from what Home already read (Setup's Connect items when read).
+    map: homeMap(data, { harnessItems: (() => { try { const ov = setupOverview(); return ov ? harnessItems(ov) : null; } catch { return null; } })(),
+      thisName: data.computers && data.computers.thisComputer ? data.computers.thisComputer.name : '' }),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -305,6 +313,13 @@ function mapEl() {
 }
 function animate(token) {
   if (!homeCache || !isCurrentMount(token)) return;
+  // v4.21.0: a backup that just ran lights its wire on the map ONCE (never with reduced motion).
+  const root = document.getElementById('view-root');
+  for (const ev of mapEvents(HM.presenceEvents(homeCache.presence))) {
+    if (seenEvents.has(ev.key)) continue;
+    seenEvents.add(ev.key);
+    playMapEvent(root, ev.edge, prefersReducedMotion());
+  }
   const m = HM.presenceModel(homeCache.presence);
   const plan = HM.motionPlan(m, { seen: seenEvents, reduced: prefersReducedMotion() });
   for (const step of plan) seenEvents.add(step.key);
@@ -403,6 +418,7 @@ function bind(token) {
   if (!root) return;
   // v4.18.0: the wires are laid from the real boxes after every paint (a repaint clears the layer).
   try { drawWires(mapEl()); } catch { /* the picture stands without its wires */ }
+  try { bindMap(root); } catch { /* the map stands without its wires */ }
   wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); }, token);
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
@@ -438,6 +454,17 @@ function onAct(token, el) {
     case 'place': {
       const b = el.getAttribute('data-hm-brain');
       navigate(b === 'you' ? 'domains' : b === 'team' ? 'shared' : 'memory');
+      return;
+    }
+    // v4.21.0: the map's doors (one per node).
+    case 'settings-folder': requestSettingsSection('folder'); navigate('settings'); return;
+    case 'team-brain': goToTeamBrain(el.getAttribute('data-hm-target') || ''); return;
+    case 'backup-connection': requestBackupDrawer('connection'); navigate('sync'); return;
+    case 'show-presence': case 'show-people': {
+      const root = document.getElementById('view-root');
+      const id = el.getAttribute('data-hm-target');
+      const at = root && ((id && root.querySelector('[data-pc-route="' + CSS.escape(id) + '"]')) || root.querySelector('.hm-presence'));
+      if (at) { at.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); at.setAttribute('tabindex', '-1'); at.focus({ preventScroll: true }); }
       return;
     }
     case 'ask': navigate('chat'); return;
