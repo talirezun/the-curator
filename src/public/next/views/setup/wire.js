@@ -84,7 +84,7 @@ const S = {
   card: null,                 // the key of the card whose flow is open on the page
   done: [],                   // this visit's outcome lines, newest first: {id, text, kind, runIds}
   plan: null, planAt: 0,      // POST /api/setup/instructions-all/plan (what is older, what is a team's)
-  settled: new Set(), commit: null,
+  settled: new Set(),
   checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
   orch: null,                 // v4.18.0: {key, data} — a project page's Tasks answer (its Orchestrate line)
   team: null,                 // v4.19.0: {key, data} — how a project's page stands with other people (GET /api/team/…; local only)
@@ -106,7 +106,8 @@ const S = {
   mainTop: null, grab: false, backing: false, runsAsking: false,
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
-const COMMIT_KEY = 'curator-setup-commit-v1';
+// v4.21.0 (F1): the browser's old note of what waits to be committed, removed once here; the row is read from facts now.
+const OLD_COMMIT_KEY = 'curator-setup-commit-v1';
 /** v4.17.1 (UI2, 03a → 03b): the project whose agent instructions were updated first here — after it, ONE card covers the rest. */
 const SEEN_KEY = 'curator-setup-instructions-seen-v1';
 function readWideMirror() { try { const ls = store(); return !!ls && ls.getItem(DOCK_PREF_MIRROR_KEY) === 'wide'; } catch { return false; } }
@@ -214,13 +215,12 @@ function loadLocal() {
   // The team choices live on the SERVER now (readTeamLeft below); an older
   // browser list is only read here to be sent there once (the migration).
   try { const a = JSON.parse(ls.getItem(SETTLED_KEY) || '[]'); if (Array.isArray(a)) for (const k of a) if (typeof k === 'string' && TEAM_KEY_RE.test(k)) S.settled.add(k); } catch { /* none */ }
-  try { const c = JSON.parse(ls.getItem(COMMIT_KEY) || 'null'); S.commit = c && Array.isArray(c.projects) ? c : null; } catch { S.commit = null; }
+  try { ls.removeItem(OLD_COMMIT_KEY); } catch { /* */ }
   try { const v = ls.getItem(SEEN_KEY); S.seen = typeof v === 'string' ? v.slice(0, 120) : ''; } catch { S.seen = ''; }
 }
 function saveLocal() {
   const ls = store();
   if (!ls) return;
-  try { if (S.commit) ls.setItem(COMMIT_KEY, JSON.stringify(S.commit)); else ls.removeItem(COMMIT_KEY); } catch { /* */ }
   try { if (S.seen) ls.setItem(SEEN_KEY, S.seen); } catch { /* */ }
 }
 // v4.17.1: "Leave it as it is" settles a team project for good ON THIS COMPUTER —
@@ -248,7 +248,7 @@ function saveTeamLeft(keys) {
 }
 
 /** WHAT IS LEFT on this computer (views/setup/left.js) — the one answer the head, the rail and Home read. */
-export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled, commit: S.commit }); }
+export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled }); }
 /** The rail's figure: {known, left, red}. */
 export function setupLeftFigure() { return railLeft(setupLeftNow()); }
 const subs = new Set();
@@ -842,7 +842,6 @@ const api = {
   // D10: the copy answers ON the pressed control (shared/copy.js).
   copy: async (text) => { const el = S.lastPressed; const ok = await writeClipboard(text); if (el) markCopied(el, ok); return ok; },
   done: (o) => { if (o && typeof o.seen === 'string' && o.seen) { S.seen = o.seen.slice(0, 120); saveLocal(); } finishCard(o || {}); },
-  commit: (c) => { if (c && Array.isArray(c.projects) && c.projects.length) { S.commit = { count: c.count, projects: c.projects, prompt: c.prompt || '' }; saveLocal(); } },
   settle: (keys) => { const add = (Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && TEAM_KEY_RE.test(k)); for (const k of add) S.settled.add(k); saveTeamLeft(add); },
   download,
   /** Empty a field (a token after its use): what stands in it lives there only. */
@@ -1762,12 +1761,24 @@ function onPress(e) {
       });
       return;
     }
-    case 'copy-commit': copyPress(el, S.commit && S.commit.prompt ? S.commit.prompt : ''); return;
+    case 'copy-commit': { const it = setupLeftNow().items.find((i) => i.key === 'commit'); copyPress(el, it && it.prompt ? it.prompt : ''); return; }
     // Picture 08: what happened, for us (content-free; composed by the server's overview).
     case 'copy-report': { const it = setupLeftNow().items.find((i) => i.key === val); copyPress(el, it && it.report ? it.report : ''); return; }
     // Picture 09: the entry to paste into the agent's own MCP settings (read when its card opened).
     case 'copy-entry': copyPress(el, S.entry || ''); return;
-    case 'commit-done': S.commit = null; saveLocal(); notify(); render(); focusId('su-card-go') || focusId('su-title'); return;
+    case 'commit-done': {
+      // v4.21.0 (F1): git is asked again for these projects; the row goes only when git says the files are committed.
+      const it = setupLeftNow().items.find((i) => i.key === 'commit');
+      const list = it && Array.isArray(it.projects) ? it.projects : [];
+      el.setAttribute('disabled', '');
+      Promise.all(list.map((p) => sendJson('POST', '/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/recheck', {}).catch(() => null)))
+        .then(() => refreshSetup()).catch(() => {}).then(() => {
+          const still = setupLeftNow().items.find((i) => i.key === 'commit');
+          if (still) S.done.unshift({ id: 'd' + (++doneSeq), text: 'Not committed yet: git still shows these changes', kind: 'undone', runIds: [] });
+          notify(); render(); focusId('su-card-go') || focusId('su-commit-copy') || focusId('su-title');
+        });
+      return;
+    }
     case 'retry': refreshSetup().catch(() => {}); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'toggle': {
