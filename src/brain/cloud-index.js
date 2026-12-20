@@ -134,7 +134,7 @@ import {
 } from '../../mcp/tools/working-state.js';
 import { listAllProjects, listWorkingScopes, curatorVersion } from './working-state.js';
 import { getDomainsDir } from './config.js';
-import { asOfWords } from '../../cloud/worker/util.js';
+import { asOfWords, AS_OF_WORDS_RE } from '../../cloud/worker/util.js';
 import { parseReadonlyFlag } from './files.js';
 import {
   CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey,
@@ -586,7 +586,8 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
       if (typeof z !== 'string' || !z || z.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(z)) continue;
       let ok = true;
       try { new Intl.DateTimeFormat('en-GB', { timeZone: z }); } catch { ok = false; }
-      if (ok) zoneWords[z] = asOfWords(asOfIso, z);
+      // Only words of the one shape the Worker accepts (audit N-M1).
+      if (ok) { const w = asOfWords(asOfIso, z); if (AS_OF_WORDS_RE.test(w)) zoneWords[z] = w; }
     }
   }
   const manifest = {

@@ -102,10 +102,16 @@ export function validTimeZone(tz) {
  * Intl, once per backup and zone in this isolate.
  */
 const wordsMade = new Map();
+/**
+ * The one shape these words have (v4.21.0, audit N-M1). The manifest's words
+ * are spoken in the server's own voice, so a value of any other length or
+ * character set is never used: the Worker makes its own.
+ */
+export const AS_OF_WORDS_RE = /^as of backup \d{2}:\d{2} on \d{1,2} [A-Za-z]{3,4}\.? \d{4}( \(UTC\))?$/;
 export function asOfWords(iso, timeZone, known = null) {
   const key = typeof timeZone === 'string' && timeZone ? timeZone : 'UTC';
   const z = known && typeof known === 'object' && known.asOf === iso && known.byZone && typeof known.byZone === 'object' ? known.byZone : null;
-  if (z && Object.prototype.hasOwnProperty.call(z, key) && typeof z[key] === 'string' && z[key].startsWith('as of backup ')) return z[key];
+  if (z && Object.prototype.hasOwnProperty.call(z, key) && typeof z[key] === 'string' && z[key].length <= 64 && AS_OF_WORDS_RE.test(z[key])) return z[key];
   const memo = `${iso}\u0000${key}`;
   if (wordsMade.has(memo)) return wordsMade.get(memo);
   const t = Date.parse(iso || '');

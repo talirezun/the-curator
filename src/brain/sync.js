@@ -23,7 +23,7 @@ import { getComputerName } from './config.js';
 import { tokenWrites } from './github-write-check.js';
 import { parseGitHubRemote } from './github-read-client.js';
 import {
-  summarizeDeletions, confirmedTokens, deletionGuardMessage, DELETION_CODES, isDeletionCode,
+  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode,
 } from './sync-deletions.js';
 import {
   CREDENTIAL_GITIGNORE_RULES, isCredentialPath, scanWorkTree, anchoredIgnoreLine,
@@ -4197,6 +4197,23 @@ export async function publishThisComputer({ syncConfigured, reason = null, heart
   }
 }
 
+/**
+ * v4.21.0 (audit N-I1/N-I2): what a connect's push would delete from GitHub,
+ * by push()'s own rules (sync-deletions.js), comparing HEAD as it will be
+ * sent. Null when nothing needs asking: no remote, or no shared history (every
+ * remote path is then kept), or under the limits.
+ */
+async function connectHeldDeletions(remote, gitDir) {
+  if (!remote) return null;
+  const { out } = await assessDeletions(remote, { gitDir, fromHead: true });
+  return out && out.significant ? out : null;
+}
+function heldDeletionsWarning(s) {
+  return `Connected, but nothing was sent to GitHub yet. ${deletionHeadline(s)} ` +
+    `If you didn\u2019t delete ${s.count === 1 ? 'it' : 'these'} on purpose, do not confirm. ` +
+    'Open Backup and press Back up now to see the list and decide.';
+}
+
 async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, adoptedDir, preexisting, wasConfigured }) {
   // v4.12.0 (C-1): before the first commit of a push or merge connect.
   // v4.12.0 (C-1): NOT published at connect (CONTRACT amendment A13). A file
@@ -4225,9 +4242,29 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // fast-forward and nothing on GitHub is lost. A repository that holds any
     // file keeps the refusal; one that gains a file between the fetch and the
     // push is refused by GitHub itself (non-fast-forward), as before.
-    if (remoteHasMain && (await headExists({ gitDir })) && (await remoteMainHasNoFiles(gitDir))) {
+    //
+    // v4.21.0 (audit N-I1): ONLY when the two histories are unrelated. A git
+    // folder that already shares history with GitHub (its settings file lost,
+    // or the app quit during an earlier connect) would take the commit that
+    // emptied GitHub's `main` as a deletion of every file here and report
+    // success. With a merge base there is no join: the push meets GitHub's own
+    // non-fast-forward refusal below (`remote-not-empty`), as before W1.
+    if (remoteHasMain && (await headExists({ gitDir })) && (await remoteMainHasNoFiles(gitDir)) &&
+        !(await mergeBaseOrNull('HEAD', 'refs/remotes/origin/main', gitDir))) {
       await git(['merge', '--allow-unrelated-histories', '--no-edit', '-m', commitMessage('Initial The Curator sync'), 'refs/remotes/origin/main'],
                 { gitDir, timeout: 120000 });
+    }
+    // v4.21.0 (audit N-I2): the deletion guard push() applies, for a folder
+    // whose history GitHub shares. Too many deletions: connected, nothing
+    // sent, no last-backup stamp; Back up now asks with the list.
+    const held = remoteHasMain ? await connectHeldDeletions(await commitOrNull('refs/remotes/origin/main', gitDir), gitDir) : null;
+    if (held) {
+      await saveConfig(repoUrl, token, adoptedDir);
+      invalidateRemoteCache();
+      await recordSyncFolder(gitDir);
+      const done = await finishWithBackup({ adopted: !!adoptedDir, mode: 'push', sent: false, heldDeletions: held.count }, safety);
+      done.warning = heldDeletionsWarning(held) + (done.warning ? ' ' + done.warning : '');
+      return done;
     }
     try {
       await git(['push', '-u', 'origin', 'main'], { gitDir, timeout: 120000 });
@@ -4277,12 +4314,24 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // recoverable: whatever the merge decides, the pre-merge state of every
     // local file is reachable from the merge commit's first parent, so the
     // worst case is a `git checkout <sha> -- path`, not a loss.
+    //
+    // v4.21.0 (audit N-I1, same state): a git folder left by an earlier
+    // connect (settings file lost, or the app quit mid-connect) SHARES history
+    // with GitHub, and a merge would then take every deletion on GitHub's side
+    // since that history as a deletion here (measured: GitHub's `main` emptied
+    // by a commit, Merge — keep both, 8 pages here -> 0, reported OK). Its
+    // commit is set aside on a branch first, as Pull does (audit S1), so this
+    // merge is the unrelated one the comments below describe: keep both.
+    const setAside = (preexisting && !adoptedDir && !wasConfigured) ? await setAsideUnfinishedConnect(gitDir) : null;
     const safety = await refreshSyncSafety({ gitDir });
     await refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir);
     await stageAll(safety);
     let haveLocalCommit = true;
     try {
-      await git(['commit', '-m', commitMessage('Local wiki, before connecting sync')], { gitDir });
+      // After a set-aside, a subject of its own: the same tree committed in the
+      // same second under the first connect's subject would BE that commit
+      // (same id), and so share history with GitHub again.
+      await git(['commit', '-m', commitMessage(setAside ? 'Local wiki, before connecting sync again' : 'Local wiki, before connecting sync')], { gitDir });
     } catch (err) {
       if (!isCleanIndexError(err)) throw err;
       // Nothing new to commit. With a HEAD already there (a git dir an
@@ -4328,6 +4377,20 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // the thing this whole section exists to prevent — and docs/sync.md says
     // so where the user can read it.
     const { stdout: localHead } = await git(['rev-parse', 'HEAD'], { gitDir });
+    // The commit merged, read before the merge (audit N-I2: the push below is
+    // assessed against it).
+    const mergedRemote = await commitOrNull('FETCH_HEAD', gitDir);
+    // The backstop for a merge over a SHARED history (a re-connect over its
+    // own settings, an adopted folder): the merge would delete here what
+    // GitHub's side deleted since. Over push()'s limits it stops first, with
+    // nothing merged; under them the merge goes on, as a Back up now would.
+    const inbound = (await assessDeletions(mergedRemote, { gitDir, fromHead: true })).in;
+    if (inbound && inbound.significant) {
+      throw refusal('merge-would-delete',
+        `Merging would delete ${deletionWhat(inbound)} on this computer that are no longer on GitHub ` +
+        `(${deletionDomains(inbound)}). The connect was stopped and nothing here was changed.`,
+        { count: inbound.count, sample: (inbound.sample || []).slice(0, 10) });
+    }
     await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
               { gitDir, timeout: 120000 });
     // `-X ours` drops the remote side's records the same way; keep both.
@@ -4343,18 +4406,28 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // when GitHub took it; a push that fails leaves Backup connected and
     // "Not backed up yet" (Back up now sends it), never a connect undone
     // after the folder was merged.
-    let sent = true;
-    try {
-      await git(['push', '-u', 'origin', 'main'], { gitDir, timeout: 120000 });
-    } catch (err) {
-      sent = false;
-      console.error('[sync] connect merged, first backup not sent:', scrubPaths(String(err && err.message)));
+    //
+    // v4.21.0 (audit N-I2): a folder that already shares history with GitHub
+    // can carry deletions since its last backup; the merge keeps them, so this
+    // push passes the same deletion guard as push(). Over the limits nothing
+    // is sent: connected, no stamp, and Back up now asks with the list.
+    const held = await connectHeldDeletions(mergedRemote, gitDir);
+    let sent = !held;
+    if (!held) {
+      try {
+        await git(['push', '-u', 'origin', 'main'], { gitDir, timeout: 120000 });
+      } catch (err) {
+        sent = false;
+        console.error('[sync] connect merged, first backup not sent:', scrubPaths(String(err && err.message)));
+      }
     }
     invalidateRemoteCache();
     if (sent) await recordSyncSuccess(gitDir);
     else await recordSyncFolder(gitDir);
-    const done = await finishWithBackup({ adopted: !!adoptedDir, mode: 'merge', sent }, safety);
-    if (!sent) {
+    const done = await finishWithBackup({ adopted: !!adoptedDir, mode: 'merge', sent, ...(held ? { heldDeletions: held.count } : {}) }, safety);
+    if (held) {
+      done.warning = heldDeletionsWarning(held) + (done.warning ? ' ' + done.warning : '');
+    } else if (!sent) {
       done.warning = 'Connected, but the first backup did not reach GitHub. Open Backup and press Back up now.' +
         (done.warning ? ' ' + done.warning : '');
     }
@@ -4483,8 +4556,8 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
 // would be deleted".
 
 /** A commit id, or null when `ref` does not exist (exit 1). Any other failure throws. */
-async function commitOrNull(ref) {
-  const r = await gitArgv(['rev-parse', '--verify', '-q', `${ref}^{commit}`], { okCodes: [1] });
+async function commitOrNull(ref, gitDir) {
+  const r = await gitArgv(['rev-parse', '--verify', '-q', `${ref}^{commit}`], { okCodes: [1], gitDir });
   return r.code === 1 ? null : (r.stdout.trim() || null);
 }
 
@@ -4541,14 +4614,14 @@ async function remoteCommitForPush() {
   }
 }
 
-async function mergeBaseOrNull(a, b) {
-  const r = await gitArgv(['merge-base', a, b], { okCodes: [1] });
+async function mergeBaseOrNull(a, b, gitDir) {
+  const r = await gitArgv(['merge-base', a, b], { okCodes: [1], gitDir });
   return r.code === 1 ? null : (r.stdout.trim() || null);
 }
 
 /** path → object id for every file in a commit's tree. */
-async function treeEntries(commit) {
-  const { stdout } = await gitArgv(['ls-tree', '-r', '-z', '--full-tree', commit]);
+async function treeEntries(commit, gitDir) {
+  const { stdout } = await gitArgv(['ls-tree', '-r', '-z', '--full-tree', commit], { gitDir });
   const m = new Map();
   for (const rec of zSplit(stdout)) {
     const tab = rec.indexOf('\t');
@@ -4560,8 +4633,8 @@ async function treeEntries(commit) {
 }
 
 /** path → object id for every entry in the index (what the next commit holds). */
-async function indexEntries() {
-  const { stdout } = await gitArgv(['ls-files', '-s', '-z']);
+async function indexEntries(gitDir) {
+  const { stdout } = await gitArgv(['ls-files', '-s', '-z'], { gitDir });
   const m = new Map();
   for (const rec of zSplit(stdout)) {
     const tab = rec.indexOf('\t');
@@ -4579,14 +4652,18 @@ async function indexEntries() {
  * when there is no remote, no HEAD or no common history: nothing tracked can
  * be deleted then (a first push, or a push git will refuse as unrelated).
  */
-async function assessDeletions(remote) {
+// `gitDir`: a connect's own git folder (not yet the configured one). `fromHead`:
+// compare HEAD's tree instead of the index, for a connect whose push sends
+// HEAD as it stands (v4.21.0, audit N-I2).
+async function assessDeletions(remote, { gitDir, fromHead = false } = {}) {
   if (!remote) return { out: null, in: null };
-  const head = await commitOrNull('HEAD');
+  const head = await commitOrNull('HEAD', gitDir);
   if (!head) return { out: null, in: null };
-  const base = await mergeBaseOrNull(head, remote);
+  const base = await mergeBaseOrNull(head, remote, gitDir);
   if (!base) return { out: null, in: null };
   const [baseTree, remoteTree, index] = await Promise.all([
-    treeEntries(base), base === remote ? null : treeEntries(remote), indexEntries(),
+    treeEntries(base, gitDir), base === remote ? null : treeEntries(remote, gitDir),
+    fromHead ? treeEntries(head, gitDir) : indexEntries(gitDir),
   ]);
   const onRemote = remoteTree || baseTree;
   const out = [];

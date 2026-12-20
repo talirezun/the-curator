@@ -69,6 +69,7 @@ export const OPENAI_TOOLS = [
             required: ['id', 'title', 'url'],
           },
         },
+        as_of: { type: 'string', description: 'When the backup these results come from was made, in words.' },
       },
       required: ['results'],
     },

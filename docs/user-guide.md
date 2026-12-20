@@ -4541,8 +4541,8 @@ You only do this once. After that, backing up is two button clicks.
 **What Setup asks first.** Nothing is sent or replaced before you answer:
 
 - **Files on both sides.** Starting from GitHub's copy would replace files that are here with other content: Setup says how many and which. **Merge — keep both** combines the two and deletes nothing here.
-- **GitHub has files already.** Sending this computer's folder is refused then; **Merge — keep both** is offered. A repository with history but no files (emptied by hand) is not refused: your folder is sent on top of its history, and nothing on GitHub is replaced.
-- **Merge — keep both sends the result.** Connecting with it combines the two and sends the combined folder to GitHub in the same press. If GitHub does not take it (the network dropped), Backup is connected but says *Not backed up yet*, never a green Backup: press **Back up now**.
+- **GitHub has files already.** Sending this computer's folder is refused then; **Merge — keep both** is offered. A repository with history but no files (emptied by hand) is not refused: your folder is sent on top of its history, and nothing on GitHub is replaced. (When this computer's Backup git folder already shares that history, from an earlier connect, it is refused as before: choose **Merge — keep both**.)
+- **Merge — keep both sends the result.** Connecting with it combines the two and sends the combined folder to GitHub in the same press. If GitHub does not take it (the network dropped), Backup is connected but says *Not backed up yet*, never a green Backup: press **Back up now**. If sending it would delete many files from GitHub, nothing is sent either: **Back up now** shows the list and asks first.
 - **Folders that are no domains.** Setup names what else would go up, and you can leave those folders out.
 - **[Another install already backs up this folder](#another-install-already-backs-up-this-folder).**
 

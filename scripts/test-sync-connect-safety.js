@@ -446,6 +446,114 @@ console.log('\n6h. Merge connect whose first backup GitHub refuses: connected, N
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+console.log('\n6i. A git folder that shares history with GitHub, its settings file gone (audit N-I1, N-I2)\n');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // The starting state of both findings: Backup's git folder is there, its
+  // settings file is not (lost, or the app quit mid-connect), so the app reads
+  // "not connected" and offers the connect again over a folder whose history
+  // GitHub already has.
+  const PAGES = Object.fromEntries([['proj/CLAUDE.md', 'schema\n'],
+    ...Array.from({ length: 8 }, (_, i) => [`proj/wiki/p${i}.md`, `page ${i}\n`])]);
+  const pagesHere = async (d) => { try { return (await readdir(path.join(d, 'proj/wiki'))).length; } catch { return 0; } };
+  const remoteFiles = (remote) => sh(`git --git-dir="${remote}" ls-tree -r --name-only main`).split('\n').filter(Boolean);
+  const remoteMain = (remote) => sh(`git --git-dir="${remote}" rev-parse refs/heads/main`).trim();
+  async function connectedThenSettingsLost({ keepSettings = false } = {}) {
+    const remote = await makeSeededRemote(PAGES);
+    const { base, domains } = await makeDomains(PAGES);
+    const { gitDir, configFile } = await useInstall(base);
+    await setup(`file://${remote}`, 'tok', 'merge');
+    const stamp = (await getStatus()).lastSync;
+    if (!keepSettings) await rm(configFile);
+    return { remote, domains, gitDir, configFile, stamp };
+  }
+  async function emptyGitHub(remote) {
+    const w = await tmp('emptier');
+    sh(`git clone -q -b main "${remote}" w`, w);
+    sh('git config user.email t@t.t && git config user.name T && git rm -qr . && git commit -qm "teardown: empty" && git push -q origin HEAD:main', path.join(w, 'w'));
+  }
+
+  // N-I1: Send this computer's folder, GitHub's main emptied by a commit ON
+  // TOP of the shared history. Before the fix: OK, 8 pages here -> 0.
+  {
+    const { remote, domains, gitDir } = await connectedThenSettingsLost();
+    ok(existsSync(gitDir) && !(await getStatus()).configured, '6i0: (control) git folder there, settings gone: the app reads not connected');
+    await emptyGitHub(remote);
+    eq(remoteFiles(remote).length, 0, '6i1: (control) GitHub\'s main holds no file, by a commit that shares this folder\'s history');
+    const tipBefore = remoteMain(remote);
+    let code = null;
+    try { await setup(`file://${remote}`, 'tok', 'push'); } catch (e) { code = (syncRefusalOf(e) || {}).code || e.message; }
+    eq(code, 'remote-not-empty', '6i2: N-I1: Send this computer\'s folder is refused (no join over a shared history), as before W1');
+    eq(await pagesHere(domains), 8, '6i3: every page is still here');
+    ok(existsSync(path.join(domains, 'proj/CLAUDE.md')), '6i4: and the domain\'s CLAUDE.md');
+    eq(remoteMain(remote), tipBefore, '6i5: GitHub unchanged');
+  }
+
+  // The same state, Merge — keep both: it keeps both (the earlier commit is
+  // set aside, as Pull does), never takes GitHub's emptying as a deletion here.
+  {
+    const { remote, domains, gitDir } = await connectedThenSettingsLost();
+    await emptyGitHub(remote);
+    let r = null; let err = null;
+    try { r = await setup(`file://${remote}`, 'tok', 'merge'); } catch (e) { err = e; }
+    ok(err === null, `6i6: Merge — keep both completes${err ? ` (threw: ${err.message.slice(0, 90)})` : ''}`);
+    eq(await pagesHere(domains), 8, '6i7: and keeps every page here (8, not 0)');
+    ok(remoteFiles(remote).includes('proj/wiki/p0.md'), '6i8: and sends them to GitHub');
+    ok(/curator-before-connect-/.test(sh(`git --git-dir="${gitDir}" branch --list "curator-before-connect-*"`)), '6i9: the earlier commit is kept on a branch, not lost');
+  }
+
+  // N-I2, Send this computer's folder: 8 pages deleted here since the last
+  // backup. push() asks first; this connect must not send them either.
+  {
+    const { remote, domains, stamp } = await connectedThenSettingsLost();
+    ok(typeof stamp === 'string', '6i9b: (control) the first connect stamped its backup');
+    for (let i = 0; i < 8; i++) await rm(path.join(domains, `proj/wiki/p${i}.md`));
+    const tipBefore = remoteMain(remote);
+    let r = null; let err = null;
+    try { r = await setup(`file://${remote}`, 'tok', 'push'); } catch (e) { err = e; }
+    ok(err === null, `6i10: the connect completes${err ? ` (threw: ${err.message.slice(0, 90)})` : ''}`);
+    eq(r && r.sent, false, '6i11: N-I2: nothing sent');
+    eq(remoteMain(remote), tipBefore, '6i12: GitHub unchanged: still every page');
+    eq(remoteFiles(remote).filter((f) => f.startsWith('proj/wiki/')).length, 8, '6i13: (control) GitHub still has the 8 pages');
+    ok(/delete 8 pages/.test((r && r.warning) || '') && /Back up now/.test((r && r.warning) || ''), '6i14: said in words: how many would go, and Back up now to decide');
+    const st = await getStatus();
+    eq(st && st.lastSync, stamp, '6i15: no new last-backup stamp (the one the earlier connect earned stays)');
+    ok(st && st.configured === true, '6i16: Backup stays connected');
+    let code = null;
+    try { await push(); } catch (e) { code = (syncRefusalOf(e) || {}).code; }
+    eq(code, 'sync-deletions-need-confirm', '6i17: and Back up now asks first, with the existing confirm');
+  }
+
+  // N-I2, Merge — keep both, on a re-connect over the settings (setup()
+  // called with them present, so nothing is set aside): the merge keeps the
+  // folder's deletions; its push must meet the same guard.
+  {
+    const { remote, domains } = await connectedThenSettingsLost({ keepSettings: true });
+    const stampBefore = (await getStatus()).lastSync;
+    for (let i = 0; i < 8; i++) await rm(path.join(domains, `proj/wiki/p${i}.md`));
+    const tipBefore = remoteMain(remote);
+    let r = null; let err = null;
+    try { r = await setup(`file://${remote}`, 'tok', 'merge'); } catch (e) { err = e; }
+    ok(err === null, `6i18: the merge connect completes${err ? ` (threw: ${err.message.slice(0, 90)})` : ''}`);
+    eq(r && r.sent, false, '6i19: N-I2: the merge is not sent');
+    eq(remoteMain(remote), tipBefore, '6i20: GitHub unchanged (10 files stay 10, not 2)');
+    ok(/delete 8 pages/.test((r && r.warning) || '') && /Back up now/.test((r && r.warning) || ''), '6i21: said in words, naming Back up now');
+    eq((await getStatus()).lastSync, stampBefore, '6i22: no new last-backup stamp');
+  }
+
+  // The other way over a shared history: GitHub's side deleted the pages, a
+  // merge would delete them here. Stopped before the merge, nothing changed.
+  {
+    const { remote, domains } = await connectedThenSettingsLost({ keepSettings: true });
+    await emptyGitHub(remote);
+    let code = null;
+    try { await setup(`file://${remote}`, 'tok', 'merge'); } catch (e) { code = (syncRefusalOf(e) || {}).code || e.message; }
+    eq(code, 'merge-would-delete', '6i23: a merge that would delete 8 pages here is stopped');
+    eq(await pagesHere(domains), 8, '6i24: and every page is still here');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 console.log('\n7. Adoption — one sync repo per folder, and the work tree is never touched\n');
 // ═══════════════════════════════════════════════════════════════════════════
 let adoptFixture = null;
