@@ -12,7 +12,9 @@ import { button, infoTip } from '../../shared/button.js';
 import { markerShape, stateDoor, inUseNowMark } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
-import { flowDiagram, activityBars } from '../../shared/viz.js';
+import { activityBars } from '../../shared/viz.js';
+import { mapHtml } from './map.js';
+import { doorKey, canonJson } from './map-model.js';
 import { objectPage } from '../../shared/object-page.js';
 import { primaryCount, quietLine } from '../../shared/bands.js';
 import { count } from '../../shared/labels.js';
@@ -21,7 +23,7 @@ import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { setupDoor, needSaid } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
-import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG, PRESENCE_CAPS } from './model.js';
 import { KEPT_IN_STEP, HOME_WORDS, HOME_U3, LAST_CHECK_HOW } from '../../shared/words.js';
 
 function esc(s) {
@@ -29,7 +31,6 @@ function esc(s) {
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 }
-const CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
 function mark(kind, text) {
   const k = kind === 'none' ? 'off' : kind;
@@ -107,11 +108,13 @@ function levelRowHtml(it, lv) {
       (it.detail ? '<span class="hm-need-detail">' + esc(it.detail) + '</span>' : '') + '</span>' +
     '<span class="hm-need-fix">' + fix + notNowButton(it) + '</span></li>';
 }
-export function levelsHtml(levels, snoozed) {
+export function levelsHtml(levels, snoozed, only) {
   const lv = levels || {};
   const any = ['red', 'amber', 'grey'].some((k) => Array.isArray(lv[k]) && lv[k].length);
   if (!any) return '';
-  return ['red', 'amber', 'grey'].map((k) => {
+  // v4.21.0 (Home's order): red and amber first; "When you have time" after the brain cards.
+  const kinds = Array.isArray(only) ? only : ['red', 'amber', 'grey'];
+  return kinds.map((k) => {
     const rows = Array.isArray(lv[k]) ? lv[k] : [];
     if (!rows.length) return '';
     const n = k === 'grey' ? rows.length : needsCount(rows);
@@ -142,7 +145,8 @@ function card(brain, c, loading) {
   const name = BRAIN_NAMES[brain];
   const head = '<header class="hm-card-head">' + brainTile(brain) + '<h2 class="hm-card-title">' + esc(name) + '</h2>' +
     (brain === 'agents' ? infoTip({ id: 'hm-agents-info', key: 'home.agents-brain' }) : '') +
-    '<button type="button" class="kit-link hm-card-open" data-hm-act="place" data-hm-brain="' + brain + '">Open' + CHEV + '</button></header>';
+    // v4.21.0: no Open here — the map's brain node is the one door to each brain.
+    '</header>';
   if (loading) return '<article class="hm-card" data-brain="' + brain + '" aria-busy="true">' + head + skeletonRows(3) + '</article>';
   const rows = c.rows.length
     ? c.rows.map((r) => '<div class="hm-row"><span class="hm-row-ic" aria-hidden="true">' + icon(brain === 'you' ? 'domain' : brain === 'team' ? 'team' : 'project', { size: 15 }) + '</span>' +
@@ -229,6 +233,8 @@ export function presenceHtml(m, o = {}) {
     + '<span class="hm-pc-tag">' + esc(PRESENCE_WORDS.thisComputer) + '</span><span class="hm-pc-asof">' + esc(PRESENCE_WORDS.live) + '</span></header>'
     + (m.chips.length ? '<ul class="hm-pc-chips">' + m.chips.map(chipHtml).join('') + '</ul>'
       : '<p class="hm-pc-empty">No agent harness has used The Curator here in the last 14 days.</p>')
+    // v4.21.0 (scale): the harnesses not active now are ONE line, never a row each.
+    + (m.moreLine ? '<p class="hm-pc-idle" data-pc-more="1">' + esc(m.moreLine) + '</p>' : '')
     + (m.idleLine ? '<p class="hm-pc-idle">' + esc(m.idleLine) + '</p>' : '')
     // E2 (fix round 2): the log's reach is the presence ⓘ's, never a footnote here.
     + '</article>';
@@ -250,7 +256,10 @@ export function presenceHtml(m, o = {}) {
     // N-5: that computer's own setting, as of its backup — never "live".
     + (c.auto ? '<p class="hm-pc-idle hm-pc-auto" data-hm-auto-there="1">' + esc(c.auto) + '</p>' : '')
     + '</article>';
-  const computers = m.others.map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', // While the lane is on its time is a last CHANGE, which can be old: the ⓘ says how it catches up.
+  // v4.21.0 (scale): at most PRESENCE_CAPS.computers boxes; the rest are ONE line of names.
+  const restPcs = m.others.slice(PRESENCE_CAPS.computers);
+  const morePcs = restPcs.length ? '<p class="hm-pc-idle" data-pc-more-computers="' + restPcs.length + '">' + esc('+' + restPcs.length + ' more ' + (restPcs.length === 1 ? 'computer' : 'computers') + ' · ' + restPcs.map((c) => c.name).join(', ')) + '</p>' : '';
+  const computers = m.others.slice(0, PRESENCE_CAPS.computers).map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', // While the lane is on its time is a last CHANGE, which can be old: the ⓘ says how it catches up.
     tip: infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer', detail: m.connection.state === 'off' ? undefined : LAST_CHECK_HOW }) })).join('');
   const line = (t, mk) => '<span class="hm-pc-line' + (mk ? ' hm-pc-link-lane' : '') + '">' + (mk ? icon('curator', { size: 13 }) : '') + esc(t) + '</span>';
   const linkNode = (ic, title, lines, attr = '') => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node">' + icon(ic, { size: 14 }) + '<span><strong>' + esc(title) + '</strong>' + lines + '</span></span></div>';
@@ -261,11 +270,12 @@ export function presenceHtml(m, o = {}) {
   const link = m.backupConnected || o.link
     ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) + (o.link.when ? line(o.link.when) : '') : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
       + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), ' data-pc-connection="' + esc(c0.state) + '"') : '';
-  const route = (linkHtml, nodes) => '<div class="hm-pc-route">' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
+  const route = (linkHtml, nodes, key) => '<div class="hm-pc-route"' + (key ? ' data-pc-route="' + esc(key) + '"' : '') + '>' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
   let at = 0;
-  const routes = (computers ? route(link, computers) : '') + m.teamRoutes.map((t) => route(
+  const routes = (computers ? route(link, computers + morePcs) : '') + m.teamRoutes.map((t) => route(
     t.known ? linkNode('team', t.title, line(HOME_WORDS.teamBoxDetail) + (o.pro && t.repo ? line('GitHub · ' + t.repo) : '') + (t.checked ? line(t.checked, true) : ''), ' data-pc-team="1"') : '',
-    t.people.map((x) => node(x, { attr: 'data-person="' + esc(x.key) + '"', icon: 'person', tip: infoTip({ id: 'hm-pp-info-' + at++, key: 'home.other-person' }) })).join(''))).join('');
+    t.people.slice(0, PRESENCE_CAPS.people).map((x) => node(x, { attr: 'data-person="' + esc(x.key) + '"', icon: 'person', tip: infoTip({ id: 'hm-pp-info-' + at++, key: 'home.other-person' }) })).join('')
+      + (t.people.length > PRESENCE_CAPS.people ? '<p class="hm-pc-idle" data-pc-more-people="' + (t.people.length - PRESENCE_CAPS.people) + '">' + esc('+' + (t.people.length - PRESENCE_CAPS.people) + ' more ' + (t.people.length - PRESENCE_CAPS.people === 1 ? 'person' : 'people')) + '</p>' : ''), t.key)).join('');
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     // v4.19.0 (F3): no line at the right: every head says "live", "as of …" or "last change …" itself.
@@ -337,7 +347,7 @@ export function homePageHtml(m) {
   const statusMark = chip;
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
-    : (m.levels && levelsHtml(m.levels, m.snoozed)) ? levelsHtml(m.levels, m.snoozed) : (needs.length && !m.levels ? needsList(needs, m.snoozed) : (() => {
+    : (m.levels && levelsHtml(m.levels, m.snoozed)) ? levelsHtml(m.levels, m.snoozed, ['red', 'amber']) : (needs.length && !m.levels ? needsList(needs, m.snoozed) : (() => {
       // Reaudit N1: never a ✓ over sources the app has not read.
       // Screen note C4 (v4.12.0): the empty list's line sits in the needs
       // place, under its own head — never a line floating between sections.
@@ -349,9 +359,19 @@ export function homePageHtml(m) {
     ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'
     : '';
   const cards = '<div class="hm-cards">' + HOME_BRAINS.map((b) => card(b, (m.cards && m.cards[b]) || { rows: [], more: 0, empty: '' }, !!m.loading)).join('') + '</div>';
-  const flow = pro && m.flow && !m.loading
-    ? '<section class="hm-flow" aria-label="How your knowledge moves"><h2 class="hm-sec-head">How your knowledge moves</h2><div class="hm-flow-in">' + flowDiagram({ ...m.flow, showText: false }) + '</div></section>'
-    : '';
+  // v4.21.0: "When you have time" goes after the brain cards (Home's order: what needs me → what is
+  // happening now → how it all connects → what is in it → what can wait).
+  const later = !m.loading && m.levels ? levelsHtml(m.levels, m.snoozed, ['grey']) : '';
+  // v4.21.0: How your knowledge moves, in Simple and Pro (it carries states and doors). A node whose
+  // door another control on this screen already holds (a Needs-you row, the backup chip) is not a door.
+  const presenceBlock = m.loading ? presenceWait() : presenceHtml(m.presence, { pro, link: m.backupLink }) + (pro ? activityHtml(m.activity) : '');
+  const before = loadingNeeds + missing + later + statusMark + presenceBlock;
+  const taken = new Set();
+  before.replace(/data-setup-door="([^"]*)"/g, (x, j) => { try { taken.add('setup:' + canonJson(JSON.parse(j.replace(/&quot;/g, '"').replace(/&amp;/g, '&')))); } catch { /* not a door */ } return x; });
+  before.replace(/data-hm-act="([^"]*)"((?:\s+data-hm-[a-z]+="[^"]*")*)/g, (x, act, rest) => {
+    const at = (k) => { const r = new RegExp('data-hm-' + k + '="([^"]*)"').exec(rest); return r ? r[1] : ''; };
+    taken.add('act:' + [act, at('brain'), at('target')].join('|')); return x; });
+  const flow = m.map && !m.loading ? mapHtml({ ...m.map, nodes: m.map.nodes.map((n) => (n.door && taken.has(doorKey(n.door)) ? { ...n, door: null } : n)) }) : '';
   const html = objectPage({
     kickerHtml: '<p class="kit-band-kicker hm-kicker">' + icon('home', { size: 15 }) + '<span>The Curator</span><span class="kit-band-sep" aria-hidden="true">/</span><span>Home</span></p>',
     title: 'Home', titleInfo: infoTip({ id: 'hm-info', key: 'home.page' }),
@@ -366,8 +386,9 @@ export function homePageHtml(m) {
       : (m.loading || m.sublineWait ? '<p class="cn-line hm-sub-wait" aria-hidden="true">' + icon('computer', { size: 14 }) + '<span class="cn-line-k">This computer:</span> <strong class="cn-line-name">Mac</strong> <span class="cn-line-rename">Rename</span></p>' : ''),
     // h1: the picture first (Who is working where), then Needs you, the cards.
     // While loading, its place is held by a skeleton of the same size.
-    body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, link: m.backupLink }) + (pro ? activityHtml(m.activity) : ''))
-      + loadingNeeds + missing + cards + flow + '</div>',
+    // v4.21.0 (owner-approved order): Needs you → Who is working where → Activity (Pro) → How your
+    // knowledge moves → the three brains → When you have time.
+    body: '<div class="hm-body">' + loadingNeeds + missing + presenceBlock + flow + cards + later + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
       // v4.15.1 (cold gate): "More in Pro · Turn on Pro" read as a paid upgrade;
       // the words say it is a free view (shared/words.js, one source).

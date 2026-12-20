@@ -794,26 +794,6 @@ export function homeSentence(o = {}) {
   return bits.join(' · ');
 }
 
-/** The Pro flow "how your knowledge moves" (B-18: Pro only). */
-export function homeFlow(o = {}) {
-  const domains = yourDomains(o.domains).length;
-  const conns = o.team && o.team.enabled === true && Array.isArray(o.team.connections) ? o.team.connections.length : 0;
-  const projects = Array.isArray(o.projects) ? o.projects.length : 0;
-  const waiting = (o.team && Array.isArray(o.team.connections) ? o.team.connections : [])
-    .reduce((n, c) => { const s = TM.sendState(c); return s.kind === 'needs-you' ? n + s.count : n; }, 0);
-  return {
-    label: 'How your knowledge moves',
-    nodes: [
-      { id: 'you', col: 0, row: 0.5, title: BRAIN_NAMES.you, sub: fmtCount(domains) + (domains === 1 ? ' domain' : ' domains'), brain: 'you' },
-      { id: 'team', col: 1, row: 0, title: BRAIN_NAMES.team, sub: fmtCount(conns) + (conns === 1 ? ' Shared Brain' : ' Shared Brains'), brain: 'team' },
-      { id: 'agents', col: 1, row: 1, title: BRAIN_NAMES.agents, sub: fmtCount(projects) + (projects === 1 ? ' project' : ' projects'), brain: 'agents' },
-    ],
-    edges: [
-      { from: 'you', to: 'team', verb: 'sends to', what: 'to send', waiting: conns ? waiting : undefined },
-      { from: 'you', to: 'agents', verb: 'is read by' },
-    ],
-  };
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // "WHO IS WORKING WHERE" (v4.12.0 h1/h2, C-4 · C-13; v4.13.0 m1, N-4 · N-5 · N-6)
@@ -849,6 +829,10 @@ export const PRESENCE_LEGEND = Object.freeze([
   Object.freeze({ state: 'used', word: USED + ' 3 days ago', means: 'when it last asked (an example)' }),
 ]);
 
+/** v4.21.0 (scale): Who is working where's caps — harness rows here, computer boxes, people per Shared Brain. */
+export const PRESENCE_CAPS = Object.freeze({ rows: 4, computers: 2, people: 2 });
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const PRESENCE_STATES = new Set(['in-use-now', 'open-now', 'used', 'set-up-later']);
 /** One row's display state: the server's `state` (CONTRACT §1.3
  *  presenceState) when it sent one, else derived the same way from the
@@ -881,7 +865,7 @@ export function presenceModel(p, o = {}) {
   const chatOnly = (h) => !isOpen(h) && h.id === 'claude-desktop' && h.chat && str(h.chat.lastUsedAt);
   const rows = here.filter((h) => presenceStateOf(h) !== 'set-up-later' || isOpen(h) || chatOnly(h)).concat(idleIn.filter((h) => isOpen(h) || chatOnly(h)));
   const later = idleIn.filter((h) => !isOpen(h) && !chatOnly(h)).concat(here.filter((h) => presenceStateOf(h) === 'set-up-later' && !isOpen(h) && !chatOnly(h)));
-  const chips = rows.map((h) => {
+  const allChips = rows.map((h) => {
     const only = chatOnly(h);
     const chat = h.kind === 'chat-app' || only;
     const st = presenceStateOf(h);
@@ -909,6 +893,12 @@ export function presenceModel(p, o = {}) {
       at: (state === 'open-now' && Date.parse(h.openSince)) || Date.parse(h.lastUsedAt) || 0,
     };
   }).sort((a, b) => ((STATE_RANK[a.state] ?? 5) - (STATE_RANK[b.state] ?? 5)) || (b.at - a.at));
+  // v4.21.0 (scale): a row only while it is active (in use now, open now, on a task, or used in the
+  // last 24 h), at most PRESENCE_CAPS.rows; the rest are ONE line, "+N more, used earlier".
+  const activeRow = (c) => c.live || c.open || !!c.task || (c.at > 0 && now - c.at <= DAY_MS);
+  const chips = allChips.filter(activeRow).slice(0, PRESENCE_CAPS.rows);
+  const foldedCount = allChips.length - chips.length;
+  const moreLine = foldedCount ? '+' + fmtCount(foldedCount) + ' more, used earlier' : '';
   const idleLine = later.length ? PRESENCE_WORDS.setUpLater
     // N-6 + P1 (routes/computers.js): the Claude app whose Code tab is not
     // used here is listed under Set up later CARRYING its chat line — the
@@ -970,7 +960,7 @@ export function presenceModel(p, o = {}) {
   });
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
   const tasks = chips.concat(...others.concat(people).map((c) => c.saves)).filter((c) => c.task);
-  return { thisComputer: tc, chips, idleLine, idleCount: later.length, others, people,
+  return { thisComputer: tc, chips, moreLine, idleLine, idleCount: later.length, others, people,
     connection: conn, backupConnected: !!(p.lane && p.lane.backupConnected === true), teamRoutes: teamRoutes(people, p.teams, now),
     // The legend explains a task line with a REAL one, and "kept in step" only while it is said.
     lane: conn.state === 'ok' || conn.state === 'quiet', hasTasks: tasks.length > 0, legendTask: tasks.length ? tasks[0].task : null,
@@ -1099,13 +1089,13 @@ export function whereSentence(m) {
 
 /** The window an event may still be drawn in (contract §6: the last 2 minutes). */
 export const EVENT_WINDOW_MS = 2 * 60 * 1000;
-const EVENT_KINDS = new Set(['arrived', 'task-moved']);
+const EVENT_KINDS = new Set(['arrived', 'task-moved', 'backed-up']);
 /** presence's `events` → the real ones inside the window, oldest first. Never invented. PURE. */
 export function presenceEvents(p, now = Date.now()) {
   const list = p && Array.isArray(p.events) ? p.events : [];
   return list.filter((e) => e && EVENT_KINDS.has(e.kind) && str(e.at) && Number.isFinite(Date.parse(e.at))
       && now - Date.parse(e.at) <= EVENT_WINDOW_MS && Date.parse(e.at) - now <= 60 * 1000
-      && (e.kind === 'arrived' || (TASK_ID_RE.test(str(e.id)) && str(e.from) && str(e.to))))
+      && (e.kind === 'arrived' || e.kind === 'backed-up' || (TASK_ID_RE.test(str(e.id)) && str(e.from) && str(e.to))))
     .map((e) => ({ key: [e.kind, e.at, str(e.id), str(e.from), str(e.to)].join('|'), kind: e.kind, at: e.at, id: TASK_ID_RE.test(str(e.id)) ? e.id : '', from: str(e.from), to: str(e.to) }))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
@@ -1137,7 +1127,8 @@ export const MOTION_CAP = 3;
 export function motionPlan(m, o = {}) {
   if (!m || !Array.isArray(m.events)) return [];
   const seen = o.seen instanceof Set ? o.seen : new Set();
-  const fresh = m.events.filter((e) => !seen.has(e.key));
+  // v4.21.0: a backup that ran is the map's event (map-model.js mapEvents), never a token here.
+  const fresh = m.events.filter((e) => !seen.has(e.key) && e.kind !== 'backed-up');
   return fresh.map((e, i) => {
     const from = agentPlace(m, e.from);
     const to = agentPlace(m, e.to);

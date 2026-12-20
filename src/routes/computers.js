@@ -14,6 +14,7 @@
  * Local only; no network. Another computer's name is untrusted text: it is
  * validated on read (computers.js) and escaped by the views.
  */
+import { cloudConnectorState } from '../brain/cloud-connector-state.js';
 import { Router } from 'express';
 import { newestArrival } from '../public/next/shared/as-of.js';
 import { getDomainsDir, getComputerName, setComputerName, getSetupTools } from '../brain/config.js';
@@ -543,7 +544,9 @@ export async function presencePayload(now = Date.now()) {
     activity: { from: new Date(from).toISOString(), bucketMs: HOUR, here: [...strips].map(([id, buckets]) => ({ id, buckets })), others: othersStrip },
     logCovers: { from: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, full14d: Number.isFinite(oldest) && now - oldest >= USED_WINDOW_MS },
     // v4.18.0 (§6): what moved in the last 2 minutes (Home's one authored motion).
-    events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })),
+    events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })).concat(backedUpEvent(comp.thisComputer && comp.thisComputer.lastBackupAt, now)),
+    // v4.21.0: the cloud connector, from this computer's own record (brain/cloud-connector-state.js).
+    cloud: cloudState(),
     // v4.19.0 (F3, F4): the fast lane as shared/arrivals.js takes it, so "kept in step" and the
     // one door "Keep computers in step" are decided in one place.
     lane: { ...(laneFactsIn || { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince: null }), backupConnected: comp.syncConfigured === true },
@@ -551,6 +554,17 @@ export async function presencePayload(now = Date.now()) {
     // v4.19.0: Home's node per way to travel; absent without a Team project.
     ...(teams.length ? { teams } : {}),
   };
+}
+
+/** v4.21.0: a backup that ran in the last 2 minutes is ONE real event (Home's map plays it once). PURE. */
+export const BACKED_UP_WINDOW_MS = 2 * 60 * 1000;
+export function backedUpEvent(lastBackupAt, now = Date.now()) {
+  const t = Date.parse(lastBackupAt || '');
+  if (!Number.isFinite(t) || now - t > BACKED_UP_WINDOW_MS || t - now > 60 * 1000) return [];
+  return [{ kind: 'backed-up', at: new Date(t).toISOString(), from: null, to: null, id: null }];
+}
+function cloudState() {
+  try { const c = cloudConnectorState(); return c && typeof c === 'object' && c.setUp === true ? { setUp: true, ...(typeof c.publishedAt === 'string' ? { publishedAt: c.publishedAt } : {}) } : { setUp: false }; } catch { return { setUp: false }; }
 }
 
 /** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
