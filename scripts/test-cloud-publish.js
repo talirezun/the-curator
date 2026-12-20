@@ -10,8 +10,8 @@
  *              commands (paths, ids and times made neutral) and the file lists
  *              must be equal. The same run with Phone & web ON must differ, so
  *              the comparison can see a difference.
- *   §2  PUBLISH  after a push: one parentless commit on `curator-cloud` (history
- *              never grows), asOf = the backup commit's time, the source commit
+ *   §2  PUBLISH  after a push: a commit on `curator-cloud` whose parent is the
+ *              last one (so only new objects travel), the chain cut after N, asOf = the backup commit's time, the source commit
  *              named, only ticked domains, answers equal the local tools; a
  *              second backup reuses an unchanged domain by blob id, keeps page
  *              IDs, sends few new files and few git children; nothing changed →
@@ -221,7 +221,8 @@ ok(await CP.cloudPublishEnabled() === true && JSON.stringify((await CP.cloudPubl
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-001.md'), page('entity', ['lumen'], '# alpha page 1\n\nAbout lumen, edited once. [[alpha-page-002]]\n'));
 const first = await sync.push();
 ok(first.pushed === true && first.cloudIndex && first.cloudIndex.ok === true && first.cloudIndex.pushed === true, 'a Backup push publishes the index', first.cloudIndex);
-ok(rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1', 'curator-cloud is one commit with no parent');
+ok(rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1', 'the first index is one commit with no parent');
+rgit(R.remote, ['config', 'receive.unpackLimit', '1']);   // every push is kept as one pack, so what travelled can be counted
 const mainSha = rgit(R.remote, ['rev-parse', 'main']).trim();
 const mainTime = new Date(Number(rgit(R.remote, ['log', '-1', '--format=%ct', 'main']).trim()) * 1000).toISOString();
 const man = JSON.parse(remoteText('manifest.json'));
@@ -257,7 +258,7 @@ const treeBefore = remoteTree();
 const idsBefore = JSON.parse(remoteText('d/alpha/slugs.json')).ids;
 writeFileSync(path.join(vault, 'beta/wiki/concepts/beta-extra.md'), page('concept', ['fennel'], '# Beta extra\n\nfennel harbor.\n'));
 const second = await sync.push();
-ok(second.cloudIndex && second.cloudIndex.pushed === true && rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1', 'the second publish is again one commit: history does not grow');
+ok(second.cloudIndex && second.cloudIndex.pushed === true && rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '2', 'the second publish continues the chain (its parent is the first)');
 const treeAfter = remoteTree();
 const alphaSame = [...treeBefore].filter(([p]) => p.startsWith('d/alpha/')).every(([p, sha]) => treeAfter.get(p) === sha);
 ok(alphaSame, 'alpha (unchanged) is reused: every one of its files is the same blob');
@@ -270,11 +271,27 @@ ok(st.gitCalls <= 2, `…and it took ${st.gitCalls} git children (read only)`);
 writeFileSync(path.join(vault, 'beta/wiki/concepts/beta-extra-2.md'), page('concept', ['fennel'], '# Beta extra two\n\nfennel orchid saffron.\n'));
 lgit(['add', '-A']); lgit(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'x']);
 const idsB = JSON.parse(remoteText('d/beta/slugs.json')).ids;
+const packDir = path.join(R.remote, 'objects', 'pack');
+const packsBefore = new Set(readdirSync(packDir));
 const one = await CP.publishCloudIndex({ domains: ['alpha', 'beta'] });
+{
+  const sent = readdirSync(packDir).filter((f) => f.endsWith('.idx') && !packsBefore.has(f));
+  const objects = sent.reduce((n2, f) => n2 + gitRun(['show-index'], { input: readFileSync(path.join(packDir, f)) }).split('\n').filter(Boolean).length, 0);
+  const whole = rgit(R.remote, ['rev-list', '--objects', '--no-walk', 'curator-cloud']).split('\n').filter(Boolean).length
+    + rgit(R.remote, ['ls-tree', '-r', '-t', 'curator-cloud']).split('\n').filter(Boolean).length;
+  ok(sent.length === 1 && objects < whole / 2, `only new objects travel: ${objects} sent, the index has ${whole}`);
+}
 ok(one.pushed === true && one.gitCalls <= 5, `a one-page change is published with ${one.gitCalls} git children`, one);
 ok(JSON.stringify(one.reused) === '["alpha"]', 'the unchanged domain is reused', one.reused);
+ok(rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '3', 'the chain grows by one a publish');
+CP.__setRerootAfterForTest(3);
+writeFileSync(path.join(vault, 'beta/wiki/concepts/beta-extra-3.md'), page('concept', ['fennel'], '# Beta extra three\n\nfennel.\n'));
+lgit(['add', '-A']); lgit(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'y']);
+const cut = await CP.publishCloudIndex({ domains: ['alpha', 'beta'] });
+ok(cut.pushed === true && rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1', 'after N publishes the chain is cut: one parentless commit again (the branch never keeps more than N)');
+CP.__setRerootAfterForTest(null);
 const idsB2 = JSON.parse(remoteText('d/beta/slugs.json')).ids;
-ok(idsB.every((s, i) => idsB2[i] === s) && idsB2.length === idsB.length + 1, 'beta keeps every page ID; the new page takes the next one');
+ok(idsB.every((s, i) => idsB2[i] === s) && idsB2.length === idsB.length + 2 && idsB2.slice(-2).join() === 'beta-extra-2,beta-extra-3', 'beta keeps every page ID over two publishes and a cut chain; each new page takes the next one', JSON.stringify([idsB.length, idsB2.length, idsB.filter((x, i) => idsB2[i] !== x).slice(0, 3), idsB2.slice(-3)]));
 const alphaFiles = [...remoteTree().keys()].filter((p) => p.startsWith('d/alpha/')).length;
 ok(one.newBlobs > 0 && one.newBlobs <= one.files - alphaFiles, `only changed files are new blobs: none of alpha's ${alphaFiles} (${one.newBlobs} of ${one.files})`);
 

@@ -9,10 +9,19 @@
  * files are exactly those of v4.20.0 (scripts/test-cloud-publish.js §1).
  *
  * WHAT. The cloud index (cloud-index.js) of the ticked domains, `asOf` the time
- * of the backup commit (HEAD after the push), sent as ONE parentless commit to
- * the branch `curator-cloud` of the Backup repository, force-pushed with a
- * lease, so the branch's history never grows. Backup fetches `main` only, so it
- * never downloads or merges this branch.
+ * of the backup commit (HEAD after the push), sent as one commit to the branch
+ * `curator-cloud` of the Backup repository, force-pushed with a lease. Backup
+ * fetches `main` only, so it never downloads or merges this branch.
+ *
+ * A SHORT CHAIN, NOT ONE COMMIT (measured, 3,500 pages): a parentless commit
+ * made git send the WHOLE index at every publish (8.9 MB for a one-page edit),
+ * because git leaves out only what is reachable from the parent of what it
+ * sends, never from the branch tip it replaces. So a publish's commit has the
+ * last published commit as its parent, and the chain is cut (a parentless
+ * commit, the whole index sent once) after REROOT_AFTER_PUBLISHES publishes or
+ * REROOT_AFTER_MS, so the branch holds at most that many versions and GitHub
+ * drops the rest. The chain length and its start are trailers of the commit
+ * (Curator-Cloud-Chain, Curator-Cloud-Rooted).
  *
  * HOW, IN GIT (all through sync.js's laneGit/laneFetch: argv only, the one
  * limiter, sanitized errors). A normal publish is five git children:
@@ -48,6 +57,12 @@ export const PUBLISHED_REF = 'refs/curator-cloud/published';
 export const BUILT_REF = 'refs/curator-cloud/built';
 export const FETCHED_REF = 'refs/curator-cloud/remote';
 export const NOT_UPDATED = 'Phone & web index not updated';
+/** The chain on curator-cloud is cut (one parentless commit) after this many publishes or this long. */
+export const REROOT_AFTER_PUBLISHES = 30;
+export const REROOT_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+let _rerootAfter = REROOT_AFTER_PUBLISHES;
+/** TEST-ONLY: cut the chain after `n` publishes (null restores). */
+export function __setRerootAfterForTest(n) { _rerootAfter = Number.isInteger(n) && n >= 1 ? n : REROOT_AFTER_PUBLISHES; }
 
 const DOMAIN_RE = /^[a-z0-9][a-z0-9_-]*$/i;
 // A path fast-import takes as it is (no quoting): no control character, no quote, no backslash.
@@ -187,6 +202,15 @@ async function publishNow({ domains }) {
   const algo = head.sha.length === 64 ? 'sha256' : 'sha1';
   const asOf = committerTime(head.body);
   const published = batch[1].missing ? null : batch[1].sha;
+  // The chain the next commit continues, from the last published commit's trailers.
+  let chain = 0, rooted = null;
+  if (published && batch[1].type === 'commit') {
+    const text = batch[1].body.toString('utf8');
+    const c = /^Curator-Cloud-Chain: (\d+)$/m.exec(text);
+    const r = /^Curator-Cloud-Rooted: (\S+)$/m.exec(text);
+    chain = c ? Number(c[1]) : 0;
+    rooted = r && Number.isFinite(Date.parse(r[1])) ? r[1] : null;
+  }
 
   // 2. The last published tree, by blob id (an unchanged domain is reused without reading it).
   const prevFiles = new Map();
@@ -254,10 +278,15 @@ async function publishNow({ domains }) {
   if (sameTree) return { ...summary, pushed: false, why: 'unchanged', commit: published, gitCalls, ms: Date.now() - t0 };
 
   const when = Math.floor(Date.parse(asOf || '') / 1000) || 0;
-  const msg = `Phone & web index\n\nCurator-Cloud-Format: ${built.manifest.format}\nCurator-Cloud-Source: ${head.sha}\n`;
+  const continues = !!published && chain >= 1 && chain < _rerootAfter && !!rooted
+    && Date.parse(asOf || '') - Date.parse(rooted) < REROOT_AFTER_MS && Date.parse(asOf || '') >= Date.parse(rooted);
+  const nextChain = continues ? chain + 1 : 1;
+  const nextRooted = continues ? rooted : (asOf || new Date(0).toISOString());
+  const msg = `Phone & web index\n\nCurator-Cloud-Format: ${built.manifest.format}\nCurator-Cloud-Source: ${head.sha}\n`
+    + `Curator-Cloud-Chain: ${nextChain}\nCurator-Cloud-Rooted: ${nextRooted}\n`;
   const who = `The Curator <thecurator@local> ${when} +0000`;
   const stream = Buffer.concat([
-    Buffer.from(`feature done\nreset ${BUILT_REF}\ncommit ${BUILT_REF}\nmark :1\nauthor ${who}\ncommitter ${who}\ndata ${Buffer.byteLength(msg)}\n${msg}`),
+    Buffer.from(`feature done\nreset ${BUILT_REF}\ncommit ${BUILT_REF}\nmark :1\nauthor ${who}\ncommitter ${who}\ndata ${Buffer.byteLength(msg)}\n${msg}${continues ? `from ${published}\n` : ''}`),
     ...parts,
     Buffer.from(`\nget-mark :1\ndone\n`),
   ]);
@@ -302,7 +331,7 @@ async function publishNow({ domains }) {
   if (r.code !== 0) throw classifyPush(`${r.stdout}\n${r.stderr}`, porcelainRefusal(r.stdout));
   try { await git(['update-ref', PUBLISHED_REF, commit]); } catch { /* the next publish's lease fails once and recovers */ }
   await remember({ asOf: built.manifest.asOf || asOf, commit, computer });
-  return { ...summary, pushed: true, commit, gitCalls, ms: Date.now() - t0 };
+  return { ...summary, pushed: true, commit, chain: nextChain, gitCalls, ms: Date.now() - t0 };
 }
 
 /** What the index on GitHub is as of (cloud-config.js recordPublished: Home's "as of backup"). Never throws. */

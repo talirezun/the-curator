@@ -86,8 +86,10 @@ graph order and two builds are the same bytes; with it the bytes depend on the p
 do not (`test-cloud-index.js` §3 compares every search and `get_node` with a fresh build).
 
 **Publishing** (`cloud-publish.js`, WP2): after a Backup push, only when Phone & web is set up on this
-computer, as one parentless commit on the branch `curator-cloud` of the Backup repository (force-push with
-a lease; history never grows). An unchanged domain is reused by git blob id, never read back.
+computer, as one commit on the branch `curator-cloud` of the Backup repository (force-push with a lease).
+Its parent is the last published commit, because git sends only what the PARENT lacks (a parentless commit
+sent the whole 8.9 MB index for a one-page edit); the chain is cut after 30 publishes or 7 days, so the
+branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back.
 
 ## Measured (2026-12-20, synthetic 3,500-page domain, 8.1 MB of pages, Node 22, the maintainer's Mac)
 
