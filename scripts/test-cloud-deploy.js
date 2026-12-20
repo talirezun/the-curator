@@ -188,6 +188,18 @@ section('§1  the settings: one file per computer, newest wins');
   writeFileSync(other, '{ not json');
   ok(CC.readCloudSettings().on === true && CC.cloudConfigUnreadable() === false, 'another computer’s damaged file is skipped, and blocks nothing here');
   rmSync(other);
+  // AUDIT421 I3: a removal names its server; a change of that server made on another computer before the
+  // removal reached it (a later time) never brings it back. A server set up afterwards (a new name) wins.
+  writeFileSync(other, JSON.stringify({ v: 1, at: '2026-12-20T10:30:00.000Z', by: 'ffff01', on: false, worker: 'curator-abc123' }));
+  CC.writeCloudSettings({ ...s, domains: ['work'] }, { now: Date.parse('2026-12-20T13:00:00Z') });
+  ok(CC.readCloudSettings().on === false && CC.cloudPublishEnabled() === false, '★ a later change of a removed server (from a computer the removal had not reached) does not undo the removal');
+  CC.writeCloudSettings({ ...s, worker: 'curator-def456', domains: ['work'] }, { now: Date.parse('2026-12-20T14:00:00Z') });
+  ok(CC.readCloudSettings().on === true && CC.readCloudSettings().worker === 'curator-def456', 'a new server set up after the removal is on');
+  rmSync(other);
+  CC.writeCloudSettings({ ...s, on: true }, { now: Date.parse('2026-12-20T15:00:00Z') });
+  CC.writeCloudRemoved();
+  ok(CC.readCloudSettings().on === false && JSON.parse(readFileSync(path.join(paths.cloudSettingsDir(DOMAINS), `${me}.json`), 'utf8')).worker === 'curator-abc123', 'writeCloudRemoved names the server it removed');
+  CC.writeCloudSettings({ ...s, on: true }, { now: Date.parse('2026-12-20T16:00:00Z') });
   // A clock behind: our own change still becomes the newest.
   writeFileSync(other, JSON.stringify({ v: 1, at: '2030-01-01T00:00:00.000Z', by: 'ffff01', on: false }));
   const back = CC.writeCloudSettings({ ...s, on: true }, { now: Date.parse('2026-12-20T12:00:00Z') });

@@ -18,7 +18,8 @@
  *              nothing pushed.
  *   §3  NEVER FAILS A BACKUP  GitHub refusing the branch → Backup pushed, one
  *              quiet line; a newer index from another computer is kept; an older
- *              one is replaced; a deleted branch is made again.
+ *              one is replaced; a deleted branch is made again only while the
+ *              server answers (AUDIT421 I3: never after a Remove elsewhere).
  *
  * Real git against local bare repositories (file://). Isolation:
  * CURATOR_TEST_USER_DATA_DIR, CURATOR_TEST_DOMAINS_DIR, a fake HOME,
@@ -126,7 +127,7 @@ import path from 'path';
 const [appRoot, root, mode, url] = process.argv.slice(2);
 const sync = await import(path.join(appRoot, 'src/brain/sync.js'));
 const { __setDomainsDirOverride } = await import(path.join(appRoot, 'src/brain/config.js'));
-if (mode === 'on') (await import(path.join(appRoot, 'src/brain/cloud-publish.js'))).__setCloudRecordForTest({ domains: ['alpha'] });
+if (mode === 'on') { const cp = await import(path.join(appRoot, 'src/brain/cloud-publish.js')); cp.__setCloudRecordForTest({ domains: ['alpha'] }); cp.__setServerProbeForTest(() => true); }
 const vault = path.join(root, 'vault');
 sync.__setSyncTestOverrides({ gitDir: path.join(root, 'gitdir'), configFile: path.join(root, 'sync-config.json') });
 __setDomainsDirOverride(vault);
@@ -224,6 +225,10 @@ const remoteText = (p, ref = 'curator-cloud') => { try { return rgit(R.remote, [
 const readerOfRemote = () => createCloudIndexReader(async (p) => remoteText(p));
 
 const CC = await import('../src/brain/cloud-config.js');
+// The server's answer (AUDIT421 I3): stood in, never a request. `serverUp` false = the server was removed.
+let serverUp = true;
+const probed = [];
+CP.__setServerProbeForTest(async (a) => { probed.push(a); return serverUp; });
 CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: ['alpha'] });
 ok(await CP.cloudPublishEnabled() === true && JSON.stringify((await CP.cloudPublishRecord()).domains) === '["alpha"]', 'Phone & web set up here (cloud-config.js): publishing is on, for the ticked domains');
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-001.md'), page('entity', ['lumen'], '# alpha page 1\n\nAbout lumen, edited once. [[alpha-page-002]]\n'));
@@ -338,9 +343,25 @@ const replaced = await sync.push();
 ok(replaced.cloudIndex && replaced.cloudIndex.pushed === true && JSON.parse(remoteText('manifest.json')).source.commit === rgit(R.remote, ['rev-parse', 'main']).trim(),
   'an older index from another computer is replaced by this backup\'s', replaced.cloudIndex);
 rgit(R.remote, ['update-ref', '-d', 'refs/heads/curator-cloud']);
+// AUDIT421 I3: Remove on another computer deleted the server and the branch; its record has not reached
+// this computer, whose settings still say on. Its next Backup must not make the branch again.
+serverUp = false; probed.length = 0;
+writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-0g1.md'), page('entity', ['x'], '# alpha gone 1\n\nAfter a Remove elsewhere.\n'));
+const notAgain = await sync.push();
+ok(notAgain.pushed === true && notAgain.cloudIndex && notAgain.cloudIndex.ok === false && notAgain.cloudIndex.code === 'server-gone' && remoteText('manifest.json') === null,
+  '★ the branch removed on GitHub and the server gone: the backup goes through, the index branch is NOT made again', notAgain.cloudIndex);
+ok(probed.length === 1 && probed[0] === 'https://curator-abc123.demo.workers.dev/mcp', 'the server was asked once, at its own address', probed);
+ok(/did not answer/.test(notAgain.cloudIndex.line) && !/\/|https?:/.test(notAgain.cloudIndex.line), 'one quiet line that says why, with no address', notAgain.cloudIndex.line);
+lgit(['update-ref', '-d', 'refs/curator-cloud/published']);
+writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-0g2.md'), page('entity', ['x'], '# alpha gone 2\n\nNever published from here.\n'));
+const firstGone = await sync.push();
+ok(firstGone.cloudIndex && firstGone.cloudIndex.code === 'server-gone' && remoteText('manifest.json') === null && !rgit(R.remote, ['for-each-ref', '--format=%(refname)']).includes('curator-cloud'),
+  '★ a computer that never published (a first publish) does not create the branch while the server is gone', firstGone.cloudIndex);
+probed.length = 0;
+serverUp = true;
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-006.md'), page('entity', ['x'], '# alpha page 6\n\nBranch gone.\n'));
 const again = await sync.push();
-ok(again.cloudIndex && again.cloudIndex.pushed === true && remoteText('manifest.json') !== null, 'a deleted index branch is made again at the next backup', again.cloudIndex);
+ok(again.cloudIndex && again.cloudIndex.pushed === true && remoteText('manifest.json') !== null && probed.length === 1, 'a deleted index branch is made again at the next backup while the server answers', again.cloudIndex);
 
 section('§4 a press with nothing new to back up sends an index that is behind (v4.21.0)');
 {

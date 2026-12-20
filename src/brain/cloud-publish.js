@@ -76,6 +76,7 @@ export const REASONS = Object.freeze({
   'build-failed': 'the index could not be built on this computer.',
   'git-failed': 'git could not write the index on this computer.',
   'bad-name': 'a file name in the index could not be written.',
+  'server-gone': 'your server did not answer, so the index branch was not made again. If Phone & web was removed on another computer, Back up now there.',
 });
 
 // ── the local record (work package 4 owns it) ─────────────────────────────
@@ -96,11 +97,39 @@ export async function cloudPublishRecord() {
     if (_recordForTest !== undefined) r = typeof _recordForTest === 'function' ? await _recordForTest() : _recordForTest;
     else {
       const cc = await import('./cloud-config.js');
-      r = cc.cloudPublishEnabled() ? { domains: (cc.readCloudSettings() || {}).domains } : null;
+      const set = cc.cloudPublishEnabled() ? cc.readCloudSettings() : null;
+      r = set ? { domains: set.domains, address: set.address } : null;
     }
   } catch { r = null; }
   if (!r || typeof r !== 'object' || !Array.isArray(r.domains)) return null;
-  return { domains: r.domains.filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)) };
+  return { domains: r.domains.filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)), address: typeof r.address === 'string' ? r.address : null };
+}
+
+// ── does the server answer? (AUDIT421 I3) ──────────────────────────────────
+//
+// The branch `curator-cloud` is CREATED (a first publish from this computer, or
+// the branch gone on GitHub) only while the server answers at its address: a
+// computer the removal has not reached yet must never bring the index back
+// after Remove deleted the server and the branch. One GET of the server's
+// public protected-resource metadata, no secret, redirects off, 8 s. Updating
+// a branch that exists asks nothing.
+
+let _probeForTest; // undefined: the real request
+/** TEST-ONLY: (address) => boolean | Promise<boolean>; undefined restores. */
+export function __setServerProbeForTest(fn) { _probeForTest = fn; }
+const ADDRESS_RE = /^https:\/\/curator-[a-f0-9]{6}\.[a-z0-9-]+\.workers\.dev\/mcp$/;
+
+/** → true only when the server at `address` answers as itself. Never throws. */
+export async function serverAnswers(address) {
+  try {
+    if (_probeForTest !== undefined) return (await _probeForTest(address)) === true;
+    if (typeof address !== 'string' || !ADDRESS_RE.test(address)) return false;
+    const origin = new URL(address).origin;
+    const res = await fetch(`${origin}/.well-known/oauth-protected-resource/mcp`, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
+    if (res.status !== 200) return false;
+    const j = await res.json();
+    return !!j && j.resource === address;
+  } catch { return false; }
 }
 
 /** Is Phone & web set up on this computer (so a Backup push publishes)? */
@@ -175,13 +204,13 @@ let _gate = Promise.resolve();
  *   newBytes: number, reused: string[], leftOut: object[], problems: object[],
  *   gitCalls: number, ms: number }>}
  */
-export function publishCloudIndex({ domains }) {
-  const run = _gate.then(() => publishNow({ domains }), () => publishNow({ domains }));
+export function publishCloudIndex({ domains, address = null }) {
+  const run = _gate.then(() => publishNow({ domains, address }), () => publishNow({ domains, address }));
   _gate = run.then(() => {}, () => {});
   return run;
 }
 
-async function publishNow({ domains }) {
+async function publishNow({ domains, address }) {
   const t0 = Date.now();
   let gitCalls = 0;
   const git = (args, opts) => { gitCalls++; return g(args, opts); };
@@ -202,6 +231,8 @@ async function publishNow({ domains }) {
   const algo = head.sha.length === 64 ? 'sha256' : 'sha1';
   const asOf = committerTime(head.body);
   const published = batch[1].missing ? null : batch[1].sha;
+  // AUDIT421 I3: a first publish from this computer may CREATE the branch: only while the server answers.
+  if (!published && !(await serverAnswers(address))) throw new PublishError('server-gone');
   // The chain the next commit continues, from the last published commit's trailers.
   let chain = 0, rooted = null;
   if (published && batch[1].type === 'commit') {
@@ -329,6 +360,12 @@ async function publishNow({ domains }) {
       await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
       return { ...summary, pushed: false, why: 'newer-elsewhere', commit: theirs.sha, gitCalls, ms: Date.now() - t0 };
     }
+    // AUDIT421 I3: the branch is gone on GitHub (Remove on another computer, whose record has not
+    // reached this one yet): it is made again only while the server answers at its address.
+    if (!theirs && !(await serverAnswers(address))) {
+      await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
+      throw new PublishError('server-gone');
+    }
     try { r = await push(theirs ? theirs.sha : ''); } catch (err) { throw classifyPush(String(err && err.message)); }
     await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
   }
@@ -377,7 +414,7 @@ export async function publishAfterBackup() {
   const record = await cloudPublishRecord();
   if (!record) return null;
   try {
-    const r = await publishCloudIndex({ domains: record.domains });
+    const r = await publishCloudIndex({ domains: record.domains, address: record.address });
     return { ok: true, pushed: r.pushed, asOf: r.asOf, files: r.files };
   } catch (err) {
     const code = err instanceof PublishError && REASONS[err.code] ? err.code : 'build-failed';
