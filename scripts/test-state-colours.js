@@ -108,5 +108,22 @@ console.log('§6 the same fix never twice on the tab (orchestrator decision 1), 
   ok(/markerShape\(actionMarkKind\(/.test(tree), 'Setup’s tree draws its marks through actionMarkKind');
 }
 
+// v4.21.0: the widget (desktop tray, a native menu: PNG marks, not CSS) wears the SAME colours as the table:
+// need = --status-attn, done = --status-ok, off/wait = --text-3, in each theme, read from tokens/color.css.
+console.log('\n§8 the widget’s marks are the colour table’s colours');
+{
+  const { MARK_INK } = await import('../desktop/lib/menu-marks.js');
+  const tok = readFileSync(path.join(ROOT, 'src/public/next/tokens/color.css'), 'utf8');
+  const block = (sel) => { const i = tok.indexOf(sel + ' {'); return i < 0 ? '' : tok.slice(i, tok.indexOf('\n}', i)); };
+  const decls = (b) => Object.fromEntries([...b.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const root = decls(block(':root')); const light = { ...root, ...decls(block('[data-theme="light"]')) };
+  const resolve = (vars, name) => { let v = vars[name]; for (let i = 0; i < 6 && v && /^var\(/.test(v); i++) v = vars[/^var\((--[a-z0-9-]+)\)/.exec(v)[1]]; return String(v || '').toUpperCase(); };
+  for (const [theme, vars] of [['dark', root], ['light', light]]) {
+    const want = { need: resolve(vars, '--status-attn'), done: resolve(vars, '--status-ok'), off: resolve(vars, '--text-3'), wait: resolve(vars, '--text-3') };
+    const got = Object.fromEntries(Object.keys(want).map((k) => [k, String(MARK_INK[theme][k]).toUpperCase()]));
+    ok(Object.keys(want).every((k) => /^#[0-9A-F]{6}$/.test(want[k]) && want[k] === got[k]), `★ ${theme}: the widget’s need, done, wait and off marks are --status-attn, --status-ok and --text-3`, { want, got });
+  }
+}
+
 console.log('\n' + (fail ? '✗' : '✓') + ' test-state-colours: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
