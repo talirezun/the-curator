@@ -151,9 +151,9 @@ section('§7 Who is working where: 4 rows, then one line; 2 computer boxes, then
 section('§8 fixed height when wide; narrow stacks');
 {
   const css = readFileSync(path.join(ROOT, 'src/public/next/views/home/home.css'), 'utf8');
-  ok(/\.hm-map-grid \{[^}]*height: 400px;/.test(css), 'the wide map has one fixed height');
+  ok(/\.hm-map-grid \{[^}]*height: 420px;/.test(css), 'the wide map has one fixed height');
   ok(/@container \(max-width: 980px\)[\s\S]*?grid-template-areas: "p1 p1 p1 p1 p1 p1"/.test(css) && /@container \(max-width: 620px\)/.test(css), 'narrow: the places stack (two steps)');
-  ok(/\.hm-map-list \{[^}]*max-height: 92px; overflow: auto;/.test(css), 'the computers card scrolls inside itself, never growing the map');
+  ok(/\.hm-map-list \{[^}]*max-height: 64px; overflow: auto;/.test(css), 'the computers card scrolls inside itself, never growing the map');
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

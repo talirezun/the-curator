@@ -156,7 +156,7 @@ export function mapModel(o = {}) {
         edges.push({ id: id + '-' + pid, from: id, to: pid, both: true, state: 'on' });
       }
     });
-    if (shared.length > shown.length) add({ id: 'shared:more', slot: 's', icon: 'team', title: '+' + fmtCount(shared.length - shown.length) + ' more Shared Brains',
+    if (shared.length > shown.length) add({ id: 'shared:more', slot: 's', more_: true, icon: 'team', title: '+' + fmtCount(shared.length - shown.length) + ' more Shared Brains',
       door: { act: 'place', brain: 'team' }, goes: MAP_GOES.team, cap: 'Your other Shared Brains are on Team’s brain.' });
   } else {
     add({ id: 'shared:none', slot: 's', icon: 'team', off: true, title: 'Share pages', sub: 'with a team you trust', mark: OFF,
