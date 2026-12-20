@@ -9,6 +9,8 @@
  *   POST /pairing-code  { timeZone? }   a pairing code, from the server (admin channel)
  *   POST /sign-out-all  {}   sign out every phone and web app (admin channel)
  *   POST /read-token    {}   send the Phone & web GitHub token saved in GitHub access to the server
+ *   PUT  /domains       { domains: [..] }   change the ticked domains; the index is sent at once (v4.21.0)
+ *   After a set-up press the index is sent too, so step 5 finds it without a Backup that sends something.
  *
  * A TOKEN COMES IN BY A BODY AND NEVER GOES OUT: no answer, log line or error
  * holds it. Every request that does something needs the Origin of the app's own
@@ -19,7 +21,9 @@
 import express from 'express';
 import { gate, sameSiteOnly } from './setup-connect.js';
 import { hasActiveWrites, isUpdateInProgress, conflictResponse } from '../brain/write-registry.js';
-import { cloudConfigUnreadable } from '../brain/cloud-config.js';
+import { cloudConfigUnreadable, setCloudDomains, readCloudSettings } from '../brain/cloud-config.js';
+import { publishIfBehind } from '../brain/cloud-publish.js';
+import { runSyncJob } from '../brain/sync-job.js';
 import { backupFacts } from './setup-overview.js';
 import { hasPhoneToken } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
@@ -75,7 +79,33 @@ router.post('/deploy', gate, readable, noWrites('set up Phone & web'), wrap(asyn
   const b = bodyOf(req, ['token', 'domains', 'account?']);
   if (!b || tokenOf(b) === null || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')
     || (b.account !== undefined && !(typeof b.account === 'string' && /^[a-f0-9]{32}$/.test(b.account)))) return bad(res);
-  send(res, await deploy({ cfToken: b.token, domains: b.domains, accountId: b.account || null }));
+  const out = await deploy({ cfToken: b.token, domains: b.domains, accountId: b.account || null });
+  if (out && out.ok) out.cloudIndex = await sendIndexNow();
+  send(res, out);
+}));
+
+/**
+ * v4.21.0: send the index now, from a press (set-up, Save domains), inside Backup's one-at-a-time gate.
+ * Only when it is behind (cloud-publish.js publishIfBehind). → its answer, or a line when a Backup runs
+ * (then the next Back up now sends it). Never throws.
+ */
+async function sendIndexNow() {
+  try { return await runSyncJob('cloud-index', () => publishIfBehind(), { record: false }); } catch (err) {
+    return err && err.code === 'sync_running' ? { ok: false, code: 'backup-running', line: 'A Backup is running; the index goes with your next Back up now.' } : { ok: false, code: 'build-failed', line: 'Phone & web index not updated. Press Back up now to send it.' };
+  }
+}
+
+router.put('/domains', gate, readable, noWrites('change what Phone & web reads'), wrap(async (req, res) => {
+  const b = bodyOf(req, ['domains']);
+  if (!b || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')) return bad(res);
+  let here = [];
+  try { here = (await listDomains()).filter((d) => typeof d === 'string' && !d.startsWith('shared-')); } catch { here = []; }
+  const ticked = [...new Set(b.domains)].filter((d) => here.includes(d));
+  if (!ticked.length) return send(res, refusal('no-domains'));
+  const s = readCloudSettings();
+  if (!s || !s.on) return send(res, refusal('not-set-up'));
+  setCloudDomains(ticked);
+  res.json({ ok: true, domains: ticked, cloudIndex: await sendIndexNow() });
 }));
 
 router.post('/update', gate, readable, noWrites('update Phone & web'), wrap(async (req, res) => {

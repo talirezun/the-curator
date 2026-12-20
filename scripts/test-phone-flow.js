@@ -178,6 +178,14 @@ try {
   r = await call('GET', '/api/cloud/status');
   ok(r.j && r.j.setUp === true && r.j.address === 'https://curator-abcdef.ana.workers.dev/mcp', 'status: set up, its address', r.j && r.j.address);
 
+  // v4.21.0: the ticked domains change after set-up (PUT /domains); the index is sent at once.
+  r = await call('PUT', '/api/cloud/domains', { domains: ['not-here', 'shared-team'] });
+  ok(r.status === 400 && r.j && r.j.code === 'no-domains' && CC.readCloudSettings().domains.join() === 'work', 'Change domains: none of this computer’s own domains ticked is refused, nothing saved', r.j);
+  r = await call('PUT', '/api/cloud/domains', { domains: ['work', 'work'] });
+  ok(r.status === 200 && r.j && r.j.ok === true && r.j.domains.join() === 'work' && CC.readCloudSettings().domains.join() === 'work' && 'cloudIndex' in r.j, 'Change domains: saved, and the answer says what the index did', r.j);
+  r = await call('PUT', '/api/cloud/domains', { domains: ['work'], extra: 1 });
+  ok(r.status === 400, 'Change domains: an unknown field is refused');
+
   gitCalls.length = 0;
   r = await call('POST', '/api/cloud/remove', { token: CF_TOKEN });
   ok(r.j && r.j.ok === true, 'Remove: every effect done', r.j);
@@ -312,6 +320,17 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   ok(/data-su-act="ph-done"/.test(html5), 'all three checks green: Done');
   await PF.flow.press('ph-done', el(), st, api);
   ok(finished && finished.outcome && finished.outcome.text === PF.PHONE_WORDS.done, 'Done says Phone & web is connected');
+
+  // v4.21.0: what the phone reads, changed after set-up.
+  const on = PF.flow.init(); on.status = { ...STATUS, setUp: true, domains: ['work'], address: 'https://curator-abcdef.ana.workers.dev/mcp' };
+  ok(PF.flow.html(on, {}).includes(PF.PHONE_WORDS.readsLead) && /data-su-act="ph-domains"/.test(PF.flow.html(on, {})), 'the row’s page says what the phone reads, with Change domains');
+  await PF.flow.press('ph-domains', el(), on, api);
+  ok(on.page === 'domains' && on.domains.join() === 'work' && /data-su-act="ph-domains-save"/.test(PF.flow.html(on, {})), 'Change domains: the same list as step 1, the saved ticks');
+  await PF.flow.press('ph-domain', { ...el('ph-domain', 'notes'), checked: true }, on, api);
+  answersFor['/api/cloud/domains'] = { ok: true, domains: ['work', 'notes'], cloudIndex: { ok: true, pushed: true } };
+  await PF.flow.press('ph-domains-save', el(), on, api);
+  const pd = sent.find((x) => x[1] === '/api/cloud/domains');
+  ok(pd && pd[0] === 'PUT' && pd[2].domains.join() === 'work,notes' && on.page === null && on.said === PF.PHONE_WORDS.domainsSent, '★ Save sends the ticks; the page says it is saved and sent', pd && pd[2]);
 }
 
 // ── §5 the tokens never leave ─────────────────────────────────────────────

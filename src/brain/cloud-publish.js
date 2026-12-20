@@ -275,7 +275,11 @@ async function publishNow({ domains }) {
     ok: true, asOf: built.manifest.asOf, source: head.sha, files: built.files.size, newBlobs, newBytes,
     reused: built.reused, leftOut: built.leftOut, problems: built.problems,
   };
-  if (sameTree) return { ...summary, pushed: false, why: 'unchanged', commit: published, gitCalls, ms: Date.now() - t0 };
+  if (sameTree) {
+    // The index on GitHub already holds exactly these domains: say so in the record (publishIfBehind).
+    await remember({ asOf: built.manifest.asOf || asOf, commit: published, computer, domains: ticked });
+    return { ...summary, pushed: false, why: 'unchanged', commit: published, gitCalls, ms: Date.now() - t0 };
+  }
 
   const when = Math.floor(Date.parse(asOf || '') / 1000) || 0;
   const continues = !!published && chain >= 1 && chain < _rerootAfter && !!rooted
@@ -330,8 +334,25 @@ async function publishNow({ domains }) {
   }
   if (r.code !== 0) throw classifyPush(`${r.stdout}\n${r.stderr}`, porcelainRefusal(r.stdout));
   try { await git(['update-ref', PUBLISHED_REF, commit]); } catch { /* the next publish's lease fails once and recovers */ }
-  await remember({ asOf: built.manifest.asOf || asOf, commit, computer });
+  await remember({ asOf: built.manifest.asOf || asOf, commit, computer, domains: ticked });
   return { ...summary, pushed: true, commit, chain: nextChain, gitCalls, ms: Date.now() - t0 };
+}
+
+/**
+ * v4.21.0: publish when the index is BEHIND what is ticked here, although Backup had nothing new to
+ * send: none was published from this computer yet (just set up), or it holds other domains than the
+ * ticked ones (the person changed them). Called only by a press (Back up now, the set-up press, Save
+ * domains), never by a timer or by automatic Backup. Files only when nothing is behind: no git child.
+ * → null (not set up, or nothing behind) | publishAfterBackup()'s answer. Never throws.
+ */
+export async function publishIfBehind() {
+  const record = await cloudPublishRecord();
+  if (!record) return null;
+  let pub = null;
+  try { pub = (await import('./cloud-config.js')).readPublished(); } catch { pub = null; }
+  const want = [...new Set(record.domains)].sort();
+  if (pub && Array.isArray(pub.domains) && pub.domains.length === want.length && pub.domains.every((d, i) => d === want[i])) return null;
+  return publishAfterBackup();
 }
 
 /** What the index on GitHub is as of (cloud-config.js recordPublished: Home's "as of backup"). Never throws. */

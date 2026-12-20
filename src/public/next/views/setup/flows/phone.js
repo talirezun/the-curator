@@ -82,6 +82,12 @@ export const PHONE_WORDS = Object.freeze({
   ask: 'Ask something, for example “Use My Curator: list my domains”, then check again.',
   done: 'Phone & web is connected.',
   signOut: 'Sign out every phone and web app',
+  // v4.21.0: what the phone reads can change after set-up; the index is sent at once.
+  readsLead: 'Your phone and the web read these domains:',
+  changeDomains: 'Change domains',
+  domainsSave: 'Save and send the index',
+  domainsKeep: 'Keep as it is',
+  domainsSent: 'Saved. Your phone now reads the domains ticked here.',
   update: 'Update',
   updateAvail: 'Update available',
   updateLead: 'A newer version of your server is in this copy of The Curator. Sending it needs a fresh Cloudflare token from the same filled-in page; the server keeps its keys.',
@@ -201,10 +207,22 @@ function cfStepsHtml(st, verb) {
     primary({ ...verb, disabled: busy || st.cfShape !== true || (Array.isArray(st.accounts) && st.accounts.length > 0 && !st.account) });
 }
 
-function step1(st) {
+function domainPick(st) {
   const all = (st.status && st.status.domainsHere) || [];
-  const list = '<div class="su-pick" role="group" aria-label="Your domains your phone may read">' + all.map((d) =>
+  return '<div class="su-pick" role="group" aria-label="Your domains your phone may read">' + all.map((d) =>
     '<label class="su-opt"><input type="checkbox" class="cur-check" data-su-act="ph-domain" data-su-value="' + esc(d) + '"' + (st.domains.indexOf(d) !== -1 ? ' checked' : '') + '><b>' + esc(d) + '</b></label>').join('') + '</div>';
+}
+
+/** v4.21.0: the ticked domains, changed after set-up (the same list as step 1). */
+function domainsEditHtml(st) {
+  return '<p class="su-lead">' + esc(PHONE_WORDS.domainsLead) + '</p>' + domainPick(st) + '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.sharedNever) + '</p>' +
+    (st.error ? refusalHtml(st.error, false) : '') +
+    primary({ label: st.busy ? 'Sending…' : PHONE_WORDS.domainsSave, id: 'su-ph-domains-save', disabled: st.busy || !st.domains.length, attrs: act('ph-domains-save') }) +
+    '<p class="su-acts">' + button({ kind: 'quiet', label: PHONE_WORDS.domainsKeep, id: 'su-ph-domains-keep', disabled: st.busy, attrs: act('ph-domains-keep') }) + '</p>';
+}
+
+function step1(st) {
+  const list = domainPick(st);
   return '<p class="su-lead">' + esc(PHONE_WORDS.domainsLead) + '</p>' + list + '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.sharedNever) + '</p>' +
     (st.error ? refusalHtml(st.error, false) : '') + primary({ label: 'Continue', id: 'su-ph-next-1', disabled: !st.domains.length, attrs: act('ph-next') });
 }
@@ -261,6 +279,7 @@ function step5(st) {
 function connectedHtml(st, pro) {
   const s = st.status || {};
   if (st.page === 'remove') return removeHtml(st);
+  if (st.page === 'domains') return domainsEditHtml(st);
   if (st.page === 'update') {
     return '<p class="su-lead">' + esc(PHONE_WORDS.updateLead) + '</p>' + cfStepsHtml(st, { label: st.busy ? 'Updating…' : 'Update my server', id: 'su-ph-update-go', attrs: act('ph-update-go') });
   }
@@ -273,9 +292,11 @@ function connectedHtml(st, pro) {
     (c && c.ok === false ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
     // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
     (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.</span></p>' : '') +
+    (Array.isArray(s.domains) && s.domains.length ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.readsLead + ' ' + s.domains.join(', ')) + '</p>' : '') +
     addressHtml(s.address) + '<p class="su-gs-then">' + esc(PHONE_WORDS.pairLead) + '</p><p class="su-acts">' + pairButton(st) + '</p>' + codeHtml(st) +
     (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
-    '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.signOut, id: 'su-ph-signout', disabled: st.busy, attrs: act('ph-signout') }) +
+    '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.changeDomains, id: 'su-ph-domains', disabled: st.busy, attrs: act('ph-domains') }) +
+    button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.signOut, id: 'su-ph-signout', disabled: st.busy, attrs: act('ph-signout') }) +
     button({ kind: 'quiet', size: 'sm', label: PHONE_WORDS.removeAsk, asks: true, id: 'su-ph-remove', attrs: act('ph-remove') }) + '</p>';
 }
 
@@ -378,6 +399,24 @@ export const flow = {
       st.domains = el.checked ? Array.from(new Set(st.domains.concat([v]))) : st.domains.filter((d) => d !== v);
       st.error = st.domains.length ? null : { simple: PHONE_WORDS.noDomain };
       api.render(); api.focus(el.id || ''); return;
+    }
+    if (a === 'ph-domains') { st.domains = ((st.status && st.status.domains) || []).slice(); st.error = null; st.said = ''; st.page = 'domains'; api.render(); api.focus('su-title'); return; }
+    if (a === 'ph-domains-keep') { st.error = null; st.page = null; api.render(); api.focus('su-ph-domains'); return; }
+    if (a === 'ph-domains-save') {
+      if (st.busy) return;
+      if (!st.domains.length) { st.error = { simple: PHONE_WORDS.noDomain }; api.render(); return; }
+      st.busy = true; st.error = null; api.render();
+      const j = await api.put('/api/cloud/domains', { domains: st.domains.slice() }).catch(() => null);
+      st.busy = false;
+      if (!api.isCurrent(st)) return;
+      if (!j || j.ok !== true) { st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer, so it is not known whether the change was saved.' }; api.render(); return; }
+      const ci = j.cloudIndex;
+      st.said = PHONE_WORDS.domainsSent + (ci && ci.ok === false && ci.line ? ' ' + ci.line : '');
+      const s2 = await api.get('/api/cloud/status').catch(() => null);
+      if (s2 && s2.ok) st.status = s2;
+      st.page = null;
+      api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
+      api.render(); api.focus('su-ph-domains'); return;
     }
     if (a === 'ph-prev') { forget(st.gh); api.clear(GH_FIELD); api.clear(CF_FIELD); cfReset(st); st.error = null; st.step = Math.max(1, st.step - 1); api.render(); api.focus('su-title'); return; }
     if (a === 'ph-next') {

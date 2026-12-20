@@ -95,7 +95,15 @@ const endLine = '  try { cloudIndex = await (await import(\'./cloud-publish.js\'
 const endAt = live.indexOf(endLine, startAt);
 const spreadLine = '    ...(cloudIndex ? { cloudIndex } : {}),\n';
 ok(startAt > 0 && endAt > startAt && live.split(spreadLine).length === 2, 'the marked call is where this suite expects it (one block, one result line)');
-const stripped = live.slice(0, startAt) + live.slice(endAt + endLine.length).replace(spreadLine, '');
+// v4.21.0 (WP5): the second marked block, in the nothing-to-send branch (a press sends an index that is behind).
+const MARK2 = '    // ── v4.21.0 Phone & web (WP5), MARKED';
+const end2 = '    if (!opts.automatic) { try { cloudIndex = await (await import(\'./cloud-publish.js\')).publishIfBehind(); } catch { cloudIndex = null; } }\n\n';
+const spread2 = ', ...(cloudIndex ? { cloudIndex } : {}) }, safety);';
+const s2 = live.indexOf(MARK2); const e2 = live.indexOf(end2, s2);
+ok(s2 > 0 && e2 > s2 && live.split(spread2).length === 2, 'the second marked block (nothing to send) is where this suite expects it');
+const noWp5 = live.slice(0, s2) + live.slice(e2 + end2.length).replace(spread2, ' }, safety);');
+const at1 = noWp5.indexOf(MARK_START); const e1 = noWp5.indexOf(endLine, at1);
+const stripped = noWp5.slice(0, at1) + noWp5.slice(e1 + endLine.length).replace(spreadLine, '');
 ok(!/cloud-publish|cloudIndex/.test(stripped) && stripped.length < live.length, 'with the marked lines out, sync.js names nothing of Phone & web');
 
 // The copy of the app that runs v4.20.0's Backup: every module as it is, sync.js without the call.
@@ -333,6 +341,27 @@ rgit(R.remote, ['update-ref', '-d', 'refs/heads/curator-cloud']);
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-006.md'), page('entity', ['x'], '# alpha page 6\n\nBranch gone.\n'));
 const again = await sync.push();
 ok(again.cloudIndex && again.cloudIndex.pushed === true && remoteText('manifest.json') !== null, 'a deleted index branch is made again at the next backup', again.cloudIndex);
+
+section('§4 a press with nothing new to back up sends an index that is behind (v4.21.0)');
+{
+  CP.__setCloudRecordForTest({ domains: ['alpha'] });
+  const first = await sync.push();   // the record before held other domains: this press brings the index in step
+  ok(first.cloudIndex && first.cloudIndex.ok === true, 'a press whose index holds other domains sends it', first.cloudIndex);
+  const quiet = await sync.push();
+  ok(!quiet.cloudIndex && Array.isArray(CC.readPublished().domains) && CC.readPublished().domains.join() === 'alpha', 'nothing new, the index holds the ticked domains: no index work at all', { ci: quiet.cloudIndex, rec: CC.readPublished() });
+  CP.__setCloudRecordForTest({ domains: ['alpha', 'beta'] });
+  const auto = await sync.push({ automatic: true });
+  ok(!auto.cloudIndex, 'automatic Backup never sends it (a press only)', auto.cloudIndex);
+  const pressed = await sync.push();
+  const m = JSON.parse(remoteText('manifest.json'));
+  ok(pressed.cloudIndex && pressed.cloudIndex.ok === true && pressed.cloudIndex.pushed === true && JSON.stringify(m.domains || m).includes('beta') && CC.readPublished().domains.join() === 'alpha,beta',
+    '★ other domains ticked: Back up now with nothing new sends the index with them', { ci: pressed.cloudIndex, rec: CC.readPublished() });
+  CC.clearPublished();
+  const fresh = await sync.push();
+  ok(fresh.cloudIndex && fresh.cloudIndex.ok === true && CC.readPublished() && CC.readPublished().domains.join() === 'alpha,beta', '★ no index recorded from here (just set up): the press sends or confirms it, and records it', { ci: fresh.cloudIndex, rec: CC.readPublished() });
+  ok(await CP.publishIfBehind() === null, 'then nothing is behind: publishIfBehind does nothing');
+  CP.__setCloudRecordForTest(undefined);
+}
 CP.__setCloudRecordForTest(() => { throw new Error('record unreadable'); });
 ok(await CP.publishAfterBackup() === null, 'an unreadable record is "off": nothing runs');
 CP.__setCloudRecordForTest(undefined);

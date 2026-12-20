@@ -4847,7 +4847,12 @@ async function pushCore(opts = {}) {
     // Nothing to send, but this push got past both checks: the folder is the
     // synced one from here on (the legacy check used to record it itself).
     await recordSyncFolder();
-    const done = await finishWithBackup({ pushed: false, filesChanged: 0, commitsAhead: 0 }, safety);
+    // ── v4.21.0 Phone & web (WP5), MARKED: nothing new to back up, but a PRESS still sends the index
+    // when it is behind (never published from here yet, or other domains ticked). Automatic Backup never does.
+    let cloudIndex = null;
+    if (!opts.automatic) { try { cloudIndex = await (await import('./cloud-publish.js')).publishIfBehind(); } catch { cloudIndex = null; } }
+
+    const done = await finishWithBackup({ pushed: false, filesChanged: 0, commitsAhead: 0, ...(cloudIndex ? { cloudIndex } : {}) }, safety);
     return {
       ...done,
       message: done.partial
