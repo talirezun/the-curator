@@ -129,7 +129,7 @@ section('§5 the event: a backup that just ran, once');
 
 section('§6 the cloud node');
 {
-  ok(JSON.stringify(cloudConnectorState()) === '{"setUp":false}', 'until the cloud record exists: { setUp: false }');
+  ok(JSON.stringify(await cloudConnectorState()) === '{"setUp":false}', 'until brain/cloud-config.js answers: { setUp: false }');
   const on = MM.homeMap({ presence: { ok: true, here: [], others: [], cloud: { setUp: true } }, sync: { configured: true } });
   ok(node(on, 'cloud').mark.word === 'Connected' && !node(on, 'cloud').off, 'set up: Phone & web is Connected');
   const off = MM.homeMap({ presence: { ok: true, here: [], others: [] }, sync: { configured: true } });

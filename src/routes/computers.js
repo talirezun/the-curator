@@ -546,7 +546,7 @@ export async function presencePayload(now = Date.now()) {
     // v4.18.0 (§6): what moved in the last 2 minutes (Home's one authored motion).
     events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })).concat(backedUpEvent(comp.thisComputer && comp.thisComputer.lastBackupAt, now)),
     // v4.21.0: the cloud connector, from this computer's own record (brain/cloud-connector-state.js).
-    cloud: cloudState(),
+    cloud: await cloudState(),
     // v4.19.0 (F3, F4): the fast lane as shared/arrivals.js takes it, so "kept in step" and the
     // one door "Keep computers in step" are decided in one place.
     lane: { ...(laneFactsIn || { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince: null }), backupConnected: comp.syncConfigured === true },
@@ -563,8 +563,8 @@ export function backedUpEvent(lastBackupAt, now = Date.now()) {
   if (!Number.isFinite(t) || now - t > BACKED_UP_WINDOW_MS || t - now > 60 * 1000) return [];
   return [{ kind: 'backed-up', at: new Date(t).toISOString(), from: null, to: null, id: null }];
 }
-function cloudState() {
-  try { const c = cloudConnectorState(); return c && typeof c === 'object' && c.setUp === true ? { setUp: true, ...(typeof c.publishedAt === 'string' ? { publishedAt: c.publishedAt } : {}) } : { setUp: false }; } catch { return { setUp: false }; }
+async function cloudState() {
+  try { const c = await cloudConnectorState(); return c && c.setUp === true ? c : { setUp: false }; } catch { return { setUp: false }; }
 }
 
 /** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
