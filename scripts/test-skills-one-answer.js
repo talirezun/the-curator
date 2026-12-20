@@ -78,8 +78,14 @@ async function wordsEverywhere(onProject) {
   const left = L.leftModel(ov, {});
   const line = left.agents.find((a) => a.harness === 'antigravity'); const item = left.items.find((i) => i.key === 'harness:antigravity') || null;
   const table = AH.agentTableHtml(AH.agentsHereModel(left));
-  const cell = (/kit-mk-([a-z-]+)[^>]*data-state="([a-z-]+)"[^>]*>(?:(?!<\/td>)[^])*?kit-mk-word">([^<]+)</g);
-  const marks = [...table.matchAll(cell)].map((m) => [m[2], m[3]]);
+  // v4.21.0 colour table: a cell with a fix in Setup is the action chip (◆ · action · ›); its state's word is in
+  // data-said (status.js stateDoor). A cell without one draws its mark and word. Each cell is read by what it SAYS.
+  const marks = [...table.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => {
+    const chip = /data-state="([a-z-]+)" data-said="([^"]+)"/.exec(m[1]);
+    if (chip) return [chip[1], chip[2]];
+    const k = /kit-mk-[a-z-]+[^>]*data-state="([a-z-]+)"[\s\S]*?kit-mk-word">([^<]+)</.exec(m[1]);
+    return k ? [k[1], k[2]] : null;
+  }).filter(Boolean);
   const page = IT.drillModel(await OV.harnessItem({ harnessId: 'antigravity' }, NOW), { pro: false }).rows.find((r) => r.id === 'skills');
   const tool = S.collectProjectSetup({ domain: 'code', project: 'ticket-search', pairs: [], machine: { ids: ['desk-a1b2c3'] }, machineRows: rows, repo: null, template: '', usedHere: ['antigravity'], home: W.HOME, now: NOW });
   const t = tool.tools.find((x) => x.id === 'antigravity');
@@ -105,7 +111,9 @@ section('§2 amber only for an agent in use on a project');
 put({ 'my-curator': 1 });
 {
   const quiet = await wordsEverywhere(false); const need = await wordsEverywhere(true);
-  eq('on no project: the quiet update mark, grey on Home', [quiet.item.level, quiet.line.markKind, quiet.table[0], quiet.home.amber.some((x) => x.title === 'Antigravity')], ['grey', 'update', 'update', false]);
+  // v4.21.0 colour table: the table's cell is a press into Setup, so it is drawn as the action chip; what it MEANS
+  // stays the quiet update (Setup's level grey, its mark kind 'update', never amber on Home, never counted).
+  eq('on no project: the quiet update (grey level, update kind, not on Home’s amber), its cell the action chip', [quiet.item.level, quiet.line.markKind, quiet.table[0], quiet.table[1], quiet.home.amber.some((x) => x.title === 'Antigravity')], ['grey', 'update', 'needs-you', '1 of 2 skills', false]);
   eq('in use on a project: amber everywhere, the same word beside it', [need.item.level, need.line.markKind, need.table[0], need.table[1], need.line.sub], ['amber', 'needs-you', 'needs-you', '1 of 2 skills', '1 of 2 skills']);
   ok('the card says what is missing and what it is for', /Antigravity has 1 of the 2 Curator skills\. The other one teaches it how to continue from a handoff\./.test(V.cardText(need.item)), V.cardText(need.item));
   const src = readFileSync(path.join(ROOT, 'src/routes/setup-overview.js'), 'utf8');
