@@ -65,7 +65,7 @@ export const paths = {
   slugs: (d) => `d/${d}/slugs.json`,
   pages: (d) => `d/${d}/pages.json`,
   shard: (d, n) => `d/${d}/t/${pad(n)}.json`,
-  chunk: (d, n) => `d/${d}/c/${pad(n)}.json`,
+  chunk: (d, n) => `d/${d}/c/${String(n).padStart(5, '0')}.json`,
   index: (d, view, type, page) => `d/${d}/i/${view}-${type || 'all'}-${page}.json`,
   tags: (d) => `d/${d}/a/tags.json`,
   overview: (d) => `d/${d}/a/overview.json`,
@@ -146,72 +146,59 @@ export function createCloudIndexReader(read) {
       if (t.length === 0) return { hits: [], weight: 0 };
     }
     const idfOf = (df) => Math.log(1 + (N - df + 0.5) / (df + 0.5));
-    const entries = [];
-    for (const term of t) entries.push(await wordEntry(dom, term));
-    const tfMap = (e) => { const m = new Map(); const p = e ? e[0] : []; for (let k = 0; k < p.length; k += 2) m.set(p[k], p[k + 1]); return m; };
-    const setOf = (e, i) => new Set(e && e[i] ? e[i] : []);
-    const tf = entries.map(tfMap);
-    const slugHas = entries.map((e) => setOf(e, 1));
-    const tagHas = entries.map((e) => setOf(e, 2));
-    const idf = t.map((_, i) => idfOf(tf[i].size));
-    // Prefix words: every word of the vocabulary that starts with the stem, in the
-    // term's own shard (all of them share its first four letters).
-    const preTf = [], preSlug = [], preTag = [], preLen = [];
+    // TERM BY TERM over flat arrays (a free Worker has 10 ms). Each page still
+    // receives its additions in mcp/search-score.js's order (term by term; per
+    // term: whole word, slug, tag, prefix count, prefix slug, prefix tag), so
+    // every score is the same float.
+    const score = new Float64Array(N);
+    const matched = new Uint8Array(N);
+    const inSlug = new Uint8Array(N), inTag = new Uint8Array(N), seen = new Uint8Array(N);
+    const preCnt = new Float64Array(N);
+    const idf = [];
     for (let i = 0; i < t.length; i++) {
       const term = t[i];
-      const cnt = new Map(); const sl = new Set(); const tg = new Set(); let n = 0;
-      if (term.length >= PREFIX_MIN && !isCompound(term)) {
-        const stem = term.length >= 5 && term.endsWith('e') ? term.slice(0, -1) : term;
-        const s = await json(paths.shard(dom.slug, termShard(stem, dom.shards)));
-        const ws = s && s.w ? s.w : {};
-        for (const w of Object.keys(ws)) {
-          if (w === stem || w === term || !w.startsWith(stem)) continue;
-          n++;
-          const e = ws[w];
-          const p = e[0] || [];
-          for (let k = 0; k < p.length; k += 2) cnt.set(p[k], (cnt.get(p[k]) || 0) + p[k + 1]);
-          for (const j of e[1] || []) sl.add(j);
-          for (const j of e[2] || []) tg.add(j);
-        }
+      const e = await wordEntry(dom, term);
+      const p = e ? e[0] : [];
+      const sl = e && e[1] ? e[1] : [];
+      const tg = e && e[2] ? e[2] : [];
+      const idfI = idfOf(p.length / 2);
+      idf.push(idfI);
+      for (let k = 0; k < p.length; k += 2) { const j = p[k]; matched[j] = 1; score[j] += (1 + Math.log(p[k + 1])) * idfI; }
+      const slugBonus = isCompound(term) ? 2 * SLUG_BONUS : SLUG_BONUS;
+      inSlug.fill(0); inTag.fill(0);
+      for (const j of sl) { inSlug[j] = 1; matched[j] = 1; score[j] += slugBonus; }
+      for (const j of tg) { inTag[j] = 1; matched[j] = 1; score[j] += TAG_BONUS; }
+      if (term.length < PREFIX_MIN || isCompound(term)) continue;
+      // Prefix words: every word of the vocabulary that starts with the stem, in
+      // the term's own shard (they all share its first four letters).
+      const stem = term.length >= 5 && term.endsWith('e') ? term.slice(0, -1) : term;
+      const s = await json(paths.shard(dom.slug, termShard(stem, dom.shards)));
+      const ws = s && s.w ? s.w : {};
+      const words_ = Object.keys(ws).filter((w) => w !== stem && w !== term && w.startsWith(stem));
+      if (!words_.length) continue;
+      const touchedPages = [];
+      seen.fill(0); preCnt.fill(0);
+      for (const w of words_) {
+        const q = ws[w][0] || [];
+        for (let k = 0; k < q.length; k += 2) { const j = q[k]; if (!seen[j]) { seen[j] = 1; touchedPages.push(j); } preCnt[j] += q[k + 1]; }
       }
-      preTf.push(cnt); preSlug.push(sl); preTag.push(tg); preLen.push(n);
+      const preIdf = idfOf(touchedPages.length);
+      for (const j of touchedPages) { matched[j] = 1; score[j] += PREFIX_WEIGHT * (1 + Math.log(preCnt[j])) * preIdf; }
+      const preSlug = new Uint8Array(N), preTag = new Uint8Array(N);
+      for (const w of words_) { for (const j of ws[w][1] || []) preSlug[j] = 1; for (const j of ws[w][2] || []) preTag[j] = 1; }
+      for (let j = 0; j < N; j++) {
+        if (preSlug[j] && !inSlug[j]) { matched[j] = 1; score[j] += PREFIX_WEIGHT * SLUG_BONUS; }
+        if (preTag[j] && !inTag[j]) { matched[j] = 1; score[j] += PREFIX_WEIGHT * TAG_BONUS; }
+      }
     }
-    const preIdf = t.map((_, i) => (preLen[i] ? idfOf(preTf[i].size) : 0));
     const queryKey = nameKey(words(query));
-    let exactSet = new Set();
+    const exact = new Uint8Array(N);
     if (queryKey !== '') {
       const s = await json(paths.shard(dom.slug, nameShard(queryKey, dom.shards)));
-      if (s && own(s.n, queryKey)) exactSet = new Set(s.n[queryKey]);
-    }
-    const cand = new Set(exactSet);
-    for (let i = 0; i < t.length; i++) {
-      for (const j of tf[i].keys()) cand.add(j);
-      for (const j of slugHas[i]) cand.add(j);
-      for (const j of tagHas[i]) cand.add(j);
-      for (const j of preTf[i].keys()) cand.add(j);
-      for (const j of preSlug[i]) cand.add(j);
-      for (const j of preTag[i]) cand.add(j);
+      if (s && own(s.n, queryKey)) for (const j of s.n[queryKey]) exact[j] = 1;
     }
     const out = [];
-    for (const j of [...cand].sort((a, b) => a - b)) {
-      let score = 0;
-      let matched = false;
-      for (let i = 0; i < t.length; i++) {
-        const c = tf[i].get(j) || 0;
-        if (c > 0) { matched = true; score += (1 + Math.log(c)) * idf[i]; }
-        if (slugHas[i].has(j)) { matched = true; score += isCompound(t[i]) ? 2 * SLUG_BONUS : SLUG_BONUS; }
-        if (tagHas[i].has(j)) { matched = true; score += TAG_BONUS; }
-        if (preLen[i]) {
-          const cp = preTf[i].get(j) || 0;
-          if (cp > 0) { matched = true; score += PREFIX_WEIGHT * (1 + Math.log(cp)) * preIdf[i]; }
-          if (!slugHas[i].has(j) && preSlug[i].has(j)) { matched = true; score += PREFIX_WEIGHT * SLUG_BONUS; }
-          if (!tagHas[i].has(j) && preTag[i].has(j)) { matched = true; score += PREFIX_WEIGHT * TAG_BONUS; }
-        }
-      }
-      const exact = exactSet.has(j);
-      if (!matched && !exact) continue;
-      out.push({ idx: j, score, exact, order: j });
-    }
+    for (let j = 0; j < N; j++) if (matched[j] || exact[j]) out.push({ idx: j, score: score[j], exact: exact[j] === 1, order: j });
     out.sort((a, b) => (b.exact - a.exact) || (b.score - a.score) || (a.order - b.order));
     const weight = idf.reduce((a, x) => a + x, 0);
     return { hits: out.map(({ idx, score, exact }) => ({ idx, score, exact })), weight };

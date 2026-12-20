@@ -51,10 +51,11 @@
  *                              [tag idx…]] }, n: { nameKey: [idx…] } }; a word
  *                              lives in shard hash32(first 4 letters) % shards,
  *                              so a prefix query reads the same shard
- *   d/<d>/c/NNNN.json        body chunk { slug: { node (get_node's answer
+ *   d/<d>/c/NNNNN.json       body chunk { slug: { node (get_node's answer
  *                              without body), body, backlinks (get_backlinks'
  *                              list), summary? ({head} or {whole}) } }; a page
- *                              lives in chunk hash32(slug) % chunks
+ *                              lives in chunk hash32(slug) % chunks; an empty
+ *                              chunk is not written
  *   d/<d>/i/<view>-<type|all>-<page>.json   get_index replies; page 0 is the
  *                              reply WITHOUT a page argument when it differs
  *                              from page 1 (a small index is plain markdown)
@@ -104,10 +105,12 @@ import {
 
 export { CLOUD_INDEX_FORMAT };
 
-export const CHUNK_TARGET_BYTES = 48 * 1024;
+// About one page per chunk (measured on 3,500 synthetic pages: a 48 KB chunk
+// made a search open ~650 KB for its ten excerpts, 4 KB makes it ~150 KB).
+export const CHUNK_TARGET_BYTES = 4 * 1024;
 export const SHARD_TARGET_BYTES = 24 * 1024;
 export const MAX_SHARDS = 4096;
-export const MAX_CHUNKS = 4096;
+export const MAX_CHUNKS = 65536;
 
 const VIEWS = ['index', 'pages'];
 const TYPES = [null, 'entity', 'concept', 'summary'];
@@ -244,7 +247,8 @@ async function buildDomain(domain, storage, out) {
     const chunks = Math.min(MAX_CHUNKS, Math.max(1, Math.ceil(recBytes / CHUNK_TARGET_BYTES)));
     const byChunk = Array.from({ length: chunks }, () => []);
     for (const [slug, rec] of records) byChunk[chunkOf(slug, chunks)].push([slug, rec]);
-    for (let n = 0; n < chunks; n++) out.set(paths.chunk(domain, n), JSON.stringify(sortedObject(byChunk[n])));
+    // An empty chunk is not written: the reader takes a missing chunk as empty.
+    for (let n = 0; n < chunks; n++) if (byChunk[n].length) out.set(paths.chunk(domain, n), JSON.stringify(sortedObject(byChunk[n])));
 
     // get_index, every view × type × page, as the local tool replies.
     const index = {};
