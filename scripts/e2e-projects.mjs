@@ -539,8 +539,9 @@ try {
   step('Check again is on this tab (P7-11)', await exists('#prj-check-again'));
   step('the needs-you rows are not repeated here; the count stays on the tab (P7-3)', await page.evaluate(() => !document.querySelector('.kit-home-needs')));
   // v4.17.0 (owner A8): RETIRED BY NAME 'file chips + Copy the instructions + ›' — copying is Setup's (A6).
-  step('this project’s instructions: file chips + › (no Copy the instructions on the page)', await page.evaluate(() =>
-    !!document.querySelector('.kit-files .kit-file') && !document.querySelector('#prj-copy-instructions') && !!document.querySelector('#prj-agents-instructions')));
+  // v4.21.0 (design B): RETIRED BY NAME the file chips; the files are rows of "Instructions and skills", each with ONE door.
+  step('this project’s instructions: rows in Instructions and skills (no Copy the instructions on the page)', await page.evaluate(() =>
+    !!document.querySelector('#prj-agents-reads') && !document.querySelector('#prj-copy-instructions')));
   step('Pro draws the table INSTEAD of the grid, with ONE Check again (SIMPLIFY #4)', await page.evaluate(() =>
     !document.querySelector('.prj-grid [data-harness]') && document.querySelectorAll('[data-prj-panel="agents"] [data-setup-act="check"]').length === 1));
   const p5 = await r3primaries();
@@ -571,6 +572,15 @@ try {
   const backH = await active();
   step('Esc returns focus to the row it opened from', !!backH && backH.id === firstOpen, JSON.stringify(backH));
   await tab('agents');
+  // v4.21.0 (design B): a file row whose state Setup can fix is that fix's door; only a file with nothing to fix opens
+  // the instructions drawer. When every file here has a fix, there is no drawer row, and that is checked, not skipped.
+  const hasDrawerRow = await exists('#prj-agents-instructions');
+  if (!hasDrawerRow) {
+    step('every instruction file here has its fix as its door (the action chip), so none opens the drawer', await page.evaluate(() => {
+      const list = document.getElementById('prj-agents-reads'); if (!list) return false;
+      const chips = list.querySelectorAll('.kit-mk-need-act'); return chips.length >= 1; }));
+  }
+  if (hasDrawerRow) {
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('the instructions drawer: one group per file, read by which agent harness, from the project’s git', await page.evaluate(() =>
@@ -586,6 +596,7 @@ try {
   await footCheck('the instructions drawer');
   await shot('drawer-r3-instructions');
   await esc(); await closedReader();
+  }
   await setPro(false);
 
   // ── R5b. v4.11 harness setup (owner D1 · D2 · D10, mockups m1/m4/m5): the

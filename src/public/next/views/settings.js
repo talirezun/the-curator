@@ -9924,10 +9924,20 @@ function wireGlobalListeners() {
 
   if (state.section === 'general') wireGeneralListeners();
   // v4.6.0: Spending limits (was Health & scan limits) lives on AI model & keys.
-  else if (state.section === 'providers') { wireProviderListeners(); wireHealthListeners(); }
+  else if (state.section === 'providers') { wireProviderListeners(); wireHealthListeners(); wireVerifyListeners(); }
   else if (state.section === 'health') wireHealthListeners();
   else if (state.section === 'storage') wireStorageListeners();
   else if (state.section === 'trash') wireTrashListeners();
+}
+
+/** Verify AI connection lives on the AI model & keys tab (v4.21.0): its three presses are bound there. */
+function wireVerifyListeners() {
+  const verifyBtn = document.getElementById('btn-verify-ai');
+  if (verifyBtn) verifyBtn.addEventListener('click', () => { openLiveConfirm(myMountToken); });
+  const confirmBtn = document.getElementById('btn-verify-ai-confirm');
+  if (confirmBtn) confirmBtn.addEventListener('click', () => onVerifyAiConfirm(myMountToken));
+  const cancelBtn = document.getElementById('btn-verify-ai-cancel');
+  if (cancelBtn) cancelBtn.addEventListener('click', () => { state.liveConfirmOpen = false; render(myMountToken); });
 }
 
 function wireGeneralListeners() {
@@ -9955,12 +9965,6 @@ function wireGeneralListeners() {
 
   const runBtn = document.getElementById('btn-run-quick-check');
   if (runBtn) runBtn.addEventListener('click', () => onRunQuickCheck(myMountToken));
-  const verifyBtn = document.getElementById('btn-verify-ai');
-  if (verifyBtn) verifyBtn.addEventListener('click', () => { openLiveConfirm(myMountToken); });
-  const confirmBtn = document.getElementById('btn-verify-ai-confirm');
-  if (confirmBtn) confirmBtn.addEventListener('click', () => onVerifyAiConfirm(myMountToken));
-  const cancelBtn = document.getElementById('btn-verify-ai-cancel');
-  if (cancelBtn) cancelBtn.addEventListener('click', () => { state.liveConfirmOpen = false; render(myMountToken); });
 
   // Updates. Every one of these three is re-bound on each render on a
   // freshly-created node, like every other binding in this file.

@@ -391,22 +391,21 @@ try {
       }
       await openSetup();
       await delay(400);
+      // v4.21.0 (design B): the file chips became rows of "Instructions and skills" (#prj-agents-reads), one state each.
       const files = await page.evaluate(() => {
-        const line = document.querySelector('[data-prj-panel="agents"] .kit-files-line');
-        if (!line) return null;
-        const lr = line.getBoundingClientRect();
-        const door = line.querySelector('.kit-files-act .btn, .kit-files-act button');
-        const dr = door ? door.getBoundingClientRect() : null;
-        const rows = [...line.querySelectorAll('.kit-file')].map((li) => {
+        const list = document.getElementById('prj-agents-reads');
+        if (!list) return null;
+        const lr = list.getBoundingClientRect();
+        const rows = [...list.querySelectorAll('.kit-row')].map((li) => {
           const r = li.getBoundingClientRect();
-          const wd = li.querySelector('.kit-file-word');
-          // The lines of its TEXT only: since the word became a door (a36ed9c1) the range also returns the door's own box,
-          // which is taller than the text and starts higher, and is no second line.
-          const wr = wd ? (() => { const out = []; const tw = document.createTreeWalker(wd, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!n.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); out.push(...g.getClientRects()); } return out; })().filter((t) => t.width >= 1) : [];
-          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, wordLines: new Set(wr.map((t) => Math.round(t.top))).size, tops: wr.map((t) => Math.round(t.top) + '/' + Math.round(t.height)).join(' '), word: wd ? wd.textContent.trim() : '', iso: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(li.textContent), titled: !!li.querySelector('[title]') };
+          const st = li.querySelector('.kit-mk-need-act-word, .kit-mk-word');
+          const sr = st ? [...st.getClientRects()] : [];
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, word: st ? st.textContent.trim() : '', wordLines: new Set(sr.map((t) => Math.round(t.top))).size,
+            stInside: !st || (() => { const b = st.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5; })(),
+            iso: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(li.textContent), titled: !!li.querySelector('[title]') };
         });
-        const overlaps = dr ? rows.filter((r) => !(r.right <= dr.left + 0.5 || r.left >= dr.right - 0.5 || r.bottom <= dr.top + 0.5 || r.top >= dr.bottom - 0.5)).length : 0;
-        return { lines: rows.map((r) => r.word + '@' + r.tops), n: rows.length, inCard: rows.every((r) => r.left >= lr.left - 1 && r.right <= lr.right + 1), overlaps, oneLineWords: rows.every((r) => r.wordLines <= 1), iso: rows.some((r) => r.iso), titled: rows.some((r) => r.titled), pro: document.documentElement.getAttribute('data-pro') === 'on' };
+        return { lines: rows.map((r) => r.word), n: rows.length, inCard: rows.every((r) => r.left >= lr.left - 1 && r.right <= lr.right + 1), overlaps: rows.filter((r) => !r.stInside).length,
+          oneLineWords: rows.every((r) => r.wordLines <= 1), iso: rows.some((r) => r.iso), titled: rows.some((r) => r.titled), pro: document.documentElement.getAttribute('data-pro') === 'on' };
       });
       step(`P6 ${w} ${dock}: the instruction-files card is drawn`, !!files && files.n >= 1, JSON.stringify(files));
       if (files) {
@@ -462,13 +461,14 @@ try {
       return { rows: rows.length, chev: rows.filter((r) => r.querySelector('.kit-st-chev')).length, open: rows.filter((r) => r.querySelector('[data-kit-row-open]')).length };
     });
     step('P10: the harness table draws its rows, none with a › and none opening a reader', t.rows >= 1 && t.chev === 0 && t.open === 0, JSON.stringify(t));
-    // The instruction-files card keeps its › (the one way to the files' content), inside the card.
+    // v4.21.0 (design B): each row of Instructions and skills has ONE door, inside its row: its state's chip, or its ›.
     const f = await page.evaluate(() => {
-      const line = document.querySelector('[data-prj-panel="agents"] .kit-files-line'); const o = line && line.querySelector('.kit-files-open');
-      if (!o) return null; const lr = line.getBoundingClientRect(); const r = o.getBoundingClientRect();
-      return { inside: r.left >= lr.left && r.right <= lr.right && r.top >= lr.top && r.bottom <= lr.bottom };
+      const list = document.getElementById('prj-agents-reads'); if (!list) return null;
+      const rows = [...list.querySelectorAll('.kit-row')];
+      const bad = rows.filter((r) => { const d = r.querySelectorAll('.kit-mk-need-act, [data-kit-row-open]').length; const doors = r.querySelectorAll('.kit-mk-need-act').length + (r.matches('[data-kit-row-open]') ? 1 : 0); return doors > 1 || d > 1; }).length;
+      return { rows: rows.length, bad };
     });
-    step('P10: the instruction-files card keeps its ›, inside the card', !!f && f.inside, JSON.stringify(f));
+    step('P10: each row of Instructions and skills has at most ONE door, inside it', !!f && f.rows >= 1 && f.bad === 0, JSON.stringify(f));
     await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 

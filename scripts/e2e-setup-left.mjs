@@ -37,8 +37,9 @@
  *
  *   node scripts/e2e-setup-left.mjs [--shots <dir>] [--keep]
  */
-import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -73,6 +74,24 @@ const cleanEnv = () => {
 
 const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-left-'));
 const W = buildWorld(base);
+// v4.21.0 (F1): the commit row (B6) is read from FACTS, never from a note in the browser: Setup's run log says a
+// press wrote exhibit-site's CLAUDE.md, the file still holds those bytes, and git says it is tracked and not committed.
+{
+  const ud = W.env.CURATOR_TEST_USER_DATA_DIR;
+  const repo = path.join(base, 'code', 'exhibit-site');
+  mkdirSync(repo, { recursive: true });
+  const g = (args) => execFileSync('git', args, { cwd: repo, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'The Curator', GIT_AUTHOR_EMAIL: 'thecurator@local', GIT_COMMITTER_NAME: 'The Curator', GIT_COMMITTER_EMAIL: 'thecurator@local' } });
+  g(['init', '-q']); writeFileSync(path.join(repo, 'CLAUDE.md'), '# exhibit-site\n'); g(['add', '-A']); g(['commit', '-q', '-m', 'one']);
+  const written = '# exhibit-site\n\nThe Curator section, as a Setup press wrote it.\n';
+  writeFileSync(path.join(repo, 'CLAUDE.md'), written);
+  const cfgFile = path.join(ud, '.curator-config.json');
+  const cfg = existsSync(cfgFile) ? JSON.parse(readFileSync(cfgFile, 'utf8')) : {};
+  cfg.projectRepos = { ...(cfg.projectRepos || {}), 'early-computing/exhibit-site': repo };
+  writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
+  mkdirSync(path.join(ud, '.setup-install'), { recursive: true });
+  writeFileSync(path.join(ud, '.setup-install', 'runs.jsonl'), JSON.stringify({ runId: '20261220T090000Z-a1b2c3', kind: 'apply', state: 'done', at: new Date(Date.now() - 3600000).toISOString(),
+    items: [{ part: 'instructions', outcome: 'written', file: path.join(repo, 'CLAUDE.md'), shaAfter: createHash('sha256').update(written).digest('hex') }] }) + '\n', { mode: 0o600 });
+}
 let browser = null; let conn = null; let srv = null;
 const COMMIT = { count: 2, projects: [{ domain: 'early-computing', project: 'exhibit-site', folder: 'exhibit-site', files: ['CLAUDE.md'] }, { domain: 'early-computing', project: 'lecture-series', folder: 'lecture-series', files: ['AGENTS.md'] }],
   prompt: 'In each project folder below, commit ONLY the file(s) named.\n- exhibit-site: CLAUDE.md\n- lecture-series: AGENTS.md\n' };
@@ -335,7 +354,8 @@ try {
   step('Simple: one line per agent (5), Setup\'s one word each (OpenCode · Failed, Codex · Update available), only the line opens (one button)',
     ag.length === 5 && ag.find((a) => a.title === 'OpenCode').word === 'Failed' && ag.find((a) => a.title === 'Codex').word === 'Update available' && ag.every((a) => a.btns === 1), JSON.stringify(ag));
   await shot('07a-agents-page-simple-light-1440');
-  const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => ({ p: r.getAttribute('data-mem-project'), word: [...(r.closest('.cur-sb-pair') || r).querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|') })));
+  // v4.21.0 colour table: a word with a fix is the action chip, its meaning in data-said; both are read.
+  const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => { const at = r.closest('.cur-sb-pair') || r; return { p: r.getAttribute('data-mem-project'), word: [...at.querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).concat([...at.querySelectorAll('[data-said]')].map((x) => x.getAttribute('data-said'))).join('|') }; }));
   // v4.19.0 (F18): a need only the project's own page can answer raises its word over Setup's calm one, so exhibit-site's word is
   // compared with its own tab in §6b (an amber count on the tab beside a calm word in the sidebar was the owner's finding).
   const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
