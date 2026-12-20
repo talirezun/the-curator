@@ -4687,24 +4687,23 @@ The full setup walkthrough, daily workflow, troubleshooting, and admin operation
 | **Knowledge folder** | Where your domains live |
 | **Trash** | What you deleted, until you restore it or delete it forever |
 
-Each tab has a **How this works** link. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
+Every tab has the same shape: a short heading for each part, and one card of rows under it. A row is a name, one line of detail, and one control at its right: a switch, a choice of a few options, a list, or a button. The **ⓘ** beside **Settings** says what the open tab is for, and an **ⓘ** beside a heading or a row explains that part. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
 
-**In Simple**, one line at the foot of each tab says what Pro adds, with **Turn on Pro**. Three tasks need Pro: testing a model on your own pages, the full list of models, and changing the spending limits. Warnings, costs and results are always in both.
+**Simple and Pro show the same rows.** Pro adds a figure or a picker inside a row, never a second layout. Three tasks need Pro: testing a model on your own pages, the full list of models, and changing the spending limits. Warnings, costs and results are always in both.
 
 ### General — updates, appearance, Pro and the system check
 
 | Row | What it does |
 |---|---|
-| **Software update** | Says which version runs and whether a newer one exists, with **Check for updates**. Under it: **Going back to an earlier version**. Pro adds one line about this install |
-| **Appearance** | **Text size** and **Menu bar icon** (**Tray icon** on Windows) |
-| **Map beside Ask** | **Auto · Full · Light · Off** ([§9](#how-much-the-map-draws-on-this-computer)) |
-| **Default domain for agents** | [Below](#default-domain-for-writes) |
-| **System check** | **Run system check** and **Verify AI connection** |
+| **This app › Software update** | Which version runs and whether a newer one exists, with **Check for updates**. While an update waits, the row shows only its install button. Its **ⓘ** is **Going back to an earlier version**. Pro adds this install's facts to the same line |
+| **Appearance** | **Text size**, **Map beside Ask** (**Auto · Full · Light · Off**, [§9](#how-much-the-map-draws-on-this-computer); its **ⓘ** says what each costs the computer) and **Menu bar icon** (**Tray icon** on Windows) |
+| **Agents › Default domain for agents** | [Below](#default-domain-for-writes) |
+| **Checks › System check** | **Run system check**, with its result under the row |
 
 #### Appearance
 
 - **Text size**: four steps, for the whole app. Icons and buttons keep their size.
-- **Menu bar icon** *(Mac app)* or **Tray icon** *(Windows app)*: off by default. While it is on you can also hide the Dock icon. What it shows, and why a new icon sometimes does not appear, is in [§6b](#6b-the-menu-bar-icon-mac-app); the same warning stands under the row while it is on. A browser install has none, and the row says so.
+- **Menu bar icon** *(Mac app)* or **Tray icon** *(Windows app)*: a switch, off by default. While it is on, a second switch under it hides the Dock icon. What it shows, and why a new icon sometimes does not appear, is in [§6b](#6b-the-menu-bar-icon-mac-app); a short form of that warning stands under the card while it is on. A browser install has none, and the row says so.
 
 The light and dark theme and **Pro** are on the rail.
 
@@ -4715,7 +4714,7 @@ The light and dark theme and **Pro** are on the rail.
 It answers *is the app itself set up correctly?*, and when something fails, whether the cause is your setup or your AI provider.
 
 - **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. Simple shows a summary and every check that failed or needs you; Pro shows all of them in a table.
-- **Verify AI connection** makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
+- **Verify AI connection** is on **AI model & keys**, under your keys: it makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
 
 > **Mac app:** the **Git** row says *Not required by this build* and does not warn when `git` is missing, but **Backup needs it**. If Backup fails on a computer that never had developer tools, look there first ([§18](#18-troubleshooting)).
 
@@ -4804,10 +4803,10 @@ Warnings come first, in both layouts: another model answering in place of yours,
 
 | | Simple | Pro adds |
 |---|---|---|
-| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key** | Each key field open, and a strip of figures |
-| **Your AI model** | The model, what a typical article costs on it, where the choice came from | Its price per million tokens, what we measured, **Change…** and **Used by** |
-| **Ask** | *Answers on Haiku 4.5*, what an answer costs, and *Pages chosen by ‹model›* | The models recommended for Ask, how many it can use, and a picker for the model that chooses the pages |
+| **Your AI model** | The model, what a typical article costs on it, where the choice came from | The model's id, and one line: its price per million tokens and what we measured; **Change…** and **Used by** |
+| **Ask** | *Answers on Haiku 4.5*, what an answer costs, and *Pages chosen by ‹model›* | A picker for the model that chooses the pages |
 | **All models** | – | Every model of every provider |
+| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key**; under them, **Verify AI connection** | – |
 | **Spending limits** | Both limits in a sentence | The two fields |
 
 <a id="1--connect-a-provider"></a>
@@ -4817,7 +4816,7 @@ Warnings come first, in both layouts: another model answering in place of yours,
 1. Press **Add key** (or **Replace key**).
 2. Paste the key and press **Save**.
 
-**Disconnect**, in the same open row, removes a key completely. **Test this key** *(OpenRouter)* asks whether the key is valid; it costs nothing and says nothing about a single model.
+The row opens in place with the key field. **Disconnect**, in the same open row, removes a key completely. **Test this key** *(OpenRouter)* asks whether the key is valid; it costs nothing and says nothing about a single model.
 
 **The first key you save decides which provider builds your knowledge.** A second key changes nothing until you choose a model under **Your AI model**.
 
@@ -4891,7 +4890,7 @@ A comparison estimates its cost first. **Over the ceiling it does not start, and
 
 ### Knowledge folder — where your domains live
 
-One row with the path, **Choose folder** and **Copy**, and how many domains and pages are in it. Pro lists each domain with its pages. Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph.
+One row with the path, **Copy** and **Choose folder**, and how many domains and pages are in it (**Your brain** lists them, so this tab does not). Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph.
 
 **Choosing another folder only points The Curator at it.** Nothing is copied or moved; move the folder yourself in Finder or Explorer first. It works at once, without a restart.
 
