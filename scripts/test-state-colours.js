@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+/**
+ * test-state-colours.js — OFFLINE. v4.21.0 (owner rule, H4 follow-up): ONE
+ * table for how a state and a call to action are drawn, app-wide.
+ *
+ *   §1 marker.css draws each marker kind in exactly the token of
+ *      status.js STATE_COLOURS (the table the docs show).
+ *   §2 THE ACTION CHIP: every door (stateDoor) is ONE shape — the needs-you ◆,
+ *      the action in a word (ACTION_LABELS) and › — whatever state it came
+ *      from; an empty ring, an update arrow or a dashed ring is never inside
+ *      a door (an empty ring means only "not yet").
+ *   §3 the chip's colour is the needs-you amber.
+ *   §4 the real Agent harnesses tab (table + Instructions and skills) with a
+ *      Folder not set, an update on a skills folder, a Connect and an old
+ *      file: every press that fixes something is the chip.
+ *   §5 one glyph per thing: the project's Setup door wears the rail's Setup glyph.
+ */
+import './test-helpers/format-globals.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+let pass = 0; let fail = 0;
+const ok = (c, m, d) => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m + (d !== undefined ? '\n      ' + String(typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 400) : '')); } };
+{
+  const { register } = await import('node:module');
+  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s);}`;
+  register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+}
+const S = await import('../src/public/next/shared/status.js');
+const P = await import('../src/public/next/views/projects/page.js');
+const B = await import('../src/public/next/shared/brains.js');
+const { stepsTable } = await import('../src/public/next/shared/steps-table.js');
+const css = readFileSync(path.join(ROOT, 'src/public/next/shared/marker.css'), 'utf8');
+
+console.log('§1 marker.css follows the table');
+for (const [kind, row] of Object.entries(S.STATE_COLOURS)) {
+  const m = css.match(new RegExp('\\.kit-mk-' + kind.replace('-', '\\-') + '\\b[^{]*\\{\\s*color:\\s*var\\((--[a-z0-9-]+)\\)'));
+  ok(m && m[1] === row.token, kind + ' is drawn in ' + row.token, m && m[1]);
+}
+ok(Object.keys(S.STATE_COLOURS).sort().join() === S.MARKER_KINDS.slice().sort().join(), 'the table names every marker kind, and only those');
+
+console.log('§2 every door is the action chip');
+const DOOR = { flow: 'folder', args: { domain: 'd', project: 'p' } };
+const words = Object.keys(S.ACTION_LABELS).concat(['Needs you', 'Not committed yet']);
+for (const w of words) {
+  for (const k of ['ready', 'off', 'unknown', 'update', 'info', 'needs-you']) {
+    const html = S.stateDoor(S.markerShape(k, 14) + '<span>' + w + '</span>', DOOR, { word: w, about: 'x' });
+    const shapes = html.match(/kit-mk-shape kit-mk-[a-z-]+/g) || [];
+    ok(shapes.length === 1 && shapes[0] === 'kit-mk-shape kit-mk-needs-you' && /kit-mk-door-go/.test(html) && html.includes('>' + S.actionLabel(w) + '<'),
+      '"' + w + '" from a ' + k + ' mark → ◆ ' + S.actionLabel(w) + ' ›', html);
+  }
+}
+ok(S.stateDoor('<b>plain</b>', null, { word: 'Up to date' }) === '<b>plain</b>', 'no door: the state mark is drawn unchanged');
+ok(S.actionLabel('Folder not set') === 'Set folder' && S.actionLabel('Update available') === 'Update' && S.actionLabel('Not connected in the terminal') === 'Connect', 'the action says what pressing does');
+
+console.log('§3 one colour for the chip');
+ok(/\.kit-mk-need-act\s*\{[^}]*color:\s*var\(--st-need\)/.test(css), 'the chip is the needs-you amber');
+
+console.log('§4 the Agent harnesses tab');
+const table = stepsTable({ id: 't', columns: [{ id: 'connected', label: 'Connected' }], rows: [
+  { name: 'Claude Code', cells: { connected: { kind: 'off', text: 'not connected', door: DOOR } }, end: { kind: 'off', word: 'Not connected in the terminal', door: DOOR } },
+  { name: 'Claude app', cells: { connected: { kind: 'ready' } }, end: { kind: 'needs-you', word: 'Folder not set', door: DOOR } }] });
+const reads = P.readsSectionHtml({ machineWord: 'computer', files: [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', door: DOOR, readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'ready', word: 'current', readers: ['Claude app'] }],
+  skills: [{ id: 'g', folder: '~/.gemini/config/skills', meta: 'read by Antigravity · v4.19.0 here · v4.20.0 available', kind: 'update', word: 'Update available', door: DOOR }] });
+for (const [name, html] of [['table', table], ['Instructions and skills', reads]]) {
+  const doors = html.match(/<button[^>]*data-setup-door[\s\S]*?<\/button>/g) || [];
+  ok(doors.length >= 2, name + ': its presses are drawn (' + doors.length + ')');
+  ok(doors.every((d) => /kit-mk-need-act/.test(d) && !/kit-mk-(off|update|unknown|ready)\b/.test(d)), name + ': every press is the ◆ action chip, never a ring or an arrow', doors);
+}
+ok(/>Connect</.test(table) && />Set folder</.test(table) && />Update</.test(reads), 'each chip says its action (Connect, Set folder, Update)');
+ok(/>Up to date</.test(reads) && !/>current</.test(reads), 'a file that holds says "Up to date", never "current"');
+
+console.log('§5 one glyph per thing');
+const railSetup = B.RAIL_FOOTER.find((r) => r.id === 'setup');
+ok(railSetup && P.SETUP_GLYPH === railSetup.glyph && P.SETUP_GLYPH !== 'gear', 'the project’s Setup door wears the rail’s Setup glyph (' + P.SETUP_GLYPH + '), never Settings’ gear');
+
+console.log('\n' + (fail ? '✗' : '✓') + ' test-state-colours: ' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

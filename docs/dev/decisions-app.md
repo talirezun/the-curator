@@ -74,6 +74,25 @@ The owner approved the Simple/Pro redesign analysis ("Approve all", D1–D10). K
 
 The kit's sheets own the `kit-` prefix outright and are linked in `index.html` before `shared/section.css`. The dev-only **kit page** (`src/dev/kit/kit.html` + `kit.js`, outside `src/public/` so the static mount never serves it) renders every part in every state, both themes side by side; it is served at `/next/kit.html` only when the server runs with `CURATOR_KIT_PAGE=1` (`src/routes/kit-page.js`; a route may not branch on the install form, so "repo mode" is not a gate) and `scripts/kit-shots.mjs` renders it to PNGs and drives it in headless Chrome.
 
+### v4.21.0: one table for states and calls to action; the Agent harnesses tab (owner H4)
+
+**The state colour table** (`shared/status.js` `STATE_COLOURS`, drawn by `shared/marker.css`, held by `scripts/test-state-colours.js`). Colour is reserved for brain and domain identity; a state takes its colour only from this table:
+
+| State | Mark | Colour token | Means |
+|---|---|---|---|
+| fine | ✓ filled disc | `--st-done` (green) | it holds ("Up to date", "Can continue") |
+| needs you, **and every action** | ◆ diamond | `--st-need` (amber) | something the person can do |
+| not yet | ○ ring | `--st-off` (grey) | nothing happened yet — never "do this" |
+| can't tell | dashed ring, or ? ring for "can't be seen" | `--st-off` (grey) | "Not checked here", "Can't be seen from here" |
+| error | ✕ square | `--st-fail` (red) | failed, refused |
+| working | arc (turns only while "…") | `--st-work` | working |
+| waiting | ● small dot | `--st-wait` | there, nothing wrong |
+| update / info (a fact) | ↑ ring / i ring | `--text-2` / `--st-off` | a fact with no door |
+
+**The action chip.** Anything the person can act on is ONE shape everywhere — `stateDoor()`: the ◆, the action in a word (`ACTION_LABELS`: "Set folder", "Update", "Connect", "Add skills"…) and ›, in the needs-you amber (border, mark, word). The state's own mark is never drawn inside it, so an empty ring means only "not yet". The fact line beside it says why ("v4.19.0 here · v4.20.0 available", "not set on this computer"). This is visual: the data's kind (and so every Needs-you count) is unchanged; an optional update stays a quiet ↑ wherever it has no door. A Setup door wears Setup's rail glyph (`SETUP_GLYPH`); the gear is Settings'.
+
+**The Agent harnesses tab (design B).** Two sections, each fact once: *Which agent harness can pick this project up* (Simple: the grid; Pro: a table of `TABLE_COLUMNS` — Connected, Last read or save — plus a column per other computer, whose ready cell says when, never a second "Can continue", and **Can continue here**), and *Instructions and skills* (`readsSectionHtml`, both layouts): the instruction files and the skills folders on this computer, one row each with who reads it and one state (`fileMark`: "Up to date", never "current"). The table no longer has skills or instruction-file columns; the harness drawer keeps all four checks (`STEP_COLUMNS`). A row's one door is its state when Setup can fix it, else its › (a file row opens the instructions drawer; a skills folder opens nothing). The file chips and the instructions line (`fileChips`, `filesLine`) are retired. Narrow (the table's place ≤ 760 px): name and outcome on one line, then one line of facts.
+
 ### Kit v2 — the visual system (phase 6, release 6.0; owner-approved 2026-12-01, P6-V1…V13)
 
 The owner approved round 2 of the visual system ("Approve round 2", 2026-12-01; the design hand-off's `system.md`, `cheatsheet.png` and mockups 01–06 are the acceptance pictures, kept outside the repo). Its one sentence: **if two things mean the same, they look the same; colour is never decoration; one primary per view; ⓘ explains, links go, buttons do.** Release 6.0 builds the FOUNDATION only — tokens, parts, the dev kit page and the page-language contract — and rebuilds no page (6.1 Projects · 6.2 Shared Brains · 6.3 Domain · 6.4 Chat save, Sync and Settings · 6.5 Home). Kit v1 keeps working beside it; a page moves to the v2 parts when it is rebuilt. **The rule from 6.1 on: a rebuilt page draws state, labels, buttons, icons, visuals and its bands ONLY from these parts, and is held to `scripts/test-page-language.js`.**
