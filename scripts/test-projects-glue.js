@@ -183,7 +183,9 @@ section('§3 the drawer HEAD says what harnessState says (A3)');
       const st = M.harnessState(t, d, { machineWord: 'Mac' });
       const head = c.drawer.headHtml;
       cells++;
-      ok(new RegExp('data-state="' + st.kind + '"').test(head) && (!st.word || words(head).includes(st.word)), name + ' · ' + t.id + (pro ? ' (Pro)' : '') + ': the head says ' + st.kind + ' / ' + st.word, words(head).slice(0, 120));
+      // v4.21.0 colour table: a state with a door is the action chip ("◆ Add instructions ›"); its state word is
+      // its meaning, kept in data-said and the aria-label (status.js stateDoor), never a second visible word.
+      ok(new RegExp('data-state="' + st.kind + '"').test(head) && (!st.word || words(head).includes(st.word) || head.includes('data-said="' + st.word + '"')), name + ' · ' + t.id + (pro ? ' (Pro)' : '') + ': the head says ' + st.kind + ' / ' + st.word, words(head).slice(0, 120));
     }
   }
   ok(cells >= 60, 'control: drawer heads checked', cells);
