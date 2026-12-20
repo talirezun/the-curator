@@ -102,6 +102,7 @@ const ALPHA = [
   ['summaries/no-frontmatter.md', '# No frontmatter\n\nJust text about encryption.\n'],
   ['entities/Upper-Case.md', page('entity', ['misc'], '# Upper Case\n\nA slug with capitals. constructor again.\n')],
   ['entities/sub/nested-page.md', page('entity', [], '# Nested\n\nA nested page about authentication.\n')],
+  ['entities/contract-law-hub.md', page('entity', ['smart'], '# Contract law hub\n\n' + 'smart contract smart contracts smarts '.repeat(20) + '\n')],
   ['concepts/agents.md', page('concept', ['ai'], '# Agents\n\nAgents and subagents. agent harness.\n')],
 ];
 for (let i = 0; i < 60; i++) {
@@ -317,6 +318,14 @@ ok(filesEqual(inc2.files, fresh.files), 'the incremental result equals a fresh b
 const r2 = readerOf(inc2.files);
 ok((await r2.searchWiki({ query: 'freshword', domain: 'beta' })).total_matches === 1, 'the new page is searchable');
 await rm(path.join(P, 'beta', 'wiki', 'entities', 'b-new-page.md'));
+const editPath = path.join(P, 'alpha', 'wiki', 'entities', 'encryption.md');
+const { readFile: rf } = await import('fs/promises');
+const before = await rf(editPath, 'utf8');
+await writeFile(editPath, before.replace('protects data', 'protects editedword data'));
+const inc3 = await build(P, ['alpha', 'beta'], { previous: fresh });
+ok(same(inc3.reused, []) && (await readerOf(inc3.files).searchWiki({ query: 'editedword', domain: 'alpha' })).total_matches === 1,
+  'one page edited in alpha (same file count): alpha rebuilt, the edit searchable', JSON.stringify(inc3.reused));
+await writeFile(editPath, before);
 
 // ── 4. what never enters ──────────────────────────────────────────────────
 
@@ -338,6 +347,20 @@ for (const rel of ['alpha/wiki/secrets.json', 'alpha/wiki/.env', 'alpha/wiki/.ss
   'alpha/wiki/.obsidian/plugins/ai/data.json', 'alpha/raw/notes.md', 'alpha/state/project.md', 'alpha/wiki/../raw/x.md', 'alpha/wiki/entities/id_rsa']) {
   ok(!cloudReadable(rel), `the gate refuses ${rel}`);
 }
+// Backup's credential rule is the oracle: no path it holds back may pass the gate.
+const { isCredentialPath } = await import('../src/brain/sync-safety.js');
+const NAMES = ['.env', '.env.md', '.env.local', '.envrc', 'k.pem', 'k.key', 'id_rsa', 'id_ed25519', '.netrc', '.npmrc', '.git-credentials',
+  '.curator-config.json', '.sync-config.json', 'credentials', 'credentials.json', 'secrets.yml', 'service-account-x.json', 'client_secret_1.json',
+  'token.json', 'auth.json', 'config.json', 'config', 'x.md', 'credentials.md', '.curator-config.json.unreadable-abc'];
+const DIRS = ['', '.ssh/', '.gnupg/', '.knowledge-git/', '.aws/', '.docker/', '.kube/', 'entities/', 'entities/.ssh/', 'notes/.aws/'];
+let held = 0, leaked = [];
+for (const dir of DIRS) for (const name of NAMES) for (const top of ['alpha/wiki/', 'alpha/']) {
+  const rel = top + dir + name;
+  if (!isCredentialPath(rel)) continue;
+  held++;
+  if (cloudReadable(rel)) leaked.push(rel);
+}
+ok(held > 100 && leaked.length === 0, `no path Backup holds back as a credential passes the gate (${held} paths)`, leaked.slice(0, 3).join(', '));
 ok(cloudReadable('alpha/wiki/entities/credentials-management.md') && cloudReadable('alpha/wiki/summaries/api-key-rotation.md'), 'a page about credentials is a page like any other');
 // An adapter that hands over more than it should: the gate still holds.
 const leaky = {

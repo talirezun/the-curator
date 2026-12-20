@@ -15,8 +15,11 @@
  * WHAT GOES IN. Only the domains the person ticked. Never a Shared Brain copy
  * (`shared-*`, or a domain whose CLAUDE.md says `readonly: true`), never raw/,
  * conversations/ or anything outside `<domain>/wiki/**.md` for the wiki: every
- * wiki read passes `cloudReadable()`, which also refuses every credential-shaped
- * path by Backup's own rule (`isCredentialPath`, sync-safety.js). The working
+ * wiki read passes `cloudReadable()`. That rule is narrower than Backup's own
+ * credential rule (`isCredentialPath`, sync-safety.js): every credential-shaped
+ * name is either not markdown or has a part starting with a dot, so none can
+ * pass (scripts/test-cloud-index.js checks Backup's rule against this one, as
+ * the oracle, rather than repeating a check that could never fire). The working
  * state enters only as the answers of the local tools (get_project_context at
  * include "index", get_working_state, list_projects), which read the brief, the
  * handoffs, the journal and the foundations INDEX, never a foundation's text.
@@ -94,7 +97,6 @@ import {
 } from '../../mcp/tools/working-state.js';
 import { listAllProjects, listWorkingScopes, curatorVersion } from './working-state.js';
 import { getDomainsDir } from './config.js';
-import { isCredentialPath } from './sync-safety.js';
 import { parseReadonlyFlag } from './files.js';
 import {
   CLOUD_INDEX_FORMAT, nameKey, termShard, nameShard, chunkOf, paths, scopeKey,
@@ -118,15 +120,14 @@ const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 
 /**
  * May the cloud index read this knowledge-folder path? Only `<domain>/wiki/…md`,
- * no part starting with a dot, nothing credential-shaped by Backup's rule.
+ * no part starting with a dot (so nothing Backup holds back as a credential).
  */
 export function cloudReadable(rel) {
   if (typeof rel !== 'string' || !rel) return false;
   const parts = rel.split('/');
   if (parts.length < 3 || parts[1] !== 'wiki') return false;
   if (parts.some((p) => !p || p === '..' || p.startsWith('.'))) return false;
-  if (!rel.toLowerCase().endsWith('.md')) return false;
-  return !isCredentialPath(rel);
+  return rel.toLowerCase().endsWith('.md');
 }
 
 /** The MCP adapter, narrowed to the ticked domains and to what cloudReadable allows. */
