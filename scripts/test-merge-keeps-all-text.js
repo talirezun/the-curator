@@ -297,15 +297,15 @@ for (let seed = 1; seed <= 30; seed++) {
   const a = genPair(seed + 900);
   const b = genPair(seed + 1300);
   const keep = a.keep.replace(/type: concept/g, 'type: entity');
-  const d = mkDomain({ 'entities/tali-rezun.md': keep, 'entities/talirezun.md': a.remove, 'entities/dr-tali-rezun.md': b.remove });
+  const d = mkDomain({ 'entities/ana-kovac.md': keep, 'entities/anakovac.md': a.remove, 'entities/dr-ana-kovac.md': b.remove });
   const report = await health.scanWiki(d.name);
   const issue = report.hyphenVariants[0];
-  ok(issue && issue.suggestedSlug === 'tali-rezun', `hyphen seed ${seed}: the scan offers it`, JSON.stringify(report.hyphenVariants));
+  ok(issue && issue.suggestedSlug === 'ana-kovac', `hyphen seed ${seed}: the scan offers it`, JSON.stringify(report.hyphenVariants));
   const r = seed % 2 ? await health.fixIssue(d.name, 'hyphenVariants', issue) : await health.fixIssue(d.name, 'hyphenVariants');
   ok(r.fixed === 1, `hyphen seed ${seed}: merged`, JSON.stringify(r));
-  const merged = d.read('entities/tali-rezun.md');
-  checkPair('hyphen-1', seed, keep, a.remove, merged, !d.has('entities/talirezun.md'));
-  checkPair('hyphen-2', seed, keep, b.remove, merged, !d.has('entities/dr-tali-rezun.md'));
+  const merged = d.read('entities/ana-kovac.md');
+  checkPair('hyphen-1', seed, keep, a.remove, merged, !d.has('entities/anakovac.md'));
+  checkPair('hyphen-2', seed, keep, b.remove, merged, !d.has('entities/dr-ana-kovac.md'));
 }
 
 // The batch: spelling variants with a remembered answer about the openings now.
@@ -682,14 +682,14 @@ section('§10 crossFolderDupes and hyphenVariants check the claim on the server'
 
   // The honorific and article rule of the hyphen scan, and names the old private regex refused.
   const d4 = mkDomain({
-    'entities/tali-rezun.md': '# Tali\n\nA.\n', 'entities/dr.-tali-rezun.md': '# Dr Tali\n\nB.\n', 'entities/talirezun.md': '# T\n\nC.\n',
+    'entities/ana-kovac.md': '# Ana\n\nA.\n', 'entities/dr.-ana-kovac.md': '# Dr Ana\n\nB.\n', 'entities/anakovac.md': '# T\n\nC.\n',
     'entities/čapek-karel.md': '# Čapek\n\nD.\n', 'entities/čapekkarel.md': '# Capek\n\nE.\n',
   });
   for (const row of (await health.scanWiki(d4.name)).hyphenVariants) {
     const r = await health.fixIssue(d4.name, 'hyphenVariants', row);
     ok(r.fixed === 1, `10.4 the scan's group ${row.suggestedSlug} merges`, JSON.stringify(r));
   }
-  ok(!d4.has('entities/dr.-tali-rezun.md') && !d4.has('entities/talirezun.md') && !d4.has('entities/čapekkarel.md'), '10.4 its variants are gone');
+  ok(!d4.has('entities/dr.-ana-kovac.md') && !d4.has('entities/anakovac.md') && !d4.has('entities/čapekkarel.md'), '10.4 its variants are gone');
   ok(d4.read('entities/čapek-karel.md').includes('E.'), '10.4 and a name with č merged its text');
 
   // A page gone since the scan is a different answer from a stranger.
@@ -885,20 +885,20 @@ section('§11 A foreign block stays byte for byte');
 section('§12 A hyphen group merged in part reports the truth');
 {
   const seed = () => {
-    const d = mkDomain({ 'entities/tali-rezun.md': '# Tali\n\nCanon.\n', 'entities/talirezun.md': '# Variant\n\nFrom variant.\n' });
+    const d = mkDomain({ 'entities/ana-kovac.md': '# Ana\n\nCanon.\n', 'entities/anakovac.md': '# Variant\n\nFrom variant.\n' });
     // Two names of one file: the same-file guard refuses this variant, and only this one.
-    linkSync(path.join(d.wiki, 'entities/tali-rezun.md'), path.join(d.wiki, 'entities/tali-re-zun.md'));
+    linkSync(path.join(d.wiki, 'entities/ana-kovac.md'), path.join(d.wiki, 'entities/ana-ko-vac.md'));
     return d;
   };
-  const issue = { suggestedSlug: 'tali-rezun', files: ['tali-rezun', 'talirezun', 'tali-re-zun'] };
+  const issue = { suggestedSlug: 'ana-kovac', files: ['ana-kovac', 'anakovac', 'ana-ko-vac'] };
 
   const d = seed();
   const r = await health.fixIssue(d.name, 'hyphenVariants', issue);
   ok(r.fixed === 0, '12.1 not reported as fixed', JSON.stringify(r));
   ok(r.partial === true && r.reason === 'merge-same-file', '12.1 partial, with the reason', JSON.stringify(r));
-  ok(JSON.stringify(r.merged) === '["talirezun"]', '12.1 names what merged', JSON.stringify(r));
-  ok(r.refused?.length === 1 && r.refused[0].slug === 'tali-re-zun' && r.refused[0].reason === 'merge-same-file', '12.1 names what did not', JSON.stringify(r));
-  ok(!d.has('entities/talirezun.md') && d.has('entities/tali-re-zun.md') && d.read('entities/tali-rezun.md').includes('From variant.'), '12.1 and that is what happened on disk');
+  ok(JSON.stringify(r.merged) === '["anakovac"]', '12.1 names what merged', JSON.stringify(r));
+  ok(r.refused?.length === 1 && r.refused[0].slug === 'ana-ko-vac' && r.refused[0].reason === 'merge-same-file', '12.1 names what did not', JSON.stringify(r));
+  ok(!d.has('entities/anakovac.md') && d.has('entities/ana-ko-vac.md') && d.read('entities/ana-kovac.md').includes('From variant.'), '12.1 and that is what happened on disk');
 
   const allRefused = mkDomain({ 'entities/one-two.md': '# O\n\nCanon.\n' });
   linkSync(path.join(allRefused.wiki, 'entities/one-two.md'), path.join(allRefused.wiki, 'entities/onetwo.md'));

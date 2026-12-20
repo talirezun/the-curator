@@ -88,7 +88,7 @@ const BIG_INDEX = '# Index\n\n| Page | Type | Summary |\n|---|---|---|\n' +
   ).join('\n') + '\n';
 
 const SMALL_FILES = {
-  entities: ['tali-rezun.md', 'acme-corp.md'],
+  entities: ['ana-kovac.md', 'acme-corp.md'],
   concepts: ['retrieval-augmented-generation.md'],
 };
 const SOURCE_TEXT =
@@ -125,9 +125,9 @@ section('1. index.md is still embedded in the outline / single-pass prompts (rem
     'outline prompt: an empty index still renders the first-ingest placeholder');
 
   // Grounding inputs that must be present regardless of the index question.
-  ok(outline.includes('  entities/tali-rezun.md') && outline.includes('  concepts/retrieval-augmented-generation.md'),
+  ok(outline.includes('  entities/ana-kovac.md') && outline.includes('  concepts/retrieval-augmented-generation.md'),
     'outline prompt: entity + concept filename lists retained');
-  ok(single.includes('  entities/tali-rezun.md') && single.includes('  concepts/retrieval-augmented-generation.md'),
+  ok(single.includes('  entities/ana-kovac.md') && single.includes('  concepts/retrieval-augmented-generation.md'),
     'single-pass prompt: entity + concept filename lists retained');
   ok(outline.includes(SUMMARY_PATH), 'outline prompt: forced summary path retained');
   ok(single.includes(SUMMARY_PATH), 'single-pass prompt: forced summary path retained');

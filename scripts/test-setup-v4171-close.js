@@ -53,13 +53,13 @@ try {
   const file0 = P.getTeamChoicesPath();
   ok(file0.startsWith(UD + path.sep) && !file0.includes(path.sep + 'domains' + path.sep), 'the file is in the user-data folder, outside domains/ (never synced)', file0);
   ok(TC.readTeamLeft().length === 0 && !fs.existsSync(file0), 'nothing settled yet: [] and no file written by a read');
-  const r1 = await TC.addTeamLeft(['projects/agentlink', '../etc/passwd', 'a/b/c', 42, 'projects/silver-harbor']);
-  ok(JSON.stringify(r1.left) === JSON.stringify(['projects/agentlink', 'projects/silver-harbor']) && r1.refused.length === 3, 'only "domain/project" keys are kept; the rest are refused and named', r1);
+  const r1 = await TC.addTeamLeft(['projects/kite-relay', '../etc/passwd', 'a/b/c', 42, 'projects/silver-harbor']);
+  ok(JSON.stringify(r1.left) === JSON.stringify(['projects/kite-relay', 'projects/silver-harbor']) && r1.refused.length === 3, 'only "domain/project" keys are kept; the rest are refused and named', r1);
   const disk = JSON.parse(fs.readFileSync(file0, 'utf8'));
   ok(disk.v === 1 && Array.isArray(disk.left) && Object.keys(disk).join() === 'v,left', 'a closed shape on disk: {v: 1, left: […]}', disk);
   ok((fs.statSync(file0).mode & 0o777) === 0o600, 'written 0600');
   ok(fs.readdirSync(UD).every((n) => !/\.tmp/.test(n)), 'written atomically (no temp file left beside it)', fs.readdirSync(UD));
-  await TC.addTeamLeft(['projects/agentlink']);
+  await TC.addTeamLeft(['projects/kite-relay']);
   ok(TC.readTeamLeft().length === 2, 'adding a key twice keeps it once; nothing is ever removed');
   await Promise.all([TC.addTeamLeft(['d/one']), TC.addTeamLeft(['d/two']), TC.addTeamLeft(['d/three'])]);
   ok(['d/one', 'd/two', 'd/three'].every((k) => TC.readTeamLeft().includes(k)), 'three saves at once: all three kept (one writer, in order)', TC.readTeamLeft());
@@ -82,12 +82,12 @@ try {
   const post = (body, origin = `http://127.0.0.1:${port}`) => fetch(base, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify(body) });
   const g0 = await (await fetch(base)).json();
   ok(g0.ok === true && Array.isArray(g0.left) && g0.left.length === 0, 'GET: nothing settled yet', g0);
-  const p1 = await post({ keys: ['projects/agentlink'] });
+  const p1 = await post({ keys: ['projects/kite-relay'] });
   const pj = await p1.json();
-  ok(p1.status === 200 && pj.ok && pj.left.includes('projects/agentlink'), 'POST {keys}: "Leave it as it is" is kept', pj);
+  ok(p1.status === 200 && pj.ok && pj.left.includes('projects/kite-relay'), 'POST {keys}: "Leave it as it is" is kept', pj);
   // A FRESH browser profile is a client with no localStorage: it only has the server's answer.
   const fresh = await (await fetch(base)).json();
-  ok(fresh.left.includes('projects/agentlink'), 'a fresh browser profile reads the settled project (it is not asked again)', fresh);
+  ok(fresh.left.includes('projects/kite-relay'), 'a fresh browser profile reads the settled project (it is not asked again)', fresh);
   const foreign = await post({ keys: ['projects/evil'] }, 'https://example.com');
   ok(foreign.status === 403 && !TC.readTeamLeft().includes('projects/evil'), 'another site\'s page cannot write it (origin refused)', foreign.status);
   const bad = await post({ keys: ['projects/x'], extra: 1 });
@@ -100,7 +100,7 @@ try {
   const ov = macOverview();
   const settled = new Set(fresh.left);
   const m = leftModel(ov, { plan: macPlan(), settled });
-  const line = m.projects.find((l) => l.project === 'agentlink');
+  const line = m.projects.find((l) => l.project === 'kite-relay');
   ok(line && line.counted === false && /Left as it is/.test(line.sub), 'with the server\'s list, the settled team project is a quiet line, not a need', line);
 
   section('§2 item 3 — the project card sentence is true per file');

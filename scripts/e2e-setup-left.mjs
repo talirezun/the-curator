@@ -289,11 +289,11 @@ try {
   await shot('03a-card-what-changes-light-1440');
   await pressAt('#su-ia-go');
   await until('two outcome lines', () => document.querySelectorAll('#setup-dock .su-done-line').length === 2, null, 20000);
-  await until('the rest together', () => /lumina and sluice/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
+  await until('the rest together', () => /lantern and river-gate/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
   dl = await doneLines();
   card = await cardNow();
   step('03b: outcome lines stack newest first, each with Undo (cedar-notes updated · OpenCode connected)', dl.length === 2 && /cedar-notes updated/.test(dl[0].text) && /OpenCode connected/.test(dl[1].text) && dl.every((d) => d.undo), JSON.stringify(dl));
-  step('03b: the next card covers the rest together — "lumina and sluice · agent instructions", "The same update as cedar-notes…", the team repositories asked on it', card.title === 'lumina and sluice · agent instructions' && /The same update as cedar-notes/.test(card.text) && /agentlink and silver-harbor are shared with your team/.test(card.text), JSON.stringify(card));
+  step('03b: the next card covers the rest together — "lantern and river-gate · agent instructions", "The same update as cedar-notes…", the team repositories asked on it', card.title === 'lantern and river-gate · agent instructions' && /The same update as cedar-notes/.test(card.text) && /kite-relay and silver-harbor are shared with your team/.test(card.text), JSON.stringify(card));
   await shot('03b-card-done-undo-light-1440');
   await pressAt('#su-card-go');
   await until('the team choices', () => document.querySelectorAll('#su-card .su-pick').length === 2 && !!document.getElementById('su-ia-go'), null, 20000);
@@ -313,7 +313,7 @@ try {
   await reload('light');
   const rows5 = await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-opens-setup="1"]')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hm-need-title').textContent, level: r.getAttribute('data-level') })));
   // v4.19.0 (owner: a name is introduced by what it is, shared/words.js projectRow): a project's row reads "Project ‹name›".
-  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'Project cedar-notes,Project lumina,Project sluice,Codex', JSON.stringify(rows5));
+  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'Project cedar-notes,Project lantern,Project river-gate,Codex', JSON.stringify(rows5));
   for (const r of rows5) {
     presses = 0;
     await pressAt('.hm-need[data-need="' + r.key + '"] [data-setup-door]');
@@ -467,12 +467,12 @@ try {
     world = macWorld();
     await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/setup/*', requestStage: 'Request' }] });
     // An older build kept it in this browser only: the list is moved to the server on the next load, once.
-    await page.evaluate(() => { localStorage.setItem('curator-setup-team-settled-v1', JSON.stringify(['projects/agentlink'])); localStorage.setItem('curator-next-view', 'home'); });
+    await page.evaluate(() => { localStorage.setItem('curator-setup-team-settled-v1', JSON.stringify(['projects/kite-relay'])); localStorage.setItem('curator-next-view', 'home'); });
     await page.navigate(O + '/');
     await until('Home', () => !!document.querySelector('.hm-lvl'), null, 40000);
     const moved = await until('the old list moved to the server', async () => {
       const j = await (await fetch('/api/setup/instructions-all/team-left')).json();
-      return j.left.includes('projects/agentlink') && localStorage.getItem('curator-setup-team-settled-v1') === null ? j.left : null;
+      return j.left.includes('projects/kite-relay') && localStorage.getItem('curator-setup-team-settled-v1') === null ? j.left : null;
     }, null, 15000).catch(() => null);
     step('the browser\'s older list is moved to The Curator once, then leaves the browser', !!moved, JSON.stringify(moved));
     // A FRESH browser profile: nothing in this browser at all.
@@ -482,11 +482,11 @@ try {
     await delay(1200);
     await pressAt('#rail-setup');
     const ids = await until('the Projects lines', () => { const l = [...document.querySelectorAll('#setup-dock .su-li')].map((x) => x.id); return l.length ? l : null; }, null, 20000).catch(() => []);
-    step('Setup lists the projects', ids.includes('su-li-project-projects-agentlink'), JSON.stringify(ids));
-    const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-li-project-projects-agentlink') || {}).textContent || '');
-    step('a fresh browser profile: agentlink reads "Left as it is" (never asked again)', /Left as it is/.test(al), al);
+    step('Setup lists the projects', ids.includes('su-li-project-projects-kite-relay'), JSON.stringify(ids));
+    const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-li-project-projects-kite-relay') || {}).textContent || '');
+    step('a fresh browser profile: kite-relay reads "Left as it is" (never asked again)', /Left as it is/.test(al), al);
     const card = await cardNow();
-    step('…and the team card asks only about silver-harbor', !!card && !/agentlink/.test(card.text), JSON.stringify(card));
+    step('…and the team card asks only about silver-harbor', !!card && !/kite-relay/.test(card.text), JSON.stringify(card));
     await closeSetup();
     world = null;
     await page.send('Fetch.disable');

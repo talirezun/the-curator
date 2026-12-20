@@ -6,7 +6,7 @@
  * With merge logic active (Fix 2), each re-ingest ACCUMULATES knowledge
  * into existing entity/concept pages rather than overwriting them.
  *
- * After running this, entity pages like entities/tali-rezun.md will reference
+ * After running this, entity pages like entities/ana-kovac.md will reference
  * ALL articles where that entity appears, not just the last one ingested.
  *
  * Usage:

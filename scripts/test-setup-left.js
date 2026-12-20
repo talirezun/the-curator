@@ -60,12 +60,12 @@ ok(!manual.items.some((i) => i.kind === 'agent') && manual.agents[0].word === 'N
 ok(L.leftTitle(m) === 'Setup · 7 left' && L.leftTitle({ known: true, count: 0 }) === 'Setup · nothing left', 'the head says "Setup · N left" / "Setup · nothing left" (no ring, no "N of M ready")');
 
 section('§2 one row per project and per agent; three levels');
-ok(m.items.filter((i) => i.key === 'project:projects/agentlink').length === 1, 'C1: agentlink\'s three harness rows are ONE item');
+ok(m.items.filter((i) => i.key === 'project:projects/kite-relay').length === 1, 'C1: kite-relay\'s three harness rows are ONE item');
 ok(!m.items.some((i) => i.key === 'project:projects/curator'), 'C4: a harness\'s own need (OpenCode not connected on curator) is never a project row');
 const op = m.items.find((i) => i.key === 'harness:opencode');
 ok(op && op.level === 'red' && op.word === 'Failed' && op.verb === 'Connect', 'OpenCode failed → red, "Failed", verb Connect');
 ok(m.items.filter((i) => i.team).every((i) => i.level === 'amber' && i.word === 'Needs you') && m.items.filter((i) => i.team).length === 2, 'the two team repositories are amber "Needs you" until chosen');
-ok(['cedar-notes', 'lumina', 'sluice'].every((n) => { const i = m.items.find((x) => x.title === n); return i && i.level === 'grey' && i.word === 'Update available'; }), 'C3: an older but working section is grey "Update available", never ◆');
+ok(['cedar-notes', 'lantern', 'river-gate'].every((n) => { const i = m.items.find((x) => x.title === n); return i && i.level === 'grey' && i.word === 'Update available'; }), 'C3: an older but working section is grey "Update available", never ◆');
 const cx = m.items.find((i) => i.key === 'harness:codex');
 ok(cx && cx.level === 'grey' && cx.detail === 'Update available · Curator skills', 'Codex\'s older skills: grey "Update available · Curator skills"');
 ok(m.red === 1 && m.amber === 2 && m.grey === 4, 'levels: 1 red, 2 amber, 4 grey', [m.red, m.amber, m.grey]);
@@ -84,7 +84,7 @@ ok(c2.key === 'project:projects/cedar-notes' && c2.items.length === 1 && c2.titl
 const c3 = L.nextCard(m2, { seen: ['cedar-notes'] });
 ok(c3.key === 'instructions:all' && c3.items.length === 5 && /agent instructions$/.test(c3.title), 'once one was updated, ONE card covers the rest together (03b/06a; the team repositories ask on it)', c3 && c3.title);
 const c3h = V.cardHtml(c3, { id: 'c' });
-ok(/The same update as cedar-notes/.test(c3h) && /agentlink and silver-harbor are shared with your team: the same card asks you about them/.test(c3h), '…and says so: "The same update as cedar-notes…", the team repositories asked on the same card');
+ok(/The same update as cedar-notes/.test(c3h) && /kite-relay and silver-harbor are shared with your team: the same card asks you about them/.test(c3h), '…and says so: "The same update as cedar-notes…", the team repositories asked on the same card');
 ok(m.fixAll.length === 5 && m.fixAll.every((i) => !i.team), 'Fix everything covers 5 of the 7: OpenCode, 3 sections, Codex — never a team repository', m.fixAll.map((i) => i.key));
 ok(/5 of 7/.test(V.fixAllLineHtml(m)), '"5 of 7 · one Undo"');
 ok(V.fixAllLineHtml({ fixAll: [m.fixAll[0]], count: 1 }) === '' && V.fixAllLineHtml({ fixAll: [], count: 0 }) === '', 'Fix everything is hidden when it would cover 0 or 1 (round 3)');
@@ -92,8 +92,8 @@ ok(V.fixAllLineHtml({ fixAll: [m.fixAll[0]], count: 1 }) === '' && V.fixAllLineH
 section('§4 Home reads the SAME answer');
 const active = [
   // the needs-summary rows Home had (14 rows in v4.17.0, picture 01a) — Setup owns them now
-  { key: 'agents:projects/agentlink:0', brain: 'agents', title: 'Codex · Instructions old', snoozeWord: 'Instructions old', fix: { kind: 'door' } },
-  { key: 'agents:projects/lumina:1', brain: 'agents', title: 'OpenCode · Instructions old', snoozeWord: 'Instructions old', fix: { kind: 'door' } },
+  { key: 'agents:projects/kite-relay:0', brain: 'agents', title: 'Codex · Instructions old', snoozeWord: 'Instructions old', fix: { kind: 'door' } },
+  { key: 'agents:projects/lantern:1', brain: 'agents', title: 'OpenCode · Instructions old', snoozeWord: 'Instructions old', fix: { kind: 'door' } },
   { key: 'agents:folders', brain: 'agents', needId: 'folders', count: 2, title: '2 projects have no folder', fix: { kind: 'door' } },
   { key: 'agents:projects/ott:0', brain: 'agents', title: 'Antigravity · No save yet', snoozeWord: 'No save yet', fix: { kind: 'open' } },
   { key: 'you:projects', brain: 'you', name: 'Projects', choices: 3, title: '3 choices wait in Projects', fix: { kind: 'review', label: 'Review…', target: 'projects' }, snoozable: true },
@@ -125,7 +125,7 @@ const opensSetup = [...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup);
 ok(opensSetup.length === m.count && lv.setupRows === m.count, 'Home\'s rows that open Setup == Setup\'s head (7)', opensSetup.length);
 ok(!lv.amber.concat(lv.grey).some((r) => /Instructions old|No save yet|have no folder/.test(r.title)), 'the per-harness rows, the no-folder group and "No save yet" (B7) are gone from Home');
 ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.grey.find((r) => r.title === 'Your brain · Projects').detail === '3 choices wait in Health', 'Health reviews are grey rows titled "Your brain · ‹domain›", never counted by Setup');
-ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project agentlink,Project silver-harbor', 'red: OpenCode · amber: Project agentlink, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
+ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project kite-relay,Project silver-harbor', 'red: OpenCode · amber: Project kite-relay, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
 ok(lv.badge === 3 && lv.tone === 'error', 'the rail\'s Home badge counts red + amber (3) in the red tone');
 ok([...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup).every((r) => r.fix.kind === 'door' && r.fix.label === 'Fix in Setup' && r.fix.door.item === r.key.slice(5)), 'one landing: every Setup row\'s Fix in Setup opens THAT item (level 2)');
 const hp = HP.levelsHtml(lv, null);
@@ -144,35 +144,35 @@ ok(V.levelHead(m, { checking: true }).includes('su-checking"') && !V.levelHead(m
 const plain = html.replace(/<[^>]+>/g, ' ');
 ok(!/\b[a-z]+_[a-z_]+\b|\d{4}-\d{2}-\d{2}T|\bblock\b|claude-desktop|projects\/projects/.test(plain), 'D4: no codes, ISO timestamps, "block" or raw ids in Simple', (plain.match(/\b[a-z]+_[a-z_]+\b|\d{4}-\d{2}-\d{2}T|\bblock\b|claude-desktop/) || [])[0]);
 ok(html.indexOf('>Projects<') < html.indexOf('>Agents<'), 'one order: Projects, then Agents');
-const pg = V.itemPageHtml(m.projects.find((l) => l.title === 'lumina'), m.items.find((i) => i.title === 'lumina'), { facts: [{ kind: 'ready', title: 'Latest handoff', word: 'Saved' }] });
+const pg = V.itemPageHtml(m.projects.find((l) => l.title === 'lantern'), m.items.find((i) => i.title === 'lantern'), { facts: [{ kind: 'ready', title: 'Latest handoff', word: 'Saved' }] });
 ok(/data-su-act="level-back"/.test(pg) && /Update…/.test(pg) && (pg.match(/btn-primary/g) || []).length === 1, 'level 2: a real Back button, the item\'s own card with ONE verb ("Update…")');
 const cb = V.copyButton({ id: 'su-x', label: 'Copy the entry' });
 ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).length === 1, 'a copy button carries both labels in one cell (D10)');
 
 section('§6 the team choice settles; the commit row (B6)');
-const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/agentlink', 'projects/silver-harbor']) });
-ok(settled.count === 5 && settled.amber === 0 && settled.projects.find((l) => l.title === 'agentlink').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): 5 left, no amber');
+const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/kite-relay', 'projects/silver-harbor']) });
+ok(settled.count === 5 && settled.amber === 0 && settled.projects.find((l) => l.title === 'kite-relay').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): 5 left, no amber');
 // v4.21.0 (F1): the commit row is read from the server's facts on each project item (`commit`:
 // the Curator files a Setup press changed that git says are not committed), never from a note kept in the browser.
 const projectsOf = (o) => { const sec = o.sections.find((x) => x.id === 'agents-brain'); return [].concat(sec.items || [], (sec.fold && sec.fold.items) || [], sec.rest || []); };
 const withFacts = (o, facts) => { const c = JSON.parse(JSON.stringify(o)); for (const it of projectsOf(c)) { const n = String(it.id).split('/').pop(); if (facts[n]) it.commit = { folder: n, files: facts[n] }; } return c; };
 const afterRun = { ok: true, projects: macPlan().projects.map((p) => ({ ...p, files: p.files.map((f) => (f.writes ? { ...f, state: 'current', writes: false } : f)) })) };
-const ovC = withFacts(ov, { 'cedar-notes': ['CLAUDE.md'], lumina: ['CLAUDE.md', 'AGENTS.md'] });
+const ovC = withFacts(ov, { 'cedar-notes': ['CLAUDE.md'], lantern: ['CLAUDE.md', 'AGENTS.md'] });
 const withCommit = L.leftModel(ovC, { plan: afterRun, settled: new Set() });
 const ci = withCommit.items.find((i) => i.kind === 'commit');
-ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lumina have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lumina have changes to commit", grey (never one per file)');
-ok(withCommit.projects.find((l) => l.title === 'lumina').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
-ok(ci && /- cedar-notes: CLAUDE\.md\n- lumina: CLAUDE\.md and AGENTS\.md\n$/.test(ci.prompt) && /commit ONLY the file\(s\) named/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
+ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lantern have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lantern have changes to commit", grey (never one per file)');
+ok(withCommit.projects.find((l) => l.title === 'lantern').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
+ok(ci && /- cedar-notes: CLAUDE\.md\n- lantern: CLAUDE\.md and AGENTS\.md\n$/.test(ci.prompt) && /commit ONLY the file\(s\) named/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
 // v4.21.0 (F1, the owner's case): a project that left the overview (deleted, in the Trash) gives no row; a browser note is never read.
 const gone = (o, names) => { const c = JSON.parse(JSON.stringify(o)); const sec = c.sections.find((x) => x.id === 'agents-brain');
   const keep = (arr) => (Array.isArray(arr) ? arr.filter((i) => !names.some((n) => String(i && i.id).endsWith('/' + n))) : arr);
   sec.items = keep(sec.items); if (sec.fold) sec.fold.items = keep(sec.fold.items); sec.rest = keep(sec.rest); return c; };
-const oneGone = L.leftModel(gone(ovC, ['lumina']), { plan: afterRun, settled: new Set() });
+const oneGone = L.leftModel(gone(ovC, ['lantern']), { plan: afterRun, settled: new Set() });
 ok((oneGone.items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes has changes to commit', 'a deleted project is never named in "has changes to commit"', oneGone.items.map((i) => i.title));
-const allGone = L.leftModel(gone(ovC, ['lumina', 'cedar-notes']), { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'a kept note' } });
+const allGone = L.leftModel(gone(ovC, ['lantern', 'cedar-notes']), { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lantern', folder: 'lantern', files: ['CLAUDE.md'] }], prompt: 'a kept note' } });
 ok(!allGone.items.some((i) => i.kind === 'commit') && !HM.homeLevels([], allGone).grey.some((r) => /changes to commit/.test(r.title)), 'no project with facts: no row on Setup or Home, whatever a kept note says');
-ok(!L.leftModel(ov, { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'a kept note' } }).items.some((i) => i.kind === 'commit'), 'git says committed (no facts): no row, whatever a kept note says');
-const renamedOv = JSON.parse(JSON.stringify(ovC)); projectsOf(renamedOv).find((i) => String(i.id).endsWith('/lumina')).title = 'Lumina site';
+ok(!L.leftModel(ov, { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lantern', folder: 'lantern', files: ['CLAUDE.md'] }], prompt: 'a kept note' } }).items.some((i) => i.kind === 'commit'), 'git says committed (no facts): no row, whatever a kept note says');
+const renamedOv = JSON.parse(JSON.stringify(ovC)); projectsOf(renamedOv).find((i) => String(i.id).endsWith('/lantern')).title = 'Lumina site';
 ok((L.leftModel(renamedOv, { plan: afterRun, settled: new Set() }).items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes and Lumina site have changes to commit', 'the row names a project as its own line does (its live title)');
 const noFolder = JSON.parse(JSON.stringify(ovC)); for (const it of projectsOf(noFolder)) it.folderSet = false;
 ok(!L.leftModel(noFolder, { plan: afterRun, settled: new Set() }).items.some((i) => i.kind === 'commit'), 'a project with no folder here has no row (a new project of an old name)');
@@ -184,7 +184,7 @@ ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skil
 section('§7 one order inside a level (01b): projects, then agents, then the commit row');
 const withC = L.leftModel(withFacts(ov, { 'cedar-notes': ['CLAUDE.md'] }), { plan: macPlan(), settled: new Set() });
 const greyKinds = withC.items.filter((i) => i.level === 'grey').map((i) => i.kind);
-ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: cedar-notes, lumina, sluice, Codex, then the commit row', greyKinds);
+ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: cedar-notes, lantern, river-gate, Codex, then the commit row', greyKinds);
 const lvC = HM.homeLevels([], withC);
 ok(lvC.grey.map((r) => r.key.split(':')[1]).join(',') === 'project,project,project,harness,commit', 'Home\'s grey rows follow the same order', lvC.grey.map((r) => r.key));
 
@@ -262,7 +262,7 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
 // installed yet", no " · ", no reason word) is Setup's when Home kept its class (`cls`) — never a
 // second, dead row beside Setup's own agent row (found by e2e-real-computer on the owner's copy).
 {
-  const stale = { key: 'agents:p/talirezun:0', brain: 'agents', title: 'Antigravity: its skills are not installed yet', needId: null, cls: 'skills', fix: { kind: 'door' } };
+  const stale = { key: 'agents:p/home-page:0', brain: 'agents', title: 'Antigravity: its skills are not installed yet', needId: null, cls: 'skills', fix: { kind: 'door' } };
   const lv2 = HM.homeLevels([stale], m);
   ok(![...lv2.red, ...lv2.amber, ...lv2.grey].some((r) => r.key === stale.key), 'a project\'s skills row (its class kept as `cls`) is Setup\'s: not a second Home row', [...lv2.amber, ...lv2.grey].map((r) => r.title));
 }
