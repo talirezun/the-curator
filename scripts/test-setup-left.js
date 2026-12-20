@@ -158,6 +158,19 @@ const withCommit = L.leftModel(ov, { plan: afterRun, settled: new Set(), commit 
 const ci = withCommit.items.find((i) => i.kind === 'commit');
 ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lumina have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lumina have changes to commit", grey (never one per file)');
 ok(withCommit.projects.find((l) => l.title === 'lumina').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
+// v4.21.0 (owner): a project deleted or moved to the Trash leaves the overview; the kept commit memory must not speak of it.
+const without = (o, names) => { const c = JSON.parse(JSON.stringify(o)); const sec = c.sections.find((x) => x.id === 'agents-brain');
+  const keep = (arr) => (Array.isArray(arr) ? arr.filter((i) => !names.some((n) => String(i && i.id).endsWith('/' + n))) : arr);
+  sec.items = keep(sec.items); if (sec.fold) sec.fold.items = keep(sec.fold.items); sec.rest = keep(sec.rest); return c; };
+const oneGone = L.leftModel(without(ov, ['lumina']), { plan: afterRun, settled: new Set(), commit });
+const ci1 = oneGone.items.find((i) => i.kind === 'commit');
+ok(ci1 && ci1.title === 'cedar-notes has changes to commit' && !oneGone.projects.some((l) => l.title === 'lumina'), 'a project in the Trash is never named in "has changes to commit"', ci1 && ci1.title);
+const allGone = L.leftModel(without(ov, ['lumina', 'cedar-notes']), { plan: afterRun, settled: new Set(), commit });
+ok(!allGone.items.some((i) => i.kind === 'commit') && allGone.count === L.leftModel(without(ov, ['lumina', 'cedar-notes']), { plan: afterRun, settled: new Set(), commit: null }).count, 'every project of the memory gone: no commit row, no count, no Home row', { all: allGone.count, before: withCommit.count });
+ok(!HM.homeLevels([], allGone).grey.some((r) => /changes to commit/.test(r.title)), '…and Home shows no "has changes to commit" row');
+const renamed = JSON.parse(JSON.stringify(ov)); { const sec = renamed.sections.find((x) => x.id === 'agents-brain'); const all = [].concat(sec.items || [], (sec.fold && sec.fold.items) || [], sec.rest || []); const it = all.find((i) => String(i.id).endsWith('/lumina')); it.title = 'Lumina site'; }
+const ciR = L.leftModel(renamed, { plan: afterRun, settled: new Set(), commit }).items.find((i) => i.kind === 'commit');
+ok(ciR && ciR.title === 'cedar-notes and Lumina site have changes to commit', 'the row names a project as its own line does (its live title), never by a kept id', ciR && ciR.title);
 const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: 'grey', word: ci.word, markKind: 'info', verb: 'Copy' }, { id: 'c' });
 ok(/Copy the request for my agent/.test(ch) && !/btn-primary/.test(ch), 'its card\'s press is "Copy the request for my agent" (secondary + copy, per the verb map)');
 ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skills old', tool: 'codex' }, { title: 'Codex · Instructions old', tool: 'codex' }] }, { inUse: false })) === JSON.stringify([{ cls: 'instructions-old', tool: 'codex', reason: null }]),
