@@ -113,6 +113,45 @@ function ok(cond, label, detail) {
 }
 const section = (t) => console.log(`\n${t}`);
 
+/** Press one mark the way a person does and check exactly its own panel opens, then Escape. */
+async function pressMark(mark, base, ctx) {
+    const who = `${ctx} ${mark.title ? `"${mark.title}" (${mark.region})` : `${mark.btnId} (standalone)`}`;
+    // Re-measure AFTER scrolling: coordinates from a survey taken before a
+    // reflow can put the click on whatever slid into the old position.
+    const geo = await page.evaluate(probes.markGeometry, server.port, mark.btnId);
+    const clickable = geo.found && geo.onScreen && geo.topAtCentre === 'self';
+    ok(clickable, `${who} is hit-testable at its own centre — nothing is on top of it`, geo);
+    if (!clickable) return;
+
+    await page.click(geo.cx, geo.cy);
+    cover.marksClicked++;
+    const open = await page.evaluate(probes.infoPanelSurvey, server.port);
+    // Addressed by INDEX, not id: under an id collision an id lookup returns
+    // the first match and silently reports the wrong panel as the right one.
+    const shown = open.panels.find((p) => p.idx === mark.expectedPanelIdx);
+    const baseline = base.panels.find((p) => p.idx === mark.expectedPanelIdx);
+
+    // THE assertion. Not "a panel opened" — exactly this header's panel,
+    // and it is genuinely on screen (v3.24.0 had hidden=false at 0x0).
+    ok(open.visiblePanelIdxs.length === 1 && open.visiblePanelIdxs[0] === mark.expectedPanelIdx,
+      `${who} opens EXACTLY its own panel, visibly (non-zero rect, real offsetParent)`,
+      { visibleIdxs: open.visiblePanelIdxs, visibleIds: open.visiblePanelIds,
+        expectedIdx: mark.expectedPanelIdx, expectedId: mark.expectedPanelId, shown });
+    ok(!!shown && shown.text.length > 0 && !!baseline && shown.text === baseline.text,
+      `${who} ...and that visible panel carries the prose authored beside it (${shown ? shown.text.length : 0} chars)`,
+      { got: shown && shown.text.slice(0, 120), was: baseline && baseline.text.slice(0, 120) });
+    ok(open.expandedBtnIds.length === 1 && open.expandedBtnIds[0] === mark.btnId,
+      `${who} ...and it alone reports itself expanded`, open.expandedBtnIds);
+
+    await page.pressKey('Escape');
+    const shut = await page.evaluate(probes.infoPanelSurvey, server.port);
+    ok(shut.visiblePanelIds.length === 0 && shut.panels.every((p) => p.hidden),
+      `${who} ...Escape closes it`, shut.panels.map((p) => ({ id: p.id, hidden: p.hidden })));
+    ok(shut.activeElement === mark.btnId,
+      `${who} ...and focus returns to the button that opened it, not <body>`,
+      { got: shut.activeElement, expected: mark.btnId });
+}
+
 console.log('Info-panel reachability (real browser, real server, isolated tempdirs)\n');
 
 // ── The skip gate comes before anything that costs work ────────────────────
@@ -134,7 +173,7 @@ console.log(`  server:  ${server.origin} (ephemeral, never 3333, both isolation 
 
 let conn = null, page = null;
 // Accumulated across the whole sweep so §3 can prove it was not vacuous.
-const cover = { views: new Set(), viewsWithMarks: new Set(), producers: new Set(), marksClicked: 0, maxMarksInOneDoc: 0, titleCollisions: [] };
+const cover = { views: new Set(), viewsWithMarks: new Set(), producers: new Set(), marksClicked: 0, maxMarksInOneDoc: 0, titleCollisions: [], closedMarks: 0 };
 
 try {
   conn = await CdpConnection.connect(browser.wsUrl);
@@ -168,6 +207,12 @@ try {
     const nav = await page.evaluate(probes.gotoView, server.port, 'settings');
     ok(nav.ok && nav.active === 'settings', 'entered Settings (the multi-mark view the controls are planted in)', nav);
     await delay(VIEW_SETTLE_MS);
+
+    // The real renderViewHeader, main and sidebar with one title, on this live page
+    // (probes.plantViewHeaders says why): the controls below need a header mark,
+    // and the sweep needs the second producer.
+    const vh = await page.evaluate(probes.plantViewHeaders, server.port, 'plant');
+    ok(vh.planted && vh.marks === 2 && vh.headers === 2, 'renderViewHeader drew a main and a sidebar header with one title, each with its mark', vh);
 
     const survey = () => page.evaluate(probes.infoPanelSurvey, server.port);
     const plant = (k) => page.evaluate(probes.mutateForControl, server.port, k);
@@ -213,6 +258,14 @@ try {
         { back: signature(back).slice(0, 300), clean: cleanSig.slice(0, 300) });
     }
     ok(controls.length === 4, 'all four detector controls ran');
+
+    // The view-header producer, pressed like any mark: each of the pair opens its
+    // OWN header's panel (the v3.24.0 collision opened the other one).
+    const withHeaders = await survey();
+    const hdrMarks = withHeaders.marks.filter((m) => m.producer === 'view-header');
+    ok(hdrMarks.length === 2 && hdrMarks.every((m) => m.resolvesToPanelInSameHeader), 'both view-header marks resolve inside their own header', hdrMarks.map((m) => ({ id: m.btnId, own: m.resolvesToPanelInSameHeader })));
+    for (const m of hdrMarks) { cover.producers.add(m.producer); await pressMark(m, withHeaders, '[settings, renderViewHeader]'); }
+    await page.evaluate(probes.plantViewHeaders, server.port, 'remove');
   }
 
   // ── §2 The sweep ─────────────────────────────────────────────────────────
@@ -280,41 +333,15 @@ try {
 
       // ── one mark at a time ──────────────────────────────────────────────
       for (const mark of base.marks) {
-        const who = `${ctx} ${mark.title ? `"${mark.title}" (${mark.region})` : `${mark.btnId} (standalone)`}`;
-        // Re-measure AFTER scrolling: coordinates from a survey taken before a
-        // reflow can put the click on whatever slid into the old position.
-        const geo = await page.evaluate(probes.markGeometry, server.port, mark.btnId);
-        const clickable = geo.found && geo.onScreen && geo.topAtCentre === 'self';
-        ok(clickable, `${who} is hit-testable at its own centre — nothing is on top of it`, geo);
-        if (!clickable) continue;
-
-        await page.click(geo.cx, geo.cy);
-        cover.marksClicked++;
-        const open = await page.evaluate(probes.infoPanelSurvey, server.port);
-        // Addressed by INDEX, not id: under an id collision an id lookup returns
-        // the first match and silently reports the wrong panel as the right one.
-        const shown = open.panels.find((p) => p.idx === mark.expectedPanelIdx);
-        const baseline = base.panels.find((p) => p.idx === mark.expectedPanelIdx);
-
-        // THE assertion. Not "a panel opened" — exactly this header's panel,
-        // and it is genuinely on screen (v3.24.0 had hidden=false at 0x0).
-        ok(open.visiblePanelIdxs.length === 1 && open.visiblePanelIdxs[0] === mark.expectedPanelIdx,
-          `${who} opens EXACTLY its own panel, visibly (non-zero rect, real offsetParent)`,
-          { visibleIdxs: open.visiblePanelIdxs, visibleIds: open.visiblePanelIds,
-            expectedIdx: mark.expectedPanelIdx, expectedId: mark.expectedPanelId, shown });
-        ok(!!shown && shown.text.length > 0 && !!baseline && shown.text === baseline.text,
-          `${who} ...and that visible panel carries the prose authored beside it (${shown ? shown.text.length : 0} chars)`,
-          { got: shown && shown.text.slice(0, 120), was: baseline && baseline.text.slice(0, 120) });
-        ok(open.expandedBtnIds.length === 1 && open.expandedBtnIds[0] === mark.btnId,
-          `${who} ...and it alone reports itself expanded`, open.expandedBtnIds);
-
-        await page.pressKey('Escape');
-        const shut = await page.evaluate(probes.infoPanelSurvey, server.port);
-        ok(shut.visiblePanelIds.length === 0 && shut.panels.every((p) => p.hidden),
-          `${who} ...Escape closes it`, shut.panels.map((p) => ({ id: p.id, hidden: p.hidden })));
-        ok(shut.activeElement === mark.btnId,
-          `${who} ...and focus returns to the button that opened it, not <body>`,
-          { got: shut.activeElement, expected: mark.btnId });
+        // A mark with no box sits in a part that is closed in this state (an
+        // unopened tab): a person opens that part first, so it is not pressed
+        // here. It must name the closed ancestor, or it is a layout fault.
+        if (!mark.drawn) {
+          ok(!!mark.closedBy, `${ctx} ${mark.btnId} is not drawn only because a closed part holds it (${mark.closedBy || 'none'})`, mark);
+          cover.closedMarks++;
+          continue;
+        }
+        await pressMark(mark, base, ctx);
       }
 
       ok(page.consoleErrors.length === 0, `${ctx} no console error during the interaction`, page.consoleErrors);
@@ -326,6 +353,7 @@ try {
   console.log(`  · ${cover.views.size} view(s) visited, ${cover.viewsWithMarks.size} of them carrying an info mark: ${[...cover.viewsWithMarks].join(', ') || '(none)'}`);
   console.log(`  · ${cover.marksClicked} mark(s) clicked; most marks in one document: ${cover.maxMarksInOneDoc}`);
   console.log(`  · producers exercised: ${[...cover.producers].sort().join(', ') || '(none)'}`);
+  console.log(`  · ${cover.closedMarks} mark(s) not pressed because a closed part (an unopened tab) holds them`);
   ok(cover.producers.has('view-header') && cover.producers.has('standalone'),
     'BOTH producers of this affordance were exercised — renderViewHeader (shared/text.js, ids derived from the title) and settings.js\'s local infoMark (explicit id, rendered outside any header). A sweep that only ever reached one of them would say nothing about the other.',
     [...cover.producers]);

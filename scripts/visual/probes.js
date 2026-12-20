@@ -573,6 +573,17 @@ export function infoPanelSurvey(expectPort) {
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const onScreen = r.width > 0 && r.height > 0
       && cx >= 0 && cy >= 0 && cx <= window.innerWidth && cy <= window.innerHeight;
+    // A mark inside a part that is closed in this state (an unopened tab, a hidden
+    // panel) has no box at all. That is not a reachability fault: a person opens
+    // that part first. `closedBy` names the ancestor that closes it, so a mark with
+    // no box and NO closed ancestor (a real layout fault) is still told apart.
+    const drawn = b.getClientRects().length > 0;
+    let closedBy = null;
+    if (!drawn) {
+      for (let a = b; a && a !== document.documentElement; a = a.parentElement) {
+        if (a.hidden || getComputedStyle(a).display === 'none') { closedBy = a.tagName.toLowerCase() + (a.id ? '#' + a.id : '') + (a.className ? '.' + String(a.className).split(/\s+/)[0] : ''); break; }
+      }
+    }
     let topAtCentre = 'off-screen';
     if (onScreen) {
       const hit = document.elementFromPoint(cx, cy);
@@ -605,6 +616,8 @@ export function infoPanelSurvey(expectPort) {
       // routes a screen reader and a mouse to different places.
       ariaMatchesTarget: b.getAttribute('aria-controls') === target,
       onScreen,
+      drawn,
+      closedBy,
       topAtCentre,
       cx: Math.round(cx),
       cy: Math.round(cy),
@@ -748,7 +761,6 @@ export function mutateForControl(expectPort, kind) {
       if (cand) { b = m; foreign = cand; break; }
     }
     if (!b) return { planted: false, reason: 'no mark could be repointed at a DISTINCT panel in another header' };
-    const own = b.closest('header.tx-vh');
     const prev = b.getAttribute('data-tx-info');
     b.setAttribute('data-tx-info', foreign.id);
     window[KEY] = { kind, btnId: b.id, prev };
@@ -772,4 +784,32 @@ export function mutateForControl(expectPort, kind) {
     return { planted: true, id: panels[0].id };
   }
   return { planted: false, reason: `unknown kind ${kind}` };
+}
+
+/**
+ * Put the REAL `renderViewHeader` (shared/text.js) on the live page, twice: a main
+ * header and a sidebar header with the SAME title, the shape whose ids collided in
+ * v3.24.0. Since the rail's views moved to the kit's standalone marks, no first
+ * screen of a rail view draws a view-header mark any more (it lives on in edge states:
+ * Ask with no domain, Domains that could not load, a Shared Brain's page), so the
+ * suite would otherwise exercise only one of the two producers. The pair is drawn by
+ * the app's own function and opened by the app's own delegated listener; 'remove'
+ * takes it away again.
+ */
+export async function plantViewHeaders(expectPort, action) {
+  if (String(location.port) !== String(expectPort)) {
+    throw new Error(`origin guard: measuring port ${location.port}, expected ${expectPort}`);
+  }
+  const ID = 'curator-reach-fixture';
+  const old = document.getElementById(ID);
+  if (action === 'remove') { if (old) old.remove(); return { removed: !!old }; }
+  if (old) old.remove();
+  const { renderViewHeader } = await import('/next/shared/text.js');
+  const box = document.createElement('div');
+  box.id = ID;
+  box.innerHTML = renderViewHeader({ title: 'Reach check', info: 'The main header’s own explanation.' }) +
+    renderViewHeader({ variant: 'sidebar', title: 'Reach check', info: 'The sidebar header’s own, shorter note.' });
+  const main = document.getElementById('main') || document.body;
+  main.insertBefore(box, main.firstChild);
+  return { planted: true, marks: box.querySelectorAll('button.tx-vh-info').length, headers: box.querySelectorAll('header.tx-vh').length };
 }
