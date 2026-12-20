@@ -116,11 +116,11 @@ export function mapModel(o = {}) {
   if (nProjects) add({ id: 'agents', slot: 'f', brain: 'agents', icon: 'agents', title: 'Agents’ brain', sub: plural(nProjects, 'project', 'projects'),
     door: { act: 'place', brain: 'agents' }, goes: MAP_GOES.agents, cap: 'Agents’ brain: the briefs and handoffs your agents save. Backup copies it with the rest.' });
   if (H.length) {
-    add({ id: 'harnesses', slot: 'h', icon: 'harness', title: 'Agent harnesses', mark: mark('ready', 'Connected'), count: H.length,
+    add({ id: 'harnesses', slot: 'h', icon: 'harness', title: plural(H.length, 'agent harness', 'agent harnesses'), mark: mark('ready', 'Connected'),
       badges: H.slice(0, MAP_CAPS.badges).map((h) => ({ mono: monogram(h.id, h.label), label: h.label })), more: Math.max(0, H.length - MAP_CAPS.badges),
       door: { setup: MAP_SETUP.mcp }, goes: MAP_GOES.connect,
       cap: plural(H.length, 'agent harness reads', 'agent harnesses read') + ' your pages and save their handoffs through My Curator.' });
-    add({ id: 'mcp', slot: 'm', icon: 'curator', title: 'My Curator', sub: 'on this computer · MCP', mark: mark('ready', 'Connected'),
+    add({ id: 'mcp', slot: 'm', icon: 'curator', title: 'My Curator', sub: 'MCP · this computer', mark: mark('ready', 'Connected'),
       door: { act: 'show-presence' }, goes: MAP_GOES.people,
       cap: 'My Curator on this computer is the connection (MCP) your agent harnesses use. It runs only while one is open; who uses it now is in Who is working where.' });
     edges.push({ id: 'harnesses-mcp', from: 'harnesses', to: 'mcp', both: true, state: o.live === true ? 'live' : 'on' });
@@ -134,7 +134,7 @@ export function mapModel(o = {}) {
 
   // ── Your GitHub ──
   add(backupOn
-    ? { id: 'backup', slot: 'b', icon: 'sync', title: 'Backup', sub: 'a private copy on GitHub', mark: o.backup.waiting === true ? mark('waiting', 'Waiting') : mark('ready', 'Connected'),
+    ? { id: 'backup', slot: 'b', icon: 'sync', title: 'Backup', sub: 'on your GitHub', mark: o.backup.waiting === true ? mark('waiting', 'Waiting') : mark('ready', 'Connected'),
       door: { act: 'backup' }, goes: MAP_GOES.backup, cap: 'Backup: your whole folder goes to your private GitHub copy when you back up.' }
     : { id: 'backup', slot: 'b', icon: 'sync', off: true, title: 'Back up', sub: 'a private copy on GitHub', mark: OFF,
       door: { setup: MAP_SETUP.backup }, goes: MAP_GOES.backupSetup, cap: 'Back up: a private copy of your folder on your GitHub. Your other computers and your phone read from it.' });

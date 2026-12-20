@@ -219,6 +219,7 @@ try {
     };
     for (const w of [1440, 1000, 720]) step('v4.21.0: at ' + w + ' px every node sits inside the map, no sideways scroll', await fit(w));
     if (SHOTS) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
       for (const [w, theme] of [[1440, 'dark'], [1440, 'light'], [1000, 'dark'], [1000, 'light'], [720, 'dark']]) {
         await page.setViewport(w, 1000, 1);
         await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t); document.querySelector('.hm-map-sec').scrollIntoView({ block: 'start' }); }, theme);

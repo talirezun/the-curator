@@ -44,7 +44,7 @@ section('§1 scale: numbers grow, cards don\'t');
   const m = MM.mapModel({ domains: 14, projects: 23, harnesses: H(9), backup: { configured: true }, computers: ['A', 'B', 'C', 'D'],
     shared: [{ id: 'x', name: 'Research team', people: 6 }, { id: 'y', name: 'Lab notes', people: 3 }, { id: 'z', name: 'Third' }] });
   const hs = m.nodes.filter((n) => n.slot === 'h');
-  ok(hs.length === 1 && hs[0].count === 9 && hs[0].badges.length === MM.MAP_CAPS.badges && hs[0].more === 3, '9 harnesses: ONE node, 6 badges and "+3"', hs.map((n) => [n.count, n.badges.length, n.more]));
+  ok(hs.length === 1 && hs[0].title === '9 agent harnesses' && hs[0].badges.length === MM.MAP_CAPS.badges && hs[0].more === 3, '9 harnesses: ONE node, 6 badges and "+3"', hs.map((n) => [n.title, n.badges.length, n.more]));
   const pcs = m.nodes.filter((n) => n.slot === 'c');
   ok(pcs.length === 1 && pcs[0].list.length === 4 && pcs[0].title === '4 other computers', '4 other computers: ONE card, one line each', pcs.map((n) => n.title));
   const two = MM.mapModel({ backup: { configured: true }, computers: ['A', 'B'] }).nodes.filter((n) => n.slot === 'c');

@@ -79,8 +79,8 @@
 .hm-map.is-pointing .hm-map-wire.is-lit { opacity: 1; stroke: var(--accent-text); stroke-width: 2.2; }
 .hm-map-wire.is-moved { animation: hm-map-moved 1.2s var(--ease-out) 1; }
 @keyframes hm-map-moved { 0% { stroke: var(--accent-text); stroke-width: 3.5; } 100% { stroke-width: 1.5; } }
-.hm-map-grid { position: relative; z-index: 1; height: 400px; display: grid; gap: var(--space-5) var(--space-14);
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(0, 1.05fr) minmax(0, 1.5fr);
+.hm-map-grid { position: relative; z-index: 1; height: 400px; display: grid; gap: var(--space-5) var(--space-12);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
   grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.15fr);
   grid-template-areas: "p1 p1 p1 p2 p3" "h m f b c" "h m f . k" "h m f s t"; align-items: center; }
 .hm-map-place { margin: 0; display: flex; gap: var(--space-3); align-items: center; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); color: var(--text-3);
