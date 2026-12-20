@@ -7,6 +7,12 @@
  * push), the real store, invented data. Every finding of the two audits
  * (AUDIT420-1 #1 to #4, AUDIT420-NORENAME N1 to N3, N5, N6) is one section.
  *
+ * The world is built once and each section gets a copy
+ * (scripts/test-helpers/backup-world.mjs). With rounds two and three in one
+ * file it took 90 s and met the runner's 120 s limit in a full run; now
+ * about 38 s here and 22 s for test-backup-both-changed-2.js.
+ *
+ * Round one, and §7b of round three:
  *  §1  the same rename on both computers: the later handoff stands (#1)
  *  §2  a work stream put back from the Trash: the later handoff stands (N2)
  *  §3  a copied install (one identity on two computers): the later save wins,
@@ -25,111 +31,15 @@
  *      after the rename here, one project (#2)
  *  §10 a foundation document saved under the old name joins the project (#3)
  *  §11 a brief rewritten under the old name moves into the renamed project (#4)
- *  Round two (AUDIT420-2):
- *  §12 a DOMAIN renamed on one computer: the other computer's page change,
- *      new page, log entry, index line, source record and handoff land in the
- *      renamed domain, nothing in the old folder (B1)
- *  §13 a merge v4.19.0 left stopped, a save after the stop: the newest
- *      handoff, never committed, is kept (I1)
- *  §14 the same with a stop the recovery does not know and work after it:
- *      Backup finishes, never refused for ever (I2)
- *  §15 a repository that converts line endings: the settle step still works (I3)
- *  §16 300 files both computers hold the same: no git process per file (I4)
- *  §17 the saved time is read from the provenance line, not the headline (M1)
+ *  Round two and three (AUDIT420-2) are test-backup-both-changed-2.js.
  */
-import { execFileSync } from 'child_process';
-import { mkdtemp, mkdir, writeFile, readFile, rm, appendFile, readdir } from 'fs/promises';
+import { mkdir, writeFile, rm, appendFile, readdir } from 'fs/promises';
 import { existsSync } from 'fs';
-import { tmpdir } from 'os';
 import path from 'path';
+import { openBackupWorld } from './test-helpers/backup-world.mjs';
 
-const ROOT = await mkdtemp(path.join(tmpdir(), 'backup-both-'));
-process.env.HOME = path.join(ROOT, 'home');
-process.env.CURATOR_TEST_USER_DATA_DIR = path.join(ROOT, 'floor-ud');
-process.env.CURATOR_TEST_DOMAINS_DIR = path.join(ROOT, 'floor-domains');
-process.env.CURATOR_TEST_LOG_FALLBACK_DIR = path.join(ROOT, 'logs');
-process.env.CURATOR_NO_OPEN = '1';
-for (const d of [process.env.HOME, process.env.CURATOR_TEST_USER_DATA_DIR, process.env.CURATOR_TEST_DOMAINS_DIR, process.env.CURATOR_TEST_LOG_FALLBACK_DIR]) await mkdir(d, { recursive: true });
-
-const { __setUserDataDirOverride } = await import('../src/brain/paths.js');
-const config = await import('../src/brain/config.js');
-const sync = await import('../src/brain/sync.js');
-const WS = await import('../src/brain/working-state.js');
-const T = await import('../src/brain/trash-items.js');
-
-let passed = 0; let failed = 0;
-const ok = (label, cond, detail) => { if (cond) { passed++; console.log('  ✓ ' + label); } else { failed++; console.log('  ✗ ' + label + (detail !== undefined ? '\n    └─ ' + String(detail).slice(0, 400) : '')); } };
-const eq = (label, a, b) => ok(label, JSON.stringify(a) === JSON.stringify(b), 'expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a));
-const section = (t) => console.log('\n' + t + '\n');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const git = (m, ...args) => execFileSync('git', ['--git-dir=' + m.gitDir, '--work-tree=' + m.domains, ...args], { stdio: 'pipe' }).toString();
-let seq = 0;
-async function computer(remote, id, clone) {
-  const base = path.join(ROOT, 'w' + (++seq) + '-' + id);
-  const m = { gitDir: path.join(base, 'git'), domains: path.join(base, 'domains'), ud: path.join(base, 'ud'), cfg: path.join(base, 'sync.json') };
-  for (const d of [m.gitDir, m.domains, m.ud]) await mkdir(d, { recursive: true });
-  await writeFile(m.cfg, JSON.stringify({ repoUrl: remote, token: '' }));
-  await writeFile(path.join(m.ud, '.curator-install-id'), id + '\n');
-  git(m, 'init', '-q', '-b', 'main');
-  for (const [k, v] of [['user.email', 'x@example.invalid'], ['user.name', 'x'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) git(m, 'config', k, v);
-  git(m, 'remote', 'add', 'origin', remote);
-  if (clone) { git(m, 'fetch', '-q', 'origin'); git(m, 'checkout', '-q', '-B', 'main', 'origin/main'); }
-  return m;
-}
-function at(m) {
-  __setUserDataDirOverride(m.ud); config.__setDomainsDirOverride(m.domains);
-  sync.__setSyncTestOverrides({ gitDir: m.gitDir, configFile: m.cfg }); WS.__resetInstallIdCache();
-}
-/** Back up now, answering "yes" to every "would delete" question. Returns the result or the refusal. */
-async function press(m) {
-  at(m);
-  const t = [];
-  for (let i = 0; ; i++) {
-    try { return { ok: true, r: await sync.sync({ confirmDeletions: t }) }; } catch (e) {
-      const tok = e.curatorSyncDetails && e.curatorSyncDetails.confirmToken;
-      if (!tok || i > 2) return { ok: false, err: e };
-      t.push(tok);
-    }
-  }
-}
-const save = async (project, who, scope = 'one') => { await sleep(15); return WS.saveWorkingState('dom', { project, scope, headline: who, nowState: (who + ' was here. ').repeat(60) }); };
-const P = (m, rel) => path.join(m.domains, 'dom', ...rel.split('/'));
-const text = (m, rel) => readFile(P(m, rel), 'utf8').catch(() => null);
-const show = (m, rev, rel) => { try { return git(m, 'show', rev + ':dom/' + rel); } catch { return null; } };
-/** A marker text on disk, in HEAD and on GitHub (after a fetch), on one computer. */
-async function everywhere(m, rel, marker) {
-  git(m, 'fetch', '-q', 'origin');
-  const d = await text(m, rel);
-  return [d, show(m, 'HEAD', rel), show(m, 'origin/main', rel)].map((x) => !!x && x.includes(marker));
-}
-const machineOf = (m) => { at(m); return WS.machineId(); };
-const pair = (m, project, scope, f = 'current.md') => `state/${project}/${scope}/${machineOf(m)}/${f}`;
-const mergeHead = (m) => existsSync(path.join(m.gitDir, 'MERGE_HEAD'));
-const projects = async (m) => { at(m); return (await WS.listProjects('dom')).projects.map((p) => p.project).sort(); };
-const logEntry = (m, who) => appendFile(P(m, 'wiki/log.md'), `\n## [2026-02-02] ingest | source of ${who}\n- entities/${who}.md\n`);
-const manifestLine = (m, who) => appendFile(P(m, 'wiki/.raw-manifest.jsonl'), JSON.stringify({ file: who + '.pdf', sha256: who.repeat(8) }) + '\n');
-
-/** A and B both hold `lumina` (with saves of A and B), `atlas`, and a small wiki. */
-async function world({ sameMachine = false } = {}) {
-  const remote = path.join(ROOT, 'remote' + (++seq));
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
-  const A = await computer(remote, 'a1a1a1', false);
-  await mkdir(P(A, 'wiki/entities'), { recursive: true });
-  await writeFile(P(A, 'CLAUDE.md'), '# schema\n');
-  await writeFile(P(A, 'wiki/index.md'), '# Index\n\n## Entities\n\n- [[acme]] — a company\n');
-  await writeFile(P(A, 'wiki/log.md'), '# Log\n\n## [2026-01-01] ingest | first\n- entities/acme.md\n');
-  await writeFile(P(A, 'wiki/entities/acme.md'), '---\ntitle: Acme\n---\n# Acme\n\n## Key Facts\n\n- Founded 1990\n- Makes anvils\n\n## Related\n\n- [[beta]]\n');
-  await writeFile(P(A, 'wiki/entities/beta.md'), '---\ntitle: Beta\n---\n# Beta\n\n## Key Facts\n\n- A second company\n');
-  at(A);
-  await WS.createProject('dom', 'lumina', { brief: '# lumina\n\n' + 'What this project is for. '.repeat(20) });
-  await WS.createProject('dom', 'atlas', {});
-  await save('lumina', 'A one', 'one'); await save('lumina', 'A two', 'two');
-  at(A); await sync.push();
-  const B = await computer(remote, sameMachine ? 'a1a1a1' : 'b2b2b2', true);
-  if (!sameMachine) { at(B); await save('lumina', 'B one', 'one'); await press(B); await press(A); }
-  return { A, B };
-}
+const W = await openBackupWorld('backup-both-');
+const { WS, T, ok, eq, section, git, at, press, save, P, text, show, everywhere, machineOf, pair, mergeHead, projects, logEntry, manifestLine, world } = W;
 
 try {
   section('§1 the same rename on both computers (AUDIT420-1 #1)');
@@ -373,159 +283,11 @@ try {
     ok('the backup says where the brief is', said.includes('project-from-lumina.md'), said);
     at(B); eq('the old name opens the renamed project', (await WS.resolveProject({ domain: 'dom', project: 'lumina' })).project, 'aurora');
   }
-
-  section('§12 a domain renamed on one computer (AUDIT420-2 B1)');
-  {
-    const { A, B } = await world();
-    // A real log: many entries, as any domain that has been used has.
-    at(A); for (let i = 0; i < 40; i++) await logEntry(A, 'old' + i);
-    await press(A); await press(B);
-    const F = await import('../src/brain/files.js');
-    at(A); await F.renameDomain('dom', 'newdom', 'New dom');
-    await appendFile(path.join(A.domains, 'newdom', 'wiki', 'entities', 'acme.md'), '- ALPHA: after the rename\n');
-    await appendFile(path.join(A.domains, 'newdom', 'wiki', 'log.md'), '\n## [2026-02-03] ingest | source of alpha2\n- entities/acme.md\n');
-    await press(A);
-    at(B);
-    await appendFile(P(B, 'wiki/entities/beta.md'), '- BRAVO fact in beta\n');
-    await writeFile(P(B, 'wiki/entities/zulu.md'), '# Zulu\n\n- BRAVO new page\n');
-    await appendFile(P(B, 'wiki/index.md'), '- [[zulu]] — BRAVO index line\n');
-    await logEntry(B, 'bravo'); await manifestLine(B, 'bravo');
-    await save('lumina', 'B later');
-    const r = await press(B);
-    ok('B backs up', r.ok, r.err && r.err.message);
-    const N = (rel) => path.join('..', 'newdom', rel);   // relative to dom/ in P()
-    for (const [label, rel, mark] of [['page change', 'wiki/entities/beta.md', 'BRAVO fact'], ['new page', 'wiki/entities/zulu.md', 'BRAVO new page'],
-      ['index line', 'wiki/index.md', 'BRAVO index line'], ['log entry', 'wiki/log.md', 'source of bravo'], ['source record', 'wiki/.raw-manifest.jsonl', 'bravo.pdf']]) {
-      ok(`B’s ${label} is in the renamed domain`, ((await readFile(path.join(B.domains, 'newdom', rel), 'utf8').catch(() => '')) || '').includes(mark));
-    }
-    ok('A’s log entry after the rename is kept beside B’s', ((await readFile(path.join(B.domains, 'newdom', 'wiki/log.md'), 'utf8').catch(() => '')) || '').includes('source of alpha2'));
-    ok('A’s change after the rename is kept', ((await readFile(path.join(B.domains, 'newdom', 'wiki/entities/acme.md'), 'utf8').catch(() => '')) || '').includes('ALPHA: after'));
-    ok('B’s newest handoff is in the renamed domain', ((await readFile(path.join(B.domains, 'newdom', pair(B, 'lumina', 'one')), 'utf8').catch(() => '')) || '').includes('B later'));
-    eq('nothing is left in the old folder (git)', git(B, 'ls-tree', '-r', '--name-only', 'HEAD', 'dom/').trim(), '');
-    void N;
-  }
-
-  section('§13 a merge v4.19.0 left stopped, then a save, then the update (AUDIT420-2 I1)');
-  {
-    const { A, B } = await world();
-    at(A); await WS.renameProject('dom', 'lumina', 'aurora'); await press(A);
-    at(B); await WS.renameProject('dom', 'lumina', 'aurora'); await save('aurora', 'B before stop');
-    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
-    let stopped = false;
-    try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { stopped = true; }
-    ok('v4.19.0’s merge stopped', stopped && mergeHead(B));
-    at(B); await save('aurora', 'B NEWEST');
-    const r = await press(B);
-    ok('the next press finishes it', r.ok && !mergeHead(B), r.err && r.err.message);
-    eq('the newest handoff, saved after the stop, stands everywhere', await everywhere(B, pair(B, 'aurora', 'one'), 'B NEWEST'), [true, true, true]);
-    ok('… and its journal line', (await everywhere(B, pair(B, 'aurora', 'one', 'journal.jsonl'), 'B NEWEST'))[2]);
-  }
-
-  section('§14 an unknown stop left by v4.19.0, with work after it (AUDIT420-2 I2)');
-  {
-    const { A, B } = await world();
-    at(A); await writeFile(P(A, 'wiki/notes'), 'a file\n'); await appendFile(P(A, 'wiki/entities/acme.md'), '- ALPHA acme\n'); await logEntry(A, 'alpha'); await press(A);
-    at(B); await mkdir(P(B, 'wiki/notes'), { recursive: true }); await writeFile(P(B, 'wiki/notes/a.md'), '# a\n'); await save('lumina', 'B before');
-    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
-    try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { /* stops */ }
-    ok('v4.19.0’s merge stopped', mergeHead(B));
-    at(B); await appendFile(P(B, 'wiki/entities/acme.md'), '- BRAVO acme after the stop\n'); await logEntry(B, 'bravo'); await save('lumina', 'B after');
-    let r = null;
-    for (let i = 0; i < 3; i++) { r = await press(B); if (r.ok) break; }
-    ok('Backup goes through (never refused for ever)', r.ok && !mergeHead(B), r.err && r.err.message);
-    ok('B’s work after the stop is sent', (await everywhere(B, 'wiki/log.md', 'source of bravo'))[2] && (await everywhere(B, 'wiki/entities/acme.md', 'BRAVO acme'))[2] && (await everywhere(B, pair(B, 'lumina', 'one'), 'B after'))[2]);
-    ok('the backup says what it did', r.ok && /stopped part-way/.test(r.r.pullResult.settled || ''), r.ok && r.r.pullResult.settled);
-  }
-
-  section('§14b an inherited stop that CAN be put back, with a save after it (round three R2)');
-  {
-    const { A, B } = await world();
-    at(A); await WS.renameProject('dom', 'lumina', 'aurora'); await writeFile(P(A, 'wiki/notes'), 'a file\n'); await press(A);
-    at(B); await WS.renameProject('dom', 'lumina', 'aurora'); await save('aurora', 'B before stop');
-    await mkdir(P(B, 'wiki/notes'), { recursive: true }); await writeFile(P(B, 'wiki/notes/a.md'), '# a\n');
-    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
-    try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { /* stops */ }
-    ok('v4.19.0’s merge stopped', mergeHead(B));
-    at(B); await save('aurora', 'B NEWEST');
-    const r = await press(B);
-    ok('the newest handoff, saved after the stop, is still on this computer', ((await text(B, pair(B, 'aurora', 'one'))) || '').includes('B NEWEST'));
-    ok('… and its journal line', ((await text(B, pair(B, 'aurora', 'one', 'journal.jsonl'))) || '').includes('B NEWEST'));
-    ok('the press ends usable (no merge left stopped)', !mergeHead(B), r.err && r.err.message);
-  }
-
-  section('§15 a repository that converts line endings (AUDIT420-2 I3)');
-  {
-    const { A, B } = await world();
-    git(B, 'config', 'core.autocrlf', 'true'); git(B, 'rm', '-r', '-q', '--cached', '.'); git(B, 'reset', '-q', '--hard');
-    at(A); await WS.deleteWorkStream('dom', 'lumina', 'one', { confirm: 'one' }); await press(A); await press(B);
-    at(B); await save('lumina', 'B newest'); await logEntry(B, 'bravo');
-    at(A);
-    const e = (await T.listTrash()).entries.find((x) => x.kind === 'scopes');
-    await T.restoreFromTrash(e.kind, e.id, {}); await logEntry(A, 'alpha'); await press(A);
-    const r = await press(B);
-    ok('B backs up', r.ok, r.err && r.err.message);
-    ok('B’s newest handoff stands on GitHub', (await everywhere(B, pair(B, 'lumina', 'one'), 'B newest'))[2]);
-    ok('B’s log entry and A’s are on GitHub', (await everywhere(B, 'wiki/log.md', 'source of bravo'))[2] && (await everywhere(B, 'wiki/log.md', 'source of alpha'))[2]);
-  }
-
-  section('§16 300 files both computers hold the same (AUDIT420-2 I4)');
-  {
-    const { A, B } = await world();
-    const GL = await import('../src/brain/git-limit.js');
-    for (const m of [A, B]) {
-      await mkdir(path.join(m.domains, 'shared-team', 'wiki', 'entities'), { recursive: true });
-      await writeFile(path.join(m.domains, 'shared-team', 'CLAUDE.md'), '# shared\n');
-      for (let i = 0; i < 300; i++) await writeFile(path.join(m.domains, 'shared-team', 'wiki', 'entities', `p${i}.md`), `# P${i}\n\nthe same text ${i}\n`);
-    }
-    await appendFile(P(A, 'wiki/log.md'), '\n## [2026-03-03] ingest | a\n'); await press(A);
-    at(B); await appendFile(P(B, 'wiki/log.md'), '\n## [2026-03-03] ingest | b\n');
-    git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'local');
-    const before = GL.spawnStats().total;
-    at(B); await sync.pull();
-    const n = GL.spawnStats().total - before;
-    ok(`one pull starts few git processes (${n}; v4.19.0 started 55)`, n <= 90, n);
-    ok('… and still keeps both log entries', ((await text(B, 'wiki/log.md')) || '').includes('ingest | a') && ((await text(B, 'wiki/log.md')) || '').includes('ingest | b'));
-  }
-
-  section('§18 a project renamed by a computer still on v4.19.0 (no formerNames; round three R4)');
-  {
-    const { A, B } = await world();
-    at(A); await WS.renameProject('dom', 'lumina', 'aurora');
-    const meta = JSON.parse((await text(A, 'state/aurora/project.json')) || '{}'); delete meta.formerNames;
-    await writeFile(P(A, 'state/aurora/project.json'), JSON.stringify(meta, null, 2) + '\n');
-    await press(A);
-    at(B); await save('lumina', 'B later');
-    const r = await press(B);
-    ok('B backs up', r.ok, r.err && r.err.message);
-    eq('one project, not two', await projects(B), ['atlas', 'aurora']);
-    ok('B’s newest handoff is in the renamed project', ((await text(B, pair(B, 'aurora', 'one'))) || '').includes('B later'));
-  }
-
-  section('§18b a project with no handoff deleted and a new one made: still not a rename (third audit T1)');
-  {
-    const { A, B } = await world();
-    const doc = '# Decisions\n\n' + Array.from({ length: 30 }, (_, i) => `- skeleton prompt ${i}`).join('\n') + '\n';
-    at(A); await WS.createProject('dom', 'first', {}); await WS.saveFoundation('dom', 'first', { slug: 'decisions.md', role: 'other', text: doc }); await press(A); await press(B);
-    at(A); await WS.deleteProject('dom', 'first', { confirm: 'first' }); await WS.createProject('dom', 'second', {});
-    await WS.saveFoundation('dom', 'second', { slug: 'decisions.md', role: 'other', text: doc }); await press(A);
-    at(B); await WS.saveFoundation('dom', 'first', { slug: 'decisions.md', role: 'other', text: doc + '- BRAVO: a decision of first only\n' });
-    const r = await press(B);
-    ok('B backs up', r.ok, r.err && r.err.message);
-    eq('B’s line did not land in the new project', (await everywhere(B, 'state/second/foundations/decisions.md', 'BRAVO')), [false, false, false]);
-    ok('B’s line is kept in its own project’s document', (await everywhere(B, 'state/first/foundations/decisions.md', 'BRAVO'))[2]);
-  }
-
-  section('§17 the saved time comes from the provenance line (AUDIT420-2 M1)');
-  {
-    const doc = (head, at) => `# Working state — one\n\nState saved: 2026-12-01T09:00:00.000Z before the deploy ${head}\n\n_Machine: m · Scope: one · Saved: ${at}_\n\nbody\n`;
-    const newer = Buffer.from(doc('new', '2026-12-10T00:00:00.000Z')); const older = Buffer.from(doc('old', '2026-12-05T00:00:00.000Z'));
-    ok('a headline with a time in it does not decide', sync.laterSave(older, newer, true) === newer && sync.laterSave(newer, older, false) === newer);
-  }
 } catch (e) {
-  failed++; console.log('  ✗ the suite threw: ' + (e && e.stack));
+  W.fail(e);
 } finally {
-  __setUserDataDirOverride(null); config.__setDomainsDirOverride(null); sync.__setSyncTestOverrides({});
-  await rm(ROOT, { recursive: true, force: true });
+  await W.close();
 }
+const { passed, failed } = W.counts();
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);
