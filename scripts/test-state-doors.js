@@ -146,9 +146,15 @@ for (const [name, d] of PAYLOADS) {
     const offNames = new Set(off.map((t) => t.id));
     const onTable = { ...table, rows: table.rows.filter((r) => !offNames.has(r.tool)) };
     const onGrid = grid ? { ...grid, rows: grid.rows.filter((r) => !offNames.has(r.id)) } : grid;
-    if (onTable.rows.length) screen('Agent harnesses · ' + name + ' · ' + mode, P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: onTable, grid: onGrid, files, skills: M.skillsFolders(d), notices: [] }), pro,
+    const agentsHtml = P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: onTable, grid: onGrid, files, skills: M.skillsFolders(d), notices: [] });
+    // v4.21.0 (orchestrator decision 1): a harness's skills, instructions or folder fix lives ONLY on the file or
+    // folder row of "Instructions and skills" — so a harness state naming that step is plain IF, and only if, that
+    // row on the same screen carries the press for the same step.
+    const reads = agentsHtml.slice(Math.max(0, agentsHtml.indexOf('id="prj-agents-reads"')));
+    const readsSteps = new Set((reads.match(/data-setup-door="[^"]*"/g) || []).map((x) => JSON.parse(x.slice(17, -1).replace(/&quot;/g, '"')).flow));
+    if (onTable.rows.length) screen('Agent harnesses · ' + name + ' · ' + mode, agentsHtml, pro,
       // "Last read or save · not yet": nothing to set up, the agent has not read the project yet.
-      { plain: (s) => !!s.row && s.row.attrs['data-label'] === 'Last read or save' });
+      { plain: (s) => (!!s.row && s.row.attrs['data-label'] === 'Last read or save') || readsSteps.has(D.fixStepOf(s.word, 'x')) });
     screen('Who can continue · ' + name + ' · ' + mode, P.nowPanel({ pro, hasSave: true, notices: [], needs: [], note: { by: 'x', title: 'y', line: '' }, picks: M.harnessPicks(d, o), picksLabel: 'w' }), pro, { plain: rowOff });
     for (const t of (d.tools || []).filter((x) => !offNames.has(x.id))) {
       const st = M.harnessState(t, d, o); const dm = M.harnessDrawerModel(t, d, o);
