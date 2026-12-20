@@ -115,7 +115,7 @@ try {
   ok('renamed', r.ok === true, JSON.stringify(r));
   eq('one project under the new name, none under the old', await names(), ['atlas', 'aurora']);
   eq('the old name is kept in the project', JSON.parse(await text(A, 'aurora/project.json')).formerNames, ['lumina']);
-  eq('the folder setting moves along', await PN.carrySettings('dom', 'lumina', 'aurora'), { folder: 'moved' });
+  eq('the folder setting moves along, in the rename itself', [r.folder, config.getProjectRepo('dom', 'aurora'), config.getProjectRepo('dom', 'lumina')], ['moved', folder, null]);
   eq('… to the new name', [config.getProjectRepo('dom', 'aurora'), config.getProjectRepo('dom', 'lumina')], [folder, null]);
   const said = await WS.resolveProject({ domain: 'dom', project: 'lumina' });
   eq('an agent that says the old name opens the renamed project', [said.ok, said.project, said.resolvedBy, said.renamedFrom], [true, 'aurora', 'renamed', 'lumina']);

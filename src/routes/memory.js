@@ -2107,7 +2107,7 @@ router.patch('/:domain/projects/:project', async (req, res) => {
       domain,
       project: current,
       // `folder`: this computer's record of the project's code folder ('kept' = it could not be moved along).
-      renamed: wantsRename ? { from: project, to: current, folder: carried ? carried.folder : 'none' } : null,
+      renamed: wantsRename ? { from: project, to: current, folder: (carried && carried.folder) || 'none' } : null,
       briefSaved: wantsBrief,
     });
   } catch (err) {
