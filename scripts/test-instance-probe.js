@@ -59,6 +59,7 @@
 import path from 'path';
 import os from 'os';
 import http from 'http';
+import net from 'net';
 import { spawn } from 'child_process';
 import {
   mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync,
@@ -229,11 +230,15 @@ section('3. Two real processes, one knowledge folder — each sees the other');
 
 const CHILD = path.join(TMP_ROOT, 'child.mjs');
 writeFileSync(CHILD, `
-import { registerInstance, listInstances, listOtherInstances } from ${JSON.stringify(path.join(REPO_ROOT, 'src/brain/instance-probe.js'))};
+import http from 'node:http';
+import { registerInstance, listInstances, listOtherInstances, instanceIdentity, IDENTITY_PATH } from ${JSON.stringify(path.join(REPO_ROOT, 'src/brain/instance-probe.js'))};
 const domains = process.env.CHILD_DOMAINS;
-const port = Number(process.env.CHILD_PORT);
+// v4.21.0: a live Curator answers on its port who it is (GET /api/config/instance), as the server does.
+const srv = http.createServer((req, res) => { if (req.url === IDENTITY_PATH) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(instanceIdentity())); } else { res.statusCode = 404; res.end(); } });
+await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const port = srv.address().port;
 await registerInstance({ domainsDir: domains, port, version: 'test' });
-process.stdout.write(JSON.stringify({ ready: true, pid: process.pid }) + '\\n');
+process.stdout.write(JSON.stringify({ ready: true, pid: process.pid, port }) + '\\n');
 let buf = '';
 process.stdin.on('data', async (chunk) => {
   buf += chunk.toString();
@@ -316,9 +321,19 @@ let childRecordA = null;
     'and process B symmetrically sees process A');
 
   const bRecord = seenByA.others.find(o => o.pid === readyB.pid);
-  eq(bRecord.port, 51234, 'the reported port is the one the other process actually bound');
+  eq(bRecord.port, readyB.port, 'the reported port is the one the other process actually bound');
   ok(typeof bRecord.kind === 'string' && bRecord.kind.length > 0,
     `the record names WHAT the other copy is, in plain words (got ${JSON.stringify(bRecord.kind)})`);
+
+  // v4.21.0: the label comes from the platform the record names (a Windows app said "the Mac app").
+  const recB = path.join(probe.getBucketDir(DOMAINS), `${readyB.pid}.json`);
+  const asRecorded = JSON.parse(readFileSync(recB, 'utf8'));
+  for (const [platform, want] of [['win32', 'the Windows app'], ['darwin', 'the Mac app']]) {
+    writeFileSync(recB, JSON.stringify({ ...asRecorded, kind: 'the Mac app', app: true, platform }), 'utf8');
+    const seen = (await probe.listOtherInstances(DOMAINS)).find((o) => o.pid === readyB.pid);
+    ok(seen && seen.kind === want, `★ a real second ${platform}-shaped app answering on its port is reported as "${want}"`);
+  }
+  writeFileSync(recB, JSON.stringify(asRecorded), 'utf8');
 
   // Clean quit → the exit handler removes the marker immediately, with no
   // reader having to notice a dead pid first.
@@ -342,6 +357,33 @@ let childRecordA = null;
     'a killed process is not reported as live');
   ok(!existsSync(childRecordA),
     'and its marker is REMOVED from disk, so a crash can never block or mislead anyone later');
+}
+
+// ── §3b. A stale record whose pid was reused is never a warning (v4.21.0) ──
+section('3b. A stale record with a reused pid: no warning, and it is removed');
+{
+  const bucket = probe.getBucketDir(DOMAINS);
+  // A LIVE pid that is not a Curator (this suite's parent), as Windows hands an old pid to another program.
+  const reused = process.ppid;
+  const closed = await new Promise((r) => { const t = net.createServer(); t.listen(0, '127.0.0.1', () => { const p = t.address().port; t.close(() => r(p)); }); });
+  for (const [platform, kind] of [['win32', 'the Mac app'], ['darwin', 'the Mac app']]) {
+    const f = path.join(bucket, `${reused}.json`);
+    writeFileSync(f, JSON.stringify({ pid: reused, port: closed, kind, app: true, platform, startedAt: Date.now() - 86400000, version: 'old', domainsPath: probe.canonicalDomainsPath(DOMAINS) }), 'utf8');
+    const others = await probe.listOtherInstances(DOMAINS);
+    ok(!others.some((o) => o.pid === reused), `★ ${platform}: a record from an earlier launch, its pid reused, nothing on its port: no warning`);
+    ok(!existsSync(f), `${platform}: and the stale record is removed`);
+  }
+  // Something else answers on the recorded port (not a Curator with that pid): stale too.
+  const other = http.createServer((_q, res) => { res.end('hello'); });
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  const f2 = path.join(bucket, `${reused}.json`);
+  writeFileSync(f2, JSON.stringify({ pid: reused, port: other.address().port, kind: 'the Mac app', app: true, platform: 'win32', startedAt: 1, version: 'old', domainsPath: probe.canonicalDomainsPath(DOMAINS) }), 'utf8');
+  ok(!(await probe.listOtherInstances(DOMAINS)).some((o) => o.pid === reused) && !existsSync(f2), 'another program on the recorded port: no warning, record removed');
+  await new Promise((r) => other.close(r));
+  // A record with no port cannot be verified: said nothing about, and not deleted.
+  writeFileSync(f2, JSON.stringify({ pid: reused, port: null, kind: 'a terminal checkout', startedAt: 1, version: 'old', domainsPath: probe.canonicalDomainsPath(DOMAINS) }), 'utf8');
+  ok(!(await probe.listOtherInstances(DOMAINS)).some((o) => o.pid === reused) && existsSync(f2), 'a record that cannot be verified: nothing said, nothing deleted');
+  rmSync(f2, { force: true });
 }
 
 // ── §4. This process: registered, listed, and excluded from "others" ────────
@@ -478,8 +520,14 @@ section('8. GET /api/config/instances — real router, real socket, allow-listed
     secretField: 'MUST-NOT-APPEAR-ON-THE-WIRE',
   }), 'utf8');
 
+  // The planted pid is not a server: this section is about the WIRE SHAPE, so the port probe (§3, §3b)
+  // is stood in to say "it is that Curator".
+  probe.__setProbeForTest(async (r) => (r.pid === liveButNotUs ? 'same' : 'unknown'));
   const res = await get('/api/config/instances');
+  probe.__setProbeForTest(null);
   const data = JSON.parse(res.body);
+  const who = JSON.parse((await get('/api/config/instance')).body);
+  ok(who.curator === true && who.pid === process.pid && Object.keys(who).length === 2, 'GET /api/config/instance says only that it is a Curator and its pid (what another copy checks)');
   eq(res.status, 200, 'the endpoint is a 200 even when it has something to report');
   eq(data.othersTotal, 1, 'the second Curator is reported');
   eq(data.others[0].port, 3333, 'with the port a user needs to find it');
@@ -512,7 +560,9 @@ section('9. describeOthers — one wording for the log, the banner and the inges
     'two instances read as one plain sentence');
 
   const kind = probe.describeThisInstance();
-  ok(['the Mac app', 'an installed app', 'a terminal checkout'].includes(kind),
+  eq(probe.appLabel('win32'), 'the Windows app', 'the Windows app is named as itself (it said "the Mac app")');
+  eq(probe.appLabel('darwin'), 'the Mac app', 'the Mac app');
+  ok(['the Mac app', 'the Windows app', 'the Linux app', 'an installed app', 'a terminal checkout'].includes(kind),
     `describeThisInstance returns one of the three plain-word forms (got ${JSON.stringify(kind)})`);
   eq(kind, 'a terminal checkout',
     'and under `node scripts/…` — no Electron, no bundle marker — it is the checkout form');

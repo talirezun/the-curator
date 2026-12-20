@@ -9,7 +9,7 @@ import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from
 import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 import { getDomainsDir } from '../brain/config.js';
-import { listOtherInstances } from '../brain/instance-probe.js';
+import { listOtherInstances, instanceIdentity } from '../brain/instance-probe.js';
 import { listDomains } from '../brain/files.js';
 import { identityMap } from '../brain/domain-identity.js';
 import { getProviderInfo, getFallbackStatus, getDefaultModel } from '../brain/llm.js';
@@ -477,7 +477,9 @@ router.get('/', (_req, res) => {
  *
  * One readdir of a directory that holds one small JSON file per live process
  * (realistically 1-2), plus a `kill(pid, 0)` per file. No network, no LLM, no
- * wiki read. Safe on a load path.
+ * wiki read. Safe on a load path. v4.21.0: plus, per record of ANOTHER live pid,
+ * one local GET to its own port on 127.0.0.1 (≤ 700 ms), so a stale record
+ * whose pid was reused is never reported (instance-probe.js realProbe).
  *
  * ── Wire shape is an explicit allow-list ────────────────────────────────────
  *
@@ -494,6 +496,10 @@ router.get('/', (_req, res) => {
  * that throws would make the shell's banner logic the thing that breaks.
  */
 export const MAX_LISTED_INSTANCES = 10;
+
+// v4.21.0: who answers on this port, so another copy can tell this live process from a stale record
+// (instance-probe.js realProbe). The pid only: nothing about the folder, no read, no write.
+router.get('/instance', (_req, res) => { res.json(instanceIdentity()); });
 
 router.get('/instances', async (_req, res) => {
   try {

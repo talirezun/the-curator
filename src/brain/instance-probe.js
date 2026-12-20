@@ -159,6 +159,7 @@
 
 import path from 'path';
 import crypto from 'crypto';
+import http from 'http';
 import { realpathSync, unlinkSync } from 'fs';
 import { mkdir, writeFile, readFile, readdir, unlink, link } from 'fs/promises';
 import { getAppSupportDir, getBundleUserDataDir, getUserDataDir, appPath } from './paths.js';
@@ -273,11 +274,60 @@ export function getBucketDir(domainsDir) {
  * `process.versions.electron` is present if and only if this is the app.
  */
 export function describeThisInstance() {
-  if (process.versions && process.versions.electron) return 'the Mac app';
+  if (process.versions && process.versions.electron) return appLabel(process.platform);
   let mode = 'repo';
   try { mode = describeInstall().installMode; } catch { /* default to repo */ }
   return mode === 'bundle' ? 'an installed app' : 'a terminal checkout';
 }
+
+/** v4.21.0: the desktop app named by its platform (it said "the Mac app" on Windows too). */
+export function appLabel(platform) {
+  return platform === 'win32' ? 'the Windows app' : platform === 'darwin' ? 'the Mac app' : platform === 'linux' ? 'the Linux app' : 'the desktop app';
+}
+const APP_LABEL_RE = /^the (Mac|Windows|Linux|desktop) app$/;
+/** How a record is named: an app record by the platform it recorded (else this computer's: the registry is local). */
+function kindOf(record) {
+  const k = typeof record.kind === 'string' ? record.kind : '';
+  if (record.app === true || APP_LABEL_RE.test(k)) return appLabel(typeof record.platform === 'string' ? record.platform : process.platform);
+  return k || 'another Curator';
+}
+
+/**
+ * v4.21.0 (owner, a fresh Windows install warned of "the Mac app on port 53071"): a pid alone proves
+ * nothing, because Windows reuses pids quickly and a killed app leaves its record behind. So a record
+ * of ANOTHER process counts only when its port answers on 127.0.0.1 as a Curator with that very pid
+ * (GET /api/config/instance, `instanceIdentity()`). One short local request per candidate, only when
+ * a record exists; no timer. → 'same' (it is that Curator) | 'gone' (nothing there, or something
+ * else answers: the record is stale) | 'unknown' (no port, or no clear answer in time: say nothing).
+ */
+export const PROBE_TIMEOUT_MS = 700;
+export const IDENTITY_PATH = '/api/config/instance';
+/** What GET /api/config/instance answers: enough to tell this process from a stale record. */
+export function instanceIdentity() { return { curator: true, pid: process.pid }; }
+function realProbe(record) {
+  const port = record.port;
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return Promise.resolve('unknown');
+  return new Promise((resolve) => {
+    let done = false;
+    const end = (v) => { if (!done) { done = true; resolve(v); } };
+    const req = http.get({ host: '127.0.0.1', port, path: IDENTITY_PATH, timeout: PROBE_TIMEOUT_MS, headers: { accept: 'application/json' } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { if (body.length < 4096) body += c; });
+      res.on('end', () => {
+        let j = null;
+        try { j = JSON.parse(body); } catch { j = null; }
+        end(j && j.curator === true && j.pid === record.pid ? 'same' : 'gone');
+      });
+      res.on('error', () => end('unknown'));
+    });
+    req.on('timeout', () => { req.destroy(); end('unknown'); });
+    req.on('error', (err) => end(err && (err.code === 'ECONNREFUSED' || err.code === 'ECONNRESET') ? 'gone' : 'unknown'));
+  });
+}
+let _probe = realProbe;
+/** TEST-ONLY: replace the port probe `(record) → Promise<'same'|'gone'|'unknown'>`; null → the real one. */
+export function __setProbeForTest(fn) { _probe = typeof fn === 'function' ? fn : realProbe; }
 
 /**
  * Is `pid` still alive? Signal 0 tests for existence without delivering
@@ -368,6 +418,9 @@ export async function registerInstance(opts = {}) {
     pid: process.pid,
     port: Number.isFinite(portNum) ? portNum : null,
     kind: describeThisInstance(),
+    // v4.21.0: what the label is made from on read (kindOf), never the label alone.
+    app: !!(process.versions && process.versions.electron),
+    platform: process.platform,
     startedAt: Date.now(),
     version: typeof opts.version === 'string' ? opts.version : null,
     // The identity test on read. The bucket hash only groups.
@@ -429,7 +482,7 @@ export async function listInstances(domainsDir = safeDomainsDir()) {
     return [];   // no bucket yet — nobody has ever registered here
   }
 
-  const out = [];
+  const candidates = [];
   let scanned = 0;
   for (const name of names) {
     if (scanned >= MAX_RECORDS_SCANNED) break;
@@ -453,10 +506,25 @@ export async function listInstances(domainsDir = safeDomainsDir()) {
       continue;
     }
     if (!isPidAlive(record.pid)) { await dropRecord(file); continue; }
+    candidates.push({ file, record });
+  }
+  // v4.21.0: another process's record is believed only when its port answers as that Curator (see
+  // realProbe). A stale one (pid reused, nothing or something else on the port) is removed; one that
+  // cannot be told in time is left alone and NOT reported: an unverified warning is worse than none.
+  const checked = await Promise.all(candidates.map(async (c) => {
+    if (c.record.pid === process.pid) return { ...c, v: 'same' };
+    let v = 'unknown';
+    try { v = await _probe(c.record); } catch { v = 'unknown'; }
+    if (v === 'gone') await dropRecord(c.file);
+    return { ...c, v };
+  }));
+  const out = [];
+  for (const { record, v } of checked) {
+    if (v !== 'same') continue;
     out.push({
       pid: record.pid,
       port: Number.isFinite(record.port) ? record.port : null,
-      kind: typeof record.kind === 'string' ? record.kind : 'another Curator',
+      kind: kindOf(record),
       startedAt: Number.isFinite(record.startedAt) ? record.startedAt : null,
       version: typeof record.version === 'string' ? record.version : null,
     });
