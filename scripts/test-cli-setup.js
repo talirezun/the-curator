@@ -41,6 +41,19 @@ const PJ = 'exhibit-site';
 mkdirSync(path.join(DOM, D, 'wiki'), { recursive: true });
 mkdirSync(REPO, { recursive: true });
 writeFileSync(path.join(DOM, D, 'CLAUDE.md'), '# Early computing\n');
+// v4.21.0 (F2): Setup answers only for a project that is here, so the project exists (a brief), as on a real computer.
+{
+  const env0 = { d: process.env.CURATOR_TEST_DOMAINS_DIR, u: process.env.CURATOR_TEST_USER_DATA_DIR };
+  process.env.CURATOR_TEST_DOMAINS_DIR = DOM; process.env.CURATOR_TEST_USER_DATA_DIR = UD;
+  const WS = await import('../src/brain/working-state.js');
+  // exhibit-site, and the projects §9 and §10 name (other-<length of the refusal code>, second-site).
+  for (const name of [PJ, 'second-site', ...['repo_knowledge_folder', 'repo_is_home', 'repo_harness_folder'].map((c) => 'other-' + c.length)]) {
+    const made = await WS.createProject(D, name, { brief: '# ' + name + '\n\nA project of this suite.\n' });
+    if (!made || made.ok === false) throw new Error('could not make the project ' + name + ': ' + JSON.stringify(made));
+  }
+  if (env0.d === undefined) delete process.env.CURATOR_TEST_DOMAINS_DIR; else process.env.CURATOR_TEST_DOMAINS_DIR = env0.d;
+  if (env0.u === undefined) delete process.env.CURATOR_TEST_USER_DATA_DIR; else process.env.CURATOR_TEST_USER_DATA_DIR = env0.u;
+}
 
 const CODEX_DIR = path.join(HOME, '.codex');
 const CODEX = path.join(CODEX_DIR, 'config.toml');
