@@ -1,0 +1,250 @@
+/**
+ * My Curator, the phone and web server (v4.21.0, Phone & web, WP3).
+ *
+ * A Cloudflare Worker on the person's OWN free account. It answers Claude and
+ * ChatGPT (web and phone) with the 13 read tools of the local MCP plus
+ * ChatGPT's `search` and `fetch`, read from the cloud index that The Curator
+ * publishes on the hidden branch `curator-cloud` of the person's Backup
+ * repository (src/brain/cloud-index.js builds it; src/brain/cloud-index-read.js
+ * reads it, here and in the parity suite). It never writes to GitHub.
+ *
+ * ROUTES
+ *   /mcp                         MCP, Streamable HTTP (mcp.js); OAuth 2.1 bearer
+ *                                tokens only (workers-oauth-provider, vendored)
+ *   /.well-known/oauth-*         discovery (the library): protected-resource
+ *                                metadata names the server "My Curator"
+ *   /authorize                   the sign-in page: the pairing code (pages.js)
+ *   /token, /register            the library (token, refresh, revoke; DCR); CIMD on
+ *   /admin/*                     the desktop's channel, Bearer ADMIN_SECRET:
+ *                                GET status, POST pairing-code, sign-out-all, github-token
+ *
+ * BINDINGS (cloud-deploy.js WORKER_CONTRACT holds the same names): KV OAUTH_KV;
+ * secrets GITHUB_TOKEN (read only, the Backup repository) and ADMIN_SECRET
+ * (≥ 32 characters, held by the desktop that set it up); plain BACKUP_REPO
+ * ("owner/name") and INDEX_BRANCH ("curator-cloud"). No log line is written
+ * (onError is silent; Workers logs are off at deploy).
+ */
+
+import { OAuthProvider, AuthorizationError, CimdFetchError } from './vendor/workers-oauth-provider.js';
+import { DEFINITIONS, SERVER_VERSION, CURATOR_VERSION } from 'curator:definitions';
+import { handleMcp } from './mcp.js';
+import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
+import { json, sameSecret, asOfWords, validTimeZone } from './util.js';
+import {
+  readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode,
+  dropPairingCode, noteAsked, lastAsked, __resetAskedMemo,
+} from './state.js';
+import { signInPage, messagePage, homePage, PAGE_CSP, PROBLEM_WORDS } from './pages.js';
+
+export { SERVER_VERSION };
+/** For the offline suites only: reach no network, change no answer. */
+export const __test = { forgetBranch, resetAskedMemo: __resetAskedMemo };
+const USER = 'owner';
+const SCOPES = ['read', 'offline_access'];
+
+const html = (body, status = 200, headers = new Headers()) => {
+  headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('content-security-policy', PAGE_CSP);
+  headers.set('x-frame-options', 'DENY');
+  headers.set('cache-control', 'no-store');
+  headers.set('referrer-policy', 'no-referrer');
+  return new Response(body, { status, headers });
+};
+
+function repoOf(env) { return typeof env.BACKUP_REPO === 'string' ? env.BACKUP_REPO.trim() : ''; }
+function branchOf(env) {
+  const b = typeof env.INDEX_BRANCH === 'string' && env.INDEX_BRANCH ? env.INDEX_BRANCH : BRANCH;
+  return b === BRANCH ? b : BRANCH; // only the index branch, whatever the setting says
+}
+
+// ── the MCP endpoint, behind the provider ───────────────────────────────────
+
+const apiHandler = {
+  async fetch(request, env, ctx) {
+    const cfg = await readConfig(env);
+    const props = ctx.props || {};
+    if (props.epoch !== cfg.epoch) {
+      // Signed out by "Sign out every phone and web app": the grant predates it.
+      return new Response(JSON.stringify({ error: 'invalid_token', error_description: 'Signed out. Connect again with a new pairing code.' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json', 'www-authenticate': `Bearer error="invalid_token", resource_metadata="${new URL(request.url).origin}/.well-known/oauth-protected-resource/mcp"` },
+      });
+    }
+    const gh = await githubToken(env, cfg);
+    return handleMcp(request, {
+      definitions: DEFINITIONS,
+      version: SERVER_VERSION,
+      repo: repoOf(env),
+      timeZone: cfg.timeZone,
+      openBranch: async () => openBranch({ token: gh.token, repo: repoOf(env) }),
+      onAsked: () => { ctx.waitUntil(noteAsked(env).catch(() => {})); },
+    });
+  },
+};
+
+// ── everything else: the sign-in page, the admin channel ───────────────────
+
+async function authorize(request, env) {
+  const oauth = env.OAUTH_PROVIDER;
+  try {
+    if (request.method === 'GET') {
+      const authReq = await oauth.parseAuthRequest(request);
+      const details = await oauth.describeConsent(authReq);
+      const st = await pairingState(env);
+      const problem = st.locked ? PROBLEM_WORDS.locked() : st.active ? '' : st.expired ? PROBLEM_WORDS.expired() : PROBLEM_WORDS['no-code']();
+      const consent = await oauth.beginConsent(authReq);
+      return html(signInPage(details, consent.handle, problem), 200, consent.headers);
+    }
+    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'GET, POST' } });
+    const form = await request.formData();
+    const handle = String(form.get('handle') || '');
+    if (form.get('decision') !== 'approve') {
+      const denied = await oauth.denyConsent(request, handle);
+      return new Response(null, { status: 302, headers: denied.headers });
+    }
+    const shown = {
+      clientName: String(form.get('client') || '').slice(0, 200),
+      clientDomain: String(form.get('client_domain') || '').slice(0, 200),
+      redirectHost: String(form.get('host') || '').slice(0, 200),
+      redirectIsLoopback: form.get('loop') === '1',
+    };
+    const check = await checkPairingCode(env, String(form.get('code') || ''));
+    if (!check.ok) {
+      const line = check.reason === 'wrong' ? PROBLEM_WORDS.wrong(check.triesLeft) : PROBLEM_WORDS[check.reason]();
+      return html(signInPage(shown, handle, line), check.reason === 'wrong' ? 401 : 403);
+    }
+    const approved = await oauth.approveConsent(request, handle);
+    const cfg = await readConfig(env);
+    const { redirectTo } = await oauth.completeAuthorization({
+      request: approved.request,
+      userId: USER,
+      metadata: {},
+      scope: approved.request.scope.filter((s) => SCOPES.includes(s)),
+      props: { epoch: cfg.epoch },
+    });
+    approved.headers.set('Location', redirectTo);
+    return new Response(null, { status: 302, headers: approved.headers });
+  } catch (err) {
+    if (err instanceof AuthorizationError && err.redirectTo) return Response.redirect(err.redirectTo, 302);
+    if (err instanceof AuthorizationError) return html(messagePage('This sign-in cannot go on', `${err.description || 'The request is not valid.'} Start again from Claude or ChatGPT.`), 400);
+    if (err instanceof CimdFetchError) return html(messagePage('This app could not be checked', 'Its description could not be read. Try again from Claude or ChatGPT.'), 400);
+    throw err;
+  }
+}
+
+/** The desktop's channel. Every route needs `Authorization: Bearer <ADMIN_SECRET>`. */
+async function adminRoute(request, env, path) {
+  const secret = typeof env.ADMIN_SECRET === 'string' ? env.ADMIN_SECRET : '';
+  const auth = request.headers.get('authorization') || '';
+  const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  // Compared in constant time even when the secret is missing, then refused.
+  const okSecret = await sameSecret(given, secret || '\u0000no-admin-secret');
+  if (secret.length < 32 || !okSecret) return json({ ok: false, error: 'not-allowed' }, 401);
+  let body = {};
+  if (request.method === 'POST') {
+    try { body = (await request.json()) || {}; } catch { body = {}; }
+    if (typeof body !== 'object' || Array.isArray(body)) body = {};
+  }
+  const cfg = await readConfig(env);
+
+  if (path === '/admin/status' && (request.method === 'GET' || request.method === 'POST')) {
+    const gh = await githubToken(env, cfg);
+    const out = {
+      ok: true, version: SERVER_VERSION, curator: CURATOR_VERSION, repo: repoOf(env), branch: branchOf(env),
+      githubToken: gh.source, asOf: null, asOfWords: null, indexCurator: null,
+      pairing: await pairingState(env), lastAskedAt: await lastAsked(env), timeZone: cfg.timeZone,
+    };
+    try {
+      const branch = openBranch({ token: gh.token, repo: repoOf(env) });
+      const m = JSON.parse(await branch.read('manifest.json'));
+      out.asOf = m.asOf || null; out.indexCurator = m.curator || null;
+      out.asOfWords = asOfWords(m.asOf, cfg.timeZone);
+    } catch (err) {
+      out.github = err instanceof BranchError ? { ok: false, reason: err.reason } : { ok: false, reason: 'index-unreadable' };
+    }
+    return json(out);
+  }
+  if (request.method !== 'POST') return json({ ok: false, error: 'not-found' }, 404);
+  if (path === '/admin/pairing-code') {
+    if (body.timeZone !== undefined) {
+      const tz = validTimeZone(body.timeZone);
+      if (tz && tz !== cfg.timeZone) await writeConfig(env, { ...cfg, timeZone: tz });
+    }
+    return json({ ok: true, ...(await issuePairingCode(env)) });
+  }
+  if (path === '/admin/sign-out-all') {
+    await writeConfig(env, { ...cfg, epoch: (cfg.epoch || 1) + 1 });
+    await dropPairingCode(env);
+    let signedOut = 0;
+    let cursor;
+    const oauth = env.OAUTH_PROVIDER;
+    do {
+      const page = await oauth.listUserGrants(USER, cursor ? { cursor } : {});
+      for (const g of page.items) { await oauth.revokeGrant(g.id, USER); signedOut++; }
+      cursor = page.cursor;
+    } while (cursor);
+    return json({ ok: true, signedOut });
+  }
+  if (path === '/admin/github-token') {
+    const token = typeof body.token === 'string' ? body.token.trim() : '';
+    if (!/^(github_pat_|ghp_|gho_|ghu_|ghs_)[A-Za-z0-9_]{20,255}$/.test(token)) return json({ ok: false, error: 'not-a-github-token' }, 422);
+    try {
+      await openBranch({ token, repo: repoOf(env) }).head();
+    } catch (err) {
+      // A token that cannot read is not kept. "not-published" still proves it reads the repository.
+      if (!(err instanceof BranchError) || err.reason !== 'not-published') {
+        return json({ ok: false, error: err instanceof BranchError ? err.reason : 'github-error' }, 422);
+      }
+    }
+    await writeConfig(env, { ...cfg, token: await sealToken(env, token), tokenSetAt: new Date().toISOString() });
+    return json({ ok: true });
+  }
+  return json({ ok: false, error: 'not-found' }, 404);
+}
+
+const defaultHandler = {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/authorize') return authorize(request, env);
+    if (url.pathname.startsWith('/admin/')) return adminRoute(request, env, url.pathname);
+    if (url.pathname === '/' && request.method === 'GET') return html(homePage());
+    return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  },
+};
+
+// One provider per address (the resource must be exactly the URL the person
+// typed: https://<worker>.<subdomain>.workers.dev/mcp).
+const providers = new Map();
+export function providerFor(origin) {
+  let p = providers.get(origin);
+  if (!p) {
+    p = new OAuthProvider({
+      apiRoute: '/mcp',
+      apiHandler,
+      defaultHandler,
+      authorizeEndpoint: '/authorize',
+      tokenEndpoint: '/token',
+      clientRegistrationEndpoint: '/register',
+      scopesSupported: SCOPES,
+      resourceMetadata: {
+        resource: `${origin}/mcp`,
+        authorization_servers: [origin],
+        resource_name: 'My Curator',
+        bearer_methods_supported: ['header'],
+      },
+      clientIdMetadataDocumentEnabled: true,
+      accessTokenTTL: 3600,
+      refreshTokenTTL: 365 * 24 * 3600,
+      refreshTokenIdleTTL: 60 * 24 * 3600,
+      onError: () => {},
+    });
+    providers.set(origin, p);
+  }
+  return p;
+}
+
+export default {
+  fetch(request, env, ctx) {
+    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
+  },
+};
