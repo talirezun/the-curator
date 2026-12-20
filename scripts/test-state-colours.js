@@ -76,5 +76,37 @@ console.log('§5 one glyph per thing');
 const railSetup = B.RAIL_FOOTER.find((r) => r.id === 'setup');
 ok(railSetup && P.SETUP_GLYPH === railSetup.glyph && P.SETUP_GLYPH !== 'gear', 'the project’s Setup door wears the rail’s Setup glyph (' + P.SETUP_GLYPH + '), never Settings’ gear');
 
+console.log('§6 the same fix never twice on the tab (orchestrator decision 1), over the 17 real setup payloads');
+{
+  const M = await import('../src/public/next/views/projects/model.js');
+  const D = await import('../src/public/next/views/projects/doors.js');
+  const { readdirSync } = await import('node:fs');
+  const FX = path.join(ROOT, 'scripts/fixtures/agents-setup');
+  let screens = 0; let doorsSeen = 0;
+  for (const f of readdirSync(FX).filter((x) => x.endsWith('.json'))) {
+    const d = JSON.parse(readFileSync(path.join(FX, f), 'utf8'));
+    for (const pro of [false, true]) {
+      const o = { machineWord: 'computer', pro };
+      const files = M.instructionFiles(d);
+      const html = P.agentsPanel({ pro, machineWord: 'computer', state: 'ok', table: M.stepsTableModel(d, o), grid: M.harnessGrid(d, o),
+        files: files.map((x) => ({ name: x.name, kind: x.kind, word: x.word, readers: x.readers, door: D.stateFix(x.word, { domain: 'work', project: 'p', part: 'instructions' }) })),
+        skills: M.skillsFolders(d), notices: [], folderNeed: true, hereName: 'this computer' });
+      const targets = (html.match(/data-setup-door="[^"]*"/g) || []).map((x) => { const t = JSON.parse(x.slice(17, -1).replace(/&quot;/g, '"')); return [t.flow, (t.args || {}).harness || '', t.part || ''].join('|'); });
+      // A file or folder row and a harness row lead to the same step when flow and harness match, or the flow is the project's own (instructions, folder).
+      // The project's own steps (instructions, folder) belong to the file rows: a harness row never carries one too.
+      // (Two FILES may each carry their own chip: two things, one step in Setup that fixes both.)
+      const twice = ['instructions', 'folder'].filter((fl) => targets.some((t) => t.startsWith(fl + '|') && t.split('|')[1]) && targets.some((t) => t.startsWith(fl + '||')));
+      const dupHarness = targets.filter((t, i) => targets.indexOf(t) !== i && t.split('|')[1]);
+      screens++; doorsSeen += targets.length;
+      ok(!twice.length && !dupHarness.length, f + ' · ' + (pro ? 'Pro' : 'Simple') + ': no fix drawn twice', { twice, dupHarness, targets });
+    }
+  }
+  ok(screens === 34 && doorsSeen > 0, 'control: ' + screens + ' screens read, ' + doorsSeen + ' presses into Setup');
+  ok(S.actionMarkKind('update', 'Update available') === 'needs-you' && S.actionMarkKind('off', 'Folder not set') === 'needs-you'
+    && S.actionMarkKind('off', 'Not set up') === 'off' && S.actionMarkKind('off', 'Not yet') === 'off', 'Setup’s tree draws an action as ◆, a quiet "Not set up" or "Not yet" as the ring');
+  const tree = readFileSync(path.join(ROOT, 'src/public/next/views/setup/tree.js'), 'utf8');
+  ok(/markerShape\(actionMarkKind\(/.test(tree), 'Setup’s tree draws its marks through actionMarkKind');
+}
+
 console.log('\n' + (fail ? '✗' : '✓') + ' test-state-colours: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

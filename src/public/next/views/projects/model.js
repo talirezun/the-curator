@@ -2256,6 +2256,23 @@ export function harnessDoor(t, data, st, part) {
   return stateFix(st.word, { domain: data && data.domain, project: data && data.project, harness: t.id, part: part || (nx ? { mcp: 'connect', skills: 'skills', block: 'instructions' }[nx.key] : null) });
 }
 
+/**
+ * v4.21.0 (owner H4, orchestrator decision 1): THE SAME FIX NEVER TWICE. When a
+ * harness's next step is its skills or its instruction file, and that folder or
+ * file has its own row under "Instructions and skills", the fix (the action chip)
+ * lives ONLY on that row: the harness's row keeps its state mark and reason word,
+ * with no chip and no repeated sentence. Pure.
+ */
+export function fixLivesOnThing(t, data) {
+  if (!t) return false;
+  const nx = nextGuideStep(toolGuideSteps(t, data).steps);
+  const key = nx && nx.key;
+  if (key === 'skills') return t.id === 'claude-desktop' || isStr(skillsFolderOf(t)) || !!(t.skillsTarget && isStr(t.skillsTarget.path));
+  // Its instruction file has a row — or, with no folder set, the one "Project folder" row does (Set folder lives there).
+  if (key === 'block') return isStr(effectiveFile(t));
+  return false;
+}
+
 /** T1: connectionProvenHere lives in setup-step.js (ONE test, re-exported here). */
 export { connectionProvenHere };
 
@@ -2460,7 +2477,7 @@ function withDoors(row, t, data) {
     const door = stateFix(c.text, { domain: data && data.domain, project: data && data.project, harness: t.id, part });
     if (door) row.cells[col] = { ...c, door, doorId: key + '-' + col };
   }
-  const door = harnessDoor(t, data, row.end);
+  const door = fixLivesOnThing(t, data) ? null : harnessDoor(t, data, row.end);
   return door ? { ...row, end: { ...row.end, door, doorId: key + '-end' } } : row;
 }
 
@@ -2511,7 +2528,8 @@ export function stepsTableModel(data, o = {}) {
     // Simple the confirmed places; Pro every place, marking the ones found
     // on this computer (`o.found`: {toolId: {surfaceId: true|false|null}},
     // from the install status; absent, Pro marks none).
-    r.sub = [lr && lr.kind !== 'ready' ? oneStatusSentence(lr.meta, r, t) : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
+    // v4.21.0 (H4): a fix that lives on its file or folder row is not said again here.
+    r.sub = [lr && lr.kind !== 'ready' && !fixLivesOnThing(t, data) ? oneStatusSentence(lr.meta, r, t) : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
     // v4.21.0 (owner picture 23): the row says its state ONCE, in "Can continue here": a check cell whose word
     // is the outcome's own keeps its mark (and the word for a screen reader), never the same words again.
     const endWord = String((r.end && r.end.word) || '').trim().toLowerCase();
@@ -3084,7 +3102,7 @@ export function harnessGrid(data, o = {}) {
     } else {
       here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live, tip: st.tip || null };
     }
-    here.door = harnessDoor(t, data, st);
+    here.door = fixLivesOnThing(t, data) ? null : harnessDoor(t, data, st);
     const cells = { here };
     const oc = otherComputersOf(t, data);
     others.forEach((g, i) => {

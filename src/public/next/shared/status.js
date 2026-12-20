@@ -427,6 +427,15 @@ export const ACTION_LABELS = Object.freeze({
 });
 const ACTION_BY_LOWER = new Map(Object.entries(ACTION_LABELS).map(([k, v]) => [k.toLowerCase(), v])
   .concat([['old', 'Update'], ['missing', 'Add instructions'], ['update ready', 'Update']]));
+/** v4.21.0 (owner rule): the mark a state is DRAWN with where it is a press (Setup's tree, a list row that
+ *  opens its fix): anything the person can act on — a word with an action, or an update — is the ◆; the
+ *  data's kind (and every count) is unchanged. */
+export function actionMarkKind(kind, word) {
+  const w = String(word || '').trim().toLowerCase();
+  // "Not set up" is a harness you may simply not use here: a quiet ring, never a nag.
+  if (kind === 'update' || (w !== 'not set up' && ACTION_BY_LOWER.has(w))) return 'needs-you';
+  return kind;
+}
 export function actionLabel(word) {
   const w = String(word || '');
   return ACTION_BY_LOWER.get(w.trim().toLowerCase()) || w;
