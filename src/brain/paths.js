@@ -1044,6 +1044,37 @@ export function getTrashDir() {
  * to APP_ROOT rather than the data dir. In repo mode the two are the same path,
  * so this list is byte-identical to the pre-existing one.
  */
+// ── v4.21.0: Phone & web (src/brain/cloud-config.js) ────────────────────────
+
+/**
+ * The admin secret of this person's Cloudflare server (Phone & web): the one
+ * credential the app keeps for it. 0600, atomic, in the startup sweep
+ * (getCredentialFiles). OUTSIDE `domains/`, never synced: pairing codes are
+ * issued only by the computer that holds it. Pure resolver.
+ */
+export function getCloudAdminSecretPath() {
+  return userDataPath('.cloud-admin.json');
+}
+
+/**
+ * What this computer last published to the `curator-cloud` branch (the time of
+ * the backup the index was built from). No secret. OUTSIDE `domains/`, this
+ * computer only. Pure resolver.
+ */
+export function getCloudPublishedPath() {
+  return userDataPath('cloud-published.json');
+}
+
+/**
+ * `<domains>/.curator/cloud`, the Phone & web settings: one small non-secret
+ * file per computer (`<install-id>.json`), synced with Backup, newest wins
+ * (one writer per FILE). Null without a domains folder.
+ */
+export function cloudSettingsDir(domainsDir) {
+  if (typeof domainsDir !== 'string' || !domainsDir) return null;
+  return path.join(domainsDir, '.curator', 'cloud');
+}
+
 export function getCredentialFiles() {
   return [
     { rel: '.curator-config.json',     abs: getCuratorConfigFile() },
@@ -1051,6 +1082,8 @@ export function getCredentialFiles() {
     { rel: '.sharedbrain-config.json', abs: getSharedBrainConfigFile() },
     { rel: '.env',                     abs: appPath('.env') },
     { rel: '.knowledge-git/config',    abs: hostPath().join(getSyncGitDir(), 'config') },
+    // v4.21.0 (Phone & web): the admin secret of this person's Cloudflare server.
+    { rel: '.cloud-admin.json',        abs: getCloudAdminSecretPath() },
     // The kept copies of a damaged settings file (v4.1.2, candidate audit N5):
     // `<file>.unreadable-<sha:12>` (config.js / sharedbrain-config.js
     // keepDamagedCopy) is a BYTE copy, so it holds the same keys and tokens.
