@@ -32,7 +32,7 @@ import { tabs } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { statusChip } from '../../shared/status.js';
+import { statusChip, marker } from '../../shared/status.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { SETTINGS_TABS_ID, checkChipKind } from './model.js';
 
@@ -97,7 +97,10 @@ export function providerRowHtml(p) {
   return row({
     title: x.name || x.id || '',
     meta,
-    status: statusChip(x.connected ? 'ready' : 'off'),
+    // v4.21.0: the state colour table's marks (status.js, HARNESSTAB): ✓ Connected,
+    // ○ Not connected — a provider you do not use is "not yet", never a nag; the
+    // row's one button is its action.
+    status: x.connected ? marker('ready', { word: 'Connected' }) : marker('off', { word: 'Not connected' }),
     action: { label: x.connected ? 'Replace key' : 'Add key', attrs: { 'data-stg-key': x.id, 'aria-label': (x.connected ? 'Replace the ' : 'Add a ') + (x.name || x.id) + ' key' } },
   });
 }

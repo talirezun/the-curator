@@ -177,9 +177,9 @@ section('§5 the markup: kit parts only; the header in both modes');
   ok(stgCss.length > 0 && !/\.kit-[a-z]/.test(stgCss), 'the stg- layout sheet restyles no kit- class');
   // Rows the page draws are kit rows, with ONE action.
   const pr = P.providerRowHtml({ id: 'gemini', name: 'Gemini', connected: true, keyTail: 'a91F' });
-  ok(/kit-row/.test(pr) && /data-status="ready"/.test(pr) && /····a91F/.test(words(pr)) && (pr.match(/<button/g) || []).length === 1, 'a provider row: kit Row, Ready chip, masked key, ONE action');
+  ok(/kit-row/.test(pr) && /data-state="ready"/.test(pr) && /Connected/.test(words(pr)) && /····a91F/.test(words(pr)) && (pr.match(/<button/g) || []).length === 1, 'a provider row: kit Row, the ✓ Connected mark (v4.21.0, the state colour table), masked key, ONE action');
   const off = P.providerRowHtml({ id: 'anthropic', name: 'Anthropic', connected: false, tagline: 'Claude models · one key' });
-  ok(/data-status="off"/.test(off) && /Not connected/.test(words(off)) && /Add key/.test(words(off)), 'not connected: the Off chip says "Not connected" and the action is Add key');
+  ok(/data-state="off"/.test(off) && !/data-state="needs-you"/.test(off) && /Not connected/.test(words(off)) && /Add key/.test(words(off)), 'not connected: the grey ring says "Not connected" (never ◆: optional) and the action is Add key');
   const esc = P.providerRowHtml({ id: 'x', name: '<img src=x onerror=1>', connected: false });
   ok(!/<img/.test(esc), 'names are escaped');
 }
