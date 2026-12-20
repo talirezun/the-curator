@@ -21,6 +21,7 @@ import { installId as thisInstallId, INSTALL_ID_RE, machineId } from './working-
 import { publishComputerFile, computerFactsEqual } from './computers.js';
 import { getComputerName } from './config.js';
 import { tokenWrites } from './github-write-check.js';
+import { parseGitHubRemote } from './github-read-client.js';
 import {
   summarizeDeletions, confirmedTokens, deletionGuardMessage, DELETION_CODES, isDeletionCode,
 } from './sync-deletions.js';
@@ -2940,6 +2941,19 @@ export async function backupRepoUrl() {
   if (!isConfigured()) return null;
   const config = await loadConfig();
   return config && typeof config.repoUrl === 'string' && config.repoUrl ? displayUrl(config.repoUrl) : null;
+}
+
+/**
+ * Backup's repository on github.com as `{owner, repo}`, or null (not connected, or not on github.com).
+ * Read from the RAW address in the settings file, the one push and pull use (buildRemoteUrl), never from
+ * the display form above or getStatus().repoUrl (`github.com/owner/repo`), which parseGitHubRemote
+ * rightly refuses: it has no scheme, so its host is not known (v4.21.0, Phone & web said "your Backup is
+ * not on GitHub" after every real backup because it parsed the display form). No git child.
+ */
+export async function backupGitHubRepo() {
+  if (!isConfigured()) return null;
+  const config = await loadConfig();
+  return config && typeof config.repoUrl === 'string' ? parseGitHubRemote(config.repoUrl) : null;
 }
 
 // ── "Last synced": a recorded fact, not a commit date (v3.72.1) ─────────────

@@ -194,6 +194,41 @@ try {
   }
   r = await call('DELETE', '/api/github-access/phone');
   ok(r.status === 200 && !CFG.hasPhoneToken(), 'once Phone & web is off, its token can be removed');
+
+  // v4.21.0 live-test blocker: a REAL connected Backup. getStatus() (so backupFacts) says the address in its DISPLAY
+  // form, `github.com/owner/repo`, which no remote parser reads; the settings file holds what Connect Backup saved.
+  // No backupRepo stand-in here: status, deploy, update and remove read the real settings file.
+  {
+    const SY = await import('../src/brain/sync.js');
+    const REAL = path.join(TMP, 'real-backup'); const REAL_GIT = path.join(REAL, 'git'); const REAL_CFG = path.join(REAL, 'sync-config.json');
+    mkdirSync(REAL_GIT, { recursive: true });
+    SY.__setSyncTestOverrides({ gitDir: REAL_GIT, configFile: REAL_CFG });
+    CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRunning: async () => false, git: async () => ({ code: 0, stdout: '', stderr: '' }), checkTries: 1 });
+    __setSetupDeps({ backup: { configured: true, lastBackupAt: '2026-12-20T09:42:00.000Z', repoUrl: 'github.com/ana-demo/my-knowledge', computers: [] } });
+    try {
+      for (const saved of ['https://github.com/ana-demo/my-knowledge', 'https://github.com/ana-demo/my-knowledge.git', 'git@github.com:ana-demo/my-knowledge.git', 'ssh://git@github.com/ana-demo/my-knowledge']) {
+        writeFileSync(REAL_CFG, JSON.stringify({ repoUrl: saved, token: GH_BACKUP }));
+        r = await call('GET', '/api/cloud/status');
+        ok(r.j && r.j.before && r.j.before.onGitHub === true, 'real status shape (display form ' + 'github.com/ana-demo/my-knowledge), saved as ' + saved + ': Backup is on GitHub', r.j && r.j.before);
+        ok((await CD.backupRepo()) === 'ana-demo/my-knowledge', 'deploy, update and remove read owner/repo ana-demo/my-knowledge from ' + saved);
+        r = await call('POST', '/api/cloud/deploy', { token: CF_TOKEN, domains: ['work'] });
+        ok(r.j && r.j.ok === false && r.j.code === 'no-read-token', 'deploy passes the Backup check (its next refusal is the missing read token, not no-backup)', r.j && r.j.code);
+      }
+      for (const saved of ['https://gitlab.com/ana-demo/my-knowledge', 'https://github.com.evil.example/ana-demo/my-knowledge', 'https://evil.example/github.com/ana-demo/my-knowledge']) {
+        writeFileSync(REAL_CFG, JSON.stringify({ repoUrl: saved, token: GH_BACKUP }));
+        r = await call('GET', '/api/cloud/status');
+        ok(r.j && r.j.before && r.j.before.onGitHub === false && (await CD.backupRepo()) === null, 'a Backup not on github.com (' + saved + ') is said so', r.j && r.j.before);
+      }
+      writeFileSync(REAL_CFG, JSON.stringify({ repoUrl: 'https://github.com/ana-demo/my-knowledge', token: GH_BACKUP }));
+      SY.__setSyncTestOverrides({ gitDir: path.join(REAL, 'no-git-here'), configFile: REAL_CFG });
+      ok((await CD.backupRepo()) === null, 'a settings file without Backup\'s git folder is no connected Backup');
+    } finally {
+      SY.__setSyncTestOverrides({});
+      CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRepo: async () => 'ana-demo/my-knowledge', backupRunning: async () => false,
+        git: async (args) => { gitCalls.push(args.join(' ')); return { code: 0, stdout: '', stderr: '' }; }, checkTries: 1 });
+      __setSetupDeps({ backup: { configured: true, lastBackupAt: '2026-12-20T09:42:00.000Z', repoUrl: 'https://github.com/ana-demo/my-knowledge', computers: [] } });
+    }
+  }
 } finally { server.close(); }
 
 // ── §3 the view model ─────────────────────────────────────────────────────

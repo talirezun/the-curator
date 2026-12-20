@@ -27,8 +27,7 @@ import { runSyncJob } from '../brain/sync-job.js';
 import { backupFacts } from './setup-overview.js';
 import { hasPhoneToken } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
-import { parseGitHubRemote } from '../brain/github-read-client.js';
-import { deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone } from '../brain/cloud-deploy.js';
+import { backupRepo, deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone } from '../brain/cloud-deploy.js';
 
 const router = express.Router();
 
@@ -69,7 +68,8 @@ const tokenOf = (b) => (typeof b.token === 'string' ? b.token : null);
 // token saved (yes/no, never the token), and the domains that may be ticked (never a Shared Brain copy). Files only.
 router.get('/status', sameSiteOnly, wrap(async (_req, res) => {
   const bk = await backupFacts();
-  const onGitHub = !!(bk.configured && bk.repoUrl && parseGitHubRemote(bk.repoUrl));
+  // The raw remote, never bk.repoUrl: that is the display form (`github.com/owner/repo`), which no remote parser reads.
+  const onGitHub = !!(bk.configured && (await backupRepo()));
   let domains = [];
   try { domains = (await listDomains()).filter((d) => typeof d === 'string' && !d.startsWith('shared-')); } catch { domains = []; }
   res.json({ ok: true, ...cloudStatus(), before: { backup: bk.configured === true, onGitHub, backedUp: !!bk.lastBackupAt, lastBackupAt: bk.lastBackupAt || null }, readToken: hasPhoneToken(), domainsHere: domains });

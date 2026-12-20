@@ -148,12 +148,13 @@ const apiBase = () => dep('apiBase') || CF_API;
 const TIMEOUT_MS = 20000;
 
 async function laneGitOf() { return dep('git') || (await import('./sync.js')).laneGit; }
-async function backupRepo() {
+/**
+ * Backup's repository on github.com, `owner/repo`, or null. The ONE answer for Phone & web (status, deploy,
+ * update, remove): sync.js backupGitHubRepo() reads the raw remote address, never the display form.
+ */
+export async function backupRepo() {
   if (dep('backupRepo')) return dep('backupRepo')();
-  const sync = await import('./sync.js');
-  const { parseGitHubRemote } = await import('./github-read-client.js');
-  const url = await sync.backupRepoUrl();
-  const p = url ? parseGitHubRemote(url) : null;
+  const p = await (await import('./sync.js')).backupGitHubRepo();
   return p ? `${p.owner}/${p.repo}` : null;
 }
 async function backupRunning() {
