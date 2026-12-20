@@ -357,6 +357,19 @@ section('6. refusals');
   ok(!s.text.includes('gamma/'), 'search (ChatGPT) never reaches an unticked domain');
   const f = await H.tool(worker, env, T, 'fetch', { id: 'gamma/secret-gamma' });
   ok(f.text.includes('not available here'), 'fetch refuses an unticked domain');
+  {
+    // WP8 W15: ChatGPT reads the structured answer, not the footer: the as-of line is inside it.
+    const sr = await H.tool(worker, env, T, 'search', { query: 'ledger' });
+    const asOf = sr.footer.split(' Page text')[0];
+    ok(sr.result.structuredContent && sr.result.structuredContent.as_of === asOf && sr.result.structuredContent.results.length > 0 && asOf.includes('as of backup'),
+      'search (ChatGPT): the structured answer carries the as-of line', JSON.stringify(sr.result.structuredContent && sr.result.structuredContent.as_of));
+    const id = sr.result.structuredContent.results[0].id;
+    const fr = await H.tool(worker, env, T, 'fetch', { id });
+    const sc = fr.result.structuredContent;
+    const node = JSON.parse((await H.tool(worker, env, T, 'get_node', { domain: id.split('/')[0], slug: id.split('/')[1] })).text);
+    ok(sc && sc.text === `${node.body}\n\n---\n${asOf}` && sc.metadata.as_of && asOf.includes(sc.metadata.as_of),
+      'fetch (ChatGPT): the page text, then the as-of line under a rule; also in metadata', sc && sc.text.slice(-120));
+  }
   const extra = await H.tool(worker, env, T, 'get_tags', { domain: 'alpha', filter: 'x' });
   ok(JSON.parse(extra.text).reason === 'not-on-phone' && extra.text.includes('`filter`'), 'an argument the phone copy cannot honour is refused by name, not ignored');
   const big = await H.tool(worker, env, T, 'search_wiki', { query: 'ledger', domain: 'alpha', max_results: 500 });

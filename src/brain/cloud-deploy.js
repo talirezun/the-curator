@@ -54,7 +54,7 @@ import {
 // change of cloud/dist/worker.mjs: Setup shows "Update available" when the
 // deployed version differs.
 export const WORKER_CONTRACT = Object.freeze({
-  version: '3', // 3: index format 3 (CPUFIX): a server of version 2 refuses a format-3 index with "press Update"
+  version: '4', // 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
   bundle: ['cloud', 'dist', 'worker.mjs'],
   mainModule: 'worker.mjs',
   compatibilityDate: '2026-12-01',
