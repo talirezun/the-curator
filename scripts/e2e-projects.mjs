@@ -647,6 +647,8 @@ try {
   // v4.13.0: the Reading budget row is gone (its drawer's focus return is e2e-what-they-read's).
   for (const [sel, label] of [['[data-kit-row-open="history"]', 'Every save'], ['#prj-agents-instructions', 'instructions']]) {
     if (sel === '#prj-agents-instructions') await tab('agents'); else await tab('now');
+    // v4.21.0 (design B): a file opens the drawer only when it has nothing to fix (checked in R3 when none does).
+    if (sel === '#prj-agents-instructions' && !(await exists(sel))) continue;
     const id = await page.evaluate((x) => { const el = document.querySelector(x); return el ? el.id : null; }, sel);
     await pressAt(sel);
     await until(label + ' drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
@@ -672,12 +674,14 @@ try {
   step('Copy “continue” prompt puts the continue prompt for THIS project on the clipboard', /get_project_context/.test(c1) && /exhibit-site/.test(c1), c1.slice(0, 160));
   await tab('agents');
   // v4.17.0 (A8): RETIRED BY NAME 'Copy the instructions puts the composed block on the clipboard' (Setup's now).
+  if (await exists('#prj-agents-instructions')) {
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
   step('the instructions drawer is read-only: no copy, no folder press (A8)', await page.evaluate(() =>
     !document.querySelector('#reader-root [data-setup-act="copy-block"], #reader-root [data-setup-act="choose-repo"], #reader-root [data-setup-act="change-repo"], #reader-root [data-prj-act="copy-update-message"]')));
   // (Copy a message for your agent harness is pressed in R11, where the drawer has an old block to update.)
   await esc(); await closedReader();
+  }
   await setPro(false);
 
   // ── R7d. the timeline in the browser: dots inside the figure, the newest last, no curve (v4.13.0: on the tab itself) ──
@@ -1017,28 +1021,17 @@ try {
     await until('its check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
     await delay(800);
     await tab('agents');
-    await pressAt('#prj-agents-instructions');
-    await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
-    await page.evaluate(() => document.querySelectorAll('#reader-root details').forEach((d) => { d.open = true; }));
-    await delay(300);
-    const diff = await page.evaluate(() => { const r = document.getElementById('reader-root');
-      const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
-      return { yours: words.some((w) => w === 'yours') || /\byours\b/.test(r.textContent), runs: r.querySelectorAll('.kit-diff-l').length, ticks: /`/.test(r.textContent),
-        // v4.18.0 (1df2cd41: one word, "Update available"; RETIRED BY NAME "update ready").
-        agents: (r.textContent.match(/AGENTS\.md · Update available/g) || []).length, wordsOnce: (r.textContent.match(/AGENTS\.md · Update available · still works(?!: )/g) || []).length === 1 && !/still works: Update available/.test(r.textContent) && (r.textContent.match(/still works/g) || []).length === 1, claude: /CLAUDE\.md · missing/.test(r.textContent), doors: r.querySelectorAll('[data-setup-door]').length,
-        text: r.textContent.replace(/\s+/g, ' ').slice(0, 400) }; });
-    // v4.17.1 (A30 short section, "pages show, Setup does"): the drawer SAYS each file's state and
-    // carries ONE "Fix in Setup"; what changes (the diff) is Setup's card (picture 03a), never the drawer's.
-    step('gate #3 live (Simple): the drawer says each file\'s state ("AGENTS.md · Update available", "CLAUDE.md · missing"), no diff runs, no backticks, never "yours", ONE "Fix in Setup"', put === 200 && diff.agents === 1 && diff.wordsOnce && diff.claude && diff.runs === 0 && !diff.ticks && !diff.yours && diff.doors === 1, JSON.stringify({ put, ...diff }));
-    step('gate #3 live: the drawer counts files by state ("1 missing · 1 Update available"), never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ missing · \d+ Update available/.test(diff.text), diff.text);
-    await esc(); await closedReader();
+    // v4.21.0 (design B, the action chip): RETIRED BY NAME 'gate #3 live (Simple): the drawer says each file's state …' and
+    // 'gate #3 live: the drawer counts files by state …'. A file with a fix is its own row in Instructions and skills,
+    // its state the action chip; the drawer is for a file with nothing to fix.
+    const rowsSay = await page.evaluate(() => { const l = document.getElementById('prj-agents-reads'); if (!l) return null;
+      return [...l.querySelectorAll('.kit-row')].map((r) => ({ t: (r.querySelector('.kit-row-title') || {}).textContent || '', said: [...r.querySelectorAll('[data-said]')].map((x) => x.getAttribute('data-said')).join('|'), act: (r.querySelector('.kit-mk-need-act-word') || {}).textContent || '' })); });
+    const ag = (rowsSay || []).find((r) => /AGENTS\.md/.test(r.t)); const cl = (rowsSay || []).find((r) => /CLAUDE\.md/.test(r.t));
+    step('gate #3 live (Simple): AGENTS.md says Update available as its action chip “Update”, CLAUDE.md its own state; one row each', put === 200 && !!ag && /Update available/.test(ag.said) && ag.act === 'Update' && !!cl, JSON.stringify({ put, rowsSay }));
     await setPro(true);
     await tab('agents');
-    await pressAt('#prj-agents-instructions');
-    await until('the instructions drawer (Pro)', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
-    await delay(300);
-    // M3, re-pointed to where the diff lives now: the drawer's ONE door → Setup's card for this project (level 2) → "Update…".
-    const doorId = await page.evaluate(() => { const d = document.querySelector('#reader-root [data-setup-door]'); if (!d) return null; if (!d.id) d.id = 'e2e-r11-door'; return d.id; });
+    // M3, re-pointed (v4.21.0): the AGENTS.md row's ONE door, its chip → Setup's card for this project (level 2) → "Update…".
+    const doorId = await page.evaluate(() => { const l = document.getElementById('prj-agents-reads'); const r = l && [...l.querySelectorAll('.kit-row')].find((x) => /AGENTS\.md/.test(x.textContent)); const d = r && r.querySelector('[data-setup-door]'); if (!d) return null; if (!d.id) d.id = 'e2e-r11-door'; return d.id; });
     let dp = { card: false };
     if (doorId) {
       await pressAt('#' + doorId);
@@ -1060,19 +1053,8 @@ try {
     await delay(300);
     await esc(); await closedReader();
     await setPro(false);
-    await tab('agents');
-    await pressAt('#prj-agents-instructions');
-    await until('the instructions drawer again', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
-    await delay(300);
-    await page.evaluate(() => document.querySelectorAll('#reader-root details').forEach((d) => { d.open = true; }));
-    await delay(200);
-    await shot('drawer-r3-instructions-old');
-    await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
-    // v4.17.0 (owner A8): RETIRED BY NAME 'Copy a message for your agent harness puts the update message on the
-    // clipboard…' — updating an old block is Setup's (A6's "Let my agent do it"); the drawer keeps ONE door.
-    step('the old block: the drawer says it, and its state words lead to ONE place in Setup (v4.20.0; no copy press)', await page.evaluate(() =>
-      !document.querySelector('#reader-root #prj-dr-copy-message, #reader-root [data-setup-act="copy-block"]') && (() => { const d = [...document.querySelectorAll('#reader-root [data-setup-door]')]; return d.length >= 1 && d.every((x) => x.getAttribute('data-setup-door') === d[0].getAttribute('data-setup-door')); })()));
-    await esc(); await closedReader();
+    // v4.21.0: RETIRED BY NAME 'the old block: the drawer says it, and its state words lead to ONE place in Setup' — the
+    // row itself is that one place's door (checked above); no drawer stands between.
   }
   // ── R12. nothing needs you (audit item 9: R1's second primary state) ──
   // The folder gets the CURRENT instructions (what Copy the instructions put

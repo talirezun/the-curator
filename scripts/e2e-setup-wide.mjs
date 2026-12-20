@@ -402,7 +402,9 @@ try {
           const sr = st ? [...st.getClientRects()] : [];
           return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, word: st ? st.textContent.trim() : '', wordLines: new Set(sr.map((t) => Math.round(t.top))).size,
             stInside: !st || (() => { const b = st.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5; })(),
-            iso: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(li.textContent), titled: !!li.querySelector('[title]') };
+            iso: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(li.textContent),
+            // A kit row's meta carries its own full text as a title (for a cut line); a title that says MORE than the text is the fault.
+            titled: [...li.querySelectorAll('[title]')].some((t) => t.getAttribute('title').trim() !== t.textContent.trim()) };
         });
         return { lines: rows.map((r) => r.word), n: rows.length, inCard: rows.every((r) => r.left >= lr.left - 1 && r.right <= lr.right + 1), overlaps: rows.filter((r) => !r.stInside).length,
           oneLineWords: rows.every((r) => r.wordLines <= 1), iso: rows.some((r) => r.iso), titled: rows.some((r) => r.titled), pro: document.documentElement.getAttribute('data-pro') === 'on' };
