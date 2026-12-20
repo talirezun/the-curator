@@ -37,16 +37,24 @@ small JSON files in advance, the **cloud index**, and the Worker answers each re
 | `ageSeconds`, `writtenAgeSeconds` | to the reading's clock | to `asOf`, from `lastWriteAt` / `writtenAt` beside them | the same bytes from the same folder; the Worker may recount them to its own clock |
 | `list_projects` with no domain | every domain | ticked domains; `total`, `truncated`, `report` recomputed in the handler's own words when a row was left out | |
 
-## Format 2
+## Format 3
 
 Format 1 numbered pages by their place in the graph; format 2 (WP2) keeps page IDs between builds.
+Format 3 (CPUFIX, 2026-12-20) cuts what a search parses: on a 6,600-page demo brain a cross-domain
+search parsed ~880 KB in format 2 and ~300 KB in format 3, and the Worker made an
+`Intl.DateTimeFormat` (~9 ms in a fresh isolate) for its footer. Format 3 adds `pos.json`, `s/NNNN.json`,
+`b/NNNNN.json` and `manifest.asOfWords`, and makes shards 4 KB. A Worker refuses a format-2 index
+("back up again"); a format-2 Worker refuses format 3 ("press Update"); `WORKER_CONTRACT.version` is 3.
 
 Compact JSON, keys in code-unit order; `<d>` a domain, `<p>` a project.
 
 | Path | Holds | Read by |
 |---|---|---|
-| `manifest.json` | `format`, `curator`, `asOf`, `source` (`{commit, computer}`: the backup it was built from, when the publisher gives it), `list_domains` (the answer), `domains[]` (`slug, nodes, ids, pages, types, tags, shards, chunks, index{view-type: {of, zero}}, wikiHash`), `projects[]` (`domain, project, scopes`), `limits` | every call |
-| `d/<d>/slugs.json` | `{ ids: [slug or null, …], order: [id, …] }`: a page's ID (what postings refer to) is its place in `ids` (`null` a free ID); `order` lists the IDs in the graph's order (search breaks ties by it) | search |
+| `manifest.json` | `format`, `curator`, `asOf`, `asOfWords` (`{asOf, byZone}`: the footer words for UTC and the publishing computer's zone), `source` (`{commit, computer}`: the backup it was built from, when the publisher gives it), `list_domains` (the answer), `domains[]` (`slug, nodes, ids, pages, types, tags, shards, chunks, index{view-type: {of, zero}}, wikiHash`), `projects[]` (`domain, project, scopes`), `limits` | every call |
+| `d/<d>/slugs.json` | `{ ids: [slug or null, …], order: [id, …] }`: a page's ID (what postings refer to) is its place in `ids` (`null` a free ID); `order` lists the IDs in the graph's order | the publisher (stable IDs); not the Worker |
+| `d/<d>/pos.json` | `{ pos: [place or null, …] }`: each ID's place in the graph's order (search breaks ties by it) | search |
+| `d/<d>/s/NNNN.json` | `{ ids: [slug or null, …] }`: the slugs of IDs `NNNN*64 …` (`IDS_PER_FILE`) | search (one per hit) |
+| `d/<d>/b/NNNNN.json` | search cards, numbered as the chunks: `{ slug: [path, type, tags, outgoing_count, backlink_count, body] }` (bodies are also in the chunks: +~33 % index bytes, half the bytes a search reads) | search (one per hit) |
 | `d/<d>/pages.json` | `get_index` view "pages"'s rows (`graph.pages`) | `get_index` with `slugs` (not yet answered) |
 | `d/<d>/t/NNNN.json` | `{ w: { word: [[page, tf, …], [slug pages], [tag pages]] }, n: { nameKey: [pages] } }`; a word is in shard `hash32(first 4 letters) % shards`, so a prefix ("encrypt" → "encryption") is read from the same shard | search |
 | `d/<d>/c/NNNNN.json` | `{ slug: { node, body, backlinks, summary? } }`: `node` is `get_node`'s answer without `body`; `backlinks` is `get_backlinks`' list; `summary` is `{head}` (the file before the body) or `{whole}`; a page is in chunk `hash32(slug) % chunks`; empty chunks are not written | `get_node`, `get_backlinks`, `get_summary`, search excerpts |
@@ -64,7 +72,7 @@ Compact JSON, keys in code-unit order; `<d>` a domain, `<p>` a project.
 - A `get_index` reply ≤ 60 KB (`INDEX_PAGE_BYTES`; one over-long row is kept whole).
 - A body chunk aims at 4 KB (`CHUNK_TARGET_BYTES`, about one page) and holds whole pages; a big page is a
   chunk of its own size. A wiki page is never cut.
-- A term shard aims at 24 KB (`SHARD_TARGET_BYTES`); a word on every page makes its shard larger.
+- A term shard aims at 4 KB (`SHARD_TARGET_BYTES`, 24 KB before format 3: only 10-20 % of a 24 KB shard was the query's words); a word on every page makes its shard larger.
 - A project context page ≤ 80 KB (`CONTEXT_PAGE_BYTES`).
 - `slugs.json` grows by about 25 bytes a page, `pages.json` by about 150.
 

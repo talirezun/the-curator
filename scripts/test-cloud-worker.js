@@ -22,9 +22,12 @@
  *   6. refusals: unticked domains, arguments the cloud cannot honour, too-large
  *      requests, paths outside the index (the chokepoint), project resolution
  *   7. GitHub failures in plain words: token ended, no access, rate limit, not published
- *   8. budgets: a search across 6 domains opens its files in ≤ 4 GitHub requests;
+ *   8. budgets: a search across 6 domains opens its files in ≤ 5 GitHub requests;
  *      truncated blobs are read by REST; a new backup empties the memory
  *   9. the size guard equals the local one (__enforceSizeLimit) on large answers
+ *  10. CPU guard: on a 1,649-page brain a cross-domain search parses ≤ 180 KB of
+ *      index, reads no slugs.json or chunk, makes no Intl.DateTimeFormat, and
+ *      answers as the local tool does
  */
 import { mkdtemp, mkdir, writeFile, readFile } from 'fs/promises';
 import os from 'os';
@@ -400,7 +403,9 @@ section('7. GitHub failures');
     ok(r.isError && r.text.includes(words), `${label}: "${words}"`, r.text);
   }
   gh.branchMissing = false; gh.status = null;
-  for (const [fmt, words] of [[1, 'older Curator'], [3, 'newer Curator']]) {
+  // Format 2 is the index v4.21.0's earlier builds wrote (CPUFIX made format 3): refused with "back up again", never misread.
+  const { CLOUD_INDEX_FORMAT: FMT } = await import('../src/brain/cloud-index-read.js');
+  for (const [fmt, words] of [[1, 'older Curator'], [FMT - 1, 'older Curator'], [FMT + 1, 'newer Curator']]) {
     worker.__test.forgetBranch();
     const files = new Map(built.files);
     files.set('manifest.json', JSON.stringify({ ...JSON.parse(built.files.get('manifest.json')), format: fmt }));
@@ -436,7 +441,8 @@ section('8. budgets');
   const used = gh.requests - before;
   const kv = Object.entries(env.OAUTH_KV.ops).reduce((a, [k, v]) => a + v - kvBefore[k], 0);
   ok(!r.isError && JSON.parse(r.text).domains_searched.length === 6, 'a search across all six domains answers');
-  ok(used <= 4, `it opened its files in ${used} GitHub requests (≤ 4; the free plan allows 50)`);
+  // Format 3: head, manifest, shards + pos, the hits' slug files, their cards (CPUFIX: one wave more, half the bytes).
+  ok(used <= 5, `it opened its files in ${used} GitHub requests (≤ 5; the free plan allows 50)`);
   ok(used + kv < 50, `GitHub requests + KV operations = ${used + kv} < 50`);
   const again = gh.requests;
   await H.tool(worker, env, T, 'search_cross_domain', { query: 'encryption ledger harbour' });
@@ -478,6 +484,99 @@ section('9. the size guard');
   let same = 0;
   for (const s of samples) if (sizeMod.enforceSizeLimit('t', s) === __enforceSizeLimit('t', s)) same++;
   ok(same === samples.length, `the Worker's size guard gives the local guard's text on ${samples.length} large and odd answers`, `${same}/${samples.length}`);
+}
+
+// ── 10. CPU guard (CPUFIX, 2026-12-20) ──────────────────────────────────────
+// A free Worker has 10 ms of CPU. Measured in workerd on a 6,600-page demo
+// brain, a cross-domain search's CPU went to (1) parsing what it fetched
+// (GitHub's GraphQL answer, then each file: ~880 KB a search in format 2) and
+// (2) the first Intl.DateTimeFormat of a fresh isolate (~9 ms) for the footer.
+// Format 3 reads ~45 % of the bytes and no Intl. CPU itself is too noisy to
+// assert offline, so this guard asserts what drives it, on a brain large
+// enough to show it: the bytes one search must parse, the kinds of file it
+// opens, and that no Intl.DateTimeFormat is made; and that the answers stay
+// the local tool's (parity on stable, shuffled IDs).
+section('10. CPU guard');
+{
+  const BIG = path.join(TMP, 'big-brain');
+  let seed = 20261220;
+  const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  const SYL = ['ka', 'lo', 'mi', 'ren', 'tor', 'vas', 'qui', 'bel', 'dan', 'sor', 'pha', 'gu', 'nel', 'ost', 'ri', 'th'];
+  const VOC = Array.from({ length: 2400 }, (_, i) => SYL[i % 16] + SYL[(i >> 4) % 16] + (i >= 256 ? SYL[(i >> 8) % 16] : '') + (i % 7 === 0 ? 'ing' : ''));
+  const TAGS = ['field', 'lab', 'method', 'archive', 'survey', 'model', 'sensor', 'flow'];
+  const word = () => VOC[rnd(rnd(VOC.length) + 1)];           // skewed: low numbers are common words
+  async function bigDomain(name, n, extra = 0) {
+    for (const f of ['entities', 'concepts', 'summaries']) await mkdir(path.join(BIG, name, 'wiki', f), { recursive: true });
+    await writeFile(path.join(BIG, name, 'CLAUDE.md'), '# Test schema\n');
+    await writeFile(path.join(BIG, name, 'wiki', 'index.md'), '# Index\n');
+    for (let i = extra ? n : 0; i < n + extra; i++) {
+      const folder = ['entities', 'concepts', 'summaries'][i % 3];
+      const slug = `${word()}-${word()}-${i}`;
+      const body = [`# ${slug.replace(/-/g, ' ')}`, ''];
+      for (let k = 0; k < 6; k++) body.push(Array.from({ length: 20 }, word).join(' ') + '.');
+      body.push(`See [[hub-${i % 9}]] and [[hub-${(i * 7) % 9}]].`);
+      await writeFile(path.join(BIG, name, 'wiki', folder, `${slug}.md`), page(folder.replace(/ies$/, 'y').replace(/s$/, ''), [TAGS[i % 8], TAGS[(i * 3) % 8]], body.join('\n') + '\n'));
+    }
+    if (!extra) for (let h = 0; h < 9; h++) await writeFile(path.join(BIG, name, 'wiki', 'entities', `hub-${h}.md`), page('entity', ['hub'], `# Hub ${h}\n\n${Array.from({ length: 40 }, word).join(' ')}\n`));
+  }
+  await bigDomain('big', 1200);
+  for (const d of ['mid-a', 'mid-b', 'mid-c']) await bigDomain(d, 150);
+  config.__setDomainsDirOverride(BIG);
+  const zone = 'Europe/Ljubljana';
+  const asOf = '2026-11-03T07:15:00.000Z';   // a time no earlier section used (the Worker keeps words it made)
+  const first = await buildCloudIndex({ domains: ['big', 'mid-a', 'mid-b', 'mid-c'], asOf, timeZones: [zone] });
+  await bigDomain('big', 1200, 40);                            // 40 new pages: IDs no longer in the graph's order
+  const idx = await buildCloudIndex({ domains: ['big', 'mid-a', 'mid-b', 'mid-c'], asOf, timeZones: [zone], previous: { files: first.files } });
+  const sl = JSON.parse(idx.files.get('d/big/slugs.json'));
+  ok(sl.order.some((id, at) => id !== at), 'the fixture\'s page IDs differ from the graph order (ties are broken by pos.json)');
+  const { createStorageAdapter } = await import('../mcp/storage/local.js');
+  const { searchCrossHandler } = await import('../mcp/tools/cross.js');
+  const localBig = createStorageAdapter({ domainsPath: BIG });
+  config.__setDomainsDirOverride(DOMAINS);
+
+  gh.files = idx.files; gh.oid = 'e'.repeat(40);
+  await H.admin(worker, env, '/admin/pairing-code', { timeZone: zone });
+  const realFetch = globalThis.fetch;
+  let read = [];
+  globalThis.fetch = async (u, init) => {
+    if (u === 'https://api.github.com/graphql') {
+      for (const [k, v] of Object.entries(JSON.parse(init.body).variables)) if (/^e\d+$/.test(k)) read.push(v.slice(41));
+    }
+    return realFetch(u, init);
+  };
+  const RealDTF = Intl.DateTimeFormat;
+  let made = 0;
+  Intl.DateTimeFormat = new Proxy(RealDTF, { construct(t, a) { made++; return new t(...a); }, apply(t, th, a) { made++; return t(...a); } });
+  const Q = [VOC[0], `${VOC[1]} ${VOC[2]}`, `${VOC[3]} ${VOC[40]} ${VOC[700]}`, VOC[300].slice(0, 4), `${VOC[5]} ${VOC[6]}`, `hub ${VOC[9]}`, VOC[2000], `${VOC[12]} ${VOC[13]} ${VOC[14]}`];
+  let most = 0, worst = '', kinds = new Set(), same = 0, footers = new Set();
+  for (const q of Q) {
+    worker.__test.forgetBranch();                               // the first search after a new backup: every file fetched and parsed
+    read = [];
+    const r = await H.tool(worker, env, T, 'search_cross_domain', { query: q });
+    const bytes = read.reduce((a, p) => a + (idx.files.get(p) || '').length, 0);
+    if (bytes > most) { most = bytes; worst = q; }
+    for (const p of read) kinds.add(p.replace(/^d\/[^/]+\//, '').replace(/\d+/g, 'N'));
+    footers.add(r.footer);
+    if (!r.isError && JSON.stringify(JSON.parse(r.text)) === JSON.stringify(await searchCrossHandler({ query: q }, localBig))) same++;
+  }
+  globalThis.fetch = realFetch;
+  Intl.DateTimeFormat = RealDTF;
+  ok(same === Q.length, `the answers are the local search_cross_domain's on ${Q.length} queries over 1,649 pages with shuffled IDs`, `${same}/${Q.length}`);
+  // Measured on this fixture: at most 153 KB. The budget is a ratchet: lower it, never raise it to pass.
+  const BUDGET = 180 * 1024;
+  ok(most <= BUDGET, `a cross-domain search parses at most ${(most / 1024).toFixed(0)} KB of index (budget ${BUDGET / 1024} KB; worst "${worst}")`);
+  ok(![...kinds].some((k) => k === 'slugs.json' || /^c\//.test(k)), 'a search reads no slugs.json and no body chunk (only shards, pos.json, slug files, cards)', [...kinds].join(' '));
+  ok(made === 0, `no Intl.DateTimeFormat is made for the footer when the backup carries its words (${made} made)`);
+  ok(footers.size === 1 && [...footers][0].includes(`read only, ${idx.manifest.asOfWords.byZone[zone]}:`) && !/UTC/.test([...footers][0]), 'the footer says the backup time in the person\'s zone', [...footers].join(' | '));
+  const { asOfWords } = await import('../cloud/worker/util.js');
+  ok(asOfWords(asOf, zone) === idx.manifest.asOfWords.byZone[zone] && asOfWords(asOf, null) === idx.manifest.asOfWords.byZone.UTC,
+    'the words in the manifest are the Worker\'s own words for that zone and for UTC');
+  // A zone the backup did not make words for still gets them, from Intl.
+  await H.admin(worker, env, '/admin/pairing-code', { timeZone: 'America/New_York' });
+  const ny = await H.tool(worker, env, T, 'list_domains');
+  ok(ny.footer.includes('as of backup 02:15 on 3 Nov 2026'), 'another zone: the words are made with Intl', ny.footer);
+  gh.files = built.files; gh.oid = 'a'.repeat(40);
+  worker.__test.forgetBranch();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -38,8 +38,12 @@
  *     time), from the `lastWriteAt` / `writtenAt` beside them; the Worker may
  *     recount them to its own clock from the same fields.
  *
- * FORMAT 2 (every file is compact JSON; `<d>` a domain slug, NNNN four digits):
- *   manifest.json            { format, curator, asOf, source? ({ commit,
+ * FORMAT 3 (every file is compact JSON; `<d>` a domain slug, NNNN four digits;
+ * format 3 = format 2 + pos.json and s/NNNN.json, and 4 KB shards: CPUFIX):
+ *   manifest.json            { format, curator, asOf, asOfWords? ({ asOf,
+ *                              byZone: { zone: "as of backup …" } }, format 3:
+ *                              the Worker's footer words, made here so it
+ *                              needs no Intl), source? ({ commit,
  *                              computer }: the backup it was built from),
  *                              list_domains (the answer), domains: [{ slug,
  *                              nodes, ids, pages, types, tags, shards, chunks,
@@ -49,7 +53,13 @@
  *   d/<d>/slugs.json         { ids: [slug|null, …], order: [id, …] }: a page's
  *                              ID (what every posting refers to) is its place
  *                              in `ids`, `null` a free ID; `order` lists the IDs
- *                              in the graph's page order (search breaks ties by it)
+ *                              in the graph's page order. The publisher reads it
+ *                              (stable IDs); the Worker does not (format 3)
+ *   d/<d>/pos.json           { pos: [place|null, …] }: each ID's place in the
+ *                              graph's page order (search breaks ties by it)
+ *   d/<d>/s/NNNN.json        { ids: [slug|null, …] }: the slugs of IDs
+ *                              NNNN*IDS_PER_FILE … (64 a file), what a search
+ *                              opens for its hits instead of every slug
  *   d/<d>/pages.json         get_index view "pages"'s source rows (graph.pages)
  *   d/<d>/t/NNNN.json        term shard { w: { word: [[idx, tf, …], [slug idx…],
  *                              [tag idx…]] }, n: { nameKey: [idx…] } }; a word
@@ -60,6 +70,9 @@
  *                              list), summary? ({head} or {whole}) } }; a page
  *                              lives in chunk hash32(slug) % chunks; an empty
  *                              chunk is not written
+ *   d/<d>/b/NNNNN.json       search cards, numbered as the chunks (format 3):
+ *                              { slug: [path, type, tags, outgoing_count,
+ *                              backlink_count, body] }, all a search hit reads
  *   d/<d>/i/<view>-<type|all>-<page>.json   get_index replies; page 0 is the
  *                              reply WITHOUT a page argument when it differs
  *                              from page 1 (a small index is plain markdown)
@@ -121,9 +134,10 @@ import {
 } from '../../mcp/tools/working-state.js';
 import { listAllProjects, listWorkingScopes, curatorVersion } from './working-state.js';
 import { getDomainsDir } from './config.js';
+import { asOfWords } from '../../cloud/worker/util.js';
 import { parseReadonlyFlag } from './files.js';
 import {
-  CLOUD_INDEX_FORMAT, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey,
+  CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey,
 } from './cloud-index-read.js';
 
 export { CLOUD_INDEX_FORMAT };
@@ -131,7 +145,10 @@ export { CLOUD_INDEX_FORMAT };
 // About one page per chunk (measured on 3,500 synthetic pages: a 48 KB chunk
 // made a search open ~650 KB for its ten excerpts, 4 KB makes it ~150 KB).
 export const CHUNK_TARGET_BYTES = 4 * 1024;
-export const SHARD_TARGET_BYTES = 24 * 1024;
+// Format 3 (CPUFIX 2026-12-20): 4 KB, was 24 KB. A search parses every shard it
+// opens, and only 10-20 % of a 24 KB shard was the query's words (measured on
+// a 6,600-page demo brain: ~400 KB of shards per cross-domain search, ~130 KB at 4 KB).
+export const SHARD_TARGET_BYTES = 4 * 1024;
 export const MAX_SHARDS = 4096;
 export const MAX_CHUNKS = 65536;
 
@@ -246,6 +263,15 @@ async function buildDomain(domain, storage, out, prev = null) {
     const nodes = [...graph.nodes.values()];
     const { ids, order } = assignIds(nodes.map((n) => n.slug), prev && prev.ids);
     out.set(paths.slugs(domain), JSON.stringify({ ids, order }));
+    // Format 3: what a search reads instead of slugs.json (the publisher still
+    // reads slugs.json for the stable IDs). pos[id] = the page's place in the
+    // graph's order, null for a free ID; s/NNNN holds IDS_PER_FILE slugs.
+    const pos = ids.map(() => null);
+    order.forEach((id, place) => { pos[id] = place; });
+    out.set(paths.pos(domain), JSON.stringify({ pos }));
+    for (let n = 0; n * IDS_PER_FILE < ids.length; n++) {
+      out.set(paths.idsPart(domain, n), JSON.stringify({ ids: ids.slice(n * IDS_PER_FILE, (n + 1) * IDS_PER_FILE) }));
+    }
     out.set(paths.pages(domain), JSON.stringify(graph.pages));
 
     // Postings: exactly the profile() of mcp/search-score.js, per page.
@@ -321,6 +347,13 @@ async function buildDomain(domain, storage, out, prev = null) {
     for (const [slug, rec] of records) byChunk[chunkOf(slug, chunks)].push([slug, rec]);
     // An empty chunk is not written: the reader takes a missing chunk as empty.
     for (let n = 0; n < chunks; n++) if (byChunk[n].length) out.set(paths.chunk(domain, n), JSON.stringify(sortedObject(byChunk[n])));
+    // Search cards (format 3), numbered as the chunks: what a search result
+    // reads of a page (CPUFIX: half a chunk's bytes were links and backlinks).
+    for (let n = 0; n < chunks; n++) {
+      if (!byChunk[n].length) continue;
+      out.set(paths.card(domain, n), JSON.stringify(sortedObject(byChunk[n].map(([slug, r]) => [slug,
+        [r.node.path, r.node.type, r.node.tags, r.node.outgoing_count, r.node.backlink_count, r.body]]))));
+    }
 
     // get_index, every view × type × page, as the local tool replies.
     const index = {};
@@ -491,10 +524,13 @@ function previousIds(prevFiles, d, was) {
  *                               stable IDs (see INCREMENTAL above)
  * @param {{commit: string, computer: string|null}} [o.source]  the backup it is
  *                               built from, said in the manifest
+ * @param {string[]} [o.timeZones] zones (besides UTC) whose "as of backup" words
+ *                               the manifest carries (`asOfWords`): the Worker
+ *                               then needs no Intl, ~9 ms of CPU in a fresh isolate
  * @returns {Promise<{files: Map<string,string>, manifest: object, leftOut: object[],
  *   problems: object[], reused: string[]}>}
  */
-export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null } = {}) {
+export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [] } = {}) {
   const root = getDomainsDir();
   const base = createStorageAdapter({ domainsPath: root });
   if (path.resolve(base.getBase()) !== path.resolve(root)) {
@@ -542,10 +578,22 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
   }
   files.set(paths.listProjects(), JSON.stringify(normaliseSnapshot(list, asOfMs)));
 
+  const asOfIso = Number.isFinite(asOfMs) ? new Date(asOfMs).toISOString() : null;
+  // The Worker's own words for this backup, by zone (cloud/worker/util.js asOfWords).
+  const zoneWords = {};
+  if (asOfIso) {
+    for (const z of [...new Set(['UTC', ...(Array.isArray(timeZones) ? timeZones : [])])].sort(byCodeUnits)) {
+      if (typeof z !== 'string' || !z || z.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(z)) continue;
+      let ok = true;
+      try { new Intl.DateTimeFormat('en-GB', { timeZone: z }); } catch { ok = false; }
+      if (ok) zoneWords[z] = asOfWords(asOfIso, z);
+    }
+  }
   const manifest = {
     format: CLOUD_INDEX_FORMAT,
     curator: version,
-    asOf: Number.isFinite(asOfMs) ? new Date(asOfMs).toISOString() : null,
+    asOf: asOfIso,
+    ...(asOfIso ? { asOfWords: { asOf: asOfIso, byZone: zoneWords } } : {}),
     ...(source && typeof source.commit === 'string'
       ? { source: { commit: source.commit, computer: typeof source.computer === 'string' ? source.computer : null } } : {}),
     list_domains: { count: ticked.length, domains: [...ticked] },

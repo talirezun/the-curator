@@ -276,6 +276,9 @@ async function publishNow({ domains, address }) {
     const { buildCloudIndex } = await import('./cloud-index.js');
     built = await buildCloudIndex({
       domains: ticked, asOf, source: { commit: head.sha, computer },
+      // The zone a pairing code sends from this computer (Setup's timeZoneHere()):
+      // its "as of backup" words go in the manifest, so the Worker needs no Intl.
+      timeZones: [(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; } })()].filter(Boolean),
       previous: published ? { files: prevFiles } : null,
     });
   } catch (err) { throw new PublishError('build-failed', err && err.message); }

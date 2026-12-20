@@ -90,7 +90,7 @@ export function formatRefusal(m) {
 
 /** "as of backup 10:42 on 20 Dec 2026, from <computer>". */
 export function backupWords(manifest, timeZone) {
-  const words = asOfWords(manifest && manifest.asOf, timeZone);
+  const words = asOfWords(manifest && manifest.asOf, timeZone, manifest && manifest.asOfWords);
   const raw = manifest && manifest.source && typeof manifest.source.computer === 'string' ? manifest.source.computer : '';
   const computer = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60);
   return computer ? `${words}, from ${computer}` : words;

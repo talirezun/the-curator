@@ -26,6 +26,12 @@ const HEAD_TTL_MS = 15_000;
 const BATCH = 100;                       // aliases per GraphQL request
 const MEMORY_BYTES = 16 * 1024 * 1024;   // text size kept per isolate; parsed, about 2-3x that (128 MB per isolate)
 export const MAX_FILES_PER_CALL = 200;   // a walk that needs more is refused, not slowed (CPU: ~4 KB a file)
+// Format 3 (CPUFIX): a search's hits read a slug file (s/, 64 slugs) and a card
+// (b/, one page's search fields) each, ~1-3 KB, instead of a ~8 KB chunk. They
+// have their own count, so a cross-domain search at 20 a domain (up to ~160
+// of each) stays answered and a walk's chunk budget above is unchanged.
+export const MAX_SMALL_FILES_PER_CALL = 400;
+const SMALL_FILE = /\/[bs]\/\d+\.json$/;
 export const MAX_GITHUB_REQUESTS_PER_CALL = 40; // under the free plan's 50, with room for KV
 
 /** A failure the person can act on: `message` is shown to the model as is. */
@@ -38,9 +44,9 @@ const PROJ = '[A-Za-z0-9][A-Za-z0-9._-]*';
 const INDEX_PATH = new RegExp('^(?:'
   + 'manifest\\.json'
   + '|p/list-projects\\.json'
-  + `|d/${SEG}/(?:slugs|pages)\\.json`
-  + `|d/${SEG}/t/\\d{4}\\.json`
-  + `|d/${SEG}/c/\\d{5}\\.json`
+  + `|d/${SEG}/(?:pos|pages)\\.json`
+  + `|d/${SEG}/[ts]/\\d{4}\\.json`
+  + `|d/${SEG}/[bc]/\\d{5}\\.json`
   + `|d/${SEG}/i/(?:index|pages)-(?:all|entity|concept|summary)-\\d{1,6}\\.json`
   + `|d/${SEG}/a/(?:tags|overview)\\.json`
   + `|p/${SEG}/${PROJ}/(?:context|state)-(?:list|latest|s-${PROJ})\\.json`
@@ -80,7 +86,7 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     throw new BranchError('repo-missing', 'Your server does not know which Backup repository to read. Set up Phone & web again in The Curator.');
   }
   const [owner, name] = repo.split('/');
-  const call = { requests: 0, files: 0 };
+  const call = { requests: 0, files: 0, smallFiles: 0 };
   const headers = {
     authorization: `Bearer ${token}`,
     'user-agent': 'my-curator-cloud',
@@ -147,9 +153,12 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     return res.text();
   }
 
-  function count(n) {
-    call.files += n;
-    if (call.files > MAX_FILES_PER_CALL) {
+  function count(list) {
+    let small = 0;
+    for (const p of list) if (SMALL_FILE.test(p)) small++;
+    call.files += list.length - small;
+    call.smallFiles += small;
+    if (call.files > MAX_FILES_PER_CALL || call.smallFiles > MAX_SMALL_FILES_PER_CALL) {
       throw new BranchError('too-many-reads', 'This question needs more of your brain than the phone may read at once. Ask a narrower question (one domain, fewer results, depth 1).');
     }
   }
@@ -162,7 +171,7 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
       return !memory.files.has(p);
     });
     if (!want.length) return;
-    count(want.length);
+    count(want);
     for (let i = 0; i < want.length; i += BATCH) {
       const part = want.slice(i, i + BATCH);
       const vars = { o: owner, n: name };

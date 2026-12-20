@@ -25,7 +25,10 @@ import { terms, words, isCompound, displayScore } from '../../mcp/search-score.j
 import { isValidDomain, isValidSlug, normaliseSlug } from '../../mcp/util.js';
 
 /** The format this reader understands; cloud-index.js writes the same number. */
-export const CLOUD_INDEX_FORMAT = 2;
+export const CLOUD_INDEX_FORMAT = 3;
+
+/** Page IDs per `d/<d>/s/NNNN.json` file (format 3): a search opens one small file per hit, not every slug. */
+export const IDS_PER_FILE = 64;
 
 // The scoring constants of mcp/search-score.js (not exported there).
 const SLUG_BONUS = 3;
@@ -63,9 +66,20 @@ const pad = (n) => String(n).padStart(4, '0');
 export const paths = {
   manifest: () => 'manifest.json',
   slugs: (d) => `d/${d}/slugs.json`,
+  // Format 3: what a search needs of slugs.json, in small files (a free Worker
+  // has 10 ms of CPU: parsing every slug of a 3,500-page domain on each first
+  // search cost more than the ranking). `pos` is each ID's place in the graph's
+  // page order (search breaks ties by it); `s/NNNN` the slugs of IDs
+  // NNNN*IDS_PER_FILE … +IDS_PER_FILE-1.
+  pos: (d) => `d/${d}/pos.json`,
+  idsPart: (d, n) => `d/${d}/s/${pad(n)}.json`,
   pages: (d) => `d/${d}/pages.json`,
   shard: (d, n) => `d/${d}/t/${pad(n)}.json`,
   chunk: (d, n) => `d/${d}/c/${String(n).padStart(5, '0')}.json`,
+  // Format 3: a search hit's card, numbered as the chunks (chunkOf): what a
+  // search result needs of a page and nothing more, so a search does not parse
+  // every hit's backlinks and links (about half of a chunk's bytes).
+  card: (d, n) => `d/${d}/b/${String(n).padStart(5, '0')}.json`,
   index: (d, view, type, page) => `d/${d}/i/${view}-${type || 'all'}-${page}.json`,
   tags: (d) => `d/${d}/a/tags.json`,
   overview: (d) => `d/${d}/a/overview.json`,
@@ -127,6 +141,11 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     const c = await json(paths.chunk(dom.slug, chunkOf(slug, dom.chunks)));
     return c && own(c, slug) ? c[slug] : null;
   }
+  /** A page's search card: [path, type, tags, outgoing_count, backlink_count, body], or null. */
+  async function cardOf(dom, slug) {
+    const c = await json(paths.card(dom.slug, chunkOf(slug, dom.chunks)));
+    return c && own(c, slug) ? c[slug] : null;
+  }
   /** resolveNodeSlug (mcp/util.js) over the index: exact, normalised, article stripped. */
   async function resolveRecord(dom, raw) {
     if (typeof raw !== 'string' || !raw) return null;
@@ -163,10 +182,22 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     for (const t of terms(query)) if (isCompound(t) && (await wordEntry(dom, t))) out.add(t);
     return out;
   }
-  async function rank(dom, query, { held = null } = {}) {
+  /**
+   * rankNodesWithMeta over the postings. Returns the first `limit` hits (as
+   * `hits.slice(0, limit)` of the whole sorted list would), the number of
+   * matching pages (`total`) and the cross-domain `weight`.
+   *
+   * CPU (a free Worker has 10 ms, measured in workerd, CPUFIX 2026-12-20): only
+   * the pages a posting names are visited, never every page of the domain; the
+   * per-term marks are stamps (term number + 1) instead of arrays cleared per
+   * term; and only the hits asked for are put in order (a bounded insertion
+   * with the same comparator, which is a total order: two pages never share a
+   * place in the graph's order), not every matching page.
+   */
+  async function rank(dom, query, { held = null, limit } = {}) {
     let t = terms(query);
     const N = dom.nodes;
-    if (t.length === 0 || N === 0) return { hits: [], weight: 0 };
+    if (t.length === 0 || N === 0) return { hits: [], total: 0, weight: 0 };
     // Arrays run over page IDs (format 2: a removed page leaves a free ID);
     // idf counts pages.
     const S = Number.isInteger(dom.ids) && dom.ids >= N ? dom.ids : N;
@@ -177,19 +208,22 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
         else next.push(term);
       }
       t = [...new Set(next)];
-      if (t.length === 0) return { hits: [], weight: 0 };
+      if (t.length === 0) return { hits: [], total: 0, weight: 0 };
     }
     const idfOf = (df) => Math.log(1 + (N - df + 0.5) / (df + 0.5));
-    // TERM BY TERM over flat arrays (a free Worker has 10 ms). Each page still
-    // receives its additions in mcp/search-score.js's order (term by term; per
-    // term: whole word, slug, tag, prefix count, prefix slug, prefix tag), so
-    // every score is the same float.
+    // TERM BY TERM over flat arrays. Each page still receives its additions in
+    // mcp/search-score.js's order (term by term; per term: whole word, slug,
+    // tag, prefix count, prefix slug, prefix tag), so every score is the same
+    // float.
     const score = new Float64Array(S);
     const matched = new Uint8Array(S);
-    const inSlug = new Uint8Array(S), inTag = new Uint8Array(S), seen = new Uint8Array(S);
+    const found = [];                                   // matched pages, as first met
+    const inSlug = new Int32Array(S), inTag = new Int32Array(S);
+    const seen = new Int32Array(S), preSlug = new Int32Array(S), preTag = new Int32Array(S);
     const preCnt = new Float64Array(S);
     const idf = [];
     for (let i = 0; i < t.length; i++) {
+      const mark = i + 1;
       const term = t[i];
       const e = await wordEntry(dom, term);
       const p = e ? e[0] : [];
@@ -197,11 +231,24 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       const tg = e && e[2] ? e[2] : [];
       const idfI = idfOf(p.length / 2);
       idf.push(idfI);
-      for (let k = 0; k < p.length; k += 2) { const j = p[k]; matched[j] = 1; score[j] += (1 + Math.log(p[k + 1])) * idfI; }
+      for (let k = 0; k < p.length; k += 2) {
+        const j = p[k];
+        if (matched[j] === 0) { matched[j] = 1; found.push(j); }
+        score[j] += (1 + Math.log(p[k + 1])) * idfI;
+      }
       const slugBonus = isCompound(term) ? 2 * SLUG_BONUS : SLUG_BONUS;
-      inSlug.fill(0); inTag.fill(0);
-      for (const j of sl) { inSlug[j] = 1; matched[j] = 1; score[j] += slugBonus; }
-      for (const j of tg) { inTag[j] = 1; matched[j] = 1; score[j] += TAG_BONUS; }
+      for (let k = 0; k < sl.length; k++) {
+        const j = sl[k];
+        inSlug[j] = mark;
+        if (matched[j] === 0) { matched[j] = 1; found.push(j); }
+        score[j] += slugBonus;
+      }
+      for (let k = 0; k < tg.length; k++) {
+        const j = tg[k];
+        inTag[j] = mark;
+        if (matched[j] === 0) { matched[j] = 1; found.push(j); }
+        score[j] += TAG_BONUS;
+      }
       if (term.length < PREFIX_MIN || isCompound(term)) continue;
       // Prefix words: every word of the vocabulary that starts with the stem, in
       // the term's own shard (they all share its first four letters).
@@ -211,41 +258,77 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       const words_ = Object.keys(ws).filter((w) => w !== stem && w !== term && w.startsWith(stem));
       if (!words_.length) continue;
       const touchedPages = [];
-      seen.fill(0); preCnt.fill(0);
       for (const w of words_) {
         const q = ws[w][0] || [];
-        for (let k = 0; k < q.length; k += 2) { const j = q[k]; if (!seen[j]) { seen[j] = 1; touchedPages.push(j); } preCnt[j] += q[k + 1]; }
+        for (let k = 0; k < q.length; k += 2) {
+          const j = q[k];
+          if (seen[j] !== mark) { seen[j] = mark; preCnt[j] = 0; touchedPages.push(j); }
+          preCnt[j] += q[k + 1];
+        }
       }
       const preIdf = idfOf(touchedPages.length);
-      for (const j of touchedPages) { matched[j] = 1; score[j] += PREFIX_WEIGHT * (1 + Math.log(preCnt[j])) * preIdf; }
-      const preSlug = new Uint8Array(S), preTag = new Uint8Array(S);
-      for (const w of words_) { for (const j of ws[w][1] || []) preSlug[j] = 1; for (const j of ws[w][2] || []) preTag[j] = 1; }
-      for (let j = 0; j < S; j++) {
-        if (preSlug[j] && !inSlug[j]) { matched[j] = 1; score[j] += PREFIX_WEIGHT * SLUG_BONUS; }
-        if (preTag[j] && !inTag[j]) { matched[j] = 1; score[j] += PREFIX_WEIGHT * TAG_BONUS; }
+      for (const j of touchedPages) {
+        if (matched[j] === 0) { matched[j] = 1; found.push(j); }
+        score[j] += PREFIX_WEIGHT * (1 + Math.log(preCnt[j])) * preIdf;
+      }
+      const slugPages = [], tagPages = [];
+      for (const w of words_) {
+        for (const j of ws[w][1] || []) if (preSlug[j] !== mark) { preSlug[j] = mark; slugPages.push(j); }
+        for (const j of ws[w][2] || []) if (preTag[j] !== mark) { preTag[j] = mark; tagPages.push(j); }
+      }
+      // Per page the slug addition still comes before the tag addition.
+      for (const j of slugPages) {
+        if (inSlug[j] === mark) continue;
+        if (matched[j] === 0) { matched[j] = 1; found.push(j); }
+        score[j] += PREFIX_WEIGHT * SLUG_BONUS;
+      }
+      for (const j of tagPages) {
+        if (inTag[j] === mark) continue;
+        if (matched[j] === 0) { matched[j] = 1; found.push(j); }
+        score[j] += PREFIX_WEIGHT * TAG_BONUS;
       }
     }
     const queryKey = nameKey(words(query));
     const exact = new Uint8Array(S);
     if (queryKey !== '') {
       const s = await json(paths.shard(dom.slug, nameShard(queryKey, dom.shards)));
-      if (s && own(s.n, queryKey)) for (const j of s.n[queryKey]) exact[j] = 1;
+      if (s && own(s.n, queryKey)) {
+        for (const j of s.n[queryKey]) {
+          if (exact[j] === 1) continue;
+          exact[j] = 1;
+          if (matched[j] === 0) found.push(j);       // a page NAMED by the query always matches
+        }
+      }
     }
-    const out = [];
-    for (let j = 0; j < S; j++) if (matched[j] || exact[j]) out.push({ idx: j, score: score[j], exact: exact[j] === 1, order: j });
-    // Ties go by the graph's page order, as on the computer (slugs.json `order`).
-    if (out.length > 1) {
-      const rankOf = new Int32Array(S);
-      (await json(paths.slugs(dom.slug))).order.forEach((id, pos) => { rankOf[id] = pos; });
-      for (const h of out) h.order = rankOf[h.idx];
-    }
-    out.sort((a, b) => (b.exact - a.exact) || (b.score - a.score) || (a.order - b.order));
     const weight = idf.reduce((a, x) => a + x, 0);
-    return { hits: out.map(({ idx, score, exact }) => ({ idx, score, exact })), weight };
+    const total = found.length;
+    // As many as hits.slice(0, limit) would keep, whatever `limit` is.
+    const want = Array.prototype.slice.call({ length: total }, 0, limit).length;
+    if (want === 0) return { hits: [], total, weight };
+    // Ties go by the graph's page order, as on the computer (pos.json).
+    const pos = total > 1 ? (await json(paths.pos(dom.slug))).pos : null;
+    const before = (a, b) => (exact[a] !== exact[b] ? exact[a] > exact[b]
+      : score[a] !== score[b] ? score[a] > score[b] : pos[a] < pos[b]);
+    let top;
+    if (want >= total) {
+      top = found.slice();
+      if (total > 1) top.sort((a, b) => (before(a, b) ? -1 : 1));
+    } else {
+      top = [];
+      for (const j of found) {
+        if (top.length === want && !before(j, top[want - 1])) continue;
+        let lo = 0, hi = top.length;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (before(top[m], j)) lo = m + 1; else hi = m; }
+        top.splice(lo, 0, j);
+        if (top.length > want) top.pop();
+      }
+    }
+    return { hits: top.map((j) => ({ idx: j, score: score[j], exact: exact[j] === 1 })), total, weight };
   }
+  const partOf = (idx) => Math.floor(idx / IDS_PER_FILE);
   async function slugAt(dom, idx) {
-    const s = await json(paths.slugs(dom.slug));
-    return s.ids[idx];
+    const s = await json(paths.idsPart(dom.slug, partOf(idx)));
+    return s.ids[idx % IDS_PER_FILE];
   }
   function excerptOf(body, term0, before, after) {
     const firstIdx = body.toLowerCase().indexOf(term0);
@@ -271,25 +354,26 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       if (dom.nodes === 0) return `No wiki pages found in domain "${domain}".`;
       const qterms = query.toLowerCase().split(/\s+/).filter(Boolean);
       if (qterms.length === 0) return 'Empty query.';
-      await hint([...shardPlan(dom, query), paths.slugs(dom.slug)]);
-      const { hits } = await rank(dom, query);
-      const top = hits.slice(0, max_results);
+      await hint([...shardPlan(dom, query), paths.pos(dom.slug)]);
+      const { hits: top, total } = await rank(dom, query, { limit: max_results });
       if (top.length) {
-        const sl = await json(paths.slugs(dom.slug));
-        await hint(top.map(({ idx }) => paths.chunk(dom.slug, chunkOf(sl.ids[idx], dom.chunks))));
+        await hint(top.map(({ idx }) => paths.idsPart(dom.slug, partOf(idx))));
+        const slugs = [];
+        for (const { idx } of top) slugs.push(await slugAt(dom, idx));
+        await hint(slugs.map((slug) => paths.card(dom.slug, chunkOf(slug, dom.chunks))));
       }
       const results = [];
       for (const { idx, score } of top) {
         const slug = await slugAt(dom, idx);
-        const { node, body } = await recordOf(dom, slug);
+        const [path, type, tags, outgoingCount, backlinkCount, body] = await cardOf(dom, slug);
         results.push({
-          slug: node.slug, path: node.path, type: node.type, tags: node.tags,
+          slug, path, type, tags,
           score: displayScore(score),
-          outgoing_count: node.outgoing_count, backlink_count: node.backlink_count,
+          outgoing_count: outgoingCount, backlink_count: backlinkCount,
           excerpt: excerptOf(body, qterms[0], 80, 200),
         });
       }
-      return { query, domain, total_matches: hits.length, returned: results.length, results };
+      return { query, domain, total_matches: total, returned: results.length, results };
     },
 
     // search_cross_domain (mcp/tools/cross.js), over the domains in the index
@@ -301,31 +385,29 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       if (qterms.length === 0) return 'Empty query.';
       const doms = [];
       for (const d of domains) doms.push(await domainOf(d));
-      await hint(doms.flatMap((dom) => (dom && dom.nodes ? [...shardPlan(dom, query), paths.slugs(dom.slug)] : [])));
+      await hint(doms.flatMap((dom) => (dom && dom.nodes ? [...shardPlan(dom, query), paths.pos(dom.slug)] : [])));
       const held = new Set();
       for (const dom of doms) if (dom.nodes) for (const t of await heldWhole(dom, query)) held.add(t);
-      // Rank every domain first, then open the excerpts' chunks in one go: the
-      // order of the answer is the same (ranks never read a chunk).
+      // Rank every domain first, then open the hits' slugs, then the excerpts'
+      // chunks, each for every domain in one go: the order of the answer is the
+      // same (ranks never read a chunk).
       const metas = [];
-      for (const dom of doms) metas.push(await rank(dom, query, { held }));
+      for (const dom of doms) metas.push(await rank(dom, query, { held, limit: max_results_per_domain }));
+      await hint(doms.flatMap((dom, k) => metas[k].hits.map(({ idx }) => paths.idsPart(dom.slug, partOf(idx)))));
       const wanted = [];
       for (let k = 0; k < doms.length; k++) {
-        const ranked = metas[k].hits.slice(0, max_results_per_domain);
-        if (!ranked.length) continue;
-        const sl = await json(paths.slugs(doms[k].slug));
-        for (const { idx } of ranked) wanted.push(paths.chunk(doms[k].slug, chunkOf(sl.ids[idx], doms[k].chunks)));
+        for (const { idx } of metas[k].hits) wanted.push(paths.card(doms[k].slug, chunkOf(await slugAt(doms[k], idx), doms[k].chunks)));
       }
       await hint(wanted);
       const merged = [];
       for (let k = 0; k < doms.length; k++) {
         const dom = doms[k];
         const meta = metas[k];
-        const ranked = meta.hits.slice(0, max_results_per_domain);
-        for (const { idx, score, exact } of ranked) {
+        for (const { idx, score, exact } of meta.hits) {
           const slug = await slugAt(dom, idx);
-          const { node, body } = await recordOf(dom, slug);
+          const [, type, tags, , , body] = await cardOf(dom, slug);
           merged.push({
-            hit: { domain: dom.slug, slug: node.slug, type: node.type, tags: node.tags, score: displayScore(score), excerpt: excerptOf(body, qterms[0], 60, 160) },
+            hit: { domain: dom.slug, slug, type, tags, score: displayScore(score), excerpt: excerptOf(body, qterms[0], 60, 160) },
             exact, score, norm: score / Math.max(meta.weight, 1),
           });
         }

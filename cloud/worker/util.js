@@ -92,15 +92,32 @@ export function validTimeZone(tz) {
   try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }).format(0); return tz; } catch { return null; }
 }
 
-/** "as of backup 10:42 on 20 Dec 2026" in the person's time zone (UTC when none is set). */
-export function asOfWords(iso, timeZone) {
+/**
+ * "as of backup 10:42 on 20 Dec 2026" in the person's time zone (UTC when none is set).
+ *
+ * `known` (format 3, CPUFIX 2026-12-20): the manifest's `asOfWords`
+ * ({ asOf, byZone }), these same words made by the computer that published.
+ * Used as they are when they were made for this `iso` and name this zone: the first Intl.DateTimeFormat in a fresh isolate
+ * cost about 9 ms of CPU in workerd, most of a free Worker's 10 ms. Otherwise
+ * Intl, once per backup and zone in this isolate.
+ */
+const wordsMade = new Map();
+export function asOfWords(iso, timeZone, known = null) {
+  const key = typeof timeZone === 'string' && timeZone ? timeZone : 'UTC';
+  const z = known && typeof known === 'object' && known.asOf === iso && known.byZone && typeof known.byZone === 'object' ? known.byZone : null;
+  if (z && Object.prototype.hasOwnProperty.call(z, key) && typeof z[key] === 'string' && z[key].startsWith('as of backup ')) return z[key];
+  const memo = `${iso}\u0000${key}`;
+  if (wordsMade.has(memo)) return wordsMade.get(memo);
   const t = Date.parse(iso || '');
   if (!Number.isFinite(t)) return 'as of backup (time unknown)';
   const tz = validTimeZone(timeZone) || 'UTC';
   const d = new Date(t);
   const hm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
   const day = new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' }).format(d);
-  return `as of backup ${hm} on ${day}${tz === 'UTC' ? ' (UTC)' : ''}`;
+  const words = `as of backup ${hm} on ${day}${tz === 'UTC' ? ' (UTC)' : ''}`;
+  if (wordsMade.size > 64) wordsMade.clear();
+  wordsMade.set(memo, words);
+  return words;
 }
 
 // ── secrets ──────────────────────────────────────────────────────────────────
