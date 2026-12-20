@@ -108,10 +108,10 @@ No. A connector added on the web is on your phone too, in the Claude or ChatGPT 
 Three lines, each green when it holds:
 
 - **Your server answers** (with its version).
-- **Your index is there**, "as of backup 10:42 on 20 Dec 2026". Before that it says "Your index is not there yet. It is sent after your next backup."
+- **Your index is there**, "as of backup 10:42 on 20 Dec 2026". It is sent by the set-up press in step 3. If it is not there yet it says "Your index is not there yet. It is sent after your next backup."
 - **A question has arrived**. Until then: "No question has arrived yet. Ask something, for example: Use My Curator: list my domains, then check again."
 
-The index (what your server searches) is sent with your next backup that has something to send. Press **Back up now** on the Backup page (or let automatic backup run). If Back up now says there is nothing new to back up, it goes with your next change. Then press **Check again**. When all three are green, press **Done**: "Phone & web is connected."
+The index (what your server searches) is normally already sent by the step 3 press. If a backup was running then, press **Back up now** on the Backup page: when the index is behind, it sends it even with nothing new to back up. Automatic backup never sends it by itself. Then press **Check again**. When all three are green, press **Done**: "Phone & web is connected."
 
 ## What is the pairing code, and when do I need a new one?
 
@@ -135,7 +135,7 @@ Every answer from Phone & web ends with how fresh it is, for example: "My Curato
 
 | It says | What to do |
 |---|---|
-| Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on | On your computer change something and back up, then ask again |
+| Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on | On your computer press **Back up now** (it sends the index when it is behind), or **Change domains** then **Save and send the index**; then ask again |
 | GitHub refused the token your server reads with: it has ended or was removed | In The Curator: Setup → GitHub access → Phone & web, **Replace…** the token; it goes to your server at once, no Cloudflare token needed |
 | The token your server reads with cannot see your Backup repository | Same row: make sure the token includes your Backup repository |
 | Your phone copy was made by a newer Curator than this server reads | Setup → Connect your AI agent → Phone & web, press **Update** |
@@ -154,8 +154,13 @@ Open Setup → Connect your AI agent → **Phone & web** again (opening it asks 
 - **Name** and **Address**, each with **Copy**, to add it to another app or account.
 - **Show pairing code**.
 - **Sign out every phone and web app**: every app is signed out at once ("Every phone and web app is signed out (2). Each signs in again with a new pairing code."). Use it if a phone is lost.
+- **Change domains**: see "How do I change which domains my phone reads?".
 - **Remove…**.
 - Pro adds one line: the server's name on Cloudflare, its version, when it was sent, the domains it reads.
+
+## How do I change which domains my phone reads?
+
+After set-up: Setup → Connect your AI agent → **Phone & web**. The page says "Your phone and the web read these domains: …". Press **Change domains**: the list from step 1 appears with the current ticks (a Shared Brain's copy is never offered). Tick or untick, then press **Save and send the index** (or **Keep as it is** to change nothing). The index is sent at once and the row says "Saved. Your phone now reads the domains ticked here." At least one domain must stay ticked. If a backup is running it says so; press again when it has finished.
 
 ## Phone & web says "Update available". What do I do?
 

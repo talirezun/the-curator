@@ -1867,7 +1867,7 @@ At the top of the **Handoffs** tab, one row per problem: what is wrong as the ti
 | **Wrong project** · **Instructions cut off** | The file names another project, or the section stands too far down to be read |
 | **Lost its connection** | Its settings entry is gone and it has not called for 3 days. **Reconnect** is in Setup |
 | **Connected · entry not found** | Not a need. It works from here, but The Curator cannot find its settings entry |
-| **Folder not set** | Not a need. This project's folder is not set on this computer; a quiet line offers the door to Setup |
+| **Folder not set** | Not a need. This project's folder is not set on this computer; a quiet line offers the door to Setup. The project's row says it once, beside where it is: *Project folder · on ‹computer› · Folder not set* |
 | **Update available** | Never a need: older skills or an older instruction section still work |
 
 **A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set** or **Not committed yet**, in the table, on a file, in a drawer or on Home's project cards, has a border and opens Setup at the step that fixes it, for that one agent harness. No separate **Fix in Setup** or **Update…** button stands beside it any more; a row in **Needs you** keeps its one button. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
@@ -4885,7 +4885,7 @@ The Curator creates your server on your own Cloudflare account. For that it need
    - *Opening its address*
    - *Checking that it answers*
 
-When it has finished, the token field is emptied and the flow goes to step 4.
+When it has finished, the token field is emptied and the flow goes to step 4. The same press also **sends your index** (the search copy of your brain that your server reads), so you do not wait for a backup. If a backup is running at that moment, step 5 says so and the index goes with your next **Back up now**.
 
 **What the three permissions are for:** *Workers Scripts · Edit* lets The Curator send your server (and later update or delete it); *Workers KV Storage · Edit* creates the small storage your server keeps sign-ins in; *Account Settings · Read* finds your account and your workers.dev address. Nothing else on your Cloudflare account is touched.
 
@@ -4960,10 +4960,10 @@ The same kind of live checklist as for every agent harness. Nothing asks your se
 | Line | Turns green when |
 |---|---|
 | **Your server answers** · version 1 | Your server on Cloudflare answers with the version this copy of The Curator sent |
-| **Your index is there** · as of backup 10:42 on 20 Dec 2026 | The search index of your brain is on GitHub. Before your next backup it says *Your index is not there yet · It is sent after your next backup.* |
+| **Your index is there** · as of backup 10:42 on 20 Dec 2026 | The search index of your brain is on GitHub. It is sent by the set-up press in step 3. If it is not there yet, it says *Your index is not there yet · It is sent after your next backup.* |
 | **A question has arrived** · last asked … | You asked something from Claude or ChatGPT. Until then: *No question has arrived yet · Ask something, for example "Use My Curator: list my domains", then check again.* |
 
-**Your index is sent with your next backup.** Press **Back up now** on the Backup page once (or let automatic backup run). The index is made after a backup that sends something; if Back up now says there is nothing new to back up, it is sent with your next change. Then press **Check again**.
+**Your index is normally already there.** Step 3 sent it. If the line is still waiting (a backup was running, or GitHub did not answer), press **Back up now** on the Backup page: when your index is behind, **Back up now** sends it even if there is nothing new to back up. Automatic backup never sends it on its own. Then press **Check again**.
 
 When all three are green, press **Done**. Setup says *Phone & web is connected.*
 
@@ -4997,7 +4997,7 @@ These read tools have the same names, words and answers as on your computer, so 
 
 | It says | What to do |
 |---|---|
-| *Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on.* | On your computer, make a change and back up once, then ask again |
+| *Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on.* | On your computer press **Back up now** (it sends the index when it is behind), or **Change domains** and **Save and send the index**; then ask again |
 | *GitHub refused the token your server reads with: it has ended or was removed.* | In The Curator, **Setup › GitHub access › Phone & web**, **Replace…** the token. The new one is sent to your server at once; no Cloudflare token is needed |
 | *The token your server reads with cannot see your Backup repository.* | Same row: check that the token includes your Backup repository |
 | *Your phone copy was made by a newer Curator than this server reads.* | In The Curator, **Setup › Connect your AI agent › Phone & web**, press **Update** |
@@ -5015,6 +5015,7 @@ Open **Setup › Connect your AI agent › Phone & web** again. Opening it asks 
 - **Connected · as of backup 10:42 · last asked 1 hr ago**: your server answers, the backup it reads, and when a question last arrived. Your server keeps only that time, never the question.
 - **Name** and **Address**, each with **Copy**, to add Phone & web to another app or account.
 - **Show pairing code**, for that sign-in.
+- **Change domains**: *Your phone and the web read these domains: …* lists what your server reads now. Press **Change domains** to see the same list as step 1 with your current ticks, tick or untick, then **Save and send the index** (or **Keep as it is** to change nothing). Your index is sent at once, and the row says *Saved. Your phone now reads the domains ticked here.* At least one domain must stay ticked, and a Shared Brain's copy is never offered. If a backup is running, it says so; press again when it has finished.
 - **Sign out every phone and web app**: every app that signed in is signed out at once (*Every phone and web app is signed out (2). Each signs in again with a new pairing code.*). Use it when you lose a phone or no longer trust a device.
 - **Remove…** (below).
 - **Pro** adds one quiet line of facts: the server's name on Cloudflare, its version, when it was sent, and the domains it reads.
@@ -5333,7 +5334,7 @@ The Mac app and a browser install may use the same `domains/` folder, for exampl
 - **Not shared:** API keys, the GitHub token, the default domain, every other setting.
 - **Use one at a time.** Nothing stops both from writing at once, and that can damage an add.
 
-When a second Curator runs over the same folder, both windows show a banner at the top that says which one and on which port. It only informs; nothing is blocked. It is checked when the page loads, and dismissing it lasts for that window. After a crash it can appear although nothing runs; an ordinary quit clears it.
+When a second Curator runs over the same folder, both windows show a banner at the top that says which one and on which port, by what it is: *the Windows app*, *the Mac app*, *the Linux app* or *the local server* (the browser install). Before it warns, The Curator asks that port on this computer whether a Curator really answers there; a leftover note from a crashed or closed copy, or another program on that port, gives no banner and the note is removed. If the other copy does not answer in time, nothing is said. It only informs; nothing is blocked. It is checked when the page loads, and dismissing it lasts for that window. An ordinary quit clears it.
 
 > ⚠️ **Closing the browser tab does not stop the browser install.** Its server goes on in the background. To stop it, right-click its Dock icon → **Quit**, or press `Ctrl + C` in the terminal you started it from.
 

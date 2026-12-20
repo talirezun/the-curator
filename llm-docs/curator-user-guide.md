@@ -361,7 +361,7 @@ The low rate holds for any call whose prompt is up to 100,000 tokens; a longer p
 | Windows app | Start menu or Desktop | Quits; with the tray icon on it hides to the tray | **File → Exit**, or **Quit The Curator** in the tray |
 | Browser install | **The Curator** icon, or `node src/server.js`, then http://localhost:3333 | Keeps running | Mac: Dock icon → **Quit**. Windows: **Stop The Curator**. Terminal: Ctrl+C |
 
-The two apps ask "Quit now?" while a source is being added; **Keep working** is the safe answer. The browser install does not ask, so do not stop it during an add. "The Curator is already running" means a window is open: look in your other Spaces, the Dock or the tray.
+The two apps ask "Quit now?" while a source is being added; **Keep working** is the safe answer. The browser install does not ask, so do not stop it during an add. "The Curator is already running" means a window is open: look in your other Spaces, the Dock or the tray. A banner "Another Curator is running over this same knowledge folder" names it by what it is (the Windows app, the Mac app, the Linux app or the local server) and its port; The Curator first checks that port answers as a Curator, so a leftover note from a closed copy gives no banner.
 
 ## How do I update to a new version?
 
