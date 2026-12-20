@@ -1,0 +1,375 @@
+/**
+ * The cloud index, READ side (v4.21.0, Phone & web). Pure: no Node module, no
+ * file system, no network, no clock. It is the reference reader for the files
+ * `cloud-index.js` builds, and the code the Worker (WP3) runs, so the phone's
+ * answers and the computer's answers come from one place.
+ *
+ * Every function takes `read(path) → Promise<string|null>`, the index's own
+ * files by their path in the index (see the format in cloud-index.js). The
+ * reader parses each file once and counts the files it opened (`touched`),
+ * which is what a Worker pays for: one subrequest and one JSON parse per file.
+ *
+ * SAME ANSWERS AS THE COMPUTER. The search is mcp/search-score.js's ranking,
+ * re-run over precomputed postings instead of page bodies: the same terms(),
+ * the same idf, the same prefix rule, the same name tier and the same order of
+ * floating-point additions, so scores are equal bit for bit and the order is
+ * the same (scripts/test-cloud-index.js compares every field with the local
+ * search_wiki and search_cross_domain). The local file is imported, never
+ * copied, for terms() and words(); the four constants and nameKey below are the
+ * only restated lines, and the parity suite turns red if they drift.
+ *
+ * Never writes to stdout.
+ */
+
+import { terms, words, isCompound, displayScore } from '../../mcp/search-score.js';
+import { isValidDomain, isValidSlug, normaliseSlug } from '../../mcp/util.js';
+
+/** The format this reader understands; cloud-index.js writes the same number. */
+export const CLOUD_INDEX_FORMAT = 1;
+
+// The scoring constants of mcp/search-score.js (not exported there).
+const SLUG_BONUS = 3;
+const TAG_BONUS = 2;
+const PREFIX_MIN = 4;
+const PREFIX_WEIGHT = 0.25;
+
+/** mcp/search-score.js nameKey: words in order, one trailing "s" dropped from words over 3 letters. */
+export function nameKey(ws) {
+  return ws.map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)).join(' ');
+}
+
+/** FNV-1a over UTF-16 code units, unsigned 32-bit. The one hash the format uses. */
+export function hash32(s) {
+  let h = 0x811c9dc5;
+  const str = String(s);
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/** The postings group of a word: its first 4 code units (the whole word when shorter). */
+export function termGroup(word) { return String(word).slice(0, PREFIX_MIN); }
+/** Which term shard holds a word (all words sharing their first 4 letters share a shard). */
+export function termShard(word, shards) { return hash32(termGroup(word)) % shards; }
+/** Which term shard holds an exact-name key. */
+export function nameShard(key, shards) { return hash32('\u0000' + key) % shards; }
+/** Which body chunk holds a page slug. */
+export function chunkOf(slug, chunks) { return hash32(slug) % chunks; }
+
+const pad = (n) => String(n).padStart(4, '0');
+/** The index's file paths, in one place. */
+export const paths = {
+  manifest: () => 'manifest.json',
+  slugs: (d) => `d/${d}/slugs.json`,
+  pages: (d) => `d/${d}/pages.json`,
+  shard: (d, n) => `d/${d}/t/${pad(n)}.json`,
+  chunk: (d, n) => `d/${d}/c/${pad(n)}.json`,
+  index: (d, view, type, page) => `d/${d}/i/${view}-${type || 'all'}-${page}.json`,
+  tags: (d) => `d/${d}/a/tags.json`,
+  overview: (d) => `d/${d}/a/overview.json`,
+  listProjects: () => 'p/list-projects.json',
+  context: (d, p, key) => `p/${d}/${p}/context-${key}.json`,
+  workingState: (d, p, key) => `p/${d}/${p}/state-${key}.json`,
+};
+/** A project file's key: 'latest', or 's-' + the scope name. */
+export const scopeKey = (scope) => (scope === undefined || scope === null || scope === '' || scope === 'latest' ? 'latest' : `s-${scope}`);
+
+const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+
+/**
+ * A reader over one index. `read(path)` returns the file's text or null.
+ * `touched` is the set of files opened so far (each parsed once).
+ */
+export function createCloudIndexReader(read) {
+  const cache = new Map();
+  const touched = new Set();
+  async function json(p) {
+    if (cache.has(p)) return cache.get(p);
+    touched.add(p);
+    const text = await read(p);
+    const v = text === null || text === undefined ? null : JSON.parse(text);
+    cache.set(p, v);
+    return v;
+  }
+  async function manifest() {
+    const m = await json(paths.manifest());
+    if (!m || m.format !== CLOUD_INDEX_FORMAT) throw new Error(`cloud index format ${m && m.format} is not ${CLOUD_INDEX_FORMAT}`);
+    return m;
+  }
+  async function domainOf(domain) {
+    const m = await manifest();
+    return (m.domains || []).find((d) => d.slug === domain) || null;
+  }
+  const notHere = (domain) => `Domain "${domain}" is not available here. Use list_domains.`;
+
+  // ── records ───────────────────────────────────────────────────────────────
+  async function recordOf(dom, slug) {
+    const c = await json(paths.chunk(dom.slug, chunkOf(slug, dom.chunks)));
+    return c && own(c, slug) ? c[slug] : null;
+  }
+  /** resolveNodeSlug (mcp/util.js) over the index: exact, normalised, article stripped. */
+  async function resolveRecord(dom, raw) {
+    if (typeof raw !== 'string' || !raw) return null;
+    const cands = [raw];
+    const norm = normaliseSlug(raw);
+    if (norm) { cands.push(norm); const s = norm.replace(/^(the|a|an)-/, ''); if (s) cands.push(s); }
+    for (const c of cands) {
+      const r = await recordOf(dom, c);
+      if (r && r.node) return { slug: c, rec: r };
+    }
+    return null;
+  }
+
+  // ── search (mcp/search-score.js rankNodesWithMeta over postings) ──────────
+  async function wordEntry(dom, w) {
+    const s = await json(paths.shard(dom.slug, termShard(w, dom.shards)));
+    return s && own(s.w, w) ? s.w[w] : null;
+  }
+  async function heldWhole(dom, query) {
+    const out = new Set();
+    for (const t of terms(query)) if (isCompound(t) && (await wordEntry(dom, t))) out.add(t);
+    return out;
+  }
+  async function rank(dom, query, { held = null } = {}) {
+    let t = terms(query);
+    const N = dom.nodes;
+    if (t.length === 0 || N === 0) return { hits: [], weight: 0 };
+    if (t.some(isCompound)) {
+      const next = [];
+      for (const term of t) {
+        if (isCompound(term) && !(held && held.has(term)) && !(await wordEntry(dom, term))) next.push(...words(term));
+        else next.push(term);
+      }
+      t = [...new Set(next)];
+      if (t.length === 0) return { hits: [], weight: 0 };
+    }
+    const idfOf = (df) => Math.log(1 + (N - df + 0.5) / (df + 0.5));
+    const entries = [];
+    for (const term of t) entries.push(await wordEntry(dom, term));
+    const tfMap = (e) => { const m = new Map(); const p = e ? e[0] : []; for (let k = 0; k < p.length; k += 2) m.set(p[k], p[k + 1]); return m; };
+    const setOf = (e, i) => new Set(e && e[i] ? e[i] : []);
+    const tf = entries.map(tfMap);
+    const slugHas = entries.map((e) => setOf(e, 1));
+    const tagHas = entries.map((e) => setOf(e, 2));
+    const idf = t.map((_, i) => idfOf(tf[i].size));
+    // Prefix words: every word of the vocabulary that starts with the stem, in the
+    // term's own shard (all of them share its first four letters).
+    const preTf = [], preSlug = [], preTag = [], preLen = [];
+    for (let i = 0; i < t.length; i++) {
+      const term = t[i];
+      const cnt = new Map(); const sl = new Set(); const tg = new Set(); let n = 0;
+      if (term.length >= PREFIX_MIN && !isCompound(term)) {
+        const stem = term.length >= 5 && term.endsWith('e') ? term.slice(0, -1) : term;
+        const s = await json(paths.shard(dom.slug, termShard(stem, dom.shards)));
+        const ws = s && s.w ? s.w : {};
+        for (const w of Object.keys(ws)) {
+          if (w === stem || w === term || !w.startsWith(stem)) continue;
+          n++;
+          const e = ws[w];
+          const p = e[0] || [];
+          for (let k = 0; k < p.length; k += 2) cnt.set(p[k], (cnt.get(p[k]) || 0) + p[k + 1]);
+          for (const j of e[1] || []) sl.add(j);
+          for (const j of e[2] || []) tg.add(j);
+        }
+      }
+      preTf.push(cnt); preSlug.push(sl); preTag.push(tg); preLen.push(n);
+    }
+    const preIdf = t.map((_, i) => (preLen[i] ? idfOf(preTf[i].size) : 0));
+    const queryKey = nameKey(words(query));
+    let exactSet = new Set();
+    if (queryKey !== '') {
+      const s = await json(paths.shard(dom.slug, nameShard(queryKey, dom.shards)));
+      if (s && own(s.n, queryKey)) exactSet = new Set(s.n[queryKey]);
+    }
+    const cand = new Set(exactSet);
+    for (let i = 0; i < t.length; i++) {
+      for (const j of tf[i].keys()) cand.add(j);
+      for (const j of slugHas[i]) cand.add(j);
+      for (const j of tagHas[i]) cand.add(j);
+      for (const j of preTf[i].keys()) cand.add(j);
+      for (const j of preSlug[i]) cand.add(j);
+      for (const j of preTag[i]) cand.add(j);
+    }
+    const out = [];
+    for (const j of [...cand].sort((a, b) => a - b)) {
+      let score = 0;
+      let matched = false;
+      for (let i = 0; i < t.length; i++) {
+        const c = tf[i].get(j) || 0;
+        if (c > 0) { matched = true; score += (1 + Math.log(c)) * idf[i]; }
+        if (slugHas[i].has(j)) { matched = true; score += isCompound(t[i]) ? 2 * SLUG_BONUS : SLUG_BONUS; }
+        if (tagHas[i].has(j)) { matched = true; score += TAG_BONUS; }
+        if (preLen[i]) {
+          const cp = preTf[i].get(j) || 0;
+          if (cp > 0) { matched = true; score += PREFIX_WEIGHT * (1 + Math.log(cp)) * preIdf[i]; }
+          if (!slugHas[i].has(j) && preSlug[i].has(j)) { matched = true; score += PREFIX_WEIGHT * SLUG_BONUS; }
+          if (!tagHas[i].has(j) && preTag[i].has(j)) { matched = true; score += PREFIX_WEIGHT * TAG_BONUS; }
+        }
+      }
+      const exact = exactSet.has(j);
+      if (!matched && !exact) continue;
+      out.push({ idx: j, score, exact, order: j });
+    }
+    out.sort((a, b) => (b.exact - a.exact) || (b.score - a.score) || (a.order - b.order));
+    const weight = idf.reduce((a, x) => a + x, 0);
+    return { hits: out.map(({ idx, score, exact }) => ({ idx, score, exact })), weight };
+  }
+  async function slugAt(dom, idx) {
+    const s = await json(paths.slugs(dom.slug));
+    return s[idx];
+  }
+  function excerptOf(body, term0, before, after) {
+    const firstIdx = body.toLowerCase().indexOf(term0);
+    return firstIdx >= 0
+      ? body.slice(Math.max(0, firstIdx - before), firstIdx + after).replace(/\s+/g, ' ').trim()
+      : body.slice(0, after).replace(/\s+/g, ' ').trim();
+  }
+
+  return {
+    touched,
+    manifest,
+
+    async listDomains() {
+      const m = await manifest();
+      return m.list_domains;
+    },
+
+    // search_wiki (mcp/tools/search.js)
+    async searchWiki({ query, domain, max_results = 10 }) {
+      if (!isValidDomain(domain)) return `Invalid domain name "${domain}". Use list_domains.`;
+      const dom = await domainOf(domain);
+      if (!dom) return notHere(domain);
+      if (dom.nodes === 0) return `No wiki pages found in domain "${domain}".`;
+      const qterms = query.toLowerCase().split(/\s+/).filter(Boolean);
+      if (qterms.length === 0) return 'Empty query.';
+      const { hits } = await rank(dom, query);
+      const top = hits.slice(0, max_results);
+      const results = [];
+      for (const { idx, score } of top) {
+        const slug = await slugAt(dom, idx);
+        const { node, body } = await recordOf(dom, slug);
+        results.push({
+          slug: node.slug, path: node.path, type: node.type, tags: node.tags,
+          score: displayScore(score),
+          outgoing_count: node.outgoing_count, backlink_count: node.backlink_count,
+          excerpt: excerptOf(body, qterms[0], 80, 200),
+        });
+      }
+      return { query, domain, total_matches: hits.length, returned: results.length, results };
+    },
+
+    // search_cross_domain (mcp/tools/cross.js), over the domains in the index
+    async searchCross({ query, max_results_per_domain = 5 }) {
+      const m = await manifest();
+      const domains = m.list_domains && m.list_domains.domains ? m.list_domains.domains : [];
+      if (domains.length === 0) return 'No domains found.';
+      const qterms = query.toLowerCase().split(/\s+/).filter(Boolean);
+      if (qterms.length === 0) return 'Empty query.';
+      const doms = [];
+      for (const d of domains) doms.push(await domainOf(d));
+      const held = new Set();
+      for (const dom of doms) if (dom.nodes) for (const t of await heldWhole(dom, query)) held.add(t);
+      const merged = [];
+      for (const dom of doms) {
+        const meta = await rank(dom, query, { held });
+        const ranked = meta.hits.slice(0, max_results_per_domain);
+        for (const { idx, score, exact } of ranked) {
+          const slug = await slugAt(dom, idx);
+          const { node, body } = await recordOf(dom, slug);
+          merged.push({
+            hit: { domain: dom.slug, slug: node.slug, type: node.type, tags: node.tags, score: displayScore(score), excerpt: excerptOf(body, qterms[0], 60, 160) },
+            exact, score, norm: score / Math.max(meta.weight, 1),
+          });
+        }
+      }
+      if (merged.length === 0) return `No results found for "${query}" across any domain.`;
+      merged.sort((a, b) => (b.exact - a.exact) || (b.norm - a.norm) || (b.score - a.score));
+      const all = merged.map((x) => x.hit);
+      return { query, domains_searched: domains, total_matches: all.length, results: all };
+    },
+
+    // get_node (mcp/tools/nodes.js)
+    async getNode({ slug, domain }) {
+      if (!isValidDomain(domain)) return `Invalid domain name "${domain}". Use list_domains.`;
+      if (!isValidSlug(slug)) return `Invalid slug "${slug}" — this is a SHAPE error, not "page not found". A slug is a page filename without ".md": ASCII letters, digits, hyphens, underscores, and interior dots ("claude-sonnet-3.5" is valid). It may not contain spaces, "/", "..", a leading or trailing dot, or non-ASCII characters. Do NOT retry with a slug you guessed — get the exact slug from get_index or search_wiki.`;
+      const dom = await domainOf(domain);
+      if (!dom) return notHere(domain);
+      const hit = await resolveRecord(dom, slug);
+      if (!hit) return `Page "${slug}" not found in domain "${domain}". Use search_wiki or get_index to find the correct slug.`;
+      return { ...hit.rec.node, body: hit.rec.body };
+    },
+
+    // get_backlinks (mcp/tools/backlinks.js)
+    async getBacklinks({ slug, domain }) {
+      if (!isValidDomain(domain)) return `Invalid domain name "${domain}". Use list_domains.`;
+      if (!isValidSlug(slug)) return `Invalid slug "${slug}".`;
+      const dom = await domainOf(domain);
+      if (!dom) return notHere(domain);
+      const hit = await resolveRecord(dom, slug);
+      if (!hit) return `Page "${slug}" not found in domain "${domain}".`;
+      return { slug: hit.slug, domain, backlink_count: hit.rec.backlinks.length, backlinks: hit.rec.backlinks };
+    },
+
+    // get_summary (mcp/tools/summary.js): the file summaries/<slug>.md, whole
+    async getSummary({ slug, domain }) {
+      if (!isValidDomain(domain)) return `Invalid domain name "${domain}". Use list_domains.`;
+      if (!isValidSlug(slug)) return `Invalid slug "${slug}".`;
+      const dom = await domainOf(domain);
+      const missing = `Summary "${slug}" not found in domain "${domain}". Use get_index to browse available summaries.`;
+      if (!dom) return notHere(domain);
+      const r = await recordOf(dom, slug);
+      if (!r || !r.summary) return missing;
+      return r.summary.whole !== undefined ? r.summary.whole : r.summary.head + r.body;
+    },
+
+    // get_index (mcp/tools/index-tool.js), precomputed per view, type and page.
+    // `slugs` (grounding) is not precomputed: pages.json holds what it needs.
+    async getIndex(args = {}) {
+      const { domain } = args;
+      if (!isValidDomain(domain)) return `Invalid domain name "${domain}". Use list_domains.`;
+      const dom = await domainOf(domain);
+      if (!dom) return notHere(domain);
+      const view = args.view === undefined || args.view === null ? 'index' : args.view;
+      const type = args.type === undefined || args.type === null ? null : args.type;
+      const plan = dom.index && own(dom.index, `${view}-${type || 'all'}`) ? dom.index[`${view}-${type || 'all'}`] : null;
+      if (!plan || args.slugs !== undefined) return { ok: false, reason: 'not-in-cloud-index', error: 'This form of get_index is answered on the computer only.' };
+      const given = args.page !== undefined && args.page !== null;
+      const page = given ? (typeof args.page === 'string' && /^\s*\d+\s*$/.test(args.page) ? Number(args.page) : args.page) : 1;
+      if (!Number.isInteger(page) || page < 1) return { ok: false, reason: 'not-in-cloud-index', error: 'This form of get_index is answered on the computer only.' };
+      if ((!given && plan.zero) || plan.of === 0) return json(paths.index(domain, view, type, 0));
+      if (page > plan.of) {
+        const what = view === 'pages' ? 'page list' : 'index';
+        return {
+          ok: false, reason: 'page-out-of-range', pages: plan.of,
+          error: `The ${what} for '${domain}' arrives in ${plan.of} page${plan.of === 1 ? '' : 's'}; there is no page ${page}. `
+            + (plan.of === 1 ? 'Everything is in the reply you get without `page`.' : `Ask for a page from 1 to ${plan.of}.`),
+        };
+      }
+      return json(paths.index(domain, view, type, page));
+    },
+
+    // get_tags and get_graph_overview with their default arguments
+    async getTags({ domain }) { const dom = await domainOf(domain); return dom ? json(paths.tags(domain)) : notHere(domain); },
+    async getGraphOverview({ domain }) { const dom = await domainOf(domain); return dom ? json(paths.overview(domain)) : notHere(domain); },
+
+    // list_projects: every domain in the index, or one
+    async listProjects({ domain } = {}) {
+      const l = await json(paths.listProjects());
+      if (!domain) return l.all;
+      return own(l.domains, domain) ? l.domains[domain] : { ok: false, error: notHere(domain) };
+    },
+
+    // get_project_context at include "index" and get_working_state, per scope
+    async getProjectContext({ project, domain, scope, page }) {
+      const pages = await json(paths.context(domain, project, scopeKey(scope)));
+      if (!pages) return null;
+      const n = page === undefined || page === null ? 1 : page;
+      return pages[n - 1] || null;
+    },
+    async getWorkingState({ project, domain, scope }) {
+      return json(paths.workingState(domain, project, scopeKey(scope)));
+    },
+  };
+}
