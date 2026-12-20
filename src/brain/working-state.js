@@ -2405,8 +2405,10 @@ export async function projectIsListed(domain, project) {
   try {
     if (!isSafeSegment(domain) || !isSafeSegment(project)) return false;
     if (project === domain) return true;
-    const r = await listProjects(domain, { namesOnly: true });
-    return !!(r && Array.isArray(r.projects) && r.projects.some((x) => x && x.project === project));
+    // v4.21.0 (resource gate): the layout scan alone answers it; listProjects also summarised the
+    // domain's own project (its journals, read through realpath) on every call, per project, per read.
+    const layout = await scanStateLayout(domain);
+    return !!(layout && Array.isArray(layout.projects) && layout.projects.some((x) => x && x.project === project));
   } catch { return false; }
 }
 
