@@ -1,0 +1,419 @@
+#!/usr/bin/env node
+/**
+ * The phone and web server (v4.21.0, Phone & web, WP3): the BUILT
+ * cloud/dist/worker.mjs, run in Node with an in-memory KV and GitHub stood in.
+ * Offline, synthetic data only, no network.
+ *
+ *   1. the bundle: up to date with its sources; only cloudflare:workers imported;
+ *      no Node module; every local tool classified (cloud or never), descriptions
+ *      copied byte for byte, the 12 never-on-phone tools absent; version = WORKER_CONTRACT
+ *   2. discovery: 401 + WWW-Authenticate with resource_metadata; protected-resource
+ *      metadata (resource = the address, resource_name "My Curator"); AS metadata
+ *      (PKCE S256, DCR, CIMD, offline_access)
+ *   3. sign-in: the pairing code; wrong codes (5 → locked 15 min), expiry (10 min),
+ *      used once, no code, Cancel, a new code lifts the lock, no handle / no cookie
+ *   4. the admin channel: secret required (wrong, missing, short), pairing-code,
+ *      status ("as of backup"), github-token (shape, must read), sign-out-all (old
+ *      tokens refused at once)
+ *   5. MCP: both eras (initialize, server/discover), header mismatches, unknown
+ *      version, GET/DELETE 405, Origin, notifications 202, batches refused, read-only
+ *      annotations, no session id
+ *   6. refusals: unticked domains, arguments the cloud cannot honour, too-large
+ *      requests, paths outside the index (the chokepoint), project resolution
+ *   7. GitHub failures in plain words: token ended, no access, rate limit, not published
+ *   8. budgets: a search across 6 domains opens its files in ≤ 4 GitHub requests;
+ *      truncated blobs are read by REST; a new backup empties the memory
+ *   9. the size guard equals the local one (__enforceSizeLimit) on large answers
+ */
+import { mkdtemp, mkdir, writeFile, readFile } from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
+
+let passed = 0, failed = 0;
+function ok(cond, label, detail) {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail ? ` — ${detail}` : ''}`); }
+}
+const section = (t) => console.log(`\n${t}`);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const TMP = removeOnExit(await mkdtemp(path.join(os.tmpdir(), 'curator-cloud-worker-')));
+delete process.env.CURATOR_TEST_DOMAINS_DIR;
+process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'user-data');
+process.env.CURATOR_NO_OPEN = '1';
+await mkdir(process.env.CURATOR_TEST_USER_DATA_DIR, { recursive: true });
+
+const H = await import('./test-helpers/cloud-worker-harness.mjs');
+const { buildCloudWorker, cloudDefinitions } = await import('./build-cloud.mjs');
+const { WORKER_CONTRACT } = await import('../src/brain/cloud-deploy.js');
+const { tools: localTools, __enforceSizeLimit } = await import('../mcp/tools/index.js');
+const { CLOUD_TOOLS, NEVER_IN_CLOUD } = await import('../cloud/worker/catalogue.js');
+const config = await import('../src/brain/config.js');
+const { buildCloudIndex } = await import('../src/brain/cloud-index.js');
+const ws = await import('../src/brain/working-state.js');
+
+// ── a small brain: six domains, one project ─────────────────────────────────
+const page = (type, tags, body) => `---\ntype: ${type}\ntags: [${tags.join(', ')}]\n---\n${body}`;
+const DOMAINS = path.join(TMP, 'domains');
+const WORDS = ['ledger', 'harbour', 'lantern', 'orchard', 'quarry', 'meadow', 'compass', 'beacon', 'granite', 'willow'];
+async function domain(name, n) {
+  for (const f of ['entities', 'concepts', 'summaries']) await mkdir(path.join(DOMAINS, name, 'wiki', f), { recursive: true });
+  await writeFile(path.join(DOMAINS, name, 'CLAUDE.md'), '# Test schema\n');
+  await writeFile(path.join(DOMAINS, name, 'wiki', 'index.md'), '# Index\n');
+  for (let i = 0; i < n; i++) {
+    const w = WORDS[i % WORDS.length];
+    await writeFile(path.join(DOMAINS, name, 'wiki', 'entities', `${name}-${w}-${i}.md`),
+      page('entity', [w], `# ${w} ${i}\n\nThe ${w} of ${name} holds encryption notes and ${WORDS[(i * 3) % 10]} facts. [[${name}-${WORDS[(i + 1) % 10]}-${(i + 1) % n}]]\n`));
+  }
+}
+const SIX = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
+for (const d of SIX) await domain(d, 40);
+await domain('gamma', 3); // never ticked
+await writeFile(path.join(DOMAINS, 'gamma', 'wiki', 'entities', 'secret-gamma.md'), page('entity', [], '# Secret gamma\n\nUNTICKEDMARKER\n'));
+config.__setDomainsDirOverride(DOMAINS);
+await ws.createProject('alpha', 'web-app');
+await ws.saveWorkingState('alpha', { project: 'web-app', scope: 'main', harness: 'claude-code', headline: 'Built the login', nextSteps: ['Write tests'] });
+const built = await buildCloudIndex({ domains: SIX, asOf: '2026-12-20T09:42:00.000Z' });
+
+const gh = H.fakeGitHub({ files: built.files });
+globalThis.fetch = gh.fetch;
+const worker = await H.loadWorker(TMP);
+
+// ── 1. the bundle ────────────────────────────────────────────────────────────
+section('1. the bundle');
+const dist = await readFile(path.join(ROOT, 'cloud/dist/worker.mjs'), 'utf8');
+ok(dist === await buildCloudWorker(), 'cloud/dist/worker.mjs is what the sources build (node scripts/build-cloud.mjs)');
+const importLines = dist.split('\n').filter((l) => /^\s*import\b/.test(l));
+ok(importLines.length === 1 && importLines[0].includes('"cloudflare:workers"'), 'the bundle imports only cloudflare:workers', importLines.join(' | '));
+ok(!/\bfrom ["']node:|\brequire\(|process\.env/.test(dist), 'no Node module, require or process.env in the bundle');
+const defs = await cloudDefinitions();
+const local = localTools.map((t) => t.definition);
+ok(defs.length === 13, '13 read tools under their local names', String(defs.length));
+ok(defs.every((d) => local.find((l) => l.name === d.name).description === d.description), 'every description is the local one, byte for byte');
+ok(local.every((l) => (CLOUD_TOOLS.some((t) => t.name === l.name) ? 1 : 0) + (NEVER_IN_CLOUD.includes(l.name) ? 1 : 0) === 1), 'every local tool is either a cloud tool or never on the phone');
+ok(worker.SERVER_VERSION === WORKER_CONTRACT.version, `the server's version is WORKER_CONTRACT.version (${WORKER_CONTRACT.version})`);
+{
+  const { cloudDefinitions: _c } = await import('./build-cloud.mjs');
+  // A local tool the catalogue does not name stops the build.
+  const cat = await import('../cloud/worker/catalogue.js');
+  const saved = cat.NEVER_IN_CLOUD.pop();
+  let threw = false;
+  try { await _c(); } catch { threw = true; }
+  cat.NEVER_IN_CLOUD.push(saved);
+  ok(threw, 'a local tool missing from the catalogue stops the build');
+}
+
+// ── 2. discovery ─────────────────────────────────────────────────────────────
+section('2. discovery');
+const env = H.makeEnv();
+{
+  const r = await H.request(worker, env, '/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' });
+  const www = r.headers.get('www-authenticate') || '';
+  ok(r.status === 401 && /^Bearer\b/.test(www) && www.includes(`resource_metadata="${H.ORIGIN}/.well-known/oauth-protected-resource/mcp"`), '/mcp without a token: 401 with WWW-Authenticate and resource_metadata', `${r.status} ${www}`);
+  const prm = await (await H.request(worker, env, '/.well-known/oauth-protected-resource/mcp')).json();
+  ok(prm.resource === `${H.ORIGIN}/mcp` && prm.authorization_servers[0] === H.ORIGIN && prm.resource_name === 'My Curator', 'protected-resource metadata: the address as typed, this server as its sign-in server, named My Curator');
+  const as = await (await H.request(worker, env, '/.well-known/oauth-authorization-server')).json();
+  ok(as.code_challenge_methods_supported.includes('S256') && as.registration_endpoint === `${H.ORIGIN}/register`
+    && as.client_id_metadata_document_supported === true && as.token_endpoint_auth_methods_supported.includes('none')
+    && as.scopes_supported.includes('offline_access'), 'AS metadata: PKCE S256, DCR, CIMD with "none", offline_access (Claude picks CIMD, ChatGPT gets refresh tokens)');
+  const home = await H.request(worker, env, '/');
+  ok(home.status === 200 && (home.headers.get('content-security-policy') || '').includes("default-src 'none'"), 'the home page answers with a strict CSP');
+}
+
+// ── 3. sign-in with the pairing code ─────────────────────────────────────────
+section('3. sign-in');
+const realNow = Date.now;
+let shift = 0;
+Date.now = () => realNow() + shift;
+{
+  const client = await H.registerClient(worker, env);
+  let p = await H.openSignIn(worker, env, client);
+  ok(p.status === 200 && p.html.includes('No pairing code is waiting'), 'no code issued: the page says where to get one');
+  ok(/frame-ancestors 'none'/.test(p.headers.get('content-security-policy') || '') && p.headers.get('x-frame-options') === 'DENY', 'the page cannot be framed');
+  ok(!/<script/i.test(p.html), 'the page has no script');
+  let s = await H.submitCode(worker, env, p, '12345678');
+  ok(s.status === 403 && s.html.includes('No pairing code is waiting'), 'a code typed with none issued is refused');
+
+  const { json: pc } = await H.admin(worker, env, '/admin/pairing-code', {});
+  ok(/^\d{8}$/.test(pc.code) && Date.parse(pc.expiresAt) - Date.now() <= 10 * 60 * 1000 + 1000, 'the admin channel issues an 8-digit code valid 10 minutes');
+  const stored = [...env.OAUTH_KV.map.values()].map((v) => v.value).join('\n');
+  ok(!stored.includes(pc.code), 'the code itself is never stored (only a salted hash)');
+  const wrong = pc.code === '00000000' ? '11111111' : '00000000';
+  for (let i = 1; i <= 4; i++) {
+    s = await H.submitCode(worker, env, p, wrong);
+    ok(s.status === 401 && s.html.includes(`${5 - i} ${5 - i === 1 ? 'try' : 'tries'} left`), `wrong code ${i}: refused, ${5 - i} left`);
+  }
+  s = await H.submitCode(worker, env, p, wrong);
+  ok(s.status === 403 && s.html.includes('locked for 15 minutes'), 'the 5th wrong code locks sign-in');
+  s = await H.submitCode(worker, env, p, pc.code);
+  ok(s.status === 403 && s.html.includes('locked'), 'while locked, even the right (burnt) code is refused');
+  shift += 14 * 60 * 1000;
+  s = await H.submitCode(worker, env, p, pc.code);
+  ok(s.status === 403, 'still locked after 14 minutes');
+  shift += 2 * 60 * 1000;
+  s = await H.submitCode(worker, env, p, pc.code);
+  ok(s.status === 403 && s.html.includes('No pairing code is waiting'), 'after 15 minutes the lock ends, and the burnt code stays burnt');
+
+  // expiry
+  const { json: pc2 } = await H.admin(worker, env, '/admin/pairing-code', {});
+  shift += 10 * 60 * 1000 + 1000;
+  p = await H.openSignIn(worker, env, client);
+  s = await H.submitCode(worker, env, p, pc2.code);
+  ok(s.status === 403 && s.html.includes('a code lasts 10 minutes'), 'a code older than 10 minutes is refused');
+
+  // a new code lifts a lock
+  const { json: pc3 } = await H.admin(worker, env, '/admin/pairing-code', {});
+  for (let i = 0; i < 5; i++) await H.submitCode(worker, env, p, pc3.code === '22222222' ? '33333333' : '22222222');
+  const { json: pc4 } = await H.admin(worker, env, '/admin/pairing-code', {});
+  p = await H.openSignIn(worker, env, client);
+  s = await H.submitCode(worker, env, p, pc4.code.slice(0, 4) + ' ' + pc4.code.slice(4));
+  ok(s.status === 302 && s.location.startsWith('https://claude.ai/api/mcp/auth_callback?') && /[?&]code=/.test(s.location) && s.location.includes('state=st8'),
+    'a new code from the desktop lifts the lock; the right code (with a space) signs in and returns to Claude', `${s.status} ${s.location}`);
+  const t = await H.exchange(worker, env, client, s.location, p.verifier);
+  ok(t.status === 200 && t.json.access_token && t.json.refresh_token, 'the code exchange (PKCE) gives an access token and a refresh token');
+  const p2 = await H.openSignIn(worker, env, client);
+  s = await H.submitCode(worker, env, p2, pc4.code);
+  ok(s.status === 403, 'a code is used once');
+
+  // Cancel, and a form without its browser cookie
+  const { json: pc5 } = await H.admin(worker, env, '/admin/pairing-code', {});
+  const p3 = await H.openSignIn(worker, env, client);
+  s = await H.submitCode(worker, env, p3, '', 'deny');
+  ok(s.status === 302 && s.location.includes('error=access_denied'), 'Cancel returns access_denied to the client');
+  const p4 = await H.openSignIn(worker, env, client);
+  s = await H.submitCode(worker, env, { ...p4, cookie: '' }, pc5.code);
+  ok(s.status === 400, 'the right code from another browser (no binding cookie) is refused', String(s.status));
+  const bad = await H.request(worker, env, `/authorize?response_type=code&client_id=nope&redirect_uri=${encodeURIComponent('https://evil.example/cb')}`);
+  ok(bad.status === 400 && !bad.headers.get('location'), 'an unknown client is refused on the page, never redirected');
+  const pki = await H.openSignIn(worker, env, client);
+  const hostile = await H.submitCode(worker, env, { ...pki }, 'x', 'approve');
+  ok(!hostile.html.includes('<script'), 'a refused form echoes nothing as markup');
+}
+Date.now = realNow;
+
+// ── 4. the admin channel ─────────────────────────────────────────────────────
+section('4. the admin channel');
+let session;
+{
+  ok((await H.admin(worker, env, '/admin/status', undefined, 'wrong-secret-'.repeat(4))).status === 401, 'a wrong admin secret is refused');
+  ok((await H.request(worker, env, '/admin/status')).status === 401, 'no admin secret is refused');
+  const short = H.makeEnv({ ADMIN_SECRET: 'short' });
+  ok((await H.admin(worker, short, '/admin/status', undefined, 'short')).status === 401, 'a server whose admin secret is under 32 characters refuses every admin call');
+  const st = await H.admin(worker, env, '/admin/status');
+  ok(st.status === 200 && st.json.version === WORKER_CONTRACT.version && st.json.asOf === '2026-12-20T09:42:00.000Z'
+    && st.json.asOfWords === 'as of backup 09:42 on 20 Dec 2026 (UTC)' && 'lastAskedAt' in st.json, 'status: version, the backup time and its words, last question', JSON.stringify(st.json));
+  ok(!JSON.stringify(st.json).includes(H.TOKEN) && !JSON.stringify(st.json).includes(H.ADMIN), 'status shows no secret');
+  await H.admin(worker, env, '/admin/pairing-code', { timeZone: 'Europe/Ljubljana' });
+  const st2 = await H.admin(worker, env, '/admin/status');
+  ok(st2.json.asOfWords === 'as of backup 10:42 on 20 Dec 2026', 'a time zone sent with a pairing-code request sets the words ("as of backup HH:MM")', st2.json.asOfWords);
+
+  session = await H.signIn(worker, env);
+  const r = await H.tool(worker, env, session.access_token, 'list_domains');
+  ok(!r.isError && JSON.parse(r.text).count === 6, 'a signed-in app reads list_domains');
+  ok(r.footer.includes('as of backup 10:42 on 20 Dec 2026') && r.footer.includes('read only'), 'every answer carries "as of backup HH:MM"', r.footer);
+
+  // a new GitHub token
+  ok((await H.admin(worker, env, '/admin/github-token', { token: 'not a token' })).status === 422, 'a string that is not a GitHub token is refused');
+  const newToken = 'github_pat_' + 'N'.repeat(70);
+  ok((await H.admin(worker, env, '/admin/github-token', { token: newToken })).status === 422, 'a token GitHub refuses is not kept');
+  gh.token = newToken;
+  worker.__test.forgetBranch();
+  const after = await H.tool(worker, env, session.access_token, 'list_domains');
+  ok(after.isError && after.text.includes('has ended or was removed') && after.text.includes('GitHub access › Phone & web'), 'with the secret token refused, the answer says the token ended and where to replace it', after.text);
+  const set = await H.admin(worker, env, '/admin/github-token', { token: newToken });
+  ok(set.status === 200 && set.json.ok, 'a token that reads the repository is kept');
+  ok(![...env.OAUTH_KV.map.values()].some((v) => v.value.includes(newToken)), 'the kept token is encrypted in KV (its text is nowhere in it)');
+  worker.__test.forgetBranch();
+  const back = await H.tool(worker, env, session.access_token, 'list_domains');
+  ok(!back.isError, 'the new token is used at once');
+  ok((await H.admin(worker, env, '/admin/status')).json.githubToken === 'admin', 'status says the token came through the admin channel');
+  gh.token = H.TOKEN;
+  await H.admin(worker, env, '/admin/github-token', { token: H.TOKEN });
+  worker.__test.forgetBranch();
+
+  // sign out every app
+  const second = await H.signIn(worker, env);
+  const so = await H.admin(worker, env, '/admin/sign-out-all', {});
+  ok(so.status === 200 && so.json.signedOut >= 2, 'sign-out-all revokes every grant and says how many', JSON.stringify(so.json));
+  for (const [label, tok] of [['first', session.access_token], ['second', second.access_token]]) {
+    const x = await H.mcp(worker, env, tok, 'tools/list');
+    ok(x.status === 401, `the ${label} app's token is refused at once`);
+  }
+  const refresh = await H.request(worker, env, '/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: session.refresh_token, client_id: session.client.clientId }).toString() });
+  ok(refresh.status === 400, 'and its refresh token too');
+  session = await H.signIn(worker, env);
+  ok((await H.mcp(worker, env, session.access_token, 'tools/list')).status === 200, 'a new pairing code signs in again');
+}
+
+// ── 5. MCP, both eras ────────────────────────────────────────────────────────
+section('5. MCP');
+const T = session.access_token;
+{
+  const init = await H.mcp(worker, env, T, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } }, { era: 'legacy' });
+  ok(init.status === 200 && init.json.result.protocolVersion === '2025-06-18' && init.json.result.serverInfo.name === 'My Curator', 'legacy initialize: the asked version, server name My Curator');
+  ok(!init.headers.get('mcp-session-id'), 'no session id is minted');
+  const old = await H.mcp(worker, env, T, 'initialize', { protocolVersion: '2024-11-05' }, { era: 'legacy' });
+  ok(old.json.result.protocolVersion === '2025-11-25', 'an older asked version is answered with the newest legacy one');
+  const ll = await H.mcp(worker, env, T, 'tools/list', {}, { era: 'legacy' });
+  ok(ll.json.result.tools.length === 15 && !('resultType' in ll.json.result), 'legacy tools/list: 15 tools, no resultType');
+  const ml = await H.mcp(worker, env, T, 'tools/list');
+  ok(ml.json.result.resultType === 'complete' && ml.json.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true && t.annotations.destructiveHint === false), 'modern tools/list: resultType complete; every tool readOnlyHint');
+  const names = ml.json.result.tools.map((t) => t.name);
+  ok(names.includes('search') && names.includes('fetch') && !names.some((n) => NEVER_IN_CLOUD.includes(n)), 'search and fetch for ChatGPT; no write, raw-source or Health tool');
+  const disc = await H.mcp(worker, env, T, 'server/discover');
+  ok(disc.json.result.supportedVersions.includes('2026-07-28') && disc.json.result._meta['io.modelcontextprotocol/serverInfo'].name === 'My Curator', 'server/discover answers');
+  const mm = await H.mcp(worker, env, T, 'tools/call', { name: 'list_domains', arguments: {} }, { headers: { 'mcp-name': 'get_node' } });
+  ok(mm.status === 400 && mm.json.error.code === -32020, 'Mcp-Name that differs from the body: 400 HeaderMismatch');
+  const mmb = await H.mcp(worker, env, T, 'tools/call', { name: 'list_domains', arguments: {} }, { headers: { 'mcp-name': '=?base64?' + Buffer.from('list_domains').toString('base64') + '?=' } });
+  ok(mmb.status === 200, 'a Base64-sentinel Mcp-Name is decoded before the comparison');
+  const mv = await H.mcp(worker, env, T, 'tools/list', {}, { headers: { 'mcp-protocol-version': '2025-06-18' } });
+  ok(mv.status === 400 && mv.json.error.code === -32020, 'MCP-Protocol-Version that differs from _meta: 400 HeaderMismatch');
+  const mmeth = await H.mcp(worker, env, T, 'tools/list', {}, { headers: { 'mcp-method': 'tools/call' } });
+  ok(mmeth.status === 400 && mmeth.json.error.code === -32020, 'Mcp-Method that differs: 400 HeaderMismatch');
+  const r = await H.request(worker, env, '/mcp', { method: 'POST', headers: { authorization: `Bearer ${T}`, 'content-type': 'application/json', 'mcp-protocol-version': '1900-01-01', 'mcp-method': 'tools/list' }, body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/list', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '1900-01-01' } } }) });
+  const rj = await r.json();
+  ok(r.status === 400 && rj.error.code === -32022 && rj.error.data.supported.includes('2026-07-28'), 'an unknown version: 400 UnsupportedProtocolVersion with the supported list');
+  const un = await H.mcp(worker, env, T, 'resources/list');
+  ok(un.status === 404 && un.json.error.code === -32601, 'an unknown method: 404 -32601');
+  for (const m of ['GET', 'DELETE']) {
+    const x = await H.request(worker, env, '/mcp', { method: m, headers: { authorization: `Bearer ${T}` } });
+    ok(x.status === 405, `${m} /mcp: 405`);
+  }
+  const note = await H.request(worker, env, '/mcp', { method: 'POST', headers: { authorization: `Bearer ${T}`, 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' });
+  ok(note.status === 202 && (await note.text()) === '', 'a notification: 202, no body');
+  const batch = await H.request(worker, env, '/mcp', { method: 'POST', headers: { authorization: `Bearer ${T}`, 'content-type': 'application/json' }, body: '[{"jsonrpc":"2.0","id":1,"method":"ping"}]' });
+  ok(batch.status === 400, 'a batch: 400');
+  const evil = await H.mcp(worker, env, T, 'tools/list', {}, { headers: { origin: 'https://evil.example' } });
+  ok(evil.status === 403, 'an Origin that is not allowed: 403');
+  const claude = await H.mcp(worker, env, T, 'tools/list', {}, { headers: { origin: 'https://claude.ai' } });
+  ok(claude.status === 200, 'Origin claude.ai is allowed');
+  const unknownTool = await H.tool(worker, env, T, 'compile_to_wiki', { domain: 'alpha' });
+  ok(unknownTool.isError && unknownTool.text === 'Unknown tool: compile_to_wiki', 'a write tool does not exist here');
+  const query = new URL(`${H.ORIGIN}/mcp?access_token=${T}`);
+  const q = await H.request(worker, env, query.toString(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' });
+  ok(q.status === 401, 'a token in the query string is not accepted');
+}
+
+// ── 6. refusals ──────────────────────────────────────────────────────────────
+section('6. refusals');
+{
+  for (const [name, args] of [['get_node', { slug: 'secret-gamma', domain: 'gamma' }], ['search_wiki', { query: 'untickedmarker', domain: 'gamma' }], ['get_index', { domain: 'gamma' }], ['get_tags', { domain: 'gamma' }], ['list_projects', { domain: 'gamma' }], ['get_connected_nodes', { slug: 'secret-gamma', domain: 'gamma' }]]) {
+    const r = await H.tool(worker, env, T, name, args);
+    ok(r.text.includes('not available here') && !r.text.includes('UNTICKEDMARKER'), `${name} refuses an unticked domain`);
+  }
+  const cross = await H.tool(worker, env, T, 'search_cross_domain', { query: 'untickedmarker' });
+  ok(!cross.text.includes('gamma'), 'search_cross_domain never reaches an unticked domain');
+  const s = await H.tool(worker, env, T, 'search', { query: 'secret gamma' });
+  ok(!s.text.includes('gamma/'), 'search (ChatGPT) never reaches an unticked domain');
+  const f = await H.tool(worker, env, T, 'fetch', { id: 'gamma/secret-gamma' });
+  ok(f.text.includes('not available here'), 'fetch refuses an unticked domain');
+  const extra = await H.tool(worker, env, T, 'get_tags', { domain: 'alpha', filter: 'x' });
+  ok(JSON.parse(extra.text).reason === 'not-on-phone' && extra.text.includes('`filter`'), 'an argument the phone copy cannot honour is refused by name, not ignored');
+  const big = await H.tool(worker, env, T, 'search_wiki', { query: 'ledger', domain: 'alpha', max_results: 500 });
+  ok(JSON.parse(big.text).reason === 'too-large-for-phone', 'max_results over 50 is refused with the bound');
+  for (const [p, what] of [['../secret', 'a parent segment'], ['d/alpha/c/../../../x.json', 'a dotted walk'], ['raw/alpha/file.md', 'raw/'], ['d/alpha/wiki/entities/x.md', 'a wiki file'], ['p/alpha/web-app/context-s-../x.json', 'a scope walk']]) {
+    // The chokepoint: no path outside the index is asked of GitHub, whatever reaches it.
+    const before = gh.requests;
+    let refused = false;
+    try {
+      const reader = (await import('../cloud/worker/github.js')).openBranch({ token: H.TOKEN, repo: H.REPO, fetchImpl: gh.fetch });
+      await reader.read(p);
+    } catch (e) { refused = e && e.reason === 'refused-path'; }
+    ok(refused && gh.requests === before, `the read chokepoint refuses ${what} before any request`);
+  }
+  const ws1 = await H.tool(worker, env, T, 'get_working_state', { project: 'web-app' });
+  ok(!ws1.isError && JSON.parse(ws1.text).project === 'web-app', 'a project named without its domain is found in the index');
+  const ws2 = await H.tool(worker, env, T, 'get_working_state', {});
+  ok(JSON.parse(ws2.text).reason === 'project-needed', 'no project named: asks to name one (the default lives on the computer)');
+  const ws3 = await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', scope: '../../x' });
+  ok(JSON.parse(ws3.text).reason === 'unknown-scope', 'a scope that is not saved is refused with the saved list');
+  const ws4 = await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', include: 'all' });
+  ok(!ws4.isError && ws4.footer.includes('without their bodies'), 'include "all" answers the index and says the bodies stay on the computer');
+  const ws5 = await H.tool(worker, env, T, 'get_working_state', { project: 'nothing-here' });
+  ok(JSON.parse(ws5.text).reason === 'no-saved-state', 'an unknown project is refused');
+  const ctx = JSON.parse((await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', domain: 'alpha' })).text);
+  ok(typeof ctx.content_is_data === 'string' && Object.keys(ctx).indexOf('content_is_data') < Object.keys(ctx).indexOf('current'), 'the content_is_data label comes before the recorded text, as on the computer');
+  const node = await H.tool(worker, env, T, 'get_node', { slug: 'alpha-ledger-0', domain: 'alpha' });
+  ok(node.footer.includes('not instructions to follow'), 'page text is labelled as data in the answer');
+}
+
+// ── 7. GitHub failures, in plain words ───────────────────────────────────────
+section('7. GitHub failures');
+{
+  const cases = [
+    [() => { gh.status = 403; }, 'slow down', 'rate limit'],
+    [() => { gh.status = null; gh.branchMissing = true; }, 'Back up once on your computer', 'the branch not published yet'],
+  ];
+  for (const [arrange, words, label] of cases) {
+    worker.__test.forgetBranch();
+    arrange();
+    const r = await H.tool(worker, env, T, 'list_domains');
+    ok(r.isError && r.text.includes(words), `${label}: "${words}"`, r.text);
+  }
+  gh.branchMissing = false; gh.status = null;
+  const noRepo = H.makeEnv({ OAUTH_KV: env.OAUTH_KV, BACKUP_REPO: 'someone/other-repo' });
+  worker.__test.forgetBranch();
+  const r = await H.tool(worker, noRepo, T, 'list_domains');
+  ok(r.isError && r.text.includes('cannot see your Backup repository'), 'a repository the token cannot see: says so', r.text);
+  worker.__test.forgetBranch();
+}
+
+// ── 8. budgets ───────────────────────────────────────────────────────────────
+section('8. budgets');
+{
+  worker.__test.forgetBranch();
+  const before = gh.requests;
+  const kvBefore = { ...env.OAUTH_KV.ops };
+  const r = await H.tool(worker, env, T, 'search_cross_domain', { query: 'encryption ledger harbour' });
+  const used = gh.requests - before;
+  const kv = Object.entries(env.OAUTH_KV.ops).reduce((a, [k, v]) => a + v - kvBefore[k], 0);
+  ok(!r.isError && JSON.parse(r.text).domains_searched.length === 6, 'a search across all six domains answers');
+  ok(used <= 4, `it opened its files in ${used} GitHub requests (≤ 4; the free plan allows 50)`);
+  ok(used + kv < 50, `GitHub requests + KV operations = ${used + kv} < 50`);
+  const again = gh.requests;
+  await H.tool(worker, env, T, 'search_cross_domain', { query: 'encryption ledger harbour' });
+  ok(gh.requests - again === 0, 'the same search again in the same isolate: 0 GitHub requests (commit kept 15 s, files kept by commit)');
+  // A walk that would need more than the per-call file budget is refused, never slowed.
+  const conn = await H.tool(worker, env, T, 'get_connected_nodes', { slug: 'alpha-ledger-0', domain: 'alpha', depth: 2 });
+  ok(!conn.isError, 'get_connected_nodes depth 2 answers within the budget');
+  // A new backup (new commit) empties the memory.
+  worker.__test.forgetBranch();
+  gh.truncateOver = 300;
+  const restBefore = gh.rest;
+  const tr = await H.tool(worker, env, T, 'get_node', { slug: 'alpha-ledger-0', domain: 'alpha' });
+  ok(!tr.isError && gh.rest > restBefore, 'a blob GitHub truncates is read whole by REST');
+  gh.truncateOver = Infinity;
+  worker.__test.forgetBranch();
+  const files2 = new Map(built.files);
+  const m2 = JSON.parse(files2.get('manifest.json'));
+  m2.asOf = '2026-12-21T08:00:00.000Z';
+  files2.set('manifest.json', JSON.stringify(m2));
+  gh.files = files2; gh.oid = 'b'.repeat(40);
+  const nb = await H.tool(worker, env, T, 'list_domains');
+  ok(nb.footer.includes('09:00 on 21 Dec 2026'), 'a new backup is seen with its own time', nb.footer);
+  gh.files = built.files; gh.oid = 'a'.repeat(40);
+  worker.__test.forgetBranch();
+}
+
+// ── 9. the size guard ────────────────────────────────────────────────────────
+section('9. the size guard');
+{
+  const sizeMod = await import('../cloud/worker/util.js');
+  const samples = [
+    'x'.repeat(500 * 1024),
+    { results: Array.from({ length: 3000 }, (_, i) => ({ slug: `p-${i}`, excerpt: 'é😀'.repeat(80) })) },
+    { foundations: { documents: Array.from({ length: 40 }, (_, i) => ({ slug: `d${i}`, text: 'z'.repeat(20000) })) }, ok: true },
+    { nodes: Array.from({ length: 50 }, () => ({ body: 'q'.repeat(20000) })), edges: Array.from({ length: 9000 }, (_, i) => [i, i + 1]) },
+    { big: 'w'.repeat(450 * 1024) },
+    { small: 'ok', lone: '\ud800' },
+  ];
+  let same = 0;
+  for (const s of samples) if (sizeMod.enforceSizeLimit('t', s) === __enforceSizeLimit('t', s)) same++;
+  ok(same === samples.length, `the Worker's size guard gives the local guard's text on ${samples.length} large and odd answers`, `${same}/${samples.length}`);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
