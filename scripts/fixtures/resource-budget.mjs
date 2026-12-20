@@ -5,8 +5,9 @@
 // the release row, with its reason.
 const MB = 1024 * 1024;
 
-/** One page load that lands on Home, on the 7-repository test computer (measured: 52 and 386 KB; v4.18.1: 59). */
-export const PAGE_LOAD = Object.freeze({ git: 56, bytes: 0.75 * MB });
+/** One page load that lands on Home, on the 7-repository test computer (measured: 52 and 386 KB; v4.18.1: 59).
+ *  v4.21.0: 40, three runs (Setup's update-all plan asks no per-file commit date any more): lowered 56 → 46. */
+export const PAGE_LOAD = Object.freeze({ git: 46, bytes: 0.75 * MB });
 
 /** Per idle hour, by what is open. `cpuS`: CPU seconds of the server process; `git`: git processes;
  *  `bytes`: written by the app's own code; `rss`: resident memory at the end (not per hour);
