@@ -73,6 +73,21 @@ export function stillCallsHere(lastCallMs, nowMs, openNow = false) {
  * present here (its own settings file, or a call within USED_WINDOW_MS).
  * ONE predicate for Setup's overview and the project page. Pure.
  */
+/**
+ * v4.21.0 (WP8 W4): are the calls and saves NAMED for this harness its own?
+ * Claude Code in the TERMINAL and the Claude app's Code tab both call under
+ * the name `claude-code` (the Code tab's bridge does not always name its
+ * parent app). So such a call proves the TERMINAL's connection only while the
+ * terminal has an entry of its own here (working or one that needs a fix):
+ * without one, the terminal cannot reach The Curator, and the calls are the
+ * Code tab's. Every other harness: always its own. ONE predicate for Setup's
+ * tree, Home and the project page (never "Connected · entry not found" and
+ * never "lost its connection" for a terminal that was never connected). Pure.
+ */
+export function namedCallsAreItsOwn(harnessId, { hasEntry = false } = {}) {
+  return harnessId !== 'claude-code' || hasEntry === true;
+}
+
 export function lostConnectionHere({ lastCallMs, nowMs, automatic, ownFileHere = false } = {}) {
   if (!Number.isFinite(lastCallMs) || lastCallMs <= 0 || automatic !== true) return false;
   if (stillCallsHere(lastCallMs, nowMs)) return false;

@@ -198,8 +198,8 @@ Pick **Send this computer’s folder** or **Start from GitHub’s copy**. Setup 
 
 | Option | Use it when | What it does to the folder on this computer |
 |---|---|---|
-| **Send this computer’s folder** | This is the first computer you're setting up, and the repository is empty | **Nothing.** It sends this folder up to GitHub |
-| **Merge — keep both** | Both sides have content — a second computer that has already been used, or a folder another install has been backing up | **Adds** what's in the repository. Nothing here is deleted |
+| **Send this computer’s folder** | This is the first computer you're setting up, and the repository is empty (or has history but no files: the folder goes on top of that history, v4.21.0) | **Nothing.** It sends this folder up to GitHub |
+| **Merge — keep both** | Both sides have content — a second computer that has already been used, or a folder another install has been backing up | **Adds** what's in the repository. Nothing here is deleted. Since v4.21.0 it also sends the combined folder to GitHub in the same press; if GitHub does not take it, Backup is connected and says *Not backed up yet* until **Back up now** |
 | **Start from GitHub’s copy** | This computer is new or empty and you want to download an existing wiki | **Replaces** files that exist on both sides with the repository's version |
 
 Click **Connect Backup**.

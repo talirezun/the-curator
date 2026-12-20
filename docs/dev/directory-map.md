@@ -535,14 +535,14 @@ src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
 scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md); --state long (v4.20.0) via test-helpers/long-run.mjs
 src/brain/github-access.js      : every GitHub token of this computer as rows, the one look at GitHub, and the save through the writers that exist (v4.20.0)
-src/brain/cloud-index.js        : Phone & web (v4.21.0): builds the cloud index (pure); cloud-index-read.js answers the 13 read tools from it (the Worker runs it); docs/dev/cloud-index.md
-src/brain/cloud-publish.js      : publishes the index to the hidden branch curator-cloud after a Backup push (one marked call in sync.js pushCore), only when Phone & web is on
+src/brain/cloud-index.js        : Claude & ChatGPT (v4.21.0): builds the cloud index (pure); cloud-index-read.js answers the 13 read tools from it (the Worker runs it); docs/dev/cloud-index.md
+src/brain/cloud-publish.js      : publishes the index to the hidden branch curator-cloud after a Backup push (one marked call in sync.js pushCore), only when Claude & ChatGPT is on
 src/brain/cloud-deploy.js       : deploy, update, remove the person's Worker over the Cloudflare API; pairing code, sign-out, server status, the read token (admin channel); WORKER_CONTRACT, CF_TOKEN_LINK, CF_WORDS
-src/brain/cloud-config.js       : Phone & web's synced settings (`<knowledge folder>/.curator/cloud/<install-id>.json`), the local admin secret (`.cloud-admin.json`, 0600) and publish record (`cloud-published.json`)
-src/brain/cloud-connector-state.js : Home map's Phone & web node (`/api/presence` field `cloud`)
+src/brain/cloud-config.js       : Claude & ChatGPT's synced settings (`<knowledge folder>/.curator/cloud/<install-id>.json`), the local admin secret (`.cloud-admin.json`, 0600) and publish record (`cloud-published.json`)
+src/brain/cloud-connector-state.js : Home map's Claude & ChatGPT node (`/api/presence` field `cloud`)
 src/routes/cloud.js             : /api/cloud (status, deploy, update, remove, check, pairing-code, sign-out-all, read-token)
-src/public/next/views/setup/flows/phone.js : Setup › Connect your AI agent › Phone & web (five steps, the row's page, Remove)
-cloud/worker/*.js               : the Phone & web server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
+src/public/next/views/setup/flows/phone.js : Setup › Connect your AI agent › Claude & ChatGPT (five steps, the row's page, Remove)
+cloud/worker/*.js               : the Claude & ChatGPT server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
 cloud/dist/worker.mjs           : the built server, committed; scripts/build-cloud.mjs builds it (`--check` fails when stale)
 src/brain/github-access-seen.js : what GitHub last said about each saved token, kept on this computer (`github-access-seen.json`); no token in it, no network
 src/public/next/shared/github-step.js : the three steps that make and enter a GitHub token, the address of GitHub's form, and the check in words (v4.20.0)

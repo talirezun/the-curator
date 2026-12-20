@@ -44,7 +44,7 @@ export const MAP_GOES = Object.freeze({
   team: 'Team’s brain',
   teamSetup: 'Setup › Team',
   people: 'Who is working where',
-  phone: 'Setup › Connect your AI agent › Phone & web',
+  phone: 'Setup › Connect your AI agent › Claude & ChatGPT',
 });
 
 /** Setup targets (shared with the rest of the app's doors). */
@@ -184,7 +184,7 @@ export function mapModel(o = {}) {
     });
   }
   const cloud = o.cloud && o.cloud.setUp === true;
-  add({ id: 'cloud', slot: 'k', icon: 'phone', off: !cloud, title: 'Phone & web', sub: 'Claude, ChatGPT',
+  add({ id: 'cloud', slot: 'k', icon: 'phone', off: !cloud, title: 'Claude & ChatGPT', sub: 'phone and web',
     mark: cloud ? mark('ready', 'Connected') : OFF,
     door: cloud || backupOn ? { setup: MAP_SETUP.phone } : null, goes: cloud || backupOn ? MAP_GOES.phone : '',
     cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator in your cloud (your own Cloudflare server), from the Backup copy, never this computer. They read only.'

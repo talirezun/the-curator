@@ -1,4 +1,4 @@
-# The cloud index (Phone & web, v4.21.0)
+# The cloud index (Claude & ChatGPT, v4.21.0)
 
 Read this before you change `src/brain/cloud-index.js` (builds the index), `src/brain/cloud-index-read.js`
 (reads it, and is what the Worker runs) or anything they call in `mcp/`.
@@ -93,11 +93,11 @@ another chunk. Adding a page then rewrites the shards of its own words, the chun
 graph order and two builds are the same bytes; with it the bytes depend on the previous build, the answers
 do not (`test-cloud-index.js` §3 compares every search and `get_node` with a fresh build).
 
-**Publishing** (`cloud-publish.js`, WP2): after a Backup push, only when Phone & web is set up on this
+**Publishing** (`cloud-publish.js`, WP2): after a Backup push, only when Claude & ChatGPT is set up on this
 computer, as one commit on the branch `curator-cloud` of the Backup repository (force-push with a lease).
 Its parent is the last published commit, because git sends only what the PARENT lacks (a parentless commit
 sent the whole 8.9 MB index for a one-page edit); the chain is cut after 30 publishes or 7 days, so the
-branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back. Creating the server (`cloud-deploy.js deploy`) publishes nothing: the first index arrives with the first Backup push that sends something after Phone & web is on, so a person whose folder has no change waits for the next one (Setup's step 5 says "It is sent after your next backup").
+branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back. Creating the server (`cloud-deploy.js deploy`) publishes nothing: the first index arrives with the first Backup push that sends something after Claude & ChatGPT is on, so a person whose folder has no change waits for the next one (Setup's step 5 says "It is sent after your next backup").
 
 ## Measured (2026-12-20, synthetic 3,500-page domain, 8.1 MB of pages, Node 22, the maintainer's Mac)
 

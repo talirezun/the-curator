@@ -11,7 +11,7 @@
 import { button } from '../../../shared/button.js';
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, isWholeToken, looksLikeToken, repoTyped, STEP_WORDS } from '../../../shared/github-step.js';
 import { rowName, stepTitle, keeperOf, lifeOf, lifeHtml, dayOf, ADD_CODE_ROW, GITHUB_EMPTY } from '../github.js';
-import { fieldHtml, refusalHtml, esc } from './common.js';
+import { fieldHtml, refusalHtml, esc, mainActs } from './common.js';
 
 const FIELD = 'su-gh-token';
 export const fieldId = (row) => FIELD + '-' + String(row).replace(/[^A-Za-z0-9_-]/g, '-');
@@ -117,7 +117,8 @@ export const flow = {
       : see && see.again === 'check' ? b({ kind: 'primary', label: STEP_WORDS.check, id: 'su-gh-check', attrs: { 'data-su-act': 'gh-check' } })
         : b({ kind: 'primary', label: st.busy ? 'Saving…' : 'Save', id: 'su-gh-save', disabled: st.busy || !(see && see.ok), attrs: { 'data-su-act': 'gh-save' } });
     return lead + steps + (st.error ? '<div class="su-gs-err">' + refusalHtml(st.error, false) + '</div>' : '') +
-      '<div class="su-gs-end">' + primary + (r.removable && r.saved && !past ? b({ kind: 'quiet', label: 'Remove the token', asks: true, id: 'su-gh-remove', attrs: { 'data-su-act': 'gh-remove' } }) : '') + '</div>';
+      // The action-row rule (v4.21.0): one row at the content's edge, the destructive outline last (never `quiet`).
+      mainActs(null, null, [primary, r.removable && r.saved && !past ? b({ kind: 'destructive', label: 'Remove the token', asks: true, id: 'su-gh-remove', attrs: { 'data-su-act': 'gh-remove' } }) : '']);
   },
   input(el, st, api) {
     if (el.id !== fieldId(st.row) || st.busy) return;
@@ -194,7 +195,7 @@ const REPO_WORDS = Object.freeze({
 function askHtml(st) {
   return '<p class="su-lead su-gs-lead">' + esc(GITHUB_EMPTY.code) + '</p>' +
     fieldHtml({ id: REPO_FIELD, label: REPO_WORDS.label, placeholder: 'owner/name', hint: REPO_WORDS.hint, error: st.error ? st.error.simple : '' }) +
-    '<div class="su-gs-end">' + button({ kind: 'primary', label: REPO_WORDS.go, id: 'su-gh-repo-go', attrs: { 'data-su-act': 'gh-repo' } }) + '</div>';
+    mainActs({ label: REPO_WORDS.go, id: 'su-gh-repo-go', attrs: { 'data-su-act': 'gh-repo' } });
 }
 
 /** The question before Remove (nobody has drawn it: as in the app's other confirms, the solid red button stands only here). */

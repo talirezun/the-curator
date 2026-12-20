@@ -35,8 +35,9 @@ export function doorWords(row) {
 }
 
 /** The chosen branch's name and its one door. It names the region and takes the focus when nothing else can. */
-export function titleHtml(title, door, row, hidden, menu) {
-  return '<div class="su-dhead"><h3 class="' + (hidden ? 'visually-hidden' : 'su-dh') + '" id="su-dh" tabindex="-1">' + esc(title) + '</h3>' +
+export function titleHtml(title, door, row, hidden, menu, sub) {
+  // v4.21.0: a flow may say what its name covers beside it ("Claude & ChatGPT on your phone and the web").
+  return '<div class="su-dhead"><h3 class="' + (hidden ? 'visually-hidden' : 'su-dh') + '" id="su-dh" tabindex="-1">' + esc(title) + (sub ? ' <span class="su-dh-sub">' + esc(sub) + '</span>' : '') + '</h3>' +
     // A project's ··· menu, beside its name.
     (menu ? '<span class="su-dh-menu">' + menu + '</span>' : '') +
     (door ? button({ kind: 'secondary', size: 'sm', label: door + ' ›', id: 'su-open-page', attrs: { 'data-su-act': 'open-page', 'data-su-value': row } }).replace(' ›</span>', ' <span aria-hidden="true">›</span></span>') : '') + '</div>';
@@ -193,5 +194,5 @@ export function flowHtml(id, html, back) {
 /** The whole panel, wide: one head, the tree, the branch. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle }. */
 export function widePanelHtml(m, x) {
   return '<div class="su-panel su-w" data-su-mode="' + (x.pro ? 'pro' : 'simple') + '" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree || '') +
-    '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + '</div></section></div>';
+    '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + '</div></section></div>';
 }

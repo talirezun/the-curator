@@ -1386,8 +1386,8 @@ Claude Code, Claude Desktop, Cursor, or anything else that speaks MCP over stdio
 > web browser, for example — cannot reach it. See
 > [mcp-user-guide.md](mcp-user-guide.md). Since v4.21.0 they can **read** a project's
 > context (`list_projects`, `get_project_context`, `get_working_state`, as of the last
-> backup) through **Phone & web**, a read-only server on the person's own Cloudflare
-> account; saving stays local ([user guide §15c](user-guide.md#15c-your-brain-on-your-phone-phone--web)).
+> backup) through **Claude & ChatGPT**, a read-only server on the person's own Cloudflare
+> account; saving stays local ([user guide §15c](user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt)).
 
 | Tool | What it does |
 |---|---|

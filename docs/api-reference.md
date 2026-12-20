@@ -6949,7 +6949,7 @@ v4.19.0: GET, PUT, DELETE and `/test`), which is gone.
 
 | Field | Values |
 |---|---|
-| `id` | `backup` · `sb:<connection id>` · `code:<owner>` · `code` (the one token of v4.19.0 and earlier) · `phone` (v4.21.0: Phone & web's read token, the Backup repository only, `can: "r"`) |
+| `id` | `backup` · `sb:<connection id>` · `code:<owner>` · `code` (the one token of v4.19.0 and earlier) · `phone` (v4.21.0: Claude & ChatGPT's read token, the Backup repository only, `can: "r"`) |
 | `state` | `none` · `unchecked` · `ok` · `unused` · `missing` (a repository is not in the token) · `ends` (within 14 days) · `ended` · `refused` · `no-access` · `read-only` |
 | `level` | `null` · `grey` (when you have time) · `amber` (needs you). `stopped`: nothing works with it |
 | `opens` | `true` · `false` · `null` (no answer yet, never read as "opens") |
@@ -6980,9 +6980,9 @@ Shared Brain's (`POST /api/sharedbrain/:id/token`) or the code token's. → the 
 
 ## DELETE /api/github-access/:row
 
-`code`, `code:<owner>` and `phone` (v4.21.0; refused `not-removable` while Phone & web is on). Removes the token from this computer, not from GitHub. → the rows.
+`code`, `code:<owner>` and `phone` (v4.21.0; refused `not-removable` while Claude & ChatGPT is on). Removes the token from this computer, not from GitHub. → the rows.
 
-A `PUT /api/github-access/phone` saves through `config.js setPhoneToken`; while Phone & web is on it then sends the token to the server (`sendReadToken()`), and the answer carries `server: { ok, words, fix }`.
+A `PUT /api/github-access/phone` saves through `config.js setPhoneToken`; while Claude & ChatGPT is on it then sends the token to the server (`sendReadToken()`), and the answer carries `server: { ok, words, fix }`.
 
 | `reason` | Status | When |
 |---|---|---|
@@ -7000,10 +7000,10 @@ holds one or a part of one. It is sent to `api.github.com` only; a Backup on ano
 
 ---
 
-## /api/cloud (Phone & web)
+## /api/cloud (Claude & ChatGPT)
 
 **New in v4.21.0** (`src/routes/cloud.js`). The person's own Cloudflare Worker that lets Claude and ChatGPT on a phone
-and the web read the brain ([architecture](architecture.md#phone--web-the-cloud-connector-v4210)). Every POST needs the
+and the web read the brain ([architecture](architecture.md#claude--chatgpt-the-cloud-connector-v4210)). Every POST needs the
 Origin of the app's own page (Setup's `gate`, 403 otherwise); `GET /status` is same-site only. A body with any other
 key is 400 `bad_request`. Deploy, update and remove wait for a running write or app update (409). A refusal is
 `{ ok: false, code, words, fix }` with the status in the table below; `words` and `fix` are `CF_WORDS` sentences and
@@ -7018,7 +7018,7 @@ never hold a token or Cloudflare's own text.
 | `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, … }`. Called when the person opens the row; there is no timer |
 | `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
 | `POST /sign-out-all` | `{}` | `{ ok, signedOut }`: every grant revoked |
-| `POST /read-token` | `{}` | Sends the Phone & web token saved in GitHub access to the server |
+| `POST /read-token` | `{}` | Sends the Claude & ChatGPT token saved in GitHub access to the server |
 
 | `code` | Status |
 |---|---|

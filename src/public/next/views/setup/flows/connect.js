@@ -99,8 +99,8 @@ function step1(st, ctx) {
   return railHtml('Connect your AI agent', CONNECT_STEPS, 1) +
     '<p class="su-gloss" data-su-gloss>' + esc(GLOSS_AGENT_HARNESS) + '</p>' +
     drawerSection({ label: 'Which agent harness?', body: list }) +
-    // v4.21.0 (WP5): Claude and ChatGPT on a phone and the web have their own row, Phone & web (flows/phone.js).
-    '<p class="su-line su-phone-door">Claude or ChatGPT on your phone or the web? ' + linkButton({ label: 'Set up Phone & web', id: 'su-phone-door', attrs: { 'data-su-act': 'phone' } }) + '</p>' +
+    // v4.21.0 (WP5): Claude and ChatGPT on a phone and the web have their own row, Claude & ChatGPT (flows/phone.js).
+    '<p class="su-line su-phone-door">Claude or ChatGPT on your phone or the web? ' + linkButton({ label: 'Set up Claude & ChatGPT', id: 'su-phone-door', attrs: { 'data-su-act': 'phone' } }) + '</p>' +
     (cards ? drawerSection({ label: 'What for?', body: cards }) : '<p class="su-line" data-never-pro>A custom agent harness is connected by a prompt you copy into it. Continue to get it.</p>') +
     (st.fault ? refusalHtml(st.fault, false) : '') +
     mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy });

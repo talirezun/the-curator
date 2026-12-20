@@ -4088,6 +4088,14 @@ async function setAsideUnfinishedConnect(gitDir) {
   return aside;
 }
 
+/** Does GitHub's `main`, as just fetched, hold no file at all? Anything unread answers false (keeps the refusal). */
+async function remoteMainHasNoFiles(gitDir) {
+  try {
+    const { stdout } = await gitArgv(['ls-tree', '-z', 'refs/remotes/origin/main'], { gitDir });
+    return stdout.length === 0;
+  } catch { return false; }
+}
+
 /**
  * Is every path of origin/main that exists in the folder a regular file with
  * exactly the remote's bytes? One `ls-tree` and one `hash-object
@@ -4198,7 +4206,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
   // install's own file. The first Back up now publishes it.
 
   if (mode === 'push') {
-    await prepareRemote(gitDir, remoteUrl, 120000);
+    const remoteHasMain = await prepareRemote(gitDir, remoteUrl, 120000);
     const safety = await refreshSyncSafety({ gitDir });
     await refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir);
     await stageAll(safety);
@@ -4209,6 +4217,18 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
       if (!isCleanIndexError(err)) throw err;
     }
     await git(['branch', '-M', 'main'], { gitDir });
+    // v4.21.0 (WP8 W1): a repository whose `main` has commits but NO FILES
+    // (emptied by hand, or a test's teardown) was refused with "already has a
+    // wiki in it", a false reason. Its history is kept: this folder is joined
+    // on top of it (an unrelated-history merge with an empty tree cannot
+    // conflict and cannot remove anything), so the push below is a plain
+    // fast-forward and nothing on GitHub is lost. A repository that holds any
+    // file keeps the refusal; one that gains a file between the fetch and the
+    // push is refused by GitHub itself (non-fast-forward), as before.
+    if (remoteHasMain && (await headExists({ gitDir })) && (await remoteMainHasNoFiles(gitDir))) {
+      await git(['merge', '--allow-unrelated-histories', '--no-edit', '-m', commitMessage('Initial The Curator sync'), 'refs/remotes/origin/main'],
+                { gitDir, timeout: 120000 });
+    }
     try {
       await git(['push', '-u', 'origin', 'main'], { gitDir, timeout: 120000 });
     } catch (err) {
@@ -4314,8 +4334,31 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     await reconcileRecordFiles(localHead.trim(), { gitDir });
     await saveConfig(repoUrl, token, adoptedDir);
     invalidateRemoteCache();
-    await recordSyncSuccess(gitDir);
-    return finishWithBackup({ adopted: !!adoptedDir, mode: 'merge' }, safety);
+    // v4.21.0 (WP8 W2): "Merge — keep both" SENDS the merge, as "Send this
+    // computer's folder" does. Before, connect only merged and still stamped
+    // the last backup, so Setup, Home and the rail read "Backed up" while
+    // GitHub held none of this folder (live: 2 commits and 6,576 files
+    // waiting). The merge commit descends from GitHub's `main`, so this is a
+    // fast-forward: nothing on GitHub is replaced. The stamp is written ONLY
+    // when GitHub took it; a push that fails leaves Backup connected and
+    // "Not backed up yet" (Back up now sends it), never a connect undone
+    // after the folder was merged.
+    let sent = true;
+    try {
+      await git(['push', '-u', 'origin', 'main'], { gitDir, timeout: 120000 });
+    } catch (err) {
+      sent = false;
+      console.error('[sync] connect merged, first backup not sent:', scrubPaths(String(err && err.message)));
+    }
+    invalidateRemoteCache();
+    if (sent) await recordSyncSuccess(gitDir);
+    else await recordSyncFolder(gitDir);
+    const done = await finishWithBackup({ adopted: !!adoptedDir, mode: 'merge', sent }, safety);
+    if (!sent) {
+      done.warning = 'Connected, but the first backup did not reach GitHub. Open Backup and press Back up now.' +
+        (done.warning ? ' ' + done.warning : '');
+    }
+    return done;
   }
 
   // ── PULL — the destructive route, now gated ───────────────────────────

@@ -56,6 +56,8 @@ function fakeApi(routes, values) {
 const el = (attrs, checked) => ({ getAttribute: (k) => (attrs && k in attrs ? attrs[k] : null), checked: !!checked });
 const T = (raw) => setupTarget(raw);
 
+/** v4.21.0 (the action-row rule): every screen §1 draws, kept for §9. [label, flow id, st, pro, html] */
+const RENDERED = [];
 section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), offers a first control');
 {
   const args = { harness: 'codex', domain: 'exhibit', project: 'exhibit-site', name: 'Zed' };
@@ -85,6 +87,7 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     for (const pro of [false, true]) {
       let html = '', threw = null;
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
+      RENDERED.push([id + ' (' + (pro ? 'Pro' : 'Simple') + ')', id, st, pro, html]);
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
       ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
@@ -310,6 +313,82 @@ section('§8 review M4: Undo is a control wherever it is promised (skills, instr
     await FLOWS.undo.load(st, api);
     ok(log.req.some((r) => r.url === '/api/setup/connect/undo-plan' && r.body.runId === RUN) && /id="su-undo-go"/.test(FLOWS.undo.html(st, { pro: false })), '★ the harness item\'s "Undo the last change…" opens the preview and its Undo');
   }
+}
+
+section('§9 THE ACTION-ROW RULE (v4.21.0, WP8): every Setup flow ends in ONE row at the content edge, Back inside it, one control per exit');
+{
+  const WD = await import('../src/public/next/views/setup/wide.js');
+  // The screens of the three flows that broke the rule (WP8 W3, W6, W7, W14, W17, W18, W20), state by state.
+  const screens = RENDERED.slice();
+  const add = (label, id, st, ctx) => { for (const pro of [false, true]) screens.push([label + (pro ? ' (Pro)' : ''), id, st, pro, FLOWS[id].html(st, { pro, overview: OV, ...(ctx || {}) })]); };
+  const PH = FLOWS.phone;
+  const ph = (o) => Object.assign(PH.init(), { domains: ['work'] }, o);
+  const STATUS = { ok: true, setUp: false, before: { backup: true, onGitHub: true, backedUp: true }, domainsHere: ['work'], permissions: ['Workers Scripts · Edit'] };
+  const ON = { ...STATUS, setUp: true, address: 'https://curator-abc.ana.workers.dev/mcp', domains: ['work'] };
+  const ROW = { id: 'phone', kind: 'phone', owner: 'ana-demo', can: 'r', saved: false, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge' }] };
+  add('phone: Backup not on GitHub', 'phone', ph({ status: { ...STATUS, before: { backup: true, onGitHub: false } } }));
+  for (const step of [1, 2, 3, 4, 5]) add('phone: step ' + step, 'phone', ph({ status: STATUS, step, gh: { ...PH.init().gh, row: ROW }, check: { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T09:50:00Z' } }));
+  add('phone: step 2 refused', 'phone', ph({ status: STATUS, step: 2, gh: { ...PH.init().gh, row: ROW, error: { simple: 'It could not be saved.' } } }));
+  add('phone: step 4 with a code', 'phone', ph({ status: STATUS, step: 4, code: { ok: true, code: '48217730', expiresAt: null, for: 'chatgpt' } }));
+  add('phone: step 5 not green', 'phone', ph({ status: STATUS, step: 5, check: { ok: true, version: '2', asOf: null, lastAskedAt: null } }));
+  add('phone: connected', 'phone', ph({ status: ON, check: { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null }, code: { ok: true, code: '48217730', expiresAt: null, for: '' } }));
+  add('phone: change domains', 'phone', ph({ status: ON, page: 'domains' }));
+  add('phone: update', 'phone', ph({ status: ON, page: 'update' }));
+  add('phone: remove asks', 'phone', ph({ status: ON, page: 'remove', error: { simple: 'Cloudflare refused it.' } }));
+  add('phone: removed', 'phone', ph({ status: ON, page: 'remove', removed: { ok: true, effects: [], tokenGone: true } }));
+  add('phone: removed, partly', 'phone', ph({ status: ON, page: 'remove', removed: { ok: false, effects: [], words: 'Not all of it.' } }));
+  add('phone: removed, branch left', 'phone', ph({ status: ON, page: 'remove', removed: { ok: false, effects: [], left: ['branch'], words: 'The branch is left.' } }));
+  const GT = FLOWS['github-token'];
+  const gt = (o) => { const st = GT.init(setupTarget({ section: 'github', flow: 'github-token', args: { row: 'backup' } }), { overview: OV }); GT.take(Object.assign(st, { row: 'backup' }), [{ id: 'backup', kind: 'backup', name: 'Backup', owner: 'ana-demo', can: 'rw', state: 'ok', level: null, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true }], saved: true, removable: true }]); return Object.assign(st, o); };
+  add('github-token: a saved row', 'github-token', gt({}));
+  add('github-token: a saved row, refused', 'github-token', gt({ error: { simple: 'It could not be saved.' } }));
+  add('github-token: which repository', 'github-token', gt({ asking: true }));
+  add('github-token: remove asks', 'github-token', gt({ removing: true }), { wide: true });
+  const BC = FLOWS['backup-connect'];
+  if (BC) {
+    add('backup-connect: the form', 'backup-connect', Object.assign(BC.init(setupTarget({ section: 'backup', flow: 'backup-connect' }), { overview: OV }), { loading: false }));
+    add('backup-connect: refused', 'backup-connect', Object.assign(BC.init(setupTarget({ section: 'backup', flow: 'backup-connect' }), { overview: OV }), { loading: false, error: { simple: 'It could not be connected.' } }));
+  }
+  ok(screens.length > 60, 'the rule is read on every flow’s first screen and on ' + (screens.length - RENDERED.length) + ' more states', screens.length);
+
+  const MAIN = '<p class="su-acts su-acts-main">';
+  const mainRow = (h) => { const at = h.lastIndexOf(MAIN); return at === -1 ? '' : h.slice(at, h.indexOf('</p>', at) + 4); };
+  // A FLOW-LEVEL button: a primary, a destructive (outline or solid) — anything that ends or leaves the screen.
+  // Inside a numbered step (.su-gs > li), a decision card (.su-card-acts) or a notice it belongs to that part, not to the flow.
+  const outsideParts = (h) => h.replace(/<ol class="su-gs[^"]*">[\s\S]*?<\/ol>/g, '').replace(/<div class="su-card-acts">[\s\S]*?<\/div>/g, '').replace(/<div class="kit-notice[\s\S]*?<\/div><\/div>/g, '');
+  const flowButtons = (h) => (outsideParts(h).match(/<button[^>]*class="[^"]*\b(btn-primary|btn-danger|btn-danger-solid)\b[^"]*"[^>]*>/g) || []).filter((b) => !/\bbtn-xs\b/.test(b));
+  // KNOWN, NOT YET UNDER THE RULE (shrink-only): the three cards that end in `.su-total` (a total line with the
+  // primary beside it, at the content edge: Fix everything, the agent instructions card, Remove from this
+  // computer with its own "Keep it"). None has a back(); the owner has not reviewed moving them. Every entry must still fire.
+  const ALLOW_TOTAL = new Set(['instructions-all', 'fix-all', 'remove']);
+  const fired = new Set();
+  const faults = [];
+  for (const [label, id, st, , html0] of screens) {
+    const why = [];
+    let html = html0;
+    if (ALLOW_TOTAL.has(id) && /<div class="su-total">/.test(html) && !(typeof FLOWS[id].back === 'function' && FLOWS[id].back(st, { wide: true }))) {
+      fired.add(id); html = html.replace(/<div class="su-total">[\s\S]*?<\/div>/, '');
+    }
+    if (/su-gs-end/.test(html)) why.push('a row at the 40 px step indent (.su-gs-end)');
+    const rows = (html.match(/class="su-acts su-acts-main"/g) || []).length;
+    if (rows > 1) why.push(rows + ' action rows');
+    const row = mainRow(html);
+    const loose = flowButtons(html.replace(row, ''));
+    if (loose.length) why.push('a flow-level button outside the one row: ' + loose[0].slice(0, 140));
+    // Back, as the wide form draws it, stands INSIDE the row (never a second row under it).
+    const back = typeof FLOWS[id].back === 'function' ? FLOWS[id].back(st, { wide: true }) : null;
+    if (back && row) {
+      const wide = WD.flowHtml(id, html, true);
+      const r2 = mainRow(wide);
+      if (!/id="su-level-back"/.test(r2) || (wide.match(/id="su-level-back"/g) || []).length !== 1) why.push('Back is not inside the action row');
+      // One control per exit: nothing else on the screen does what Back does, and no quiet way out beside it.
+      if (html.includes('data-su-act="' + back + '"')) why.push('a second control for Back’s exit (' + back + ')');
+      if (/btn-ghost/.test(r2)) why.push('a quiet way out beside Back');
+    }
+    if (why.length) faults.push(label + ': ' + why.join('; '));
+  }
+  ok([...ALLOW_TOTAL].every((f) => fired.has(f)), 'the allow-list only shrinks: every entry still fires', [...ALLOW_TOTAL].filter((f) => !fired.has(f)));
+  ok(faults.length === 0, 'every Setup screen: one action row at the content edge, every flow-level button in it, Back inside it, one control per exit', faults.slice(0, 8));
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

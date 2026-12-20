@@ -245,7 +245,7 @@ On a Windows PC the steps are the same. The fast lane has not been run on Window
 
 With the fast lane on you still need **Back up now** for wiki pages, the brief and the foundations.
 
-**Away from both computers?** With **Phone & web** (v4.21.0) you can ask Claude or ChatGPT on your phone *"Where did we leave the website project?"*: it reads the brief and the latest handoff as of your last backup. It only reads; the next save is made by an agent on a computer. Set it up once: [Phone & web](user-guide.md#15c-your-brain-on-your-phone-phone--web).
+**Away from both computers?** With **Claude & ChatGPT** (v4.21.0) you can ask Claude or ChatGPT on your phone *"Where did we leave the website project?"*: it reads the brief and the latest handoff as of your last backup. It only reads; the next save is made by an agent on a computer. Set it up once: [Claude & ChatGPT](user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt).
 
 ### What can go wrong here
 

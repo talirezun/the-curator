@@ -1512,7 +1512,7 @@ const SURFACES = Object.freeze({
       // (code.claude.com/docs/en/desktop), so its readiness is this entry's.
       surface('code-tab', 'its Code tab', 'desktop', 'docs', { detect: { app: 'Claude.app' }, ref: 'code.claude.com/docs/en/desktop' }),
     ],
-    outOfReach: ['Claude on the web and on your phone cannot reach The Curator on this computer; they read your brain through Phone & web (Setup › Connect), a copy of your index as of your last Backup.'],
+    outOfReach: ['Claude on the web and on your phone cannot reach The Curator on this computer; they read your brain through Claude & ChatGPT (Setup › Connect), a copy of your index as of your last Backup.'],
     pickAliases: ['claude', 'claude app', 'claude desktop', 'claude chat', 'chat', 'code tab'],
     // The owner's observation (2026-12-02), documented by Anthropic.
     oneSetup: 'One install into the Claude app’s settings covers its Chat and its Code tab. The Terminal and VS Code read Claude Code’s own settings.',
