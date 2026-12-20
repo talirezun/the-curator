@@ -228,9 +228,9 @@ try {
       }
       await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
       await page.setViewport(1440, 1000, 1);
-      const full = await page.evaluate(() => Math.ceil(document.scrollingElement.scrollHeight));
-      await page.setViewport(1440, Math.min(full, 6000), 1); await delay(400);
-      await page.evaluate(() => window.scrollTo(0, 0));
+      const full = await page.evaluate(() => { const m = document.getElementById('main'); return Math.ceil(Math.max(document.scrollingElement.scrollHeight, m ? m.scrollHeight + m.getBoundingClientRect().top : 0)); });
+      await page.setViewport(1440, Math.min(full + 40, 6000), 1); await delay(500);
+      await page.evaluate(() => { window.scrollTo(0, 0); const m = document.getElementById('main'); if (m) m.scrollTop = 0; });
       await shot('v421-home-full-1440-dark');
     }
     await page.setViewport(1440, 1000, 1); await delay(300);
