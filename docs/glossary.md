@@ -108,11 +108,11 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Route mark · How it travels | The small mark on a row that says how a thing reaches another computer: *via Backup*, *from the project's repository*, *this computer only*, with when. "How it travels" is the view that draws the three routes. | "Sync status"; "synced" |
 | Update available | A known older agent-instructions section, or older skills, that still work. Its one button is "Update" (skills: "Update the skills"). Where it has a door it is drawn as the action chip **◆ Update ›** (v4.21.0), but it is never counted as a need. | "Update ready"; "Instructions old"; "outdated" (on screen) |
 | Action chip | The one look of every press that fixes or updates something (v4.21.0): an amber ◆, the action in a word, and ›, for example **◆ Set folder ›**, **◆ Update ›**, **◆ Connect ›**. An empty ring means only "not yet". | a ✕ or an empty ring for something you can do |
-| Phone & web | Claude and ChatGPT on your phone and the web reading your brain through a small server on your own Cloudflare account (v4.21.0). Read only. Its row is the last under Agents in Setup › Connect your AI agent. | "cloud brain"; "hosted Curator"; "mobile app" |
-| Your server | The Phone & web server on your own Cloudflare account. Its name in Claude and ChatGPT is My Curator. | "our server"; "the cloud" |
+| Claude & ChatGPT | The Setup row, with the subtitle “on your phone and the web”: Claude and ChatGPT reading your brain through a small server on your own Cloudflare account (v4.21.0; named “Phone & web” until v4.21.0). Read only. Its row is the last under Agents in Setup › Connect your AI agent. | "Phone & web" (retired in v4.21.0, WP8 W21); "cloud brain"; "hosted Curator"; "mobile app" |
+| Your server | The small server on your own Cloudflare account. Its name in Claude and ChatGPT is My Curator. | "our server"; "the cloud" |
 | Cloudflare token | The token you make on Cloudflare's own page (pre-filled by Create the Cloudflare token) so The Curator can create, update or remove your server. Used for one press and never kept. | a bare "token" for it |
-| Pairing code | The 8-digit code The Curator shows (Show pairing code) to sign Claude or ChatGPT in to your server. Works once, for 10 minutes. | "password"; "PIN" |
-| as of backup ‹time› | How fresh an answer from Phone & web is: the backup it was read from, with the computer that made it. | "live"; "synced" (for the phone) |
+| Pairing code | The 8-digit code The Curator shows (Show a code) to sign Claude or ChatGPT in to your server. Works once, for 10 minutes. | "password"; "PIN" |
+| as of backup ‹time› | How fresh an answer from Claude or ChatGPT on your phone or the web is: the backup it was read from, with the computer that made it. | "live"; "synced" (for the phone) |
 | System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
 | Project | One thing being built, with its context | — |
 | Project context | Everything a project hands an agent at the start: brief, foundations, Spec and handoffs | "Memory" (except in marketing); "agent memory"; "Starting kit" |

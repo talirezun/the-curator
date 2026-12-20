@@ -78,9 +78,16 @@ export function directionsHtml(dir, o) {
     '</div>';
 }
 
-/** The main presses: one primary, and at most one quiet way out ("Not now"). Back is the crumb's button, never a second one here (v4.19.0, F5). */
-export function mainActs(primary, back) {
-  return '<p class="su-acts su-acts-main">' + (primary ? button(Object.assign({ kind: 'primary' }, primary)) : '') +
+/**
+ * THE ONE ACTION ROW of a Setup flow (v4.21.0, the action-row rule): one primary (on a confirm, the solid
+ * destructive in its place), then `rest` (secondaries, then a destructive outline `Remove…` last: button
+ * specs, or kit HTML such as a copyButton), then at most one quiet way out ("Not now"). It stands at the
+ * content's left edge; the wide form puts Back last inside it (wide.js flowHtml). Back is the crumb's
+ * button, never a second one here (v4.19.0, F5).
+ */
+export function mainActs(primary, back, rest) {
+  const more = Array.isArray(rest) ? rest.filter(Boolean).map((b) => (typeof b === 'string' ? b : button(b))).join('') : '';
+  return '<p class="su-acts su-acts-main">' + (primary ? button(Object.assign({ kind: 'primary' }, primary)) : '') + more +
     (back ? button({ kind: 'quiet', label: back.label, id: back.id, attrs: { 'data-su-act': back.act } }) : '') + '</p>';
 }
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * test-phone-flow.js — OFFLINE. v4.21.0 (WP5): Setup › Phone & web, end to end
+ * test-phone-flow.js — OFFLINE. v4.21.0 (WP5): Setup › Claude & ChatGPT (was Phone & web), end to end
  * with GitHub, Cloudflare and the person's own server stood in.
  *
  *   §1 the config writer of the read token (config.js setPhoneToken / clearPhoneToken),
  *      pinned to cloud-config.js PHONE_TOKEN_FIELD
  *   §2 the routes over HTTP (express on 127.0.0.1, the real routers): GET /api/cloud/status
  *      (what stands before step 1, domains without Shared Brain copies), the GitHub access row
- *      "Phone & web" (check, save, the server told at once, Remove refused while it is on),
+ *      "Claude & ChatGPT" (check, save, the server told at once, Remove refused while it is on),
  *      the pairing code with the time zone, Remove deletes the publisher's local refs
  *   §3 the view model: every step and the row's page render, one primary each, no two controls
  *      for one action (G1), the agents' row in Setup's tree (the one status rule: an update is
@@ -18,7 +18,7 @@
  *
  * Mutations (each RED, restored by file copy): the Cloudflare field not emptied after a deploy;
  * the publisher's refs not deleted by Remove; the time zone not forwarded; the read token removable
- * while Phone & web is on; the saved token not sent to the server.
+ * while Claude & ChatGPT is on; the saved token not sent to the server.
  */
 import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
@@ -142,29 +142,29 @@ try {
 
   r = await call('POST', '/api/github-access/refresh', { row: 'phone' });
   const row0 = r.j && r.j.rows ? r.j.rows.find((x) => x.id === 'phone') : null;
-  ok(row0 && row0.saved === false && row0.can === 'r' && row0.repos[0].repo === 'ana-demo/my-knowledge', 'GitHub access lists "Phone & web" when its step asks: read only, the Backup repository', row0);
+  ok(row0 && row0.saved === false && row0.can === 'r' && row0.repos[0].repo === 'ana-demo/my-knowledge', 'GitHub access lists "Claude & ChatGPT" when its step asks: read only, the Backup repository', row0);
   r = await call('GET', '/api/github-access/');
-  ok(r.j && !r.j.rows.some((x) => x.id === 'phone'), 'without a token and with Phone & web off, GitHub access has no such row');
+  ok(r.j && !r.j.rows.some((x) => x.id === 'phone'), 'without a token and with Claude & ChatGPT off, GitHub access has no such row');
 
   r = await call('POST', '/api/github-access/check', { row: 'phone', token: GH_TOKEN });
   ok(r.j && r.j.ok === true && r.j.enough === true && r.j.writes === false, 'the check: the token opens the Backup repository; reading is enough', r.j);
   r = await call('PUT', '/api/github-access/phone', { token: GH_TOKEN });
-  ok(r.status === 200 && r.j && r.j.ok === true && !r.j.server, 'saved (Phone & web off: no server to tell)', r.j);
+  ok(r.status === 200 && r.j && r.j.ok === true && !r.j.server, 'saved (Claude & ChatGPT off: no server to tell)', r.j);
   ok(CC.readPhoneToken().token === GH_TOKEN, 'the token is where the deploy reads it');
   const row1 = r.j.rows.find((x) => x.id === 'phone');
-  ok(row1 && row1.saved === true && row1.removable === true, 'the row stands, saved, and may be removed while Phone & web is off', row1);
+  ok(row1 && row1.saved === true && row1.removable === true, 'the row stands, saved, and may be removed while Claude & ChatGPT is off', row1);
 
   setUpCloud();
   worker.received = [];
   r = await call('PUT', '/api/github-access/phone', { token: GH_TOKEN });
-  ok(r.j && r.j.ok === true && r.j.server && r.j.server.ok === true, 'with Phone & web on, a save tells the server at once', r.j);
+  ok(r.j && r.j.ok === true && r.j.server && r.j.server.ok === true, 'with Claude & ChatGPT on, a save tells the server at once', r.j);
   ok(worker.received.length === 1 && worker.received[0].token === GH_TOKEN, 'the server received the token over its admin channel');
   worker.tokenStatus = 422;
   r = await call('PUT', '/api/github-access/phone', { token: GH_TOKEN });
   ok(r.j && r.j.ok === true && r.j.server && r.j.server.ok === false && typeof r.j.server.words === 'string' && r.j.server.words.length > 0, 'a server that refuses: saved here, and said in plain words', r.j && r.j.server);
   worker.tokenStatus = 200;
   r = await call('DELETE', '/api/github-access/phone');
-  ok(r.status === 409 && r.j && r.j.reason === 'not-removable', 'while Phone & web is on, its token is not removed alone', r.j);
+  ok(r.status === 409 && r.j && r.j.reason === 'not-removable', 'while Claude & ChatGPT is on, its token is not removed alone', r.j);
 
   worker.received = [];
   r = await call('POST', '/api/cloud/pairing-code', { timeZone: 'Europe/Ljubljana' });
@@ -193,7 +193,7 @@ try {
     ok(gitCalls.includes('update-ref -d ' + ref), 'Remove deletes ' + ref, gitCalls);
   }
   r = await call('DELETE', '/api/github-access/phone');
-  ok(r.status === 200 && !CFG.hasPhoneToken(), 'once Phone & web is off, its token can be removed');
+  ok(r.status === 200 && !CFG.hasPhoneToken(), 'once Claude & ChatGPT is off, its token can be removed');
 
   // v4.21.0 live-test blocker: a REAL connected Backup. getStatus() (so backupFacts) says the address in its DISPLAY
   // form, `github.com/owner/repo`, which no remote parser reads; the settings file holds what Connect Backup saved.
@@ -239,14 +239,14 @@ const TR = await import('../src/public/next/views/setup/tree.js');
 const ST = await import('../src/public/next/shared/status.js');
 const { screenFaults } = await import('./test-helpers/screen-controls.js');
 const STATUS = { ok: true, setUp: false, tokenLink: CD.CF_TOKEN_LINK, permissions: CD.CF_PERMISSIONS.map((p) => p.name), before: { backup: true, onGitHub: true, backedUp: true }, readToken: false, domainsHere: ['work', 'notes'] };
-const ROW = { id: 'phone', kind: 'phone', name: 'Phone & web', owner: 'ana-demo', can: 'r', saved: false, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge' }] };
+const ROW = { id: 'phone', kind: 'phone', name: 'Claude & ChatGPT', owner: 'ana-demo', can: 'r', saved: false, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge' }] };
 const primaries = (h) => (h.match(/class="[^"]*\bbtn-primary\b(?![^"]*\bbtn-xs\b)[^"]*"/g) || []).length;
 const screens = [];
 {
   const st = PF.flow.init(); st.status = STATUS; st.domains = ['work', 'notes'];
   for (const n of [1, 2, 3, 4, 5]) { st.step = n; st.gh.row = ROW; if (n === 5) st.check = { ok: true, version: '1', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null }; screens.push(['step ' + n, PF.flow.html(st, { pro: false })]); }
   st.gh.row = { ...ROW, saved: true, state: 'ok', endsAt: '2027-12-20T10:00:00Z' }; st.step = 2; screens.push(['step 2, saved', PF.flow.html(st, { pro: false })]);
-  st.step = 4; st.code = { ok: true, code: '48217730', expiresAt: '2026-12-20T10:00:00Z' }; screens.push(['step 4, code', PF.flow.html(st, { pro: false })]);
+  st.step = 4; st.code = { ok: true, code: '48217730', expiresAt: '2026-12-20T10:00:00Z', for: 'claude' }; screens.push(['step 4, code', PF.flow.html(st, { pro: false })]);
   const on = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', updateAvailable: true, domains: ['work'] };
   const c = PF.flow.init(); c.status = on; c.check = { ok: true, version: '0', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T08:00:00Z', updateAvailable: true };
   screens.push(['connected', PF.flow.html(c, { pro: false })]); screens.push(['connected, Pro', PF.flow.html(c, { pro: true })]);
@@ -268,13 +268,47 @@ const screens = [];
   ok(screens[0][1].includes(H(PF.PHONE_WORDS.gloss)), 'the name is introduced by what it is, on the first step');
   ok(/kit-steps-count[^>]*>Step 1 of 5/.test(screens[0][1]), 'five steps on the steps rail');
   ok(screens[3][1].includes('Settings › Connectors › Add custom connector') && screens[3][1].includes('Settings › Plugins › Add custom MCP server'), 'step 4 names the exact menu path for claude.ai and ChatGPT');
-  ok(screens[3][1].includes('isn’t verified by Anthropic'), 'the "not verified" notice, said calmly beforehand');
-  ok(screens[6][1].includes('4821 7730') && /su-ph-code/.test(screens[6][1]), 'the pairing code, large');
+  ok(screens[3][1].includes('isn’t verified by Anthropic') && /kit-notice/.test(screens[3][1].split('su-ph-app-chatgpt')[0]) && !/kit-notice/.test(screens[3][1].split('su-ph-app-chatgpt')[1]), 'the "not verified" note: a calm kit notice inside Claude’s step only (W12)');
+  ok(screens[3][1].includes('OAuth (Detected)') && screens[3][1].includes('No sign-in') && screens[3][1].includes('Authentication · OAuth'), 'step 4 says what to leave as it is, and never No sign-in (W9)');
+  ok(/data-su-act="ph-pair" data-su-value="claude"/.test(screens[3][1]) && /data-su-act="ph-pair" data-su-value="chatgpt"/.test(screens[3][1]) && screens[3][1].includes('Show a code for ChatGPT'), 'each app’s step has its own code button (W13)');
+  {
+    const h = screens[6][1]; const [claude, chatgpt] = h.split('su-ph-app-chatgpt');
+    ok(/su-ph-codebox/.test(claude) && !/su-ph-codebox/.test(chatgpt) && claude.includes('For Claude.') && /su-ph-copy-code/.test(claude) && claude.includes('Show a new code'), 'the code opens under the step that asked, with Copy, and names its app (W10, W13)');
+  }
+  ok(/kit-steps-count[^>]*>Step 5 of 5/.test(screens[4][1]), 'a check not green yet: still step 5 of 5');
+  {
+    const g = PF.flow.init(); g.status = STATUS; g.step = 5; g.check = { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T09:50:00Z' };
+    const h = PF.flow.html(g, { pro: false });
+    ok(!/kit-steps-count/.test(h) && !/aria-current="step"/.test(h) && (h.match(/data-step-state="done"/g) || []).length === 5 && /data-su-act="ph-done"/.test(h), 'all three checks green: the rail is five ticks, no "Step 5 of 5", and Done (W14)', h.slice(0, 600));
+  }
+  ok(/Step 4 of 5/.test(screens[3][1]) && screens[3][1].includes('Add to an app'), 'rail step 4 is "Add to an app"');
+  ok(screens[6][1].includes('4821 7730') && /su-ph-code\b/.test(screens[6][1]), 'the pairing code, large');
   ok(screens[2][1].includes('Continue to summary') && screens[2][1].includes('Create Token') && screens[2][1].includes('Sign up free'), 'Cloudflare: what you do in its own words, and the sign-up link');
   ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
-  ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('claude.ai') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
+  ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('from Claude and from ChatGPT') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
+  ok(screens[10][1].includes('when you press <b>Remove Claude &amp; ChatGPT</b>') && !screens[10][1].includes('su-ph-keep') && screens[10][1].includes(H(PF.PHONE_WORDS.removeWhy)), 'Remove: the hint names Remove’s own verb, says why once, and offers no "Keep it" beside Back (W18, W19)');
+  {
+    const rd = screens[11][1];
+    ok(['su-ph-byhand-github', 'su-ph-byhand-claude', 'su-ph-byhand-chatgpt'].every((id) => rd.includes(id)) && rd.includes(PF.GH_TOKEN_NAME), 'Removed: three things only you can do, ChatGPT included, the token named (W20)');
+  }
+  {
+    const cn = screens.find((x) => x[0] === 'connected')[1];
+    const row = cn.slice(cn.lastIndexOf('su-acts-main'));
+    ok(/Your server answers · as of backup/.test(cn) && !/>Connected/.test(cn), 'Connected: the server line, never a bare "Connected" (W17)');
+    ok(/id="su-ph-pair"/.test(row) && /id="su-ph-signout"/.test(row) && /class="[^"]*btn-danger[^"]*"[^>]*id="su-ph-remove"|id="su-ph-remove"[^>]*class="[^"]*btn-danger/.test(row) && row.indexOf('su-ph-pair') < row.indexOf('su-ph-signout') && row.indexOf('su-ph-signout') < row.indexOf('su-ph-remove'), 'Connected: ONE action row: Show a code, Sign out every app, then Remove… as a destructive outline (W17)', row.slice(0, 400));
+    ok(/su-ph-addr"><span class="su-ph-k">Reads<\/span>[\s\S]*?id="su-ph-domains"/.test(cn) && !/btn-ghost/.test(cn), 'Connected: Reads with its own Change in the list; nothing quiet on the page');
+  }
+  {
+    const c2 = PF.flow.init(); c2.status = { ...STATUS, setUp: true }; c2.page = 'remove';
+    ok(PF.flow.back(c2) === 'ph-keep', 'Remove asks: Back is the one way out');
+    c2.removed = { ok: true, effects: [] };
+    ok(PF.flow.back(c2) === null, 'Removed: Done is the one way out, no Back beside it (W20)');
+    c2.page = 'domains'; c2.removed = null;
+    ok(PF.flow.back(c2) === 'ph-domains-keep' && !PF.flow.html(Object.assign(c2, { domains: ['work'] }), {}).includes('su-ph-domains-keep'), 'Change domains: Back is the one way out (no quiet "Keep as it is")');
+  }
+  for (const [name, h] of screens) ok(!/su-gs-end|su-gs-err/.test(h) && (h.match(/su-acts-main/g) || []).length <= 1, name + ': at most one action row, never at the step indent');
   ok(/kit-mk-need-act/.test(screens[7][1]) && /data-said="Update available"/.test(screens[7][1]), 'an update the person can do is the ◆ (the one status rule)');
-  ok(screens[12][1].includes(H(PF.PHONE_WORDS.noBackup)) && screens[12][1].includes('Open Backup'), 'no Backup: one sentence and one button to Backup');
+  ok(screens[12][1].includes(H(PF.PHONE_WORDS.noBackup.title)) && /kit-notice/.test(screens[12][1]) && /su-acts-main[^>]*>[\s\S]*Open Backup/.test(screens[12][1]), 'no Backup: an attention notice and Open Backup in the one action row (W3)');
   {
     const [pl, rw] = [screens.find((x) => x[0] === 'removed, branch left')[1], screens.find((x) => x[0] === 'row, branch left')[1]];
     ok(pl.includes('not deleted yet') && pl.includes('su-ph-remove-rest') && !pl.includes('su-ph-cf-'), 'a Remove that left the branch says so and finishes with one press, no Cloudflare token', pl.slice(0, 300));
@@ -304,7 +338,7 @@ const screens = [];
   const { setupTarget } = await import('../src/public/next/views/setup/target.js');
   const t = setupTarget({ section: 'connect', item: 'phone', flow: 'phone' });
   ok(t.valid && t.flow === 'phone' && t.item === 'phone', 'a door to it is a valid Setup target');
-  ok(setupTarget({ section: 'github', flow: 'github-token', args: { row: 'phone' } }).args.row === 'phone', 'GitHub access’s door to the row "Phone & web"');
+  ok(setupTarget({ section: 'github', flow: 'github-token', args: { row: 'phone' } }).args.row === 'phone', 'GitHub access’s door to the row "Claude & ChatGPT"');
 }
 
 // ── §4 the presses ────────────────────────────────────────────────────────
@@ -331,7 +365,7 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   await PF.flow.press('ph-domain', el('ph-domain', 'notes'), st, api);
   ok(st.domains.join() === 'work', 'unticking a domain');
   await PF.flow.press('ph-next', el(), st, api);
-  ok(st.step === 2 && st.gh.row && st.gh.row.id === 'phone', 'step 2 reads the row "Phone & web" of GitHub access');
+  ok(st.step === 2 && st.gh.row && st.gh.row.id === 'phone', 'step 2 reads the row "Claude & ChatGPT" of GitHub access');
   await PF.flow.press('ph-gh-create', el(), st, api);
   ok(/^https:\/\/github\.com\/settings\/personal-access-tokens\/new\?.*contents=read/.test(String(opened[opened.length - 1])) && /target_name=ana-demo/.test(String(opened[opened.length - 1])), 'the GitHub page opens filled in: read only, the owner', opened[opened.length - 1]);
   fields[PF.GH_FIELD] = GH_TOKEN;
@@ -367,11 +401,11 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   const html5 = PF.flow.html(st, {});
   ok(/data-su-act="ph-done"/.test(html5), 'all three checks green: Done');
   await PF.flow.press('ph-done', el(), st, api);
-  ok(finished && finished.outcome && finished.outcome.text === PF.PHONE_WORDS.done, 'Done says Phone & web is connected');
+  ok(finished && finished.outcome && finished.outcome.text === PF.PHONE_WORDS.done, 'Done says Claude & ChatGPT is connected');
 
   // v4.21.0: what the phone reads, changed after set-up.
   const on = PF.flow.init(); on.status = { ...STATUS, setUp: true, domains: ['work'], address: 'https://curator-abcdef.ana.workers.dev/mcp' };
-  ok(PF.flow.html(on, {}).includes(PF.PHONE_WORDS.readsLead) && /data-su-act="ph-domains"/.test(PF.flow.html(on, {})), 'the row’s page says what the phone reads, with Change domains');
+  ok(PF.flow.html(on, {}).includes(PF.PHONE_WORDS.readsLead) && /data-su-act="ph-domains"/.test(PF.flow.html(on, {})), 'the row’s page says what the phone reads, with Change');
   await PF.flow.press('ph-domains', el(), on, api);
   ok(on.page === 'domains' && on.domains.join() === 'work' && /data-su-act="ph-domains-save"/.test(PF.flow.html(on, {})), 'Change domains: the same list as step 1, the saved ticks');
   await PF.flow.press('ph-domain', { ...el('ph-domain', 'notes'), checked: true }, on, api);
@@ -395,5 +429,5 @@ section('§5 no token in an answer, a log line or a request but the one it is me
 
 console.log(`\n${'─'.repeat(60)}\nPassed: ${passed}   Failed: ${failed}`);
 if (failed) { console.log('❌ FAILURES'); process.exit(1); }
-console.log('✅ Phone & web in Setup: green');
+console.log('✅ Claude & ChatGPT in Setup: green');
 process.exit(0);

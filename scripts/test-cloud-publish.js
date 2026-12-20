@@ -318,7 +318,7 @@ writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-003.md'), page('e
 const tipBefore = rgit(R.remote, ['rev-parse', 'curator-cloud']).trim();
 const refused = await sync.push();
 ok(refused.pushed === true && rgit(R.remote, ['rev-parse', 'main']).trim() === lgit(['rev-parse', 'HEAD']).trim(), 'GitHub refuses the index branch: the backup itself went through');
-ok(refused.cloudIndex && refused.cloudIndex.ok === false && refused.cloudIndex.line.startsWith('Phone & web index not updated: '), `one quiet line: "${refused.cloudIndex && refused.cloudIndex.line}"`);
+ok(refused.cloudIndex && refused.cloudIndex.ok === false && refused.cloudIndex.line.startsWith('Claude & ChatGPT index not updated: '), `one quiet line: "${refused.cloudIndex && refused.cloudIndex.line}"`);
 ok(!/\/|https?:|file:/.test(refused.cloudIndex.line), 'the line names no path, address or token');
 ok(rgit(R.remote, ['rev-parse', 'curator-cloud']).trim() === tipBefore, 'the index on GitHub is the previous one, untouched');
 rmSync(hook);

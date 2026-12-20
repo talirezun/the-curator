@@ -294,7 +294,7 @@ The store neutralises text that impersonates a higher-authority channel, on the 
 
 ## How does my agent read and write it?
 
-Through the **My Curator** MCP server, a small program on your own computer that talks to your agent harness over standard input and output; it needs no network. It works with any MCP client that can start a local program (the Claude app, Claude Code, Cursor, opencode, Codex, Antigravity, Gemini CLI and others); a browser-only assistant such as ChatGPT's web app cannot reach it. Connect it in **Setup**. Claude and ChatGPT on a phone or a website can READ a project's context (the brief, the latest handoff, as of your last backup) through Phone & web, but never save: see "How do I use my brain from my phone?" in the Phone & web file.
+Through the **My Curator** MCP server, a small program on your own computer that talks to your agent harness over standard input and output; it needs no network. It works with any MCP client that can start a local program (the Claude app, Claude Code, Cursor, opencode, Codex, Antigravity, Gemini CLI and others); a browser-only assistant such as ChatGPT's web app cannot reach it. Connect it in **Setup**. Claude and ChatGPT on a phone or a website can READ a project's context (the brief, the latest handoff, as of your last backup) through Claude & ChatGPT, but never save: see "How do I use my brain from my phone?" in the Claude & ChatGPT file.
 
 The working-state tools:
 

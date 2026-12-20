@@ -207,7 +207,7 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 | OpenCode | | Restart OpenCode | `AGENTS.md`, else `CLAUDE.md` |
 | Cursor and every other | Not one press. In the full list pick **Custom agent harness** (or "Cursor (custom)"), type its name, **Copy the prompt**, paste it into that harness; it adds the entry after you agree | As the harness says | `AGENTS.md` |
 
-On Linux the Claude app has no official build. Verified on a real Windows PC with version 4.18.1: OpenCode, Codex, the Claude app and Antigravity each connected and saved. A website or phone app (claude.ai, chatgpt.com, the Claude or ChatGPT phone app) cannot connect this way: it cannot start a program on your computer. It can READ your brain through **Phone & web** instead (the last line under **Agents**): see "How do I use my brain from my phone?".
+On Linux the Claude app has no official build. Verified on a real Windows PC with version 4.18.1: OpenCode, Codex, the Claude app and Antigravity each connected and saved. A website or phone app (claude.ai, chatgpt.com, the Claude or ChatGPT phone app) cannot connect this way: it cannot start a program on your computer. It can READ your brain through **Claude & ChatGPT** instead (the last line under **Agents**): see "How do I use my brain from my phone?".
 
 **A harness you never use** can be hidden: see "How do I hide an agent harness I don't use?".
 
@@ -834,7 +834,7 @@ A **GitHub token** is a password GitHub makes for one app, with only the rights 
 | Backup | your knowledge folder, between your computers | the backup repository only | Contents: Read and write |
 | Shared Brain (one each) | its pages and its Team projects | its repository only | Contents: Read and write (somebody who only reads: Read-only) |
 | Your code (optional, one per GitHub owner) | documents **From GitHub** in a project's foundations; whether a task's pull request was merged | those the row names | Contents: Read-only |
-| Phone & web (optional) | lets your own server read your brain for Claude and ChatGPT on your phone and the web | the backup repository only | Contents: Read-only |
+| Claude & ChatGPT (optional) | lets your own server read your brain for Claude and ChatGPT on your phone and the web | the backup repository only | Contents: Read-only |
 
 A **GitHub owner** is the account or organization a repository belongs to (`ana-kos/website` belongs to `ana-kos`). A fine-grained token (the modern kind) works for one owner only, so code at three owners needs three **Your code** rows. A row shows its name (**Backup**, **Shared Brain · ‹name›**, **Your code · ‹owner›**), **reads and writes** or **only reads**, its repositories and the time left (*8 months left*). A token saved in Settings by an earlier version keeps working as the row **Your code**; nothing to enter again.
 

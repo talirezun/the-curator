@@ -20,7 +20,7 @@
 import { button } from '../../../shared/button.js';
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, repoTyped, STEP_WORDS } from '../../../shared/github-step.js';
 import { connectNeedsReview, connectReviewBody, reviewFolders } from '../../sync-backup.js';
-import { esc, refusalHtml, choiceCard, fieldHtml, outcomeHtml, liveLine } from './common.js';
+import { esc, refusalHtml, choiceCard, fieldHtml, outcomeHtml, liveLine, mainActs } from './common.js';
 import { tokenField, lifeLine, readField, forget } from './github-token.js';
 
 export const REPO_ID = 'su-bk-repo';
@@ -130,7 +130,8 @@ export function backupForm(st, ctx, fixedMode) {
   const aside = st.aside ? liveLine('su-line', esc((st.aside.already ? 'The other connection was already set aside' + (st.aside.to ? ': it is ' + st.aside.to + '.' : '.') : st.aside.from + ' is now ' + st.aside.to + '.') + ' Nothing was deleted. ' + (st.aside.undo ? st.aside.undo + ' ' : '') + 'Connect Backup goes on.'), 'status', ' data-never-pro data-su-aside') : '';
   return '<div class="su-gs-first">' + fieldHtml({ id: REPO_ID, label: 'Your backup repository on GitHub', mono: true, placeholder: 'https://github.com/you/my-knowledge', value: st.repo, busy: st.busy || asking }) + cards + '</div>' +
     steps + (st.error ? '<div class="su-gs-err">' + refusalHtml(st.error, !!(ctx && ctx.pro)) + '</div>' : '') + aside +
-    (asking ? decisionHtml(st) : '<div class="su-gs-end">' + go + again + '</div>');
+    // The action-row rule (v4.21.0): one row at the content's edge; the wide form adds Back inside it.
+    (asking ? decisionHtml(st) : mainActs(null, null, [go, again]));
 }
 
 // ── The presses ──────────────────────────────────────────────────────────

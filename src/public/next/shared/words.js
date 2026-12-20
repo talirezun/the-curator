@@ -188,6 +188,8 @@ export const RETIRED_WORDS = Object.freeze([
   // The brains and knowledge
   'knowledge base', 'Knowledge base', 'domains folder', 'Domains folder', 'raw source files', 'raw source file',
   'Raw sources', 'raw sources', 'Raw source', 'raw source', 'People & things',
+  // v4.21.0 (WP8 W21, owner): the row and flow are "Claude & ChatGPT", on your phone and the web.
+  'Phone & web', 'Phone and web',
   'Foundational documents', 'foundational documents', 'canonical documents', 'canonical document', 'Project files',
   'Documents', 'Ingest', 'ingest', 'Ingested', 'ingested', 'Ingesting', 'ingesting', 'ingests', 'Ingests',
   'Compile to wiki', 'Compiled to wiki', 'Compiled', 'Keep your research', 'Show Research', 'Keep ▾', 'New question',

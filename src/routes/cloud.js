@@ -75,7 +75,7 @@ router.get('/status', sameSiteOnly, wrap(async (_req, res) => {
   res.json({ ok: true, ...cloudStatus(), before: { backup: bk.configured === true, onGitHub, backedUp: !!bk.lastBackupAt, lastBackupAt: bk.lastBackupAt || null }, readToken: hasPhoneToken(), domainsHere: domains });
 }));
 
-router.post('/deploy', gate, readable, noWrites('set up Phone & web'), wrap(async (req, res) => {
+router.post('/deploy', gate, readable, noWrites('set up Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token', 'domains', 'account?']);
   if (!b || tokenOf(b) === null || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')
     || (b.account !== undefined && !(typeof b.account === 'string' && /^[a-f0-9]{32}$/.test(b.account)))) return bad(res);
@@ -91,11 +91,11 @@ router.post('/deploy', gate, readable, noWrites('set up Phone & web'), wrap(asyn
  */
 async function sendIndexNow() {
   try { return await runSyncJob('cloud-index', () => publishIfBehind(), { record: false }); } catch (err) {
-    return err && err.code === 'sync_running' ? { ok: false, code: 'backup-running', line: 'A Backup is running; the index goes with your next Back up now.' } : { ok: false, code: 'build-failed', line: 'Phone & web index not updated. Press Back up now to send it.' };
+    return err && err.code === 'sync_running' ? { ok: false, code: 'backup-running', line: 'A Backup is running; the index goes with your next Back up now.' } : { ok: false, code: 'build-failed', line: 'Claude & ChatGPT index not updated. Press Back up now to send it.' };
   }
 }
 
-router.put('/domains', gate, readable, noWrites('change what Phone & web reads'), wrap(async (req, res) => {
+router.put('/domains', gate, readable, noWrites('change what Claude & ChatGPT reads'), wrap(async (req, res) => {
   const b = bodyOf(req, ['domains']);
   if (!b || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')) return bad(res);
   let here = [];
@@ -108,13 +108,13 @@ router.put('/domains', gate, readable, noWrites('change what Phone & web reads')
   res.json({ ok: true, domains: ticked, cloudIndex: await sendIndexNow() });
 }));
 
-router.post('/update', gate, readable, noWrites('update Phone & web'), wrap(async (req, res) => {
+router.post('/update', gate, readable, noWrites('update Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token']);
   if (!b || tokenOf(b) === null) return bad(res);
   send(res, await update({ cfToken: b.token }));
 }));
 
-router.post('/remove', gate, readable, noWrites('remove Phone & web'), wrap(async (req, res) => {
+router.post('/remove', gate, readable, noWrites('remove Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token']);
   if (!b || tokenOf(b) === null) return bad(res);
   const out = await remove({ cfToken: b.token });

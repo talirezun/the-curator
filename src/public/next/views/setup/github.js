@@ -20,19 +20,19 @@ export function dayOf(iso) { const d = new Date(iso); return Number.isNaN(d.getT
 /** A row's name: "Backup" · "Shared Brain · Platform team" · "Your code · acme-demo". */
 export function rowName(r) {
   if (r.kind === 'backup') return 'Backup';
-  if (r.kind === 'phone') return 'Phone & web';   // v4.21.0 (WP5)
+  if (r.kind === 'phone') return 'Claude & ChatGPT';   // v4.21.0 (WP5)
   if (r.kind === 'sharedbrain') return 'Shared Brain · ' + r.name;
   return 'Your code' + (r.owner && !r.legacy ? ' · ' + r.owner : '');
 }
 /** The step's heading. */
 export function stepTitle(r) {
   if (r.kind === 'backup') return 'GitHub token for Backup';
-  if (r.kind === 'phone') return 'GitHub token for Phone & web';
+  if (r.kind === 'phone') return 'GitHub token for Claude & ChatGPT';
   if (r.kind === 'sharedbrain') return 'GitHub token for the Shared Brain · ' + r.name;
   return 'GitHub token for your code' + (r.owner ? ' · ' + r.owner : '');
 }
 /** Who keeps the old token when a new one is refused. */
-export const keeperOf = (r) => (r.kind === 'backup' ? 'Backup' : r.kind === 'phone' ? 'Phone & web' : r.kind === 'sharedbrain' ? 'this Shared Brain' : 'your code');
+export const keeperOf = (r) => (r.kind === 'backup' ? 'Backup' : r.kind === 'phone' ? 'Claude & ChatGPT' : r.kind === 'sharedbrain' ? 'this Shared Brain' : 'your code');
 
 /**
  * How long it still works: { pct (of a year) | null, words }. Pure.

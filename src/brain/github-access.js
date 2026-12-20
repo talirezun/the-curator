@@ -272,7 +272,7 @@ async function sources({ backup = null, repo = null, row = null } = {}) {
     const ph = readPhoneToken();
     let on = false;
     try { const cs = readCloudSettings(); on = !!(cs && cs.on); } catch { on = false; }
-    if (ph.ok || on || row === 'phone') push({ id: 'phone', kind: 'phone', name: 'Phone & web', owner: bt.owner, token: ph.ok ? ph.token : '', can: 'r', repos: [{ repo: bt.repo, name: bt.shown }], removable: ph.ok && !on, cloudOn: on });
+    if (ph.ok || on || row === 'phone') push({ id: 'phone', kind: 'phone', name: 'Claude & ChatGPT', owner: bt.owner, token: ph.ok ? ph.token : '', can: 'r', repos: [{ repo: bt.repo, name: bt.shown }], removable: ph.ok && !on, cloudOn: on });
   }
   let teams = [];
   try { teams = (await ws.listTeamProjects()).filter((p) => p.state === 'active' && p.repo).map((p) => p.repo.toLowerCase()); } catch { teams = []; }
