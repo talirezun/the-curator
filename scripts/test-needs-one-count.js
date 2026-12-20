@@ -138,6 +138,8 @@ console.log('\n§5 through the real route: added-here proves nothing about a pro
   const app = express(); app.use(express.json()); app.use('/api/setup', SR.default);
   const server = await new Promise((res) => { const sv = app.listen(0, '127.0.0.1', () => res(sv)); });
   const get = (pr) => fetch('http://127.0.0.1:' + server.address().port + '/api/setup/projects/projects/' + pr).then((r) => r.json());
+  // v4.21.0 (F2): Setup answers only for a project that is here.
+  await (await import('../src/brain/working-state.js')).createProject('projects', 'idle-proj', {});
   const idle = await get('idle-proj');
   server.close();
   ok(idle.projectUse && idle.projectUse.inUse === false, '★ a harness ADDED on this computer (opencode) does not make an idle project in use', JSON.stringify(idle.projectUse));

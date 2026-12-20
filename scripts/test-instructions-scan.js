@@ -131,6 +131,8 @@ section('§4 the routes');
   const { readRuns } = await import('../src/brain/setup-install/runs.js');
   mkdirSync(path.join(getDomainsDir(), D, 'wiki'), { recursive: true });
   writeFileSync(path.join(getDomainsDir(), D, 'CLAUDE.md'), '# proj\n');
+  // v4.21.0 (F2): Setup's routes answer only for a project that is here.
+  await (await import('../src/brain/working-state.js')).createProject(D, PJ, {});
   const express = (await import('express')).default;
   const app = express();
   app.use(express.json());

@@ -248,6 +248,8 @@ try {
   await call('POST', `/api/memory/${D}/projects`, { project: 'gamma' });
   curatorFiles(SH, 'gamma');
   eq('a LIVE other project’s marker is still refused', planMarker({ file: path.join(SH, '.curator-project'), domain: D, project: 'beta', io, platform: process.platform }).reason, 'marker_wrong_project');
+  writeFileSync(path.join(SH, '.curator-project'), `${D}/stranger\n`);
+  eq('a project this computer never had (someone else’s, not backed up here) is still "another project", never replaced', planMarker({ file: path.join(SH, '.curator-project'), domain: D, project: 'beta', io, platform: process.platform }).reason, 'marker_wrong_project');
 
   section('§8 a hand-off under the old name never wins over the rename');
   await call('POST', `/api/memory/${D}/projects`, { project: 'kite', brief: '# kite\n\nA kite.\n' });
