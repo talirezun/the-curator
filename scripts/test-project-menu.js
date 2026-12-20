@@ -141,6 +141,9 @@ section('§3 refusals stay in the drawer');
   answer = () => ({ ok: false, status: 409, reason: 'team-live', role: 'member', error: 'x' });
   d.cfg.onChange('delete'); await tick();
   await type('pa-confirm', 'ticket-search'); await go();
+  // The team-live answer first imports views/projects/team.js (a cold module graph, setup/page.js included):
+  // under a loaded machine that takes longer than go()'s 60 ms, so wait for the door (up to 3 s), never a fixed time.
+  for (let t = 0; t < 60 && !/data-setup-door=/.test(doc.getElementById('reader-root').innerHTML); t++) await tick(50);
   const html = doc.getElementById('reader-root').innerHTML;
   ok(/data-setup-door=/.test(html) && !doc.getElementById('pa-confirm') && !doc.getElementById('pa-go'), 'delete of a Team project: one door to leave it first, nothing to type', html);
   const n = await pressMenu('early-computing', 'harbor-docs');
