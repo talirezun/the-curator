@@ -501,7 +501,9 @@ button.su-part > svg:last-child { color: var(--text-faint); }
    `.su-gs-end` (a row at the 40 px step indent) is retired. A control that belongs to one step keeps the step's gap: */
 .su-gs > li > .su-acts { margin-top: var(--space-5); }
 .su-gs > li > .su-gs-t + .su-acts { margin-top: var(--space-3); }
-.su-gs > li > .kit-notice { margin-top: var(--space-6); }
+/* A notice inside a step keeps the step's gap. Named by what the kit's notice() renders (a div with role status or alert),
+   because only the kit's own sheets may name a `kit-` class (test-kit-parts) and a kit sheet names no view class. */
+.su-gs > li > div[role="status"], .su-gs > li > div[role="alert"] { margin-top: var(--space-6); }
 /* The destructive outline of an action row is last, a little apart from the secondaries. */
 .su-acts > .btn-danger { margin-left: var(--space-4); }
 /* Room under the steps rail, so the lead line is not stuck to its frame. */
