@@ -36,7 +36,8 @@
  * Codex PASSES. REAL_STATES_STRICT=1 makes pending failures red.
  */
 import { execFile, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, constants as fsc } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, constants as fsc } from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import * as RW from './test-helpers/real-world.mjs';
@@ -92,9 +93,17 @@ function mcpTools(command, args = [], env = {}, home, timeoutMs = 25_000) {
   });
 }
 
+/** v4.21.0: the real Claude Code CLI (`claude` on PATH, or CURATOR_REAL_CLAUDE). */
+function findClaude() {
+  if (process.env.CURATOR_REAL_CLAUDE) return existsSync(process.env.CURATOR_REAL_CLAUDE) ? process.env.CURATOR_REAL_CLAUDE : null;
+  for (const d of [path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']) { const f = path.join(d, 'claude'); if (existsSync(f)) return realpathSync(f); }
+  return null;
+}
+
 const OC = findOpenCode();
 const CX = findCodex();
-if (!OC && !CX) {
+const CC = findClaude();
+if (!OC && !CX && !CC) {
   console.log('⊘ Neither OpenCode\'s CLI (the desktop app\'s ~/Library/Application Support/ai.opencode.desktop/cli/<ver>/opencode-cli) nor Codex\'s (/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex) is on this computer — skipping.');
   process.exit(0);
 }
@@ -111,6 +120,7 @@ try {
   mkdirSync(bin, { recursive: true });
   // The app's test seam runs a vendor program only from inside the OS temp folder: a COPY.
   if (OC) copyFileSync(OC, path.join(bin, 'opencode'), fsc.COPYFILE_FICLONE);
+  if (CC) copyFileSync(CC, path.join(bin, 'claude'), fsc.COPYFILE_FICLONE);
   server = await RW.startRealServer(world, { extraEnv: { CURATOR_TEST_SETUP_BIN_DIR: bin } });
   const A = RW.api(server.origin);
   const launcher = path.join(world.home, 'Library', 'Application Support', 'The Curator', 'bin', 'my-curator-mcp');
@@ -186,6 +196,61 @@ try {
     const row = (cl.rows || []).find((r) => r.id === 'mcp') || {};
     check(null, !!mine && row.state !== 'off', 'the app\'s checklist agrees with Codex', JSON.stringify(row).slice(0, 300));
   }
+  // ── Claude Code in the terminal (v4.21.0, owner) ─────────────────────
+  // The owner's state: my-curator is named in the Claude app's file only. Claude Code in the
+  // terminal is its OWN agent harness: its Connect runs the vendor's `claude mcp add --scope user`,
+  // the terminal then lists my-curator, and the Claude app's file is not touched. No `claude -p`:
+  // in a sandbox home there is no sign-in, and a prompt would be a paid call.
+  if (!CC) console.log('\n⊘ The Claude Code CLI (`claude`) is not on this computer — its half is skipped.');
+  else {
+    section('Claude Code in the terminal (the real `claude`) — after The Curator\'s Connect');
+    const cenv = { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_TELEMETRY: '1' };
+    const crun = (args) => new Promise((resolve) => {
+      execFile(CC, args, { cwd: work, timeout: 90_000, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024,
+        env: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: world.home, TMPDIR: path.join(base, 'tmp'), LANG: 'en_US.UTF-8', ...cenv } },
+      (err, stdout, stderr) => resolve({ code: err ? (err.code ?? 1) : 0, stdout: String(stdout), stderr: String(stderr) }));
+    });
+    const v = await crun(['--version']);
+    console.log('  claude --version: ' + (v.stdout.trim() || v.stderr.trim()).split('\n')[0]);
+    const appFile = path.join(world.home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
+    const sha = (f) => (existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : null);
+    const appBefore = sha(appFile);
+    check(null, /"my-curator"/.test(readFileSync(appFile, 'utf8')), 'the owner\'s state: my-curator is named in the Claude app\'s file');
+    const pre = await crun(['mcp', 'get', 'my-curator']);
+    check(null, pre.code !== 0 && /No MCP server named "my-curator"/.test(pre.stdout + pre.stderr), 'before Connect, the terminal has no my-curator (the Claude app\'s entry is not the terminal\'s)', (pre.stdout + pre.stderr).slice(0, 200));
+    const ov0 = (await A('GET', '/api/setup/connect/overview')).body || {};
+    const conn0 = (ov0.sections || []).find((x) => x && x.id === 'connect') || {};
+    const cc0 = (conn0.items || []).find((i) => i && i.id === 'harness:claude-code');
+    check(null, !cc0 || cc0.state !== 'ready', 'before Connect, Setup never says the terminal is connected', cc0 && { state: cc0.state, summary: cc0.summary });
+    const plan = await A('POST', '/api/setup/connect/plan', { harness: 'claude-code', role: 'knowledge', parts: ['mcp'] });
+    const pitem = ((plan.body && plan.body.items) || []).find((x) => x && x.part === 'mcp') || {};
+    console.log('  the plan: ' + JSON.stringify({ ok: plan.body && plan.body.ok, method: pitem.method, action: pitem.action, reason: plan.body && plan.body.reason }).slice(0, 300));
+    let apply = { body: null };
+    if (plan.body && plan.body.token) apply = await A('POST', '/api/setup/connect/apply', { token: plan.body.token });
+    const res = ((apply.body && apply.body.results) || []).find((x) => x.part === 'mcp') || {};
+    console.log('  the app\'s result: ' + JSON.stringify({ outcome: res.outcome, reason: res.reason, method: res.method }));
+    check(null, res.method === 'vendor-cli' || pitem.method === 'vendor-cli', 'Connect runs the vendor\'s own command (`claude mcp add --scope user`), never a write into ~/.claude.json', { plan: pitem.method, result: res.method });
+    check(null, ['written', 'created', 'verified'].includes(res.outcome), 'the app reports the MCP part done', JSON.stringify(res).slice(0, 300));
+    const got = await crun(['mcp', 'get', 'my-curator']);
+    const out = got.stdout + got.stderr;
+    console.log('  claude mcp get my-curator: ' + JSON.stringify(out.replace(/\s+/g, ' ').trim().slice(0, 260)));
+    check(null, got.code === 0 && /my-curator/.test(out) && /User config/i.test(out), 'the terminal itself lists my-curator, at user scope', out.slice(0, 300));
+    check(null, out.includes('my-curator-mcp') || out.includes('mcp/server.js'), 'its command is The Curator\'s launcher', out.slice(0, 300));
+    const list = await crun(['mcp', 'list']);
+    console.log('  claude mcp list: ' + JSON.stringify(list.stdout.split('\n').filter((l) => /my-curator/.test(l)).join(' ').slice(0, 200)));
+    check(null, /my-curator:.*Connected/.test(list.stdout), '`claude mcp list` starts it and reports it Connected', list.stdout.slice(0, 400));
+    let entry = null;
+    try { entry = (JSON.parse(readFileSync(path.join(world.home, '.claude.json'), 'utf8')).mcpServers || {})['my-curator'] || null; } catch { entry = null; }
+    if (entry && entry.command) {
+      const t = await mcpTools(entry.command, entry.args || [], entry.env || {}, world.home);
+      check(null, (t.tools || []).includes('get_project_context'), 'started as the terminal would, it answers with The Curator\'s tools', JSON.stringify(t).slice(0, 200));
+    } else check(null, false, 'the entry the terminal wrote is readable in ~/.claude.json', entry);
+    check(null, sha(appFile) === appBefore, 'connecting the terminal never touches the Claude app\'s file');
+    const cl = (await A('GET', '/api/setup/connect/checklist?harness=claude-code&role=knowledge')).body || {};
+    const row = (cl.rows || []).find((r) => r.id === 'mcp') || {};
+    check(null, got.code === 0 && !/^(off|fix|broken)$/i.test(String(row.state || '')), 'the app\'s checklist agrees with the terminal (Connected)', JSON.stringify(row).slice(0, 300));
+  }
+
   code = R.done('test-real-states-vendor-cli');
 } catch (e) {
   console.log('  ✗ the suite crashed: ' + (e && e.stack || e));
