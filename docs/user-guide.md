@@ -5049,6 +5049,8 @@ In the Setup list the row says **Connected** with *as of backup 10:42* under it.
 
 If a part could not be removed (*Some parts could not be removed yet*), the lines that are done keep their tick. Press **Remove again** with a token: what is already gone is skipped. While a backup is running, Remove waits: *A backup is running now. Wait until it has finished, then press again.*
 
+If your server is already deleted and only the hidden index branch on GitHub is left (this computer was offline, or a backup was running), Setup says *Your server is deleted, but the hidden index branch on GitHub is not deleted yet.* Press **Remove the rest**: no Cloudflare token is needed. Until you do, the Phone & web row says **Needs you**. Back up once afterwards, so your other computers learn that Phone & web is off; until then they do not make the index branch again, because your server no longer answers.
+
 ### Privacy and safety
 
 - **Your data stays in your accounts.** Your pages pass only through your GitHub repository, your Cloudflare account and the AI you ask (Anthropic or OpenAI, on their own terms, as with every question you ask them). The Curator's maker hosts nothing and receives nothing.

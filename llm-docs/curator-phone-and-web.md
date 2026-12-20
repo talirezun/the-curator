@@ -175,7 +175,7 @@ A newer Curator carries a newer server; nothing updates by itself. Press the amb
 5. Each line ticks when done. Then two things only you can do: **Delete the token on GitHub** (delete "The Curator Phone and web") and **Open claude.ai** to remove My Curator from Settings → Connectors (and remove the plugin in ChatGPT's Settings → Plugins).
 6. Press **Done**: "Phone & web is removed."
 
-If it says "Some parts could not be removed yet", press **Remove again** with a token; what is gone is skipped. If a backup is running, wait until it finishes.
+If it says "Some parts could not be removed yet", press **Remove again** with a token; what is gone is skipped. If a backup is running, wait until it finishes. If your server is already deleted and only the hidden index branch on GitHub is left, it says so (also later, on the Phone & web row: "Needs you"), and **Remove the rest** finishes it without a Cloudflare token. Back up once afterwards, so your other computers learn that Phone & web is off.
 
 ## Is Phone & web private and safe?
 
