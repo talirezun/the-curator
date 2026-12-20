@@ -233,9 +233,11 @@ try {
       await shot('v421-home-full-1440-dark');
     }
     await page.setViewport(1440, 1000, 1); await delay(300);
+    const before = await page.evaluate(() => { const n = document.querySelector('[data-map-node="you"]'); return { act: n.getAttribute('data-hm-act'), role: n.getAttribute('role'), bound: !!n.__hmBound }; });
     await pressAt('[data-map-node="you"]');
     await until('Your brain', () => /domains/.test(location.hash) || !!document.querySelector('[data-view="domains"], .dm-page, .domains-page'), null, 8000).catch(() => null);
-    step('v4.21.0: pressing Your brain on the map opens Your brain', await page.evaluate(() => /domains/.test(location.hash) || !document.querySelector('.hm-page')));
+    const after = await page.evaluate(() => ({ hash: location.hash, home: !!document.querySelector('.hm-page'), view: (document.querySelector('[data-view]') || {}).getAttribute ? document.querySelector('[data-view]').getAttribute('data-view') : '' }));
+    step('v4.21.0: pressing Your brain on the map opens Your brain', /domains/.test(after.hash) || !after.home, JSON.stringify({ before, after }));
     await home();
   }
   const cls = await page.evaluate(() => window.__cls || 0);

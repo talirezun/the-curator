@@ -61,18 +61,24 @@ export const MAP_SETUP = Object.freeze({
 /** A harness on this computer that The Curator reaches: from Setup's Connect items when read, else presence. */
 export function connectedHarnesses(o = {}) {
   const items = Array.isArray(o.harnessItems) ? o.harnessItems : null;
+  const fromPresence = presenceHarnesses(o.presence);
   if (items) {
-    return items.filter((it) => it && /^harness:/.test(String(it.id || '')) && it.removed !== true && it.failed !== true
+    // Setup's Connect items, and any harness presence shows reaching The Curator here (one answer: it is connected).
+    const out = items.filter((it) => it && /^harness:/.test(String(it.id || '')) && it.removed !== true && it.failed !== true
       && it.entry !== 'not-found' && it.entry !== 'app-only' && it.state !== 'off' && it.state !== 'needs-you'
       && !(it.manual === true && it.state !== 'ready' && it.state !== 'waiting'))
       .map((it) => { const id = String(it.id).slice(8); const label = str(typeof it.title === 'object' && it.title ? it.title.simple : it.title) || id; return { id, label }; });
+    for (const h of fromPresence.filter((x) => x.used)) if (!out.some((x) => x.id === h.id)) out.push({ id: h.id, label: h.label });
+    return out;
   }
-  const p = o.presence;
+  return fromPresence.map(({ id, label }) => ({ id, label }));
+}
+function presenceHarnesses(p) {
   if (!p || p.ok !== true) return [];
   const seen = new Map();
   for (const h of [].concat(Array.isArray(p.here) ? p.here : [], Array.isArray(p.hereIdle) ? p.hereIdle : [])) {
     if (!h || !str(h.id) || !str(h.label) || h.kind === 'chat-app' || seen.has(h.id)) continue;
-    seen.set(h.id, { id: h.id, label: h.label });
+    seen.set(h.id, { id: h.id, label: h.label, used: !!str(h.lastUsedAt) || h.inUseNow === true || h.openNow === true });
   }
   return [...seen.values()];
 }
