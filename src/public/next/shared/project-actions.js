@@ -41,6 +41,22 @@ export const OWN_PROJECT_WORDS = 'This is the domain’s own project. It is rena
 export const READ_ONLY_WORDS = 'This is a read-only copy of a Shared Brain, so its projects are not changed here.';
 export const RENAME_WORDS = 'Its handoffs, documents and settings come along. An agent that still uses the old name opens it too, and your other computers get the new name with their next backup.';
 export const DELETE_WORDS = 'Its brief, its documents and every agent’s handoffs and history go to the Trash. You can bring them back in Settings › Trash. The wiki pages of this domain are not touched.';
+// v4.21.0 (F3): what Delete never touches, said before the press.
+export const DELETE_FOLDER_WORDS = 'Its code folder is not touched: The Curator’s section in CLAUDE.md and AGENTS.md and the .curator-project file stay there until you remove them.';
+
+/**
+ * v4.21.0 (F3): after the delete, ONE plain sentence on what is left in the
+ * project's code folder on this computer and what to do (the route's
+ * `folderLeft`), or '' when nothing of The Curator's is left there. PURE.
+ */
+export function folderLeftWords(left) {
+  if (!left || left.exists !== true) return '';
+  const parts = [...(Array.isArray(left.files) ? left.files : []).map((n) => 'the section in ' + n), ...(left.marker ? ['.curator-project'] : [])];
+  if (!parts.length) return '';
+  const list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  return 'Its folder ' + String(left.display || '') + ' still has ' + list + ', so an agent opened there looks for a project that is gone: remove ' + (parts.length === 1 ? 'it' : 'them') + ' there, or use Undo in Setup › Recent changes while it is offered.';
+}
+
 export const DELETE_BACKUP_WORDS = 'With Backup on, your next backup also removes it from GitHub, and your other computers then remove it too. If an agent on one of them saves here before that, that one handoff comes back as a project with this name.';
 
 /** The menu's entries, and the sentence under them when the project cannot be renamed or deleted. PURE. */
@@ -113,7 +129,7 @@ export function deleteDrawerContent(s) {
   if (s.teamHtml) return drawerContent({ ...head, body: s.teamHtml, footer: { end: [cancel] } });
   return drawerContent({
     ...head,
-    body: drawerSection({ label: 'What happens', body: '<p class="cn-hint">' + escapeHtml(DELETE_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_BACKUP_WORDS) + '</p>' }) +
+    body: drawerSection({ label: 'What happens', body: '<p class="cn-hint">' + escapeHtml(DELETE_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_FOLDER_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_BACKUP_WORDS) + '</p>' }) +
       field({ id: 'pa-confirm', labelHtml: 'Type <span class="mono">' + escapeHtml(s.project) + '</span> to confirm', value: s.typed, busy: s.busy, bad: !!s.error, msg: s.error || '' }),
     footer: { end: [cancel, { kind: 'destructive', solid: true, inConfirm: true, label: s.busy ? 'Deleting…' : 'Delete project', id: 'pa-go', disabled: !!s.busy || s.typed !== s.project }] },
   });
@@ -222,7 +238,8 @@ export async function openDeleteProject({ domain, project, returnFocusTo }) {
     const release = d.app.beginDomainWrite(domain, 'project-delete');
     let err = null;
     // The typed name is SENT: the route checks it too.
-    try { await ask(urlOf(domain, project), send('DELETE', { confirm: s.typed })); } catch (e) { err = e; } finally { release(); }
+    let answer = null;
+    try { answer = await ask(urlOf(domain, project), send('DELETE', { confirm: s.typed })); } catch (e) { err = e; } finally { release(); }
     s.busy = false;
     if (err) {
       if (err.body && err.body.reason === 'team-live') {
@@ -234,7 +251,8 @@ export async function openDeleteProject({ domain, project, returnFocusTo }) {
     }
     if (d.isOpen()) d.app.closeReader();
     const { showToast } = await import('./toast.js');
-    showToast({ key: 'project-changed', tone: 'success', title: 'Project “' + project + '” deleted', lines: ['It is in Settings › Trash. Restore brings it back.'] });
+    const left = folderLeftWords(answer && answer.folderLeft);
+    showToast({ key: 'project-changed', tone: 'success', title: 'Project “' + project + '” deleted', lines: ['It is in Settings › Trash. Restore brings it back.', ...(left ? [left] : [])] });
     done({ action: 'deleted', domain, project });
   }
   d.paint('pa-confirm');

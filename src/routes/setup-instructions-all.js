@@ -46,21 +46,24 @@ import path from 'node:path';
 import { getDomainsDir, getProjectRepos } from '../brain/config.js';
 import * as workingState from '../brain/working-state.js';
 import { gitFacts as defaultGitFacts } from '../brain/git-facts.js';
-import { vetRepo, planSection } from '../brain/setup-install/section-write.js';
+import { vetRepo, planSection, planMarker } from '../brain/setup-install/section-write.js';
 import { defaultIO, readExact } from '../brain/setup-install/common.js';
 import { applyItems } from '../brain/setup-install/execute.js';
 import { installHome, installPlatform, newToken, TOKEN_RE, TOKEN_TTL_MS } from '../brain/mcp-install.js';
 import { gate, fail, installerCtx, undoAnswer } from './setup-connect.js';
 import { readTeamLeft, addTeamLeft } from '../brain/team-choices.js';
+import { commitPrompt } from '../public/next/views/setup/left.js';
 
 const router = express.Router();
 
 export const FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md']);
+/** v4.21.0 (F6): the project file, written by this press only beside a section that named the project's old name. */
+const MARKER = '.curator-project';
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 
 // ── Seams (tests) ───────────────────────────────────────────────────────────
 let _deps = {};
-/** TEST-ONLY: {repos, gitFacts, backupOwner, io, platform, home, domainsDir, ctx, ambiguous, refresh}. */
+/** TEST-ONLY: {repos, listed, gitFacts, backupOwner, io, platform, home, domainsDir, ctx, ambiguous, refresh}. */
 export function __setDepsForTest(d) { _deps = d && typeof d === 'object' ? d : {}; }
 const dep = (k) => _deps[k];
 
@@ -136,6 +139,7 @@ const W = Object.freeze({
   team: { simple: 'This file is in your team’s repository. Changing it changes it for everyone once it is committed, and a file already in the repository cannot be kept on this computer only. The Curator leaves it unless you choose Update.', pro: 'Tracked in a repository whose origin owner (‹o›) is not your Backup owner: left by default (team_tracked).' },
   noSection: { simple: 'No Curator section. Add one from this project in Setup.', pro: 'No section: not part of the update (add it in the per-project flow).' },
   refused: { simple: 'Can’t be changed here: ‹r›.', pro: 'Refused: ‹r›.' },
+  marker: { simple: 'Its project file says the old name ‹a›. It becomes ‹b›, with the section.', pro: '.curator-project: ‹a› → ‹b› (former name).' },
 });
 const fillW = (w, map) => ({ simple: Object.entries(map).reduce((t, [k, v]) => t.split(k).join(v), w.simple), pro: Object.entries(map).reduce((t, [k, v]) => t.split(k).join(v), w.pro) });
 
@@ -178,6 +182,7 @@ export async function planAll(choices = {}) {
   let domainsDir = dep('domainsDir') || null;
   if (!domainsDir) { try { domainsDir = getDomainsDir(); } catch { domainsDir = null; } }
   const repos = dep('repos') || getProjectRepos();
+  const listed = dep('listed') || workingState.projectIsListed;
   const facts = dep('gitFacts') || defaultGitFacts;
   const yourOwner = await backupOwner();
   let ambiguous = dep('ambiguous') || null;
@@ -189,11 +194,13 @@ export async function planAll(choices = {}) {
   for (const key of Object.keys(repos).sort()) {
     const [domain, project] = key.split('/');
     if (!domain || !project) continue;
+    // v4.21.0 (F2): a folder kept for a project that is not here (deleted, in the Trash) is never planned or written.
+    if (!await listed(domain, project)) continue;
     const v = vetRepo(repos[key], { io, platform, home, domainsDir });
     const row = { domain, project, folder: path.basename(String(repos[key] || '')), files: [], ownership: 'none' };
     if (!v.ok) { row.skipped = v.reason; projects.push(row); continue; }
     const domainNeeded = ((ambiguous.get && ambiguous.get(project)) || []).length > 1;
-    const g = await facts(v.repo, [...FILES]).catch(() => ({ ok: false }));
+    const g = await facts(v.repo, [...FILES, MARKER]).catch(() => ({ ok: false }));
     const isRepo = !!(g && g.ok);
     const originOwner = isRepo ? ownerOfUrl(originUrlOf(v.real || v.repo) || '') : null;
     row.ownership = repoOwnership({ originOwner, yourOwner, isRepo });
@@ -234,6 +241,7 @@ export async function planAll(choices = {}) {
           default: def, choice,
           ...(s.additions ? { additions: s.additions } : {}),
           ...(teamLeft ? { left: 'team_tracked' } : {}),
+          ...(s.renamed ? { renamed: true } : {}),
           words: withAdditions(replaced ? W.customReplaceable : teamLeft ? fillW(W.team, { '‹o›': originOwner || '' }) : fillW(W.update, { '‹id›': s.replaces || '' }), s.additions),
           diff: s.diff ? { before: s.diff.before, after: s.diff.after } : null,
         });
@@ -250,6 +258,23 @@ export async function planAll(choices = {}) {
         }
       }
       row.files.push(f);
+    }
+    // v4.21.0 (F6): a section rewritten from the project's old name takes the project file with it in the SAME run,
+    // so the folder never disagrees with itself and ONE commit request names all of it (the installer's own planMarker).
+    if (row.files.some((f) => f.writes && f.renamed)) {
+      const file = path.join(v.repo, MARKER);
+      const mk = planMarker({ file, domain, project, io, platform });
+      if (mk.action === 'update') {
+        const gf = isRepo && g.files ? g.files[MARKER] || null : null;
+        row.files.push({ name: MARKER, git: gf ? { tracked: !!gf.tracked, ignored: !!gf.ignored, untracked: !!gf.untracked } : null, state: 'older', choice: 'update', choices: [], default: 'update',
+          words: fillW(W.marker, { '‹a›': mk.diff.before, '‹b›': mk.diff.after }), diff: { before: mk.diff.before, after: mk.diff.after }, writes: true });
+        items.push({
+          id: `instructions:${domain}/${project}:${MARKER}`, part: 'marker', method: 'section-write', action: 'update',
+          harness: 'custom', harnesses: [], file, fileName: MARKER, display: `${row.folder}/${MARKER}`, basis: mk.basis,
+          words: { simple: `Write the project’s new name in .curator-project (${project})`, pro: `${file}: ${mk.diff.before} → ${mk.diff.after}` },
+          _next: mk._next,
+        });
+      }
     }
     projects.push(row);
   }
@@ -290,13 +315,12 @@ export function commitSummary(projects, results) {
   }
   const n = toCommit.length;
   if (!n) return null;
-  const lines = toCommit.map((x) => `- ${x.folder}: ${x.files.join(' and ')}`).join('\n');
   return {
     count: n,
     projects: toCommit,
     words: { simple: `${n} project${n === 1 ? ' has' : 's have'} changes to commit`, pro: `${n} repositor${n === 1 ? 'y has' : 'ies have'} an updated CLAUDE.md / AGENTS.md not committed yet.` },
     action: 'Let my agent commit them',
-    prompt: 'The Curator updated its short section in these projects’ instruction files. In each project folder below, commit ONLY the file(s) named, with the message "Update The Curator section", and push. Change nothing else; if a folder has other uncommitted changes, leave them alone and tell me.\n\n' + lines + '\n',
+    prompt: commitPrompt(toCommit),
   };
 }
 

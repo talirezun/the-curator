@@ -43,6 +43,7 @@ import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
 import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, mayHide, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
 import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
+import { nameStanding } from '../brain/project-names.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
@@ -181,6 +182,9 @@ export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamTo
   if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
   item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
   item.knowledgeOnly = knowledgeOnly === true;
+  // v4.21.0 (F1): the Curator files Setup changed in its folder that git says are not committed (setup-commit.js).
+  const c = entry && entry.commit;
+  if (c && Array.isArray(c.files) && c.files.length && item.folderSet !== false) item.commit = { folder: typeof c.folder === 'string' ? c.folder : '', files: c.files.filter((f) => typeof f === 'string') };
   return item;
 }
 
@@ -1151,6 +1155,7 @@ async function projectItem(p, now) {
       let block = 'none';
       let linkTo = null;
       let stops = null;
+      let oldName = '';
       try {
         // v4.18.0 (P9): the ONE classifier's word (classifySection, through
         // analyseInstructionText): current · older (an earlier section the app
@@ -1159,6 +1164,12 @@ async function projectItem(p, now) {
         stops = counted === null || counted.some((n) => n.cls === 'instructions-old') ? oldSectionStops(ins, name) : null;
         linkTo = ins.linkTo || null;
         block = !ins.hasBlock ? 'none' : ins.current ? 'current' : ins.updateReady ? 'older' : ins.blockState === 'custom' ? 'own' : 'problem';
+        // v4.21.0 (F4, F7): a section naming this project's own earlier name is an update (agents still find it);
+        // one naming a project gone from this computer is said as gone. The project page says the same (setup-check.js).
+        if (block === 'problem' && ins.wrongProject && ins.namesProject) {
+          const st = nameStanding(p.domain, p.project, ins.namesProject);
+          if (st === 'former') { block = 'old-name'; oldName = String(ins.namesProject).split('/').pop(); } else if (st === 'gone') { block = 'gone'; oldName = String(ins.namesProject); }
+        }
       } catch { block = 'unreadable'; }
       // A link to another instruction file in this folder is ONE file: said on its target's row.
       if (linkTo) continue;
@@ -1175,15 +1186,17 @@ async function projectItem(p, now) {
       out.push(mkRow({
         // A13: a current block is Done; an older one is a quiet "Update available" (never ◆);
         // the person's own section is nothing to do (no chip, no press: P9).
-        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' && !stops ? 'update' : block === 'own' ? 'info' : 'needs-you',
+        id: `file:${name}`, state: block === 'current' ? 'ready' : (block === 'older' && !stops) || block === 'old-name' ? 'update' : block === 'own' ? 'info' : 'needs-you',
         words: block === 'current' ? say('Curator section up to date')
+          : block === 'old-name' ? say('Its Curator section still says the old name (' + oldName + ') · agents still find it')
+          : block === 'gone' ? say('Its Curator section names a project that is gone (' + oldName + ')')
           : stops ? say(stops === 'domain' ? 'An earlier Curator section · it names no domain, so an agent’s calls are refused' : 'An earlier Curator section · it can stop Antigravity answering')
           : block === 'older' ? say('An earlier Curator section · still works')
             : block === 'own' ? say('Your own working-state section · left as it is')
               : block === 'problem' ? say('Its Curator section names another project or appears twice')
                 : say('No Curator section'),
         route: fileRouteFact(gf, name),
-        act: block === 'current' || block === 'own' ? null : { words: W(block === 'older' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
+        act: block === 'current' || block === 'own' ? null : { words: W(block === 'older' || block === 'old-name' || block === 'gone' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
       }));
     }
   }

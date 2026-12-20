@@ -114,6 +114,8 @@ export async function moveToTrash(src, kind, baseName, origin) {
         domain: origin.domain ?? null,
         project: origin.project ?? null,
         scope: origin.scope ?? null,
+        // v4.21.0 (F2): a project's code folder on THIS computer (the record left the settings with it; Restore puts it back).
+        ...(kind === 'projects' && typeof origin.folder === 'string' && origin.folder ? { folder: origin.folder } : {}),
         deletedAt: new Date().toISOString(),
       }, null, 2) + '\n', 'utf8');
     } catch { /* best-effort — see originRecordPath */ }
