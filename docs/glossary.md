@@ -110,6 +110,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Action chip | The one look of every press that fixes or updates something (v4.21.0): an amber ◆, the action in a word, and ›, for example **◆ Set folder ›**, **◆ Update ›**, **◆ Connect ›**. An empty ring means only "not yet". | a ✕ or an empty ring for something you can do |
 | Phone & web | Claude and ChatGPT on your phone and the web reading your brain through a small server on your own Cloudflare account (v4.21.0). Read only. Its row is the last under Agents in Setup › Connect your AI agent. | "cloud brain"; "hosted Curator"; "mobile app" |
 | Your server | The Phone & web server on your own Cloudflare account. Its name in Claude and ChatGPT is My Curator. | "our server"; "the cloud" |
+| Cloudflare token | The token you make on Cloudflare's own page (pre-filled by Create the Cloudflare token) so The Curator can create, update or remove your server. Used for one press and never kept. | a bare "token" for it |
 | Pairing code | The 8-digit code The Curator shows (Show pairing code) to sign Claude or ChatGPT in to your server. Works once, for 10 minutes. | "password"; "PIN" |
 | as of backup ‹time› | How fresh an answer from Phone & web is: the backup it was read from, with the computer that made it. | "live"; "synced" (for the phone) |
 | System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
