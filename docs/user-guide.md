@@ -4922,6 +4922,9 @@ The step shows your server's **Name** (*My Curator*) and **Address** (`https://c
 7. Back in The Curator, press **Show pairing code**. A code of 8 digits appears in large type, for example **4821 7730**. *It works once, for 10 minutes.*
 8. Type the code into **Pairing code** on the sign-in page and press **Allow**.
 
+<!-- SCREENSHOT (owner, to add): claude.ai › Settings › Connectors › Add custom connector, Server URL pasted, name "My Curator" detected. Save as docs/images/curator-phone-claude-add.png -->
+<!-- SCREENSHOT (owner, to add): your server's sign-in page "Connect Claude to My Curator" with the Pairing code field. Save as docs/images/curator-phone-sign-in.png -->
+
 Claude now lists **My Curator** among your connectors.
 
 **In ChatGPT** (chatgpt.com, on the web):
@@ -4934,6 +4937,8 @@ Claude now lists **My Curator** among your connectors.
 6. Tick **I understand and want to continue**, then press **Create as a plugin**.
 7. The same sign-in page from your own server opens. Press **Show pairing code** in The Curator, type the code and press **Allow**.
 
+<!-- SCREENSHOT (owner, to add): chatgpt.com › Settings › Plugins › Add custom MCP server, filled in. Save as docs/images/curator-phone-chatgpt-add.png -->
+
 If you do not see **Add custom MCP server**, your ChatGPT plan does not offer it: OpenAI decides that per plan. Claude works the same way on its own plans.
 
 **On your phone there is nothing to do.** A connector added on the web is on your phone too, in the Claude app or the ChatGPT app signed in to the same account. Open a new chat on the phone and ask.
@@ -4941,6 +4946,8 @@ If you do not see **Add custom MCP server**, your ChatGPT plan does not offer it
 **Calm, expected messages:**
 - Claude may say ***"This connector isn't verified by Anthropic"***. That is expected: the server is your own, not a published one. It is the server The Curator just made on your own Cloudflare account.
 - On the phone, each tool may say **Needs approval** the first time Claude wants to use it. Press allow. In the connector's settings you can set a tool to always allow; every tool only reads.
+
+<!-- SCREENSHOT (owner, to add): the Claude phone app, the My Curator connector page ("This connector isn't verified by Anthropic", tools "Needs approval"), and an answer with "as of backup". Save as docs/images/curator-phone-on-phone.png -->
 
 Press **Continue**.
 
