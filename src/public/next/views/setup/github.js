@@ -20,17 +20,19 @@ export function dayOf(iso) { const d = new Date(iso); return Number.isNaN(d.getT
 /** A row's name: "Backup" · "Shared Brain · Platform team" · "Your code · acme-demo". */
 export function rowName(r) {
   if (r.kind === 'backup') return 'Backup';
+  if (r.kind === 'phone') return 'Phone & web';   // v4.21.0 (WP5)
   if (r.kind === 'sharedbrain') return 'Shared Brain · ' + r.name;
   return 'Your code' + (r.owner && !r.legacy ? ' · ' + r.owner : '');
 }
 /** The step's heading. */
 export function stepTitle(r) {
   if (r.kind === 'backup') return 'GitHub token for Backup';
+  if (r.kind === 'phone') return 'GitHub token for Phone & web';
   if (r.kind === 'sharedbrain') return 'GitHub token for the Shared Brain · ' + r.name;
   return 'GitHub token for your code' + (r.owner ? ' · ' + r.owner : '');
 }
 /** Who keeps the old token when a new one is refused. */
-export const keeperOf = (r) => (r.kind === 'backup' ? 'Backup' : r.kind === 'sharedbrain' ? 'this Shared Brain' : 'your code');
+export const keeperOf = (r) => (r.kind === 'backup' ? 'Backup' : r.kind === 'phone' ? 'Phone & web' : r.kind === 'sharedbrain' ? 'this Shared Brain' : 'your code');
 
 /**
  * How long it still works: { pct (of a year) | null, words }. Pure.
@@ -52,6 +54,7 @@ export function lifeHtml(l) {
 }
 
 const LOSS = (r) => (r.kind === 'backup' ? 'Nothing is backed up until you replace it; your files are safe here.'
+  : r.kind === 'phone' ? 'Claude and ChatGPT on your phone and the web read nothing until you replace it.'
   : r.kind === 'sharedbrain' ? 'Nothing is sent to this Shared Brain or fetched from it until you replace it.'
     : 'Until you replace it, The Curator reads no documents there and does not see when a change is merged.');
 /** What is wrong with a row, in words: { word, why } or null. Pure. */
@@ -116,7 +119,7 @@ function rowHtml(r, o) {
   const trouble = troubleOf(r, o.now);
   const red = r.stopped && r.kind !== 'code';
   const cls = red ? 'is-err' : r.level === 'amber' ? 'is-attn' : '';
-  const says = !r.saved ? '<span>Optional: shows when a change is merged on GitHub</span>'
+  const says = !r.saved ? '<span>' + (r.kind === 'phone' ? 'Lets your phone read your Backup' : 'Optional: shows when a change is merged on GitHub') + '</span>'
     : can(r) + (r.kind === 'sharedbrain' && r.teams ? '<span>, also for its ' + (r.teams === 1 ? 'Team project' : r.teams + ' Team projects') + '</span>' : '');
   const life = !r.saved || (r.place && !trouble) ? '' : trouble ? '<span class="su-gh-life">' + esc(trouble.word) + '</span>'
     : r.state === 'unchecked' || (r.state === 'unused' && !r.checkedAt) ? '<span class="su-gh-life">Not checked yet</span>' : lifeHtml(lifeOf(r.endsAt, o.now, r.state === 'ends', r.noEnd === true));

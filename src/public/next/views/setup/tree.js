@@ -40,8 +40,9 @@ export function flowTitle(f) {
   return (typeof m.titleOf === 'function' ? m.titleOf(f.st) : '') || (typeof m.title === 'string' ? m.title : '') || 'Setup';
 }
 
-const isOne = (k) => /^(project|harness):/.test(String(k || ''));
-const groupOf = (k) => (/^project:/.test(String(k || '')) ? 'projects' : /^harness:|^hidden$/.test(String(k || '')) ? 'agents' : null);
+// v4.21.0 (WP5): `phone` (Phone & web) is one of the agents' rows.
+const isOne = (k) => /^(project|harness):/.test(String(k || '')) || k === 'phone';
+const groupOf = (k) => (/^project:/.test(String(k || '')) ? 'projects' : /^harness:|^hidden$|^phone$/.test(String(k || '')) ? 'agents' : null);
 
 /**
  * WHERE THE PANEL IS, as a row of the tree. Pure.
@@ -58,6 +59,8 @@ export function placeOf(s) {
     const kid = flowTitle(f);
     const item = String((f.target && f.target.item) || '');
     if (['orchestrate', 'team', 'team-leave'].indexOf(f.id) !== -1 && a.domain && a.project) return { row: 'project:' + a.domain + '/' + a.project, kid };
+    // Phone & web's flow IS its row: no second row under it.
+    if (item === 'phone' && f.id === 'phone') return { row: 'phone', kid: null };
     if (isOne(item)) return { row: item, kid };
     const sec = f.target && f.target.section;
     return { row: sec === 'connect' ? 'group:agents' : sec === 'agents-brain' ? 'group:projects' : !sec || sec === 'orchestrate' ? 'left' : 'section:' + sec, kid };

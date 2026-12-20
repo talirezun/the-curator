@@ -25,14 +25,15 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 export const CODE_PERMISSIONS = Object.freeze({ contents: 'read' });
 /** One year: inside the 366 days GitHub lets organizations allow by default. */
 export const TOKEN_DAYS = 365;
-const NAMES = Object.freeze({ backup: 'The Curator Backup', sharedbrain: 'The Curator Shared Brain', code: 'The Curator code' });
+const NAMES = Object.freeze({ backup: 'The Curator Backup', sharedbrain: 'The Curator Shared Brain', code: 'The Curator code', phone: 'The Curator Phone and web' });
 const OWNER_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
 /** The address of GitHub's own form. `use`: backup · sharedbrain · code; `older`: GitHub's classic kind. Pure. */
 export function githubTokenUrl({ use = 'backup', owner = '', can = 'rw', older = false } = {}) {
   const name = NAMES[use] || NAMES.backup;
   if (older) return 'https://github.com/settings/tokens/new?' + new URLSearchParams({ description: name, scopes: 'repo' });
-  const perms = use === 'code' ? CODE_PERMISSIONS : { contents: can === 'r' ? 'read' : 'write' };
+  // v4.21.0 (WP5): Phone & web reads the Backup repository only (Contents: Read-only).
+  const perms = use === 'code' || use === 'phone' ? CODE_PERMISSIONS : { contents: can === 'r' ? 'read' : 'write' };
   return 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name, ...(OWNER_RE.test(owner) ? { target_name: owner } : {}), expires_in: String(TOKEN_DAYS), ...perms });
 }
 

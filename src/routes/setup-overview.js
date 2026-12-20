@@ -501,6 +501,22 @@ export async function backupFacts() {
   } catch { return { configured: false, lastBackupAt: null, autoBackup: false, repoUrl: null, tokenRefused: false, computers: [], count: 0 }; }
 }
 
+/**
+ * v4.21.0 (WP5): Phone & web, as the agents' row says it. Files only, never a request, never a secret.
+ * → { setUp, asOfBackup, updateAvailable }
+ */
+export async function phoneFacts() {
+  const seamed = dep('phone');
+  if (seamed !== undefined) return seamed || { setUp: false, asOfBackup: null, updateAvailable: false };
+  try {
+    const { cloudStatus } = await import('../brain/cloud-deploy.js');
+    const { cloudNodeState } = await import('../brain/cloud-config.js');
+    const n = cloudNodeState();
+    if (!n.setUp) return { setUp: false, asOfBackup: null, updateAvailable: false };
+    return { setUp: true, asOfBackup: n.asOfBackup || null, updateAvailable: cloudStatus().updateAvailable === true };
+  } catch { return { setUp: false, asOfBackup: null, updateAvailable: false }; }
+}
+
 /** The rows of GitHub access (src/brain/github-access.js), local. [] when they cannot be read: the overview never fails for it. */
 async function githubRowsNow(bk) {
   const seamed = dep('githubAccess');
@@ -881,6 +897,8 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (connectWords(cf.items) || 'no settings entry read'))
       : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', connectWords(cf.items)) : W('Not connected yet', connectWords(cf.items)),
     items: cf.items, hidden: cf.hidden,
+    // v4.21.0 (WP5): the agents' row "Phone & web" (views/setup/left.js phoneLine). Files only.
+    phone: await phoneFacts(),
     actions: [action('connect', 'Connect an agent harness', tgt('connect', null, 'connect', {}))],
     nowYouCan: cf.proven ? W(`Now you can ask ${cf.proven.label} what your brain knows.`, `${cf.proven.id} reads your brain.`) : null,
   });

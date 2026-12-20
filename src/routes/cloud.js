@@ -6,7 +6,7 @@
  *   POST /update        { token }                           send this version; the secrets stay
  *   POST /remove        { token }                           delete the server, its storage and the index branch
  *   POST /check         {}   ask the server how it is (a person opened the row)
- *   POST /pairing-code  {}   a pairing code, from the server (admin channel)
+ *   POST /pairing-code  { timeZone? }   a pairing code, from the server (admin channel)
  *   POST /sign-out-all  {}   sign out every phone and web app (admin channel)
  *   POST /read-token    {}   send the Phone & web GitHub token saved in GitHub access to the server
  *
@@ -20,7 +20,11 @@ import express from 'express';
 import { gate, sameSiteOnly } from './setup-connect.js';
 import { hasActiveWrites, isUpdateInProgress, conflictResponse } from '../brain/write-registry.js';
 import { cloudConfigUnreadable } from '../brain/cloud-config.js';
-import { deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal } from '../brain/cloud-deploy.js';
+import { backupFacts } from './setup-overview.js';
+import { hasPhoneToken } from '../brain/config.js';
+import { listDomains } from '../brain/files.js';
+import { parseGitHubRemote } from '../brain/github-read-client.js';
+import { deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone } from '../brain/cloud-deploy.js';
 
 const router = express.Router();
 
@@ -57,7 +61,15 @@ const noWrites = (what) => (req, res, next) => {
 const readable = (_req, res, next) => (cloudConfigUnreadable() ? send(res, refusal('config_unreadable')) : next());
 const tokenOf = (b) => (typeof b.token === 'string' ? b.token : null);
 
-router.get('/status', sameSiteOnly, wrap(async (_req, res) => { res.json({ ok: true, ...cloudStatus() }); }));
+// v4.21.0 (WP5): what Setup's Phone & web step needs before it starts: Backup on GitHub and backed up once, the read
+// token saved (yes/no, never the token), and the domains that may be ticked (never a Shared Brain copy). Files only.
+router.get('/status', sameSiteOnly, wrap(async (_req, res) => {
+  const bk = await backupFacts();
+  const onGitHub = !!(bk.configured && bk.repoUrl && parseGitHubRemote(bk.repoUrl));
+  let domains = [];
+  try { domains = (await listDomains()).filter((d) => typeof d === 'string' && !d.startsWith('shared-')); } catch { domains = []; }
+  res.json({ ok: true, ...cloudStatus(), before: { backup: bk.configured === true, onGitHub, backedUp: !!bk.lastBackupAt, lastBackupAt: bk.lastBackupAt || null }, readToken: hasPhoneToken(), domainsHere: domains });
+}));
 
 router.post('/deploy', gate, readable, noWrites('set up Phone & web'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token', 'domains', 'account?']);
@@ -83,7 +95,12 @@ router.post('/remove', gate, readable, noWrites('remove Phone & web'), wrap(asyn
 
 const empty = (req) => { const b = bodyOf(req, []); return !!b; };
 router.post('/check', gate, wrap(async (req, res) => (empty(req) ? send(res, await serverStatus()) : bad(res))));
-router.post('/pairing-code', gate, readable, wrap(async (req, res) => (empty(req) ? send(res, await issuePairingCode()) : bad(res))));
+// v4.21.0 (WP5): the page sends its time zone, so the server says "as of backup HH:MM" in the person's own time.
+router.post('/pairing-code', gate, readable, wrap(async (req, res) => {
+  const b = bodyOf(req, ['timeZone?']);
+  if (!b || (b.timeZone !== undefined && cleanTimeZone(b.timeZone) === null)) return bad(res);
+  send(res, await issuePairingCode({ timeZone: b.timeZone || null }));
+}));
 router.post('/sign-out-all', gate, readable, wrap(async (req, res) => (empty(req) ? send(res, await signOutAll()) : bad(res))));
 router.post('/read-token', gate, readable, wrap(async (req, res) => (empty(req) ? send(res, await sendReadToken()) : bad(res))));
 

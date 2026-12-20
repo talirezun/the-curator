@@ -79,6 +79,8 @@ export const FLOW_ARGS = Object.freeze({
   'team-join': { args: { connection: 'slug', key: 'teamkey' }, req: [] },
   // Leave or Stop, by the person's role: the door before a project or its domain is deleted.
   'team-leave': { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  // v4.21.0 (WP5): Phone & web, Claude and ChatGPT on a phone and the web (the agents' row `phone`).
+  phone: { args: {}, req: [] },
 });
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
@@ -93,7 +95,7 @@ export const FLOW_SECTION = Object.freeze({
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-rotate': 'team', 'sb-leave': 'team', 'backup-disconnect': 'backup', 'github-token': 'github',
   undo: 'connect', orchestrate: 'orchestrate', remove: 'connect', lane: 'backup',
-  team: 'agents-brain', 'team-join': 'team', 'team-leave': 'agents-brain',
+  team: 'agents-brain', 'team-join': 'team', 'team-leave': 'agents-brain', phone: 'connect',
 });
 
 /** The section an item id belongs to (contract §3.1 grammar). null when the id is not of the grammar. */
@@ -112,12 +114,12 @@ export function sectionOfItem(id) {
     return m[1] === 'domain' ? 'your-brain' : 'team';
   }
   const fixed = { backup: 'backup', 'api-key': 'get-started', 'knowledge-folder': 'get-started', goals: 'get-started',
-    'first-source': 'your-brain', ask: 'your-brain', messages: 'messaging', coming: 'orchestrate' };
+    'first-source': 'your-brain', ask: 'your-brain', messages: 'messaging', coming: 'orchestrate', phone: 'connect' };
   return Object.prototype.hasOwnProperty.call(fixed, id) ? fixed[id] : null;
 }
 
 /** A row of GitHub access (src/brain/github-access.js parseRowId): backup · sb:<connection> · code · code:<owner>. */
-export const GH_ROW_RE = /^(?:backup|code|code:[a-z0-9][a-z0-9-]{0,38}|sb:[a-z0-9][a-z0-9-]{0,99})$/;
+export const GH_ROW_RE = /^(?:backup|phone|code|code:[a-z0-9][a-z0-9-]{0,38}|sb:[a-z0-9][a-z0-9-]{0,99})$/;
 /** The doors that existed before GitHub access did, each with its row. */
 function githubDoor(r) {
   const a = r.args && typeof r.args === 'object' ? r.args : {};

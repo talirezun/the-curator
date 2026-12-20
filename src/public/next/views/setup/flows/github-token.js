@@ -169,10 +169,19 @@ export const flow = {
       }
       api.github(j.rows);
       api.changed({ section: 'github', item: null, flow: 'github-token' });
-      api.finish({ section: 'github', outcome: { kind: 'ready', text: rowName(r) + ': the new GitHub token is saved.' } });
+      // v4.21.0 (WP5): Phone & web's server is told at once; when it could not be, that is said, never hidden.
+      const told = j.server ? phoneServerWords(j.server) : '';
+      api.finish({ section: 'github', outcome: { kind: j.server && !j.server.ok ? 'needs-you' : 'ready', text: rowName(r) + ': the new GitHub token is saved.' + (told ? ' ' + told : '') } });
     }
   },
 };
+
+/** v4.21.0 (WP5): what the save of Phone & web's token said about its server. Pure. */
+export function phoneServerWords(s) {
+  if (!s) return '';
+  if (s.ok) return 'Your server on Cloudflare reads with it from now on.';
+  return 'Your server on Cloudflare could not be given it yet: ' + String(s.words || 'it did not answer.').replace(/\.$/, '') + '. ' + String(s.fix || 'Save it again later.');
+}
 
 const REPO_FIELD = 'su-gh-repo';
 const REPO_WORDS = Object.freeze({

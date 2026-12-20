@@ -837,7 +837,8 @@ const api = {
   close: () => { stopFlow(); S.card = null; S.justClosed = false; render(); focusId('su-card-2-remove') || focusId('su-level-back'); },
   focus: (id) => focusId(id),
   open: (raw, opts) => { const t = setupTarget(raw); if (t.valid && t.flow && FLOWS[t.flow]) startFlow(t, opts); else go(t); },
-  external: (url) => { if (/^https:\/\/github\.com\//.test(String(url || '')) && typeof window !== 'undefined') window.open(String(url), '_blank', 'noopener,noreferrer'); },
+  // v4.21.0 (WP5): Phone & web also opens Cloudflare's token page, claude.ai and chatgpt.com (fixed addresses of flows/phone.js).
+  external: (url) => { if (/^https:\/\/(?:github\.com|dash\.cloudflare\.com|claude\.ai|chatgpt\.com)\//.test(String(url || '')) && typeof window !== 'undefined') window.open(String(url), '_blank', 'noopener,noreferrer'); },
   page: (kind, args) => pageDoor(kind === 'backup' ? { page: 'backup' } : pageDoorOf(kind, args), null),
   // D10: the copy answers ON the pressed control (shared/copy.js).
   copy: async (text) => { const el = S.lastPressed; const ok = await writeClipboard(text); if (el) markCopied(el, ok); return ok; },
@@ -1046,6 +1047,8 @@ async function openLine(key, o) {
     return;
   }
   if (k === 'team-join') { await go(setupTarget({ section: 'team', flow: 'team-join' })); return; }
+  // v4.21.0 (WP5): Phone & web's row opens its own flow (set up, or what it is now).
+  if (k === 'phone') { await go(setupTarget({ section: 'connect', item: 'phone', flow: 'phone' })); return; }
   if (/^orchestrate:/.test(k)) {
     const [d, p] = k.slice(12).split('/');
     await go(setupTarget({ section: 'orchestrate', item: k, flow: 'orchestrate', args: { domain: d, project: p } }));

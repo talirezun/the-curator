@@ -1706,6 +1706,44 @@ export function clearCodeToken(owner) {
   return true;
 }
 
+// ── v4.21.0 (WP5): the Phone & web read token ───────────────────────────────
+// ONE read-only token for the Backup repository, the row "Phone & web" of
+// Setup › GitHub access (github-access.js saves it, after its own check). It is
+// read by cloud-config.js readPhoneToken() for the deploy and for the server's
+// admin channel. The key is cloud-config.js PHONE_TOKEN_FIELD (pinned equal in
+// scripts/test-phone-flow.js; not imported here: cloud-config imports this file).
+const CLOUD_READ_TOKEN_FIELD = 'cloudReadToken';
+export const __CLOUD_READ_TOKEN_FIELD = CLOUD_READ_TOKEN_FIELD;
+
+/** Is a Phone & web token saved? Never its value. */
+export function hasPhoneToken() {
+  const v = readRaw()[CLOUD_READ_TOKEN_FIELD];
+  return typeof v === 'string' && githubTokenKind(v.trim()) !== null;
+}
+
+/** Save the Phone & web token (the caller has checked it with GitHub). Throws a GithubReadTokenError with a `code`. */
+export function setPhoneToken(token) {
+  const v = typeof token === 'string' ? token.trim() : '';
+  if (!githubTokenKind(v)) {
+    throw new GithubReadTokenError('invalid_token',
+      'That is not a GitHub personal access token. Paste the whole token: a fine-grained one starts '
+      + 'with "github_pat_", a classic one with "ghp_", and neither contains spaces.');
+  }
+  const cfg = readRawForCredentialWrite();
+  cfg[CLOUD_READ_TOKEN_FIELD] = v;
+  writeRaw(cfg);
+  return { saved: true };
+}
+
+/** Remove the Phone & web token. A file without it is not rewritten. → true when something was removed. */
+export function clearPhoneToken() {
+  const cfg = readRawForCredentialWrite();
+  if (!Object.hasOwn(cfg, CLOUD_READ_TOKEN_FIELD)) return false;
+  delete cfg[CLOUD_READ_TOKEN_FIELD];
+  writeRaw(cfg);
+  return true;
+}
+
 // ── Background mode (the menubar widget) ────────────────────────────────────
 //
 // ── WHY THIS IS A TOP-LEVEL FIELD AND NOT A `ui.*` ONE ─────────────────────

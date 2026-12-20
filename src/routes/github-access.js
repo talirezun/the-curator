@@ -94,7 +94,8 @@ router.put('/:row', gate, noWrites('replace a GitHub token'), wrap(async (req, r
     replaceBackup: async (t) => asOut(await replaceBackupToken(t)),
     replaceSharedBrain: async (id, t) => asOut(await replaceConnectionToken(id, t)),
   });
-  if (out.ok) return res.json(await rowsNow());
+  // v4.21.0 (WP5): Phone & web's save says whether its server took the new token (`server`), never the token.
+  if (out.ok) return res.json({ ...(await rowsNow()), ...(out.server ? { server: out.server } : {}) });
   if (out.reason === 'refused-by-writer') return res.status(out.status).json({ ok: false, reason: out.reason, error: ACCESS_WORDS.failed, ...(out.body || {}) });
   return refuse(res, out.reason, out.see ? { see: out.see } : {});
 }));

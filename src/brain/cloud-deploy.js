@@ -526,7 +526,8 @@ async function deleteIndexBranch() {
     const r = await git(['push', '--no-verify', 'origin', '--delete', b], { okCodes: [1], timeout: 60000 });
     if (r && r.code === 1 && !/remote ref does not exist|unable to delete '[^']*': remote ref does not exist/i.test(String(r.stderr || ''))) return { done: false, code: 'admin-failed' };
   } catch { return { done: false, code: 'admin-failed' }; }
-  for (const ref of [`refs/heads/${b}`, `refs/remotes/origin/${b}`]) {
+  // v4.21.0 (WP5, from WP2's report): this computer's own refs of the publisher too, so no old index object is kept from gc.
+  for (const ref of [`refs/heads/${b}`, `refs/remotes/origin/${b}`, 'refs/curator-cloud/published', 'refs/curator-cloud/built', 'refs/curator-cloud/remote']) {
     try { await git(['update-ref', '-d', ref], { okCodes: [1] }); } catch { /* a ref that is not there */ }
   }
   return { done: true };
@@ -546,9 +547,19 @@ async function adminHere(action, json, method) {
   return { ok: true, body: r.body };
 }
 
-/** A pairing code from the server. → { ok, code, expiresAt } | refusal */
-export async function issuePairingCode() {
-  const r = await adminHere('pairingCode', {});
+/** An IANA time zone ("Europe/Ljubljana", "UTC"), or null. Pure. */
+export function cleanTimeZone(z) {
+  if (typeof z !== 'string' || z.length > 64 || !/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(z)) return null;
+  try { new Intl.DateTimeFormat('en', { timeZone: z }); return z; } catch { return null; }
+}
+
+/**
+ * A pairing code from the server. `timeZone` (WP3): the zone its "as of backup HH:MM" is said in, sent with the request.
+ * → { ok, code, expiresAt } | refusal
+ */
+export async function issuePairingCode({ timeZone = null } = {}) {
+  const tz = cleanTimeZone(timeZone);
+  const r = await adminHere('pairingCode', tz ? { timeZone: tz } : {});
   if (!r.ok) return r;
   const code = String(r.body.code || '');
   if (!/^\d{8}$/.test(code)) return refusal('admin-failed');

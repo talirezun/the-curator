@@ -135,6 +135,23 @@ export function projectItems(ov) {
   const all = (Array.isArray(sec.items) ? sec.items : []).concat(sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : [], Array.isArray(sec.rest) ? sec.rest : []);
   return all.filter((i) => i && /^project:[^/]+\/[^/]+$/.test(String(i.id || '')));
 }
+/**
+ * v4.21.0 (WP5): the agents' row "Phone & web" (Claude and ChatGPT on a phone and the web), from the overview's
+ * Connect section (`phone`: setup-overview.js phoneFacts). One word per state: Not set up · Connected (the mark
+ * alone in the tree) · Update available. Quiet and never counted: it is optional. Pure.
+ */
+export const PHONE_WORDS = Object.freeze({ title: 'Phone & web', sub: 'Claude and ChatGPT', off: 'Not set up', update: 'Update available' });
+export function phoneLine(ov) {
+  const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'connect') : null;
+  if (!sec || !sec.phone || typeof sec.phone !== 'object') return null;
+  const p = sec.phone;
+  const line = { key: 'phone', kind: 'phone', title: PHONE_WORDS.title, sub: PHONE_WORDS.sub, word: PHONE_WORDS.off, markKind: 'off', dim: true, counted: false };
+  if (p.setUp !== true) return line;
+  const t = typeof p.asOfBackup === 'string' ? new Date(p.asOfBackup) : null;
+  const at = t && !Number.isNaN(t.getTime()) ? String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '';
+  return Object.assign(line, { dim: false, sub: at ? 'as of backup ' + at : PHONE_WORDS.sub, ...(p.updateAvailable === true ? { word: PHONE_WORDS.update, markKind: 'update' } : { word: 'Connected', markKind: 'ready' }) });
+}
+
 /** Every harness item of the overview's Connect section. */
 export function harnessItems(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'connect') : null;
@@ -346,6 +363,9 @@ export function leftModel(ov, x) {
     agents.push(e.line);
     if (e.item) items.push(e.item);
   }
+  // v4.21.0 (WP5): Phone & web, the last agents' row: never a need (it is optional), so never counted.
+  const ph = phoneLine(ov);
+  if (ph) agents.push(ph);
   // F35: the harnesses the person hid on this computer: [{ harness, title }], for the one quiet line that brings them back.
   const conn = ov.sections.find((x) => x && x.id === 'connect');
   const hiddenAgents = (conn && Array.isArray(conn.hidden) ? conn.hidden : []).map((h) => ({ harness: str(h && h.harness), title: str(h && h.title) })).filter((h) => h.harness && h.title);
