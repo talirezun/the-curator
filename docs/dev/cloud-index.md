@@ -37,14 +37,16 @@ small JSON files in advance, the **cloud index**, and the Worker answers each re
 | `ageSeconds`, `writtenAgeSeconds` | to the reading's clock | to `asOf`, from `lastWriteAt` / `writtenAt` beside them | the same bytes from the same folder; the Worker may recount them to its own clock |
 | `list_projects` with no domain | every domain | ticked domains; `total`, `truncated`, `report` recomputed in the handler's own words when a row was left out | |
 
-## Format 1
+## Format 2
+
+Format 1 numbered pages by their place in the graph; format 2 (WP2) keeps page IDs between builds.
 
 Compact JSON, keys in code-unit order; `<d>` a domain, `<p>` a project.
 
 | Path | Holds | Read by |
 |---|---|---|
-| `manifest.json` | `format`, `curator`, `asOf`, `list_domains` (the answer), `domains[]` (`slug, nodes, pages, types, tags, shards, chunks, index{view-type: {of, zero}}, wikiHash`), `projects[]` (`domain, project, scopes`), `limits` | every call |
-| `d/<d>/slugs.json` | the page slugs in the graph's order (postings refer to these numbers) | search |
+| `manifest.json` | `format`, `curator`, `asOf`, `source` (`{commit, computer}`: the backup it was built from, when the publisher gives it), `list_domains` (the answer), `domains[]` (`slug, nodes, ids, pages, types, tags, shards, chunks, index{view-type: {of, zero}}, wikiHash`), `projects[]` (`domain, project, scopes`), `limits` | every call |
+| `d/<d>/slugs.json` | `{ ids: [slug or null, …], order: [id, …] }`: a page's ID (what postings refer to) is its place in `ids` (`null` a free ID); `order` lists the IDs in the graph's order (search breaks ties by it) | search |
 | `d/<d>/pages.json` | `get_index` view "pages"'s rows (`graph.pages`) | `get_index` with `slugs` (not yet answered) |
 | `d/<d>/t/NNNN.json` | `{ w: { word: [[page, tf, …], [slug pages], [tag pages]] }, n: { nameKey: [pages] } }`; a word is in shard `hash32(first 4 letters) % shards`, so a prefix ("encrypt" → "encryption") is read from the same shard | search |
 | `d/<d>/c/NNNNN.json` | `{ slug: { node, body, backlinks, summary? } }`: `node` is `get_node`'s answer without `body`; `backlinks` is `get_backlinks`' list; `summary` is `{head}` (the file before the body) or `{whole}`; a page is in chunk `hash32(slug) % chunks`; empty chunks are not written | `get_node`, `get_backlinks`, `get_summary`, search excerpts |
@@ -73,6 +75,21 @@ moved 5 hours). Nothing reads the clock. The graph's page order is the folder li
 local tools (it breaks ties in search). Each domain's wiki part carries `wikiHash` (every page's path and
 text, the format and the app version); pass the previous build as `previous` and an unchanged domain is
 copied. The project answers are always rebuilt: they are small and depend on every domain.
+
+**Stable IDs (format 2).** With `previous`, a rebuilt domain keeps every page's ID; a new page takes a free
+ID or the next one; a removed page frees its ID; more than a quarter free (and over 16) and the domain is
+numbered afresh (`assignIds`). Shard and chunk counts are powers of two kept until the size passes twice,
+or falls under a quarter of, what they were made for (`stableCount`), so a page more moves no other page to
+another chunk. Adding a page then rewrites the shards of its own words, the chunks of the pages it links,
+`slugs.json`, `pages.json`, the `get_index` replies, tags and overview. Without `previous` the IDs are the
+graph order and two builds are the same bytes; with it the bytes depend on the previous build, the answers
+do not (`test-cloud-index.js` §3 compares every search and `get_node` with a fresh build).
+
+**Publishing** (`cloud-publish.js`, WP2): after a Backup push, only when Phone & web is set up on this
+computer, as one commit on the branch `curator-cloud` of the Backup repository (force-push with a lease).
+Its parent is the last published commit, because git sends only what the PARENT lacks (a parentless commit
+sent the whole 8.9 MB index for a one-page edit); the chain is cut after 30 publishes or 7 days, so the
+branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back.
 
 ## Measured (2026-12-20, synthetic 3,500-page domain, 8.1 MB of pages, Node 22, the maintainer's Mac)
 

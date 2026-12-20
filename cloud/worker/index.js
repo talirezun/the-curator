@@ -28,8 +28,10 @@
 import { OAuthProvider, AuthorizationError, CimdFetchError } from './vendor/workers-oauth-provider.js';
 import { DEFINITIONS, SERVER_VERSION, CURATOR_VERSION } from 'curator:definitions';
 import { handleMcp } from './mcp.js';
+import { backupWords } from './tools.js';
+import { CLOUD_INDEX_FORMAT } from '../../src/brain/cloud-index-read.js';
 import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
-import { json, sameSecret, asOfWords, validTimeZone } from './util.js';
+import { json, sameSecret, validTimeZone } from './util.js';
 import {
   readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode,
   dropPairingCode, noteAsked, lastAsked, __resetAskedMemo,
@@ -160,7 +162,8 @@ async function adminRoute(request, env, path) {
       const m = box ? box.json : null;
       if (!m) throw new BranchError('not-published', 'no index');
       out.asOf = m.asOf || null; out.indexCurator = m.curator || null;
-      out.asOfWords = asOfWords(m.asOf, cfg.timeZone);
+      out.indexFormat = m.format; out.formatOk = m.format === CLOUD_INDEX_FORMAT;
+      out.asOfWords = backupWords(m, cfg.timeZone);
     } catch (err) {
       out.github = err instanceof BranchError ? { ok: false, reason: err.reason } : { ok: false, reason: 'index-unreadable' };
     }

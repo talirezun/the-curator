@@ -247,6 +247,15 @@ let session;
   ok(refresh.status === 400, 'and its refresh token too');
   session = await H.signIn(worker, env);
   ok((await H.mcp(worker, env, session.access_token, 'tools/list')).status === 200, 'a new pairing code signs in again');
+  // KV's list is eventually consistent: a grant made a moment ago may be missing
+  // from it, so revoking what the list shows is not enough. The sign-out epoch is.
+  const late = await H.signIn(worker, env);
+  const realList = env.OAUTH_KV.list;
+  env.OAUTH_KV.list = async (o) => ({ keys: [], list_complete: true });
+  await H.admin(worker, env, '/admin/sign-out-all', {});
+  env.OAUTH_KV.list = realList;
+  ok((await H.mcp(worker, env, late.access_token, 'tools/list')).status === 401, 'a grant the KV listing has not shown yet is signed out too (the sign-out epoch)');
+  session = await H.signIn(worker, env);
 }
 
 // ── 5. MCP, both eras ────────────────────────────────────────────────────────
@@ -333,6 +342,8 @@ section('6. refusals');
   ok(JSON.parse(ws3.text).reason === 'unknown-scope', 'a scope that is not saved is refused with the saved list');
   const ws4 = await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', include: 'all' });
   ok(!ws4.isError && ws4.footer.includes('without their bodies'), 'include "all" answers the index and says the bodies stay on the computer');
+  const wsg = await H.tool(worker, env, T, 'get_working_state', { project: 'gamma', domain: 'gamma' });
+  ok(JSON.parse(wsg.text).reason === 'unknown-domain' && wsg.text.includes('not available here'), 'a project in an unticked domain: the domain is refused by name');
   const ws5 = await H.tool(worker, env, T, 'get_working_state', { project: 'nothing-here' });
   ok(JSON.parse(ws5.text).reason === 'no-saved-state', 'an unknown project is refused');
   const ctx = JSON.parse((await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', domain: 'alpha' })).text);
@@ -355,6 +366,25 @@ section('7. GitHub failures');
     ok(r.isError && r.text.includes(words), `${label}: "${words}"`, r.text);
   }
   gh.branchMissing = false; gh.status = null;
+  for (const [fmt, words] of [[1, 'older Curator'], [3, 'newer Curator']]) {
+    worker.__test.forgetBranch();
+    const files = new Map(built.files);
+    files.set('manifest.json', JSON.stringify({ ...JSON.parse(built.files.get('manifest.json')), format: fmt }));
+    gh.files = files; gh.oid = 'c'.repeat(40);
+    const r = await H.tool(worker, env, T, 'search_cross_domain', { query: 'ledger' });
+    ok(r.isError && r.text.includes(words) && !r.text.includes('Error running'), `an index in format ${fmt}: a plain sentence ("${words}")`, r.text);
+    const st = await H.admin(worker, env, '/admin/status');
+    ok(st.json.formatOk === false && st.json.indexFormat === fmt, `status says the format ${fmt} is not read`);
+  }
+  {
+    worker.__test.forgetBranch();
+    const files = new Map(built.files);
+    files.set('manifest.json', JSON.stringify({ ...JSON.parse(built.files.get('manifest.json')), source: { commit: 'f'.repeat(40), computer: 'Studio\u0007 Mac' } }));
+    gh.files = files; gh.oid = 'd'.repeat(40);
+    const r = await H.tool(worker, env, T, 'list_domains');
+    ok(r.footer.includes(', from Studio  Mac:'), 'the words name the computer that backed up (control characters removed)', r.footer);
+  }
+  gh.files = built.files; gh.oid = 'a'.repeat(40);
   const noRepo = H.makeEnv({ OAUTH_KV: env.OAUTH_KV, BACKUP_REPO: 'someone/other-repo' });
   worker.__test.forgetBranch();
   const r = await H.tool(worker, noRepo, T, 'list_domains');

@@ -38,14 +38,18 @@
  *     time), from the `lastWriteAt` / `writtenAt` beside them; the Worker may
  *     recount them to its own clock from the same fields.
  *
- * FORMAT 1 (every file is compact JSON; `<d>` a domain slug, NNNN four digits):
- *   manifest.json            { format, curator, asOf, list_domains (the answer),
- *                              domains: [{ slug, nodes, pages, types, tags,
- *                              shards, chunks, wikiHash, index: { "<view>-<type|all>":
+ * FORMAT 2 (every file is compact JSON; `<d>` a domain slug, NNNN four digits):
+ *   manifest.json            { format, curator, asOf, source? ({ commit,
+ *                              computer }: the backup it was built from),
+ *                              list_domains (the answer), domains: [{ slug,
+ *                              nodes, ids, pages, types, tags, shards, chunks,
+ *                              wikiHash, index: { "<view>-<type|all>":
  *                              { of, zero } } }], projects: [{ domain, project,
  *                              scopes: [..] }], limits }
- *   d/<d>/slugs.json         [slug, …] in the graph's page order (the index
- *                              every posting refers to)
+ *   d/<d>/slugs.json         { ids: [slug|null, …], order: [id, …] }: a page's
+ *                              ID (what every posting refers to) is its place
+ *                              in `ids`, `null` a free ID; `order` lists the IDs
+ *                              in the graph's page order (search breaks ties by it)
  *   d/<d>/pages.json         get_index view "pages"'s source rows (graph.pages)
  *   d/<d>/t/NNNN.json        term shard { w: { word: [[idx, tf, …], [slug idx…],
  *                              [tag idx…]] }, n: { nameKey: [idx…] } }; a word
@@ -83,6 +87,24 @@
  * path and text, the format and the app version). Pass the previous build as
  * `previous` and a domain whose hash is unchanged is copied, not rebuilt; the
  * project answers are always rebuilt (they are small).
+ *
+ * STABLE IDS (format 2, WP2). With `previous`, a rebuilt domain keeps every
+ * page's ID from the previous slugs.json: a new page takes a free ID or the
+ * next one, a removed page frees its ID. So adding a page rewrites the shards
+ * of its own words, the chunks of the pages it links, slugs.json, pages.json and
+ * the get_index replies, not every shard (format 1 numbered pages by their
+ * place, and one new page moved every later number). More than a quarter of
+ * the IDs free (and over 16) and the domain is numbered afresh. The shard and
+ * chunk counts are powers of two and stay as they were until the domain's size
+ * is more than twice or under a quarter of what that count was made for, so a
+ * page more does not move every page to another chunk. Without `previous` (or
+ * from a format-1 build) the IDs are the graph order, and two such builds of
+ * the same folder are the same bytes; with it the bytes depend on the previous
+ * build too, while every answer stays the same.
+ *
+ * `previous.files` values are copied as they are when a domain is reused (the
+ * publisher passes git blob ids there instead of texts); `manifest.json` and
+ * each `d/<d>/slugs.json` must be text.
  */
 
 import { createHash } from 'node:crypto';
@@ -112,6 +134,10 @@ export const CHUNK_TARGET_BYTES = 4 * 1024;
 export const SHARD_TARGET_BYTES = 24 * 1024;
 export const MAX_SHARDS = 4096;
 export const MAX_CHUNKS = 65536;
+
+/** More free IDs than this share (and over FREE_IDS_MIN) and a domain is numbered afresh. */
+export const FREE_IDS_SHARE = 0.25;
+export const FREE_IDS_MIN = 16;
 
 const VIEWS = ['index', 'pages'];
 const TYPES = [null, 'entity', 'concept', 'summary'];
@@ -163,6 +189,49 @@ async function leftOutReason(root, domain) {
 
 // ── one domain's wiki part ─────────────────────────────────────────────────
 
+/**
+ * Page IDs for `slugs` (the graph's order), keeping those of `prevIds` (the
+ * previous build's slugs.json `ids`). Returns { ids, order, renumbered }.
+ */
+export function assignIds(slugs, prevIds) {
+  const fresh = () => ({ ids: slugs.slice(), order: slugs.map((_, i) => i), renumbered: true });
+  if (!Array.isArray(prevIds)) return fresh();
+  const here = new Set(slugs);
+  const kept = new Set();
+  const ids = prevIds.map((s) => {
+    if (typeof s !== 'string' || !here.has(s) || kept.has(s)) return null;
+    kept.add(s);
+    return s;
+  });
+  const free = [];
+  ids.forEach((s, i) => { if (s === null) free.push(i); });
+  let f = 0;
+  for (const s of slugs) {
+    if (kept.has(s)) continue;
+    if (f < free.length) ids[free[f++]] = s;
+    else ids.push(s);
+  }
+  while (ids.length && ids[ids.length - 1] === null) ids.pop();
+  const holes = ids.reduce((n, s) => n + (s === null ? 1 : 0), 0);
+  if (holes > Math.max(FREE_IDS_MIN, ids.length * FREE_IDS_SHARE)) return fresh();
+  const at = new Map();
+  ids.forEach((s, i) => { if (s !== null) at.set(s, i); });
+  return { ids, order: slugs.map((s) => at.get(s)), renumbered: false };
+}
+
+/**
+ * A shard or chunk count: the power of two that brings the average file to its
+ * target, or `prev` while that is within a factor of 2 above or 4 below it.
+ */
+export function stableCount(need, prev, max) {
+  let fresh = 1;
+  const want = Math.max(1, Math.ceil(need));
+  while (fresh < want && fresh < max) fresh *= 2;
+  const prevOk = Number.isInteger(prev) && prev >= 1 && prev <= max && (prev & (prev - 1)) === 0;
+  if (prevOk && fresh <= prev * 2 && fresh * 4 >= prev) return prev;
+  return fresh;
+}
+
 function wikiHashOf(domain, files, version) {
   const h = createHash('sha256');
   h.update(`cloud-index ${CLOUD_INDEX_FORMAT} ${version || ''} ${domain}\n`);
@@ -170,21 +239,23 @@ function wikiHashOf(domain, files, version) {
   return h.digest('hex');
 }
 
-async function buildDomain(domain, storage, out) {
+async function buildDomain(domain, storage, out, prev = null) {
   invalidateGraph(domain);
   const graph = await buildGraph(domain, storage);
   try {
     const nodes = [...graph.nodes.values()];
-    const slugs = nodes.map((n) => n.slug);
-    const idxOf = new Map(slugs.map((s, i) => [s, i]));
-    out.set(paths.slugs(domain), JSON.stringify(slugs));
+    const { ids, order } = assignIds(nodes.map((n) => n.slug), prev && prev.ids);
+    out.set(paths.slugs(domain), JSON.stringify({ ids, order }));
     out.set(paths.pages(domain), JSON.stringify(graph.pages));
 
     // Postings: exactly the profile() of mcp/search-score.js, per page.
     const vocab = new Map();   // word → { p: [idx, tf…], s: [idx…], g: [idx…] }
     const names = new Map();   // nameKey → [idx…]
     const entry = (w) => { let e = vocab.get(w); if (!e) { e = { p: [], s: [], g: [] }; vocab.set(w, e); } return e; };
-    nodes.forEach((node, j) => {
+    // In ID order, so every posting list ascends and a new page is added at its end.
+    ids.forEach((slug, j) => {
+      if (slug === null) return;
+      const node = graph.nodes.get(slug);
       const tf = new Map();
       for (const w of tokens(String(node.slug ?? '') + '\n' + String(node.body ?? ''))) tf.set(w, (tf.get(w) || 0) + 1);
       for (const [w, c] of tf) entry(w).p.push(j, c);
@@ -203,7 +274,7 @@ async function buildDomain(domain, storage, out) {
       postBytes += bytes(JSON.stringify(w)) + bytes(JSON.stringify(v)) + 2;
     }
     for (const [k, v] of names) postBytes += bytes(JSON.stringify(k)) + bytes(JSON.stringify(v)) + 2;
-    const shards = Math.min(MAX_SHARDS, Math.max(1, Math.ceil(postBytes / SHARD_TARGET_BYTES)));
+    const shards = stableCount(postBytes / SHARD_TARGET_BYTES, prev && prev.shards, MAX_SHARDS);
     const shardW = Array.from({ length: shards }, () => []);
     const shardN = Array.from({ length: shards }, () => []);
     for (const [w, v] of packed) shardW[termShard(w, shards)].push([w, v]);
@@ -245,7 +316,7 @@ async function buildDomain(domain, storage, out) {
       recBytes += bytes(text) + bytes(JSON.stringify(node.slug)) + 2;
       records.push([node.slug, rec]);
     }
-    const chunks = Math.min(MAX_CHUNKS, Math.max(1, Math.ceil(recBytes / CHUNK_TARGET_BYTES)));
+    const chunks = stableCount(recBytes / CHUNK_TARGET_BYTES, prev && prev.chunks, MAX_CHUNKS);
     const byChunk = Array.from({ length: chunks }, () => []);
     for (const [slug, rec] of records) byChunk[chunkOf(slug, chunks)].push([slug, rec]);
     // An empty chunk is not written: the reader takes a missing chunk as empty.
@@ -278,6 +349,7 @@ async function buildDomain(domain, storage, out) {
     return {
       slug: domain,
       nodes: nodes.length,
+      ids: ids.length,
       pages: graph.pages.length,
       types,
       tags: graph.tags.length,
@@ -397,6 +469,17 @@ function restrictProjectList(answer, ticked, all) {
 
 // ── the build ──────────────────────────────────────────────────────────────
 
+/** The previous build's IDs and counts for one domain, or null when unusable. */
+function previousIds(prevFiles, d, was) {
+  let ids = null;
+  try {
+    const text = prevFiles.get(paths.slugs(d));
+    const v = typeof text === 'string' ? JSON.parse(text) : null;
+    if (v && Array.isArray(v.ids) && v.ids.every((s) => s === null || typeof s === 'string')) ids = v.ids;
+  } catch { ids = null; }
+  return { ids, shards: was.shards, chunks: was.chunks };
+}
+
 /**
  * Build the cloud index of the knowledge folder (getDomainsDir()).
  *
@@ -404,11 +487,14 @@ function restrictProjectList(answer, ticked, all) {
  * @param {string[]} o.domains   the domains the person ticked
  * @param {string}  [o.asOf]     ISO time the answers' ages count to (the backup's
  *                               time); default: the newest time in the project answers
- * @param {{files: Map<string,string>}} [o.previous]  the last build, for reuse
+ * @param {{files: Map<string,*>}} [o.previous]  the last build, for reuse and
+ *                               stable IDs (see INCREMENTAL above)
+ * @param {{commit: string, computer: string|null}} [o.source]  the backup it is
+ *                               built from, said in the manifest
  * @returns {Promise<{files: Map<string,string>, manifest: object, leftOut: object[],
  *   problems: object[], reused: string[]}>}
  */
-export async function buildCloudIndex({ domains = [], asOf = null, previous = null } = {}) {
+export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null } = {}) {
   const root = getDomainsDir();
   const base = createStorageAdapter({ domainsPath: root });
   if (path.resolve(base.getBase()) !== path.resolve(root)) {
@@ -426,14 +512,15 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
   const prevFiles = previous && previous.files instanceof Map ? previous.files : null;
   let prevManifest = null;
   try { prevManifest = prevFiles && prevFiles.has(paths.manifest()) ? JSON.parse(prevFiles.get(paths.manifest())) : null; } catch { prevManifest = null; }
+  if (!prevManifest || prevManifest.format !== CLOUD_INDEX_FORMAT || !Array.isArray(prevManifest.domains)) prevManifest = null;
 
   const files = new Map();
   const doms = [];
   const reused = [];
   for (const d of ticked) {
     const wikiHash = wikiHashOf(d, await storage.listWikiFiles(d), version);
-    const before = prevManifest && prevManifest.format === CLOUD_INDEX_FORMAT
-      ? (prevManifest.domains || []).find((x) => x.slug === d && x.wikiHash === wikiHash) : null;
+    const was = prevManifest ? prevManifest.domains.find((x) => x && x.slug === d) : null;
+    const before = was && was.wikiHash === wikiHash ? was : null;
     if (before) {
       const prefix = `d/${d}/`;
       for (const [p, t] of prevFiles) if (p.startsWith(prefix)) files.set(p, t);
@@ -441,7 +528,7 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
       reused.push(d);
       continue;
     }
-    const info = await buildDomain(d, storage, files);
+    const info = await buildDomain(d, storage, files, was ? previousIds(prevFiles, d, was) : null);
     doms.push({ ...info, wikiHash });
   }
 
@@ -459,6 +546,8 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
     format: CLOUD_INDEX_FORMAT,
     curator: version,
     asOf: Number.isFinite(asOfMs) ? new Date(asOfMs).toISOString() : null,
+    ...(source && typeof source.commit === 'string'
+      ? { source: { commit: source.commit, computer: typeof source.computer === 'string' ? source.computer : null } } : {}),
     list_domains: { count: ticked.length, domains: [...ticked] },
     domains: doms,
     projects: items.map((i) => ({ domain: i.domain, project: i.project, scopes: i.scopes })),

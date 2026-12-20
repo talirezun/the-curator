@@ -25,7 +25,7 @@ import { terms, words, isCompound, displayScore } from '../../mcp/search-score.j
 import { isValidDomain, isValidSlug, normaliseSlug } from '../../mcp/util.js';
 
 /** The format this reader understands; cloud-index.js writes the same number. */
-export const CLOUD_INDEX_FORMAT = 1;
+export const CLOUD_INDEX_FORMAT = 2;
 
 // The scoring constants of mcp/search-score.js (not exported there).
 const SLUG_BONUS = 3;
@@ -167,6 +167,9 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     let t = terms(query);
     const N = dom.nodes;
     if (t.length === 0 || N === 0) return { hits: [], weight: 0 };
+    // Arrays run over page IDs (format 2: a removed page leaves a free ID);
+    // idf counts pages.
+    const S = Number.isInteger(dom.ids) && dom.ids >= N ? dom.ids : N;
     if (t.some(isCompound)) {
       const next = [];
       for (const term of t) {
@@ -181,10 +184,10 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     // receives its additions in mcp/search-score.js's order (term by term; per
     // term: whole word, slug, tag, prefix count, prefix slug, prefix tag), so
     // every score is the same float.
-    const score = new Float64Array(N);
-    const matched = new Uint8Array(N);
-    const inSlug = new Uint8Array(N), inTag = new Uint8Array(N), seen = new Uint8Array(N);
-    const preCnt = new Float64Array(N);
+    const score = new Float64Array(S);
+    const matched = new Uint8Array(S);
+    const inSlug = new Uint8Array(S), inTag = new Uint8Array(S), seen = new Uint8Array(S);
+    const preCnt = new Float64Array(S);
     const idf = [];
     for (let i = 0; i < t.length; i++) {
       const term = t[i];
@@ -215,28 +218,34 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       }
       const preIdf = idfOf(touchedPages.length);
       for (const j of touchedPages) { matched[j] = 1; score[j] += PREFIX_WEIGHT * (1 + Math.log(preCnt[j])) * preIdf; }
-      const preSlug = new Uint8Array(N), preTag = new Uint8Array(N);
+      const preSlug = new Uint8Array(S), preTag = new Uint8Array(S);
       for (const w of words_) { for (const j of ws[w][1] || []) preSlug[j] = 1; for (const j of ws[w][2] || []) preTag[j] = 1; }
-      for (let j = 0; j < N; j++) {
+      for (let j = 0; j < S; j++) {
         if (preSlug[j] && !inSlug[j]) { matched[j] = 1; score[j] += PREFIX_WEIGHT * SLUG_BONUS; }
         if (preTag[j] && !inTag[j]) { matched[j] = 1; score[j] += PREFIX_WEIGHT * TAG_BONUS; }
       }
     }
     const queryKey = nameKey(words(query));
-    const exact = new Uint8Array(N);
+    const exact = new Uint8Array(S);
     if (queryKey !== '') {
       const s = await json(paths.shard(dom.slug, nameShard(queryKey, dom.shards)));
       if (s && own(s.n, queryKey)) for (const j of s.n[queryKey]) exact[j] = 1;
     }
     const out = [];
-    for (let j = 0; j < N; j++) if (matched[j] || exact[j]) out.push({ idx: j, score: score[j], exact: exact[j] === 1, order: j });
+    for (let j = 0; j < S; j++) if (matched[j] || exact[j]) out.push({ idx: j, score: score[j], exact: exact[j] === 1, order: j });
+    // Ties go by the graph's page order, as on the computer (slugs.json `order`).
+    if (out.length > 1) {
+      const rankOf = new Int32Array(S);
+      (await json(paths.slugs(dom.slug))).order.forEach((id, pos) => { rankOf[id] = pos; });
+      for (const h of out) h.order = rankOf[h.idx];
+    }
     out.sort((a, b) => (b.exact - a.exact) || (b.score - a.score) || (a.order - b.order));
     const weight = idf.reduce((a, x) => a + x, 0);
     return { hits: out.map(({ idx, score, exact }) => ({ idx, score, exact })), weight };
   }
   async function slugAt(dom, idx) {
     const s = await json(paths.slugs(dom.slug));
-    return s[idx];
+    return s.ids[idx];
   }
   function excerptOf(body, term0, before, after) {
     const firstIdx = body.toLowerCase().indexOf(term0);
@@ -267,7 +276,7 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       const top = hits.slice(0, max_results);
       if (top.length) {
         const sl = await json(paths.slugs(dom.slug));
-        await hint(top.map(({ idx }) => paths.chunk(dom.slug, chunkOf(sl[idx], dom.chunks))));
+        await hint(top.map(({ idx }) => paths.chunk(dom.slug, chunkOf(sl.ids[idx], dom.chunks))));
       }
       const results = [];
       for (const { idx, score } of top) {
@@ -304,7 +313,7 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
         const ranked = metas[k].hits.slice(0, max_results_per_domain);
         if (!ranked.length) continue;
         const sl = await json(paths.slugs(doms[k].slug));
-        for (const { idx } of ranked) wanted.push(paths.chunk(doms[k].slug, chunkOf(sl[idx], doms[k].chunks)));
+        for (const { idx } of ranked) wanted.push(paths.chunk(doms[k].slug, chunkOf(sl.ids[idx], doms[k].chunks)));
       }
       await hint(wanted);
       const merged = [];
