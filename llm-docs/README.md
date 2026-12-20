@@ -46,6 +46,7 @@ on every answer, so a fact repeated in two files is a fact paid for twice.
 | `curator-links.md` | Navigation only. No facts: it says which page in the GitHub docs answers a question, and gives the URL |
 | `curator-site-map.md` | Maps a visitor's question to the mycurator.xyz page section that answers it, as a `https://mycurator.xyz/#section` link the assistant can send. Owns no product facts — only the section table. **Must be kept in step by hand**: update it whenever a section id is renamed, added or removed in the website repository's `SECTIONS` / `SECTION_MAP` (`site/index.html`) — a stale id here sends a visitor to a page that scrolls nowhere |
 | `curator-errors.md` | Every error message's **code**: what it means and what to do, and how to read the "Technical detail (for support)" line. Its tables are **generated** between the `error-catalogue` markers by `scripts/build-error-catalogue.mjs` (the same script writes `docs/errors.md`), so edit the hand-written "means / what to do" text in that script, never the table here; `scripts/test-error-catalogue.js` fails when they drift. `curator-user-guide.md` keeps the screens and the troubleshooting flows (Replace token included) and does not restate a code's meaning |
+| `curator-phone-and-web.md` | Phone & web (4.21.0): Claude and ChatGPT on a phone and the web reading the brain through the person's own Cloudflare server; every step, the two tokens, adding it on claude.ai and chatgpt.com, the pairing code, what it can and cannot do, refusals, Update, Remove, privacy. The other files only point here |
 | `curator-reading.md` | The list of writing about The Curator (essays, the research paper) with dates, one-line summaries and links, and the reading paths. Owns no product facts |
 
 When a fact straddles two files, the owning file states it and the other file
@@ -65,6 +66,7 @@ Estimated tokens = **characters ÷ 4**.
 | `curator-site-map.md` | 1,200 |
 | `curator-reading.md` | 1,600 |
 | `curator-errors.md` | 4,500 |
+| `curator-phone-and-web.md` | 7,000 |
 | **Hard ceiling over the set** | **200,000** |
 
 The target for the whole set is roughly **95,000** tokens. The 200,000 ceiling
@@ -105,6 +107,8 @@ release checklist:
 > Update `llm-docs/` when a user-visible behaviour, price, default
 > model, label or URL changes, **and then re-upload every file to
 > Lumina by hand.**
+
+**Outstanding for v4.21.0**: a NEW file, `curator-phone-and-web.md`, must be uploaded to Lumina; `curator-user-guide.md`, `curator-overview.md`, `curator-agent-memory.md` and `curator-links.md` changed. Upload EVERY file again.
 
 **Outstanding for v4.19.0** (covers every earlier note): all `curator-*.md` files changed except
 `curator-errors.md`; upload EVERY file again, delete the old copies in Lumina, then remove this note.

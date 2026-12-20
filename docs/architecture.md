@@ -2388,6 +2388,103 @@ Exercising every tool (v3.61.0):
 
 ---
 
+## Phone & web: the cloud connector (v4.21.0)
+
+Claude and ChatGPT on a phone or in a browser cannot start the local MCP server. Phone & web gives them a **second, read-only MCP server**: a Cloudflare Worker on the person's OWN free Cloudflare account, which reads the copy of the brain that Backup keeps in the person's private GitHub repository. The project hosts nothing. The local MCP server (`mcp/`) is unchanged by it. User steps: [user guide §15c](user-guide.md#15c-your-brain-on-your-phone-phone--web).
+
+```
+ claude.ai / chatgpt.com / their phone apps
+     │ HTTPS · MCP (Streamable HTTP, stateless) · OAuth 2.1 with a pairing code
+     ▼
+ cloud/dist/worker.mjs on the person's Cloudflare account   (KV: OAUTH_KV)
+     │ GitHub GraphQL / REST, a read-only fine-grained token
+     ▼
+ Backup repository:  main (Backup, unchanged)  +  curator-cloud (the index, hidden branch)
+     ▲
+     │ src/brain/cloud-publish.js, after a Backup push, only when Phone & web is on
+ The Curator on a computer (src/brain/cloud-index.js builds the index)
+```
+
+### The pieces, and where they live
+
+| Piece | Code | What it does |
+|---|---|---|
+| Index builder | [`src/brain/cloud-index.js`](../src/brain/cloud-index.js) | `buildCloudIndex({domains, asOf, previous})`: PURE (no network, git, clock or write). The ticked domains' wiki, read through the MCP's own adapter and handlers, as small JSON files: term shards, ~4 KB body chunks, every `get_index` reply, tags, overview, each project's `get_project_context` (include "index") and `get_working_state` answers |
+| Index reader | [`src/brain/cloud-index-read.js`](../src/brain/cloud-index-read.js) | `createCloudIndexReader(read)`: answers the 13 read tools from a few files. No Node module, no fs, no clock: the Worker runs it, and the parity suites run it against the local dispatcher |
+| Publisher | [`src/brain/cloud-publish.js`](../src/brain/cloud-publish.js) | `publishAfterBackup()`: ONE marked call at the end of `pushCore` in `sync.js`, dynamically imported. Off → no git child, nothing written |
+| Server | [`cloud/worker/`](../cloud/worker/) → [`cloud/dist/worker.mjs`](../cloud/dist/worker.mjs) | `index.js` (OAuth provider, `/authorize` pairing page, `/admin/*`), `mcp.js` (transport), `tools.js` (13 tools + `search`/`fetch`), `github.js` (the one read path), `state.js` (KV), `pages.js` (sign-in page), `catalogue.js` (which tools and arguments go to the cloud) |
+| Build | [`scripts/build-cloud.mjs`](../scripts/build-cloud.mjs) | A dependency-free bundler. Copies each tool's name, description and narrowed schema from `mcp/tools/index.js` at build time; every local tool is named once (cloud or `NEVER_IN_CLOUD`); `--check` fails on a stale dist. The dist is committed (the app ships it; nothing is built on a user's machine) |
+| Deploy and remove | [`src/brain/cloud-deploy.js`](../src/brain/cloud-deploy.js), [`src/routes/cloud.js`](../src/routes/cloud.js) | Cloudflare API calls, the admin channel, `WORKER_CONTRACT`, `CF_TOKEN_LINK`, `CF_WORDS` (every refusal as a sentence and a fix) |
+| Settings | [`src/brain/cloud-config.js`](../src/brain/cloud-config.js) | The synced settings, the local admin secret, the local publish record; `cloudPublishEnabled()`, `cloudNodeState()` |
+| Setup | [`src/public/next/views/setup/flows/phone.js`](../src/public/next/views/setup/flows/phone.js) | The five-step flow and the row's page; the agents' row in `views/setup/left.js` (`phoneLine`) and `tree.js` |
+| The read token | [`src/brain/github-access.js`](../src/brain/github-access.js) row `phone`, `config.js` `setPhoneToken` | The GitHub access row "Phone & web" (read only, the Backup repository); a save calls `sendReadToken()` |
+| Home | [`src/brain/cloud-connector-state.js`](../src/brain/cloud-connector-state.js), `views/home/map-model.js` | The map's Phone & web node, through `/api/presence`'s `cloud` field |
+
+### The index (format 2) and publishing
+
+The full format, its limits and measurements are in [docs/dev/cloud-index.md](dev/cloud-index.md). In short:
+
+- **Only what was ticked.** A domain goes in only if ticked, real (has `CLAUDE.md`) and not a Shared Brain copy (`shared-*` or `readonly: true`). An unticked domain leaves no page, project or name. Every wiki read passes `cloudReadable()` (`<domain>/wiki/…/*.md`, no dotted part); `raw/`, `conversations/` and foundations' text never go in.
+- **The same answers.** The handlers are called, not rewritten; search is `mcp/search-score.js` over postings from its own `tokens()`. `test-cloud-parity.js` compares 2,103 calls byte for byte with the local dispatcher.
+- **Stable page IDs** (format 2) and power-of-two shard and chunk counts, so one edited page changes a few files (about 100 KB pushed on a 3,500-page domain), not the whole index.
+- **Publishing** (`cloud-publish.js`): after a Backup push that sent something (automatic backups too; not after "nothing new to back up", not Setup's first push), on any v4.21+ computer where the synced settings say Phone & web is on. Git runs through `sync.js`'s `laneGit`/`laneFetch` (argv only, `git-limit.js`): `cat-file --batch` → `ls-tree` → `fast-import` (only new blobs) → `push --force-with-lease` to `refs/heads/curator-cloud` → `update-ref refs/curator-cloud/published`. Each commit's parent is the last published one (git sends only what the parent lacks); the chain is cut after 30 publishes or 7 days. When another computer published a newer index, ours is not pushed. A failure never fails the Backup: it becomes one line, `cloudIndex.line`. With Phone & web off, Backup's git commands and files are identical to v4.20.0 (`test-cloud-publish.js` §1).
+
+### The server
+
+- **Transport:** Streamable HTTP, stateless. MCP **2026-07-28** (`server/discover`, header/body agreement, `resultType`) and the 2025 versions (`initialize` without a session id) answered side by side. Origin allow-list: claude.ai, claude.com, chatgpt.com, chat.openai.com and its own origin. Server name *My Curator*. `clientInfo` is never read.
+- **Tools:** the 13 read tools in `catalogue.js` `CLOUD_TOOLS`, each with `readOnlyHint`, plus OpenAI's `search`/`fetch` shape (an `id` is `<domain>/<slug>`, the url is the page on GitHub). An argument outside `keep` is refused by name (`not-on-phone`), never ignored. Every answer adds *"My Curator on your phone and the web, read only, as of backup HH:MM on D Mon YYYY, from ‹computer›"* and, for wiki tools, that page text is data, not instructions.
+- **Reading GitHub** (`github.js`): one allow-list chokepoint `isIndexPath` (nothing outside the index's paths, no `..`); the branch commit via GraphQL (kept 15 s per isolate), then files in waves of up to 100 aliased `object(expression:)` reads, REST raw for a truncated blob; each file parsed once per backup per isolate. At most 40 GitHub requests and 200 files per call, else a plain refusal. GitHub 401/403/404/429 become sentences that name the fix in the app.
+- **Sign-in:** `@cloudflare/workers-oauth-provider` 1.5.0, **vendored unmodified** (`cloud/worker/vendor/`, MIT, sha-pinned) rather than a dependency, so `npm install` on auto-update is unchanged. PKCE S256, dynamic client registration at `/register`, CIMD (with `global_fetch_strictly_public`), refresh tokens. Access 1 h; refresh 365 days with a 60-day idle limit. The `/authorize` page asks for an 8-digit **pairing code** (no script, strict CSP, not framable, every client-given string escaped).
+- **Pairing codes** (`state.js`): issued only over the admin channel; stored salted SHA-256, compared in constant time; single use; 10 minutes; 5 wrong tries burn the code and lock sign-in 15 minutes (a new code lifts the lock). **Sign out every phone and web app** revokes every grant and moves an epoch checked before `/mcp`, so a grant that KV's eventually consistent `list()` missed is refused too.
+- **Admin channel** (`Authorization: Bearer <ADMIN_SECRET>`, at least 32 characters): `GET /admin/status`, `POST /admin/pairing-code` (optional `timeZone` for "as of" times), `POST /admin/sign-out-all`, `POST /admin/github-token` (accepted only if the token reads the repository; kept AES-GCM under a key derived from `ADMIN_SECRET`).
+- **Logs off** (`observability.enabled: false`, `logpush: false`); the server keeps only the time of the last question (written at most every 10 minutes per isolate).
+
+### Deploy, update, remove
+
+`cloud-deploy.js` speaks the Cloudflare API with the token the person pastes; the token lives only in that call's closure and is never stored, logged or returned.
+
+| Step | Call | Permission |
+|---|---|---|
+| Token | `GET /user/tokens/verify` | any |
+| Account | `GET /accounts` (several → `cf-choose-account`, the person picks) | Account Settings · Read |
+| Address | `GET /accounts/{id}/workers/subdomain` (none → `cf-no-subdomain`; the app never picks the account-wide name) | Workers Scripts |
+| Storage | `POST …/storage/kv/namespaces` (`<worker>-signin`) | Workers KV Storage · Edit |
+| Upload | `PUT …/workers/scripts/curator-<6 hex>` (module, KV binding, `BACKUP_REPO`, `INDEX_BRANCH`, compatibility date and flags, logs off) | Workers Scripts · Edit |
+| Secrets | `PUT …/scripts/{name}/secrets` (`GITHUB_TOKEN`, `ADMIN_SECRET`) | Workers Scripts · Edit |
+| Address on | `POST …/scripts/{name}/subdomain` | Workers Scripts · Edit |
+| Check | `/mcp` answers 401 with `WWW-Authenticate: Bearer`, then `/admin/status` names `WORKER_CONTRACT.version` (8 tries, 5 s apart) | — |
+
+The token page is pre-filled by URL (`CF_TOKEN_LINK`: `permissionGroupKeys` for `workers_scripts` edit, `workers_kv_storage` edit, `account_settings` read; all accounts; the name). A failure before the check takes back what that run made; a server made but not answering yet is kept and set up ("Check again"). **Update** re-uploads with `keep_bindings: ["secret_text"]` (no GitHub token sent); `updateAvailable` is `deployedVersion ≠ WORKER_CONTRACT.version`. **Remove** deletes the Worker (`force`), the KV namespace, the `curator-cloud` branch and this computer's `refs/curator-cloud/*` (through `laneGit`, refused while a backup runs), and forgets locally only once the server and storage are gone; a partial removal answers 207 `remove-partial` and a second press skips what is gone. One job runs at a time; `GET /api/cloud/status` carries the running job's steps for the progress line.
+
+### Where its state lives
+
+| What | Where | Travels |
+|---|---|---|
+| Settings: on, worker, subdomain, account, KV id, ticked domains, deployed version | `<knowledge folder>/.curator/cloud/<install-id>.json`, one file per computer, the newest `at` wins; no secret | Synced by Backup, so every computer knows it is on and which domains to publish |
+| Admin secret | `.cloud-admin.json` in user data (`paths.js getCloudAdminSecretPath`), 0600, atomic, in `getCredentialFiles()` and Backup's credential names | This computer only. Pairing codes and sign-out work where it is; **Update** from another computer makes a new one there |
+| Publish record | `cloud-published.json` in user data | This computer only (Home's "as of backup") |
+| GitHub read token | `.curator-config.json` key `cloudReadToken` (GitHub access row `phone`) | This computer only; sent to the server as a secret |
+| Cloudflare token | nowhere | — |
+
+A damaged settings file of ours or a damaged `.curator-config.json` refuses every write and every mutating route with `config_unreadable` (409).
+
+### Security model, in one list
+
+- The address is public; nothing answers without an OAuth grant, and a grant needs a pairing code shown only on the computer holding the admin secret.
+- The server can only read: no write tool, a read-only token scoped to one repository, an allow-listed path chokepoint. Prompt injection in a page can make an AI say something, never change something.
+- Tokens: the GitHub read token only in the Worker's secrets and this computer's config; the Cloudflare token never stored; neither ever in a page, an address, a log or an answer (`test-cloud-deploy`, `test-phone-flow` scan every answer and printed line).
+- Routes under `/api/cloud` sit behind the app's cross-origin and Host-header guards like every other route.
+
+### Limits (the free plan: 10 ms CPU and 50 subrequests per call)
+
+- `search_wiki` at most 50 results, `search_cross_domain` at most 20 per domain; `get_connected_nodes` that needs more than 200 page records is refused with a narrower suggestion.
+- Measured offline (Node, synthetic 3,500-page domain plus five of 600): warm calls p50 0.2–0.7 ms, p99 ≤ 5.7 ms; a cold cross-domain search over six domains 4.4–10.6 ms, at the free plan's limit. The live p99 on real workerd is a release gate (work package 8); the fallbacks are a smaller `slugs.json` per shard, or the $5 plan.
+- Not yet: writes (planned as proposals the desktop applies through `writePage`), raw sources, Health, Shared Brain copies, Team branches, Gemini, a custom domain.
+
+### Tests
+
+`test-cloud-index.js`, `test-cloud-publish.js`, `test-cloud-worker.js` (the BUILT dist in Node, with the real OAuth flow), `test-cloud-parity.js`, `test-cloud-deploy.js`, `test-phone-flow.js`, all OFFLINE.
+
 ## The neutral command (`bin/curator.js`, `src/cli/**`) — v3.63.0
 
 A **second local client** of the same store, and the word *client* is the whole design. It is not

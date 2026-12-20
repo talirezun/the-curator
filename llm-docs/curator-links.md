@@ -47,6 +47,8 @@ Each row links straight to that section.
 | 3b. The Mac app and the browser install | Choosing between the two shapes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#3b-the-mac-app-and-the-browser-install |
 | 4. Get your API key (Gemini, Claude or OpenRouter) | Obtaining and pasting a key | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter |
 | 5. First run: the Setup panel | What the first launch shows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5-first-run--the-setup-panel |
+| 5d. What is new in v4.21.0 | Phone & web, Claude Code in the terminal, Home's map, the Agent harnesses tab, the action chip, Settings | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5d-step-by-step-what-is-new-in-v4210 |
+| 15c. Your brain on your phone (Phone & web) | Every step with pictures: the two tokens, claude.ai and chatgpt.com, the pairing code, refusals, Update, Remove | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-phone--web |
 | 6. Starting and quitting | Launching, closing, restarting the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6-starting-and-quitting |
 | 6b. The menu bar icon (Mac app) | The optional macOS menu bar readout | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6b-the-menu-bar-icon-mac-app |
 | 7. Finding your way around | The left rail and screens | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7-finding-your-way-around |
@@ -111,6 +113,10 @@ Related pages:
 Go here when you want Claude Code, Claude Desktop, Cursor or another local MCP client to read and write your wiki: https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md
 
 The setup steps alone are at https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md#setup-under-2-minutes and the troubleshooting at https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md#troubleshooting
+
+## Where do I read about using my brain from my phone or the web?
+
+Phone & web, every step with pictures: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-phone--web . What differs from the local MCP server: https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md#from-your-phone-and-the-web-phone--web-v4210 . How it is built: https://github.com/talirezun/the-curator/blob/main/docs/architecture.md#phone--web-the-cloud-connector-v4210
 
 ## Where are the skills?
 
@@ -200,6 +206,7 @@ Everything below is in the repository and is public.
 | System check | Confirming the app is set up | https://github.com/talirezun/the-curator/blob/main/docs/system-check.md |
 | Mac app | Both Mac shapes and their updates | https://github.com/talirezun/the-curator/blob/main/docs/mac-app.md |
 | AI Health | Broken links, pages nothing links to, duplicate pages | https://github.com/talirezun/the-curator/blob/main/docs/ai-health.md |
+| Phone & web | Claude and ChatGPT on a phone and the web, read only, through your own Cloudflare server | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-phone--web |
 | My Curator MCP guide | Connecting a local MCP client | https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md |
 | Shared Brain user guide | Member and admin setup steps | https://github.com/talirezun/the-curator/blob/main/docs/shared-brain-user-guide.md |
 | Shared Brain architecture | Concept, decisions and the roadmap | https://github.com/talirezun/the-curator/blob/main/docs/shared-brain.md |

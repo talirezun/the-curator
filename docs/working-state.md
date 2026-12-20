@@ -1384,7 +1384,10 @@ Claude Code, Claude Desktop, Cursor, or anything else that speaks MCP over stdio
 > **The MCP is a stdio child process.** It runs on your computer and reads your
 > filesystem. Browser-only assistants that cannot spawn a local process — ChatGPT in a
 > web browser, for example — cannot reach it. See
-> [mcp-user-guide.md](mcp-user-guide.md).
+> [mcp-user-guide.md](mcp-user-guide.md). Since v4.21.0 they can **read** a project's
+> context (`list_projects`, `get_project_context`, `get_working_state`, as of the last
+> backup) through **Phone & web**, a read-only server on the person's own Cloudflare
+> account; saving stays local ([user guide §15c](user-guide.md#15c-your-brain-on-your-phone-phone--web)).
 
 | Tool | What it does |
 |---|---|

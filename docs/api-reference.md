@@ -6949,7 +6949,7 @@ v4.19.0: GET, PUT, DELETE and `/test`), which is gone.
 
 | Field | Values |
 |---|---|
-| `id` | `backup` · `sb:<connection id>` · `code:<owner>` · `code` (the one token of v4.19.0 and earlier) |
+| `id` | `backup` · `sb:<connection id>` · `code:<owner>` · `code` (the one token of v4.19.0 and earlier) · `phone` (v4.21.0: Phone & web's read token, the Backup repository only, `can: "r"`) |
 | `state` | `none` · `unchecked` · `ok` · `unused` · `missing` (a repository is not in the token) · `ends` (within 14 days) · `ended` · `refused` · `no-access` · `read-only` |
 | `level` | `null` · `grey` (when you have time) · `amber` (needs you). `stopped`: nothing works with it |
 | `opens` | `true` · `false` · `null` (no answer yet, never read as "opens") |
@@ -6980,7 +6980,9 @@ Shared Brain's (`POST /api/sharedbrain/:id/token`) or the code token's. → the 
 
 ## DELETE /api/github-access/:row
 
-`code` and `code:<owner>` only. Removes the token from this computer, not from GitHub. → the rows.
+`code`, `code:<owner>` and `phone` (v4.21.0; refused `not-removable` while Phone & web is on). Removes the token from this computer, not from GitHub. → the rows.
+
+A `PUT /api/github-access/phone` saves through `config.js setPhoneToken`; while Phone & web is on it then sends the token to the server (`sendReadToken()`), and the answer carries `server: { ok, words, fix }`.
 
 | `reason` | Status | When |
 |---|---|---|
@@ -6995,6 +6997,39 @@ Shared Brain's (`POST /api/sharedbrain/:id/token`) or the code token's. → the 
 Every request that does something needs the Origin of the app's own page (403 otherwise); PUT and DELETE wait for a
 running write (409). **A token arrives in a body and never leaves the server**: no answer, address, log line or error
 holds one or a part of one. It is sent to `api.github.com` only; a Backup on another host is checked by git there.
+
+---
+
+## /api/cloud (Phone & web)
+
+**New in v4.21.0** (`src/routes/cloud.js`). The person's own Cloudflare Worker that lets Claude and ChatGPT on a phone
+and the web read the brain ([architecture](architecture.md#phone--web-the-cloud-connector-v4210)). Every POST needs the
+Origin of the app's own page (Setup's `gate`, 403 otherwise); `GET /status` is same-site only. A body with any other
+key is 400 `bad_request`. Deploy, update and remove wait for a running write or app update (409). A refusal is
+`{ ok: false, code, words, fix }` with the status in the table below; `words` and `fix` are `CF_WORDS` sentences and
+never hold a token or Cloudflare's own text.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
+| `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address and checks it. `{ ok, address, steps }`. The Cloudflare token is used for this call and not kept |
+| `POST /update` | `{ token }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent |
+| `POST /remove` | `{ token }` | Deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, then forgets locally. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
+| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, … }`. Called when the person opens the row; there is no timer |
+| `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
+| `POST /sign-out-all` | `{}` | `{ ok, signedOut }`: every grant revoked |
+| `POST /read-token` | `{}` | Sends the Phone & web token saved in GitHub access to the server |
+
+| `code` | Status |
+|---|---|
+| `bad_request`, `cf-shape`, `no-domains` | 400 |
+| `config_unreadable`, `busy`, `already-set-up`, `not-set-up`, `no-backup`, `no-read-token`, `read-token-unreadable`, `no-admin`, `backup-running`, `cf-choose-account` (with `accounts: [{ id, name }]`), `cf-no-subdomain`, `cf-no-account`, `cf-other-account` | 409 |
+| `cf-token-refused`, `cf-token-inactive`, `cf-permission`, `cf-too-large`, `cf-limit` | 422 |
+| `remove-partial` | 207 |
+| `cf-down`, `offline`, `admin-failed`, `admin-refused`, `wrong-version`, `cf-refused` | 502 |
+| `cf-busy` | 503 |
+| `not-answering` | 504 (the server was made and kept; the answer carries its `address`) |
+| `no-bundle`, `failed` | 500 |
 
 ---
 

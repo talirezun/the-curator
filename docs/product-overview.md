@@ -1142,7 +1142,10 @@ deliberate limit, a refusal, or a known gap.
 **It is not a hosted service.**
 There is no account with the project, no server of the project's, and nothing of yours passes
 through it. That also means there is no cloud backup you did not set up yourself, no
-web-accessible version of your wiki, and no support tier.
+web-accessible version of your wiki you did not set up yourself, and no support tier. (Since v4.21.0 you
+can give Claude and ChatGPT on your phone and the web read-only access through **Phone & web**: a small
+server you run on your own free Cloudflare account, reading your own Backup repository. Still nothing of
+the project's: [user guide §15c](user-guide.md#15c-your-brain-on-your-phone-phone--web).)
 
 **It is not private from your AI provider.**
 "Local" means the application and your files are local. What you add, what you ask in Ask,

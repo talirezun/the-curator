@@ -70,6 +70,7 @@ const BUDGETS = {
   'curator-site-map.md': 1_200,
   'curator-reading.md': 1_600,
   'curator-errors.md': 4_500,
+  'curator-phone-and-web.md': 7_000,
 };
 const TOTAL_CEILING = 200_000;
 

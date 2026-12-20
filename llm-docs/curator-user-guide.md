@@ -172,7 +172,7 @@ The app checks the knowledge folder and says in words what is wrong, changing no
 | Anthropic | No, paid | https://console.anthropic.com/settings/keys | Claude Haiku 5.5 is the cheapest there and kept the most facts in our test |
 | OpenRouter | Some free models for Ask only | https://openrouter.ai/settings/keys | One key for many makers' models |
 
-**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Ready**. To check it: **Settings → General → Verify AI connection** (one tiny paid request).
+**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Ready**. To check it: **Verify AI connection** on the same tab, **Settings → AI model & keys** (one tiny paid request).
 
 **Cost:** the app is free; the provider bills you. One heavy month on a Gemini Flash Lite model (about 50 long articles and daily questions) came to about 5 euros; most people pay 1 to 3. The app shows the price before you add a source. Prices per model are in the overview file.
 
@@ -201,13 +201,13 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 | Harness | What is special | After connecting | Project file it reads |
 |---|---|---|---|
 | Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then the card shows three steps: download each skill's ZIP (one press, one file), upload it in the Claude app (Customize → Skills → Upload a skill; it replaces the old one), come back and press **Check again**. An older skill is named ("Its skill my-curator is from an earlier version") | Open it again | None for its chat |
-| Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line | Start a new session | `CLAUDE.md` |
+| Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line and uses the Claude app's connection. Connecting the Claude app does not connect the terminal: until it is connected its line says "Not connected in the terminal". Press its line, then **Connect**: Setup runs Claude Code's own `claude mcp add` command | Start a new session | `CLAUDE.md` |
 | Codex | | Restart Codex | `AGENTS.md` |
 | Antigravity | | Restart Antigravity | `AGENTS.md` (also `GEMINI.md`, never `CLAUDE.md`) |
 | OpenCode | | Restart OpenCode | `AGENTS.md`, else `CLAUDE.md` |
 | Cursor and every other | Not one press. In the full list pick **Custom agent harness** (or "Cursor (custom)"), type its name, **Copy the prompt**, paste it into that harness; it adds the entry after you agree | As the harness says | `AGENTS.md` |
 
-On Linux the Claude app has no official build. Verified on a real Windows PC with version 4.18.1: OpenCode, Codex, the Claude app and Antigravity each connected and saved. A website such as ChatGPT in the browser cannot connect: it cannot start a program on your computer.
+On Linux the Claude app has no official build. Verified on a real Windows PC with version 4.18.1: OpenCode, Codex, the Claude app and Antigravity each connected and saved. A website or phone app (claude.ai, chatgpt.com, the Claude or ChatGPT phone app) cannot connect this way: it cannot start a program on your computer. It can READ your brain through **Phone & web** instead (the last line under **Agents**): see "How do I use my brain from my phone?".
 
 **A harness you never use** can be hidden: see "How do I hide an agent harness I don't use?".
 
@@ -296,8 +296,9 @@ In a terminal, `my-curator doctor` prints what is connected here (only with the 
 |---|---|---|
 | Red, "An agent can't work" | The last connection failed | Press its button in Setup; the card says what was tried |
 | Amber ◆, "Needs you" | A choice or a missing piece only you can settle | Press the row's one button (**Fix in Setup**, **Back up now**, **Review…**, **Read the task…**) |
-| Grey, "Update available" | It still works; a newer text or skill exists | Press it when you have time |
-| Grey, "Folder not set", "Not connected", "Not committed yet", "Not checked here", "Ready to start" | A fact, not a fault | Nothing, unless you want to work there |
+| Amber chip "◆ Set folder ›", "◆ Update ›", "◆ Connect ›", "◆ Add skills ›" | The one look of every press that fixes or updates something (4.21.0); the word is the action | Press it: Setup opens at that step. An update drawn this way is still optional and never counted |
+| "Update available" | It still works; a newer text or skill exists | Press it when you have time |
+| Grey, an empty ring: "Not set up", "Not yet", "Not committed yet", "Not checked here" (dashed), "Ready to start" | Not yet, or cannot be told from here; never "do this" | Nothing, unless you want to work there |
 | A red banner "can't read its settings file" | A damaged settings file | Its own answer below |
 | An error with a code | | The error file |
 
@@ -377,7 +378,7 @@ A narrow rail on the left, a side panel, then the page. Under 800 px wide the pa
 
 | Rail item | What it is for |
 |---|---|
-| Home | **Who is working where** (this computer live; other computers as of their backup; people in a Team project as of their last update), then **Needs you** (one row per need, one button, with the price if it costs money), then a card per brain |
+| Home | From the top: **Needs you** (red, then amber; one row per need, one button, with the price if it costs money), **Who is working where** (this computer live; other computers as of their backup; people in a Team project as of their last update; at most four harnesses and two computers, the rest named on one line), **How your knowledge moves** (a map: this computer, your GitHub, elsewhere; press a place to go there or to set it up), a card per brain, then **When you have time** |
 | Your brain | Your domains: pages, health, adding sources |
 | Team's brain | Your Shared Brains and what waits to be sent or fetched |
 | Agents' brain | Your projects, and **Agent harnesses** on this computer |
@@ -391,7 +392,7 @@ A narrow rail on the left, a side panel, then the page. Under 800 px wide the pa
 
 ## What do the small dots and bars on a row mean?
 
-A coloured **identity dot** says which domain; its colour never changes. A clock with words says how recent. A bar shows a size against a named total. Green tick, amber ◆ and red marks say done, needs you and failed, always with a word beside them.
+A coloured **identity dot** says which domain; its colour never changes. A clock with words says how recent. A bar shows a size against a named total. The state marks are one table everywhere, always with a word beside them: a filled green tick = it holds; amber ◆ (and every amber action chip such as "◆ Update ›") = something you can do; an empty grey ring = not yet; a dashed or ? ring = cannot be told from here; a red cross = failed; a turning arc = working; a small dot = there, nothing wrong.
 
 ## What is on a domain's page?
 
@@ -822,7 +823,7 @@ Full guide: https://github.com/talirezun/the-curator/blob/main/docs/shared-brain
 
 ## What is in Settings?
 
-Preferences only; setting things up is in Setup. **General**: Software update, Appearance (text size, menu bar or tray icon), Map beside Ask, System check, default domain for agents. **AI model & keys**: your providers, your AI model, spending limits. **Knowledge folder**: the folder, **Choose folder**. GitHub tokens are in Setup, not in Settings. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
+Preferences only; setting things up is in Setup. Each tab is a heading and one card of rows per part; its explanation is the ⓘ beside the tab's title. **General**: This app (Software update, **Check for updates**), Appearance (text size, menu bar or tray icon, Map beside Ask), Agents (default domain for agents), Checks (**System check**). **AI model & keys**: your AI model, Ask's model, your providers with **Verify AI connection** beside them, spending limits (Pro). **Knowledge folder**: the folder, **Choose folder**. GitHub tokens are in Setup, not in Settings. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
 
 ## Which GitHub tokens does The Curator use, and where do I set them?
 
@@ -833,6 +834,7 @@ A **GitHub token** is a password GitHub makes for one app, with only the rights 
 | Backup | your knowledge folder, between your computers | the backup repository only | Contents: Read and write |
 | Shared Brain (one each) | its pages and its Team projects | its repository only | Contents: Read and write (somebody who only reads: Read-only) |
 | Your code (optional, one per GitHub owner) | documents **From GitHub** in a project's foundations; whether a task's pull request was merged | those the row names | Contents: Read-only |
+| Phone & web (optional) | lets your own server read your brain for Claude and ChatGPT on your phone and the web | the backup repository only | Contents: Read-only |
 
 A **GitHub owner** is the account or organization a repository belongs to (`ana-kos/website` belongs to `ana-kos`). A fine-grained token (the modern kind) works for one owner only, so code at three owners needs three **Your code** rows. A row shows its name (**Backup**, **Shared Brain · ‹name›**, **Your code · ‹owner›**), **reads and writes** or **only reads**, its repositories and the time left (*8 months left*). A token saved in Settings by an earlier version keeps working as the row **Your code**; nothing to enter again.
 
@@ -890,7 +892,7 @@ While Backup's token is stopped nothing is backed up (files are safe here); a st
 
 **Settings → General → System check**. It is free and instant, makes no network call and never touches your wiki. It checks your version and install type, an API key, that the knowledge folder is writable, credential files locked to `0600`, that both settings files can be read, `git`, Backup status and the log file. Simple shows a summary and every failed check; Pro a table of every check (Ready, Needs you, Failed).
 
-**Verify AI connection** makes one tiny real request, naming the model and estimated cost first. On success it reports provider, model and response time; on failure the exact error, so you can tell a bad key from an outage. Disabled with no key.
+**Verify AI connection** (Settings → AI model & keys, beside your keys since 4.21.0) makes one tiny real request, naming the model and estimated cost first. On success it reports provider, model and response time; on failure the exact error, so you can tell a bad key from an outage. Disabled with no key.
 
 In the Mac app the **Git** row reads "Not required by this build" and does not warn if `git` is missing, but Backup needs it. System check answers "is the app working?"; a domain's **Health** answers "is my wiki clean?".
 

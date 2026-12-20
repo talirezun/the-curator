@@ -65,6 +65,8 @@ src/public/next/     — vanilla-JS frontend, no build step: app.js (shell + rai
 mcp/                 — the My Curator MCP server (stdio). tools/index.js's `tools` array is the
                        authoritative tool list; storage/local.js is its path chokepoint
 desktop/             — the Electron Mac app
+cloud/               — Phone & web's server (a Cloudflare Worker, v4.21.0): worker/* (source, the OAuth
+                       library vendored), dist/worker.mjs (built by scripts/build-cloud.mjs, committed)
 skills/              — the Claude skills (my-curator, curator-continuity) + build.mjs
 scripts/             — test suites (run-tests.js is the manifest), release.js, repair scripts
 domains/<domain>/    — user data: CLAUDE.md (domain schema) · raw/ (gitignored) ·
@@ -93,6 +95,7 @@ llm-docs/            — self-contained markdown written for language models (th
 - **One answer to "in step?" and to "can it continue?" (v4.19.0):** `shared/arrivals.js` never says "kept in step" without an arrival; another person's time is "as of their last update". A read of a project here proves **Can continue** like a save; **Ready to start** replaces "Not here yet". A name never stands alone (`test-names-introduced.js`). → [full](docs/dev/decisions-app.md#v4190-team-screens-the-widget-one-answer-for-in-step-ready-to-start)
 - **The widget is three answers (needs you, who is working where, last heard from), one reading (`glance.js`), one level, off by default, no timer, file watch or request of its own** (v4.19.0). It reads and never writes. → [full](docs/dev/decisions-app.md#v4190-team-screens-the-widget-one-answer-for-in-step-ready-to-start)
 - ONE Pro switch (`uiDetail`, `shared/pro.js`; this computer only): two layouts, one data model — a warning, cost, refusal, confirm or outcome is NEVER Pro-only; every task finishes in Simple (`test-pro-guard.js`, `data-never-pro`). → [full](docs/dev/decisions-app.md#product-shape-and-ui)
+- **One look for states and calls to action (v4.21.0, owner H4):** a state's colour comes only from `STATE_COLOURS` (`shared/status.js`, `marker.css`, `test-state-colours.js`); every press that fixes or updates is `stateDoor()`'s action chip (◆ · action · ›, amber), an empty ring means only "not yet"; drawing only: data kinds and every Needs-you count are unchanged (A9); the same fix is never pressed from two rows (`fixLivesOnThing`). → [full](docs/dev/decisions-app.md#v4210-one-table-for-states-and-calls-to-action-the-agent-harnesses-tab-owner-h4)
 - **"Agent harness" everywhere, Simple and Pro** (owner P6-D0): the app an AI agent runs in, glossed on first use; "tools" means only the MCP tools; read-first words are Always read / When needed / Hidden; on-disk and API names unchanged. → [full](docs/dev/decisions-app.md#product-shape-and-ui)
 
 ### App lifecycle → [decisions-app.md#app-lifecycle-install-and-update](docs/dev/decisions-app.md#app-lifecycle-install-and-update)
@@ -188,6 +191,7 @@ llm-docs/            — self-contained markdown written for language models (th
 - The agent instructions are four separately pinned paragraphs (the first frozen, sha-pinned), delivered by `get_project_context` as `agent_instructions` (v4.17.1); a project's CLAUDE.md / AGENTS.md holds only the short section (`SECTION_TEMPLATE`), and an update keeps the person's own words.
 - **No new MCP tool for Team projects (v4.19.0):** an agent gets accepted tasks only, another person's text labelled in the same object before it, cleaned and bounded, and no reply says how to accept; a pull request reaches an agent only as `#n` or the project's own (else `pr_elsewhere`, words); a seventh pinned paragraph (`TEAM_PARAGRAPH`) only in a Team project. Setup installs BOTH skills for every role (`skillsAnswer()`). → [full](docs/dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer)
 - The skill and the tool descriptions are the two canonical sources of MCP behaviour rules — change both; no `<placeholder>` in a skill description.
+- **Phone & web (v4.21.0) is a second, READ-ONLY MCP server** on the person's OWN Cloudflare account (`cloud/`): 13 read tools whose words are copied from `mcp/tools/index.js` at build (`build-cloud.mjs`; `CLOUD_TOOLS` + `NEVER_IN_CLOUD` name every local tool once), answered from the index `cloud-index.js` builds and `cloud-publish.js` pushes to the hidden branch `curator-cloud` after a Backup push, only when it is on (off: Backup byte-identical to v4.20.0); sign-in by a pairing code; the Cloudflare token is never kept; the local MCP is unchanged. → [full](docs/dev/decisions-agents.md#v4210-phone--web-a-second-mcp-server-that-only-reads)
 
 ### The memory layer → [decisions-agents.md#memory-layer-working-state](docs/dev/decisions-agents.md#memory-layer-working-state)
 - State SUPERSEDES, knowledge ACCUMULATES: `state/` never goes through `writePage`.
