@@ -373,8 +373,10 @@ export async function repoFileFacts(repo, names = []) {
  *
  * FileFacts = { present, tracked, uncommitted, untracked, ignored, unpushed, behind, lastCommitAt }
  * A copy per caller: a caller that changes it never changes the kept one.
+ * `dates: false` (v4.21.0): a caller that never shows when a file was last committed
+ * asks no `git log` per file (lastCommitAt stays null); Setup's update-all plan is one.
  */
-export async function gitFacts(repo, files = []) {
+export async function gitFacts(repo, files = [], { dates = true } = {}) {
   try {
     if (typeof repo !== 'string' || !path.isAbsolute(repo)) return { ok: false, reason: 'not_a_folder' };
     const names = (Array.isArray(files) ? files : []).filter((n) => typeof n === 'string' && n && !n.includes('/') && !n.includes('\\') && n !== '.' && n !== '..' && !n.includes('\0'));
@@ -389,7 +391,7 @@ export async function gitFacts(repo, files = []) {
       const e = f.entry || null;
       const tracked = f.tracked === true;
       let lastCommitAt = null;
-      if (tracked && r.commit) {
+      if (dates && tracked && r.commit) {
         const d = r.oid ? await lastCommitDate(repo, r.oid, name) : null;
         lastCommitAt = d && d.ok ? d.at : null;
       }

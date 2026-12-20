@@ -137,6 +137,18 @@ try {
     try { await GF.gitRead('relative', ['status']); } catch { threw++; }
     ok(threw === 4, '★ gitRead refuses a string, fetch, pull, and a relative folder', threw);
   }
+  section('§4 — dates only for a caller that shows them (v4.21.0, the resource gate)');
+  {
+    const logs = [];
+    const real = async (file, args, opts) => { if (args.includes('log')) logs.push(args); const { execFile } = await import('node:child_process'); return new Promise((res) => execFile(file, args, opts, (e, out) => res({ code: e ? (Number.isInteger(e.code) ? e.code : 1) : 0, stdout: String(out || '') }))); };
+    GF.__setGitRunnerForTest(real);
+    const g = await GF.gitFacts(B, ['CLAUDE.md', '.curator-project'], { dates: false });
+    ok(g.ok && g.files['CLAUDE.md'].tracked === true && g.files['CLAUDE.md'].lastCommitAt === null && logs.length === 0, '★ dates: false — the same standing, no `git log` asked, no date', { logs: logs.length, f: g.files && g.files['CLAUDE.md'] });
+    GF.__setGitRunnerForTest(real);   // a fresh cache: the control asks again from nothing
+    const d = await GF.gitFacts(B, ['CLAUDE.md']);
+    ok(d.ok && /Z$/.test(d.files['CLAUDE.md'].lastCommitAt || '') && logs.length === 1, 'control: by default the date is read, one `git log` per tracked file', logs.length);
+    GF.__setGitRunnerForTest(null);
+  }
 } finally {
   GF.__setGitRunnerForTest(null);
   rmSync(TMP, { recursive: true, force: true });

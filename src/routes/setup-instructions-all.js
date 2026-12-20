@@ -200,7 +200,9 @@ export async function planAll(choices = {}) {
     const row = { domain, project, folder: path.basename(String(repos[key] || '')), files: [], ownership: 'none' };
     if (!v.ok) { row.skipped = v.reason; projects.push(row); continue; }
     const domainNeeded = ((ambiguous.get && ambiguous.get(project)) || []).length > 1;
-    const g = await facts(v.repo, [...FILES, MARKER]).catch(() => ({ ok: false }));
+    // v4.21.0 (resource gate): the plan reads only tracked/ignored/untracked, never a date, so it asks
+    // no `git log` per file (the project file joined the names here and cost one per repository).
+    const g = await facts(v.repo, [...FILES, MARKER], { dates: false }).catch(() => ({ ok: false }));
     const isRepo = !!(g && g.ok);
     const originOwner = isRepo ? ownerOfUrl(originUrlOf(v.real || v.repo) || '') : null;
     row.ownership = repoOwnership({ originOwner, yourOwner, isRepo });
