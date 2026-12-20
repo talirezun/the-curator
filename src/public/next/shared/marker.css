@@ -63,6 +63,11 @@
 .kit-mk-door:hover { background: var(--surface-hover); border-color: currentColor; }
 .kit-mk-door:active { background: var(--surface-active); }
 .kit-mk-door-go { flex: none; opacity: .75; }
+/* v4.21.0 (owner rule, THE ACTION CHIP): every door is the same chip — the ◆, the action in a word and ›,
+   all in the needs-you amber (border, mark, word), on every page. One shape, one colour, any action. */
+.kit-mk-need-act { color: var(--st-need); border-color: var(--status-attn-border); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); white-space: nowrap; }
+.kit-mk-need-act:hover { background: var(--status-attn-tint); border-color: var(--st-need); }
+.kit-mk-need-act .kit-mk-need-act-word { color: var(--st-need); }
 
 /* ── The tag: a KIND, neutral; the only colour is the page-type data dot ── */
 .kit-tag {

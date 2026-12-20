@@ -66,7 +66,77 @@
 .hm-mk { flex: none; white-space: nowrap; }
 .hm-more, .hm-empty { margin: 0; padding: var(--space-5) var(--space-8); color: var(--text-3); font: var(--type-body-sm); }
 
-.hm-flow-in { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); padding: var(--space-8) var(--space-10); overflow-x: auto; }
+/* v4.21.0 — How your knowledge moves (views/home/map.js): three places and the routes between them.
+   The map's height is fixed when wide: numbers grow, cards don't. Narrow stacks the places. */
+.hm-map-sec { margin-top: var(--space-12); container-type: inline-size; }
+.hm-map { position: relative; isolation: isolate; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); padding: var(--space-8); }
+.hm-map-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
+.hm-map-wire { fill: none; stroke: var(--text-3); stroke-width: 1.5; transition: opacity var(--dur-mid) var(--ease-out), stroke var(--dur-mid) var(--ease-out); }
+.hm-map-wire[data-state="live"] { stroke: var(--text-2); stroke-width: 2; }
+.hm-map-wire[data-state="off"] { stroke: var(--border-strong); stroke-dasharray: 4 5; }
+.hm-map-wire[data-state="need"] { stroke: var(--st-need); stroke-width: 2; }
+.hm-map.is-pointing .hm-map-wire { opacity: .2; }
+.hm-map.is-pointing .hm-map-wire.is-lit { opacity: 1; stroke: var(--accent-text); stroke-width: 2.2; }
+.hm-map-wire.is-moved { animation: hm-map-moved 1.2s var(--ease-out) 1; }
+@keyframes hm-map-moved { 0% { stroke: var(--accent-text); stroke-width: 3.5; } 100% { stroke-width: 1.5; } }
+.hm-map-grid { position: relative; z-index: 1; height: 420px; display: grid; gap: var(--space-5) var(--space-12);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
+  grid-template-rows: auto minmax(0, 0.9fr) minmax(0, 0.55fr) minmax(0, 1.55fr);
+  grid-template-areas: "p1 p1 p1 p2 p3" "h m f b c" "h m f . k" "h m f s t"; align-items: center; }
+.hm-map-place { margin: 0; display: flex; gap: var(--space-3); align-items: center; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); color: var(--text-3);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; min-width: 0; }
+.hm-map-place b { color: var(--text-2); font: var(--weight-medium) var(--text-sm)/1 var(--font-sans); letter-spacing: 0; text-transform: none; overflow: hidden; text-overflow: ellipsis; }
+.hm-map-p1 { grid-area: p1; } .hm-map-p2 { grid-area: p2; } .hm-map-p3 { grid-area: p3; }
+.hm-map-h { grid-area: h; } .hm-map-m { grid-area: m; } .hm-map-f { grid-area: f; align-self: stretch; display: flex; } .hm-map-b { grid-area: b; } .hm-map-k { grid-area: k; }
+.hm-map-s { grid-area: s; } .hm-map-c { grid-area: c; } .hm-map-t { grid-area: t; }
+.hm-map-slot { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 0; }
+.hm-map-slot:empty { display: none; }
+.hm-map-folder { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-inset); min-width: 0; cursor: pointer; }
+.hm-map-path { display: flex; gap: var(--space-2); align-items: center; color: var(--text-3); font: var(--text-xs)/1.2 var(--font-mono); min-width: 0; }
+.hm-map-path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-node { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); min-width: 0; transition: opacity var(--dur-mid) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.hm-map-node[role="link"] { cursor: pointer; }
+.hm-map-node[role="link"]:hover { border-color: var(--border-strong); }
+.hm-map-node:focus-visible, .hm-map-folder:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.hm-map-node[data-brain] { border-color: var(--brain-line); box-shadow: 0 0 0 3px var(--brain-tint); }
+.hm-map-node[data-off] { border-style: dashed; background: transparent; }
+.hm-map-node.is-more { padding: var(--space-2) var(--space-5); }
+.hm-map-node.is-more .hm-map-tile { display: none; }
+.hm-map-node.is-more .hm-map-title { font-weight: var(--weight-medium); color: var(--text-2); }
+.hm-map-head { display: flex; gap: var(--space-4); align-items: flex-start; min-width: 0; }
+.hm-map-tile { flex: none; width: 26px; height: 26px; border-radius: var(--radius-md); display: grid; place-items: center; background: var(--surface-active); color: var(--text-2); }
+.hm-map-node[data-brain] .hm-map-tile { background: var(--brain-tint); color: var(--brain); }
+.hm-map-node[data-off] .hm-map-tile { background: transparent; color: var(--text-3); outline: 1px dashed var(--border-strong); }
+.hm-map-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.hm-map-title { color: var(--text); font-weight: var(--weight-semibold); line-height: 1.25; overflow-wrap: normal; word-break: normal; }
+.hm-map-node[data-off] .hm-map-title { color: var(--text-2); }
+.hm-map-sub { color: var(--text-3); font: var(--type-body-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-mk { display: block; margin-top: 2px; }   /* the map's own place for a state (no kit- rule outside the kit) */
+.hm-map-go { flex: none; align-self: center; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.hm-map-node[role="link"]:hover .hm-map-go, .hm-map-node[role="link"]:focus-visible .hm-map-go, .hm-map-node.is-lit .hm-map-go { opacity: 1; }
+.hm-map-monos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); align-items: center; }
+.hm-map-mono { width: 22px; height: 22px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono); color: var(--text-2); }
+.hm-map-plus { color: var(--text-3); font: var(--weight-semibold) var(--text-xs) var(--font-mono); }
+.hm-map-list { list-style: none; margin: 0; padding: 0 0 0 34px; max-height: 64px; overflow: auto; display: flex; flex-direction: column; }
+.hm-map-list li { display: flex; gap: var(--space-3); align-items: center; padding: 3px 0; border-top: 1px solid var(--border-subtle); color: var(--text-2); font: var(--type-body-sm); min-width: 0; }
+.hm-map-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map.is-pointing .hm-map-node, .hm-map.is-pointing .hm-map-folder { opacity: .4; }
+.hm-map.is-pointing .is-lit, .hm-map.is-pointing .hm-map-folder.is-lit .hm-map-node { opacity: 1; }
+.hm-map-cap { margin: var(--space-4) 0 0; min-height: 22px; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); align-items: center; justify-content: space-between; color: var(--text-2); font: var(--type-body-sm); }
+.hm-map-legend { display: flex; flex-wrap: wrap; gap: var(--space-6); color: var(--text-3); }
+.hm-map-legend i { display: inline-block; width: 20px; height: 0; border-top: 2px solid var(--text-3); vertical-align: middle; margin-right: var(--space-2); }
+.hm-map-legend i.hm-map-l-off { border-top-style: dashed; border-color: var(--border-strong); }
+.hm-map-goes { color: var(--text-link); white-space: nowrap; }
+@container (max-width: 980px) {
+  .hm-map-grid { height: auto; gap: var(--space-6) var(--space-8); grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none;
+    grid-template-areas: "p1 p1 p1 p1 p1 p1" "h h m m f f" "p2 p2 p2 p2 p2 p2" "b b b s s s" "p3 p3 p3 p3 p3 p3" "c c k k t t"; }
+}
+@container (max-width: 620px) {
+  .hm-map-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "p1 p1" "h m" "f f" "p2 p2" "b s" "p3 p3" "c t" "k k"; }
+  .hm-map-folder { flex-direction: row; } .hm-map-folder .hm-map-node { flex: 1 1 0; } .hm-map-path { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hm-map-wire.is-moved { animation: none; } }
 
 @media (max-width: 1100px) {
   .hm-cards { grid-template-columns: minmax(0, 1fr); }

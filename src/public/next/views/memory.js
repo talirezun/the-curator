@@ -4828,10 +4828,11 @@ function prjAgentsModel() {
     // v4.12.0 (a1/a2, C-14): the grid agent harness × computer (Simple; Pro draws the table instead).
     grid,
     routes: !!routes,
-    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, door: stateFix(f.word, { domain, project, part: 'instructions' }), route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
+    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, readers: f.readers, door: stateFix(f.word, { domain, project, part: 'instructions' }), route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
     folderNeed,
     filesNeed,
-    skills: pro && data ? skillsFolders(data) : [],
+    // v4.21.0 (owner H4): the skills folders are on the tab in BOTH layouts (Instructions and skills).
+    skills: data ? skillsFolders(data) : [],
     state: !s || (s.loading && !data) ? 'loading' : data ? 'ok' : 'error',
     checking: !!(s && s.loading),
     error: s && s.error,
@@ -10893,7 +10894,8 @@ function wireProjects(token) {
       showPrjDrawer({ kind: 'harness', key: tool, back: pressed }, token);
       return;
     }
-    if (s === 'instructions') { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
+    // v4.21.0 (H4): each instruction file's row (`instructions:<file>`) opens the one instructions drawer.
+    if (s === 'instructions' || s.startsWith('instructions:')) { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
     if (s === 'goal' || s === 'travel') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
     if (s === 'older') { showPrjDrawer({ kind: 'older', back: pressed }, token); return; }

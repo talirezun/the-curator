@@ -108,7 +108,8 @@ export function controlsOf(html, { pro = true } = {}) {
     if (!inListbox && isControl(n)) {
       let action = actionOf(n);
       if (action && rowId && action.split(' ').every((p) => /=$/.test(p))) action += ' row:' + rowId;
-      out.push({ label: labelOf(n), kind: kindOf(n), action, id: a.id || '' });
+      // v4.21.0 (the action chip): a state door shows its ACTION ("Update"); the state it stands for is its data-said.
+      out.push({ label: labelOf(n), kind: kindOf(n), action, id: a.id || '', ...(a['data-said'] ? { said: norm(String(a['data-said']).replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')) } : {}) });
     }
     for (const c of n.children || []) walk(c, inListbox, rowId);
   };

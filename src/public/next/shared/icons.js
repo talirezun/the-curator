@@ -38,7 +38,12 @@ const BODIES = {
   harness: '<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M7 9.5l3 2.6-3 2.6M12.5 15h4.5"/>',
   // v4.17.0 (§3.6): the Curator itself — a route's mark for "through The Curator" (Backup, a lane), never a state.
   curator: '<path d="M17.6 7.1A7.6 7.6 0 1 0 17.6 16.9"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/>',
+  // v4.21.0 (owner H4): a folder — a skills folder on this computer (it replaced the markdown glyph, which named a file).
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   computer: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.6"/><path d="M2.5 19h19"/>',
+  // v4.21.0: Home's map — a phone (Claude and ChatGPT on your phone and the web) and your cloud.
+  phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18h2.8"/>',
+  cloud: '<path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.56A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/>',
   // ── actions and records ──
   handoff: '<circle cx="5.5" cy="12" r="2.6"/><circle cx="18.5" cy="12" r="2.6"/><path d="M8.3 12h7M12.6 9.2l2.8 2.8-2.8 2.8"/>',
   repair: '<path d="M15.2 3.6a5 5 0 0 0-4.7 6.6L3.8 16.9a1.9 1.9 0 0 0 2.7 2.7l6.7-6.7a5 5 0 0 0 6.6-4.7l-3 1.2-2.4-2.4z"/>',
@@ -86,7 +91,7 @@ export const ICON_NAMES = Object.freeze(Object.keys(BODIES));
 /** What each icon names — the kit page's caption and the docs' table. */
 export const ICON_MEANS = Object.freeze({
   you: 'your brain', team: 'team’s brain', agents: 'agents’ brain',
-  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness', curator: 'the Curator', computer: 'computer',
+  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
   handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice', sync: 'sync',
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
   send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo',

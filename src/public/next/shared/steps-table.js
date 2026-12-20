@@ -30,8 +30,8 @@
  *   A real <table>: headers are <th scope="col">, the harness is the row
  *   header; at phone width CSS stacks each row as a card.
  *
- *   fileChips({ files: [{ name, kind, word }] }) — the project's instruction
- *   files: "✓ CLAUDE.md · current + your edits", "◆ AGENTS.md · old".
+ *   (v4.21.0, owner H4: the file chips and the instructions line are retired —
+ *   the instruction files are rows of the tab's "Instructions and skills" list.)
  *
  * DOM-free: returns strings. Bad data THROWS.
  */
@@ -128,38 +128,4 @@ export function stepsTable(o) {
   }).join('');
   return '<div class="kit-st-wrap"><table role="table" class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'
     + head + '<tbody role="rowgroup">' + body + '</tbody></table></div>';
-}
-
-/**
- * THE INSTRUCTIONS LINE (mockup d): the markdown tile, the file chips, ONE
- * action (TRUSTED: a shared/button.js button) and the › that opens the
- * instructions drawer (`openId`, with an element id `targetId` so the drawer
- * hands focus back to it).
- */
-export function filesLine(o) {
-  const opts = o || {};
-  const oid = str(opts.openId);
-  const tid = str(opts.targetId) && ID_RE.test(opts.targetId) ? ' id="' + opts.targetId + '"' : '';
-  return '<div class="kit-files-line"><span class="kit-files-ic" aria-hidden="true">' + (typeof opts.iconHtml === 'string' ? opts.iconHtml : '') + '</span>'
-    + fileChips({ files: opts.files })
-    + '<span class="kit-files-act">' + (typeof opts.action === 'string' ? opts.action : '') + '</span>'
-    + (oid ? '<button type="button" class="kit-files-open" data-kit-row-open="' + escapeHtml(oid) + '"' + tid + ' aria-label="' + escapeHtml(str(opts.openLabel) || 'Open') + '">' + CHEV + '</button>' : '')
-    + '</div>';
-}
-
-/** The project's instruction files as chips: mark · name · its word. */
-export function fileChips(o) {
-  const files = o && Array.isArray(o.files) ? o.files : [];
-  return '<ul class="kit-files">' + files.map((f) => {
-    if (!f || !str(f.name)) throw new Error('fileChips: every file needs a name');
-    const kind = checkKind('fileChips', f.kind);
-    // v4.18.0 (P6): ONE ROW per file, every file the same shape — mark · name ·
-    // ONE state word (never broken over two lines, no stray separator), then
-    // ONE wrapped meta line (the route mark: TRUSTED, shared/route-mark.js).
-    return '<li class="kit-file is-' + kind + '" data-state="' + kind + '">'
-      + '<span class="kit-file-mk">' + markerShape(kind, 14) + '</span>'
-      + '<span class="kit-file-name">' + escapeHtml(f.name) + '</span>'
-      + (str(f.word) ? '<span class="kit-file-word">' + (f.door ? stateDoor('<span>' + escapeHtml(f.word) + '</span>', f.door, { word: f.word, about: f.name, id: 'kit-file-door-' + f.name }) : escapeHtml(f.word)) + '</span>' : '')
-      + (typeof f.routeHtml === 'string' && f.routeHtml ? '<span class="kit-file-meta">' + f.routeHtml + '</span>' : '') + '</li>';
-  }).join('') + '</ul>';
 }

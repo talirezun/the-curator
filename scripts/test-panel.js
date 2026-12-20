@@ -203,7 +203,8 @@ section('§7b F39, F40: the table of Agent harnesses');
   const app = soloAnswer('day'); app.orchestration.agents[0].name = 'Claude app · MacBook Pro';
   ok(PN.roleWords(app, 'claude-desktop', ['claude-desktop', 'claude-code']) === 'Plans on this computer' && PN.roleWords(app, 'claude-code', ['claude-desktop', 'claude-code']) === '', 'the Claude app’s role stands on its own row');
   const css = readFileSync(path.join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
-  ok(/container: kitst \/ inline-size/.test(css) && /@container kitst \(max-width: 1000px\)/.test(css) && !/@media \(max-width: 1000px\)/.test(css), 'the table becomes cards by the width of its place');
+  // v4.21.0 (owner H4): two checks in the table, so the card begins at 760 px — still by the width of its place, never the window's.
+  ok(/container: kitst \/ inline-size/.test(css) && /@container kitst \(max-width: 760px\)/.test(css) && !/@media \(max-width: (1000|760)px\)/.test(css), 'the table becomes cards by the width of its place');
 }
 
 section('§8 the time line and the way');

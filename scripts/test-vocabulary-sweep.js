@@ -14,7 +14,7 @@
  *
  *   §1 the Agents' brain project tabs: Handoffs (nowPanel + harness picks +
  *      the needs home), Agent harnesses (steps table, grid, instruction file
- *      chips, update notice, both drawers) and What they read — over: a
+ *      chips (v4.21.0: Instructions and skills rows), update notice, both drawers) and What they read — over: a
  *      project idle on this computer with no folder and a harness connected;
  *      an instruction file with an older shipped block (updateReady); saves
  *      only from another computer; no folder at all; a knowledge-only project;
@@ -49,7 +49,9 @@ const ITEMS = await import('../src/public/next/views/setup/items.js');
 const TGT = await import('../src/public/next/views/setup/target.js');
 const SKILLS = await import('../src/public/next/views/setup/flows/skills.js');
 const ST = await import('../src/public/next/shared/status.js');
-const { stepsTable, fileChips } = await import('../src/public/next/shared/steps-table.js');
+const { stepsTable } = await import('../src/public/next/shared/steps-table.js');
+// v4.21.0 (owner H4): the file chips are retired; the files and skills folders are rows of readsSectionHtml.
+const reads = (o) => P.readsSectionHtml({ machineWord: 'Mac', files: [], skills: [], ...o });
 
 let passed = 0, failed = 0;
 function ok(c, m, d) {
@@ -250,11 +252,11 @@ section('§3 strict throws; the running app degrades to the neutral marker and s
     ['markerShape, an unknown kind', () => ST.markerShape('fine')],
     ['statusChip, an unknown kind', () => ST.statusChip('fine')],
     ['statusChip, a word of another kind', () => ST.statusChip('off', { label: 'Ready' })],
-    ['fileChips, an unknown kind', () => fileChips({ files: [{ name: 'A.md', kind: 'fine', word: 'x' }] })],
+    ['readsSectionHtml, a skills folder of an unknown kind', () => reads({ skills: [{ id: 'a', folder: '~/a', kind: 'fine', word: 'x' }] })],
     ['stepsTable, an unknown end kind', () => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] })],
   ];
   for (const [n, fn] of bad) { let t = false; try { fn(); } catch { t = true; } ok(t, 'STRICT: ' + n + ' THROWS'); }
-  ok(/is-waiting/.test(tryHtml(() => fileChips({ files: [{ name: 'A.md', kind: 'waiting', word: 'update ready' }] }))), 'a "waiting" file chip is drawn (the optional-update mark)');
+  { const h = tryHtml(() => reads({ files: [{ name: 'A.md', kind: 'update', word: 'Update available · still works' }] })); ok(/data-state="update"/.test(h) && /Update available/.test(h) && !/THROW/.test(h), 'an optional file update is drawn (the optional-update mark, "Update available")', h.slice(0, 300)); }
   ok(/data-state="waiting"/.test(tryHtml(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'waiting', text: 'older' } }, end: { kind: 'waiting', word: 'Waiting' } }] }))), 'a "waiting" table cell and outcome are drawn');
   { let h = ''; try { h = ST.marker('off', { word: 'Folder not set' }); } catch (e) { h = String(e.message); } ok(/Folder not set/.test(h) && /data-state="off"/.test(h), '"Folder not set" is a word of off', h); }
 
@@ -269,8 +271,8 @@ section('§3 strict throws; the running app degrades to the neutral marker and s
     const m2 = ST.marker('fine', { word: 'Mystery' });
     ok(/data-state="unknown"/.test(m2) && /Mystery/.test(m2), 'LENIENT: an unknown kind draws unknown, carrying its word', m2);
     ok(/data-status="unknown"/.test(ST.statusChip('fine')) && /kit-mk-unknown/.test(ST.markerShape('fine')), 'LENIENT: the chip and the shape degrade to unknown');
-    const chips = fileChips({ files: [{ name: 'A.md', kind: 'fine', word: 'odd' }] });
-    ok(/data-state="unknown"/.test(chips) && /odd/.test(chips), 'LENIENT: a file chip of an unknown kind draws unknown');
+    const chips = reads({ skills: [{ id: 'a', folder: '~/a', kind: 'fine', word: 'odd' }] });
+    ok(/data-state="unknown"/.test(chips) && /odd/.test(chips), 'LENIENT: a skills row of an unknown kind draws unknown');
     const tbl = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'fine', text: 'odd' } }, end: { kind: 'fine', word: 'Odd end' } }] });
     ok(/data-state="unknown"/.test(tbl) && /Odd end/.test(tbl), 'LENIENT: a table cell and outcome of an unknown kind draw unknown');
     ok(logged.length >= 6 && logged.every((l) => /\[vocabulary\]/.test(l)), 'LENIENT: every fault went to console.error, tagged', logged.length);

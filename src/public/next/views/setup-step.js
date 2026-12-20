@@ -1833,14 +1833,15 @@ export function claudeAppSkillsSentence(t) {
 /**
  * v4.19.0 — the versions in words, the SAME on every surface (the table's
  * cell, the skills rows, the drawer, Setup): "v4.17.1 in your account · v4.18.0
- * here" for the Claude app, "v4.17.1 in this folder · v4.18.0 here" for a
- * folder. '' when the copy's release is not known (a changed copy, an
+ * available" for the Claude app, "v4.17.1 here · v4.18.0 available" for a
+ * folder (v4.21.0 wording). '' when the copy's release is not known (a changed copy, an
  * unreleased app). Pure.
  */
 export function skillsVersionWords(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
   if (!isStr(c.have)) return '';
-  return c.have + ' in ' + (c.source === 'claude-account' ? 'your account' : 'this folder') + (isStr(c.here) ? ' · ' + c.here + ' here' : '');
+  // v4.21.0 (owner): one plain fact line — what is here, and what this app has: "v4.19.0 here · v4.20.0 available".
+  return c.have + (c.source === 'claude-account' ? ' in your account' : ' here') + (isStr(c.here) ? ' · ' + c.here + ' available' : '');
 }
 /** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
 export function skillsUpdateOf(t) {
