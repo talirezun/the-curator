@@ -14,7 +14,7 @@
 // or goes to the parent, Home and End, a letter jumps to the next name. Enter
 // shows the branch. One row is in the Tab order (the roving tabindex).
 
-import { markerShape } from '../../shared/status.js';
+import { markerShape, actionMarkKind } from '../../shared/status.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { KEEP_COMPUTERS_IN_STEP } from '../../shared/words.js';
 import { liveLine, optionButton } from './page.js';
@@ -153,7 +153,7 @@ function rowHtml(r, tab, kids, menuOf) {
   // The place of a project's own ··· menu (Rename…, Delete…): beside the row, never inside it, in room every row keeps free.
   // Tab reaches the menu of the one row that is in the Tab order; the arrows take it along (wire.js treePress).
   const menu = menuOf && /^project:/.test(r.key) ? menuOf(r.key, r === tab) : '';
-  const inner = (r.group ? ROW_CHEVRON : r.kid ? '' : markerShape(r.markKind || 'off', 14)) + '<b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '');
+  const inner = (r.group ? ROW_CHEVRON : r.kid ? '' : markerShape(actionMarkKind(r.markKind || 'off', r.word), 14)) + '<b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '');
   const open = r.group ? r.open : kids ? true : null;
   return '<li role="none"' + (r.gap ? ' class="su-gap"' : menu ? ' class="su-tn-has"' : '') + '>' + optionButton({ cls: 'su-tn' + (r.group ? ' su-tg' : r.kid ? ' su-tk' : '') + (r.dim ? ' is-dim' : ''), id: rowId(r.key),
     act: r.group ? 'tree-fold' : r.kid ? 'tree-kid' : 'branch', value: r.group || r.key, inner,

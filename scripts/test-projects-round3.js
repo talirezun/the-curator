@@ -127,8 +127,12 @@ section('§2 "Can continue" from ONE place: pick = steps table = harnessRow, eve
       ok(pk.kind === h.kind && rw.end.kind === h.kind && pk.word === rw.end.word, name + ' · ' + t.id + ': ' + h.kind + ' / ' + pk.word);
       if (h.kind === 'ready') ok(pk.word === 'Can continue', name + ' · ' + t.id + ': ready says Can continue');
       if (h.kind === 'needs-you') ok(NEEDS_REASONS.includes(pk.word), name + ' · ' + t.id + ': needs-you says a reason word, ' + pk.word);
-      if (h.kind === 'needs-you') ok(Object.values(rw.cells).some((c) => c.kind === 'needs-you'), name + ' · ' + t.id + ': the amber outcome has an amber cell (the step it is on)');
-      if (h.kind !== 'needs-you') ok(!Object.values(rw.cells).some((c) => c.kind === 'needs-you'), name + ' · ' + t.id + ': no amber cell on a harness that does not need you');
+      // v4.21.0 (owner H4): the table shows Connected and Last read or save only; the skills and file steps are
+      // their own rows (Instructions and skills) and the drawer's steps (stepsRow keeps all four). The step it is on is read there.
+      const steps = M.stepsRow(t, d, MW).cells;
+      ok(Object.keys(rw.cells).every((k) => M.TABLE_COLUMNS.some((c) => c.id === k)), name + ' · ' + t.id + ': the table row carries only its table\'s cells', Object.keys(rw.cells));
+      if (h.kind === 'needs-you') ok(Object.values(steps).some((c) => c && c.kind === 'needs-you'), name + ' · ' + t.id + ': the amber outcome has an amber step (the step it is on)');
+      if (h.kind !== 'needs-you') ok(!Object.values(steps).some((c) => c && c.kind === 'needs-you'), name + ' · ' + t.id + ': no amber step on a harness that does not need you');
     }
   }
   ok(cells > 25, 'control: harness cells checked', cells);
@@ -140,10 +144,11 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   const d = JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8'));
   const simple = M.stepsTableModel(d, { ...MW, pro: false });
   const pro = M.stepsTableModel(d, { ...MW, pro: true });
-  ok(simple.computers.length === 1 && simple.columns.length === 4, 'Simple: four check columns, the other computer as a row', simple.columns.length);
+  // v4.21.0 (owner H4): two columns, Connected and Last read or save (skills and the file are rows of their own).
+  ok(simple.computers.length === 1 && simple.columns.map((c) => c.id).join() === 'connected,saved', 'Simple: two check columns, the other computer as a row', simple.columns.length);
   // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: the other computer
   // is a fifth column, named' — the grid above says each computer, once.
-  ok(pro.columns.length === 4 && simple.computers.length === pro.computers.length, 'N-7: Pro has the same four check columns — no column per other computer', pro.columns.map((c) => c.label).join(' · '));
+  ok(pro.columns.map((c) => c.id).join() === 'connected,saved' && simple.computers.length === pro.computers.length, 'N-7: Pro has the same two check columns — no column per other computer', pro.columns.map((c) => c.label).join(' · '));
   const sHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, files: [], notices: [] });
   const pHtml = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, files: [], notices: [] });
   // RETIRED BY NAME (v4.12.0, a1 — another computer is a COLUMN of the grid in

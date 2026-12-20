@@ -170,9 +170,13 @@ function screen(name, htmlOrFn, pro) {
     // A row's open door is labelled by its ITEM (a harness's name), not by a verb —
     // a list row of the kit, a project's row in the sidebar, and a row of the wide Setup's tree.
     if (!c.label || /(^| )data-(kit-row-open|mem-project)=|(^| )data-su-act=branch( |$)/.test(c.action)) continue;
-    if (!kindsByLabel.has(c.label)) kindsByLabel.set(c.label, new Map());
+    // v4.21.0 (owner rule, the action chip): a state door now SHOWS the action its state asks for ("◆ Update ›"),
+    // the same verb as the Setup button it leads to, so for G2 it is named by the STATE it stands for (data-said),
+    // exactly the word it showed before v4.21.0: one state word stays ONE type of control app-wide.
+    const g2 = c.said || c.label;
+    if (!kindsByLabel.has(g2)) kindsByLabel.set(g2, new Map());
     const k = faceOf(c.kind);
-    if (!kindsByLabel.get(c.label).has(k)) kindsByLabel.get(c.label).set(k, name);
+    if (!kindsByLabel.get(g2).has(k)) kindsByLabel.get(g2).set(k, name);
   }
   if (DUMP && DUMP.test(name)) console.log('    ' + name + '\n' + controlsOf(html, { pro }).map((c) => '      "' + c.label + '" ' + c.kind + ' {' + c.action + '}').join('\n'));
   const faults = screenFaults(html, { pro });

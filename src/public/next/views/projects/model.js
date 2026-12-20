@@ -2256,6 +2256,23 @@ export function harnessDoor(t, data, st, part) {
   return stateFix(st.word, { domain: data && data.domain, project: data && data.project, harness: t.id, part: part || (nx ? { mcp: 'connect', skills: 'skills', block: 'instructions' }[nx.key] : null) });
 }
 
+/**
+ * v4.21.0 (owner H4, orchestrator decision 1): THE SAME FIX NEVER TWICE. When a
+ * harness's next step is its skills or its instruction file, and that folder or
+ * file has its own row under "Instructions and skills", the fix (the action chip)
+ * lives ONLY on that row: the harness's row keeps its state mark and reason word,
+ * with no chip and no repeated sentence. Pure.
+ */
+export function fixLivesOnThing(t, data) {
+  if (!t) return false;
+  const nx = nextGuideStep(toolGuideSteps(t, data).steps);
+  const key = nx && nx.key;
+  if (key === 'skills') return t.id === 'claude-desktop' || isStr(skillsFolderOf(t)) || !!(t.skillsTarget && isStr(t.skillsTarget.path));
+  // Its instruction file has a row — or, with no folder set, the one "Project folder" row does (Set folder lives there).
+  if (key === 'block') return isStr(effectiveFile(t));
+  return false;
+}
+
 /** T1: connectionProvenHere lives in setup-step.js (ONE test, re-exported here). */
 export { connectionProvenHere };
 
@@ -2323,6 +2340,33 @@ export const STEP_COLUMNS = Object.freeze([
   Object.freeze({ id: 'project', label: 'Knows this project', sub: 'its instruction file' }),
   Object.freeze({ id: 'saved', label: 'Last read or save', sub: 'of this project, here' }),
 ]);
+
+/**
+ * v4.21.0 (owner H4, design B): the TABLE shows only what belongs to a harness —
+ * its connection and its last read or save here (other computers join as columns).
+ * Its skills folder and its instruction file are said ONCE, on their own rows under
+ * "Instructions and skills" (agentsPanel), never again in a column per harness.
+ * The drawer keeps all four checks (STEP_COLUMNS).
+ */
+export const TABLE_COLUMNS = Object.freeze(STEP_COLUMNS.filter((c) => c.id === 'connected' || c.id === 'saved'));
+
+/**
+ * v4.21.0 (owner H4): an instruction file's state as a MARKER — the same words as a
+ * skills folder ("Up to date" for a fact that holds), never "current". The table's
+ * file words (fileWord) stay for Setup and the drawer. Pure.
+ *   f = { kind, word } from instructionFiles → { kind, word, note }
+ */
+export function fileMark(f) {
+  const w = String((f && f.word) || '').toLowerCase();
+  const k = f && f.kind;
+  if (w === 'folder not set') return { kind: k === 'needs-you' ? 'needs-you' : 'off', word: 'Folder not set', note: '' };
+  if (k === 'ready') return w === 'your own instructions' ? { kind: 'ready', word: 'Changed', note: 'your own instructions' }
+    : { kind: 'ready', word: 'Up to date', note: /your edits/.test(w) ? 'with your edits' : '' };
+  if (k === 'update') return { kind: 'update', word: 'Update available', note: 'still works' };
+  if (k === 'needs-you') return { kind: 'needs-you', word: w === 'old' ? 'Instructions old' : w === 'another project' ? 'Wrong project' : 'No instructions', note: w === 'missing' ? 'the file is missing' : '' };
+  if (k === 'off') return { kind: 'off', word: 'Not yet', note: '' };
+  return { kind: 'unknown', word: 'Not checked here', note: '' };
+}
 
 /** An instruction file's word (current · current + your edits · old · …). */
 export function fileWord(rec) {
@@ -2433,7 +2477,7 @@ function withDoors(row, t, data) {
     const door = stateFix(c.text, { domain: data && data.domain, project: data && data.project, harness: t.id, part });
     if (door) row.cells[col] = { ...c, door, doorId: key + '-' + col };
   }
-  const door = harnessDoor(t, data, row.end);
+  const door = fixLivesOnThing(t, data) ? null : harnessDoor(t, data, row.end);
   return door ? { ...row, end: { ...row.end, door, doorId: key + '-end' } } : row;
 }
 
@@ -2484,7 +2528,8 @@ export function stepsTableModel(data, o = {}) {
     // Simple the confirmed places; Pro every place, marking the ones found
     // on this computer (`o.found`: {toolId: {surfaceId: true|false|null}},
     // from the install status; absent, Pro marks none).
-    r.sub = [lr && lr.kind !== 'ready' ? oneStatusSentence(lr.meta, r, t) : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
+    // v4.21.0 (H4): a fix that lives on its file or folder row is not said again here.
+    r.sub = [lr && lr.kind !== 'ready' && !fixLivesOnThing(t, data) ? oneStatusSentence(lr.meta, r, t) : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
     // v4.21.0 (owner picture 23): the row says its state ONCE, in "Can continue here": a check cell whose word
     // is the outcome's own keeps its mark (and the word for a screen reader), never the same words again.
     const endWord = String((r.end && r.end.word) || '').trim().toLowerCase();
@@ -2495,7 +2540,10 @@ export function stepsTableModel(data, o = {}) {
   // v4.12.1 (N-7, owner 2026-12-05): Pro no longer adds a column per other
   // computer — the grid above says each computer's state by name, once.
   // RETIRED (named): "Pro: the other computer is a fifth column, named".
-  const columns = STEP_COLUMNS.map((c) => ({ ...c }));
+  const columns = TABLE_COLUMNS.map((c) => ({ ...c }));
+  // v4.21.0 (H4): a row carries only the cells its table shows (the skills and file checks live on their own rows).
+  const shown = new Set(columns.map((c) => c.id));
+  for (const r of rows) r.cells = Object.fromEntries(Object.entries(r.cells || {}).filter(([k]) => shown.has(k)));
   const computers = groups.map((g) => {
     let best = null;
     for (const i of g.installs || []) for (const s of i.saves || []) if (s && isStr(s.at) && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;
@@ -2568,8 +2616,9 @@ export function skillsFolders(data) {
       : up.optional ? { kind: 'update', word: 'Update available', ...(skillsVersionWords(t) ? { note: skillsVersionWords(t) } : {}) }
       : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
         // v4.17.1 (A14): Claude Code on macOS gets its skills from its plugin — say WHERE, never a bare "Unknown".
-        : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Can’t be seen from here', note: 'Claude Code gets its skills from its plugin' }
-        : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
+        // v4.21.0 (owner H4): the folder is on THIS computer, so the word is "Not checked here", never "Can’t be seen from here" (another computer's word).
+        : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Not checked here', note: 'Claude Code gets its skills from its plugin' }
+        : p.state === 'cant-check' ? { kind: 'unknown', word: 'Not checked here' } : { kind: 'off', word: 'Not set up' };
     if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st, of: t.id });
     const rec = by.get(folder);
     rec.readers.push(labelOf(t));
@@ -3053,7 +3102,7 @@ export function harnessGrid(data, o = {}) {
     } else {
       here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live, tip: st.tip || null };
     }
-    here.door = harnessDoor(t, data, st);
+    here.door = fixLivesOnThing(t, data) ? null : harnessDoor(t, data, st);
     const cells = { here };
     const oc = otherComputersOf(t, data);
     others.forEach((g, i) => {

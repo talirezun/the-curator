@@ -28,7 +28,7 @@ function nodeHtml(n) {
       + (n.more ? '<span class="hm-map-plus">+' + esc(n.more) + '</span>' : '') + '</span>' : '';
   const list = Array.isArray(n.list) && n.list.length
     ? '<ul class="hm-map-list">' + n.list.map((x) => '<li>' + icon('computer', { size: 12 }) + '<span>' + esc(x) + '</span></li>').join('') + '</ul>' : '';
-  const word = n.mark ? marker(n.mark.kind, Number.isInteger(n.count) ? { word: n.mark.word, count: n.count, countFirst: true } : { word: n.mark.word }) : '';
+  const word = n.mark ? '<span class="hm-map-mk">' + marker(n.mark.kind, Number.isInteger(n.count) ? { word: n.mark.word, count: n.count, countFirst: true } : { word: n.mark.word }) + '</span>' : '';
   return '<div class="hm-map-node' + (list ? ' is-group' : '') + (n.more_ ? ' is-more' : '') + '"' + attrs + '>'
     + '<span class="hm-map-head">' + (n.icon ? '<span class="hm-map-tile" aria-hidden="true">' + icon(n.icon, { size: 15 }) + '</span>' : '')
     + '<span class="hm-map-text"><span class="hm-map-title">' + esc(n.title) + '</span>'

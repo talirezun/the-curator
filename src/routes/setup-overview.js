@@ -1260,8 +1260,8 @@ function sAgentsMark(f, now, hereName, snoozed) {
 export function claudeAppSkillsRow(r) {
   const sk = (r && r.skills) || {};
   const per = (sk.accountCopy && Array.isArray(sk.accountCopy.skills) ? sk.accountCopy.skills : []).map((x) => x.skill + ': ' + x.status + (x.to ? ' (' + (x.from === x.to ? x.to : x.from + '–' + x.to) + ')' : '')).join(' · ');
-  // v4.19.0: the versions, said as on the project page ("v4.17.1 in your account · v4.18.0 here").
-  const vers = sk.have ? sk.have + ' in your account' + (sk.here ? ' · ' + sk.here + ' here' : '') : '';
+  // v4.19.0: the versions, said as on the project page ("v4.17.1 in your account · v4.18.0 available", v4.21.0).
+  const vers = sk.have ? sk.have + ' in your account' + (sk.here ? ' · ' + sk.here + ' available' : '') : '';
   if (sk.source !== 'claude-account') {
     return mkRow({ id: 'skills', state: 'unknown', words: W(CLAUDE_APP_NO_COPY_WORD, sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
   }

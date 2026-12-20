@@ -402,10 +402,61 @@ export function stateDoor(html, door, o) {
   if (!at) return html;
   const word = String(x.word || '');
   if (!word) throw new Error('stateDoor: the state needs its word (the button is named by it)');
-  const name = word + (x.about ? ' for ' + x.about : '') + ', ' + (door ? 'open Setup' : x.act || 'open');
+  // v4.21.0 (owner rule, the ACTION CHIP): something the person can do is ONE shape everywhere — the
+  // needs-you ◆, the ACTION in a word ("Set folder", "Update", "Connect") and ›, in the needs-you amber.
+  // The state's own mark is not drawn inside it: an empty ring means only "not yet", never "do this".
+  const label = actionLabel(word);
+  const name = label + (x.about ? ' for ' + x.about : '') + (label !== word ? ' (' + word + ')' : '') + ', ' + (door ? 'open Setup' : x.act || 'open');
   const id = typeof x.id === 'string' && x.id ? x.id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) : '';
-  return '<button type="button" class="' + escapeHtml(x.cls || 'kit-mk-door') + '"' + (id ? ' id="' + id + '"' : '') +
+  return '<button type="button" class="' + escapeHtml(x.cls ? x.cls + ' kit-mk-need-act' : 'kit-mk-door kit-mk-need-act') + '" data-state="needs-you" data-said="' + escapeHtml(word) + '"' + (id ? ' id="' + id + '"' : '') +
     Object.keys(at).filter((k) => /^data-[a-z0-9-]+$/.test(k)).map((k) => ' ' + k + '="' + escapeHtml(at[k]) + '"').join('') +
-    ' aria-label="' + escapeHtml(name) + '">' + html + (x.cls ? '' : DOOR_CHEV) + '</button>';
+    ' aria-label="' + escapeHtml(name) + '">' + markerShape('needs-you', 14) + '<span class="kit-mk-need-act-word">' + escapeHtml(label) + '</span>' + DOOR_CHEV + '</button>';
+}
+
+/**
+ * v4.21.0 (owner rule) — THE ACTION A STATE ASKS FOR, in a word. Closed list: a
+ * state word with a door says what pressing does; a word not listed says itself.
+ */
+export const ACTION_LABELS = Object.freeze({
+  'Folder not set': 'Set folder',
+  'Update available': 'Update', 'Instructions old': 'Update', 'Instructions cut off': 'Update',
+  'No skills': 'Add skills', '1 of 2 skills': 'Add skills',
+  'No instructions': 'Add instructions',
+  'Not connected': 'Connect', 'Not connected here': 'Connect', 'Not connected in the terminal': 'Connect', 'Lost its connection': 'Connect',
+  'Not set up': 'Set up',
+});
+const ACTION_BY_LOWER = new Map(Object.entries(ACTION_LABELS).map(([k, v]) => [k.toLowerCase(), v])
+  .concat([['old', 'Update'], ['missing', 'Add instructions'], ['update ready', 'Update']]));
+/** v4.21.0 (owner rule): the mark a state is DRAWN with where it is a press (Setup's tree, a list row that
+ *  opens its fix): anything the person can act on — a word with an action, or an update — is the ◆; the
+ *  data's kind (and every count) is unchanged. */
+export function actionMarkKind(kind, word) {
+  const w = String(word || '').trim().toLowerCase();
+  // "Not set up" is a harness you may simply not use here: a quiet ring, never a nag.
+  if (kind === 'update' || (w !== 'not set up' && ACTION_BY_LOWER.has(w))) return 'needs-you';
+  return kind;
+}
+export function actionLabel(word) {
+  const w = String(word || '');
+  return ACTION_BY_LOWER.get(w.trim().toLowerCase()) || w;
 }
 const DOOR_CHEV = '<svg class="kit-mk-door-go" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>';
+
+/**
+ * v4.21.0 (owner rule) — THE STATE COLOUR TABLE: how every state and every call
+ * to action is drawn, app-wide. Colour is reserved for brain/domain identity
+ * otherwise; a state's colour comes ONLY from these tokens (marker.css draws
+ * them; scripts/test-state-colours.js reads the CSS against this table).
+ *   kind → { mark, token, means }
+ */
+export const STATE_COLOURS = Object.freeze({
+  'ready': Object.freeze({ mark: '✓ filled disc', token: '--st-done', means: 'fine' }),
+  'needs-you': Object.freeze({ mark: '◆ diamond', token: '--st-need', means: 'needs you — and EVERY action chip (◆ · action · ›)' }),
+  'off': Object.freeze({ mark: '○ ring', token: '--st-off', means: 'not yet / nothing happened — never "do this"' }),
+  'unknown': Object.freeze({ mark: '◌ dashed ring, or ? ring for can’t be seen', token: '--st-off', means: 'can’t tell from here' }),
+  'error': Object.freeze({ mark: '✕ square', token: '--st-fail', means: 'failed / refused' }),
+  'working': Object.freeze({ mark: 'arc (turns only while working…)', token: '--st-work', means: 'working' }),
+  'waiting': Object.freeze({ mark: '● small dot', token: '--st-wait', means: 'waiting, nothing wrong' }),
+  'update': Object.freeze({ mark: '↑ ring', token: '--text-2', means: 'an optional update, shown as a fact; with a door it is the action chip' }),
+  'info': Object.freeze({ mark: 'i ring', token: '--st-off', means: 'a fact, not a need' }),
+});

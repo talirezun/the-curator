@@ -78,15 +78,25 @@ console.log('\n§3 Agents\' brain › a project › Agent harnesses: the table, 
 // fixture: no sideways overflow at any width from 320 to 1700 px; at 1700 px every head is one or
 // two lines (was four or five). These are the CSS facts behind it.
 const st = css('src/public/next/shared/steps-table.css');
-const NARROW = '@container kitst (max-width: 1000px)';
+// v4.21.0 (owner H4): the table holds two checks, so below 760 px a row is ONE flex card: the harness name
+// and its outcome on one line, then a forced break, then the facts on one line (each its label beside its
+// value). The old 1000 px grid card and the 420 px "label above value" rule are retired with it.
+const NARROW = '@container kitst (max-width: 760px)';
+ok(!/@container kitst \(max-width: (1000|420)px\)/.test(st) && (st.match(/@container kitst /g) || []).length === 1, 'narrow: ONE narrow rule (760 px); the 1000 px and 420 px cards are gone', (st.match(/@container kitst [^{]*/g) || []));
 const nRow = decls(st, '.kit-st-row', NARROW) || {};
-ok(nRow['grid-template-columns'] === 'minmax(0, 1fr)', 'narrow: ONE fact a line in the card, never two loose columns', nRow);
+ok(nRow.display === 'flex' && nRow['flex-wrap'] === 'wrap', 'narrow: the row is a card that wraps its parts, never a line that runs off sideways', nRow);
 const kids = decls(st, '.kit-st-row > *', NARROW) || {};
 ok(kids['min-width'] === '0', 'narrow: every part of the card may shrink to the card (nothing runs off its right edge)', kids);
-const cell = decls(st, '.kit-st-cell, .kit-st-end', NARROW) || {};
-ok(/^minmax\(0, [0-9.]+rem\) minmax\(0, 1fr\)$/.test(cell['grid-template-columns'] || '') && cell['white-space'] === 'normal', 'narrow: the label beside its value, both able to wrap (the outcome\'s words never `nowrap` there)', cell);
-const phone = decls(st, '.kit-st-cell, .kit-st-end', '@container kitst (max-width: 420px)') || {};
-ok(phone['grid-template-columns'] === 'minmax(0, 1fr)', 'phone width: the label above its value', phone);
+const nLead = decls(st, '.kit-st-row > th.kit-st-lead, .kit-st tbody th.kit-st-lead', NARROW) || {};
+const nEnd = decls(st, '.kit-st-end', NARROW) || {};
+const brk = decls(st, '.kit-st-row::after', NARROW) || {};
+const nCell = decls(st, '.kit-st-cell', NARROW) || {};
+ok(nLead.order === '0' && nLead['min-width'] === '0' && /^1 1 /.test(nLead.flex || '') && nEnd.order === '0' && /^0 1 /.test(nEnd.flex || '') && nEnd['white-space'] === 'normal',
+  'narrow: the name and the outcome share the first line; the name gives way, the outcome\'s words may wrap (never `nowrap`)', { nLead, nEnd });
+ok(brk.order === '1' && brk['flex-basis'] === '100%' && nCell.order === '2', 'narrow: a full-width break, then the facts on their own line', { brk, nCell });
+ok(nCell.display === 'inline-flex' && nCell['flex-wrap'] === 'wrap' && (decls(st, '.kit-st-cell[data-label]::before', NARROW) || {}).content === 'attr(data-label)',
+  'narrow: each fact is its label beside its value, both able to wrap', nCell);
+ok(!/nowrap/.test((() => { const i = st.indexOf(NARROW); return i < 0 ? 'nowrap' : st.slice(i); })()), 'narrow: nothing in the card is `nowrap`');
 const sub = decls(st, '.kit-st-sub', NARROW) || {};
 ok(sub['overflow-wrap'] === 'break-word', 'narrow: a long sub line breaks between words inside the card', sub);
 const lead = (() => { const top = st.replace(/@container[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''); return decls(top, '.kit-st-h.kit-st-lead') || {}; })();

@@ -2058,7 +2058,7 @@ export function collectMachineSetup(o = {}) {
     // project's folder is set, so the evidence says which folder it skipped.
     skills.notLookedIn = repo ? [] : (a?.skillsTree?.roots || []).filter((r) => r && r.base === 'project').map(displayTemplate);
     skills.installed = installed;
-    // v4.19.0: which releases the older copies are and which this app ships, said the same on every surface ("v4.17.1 in this folder · v4.18.0 here").
+    // v4.19.0: which releases the older copies are and which this app ships, said the same on every surface ("v4.17.1 here · v4.18.0 available", v4.21.0).
     if (skills.state === STATES.OPTIONAL && skills.source !== 'claude-account' && Array.isArray(skills.older)) {
       const have = versionWords(installed.filter((i) => i.status === 'older' && skills.older.includes(i.skill)).map((i) => ({ from: i.knownFrom, to: i.knownTo })));
       const here = shippedSkillsVersion(repoSkills, o.knownSkills || knownSkillVersions());
@@ -2419,7 +2419,7 @@ export function collectProjectSetup(o) {
       // v4.18.0 (P15): the account copy, by skill — never its folder (the name holds account ids), never a reveal.
       if (appSkills) {
         const copy = m.skills.accountCopy;
-        if (appSkills.have) lines.push(`${appSkills.have} in your account${appSkills.here ? ` · ${appSkills.here} here` : ''}.`);
+        if (appSkills.have) lines.push(`${appSkills.have} in your account${appSkills.here ? ` · ${appSkills.here} available` : ''}.`);
         for (const sk of copy.skills) lines.push(`${sk.skill} in the Claude app’s local copy of your Claude account’s skills: ${sk.status === 'current' ? 'the same as this app’s' : sk.status === 'older' ? `an earlier release’s${sk.to ? ` (${sk.from === sk.to ? sk.to : `${sk.from}–${sk.to}`})` : ''}, still works` : 'changed, or newer than this app — left as it is'}.`);
         for (const n of copy.missing || []) lines.push(`${n} is not in the Claude app’s local copy of your Claude account’s skills.`);
         if (appSkills.hint) lines.push(appSkills.hint);

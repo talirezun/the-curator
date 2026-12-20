@@ -111,7 +111,7 @@
 .hm-map-title { color: var(--text); font-weight: var(--weight-semibold); line-height: 1.25; overflow-wrap: normal; word-break: normal; }
 .hm-map-node[data-off] .hm-map-title { color: var(--text-2); }
 .hm-map-sub { color: var(--text-3); font: var(--type-body-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-map-text .kit-mk { margin-top: 2px; }
+.hm-map-mk { display: block; margin-top: 2px; }   /* the map's own place for a state (no kit- rule outside the kit) */
 .hm-map-go { flex: none; align-self: center; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .hm-map-node[role="link"]:hover .hm-map-go, .hm-map-node[role="link"]:focus-visible .hm-map-go, .hm-map-node.is-lit .hm-map-go { opacity: 1; }
 .hm-map-monos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); align-items: center; }
