@@ -67,8 +67,8 @@ export const ALLOW = [
   { word: 'Chat', in: /Chat apps?/, why: 'glossary: “Chat app”' },
   { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
   { word: 'chat', in: /email or chat/, why: 'ordinary English: how a person might send a code to someone' },
-  { word: 'token', in: /token/i, file: /^views\/setup\/flows\/phone\.js$/, why: 'Phone & web (v4.21.0) names two credentials by their owners: Cloudflare’s API token (Cloudflare’s own word, and its Create Token button the person presses) and the GitHub token; every sentence sits under a step heading that says whose' },
-  { word: 'Token', in: /Token/, file: /^views\/setup\/flows\/phone\.js$/, why: 'Cloudflare’s own labels the person is told to read or press: “Token name”, “Create Custom Token”, “Create Token”' },
+  { word: 'token', in: /Cloudflare token/, why: 'Cloudflare’s own credential, always named as Cloudflare’s (Phone & web, v4.21.0; the same rule as “GitHub token”, glossary D8)' },
+  { word: 'Token', in: /Token name:|Create (Custom )?Token/, file: /^views\/setup\/flows\/phone\.js$/, why: 'the labels on GitHub’s and Cloudflare’s own pages that the person is told to read or press (“Token name”, “Create Custom Token”, “Create Token”)' },
   { word: 'Token', in: /Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro), the glossary’s “Token (model)”' },
   // — legal terms —
   { word: 'Contributor', in: /retains copyright/, why: 'the legal name of the data-handling term a Shared Brain admin chooses' },

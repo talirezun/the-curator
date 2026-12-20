@@ -64,7 +64,7 @@ export const PHONE_WORDS = Object.freeze({
   cfSignupLink: 'Sign up free (email only)',
   cfSignupThen: ', then come back.',
   cfCreate: 'Create the Cloudflare token',
-  cfShape: 'That doesn’t look like a Cloudflare token. Copy the whole token from Cloudflare’s page (the line under “Copy”) and paste it again.',
+  cfShape: 'That doesn’t look like a Cloudflare token. Copy the whole Cloudflare token from Cloudflare’s page (the line under “Copy”) and paste it again.',
   cfLooks: 'It is checked with Cloudflare when you press Create my server, and never shown again.',
   deploy: 'Create my server',
   deploying: 'Creating your server…',
@@ -293,12 +293,12 @@ function removeHtml(st) {
     const done = new Map((r.effects || []).map((e) => [e.id, e.done]));
     if (r.tokenGone !== undefined) done.set('token', r.tokenGone);
     return '<ul class="su-steps" data-never-pro>' + REMOVE_EFFECTS.map((e) => '<li>' + markerShape(done.get(e.id) ? 'ready' : 'error', 16) + '<span>' + esc(e.words) + '</span></li>').join('') + '</ul>' +
-      '<p class="su-lead">Two things only you can do:</p><p class="su-acts">' + ext('Delete the token on GitHub', 'github-tokens', 'su-ph-byhand-gh') + ext('Open claude.ai', 'claude', 'su-ph-byhand-claude') + '</p>' +
+      '<p class="su-lead">Two things only you can do:</p><p class="su-acts">' + ext('Delete the GitHub token', 'github-tokens', 'su-ph-byhand-gh') + ext('Open claude.ai', 'claude', 'su-ph-byhand-claude') + '</p>' +
       (r.ok ? primary({ label: 'Done', id: 'su-ph-removed', attrs: act('ph-removed') }) : refusalHtml({ simple: (r.words || 'Some parts could not be removed yet.') + ' ' + (r.fix || '') }) + cfStepsHtml(st, { label: st.busy ? 'Removing…' : 'Remove again', id: 'su-ph-remove-go', attrs: act('ph-remove-go') }));
   }
   return '<p class="su-lead" data-never-pro>Remove takes Phone & web away. Claude and ChatGPT then read nothing.</p><ul class="su-steps" data-never-pro>' +
     REMOVE_EFFECTS.map((e) => '<li>' + markerShape('off', 16) + '<span>' + esc(e.words.replace(/ is deleted\.$/, ' will be deleted.').replace(/^This computer forgot/, 'This computer forgets')) + '</span></li>').join('') +
-    '<li>' + markerShape('info', 16) + '<span>By hand, afterwards: delete the token on GitHub, and remove “My Curator” from your connectors on claude.ai and ChatGPT.</span></li></ul>' +
+    '<li>' + markerShape('info', 16) + '<span>By hand, afterwards: delete the Phone & web GitHub token on GitHub, and remove “My Curator” from your connectors on claude.ai and ChatGPT.</span></li></ul>' +
     '<p class="su-gs-then">Deleting the server needs a fresh Cloudflare token from the same filled-in page.</p>' +
     cfStepsHtml(st, { kind: 'destructive', solid: true, inConfirm: true, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', attrs: act('ph-remove-go') }) +
     '<p class="su-acts">' + button({ kind: 'quiet', label: PHONE_WORDS.keep, id: 'su-ph-keep', disabled: st.busy, attrs: act('ph-keep') }) + '</p>';
@@ -399,7 +399,7 @@ export const flow = {
       const j = await api.put('/api/github-access/phone', { token }).catch(() => null);
       token = '';
       g.busy = false; g.see = null;
-      if (!j || j.ok !== true) { if (j && j.see) g.see = j.see; else g.error = { simple: (j && j.error) || 'The Curator did not answer, so it is not known whether the token was saved.' }; api.render(); api.focus(GH_FIELD); return; }
+      if (!j || j.ok !== true) { if (j && j.see) g.see = j.see; else g.error = { simple: (j && j.error) || 'The Curator did not answer, so it is not known whether the GitHub token was saved.' }; api.render(); api.focus(GH_FIELD); return; }
       if (Array.isArray(j.rows)) api.github(j.rows);
       g.row = (j.rows || []).find((r) => r.id === 'phone') || g.row; g.replace = false;
       st.step = 3; api.render(); api.focus('su-title'); return;
