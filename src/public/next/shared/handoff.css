@@ -170,6 +170,14 @@
 
 /* v4.12.0: a pick's state, then "in use now" beside it when it is. */
 .kit-ho-pick-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); justify-self: end; min-width: 0; }
+/* v4.21.0 (owner pictures: "Claude Code (terminal)" under "Connected in the Claude app only"): with
+   `min-width: 0` the state's column shrank below its words and, set to the end, they spilled LEFT over
+   the name. The state keeps the width of its own words (one line for a state); the name gives way
+   (it wraps between words), and the sub line gives way first (ellipsis). The phone and the two-line
+   layouts below place it in its own row, where `min-width: 0` stays. */
+@media (min-width: 481px) {
+  .kit-ho-pick:not(.is-two) > .kit-ho-pick-state { min-width: min-content; }
+}
 
 /* v4.20.0: the same frame with a plan in it (views/projects/panel.js): a wider right side, the goal in at most three lines. */
 .kit-ho.is-plan .kit-ho-main { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1.3fr); }

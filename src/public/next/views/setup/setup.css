@@ -388,8 +388,12 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-tn[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); font-weight: var(--weight-semibold); }
 .su-tn[aria-selected="true"]:focus-visible { box-shadow: inset var(--ring-focus); }
 /* A long name wraps; it is never cut. */
-.su-tn > b { flex: 1; min-width: 0; font-weight: inherit; overflow-wrap: anywhere; }
-.su-tn > small { flex: none; color: var(--text-2); font: var(--type-body-sm); }
+/* v4.21.0 (owner picture): a long name beside a long state broke the name letter by letter. Now the name
+   wraps only between words, and when name and state do not fit on one line the state takes the next line,
+   on the right where it always stands. */
+.su-tn:not(.su-tg) { flex-wrap: wrap; row-gap: 2px; }
+.su-tn > b { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 14px - var(--space-4)); font-weight: inherit; overflow-wrap: break-word; }
+.su-tn > small { flex: 0 1 auto; min-width: 0; margin-left: auto; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: break-word; text-align: right; }
 .su-tn.is-dim > b { color: var(--text-2); }
 .su-tn > svg { flex: none; }
 .su-tn.su-tg { min-height: 28px; margin-top: var(--space-4); color: var(--text-3); font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
