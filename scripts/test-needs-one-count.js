@@ -79,7 +79,7 @@ ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind ==
   ok(at(null).kind === 'ready' && at(null).word === 'Ready', '…without such a need: Ready', at(null));
 }
 const html = PG.homePageHtml({ pro: false, needs: needs5, cards: HM.homeCards({ now: NOW, projects: five }), sentence: HM.homeSentence({ needsCount: HM.needsCount(needs5) }), snoozed: null, loading: false });
-ok((html.match(/<button(?![^>]*class="kit-mk-door")[^>]*data-setup-door=/g) || []).length === 1 && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5 and ONE door');
+ok((html.match(/<button(?![^>]*class="kit-mk-door[ "])[^>]*data-setup-door=/g) || []).length === 1 && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5 and ONE door');
 
 console.log('\n§3 ONE count: header, badge, rail, Agents’ brain card and sidebar ◆ marks from one world');
 {
