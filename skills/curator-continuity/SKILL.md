@@ -517,4 +517,4 @@ Nothing here overrides the user. If they want state written differently, write i
 
 For worked dialogues and the per-field writing standard, see [examples.md](examples.md).
 
-<!-- curator-skill 4.20.0 -->
+<!-- curator-skill 4.21.0 -->
