@@ -2460,7 +2460,7 @@ export function surfacesOf(t, found) {
  * says: a part that holds the outcome's word, or, for a harness named only in
  * the Claude app's file, the sentence about that other connection. Pure.
  */
-function oneStatusSentence(meta, row, t) {
+export function oneStatusSentence(meta, row, t) {
   const endWord = String((row && row.end && row.end.word) || '').trim().toLowerCase();
   const keep = (x) => {
     const l = x.toLowerCase();

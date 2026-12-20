@@ -1372,7 +1372,7 @@ Until then, after you merged press **Copy the text for ‹agent›** and paste i
 
 **Bring it back:** **Settings › Trash › Restore**. Its folder on this computer comes back with it. A new project made later under the same name starts with no folder: choose it in Setup.
 
-**Two projects, one folder.** Choosing a folder another project already uses says so first (*‹project› already uses this folder…*); choose it again to use it for both. If that other project is deleted later, Setup can mark the folder as this one with one press.
+**Two projects, one folder.** Choosing a folder another project already uses says so first (*‹project› already uses this folder…*); choose it again to use it for both. If that other project is deleted on this computer later, Setup can mark the folder as this one with one press, after a preview.
 
 **When it did not work.**
 
