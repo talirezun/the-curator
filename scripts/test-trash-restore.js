@@ -566,6 +566,99 @@ try {
     eq('delete-forever outcome', V.trashDeleteOutcomeText({ name: 'proj', files: 3, bytes: 2048 }), 'Deleted “proj” forever — 3 files, 2 KB.');
     ok('an outcome sits above the list with a dismiss', V.trashSectionHtml({ data, outcome: { text: 'Restored X.' } }, { nowMs: now }).startsWith('<div class="trash-outcome" role="status">Restored X.'));
   }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§F — a folder record and a former name never outlive their project (AUDIT421 I4, I5, M8, M10, M12)');
+  // ═══════════════════════════════════════════════════════════════════════
+  {
+    const C = await import('../src/brain/config.js');
+    const PN = await import('../src/brain/project-names.js');
+    makeDomain('gamma');
+    const F = (n) => { const d = join(TMP, 'code', n); mkdirSync(d, { recursive: true }); return d; };
+    const DEAD = F('dead');
+    const restoreId = async (project) => (await find((x) => x.kind === 'projects' && x.domain === 'gamma' && x.project === project)).id;
+
+    // I4: a record left under a name (a delete before v4.21.0, or on another computer) is never inherited.
+    C.setProjectRepo('gamma', 'ott', DEAD);
+    ok('I4 create: SETUP made a project', (await store.createProject('gamma', 'ott')).ok === true);
+    eq('I4 create: a new project over a leftover record has no folder', C.getProjectRepo('gamma', 'ott'), null);
+
+    const LIVE = F('live'); const COPY = F('copy');
+    await store.createProject('gamma', 'ra');
+    C.setProjectRepo('gamma', 'ra', LIVE, { knownCopies: [COPY] });
+    C.setProjectRepo('gamma', 'rz', DEAD);
+    const rn = await store.renameProject('gamma', 'ra', 'rz');
+    ok('I4 rename: renamed', rn.ok === true, JSON.stringify(rn));
+    ok('I4 rename: the project keeps its own folder, never the leftover under the new name', C.getProjectRepo('gamma', 'rz') === LIVE && C.getProjectRepo('gamma', 'ra') === null, JSON.stringify(C.getProjectRepos()));
+    eq('M10 rename: its known copies go with it', C.getKnownProjectCopies('gamma', 'rz').join(), COPY);
+
+    const RS = F('rs'); const RSC = F('rs-copy');
+    await store.createProject('gamma', 'rs');
+    C.setProjectRepo('gamma', 'rs', RS, { knownCopies: [RSC] });
+    const dl = await store.deleteProject('gamma', 'rs', { confirm: 'rs' });
+    ok('I4 delete: the store takes the folder record to the Trash and clears it', dl.ok === true && dl.folder === RS && C.getProjectRepo('gamma', 'rs') === null, JSON.stringify(dl));
+    C.setProjectRepo('gamma', 'rs', DEAD);
+    const rr = await T.restoreFromTrash('projects', await restoreId('rs'));
+    ok('I4 restore: restored', rr.ok === true, JSON.stringify(rr));
+    eq('I4 restore: the trashed project’s own folder wins over a leftover under its free name', C.getProjectRepo('gamma', 'rs'), RS);
+    eq('M10 restore: its known copies come back', C.getKnownProjectCopies('gamma', 'rs').join(), RSC);
+
+    await store.createProject('gamma', 'nf');
+    await store.deleteProject('gamma', 'nf', { confirm: 'nf' });
+    C.setProjectRepo('gamma', 'nf', DEAD);
+    ok('I4 restore: restored one that had no folder', (await T.restoreFromTrash('projects', await restoreId('nf'))).ok === true);
+    eq('I4 restore: … it inherits no leftover', C.getProjectRepo('gamma', 'nf'), null);
+
+    // M12: restore never puts two projects on one folder.
+    const SH = F('shared');
+    await store.createProject('gamma', 'p1'); C.setProjectRepo('gamma', 'p1', SH);
+    await store.deleteProject('gamma', 'p1', { confirm: 'p1' });
+    await store.createProject('gamma', 'p2'); C.setProjectRepo('gamma', 'p2', SH);
+    const r12 = await T.restoreFromTrash('projects', await restoreId('p1'));
+    ok('M12: restored, without the folder another project uses, and said so', r12.ok === true && C.getProjectRepo('gamma', 'p1') === null && C.getProjectRepo('gamma', 'p2') === SH
+      && r12.folder && r12.folder.reason === 'folder_in_use' && r12.folder.usedBy.join() === 'p2', JSON.stringify(r12));
+
+    // M8: a restore name must be one the store makes.
+    await store.createProject('gamma', 'm8'); await store.deleteProject('gamma', 'm8', { confirm: 'm8' });
+    const m8id = await restoreId('m8');
+    for (const as of ['M8-Old', 'm8.', 'm8--x']) {
+      const r = await T.restoreFromTrash('projects', m8id, { as });
+      ok(`M8: restore as ${JSON.stringify(as)} is refused (invalid-name)`, r.ok === false && r.reason === 'invalid-name', JSON.stringify(r));
+    }
+    ok('M8: a name the store makes is accepted', (await T.restoreFromTrash('projects', m8id, { as: 'm8-old' })).ok === true);
+
+    // I5: deleting a renamed project takes its former name with it.
+    await store.createProject('gamma', 'ott5');
+    ok('I5: SETUP renamed', (await store.renameProject('gamma', 'ott5', 'new5')).ok === true);
+    await save('gamma', { project: 'new5', scope: 'side', machine: 'laptop-b', headline: 'Late handoff' });
+    mkdirSync(join(DOMAINS, 'gamma', 'state', 'ott5', 'side'), { recursive: true });
+    renameSync(join(DOMAINS, 'gamma', 'state', 'new5', 'side', 'laptop-b'), join(DOMAINS, 'gamma', 'state', 'ott5', 'side', 'laptop-b'));
+    const d5 = await store.deleteProject('gamma', 'new5', { confirm: 'new5' });
+    ok('I5: deleted', d5.ok === true, JSON.stringify(d5));
+    ok('I5: no folder is left under the former name', !existsSync(join(DOMAINS, 'gamma', 'state', 'ott5')));
+    ok('I5: the late handoff went to the Trash with the project', existsSync(join(d5.trashPath || '/nonexistent', 'side', 'laptop-b', 'current.md')));
+    const r5 = await store.resolveProject({ domain: 'gamma', project: 'ott5' });
+    ok('I5: the former name resolves to nothing', r5.ok === false, JSON.stringify(r5));
+    const s5 = await store.saveWorkingState('gamma', { project: 'ott5', scope: 'main', headline: 'x', nowState: 'Now: x' });
+    ok('I5: … and takes no save', !(s5 && s5.ok === true) && !existsSync(join(DOMAINS, 'gamma', 'state', 'ott5')), JSON.stringify(s5));
+    eq('I5: the former name is gone (nameIsGone)', PN.nameIsGone('gamma', 'ott5'), true);
+
+    // M9: a scope of the domain's own project never puts a deleted project's folder back.
+    const s9 = await store.saveWorkingState('gamma', { scope: 'new5', headline: 'x', nowState: 'Now: x' });
+    ok('M9: a scope named like a deleted project is refused, and its path stays free', s9.ok === false && s9.reason === 'reserved-scope' && !existsSync(join(DOMAINS, 'gamma', 'state', 'new5')), JSON.stringify(s9));
+
+    // nameIsGone's former-name clause: a deleted name a living project had before is that project's, never gone.
+    await store.createProject('gamma', 'fn'); await store.deleteProject('gamma', 'fn', { confirm: 'fn' });
+    eq('nameIsGone: a deleted name is gone', PN.nameIsGone('gamma', 'fn'), true);
+    await store.createProject('gamma', 'fn'); await store.renameProject('gamma', 'fn', 'fm');
+    eq('nameIsGone: … not once a living project was called so', PN.nameIsGone('gamma', 'fn'), false);
+
+    // nameIsGone reads the origin record, never the file name alone: `dd--ee`'s project is not `dd`'s `ee`.
+    makeDomain('dd'); makeDomain('dd--ee');
+    await store.createProject('dd--ee', 'zz'); await store.deleteProject('dd--ee', 'zz', { confirm: 'zz' });
+    eq('nameIsGone: a project of another domain whose name shares the prefix is not gone here', PN.nameIsGone('dd', 'ee'), false);
+    eq('nameIsGone: … it is gone in its own domain', PN.nameIsGone('dd--ee', 'zz'), true);
+  }
 } catch (err) {
   failed++;
   console.log('  ✗ CRASH: ' + (err && err.stack || err));

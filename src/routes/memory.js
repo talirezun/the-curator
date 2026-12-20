@@ -221,8 +221,6 @@ import path from 'path';
 import { statSync, readFileSync } from 'node:fs';
 import { getTrashDir } from '../brain/paths.js';
 import { forgetSetupReading } from '../brain/setup-readings.js';
-import { carrySettings } from '../brain/project-names.js';
-import { getProjectRepo, setProjectRepo } from '../brain/config.js';
 import {
   readUsageLinesUnion, summariseSessions, MAX_LINE_BYTES, MAX_LINE_BYTES_LABEL,
 } from '../brain/mcp-usage.js';
@@ -1979,9 +1977,8 @@ router.post('/:domain/projects', async (req, res) => {
       } : {}),
     });
     if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
-    // v4.21.0 (F2): a new project never inherits a folder, a kept reading or kept needs left by an earlier
-    // project of the same name (deleted on another computer, or before v4.21.0): its folder is chosen in Setup.
-    try { if (getProjectRepo(domain, project)) setProjectRepo(domain, project, null); } catch { /* Setup shows the folder; the person changes it */ }
+    // v4.21.0 (F2): a new project never inherits a kept reading or kept needs left by an earlier project of
+    // the same name (deleted on another computer, or before v4.21.0). Its folder record: the store (AUDIT421 I4).
     forgetSetupReading(domain, project).catch(() => {});
     try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
 
@@ -2090,7 +2087,7 @@ router.patch('/:domain/projects/:project', async (req, res) => {
       const out = await store.renameProject(domain, project, next);
       if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
       current = next;
-      carried = await carrySettings(domain, project, next);
+      carried = out;   // the store carried this computer's settings (AUDIT421 I4)
       // v4.21.0 (F5): the old name's kept needs go at once; the new name is checked now (at most 3 s, never fails the rename).
       try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
       try { const { refreshNeedsOf } = await import('./setup.js'); await refreshNeedsOf(domain, next); } catch { /* the next run */ }
@@ -2192,14 +2189,12 @@ router.delete('/:domain/projects/:project', async (req, res) => {
       });
     }
 
-    // v4.21.0 (F2): this computer's record of its code folder goes to the Trash with it.
-    let folder = null;
-    try { folder = getProjectRepo(domain, project); } catch { folder = null; }
-    const out = await store.deleteProject(domain, project, { confirm, ...(folder ? { folder } : {}) });
+    // v4.21.0 (F2): this computer's record of its code folder goes to the Trash with it (the store does it).
+    const out = await store.deleteProject(domain, project, { confirm });
     if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
+    const folder = out && typeof out.folder === 'string' ? out.folder : null;
     // Projects round 3 (audit m4): its last-known setup reading goes with it.
     forgetSetupReading(domain, project).catch(() => {});
-    if (folder) { try { setProjectRepo(domain, project, null); } catch { /* the record stays; Setup never answers for a project that is not here */ } }
     // F5: Home, Setup and the widget stop speaking of it at once.
     try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
     // v3.73.0: the project was MOVED to the trash; say where, so the view can.

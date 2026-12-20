@@ -199,7 +199,9 @@ import { laneResolveRead, loadLaneView, laneChildNames, recordStateDeletion, rea
 import { acquireFileLock, registerWrite } from './write-registry.js';
 import { moveToTrash } from './trash.js';
 // v4.20.0 (F62): the names a project had before a rename (an ESM cycle, used at call time only).
-import { formerNamesIn, currentNameOf, freeName, FORMER_MAX } from './project-names.js';
+import {
+  formerNamesIn, currentNameOf, freeName, FORMER_MAX, putFolderRecord, folderRecordOf, carrySettings, joinFormerNamesOf, nameIsGone,
+} from './project-names.js';
 import { mergedOnGitHub } from './pull-seen.js';
 // v3.61.0: the four SKELETON documents `initFoundations` seeds a curator-owned
 // project with. ONE copy, reached by the store, the routes and the MCP alike
@@ -3121,6 +3123,8 @@ export async function createProject(domain, project, opts = {}) {
     allowCreate: true,
   });
   if (!written.ok) return written;
+  // AUDIT421 I4: every way a project is made (the app, the MCP, a Team) starts with no folder here; it is chosen in Setup.
+  putFolderRecord(domain, slug, null);
 
   // ── Tier 0, optionally, in the same gesture (v3.61.0) ─────────────────
   // A tier-0 failure AFTER the brief is on disk is DISCLOSED, never a
@@ -3198,7 +3202,10 @@ export async function renameProject(domain, from, to) {
   } finally {
     await release();
   }
-  return { ok: true, domain, from: src, project: dst, markerLine: `${domain}/${dst}` };
+  // AUDIT421 I4: a record left under the new name belongs to nobody; this computer's settings follow the project.
+  putFolderRecord(domain, dst, null);
+  const carried = await carrySettings(domain, src, dst);
+  return { ok: true, domain, from: src, project: dst, markerLine: `${domain}/${dst}`, folder: carried.folder };
 }
 
 /** Write a project's former names (`edit`: the list → the new list). Its own name is never read back as one. */
@@ -3248,9 +3255,12 @@ export async function deleteProject(domain, project, opts = {}) {
         + `confirm: "${slug}" to proceed.`,
     };
   }
+  // AUDIT421 I5: what is left under a former name goes with the project, and the name with it.
+  const formerNames = await joinFormerNamesOf(domain, slug);
   const summary = await summariseProject(domain, slug, Date.now());
   const abs = resolveInsideState(domain, slug);
   if (!abs) return { ok: false, reason: 'unsafe-path', message: 'Refusing to delete outside the state folder.' };
+  const { folder, knownCopies } = folderRecordOf(domain, slug);
 
   const release = await acquireFileLock(domainPath(domain), { op: 'delete-project' });
   if (!release) return { ok: false, reason: 'locked', message: `Another write is in progress on "${domain}". Nothing was deleted.` };
@@ -3260,8 +3270,8 @@ export async function deleteProject(domain, project, opts = {}) {
   // folder, so Sync sees exactly what it saw before: the project is gone.
   let trashPath;
   try {
-    // v4.21.0 (F2): this computer's record of the project's code folder goes to the Trash with it (`opts.folder`), beside it, never inside.
-    trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug, ...(typeof opts.folder === 'string' && opts.folder ? { folder: opts.folder } : {}) });
+    // v4.21.0 (F2): this computer's record of the project's code folder goes to the Trash with it, beside it, never inside.
+    trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug, folder, knownCopies, formerNames });
     // v4.18.0: an explicit deletion record, so the fast lane hides every
     // computer's older pairs of this project (absence alone never hides).
     await recordStateDeletion({ op: 'delete', domain, prefix: `${slug}/`, scope: null });
@@ -3270,8 +3280,9 @@ export async function deleteProject(domain, project, opts = {}) {
   } finally {
     await release();
   }
+  if (folder) putFolderRecord(domain, slug, null);
   return {
-    ok: true, domain, project: slug, trashPath,
+    ok: true, domain, project: slug, trashPath, folder,
     removedScopes: summary.scopeCount,
     removedCopies: summary.savedCopies,
     hadBrief: summary.hasBrief,
@@ -3764,6 +3775,14 @@ export async function saveWorkingState(project, input = {}) {
         : `"${scope}" is reserved: it is the name of the folder that holds this project's canonical `
         + 'documents (tier 0), and a scope of that name would write its handoff inside it. '
         + 'Choose another scope name.',
+    };
+  }
+  // AUDIT421 M9: the domain's own scopes sit beside its projects, so a new scope named like a project
+  // deleted here would put that project's folder back (and Restore would say "exists").
+  if (prefix === '' && nameIsGone(project, scope)) {
+    return {
+      ok: false, reason: 'reserved-scope',
+      message: `"${scope}" is the name of a project deleted on this computer (it is in the Trash). Choose another scope name, or restore the project first.`,
     };
   }
   const machineExplicit = input.machine !== undefined && input.machine !== null;

@@ -41,7 +41,7 @@ import {
   isSafeSegment, slugSegment, stateRoot, resolveInsideState, setFormerNames, saveFoundation,
   BRIEF_FILENAME, PROJECT_META_FILENAME, FOUNDATIONS_DIRNAME, JOURNAL_FILENAME, MAX_PROJECT_META_BYTES,
 } from './working-state.js';
-import { getProjectRepos, setProjectRepo } from './config.js';
+import { getProjectRepos, setProjectRepo, getKnownProjectCopies } from './config.js';
 import { forgetSetupReading } from './setup-readings.js';
 import { getTrashDir } from './paths.js';
 import { readTeamLeft, addTeamLeft } from './team-choices.js';
@@ -113,13 +113,20 @@ export function wasNamed(domain, project, said) {
  * here yet) is NEVER gone: it stays "another project". Sync: the installer
  * asks it while it plans. Never throws; false when unsure.
  */
-/** Is `domain/name` a project in The Curator's Trash on this computer (an origin record names it)? Sync, small. */
+/**
+ * Is `domain/name` a project in The Curator's Trash on this computer, or a name it had before it was
+ * renamed (AUDIT421 I5)? Only an origin record's CONTENT is proof, never its file name: `a--b`'s project
+ * `c` is not `a`'s `b--c`. Sync, small.
+ */
 function deletedHere(domain, name) {
   try {
     const dir = path.join(getTrashDir(), 'projects');
     for (const f of readdirSync(dir)) {
-      if (!f.endsWith('.origin.json') || !f.startsWith(`${domain}--${name}--`)) continue;
-      try { const o = JSON.parse(readFileSync(path.join(dir, f), 'utf8')); if (o && o.domain === domain && o.project === name) return true; } catch { /* unreadable: not proof */ }
+      if (!f.endsWith('.origin.json') || !f.startsWith(`${domain}--`)) continue;
+      try {
+        const o = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+        if (o && o.domain === domain && (o.project === name || formerNamesIn(o, o.project).includes(name))) return true;
+      } catch { /* unreadable: not proof */ }
     }
   } catch { /* no trash */ }
   return false;
@@ -159,6 +166,24 @@ export function nameStanding(domain, project, said) {
   return nameIsGone(domain, said) ? 'gone' : 'other';
 }
 
+/**
+ * AUDIT421 I4: this computer's record of a project's code folder under `name`, set or cleared, for a
+ * project that is only now made, renamed or restored under it. A record left under a free name (a
+ * project deleted before v4.21.0, or on another computer) belongs to nobody and is never inherited.
+ * Never throws. → 'set' | 'none' | 'kept' (the settings file could not be written)
+ */
+export function putFolderRecord(domain, name, folder = null, knownCopies = []) {
+  try { setProjectRepo(domain, name, folder || null, { knownCopies }); return folder ? 'set' : 'none'; } catch { return 'kept'; }
+}
+
+/** This computer's record of a project's code folder and its known copies. Never throws. */
+export function folderRecordOf(domain, project) {
+  try {
+    const folder = getProjectRepos()[`${domain}/${project}`] || null;
+    return { folder, knownCopies: folder ? getKnownProjectCopies(domain, project) : [] };
+  } catch { return { folder: null, knownCopies: [] }; }
+}
+
 /** Somebody makes a project called `name` again: no other project may answer for it any more. */
 export async function freeName(domain, name) {
   const owner = (await claims(domain)).get(name);
@@ -173,8 +198,8 @@ export async function carrySettings(domain, from, to) {
   try {
     const repos = getProjectRepos();
     if (repos[oldKey]) {
-      // The new one first: a failure in between leaves two records, never none.
-      if (!repos[newKey]) setProjectRepo(domain, to, repos[oldKey]);
+      // The new one first: a failure in between leaves two records, never none. Its known copies go with it (M10).
+      if (!repos[newKey]) setProjectRepo(domain, to, repos[oldKey], { knownCopies: getKnownProjectCopies(domain, from) });
       setProjectRepo(domain, from, null);
       folder = 'moved';
     }
@@ -277,6 +302,44 @@ async function joinRootFiles(domain, from, to) {
   return n;
 }
 
+/** What is under the former name `from` joins `to`, and this computer's settings follow. → how many joined (0: nothing, or a write is going). */
+async function joinFormerName(domain, from, to) {
+  if (from === domain || await isMade(domain, from)) return 0;
+  await carrySettings(domain, from, to);
+  const root = resolveInsideState(domain, from);
+  if (!root || !(await isDir(root))) return 0;
+  let joined = await joinFoundations(domain, from, to);
+  const release = await acquireFileLock(domainPath(domain), { op: 'join-former-name' });
+  if (!release) return joined;                  // a write is going: the next backup does it
+  try {
+    for (const scope of await dirs(root)) {
+      if (scope === FOUNDATIONS_DIRNAME) continue;
+      for (const machine of await dirs(path.join(root, scope))) {
+        if (await joinPair(domain, from, to, scope, machine)) joined++;
+      }
+      await rmdir(path.join(root, scope)).catch(() => {});
+    }
+    joined += await joinRootFiles(domain, from, to);
+    await rmdir(root).catch(() => {});          // only when nothing is left in it
+  } finally { await release(); }
+  return joined;
+}
+
+/**
+ * AUDIT421 I5: before a project goes to the Trash, what is left under its former names (another
+ * computer's handoff that arrived before the rename did) joins it, so it goes too and no folder under an
+ * old name is left to take saves. → its former names
+ */
+export async function joinFormerNamesOf(domain, project) {
+  const mine = [];
+  for (const [from, to] of await claims(domain)) {
+    if (to !== project) continue;
+    mine.push(from);
+    await joinFormerName(domain, from, to);
+  }
+  return mine;
+}
+
 /**
  * After a backup: what arrived, or was left, under a former name joins its
  * project, and this computer's settings follow. Best effort, never throws.
@@ -290,24 +353,7 @@ export async function settleFormerNames() {
     try {
       if (await isDomainReadonly(domain)) continue;
       for (const [from, to] of await claims(domain)) {
-        if (from === domain || await isMade(domain, from)) continue;
-        await carrySettings(domain, from, to);
-        const root = resolveInsideState(domain, from);
-        if (!root || !(await isDir(root))) continue;
-        let joined = await joinFoundations(domain, from, to);
-        const release = await acquireFileLock(domainPath(domain), { op: 'join-former-name' });
-        if (!release) continue;                       // a write is going: the next backup does it
-        try {
-          for (const scope of await dirs(root)) {
-            if (scope === FOUNDATIONS_DIRNAME) continue;
-            for (const machine of await dirs(path.join(root, scope))) {
-              if (await joinPair(domain, from, to, scope, machine)) joined++;
-            }
-            await rmdir(path.join(root, scope)).catch(() => {});
-          }
-          joined += await joinRootFiles(domain, from, to);
-          await rmdir(root).catch(() => {});          // only when nothing is left in it
-        } finally { await release(); }
+        const joined = await joinFormerName(domain, from, to);
         if (joined) done.push({ domain, from, to, joined });   // handoffs, documents and files that joined
       }
     } catch { /* this domain waits for the next backup */ }

@@ -67,7 +67,7 @@ import {
   domainPath, listDomains, isDomainReadonly, assertNotReservedDomainSlug, renameDomain,
 } from './files.js';
 import {
-  isSafeSegment, projectPrefix, resolveInsideState, stateRoot,
+  isSafeSegment, slugSegment, projectPrefix, resolveInsideState, stateRoot, projectIsListed,
   STATE_DIRNAME, CURRENT_FILENAME, BRIEF_FILENAME, FOUNDATIONS_DIRNAME,
 } from './working-state.js';
 import { acquireFileLock } from './write-registry.js';
@@ -496,6 +496,10 @@ export async function restoreFromTrash(kind, id, opts = {}) {
       return { ok: false, reason: 'invalid-name', message: err.message };
     }
   }
+  // AUDIT421 M8: a project restored under a new name gets one the store makes, or no agent could reach it.
+  if (kind === 'projects' && wantAs && slugSegment(name) !== name) {
+    return { ok: false, reason: 'invalid-name', message: `"${name}" is not a project name The Curator makes. Use small letters, digits, dot, hyphen or underscore, like "${slugSegment(name) || 'project-restored'}".` };
+  }
   const d = destinationFor(kind, o, name);
   if (!d.ok) return d;
   const parent = await checkParent(kind, o, liveDomains);
@@ -548,15 +552,23 @@ export async function restoreFromTrash(kind, id, opts = {}) {
       await release();
     }
   }
-  // v4.21.0 (F2): a project's code folder on this computer comes back with it, unless its name has a folder here now.
+  // v4.21.0 (F2): a project's code folder on this computer comes back with it. AUDIT421 I4: the name was free, so a
+  // record left under it belongs to nobody and the trashed one wins; M12: never a folder another project uses now.
+  let folderAnswer = null;
   if (kind === 'projects') {
     try {
       const rec = await readOriginRecord(f.abs);
-      const folder = rec && typeof rec.folder === 'string' ? rec.folder : null;
-      if (folder) {
-        const { getProjectRepo, setProjectRepo } = await import('./config.js');
-        if (!getProjectRepo(o.domain, name)) setProjectRepo(o.domain, name, folder);
+      let folder = rec && typeof rec.folder === 'string' ? rec.folder : null;
+      const { getProjectRepos } = await import('./config.js');
+      const { folderKey } = await import('./folder-identity.js');
+      const usedBy = [];
+      for (const [k, v] of Object.entries(folder ? getProjectRepos() : {})) {
+        const [dd, nn] = k.split('/');
+        if (k !== `${o.domain}/${name}` && folderKey(v) === folderKey(folder) && await projectIsListed(dd, nn)) usedBy.push(nn);
       }
+      if (usedBy.length) { folderAnswer = { reason: 'folder_in_use', usedBy }; folder = null; }
+      const { putFolderRecord } = await import('./project-names.js');
+      putFolderRecord(o.domain, name, folder, rec && Array.isArray(rec.knownCopies) ? rec.knownCopies : []);
     } catch { /* the folder is chosen again in Setup */ }
   }
   try { await rm(originRecordPath(f.abs), { force: true }); } catch { /* best-effort */ }
@@ -575,6 +587,7 @@ export async function restoreFromTrash(kind, id, opts = {}) {
     scope: kind === 'scopes' ? name : null,
     restoredTo: restorePathLabel(kind, o, name),
     renamed: name !== original,
+    ...(folderAnswer ? { folder: folderAnswer } : {}),
   };
 }
 

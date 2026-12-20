@@ -116,6 +116,9 @@ export async function moveToTrash(src, kind, baseName, origin) {
         scope: origin.scope ?? null,
         // v4.21.0 (F2): a project's code folder on THIS computer (the record left the settings with it; Restore puts it back).
         ...(kind === 'projects' && typeof origin.folder === 'string' && origin.folder ? { folder: origin.folder } : {}),
+        ...(kind === 'projects' && Array.isArray(origin.knownCopies) && origin.knownCopies.length ? { knownCopies: origin.knownCopies } : {}),
+        // AUDIT421 I5: the names it had before a rename are gone with it (project-names.js nameIsGone).
+        ...(kind === 'projects' && Array.isArray(origin.formerNames) && origin.formerNames.length ? { formerNames: origin.formerNames } : {}),
         deletedAt: new Date().toISOString(),
       }, null, 2) + '\n', 'utf8');
     } catch { /* best-effort — see originRecordPath */ }
