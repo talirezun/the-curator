@@ -1,0 +1,606 @@
+/**
+ * src/brain/cloud-deploy.js — v4.21.0 (Phone & web): put this person's server
+ * on THEIR free Cloudflare account, update it in place, and remove it.
+ *
+ * THE CLOUDFLARE TOKEN IS USED ONCE AND NOT KEPT. It arrives as an argument,
+ * lives in this call's closure, is sent only to api.cloudflare.com in an
+ * Authorization header, and is in no file, log line, answer or error. Every
+ * Cloudflare failure becomes a plain sentence and its fix (CF_WORDS), never
+ * Cloudflare's own text.
+ *
+ * Deploy, in steps (each reported to `onStep`):
+ *   token    is the token alive (user tokens: /user/tokens/verify)
+ *   account  the account it reaches (one, or the person picks), and its
+ *            workers.dev subdomain (we never choose that name for them)
+ *   storage  the KV namespace the sign-in keeps its codes and grants in
+ *   upload   cloud/dist/worker.mjs as an ES module, with its bindings, the
+ *            compatibility date and flags of WORKER_CONTRACT
+ *   secrets  the GitHub read token (GitHub access › Phone & web) and a new
+ *            admin secret (kept here, 0600)
+ *   address  the worker on workers.dev
+ *   check    /mcp answers 401 with WWW-Authenticate (alive and signed-in only),
+ *            and /admin/status names the version just uploaded
+ * A failure before `check` takes away what this run created, with the same
+ * token, and writes no settings: the account is left as it was found.
+ *
+ * Update: the same upload with `keep_bindings: ["secret_text"]` (the secrets
+ * stay; no GitHub token is sent). A computer without the admin secret makes a
+ * new one, so pairing codes move to it (`adminOn`).
+ *
+ * Remove (a fresh token): delete the worker (`force`, which also deletes any
+ * Durable Object namespace it implements), delete the KV namespace, delete the
+ * `curator-cloud` branch through Backup's git (laneGit: argv only, the
+ * limiter, sanitized errors), forget the admin secret and what was published,
+ * and write `on: false`. Each effect is reported done or not; the two things
+ * only the person can do are returned as links.
+ *
+ * The admin channel (WP3's worker): POST <origin>/admin/<action> with
+ * `Authorization: Bearer <admin secret>`; never a redirect followed, only to the
+ * recorded `https://curator-xxxxxx.<sub>.workers.dev` origin.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { appPath } from './paths.js';
+import { installId } from './working-state.js';
+import {
+  readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, clearAdminSecret,
+  readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable,
+} from './cloud-config.js';
+
+// ── The contract with WP3's worker (ONE constant; WP3 updates it when it lands) ──
+//
+// Until cloud/worker exists these are the values this package uploads with.
+// WP3 must confirm each name against cloud/worker and bump `version` with every
+// change of cloud/dist/worker.mjs: Setup shows "Update available" when the
+// deployed version differs.
+export const WORKER_CONTRACT = Object.freeze({
+  version: '1',
+  bundle: ['cloud', 'dist', 'worker.mjs'],
+  mainModule: 'worker.mjs',
+  compatibilityDate: '2026-12-01',
+  // global_fetch_strictly_public: workers-oauth-provider's CIMD needs it (EXTERNAL.md §4).
+  compatibilityFlags: Object.freeze(['nodejs_compat', 'global_fetch_strictly_public']),
+  kvBinding: 'OAUTH_KV',
+  // [{ binding, className }]; created by `migrations` on the first upload (SQLite-backed).
+  durableObjects: Object.freeze([]),
+  migrationTag: null,
+  secrets: Object.freeze({ githubToken: 'GITHUB_TOKEN', admin: 'ADMIN_SECRET' }),
+  plain: Object.freeze({ repo: 'BACKUP_REPO', branch: 'INDEX_BRANCH' }),
+  indexBranch: 'curator-cloud',
+  admin: Object.freeze({ status: '/admin/status', pairingCode: '/admin/pairing-code', signOutAll: '/admin/sign-out-all', githubToken: '/admin/github-token' }),
+});
+
+export const CF_API = 'https://api.cloudflare.com/client/v4';
+
+/**
+ * The permissions the Cloudflare token needs, and the dashboard link that fills
+ * them in (Cloudflare: "Create API token templates with URL", user tokens:
+ * https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=…&accountId=*&zoneId=all&name=…).
+ *   workers_scripts edit     upload, secrets, workers.dev, delete (Workers Scripts Write)
+ *   workers_kv_storage edit  create and delete the sign-in storage (Workers KV Storage Write)
+ *   account_settings read    list the account the token reaches
+ */
+export const CF_PERMISSIONS = Object.freeze([
+  Object.freeze({ key: 'workers_scripts', type: 'edit', name: 'Workers Scripts · Edit' }),
+  Object.freeze({ key: 'workers_kv_storage', type: 'edit', name: 'Workers KV Storage · Edit' }),
+  Object.freeze({ key: 'account_settings', type: 'read', name: 'Account Settings · Read' }),
+]);
+export const CF_TOKEN_NAME = 'The Curator - Phone and web';
+export const CF_TOKEN_LINK = 'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys='
+  + encodeURIComponent(JSON.stringify(CF_PERMISSIONS.map(({ key, type }) => ({ key, type }))))
+  + '&accountId=*&zoneId=all&name=' + encodeURIComponent(CF_TOKEN_NAME);
+export const CF_SIGNUP_LINK = 'https://dash.cloudflare.com/sign-up';
+export const CF_WORKERS_LINK = 'https://dash.cloudflare.com/?to=/:account/workers-and-pages';
+export const GITHUB_TOKENS_LINK = 'https://github.com/settings/personal-access-tokens';
+export const CLAUDE_CONNECTORS_LINK = 'https://claude.ai/settings/connectors';
+
+/** Every refusal: the sentence and its fix. Never Cloudflare's own words, never a token. */
+export const CF_WORDS = Object.freeze({
+  'cf-shape': ['That doesn’t look like a Cloudflare token.', 'Copy the whole token from Cloudflare’s page (the line under “Copy”) and paste it again.'],
+  'cf-token-refused': ['Cloudflare did not accept this token.', 'Create a new token with “Create the Cloudflare token”, copy all of it, and paste it here.'],
+  'cf-token-inactive': ['This Cloudflare token is switched off or has ended.', 'Create a new token with “Create the Cloudflare token” and paste it here.'],
+  'cf-permission': ['This Cloudflare token is missing a permission The Curator needs.', 'Create the token again with “Create the Cloudflare token”: the link fills in Workers Scripts, Workers KV Storage and Account Settings for you.'],
+  'cf-no-account': ['This token reaches no Cloudflare account.', 'When you create the token, leave “Account Resources” on “All accounts”, then paste the new token.'],
+  'cf-choose-account': ['This token reaches more than one Cloudflare account.', 'Choose the account your server should live on, then press again.'],
+  'cf-other-account': ['This token is for another Cloudflare account than the one your server is on.', 'Sign in to the Cloudflare account that has your server, create the token there, and paste it.'],
+  'cf-no-subdomain': ['Your Cloudflare account has no workers.dev address yet.', 'Open Workers & Pages in Cloudflare once and choose your workers.dev name, then come back and press again.'],
+  'cf-busy': ['Cloudflare asked us to slow down.', 'Wait a minute and press again.'],
+  'cf-down': ['Cloudflare had a problem on its side.', 'Try again in a few minutes.'],
+  'cf-too-large': ['Cloudflare refused the server because it is too large for the free plan.', 'Update The Curator and try again.'],
+  'cf-limit': ['Your Cloudflare account has reached a limit of the free plan.', 'In Cloudflare, delete a Worker or KV namespace you no longer use, then press again.'],
+  'cf-refused': ['Cloudflare refused this step.', 'Press again. If it happens again, create a new token with “Create the Cloudflare token”.'],
+  offline: ['Cloudflare could not be reached.', 'Check this computer’s internet connection and press again.'],
+  'not-answering': ['Your server was created, but it does not answer yet.', 'A new workers.dev address can take a minute or two. Press “Check again”.'],
+  'wrong-version': ['Your server answers, but with another version than the one just sent.', 'Press “Update” again in a minute.'],
+  'no-bundle': ['This copy of The Curator has no server to send.', 'Update The Curator, then press again.'],
+  'no-read-token': ['Phone & web has no GitHub token yet.', 'Add it in step 2: “Create the token on GitHub”, then paste it.'],
+  'read-token-unreadable': ['Your settings file could not be read, so the GitHub token could not be taken from it.', 'Fix the settings file, or move it out of the way, and try again.'],
+  'no-backup': ['Phone & web reads the copy Backup keeps on GitHub.', 'Connect Backup first, back up once, then come back.'],
+  'not-set-up': ['Phone & web is not set up on any of your computers.', 'Set it up in Setup › Connect your AI agent › Phone & web.'],
+  'already-set-up': ['Phone & web is already set up.', 'Use “Update” to send a new version, or “Remove” first.'],
+  'no-domains': ['No domain is ticked for your phone.', 'Tick at least one domain in step 1.'],
+  'no-admin': ['Pairing codes are shown on the computer that set up Phone & web.', 'Open The Curator there, or press “Update” here (with a Cloudflare token) to move them to this computer.'],
+  'admin-refused': ['Your server did not accept this computer’s key.', 'Press “Update” (with a Cloudflare token) to give this computer a new key.'],
+  'admin-failed': ['Your server could not be reached just now.', 'Check this computer’s internet connection and press again.'],
+  'backup-running': ['A backup is running now.', 'Wait until it has finished, then press again.'],
+  config_unreadable: ['Your settings file could not be read, so nothing was saved: saving now would have erased everything in it.', 'Fix the file, or move it out of the way, and try again.'],
+  'remove-partial': ['Some parts could not be removed yet.', 'Press “Remove” again: what is already gone is skipped.'],
+  busy: ['Phone & web is already working on something.', 'Wait until it has finished.'],
+  failed: ['Something went wrong, and nothing more is known.', 'Press again.'],
+});
+/** { ok: false, code, words, fix, ...extra } */
+export function refusal(code, extra = {}) {
+  const [words, fix] = CF_WORDS[code] || CF_WORDS.failed;
+  return { ok: false, code: CF_WORDS[code] ? code : 'failed', words, fix, ...extra };
+}
+
+// ── Test seam ───────────────────────────────────────────────────────────
+
+let _deps = null;
+/** TEST-ONLY: { fetchImpl, sleep, git, backupRepo, backupRunning, bundle, apiBase, checkTries }; null restores. */
+export function __setCloudDeployForTest(d) { _deps = d || null; }
+const dep = (k) => (_deps && _deps[k] !== undefined ? _deps[k] : null);
+const fetchNow = (...a) => (dep('fetchImpl') || globalThis.fetch)(...a);
+const sleep = (ms) => (dep('sleep') || ((t) => new Promise((r) => setTimeout(r, t))))(ms);
+const apiBase = () => dep('apiBase') || CF_API;
+const TIMEOUT_MS = 20000;
+
+async function laneGitOf() { return dep('git') || (await import('./sync.js')).laneGit; }
+async function backupRepo() {
+  if (dep('backupRepo')) return dep('backupRepo')();
+  const sync = await import('./sync.js');
+  const { parseGitHubRemote } = await import('./github-read-client.js');
+  const url = await sync.backupRepoUrl();
+  const p = url ? parseGitHubRemote(url) : null;
+  return p ? `${p.owner}/${p.repo}` : null;
+}
+async function backupRunning() {
+  if (dep('backupRunning')) return dep('backupRunning')();
+  try { return (await (await import('./sync.js')).laneContext()).syncRunning === true; } catch { return false; }
+}
+function workerBundle() {
+  if (dep('bundle') !== null) return dep('bundle');
+  const file = appPath(...WORKER_CONTRACT.bundle);
+  try { return existsSync(file) ? readFileSync(file) : null; } catch { return null; }
+}
+
+// ── Cloudflare ──────────────────────────────────────────────────────────
+
+/** A token we may send: Cloudflare tokens are 40 characters (newer ones carry a prefix). Pure. */
+export function cfTokenShape(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{30,200}$/.test(v.trim());
+}
+
+/**
+ * One request to Cloudflare's API. → { status, body } (status 0: no answer).
+ * Never throws, never follows a redirect, never returns a header.
+ */
+async function cf(token, method, pathname, { json, form } = {}) {
+  const headers = { authorization: `Bearer ${token}` };
+  let body;
+  if (json !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(json); }
+  if (form) body = form;
+  try {
+    const r = await fetchNow(apiBase() + pathname, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let b = null;
+    try { b = await r.json(); } catch { b = null; }
+    return { status: r.status, body: b };
+  } catch { return { status: 0, body: null }; }
+}
+
+const cfCodes = (r) => (r.body && Array.isArray(r.body.errors) ? r.body.errors.map((e) => Number(e && e.code)).filter(Number.isFinite) : []);
+const succeeded = (r) => r.status >= 200 && r.status < 300 && r.body && r.body.success === true;
+
+/** A failed Cloudflare answer → a refusal code. Pure over { status, body }. */
+export function cfFailure(r) {
+  const codes = cfCodes(r);
+  if (r.status === 0) return 'offline';
+  if (r.status === 429 || codes.includes(971)) return 'cf-busy';
+  if (r.status >= 500) return 'cf-down';
+  if (codes.some((c) => [6003, 6111, 9106, 9109, 1000].includes(c)) || r.status === 401) return 'cf-token-refused';
+  if (codes.includes(10000) || codes.includes(9300) || r.status === 403) return 'cf-permission';
+  if (codes.includes(10027) || r.status === 413) return 'cf-too-large';
+  if (codes.some((c) => [10037, 10014, 10026].includes(c))) return 'cf-limit';
+  return 'cf-refused';
+}
+
+const STEPS = Object.freeze({
+  deploy: ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check'],
+  update: ['token', 'account', 'upload', 'secrets', 'check'],
+  remove: ['token', 'account', 'server', 'storage', 'branch', 'local'],
+});
+export const STEP_WORDS = Object.freeze({
+  token: 'Checking the Cloudflare token', account: 'Finding your account and workers.dev address', storage: 'Creating the sign-in storage',
+  upload: 'Sending your server', secrets: 'Giving it its keys', address: 'Opening its address', check: 'Checking that it answers',
+  server: 'Deleting your server', branch: 'Deleting the index on GitHub', local: 'Forgetting it on this computer',
+});
+
+function stepper(kind, onStep) {
+  const steps = STEPS[kind].map((id) => ({ id, words: STEP_WORDS[id], state: 'waiting' }));
+  const set = (id, state, extra = {}) => {
+    const s = steps.find((x) => x.id === id);
+    if (s) Object.assign(s, { state }, extra);
+    try { if (onStep) onStep(steps.map((x) => ({ ...x }))); } catch { /* a page's listener never breaks a deploy */ }
+  };
+  return { steps, set, view: () => steps.map((x) => ({ ...x })) };
+}
+
+/** Token alive, account, subdomain. → { ok, accountId, subdomain } | refusal */
+async function reach(token, wantAccount, st) {
+  st.set('token', 'doing');
+  const v = await cf(token, 'GET', '/user/tokens/verify');
+  if (succeeded(v) && v.body.result && v.body.result.status && v.body.result.status !== 'active') return refusal('cf-token-inactive');
+  if (v.status === 0 || v.status === 429 || v.status >= 500) return refusal(cfFailure(v));
+  // An account-owned token is not a user token: /user/tokens/verify refuses it, and /accounts decides.
+  st.set('token', 'done');
+  st.set('account', 'doing');
+  const a = await cf(token, 'GET', '/accounts?per_page=50');
+  if (!succeeded(a)) return refusal(cfFailure(a));
+  const accounts = (Array.isArray(a.body.result) ? a.body.result : []).filter((x) => x && /^[a-f0-9]{32}$/.test(String(x.id)))
+    .map((x) => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 120) : '' }));
+  if (!accounts.length) return refusal('cf-no-account');
+  let account;
+  if (wantAccount) {
+    account = accounts.find((x) => x.id === wantAccount);
+    if (!account) return refusal(st.mustMatch ? 'cf-other-account' : 'cf-choose-account', st.mustMatch ? {} : { accounts });
+  } else if (accounts.length === 1) account = accounts[0];
+  else return refusal('cf-choose-account', { accounts });
+  const s = await cf(token, 'GET', `/accounts/${account.id}/workers/subdomain`);
+  if (!succeeded(s)) {
+    if (s.status === 404 || cfCodes(s).includes(10007)) return refusal('cf-no-subdomain', { link: CF_WORKERS_LINK });
+    return refusal(cfFailure(s));
+  }
+  const subdomain = s.body.result && typeof s.body.result.subdomain === 'string' ? s.body.result.subdomain.toLowerCase() : '';
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return refusal('cf-no-subdomain', { link: CF_WORKERS_LINK });
+  st.set('account', 'done');
+  return { ok: true, accountId: account.id, subdomain };
+}
+
+/** The multipart upload of the worker. `first`: send migrations; else keep the secrets. */
+function uploadForm({ bundle, kvId, repo, migrateFrom, keepSecrets }) {
+  const C = WORKER_CONTRACT;
+  const bindings = [
+    { type: 'kv_namespace', name: C.kvBinding, namespace_id: kvId },
+    { type: 'plain_text', name: C.plain.repo, text: repo },
+    { type: 'plain_text', name: C.plain.branch, text: C.indexBranch },
+    ...C.durableObjects.map((d) => ({ type: 'durable_object_namespace', name: d.binding, class_name: d.className })),
+  ];
+  const metadata = {
+    main_module: C.mainModule,
+    compatibility_date: C.compatibilityDate,
+    compatibility_flags: [...C.compatibilityFlags],
+    bindings,
+    observability: { enabled: false },   // "Server logs are off" (PROPOSAL §8)
+    logpush: false,
+    ...(keepSecrets ? { keep_bindings: ['secret_text'] } : {}),
+  };
+  if (C.migrationTag && C.durableObjects.length && migrateFrom !== C.migrationTag) {
+    metadata.migrations = { ...(migrateFrom ? { old_tag: migrateFrom } : {}), new_tag: C.migrationTag, new_sqlite_classes: C.durableObjects.map((d) => d.className) };
+  }
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+  form.append(C.mainModule, new Blob([bundle], { type: 'application/javascript+module' }), C.mainModule);
+  return form;
+}
+
+const originOf = (s) => (s && s.address ? s.address.replace(/\/mcp$/, '') : null);
+
+/** Does the server answer as it should? → { ok } | refusal ('not-answering' | 'wrong-version') */
+async function check(settings, secret, { tries = dep('checkTries') || 8, waitMs = 5000 } = {}) {
+  const origin = originOf(settings);
+  let last = 'not-answering';
+  for (let i = 0; i < tries; i++) {
+    if (i) await sleep(waitMs);
+    let mcp = null;
+    try {
+      mcp = await fetchNow(origin + '/mcp', {
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      });
+    } catch { mcp = null; }
+    // Without a sign-in it must refuse, and say where to sign in.
+    if (!mcp || mcp.status !== 401 || !/^Bearer\b/i.test(String(mcp.headers.get('www-authenticate') || ''))) continue;
+    const st = await admin(settings, secret, 'status', null, 'GET');
+    if (!st.ok) continue;
+    if (String(st.body.version) !== WORKER_CONTRACT.version) { last = 'wrong-version'; continue; }
+    return { ok: true, version: String(st.body.version) };
+  }
+  return refusal(last);
+}
+
+/** One call on the admin channel. → { ok, status, body } ; never throws, never follows a redirect. */
+async function admin(settings, secret, action, json, method = 'POST') {
+  const origin = originOf(settings);
+  const p = WORKER_CONTRACT.admin[action];
+  if (!origin || !p || !/^https:\/\/curator-[a-f0-9]{6}\.[a-z0-9-]+\.workers\.dev$/.test(origin)) return { ok: false, status: 0, body: null };
+  try {
+    const r = await fetchNow(origin + p, {
+      method, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { authorization: `Bearer ${secret}`, ...(json ? { 'content-type': 'application/json' } : {}) },
+      ...(json ? { body: JSON.stringify(json) } : {}),
+    });
+    let body = null;
+    try { body = await r.json(); } catch { body = null; }
+    return { ok: r.status === 200 && !!body && typeof body === 'object', status: r.status, body };
+  } catch { return { ok: false, status: 0, body: null }; }
+}
+
+// ── One at a time ───────────────────────────────────────────────────────
+
+let _running = null;
+/** What is running now, for the progress line: { kind, steps } | null. Never a token. */
+export function runningJob() { return _running ? { kind: _running.kind, steps: _running.st.view() } : null; }
+async function oneAtATime(kind, onStep, fn) {
+  if (_running) return refusal('busy');
+  if (cloudConfigUnreadable()) return refusal('config_unreadable');
+  const st = stepper(kind, onStep);
+  _running = { kind, st };
+  try {
+    const out = await fn(st);
+    const failed = st.steps.find((s) => s.state === 'doing');
+    if (failed && !out.ok) st.set(failed.id, 'failed');
+    return { ...out, steps: st.view() };
+  } catch (err) {
+    const doing = st.steps.find((s) => s.state === 'doing');
+    if (doing) st.set(doing.id, 'failed');
+    return { ...refusal(err && err.code === 'config_unreadable' ? 'config_unreadable' : 'failed'), steps: st.view() };
+  } finally { _running = null; }
+}
+
+// ── Deploy ──────────────────────────────────────────────────────────────
+
+/**
+ * Create the server. `cfToken` is used for this call only.
+ * `domains`: the ticked domains. `accountId`: when the token reaches several.
+ * → { ok: true, address, worker, version, steps } | refusal (+ steps, + left: what could not be taken away)
+ */
+export function deploy({ cfToken, domains, accountId = null, onStep = null } = {}) {
+  return oneAtATime('deploy', onStep, async (st) => {
+    if (!cfTokenShape(cfToken)) return refusal('cf-shape');
+    const token = cfToken.trim();
+    const had = readCloudSettings();
+    if (had && had.on) return refusal('already-set-up');
+    const ticked = Array.isArray(domains) ? domains : [];
+    if (!ticked.length) return refusal('no-domains');
+    const repo = await backupRepo();
+    if (!repo) return refusal('no-backup');
+    const gh = readPhoneToken();
+    if (!gh.ok) return refusal(gh.reason === 'unreadable' ? 'read-token-unreadable' : 'no-read-token');
+    const bundle = workerBundle();
+    if (!bundle || !bundle.length) return refusal('no-bundle');
+
+    const where = await reach(token, accountId, st);
+    if (!where.ok) return where;
+    const worker = 'curator-' + randomBytes(3).toString('hex');
+    const made = { kvId: null, script: false };
+    const undo = async () => {
+      const left = [];
+      if (made.script) { const r = await cf(token, 'DELETE', `/accounts/${where.accountId}/workers/scripts/${worker}?force=true`); if (!succeeded(r) && r.status !== 404) left.push('server'); }
+      if (made.kvId) { const r = await cf(token, 'DELETE', `/accounts/${where.accountId}/storage/kv/namespaces/${made.kvId}`); if (!succeeded(r) && r.status !== 404) left.push('storage'); }
+      if (made.secret) clearAdminSecret();
+      return left;
+    };
+    const fail = async (code) => { const left = await undo(); return refusal(code, left.length ? { left } : {}); };
+
+    st.set('storage', 'doing');
+    const kv = await cf(token, 'POST', `/accounts/${where.accountId}/storage/kv/namespaces`, { json: { title: `${worker}-signin` } });
+    if (!succeeded(kv) || !kv.body.result || !/^[a-f0-9]{32}$/.test(String(kv.body.result.id))) return fail(cfFailure(kv));
+    made.kvId = kv.body.result.id;
+    st.set('storage', 'done');
+
+    st.set('upload', 'doing');
+    const up = await cf(token, 'PUT', `/accounts/${where.accountId}/workers/scripts/${worker}`, { form: uploadForm({ bundle, kvId: made.kvId, repo, migrateFrom: null, keepSecrets: false }) });
+    made.script = up.status !== 0;   // an upload without an answer may still have landed: try to take it away
+    if (!succeeded(up)) return fail(cfFailure(up));
+    st.set('upload', 'done');
+
+    st.set('secrets', 'doing');
+    const secret = makeAdminSecret(worker);
+    made.secret = true;
+    for (const [name, text] of [[WORKER_CONTRACT.secrets.githubToken, gh.token], [WORKER_CONTRACT.secrets.admin, secret]]) {
+      const r = await cf(token, 'PUT', `/accounts/${where.accountId}/workers/scripts/${worker}/secrets`, { json: { name, text, type: 'secret_text' } });
+      if (!succeeded(r)) return fail(cfFailure(r));
+    }
+    st.set('secrets', 'done');
+
+    st.set('address', 'doing');
+    const sub = await cf(token, 'POST', `/accounts/${where.accountId}/workers/scripts/${worker}/subdomain`, { json: { enabled: true, previews_enabled: false } });
+    if (!succeeded(sub)) return fail(cfFailure(sub));
+    st.set('address', 'done');
+
+    // From here the server exists and works: keep it, and say so.
+    const own = writeCloudSettings({
+      on: true, worker, subdomain: where.subdomain, accountId: where.accountId, kvId: made.kvId, domains: ticked,
+      deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(),
+    });
+    st.set('check', 'doing');
+    const c = await check(own, secret);
+    if (!c.ok) return { ...c, address: own.address, worker };
+    st.set('check', 'done');
+    return { ok: true, address: own.address, worker, version: c.version };
+  });
+}
+
+// ── Update in place ─────────────────────────────────────────────────────
+
+/** Send this version of the server; the secrets stay. → { ok, version, steps } | refusal */
+export function update({ cfToken, onStep = null } = {}) {
+  return oneAtATime('update', onStep, async (st) => {
+    if (!cfTokenShape(cfToken)) return refusal('cf-shape');
+    const token = cfToken.trim();
+    const s = readCloudSettings();
+    if (!s || !s.on) return refusal('not-set-up');
+    const repo = await backupRepo();
+    if (!repo) return refusal('no-backup');
+    const bundle = workerBundle();
+    if (!bundle || !bundle.length) return refusal('no-bundle');
+    st.mustMatch = true;
+    const where = await reach(token, s.accountId, st);
+    if (!where.ok) return where;
+    st.set('upload', 'doing');
+    const up = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}`, { form: uploadForm({ bundle, kvId: s.kvId, repo, migrateFrom: s.migrationTag, keepSecrets: true }) });
+    if (!succeeded(up)) return refusal(cfFailure(up));
+    st.set('upload', 'done');
+    st.set('secrets', 'doing');
+    // A computer without the admin secret makes a new one: pairing codes move here.
+    let mine = readAdminSecret(s.worker);
+    if (!mine) {
+      const secret = makeAdminSecret(s.worker);
+      const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.admin, text: secret, type: 'secret_text' } });
+      if (!succeeded(r)) { clearAdminSecret(); return refusal(cfFailure(r)); }
+      mine = { worker: s.worker, secret };
+    }
+    st.set('secrets', 'done');
+    const own = writeCloudSettings({ ...s, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: installId() });
+    st.set('check', 'doing');
+    const c = await check(own, mine.secret);
+    if (!c.ok) return c;
+    st.set('check', 'done');
+    return { ok: true, address: own.address, version: c.version };
+  });
+}
+
+// ── Remove ──────────────────────────────────────────────────────────────
+
+/**
+ * Remove everything. → { ok, effects: [{ id, done, words }], byHand: [{ words, link }], steps }
+ * `ok` only when every effect is done; a part not done can be removed again.
+ */
+export function remove({ cfToken, onStep = null } = {}) {
+  return oneAtATime('remove', onStep, async (st) => {
+    if (!cfTokenShape(cfToken)) return refusal('cf-shape');
+    const token = cfToken.trim();
+    const s = readCloudSettings();
+    if (!s || !s.on) return refusal('not-set-up');
+    st.mustMatch = true;
+    const where = await reach(token, s.accountId, st);
+    if (!where.ok) return where;
+    const effects = [];
+    const gone = (r) => succeeded(r) || r.status === 404 || cfCodes(r).includes(10007) || cfCodes(r).includes(10013);
+
+    st.set('server', 'doing');
+    const del = await cf(token, 'DELETE', `/accounts/${s.accountId}/workers/scripts/${s.worker}?force=true`);
+    effects.push({ id: 'server', done: gone(del), words: 'Your server on Cloudflare is deleted.' });
+    st.set('server', gone(del) ? 'done' : 'failed');
+
+    st.set('storage', 'doing');
+    const kv = s.kvId ? await cf(token, 'DELETE', `/accounts/${s.accountId}/storage/kv/namespaces/${s.kvId}`) : { status: 404, body: null };
+    effects.push({ id: 'storage', done: gone(kv), words: 'Its sign-in storage is deleted.' });
+    st.set('storage', gone(kv) ? 'done' : 'failed');
+
+    st.set('branch', 'doing');
+    const branch = await deleteIndexBranch();
+    effects.push({ id: 'branch', done: branch.done, words: 'The hidden index branch on GitHub is deleted.', ...(branch.code ? { code: branch.code } : {}) });
+    st.set('branch', branch.done ? 'done' : 'failed');
+
+    st.set('local', 'doing');
+    const serverGone = effects[0].done && effects[1].done;
+    if (serverGone) {
+      clearAdminSecret();
+      clearPublished();
+      writeCloudRemoved();
+    }
+    effects.push({ id: 'local', done: serverGone, words: 'This computer forgot the server and its key.' });
+    st.set('local', serverGone ? 'done' : 'failed');
+
+    const ok = effects.every((e) => e.done);
+    return {
+      ...(ok ? { ok: true } : refusal('remove-partial')), effects,
+      byHand: [
+        { id: 'github-token', words: 'Delete the Phone & web token on GitHub.', link: GITHUB_TOKENS_LINK },
+        { id: 'claude', words: 'Remove “My Curator” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK },
+      ],
+    };
+  });
+}
+
+/** `git push origin --delete curator-cloud` and the local refs, through Backup's git. → { done, code? } */
+async function deleteIndexBranch() {
+  const repo = await backupRepo();
+  if (!repo) return { done: false, code: 'no-backup' };   // the branch is on Backup's repository: only a computer with Backup can delete it
+  if (await backupRunning()) return { done: false, code: 'backup-running' };
+  const git = await laneGitOf();
+  const b = WORKER_CONTRACT.indexBranch;
+  try {
+    const r = await git(['push', '--no-verify', 'origin', '--delete', b], { okCodes: [1], timeout: 60000 });
+    if (r && r.code === 1 && !/remote ref does not exist|unable to delete '[^']*': remote ref does not exist/i.test(String(r.stderr || ''))) return { done: false, code: 'admin-failed' };
+  } catch { return { done: false, code: 'admin-failed' }; }
+  // v4.21.0 (WP5, from WP2's report): this computer's own refs of the publisher too, so no old index object is kept from gc.
+  for (const ref of [`refs/heads/${b}`, `refs/remotes/origin/${b}`, 'refs/curator-cloud/published', 'refs/curator-cloud/built', 'refs/curator-cloud/remote']) {
+    try { await git(['update-ref', '-d', ref], { okCodes: [1] }); } catch { /* a ref that is not there */ }
+  }
+  return { done: true };
+}
+
+// ── The admin channel, for the routes ───────────────────────────────────
+
+async function adminHere(action, json, method) {
+  if (_running) return refusal('busy');
+  const s = readCloudSettings();
+  if (!s || !s.on) return refusal('not-set-up');
+  const mine = readAdminSecret(s.worker);
+  if (!mine) return refusal('no-admin');
+  const r = await admin(s, mine.secret, action, json, method);
+  if (r.status === 401 || r.status === 403) return refusal('admin-refused');
+  if (!r.ok) return refusal('admin-failed');
+  return { ok: true, body: r.body };
+}
+
+/** An IANA time zone ("Europe/Ljubljana", "UTC"), or null. Pure. */
+export function cleanTimeZone(z) {
+  if (typeof z !== 'string' || z.length > 64 || !/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(z)) return null;
+  try { new Intl.DateTimeFormat('en', { timeZone: z }); return z; } catch { return null; }
+}
+
+/**
+ * A pairing code from the server. `timeZone` (WP3): the zone its "as of backup HH:MM" is said in, sent with the request.
+ * → { ok, code, expiresAt } | refusal
+ */
+export async function issuePairingCode({ timeZone = null } = {}) {
+  const tz = cleanTimeZone(timeZone);
+  const r = await adminHere('pairingCode', tz ? { timeZone: tz } : {});
+  if (!r.ok) return r;
+  const code = String(r.body.code || '');
+  if (!/^\d{8}$/.test(code)) return refusal('admin-failed');
+  return { ok: true, code, expiresAt: typeof r.body.expiresAt === 'string' ? r.body.expiresAt : null };
+}
+
+/** Sign out every phone and web app. → { ok, signedOut } | refusal */
+export async function signOutAll() {
+  const r = await adminHere('signOutAll', {});
+  return r.ok ? { ok: true, signedOut: Number.isSafeInteger(r.body.signedOut) ? r.body.signedOut : null } : r;
+}
+
+/** Ask the server how it is (a person opened the row). → { ok, version, asOf, lastAskedAt, updateAvailable } | refusal */
+export async function serverStatus() {
+  const r = await adminHere('status', null, 'GET');
+  if (!r.ok) return r;
+  const b = r.body;
+  const iso = (x) => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
+  return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
+    updateAvailable: typeof b.version === 'string' && b.version !== WORKER_CONTRACT.version };
+}
+
+/** GitHub access saved a new Phone & web token: send it to the server (no Cloudflare token needed). → { ok } | refusal */
+export async function sendReadToken() {
+  const gh = readPhoneToken();
+  if (!gh.ok) return refusal(gh.reason === 'unreadable' ? 'read-token-unreadable' : 'no-read-token');
+  const r = await adminHere('githubToken', { token: gh.token });
+  return r.ok ? { ok: true } : r;
+}
+
+/** The row's local answer: no request, no secret. */
+export function cloudStatus() {
+  const s = readCloudSettings();
+  if (!s || !s.on) return { setUp: false, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name) };
+  const mine = readAdminSecret(s.worker);
+  return {
+    setUp: true, address: s.address, worker: s.worker, domains: s.domains, deployedAt: s.deployedAt, deployedVersion: s.deployedVersion,
+    updateAvailable: s.deployedVersion !== WORKER_CONTRACT.version, adminHere: !!mine, setUpOn: s.adminOn,
+    tokenLink: CF_TOKEN_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
+    running: runningJob(),
+  };
+}
+
+export const __testing = { addressOf, cfFailure, uploadForm, STEPS };

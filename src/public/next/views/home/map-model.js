@@ -54,8 +54,8 @@ export const MAP_SETUP = Object.freeze({
   backup: Object.freeze({ section: 'backup', item: 'backup', flow: 'backup-connect' }),
   addComputer: Object.freeze({ section: 'backup', item: 'backup', flow: 'add-computer' }),
   team: Object.freeze({ section: 'team', item: null, flow: 'sb-join' }),
-  // The cloud connector's own row in Setup (v4.21.0, cloud work): until it exists, Setup opens Connect.
-  phone: Object.freeze({ section: 'connect', item: 'phone-web', flow: 'phone-web' }),
+  // The cloud connector's own row in Setup (v4.21.0, WP5): the agents' row `phone`, whose flow is flows/phone.js.
+  phone: Object.freeze({ section: 'connect', item: 'phone', flow: 'phone' }),
 });
 
 /** A harness on this computer that The Curator reaches: from Setup's Connect items when read, else presence. */

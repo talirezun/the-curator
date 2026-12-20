@@ -4864,7 +4864,15 @@ async function pushCore(opts = {}) {
   // records a sync, although its commit (made further up) stays behind.
   await recordSyncSuccess();
 
+  // ── v4.21.0 Phone & web (WP2), MARKED: the cloud index follows the push.
+  // Only when Phone & web is set up on this computer; off, it starts no git
+  // child and writes nothing (test-cloud-publish §1). Never fails a backup: a
+  // failure is one quiet line in the result (cloudIndex.line).
+  let cloudIndex = null;
+  try { cloudIndex = await (await import('./cloud-publish.js')).publishAfterBackup(); } catch { cloudIndex = null; }
+
   return finishWithBackup({
+    ...(cloudIndex ? { cloudIndex } : {}),
     pushed: true,
     filesChanged: filesToPush,
     commitsAhead: aheadCount,

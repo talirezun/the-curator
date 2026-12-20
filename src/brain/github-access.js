@@ -22,7 +22,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as ws from './working-state.js';
 import { listDomains } from './files.js';
-import { getDomainsDir, getProjectRepo, getCodeTokenOwners, codeOwnerKey, githubTokenKind, setCodeToken, clearCodeToken, clearGithubReadToken } from './config.js';
+import { getDomainsDir, getProjectRepo, getCodeTokenOwners, codeOwnerKey, githubTokenKind, setCodeToken, clearCodeToken, clearGithubReadToken, setPhoneToken, clearPhoneToken } from './config.js';
+// v4.21.0 (WP5): the row "Phone & web" (the read token of the person's own server on Cloudflare).
+import { readPhoneToken, readCloudSettings } from './cloud-config.js';
 import { getSyncConfigFile } from './paths.js';
 import { GITHUB_API, githubReadHeaders, rateLimitReading, readGitHubReadToken, parseGitHubRemote, isValidOwner, isValidRepo } from './github-read-client.js';
 import { projectGitHub } from './orchestration-view.js';
@@ -211,12 +213,12 @@ function backupToken() {
 
 // ── The rows ─────────────────────────────────────────────────────────────
 
-const ROW_RE = /^(?:backup|code|code:([a-z0-9][a-z0-9-]{0,38})|sb:([a-z0-9][a-z0-9-]{0,99}))$/;
+const ROW_RE = /^(?:backup|phone|code|code:([a-z0-9][a-z0-9-]{0,38})|sb:([a-z0-9][a-z0-9-]{0,99}))$/;
 /** A row's id → { kind, owner?, connection? } or null. Pure. */
 export function parseRowId(id) {
   const m = typeof id === 'string' ? ROW_RE.exec(id) : null;
   if (!m) return null;
-  return id === 'backup' ? { kind: 'backup' } : m[2] ? { kind: 'sharedbrain', connection: m[2] } : { kind: 'code', owner: m[1] || null };
+  return id === 'backup' ? { kind: 'backup' } : id === 'phone' ? { kind: 'phone' } : m[2] ? { kind: 'sharedbrain', connection: m[2] } : { kind: 'code', owner: m[1] || null };
 }
 
 /**
@@ -264,6 +266,14 @@ async function sources({ backup = null, repo = null, row = null } = {}) {
   const bt = !backup || backup.configured === true ? backupToken() : null;
   if (bt) push({ id: 'backup', kind: 'backup', name: 'Backup', owner: bt.owner, token: bt.token, can: 'rw', repos: bt.repo ? [{ repo: bt.repo, name: bt.shown }] : [], shown: bt.shown,
     refused: !!(backup && backup.tokenRefused), refusedAt: (backup && backup.tokenRefusedAt) || null });
+  // v4.21.0 (WP5): Phone & web reads Backup's repository with a token of its own, read only. Its row stands once the
+  // token is saved, Phone & web is on, or its step asks for it (Setup › Phone & web, step 2). Only for a Backup on github.com.
+  if (bt && bt.repo) {
+    const ph = readPhoneToken();
+    let on = false;
+    try { const cs = readCloudSettings(); on = !!(cs && cs.on); } catch { on = false; }
+    if (ph.ok || on || row === 'phone') push({ id: 'phone', kind: 'phone', name: 'Phone & web', owner: bt.owner, token: ph.ok ? ph.token : '', can: 'r', repos: [{ repo: bt.repo, name: bt.shown }], removable: ph.ok && !on, cloudOn: on });
+  }
   let teams = [];
   try { teams = (await ws.listTeamProjects()).filter((p) => p.state === 'active' && p.repo).map((p) => p.repo.toLowerCase()); } catch { teams = []; }
   let conns = [];
@@ -470,6 +480,16 @@ export async function saveToken(id, token, { backup = null, repo = null, replace
     catch (err) { return { ok: false, reason: err && err.code === 'config_unreadable' ? 'config_unreadable' : 'write_failed' }; }
   } else {
     if (!enough(r, l)) return { ok: false, reason: 'not-enough', see: seeOf(r, l, kind) };
+    if (r.kind === 'phone') {
+      try { setPhoneToken(v); } catch (err) { return { ok: false, reason: err && err.code === 'config_unreadable' ? 'config_unreadable' : 'write_failed' }; }
+      const k = keepable(l);
+      if (k) await keepSeen(v, k, null, now()).catch(() => {});
+      // A server that is set up gets the new token at once, over its admin channel (no Cloudflare token needed).
+      if (!r.cloudOn) return { ok: true };
+      let sent = null;
+      try { sent = await (await import('./cloud-deploy.js')).sendReadToken(); } catch { sent = null; }
+      return { ok: true, server: sent && sent.ok ? { ok: true } : { ok: false, code: (sent && sent.code) || 'failed', words: (sent && sent.words) || '', fix: (sent && sent.fix) || '' } };
+    }
     const out = written(r.kind === 'backup' ? await replaceBackup(v) : await replaceSharedBrain(parseRowId(id).connection, v));
     if (!out.ok) return out;
     if (r.kind === 'sharedbrain' && l.account && l.accountId) { try { keepGithubUser(parseRowId(id).connection, v, { id: l.accountId, login: l.account }); } catch { /* asked again next time */ } }
@@ -479,9 +499,16 @@ export async function saveToken(id, token, { backup = null, repo = null, replace
   return { ok: true };
 }
 
-/** Remove a read-only token from this computer (Your code only). → { ok, reason? } */
+/** Remove a read-only token from this computer (Your code; Phone & web while it is not set up). → { ok, reason? } */
 export function removeToken(id) {
   const p = parseRowId(id);
+  if (p && p.kind === 'phone') {
+    // While Phone & web is on, its server reads with this token: Remove Phone & web takes both away.
+    let on = false;
+    try { const cs = readCloudSettings(); on = !!(cs && cs.on); } catch { on = true; }
+    if (on) return { ok: false, reason: 'not-removable' };
+    try { clearPhoneToken(); return { ok: true }; } catch (err) { return { ok: false, reason: err && err.code === 'config_unreadable' ? 'config_unreadable' : 'write_failed' }; }
+  }
   if (!p || p.kind !== 'code') return { ok: false, reason: 'not-removable' };
   try {
     if (p.owner) clearCodeToken(codeOwnerKey(p.owner)); else clearGithubReadToken();

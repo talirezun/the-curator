@@ -1,0 +1,332 @@
+#!/usr/bin/env node
+/**
+ * test-phone-flow.js — OFFLINE. v4.21.0 (WP5): Setup › Phone & web, end to end
+ * with GitHub, Cloudflare and the person's own server stood in.
+ *
+ *   §1 the config writer of the read token (config.js setPhoneToken / clearPhoneToken),
+ *      pinned to cloud-config.js PHONE_TOKEN_FIELD
+ *   §2 the routes over HTTP (express on 127.0.0.1, the real routers): GET /api/cloud/status
+ *      (what stands before step 1, domains without Shared Brain copies), the GitHub access row
+ *      "Phone & web" (check, save, the server told at once, Remove refused while it is on),
+ *      the pairing code with the time zone, Remove deletes the publisher's local refs
+ *   §3 the view model: every step and the row's page render, one primary each, no two controls
+ *      for one action (G1), the agents' row in Setup's tree (the one status rule: an update is
+ *      the ◆), the place of the flow in the tree
+ *   §4 the presses over a stand-in api: the GitHub token and the Cloudflare token are read at the
+ *      press, sent in a body, emptied from their field, and never in the flow's state or the page
+ *   §5 every answer, request log and printed line searched for both tokens
+ *
+ * Mutations (each RED, restored by file copy): the Cloudflare field not emptied after a deploy;
+ * the publisher's refs not deleted by Remove; the time zone not forwarded; the read token removable
+ * while Phone & web is on; the saved token not sent to the server.
+ */
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
+
+let passed = 0;
+let failed = 0;
+const ok = (cond, label, detail) => {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? `\n      ${String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 700)}` : ''}`); }
+};
+const section = (t) => console.log(`\n${t}`);
+
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-phone-flow-')));
+const USER_DATA = path.join(TMP, 'userdata');
+const DOMAINS = path.join(TMP, 'domains');
+const LOGS = path.join(TMP, 'logs');
+for (const d of [USER_DATA, DOMAINS, LOGS, path.join(DOMAINS, 'work'), path.join(DOMAINS, 'notes'), path.join(DOMAINS, 'shared-team')]) mkdirSync(d, { recursive: true });
+for (const d of ['work', 'notes', 'shared-team']) { mkdirSync(path.join(DOMAINS, d, 'wiki'), { recursive: true }); writeFileSync(path.join(DOMAINS, d, 'CLAUDE.md'), '# ' + d + '\n'); }
+process.env.CURATOR_TEST_USER_DATA_DIR = USER_DATA;
+process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS;
+process.env.CURATOR_TEST_LOG_FALLBACK_DIR = LOGS;
+process.env.CURATOR_NO_OPEN = '1';
+
+const printed = [];
+for (const k of ['stdout', 'stderr']) {
+  const orig = process[k].write.bind(process[k]);
+  process[k].write = (chunk, ...rest) => { printed.push(String(chunk)); return orig(chunk, ...rest); };
+}
+
+const CFG = await import('../src/brain/config.js');
+CFG.__setDomainsDirOverride(DOMAINS);
+const paths = await import('../src/brain/paths.js');
+const CC = await import('../src/brain/cloud-config.js');
+const CD = await import('../src/brain/cloud-deploy.js');
+const GA = await import('../src/brain/github-access.js');
+const { __setSetupDeps } = await import('../src/routes/setup-connect.js');
+
+// Made at run time, so no credential-shaped literal sits in this file.
+const GH_TOKEN = ['github', '_pat_', '11', 'A'.repeat(20), '_', 'c'.repeat(59)].join('');
+const GH_BACKUP = ['github', '_pat_', '11', 'B'.repeat(20), '_', 'd'.repeat(59)].join('');
+const CF_TOKEN = ['cfT', 'oken', 'Q'.repeat(12), 'w9', 'Z'.repeat(22)].join('');
+const ACCOUNT = 'a'.repeat(32);
+
+// ── §1 ────────────────────────────────────────────────────────────────────
+section('§1 the read token\'s writer');
+{
+  ok(CFG.__CLOUD_READ_TOKEN_FIELD === CC.PHONE_TOKEN_FIELD, 'config.js writes the key cloud-config.js reads (' + CC.PHONE_TOKEN_FIELD + ')');
+  ok(CFG.hasPhoneToken() === false && CC.readPhoneToken().ok === false, 'none at first');
+  let threw = null; try { CFG.setPhoneToken('not a token'); } catch (e) { threw = e; }
+  ok(threw && threw.code === 'invalid_token', 'a value that is no GitHub token is refused');
+  CFG.setPhoneToken(GH_TOKEN);
+  ok(CFG.hasPhoneToken() && CC.readPhoneToken().token === GH_TOKEN, 'saved, and read back by cloud-config.js');
+  ok(CFG.clearPhoneToken() === true && !CFG.hasPhoneToken(), 'cleared');
+  ok(CFG.clearPhoneToken() === false, 'clearing again changes nothing');
+}
+
+// ── The stand-ins ────────────────────────────────────────────────────────
+writeFileSync(paths.getSyncConfigFile(), JSON.stringify({ repoUrl: 'https://github.com/ana-demo/my-knowledge', token: GH_BACKUP }));
+__setSetupDeps({ backup: { configured: true, lastBackupAt: '2026-12-20T09:42:00.000Z', repoUrl: 'https://github.com/ana-demo/my-knowledge', computers: [] } });
+const requests = [];
+const J = (status, body, headers = {}) => ({ status, headers: new Headers({ 'content-type': 'application/json', ...headers }), json: async () => body });
+let worker = { tokenStatus: 200, received: [] };
+async function fetchImpl(url, init = {}) {
+  const u = new URL(String(url));
+  const body = init.body && typeof init.body === 'string' ? init.body : '';
+  requests.push({ url: String(url), method: init.method || 'GET', auth: String((init.headers && (init.headers.authorization || init.headers.Authorization)) || ''), body });
+  if (u.host === 'api.github.com') {
+    if (u.pathname === '/user') return J(200, { login: 'ana-demo', id: 7 }, { 'github-authentication-token-expiration': '2027-12-20 10:00:00 UTC' });
+    if (u.pathname === '/repos/ana-demo/my-knowledge') return J(200, { id: 1, full_name: 'ana-demo/my-knowledge', permissions: { push: false } });
+    return J(404, {});
+  }
+  if (u.host === 'api.cloudflare.com') {
+    if (u.pathname.endsWith('/user/tokens/verify')) return J(200, { success: true, result: { status: 'active' } });
+    if (/\/accounts$/.test(u.pathname)) return J(200, { success: true, result: [{ id: ACCOUNT, name: 'Mine' }] });
+    if (u.pathname.endsWith('/workers/subdomain')) return J(200, { success: true, result: { subdomain: 'ana' } });
+    if ((init.method || 'GET') === 'DELETE') return J(200, { success: true, result: null });
+    return J(200, { success: true, result: {} });
+  }
+  if (/\.workers\.dev$/.test(u.host)) {
+    if (u.pathname === '/admin/github-token') { worker.received.push(JSON.parse(body || '{}')); return J(worker.tokenStatus, worker.tokenStatus === 200 ? { ok: true } : { error: 'x' }); }
+    if (u.pathname === '/admin/pairing-code') { worker.received.push(JSON.parse(body || '{}')); return J(200, { code: '48217730', expiresAt: '2026-12-20T10:00:00.000Z' }); }
+    if (u.pathname === '/admin/status') return J(200, { version: CD.WORKER_CONTRACT.version, asOf: '2026-12-20T09:42:00.000Z', lastAskedAt: null });
+    if (u.pathname === '/admin/sign-out-all') return J(200, { signedOut: 2 });
+  }
+  return J(404, {});
+}
+GA.__setGithubAccessForTest({ fetchImpl, now: () => Date.parse('2026-12-20T10:00:00Z') });
+const gitCalls = [];
+CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRepo: async () => 'ana-demo/my-knowledge', backupRunning: async () => false,
+  git: async (args) => { gitCalls.push(args.join(' ')); return { code: 0, stdout: '', stderr: '' }; }, checkTries: 1 });
+
+// ── §2 the routes ─────────────────────────────────────────────────────────
+section('§2 the routes over HTTP');
+const express = (await import('express')).default;
+const app = express();
+app.use(express.json());
+app.use('/api/github-access', (await import('../src/routes/github-access.js')).default);
+app.use('/api/cloud', (await import('../src/routes/cloud.js')).default);
+const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+const BASE = 'http://127.0.0.1:' + server.address().port;
+const answers = [];
+async function call(method, p, body) {
+  const r = await fetch(BASE + p, { method, headers: { 'content-type': 'application/json', origin: BASE }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const text = await r.text();
+  answers.push(text);
+  let j = null; try { j = JSON.parse(text); } catch { j = null; }
+  return { status: r.status, j };
+}
+function setUpCloud() {
+  CC.writeCloudSettings({ on: true, worker: 'curator-abcdef', subdomain: 'ana', accountId: ACCOUNT, kvId: 'b'.repeat(32), domains: ['work'], deployedAt: '2026-12-20T09:00:00.000Z', deployedVersion: CD.WORKER_CONTRACT.version, adminOn: null });
+  CC.makeAdminSecret('curator-abcdef');
+}
+try {
+  let r = await call('GET', '/api/cloud/status');
+  ok(r.j && r.j.setUp === false && r.j.before && r.j.before.backup === true && r.j.before.onGitHub === true && r.j.before.backedUp === true, 'status: Backup on GitHub, backed up once', r.j);
+  ok(r.j && r.j.readToken === false, 'status: no read token yet (a yes or no, never the token)');
+  ok(r.j && Array.isArray(r.j.domainsHere) && r.j.domainsHere.includes('work') && !r.j.domainsHere.some((d) => d.startsWith('shared-')), 'status: the domains, never a Shared Brain copy', r.j && r.j.domainsHere);
+
+  r = await call('POST', '/api/github-access/refresh', { row: 'phone' });
+  const row0 = r.j && r.j.rows ? r.j.rows.find((x) => x.id === 'phone') : null;
+  ok(row0 && row0.saved === false && row0.can === 'r' && row0.repos[0].repo === 'ana-demo/my-knowledge', 'GitHub access lists "Phone & web" when its step asks: read only, the Backup repository', row0);
+  r = await call('GET', '/api/github-access/');
+  ok(r.j && !r.j.rows.some((x) => x.id === 'phone'), 'without a token and with Phone & web off, GitHub access has no such row');
+
+  r = await call('POST', '/api/github-access/check', { row: 'phone', token: GH_TOKEN });
+  ok(r.j && r.j.ok === true && r.j.enough === true && r.j.writes === false, 'the check: the token opens the Backup repository; reading is enough', r.j);
+  r = await call('PUT', '/api/github-access/phone', { token: GH_TOKEN });
+  ok(r.status === 200 && r.j && r.j.ok === true && !r.j.server, 'saved (Phone & web off: no server to tell)', r.j);
+  ok(CC.readPhoneToken().token === GH_TOKEN, 'the token is where the deploy reads it');
+  const row1 = r.j.rows.find((x) => x.id === 'phone');
+  ok(row1 && row1.saved === true && row1.removable === true, 'the row stands, saved, and may be removed while Phone & web is off', row1);
+
+  setUpCloud();
+  worker.received = [];
+  r = await call('PUT', '/api/github-access/phone', { token: GH_TOKEN });
+  ok(r.j && r.j.ok === true && r.j.server && r.j.server.ok === true, 'with Phone & web on, a save tells the server at once', r.j);
+  ok(worker.received.length === 1 && worker.received[0].token === GH_TOKEN, 'the server received the token over its admin channel');
+  worker.tokenStatus = 422;
+  r = await call('PUT', '/api/github-access/phone', { token: GH_TOKEN });
+  ok(r.j && r.j.ok === true && r.j.server && r.j.server.ok === false && typeof r.j.server.words === 'string' && r.j.server.words.length > 0, 'a server that refuses: saved here, and said in plain words', r.j && r.j.server);
+  worker.tokenStatus = 200;
+  r = await call('DELETE', '/api/github-access/phone');
+  ok(r.status === 409 && r.j && r.j.reason === 'not-removable', 'while Phone & web is on, its token is not removed alone', r.j);
+
+  worker.received = [];
+  r = await call('POST', '/api/cloud/pairing-code', { timeZone: 'Europe/Ljubljana' });
+  ok(r.j && r.j.ok === true && r.j.code === '48217730', 'a pairing code', r.j);
+  ok(worker.received.length === 1 && worker.received[0].timeZone === 'Europe/Ljubljana', 'the time zone went with the request (WP3)', worker.received);
+  r = await call('POST', '/api/cloud/pairing-code', { timeZone: 'Not a/zone/at/all' });
+  ok(r.status === 400, 'a time zone that is none is refused');
+  r = await call('POST', '/api/cloud/pairing-code', {});
+  ok(r.j && r.j.ok === true, 'without a time zone it still works');
+
+  r = await call('GET', '/api/cloud/status');
+  ok(r.j && r.j.setUp === true && r.j.address === 'https://curator-abcdef.ana.workers.dev/mcp', 'status: set up, its address', r.j && r.j.address);
+
+  gitCalls.length = 0;
+  r = await call('POST', '/api/cloud/remove', { token: CF_TOKEN });
+  ok(r.j && r.j.ok === true, 'Remove: every effect done', r.j);
+  for (const ref of ['refs/curator-cloud/published', 'refs/curator-cloud/built', 'refs/curator-cloud/remote', 'refs/heads/curator-cloud']) {
+    ok(gitCalls.includes('update-ref -d ' + ref), 'Remove deletes ' + ref, gitCalls);
+  }
+  r = await call('DELETE', '/api/github-access/phone');
+  ok(r.status === 200 && !CFG.hasPhoneToken(), 'once Phone & web is off, its token can be removed');
+} finally { server.close(); }
+
+// ── §3 the view model ─────────────────────────────────────────────────────
+section('§3 the steps, the row\'s page and the tree');
+const PF = await import('../src/public/next/views/setup/flows/phone.js');
+const LF = await import('../src/public/next/views/setup/left.js');
+const TR = await import('../src/public/next/views/setup/tree.js');
+const ST = await import('../src/public/next/shared/status.js');
+const { screenFaults } = await import('./test-helpers/screen-controls.js');
+const STATUS = { ok: true, setUp: false, tokenLink: CD.CF_TOKEN_LINK, permissions: CD.CF_PERMISSIONS.map((p) => p.name), before: { backup: true, onGitHub: true, backedUp: true }, readToken: false, domainsHere: ['work', 'notes'] };
+const ROW = { id: 'phone', kind: 'phone', name: 'Phone & web', owner: 'ana-demo', can: 'r', saved: false, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge' }] };
+const primaries = (h) => (h.match(/class="[^"]*\bbtn-primary\b(?![^"]*\bbtn-xs\b)[^"]*"/g) || []).length;
+const screens = [];
+{
+  const st = PF.flow.init(); st.status = STATUS; st.domains = ['work', 'notes'];
+  for (const n of [1, 2, 3, 4, 5]) { st.step = n; st.gh.row = ROW; if (n === 5) st.check = { ok: true, version: '1', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null }; screens.push(['step ' + n, PF.flow.html(st, { pro: false })]); }
+  st.gh.row = { ...ROW, saved: true, state: 'ok', endsAt: '2027-12-20T10:00:00Z' }; st.step = 2; screens.push(['step 2, saved', PF.flow.html(st, { pro: false })]);
+  st.step = 4; st.code = { ok: true, code: '48217730', expiresAt: '2026-12-20T10:00:00Z' }; screens.push(['step 4, code', PF.flow.html(st, { pro: false })]);
+  const on = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', updateAvailable: true, domains: ['work'] };
+  const c = PF.flow.init(); c.status = on; c.check = { ok: true, version: '0', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T08:00:00Z', updateAvailable: true };
+  screens.push(['connected', PF.flow.html(c, { pro: false })]); screens.push(['connected, Pro', PF.flow.html(c, { pro: true })]);
+  c.page = 'update'; screens.push(['update', PF.flow.html(c, { pro: false })]);
+  c.page = 'remove'; screens.push(['remove', PF.flow.html(c, { pro: false })]);
+  c.removed = { ok: true, effects: ['server', 'storage', 'branch', 'local'].map((id) => ({ id, done: true })), tokenGone: true }; screens.push(['removed', PF.flow.html(c, { pro: false })]);
+  const b = PF.flow.init(); b.status = { ...STATUS, before: { backup: false } }; screens.push(['no Backup', PF.flow.html(b, { pro: false })]);
+  for (const [name, h] of screens) {
+    ok(primaries(h) <= 1, name + ': at most one primary', primaries(h));
+    const f = screenFaults('<div class="su-flow">' + h + '</div>', { pro: name.includes('Pro') });
+    ok(f.length === 0, name + ': no two controls for one action (G1)', f);
+  }
+  const H = (t) => t.replace(/&/g, '&amp;');
+  ok(screens[0][1].includes(H(PF.PHONE_WORDS.gloss)), 'the name is introduced by what it is, on the first step');
+  ok(/kit-steps-count[^>]*>Step 1 of 5/.test(screens[0][1]), 'five steps on the steps rail');
+  ok(screens[3][1].includes('Settings › Connectors › Add custom connector') && screens[3][1].includes('Settings › Plugins › Add custom MCP server'), 'step 4 names the exact menu path for claude.ai and ChatGPT');
+  ok(screens[3][1].includes('isn’t verified by Anthropic'), 'the "not verified" notice, said calmly beforehand');
+  ok(screens[6][1].includes('4821 7730') && /su-ph-code/.test(screens[6][1]), 'the pairing code, large');
+  ok(screens[2][1].includes('Continue to summary') && screens[2][1].includes('Create Token') && screens[2][1].includes('Sign up free'), 'Cloudflare: what you do in its own words, and the sign-up link');
+  ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
+  ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('claude.ai') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
+  ok(/kit-mk-need-act/.test(screens[7][1]) && /data-said="Update available"/.test(screens[7][1]), 'an update the person can do is the ◆ (the one status rule)');
+  ok(screens[12][1].includes(H(PF.PHONE_WORDS.noBackup)) && screens[12][1].includes('Open Backup'), 'no Backup: one sentence and one button to Backup');
+  ok(PF.checksOf({ ok: true, version: '1', asOf: null, lastAskedAt: null }).map((x) => x.kind).join() === 'ready,waiting,waiting', 'checking: answers, index waiting, no question yet');
+
+  const ov = (phone) => ({ ok: true, v: 2, sections: [{ id: 'connect', items: [], phone }] });
+  const m0 = LF.leftModel(ov({ setUp: false }), {});
+  const l0 = m0.agents.find((l) => l.key === 'phone');
+  ok(l0 && l0.word === 'Not set up' && l0.markKind === 'off' && m0.count === 0, 'not set up: a quiet row, never counted');
+  ok(ST.actionMarkKind(l0.markKind, l0.word) === 'off', 'and the tree draws it as a ring, never a nag');
+  const m1 = LF.leftModel(ov({ setUp: true, asOfBackup: '2026-12-20T09:42:00Z', updateAvailable: false }), {});
+  const l1 = m1.agents.find((l) => l.key === 'phone');
+  ok(l1 && l1.markKind === 'ready' && /^as of backup \d\d:\d\d$/.test(l1.sub), 'set up: Connected, as of backup HH:MM', l1);
+  const m2 = LF.leftModel(ov({ setUp: true, asOfBackup: null, updateAvailable: true }), {});
+  const l2 = m2.agents.find((l) => l.key === 'phone');
+  ok(l2 && l2.word === 'Update available' && ST.actionMarkKind(l2.markKind, l2.word) === 'needs-you', 'update available: the ◆ in the tree', l2);
+  const place = TR.placeOf({ page: { kind: 'section', section: 'connect' }, flow: { id: 'phone', mod: PF.flow, st: {}, target: { section: 'connect', item: 'phone', args: {} } } });
+  ok(place.row === 'phone' && place.kid === null, 'the flow stands on its own row, with no second row under it', place);
+  const rows = TR.treeRows(m1, place, {});
+  const tr = rows.find((x) => x.key === 'phone');
+  ok(tr && tr.parent === 'group:agents' && tr.on === true, 'the tree lists it under the agents, chosen', tr);
+  const { setupTarget } = await import('../src/public/next/views/setup/target.js');
+  const t = setupTarget({ section: 'connect', item: 'phone', flow: 'phone' });
+  ok(t.valid && t.flow === 'phone' && t.item === 'phone', 'a door to it is a valid Setup target');
+  ok(setupTarget({ section: 'github', flow: 'github-token', args: { row: 'phone' } }).args.row === 'phone', 'GitHub access’s door to the row "Phone & web"');
+}
+
+// ── §4 the presses ────────────────────────────────────────────────────────
+section('§4 the presses: tokens read at the press, sent in a body, gone afterwards');
+{
+  const fields = {};
+  const sent = [];
+  const answersFor = { '/api/github-access/check': { ok: true, known: true, reached: true, limited: false, account: 'ana-demo', endsAt: '2027-12-20T10:00:00Z', writes: false, enough: true, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true, push: false }] },
+    '/api/github-access/phone': { ok: true, rows: [{ ...ROW, saved: true, state: 'ok' }] }, '/api/github-access/refresh': { ok: true, rows: [ROW] },
+    '/api/cloud/deploy': { ok: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', steps: [] }, '/api/cloud/status': { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp' },
+    '/api/cloud/pairing-code': { ok: true, code: '48217730', expiresAt: null }, '/api/cloud/check': { ok: true, version: '1', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T09:50:00Z' } };
+  const opened = [];
+  let finished = null;
+  const api = {
+    value: (id) => fields[id] || '', clear: (id) => { delete fields[id]; }, render: () => {}, focus: () => true, isCurrent: () => true, changed: () => {}, github: () => {},
+    external: (u) => opened.push(u), copy: async () => true, open: (t) => opened.push(t), finish: (o) => { finished = o; },
+    get: async (u) => { sent.push(['GET', u]); return answersFor[u] || STATUS; },
+    post: async (u, b) => { sent.push(['POST', u, b]); return answersFor[u] || { ok: true }; },
+    put: async (u, b) => { sent.push(['PUT', u, b]); return answersFor[u]; },
+    del: async (u) => { sent.push(['DELETE', u]); return { ok: true, rows: [] }; },
+  };
+  const el = (a, v, id) => ({ getAttribute: (k) => (k === 'data-su-value' ? v : null), id: id || '', checked: false });
+  const st = PF.flow.init(); st.status = STATUS; st.domains = ['work', 'notes'];
+  await PF.flow.press('ph-domain', el('ph-domain', 'notes'), st, api);
+  ok(st.domains.join() === 'work', 'unticking a domain');
+  await PF.flow.press('ph-next', el(), st, api);
+  ok(st.step === 2 && st.gh.row && st.gh.row.id === 'phone', 'step 2 reads the row "Phone & web" of GitHub access');
+  await PF.flow.press('ph-gh-create', el(), st, api);
+  ok(/^https:\/\/github\.com\/settings\/personal-access-tokens\/new\?.*contents=read/.test(String(opened[opened.length - 1])) && /target_name=ana-demo/.test(String(opened[opened.length - 1])), 'the GitHub page opens filled in: read only, the owner', opened[opened.length - 1]);
+  fields[PF.GH_FIELD] = GH_TOKEN;
+  PF.flow.input({ id: PF.GH_FIELD, value: GH_TOKEN }, st, api);
+  await new Promise((r) => setTimeout(r, 20));
+  ok(st.gh.see && st.gh.see.ok === true, 'a whole token is checked at once');
+  ok(!JSON.stringify(st).includes(GH_TOKEN) && !PF.flow.html(st, { pro: true }).includes(GH_TOKEN), 'the GitHub token is in neither the state nor the page');
+  await PF.flow.press('ph-gh-save', el(), st, api);
+  const put = sent.find((x) => x[0] === 'PUT');
+  ok(put && put[1] === '/api/github-access/phone' && put[2].token === GH_TOKEN, 'Save sends it once, in a body, to GitHub access');
+  ok(!(PF.GH_FIELD in fields) && st.step === 3, 'its field is empty, and step 3 follows');
+
+  fields[PF.CF_FIELD] = 'short';
+  PF.flow.input({ id: PF.CF_FIELD, value: 'short' }, st, api);
+  ok(st.cfShape === false && PF.flow.html(st, {}).includes(PF.PHONE_WORDS.cfShape.replace(/&/g, '&amp;')), 'a paste that is no Cloudflare token: said at once, with the fix');
+  fields[PF.CF_FIELD] = CF_TOKEN;
+  PF.flow.input({ id: PF.CF_FIELD, value: CF_TOKEN }, st, api);
+  ok(st.cfShape === true, 'a whole one is accepted for sending');
+  await PF.flow.press('ph-open', el('ph-open', 'cf-token'), st, api);
+  ok(opened[opened.length - 1] === CD.CF_TOKEN_LINK, 'the Cloudflare page opens with the permissions filled in');
+  await PF.flow.press('ph-deploy', el(), st, api);
+  const dep = sent.find((x) => x[1] === '/api/cloud/deploy');
+  ok(dep && dep[2].token === CF_TOKEN && dep[2].domains.join() === 'work', 'Create my server sends the token and the ticked domains, in a body', dep && dep[2].domains);
+  ok(!(PF.CF_FIELD in fields), 'the Cloudflare token is gone from its field once the call answered (used once, not kept)');
+  ok(st.step === 4 && !JSON.stringify(st).includes(CF_TOKEN) && !PF.flow.html(st, {}).includes(CF_TOKEN), 'step 4; the Cloudflare token is in neither the state nor the page');
+  await PF.flow.press('ph-pair', el(), st, api);
+  const pc = sent.find((x) => x[1] === '/api/cloud/pairing-code');
+  ok(pc && (pc[2].timeZone === undefined || typeof pc[2].timeZone === 'string') && st.code && st.code.code === '48217730', 'Show pairing code asks the server, with this computer’s time zone');
+  await PF.flow.press('ph-open', el('ph-open', 'claude'), st, api);
+  ok(opened[opened.length - 1] === 'https://claude.ai/settings/connectors', 'Open claude.ai: its connectors page');
+  await PF.flow.press('ph-next', el(), st, api);
+  ok(st.step === 5 && st.check && st.check.ok, 'Checking asks the server');
+  const html5 = PF.flow.html(st, {});
+  ok(/data-su-act="ph-done"/.test(html5), 'all three checks green: Done');
+  await PF.flow.press('ph-done', el(), st, api);
+  ok(finished && finished.outcome && finished.outcome.text === PF.PHONE_WORDS.done, 'Done says Phone & web is connected');
+}
+
+// ── §5 the tokens never leave ─────────────────────────────────────────────
+section('§5 no token in an answer, a log line or a request but the one it is meant for');
+{
+  ok(!answers.some((a) => a.includes(GH_TOKEN) || a.includes(CF_TOKEN) || a.includes(GH_BACKUP)), 'no route answer holds a token');
+  ok(!printed.join('').includes(GH_TOKEN) && !printed.join('').includes(CF_TOKEN), 'nothing printed holds a token');
+  const ghTo = requests.filter((q) => q.auth.includes(GH_TOKEN) || q.body.includes(GH_TOKEN)).map((q) => new URL(q.url).host);
+  ok(ghTo.every((h) => h === 'api.github.com' || /^curator-abcdef\.ana\.workers\.dev$/.test(h)), 'the GitHub token went only to GitHub and to the person’s own server', [...new Set(ghTo)]);
+  const cfTo = requests.filter((q) => q.auth.includes(CF_TOKEN) || q.body.includes(CF_TOKEN)).map((q) => new URL(q.url).host);
+  ok(cfTo.every((h) => h === 'api.cloudflare.com'), 'the Cloudflare token went only to Cloudflare', [...new Set(cfTo)]);
+  ok(!existsSync(path.join(USER_DATA, '.cloud-admin.json')), 'after Remove no admin key is left');
+}
+
+console.log(`\n${'─'.repeat(60)}\nPassed: ${passed}   Failed: ${failed}`);
+if (failed) { console.log('❌ FAILURES'); process.exit(1); }
+console.log('✅ Phone & web in Setup: green');
+process.exit(0);

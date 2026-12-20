@@ -80,6 +80,8 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     // v4.20.0: one GitHub token, after its read.
     if (id === 'github-token') mod.take(Object.assign(st, { row: 'backup' }), [{ id: 'backup', kind: 'backup', name: 'Backup', owner: 'ana-demo', can: 'rw', state: 'ok', level: null, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true }], saved: true }]);
+    // v4.21.0 (WP5): Phone & web, after its read (Backup on GitHub, not set up yet: step 1).
+    if (id === 'phone') Object.assign(st, { status: { ok: true, setUp: false, before: { backup: true, onGitHub: true, backedUp: true }, domainsHere: ['work'] }, domains: ['work'] });
     for (const pro of [false, true]) {
       let html = '', threw = null;
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }

@@ -1,0 +1,495 @@
+#!/usr/bin/env node
+/**
+ * test-cloud-deploy.js — v4.21.0 (Phone & web WP4): deploy, update and remove
+ * the person's own Cloudflare server, the settings and the admin secret.
+ *
+ * OFFLINE. Cloudflare, the worker and git are stand-ins (cloud-deploy.js's test
+ * seam); nothing leaves this computer and no real file of the person is read.
+ *
+ *   §1 settings: one file per computer, newest wins, a removal wins, a damaged own file refuses
+ *   §2 deploy: every step, the upload (module, bindings, compatibility), the secrets, 0600
+ *   §3 every Cloudflare failure maps to a sentence and its fix; a failure leaves nothing
+ *   §4 update in place keeps the secrets and sends no GitHub token
+ *   §5 the admin channel: pairing code, sign out all, status, a new GitHub token
+ *   §6 remove leaves nothing (Cloudflare, the branch, this computer)
+ *   §7 the routes: Origin, config_unreadable, no secret in an answer
+ *   §8 no token anywhere: every file under the test folder, all output, every request
+ */
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
+
+let passed = 0;
+let failed = 0;
+const ok = (cond, label, detail) => {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? `\n      ${String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 700)}` : ''}`); }
+};
+const section = (t) => console.log(`\n${t}`);
+
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-cloud-deploy-')));
+const USER_DATA = path.join(TMP, 'userdata');
+const DOMAINS = path.join(TMP, 'domains');
+const LOGS = path.join(TMP, 'logs');
+for (const d of [USER_DATA, DOMAINS, LOGS]) mkdirSync(d, { recursive: true });
+process.env.CURATOR_TEST_USER_DATA_DIR = USER_DATA;
+process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS;
+process.env.CURATOR_TEST_LOG_FALLBACK_DIR = LOGS;
+process.env.CURATOR_NO_OPEN = '1';
+
+// Everything printed while the code under test runs is kept and searched for the tokens (§8).
+const printed = [];
+for (const k of ['stdout', 'stderr']) {
+  const orig = process[k].write.bind(process[k]);
+  process[k].write = (chunk, ...rest) => { printed.push(String(chunk)); return orig(chunk, ...rest); };
+}
+
+const { __setDomainsDirOverride } = await import('../src/brain/config.js');
+__setDomainsDirOverride(DOMAINS);
+const paths = await import('../src/brain/paths.js');
+const CC = await import('../src/brain/cloud-config.js');
+const CD = await import('../src/brain/cloud-deploy.js');
+const { installId } = await import('../src/brain/working-state.js');
+
+// Made at run time, so no credential-shaped literal sits in this file.
+const CF_TOKEN = ['cfT', 'oken', 'Q'.repeat(12), 'w9', 'Z'.repeat(22)].join('');
+const GH_TOKEN = ['github', '_pat_', '11', 'A'.repeat(20), '_', 'b'.repeat(40)].join('');
+const ACCOUNT = 'a'.repeat(32);
+const OTHER_ACCOUNT = 'b'.repeat(32);
+const writeConfig = (o) => writeFileSync(paths.getCuratorConfigFile(), JSON.stringify(o));
+writeConfig({ [CC.PHONE_TOKEN_FIELD]: GH_TOKEN });
+
+// ── The stand-ins ─────────────────────────────────────────────────────────
+const requests = [];
+let cf;   // Cloudflare's state
+let faults = [];   // { method?, re, status, body, once? }
+let worker;   // the worker's behaviour
+function freshCloudflare({ accounts = [{ id: ACCOUNT, name: 'Mine' }], subdomain = 'ana' } = {}) {
+  cf = { accounts, subdomain, kv: new Map(), scripts: new Map(), nextKv: 1, tokenStatus: 'active' };
+  faults = [];
+  worker = { mcpStatus: 401, www: 'Bearer resource_metadata="x"', version: CD.WORKER_CONTRACT.version, adminStatus: 200, code: '48217730', signedOut: 3, received: [] };
+}
+const J = (status, body) => ({ status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body });
+const okCF = (result) => J(200, { success: true, errors: [], messages: [], result });
+const errCF = (status, code) => J(status, { success: false, errors: [{ code, message: `msg ${code}` }], messages: [], result: null });
+
+async function fakeFetch(url, init = {}) {
+  const method = (init.method || 'GET').toUpperCase();
+  const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
+  let bodyText = '';
+  let form = null;
+  if (init.body instanceof FormData) {
+    form = {};
+    for (const [k, v] of init.body.entries()) form[k] = typeof v === 'string' ? v : await v.text();
+    bodyText = JSON.stringify(form);
+  } else if (typeof init.body === 'string') bodyText = init.body;
+  requests.push({ url, method, auth: headers.authorization || '', body: bodyText, redirect: init.redirect });
+  const u = new URL(url);
+  if (u.origin === 'https://api.cloudflare.com') {
+    if (headers.authorization !== `Bearer ${CF_TOKEN}`) return errCF(401, 9109);
+    const p = u.pathname.replace('/client/v4', '');
+    for (const f of faults) {
+      if ((!f.method || f.method === method) && f.re.test(p)) { if (f.once) faults = faults.filter((x) => x !== f); return f.status === 0 ? Promise.reject(new Error('offline')) : errCF(f.status, f.code); }
+    }
+    if (p === '/user/tokens/verify') return okCF({ id: 'x', status: cf.tokenStatus });
+    if (p === '/accounts') return okCF(cf.accounts);
+    let m = /^\/accounts\/([a-f0-9]{32})\/(.*)$/.exec(p);
+    if (!m || !cf.accounts.some((a) => a.id === m[1])) return errCF(403, 10000);
+    const rest = m[2];
+    if (rest === 'workers/subdomain') return cf.subdomain ? okCF({ subdomain: cf.subdomain }) : errCF(404, 10007);
+    if (rest === 'storage/kv/namespaces' && method === 'POST') {
+      const id = String(cf.nextKv++).padStart(32, 'c');
+      cf.kv.set(id, JSON.parse(bodyText).title);
+      return okCF({ id, title: JSON.parse(bodyText).title });
+    }
+    if ((m = /^storage\/kv\/namespaces\/([a-f0-9]{32})$/.exec(rest)) && method === 'DELETE') {
+      if (!cf.kv.has(m[1])) return errCF(404, 10013);
+      cf.kv.delete(m[1]); return okCF(null);
+    }
+    if ((m = /^workers\/scripts\/([a-z0-9-]+)$/.exec(rest))) {
+      if (method === 'PUT') {
+        const meta = JSON.parse(form.metadata);
+        const had = cf.scripts.get(m[1]);
+        const secrets = had && (meta.keep_bindings || []).includes('secret_text') ? had.secrets : new Map();
+        cf.scripts.set(m[1], { meta, module: form[meta.main_module], secrets, sub: had ? had.sub : false, uploads: (had ? had.uploads : 0) + 1 });
+        return okCF({ id: m[1], migration_tag: null });
+      }
+      if (method === 'DELETE') { if (!cf.scripts.has(m[1])) return errCF(404, 10007); cf.scripts.delete(m[1]); return okCF(null); }
+    }
+    if ((m = /^workers\/scripts\/([a-z0-9-]+)\/secrets$/.exec(rest)) && method === 'PUT') {
+      const s = cf.scripts.get(m[1]); if (!s) return errCF(404, 10007);
+      const b = JSON.parse(bodyText); s.secrets.set(b.name, b.text); return okCF({ name: b.name, type: b.type });
+    }
+    if ((m = /^workers\/scripts\/([a-z0-9-]+)\/subdomain$/.exec(rest)) && method === 'POST') {
+      const s = cf.scripts.get(m[1]); if (!s) return errCF(404, 10007);
+      s.sub = JSON.parse(bodyText).enabled === true; return okCF({ enabled: s.sub });
+    }
+    return errCF(404, 7003);
+  }
+  const w = /^curator-([a-f0-9]{6})\.([a-z0-9-]+)\.workers\.dev$/.exec(u.host);
+  if (w) {
+    const s = cf.scripts.get(`curator-${w[1]}`);
+    if (!s || !s.sub || w[2] !== cf.subdomain) return Promise.reject(new Error('no such host'));
+    if (u.pathname === '/mcp') return { status: worker.mcpStatus, headers: new Headers({ 'www-authenticate': worker.www }), json: async () => ({}) };
+    if (u.pathname.startsWith('/admin/')) {
+      if (headers.authorization !== `Bearer ${s.secrets.get(CD.WORKER_CONTRACT.secrets.admin)}`) return J(401, { error: 'no' });
+      if (worker.adminStatus !== 200) return J(worker.adminStatus, {});
+      worker.received.push({ path: u.pathname, body: bodyText });
+      if (u.pathname === '/admin/status') return J(200, { version: worker.version, asOf: '2026-12-20T10:42:00.000Z', lastAskedAt: null });
+      if (u.pathname === '/admin/pairing-code') return J(200, { code: worker.code, expiresAt: '2026-12-20T10:52:00.000Z' });
+      if (u.pathname === '/admin/sign-out-all') return J(200, { signedOut: worker.signedOut });
+      if (u.pathname === '/admin/github-token') { s.secrets.set(CD.WORKER_CONTRACT.secrets.githubToken, JSON.parse(bodyText).token); return J(200, { ok: true }); }
+    }
+    return J(404, {});
+  }
+  return Promise.reject(new Error('unexpected host ' + u.host));
+}
+const gitCalls = [];
+let gitMode = 'ok';
+async function fakeGit(args) {
+  gitCalls.push(args.slice());
+  if (gitMode === 'fail') throw new Error('git push failed: could not reach');
+  if (gitMode === 'missing' && args[0] === 'push') return { code: 1, stdout: '', stderr: "error: unable to delete 'curator-cloud': remote ref does not exist" };
+  return { code: 0, stdout: '', stderr: '' };
+}
+const BUNDLE = Buffer.from('export default { async fetch() { return new Response("ok"); } };\n');
+let repoAnswer = 'ana/brain-backup';
+let running = false;
+CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 3 });
+freshCloudflare();
+
+const cloudFiles = () => { const d = paths.cloudSettingsDir(DOMAINS); return existsSync(d) ? readdirSync(d) : []; };
+const reset = () => {
+  rmSync(paths.cloudSettingsDir(DOMAINS), { recursive: true, force: true });
+  CC.clearAdminSecret(); CC.clearPublished();
+  freshCloudflare(); gitCalls.length = 0; gitMode = 'ok'; repoAnswer = 'ana/brain-backup'; running = false;
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§1  the settings: one file per computer, newest wins');
+{
+  ok(CC.readCloudSettings() === null && CC.cloudPublishEnabled() === false, 'nothing set up: no settings, nothing published');
+  ok(JSON.stringify(CC.cloudNodeState()) === JSON.stringify({ setUp: false, address: null, asOfBackup: null }), 'cloudNodeState when off');
+  const me = installId();
+  const s = CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'ana', accountId: ACCOUNT, kvId: 'c'.repeat(32), domains: ['work', 'shared-team', 'home'], deployedVersion: '1' }, { now: Date.parse('2026-12-20T10:00:00Z') });
+  ok(cloudFiles().join() === `${me}.json`, 'written as <domains>/.curator/cloud/<install-id>.json');
+  ok(s.address === 'https://curator-abc123.ana.workers.dev/mcp', 'the address is the worker on the workers.dev subdomain', s.address);
+  ok(JSON.stringify(s.domains) === '["home","work"]', 'a Shared Brain copy is never a ticked domain', s.domains);
+  ok(!readFileSync(path.join(paths.cloudSettingsDir(DOMAINS), `${me}.json`), 'utf8').includes('address'), 'the address is derived on read, not stored twice');
+  ok(CC.cloudPublishEnabled() === true, 'cloudPublishEnabled: on with ticked domains');
+  // Another computer wrote later: its file wins. An older one loses.
+  const other = path.join(paths.cloudSettingsDir(DOMAINS), 'ffff01.json');
+  writeFileSync(other, JSON.stringify({ v: 1, at: '2026-12-20T11:00:00.000Z', by: 'ffff01', on: false }));
+  ok(CC.readCloudSettings().on === false && CC.cloudPublishEnabled() === false, 'a newer removal on another computer wins');
+  writeFileSync(other, JSON.stringify({ v: 1, at: '2026-12-20T09:00:00.000Z', by: 'ffff01', on: false }));
+  ok(CC.readCloudSettings().on === true, 'an older file of another computer loses');
+  writeFileSync(other, '{ not json');
+  ok(CC.readCloudSettings().on === true && CC.cloudConfigUnreadable() === false, 'another computer’s damaged file is skipped, and blocks nothing here');
+  rmSync(other);
+  // A clock behind: our own change still becomes the newest.
+  writeFileSync(other, JSON.stringify({ v: 1, at: '2030-01-01T00:00:00.000Z', by: 'ffff01', on: false }));
+  const back = CC.writeCloudSettings({ ...s, on: true }, { now: Date.parse('2026-12-20T12:00:00Z') });
+  ok(back && back.on === true && back.by === me, 'a computer whose clock is behind still wins with its own change');
+  rmSync(other);
+  // Our own file damaged: every write refuses, the file is untouched.
+  const own = path.join(paths.cloudSettingsDir(DOMAINS), `${me}.json`);
+  writeFileSync(own, '{ broken');
+  let code = null;
+  try { CC.writeCloudSettings({ on: false }); } catch (e) { code = e.code; }
+  ok(code === 'config_unreadable' && readFileSync(own, 'utf8') === '{ broken', 'a damaged own file is never overwritten (config_unreadable)');
+  ok(CC.cloudConfigUnreadable() === true, 'cloudConfigUnreadable says so');
+  // Published: Home's map.
+  rmSync(own);
+  CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'ana', accountId: ACCOUNT, domains: ['work'] });
+  CC.recordPublished({ asOf: '2026-12-20T10:42:00Z', commit: 'd'.repeat(40), computer: 'MacBook' });
+  const node = CC.cloudNodeState();
+  ok(node.setUp === true && node.address.endsWith('.workers.dev/mcp') && node.asOfBackup === '2026-12-20T10:42:00.000Z', 'cloudNodeState: {setUp, address, asOfBackup}', node);
+  ok(Object.keys(node).join() === 'setUp,address,asOfBackup', 'cloudNodeState holds those three and nothing else');
+  ok(statSync(paths.getCloudPublishedPath()).mode % 0o1000 === 0o600 || process.platform === 'win32', 'the published record is 0600');
+  reset();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§2  deploy: every step, the upload, the secrets');
+let deployed;
+{
+  const seen = [];
+  const out = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work', 'home'], onStep: (s) => seen.push(s.map((x) => x.state).join('')) });
+  deployed = out;
+  ok(out.ok === true, 'deploy succeeds', out);
+  ok(out.steps.map((s) => s.id).join() === 'token,account,storage,upload,secrets,address,check' && out.steps.every((s) => s.state === 'done'), 'seven steps, each done', out.steps);
+  ok(seen.length >= 14, 'every step is reported as it starts and ends', seen.length);
+  ok(/^https:\/\/curator-[a-f0-9]{6}\.ana\.workers\.dev\/mcp$/.test(out.address), 'the address', out.address);
+  const name = out.worker;
+  const sc = cf.scripts.get(name);
+  ok(!!sc && sc.module === BUNDLE.toString(), 'cloud/dist/worker.mjs is uploaded as the module');
+  const meta = sc.meta;
+  const C = CD.WORKER_CONTRACT;
+  ok(meta.main_module === C.mainModule && meta.compatibility_date === C.compatibilityDate && JSON.stringify(meta.compatibility_flags) === JSON.stringify(C.compatibilityFlags), 'main module, compatibility date and flags of the contract', meta);
+  const kvB = meta.bindings.find((b) => b.type === 'kv_namespace');
+  ok(kvB && kvB.name === C.kvBinding && cf.kv.has(kvB.namespace_id), 'the KV binding points at the storage created');
+  ok(meta.bindings.some((b) => b.type === 'plain_text' && b.name === C.plain.repo && b.text === 'ana/brain-backup'), 'the Backup repository is a plain binding');
+  ok(!meta.bindings.some((b) => b.type === 'secret_text') && !JSON.stringify(meta).includes(GH_TOKEN), 'no secret travels in the upload’s metadata');
+  ok(meta.observability && meta.observability.enabled === false && meta.logpush === false, 'server logs are off');
+  ok(!('keep_bindings' in meta), 'a first upload keeps nothing');
+  ok(sc.secrets.get(C.secrets.githubToken) === GH_TOKEN, 'the GitHub read token of GitHub access is the GITHUB_TOKEN secret');
+  const admin = CC.readAdminSecret(name);
+  ok(admin && sc.secrets.get(C.secrets.admin) === admin.secret, 'the admin secret is kept here and set on the server');
+  ok(process.platform === 'win32' || statSync(paths.getCloudAdminSecretPath()).mode % 0o1000 === 0o600, 'the admin file is 0600');
+  ok(paths.getCredentialFiles().some((f) => f.abs === paths.getCloudAdminSecretPath()), 'the admin file is in the startup sweep');
+  ok(sc.sub === true, 'the worker is opened on workers.dev');
+  const s = CC.readCloudSettings();
+  ok(s.on && s.worker === name && s.accountId === ACCOUNT && JSON.stringify(s.domains) === '["home","work"]' && s.deployedVersion === C.version && s.adminOn === installId() && s.deployedAt, 'settings: set up, name, account, ticked domains, version, last deploy, who holds the key', s);
+  const st = CD.cloudStatus();
+  ok(st.setUp && st.adminHere && st.updateAvailable === false && st.address === out.address, 'status: set up, key here, no update', st);
+  ok(!JSON.stringify(st).includes(admin.secret) && !JSON.stringify(st).includes(GH_TOKEN), 'status holds no secret');
+  const cfReq = requests.filter((r) => r.auth === `Bearer ${CF_TOKEN}`);
+  ok(cfReq.length && cfReq.every((r) => r.url.startsWith(CD.CF_API + '/')), 'the Cloudflare token goes to api.cloudflare.com only');
+  ok(requests.every((r) => r.redirect === 'manual'), 'no request follows a redirect');
+  ok(!requests.some((r) => r.body.includes(CF_TOKEN) || r.url.includes(CF_TOKEN)), 'the Cloudflare token is in no address and no body');
+  const again = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(again.code === 'already-set-up', 'a second deploy is refused: Update or Remove');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§3  every Cloudflare failure: a sentence and its fix; nothing left behind');
+{
+  const tryDeploy = async (prep, o = {}) => {
+    reset(); prep();
+    const before = requests.length;
+    const out = await CD.deploy({ cfToken: o.token || CF_TOKEN, domains: o.domains || ['work'], accountId: o.account });
+    return { out, made: requests.slice(before) };
+  };
+  const nothingLeft = () => cf.kv.size === 0 && cf.scripts.size === 0 && !existsSync(paths.getCloudAdminSecretPath()) && !cloudFiles().length;
+  const cases = [
+    ['shape', () => {}, { token: 'short' }, 'cf-shape'],
+    ['token refused', () => {}, { token: CF_TOKEN.replace('Q', 'R') }, 'cf-token-refused'],
+    ['token switched off', () => { cf.tokenStatus = 'disabled'; }, {}, 'cf-token-inactive'],
+    ['no account', () => { cf.accounts = []; }, {}, 'cf-no-account'],
+    ['several accounts', () => { cf.accounts = [{ id: ACCOUNT, name: 'A' }, { id: OTHER_ACCOUNT, name: 'B' }]; }, {}, 'cf-choose-account'],
+    ['no workers.dev subdomain', () => { cf.subdomain = null; }, {}, 'cf-no-subdomain'],
+    ['offline', () => { faults.push({ re: /^\/user\/tokens\/verify$/, status: 0 }); }, {}, 'offline'],
+    ['too many requests', () => { faults.push({ re: /^\/accounts$/, status: 429, code: 971 }); }, {}, 'cf-busy'],
+    ['Cloudflare down', () => { faults.push({ re: /^\/accounts$/, status: 503, code: 1 }); }, {}, 'cf-down'],
+    ['KV permission missing', () => { faults.push({ re: /kv\/namespaces$/, status: 403, code: 10000 }); }, {}, 'cf-permission'],
+    ['KV limit', () => { faults.push({ re: /kv\/namespaces$/, status: 400, code: 10037 }); }, {}, 'cf-limit'],
+    ['upload too large', () => { faults.push({ method: 'PUT', re: /workers\/scripts\/[a-z0-9-]+$/, status: 400, code: 10027 }); }, {}, 'cf-too-large'],
+    ['upload permission', () => { faults.push({ method: 'PUT', re: /workers\/scripts\/[a-z0-9-]+$/, status: 403, code: 10000 }); }, {}, 'cf-permission'],
+    ['secret refused', () => { faults.push({ re: /\/secrets$/, status: 400, code: 10021 }); }, {}, 'cf-refused'],
+    ['workers.dev refused', () => { faults.push({ re: /\/subdomain$/, method: 'POST', status: 500, code: 10013 }); }, {}, 'cf-down'],
+    ['no GitHub token', () => { writeConfig({}); }, {}, 'no-read-token'],
+    ['no Backup', () => { repoAnswer = null; }, {}, 'no-backup'],
+    ['no domain ticked', () => {}, { domains: [] }, 'no-domains'],
+  ];
+  for (const [label, prep, o, want] of cases) {
+    const { out } = await tryDeploy(prep, o);
+    const words = CD.CF_WORDS[want];
+    ok(out.ok === false && out.code === want && out.words === words[0] && out.fix === words[1], `${label} → ${want}: “${words[0]}”`, out);
+    ok(nothingLeft(), `${label}: nothing is left on Cloudflare or here`, { kv: cf.kv.size, scripts: cf.scripts.size, files: cloudFiles() });
+    ok(!JSON.stringify(out).includes(CF_TOKEN) && !JSON.stringify(out).includes(GH_TOKEN) && !/msg \d/.test(JSON.stringify(out)), `${label}: no token and no Cloudflare text in the answer`);
+    writeConfig({ [CC.PHONE_TOKEN_FIELD]: GH_TOKEN });
+  }
+  // Several accounts: the person picks one, and it then works.
+  reset(); cf.accounts = [{ id: ACCOUNT, name: 'A' }, { id: OTHER_ACCOUNT, name: 'B' }];
+  const pick = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(pick.code === 'cf-choose-account' && pick.accounts.length === 2 && pick.accounts[1].name === 'B', 'several accounts: the answer lists them (id and name)');
+  const chosen = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'], accountId: OTHER_ACCOUNT });
+  ok(chosen.ok && CC.readCloudSettings().accountId === OTHER_ACCOUNT, 'with the account chosen, the deploy goes to it');
+  // The server is made but does not answer: it is kept, and "Check again" is the fix.
+  reset(); worker.mcpStatus = 404;
+  const slow = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(slow.code === 'not-answering' && slow.address && cf.scripts.size === 1 && CC.readCloudSettings().on === true, 'not answering yet: the server and its settings are kept, “Check again”', slow.code);
+  reset(); worker.www = '';
+  ok((await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] })).code === 'not-answering', '/mcp without a sign-in demand does not pass the check');
+  reset(); worker.version = 'old';
+  ok((await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] })).code === 'wrong-version', 'another version answering → wrong-version');
+  // One at a time.
+  reset();
+  const a = CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  const b = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(b.code === 'busy' && (await a).ok, 'a second press while one runs is refused (busy)');
+  // A damaged settings file: nothing runs.
+  reset(); writeFileSync(paths.getCuratorConfigFile(), '{ damaged');
+  const sent = requests.length;
+  const dmg = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(dmg.code === 'config_unreadable' && requests.length === sent && cf.scripts.size === 0, 'a damaged settings file: config_unreadable, nothing sent');
+  writeConfig({ [CC.PHONE_TOKEN_FIELD]: GH_TOKEN });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§4  update in place');
+{
+  reset();
+  const d = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  const sc = cf.scripts.get(d.worker);
+  const adminBefore = sc.secrets.get(CD.WORKER_CONTRACT.secrets.admin);
+  const n = requests.length;
+  const u = await CD.update({ cfToken: CF_TOKEN });
+  ok(u.ok === true && u.steps.every((s) => s.state === 'done'), 'update succeeds', u);
+  const after = cf.scripts.get(d.worker);
+  ok(after.uploads === 2 && JSON.stringify(after.meta.keep_bindings) === '["secret_text"]', 'the upload keeps the secrets (keep_bindings)', after.meta.keep_bindings);
+  ok(after.secrets.get(CD.WORKER_CONTRACT.secrets.githubToken) === GH_TOKEN && after.secrets.get(CD.WORKER_CONTRACT.secrets.admin) === adminBefore, 'the secrets are those of before');
+  ok(!requests.slice(n).some((r) => r.body.includes(GH_TOKEN)), 'an update sends no GitHub token');
+  ok(cf.kv.size === 1, 'no second storage');
+  // Another computer (no admin secret here): a new key, and pairing codes move here.
+  CC.clearAdminSecret();
+  const moved = await CD.update({ cfToken: CF_TOKEN });
+  const mine = CC.readAdminSecret(d.worker);
+  ok(moved.ok && mine && cf.scripts.get(d.worker).secrets.get(CD.WORKER_CONTRACT.secrets.admin) === mine.secret, 'a computer without the key makes a new one and sends it');
+  // Another account's token.
+  cf.accounts = [{ id: OTHER_ACCOUNT, name: 'B' }];
+  const wrong = await CD.update({ cfToken: CF_TOKEN });
+  ok(wrong.code === 'cf-other-account', 'a token of another account → cf-other-account', wrong.code);
+  cf.accounts = [{ id: ACCOUNT, name: 'Mine' }];
+  const st = CD.cloudStatus();
+  ok(st.updateAvailable === false, 'after an update: no update available');
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: '0' });
+  ok(CD.cloudStatus().updateAvailable === true, 'an older deployed version → Update available');
+  reset();
+  ok((await CD.update({ cfToken: CF_TOKEN })).code === 'not-set-up', 'update before a deploy → not-set-up');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§5  the admin channel');
+{
+  reset();
+  ok((await CD.issuePairingCode()).code === 'not-set-up', 'no server: no pairing code');
+  const d = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  const from = requests.length;
+  const code = await CD.issuePairingCode();
+  ok(code.ok && code.code === '48217730' && code.expiresAt, 'a pairing code from the server', code);
+  worker.code = '1234';
+  ok((await CD.issuePairingCode()).code === 'admin-failed', 'a malformed code is not shown');
+  worker.code = '48217730';
+  ok((await CD.signOutAll()).signedOut === 3, 'sign out every phone and web app');
+  const st = await CD.serverStatus();
+  ok(st.ok && st.version === CD.WORKER_CONTRACT.version && st.asOf && st.updateAvailable === false, 'the server’s status', st);
+  writeConfig({ [CC.PHONE_TOKEN_FIELD]: GH_TOKEN.replace('b', 'c') });
+  ok((await CD.sendReadToken()).ok && cf.scripts.get(d.worker).secrets.get(CD.WORKER_CONTRACT.secrets.githubToken) === GH_TOKEN.replace('b', 'c'), 'a new GitHub token reaches the server without Cloudflare');
+  writeConfig({ [CC.PHONE_TOKEN_FIELD]: GH_TOKEN });
+  await CD.sendReadToken();
+  const adminReq = requests.slice(from).filter((r) => r.url.includes('/admin/'));
+  ok(adminReq.length >= 5 && adminReq.every((r) => new URL(r.url).origin === d.address.replace(/\/mcp$/, '') && r.redirect === 'manual'), 'the admin secret goes only to the recorded server, no redirect followed');
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), adminOn: 'ffff01' });
+  CC.clearAdminSecret();
+  ok((await CD.issuePairingCode()).code === 'no-admin', 'a computer without the key: no-admin, with the way to move it');
+  CC.makeAdminSecret(d.worker);
+  ok((await CD.issuePairingCode()).code === 'admin-refused', 'a key the server does not know: admin-refused');
+  worker.adminStatus = 500;
+  ok((await CD.signOutAll()).code === 'admin-refused' || (await CD.signOutAll()).code === 'admin-failed', 'a server that fails: a refusal, never a crash');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§6  remove leaves nothing');
+{
+  reset();
+  const d = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  CC.recordPublished({ asOf: '2026-12-20T10:42:00Z' });
+  const r = await CD.remove({ cfToken: CF_TOKEN });
+  ok(r.ok === true && r.effects.every((e) => e.done), 'remove succeeds, every effect done', r);
+  ok(cf.scripts.size === 0 && cf.kv.size === 0, 'Cloudflare: no worker, no storage');
+  const del = requests.find((x) => x.method === 'DELETE' && x.url.includes(`/workers/scripts/${d.worker}`));
+  ok(del && new URL(del.url).searchParams.get('force') === 'true', 'the worker is deleted with force (its Durable Objects go with it)');
+  ok(gitCalls.some((a) => a.join(' ') === 'push --no-verify origin --delete curator-cloud'), 'the curator-cloud branch is deleted through Backup’s git', gitCalls);
+  ok(gitCalls.some((a) => a.join(' ') === 'update-ref -d refs/heads/curator-cloud'), 'and its local ref');
+  ok(!existsSync(paths.getCloudAdminSecretPath()) && !existsSync(paths.getCloudPublishedPath()), 'this computer: no key, no publish record');
+  ok(CC.readCloudSettings().on === false && CC.cloudPublishEnabled() === false && CC.cloudNodeState().setUp === false, 'settings say off (a newer file wins on every computer)');
+  ok(r.byHand.map((x) => x.id).join() === 'github-token,claude' && r.byHand.every((x) => /^https:\/\//.test(x.link)), 'two links for what only the person can do');
+  // Partial: the branch cannot be deleted now.
+  reset();
+  await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  gitMode = 'fail';
+  const p = await CD.remove({ cfToken: CF_TOKEN });
+  ok(p.ok === false && p.code === 'remove-partial' && p.effects.find((e) => e.id === 'branch').done === false && p.effects.find((e) => e.id === 'server').done, 'a branch that cannot be deleted: remove-partial, the rest done', p.effects);
+  ok(!JSON.stringify(p).includes('could not reach'), 'git’s own words are not passed on');
+  // Running again on a branch already gone: "remote ref does not exist" counts as done.
+  CC.writeCloudSettings({ on: true, worker: 'curator-000000', subdomain: 'ana', accountId: ACCOUNT, domains: ['work'] });
+  gitMode = 'missing';
+  const again = await CD.remove({ cfToken: CF_TOKEN });
+  ok(again.ok === true, 'remove again: what is already gone is skipped', again.effects);
+  reset();
+  await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  running = true;
+  const busy = await CD.remove({ cfToken: CF_TOKEN });
+  ok(busy.effects.find((e) => e.id === 'branch').code === 'backup-running', 'a backup running: the branch waits');
+  running = false;
+  reset();
+  await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  cf.accounts = [{ id: OTHER_ACCOUNT, name: 'B' }];
+  const other = await CD.remove({ cfToken: CF_TOKEN });
+  ok(other.code === 'cf-other-account' && CC.readCloudSettings().on === true, 'another account’s token removes nothing');
+  cf.accounts = [{ id: ACCOUNT, name: 'Mine' }];
+  ok((await CD.remove({ cfToken: 'nope' })).code === 'cf-shape', 'remove needs a fresh token');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§7  the routes');
+{
+  reset();
+  const express = (await import('express')).default;
+  const router = (await import('../src/routes/cloud.js')).default;
+  const app = express(); app.use(express.json()); app.use('/api/cloud', router);
+  const server = await new Promise((res) => { const s = app.listen(0, '127.0.0.1', () => res(s)); });
+  const port = server.address().port;
+  const bodies = [];
+  const call = async (method, p, body, headers = { Origin: `http://127.0.0.1:${port}` }) => {
+    const r = await globalThis.fetch(`http://127.0.0.1:${port}/api/cloud${p}`, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text(); bodies.push(text);
+    let json = null; try { json = JSON.parse(text); } catch { json = null; }
+    return { status: r.status, json };
+  };
+  for (const [m, p, b] of [['POST', '/deploy', { token: CF_TOKEN, domains: ['work'] }], ['POST', '/remove', { token: CF_TOKEN }], ['POST', '/update', { token: CF_TOKEN }], ['POST', '/pairing-code', {}], ['POST', '/sign-out-all', {}]]) {
+    ok((await call(m, p, b, {})).status === 403 && (await call(m, p, b, { Origin: 'https://evil.test' })).status === 403, `${p}: only from the app's own page`);
+  }
+  ok(cf.scripts.size === 0, 'a refused Origin sent nothing to Cloudflare');
+  ok((await call('GET', '/status', undefined, { 'Sec-Fetch-Site': 'cross-site' })).status === 403, 'GET /status: same site only');
+  const st0 = await call('GET', '/status');
+  ok(st0.status === 200 && st0.json.setUp === false && st0.json.tokenLink === CD.CF_TOKEN_LINK, 'GET /status before: not set up, with the pre-filled link');
+  ok((await call('POST', '/deploy', { token: CF_TOKEN, domains: 'work' })).status === 400, 'a malformed body → 400');
+  ok((await call('POST', '/deploy', { token: CF_TOKEN, domains: ['work'], extra: 1 })).status === 400, 'an unknown key → 400');
+  const dep = await call('POST', '/deploy', { token: CF_TOKEN, domains: ['work'] });
+  ok(dep.status === 200 && dep.json.ok && dep.json.address, 'POST /deploy', dep.json);
+  const st = await call('GET', '/status');
+  const secret = CC.readAdminSecret(dep.json.worker).secret;
+  ok(st.json.setUp && !JSON.stringify(st.json).includes(secret), 'GET /status: set up, no secret');
+  const code = await call('POST', '/pairing-code', {});
+  ok(code.status === 200 && code.json.code === '48217730', 'POST /pairing-code');
+  ok((await call('POST', '/check', {})).json.version === CD.WORKER_CONTRACT.version, 'POST /check');
+  ok((await call('POST', '/sign-out-all', {})).json.signedOut === 3, 'POST /sign-out-all');
+  writeFileSync(paths.getCuratorConfigFile(), '{ damaged');
+  for (const [p, b] of [['/remove', { token: CF_TOKEN }], ['/update', { token: CF_TOKEN }], ['/pairing-code', {}], ['/sign-out-all', {}], ['/read-token', {}]]) {
+    const r = await call('POST', p, b);
+    ok(r.status === 409 && r.json.code === 'config_unreadable', `${p} refuses while the settings file is damaged (409 config_unreadable)`, r);
+  }
+  ok(cf.scripts.size === 1, 'nothing was removed while it was damaged');
+  writeConfig({ [CC.PHONE_TOKEN_FIELD]: GH_TOKEN });
+  const bad = await call('POST', '/remove', { token: CF_TOKEN.replace('Q', 'R') });
+  ok(bad.status === 422 && bad.json.code === 'cf-token-refused' && bad.json.words && bad.json.fix, 'a refused token: 422 with the sentence and its fix');
+  const rm = await call('POST', '/remove', { token: CF_TOKEN });
+  ok(rm.status === 200 && rm.json.ok && cf.scripts.size === 0, 'POST /remove');
+  ok(!bodies.some((t) => t.includes(CF_TOKEN) || t.includes(GH_TOKEN) || t.includes(secret)), 'no answer of any route holds a token or the admin secret');
+  await new Promise((res) => server.close(res));
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§8  no token anywhere');
+{
+  const files = [];
+  const walk = (d) => { for (const n of readdirSync(d)) { const p = path.join(d, n); const s = statSync(p); if (s.isDirectory()) walk(p); else files.push(p); } };
+  walk(TMP);
+  const cfIn = files.filter((f) => readFileSync(f).includes(CF_TOKEN));
+  ok(files.length > 0 && cfIn.length === 0, `the Cloudflare token is in none of the ${files.length} files under the test folder (settings, logs, user data)`, cfIn);
+  const ghIn = files.filter((f) => readFileSync(f).includes(GH_TOKEN)).map((f) => path.relative(TMP, f));
+  ok(ghIn.length === 1 && ghIn[0] === path.relative(TMP, paths.getCuratorConfigFile()), 'the GitHub token is only where GitHub access keeps it', ghIn);
+  const syncedIn = cloudFiles().map((n) => readFileSync(path.join(paths.cloudSettingsDir(DOMAINS), n), 'utf8')).join('');
+  ok(!/secret|token/i.test(syncedIn), 'the synced settings hold no secret and no token field');
+  const out = printed.join('');
+  ok(!out.includes(CF_TOKEN) && !out.includes(GH_TOKEN), 'nothing printed (stdout, stderr) holds a token');
+  const toWorker = requests.filter((r) => /workers\.dev/.test(r.url));
+  ok(!toWorker.some((r) => r.auth.includes(CF_TOKEN) || r.body.includes(CF_TOKEN)), 'the Cloudflare token never reaches the worker');
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

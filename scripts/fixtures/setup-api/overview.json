@@ -297,6 +297,11 @@
         "pro": "codex reads your brain."
       },
       "hidden": [],
+      "phone": {
+        "setUp": false,
+        "asOfBackup": null,
+        "updateAvailable": false
+      },
       "shown": true
     },
     {

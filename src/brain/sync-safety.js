@@ -28,7 +28,7 @@ const CREDENTIAL_BASENAMES = [
   '.netrc', '_netrc', '.npmrc', '.pypirc', '.pgpass', '.htpasswd', '.git-credentials',
   // This app's own credential files (paths.js getCredentialFiles), for an install
   // whose knowledge folder IS its user-data folder.
-  '.sync-config.json', '.curator-config.json', '.sharedbrain-config.json',
+  '.sync-config.json', '.curator-config.json', '.sharedbrain-config.json', '.cloud-admin.json',
   'credentials', 'credentials.json', 'credentials.yml', 'credentials.yaml', 'credentials.toml',
   'secrets.json', 'secrets.yml', 'secrets.yaml', 'secrets.toml', 'secret.json',
   'service-account*.json', 'serviceAccount*.json', 'client_secret*.json',
