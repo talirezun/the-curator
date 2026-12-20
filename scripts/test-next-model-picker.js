@@ -6640,7 +6640,8 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
     const bare = renderBuildCurrent(noKey, false);
     ok(/Nothing builds your knowledge/i.test(bare),
       'CONTROL: with NO key at all, it DOES say nothing builds the wiki');
-    ok(/Connect a provider above/i.test(bare),
+    // v4.21.0: Providers sits below Your AI model on the tab.
+    ok(/Connect a provider below/i.test(bare),
       '…and names connecting as the action, which is the only one available');
   }
 

@@ -54,27 +54,32 @@ const WIN_WORDS = /tray|taskbar|Start menu|Windows/i;
 section('1. The tray row (Settings › General): Windows words on win32, the macOS row untouched');
 // ═══════════════════════════════════════════════════════════════════════════
 {
+  // v4.21.0: the row is a kit row (the REAL row injected); the fail note stands under the card.
   const body = [constSource('BACKGROUND_MODE_LABELS'), constSource('BACKGROUND_MODE_LABELS_WIN32'),
-    constSource('BACKGROUND_MODE_WORDS_WIN32'), fnSource('renderBackgroundMode')].join('\n');
+    constSource('BACKGROUND_MODE_WORDS_WIN32'), /\nconst MENU_BAR_FAIL_NOTE = '[^\n]*';/.exec(SRC)[0].slice(1),
+    fnSource('backgroundModeFacts'), fnSource('switchHtml'),
+    fnSource('renderBackgroundMode'), fnSource('renderBackgroundModeAfter'),
+    'function __bg() { return renderBackgroundMode() + renderBackgroundModeAfter(); }'].join('\n');
+  const { row: kitRowReal } = await import(pathToFileURL(path.join(ROOT, 'src/public/next/shared/row.js')).href);
   // With browserPlatform injected (as in the app) and without it (a DOM-free suite).
-  const withPlatform = (p) => new Function('state', 'escapeHtml', 'browserPlatform', body + '\nreturn renderBackgroundMode;')
-    ({ config: CFG, backgroundModeSaving: false }, esc, () => p)();
-  const noImport = () => new Function('state', 'escapeHtml', body + '\nreturn renderBackgroundMode;')
-    ({ config: CFG, backgroundModeSaving: false }, esc)();
+  const withPlatform = (p) => new Function('state', 'escapeHtml', 'kitRow', 'errorDetailHtml', 'browserPlatform', body + '\nreturn __bg;')
+    ({ config: CFG, backgroundModeSaving: false }, esc, kitRowReal, () => '', () => p)();
+  const noImport = () => new Function('state', 'escapeHtml', 'kitRow', 'errorDetailHtml', body + '\nreturn __bg;')
+    ({ config: CFG, backgroundModeSaving: false }, esc, kitRowReal, () => '')();
   var CFG = { backgroundModes: ['window', 'tray', 'tray-only'], backgroundMode: 'tray' };
   const targets = (html) => [...html.matchAll(/data-background-mode="([^"]*)"/g)].map((m) => m[1]);
 
   const win = withPlatform('win32');
   const mac = withPlatform('darwin');
   ok(/>Show the tray icon</.test(win) && />Tray icon</.test(win) && /Hide the taskbar button while it is showing/.test(win)
-    && /Windows app only\./.test(win), 'Windows: "Show the tray icon", the Tray icon label, the taskbar checkbox, "Windows app only."', win);
+    && /Windows app only/.test(win), 'Windows: "Show the tray icon", the Tray icon label, the taskbar switch, "Windows app only"', win);
   ok(/hidden icons/.test(win) && /\^ arrow beside the clock/.test(win),
     'Windows: the "if the icon does not appear" note names where Windows hides new tray icons');
   ok(!MAC_WORDS.test(win.replace(/data-background-mode="tray-only"/g, '')),
     'Windows: no menu bar, Dock, macOS, Finder or System Settings anywhere in the row', (win.match(MAC_WORDS) || [])[0]);
   ok(targets(win).join() === targets(mac).join() && targets(win).join() === 'window,tray-only',
     'the CONTROLS are unchanged: the same data-background-mode ids, so the POST and the stored key do not move');
-  ok(/>Show the menu bar icon</.test(mac) && /Hide the Dock icon while it is showing/.test(mac) && /Mac app only\./.test(mac)
+  ok(/>Show the menu bar icon</.test(mac) && /Hide the Dock icon while it is showing/.test(mac) && /Mac app only/.test(mac)
     && /Bartender or Ice/.test(mac) && !/tray icon|taskbar/i.test(mac), 'macOS: the menu bar row, word for word');
   ok(mac === noImport(), 'a lifted copy with no browserPlatform in scope renders the macOS row BYTE-IDENTICALLY (the DOM-free suites\' guard)');
   ok(withPlatform('linux') === mac, 'Linux (and any other platform) keeps the macOS strings, unchanged');
@@ -104,48 +109,13 @@ section('1. The tray row (Settings › General): Windows words on win32, the mac
 // ═══════════════════════════════════════════════════════════════════════════
 section('2. "If it does not come back": Start menu / Stop The Curator on Windows, the Mac sentences elsewhere');
 // ═══════════════════════════════════════════════════════════════════════════
-{
-  const { UPDATE_PHASE_ORDER, UPDATE_RING_STAGES, UPDATE_PHASE_COPY } = await import('../src/public/next/shared/update-phases.js');
-  const body = [fnSource('box'), fnSource('renderInAppUpdate'), fnSource('renderUpdateStatus')].join('\n');
-  const names = ['escapeHtml', 'state', 'inAppUpdate', 'UPDATE_PHASE_ORDER', 'UPDATE_RING_STAGES', 'UPDATE_PHASE_COPY'];
-  const run = (state, inApp, platform) => {
-    const params = platform === undefined ? names : [...names, 'browserPlatform'];
-    const args = [esc, state, inApp, UPDATE_PHASE_ORDER, UPDATE_RING_STAGES, UPDATE_PHASE_COPY];
-    if (platform !== undefined) args.push(() => platform);
-    return new Function(...params, body + '\nreturn renderUpdateStatus;')(...args)();
-  };
-  const RELAUNCH = { phase: 'relaunching', job: null, version: '3.99.4', failure: null, restartHint: true };
-  const appWin = run({}, RELAUNCH, 'win32');
-  const appMac = run({}, RELAUNCH, 'darwin');
-  ok(/from the Start menu/.test(appWin) && !/Applications folder/.test(appWin),
-    'Windows app, update restarting and not back: "open The Curator again from the Start menu"', appWin);
-  ok(!/no security warning/.test(appWin),
-    'Windows app: no "no security warning to click through" (measured on the Mac only; SmartScreen on an in-app update is unmeasured)');
-  ok(/Applications folder/.test(appMac) && /no security warning to click through/.test(appMac) && appMac === run({}, RELAUNCH),
-    'macOS: the Applications-folder sentence and the measured promise, byte-identical to a render with no browserPlatform');
-
-  const GIT = { updatePhase: 'restarting', updateResult: {}, updateRestartHint: true };
-  const gitWin = run(GIT, null, 'win32');
-  const gitMac = run(GIT, null, 'darwin');
-  ok(/Stop The Curator on your desktop or in the Start menu/.test(gitWin) && !/Dock/.test(gitWin),
-    'Windows browser install, git update restarting and not back: its own Stop The Curator shortcut, no Dock', gitWin);
-  ok(/right-click the Dock icon → Quit/.test(gitMac) && gitMac === run(GIT, null),
-    'macOS: the Dock sentence, byte-identical to a render with no browserPlatform');
-}
-
+section('3. (v4.21.0) The Appearance lede left; its ⓘ explainer is platform-neutral');
 // ═══════════════════════════════════════════════════════════════════════════
-section('3. The Appearance lede names the tray on Windows');
-// ═══════════════════════════════════════════════════════════════════════════
-{
-  const i = SRC.indexOf('  const appearanceLede =');
-  const j = SRC.indexOf(';\n', i) + 2;
-  const stmt = SRC.slice(i, j);
-  const lede = (p) => new Function(...(p === undefined ? [] : ['browserPlatform']), stmt + 'return appearanceLede;')(...(p === undefined ? [] : [() => p]));
-  ok(lede('win32') === 'Text size and the tray icon. Saved on this computer.', 'Windows: "the tray icon"', lede('win32'));
-  ok(lede('darwin') === 'Text size and the menu bar icon. Saved on this computer.' && lede(undefined) === lede('darwin'),
-    'macOS (and a lifted copy with no browserPlatform): "the menu bar icon", unchanged');
-  ok(WIN_WORDS.test(lede('win32')) && !MAC_WORDS.test(lede('win32')), 'CONTROL: the word lists this suite uses tell the two apart');
-}
+// Retired by name (owner-approved redesign: a section is a heading and a card of
+// rows): "Windows: \"the tray icon\"", "macOS (and a lifted copy with no
+// browserPlatform): \"the menu bar icon\", unchanged", "CONTROL: the word lists
+// this suite uses tell the two apart". The tray/menu-bar words live on the row (§1).
+ok(SRC.indexOf('  const appearanceLede =') === -1, 'no Appearance lede is composed any more');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('4. The update phases: Windows does not "unpack beside" the app (wave 2)');

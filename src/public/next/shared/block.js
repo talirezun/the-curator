@@ -108,10 +108,9 @@ function escapeHtml(s) {
  * block cannot carry a prose panel, a warning or a cost behind its mark.
  * `id` and `title` are escaped here, because they are values, not markup.
  *
- * With no `ledeHtml` there is no lede paragraph AND no ⓘ — the mark lives
- * inline at the end of the lede sentence, so a block with nothing to fold and
- * a block with no lede both render exactly what they did before the fold
- * existed.
+ * With no `ledeHtml` there is no lede paragraph, and the ⓘ (v4.21.0) sits
+ * beside the HEADING instead — Settings' section head — with its panel right
+ * under it. A block with no `infoKey` renders exactly what it did before.
  *
  * @param {{num?: number|string|null, id: string, title: string,
  *          ledeHtml?: string, bodyHtml?: string, infoKey?: string|null,
@@ -145,7 +144,9 @@ export function renderBlock(o) {
           ? '<span class="settings-block-num" aria-hidden="true">' + escapeHtml(String(num)) + '</span>'
           : '') +
         '<h2 class="settings-job-title">' + escapeHtml(title) + '</h2>' +
+        (!ledeHtml ? info.btn : '') +
       '</div>' +
+      (!ledeHtml && info.panel ? '<div class="settings-block-info">' + info.panel + '</div>' : '') +
       (ledeHtml
         ? '<p class="settings-job-lede settings-block-lede">' + ledeHtml + info.btn + '</p>' +
           (info.panel ? '<div class="settings-block-info">' + info.panel + '</div>' : '')

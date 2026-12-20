@@ -33,10 +33,8 @@ import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
 import { statusChip } from '../../shared/status.js';
-import { renderOverview } from '../../shared/overview.js';
-import { explainerWordMark, explainerHtml, explainerLabel } from '../../shared/explainer.js';
-import { linkButton } from '../../shared/button.js';
-import { SETTINGS_TABS_ID, TAB_LEDES, checkChipKind } from './model.js';
+import { explainerMark } from '../../shared/explainer.js';
+import { SETTINGS_TABS_ID, checkChipKind } from './model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -54,45 +52,31 @@ const TAB_EXPLAINERS = Object.freeze({
 });
 
 /**
- * The header: kicker "Settings", the title, ONE status sentence, Pro's figure
- * strip when the tab has one, the tab strip. No header action (v4.17.0, owner
- * A8: "Show Setup" left — the rail's Setup entry is always one press away).
- *   m = { pro, sentence, items, tab, strip }
+ * The header (v4.21.0, owner-approved redesign): the title, ONE status
+ * sentence, the tab's ⓘ beside the title (its "How this works", opened in
+ * place under the sentence), the tab strip. No kicker (it said "Settings"
+ * above "Settings"), no lede line under the tabs (the tab's name says it),
+ * no figure strip (every figure is on a row below). No header action.
+ *   m = { pro, sentence, items, tab }
  */
 export function renderSettingsHeader(m) {
   const x = m || {};
+  const key = TAB_EXPLAINERS[x.tab];
+  const mark = key ? explainerMark('stg-why-' + x.tab, key) : null;
   return '<div class="stg-head" data-stg-mode="' + (x.pro ? 'pro' : 'simple') + '">' + objectPage({
-    kicker: 'Settings',
     title: 'Settings',
+    titleInfo: mark ? mark.btn : '',
     statusSentence: x.sentence || '',
-    strip: x.pro && typeof x.strip === 'string' ? x.strip : '',
+    subline: mark ? mark.panel : '',
     tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab, pro: !!x.pro }),
   }) + '</div>';
-}
-
-/** The tab's one sentence and its "How this works", opened in place. */
-export function renderTabLede(tab) {
-  const key = TAB_EXPLAINERS[tab];
-  const mark = key ? explainerWordMark('stg-why-' + tab, key, 'How this works') : null;
-  return '<div class="stg-lede"><p class="stg-lede-text">' + esc(TAB_LEDES[tab] || '') + '</p>'
-    + (mark ? mark.btn : '') + '</div>' + (mark ? mark.panel : '');
 }
 
 /** The panel that holds the selected tab's body. */
 export function renderTabPanel(tab, bodyHtml) {
   return '<section class="stg-panel" data-stg-panel="' + esc(tab) + '" role="tabpanel" id="' + SETTINGS_TABS_ID + '-panel-' + esc(tab)
     + '" aria-labelledby="' + SETTINGS_TABS_ID + '-tab-' + esc(tab) + '" tabindex="-1">'
-    + renderTabLede(tab) + (bodyHtml || '') + '</section>';
-}
-
-/** The quiet line in Simple: what Pro adds, the non-default settings, and
- *  "Turn on Pro ›" (the kit's linkButton: it only switches the view). '' in Pro. */
-export function renderQuietLine(text, pro, o) {
-  if (pro || !text) return '';
-  // `{link: false}` where the tab already draws its own "Turn on Pro ›" (one per screen, G1).
-  const link = !(o && o.link === false);
-  return '<p class="stg-quiet">' + esc(text)
-    + (link ? ' ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on' } }) : '') + '</p>';
+    + (bodyHtml || '') + '</section>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -134,13 +118,6 @@ export function chatRowHtml(c) {
   return '<div class="stg-card" data-stg-chat>' + row({ title: 'Answers on ' + x.label, meta }) + '</div>';
 }
 
-/** Pro's figure strip on AI model & keys. */
-export function aiStripHtml(cards) {
-  if (!Array.isArray(cards) || !cards.length) return '';
-  return renderOverview({ id: 'stg-ai-ov', eyebrow: 'Overview', cards, minTrack: 96,
-    infoText: explainerHtml('settings.providers'), infoLabel: explainerLabel('settings.providers'), infoHtml: true });
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // GENERAL › SYSTEM CHECK
 // ═══════════════════════════════════════════════════════════════════════════
@@ -163,19 +140,6 @@ export function checksTableHtml(checks) {
   });
 }
 
-/** Pro: the install's facts in one line. */
-export function installFactsHtml(line) {
-  if (!line) return '';
-  return '<p class="stg-facts" data-stg-install-facts><span class="stg-facts-k">This install</span> ' + esc(line) + '</p>';
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // KNOWLEDGE FOLDER
 // ═══════════════════════════════════════════════════════════════════════════
-
-/** "4 domains · 5,202 pages" under the folder (both modes). */
-export function folderSentenceHtml(text) {
-  if (!text) return '';
-  return '<p class="stg-sentence" data-stg-folder-sentence>' + esc(text) + '</p>';
-}
-

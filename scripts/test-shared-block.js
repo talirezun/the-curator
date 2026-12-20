@@ -191,7 +191,7 @@ const FIXTURES = [
     { num: null, id: 'appearance', title: 'Appearance',
       ledeHtml: 'Light, dark, or whatever the system says.', bodyHtml: '<div>seg</div>',
       infoKey: 'settings.appearance', noticeHtml: '' }],
-  ['unnumbered, NO lede — the fold is suppressed with it',
+  ['unnumbered, NO lede — v4.21.0: the ⓘ sits beside the heading',
     { num: null, id: 'syscheck', title: 'System check',
       ledeHtml: '', bodyHtml: '<div>checks</div>',
       infoKey: 'settings.system-check', noticeHtml: '' }],

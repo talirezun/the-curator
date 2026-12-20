@@ -248,16 +248,15 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
   SETTINGS_TABS_ID, landingTab, settingsTabItems,
-  settingsStatusSentence, quietLine, limitWords, folderSentence,
+  settingsStatusSentence, folderSentence,
   checksSimpleShows, installFactsLine, checkChipKind, updateStateLine,
 } from './settings/model.js';
 import {
-  renderSettingsHeader, renderTabPanel, renderQuietLine, providerRowHtml, providersCardHtml,
-  chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
-  folderSentenceHtml,
+  renderSettingsHeader, renderTabPanel, providerRowHtml, providersCardHtml,
+  chatRowHtml, checksTableHtml,
 } from './settings/page.js';
-import { wireTabs } from '../shared/tabs.js';
-import { statusChip } from '../shared/status.js';
+import { wireTabs, segmented } from '../shared/tabs.js';
+import { statusChip, marker } from '../shared/status.js';
 import { showToast } from '../shared/toast.js';
 import { copyPress } from '../shared/copy.js';
 import { fmtCount, fmtTokenFigure } from '../shared/format.js';
@@ -2144,12 +2143,11 @@ function renderMain(token, force) {
   let body;
   if (tab === 'general') body = renderGeneralTab(pro);
   else if (tab === 'providers') body = renderAiTab(pro);
-  else if (tab === 'trash') body = renderTrash() + renderQuietLine(quietLine('trash'), pro);
+  else if (tab === 'trash') body = renderTrash();
   else body = renderFolderTab(pro);
 
   const html =
-    renderSettingsHeader({ pro, sentence: settingsSentence(), items: settingsTabItemsNow(), tab,
-      strip: tab === 'providers' ? aiStripCards() : '' }) +
+    renderSettingsHeader({ pro, sentence: settingsSentence(), items: settingsTabItemsNow(), tab }) +
     // ── THE SECTION BODY IS ITS OWN ELEMENT ─────────────────────────────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
@@ -2233,70 +2231,65 @@ function settingsTabItemsNow() {
 // ── GENERAL ────────────────────────────────────────────────────────────────
 
 function renderGeneralTab(pro) {
-  // The Software update row's state line (screen review 3), both modes.
   let verdict = null;
   try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
   const at = lastUpdateCheck && lastUpdateCheck.check === state.updateCheck ? lastUpdateCheck.at : null;
   const line = updateStateLine({ verdict, version: state.version && state.version.version,
     checking: !!state.updateChecking, checkedAgo: at ? (formatAge((Date.now() - at) / 1000) || '') : '' });
-  state.updateStateHtml = '<p class="stg-update-state" data-stg-update-state>'
-    + (line.kind ? statusChip(line.kind) + ' ' : '') + '<span>' + escapeHtml(line.words) + '</span></p>';
-  // The install's facts (Pro): the running version, the one on disk, and how
-  // this install updates — from /api/version and the install's own style.
-  state.installFactsHtml = pro && state.version ? installFactsHtml(installFactsLine({
+  // v4.21.0: ONE row. Its meta says where you are (and, in Pro, this install's
+  // facts, said once); its marker says the state; an update that waits shows
+  // its install button below and NO marker (owner, same rule as the harness tab).
+  const facts = pro && state.version ? installFactsLine({
     form: state.version && state.version.capabilities && state.version.capabilities.updateStyle === 'download-installer'
       ? ((typeof browserPlatform === 'function' && browserPlatform() === 'win32') ? 'Windows app' : 'Mac app') : 'Source install',
     version: state.version.version,
     onDisk: state.version.onDiskVersion,
     updateStyle: installUpdateStyle(),
-  })) : '';
-  // Constellation (CN-10): the "Map beside Ask" block, composed here and read
-  // by renderGeneral off `state` (renderGeneral is lifted by suites with an
-  // explicit collaborator list), drawn the same in both modes.
-  state.mapSettingHtml = '<div id="stg-map" class="stg-anchor" tabindex="-1">' +
-    settingsBlock(null, 'map', MAP_SETTING_TITLE, escapeHtml(MAP_SETTING_LEDE),
-      '<div id="stg-map-host">' + mapSettingBodyHtml(mapSettingCache.setting, { loaded: mapSettingCache.loaded }) + '</div>', null) +
-    '</div>';
+  }) : '';
+  state.updateRow = { words: line.words, kind: line.kind, waiting: !!verdict && (verdict.kind === 'available' || verdict.kind === 'restart-required'), facts };
+  state.mapSettingHtml = '<div id="stg-map" class="stg-anchor" tabindex="-1"><div id="stg-map-host">'
+    + mapSettingBodyHtml(mapSettingCache.setting, { loaded: mapSettingCache.loaded }) + '</div></div>';
   state.defaultDomainHtml = renderDefaultDomainBlock();
-  return renderGeneral() + renderQuietLine(quietLine('general'), pro);
+  return renderGeneral();
 }
 
-// v3.90.0 — the copy deck's muted line under the default-domain picker.
-const MCP_DOMAIN_CONSEQUENCE = 'Leave it on “Ask every time” to make the agent name the domain.';
+/** The marker an update line's kind draws (status.js words). */
+const UPDATE_MARK = Object.freeze({
+  ready: ['ready', 'Up to date'], 'needs-you': ['needs-you', 'Needs you'], error: ['error', 'Failed'],
+  unknown: ['unknown', 'Unknown'], working: ['working', 'Checking…'],
+});
+
 
 /**
  * The agents' default domain for writes (was in Settings › Agents' bridge
  * card until v4.17.0; a preference, so it stays in Settings). The same shared
  * listbox, both modes; '' until the reading lands (never a guessed value).
  */
+const MCP_DOMAIN_CONSEQUENCE = 'Leave it on “Ask every time” to make the agent name the domain.';
+
 function renderDefaultDomainBlock() {
   if (!state.defaultDomainInfo) return '';
   const domains = Array.isArray(state.defaultDomainInfo.domains) ? state.defaultDomainInfo.domains : [];
   const defaultDomain = state.defaultDomainInfo.defaultDomain || null;
-  // The empty value is a real, selectable option: "Ask every time" is a decision.
   const cfg = {
     id: 'select-default-domain',
     ariaLabel: 'Default domain for agents’ writes',
     value: defaultDomain || '',
     disabled: !!state.defaultDomainSaving,
-    minWidth: 220,
+    minWidth: 200,
     options: [{ value: '', label: 'Ask every time', typeahead: 'ask' }]
       .concat(domains.map((d) => ({ value: d, label: d }))),
     onChange: (value) => onSaveDefaultDomain(value, myMountToken),
   };
   pendingListboxes.push(cfg);
-  const body = '<div class="settings-field-block" data-stg-default-domain>' +
-      '<div class="settings-btn-row">' + renderListboxHtml(cfg) + '</div>' +
+  return '<div data-stg-default-domain>' +
+      kitRow({ title: 'Default domain for agents', meta: 'Where an agent saves when it names no domain',
+        control: renderListboxHtml(cfg) }) +
       (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '') +
-      // v3.72.1 (truth audit F11): a refused save says so, here, beside the control.
       (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '') +
-      renderDescription(MCP_DOMAIN_CONSEQUENCE) +
     '</div>';
-  return settingsBlock(null, 'default-domain', 'Default domain for agents',
-    'Where an agent saves when it names no domain.', body, null);
 }
 
-// The map setting as last read on this computer (GET /api/config/constellation).
 const mapSettingCache = { setting: { mode: 'auto' }, loaded: false };
 
 // ── AI MODEL & KEYS ────────────────────────────────────────────────────────
@@ -2336,7 +2329,7 @@ function renderSimpleConnectBlock(k, crossBusy) {
   const body = renderActivationNotice(state.keysActivationNotice)
     + providersCardHtml(rows)
     + '<div class="settings-note-row">' + icon('lockAlt', 15) + '<span>' + escapeHtml(lock) + '</span></div>';
-  return settingsBlock(null, 'connect', 'Providers', '', body, null);
+  return settingsBlock(null, 'connect', 'Providers', '', body, 'settings.connect');
 }
 
 /** The model that builds the wiki's entry in the catalogue, and its provider. */
@@ -2498,7 +2491,7 @@ function renderSimpleLimitsBlock() {
     // inputs; the tab's quiet line below says what Pro adds without a second link.
     + '<p class="stg-sentence">The limits are changed in Pro. '
     + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on', 'data-stg-focus': 'input-cost-ceiling' } }) + '</p>';
-  return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, null) + '</div>';
+  return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, 'settings.health') + '</div>';
 }
 
 /**
@@ -2539,73 +2532,42 @@ function renderAiTab(pro) {
   const banners = renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your knowledge — it may be mid-call.')
     + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
     + renderFallbackBanner(k.fallback);
+  // v4.21.0: ONE form of every block in both modes — Pro adds a picker or a
+  // figure IN a row, never a second layout (owner-approved redesign).
   const chatBlock = chat
-    ? settingsBlock(null, 'chat-row', 'Ask', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
+    ? settingsBlock(null, 'chat-row', 'Ask', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, pro) : ''), 'settings.chat')
     : renderChatBlock(k);
-  // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
-  // BOTH modes (views/settings/model.js SECTION_ALIASES).
   const anchor = (id, html) => '<div id="' + id + '" class="stg-anchor" tabindex="-1">' + html + '</div>';
-  if (!pro) {
-    // A model list's Check again (a Pro press) that failed is still said with
-    // Pro off (audit minor 5): the error outlives the switch.
-    const listErrs = Object.keys(state.modelCheckError || {}).filter((id) => typeof state.modelCheckError[id] === 'string' && state.modelCheckError[id])
-      .map((id) => '<div class="settings-inline-error">' + escapeHtml('Could not check ' + (providerLabel(id) || id) + '’s model list: ' + state.modelCheckError[id]) + '</div>'
-        + errorDetailHtml(state.modelCheckError[id])).join('');
-    return banners + listErrs
-      + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy))
-      + anchor('stg-model', renderBuildBlock(k, crossBusy))
-      + renderSimpleQualifyBlock(k)
-      + chatBlock
-      + renderSimpleLimitsBlock()
-      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false, { link: false });
-  }
-  // Pro: Chat's full block (starts on, the count, the remembered pick), which
-  // carries the same range (state.chatTypicalWords) — a cost is in both modes.
-  return banners
-    + anchor('stg-keys', renderConnectBlock(k, crossBusy))
+  const listErrs = Object.keys(state.modelCheckError || {}).filter((id) => typeof state.modelCheckError[id] === 'string' && state.modelCheckError[id])
+    .map((id) => '<div class="settings-inline-error">' + escapeHtml('Could not check ' + (providerLabel(id) || id) + '’s model list: ' + state.modelCheckError[id]) + '</div>'
+      + errorDetailHtml(state.modelCheckError[id])).join('');
+  return banners + listErrs
     + anchor('stg-model', renderBuildBlock(k, crossBusy))
-    + renderChatBlock(k)
-    + renderAllModelsBlock(k, crossBusy)
-    + '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + renderHealthLimits() + '</div>';
+    + (pro ? '' : renderSimpleQualifyBlock(k))
+    + chatBlock
+    + (pro ? renderAllModelsBlock(k, crossBusy) : '')
+    + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy) + renderVerifyBlock())
+    + (pro ? '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + renderHealthLimits() + '</div>' : renderSimpleLimitsBlock());
 }
 
-/** Pro's figure strip on AI model & keys (readings only, never a notice). */
-function aiStripCards() {
-  const k = state.keys;
-  if (!settingsPro() || !k || state.keysError) return '';
-  const avail = PROVIDER_ROWS.filter((p) => p.available);
-  const on = avail.filter((p) => providerConnected(p, k));
-  const be = buildEntryOf(k);
-  const cards = [
-    { label: 'PROVIDERS', value: on.length + ' of ' + avail.length, sub: on.length ? on.map((p) => p.name).join(', ') + ' connected' : 'none connected' },
-  ];
-  if (be) {
-    const src = be.b.source === 'selected' ? 'your pick' : be.b.source === 'env' ? 'set by LLM_MODEL' : be.b.source === 'fallback' ? 'a fallback' : 'the app default';
-    cards.push({ label: 'YOUR MODEL', value: buildModelDisplayName(k, be.b) || be.b.model, sub: src });
-    const rate = be.b.free ? 'free' : formatModelPrice(be.b.priceIn, be.b.priceOut);
-    const tiered = be.entry && Number.isFinite(be.entry.priceTierThresholdTokens);
-    if (rate) cards.push({ label: 'RATE', value: rate, sub: be.b.free ? 'bills nothing' : (tiered ? 'per 1M, up to ' + fmtTokenFigure(be.entry.priceTierThresholdTokens) + ' tokens a call' : 'in / out per 1M tokens') });
-  }
-  const n = chatModelCount(k);
-  if (Number.isInteger(n)) cards.push({ label: 'MODELS', value: fmtCount(n), sub: 'you can use' });
-  // LISTS CHECKED (audit minor 8, the contract's strip): when the one model
-  // list The Curator fetches and keeps (OpenRouter's catalogue) was last
-  // refreshed. Gemini's and Anthropic's lists are the measured ones the app
-  // carries, so there is nothing of theirs to date.
-  const orAvail = avail.some((p) => p.id === 'openrouter');
-  if (orAvail) {
-    const meta = k.openrouterCatalogue && typeof k.openrouterCatalogue === 'object' ? k.openrouterCatalogue : null;
-    const last = state.catalogueSync && state.catalogueSync.openrouter && typeof state.catalogueSync.openrouter === 'object' ? state.catalogueSync.openrouter : null;
-    const when = formatSyncedAt(meta && meta.syncedAt) || (last ? formatSyncedAt(last.syncedAt) : '');
-    const orOn = avail.some((p) => p.id === 'openrouter' && providerConnected(p, k));
-    cards.push({ label: 'LISTS CHECKED', value: when || 'not yet', sub: 'OpenRouter list' + (orOn ? '' : ' · not connected') });
-  }
-  const ai = state.aiHealth;
-  if (ai && Number.isInteger(ai.costCeilingTokens)) {
-    const mine = ai.defaults && Number.isInteger(ai.defaults.costCeilingTokens) && ai.defaults.costCeilingTokens !== ai.costCeilingTokens;
-    cards.push({ label: 'SCAN CEILING', value: fmtTokenFigure(ai.costCeilingTokens).replace(/^≈/, ''), sub: 'tokens · ' + (mine ? 'your setting' : 'the default') });
-  }
-  return aiStripHtml(cards);
+/**
+ * Verify AI connection (v4.21.0: moved from General's System check to the
+ * keys, owner 2026-12-20 — it tells a wrong key from a provider that is down).
+ * The same button, confirm, run line and result; one row in the keys card.
+ */
+function renderVerifyBlock() {
+  const verifyRow = kitRow({
+    title: 'AI connection',
+    meta: 'One tiny paid call to your provider; it asks first, with the price',
+    control: '<button type="button" class="btn btn-ai btn-xs" id="btn-verify-ai"' + (state.liveVerifyAttrs || '') + '>' +
+      icon('star', 13) + ' Verify AI connection</button>',
+  });
+  return '<div class="settings-field-block" data-stg-verify>' +
+      '<div class="stg-card">' + verifyRow + '</div>' +
+      (state.liveRunsOnHtml ? '<div class="settings-verify-runs-on">' + state.liveRunsOnHtml + '</div>' : '') +
+      (state.liveConfirmOpen ? renderLiveConfirm() : '') +
+      (state.live ? renderLiveResult() : '') +
+    '</div>';
 }
 
 /**
@@ -2652,14 +2614,11 @@ async function refreshBuildTypical(token) {
 // ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
 
 function renderFolderTab(pro) {
-  // A failed domain list is said in Simple too (audit minor 5): Pro says it
-  // inside its depth table (renderVaultDomains), which Simple does not draw.
-  const vaultErr = !pro && state.config && state.vaultDomainsError
+  // v4.21.0: one form in both modes. The domain list left (Your brain lists
+  // every domain with its pages); the count is the folder row's meta.
+  const vaultErr = state.config && state.vaultDomainsError
     ? renderUserError({ error: state.vaultDomainsError, detail: errorDetailOf(state.vaultDomainsError) }, { title: 'Could not list your domains' }) : '';
-  return renderStorage(state.config && pro ? renderVaultDomains() : '')
-    + vaultErr
-    + (state.config && Array.isArray(state.vaultDomains) ? folderSentenceHtml(folderSentence(state.vaultDomains)) : '')
-    + renderQuietLine(quietLine('storage'), pro);
+  return renderStorage('') + vaultErr;
 }
 
 // ── AGENTS ─────────────────────────────────────────────────────────────────
@@ -2992,155 +2951,64 @@ function renderGeneral() {
   const recovery = explainerMark('settings-update-recovery-info',
     installerMode ? 'settings.update-recovery-installer' : 'settings.update-recovery');
   const quick = state.quick;
-  const summary = quick && !quick.error
-    ? quick.summary
-    : null;
+  const summary = quick && !quick.error ? quick.summary : null;
+  const u = (typeof state !== 'undefined' && state && state.updateRow) || { words: '', kind: null, waiting: false, facts: '' };
+  const pro = typeof state !== 'undefined' && !!state && state.uiPro === true;
 
-  // ── SOFTWARE UPDATE COMES FIRST (v3.49.0) ──────────────────────────────
-  // Reported by a power user: the update panel "sits last". It is the block a
-  // user returns to most — Appearance, Text size and Menu bar are set once
-  // and never touched again — so it opens the section. The sidebar footer's
-  // "Updates" button lands here, and that landing is now at the top of the
-  // section it lands on, which is what it always implied.
-  //
-  // THREE LEDES, ONE PER INSTALL MODE, because the sentence has to be right
-  // BEFORE the button is pressed and therefore reads the install's own
-  // capability rather than a check result that does not exist yet. Each is
-  // the first clause of the paragraph it replaces; the rest is under the ⓘ.
-  //
-  // ONE CLAUSE EACH (v3.58.0). They were 15 / 18 / 16 words, because each
-  // carried a second sentence saying the user's data is left alone. That
-  // sentence is REASSURANCE — it is not a warning, a cost or the outcome of
-  // something pressed, so it is not on the v3.16.1 never-fold list — and it
-  // answers "what does this do to my wiki?", which is a question about the
-  // MECHANISM. So it opens the ⓘ instead, where it is one sentence for all
-  // three modes rather than three near-copies of itself.
-  const updateLede = installerMode
-    ? (updaterAttached === true
-      ? 'Installs the newest build here, over this copy.'
-      : 'Finds the newest build and opens its download page; you run the installer.')
-    : 'Installs the published version over this copy.';
-
-
-  const updateBody =
+  // ── This app: ONE row (v4.21.0). The marker is the state; while an update
+  // waits there is no marker and no Check button: the install box below holds
+  // the one button (owner, 2026-12-20).
+  const mk = !u.waiting ? (UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : marker('off', { word: 'Not checked' })) : '';
+  const checkBtn = u.waiting ? '' :
+    '<button type="button" class="btn btn-secondary btn-xs" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
+      (state.updateChecking ? 'Checking…' : 'Check for updates') + '</button>';
+  const updateRow = kitRow({
+    title: 'Software update', info: recovery.btn, wrapMeta: true,
+    metaHtml: '<span data-stg-update-state>' + escapeHtml(u.words) + '</span>' + (pro && u.facts ? '<span data-stg-install-facts> · ' + escapeHtml(u.facts) + '</span>' : ''),
+    status: mk, control: checkBtn,
+  });
+  const updates =
     '<div class="settings-field-block" id="block-updates">' +
-      // The recovery mark keeps its own id, its own installer/git fork and its
-      // own panel — scripts/test-release-channel.js pins all three. What it
-      // loses is the "Software update" label it used to hang off, which is now
-      // the block's <h2>; hanging it there twice would be the "names itself
-      // twice" defect v3.50.0 recorded on Wiki health. It gets a sub-label
-      // naming its own subject instead.
-      // v4.6.0 (screen review 3): the row states where you are — a status
-      // chip and "You’re up to date · running v4.5.0 · checked 2 min ago", or
-      // "Not checked yet" — beside Check for updates, in both modes
-      // (renderGeneralTab composes it into state.updateStateHtml).
-      '<div class="settings-btn-row stg-update-bar">' +
-        ((typeof state !== 'undefined' && state && state.updateStateHtml) ? state.updateStateHtml : '') +
-        '<button type="button" class="btn btn-secondary" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
-          (state.updateChecking ? 'Checking…' : 'Check for updates') +
-        '</button>' +
-      '</div>' +
-      '<div class="settings-label-row settings-subrow">' +
-        '<span class="settings-field-label">Going back to an earlier version</span>' + recovery.btn +
-      '</div>' +
+      '<div class="stg-card">' + updateRow + '</div>' +
       recovery.panel +
       renderUpdateStatus() +
-      // v4.6.0: Pro adds this install's facts (renderGeneralTab composes them).
-      ((typeof state !== 'undefined' && state && state.uiPro === true && state.installFactsHtml) ? state.installFactsHtml : '') +
     '</div>';
 
-  // ── THE INSET GROUPED LIST, AND WHY THESE THREE ARE ONE GROUP ──────────
-  // A stack of label+control pairs with a gap between them is a FORM; a
-  // rounded card whose rows are separated by a hairline inset to the label's
-  // own x-offset is a macOS settings group. The separator says "these rows
-  // belong to each other and the ones below do not", which a gap cannot say.
-  //
-  // These three and no others. Appearance, Text size and Menu bar are all
-  // "how the app presents itself on this machine", all instant and
-  // reversible, and none of them spends money or writes to disk.
-  //
-  // The rows keep .settings-field-block wholesale, so every id, every data-*
-  // hook and every test selector is byte-identical; the group only adds the
-  // card, the padding and the separators around them. What the rows LOST is
-  // their paragraphs: 55 words under Text size and 58 under Menu bar, now one
-  // measured line each, with the reasoning under this block's own ⓘ.
-  const appearanceLede = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
-    // v4.15.1 (cold gate): "Saved in this browser" puzzled someone who
-    // installed an app, beside Pro's "Saved on this computer".
-    ? 'Text size and the tray icon. Saved on this computer.'
-    : 'Text size and the menu bar icon. Saved on this computer.';
-
-  const appearanceBody =
-    '<div class="cur-group cur-group-fields">' +
-      // v4.17.0 (owner A8 + consistency audit §2: Theme ×2, Pro ×3 on one
-      // screen): the theme and Pro are each ONE control, on the rail (the
-      // Light/Dark pair and the Pro tile, on every page). This group keeps
-      // the preferences only Settings holds.
-      // Text size. Same KIND of setting as Appearance — how the app looks on
-      // this screen — and the same segmented control for the same reason.
-      //
-      // NO SEPARATE PREVIEW, deliberately: the change applies to the whole app
-      // in the same frame, including to this control and the label above it,
-      // so the app IS the preview.
+  // ── Appearance: text size, the map, the menu bar icon — one card of rows.
+  const appearance =
+    '<div class="stg-card">' +
       renderTextSize() +
-
-      // Menu bar. Same KIND of setting — where the app puts itself on this
-      // machine.
+      ((typeof state !== 'undefined' && state && typeof state.mapSettingHtml === 'string') ? state.mapSettingHtml : '') +
       renderBackgroundMode() +
-    '</div>';
+    '</div>' + renderBackgroundModeAfter();
 
-  // ── SYSTEM CHECK ───────────────────────────────────────────────────────
-  // The lede states the three things a user weighs before pressing it: what
-  // it looks at, that it is free, and that it does not touch their content.
-  // WHAT IT COSTS STAYS ON THE BUTTON, never in the fold — the paid action
-  // carries its own price in its own label, which is v3.16.1's rule and the
-  // reason `.btn-ai` exists.
-  const checkLede = 'Confirms the app is set up. Free, instant, never reads your knowledge.';
+  // ── Agents: the default domain.
+  const agents = (typeof state !== 'undefined' && state && state.defaultDomainHtml)
+    ? '<div class="stg-card">' + state.defaultDomainHtml + '</div>' + renderDescription(MCP_DOMAIN_CONSEQUENCE) : '';
 
+  // ── System check: one row; its results (an outcome) under the card, both modes.
+  const checkMk = summary ? (summary.fail ? marker('error', { word: 'Failed' }) : summary.warn ? marker('needs-you', { word: 'Needs you' }) : marker('ready', { word: 'Works' })) : '';
+  const checkRow = kitRow({
+    title: 'System check',
+    meta: 'Free, instant, never reads your knowledge',
+    status: checkMk,
+    control: '<button type="button" class="btn btn-secondary btn-xs" id="btn-run-quick-check"' + (state.quickLoading ? ' disabled' : '') + '>' +
+      (state.quickLoading ? 'Scanning…' : 'Run system check') + '</button>',
+  });
   const checkBody =
     '<div class="settings-field-block">' +
-      '<div class="settings-btn-row">' +
-        '<button type="button" class="btn btn-secondary" id="btn-run-quick-check"' + (state.quickLoading ? ' disabled' : '') + '>' +
-          (state.quickLoading ? 'Scanning…' : 'Run system check') +
-        '</button>' +
-        // `.btn-ai` — the shell's own tier-4 "spends money" variant, replacing
-        // a settings.css-local look-alike (`.btn-ai-cost`) that painted the
-        // same tint under a second name. One taxonomy, one class.
-        //
-        // v3.67.0: the price is no longer a literal typed into the label. It
-        // is the shared run line, directly under this row, rendered from the
-        // server's own `liveCheck.runsOn` (the same describeRun() every AI
-        // route answers with) once it has been read — by a system check or by
-        // this button's first press. It rides on `state` as ready HTML, and
-        // the disabled attributes likewise, because renderGeneral is lifted
-        // and executed by two suites with an explicit collaborator list
-        // (rule 10). With no provider key the button is DISABLED, never
-        // hidden, and described by the no-key line.
-        '<button type="button" class="btn btn-ai" id="btn-verify-ai"' + (state.liveVerifyAttrs || '') + '>' +
-          icon('star', 13) + ' Verify AI connection' +
-        '</button>' +
-      '</div>' +
-      (state.liveRunsOnHtml ? '<div class="settings-verify-runs-on">' + state.liveRunsOnHtml + '</div>' : '') +
-
-      (state.liveConfirmOpen ? renderLiveConfirm() : '') +
-      (state.live ? renderLiveResult() : '') +
-
+      '<div class="stg-card">' + checkRow + '</div>' +
       (summary ? renderQuickSummary(quick) : '') +
       (quick && quick.error ? '<div class="settings-inline-error">' + escapeHtml(quick.error) + '</div>' + errorDetailHtml(quick.error) : '') +
     '</div>';
 
   return (
-    // The `updates` door's anchor wraps the WHOLE block, heading included
-    // (audit minor 3: it named #block-updates, below the heading).
     '<div id="stg-updates" class="stg-anchor" tabindex="-1">' +
-      settingsBlock(null, 'updates', 'Software update', updateLede, updateBody, 'settings.update') +
+      settingsBlock(null, 'updates', 'This app', '', updates, 'settings.update') +
     '</div>' +
-    settingsBlock(null, 'appearance', 'Appearance', appearanceLede, appearanceBody, 'settings.appearance') +
-    ((typeof state !== 'undefined' && state && typeof state.mapSettingHtml === 'string') ? state.mapSettingHtml : '') +
-    ((typeof state !== 'undefined' && state && typeof state.defaultDomainHtml === 'string') ? state.defaultDomainHtml : '') +
-    settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check')
-    // v4.17.0 (owner A8): no "Show Setup" block — the rail's Setup entry is
-    // always one press away.
+    settingsBlock(null, 'appearance', 'Appearance', '', appearance, 'settings.appearance') +
+    (agents ? settingsBlock(null, 'default-domain', 'Agents', '', agents, null) : '') +
+    settingsBlock(null, 'system-check', 'Checks', '', checkBody, 'settings.system-check')
   );
 }
 
@@ -3160,27 +3028,12 @@ function renderGeneral() {
  */
 function renderTextSize() {
   const active = currentFontScale();
-  const buttons = fontScaleOptions().map(([id, label, hint]) => (
-    '<button type="button" class="theme-seg-btn fs-seg-btn' + (id === active ? ' active' : '') + '"' +
-      ' data-font-scale="' + escapeHtml(id) + '"' +
-      ' aria-pressed="' + (id === active ? 'true' : 'false') + '"' +
-      ' title="' + escapeHtml(hint) + '">' + escapeHtml(label) + '</button>'
-  )).join('');
-
-  return (
-    '<div class="settings-field-block">' +
-      '<div class="cur-group-label">' +
-        '<span class="settings-field-label">Text size</span>' +
-        // ONE LINE, and the rest under the Appearance block's ⓘ. This was 55
-        // words in the row itself — the trade, the zoom caveat, the persistence
-        // note — which is a paragraph of reading beside a control you operate
-        // by looking at the result. What survives is the only part that helps
-        // you choose: which direction each option goes.
-        '<p class="settings-hint-text">Larger is easier to read; smaller fits more.</p>' +
-      '</div>' +
-      '<div class="theme-segmented fs-segmented" role="group" aria-label="Text size">' + buttons + '</div>' +
-    '</div>'
-  );
+  // v4.21.0: the kit's segmented control (it was a private `fs-seg-btn` strip
+  // beside the kit one the map uses). `data-font-scale` keeps the one wiring.
+  const seg = segmented({ id: 'stg-text-size', label: 'Text size', active,
+    items: fontScaleOptions().map(([id, label]) => ({ id, label })) })
+    .replace(/data-kit-seg="([a-z]+)"/g, 'data-kit-seg="$1" data-font-scale="$1"');
+  return kitRow({ title: 'Text size', control: seg });
 }
 
 /**
@@ -3256,10 +3109,7 @@ const BACKGROUND_MODE_WORDS_WIN32 = {
     'the clock, and drag the icon onto the taskbar to keep it in view.',
 };
 
-function renderBackgroundMode() {
-  // Windows words when the app runs on Windows; every other platform keeps
-  // the macOS strings below byte for byte. Guarded so a DOM-free suite that
-  // lifts this function without its imports gets the macOS row.
+function backgroundModeFacts() {
   const platform = typeof browserPlatform === 'function' ? browserPlatform() : 'darwin';
   const W = platform === 'win32' ? BACKGROUND_MODE_WORDS_WIN32 : null;
   const LABELS = W ? BACKGROUND_MODE_LABELS_WIN32 : BACKGROUND_MODE_LABELS;
@@ -3267,138 +3117,77 @@ function renderBackgroundMode() {
   const modes = (cfg && Array.isArray(cfg.backgroundModes) && cfg.backgroundModes.length)
     ? cfg.backgroundModes
     : null;
-  // Before the one GET lands there is nothing honest to mark as active, so the
-  // block renders its label and hint with no control rather than a control
-  // with a guessed selection.
   const active = cfg && typeof cfg.backgroundMode === 'string' ? cfg.backgroundMode : null;
-
-  // ── THE SHAPE IS CHOSEN FROM THE SERVER'S OWN MODE LIST ─────────────────
-  // macOS draws a facility you turn on as a SWITCH, and a dependent choice
-  // that only exists once it is on as a CHECKBOX underneath. It draws a
-  // segmented control for N peer MODES. This control is both at once: "is
-  // there a menu bar icon" is a facility, and "hide the Dock icon" is a
-  // dependent choice — which is exactly why three peer segments read oddly,
-  // with one option ("On, hide the Dock icon") carrying a sentence while its
-  // neighbours carry a word.
-  //
-  // The switch/checkbox pair is used ONLY when the server offers exactly the
-  // three modes this file has copy for. Any other list — a build that adds a
-  // mode, or removes one — falls back to the segmented control, which can
-  // render N options honestly. The alternative, hardcoding the pair, would
-  // make an unknown mode unreachable and invisible, which is the shape this
-  // repo keeps recording as "a feature that looks built and does nothing".
-  //
-  // EVERY CONTROL STILL CARRIES data-background-mode WITH A REAL SERVER MODE
-  // ID, so wireGlobalListeners' `querySelectorAll('[data-background-mode]')`
-  // -> POST(dataset.backgroundMode) is UNCHANGED. Each control only decides
-  // WHICH id it sends. That is what makes this a rendering change rather
-  // than a protocol change.
+  // The switch + "hide the Dock icon" pair is drawn only when this build
+  // offers EXACTLY the three known modes (or, on Windows, exactly window/tray);
+  // anything else falls back to one segmented button per mode, so a newer
+  // server can never make an option silently disappear.
   const PAIR_MODES = ['window', 'tray', 'tray-only'];
-  // WINDOWS (audit minor 7, 2026-11-20): the server offers only 'window' and
-  // 'tray' there (hiding the taskbar button is not done), so the same switch
-  // is drawn WITHOUT the dependent checkbox. Any other list keeps the rules
-  // below, so the macOS control is unchanged.
   const SWITCH_ONLY_MODES = ['window', 'tray'];
   const switchOnly = !!W && !!modes && modes.length === SWITCH_ONLY_MODES.length
     && SWITCH_ONLY_MODES.every((m) => modes.indexOf(m) !== -1);
   const usePair = switchOnly || (!!modes && modes.length === PAIR_MODES.length
     && PAIR_MODES.every((m) => modes.indexOf(m) !== -1));
-
-  const buttons = (!usePair && modes) ? modes.map((id) => {
-    const [label] = LABELS[id] || [id];
-    const on = id === active;
-    return (
-      '<button type="button" class="theme-seg-btn bgmode-seg-btn' + (on ? ' active' : '') + '"' +
-        ' data-background-mode="' + escapeHtml(id) + '"' +
-        ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
-        (state.backgroundModeSaving ? ' disabled' : '') + '>' + escapeHtml(label) + '</button>'
-    );
-  }).join('') : '';
-
-  // The switch sends the mode it will move TO, never the one it is in.
-  // Turning ON returns to 'tray' rather than to whichever on-mode was last
-  // used, because this render has no memory of that and guessing 'tray-only'
-  // would silently take a user's Dock icon away on a plain toggle.
-  const on = active !== null && active !== 'window';
-  const hideDock = active === 'tray-only';
-  // v4.6.0 fix round (screen review 5): ONE ROW, as the mockup draws it —
-  // "Menu bar icon · Shows what your agents just saved" and the switch on the
-  // right. The switch keeps its own accessible name (said to a screen reader,
-  // not printed as a third line), and the Dock checkbox is drawn only while
-  // the icon is on (the review: four stacked lines read as a form).
-  const pair = usePair && active !== null
-    ? '<div class="cur-switch-row stg-bgmode-switch">' +
-        '<span class="settings-field-label visually-hidden" id="bgmode-switch-label">' + (W ? W.switchLabel : 'Show the menu bar icon') + '</span>' +
-        '<button type="button" role="switch" class="cur-switch"' +
-          ' aria-checked="' + (on ? 'true' : 'false') + '"' +
-          ' aria-labelledby="bgmode-switch-label"' +
-          ' data-background-mode="' + (on ? 'window' : 'tray') + '"' +
-          (state.backgroundModeSaving ? ' disabled' : '') + '>' +
-          '<span class="cur-switch-knob"></span>' +
-        '</button>' +
-      '</div>' +
-      // A CHECKBOX and not a second switch: it states a fact about the icon
-      // that is now on, rather than turning a second facility on. It is
-      // disabled rather than hidden while the switch is off — hiding it would
-      // make the row's height jump on every toggle, and a user who has never
-      // turned the icon on would never learn the option exists.
-      (switchOnly || !on ? '' :
-      '<label class="cur-switch-sub">' +
-        '<input type="checkbox" class="cur-check cur-check-sm"' +
-          ' data-background-mode="' + (hideDock ? 'tray' : 'tray-only') + '"' +
-          (hideDock ? ' checked' : '') +
-          (!on || state.backgroundModeSaving ? ' disabled' : '') + '>' +
-        '<span>' + (W ? W.hideLabel : 'Hide the Dock icon while it is showing') + '</span>' +
-      '</label>')
-    : '';
-
-  // What the CHOSEN option actually does, in visible text. A mode this build
-  // has no copy for contributes nothing rather than an empty paragraph.
-  // With the switch (one row) the switch itself says which; the sentence is
-  // for the segmented fallback's N modes.
-  const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
-
-  return (
-    '<div class="settings-field-block" id="block-background-mode">' +
-      '<div class="cur-group-label">' +
-      '<span class="settings-field-label">' + (W ? W.label : 'Menu bar icon') + '</span>' +
-      // ONE LINE, and the rest under the Appearance block's ⓘ, which is where
-      // the 58-word version went: what the icon shows, why it is off by
-      // default, and that a browser install has no menu bar presence. The row
-      // keeps what a user needs to decide with — what it is for, and where it
-      // works. THE FAILURE-MODE PARAGRAPH BELOW IS NOT PART OF THAT MOVE and
-      // stays visible; see the docblock above.
-      '<span class="settings-hint-text">' + (W ? W.hint : 'Shows what your agents just saved. Mac app only.') + '</span>' +
-      '</div>' +
-      pair +
-      (buttons
-        ? '<div class="theme-segmented bgmode-segmented" role="group" aria-label="' + (W ? W.label : 'Menu bar') + '">' + buttons + '</div>'
-        : '') +
-      (state.backgroundModeError
-        ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError)
-        : '') +
-      (chosen ? '<p class="settings-hint-text">' + escapeHtml(chosen) + '</p>' : '') +
-      // A NOTE, not a hint, and never a fold. It names three ways the feature
-      // silently fails with nothing on screen to say so, which is the one
-      // class v3.16.1 forbids putting behind a click. `.settings-fail-note`
-      // gives it a left rule so it reads as an aside about the thing that was
-      // just turned on rather than as more of the same grey prose.
-      (active && active !== 'window' && W
-        ? '<p class="settings-hint-text settings-fail-note">' + escapeHtml(W.failNote) + '</p>'
-        : '') +
-      (active && active !== 'window' && !W
-        ? '<p class="settings-hint-text settings-fail-note">If the icon does not appear: it can be pushed off the edge ' +
-          'behind the notch on a narrow screen, filed into a hidden section by a menu bar organiser ' +
-          'such as Bartender or Ice, or withheld by the menu bar items permission in System Settings ' +
-          '→ Privacy &amp; Security. macOS gives an app no way to tell which, so check all three.</p>'
-        : '') +
-    '</div>'
-  );
+  return { W, LABELS, modes, active, switchOnly, usePair };
 }
 
-// The apply half of the flow OWNS the panel while it is running — an
-// install in progress must never be redrawn as a stale "Update available"
-// banner underneath the process replacing itself.
+const MENU_BAR_FAIL_NOTE = 'If the icon does not appear: look behind the notch, in a menu bar organiser such as Bartender or Ice, and under System Settings → Privacy & Security. macOS does not say which.';
+
+function switchHtml(on, attrs) {
+  return '<button type="button" role="switch" class="cur-switch" aria-checked="' + (on ? 'true' : 'false') + '"' + attrs +
+    (state.backgroundModeSaving ? ' disabled' : '') + '><span class="cur-switch-knob"></span></button>';
+}
+
+/**
+ * Menu bar icon — v4.21.0: kit rows in the Appearance card. The icon's switch
+ * on its row; "Hide the Dock icon" a SWITCH on its own row under it (it was a
+ * checkbox beside the switch). The fail note stays VISIBLE while the icon is
+ * on (v3.16.1: a warning behind a click is not a warning), shortened, under
+ * the card (renderBackgroundModeAfter).
+ */
+function renderBackgroundMode() {
+  const { W, LABELS, modes, active, switchOnly, usePair } = backgroundModeFacts();
+  const title = W ? W.label : 'Menu bar icon';
+  const meta = W ? 'Shows what your agents just saved · Windows app only' : 'Shows what your agents just saved · Mac app only';
+  const on = active !== null && active !== 'window';
+  const hideDock = active === 'tray-only';
+  let control = '';
+  if (usePair && active !== null) {
+    control = '<span class="visually-hidden" id="bgmode-switch-label">' + (W ? W.switchLabel : 'Show the menu bar icon') + '</span>' +
+      switchHtml(on, ' aria-labelledby="bgmode-switch-label" data-background-mode="' + (on ? 'window' : 'tray') + '"');
+  } else if (!usePair && modes) {
+    control = '<div class="theme-segmented bgmode-segmented" role="group" aria-label="' + title + '">' + modes.map((id) => {
+      const [label] = LABELS[id] || [id];
+      const sel = id === active;
+      return '<button type="button" class="theme-seg-btn bgmode-seg-btn' + (sel ? ' active' : '') + '"' +
+        ' data-background-mode="' + escapeHtml(id) + '" aria-pressed="' + (sel ? 'true' : 'false') + '"' +
+        (state.backgroundModeSaving ? ' disabled' : '') + '>' + escapeHtml(label) + '</button>';
+    }).join('') + '</div>';
+  }
+  const dock = (usePair && active !== null && on && !switchOnly)
+    ? '<div class="stg-indent">' + kitRow({
+        title: W ? W.hideLabel : 'Hide the Dock icon while it is showing',
+        control: '<span class="visually-hidden" id="bgmode-hide-label">' + (W ? W.hideLabel : 'Hide the Dock icon while it is showing') + '</span>' +
+          switchHtml(hideDock, ' aria-labelledby="bgmode-hide-label" data-background-mode="' + (hideDock ? 'tray' : 'tray-only') + '"'),
+      }) + '</div>'
+    : '';
+  return '<div id="block-background-mode">' + kitRow({ title, meta, control }) + dock + '</div>';
+}
+
+/** Under the Appearance card: the menu bar's error, the chosen mode's line
+ *  (segmented fallback only) and, while the icon is on, its fail note. */
+function renderBackgroundModeAfter() {
+  const { W, LABELS, active, usePair } = backgroundModeFacts();
+  const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
+  return (state.backgroundModeError
+      ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError)
+      : '') +
+    (chosen ? '<p class="settings-hint-text">' + escapeHtml(chosen) + '</p>' : '') +
+    (active && active !== 'window'
+      ? '<p class="settings-hint-text settings-fail-note">' + escapeHtml(W ? W.failNote : MENU_BAR_FAIL_NOTE) + '</p>'
+      : '');
+}
+
 function renderUpdateStatus() {
   // The in-app updater owns the panel outright while it is running, for the
   // same reason the git flow does below: a live install must never be redrawn
@@ -5225,7 +5014,12 @@ function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml) 
           ? '<span class="settings-block-num" aria-hidden="true">' + escapeHtml(String(num)) + '</span>'
           : '') +
         '<h2 class="settings-job-title">' + escapeHtml(title) + '</h2>' +
+        // v4.21.0: a block with no lede carries its ⓘ beside the heading (the
+        // section head of the harness tab); its panel opens under it. Mirrored
+        // in shared/block.js renderBlock (test-shared-block).
+        (!ledeHtml ? info.btn : '') +
       '</div>' +
+      (!ledeHtml && info.panel ? '<div class="settings-block-info">' + info.panel + '</div>' : '') +
       (ledeHtml
         ? '<p class="settings-job-lede settings-block-lede">' + ledeHtml + info.btn + '</p>' +
           (info.panel ? '<div class="settings-block-info">' + info.panel + '</div>' : '')
@@ -6046,7 +5840,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
     }
     return '<div class="build-current build-current-none" role="status">' +
       '<span class="build-current-head">Nothing builds your knowledge yet.</span>' +
-      '<span class="build-current-why">Connect a provider above. The Curator will start on the ' +
+      '<span class="build-current-why">Connect a provider below. The Curator will start on the ' +
       'cheapest model it has measured for that provider, and you can change it here at any time.' +
       '</span>' +
       '</div>';
@@ -6277,7 +6071,6 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   // id, per-1M rates, as-of, live price, the measured chip) sit beside it, out
   // of the status region, so the two layouts say the same warnings. The
   // typical-article price is said in both modes.
-  const typicalHtml = typicalWords ? '<p class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</p>' : '';
   // SIMPLE (screen review 1): ONE line inside the card, as the mockup draws
   // it — the picker, then "Gemini · about $0.04–$0.07 for a typical article"
   // — then the why-sentence. The provider and the price no longer sit alone
@@ -6298,21 +6091,22 @@ function renderBuildCurrent(k, pickDisabled, opts) {
       recommended
     );
   }
+  // v4.21.0: Pro is the SAME card as Simple — the picker, then the provider,
+  // the model id and the typical price on one line — plus ONE quiet line of
+  // facts inside it (the pills became text), its ⓘ at the end.
   return (
     '<div class="build-current' + warn + '" role="status">' +
-      '<div class="build-current-top">' + head + '</div>' +
+      '<div class="build-current-top">' + head +
+        '<span class="stg-model-meta"><span class="build-current-provider">' + escapeHtml(name) + '</span>' +
+          (typicalWords ? ' · <span class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</span>' : '') +
+        '</span>' +
+      '</div>' +
       (why ? '<span class="build-current-why">' + why + clear + '</span>'
            : (clear ? '<span class="build-current-why">' + clear + '</span>' : '')) +
       inert +
     '</div>' +
-    '<span class="build-current-head">' +
-      '<span class="build-current-provider">' + escapeHtml(name) + '</span>' +
-      (simple ? '' : '<span class="build-current-model">' + escapeHtml(b.model) + '</span>') +
-      chipInfo.btn +
-    '</span>' +
+    '<div class="build-facts"><span class="build-current-model">' + escapeHtml(b.model) + '</span>' + facts + chipInfo.btn + '</div>' +
     chipInfo.panel +
-    typicalHtml +
-    (simple ? '' : '<div class="build-facts">' + facts + '</div>') +
     cheapest +
     recommended
   );
@@ -9734,54 +9528,8 @@ function renderModelOption(m, index, defaultId, ctx) {
 
 
 
-/**
- * ── KNOWLEDGE BASE › VAULT FOLDER › DOMAINS IN THIS FOLDER (v3.66.0, P8) ──
- *
- * The app twin of the widget's per-domain page bars. One line per domain: its
- * identity dot, its folder name, its page count with a bar against the
- * LARGEST domain in the folder — and the bar takes the domain's OWN colour
- * (`depthIdentitySlotClass`), the one place a depth bar wears identity, because
- * here each row IS a domain (design rule 6's identity tone).
- *
- * `pageCount` is getDomainStats' own figure — the same function the widget's
- * `domains[]` reads — so the two can never state a different number. A domain
- * whose stats could not be read says so in words and draws no bar; a domain
- * with 0 pages prints 0 and draws no bar.
- */
-function renderVaultDomains() {
-  const rows = state.vaultDomains;
-  if (!Array.isArray(rows)) {
-    return state.vaultDomainsError
-      ? '<p class="settings-vault-note">' + escapeHtml(state.vaultDomainsError) + '</p>' + errorDetailHtml(state.vaultDomainsError) : '';
-  }
-  if (!rows.length) return '';
-  const largest = rows.reduce((m, d) => Math.max(m, Number.isInteger(d.pageCount) ? d.pageCount : 0), 0);
-  const ordered = rows.slice().sort((a, b) =>
-    ((Number.isInteger(b.pageCount) ? b.pageCount : -1) - (Number.isInteger(a.pageCount) ? a.pageCount : -1))
-    || (a.index - b.index));
-  return '<div class="settings-vault-domains">' +
-    '<div class="settings-vault-eyebrow">DOMAINS IN THIS FOLDER</div>' +
-    renderMonitor({
-      label: 'Domains in this folder, pages each',
-      lines: ordered.map((d) => {
-        const n = d.pageCount;
-        return {
-          key: d.slug,
-          markHtml: '<span class="settings-id-mark">' +
-            (identitySlotClass(d.identitySlot)
-              ? '<span class="cur-sb-dot ' + identitySlotClass(d.identitySlot) + '" aria-hidden="true"></span>' : '') +
-            '</span>',
-          value: Number.isInteger(n) ? n : 'not read',
-          sub: Number.isInteger(n) ? (n === 1 ? 'page' : 'pages') : '',
-          depth: Number.isInteger(n) && n > 0 && largest > 0
-            ? { amount: n, max: largest, toneClass: depthIdentitySlotClass(d.identitySlot) || undefined,
-                label: n === largest ? n + ' pages — the largest domain in this folder'
-                  : n + ' of ' + largest + ' pages, the largest domain in this folder' }
-            : undefined,
-        };
-      }),
-    }) + '</div>';
-}
+// v4.21.0: "Domains in this folder" (renderVaultDomains, v3.66.0) was removed:
+// Your brain lists every domain with its pages; the folder row says how many.
 
 
 
@@ -9932,8 +9680,8 @@ function renderTrash() {
         try { return getDomainWriteLabel(domain); } catch { return null; }
       },
     });
-  const lede = 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. '
-    + 'Nothing is emptied automatically.';
+  // v4.21.0: the tab's ⓘ says what the trash is; the section says it once.
+  const lede = '';
   return settingsBlock(null, 'trash', 'In the trash', lede, body, null, '');
 }
 
@@ -10089,34 +9837,29 @@ function renderStorage(domainsMonitorHtml) {
     ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
     : '';
 
-  const lede = 'The folder every domain lives in. Point Obsidian at it as a vault.';
-
-  const body =
-    // Row-level buttons, so sm: the SIZE is the container's decision.
-    // v4.17.0 (consistency audit §1.10, SIMPLIFY #25): kit secondaries — a
-    // tab of preferences has no primary "next thing"; Copy is secondary +
-    // the copy icon, as it is everywhere (DESIGN.md verb map).
-    '<div class="storage-path-row">' +
-      '<code class="mono storage-path">' + escapeHtml(state.config.domainsPath) + '</code>' +
+  // v4.21.0: ONE kit row — the folder's path, how much is in it, and its
+  // two buttons. "Moving loses nothing" is the heading's ⓘ; the Backup
+  // refusal stays visible (a refusal is never behind a click).
+  const count = Array.isArray(state.vaultDomains) ? folderSentence(state.vaultDomains) : '';
+  const folderRow = kitRow({
+    icon: 'domain', wrap: true, wrapMeta: true,
+    title: state.config.domainsPath,
+    meta: (count ? count + ', listed in Your brain · ' : '') + 'open this folder in Obsidian as a vault',
+    control:
+      // "Copy" is a clipboard-only read — deliberately not gated (see file-header comment).
+      kitButton({ kind: 'secondary', size: 'sm', icon: 'copy', id: 'btn-copy-path', label: 'Copy' }) +
       kitButton({ kind: 'secondary', size: 'sm', id: 'btn-choose-folder', disabled: !!chooseDisabled,
         title: chooseTitle ? crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.') : undefined,
-        label: state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder' }) +
-      // "Copy" is a clipboard-only read — deliberately not gated (see file-header comment).
-      kitButton({ kind: 'secondary', size: 'sm', icon: 'copy', id: 'btn-copy-path',
-        label: 'Copy' }) +
-    '</div>' +
-    '<div class="settings-note-row">' +
-      icon('folder', 15) +
-      '<span>Moving this folder loses nothing; the wiki is picked up as-is. While Backup is connected the folder can\u2019t change: disconnect Backup first.</span>' +
-    '</div>' +
+        label: state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder' }),
+  });
+  const body =
+    '<div class="stg-card" data-stg-folder>' + folderRow + '</div>' +
+    '<p class="settings-hint-text">While Backup is connected the folder can\u2019t change: disconnect Backup first.</p>' +
     (state.folderWarning ? renderStatus({ state: 'attention', title: 'Worth knowing about this folder', detail: state.folderWarning }) : '') +
     renderTypedFolderFallback() +
-    // v3.66.0: "Domains in this folder", composed by the caller (see renderMain).
     (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
 
-  // v4.17.0 (SIMPLIFY #19): ONE name for the folder — the tab's, "Knowledge
-  // folder" ("Point Obsidian at it as a vault" stays as the hint).
-  return settingsBlock(null, 'storage-folder', 'Knowledge folder', lede, body, 'settings.vault-folder',
+  return settingsBlock(null, 'storage-folder', 'Knowledge folder', '', body, 'settings.vault-folder',
     renderCrossWriteBanner('wait for it to finish before changing the knowledge folder.'));
 }
 

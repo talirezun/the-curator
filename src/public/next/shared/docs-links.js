@@ -68,6 +68,7 @@ export const DOCS_LINKS = {
   // the control does, §6b is where the three ways a new menu bar icon can
   // silently fail to appear are written down, and that is what someone
   // opening a fold about the menu bar is actually looking for.
+  'settings.map': { file: 'user-guide.md', anchor: 'how-much-the-map-draws-on-this-computer' },
   'settings.menu-bar': { file: 'user-guide.md', anchor: '6b-the-menu-bar-icon-mac-app' },
   'settings.system-check': { file: 'system-check.md', anchor: null },
   'settings.mcp-default-domain': { file: 'user-guide.md', anchor: 'default-domain-for-writes' },

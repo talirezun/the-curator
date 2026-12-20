@@ -45,7 +45,7 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1016,10 +1016,12 @@ section('12. renderBackgroundMode is EXECUTED, not scanned');
   const fnStart = src.indexOf('function renderBackgroundMode()');
   const fnEnd = src.indexOf('\n}\n', fnStart) + 3;
   ok(start > 0 && fnStart > start && fnEnd > fnStart, 'renderBackgroundMode and its label table extract cleanly');
-  const make = new Function('state', 'escapeHtml', src.slice(start, fnEnd) + '\nreturn renderBackgroundMode;');
+  // v4.21.0: the row is a kit row — the REAL row is injected.
+  const { row: kitRowReal } = await import(pathToFileURL(path.join(NEXT, 'shared/row.js')).href);
+  const make = new Function('state', 'escapeHtml', 'kitRow', src.slice(start, fnEnd) + '\nreturn renderBackgroundMode;');
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const THREE = ['window', 'tray', 'tray-only'];
-  const render = (cfg, saving) => make({ config: cfg, backgroundModeSaving: !!saving }, esc)();
+  const render = (cfg, saving) => make({ config: cfg, backgroundModeSaving: !!saving }, esc, kitRowReal)();
   const targets = (html) => [...html.matchAll(/data-background-mode="([^"]*)"/g)].map((m) => m[1]);
 
   // 1. Before the config GET lands there is nothing honest to mark active, so
@@ -1036,22 +1038,21 @@ section('12. renderBackgroundMode is EXECUTED, not scanned');
   // checkbox is DISABLED rather than hidden". The owner-approved mockup draws
   // the Menu bar icon as ONE row with the Dock checkbox only while the icon is
   // on; the review found the stacked disabled checkbox read as a form.
-  ok(!/type="checkbox"/.test(off),
-    'OFF: no Dock checkbox — it is drawn only while the icon is on (one row, the mockup\'s)');
+  ok(!/type="checkbox"/.test(off) && targets(off).length === 1,
+    'OFF: no Dock control — it is drawn only while the icon is on (one row, the mockup\'s)');
 
   const on = render({ backgroundModes: THREE, backgroundMode: 'tray' });
   ok(/aria-checked="true"/.test(on) && targets(on)[0] === 'window' && targets(on)[1] === 'tray-only',
-    'ON: the switch sends `window` (off) and the checkbox sends `tray-only` (hide the Dock)');
+    'ON: the switch sends `window` (off) and the Dock switch sends `tray-only` (hide the Dock)');
 
   const hidden = render({ backgroundModes: THREE, backgroundMode: 'tray-only' });
   ok(/aria-checked="true"/.test(hidden) && targets(hidden)[0] === 'window' && targets(hidden)[1] === 'tray',
-    'ON + Dock hidden: the checkbox now sends `tray` — unchecking restores the Dock icon without turning the facility off');
-  // `<input ... checked>`, anchored to the INPUT. A bare /checked/ also matches
-  // `aria-checked="true"` on the switch beside it — a test that passes for the
-  // wrong reason, and it did, until this line was written properly.
-  const inputChecked = (h) => /<input\b[^>]*\schecked\b/.test(h);
-  ok(inputChecked(hidden) && !inputChecked(on) && !inputChecked(off),
-    'and ONLY that state renders the checkbox as checked');
+    'ON + Dock hidden: the Dock switch now sends `tray` — switching it off restores the Dock icon without turning the facility off');
+  // v4.21.0: "Hide the Dock icon" is a SWITCH (it was a checkbox beside a switch).
+  // The second switch is the one whose data-background-mode is a Dock target.
+  const dockOn = (h) => /aria-checked="true"[^>]*data-background-mode="tray"/.test(h);
+  ok(dockOn(hidden) && !dockOn(on) && !/type="checkbox"/.test(on + hidden),
+    'and ONLY that state renders the Dock switch as on; no checkbox is left');
 
   // 5. Nothing may be clickable mid-save.
   const saving = render({ backgroundModes: THREE, backgroundMode: 'tray' }, true);

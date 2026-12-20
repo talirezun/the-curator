@@ -106,12 +106,6 @@ export function settingsTabItems(o) {
 }
 
 /** One sentence per tab, said once at the top of its panel. */
-export const TAB_LEDES = Object.freeze({
-  general: 'How The Curator runs on this computer.',
-  providers: 'The AI your knowledge is built with, and what it costs.',
-  storage: 'Where every domain lives on this computer.',
-  trash: 'What you deleted, until you restore it or delete it forever.',
-});
 
 // ── THE STATUS SENTENCE ─────────────────────────────────────────────────────
 //
@@ -180,15 +174,6 @@ export const PRO_SWITCH_HINT = 'Shows full tables, more tabs and every figure on
 
 // ── THE QUIET LINES: what Pro adds on each tab, in one sentence, plus every
 // non-default Pro setting said in words (the D1 invariant) ────────────────────
-export const MORE_IN_PRO = Object.freeze({
-  general: 'More in Pro: each System check line with its detail, and this install’s facts.',
-  providers: 'More in Pro: every model from every provider with prices, Test on your pages, which jobs use your model, model lists, and the spending limits for duplicate scans.',
-  storage: 'More in Pro: each domain’s pages in a table.',
-  // Trash (audit M6): the line promised "a size and a deleted-on column",
-  // which no form of trash-list.js draws (the size and the deletion time are
-  // on every row in both modes). It now names what Pro does add.
-  trash: 'More in Pro: the folder each item goes back to, and where the trash is kept.',
-});
 
 /**
  * The spending limits said in words when they are not the defaults (P5-D2):
@@ -213,11 +198,6 @@ export function limitWords(ai) {
 }
 
 /** A tab's quiet line in Simple: what Pro adds, then the non-default words. */
-export function quietLine(tab, o) {
-  const head = MORE_IN_PRO[tab] || '';
-  const extra = Array.isArray(o && o.nonDefault) ? o.nonDefault.filter((s) => typeof s === 'string' && s) : [];
-  return [head].concat(extra).filter(Boolean).join(' ');
-}
 
 // ── KNOWLEDGE FOLDER ────────────────────────────────────────────────────────
 

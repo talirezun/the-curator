@@ -960,8 +960,9 @@ console.log('\n§7  The type ramp is expressed against the scale');
     'v4.17.0: Settings has no theme control at all (the rail\'s pair is the one)');
   ok(!/querySelectorAll\('\.theme-seg-btn'\)/.test(settingsSrc),
     'nothing binds by the shared look-alike class (that would make a text-size click switch the theme)');
-  ok(/aria-pressed="/.test(extractFunction(settingsSrc, 'renderTextSize', 'views/settings.js')),
-    'the active preset is announced, not only coloured');
+  // v4.21.0: the kit's segmented control (role="radio" + aria-checked), which announces the active preset.
+  ok(/segmented\(\{/.test(extractFunction(settingsSrc, 'renderTextSize', 'views/settings.js')),
+    'the active preset is announced, not only coloured (the kit segmented: aria-checked)');
 }
 {
   // Settings is the screen the control lives on: text there that does NOT

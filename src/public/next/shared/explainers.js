@@ -458,15 +458,29 @@ const E = {
   },
 
   'settings.general': {
-    label: 'About Settings',
-    title: 'Settings',
-    lead: 'Set up The Curator here. Start with **AI model & keys** — adding a source and Ask need one API key.',
-    visual: { type: 'flow', caption: 'Set up in this order', steps: ['AI model & keys', 'Knowledge folder', 'Agents'] },
+    label: 'About General',
+    title: 'General',
+    lead: 'How The Curator runs on this computer: updates, appearance, agents and the system check.',
+    visual: { type: 'flow', caption: 'On this tab', steps: ['This app', 'Appearance', 'Checks'] },
     points: [
-      { icon: 'folder', text: '**Knowledge folder** is the folder your knowledge lives in.' },
-      { icon: 'agent', text: '**Agents** says whether Claude Code, Codex or Cursor reach your knowledge.' },
+      { icon: 'computer', text: 'Every choice here is kept on this computer only.' },
+      { icon: 'agent', text: 'Connecting an agent harness is in **Setup**.' },
     ],
     guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
+  },
+
+  // General · Map beside Ask — the row's ⓘ (v4.21.0: the four-choice table left the page;
+  // the chosen choice's own line stays visible under the row).
+  'settings.map': {
+    label: 'What each map choice looks like',
+    title: 'Map beside Ask',
+    lead: 'A map of your pages beside Ask, lighting the pages each answer reads and quotes.',
+    points: [
+      { icon: 'gauge', text: 'Full: a moving map with glow, using the graphics card.' },
+      { icon: 'computer', text: 'Light: a simpler map, or a still drawing; it uses little.' },
+      { icon: 'refresh', text: 'Auto: Full while this computer keeps up, else Light.' },
+    ],
+    guide: { key: 'settings.map', heading: 'How much the map draws on this computer' },
   },
 
   'shared.page': {
@@ -729,7 +743,7 @@ const E = {
   'settings.appearance': {
     label: 'About Appearance',
     title: 'Appearance',
-    lead: '**Appearance** sets the theme, the text size and the Mac menu bar icon.',
+    lead: '**Appearance** sets the text size, the map beside Ask and the Mac menu bar icon.',
     points: [
       { icon: 'search', text: '**Text size** scales every word; controls and layout keep their size.' },
       { icon: 'computer', text: '**Menu bar** shows what your agents just saved. Mac app only.' },
@@ -781,7 +795,7 @@ const E = {
   'settings.trash': {
     label: 'About Trash',
     title: 'Trash',
-    lead: 'Where a deleted domain, project or set of handoffs waits, on this computer only.',
+    lead: 'Where a deleted domain, project or set of handoffs waits, on this computer only, until you restore or delete it.',
     points: [
       { icon: 'refresh', text: '**Restore** puts it back where it was.' },
       { icon: 'check', text: 'A name in use now gets a new one, beside the other.' },
@@ -1119,6 +1133,8 @@ export const FRAMING = {
  * find on the page — a word the screen does not show is not bold.
  */
 export const SCREEN_WORDS = [
+  // v4.21.0: Settings › General's section headings.
+  'This app', 'Checks',
   // v4.12.0 "computers": the new places' own words.
   'Copy the list', 'in use now', 'I use it',
   // Phase 3 (the Domain page): the Pro Pages lens's middle word.

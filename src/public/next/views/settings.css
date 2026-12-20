@@ -2024,23 +2024,19 @@
 }
 .build-fact {
   font: var(--type-body-sm);
-  color: var(--text-2);
-  background: var(--surface-sunken);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-full);
-  padding: 5px var(--space-5);
+  color: var(--text-3);
 }
+/* v4.21.0: the facts are ONE quiet line of text, not pills. */
+.build-facts .build-current-model { font: var(--type-body-sm); color: var(--text-3); }
+.build-current-model + .build-fact::before,
+.build-fact + .build-fact::before { content: "\00B7"; margin-right: var(--space-4); color: var(--text-3); }
 /* The price. Tabular so the digits line up with block 4's price columns —
    the two surfaces state the same fact and a reader compares them by eye. */
 .build-fact-num {
   font-family: var(--font-mono);
   font-variant-numeric: var(--numeric-tabular);
 }
-.build-fact-measured {
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  border-color: var(--accent-border);
-}
+.build-fact-measured { color: var(--text-3); }
 /* Cheapest measured. A hairline above it because it is a DIFFERENT claim from
    the facts above — those describe what is running, this describes what else
    exists — and running them together is how a fact becomes a recommendation. */
@@ -2547,47 +2543,6 @@
    General's rows put in the same slot. */
 .cur-group-fields > .settings-field-block > .settings-input-suffix { flex: none; }
 
-/* ── v3.66.0 — THE "DOMAINS IN THIS FOLDER" MONITOR ──────────────────────
-   Its KEYS are domain folder names a user typed, so a NAME keeps its own case
-   (the kit sets its captions in eyebrow capitals). Settings › MCP bridge's
-   monitors, which this block once shared, use the monitor kit's own
-   `keys: 'identifier'` option since v3.89.0 and carry no rule here. */
-.settings-vault-domains { min-width: 0; }
-.settings-vault-domains .cur-mon-key {
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: var(--text-xs);
-}
-/* THE IDENTITY DOT BEFORE THE NAME, at the line's leading edge, where every
-   other surface puts a domain's dot. The glyph is the kit's `.cur-sb-dot`
-   untouched — only its PLACE is this host's. */
-.settings-vault-domains .cur-mon-line { position: relative; }
-.settings-vault-domains .cur-mon-key { padding-left: 16px; }
-.settings-id-mark { display: contents; }
-.settings-id-mark .cur-sb-dot {
-  position: absolute;
-  left: var(--space-4);
-  top: 0.48em; /* measured: dot centre within 1.05px of the key's text centre, with and without a bar on the line */
-}
-@media (max-width: 640px) {
-  .settings-vault-domains .cur-mon-key { white-space: normal; overflow-wrap: anywhere; }
-}
-
-/* "Domains in this folder": the Vault folder block's second reading, under
-   the path row and its note, captioned like the tool map's groups. */
-.settings-vault-domains { margin-top: var(--space-8); }
-.settings-vault-eyebrow {
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  color: var(--text-2);
-  margin-bottom: var(--space-4);
-}
-.settings-vault-note {
-  margin: var(--space-6) 0 0;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-
 /* ── BLOCK 2 · "Used by · N jobs" (v3.67.0) ───────────────────────────────
    One fold row under the model card: title left, the count right in mono,
    the chevron first — the step-body rule's row. Its body is a STATIC table
@@ -2690,12 +2645,17 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border-subtle);
+  /* v4.21.0: one card of rows, as every other list on the page. */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
 }
 .trash-row {
-  padding: var(--space-5) 0;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-6) var(--space-8);
+  border-top: 1px solid var(--border-subtle);
 }
+.trash-row:first-child { border-top: 0; }
 .trash-row-line {
   display: flex;
   align-items: flex-start;
@@ -2766,9 +2726,14 @@
   overflow-wrap: anywhere;
 }
 .trash-empty {
-  padding: var(--space-5) 0;
+  /* v4.21.0: the empty state is the card, saying it once. */
+  padding: var(--space-12) var(--space-8);
+  text-align: center;
   font-size: var(--text-sm);
   color: var(--text-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 .trash-note, .trash-folder {
   margin-top: var(--space-4);
@@ -2947,3 +2912,19 @@
 .stg-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
 .stg-map-state { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text-2); font-size: var(--text-sm); }
 .stg-map-err { margin: 0; color: var(--text); font-size: var(--text-sm); }
+
+/* ── v4.21.0 (owner-approved redesign, 2026-12-20): ONE shape for every tab,
+   the harness tab's: a section head (the block's title, its ⓘ beside it; no
+   hairline, shell.css), then ONE card of kit rows. LAYOUT ONLY — the rows,
+   switches, segmented controls and markers are the kit's. */
+.stg-panel .settings-block-hd { align-items: center; gap: var(--space-3); margin-bottom: 0; }
+.stg-panel .settings-block-info,
+.stg-panel .settings-block-lede,
+.stg-panel .settings-block-body { margin-left: 0; }
+/* The card: rows wrapped in a host (the map's, the menu bar's, the default
+   domain's) keep the row rule between them. */
+.stg-card { display: flex; flex-direction: column; }
+.stg-card > * + * { border-top: 1px solid var(--border-subtle); }
+.stg-card > :empty { display: none; }
+/* A dependent row ("Hide the Dock icon"), indented under the row it depends on. */
+.stg-indent { padding-left: var(--space-12); border-top: 1px dashed var(--border-subtle); }

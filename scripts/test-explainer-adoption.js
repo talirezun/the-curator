@@ -323,8 +323,9 @@ for (const m of secKeys) APP_KEYS.add(m[2]);
 {
   const pageCode = code(readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8'));
   const tabKeys = [...pageCode.matchAll(/^\s*[a-z]+:\s*'(settings\.[a-z.-]+)',/gm)].map((m) => m[1]);
-  ok(tabKeys.length === 4 && tabKeys.every((k) => !!EXPLAINERS[k]) && /explainerWordMark\('stg-why-' \+ tab, key, 'How this works'\)/.test(pageCode),
-    'each Settings tab opens its section’s key through the one How-this-works mark (' + tabKeys.join(', ') + ')');
+  // v4.21.0: the tab's ⓘ beside the title (retired by name: "…through the one How-this-works mark").
+  ok(tabKeys.length === 4 && tabKeys.every((k) => !!EXPLAINERS[k]) && /explainerMark\('stg-why-' \+ x\.tab, key\)/.test(pageCode),
+    'each Settings tab opens its section’s key through the one ⓘ beside the title (' + tabKeys.join(', ') + ')');
   for (const k of tabKeys) APP_KEYS.add(k);
 }
 // The Shared Brain section on the domain page has NO header of its own, so

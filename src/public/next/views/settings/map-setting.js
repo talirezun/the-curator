@@ -14,7 +14,8 @@
 
 import { segmented, wireSegmented } from '../../shared/tabs.js';
 import { markerShape } from '../../shared/status.js';
-import { table } from '../../shared/table.js';
+import { row } from '../../shared/row.js';
+import { explainerMark } from '../../shared/explainer.js';
 import { normalizeMapSetting, MAP_MODES } from '../chat/map-model.js';
 
 function esc(s) {
@@ -65,21 +66,23 @@ export function mapSettingBodyHtml(raw, o) {
   const s = normalizeMapSetting(raw);
   const line = x.loaded === false ? { kind: 'working', words: 'Reading this computer’s setting…' } : mapSettingStateLine(s);
   const saveErr = x.saveError ? '<p class="stg-map-err" role="status">' + esc(x.saveError) + '</p>' : '';
+  // v4.21.0 (owner-approved redesign): ONE kit row — the live line as its meta,
+  // the four choices as its control; the four-row table is the row's ⓘ.
+  // v4.21.0: the four-row table is the row's ⓘ; what the CHOSEN choice looks
+  // like and costs the computer stays on screen, under the live line.
+  const info = explainerMark('stg-map-info', 'settings.map');
+  const chosen = MAP_CHOICES.find((c) => c.id === s.mode) || MAP_CHOICES[0];
   return '<div class="stg-map" data-stg-map>' +
-      '<div class="stg-map-bar">' +
-        segmented({ id: 'stg-map-mode', label: MAP_SETTING_TITLE, active: s.mode, items: MAP_CHOICES.map((c) => ({ id: c.id, label: c.label })) }) +
-        '<p class="stg-map-state" data-stg-map-state>' + markerShape(line.kind, 14) + '<span>' + esc(line.words) + '</span></p>' +
-      '</div>' +
-      saveErr +
-      table({
-        id: 'stg-map-choices',
-        pro: false,
-        columns: [
-          { id: 'choice', label: 'Choice' },
-          { id: 'what', label: 'What it looks like and what it costs the computer', wide: true },
-        ],
-        rows: MAP_CHOICES.map((c) => ({ id: c.id, cells: { choice: c.label, what: c.line } })),
+      row({
+        title: MAP_SETTING_TITLE,
+        info: info.btn,
+        wrapMeta: true,
+        metaHtml: '<span class="stg-map-state" data-stg-map-state>' + markerShape(line.kind, 14) + '<span>' + esc(line.words) + '</span></span>'
+          + '<span class="stg-map-line" data-stg-map-line> · ' + esc(chosen.line) + '</span>',
+        control: segmented({ id: 'stg-map-mode', label: MAP_SETTING_TITLE, active: s.mode, items: MAP_CHOICES.map((c) => ({ id: c.id, label: c.label })) }),
       }) +
+      info.panel +
+      saveErr +
     '</div>';
 }
 

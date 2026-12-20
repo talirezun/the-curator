@@ -1666,6 +1666,10 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
   border-top: 1px solid var(--border);
 }
 .settings-job-block + .settings-job-block { margin-top: var(--space-12); }
+/* v4.21.0 (Settings, owner-approved redesign): on the Settings page a block is
+   a quiet section head and one card of rows — no hairline above it; the same
+   --space-12 between blocks (the one adjacency above). */
+.stg-panel .settings-job-block { border-top: 0; padding-top: 0; gap: var(--space-5); }
 
 /* The lede's fold panel is a SIBLING of the lede, not a child — shared/text.js
    addresses it by id and toggles `hidden`, and a panel nested inside the <p>

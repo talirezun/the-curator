@@ -554,7 +554,7 @@ if (slotCount) {
     ['src/public/next/views/chat-list.js', "Chat's conversation rows"],
     ['src/public/next/views/ingest.js', "Ingest's DESTINATION rows"],
     ['src/public/next/views/memory.js', "the Context rail's project rows"],
-    ['src/public/next/views/settings.js', "Settings' per-domain lines"],
+    // v4.21.0: Settings names no domain any more (its per-domain list left; Your brain lists them) — retired by name: "Settings' per-domain lines".
     ['src/public/next/views/shared.js', "the Shared Brain section"],
     ['src/public/next/views/shared-brain-wizard.js', "the Shared Brain wizard's domain list"],
   ]) {

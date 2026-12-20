@@ -220,8 +220,9 @@ try {
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /(For the most accurate answers, choose .+ for Ask|A stronger model answers more accurately — choose one for Ask)/.test(n.textContent) && !/in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }),
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return n ? n.textContent : 'no note'; }));
     // v4.17.0 (G1): ONE Turn on Pro › per screen — on AI model & keys it is the Spending limits' (it lands on the inputs).
-    step('Simple · ' + t + ': the quiet line names what Pro adds, with ONE Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet')
-      && document.querySelectorAll('#view-root [data-stg-act="pro-on"]').length === 1));
+    // v4.21.0 (owner-approved redesign): no "More in Pro" quiet line; the one Turn on Pro › left is Spending limits' (AI tab).
+    step('Simple · ' + t + ': no quiet line; at most ONE Turn on Pro › (Spending limits\')', await page.evaluate((x) => !document.querySelector('.stg-quiet')
+      && document.querySelectorAll('#view-root [data-stg-act="pro-on"]').length === (x === 'providers' ? 1 : 0), t));
     await shot('simple-' + t + '-1440-dark');
   }
   // Keyboard: arrows move along the strip.
@@ -261,7 +262,8 @@ try {
     const on = await page.evaluate((x) => ({ tab: (document.querySelector('.stg-head [role="tab"][aria-selected="true"]') || {}).getAttribute?.('data-kit-tab'),
       strip: !!document.getElementById('stg-ai-ov'), mcpOv: !!document.getElementById('mcp-overview'), quiet: !!document.querySelector('.stg-quiet') }), t);
     step('Pro on · ' + t + ': the same tab, no quiet line, focus not on <body>', on.tab === t && !on.quiet && await notBody(), JSON.stringify(on) + ' ' + await activeId());
-    if (t === 'providers') step('Pro · AI model & keys: the figure strip and the catalogue', on.strip && /All models/.test(await text()));
+    // v4.21.0: no figure strip in either mode (every figure is on a row).
+    if (t === 'providers') step('Pro · AI model & keys: no figure strip, and the catalogue', !on.strip && /All models/.test(await text()));
     // fix round R3: Pro names the model that chooses Ask's pages and offers the planning listbox
     if (t === 'providers') step('Pro · AI model & keys › Ask: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning] [data-stg-planning-pick]')));

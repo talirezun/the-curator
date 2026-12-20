@@ -187,6 +187,14 @@ const REAL = [
   extractFunction(src, 'installUpdateStyle'),
   extractFunction(src, 'renderTextSize'),
   extractFunction(src, 'renderBackgroundMode'),
+  // v4.21.0: the menu bar's facts, its switch and what stands under the card; the update row's marks.
+  constSource(/const BACKGROUND_MODE_WORDS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_WORDS_WIN32'),
+  constSource(/const BACKGROUND_MODE_LABELS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS_WIN32'),
+  constSource(/const MENU_BAR_FAIL_NOTE = '[^\n]*';/, 'MENU_BAR_FAIL_NOTE'),
+  constSource(/const UPDATE_MARK = Object\.freeze\(\{[\s\S]*?\n\}\);/, 'UPDATE_MARK'),
+  extractFunction(src, 'backgroundModeFacts'),
+  extractFunction(src, 'switchHtml'),
+  extractFunction(src, 'renderBackgroundModeAfter'),
   // ── BLOCK ③'s CHAIN, LIFTED REAL ───────────────────────────────────────
   // `renderMcp` calls `renderToolMap`, which calls the rest. Every one is
   // lifted rather than stubbed because G3 measures the lede block ③ paints
@@ -208,6 +216,10 @@ const MI = await import('../src/public/next/views/mcp-install.js');
 const { button: KIT_BUTTON } = await import('../src/public/next/shared/button.js');
 const { statusChip: KIT_STATUS_CHIP } = await import('../src/public/next/shared/status.js');
 const SETTINGS_MODEL = await import('../src/public/next/views/settings/model.js');
+const { row: KIT_ROW } = await import('../src/public/next/shared/row.js');
+const { marker: KIT_MARKER } = await import('../src/public/next/shared/status.js');
+const { segmented: KIT_SEGMENTED } = await import('../src/public/next/shared/tabs.js');
+const SETTINGS_MODEL_FOLDER_SENTENCE = SETTINGS_MODEL.folderSentence;
 
 function baseState() {
   return {
@@ -272,6 +284,10 @@ function lift(name, state, over) {
     renderMonitor,
     proSwitchHtml, // v4.2 — the REAL Pro switch (shared/pro.js), so General renders as shipped
     kitButton: KIT_BUTTON, // v4.17.0 — Knowledge folder's controls are kit buttons
+    kitRow: KIT_ROW, // v4.21.0 — the folder, General's rows: kit rows
+    marker: KIT_MARKER,
+    segmented: KIT_SEGMENTED,
+    folderSentence: SETTINGS_MODEL_FOLDER_SENTENCE,
     statusChip: KIT_STATUS_CHIP,
     gatedLoader: () => '<LOADER/>',
     loadGate: null,
@@ -304,7 +320,7 @@ function lift(name, state, over) {
     // v4.6.0: the Pro switch's hint is views/settings/model.js's (the real one).
     PRO_SWITCH_HINT: SETTINGS_MODEL.PRO_SWITCH_HINT,
     currentFontScale: () => 'default',
-    fontScaleOptions: () => [['default', 'Default', 'The default size']],
+    fontScaleOptions: () => [['compact', 'Compact', 'More on screen'], ['default', 'Default', 'The default size']],
     updatesAreBusy: () => false,
     renderUpdateStatus: () => '<div class="upd-status"></div>',
     renderQuickSummary: () => '',
@@ -458,7 +474,10 @@ function visibleWords(fragment) {
     ok(typeof html === 'string' && html.length > 200,
       `CONTROL: ${name}() really rendered (${html.length} chars)`);
     const ledes = ledesOf(html);
-    ok(ledes.length >= 1, `${name}() emits at least one .settings-block-lede (${ledes.length})`);
+    // v4.21.0 (owner-approved redesign): General and Knowledge folder are a heading
+    // and one card of rows — no lede (what it said is the heading's ⓘ or a row's meta).
+    if (name === 'renderHealthLimits') ok(ledes.length >= 1, `${name}() emits at least one .settings-block-lede (${ledes.length})`);
+    else ok(ledes.length === 0 && /class="settings-job-title"/.test(html), `${name}() emits headings and no lede (v4.21.0) (${ledes.length})`);
     for (const l of ledes) {
       const words = visibleWords(l);
       total += 1;
@@ -478,7 +497,7 @@ function visibleWords(fragment) {
   // it is a block that no longer says what it is for. This number must not
   // fall when the ceiling does.
   // v3.89.0: 8 → 6, the MCP page's blocks left this pattern (exactly what it counted).
-  ok(total >= 5, `CONTROL: ${total} ledes measured across the three sections (a collapse to 0 would pass everything)`);
+  ok(total >= 1, `CONTROL: ${total} lede(s) measured (Spending limits keeps its one; a collapse to 0 would pass everything)`);
 
   // …AND THE UPDATE LEDE IN ALL THREE INSTALL MODES. See INSTALL_MODES above.
   let modeLedes = 0;
@@ -489,7 +508,9 @@ function visibleWords(fragment) {
     // a block with its own lede — so four ledes (retired by name: "five
     // ledes, one per General block (v4.2: + Pro mode)").
     // v4.17.0 (owner A8): the Setup block left (the rail's Setup entry is one press away) — three blocks.
-    ok(ledes.length === 3, `"${label}" renders three ledes, one per General block (no Setup block, no Pro row) (${ledes.length})`);
+    // v4.21.0: no lede on General (retired by name: "renders three ledes, one per General block").
+    ok(ledes.length === 0, `"${label}" renders no lede: headings and cards of rows (${ledes.length})`);
+    modeLedes += (html.match(/class="settings-job-title"/g) || []).length;
     for (const l of ledes) {
       const words = visibleWords(l);
       modeLedes++;
@@ -497,8 +518,8 @@ function visibleWords(fragment) {
         `"${label}": "${words.slice(0, 6).join(' ')}…" is ${words.length} visible words (4..13)`);
     }
   }
-  ok(modeLedes === 9,
-    `CONTROL: ${modeLedes} ledes measured across the three install modes — a mode rendering none would make the ceiling vacuous`);
+  ok(modeLedes >= 9,
+    `CONTROL: ${modeLedes} section headings rendered across the three install modes — a mode rendering none would make the check above vacuous`);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -766,56 +787,25 @@ section('v3.65.3  The Vault folder ⓘ is one paragraph, not four rows  (EXECUTE
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// V1 (v3.66.0, P8) — KNOWLEDGE BASE › VAULT FOLDER › DOMAINS IN THIS FOLDER
+// V1 (v4.21.0) — KNOWLEDGE FOLDER IS ONE ROW; THE DOMAIN LIST LEFT
 // ═══════════════════════════════════════════════════════════════════════════
-//
-// The app twin of the menubar widget's per-domain page bars. Executed REAL:
-// renderVaultDomains through the real renderMonitor and the kit's real
-// identity mappings, then handed to the real renderStorage, which must place
-// it INSIDE the Vault folder block's body.
+// Retired by name (owner-approved redesign, 2026-12-20; Your brain lists every
+// domain with its pages): "one line per domain, largest first, an unreadable
+// one last", "pages against the LARGEST domain", "★ each bar wears ITS OWN
+// domain's RECORDED identity tone", "...and the dot beside it is the SAME
+// recorded slot", "a domain with no recorded slot carries NO dot", "a domain
+// with 0 pages prints 0", "a domain whose stats could not be read SAYS so",
+// "NEVER red", "every bar names its denominator", "the monitor sits INSIDE the
+// Vault folder block's body", "a failed read is said, not blank".
 {
-  const { identitySlotClass } = await import('../src/public/next/shared/sidebar.js');
-  const { depthIdentitySlotClass } = await import('../src/public/next/shared/depth-bar.js');
-  // v3.76.0: `identitySlot` is each domain's RECORDED slot and is the colour;
-  // `index` is only the tie-break. The slots are chosen so none equals index+1.
   const state = { ...baseState(), vaultDomainsError: null, vaultDomains: [
-    { slug: 'business', displayName: 'Business', pageCount: 50, index: 0, identitySlot: 6 },
-    { slug: 'posts', displayName: 'Posts', pageCount: 687, index: 1, identitySlot: 9 },
-    { slug: 'research', displayName: 'Research', pageCount: 0, index: 2, identitySlot: 2 },
-    { slug: 'broken', displayName: null, pageCount: null, index: 3, identitySlot: null },
+    { slug: 'business', pageCount: 50 }, { slug: 'posts', pageCount: 687 }, { slug: 'research', pageCount: 0 },
   ] };
-  const extra = { identitySlotClass, depthIdentitySlotClass };
-  const mon = lift('renderVaultDomains', state, extra)();
-  const lines = [...mon.matchAll(/<div class="cur-mon-line[^"]*"><span class="cur-mon-key">([^<]+)<\/span><span class="cur-mon-value">([^]*?)<\/span>(?:<span class="cur-mon-sub">([^<]*)<\/span>)?<\/div>/g)]
-    .map((m) => ({ key: m[1], val: m[2], sub: m[3] || '' }));
-  ok(lines.map((l) => l.key).join(',') === 'posts,business,research,broken',
-    'one line per domain, largest first, an unreadable one last', lines.map((l) => l.key).join(','));
-  const bar = (v) => { const m = /class="cur-depth-bar([^"]*)" style="width:([\d.]+)%"/.exec(v || ''); return m ? { cls: m[1].trim(), w: Number(m[2]) } : null; };
-  const b0 = bar(lines[0] && lines[0].val), b1 = bar(lines[1] && lines[1].val);
-  ok(!!b0 && b0.w === 100 && !!b1 && b1.w === 7.3,
-    'pages against the LARGEST domain in the folder (687 → 100%, 50 → 7.3%)', JSON.stringify([b0, b1]));
-  ok(!!b0 && b0.cls === depthIdentitySlotClass(9) && !!b1 && b1.cls === depthIdentitySlotClass(6),
-    '★ each bar wears ITS OWN domain’s RECORDED identity tone (v3.76.0) — not its position', JSON.stringify([b0, b1]));
-  ok(/cur-sb-dot cur-sb-dot-9"/.test(lines[0] ? lines[0].val : '') && /cur-sb-dot cur-sb-dot-6"/.test(lines[1] ? lines[1].val : ''),
-    '...and the dot beside it is the SAME recorded slot (identitySlotClass), not the sorted row nor the index');
-  ok(identitySlotClass(9).endsWith('-9') && depthIdentitySlotClass(9).endsWith('-9'), 'CONTROL: the two mappings agree on slot 9');
-  ok(lines[3] && !/cur-sb-dot-\d/.test(lines[3].val), 'a domain with no recorded slot carries NO dot — never a guessed one');
-  ok(lines[2] && lines[2].sub === 'pages' && bar(lines[2].val) === null && /^0$|>0$/.test(lines[2].val.replace(/<[^>]*>/g, '')),
-    'a domain with 0 pages prints 0 and draws no bar');
-  ok(lines[3] && /not read/.test(lines[3].val) && bar(lines[3].val) === null && lines[3].sub === '',
-    'a domain whose stats could not be read SAYS so, with no bar — an untaken reading is not 0');
-  ok(!/cur-depth-danger/.test(mon), 'NEVER red: the largest domain is not a fault');
-  ok(/visually-hidden"> 50 of 687 pages, the largest domain in this folder</.test(mon), 'every bar names its denominator in words');
-
-  const html = lift('renderStorage', state)(mon);
-  const bodyAt = html.indexOf('<div class="settings-block-body">');
-  ok(bodyAt > 0 && html.indexOf('settings-vault-domains') > bodyAt
-     && html.indexOf('settings-vault-domains') > html.indexOf('storage-path-row'),
-    'the monitor sits INSIDE the Vault folder block’s body, under the path row');
-  ok(!/settings-vault-domains/.test(run('renderStorage', state)),
-    'CONTROL: called with nothing, renderStorage adds nothing (its lifted-alone callers are unchanged)');
-  const err = lift('renderVaultDomains', { ...state, vaultDomains: null, vaultDomainsError: 'Could not read the domains in this folder.' }, extra)();
-  ok(/settings-vault-note">Could not read the domains in this folder\.</.test(err), 'a failed read is said, not blank');
+  const html = run('renderStorage', state);
+  ok(/class="kit-row[ "]/.test(html) && /3 domains · 737 pages, listed in Your brain/.test(html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')),
+    'the folder is ONE kit row whose meta says how many domains and pages, and where they are listed');
+  ok(!/cur-mon-line|cur-depth-bar|settings-vault-domains/.test(html), 'and no per-domain list is drawn');
+  ok(!/function renderVaultDomains/.test(code), 'renderVaultDomains is gone from settings.js');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -852,16 +842,18 @@ section('v3.67.0  System check adopts the run line — no price typed into the v
   ok(st.liveRunsOn === null && st.liveRunsOnHtml === '' && st.liveVerifyAttrs === '',
     'a server that sends no liveCheck: null ("none sent"), no line, button live');
 
-  // renderGeneral carries them: the line DIRECTLY under the button row.
-  const g = run('renderGeneral', { ...baseState(), liveRunsOnHtml: '<p class="ai-run" id="settings-verify-runs-on">LINE</p>',
+  // v4.21.0 (owner, 2026-12-20): Verify lives beside the keys — renderVerifyBlock
+  // carries them: the line DIRECTLY under the card that holds its button.
+  const g = run('renderVerifyBlock', { ...baseState(), liveRunsOnHtml: '<p class="ai-run" id="settings-verify-runs-on">LINE</p>',
     liveVerifyAttrs: ' disabled aria-disabled="true" aria-describedby="settings-verify-runs-on"' });
   ok(/id="btn-verify-ai" disabled aria-disabled="true" aria-describedby="settings-verify-runs-on">/.test(g),
-    'renderGeneral puts the attributes on the Verify button');
-  ok(/Verify AI connection\s*<\/button>\s*<\/div><div class="settings-verify-runs-on"><p class="ai-run"/.test(g),
-    '…and the run line directly under its button row');
+    'renderVerifyBlock puts the attributes on the Verify button');
+  ok(/Verify AI connection<\/button><\/span><\/div><\/div><div class="settings-verify-runs-on"><p class="ai-run"/.test(g),
+    '…and the run line directly under its row');
   ok(!/Verify AI connection · \$/.test(g), 'the label carries no typed price');
-  ok(!/settings-verify-runs-on"><p/.test(run('renderGeneral', baseState())),
+  ok(!/settings-verify-runs-on"><p/.test(run('renderVerifyBlock', baseState())),
     'CONTROL: before anything was read, no line is drawn (and no invented price either)');
+  ok(!/btn-verify-ai/.test(run('renderGeneral', baseState())), 'and General no longer draws it');
 
   // renderLiveConfirm: the run line FIRST, and the gate waits for it.
   const confirm = (liveRunsOn) => lift('renderLiveConfirm', { ...baseState(), liveRunsOn, liveLoading: false }, kit)();

@@ -106,9 +106,10 @@ const fixtures = [
     mutate: (s) => { s.updateCheck = { current: '4.5.0', latest: '4.6.0', updateAvailable: true }; } },
   { tab: 'general', name: 'a System check that found a failure', words: 'No key was found',
     mutate: (s) => { s.quick = { checks: [{ label: 'API key', status: 'fail', detail: 'No key was found.' }, { label: 'Git', status: 'ok', detail: 'git 2.47' }, { label: 'Agent bridge', status: 'warn', detail: 'Codex has no entry.' }], summary: { fail: 1, ok: 1, warn: 1 } }; } },
-  { tab: 'general', name: 'Verify AI connection failing', words: 'provider said 401',
+  // v4.21.0 (owner, 2026-12-20): Verify AI connection lives beside the keys.
+  { tab: 'providers', name: 'Verify AI connection failing', words: 'provider said 401',
     mutate: (s) => { s.live = { ok: false, error: 'The provider said 401.' }; } },
-  { tab: 'general', name: 'Verify AI connection\'s confirm, with its cost', words: 'one real API call',
+  { tab: 'providers', name: 'Verify AI connection\'s confirm, with its cost', words: 'one real API call',
     mutate: (s) => { s.liveConfirmOpen = true; s.liveRunsOn = null; } },
   { tab: 'providers', name: 'a fallback model (a silent change to the bill)', words: 'Using fallback model',
     mutate: (s) => { s.keys.fallback = { provider: 'gemini', requestedModel: 'gemini-3.5-flash-lite', usingModel: 'gemini-3.5-flash', costTier: 'costlier' }; } },
@@ -234,8 +235,10 @@ section('§D the Pro switch repaints the page at once');
   const n = world.paints.main.length;
   await setPro(true);
   const after = lastMain();
-  ok(world.paints.main.length > n && !/id="stg-ai-ov"/.test(before) && /id="stg-ai-ov"/.test(after), 'turning Pro on paints Pro\'s figure strip with no other press');
-  ok(/LISTS CHECKED/.test(words(after)) && /OpenRouter list/.test(words(after)), 'Pro\'s strip has the contract\'s "Lists checked" tile (audit minor 8)', words(after).slice(0, 500));
+  // v4.21.0 (owner-approved redesign): no figure strip in either mode — every
+  // figure is on a row (retired by name: "turning Pro on paints Pro's figure
+  // strip with no other press", "Pro's strip has the contract's Lists checked tile").
+  ok(world.paints.main.length > n && !/id="stg-ai-ov"/.test(before) && !/id="stg-ai-ov"/.test(after), 'turning Pro on repaints at once, and draws no figure strip');
   ok(/All models/.test(words(after)) && !/All models/.test(words(panelOf(before))), 'and Pro\'s catalogue appears (it was not drawn in Simple)');
   await setPro(false);
   ok(!/id="stg-ai-ov"/.test(lastMain()), 'turning it off takes them away again');
@@ -255,7 +258,9 @@ section('§E Simple\'s rows: tasks finish in Simple');
   const adding = await paint('providers', false, (s) => { s.stgKeyOpen = 'anthropic'; s.replacing = 'anthropic'; });
   ok(/id="replace-input-anthropic"/.test(adding) && /data-save-key="anthropic"/.test(adding), 'Add key opens the key field with Save');
   const proHtml = await paint('providers', true);
-  ok(/per 1M/.test(words(proHtml)) && /A <strong>local model<\/strong>/.test(proHtml), 'Pro keeps the rates and the footnote');
+  // v4.21.0: the local-model footnote left (it described a feature that is not built); Pro's providers are Simple's rows.
+  ok(/per 1M/.test(words(proHtml)) && !/A <strong>local model<\/strong>/.test(proHtml) && (panelOf(proHtml).match(/data-stg-key="/g) || []).length === 3,
+    'Pro keeps the rates, draws the same three provider rows, and no local-model footnote');
 
   // v4.17.0 (owner A8): Settings keeps preferences only — the agents' default
   // domain for writes stays (General, both modes); connecting is Setup's.
@@ -266,10 +271,11 @@ section('§E Simple\'s rows: tasks finish in Simple');
   }
 
   const quiet = await paint('providers', false, null, { '/api/health/ai-settings': Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 }) });
-  ok(/Duplicate scans stop at 150,000 tokens — your setting\./.test(words(quiet)), 'a non-default spending limit is said in Simple, in words');
+  ok(/Duplicate scans stop at 150,000 tokens \(your setting\)\./.test(words(quiet)), 'a non-default spending limit is said in Simple, in words, in its own row');
+  // v4.21.0: no "More in Pro" quiet line on any tab (retired by name: "<tab>: Simple ends with the quiet line and Turn on Pro ›").
   for (const tab of M.SETTINGS_TAB_IDS) {
     const h = await paint(tab, false);
-    ok(/data-stg-act="pro-on"/.test(h) === true, tab + ': Simple ends with the quiet line and Turn on Pro ›');
+    ok(!/More in Pro/.test(words(h)) && !/class="stg-quiet"/.test(h), tab + ': Simple draws no quiet line');
   }
   // Audit M6: Trash's quiet line promised "a size and a deleted-on column",
   // which nothing drew. It now names what Pro adds — and Pro draws exactly
@@ -278,10 +284,36 @@ section('§E Simple\'s rows: tasks finish in Simple');
   {
     const tS = await paint('trash', false);
     const tP = await paint('trash', true);
-    ok(/the folder each item goes back to/.test(words(tS)) && !/deleted-on column/.test(words(tS)), 'Trash: the quiet line names what Pro adds', words(tS).slice(-200));
     ok(!/state\//.test(words(panelOf(tS))) && !/Folder:/.test(words(panelOf(tS))) && /from domains\//.test(words(panelOf(tP))) && /Folder:/.test(words(panelOf(tP))),
       'Trash: Pro draws the folders the line promises; Simple says no folder path', words(panelOf(tP)).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§E2 v4.21.0: one shape — kit rows, one control each; an update waiting shows only its button');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  for (const pro of [false, true]) {
+    const m = pro ? 'Pro' : 'Simple';
+    // The owner's rule (2026-12-20, the harness tab's): while an update waits,
+    // the row shows NO "Update available" marker and no Check button — the
+    // install box under it holds the one button.
+    const waiting = panelOf(await paint('general', pro, (s) => { s.updateCheck = { current: '4.5.0', latest: '4.6.0', updateAvailable: true }; }));
+    const row = (waiting.match(/<div class="kit-row[^"]*">[\s\S]*?data-stg-update-state[\s\S]*?<\/div>/) || [''])[0];
+    ok(row && !/kit-mk-update|Update available<\/span><\/span>/.test(row) && !/id="btn-check-updates"/.test(waiting) && /id="btn-apply-update"|data-upd-download|btn-installer/.test(waiting),
+      m + ': an update waits — no marker and no Check button on the row; the install button is under it', words(row).slice(0, 200));
+    const current = panelOf(await paint('general', pro, (s) => { s.updateCheck = { current: '4.5.0', latest: '4.5.0', updateAvailable: false }; }));
+    ok(/id="btn-check-updates"/.test(current) && /kit-mk-ready/.test(current), m + ': up to date — the ✓ marker and Check for updates');
+    // Text size and the map: the kit's segmented control, ONE look (the private fs-seg strip left).
+    ok(!/fs-seg-btn/.test(current) && (current.match(/class="kit-seg"/g) || []).length >= 1 && /data-font-scale="default"[^>]*|data-kit-seg="default" data-font-scale="default"/.test(current),
+      m + ': Text size is the kit segmented control, still wired by data-font-scale');
+    // Knowledge folder: one row, no per-domain list.
+    const folder = panelOf(await paint('storage', pro));
+    ok(/data-stg-folder/.test(folder) && !/cur-mon-line|settings-vault-domains/.test(folder), m + ': the knowledge folder is one row and draws no domain list');
+    // Verify AI connection is beside the keys, not on General.
+    const ai = panelOf(await paint('providers', pro));
+    ok(/id="btn-verify-ai"/.test(ai) && !/id="btn-verify-ai"/.test(current), m + ': Verify AI connection is on AI model & keys, not General');
   }
 }
 

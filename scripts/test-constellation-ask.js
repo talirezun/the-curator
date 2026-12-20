@@ -665,7 +665,16 @@ section('§7 SETTINGS › GENERAL — "Map beside Ask"');
   ok(/Auto is drawing it Full on this computer/.test(words(auto)) && /kit-mk-ready/.test(auto), '★ one ✓ line says what Auto is doing here');
   ok(/Auto is drawing it Light · still drawing on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: 'still' }))), 'and when it drew the still drawing');
   ok(/Auto picks the level the first time the map opens/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: null }))), 'before the first open it says so, without a ✓');
-  for (const c of SET.MAP_CHOICES) ok(words(auto).includes(c.line), 'the line for ' + c.label + ' is drawn');
+  // v4.21.0 (owner-approved redesign): ONE kit row. The CHOSEN choice's line (what it
+  // looks like and costs the computer) stays on screen; the four-row table is the
+  // row's ⓘ (settings.map). Retired by name: "the line for Auto/Full/Light/Off is drawn".
+  const vis = (h) => words(h.replace(/<div class="tx-vh-panel"[\s\S]*?<\/div>\s*(?=<\/div>|$)/g, ''));
+  for (const c of SET.MAP_CHOICES) {
+    const h = SET.mapSettingBodyHtml({ mode: c.id, tier: 'full' });
+    ok(vis(h).includes(c.line), 'choosing ' + c.label + ' draws its own line on screen');
+  }
+  ok(!vis(auto).includes(SET.MAP_CHOICES[1].line), '…and not the other choices\' lines (they are the ⓘ)');
+  ok(/data-tx-info="stg-map-info"/.test(auto) && /class="kit-row[ "]/.test(auto), 'the map is one kit row with its ⓘ');
   ok(/role="radiogroup"/.test(auto) && (auto.match(/role="radio"/g) || []).length === 4, 'the four choices are one kit segmented control');
   ok(/Off on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'off' }))), 'Off says so');
 }

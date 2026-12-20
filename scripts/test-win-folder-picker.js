@@ -409,7 +409,8 @@ const renderStatus = (o) => `<div class="tx-status tx-status-${o.state}"><b>${es
     await D.onTypedKnowledgeFolder('C:\\Users\\a\\Documents', 1);
     ok(/That folder cannot be used/.test(D.renderTypedKnowledgePath()), 'CONTROL: the next refusal, about the folder itself, reads "That folder cannot be used" again (the title does not stick)');
     const ssrc0 = fs.readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-    ok(/Moving this folder loses nothing; the wiki is picked up as-is\. While Backup is connected the folder can\\u2019t change: disconnect Backup first\./.test(ssrc0),
+    // v4.21.0: "Moving loses nothing" is the heading's ⓘ; the Backup refusal stays on screen.
+    ok(/While Backup is connected the folder can\\u2019t change: disconnect Backup first\./.test(ssrc0),
       'Settings: the Vault folder note says to disconnect Sync first (source, weak)');
   }
 
@@ -459,7 +460,7 @@ const renderStatus = (o) => `<div class="tx-status tx-status-${o.state}"><b>${es
   S.q({ status: 200, body: { ok: true, path: 'C:\\e', warnings: [{ code: 'folder-path-long', message: LONG_S }, { message: '' }, null] } });
   await S.onChooseFolder(1);
   eq(S.getState().folderWarning, LONG_S, 'Settings: and a picked folder with one shows it (empty or broken entries dropped)');
-  const block = ssrc.slice(ssrc.indexOf("'<span>Moving this folder loses nothing"), ssrc.indexOf('renderTypedFolderFallback() +', ssrc.indexOf("'<span>Moving this folder loses nothing")));
+  const block = ssrc.slice(ssrc.indexOf("While Backup is connected the folder can"), ssrc.indexOf('renderTypedFolderFallback() +', ssrc.indexOf("While Backup is connected the folder can")));
   ok(/state\.folderWarning \? renderStatus\(\{ state: 'attention', title: 'Worth knowing about this folder', detail: state\.folderWarning \}\)/.test(block),
     'Settings: the Vault folder block renders it with the shared status component, under the path, not behind a chevron (source, weak)');
 }

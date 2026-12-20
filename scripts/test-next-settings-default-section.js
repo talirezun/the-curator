@@ -57,6 +57,9 @@ import { explainerHtml, explainerMark } from '../src/public/next/shared/explaine
 import { machineWord } from '../src/public/next/views/mcp-install.js';
 import { renderSidebarHead, renderSidebarGroup, renderSidebarRow } from '../src/public/next/shared/sidebar.js';
 import { proSwitchHtml } from '../src/public/next/shared/pro.js';
+import { row as kitRowReal } from '../src/public/next/shared/row.js';
+import { marker as markerReal } from '../src/public/next/shared/status.js';
+import { segmented as segmentedReal } from '../src/public/next/shared/tabs.js';
 import * as SETTINGS_MODEL from '../src/public/next/views/settings/model.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -247,7 +250,8 @@ const renderGeneralSrc = functionSource(settingsCode, 'renderGeneral');
 ok(renderGeneralSrc !== null, 'renderGeneral() is found');
 if (renderGeneralSrc) {
   const iUpdates = renderGeneralSrc.indexOf('id="block-updates"');
-  const iGroup = renderGeneralSrc.indexOf('cur-group cur-group-fields');
+  // v4.21.0: Appearance is one card of kit rows, opened by renderTextSize().
+  const iGroup = renderGeneralSrc.indexOf('renderTextSize()');
   const iCheck = renderGeneralSrc.indexOf('btn-run-quick-check');
   // v4.17.0 (owner A8): no Show Setup block — the rail's Setup entry is one press away.
   ok(renderGeneralSrc.indexOf('btn-show-setup-guide') === -1, 'no Show Setup block on General (v4.17.0)');
@@ -318,8 +322,12 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     // infoMark are gone from settings.js — every ⓘ is the REAL shared
     // explainer kit, injected below as `explainerMark`.
     constSrc(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
-    fnSrc('settingsBlock'), fnSrc('installUpdateStyle'),
-    fnSrc('renderTextSize'), fnSrc('renderBackgroundMode'), fnSrc('renderGeneral'),
+    constSrc(/const BACKGROUND_MODE_WORDS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_WORDS_WIN32'),
+    constSrc(/const BACKGROUND_MODE_LABELS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS_WIN32'),
+    constSrc(/const MENU_BAR_FAIL_NOTE = '[^\n]*';/, 'MENU_BAR_FAIL_NOTE'),
+    constSrc(/const UPDATE_MARK = Object\.freeze\(\{[\s\S]*?\n\}\);/, 'UPDATE_MARK'),
+    fnSrc('settingsBlock'), fnSrc('installUpdateStyle'), fnSrc('backgroundModeFacts'), fnSrc('switchHtml'),
+    fnSrc('renderTextSize'), fnSrc('renderBackgroundMode'), fnSrc('renderBackgroundModeAfter'), fnSrc('renderGeneral'),
   ].join('\n\n');
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -340,12 +348,18 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     PRO_SWITCH_HINT: SETTINGS_MODEL.PRO_SWITCH_HINT, // v4.6.0 — the hint is views/settings/model.js's
     currentTheme: () => 'dark',
     currentFontScale: () => 'default',
-    fontScaleOptions: () => [['default', 'Default', 'The default size']],
+    fontScaleOptions: () => [['compact', 'Compact', 'More on screen'], ['default', 'Default', 'The default size']],
     updatesAreBusy: () => false,
     renderUpdateStatus: () => '<div class="upd-status"></div>',
     renderQuickSummary: () => '',
     renderLiveConfirm: () => '',
     renderLiveResult: () => '',
+    // v4.21.0: the kit parts the rows are built from — the REAL ones.
+    kitRow: kitRowReal,
+    marker: markerReal,
+    segmented: segmentedReal,
+    browserPlatform: () => 'darwin',
+    errorDetailHtml: () => '',
   };
   const BASE = {
     quick: null, live: null, liveConfirmOpen: false, quickLoading: false,
@@ -382,16 +396,14 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     // v4.6.0 fix round (screen review 4): Pro is a row in Appearance — four
     // ledes (retired by name: "five ledes, one per block (v4.2: + Pro mode)").
     // v4.17.0 (owner A8): three — the Setup block and the Pro row left (retired by name: "four ledes, one per block").
-    eq(ledes.length, 3, `"${label}" renders three ledes, one per block (no Setup block, no Pro row)`);
-    for (const l of ledes) {
-      const n = l.split(/\s+/).filter(Boolean).length;
-      ledesSeen++;
-      worst = Math.max(worst, n);
-      ok(n <= 13, `"${label}" lede is ${n} visible words (ceiling 13, the v3.58.0 rule): ${l}`);
-    }
+    // v4.21.0 (owner-approved redesign): NO lede — a section is a heading and
+    // one card of rows; what a lede said is the heading's ⓘ or a row's meta.
+    // (Retired by name: "renders three ledes, one per block (no Setup block, no Pro row)",
+    // the 13-word ceiling and "CONTROL: nine ledes were actually measured".)
+    eq(ledes.length, 0, `"${label}" renders no lede: a heading and one card of rows`);
+    ledesSeen += (html.match(/class="settings-job-title"/g) || []).length;
   }
-  ok(ledesSeen === 9, `CONTROL: nine ledes were actually measured across the three modes (got ${ledesSeen}) — ` +
-    'a mode that silently rendered none would make the ceiling above vacuous');
+  ok(ledesSeen === 9, `CONTROL: three section headings (This app, Appearance, Checks) were rendered in each of the three modes (got ${ledesSeen})`);
   console.log(`      (longest lede across all three install modes: ${worst} words)`);
 
   // ── 6c  THE FAILURE-MODE SENTENCE IS NOT BEHIND A CLICK ────────────────

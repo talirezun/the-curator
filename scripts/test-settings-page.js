@@ -139,13 +139,12 @@ section('§4 the quiet lines; the spending limits said in words (P5-D2)');
   const w = M.limitWords({ costCeilingTokens: 150000, semanticDupeMaxPairs: 300, defaults });
   ok(w[0] === 'Duplicate scans stop at 150,000 tokens — your setting.' && w[1] === 'Duplicate scans send at most 300 pairs — your setting.', 'a non-default value is said, as the mockup says it', w.join(' | '));
   ok(M.limitWords({ costCeilingTokens: 150000 }).length === 0, 'with no defaults known, a value is never called "your setting"');
-  const q = M.quietLine('providers', { nonDefault: w });
-  for (const named of ['Test on your pages', 'every model', 'model lists', 'spending limits']) {
-    ok(q.includes(named), 'the AI tab\'s quiet line NAMES the Pro-only "' + named + '"');
-  }
-  ok(q.endsWith('Duplicate scans send at most 300 pairs — your setting.'), 'and states every non-default value after it');
-  ok(M.quietLine('mcp') === '', 'no Agents tab, no Agents quiet line (v4.17.0)');
-  ok(P.renderQuietLine('x', true) === '' && /class="kit-link"[^>]*data-stg-act="pro-on"/.test(P.renderQuietLine('x', false)), 'the quiet line is Simple\'s, with Turn on Pro › as the kit\'s linkButton');
+  // v4.21.0 (owner-approved redesign): the Simple "More in Pro: …" quiet line left
+  // every tab (retired by name: the AI tab's quiet line NAMES the Pro-only …,
+  // "and states every non-default value after it", "no Agents tab, no Agents quiet
+  // line", "the quiet line is Simple's, with Turn on Pro ›"). A non-default limit
+  // is said in the Spending limits row itself.
+  ok(typeof M.quietLine === 'undefined' && typeof P.renderQuietLine === 'undefined' && typeof M.MORE_IN_PRO === 'undefined', 'no quiet line is left to draw');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -155,15 +154,20 @@ section('§5 the markup: kit parts only; the header in both modes');
   const items = M.settingsTabItems({ trashCount: 2 });
   const simple = P.renderSettingsHeader({ pro: false, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   const pro = P.renderSettingsHeader({ pro: true, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
-  ok(/kit-op-kicker[\s\S]*Settings/.test(simple) && /<h1 class="kit-op-title">Settings<\/h1>/.test(simple), 'kicker and title');
+  // v4.21.0 (owner-approved redesign): no kicker — it said "Settings" above "Settings".
+  ok(!/kit-op-kicker/.test(simple + pro) && /<h1 class="kit-op-title">Settings<\/h1>/.test(simple), 'the title, and no kicker above it');
   ok((simple.match(/role="tab"/g) || []).length === 4 && (pro.match(/role="tab"/g) || []).length === 4, 'four tabs in both modes');
   ok(/aria-selected="true"[^>]*data-kit-tab="providers"/.test(simple), 'the asked tab is selected');
   // v4.17.0 (owner A8): no "Show Setup" — the rail's Setup entry is always one press away.
   ok(!/stg-guide-btn|Show Setup/.test(simple + pro), 'no Show Setup in the header, either mode');
-  ok(!simple.includes('id="strip"') && pro.includes('id="strip"'), 'the figure strip is Pro\'s');
+  // v4.21.0: no figure strip in either mode — every figure is on a row below (retired by name: "the figure strip is Pro's").
+  ok(!simple.includes('id="strip"') && !pro.includes('id="strip"') && !/kit-op-strip/.test(simple + pro), 'no figure strip, in either mode');
+  // The tab's ⓘ sits beside the title; its panel opens under the sentence.
+  ok(/kit-op-title-row[\s\S]*data-tx-info="stg-why-providers"/.test(simple) && /id="stg-why-providers"[^>]*hidden/.test(simple), 'the tab\'s ⓘ is beside the title, its panel hidden until pressed');
   const panel = P.renderTabPanel('storage', '<p>x</p>');
   ok(/role="tabpanel"[^>]*id="stt-panel-storage"[^>]*aria-labelledby="stt-tab-storage"/.test(panel), 'the panel is the tab\'s tabpanel');
-  ok(/How this works/.test(panel) && /Where every domain lives on this computer/.test(words(panel)), 'each tab opens with its sentence and How this works');
+  // v4.21.0: the panel holds the tab's body only (retired by name: "each tab opens with its sentence and How this works").
+  ok(!/How this works/.test(panel) && !/stg-lede/.test(panel) && /<p>x<\/p>/.test(panel), 'the panel is the body alone: no lede line, no How this works');
   // The kit guard: a stg- class is layout only.
   const all = SETTINGS + readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8');
   const bad = [...new Set((all.match(/\bstg-[a-z-]+/g) || []).filter((c) => /(?:^|-)(?:row|chip|note|notice|table|fold|tab|tabs|badge|pill)$/.test(c)))];
