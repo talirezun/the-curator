@@ -314,7 +314,45 @@ await writeFile(path.join(P, 'beta', 'wiki', 'entities', 'b-new-page.md'), page(
 const inc2 = await build(P, ['alpha', 'beta'], { previous: built });
 const fresh = await build(P, ['alpha', 'beta']);
 ok(same(inc2.reused, ['alpha']), 'one page added in beta: alpha reused, beta rebuilt', JSON.stringify(inc2.reused));
-ok(filesEqual(inc2.files, fresh.files), 'the incremental result equals a fresh build');
+// Format 2 keeps page IDs from the previous build, so the bytes differ from a
+// fresh build; every answer must not (the fresh build is section 1's oracle).
+let incBad = 0, incFirst = '';
+for (const d of ['alpha', 'beta']) {
+  for (const q of [...QUERIES, 'new page', 'fresh']) {
+    const a = await readerOf(fresh.files).searchWiki({ query: q, domain: d, max_results: 1000 });
+    const b = await readerOf(inc2.files).searchWiki({ query: q, domain: d, max_results: 1000 });
+    if (!same(a, b)) { incBad++; incFirst ||= `${d} "${q}": ${firstDiff(a, b)}`; }
+  }
+}
+for (const q of QUERIES.slice(0, 20)) {
+  const a = await readerOf(fresh.files).searchCross({ query: q });
+  const b = await readerOf(inc2.files).searchCross({ query: q });
+  if (!same(a, b)) { incBad++; incFirst ||= `cross "${q}": ${firstDiff(a, b)}`; }
+}
+for (const slug of JSON.parse(fresh.files.get('d/beta/slugs.json')).ids) {
+  const a = await readerOf(fresh.files).getNode({ slug, domain: 'beta' });
+  const b = await readerOf(inc2.files).getNode({ slug, domain: 'beta' });
+  if (!same(a, b)) { incBad++; incFirst ||= `get_node ${slug}`; }
+}
+ok(incBad === 0, 'the incremental result answers every search and get_node as a fresh build does', `${incBad} differ; first ${incFirst}`);
+const idsBefore = JSON.parse(built.files.get('d/beta/slugs.json')).ids;
+const idsAfter = JSON.parse(inc2.files.get('d/beta/slugs.json')).ids;
+ok(idsBefore.every((s, i) => idsAfter[i] === s) && idsAfter.length === idsBefore.length + 1 && idsAfter[idsBefore.length] === 'b-new-page',
+  'a page added keeps every other page\'s ID and takes the next one');
+const domOf = (b, d) => b.manifest.domains.find((x) => x.slug === d);
+ok(domOf(inc2, 'beta').shards === domOf(built, 'beta').shards && domOf(inc2, 'beta').chunks === domOf(built, 'beta').chunks,
+  'a page added keeps the shard and chunk counts (no page moves to another chunk)');
+const { stableCount, assignIds } = await import('../src/brain/cloud-index.js');
+ok(stableCount(5, null, 4096) === 8 && stableCount(9, 8, 4096) === 8 && stableCount(16, 8, 4096) === 8 && stableCount(17, 8, 4096) === 32
+  && stableCount(2.1, 8, 4096) === 8 && stableCount(0.5, 8, 4096) === 1 && stableCount(9000, null, 4096) === 4096,
+  'counts are powers of two, kept until the size passes twice or a quarter of what they were made for');
+const gone = assignIds(['a', 'c', 'd'], ['a', 'b', 'c']);
+ok(JSON.stringify(gone) === JSON.stringify({ ids: ['a', 'd', 'c'], order: [0, 2, 1], renumbered: false }), 'a removed page frees its ID for the next new page', JSON.stringify(gone));
+const many = assignIds(['p0'], Array.from({ length: 40 }, (_, i) => `p${i}`));
+ok(many.renumbered === true && JSON.stringify(many.ids) === '["p0"]', 'more than a quarter of the IDs free: numbered afresh');
+const shardsChanged = [...inc2.files.keys()].filter((k) => k.startsWith('d/beta/t/') && inc2.files.get(k) !== built.files.get(k)).length;
+const shardsAll = [...inc2.files.keys()].filter((k) => k.startsWith('d/beta/t/')).length;
+ok(shardsChanged <= Math.ceil(shardsAll / 2), `a page added rewrites only the shards of its words (${shardsChanged} of ${shardsAll})`);
 const r2 = readerOf(inc2.files);
 ok((await r2.searchWiki({ query: 'freshword', domain: 'beta' })).total_matches === 1, 'the new page is searchable');
 await rm(path.join(P, 'beta', 'wiki', 'entities', 'b-new-page.md'));

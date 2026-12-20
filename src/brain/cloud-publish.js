@@ -1,0 +1,330 @@
+/**
+ * Phone & web, work package 2 (v4.21.0): PUBLISH THE CLOUD INDEX AFTER BACKUP.
+ *
+ * WHEN. Only right after a Backup push that sent something (sync.js pushCore,
+ * one marked call), and only when Phone & web is set up on THIS computer
+ * (`cloudPublishRecord()`, read from the local record work package 4 keeps).
+ * Never on a timer, never at idle, never on another path. With Phone & web off
+ * the call starts no git child and writes nothing: Backup's git commands and
+ * files are exactly those of v4.20.0 (scripts/test-cloud-publish.js §1).
+ *
+ * WHAT. The cloud index (cloud-index.js) of the ticked domains, `asOf` the time
+ * of the backup commit (HEAD after the push), sent as ONE parentless commit to
+ * the branch `curator-cloud` of the Backup repository, force-pushed with a
+ * lease, so the branch's history never grows. Backup fetches `main` only, so it
+ * never downloads or merges this branch.
+ *
+ * HOW, IN GIT (all through sync.js's laneGit/laneFetch: argv only, the one
+ * limiter, sanitized errors). A normal publish is five git children:
+ *   1. `cat-file --batch`   HEAD (the backup's commit and time), the last
+ *                           published commit, its manifest.json and each
+ *                           ticked domain's slugs.json (stable page IDs);
+ *   2. `ls-tree -r -z`      the last published tree (path → blob id), so an
+ *                           unchanged domain is reused by blob id, never read;
+ *   3. `fast-import`        writes only the files whose blob is new, in one pack,
+ *                           and the commit (refs/curator-cloud/built);
+ *   4. `push --force-with-lease=refs/heads/curator-cloud:<last published>`
+ *                           sends only what GitHub lacks;
+ *   5. `update-ref refs/curator-cloud/published`.
+ * The first publish skips 2. When the lease fails (another computer published
+ * since), the branch is fetched once (laneFetch, into refs/curator-cloud/remote):
+ * if its backup is newer than ours nothing is sent; else ours is sent with the
+ * lease on what was fetched.
+ *
+ * NEVER FAILS A BACKUP. Every error becomes one quiet line in Backup's result:
+ * "Phone & web index not updated: <reason>". The reasons are fixed sentences
+ * (no path, no URL, no token). The publish waits for its turn behind any other
+ * publish in this process (one at a time).
+ *
+ * Never writes to stdout (sync.js is reachable from mcp/).
+ */
+
+import { createHash } from 'node:crypto';
+import { getDomainsDir } from './config.js';
+
+export const CLOUD_BRANCH = 'curator-cloud';
+export const CLOUD_REF = `refs/heads/${CLOUD_BRANCH}`;
+export const PUBLISHED_REF = 'refs/curator-cloud/published';
+export const BUILT_REF = 'refs/curator-cloud/built';
+export const FETCHED_REF = 'refs/curator-cloud/remote';
+export const NOT_UPDATED = 'Phone & web index not updated';
+
+const DOMAIN_RE = /^[a-z0-9][a-z0-9_-]*$/i;
+// A path fast-import takes as it is (no quoting): no control character, no quote, no backslash.
+const PLAIN_PATH_RE = /^[^\u0000-\u001f"\\][^\u0000-\u001f\\]*$/;
+
+/** The reasons a person reads, by code. */
+export const REASONS = Object.freeze({
+  'token-refused': 'GitHub did not accept the token Backup uses.',
+  offline: 'GitHub could not be reached. It is tried again at the next backup.',
+  'push-refused': 'GitHub refused the index branch.',
+  'build-failed': 'the index could not be built on this computer.',
+  'git-failed': 'git could not write the index on this computer.',
+  'bad-name': 'a file name in the index could not be written.',
+});
+
+// ── the local record (work package 4 owns it) ─────────────────────────────
+
+let _recordForTest; // undefined: the real record
+/** TEST-ONLY: the record to use (an object, null, or a function returning one); undefined restores. */
+export function __setCloudRecordForTest(v) { _recordForTest = v; }
+
+/**
+ * Phone & web's local record on this computer: `{ domains: [...] }` (the
+ * ticked domains) when it is set up here, else null. Read from
+ * `cloud-config.js`'s `cloudPublishRecord()` (work package 4); until that
+ * module exists the answer is null. Never throws, starts no git child.
+ */
+export async function cloudPublishRecord() {
+  let r = null;
+  try {
+    if (_recordForTest !== undefined) r = typeof _recordForTest === 'function' ? await _recordForTest() : _recordForTest;
+    else {
+      let mod = null;
+      try { mod = await import('./cloud-config.js'); } catch { mod = null; }
+      r = mod && typeof mod.cloudPublishRecord === 'function' ? await mod.cloudPublishRecord() : null;
+    }
+  } catch { r = null; }
+  if (!r || typeof r !== 'object' || !Array.isArray(r.domains)) return null;
+  return { domains: r.domains.filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)) };
+}
+
+/** Is Phone & web set up on this computer (so a Backup push publishes)? */
+export async function cloudPublishEnabled() {
+  return (await cloudPublishRecord()) !== null;
+}
+
+// ── git, through sync.js's chokepoints ────────────────────────────────────
+
+let _sync = null;
+async function S() { if (!_sync) _sync = await import('./sync.js'); return _sync; }
+async function g(args, opts = {}) { return (await S()).laneGit(args, opts); }
+
+class PublishError extends Error {
+  constructor(code, detail = '') { super(code); this.code = code; this.detail = String(detail).slice(0, 300); }
+}
+
+/** git's blob id of a text (sha-1 repositories; a sha-256 one is told by the length of HEAD's id). */
+function blobId(buf, algo) {
+  return createHash(algo).update(`blob ${buf.length}\u0000`).update(buf).digest('hex');
+}
+
+/** `cat-file --batch` output → [{ name, sha, type, body } | { name, missing: true }], in input order. */
+function parseBatch(buf, names) {
+  const out = [];
+  let at = 0;
+  for (const name of names) {
+    const nl = buf.indexOf(0x0a, at);
+    if (nl < 0) throw new PublishError('git-failed', 'short batch');
+    const head = buf.subarray(at, nl).toString('utf8');
+    at = nl + 1;
+    const m = /^([0-9a-f]{40,64}) (\w+) (\d+)$/.exec(head);
+    if (!m) { out.push({ name, missing: true }); continue; }
+    const size = Number(m[3]);
+    out.push({ name, sha: m[1], type: m[2], body: buf.subarray(at, at + size) });
+    at += size + 1;
+  }
+  return out;
+}
+
+/** The committer time of a commit object, as an ISO string. */
+function committerTime(body) {
+  const m = /^committer .* (\d+) [+-]\d{4}$/m.exec(body.toString('utf8'));
+  return m ? new Date(Number(m[1]) * 1000).toISOString() : null;
+}
+
+function porcelainRefusal(out) {
+  const t = String(out || '');
+  if (/\[rejected\]\s*\(stale info\)/.test(t)) return 'stale';
+  if (/\[remote rejected\]/.test(t)) return 'remote-rejected';
+  if (/\[rejected\]/.test(t)) return 'rejected';
+  return null;
+}
+function isAuthError(text) {
+  return /\b(401|403)\b|authentication failed|could not read (username|password)|terminal prompts disabled|permission to .* denied|access denied|invalid username or (password|token)/i.test(String(text || ''));
+}
+function isNetworkError(text) {
+  return /could not resolve host|failed to connect|connection (timed out|refused|reset)|network is unreachable|operation timed out|unable to access|early eof|the remote end hung up/i.test(String(text || ''));
+}
+
+// ── the publish ───────────────────────────────────────────────────────────
+
+let _gate = Promise.resolve();
+
+/**
+ * Build the cloud index of `domains` and publish it to `curator-cloud`.
+ * Throws a PublishError (code in REASONS) on failure. Used by
+ * publishAfterBackup() and by work package 4 (the first publish at set-up).
+ *
+ * @returns {Promise<{ ok: true, pushed: boolean, why?: string, commit: string|null,
+ *   asOf: string|null, source: string, files: number, newBlobs: number,
+ *   newBytes: number, reused: string[], leftOut: object[], problems: object[],
+ *   gitCalls: number, ms: number }>}
+ */
+export function publishCloudIndex({ domains }) {
+  const run = _gate.then(() => publishNow({ domains }), () => publishNow({ domains }));
+  _gate = run.then(() => {}, () => {});
+  return run;
+}
+
+async function publishNow({ domains }) {
+  const t0 = Date.now();
+  let gitCalls = 0;
+  const git = (args, opts) => { gitCalls++; return g(args, opts); };
+  const ticked = [...new Set((domains || []).filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)))].sort();
+  const { paths } = await import('./cloud-index-read.js');
+
+  // 1. One batch read: the backup's commit, the last published commit and its files we need as text.
+  const names = ['HEAD', PUBLISHED_REF, `${PUBLISHED_REF}:${paths.manifest()}`, ...ticked.map((d) => `${PUBLISHED_REF}:${paths.slugs(d)}`)];
+  let batch;
+  try {
+    const r = await git(['cat-file', '--batch'], { raw: true, input: names.join('\n') + '\n' });
+    batch = parseBatch(r.stdout, names);
+  } catch (err) {
+    throw err instanceof PublishError ? err : new PublishError('git-failed', err && err.message);
+  }
+  const head = batch[0];
+  if (head.missing || head.type !== 'commit') throw new PublishError('git-failed', 'no HEAD');
+  const algo = head.sha.length === 64 ? 'sha256' : 'sha1';
+  const asOf = committerTime(head.body);
+  const published = batch[1].missing ? null : batch[1].sha;
+
+  // 2. The last published tree, by blob id (an unchanged domain is reused without reading it).
+  const prevFiles = new Map();
+  const prevSha = new Map();
+  if (published) {
+    try {
+      const r = await git(['ls-tree', '-r', '-z', '--full-tree', PUBLISHED_REF]);
+      for (const rec of String(r.stdout).split('\u0000')) {
+        const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/s.exec(rec);
+        if (m) { prevFiles.set(m[2], { blob: m[1] }); prevSha.set(m[2], m[1]); }
+      }
+    } catch (err) { throw new PublishError('git-failed', err && err.message); }
+    for (const item of batch.slice(2)) {
+      if (item.missing) continue;
+      const p = item.name.slice(PUBLISHED_REF.length + 1);
+      prevFiles.set(p, item.body.toString('utf8'));
+    }
+  }
+
+  // The computer's name, as its own computer file says (no git).
+  let computer = null;
+  try {
+    const { installId } = await import('./working-state.js');
+    const { readOwnComputerFile } = await import('./computers.js');
+    const own = await readOwnComputerFile(getDomainsDir(), installId());
+    computer = own && own.data && typeof own.data.name === 'string' ? own.data.name : null;
+  } catch { computer = null; }
+
+  // 3. Build (the graph is released after each domain, inside the builder).
+  let built;
+  try {
+    const { buildCloudIndex } = await import('./cloud-index.js');
+    built = await buildCloudIndex({
+      domains: ticked, asOf, source: { commit: head.sha, computer },
+      previous: published ? { files: prevFiles } : null,
+    });
+  } catch (err) { throw new PublishError('build-failed', err && err.message); }
+
+  // 4. The tree: blob ids for what exists, data for what is new.
+  const known = new Set(prevSha.values());
+  const parts = [];
+  let newBlobs = 0, newBytes = 0, sameTree = !!published && built.files.size === prevSha.size;
+  for (const [p, v] of built.files) {
+    if (!PLAIN_PATH_RE.test(p)) throw new PublishError('bad-name');
+    let sha;
+    if (typeof v === 'string') {
+      const buf = Buffer.from(v, 'utf8');
+      sha = blobId(buf, algo);
+      if (!known.has(sha)) {
+        known.add(sha);
+        newBlobs++; newBytes += buf.length;
+        parts.push(Buffer.from(`M 100644 inline ${p}\ndata ${buf.length}\n`), buf, Buffer.from('\n'));
+        sameTree = false;
+        continue;
+      }
+    } else if (v && typeof v.blob === 'string') sha = v.blob;
+    else throw new PublishError('build-failed', 'no content for a file');
+    if (prevSha.get(p) !== sha) sameTree = false;
+    parts.push(Buffer.from(`M 100644 ${sha} ${p}\n`));
+  }
+  const summary = {
+    ok: true, asOf: built.manifest.asOf, source: head.sha, files: built.files.size, newBlobs, newBytes,
+    reused: built.reused, leftOut: built.leftOut, problems: built.problems,
+  };
+  if (sameTree) return { ...summary, pushed: false, why: 'unchanged', commit: published, gitCalls, ms: Date.now() - t0 };
+
+  const when = Math.floor(Date.parse(asOf || '') / 1000) || 0;
+  const msg = `Phone & web index\n\nCurator-Cloud-Format: ${built.manifest.format}\nCurator-Cloud-Source: ${head.sha}\n`;
+  const who = `The Curator <thecurator@local> ${when} +0000`;
+  const stream = Buffer.concat([
+    Buffer.from(`feature done\nreset ${BUILT_REF}\ncommit ${BUILT_REF}\nmark :1\nauthor ${who}\ncommitter ${who}\ndata ${Buffer.byteLength(msg)}\n${msg}`),
+    ...parts,
+    Buffer.from(`\nget-mark :1\ndone\n`),
+  ]);
+  let commit;
+  try {
+    const r = await git(['fast-import', '--quiet', '--force'], { input: stream, timeout: 120000 });
+    commit = (/([0-9a-f]{40,64})/.exec(String(r.stdout)) || [])[1];
+  } catch (err) { throw new PublishError('git-failed', err && err.message); }
+  if (!commit) throw new PublishError('git-failed', 'no commit');
+
+  // 5. Push with a lease on what this computer last published.
+  const push = (expected) => git(['push', '--porcelain', '--no-verify', `--force-with-lease=${CLOUD_REF}:${expected || ''}`, 'origin', `${commit}:${CLOUD_REF}`], { okCodes: [1, 128], timeout: 120000 });
+  let r;
+  try { r = await push(published); } catch (err) { throw classifyPush(String(err && err.message)); }
+  if (r.code !== 0 && porcelainRefusal(r.stdout) === 'stale') {
+    // Another computer published since. Fetch its commit; a newer backup wins.
+    let theirs = null;
+    try {
+      gitCalls++;
+      try { await (await S()).laneFetch([`+${CLOUD_REF}:${FETCHED_REF}`]); } catch (err) {
+        // The branch is gone (removed on GitHub): send ours as the first one.
+        if (!/couldn't find remote ref/i.test(String(err && err.message))) throw err;
+        await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
+      }
+      const names2 = [FETCHED_REF, `${FETCHED_REF}:${paths.manifest()}`];
+      const b = parseBatch((await git(['cat-file', '--batch'], { raw: true, input: names2.join('\n') + '\n' })).stdout, names2);
+      if (!b[0].missing) {
+        let theirAsOf = null;
+        try { theirAsOf = b[1].missing ? null : JSON.parse(b[1].body.toString('utf8')).asOf; } catch { theirAsOf = null; }
+        theirs = { sha: b[0].sha, asOf: theirAsOf };
+      }
+    } catch (err) { throw classifyPush(String(err && err.message)); }
+    if (theirs && theirs.asOf && asOf && Date.parse(theirs.asOf) > Date.parse(asOf)) {
+      await git(['update-ref', PUBLISHED_REF, theirs.sha]).catch(() => {});
+      await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
+      return { ...summary, pushed: false, why: 'newer-elsewhere', commit: theirs.sha, gitCalls, ms: Date.now() - t0 };
+    }
+    try { r = await push(theirs ? theirs.sha : ''); } catch (err) { throw classifyPush(String(err && err.message)); }
+    await git(['update-ref', '-d', FETCHED_REF], { okCodes: [1] }).catch(() => {});
+  }
+  if (r.code !== 0) throw classifyPush(`${r.stdout}\n${r.stderr}`, porcelainRefusal(r.stdout));
+  try { await git(['update-ref', PUBLISHED_REF, commit]); } catch { /* the next publish's lease fails once and recovers */ }
+  return { ...summary, pushed: true, commit, gitCalls, ms: Date.now() - t0 };
+}
+
+function classifyPush(text, refusal = null) {
+  if (isAuthError(text)) return new PublishError('token-refused');
+  if (refusal) return new PublishError('push-refused', refusal);
+  if (isNetworkError(text)) return new PublishError('offline');
+  return new PublishError('push-refused', 'push failed');
+}
+
+/**
+ * The one call Backup makes after a push that sent something. Returns null
+ * when Phone & web is not set up here (and then started nothing), else a
+ * small result for Backup's answer: `{ ok: true, pushed, asOf, files }` or
+ * `{ ok: false, code, line }`. Never throws.
+ */
+export async function publishAfterBackup() {
+  const record = await cloudPublishRecord();
+  if (!record) return null;
+  try {
+    const r = await publishCloudIndex({ domains: record.domains });
+    return { ok: true, pushed: r.pushed, asOf: r.asOf, files: r.files };
+  } catch (err) {
+    const code = err instanceof PublishError && REASONS[err.code] ? err.code : 'build-failed';
+    return { ok: false, code, line: `${NOT_UPDATED}: ${REASONS[code]}` };
+  }
+}
