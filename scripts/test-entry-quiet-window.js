@@ -276,10 +276,20 @@ try {
     ok(old && old.bridge.state !== 'ok' && old.bridge.word !== 'working', 'an old save (5 days) with no call since does NOT read "working"', old && old.bridge);
     const none = at(undefined);
     ok(none && none.bridge.state !== 'ok', '…nor with no usage log at all', none && none.bridge);
+    // v4.21.0 (WP8 W4): the terminal Claude Code is the one harness whose named save and calls are NOT its own
+    // without an entry (the Claude app's Code tab saves and calls as claude-code too): it never reads "working".
     const fresh = at({ used: { 'claude-code': iso(1 * DAY) }, started: {} });
-    ok(fresh && fresh.bridge.state === 'ok' && fresh.bridge.word === 'working', 'the same save with a call 1 day ago reads "working" (the save proves it)', fresh && fresh.bridge);
-    const edge = at({ used: { 'claude-code': iso(3 * DAY) }, started: {} });
-    ok(edge && edge.bridge.state === 'ok', '…and exactly 3 days still does (the boundary)', edge && edge.bridge);
+    ok(fresh && fresh.bridge.state !== 'ok' && fresh.bridge.word !== 'working', '★ W4: the terminal with NO entry, a claude-code save and a call 1 day ago: never "working" (they are the Code tab\'s)', fresh && fresh.bridge);
+    // Every other harness keeps the rule: Codex, same save and call, no entry.
+    const cxPairs = [{ scope: 'codex', machine: 'mac-a-111111', harness: 'Codex', writtenAt: iso(SAVED) }];
+    const cx = (stamps) => SC.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: cxPairs, machine: { ids: ['mac-a-111111'] }, machineRows: rows,
+      repo: null, template: TEMPLATE, usedHere: ['codex'], callStamps: stamps, now: NOW }).tools.find((x) => x.id === 'codex');
+    ok(rows.find((r) => r.id === 'codex') && rows.find((r) => r.id === 'codex').bridge.state === 'none', 'fixture: Codex has no entry in this home either');
+    const cfresh = cx({ used: { codex: iso(1 * DAY) }, started: {} });
+    ok(cfresh && cfresh.bridge.state === 'ok' && cfresh.bridge.word === 'working', 'Codex: the same save with a call 1 day ago reads "working" (the save proves it)', cfresh && cfresh.bridge);
+    const cedge = cx({ used: { codex: iso(3 * DAY) }, started: {} });
+    ok(cedge && cedge.bridge.state === 'ok', '…and exactly 3 days still does (the boundary)', cedge && cedge.bridge);
+    ok((cx({ used: { codex: iso(5 * DAY) }, started: {} }) || {}).bridge.state !== 'ok', '…and an old one does not (control)');
   }
   // v4.18.0 (P7): Claude Code in the TERMINAL, never used on this computer and
   // not connected, is no "when you have time" row; once used it is, named apart
@@ -292,10 +302,37 @@ try {
     const ov0 = await overview();
     const left0 = L.leftModel(ov0, {});
     ok(!ccItem(ov0) && !left0.items.some((i) => i.key === 'harness:claude-code'), 'P7: the terminal Claude Code, never used here and not connected: no item, no "when you have time" row', ccItem(ov0));
-    seam({ usage: { used: { 'claude-code': iso(2 * DAY) }, started: {} }, machineRows: [codexRow('ok'), ccRow] });
+    // v4.21.0 (WP8 W4, live: "Claude Code (terminal) — Connected · entry not found" in a home with no terminal entry):
+    // calls and saves named claude-code without a terminal entry are the Claude app's Code tab's. No row, no
+    // "Connected", no "lost its connection", on Setup's tree, Home and the project page alike.
+    const SAVE = [{ scope: 'claude-code', machine: 'mac-a-111111', harness: 'Claude Code', writtenAt: iso(MIN5), saveTimes: [NOW - MIN5], saveHarnesses: ['claude-code'] }];
+    for (const [ago, what] of [[1 * DAY, 'a call 1 day ago'], [MIN5, 'a call 5 minutes ago'], [5 * DAY, 'a call 5 days ago']]) {
+      const stamps = { used: { 'claude-code': iso(ago) }, started: {} };
+      seam({ usage: stamps, machineRows: [codexRow('ok'), ccRow], saves: SAVE });
+      const ov = await overview();
+      const it = ccItem(ov);
+      const left = L.leftModel(ov, {});
+      const line = left.agents.find((l) => l.key === 'harness:claude-code') || null;
+      const home = HM.homeLevels([], left);
+      const words = JSON.stringify({ it, line });
+      ok(!it && !line && !left.items.some((i) => i.key === 'harness:claude-code') && !home.amber.concat(home.grey, home.red).some((r) => /claude-code/.test(r.key)),
+        `★ W4: terminal with no entry, ${what}: no row on Setup's tree, no need, no Home row`, { it, line });
+      ok(!/Connected · entry not found|lost its connection/.test(words), `★ W4: …and never "Connected · entry not found" or "lost its connection" (${what})`, words.slice(0, 400));
+      const result = { tools: [{ id: 'claude-code', bridge: { state: 'none' } }], toFix: [] };
+      await SETUP.attachInUse({ project: 'p', pairs: [], machineIds: [], result, facts: { sessions: [], open: [], connected: [], stamps, ownFile: ['claude-code'] }, now: NOW });
+      const u = result.tools[0].use;
+      ok(u && u.callsHere === false && u.lost === false && STEP.connectionProvenHere(result.tools[0]) === false,
+        `★ W4: the project page agrees (${what}): not proven, not lost`, u);
+    }
+    // Its own entry: the same calls are its own again.
+    const ccOk = { ...ccRow, bridge: { state: 'ok' }, files: [{ ...ccRow.files[0], named: true }] };
+    seam({ usage: { used: { 'claude-code': iso(2 * DAY) }, started: {} }, machineRows: [codexRow('ok'), ccOk] });
     const ov1 = await overview();
     const it1 = ccItem(ov1);
-    ok(it1 && /Claude Code \(terminal\)/.test(JSON.stringify(it1.title)), 'P7: once used here, its row says "Claude Code (terminal)" (never confused with the Claude app\'s Code tab)', it1 && it1.title);
+    ok(it1 && /Claude Code \(terminal\)/.test(JSON.stringify(it1.title)), 'P7: connected here, its row says "Claude Code (terminal)" (never confused with the Claude app\'s Code tab)', it1 && it1.title);
+    ok(it1 && it1.entry !== 'not-found' && it1.state !== 'off', '…and with its own entry it is connected, by its entry', it1 && { state: it1.state, summary: it1.summary });
+    const cxCalls = await (async () => { seam({ usage: { used: { codex: iso(1 * DAY) }, started: {} }, machineRows: [codexRow('none')] }); return codexItem(await overview()); })();
+    ok(cxCalls && cxCalls.entry === 'not-found', '(control) Codex with no entry and a call 1 day ago still reads "Connected · entry not found": only the terminal is set apart');
     const W = await import('../src/public/next/shared/words.js');
     ok(W.CLAUDE_CODE_TERMINAL === 'Claude Code (terminal)' && L.labelOfHarness('claude-code') === W.CLAUDE_CODE_TERMINAL, 'P7: one name, from shared/words.js, on Setup\'s list');
   }

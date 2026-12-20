@@ -403,10 +403,46 @@ console.log('\n6. setup(mode:"merge") — the non-destructive route that was mis
   eq(preMerge, 'NEW handoff — four hours of work\n',
      '6f: RECOVERABILITY — the local side is committed before the merge, so whatever the merge decides, the pre-merge bytes are reachable from HEAD^1');
 
+  // v4.21.0 (WP8 W2): the connect SENDS the merge. Before, GitHub's main
+  // stayed the seed while the last-backup stamp said "Backed up", so Setup,
+  // Home and the rail were green over a folder GitHub never had.
+  const remoteMain = sh(`git --git-dir="${remote}" rev-parse refs/heads/main`).trim();
+  const localHead = inRepo(gitDir, domains, 'rev-parse HEAD').trim();
+  eq(r && r.sent, true, '6g0: the merge connect reports it was sent');
+  eq(remoteMain, localHead, '6g1: GITHUB HAS THE MERGE after connect — its main is this computer\'s merge commit, not the seed');
+  ok((() => { try { return sh(`git --git-dir="${remote}" show main:proj/new-local.md`); } catch { return null; } })() === 'written since the last push\n',
+     '6g2: ...so the page written here is on GitHub, not only "waiting"');
+  const st6 = await getStatus();
+  ok(st6 && typeof st6.lastSync === 'string', '6g3: and the last-backup stamp exists because GitHub took it');
+
   let pushed = null;
   try { pushed = await push(); } catch (err) { pushed = { pushed: false, err: err.message }; }
-  eq(pushed.pushed, true,
-     '6g: and the push fast-forwards — the merge has origin/main as a parent, so this is the whole recovery path for the reported incident');
+  ok(pushed && !pushed.err,
+     `6g: and a Back up now after it succeeds (nothing left, or the record tidy-up, fast-forwards)${pushed && pushed.err ? ` (threw: ${pushed.err.slice(0, 90)})` : ''}`);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('\n6h. Merge connect whose first backup GitHub refuses: connected, NOT "backed up"\n');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const remote = await makeSeededRemote({ 'proj/CLAUDE.md': 'schema\n', 'proj/remote-only.md': 'repo\n' });
+  // A remote that refuses every push (the shape of a dropped connection or a
+  // read-only token at push time): the merge itself needs only the fetch.
+  const hook = path.join(remote, 'hooks', 'pre-receive');
+  await writeFile(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const before = sh(`git --git-dir="${remote}" rev-parse refs/heads/main`).trim();
+  const { base, domains } = await makeDomains({ 'proj/CLAUDE.md': 'schema\n', 'proj/local.md': 'here\n' });
+  await useInstall(base);
+  let r = null; let err = null;
+  try { r = await setup(`file://${remote}`, 'tok', 'merge'); } catch (e) { err = e; }
+  ok(err === null, `6h1: the connect itself completes (the folder is merged; a connect is not undone after that)${err ? ` (threw: ${err.message.slice(0, 90)})` : ''}`);
+  eq(r && r.sent, false, '6h2: and says the first backup was not sent');
+  ok(r && /Back up now/.test(r.warning || ''), '6h3: in a sentence that names the one action: Back up now');
+  eq(sh(`git --git-dir="${remote}" rev-parse refs/heads/main`).trim(), before, '6h4: (control) GitHub really did refuse: its main is unchanged');
+  const st = await getStatus();
+  eq(st && st.lastSync, null, '6h5: NO last-backup stamp, so Setup, Home and the rail read "Not backed up yet", never a green Backup');
+  ok(st && st.configured === true, '6h6: while Backup stays connected, so Back up now is one press away');
+  ok(existsSync(path.join(domains, 'proj/remote-only.md')), '6h7: (control) the merge did run here');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -675,6 +711,32 @@ console.log('\n12. The refusals a wrong mode produces are sentences, never raw g
   catch (err) { refusal = syncRefusalOf(err); }
   eq(refusal && refusal.code, 'remote-not-empty',
      '12b: THE REFUSAL THE REPORTER HIT is now connect-specific');
+  // v4.21.0 (WP8 W1): a repository with history but NO FILES (the live
+  // case: main = "e2e teardown: empty") is not "a wiki already in it". The
+  // folder is sent on top of that history: nothing on GitHub can be lost.
+  {
+    const hollowBase = await tmp('hollow-remote');
+    const hollow = path.join(hollowBase, 'remote.git');
+    sh(`git init --bare -q "${hollow}"`);
+    const seed = path.join(hollowBase, 'seed');
+    await mkdir(seed, { recursive: true });
+    sh('git -c init.defaultBranch=main init -q .', seed);
+    sh('git config user.email t@t.t && git config user.name T && git commit -q --allow-empty -m first', seed);
+    await writeFile(path.join(seed, 'old.md'), 'old\n');
+    sh('git add -A && git commit -qm second && git rm -q old.md && git commit -qm "teardown: empty" && git branch -M main', seed);
+    sh(`git remote add origin "${hollow}" && git push -q -u origin main`, seed);
+    const oldMain = sh(`git --git-dir="${hollow}" rev-parse refs/heads/main`).trim();
+    eq(sh(`git --git-dir="${hollow}" ls-tree main`), '', '12d0: (control) the repository has commits and no file');
+    const { base: b3 } = await makeDomains({ 'proj/CLAUDE.md': 'schema\n', 'proj/page.md': 'mine\n' });
+    await useInstall(b3);
+    let r3 = null; let e3 = null;
+    try { r3 = await setup(`file://${hollow}`, 'tok', 'push'); } catch (err) { e3 = err; }
+    ok(e3 === null, `12d: Send this computer's folder into a repository with history and no files succeeds${e3 ? ` (refused: ${((syncRefusalOf(e3) || {}).code) || e3.message.slice(0, 80)})` : ''}`);
+    eq(r3 && r3.mode, 'push', '12d1: as a push connect');
+    eq((() => { try { return sh(`git --git-dir="${hollow}" show main:proj/page.md`); } catch { return null; } })(), 'mine\n', '12d2: GitHub has this folder');
+    ok((() => { try { sh(`git --git-dir="${hollow}" merge-base --is-ancestor ${oldMain} main`); return true; } catch { return false; } })(),
+       '12d3: and GitHub\'s history is kept: its old main is an ancestor of the new one (a fast-forward, no force)');
+  }
   ok(refusal && /merge option/i.test(refusal.message) && !/Advanced/.test(refusal.message) && !/Pull only/.test(refusal.message),
      '12c: ...and it names an ACTION and a screen rather than a button label. The old wording sent the user to "Pull only (under Advanced)" — a control on the CONFIGURED screen in /old and nowhere at all on the connect screen — so the only thing left to click was the one that overwrote his files. Naming a label here would reproduce that one screen over, because /old is frozen and has no merge control');
 }

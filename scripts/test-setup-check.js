@@ -424,7 +424,9 @@ section('§9  the project view');
     callStamps: { used: { 'claude-code': iso(40 * 60e3) }, started: {} }, now,
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
-  ok(cc && cc.bridge.state === 'ok' && cc.bridge.word === 'working', 'Claude Code with no entry found but a save from THIS machine (a call 40 min ago) reads "working" — evidence first', cc?.bridge);
+  // v4.21.0 (WP8 W4): NOT for the terminal Claude Code: a claude-code save and call with no terminal entry are the
+  // Claude app's Code tab's (the rule itself, for every other harness: test-entry-quiet-window.js §6).
+  ok(cc && cc.bridge.state !== 'ok' && cc.bridge.word !== 'working', 'Claude Code (terminal) with no entry found and a claude-code save from THIS machine (a call 40 min ago) does NOT read "working": the Code tab saves under that name too', cc?.bridge);
   const ag = r.tools.find((t) => t.id === 'antigravity');
   ok(ag && ag.saved.state === 'fix' && ag.saved.wrongScope, 'Antigravity\'s newest save under "main" is flagged', ag?.saved);
   // v3.79.0: its block is MISSING, so the wrong save joins the block line
@@ -662,7 +664,8 @@ section('§15 per-tool status, parts and evidence; custom tools (v3.78.0)');
     callStamps: { used: { 'claude-code': iso(5) }, started: {} }, now,
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
-  ok(cc.status === 'ready', 'Claude Code: saved here under its own scope, bridge proven, block current → ready', cc);
+  // v4.21.0 (WP8 W4): its save without a terminal entry proves nothing for the terminal, so it is not ready.
+  ok(cc.status !== 'ready' && cc.parts.mcp.state !== 'ok', 'Claude Code (terminal): saved under claude-code but NO terminal entry → not ready (the save may be the Code tab\'s)', { status: cc.status, mcp: cc.parts.mcp });
   ok(['mcp', 'skills', 'block', 'hooks'].every((k) => cc.parts[k] && typeof cc.parts[k].state === 'string' && typeof cc.parts[k].word === 'string'), 'four parts, each {state, word}', cc.parts);
   ok(Array.isArray(cc.evidence) && ['Saved', 'MCP bridge', 'Skills', 'Instruction block', 'Hooks'].every((h) => cc.evidence.some((e) => e.heading === h && e.lines.length)), 'evidence: a heading per part, each with lines', cc.evidence.map((e) => e.heading));
   ok(cc.evidence.find((e) => e.heading === 'Instruction block').reveal === path.join(REPO, 'CLAUDE.md'), 'the block evidence reveals the instruction file');

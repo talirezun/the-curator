@@ -68,7 +68,7 @@ import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
   inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState, mayHide,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, namedCallsAreItsOwn,
 } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -479,6 +479,11 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
       // …and has it LOST its connection (Setup's need, the same predicate as
       // setup-overview connectFacts)? The page says so only where no entry is found.
       t.use.lost = !t.use.callsHere && lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
+      // v4.21.0 (WP8 W4): a call named claude-code without a terminal entry is the Claude app's Code tab: the terminal
+      // neither "still calls" nor "lost its connection" (the same predicate as Setup's tree, in-use.js namedCallsAreItsOwn).
+      if (!namedCallsAreItsOwn(t.id, { hasEntry: !!(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix')) })) {
+        Object.assign(t.use, { callsHere: false, lost: false });
+      }
     }
     // v4.18.0 (P8b): removed from THIS computer (Setup › Remove) and still no entry: not in use
     // here — the existing not-connected state, so no need, no ◆ and no skills notice for it.

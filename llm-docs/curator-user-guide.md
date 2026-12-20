@@ -201,7 +201,7 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 | Harness | What is special | After connecting | Project file it reads |
 |---|---|---|---|
 | Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then the card shows three steps: download each skill's ZIP (one press, one file), upload it in the Claude app (Customize → Skills → Upload a skill; it replaces the old one), come back and press **Check again**. An older skill is named ("Its skill my-curator is from an earlier version") | Open it again | None for its chat |
-| Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line and uses the Claude app's connection. Connecting the Claude app does not connect the terminal: until it is connected its line says "Not connected in the terminal". Press its line, then **Connect**: Setup runs Claude Code's own `claude mcp add` command | Start a new session | `CLAUDE.md` |
+| Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line and uses the Claude app's connection. Connecting the Claude app does not connect the terminal: until it has its own connection Setup does not list it, and a call or save named claude-code (the Code tab uses that name too) never makes it connected. Press its line, then **Connect**: Setup runs Claude Code's own `claude mcp add` command | Start a new session | `CLAUDE.md` |
 | Codex | | Restart Codex | `AGENTS.md` |
 | Antigravity | | Restart Antigravity | `AGENTS.md` (also `GEMINI.md`, never `CLAUDE.md`) |
 | OpenCode | | Restart OpenCode | `AGENTS.md`, else `CLAUDE.md` |
@@ -718,7 +718,7 @@ Backup keeps your knowledge folder in your own private GitHub repository. It is 
 | Setup says | Meaning | Choose |
 |---|---|---|
 | "Starting from GitHub’s copy would overwrite …" | Files here differ from GitHub's | **Merge — keep both** (deletes nothing here; files you deleted here may come back) or **Overwrite my local files** (what is here now can't be brought back) |
-| "It can’t be connected that way" | GitHub already has files | **Merge — keep both** |
+| "It can’t be connected that way" | GitHub already has files (a repository with history but no files is not refused: the folder is sent on top) | **Merge — keep both**: it combines both and sends the result to GitHub; if GitHub does not take it, Backup says Not backed up yet: press **Back up now** |
 | "Before you connect" | Folders that are not domains would go up | **Connect**, or **Connect, and leave out** them |
 | "This folder is already backed up" | Another copy of The Curator here backs up this folder to the same repository | **Connect**: joins that history, nothing changes |
 | "Another copy of The Curator already backs up this folder" | …to another repository, often an older install | **Use that repository instead** or **Set that connection aside** (renamed, never deleted) |

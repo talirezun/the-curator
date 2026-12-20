@@ -890,7 +890,7 @@ A harness on a project is in one of these states, and Home, the sidebar, Setup a
 Two more rules keep the words the same everywhere:
 
 - **Instruction files.** One check decides what a file's Curator section is. An earlier section The Curator wrote is a grey **Update available · still works**, never ◆; your own working-state section has nothing to do; an `AGENTS.md` that is a link to `CLAUDE.md` is one file. When a file is the need, the line names it and says why, for example *"AGENTS.md is missing: Codex reads only AGENTS.md"*.
-- **Claude Code (terminal)** is the command-line Claude Code, with its own settings in `~/.claude.json`, named apart from the Claude app's **Code tab** (part of the Claude app's row). A terminal never used on this computer and not connected is not listed as something to set up. Connecting the Claude app does not connect the terminal: until it has its own connection its row says **Not connected in the terminal** (v4.21.0; it said *Connected in the Claude app only*), and a call under the name *Claude Code* from the Code tab never turns it green ([§5d](#claude-code-in-the-terminal-is-its-own-agent-harness)).
+- **Claude Code (terminal)** is the command-line Claude Code, with its own settings in `~/.claude.json`, named apart from the Claude app's **Code tab** (part of the Claude app's row). A terminal without a connection of its own is not listed as something to set up. Connecting the Claude app does not connect the terminal (v4.21.0; its row said *Connected in the Claude app only*), and a call or save under the name *Claude Code* from the Code tab never lists it, never turns it green and never says *Connected · entry not found* ([§5d](#claude-code-in-the-terminal-is-its-own-agent-harness)).
 
 ### The one-minute picture
 
@@ -1518,13 +1518,13 @@ In this chapter:
 Connecting the Claude app does **not** connect the terminal. Until v4.21.0 the terminal's row said *Connected in the Claude app only*, which read like "connected". It now says plainly **Not connected in the terminal**, with *the Claude app has its own connection, and the terminal needs its own*.
 
 **Steps to connect the terminal:**
-1. Open **Setup › Connect your AI agent** and choose **Claude Code (terminal)**. (It is listed once you have used or installed it on this computer.)
+1. Open **Setup › Connect your AI agent › Connect an agent harness** and choose **Claude Code (terminal)**. (Setup's list shows the terminal only once it has a connection of its own.)
 2. Press **Connect** on its card (or **Connect it for me**). After a preview, Setup runs Claude Code's own command for you (`claude mcp add … --scope user`).
 3. Start a new Claude Code session in the terminal and ask it something about The Curator.
 
 **What you see when it worked:** the row says **Connected**, and `claude mcp list` in a terminal lists `my-curator`. The Claude app's settings file is not touched.
 
-**A call named "Claude Code" while the terminal is not connected.** The Claude app's Code tab calls The Curator under the same name, *claude-code*. So while the terminal has no connection of its own, such a call is shown quietly, without a ✓: *A call named Claude Code, 4 days ago*. Pro adds why. It never makes the terminal's row green.
+**A call named "Claude Code" while the terminal is not connected.** The Claude app's Code tab calls and saves under the same name, *claude-code*. So while the terminal has no connection of its own, such a call or save is not the terminal's: Setup does not list the terminal for it, never says *Connected · entry not found* or *lost its connection* for it, and a project never reads it as ready. Its card shows the call quietly, without a ✓: *A call named Claude Code, 4 days ago*. Pro adds why.
 
 ### Rename or delete a project that has a code folder
 
@@ -4541,7 +4541,8 @@ You only do this once. After that, backing up is two button clicks.
 **What Setup asks first.** Nothing is sent or replaced before you answer:
 
 - **Files on both sides.** Starting from GitHub's copy would replace files that are here with other content: Setup says how many and which. **Merge — keep both** combines the two and deletes nothing here.
-- **GitHub has files already.** Sending this computer's folder is refused then; **Merge — keep both** is offered.
+- **GitHub has files already.** Sending this computer's folder is refused then; **Merge — keep both** is offered. A repository with history but no files (emptied by hand) is not refused: your folder is sent on top of its history, and nothing on GitHub is replaced.
+- **Merge — keep both sends the result.** Connecting with it combines the two and sends the combined folder to GitHub in the same press. If GitHub does not take it (the network dropped), Backup is connected but says *Not backed up yet*, never a green Backup: press **Back up now**.
 - **Folders that are no domains.** Setup names what else would go up, and you can leave those folders out.
 - **[Another install already backs up this folder](#another-install-already-backs-up-this-folder).**
 

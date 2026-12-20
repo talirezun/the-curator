@@ -40,7 +40,7 @@ import { assignedToolIds, STATES, setupDisplay, oldSectionStops, inspectInstruct
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
-import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, mayHide, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
+import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, namedCallsAreItsOwn, savesFromPairs, mayHide, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
 import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { nameStanding } from '../brain/project-names.js';
@@ -655,7 +655,10 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
   try { removedSet = dep('removed') instanceof Set ? dep('removed') : removedHarnesses(); } catch { removedSet = new Set(); }
   for (const r of rows) {
     const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
-    const seenAt = lastCallMsOf(stamps, r.id);
+    const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
+    // v4.21.0 (WP8 W4): the terminal's calls are its own only with an entry of its own (in-use.js namedCallsAreItsOwn).
+    const ownCalls = namedCallsAreItsOwn(r.id, { hasEntry: bridgeOk || entryBroken });
+    const seenAt = ownCalls ? lastCallMsOf(stamps, r.id) : null;
     // On this computer: connected, an entry that needs fixing, files or
     // skills of its own here, or used here within 14 days. (The login-shell
     // detection of /harnesses is NOT run on this polled read.)
@@ -665,12 +668,11 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
     // it only reads also. A harness Setup cannot connect by itself (custom
     // group) is listed only when it is actually connected or used here.
     const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
-    const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
     // v4.19.0 (F17): calls without a name of their own (Antigravity's) are proven by its save from here; the project page asks the same.
-    const proof = proofOf(r.id);
+    const proof = ownCalls ? proofOf(r.id) : { lastAt: null, savedAt: null };
     // …and an open connection proves itself (the project page says "open now"). Asked only where it decides: no entry, no call for 3 days.
     const quietCall = stillCallsHere(proof.lastAt, now);
-    const openNow = !quietCall && !bridgeOk && (await openHere()).has(r.id);
+    const openNow = ownCalls && !quietCall && !bridgeOk && (await openHere()).has(r.id);
     const callsHere = stillCallsHere(proof.lastAt, now, openNow);
     const usedHere = callsHere || !!(seenAt && now - seenAt <= USED_WINDOW_MS);
     // v4.17.1 (owner A32): its entry not found here — quiet ONLY while it
