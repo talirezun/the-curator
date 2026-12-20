@@ -215,6 +215,12 @@ try {
   eq('deleted for good', (await call('DELETE', `/api/trash/projects/${encodeURIComponent(id6)}`, { confirm: '00t' })).status, 200);
   // A record left behind by an earlier version (or a delete on another computer) for this name:
   const c = cfg(); c.projectRepos = { ...(c.projectRepos || {}), [`${D}/00t`]: OTT }; writeFileSync(path.join(UD, '.curator-config.json'), JSON.stringify(c, null, 2));
+  writeFileSync(path.join(OTT, 'AGENTS.md'), AI.composeProjectSection({ domain: D, project: '00t' }).replace('call it again', 'call it once more'));
+  const before6 = readFileSync(path.join(OTT, 'AGENTS.md'), 'utf8');
+  const p6 = (await call('POST', '/api/setup/instructions-all/plan', {})).body;
+  ok('F2: a folder record left for a project that is gone is never planned by the one press', !(p6.projects || []).some((p) => p.project === '00t') && !p6.token, JSON.stringify(p6.projects));
+  eq('… and nothing in that folder changed', readFileSync(path.join(OTT, 'AGENTS.md'), 'utf8'), before6);
+  writeFileSync(path.join(OTT, 'AGENTS.md'), AI.composeProjectSection({ domain: D, project: '00t' }));
   eq('a new project 00t', (await call('POST', `/api/memory/${D}/projects`, { project: '00t' })).status, 201);
   eq('F2: it never inherits the old folder', repoOf('00t'), null);
   ({ m } = await left());
