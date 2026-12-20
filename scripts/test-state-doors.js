@@ -15,7 +15,7 @@
  * The word of a Home needs row, a files row or a pick counts as pressable only
  * through its own control or its row's one button.
  * Proven by mutation (NAV.md): the door taken out of gridCell, stepsCell,
- * fileChips, the skills rows, the Home card; a word taken out of the list.
+ * readsSectionHtml (files and skills rows), the Home card; the action chip drawn as the bare state; a word taken out of the list.
  */
 import './test-helpers/format-globals.js';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -73,6 +73,18 @@ function statesOf(html, pro) {
     if (cls.split(' ').some((c) => ROW.test(c))) row = n;
     const c = isControl(n) ? n : control;
     if (c === n && control) out.push({ word: 'a control inside a control', nested: true });
+    // v4.21.0 (the action chip): a door draws the ACTION ("Set folder", "Update"), never the state's mark or
+    // word; the state it stands for is its data-said. It must show actionLabel(word) and name the word aloud.
+    if (c === n && 'data-said' in a) {
+      const said = String(a['data-said']).replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+      const shown = textOf(n, { skipPro: !pro }).replace(/\s+/g, ' ').trim();
+      const label = ST.actionLabel(said);
+      const chip = /\bkit-mk-need-act\b/.test(cls) && a['data-state'] === 'needs-you' && shown === label
+        && (label === said || (a['aria-label'] || '').includes('(' + said + ')'));
+      out.push({ word: said, control: n, row, chip, shown });
+      for (const k of n.children || []) walk(k, c, row);
+      return;
+    }
     if (WORD.test(cls)) out.push({ word: textOf(n, { skipPro: !pro }).replace(/\s+/g, ' ').trim(), control: c || (n.children || []).find(isControl) || null, row });
     for (const k of n.children || []) walk(k, c, row);
   };
@@ -86,6 +98,7 @@ function screen(name, html, pro, x = {}) {
   const dead = []; const twice = []; const bad = [];
   for (const s of statesOf(html, pro)) {
     if (s.nested) { bad.push(s.word); continue; }
+    if (s.chip === false) bad.push(s.word + ': a door that is not the action chip (shows "' + s.shown + '")');
     // The part the place names is not known here: a 'part' word counts as having a fix wherever the list says it may.
     const step = D.fixStepOf(s.word, 'x');
     if (!step) continue;
@@ -133,7 +146,7 @@ for (const [name, d] of PAYLOADS) {
     const offNames = new Set(off.map((t) => t.id));
     const onTable = { ...table, rows: table.rows.filter((r) => !offNames.has(r.tool)) };
     const onGrid = grid ? { ...grid, rows: grid.rows.filter((r) => !offNames.has(r.id)) } : grid;
-    if (onTable.rows.length) screen('Agent harnesses · ' + name + ' · ' + mode, P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: onTable, grid: onGrid, files, skills: pro ? M.skillsFolders(d) : [], notices: [] }), pro,
+    if (onTable.rows.length) screen('Agent harnesses · ' + name + ' · ' + mode, P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: onTable, grid: onGrid, files, skills: M.skillsFolders(d), notices: [] }), pro,
       // "Last read or save · not yet": nothing to set up, the agent has not read the project yet.
       { plain: (s) => !!s.row && s.row.attrs['data-label'] === 'Last read or save' });
     screen('Who can continue · ' + name + ' · ' + mode, P.nowPanel({ pro, hasSave: true, notices: [], needs: [], note: { by: 'x', title: 'y', line: '' }, picks: M.harnessPicks(d, o), picksLabel: 'w' }), pro, { plain: rowOff });
@@ -160,9 +173,9 @@ for (const pro of [false, true]) {
   }
   const tn = HM.homeCards({ projects: [{ domain: 'work', project: 'b', savedAnywhere: true, keptAt: new Date().toISOString(), needs: [], needRows: [] }], taskNeeds: [{ kind: 'tasks', domain: 'work', project: 'b', title: 'b', tasks: [{ id: 'T-007', why: 'merge' }], fix: { target: { domain: 'work', project: 'b', task: 'T-007' } } }] });
   const th = HP.homePageHtml({ pro, needs: [], cards: tn, sentence: 'x', flow: null, folder: '' });
-  ok(/class="kit-mk-door"[^>]*data-hm-act="tasks"[^>]*data-hm-task="T-007"/.test(th), 'Home · ' + mode + ': a project whose task waits leads to that task (its fix is not in Setup)');
+  ok(/class="kit-mk-door kit-mk-need-act" data-state="needs-you"[^>]*data-hm-act="tasks"[^>]*data-hm-task="T-007"/.test(th), 'Home · ' + mode + ': a project whose task waits leads to that task (its fix is not in Setup)');
   const br = BP.backupRowsHtml([{ id: 'connection', icon: 'git', title: 'Connection', opens: true, mark: { kind: 'error', word: 'GitHub token refused' } }, { id: 'x', icon: 'git', title: 'x', mark: { kind: 'off', word: 'Not backed up yet' } }]);
-  ok((br.match(/class="kit-mk-door"/g) || []).length === 1 && /data-syn-act="token-open"[^>]*aria-label="GitHub token refused, replace the GitHub token"/.test(br), 'Backup · ' + mode + ': a refused token is the press that replaces it; "Not backed up yet" stays plain');
+  ok((br.match(/class="kit-mk-door kit-mk-need-act"/g) || []).length === 1 && /data-syn-act="token-open"[^>]*aria-label="GitHub token refused, replace the GitHub token"/.test(br), 'Backup · ' + mode + ': a refused token is the press that replaces it; "Not backed up yet" stays plain');
 }
 {
   const t = CM.quietLineText({ domainName: 'A', noModel: true });

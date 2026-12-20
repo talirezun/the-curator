@@ -113,7 +113,7 @@ function agentsModel(d, pro, view) {
   // computer is a column of the steps table in Pro, a row in Simple).
   return { pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, { ...o, pro }),
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
-    skills: pro ? M.skillsFolders(d) : [],
+    skills: M.skillsFolders(d), // v4.21.0 (owner H4): both layouts, as memory.js builds it
     travel: M.NOT_TRAVEL_NOTICE,
     notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' };
 }
@@ -200,7 +200,14 @@ for (const name of Object.keys(CAUSES)) {
   // ("This project’s agent instructions" on the tab). The card is the
   // instructions DRAWER now; the tab carries its row in both modes:
   // v4.17.0 (q1): the line is file chips + ONE door (when a file needs you) + ›, the same in both modes; no eyebrow, no Copy.
-  ok(/data-kit-row-open="instructions"/.test(simple) && /data-kit-row-open="instructions"/.test(pro) && ![simple, pro].some((h) => /data-setup-act="copy-block"/.test(h.slice(h.indexOf('data-prj-panel="agents"')))), "…the instructions line in both modes (chips + › to its drawer; its doing is Setup's)");
+  // v4.21.0 (owner H4): the line is "Instructions and skills" — each file a row whose ONE press is its Setup door
+  // (a state with a fix) or, with nothing to fix, the › to the instructions drawer (data-kit-row-open="instructions:<file>").
+  const readsOk = (h) => { const r = h.slice(h.indexOf('id="prj-agents-reads"'));
+    const fs = M.instructionFiles(d);
+    // With no folder every file would say "folder not set": ONE "Project folder" row says it (its door is the folder step in Setup).
+    if (fs.length && fs.every((f) => f.word === 'folder not set')) return /data-kit-row="file:folder"[\s\S]*?Project folder/.test(r) && !/data-kit-row-open="instructions/.test(r);
+    return h.includes('id="prj-agents-reads"') && fs.every((f) => new RegExp('data-kit-row-open="instructions:' + f.name.replace('.', '\\.') + '"').test(r)); };
+  ok(readsOk(simple) && readsOk(pro) && ![simple, pro].some((h) => /data-setup-act="copy-block"/.test(h.slice(h.indexOf('data-prj-panel="agents"')))), "…Instructions and skills in both modes (a row per file + › to its drawer; its doing is Setup's)");
   if (CAUSES[name].copy) {
     ok(/Another copy of harbor-api is on this Mac\./.test(words(simple)) && /Another copy of harbor-api is on this Mac\./.test(words(pro))
       && /3 commits behind its remote, as of its last fetch/.test(words(simple)), '…the second-copy item in both modes, "behind" as of its last fetch');
@@ -342,7 +349,8 @@ section('§7 Pro — "Per harness" retired; ONE table over all computers; a comp
   // naming what it shows' — no column per other computer in Pro's table.
   ok(!/its last save there/.test(html) && !/>travel-air</.test(html), 'N-7: Pro’s steps table has no column per other computer, and no raw host name');
   ok(/Other computers/.test(words(simpleHtml)) && /travel-air/.test(words(simpleHtml)) && !/<th scope="col"[^>]*>travel-air/.test(simpleHtml), 'Simple: travel-air is a ROW under the table');
-  ok(/Connected<small>its settings file<\/small>/.test(html) && /Knows this project<small>its instruction file<\/small>/.test(html), 'the columns say where each check lives (the legend)');
+  // v4.21.0 (owner H4): the table keeps Connected and Last read or save; skills and the instruction file are rows of their own.
+  ok(/Connected<small>its settings file<\/small>/.test(html) && /Last read or save<small>of this project, here<\/small>/.test(html) && !/Knows this project<small>|Knows The Curator<small>/.test(html), 'the columns say where each check lives (the legend); the file and skills checks are not columns');
   const g = M.agentByComputer(d.tools[0], d, { machineWord: 'Mac' });
   ok(g.computers.join() === 'travel-air' && g.rows.find((r) => r.key === 'skills').others[0] === 'unknown' && g.rows.find((r) => r.key === 'instructions').travels === 'yes — git pull', 'Computers grid: per agent, this Mac beside travel-air, what travels');
 }

@@ -46,7 +46,7 @@ function ok(cond, name, detail) {
 const section = (t) => console.log('\n' + t);
 const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 /** Every door BUTTON on a screen (a state word that is its own door is test-state-doors.js's): its target (parsed) and its words. */
-const doorsOf = (html) => [...String(html).matchAll(/<button(?![^>]*class="kit-mk-door")[^>]*data-setup-door="([^"]*)"[^>]*>([\s\S]*?)<\/button>/g)]
+const doorsOf = (html) => [...String(html).matchAll(/<button(?![^>]*class="kit-mk-door kit-mk-need-act")[^>]*data-setup-door="([^"]*)"[^>]*>([\s\S]*?)<\/button>/g)]
   .map((x) => ({ target: JSON.parse(unesc(x[1])), raw: unesc(x[1]), words: x[2].replace(/<[^>]+>/g, '').trim() }));
 const FX = join(ROOT, 'scripts', 'fixtures', 'agents-setup');
 const PAYLOADS = readdirSync(FX).filter((f) => f.endsWith('.json')).sort().map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(readFileSync(join(FX, f), 'utf8')) }));

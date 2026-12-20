@@ -345,7 +345,8 @@ const agentsModel = (pro, view, data0) => {
   return {
     pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(data, { ...MW, pro }), grid: M.harnessGrid(data, { ...MW, pro }),
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
-    skills: pro ? M.skillsFolders(data) : [],
+    // v4.21.0 (owner H4): the skills folders are on the tab in BOTH layouts, as memory.js builds them.
+    skills: M.skillsFolders(data),
     notices: rest.map((n) => ({ ...n, tone: 'info' })), unsynced: 2,
     checkedWords: 'checked just now',
     travel: M.NOT_TRAVEL_NOTICE,
@@ -749,9 +750,10 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
     // owner Q5: below ~1000 px Pro's table is cards; every cell carries its own label, "Can continue here" included, so nothing is lost
     const cells = [...st.matchAll(/<td role="cell" class="kit-st-(?:cell|end)[^>]*>/g)].map((m) => m[0]);
     const css = readFileSync(join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
-    const narrow = /@container kitst \(max-width: 1000px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
+    // v4.21.0 (owner H4): two checks in the table, so the card begins at 760 px (one flex card, every cell its label).
+    const narrow = /@container kitst \(max-width: 760px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
     ok(cells.length > 0 && cells.every((c) => /data-label="[^"]+"/.test(c)) && /class="kit-st-end" data-label="Can continue here"/.test(st) && narrow && !/overflow-x: scroll/.test(css),
-      '★ owner Q5: Pro below about 1000 px draws the cards: every cell has its label, "Can continue here" in view with no sideways scroll', cells.slice(0, 2));
+      '★ owner Q5: Pro below 760 px draws the cards: every cell has its label, "Can continue here" in view with no sideways scroll', cells.slice(0, 2));
   }
   {
     // With the grid above it (the a1 page), the table has no "Next session" column either.
@@ -802,9 +804,12 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
       ok(seen > 0 && tipped === seen && cols.size >= 2, 'F8: every "can’t check here" cell, in every column (' + [...cols].join(', ') + '), carries its ⓘ (' + tipped + '/' + seen + ')');
     }
     // Never-hide: the sentence is reachable in BOTH modes (Simple draws the same table when there is no grid).
-    const simpleNoGrid = P.agentsPanel({ ...agentsModel(false), table: M.stepsTableModel(d, { machineWord: 'computer', pro: false }), grid: null });
-    const proNoGrid = P.agentsPanel({ ...agentsModel(true), table: M.stepsTableModel(d, { machineWord: 'computer', pro: true }), grid: null });
-    ok(/data-tx-info="prj-st-why-/.test(simpleNoGrid) && /data-tx-info="prj-st-why-/.test(proNoGrid), 'N-7 never-hide: the ⓘ is there in Simple and in Pro');
+    // v4.21.0 (owner H4): the skills and file checks left the table, so the "can’t check" fact is said ONCE,
+    // on its own row under "Instructions and skills" ("Not checked here" + where Claude Code gets its skills), in both modes.
+    const simpleNoGrid = P.agentsPanel({ ...agentsModel(false), table: M.stepsTableModel(d, { machineWord: 'computer', pro: false }), grid: null, skills: M.skillsFolders(d) });
+    const proNoGrid = P.agentsPanel({ ...agentsModel(true), table: M.stepsTableModel(d, { machineWord: 'computer', pro: true }), grid: null, skills: M.skillsFolders(d) });
+    const whyRow = (h) => /Not checked here/.test(h) && /Claude Code gets its skills from its plugin/.test(h) && !/can’t check here/.test(h.split('id="prj-agents-reads"')[0]);
+    ok(whyRow(simpleNoGrid) && whyRow(proNoGrid), 'N-7 never-hide: the why is there in Simple and in Pro (its own row, not a table cell)');
     const faults = pageParityFaults({ simpleTabs: { agents: simpleNoGrid }, proTabs: { agents: proNoGrid }, proOnly: [] });
     ok(faults.length === 0, 'N-7: pageParityFaults over the two modes is clean', JSON.stringify(faults).slice(0, 400));
   }
@@ -2232,8 +2237,13 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     {
       const fi = M.needsItems(P0('folder-not-set'), { machineWord: 'Mac' }).find((x) => x.id === 'folder');
       const q = P.folderQuietHtml({ ...fi, fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{}' } } });
-      ok(/prj-folder-quiet/.test(q) && /data-state="off"/.test(q) && /Folder not set/.test(q) && (q.match(/<button/g) || []).length === 1 && /aria-label="Folder not set, open Setup"/.test(q) && !/needs-you|kit-home-needs/.test(q),
-        '★ owner Q2: "Folder not set" is a quiet grey line with its ONE door, never amber, never a Needs-you row');
+      // v4.21.0 (owner, the action chip): the line stays quiet and grey (data-state="off", never a Needs-you row);
+      // its ONE door is the action chip "◆ Set folder ›", which names the state aloud. Only the chip wears the needs-you colour.
+      const qOuter = q.replace(/<button[\s\S]*?<\/button>/g, '');
+      ok(/<p class="prj-sub prj-folder-quiet" data-state="off"/.test(q) && (q.match(/<button/g) || []).length === 1
+        && /<button type="button" class="kit-mk-door kit-mk-need-act" data-state="needs-you" data-said="Folder not set"[^>]*aria-label="Set folder \(Folder not set\), open Setup">[\s\S]*>Set folder<\/span>/.test(q)
+        && !/needs-you|kit-home-needs/.test(qOuter),
+        '★ owner Q2: "Folder not set" is a quiet grey line with its ONE door (the action chip "Set folder"), never a Needs-you row');
       const txt = P.folderQuietText(fi);
       ok(/^The Curator can’t check .+ on .+\.$/.test(txt) && !/Folder not set|folder is not set|^So /.test(txt), '★ third review 3: the text after the mark does not say "folder not set" again: "The Curator can’t check AGENTS.md on ThinkPad."', txt);
       // third review 3, 5, 6: the CSS the pictures showed missing
@@ -2324,8 +2334,17 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   // m4 — Pro's Table view keeps the instructions row; m5 — one word for one state.
   {
     // Round 3: Pro's Table view is the steps table (P7-7).
-    const t = P.agentsPanel(agentsModel(true));
-    ok(/data-part="steps-table"/.test(t) && /data-kit-row-open="instructions"/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Pro draws the instructions line under the table — its doing is Setup\'s (no Copy the instructions)');
+    // v4.21.0 (owner H4): the instructions line became "Instructions and skills"; a file row with no fix opens the instructions drawer
+    // (the demo has no folder, whose one row is its door into Setup, so the files here are read in a folder).
+    const t = P.agentsPanel({ ...agentsModel(true), files: [{ name: 'AGENTS.md', kind: 'ready', word: 'current' }, { name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits' }] });
+    ok(/data-part="steps-table"/.test(t) && t.indexOf('id="prj-agents-reads"') > t.indexOf('data-part="steps-table"') && /data-kit-row-open="instructions:[^"]+"[^>]*id="prj-agents-instructions"|id="prj-agents-instructions"[^>]*data-kit-row-open="instructions:/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Pro draws Instructions and skills under the table, a file row opens the instructions — its doing is Setup\'s (no Copy the instructions)');
+    // v4.21.0 (owner H4): a file's state is a MARKER in the skills folders' words — "Up to date", never "current" — in BOTH layouts.
+    for (const pro of [false, true]) {
+      const r = P.readsSectionHtml({ pro, machineWord: 'Mac', skills: [], files: [{ name: 'AGENTS.md', kind: 'ready', word: 'current', readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'] }] });
+      const states = [...r.matchAll(/<span class="kit-row-status">[\s\S]*?<span class="kit-mk-word">([^<]*)<\/span>/g)].map((x) => x[1]);
+      ok(states.length === 2 && states.every((w) => w === 'Up to date') && !/\bcurrent\b/.test(words(r)) && /read by Claude Code · with your edits/.test(r) && /data-state="ready"/.test(r),
+        (pro ? 'Pro' : 'Simple') + ': Instructions and skills — a current file reads "Up to date" (never "current"), its edits said in its meta', states);
+    }
     const rdy = PAYLOADS.find((x) => x.name === 'ready').data;
     const st2 = P.agentsPanel(agentsModel(true, null, rdy));
     ok(/Can continue/.test(words(st2)) && !/\bReady\b/.test(words(st2)), 'm5: the steps table says "Can continue" for a harness ready here — never "Ready"', words(st2).slice(0, 300));
@@ -2547,7 +2566,7 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     // v4.19.1 (F47): RETIRED BY NAME 'one "Fix in Setup" button in the cell' — the cell's word IS the door.
     const own = P.harnessGridHtml(M.harnessGrid({ ...demo(), domain: 'work', project: 'my-app' }, { ...MW }));
     const needCells = own.split('role="cell" data-state="needs-you"').slice(1);
-    ok(needCells.length > 0 && needCells.every((c) => /^[^>]*>(?:<span class="prj-grid-cn">.*?<\/span>)?<span class="prj-grid-main"><button type="button" class="kit-mk-door"[^>]*data-setup-door=/.test(c)) && !/Fix in Setup|Fix it in Handoffs|Next session/.test(words(own)), 'the grid\'s ◆ word is itself the door into Setup, no button beside it', words(own).slice(0, 300));
+    ok(needCells.length > 0 && needCells.every((c) => /^[^>]*>(?:<span class="prj-grid-cn">.*?<\/span>)?<span class="prj-grid-main"><button type="button" class="kit-mk-door kit-mk-need-act" data-state="needs-you" data-said="[^"]+"[^>]*data-setup-door=/.test(c)) && !/Fix in Setup|Fix it in Handoffs|Next session/.test(words(own)), 'the grid\'s ◆ state is itself the door into Setup (v4.21.0: the action chip), no button beside it', words(own).slice(0, 300));
   }
 
   // ── 2. the timeline is the tab's picture in BOTH modes; every dot a press
@@ -2734,9 +2753,12 @@ section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
   const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => ({ name, kind: 'update', word: 'Update available · still works', door: stateFix('Update available · still works', { domain: 'd', project: 'p', part: 'instructions' }) }));
   for (const pro of [false, true]) {
     const html = P.agentsPanel({ ...agentsModel(pro), files });
-    ok((html.match(/>Update available/g) || []).length === 2, (pro ? 'Pro' : 'Simple') + ': one "Update available" per file, said once');
+    // v4.21.0 (the action chip): each file's state is ONE chip "◆ Update ›" that names "Update available" aloud.
+    const chips = ['AGENTS.md', 'CLAUDE.md'].map((n) => (html.match(new RegExp('<button type="button" class="kit-mk-door kit-mk-need-act" data-state="needs-you" data-said="Update available"[^>]*aria-label="Update for ' + n.replace('.', '\\.') + ' \\(Update available\\), open Setup">', 'g')) || []).length);
+    ok(chips.every((n) => n === 1) && !/>Update available</.test(html), (pro ? 'Pro' : 'Simple') + ': one "Update available" per file, said once (its action chip)', chips);
     ok(!/Update ready|Agent instructions/.test(html) && !/prj-update-ready/.test(html), '… and no second card');
-    ok(!/data-su-open="update"/.test(html) && (html.match(/kit-file-word"><button[^>]*class="kit-mk-door"[^>]*data-setup-door=/g) || []).length === 2, '… and each file\'s word is the press into Setup (v4.19.1, F47): no Update… button beside it');
+    const fileRows = [...html.matchAll(/<div class="kit-row[^"]*"[^>]*>[\s\S]*?(?=<div class="kit-row|<p class="prj-reads-group|<\/div><\/section>|$)/g)].map((x) => x[0]).filter((r) => /(AGENTS|CLAUDE)\.md/.test(r) && /data-said="Update available"/.test(r));
+    ok(!/data-su-open="update"/.test(html) && fileRows.length === 2 && fileRows.every((r) => (r.match(/<button/g) || []).length === 1 && /data-setup-door=/.test(r)), '… and each file\'s state is the press into Setup (v4.19.1, F47): no Update… button beside it', fileRows.map((r) => r.slice(0, 200)));
   }
 }
 
