@@ -86,7 +86,7 @@ export const FIX_WORDS = Object.freeze({
   'no instructions': 'instructions', 'instructions cut off': 'instructions', 'instructions old': 'instructions', old: 'instructions', missing: 'instructions',
   'no skills': 'skills', '1 of 2 skills': 'skills',
   'not connected': 'connect', 'not connected here': 'connect', 'lost its connection': 'connect', failed: 'connect',
-  'connected in the claude app only': 'card',
+  'not connected in the terminal': 'card', 'connected in the claude app only': 'card',
   'not committed yet': 'commit',
   'update available': 'part', 'needs you': 'part', 'needs a fix': 'part', 'not set up': 'part', 'not yet': 'part',
 });

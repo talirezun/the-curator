@@ -2259,7 +2259,7 @@ export { connectionProvenHere };
 /** Is this harness connected only through the Claude app's file (setup-check `appOnly`)? */
 export function isAppOnly(t) {
   const b = t && ((t.parts && t.parts.mcp) || t.bridge);
-  return !!(b && typeof b === 'object' && (b.appOnly === true || b.word === 'connected in the Claude app only'));
+  return !!(b && typeof b === 'object' && (b.appOnly === true || ['not connected in the terminal', 'connected in the Claude app only'].includes(b.word)));
 }
 
 /**

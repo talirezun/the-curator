@@ -697,7 +697,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
     if (removedHere) { state = 'off'; summary = W('Not connected here', 'Removed from this computer in Setup'); }
-    else if (appOnly) { state = 'off'; summary = W(APP_ONLY_WORD, 'Its own settings file has no entry; the one in the Claude app’s file serves the Claude app'); }
+    else if (appOnly) { state = 'off'; summary = W(APP_ONLY_WORD, 'Its own settings have no entry for The Curator; the entry in the Claude app’s file serves only the Claude app'); }
     else if (entryQuiet) { state = 'waiting'; summary = W(ENTRY_NOT_FOUND_WORD, openNow ? 'No settings entry found · its connection is open now' : `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
     else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `No settings entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', 'Its settings file has no entry for The Curator'); }
@@ -1260,6 +1260,7 @@ export async function harnessItem(p, now) {
   if (!r && !lastCall) return null;
   const bridgeOk = !!(r && r.bridge && r.bridge.state === STATES.OK);
   const label = labelOfHarness(p.harnessId, r && r.label);
+  const termAppOnly = p.harnessId === 'claude-code' && !bridgeOk && !!(r && r.bridge && r.bridge.appOnly === true);
   const id = `harness:${p.custom ? 'custom:' : ''}${p.harnessId}`;
   const wroteAt = connectWrittenAt(p.harnessId);
   let runs = [];
@@ -1281,7 +1282,12 @@ export async function harnessItem(p, now) {
         : skills.status === 'older' ? 'update' : skills.status === 'not-checked' ? 'unknown' : 'ready',
       words: W(skills.word, skills.word + (skills.missing.length ? ' · missing: ' + skills.missing.join(', ') : '')),
       route: hereFact(), act: short || skills.status === 'older' ? { words: W(skills.status === 'part' ? 'Add the missing skill…' : short ? 'Add the skills…' : 'Update the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } : null }),
-    mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W(sentenceAge(lastCall, now)) : W('No call from it yet') }),
+    // v4.21.0 (owner: "Last call 4 days ago" beside "No entry"): the Claude app's Code tab calls under the SAME
+    // name as the terminal (`claude-code`). With no entry of the terminal's own, such a call is never shown as
+    // the terminal's proof (no ✓): it says whose name it carried and why that does not mean the terminal.
+    termAppOnly && lastCall
+      ? mkRow({ id: 'last-call', state: 'off', words: W('A call named Claude Code, ' + (fmtAge(lastCall, now) || 'earlier'), 'The Claude app’s Code tab calls under the same name; the terminal has no entry of its own') })
+      : mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W(sentenceAge(lastCall, now)) : W('No call from it yet') }),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
     // v4.17.0 review M4: the newest change Undo can still put back gets ONE
     // "Undo the last change…" (the undo flow: preview, then put back).

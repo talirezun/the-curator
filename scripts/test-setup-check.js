@@ -196,8 +196,8 @@ section('§2  the measured false negatives');
   // v4.11.1 (owner, 2026-12-03): the Claude app and the Claude Code CLI are
   // TWO products. Retired pin: "Claude Code configured ONLY in Claude
   // Desktop's config reads as configured, via that file".
-  ok(cc2.bridge.state === 'none' && cc2.bridge.via === 'readAlso' && cc2.bridge.appOnly === true && cc2.bridge.word === 'connected in the Claude app only',
-    'Claude Code named ONLY in the Claude app\'s file is NOT configured: "connected in the Claude app only"', cc2.bridge);
+  ok(cc2.bridge.state === 'none' && cc2.bridge.via === 'readAlso' && cc2.bridge.appOnly === true && cc2.bridge.word === 'not connected in the terminal',
+    'Claude Code named ONLY in the Claude app\'s file is NOT configured: "not connected in the terminal"', cc2.bridge);
   // v4.11: the behaviour is DOCUMENTED now (code.claude.com/docs/en/desktop):
   // the Code tab loads the chat's servers, the Terminal and VS Code do not.
   // RETIRED BY NAME: "with the dated observation carried verbatim (and a

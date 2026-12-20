@@ -2008,8 +2008,8 @@ export function collectMachineSetup(o = {}) {
       // v4.11.1 (owner, 2026-12-03): the Claude app and the Claude Code CLI
       // are TWO products. The Code tab is the Claude app's (its own entry),
       // so the Claude app's file never makes THIS row connected: it reads
-      // "connected in the Claude app only", a state that is not set up.
-      bridge = { state: STATES.NONE, word: 'connected in the Claude app only', via: 'readAlso', appOnly: true, note: 'found only in the Claude app’s settings — the Claude app’s Chat and Code tab use them; the Terminal, VS Code and JetBrains do not', observation: a?.mcpConfig?.readAlsoNote || null };
+      // "not connected in the terminal" (v4.21.0; was "connected in the Claude app only"), a state that is not set up.
+      bridge = { state: STATES.NONE, word: 'not connected in the terminal', via: 'readAlso', appOnly: true, note: 'found only in the Claude app’s settings — the Claude app’s Chat and Code tab use them; the Terminal, VS Code and JetBrains do not', observation: a?.mcpConfig?.readAlsoNote || null };
     } else if (own.some((f) => f.opaque && f.present)) {
       bridge = { state: STATES.CANT, word: 'config present, format not read' };
     } else {
@@ -3189,7 +3189,7 @@ export function machineRowVerdicts(m, home = '') {
     // Today the only `readAlso` is Claude Desktop's file (harness-adapters.js).
     const owner = f && /[\\/]Claude[\\/]claude_desktop_config\.json$/.test(f.file) ? { id: 'claude-desktop', label: 'the Claude app' } : { id: null, label: 'another app' };
     connectedVia = { ...owner, display: f ? f.display : null, only: true,
-      text: `Connected in ${owner.label} only.`, note: b.note || null, observation: b.observation || null };
+      text: `Not connected here; ${owner.label} has its own connection.`, note: b.note || null, observation: b.observation || null };
   }
   // `namedOwn`: a file of THIS row's own names my-curator (never a readAlso).
   // v4.11.2 (audit A1, A2): `ownFix` — the row's OWN entry is there but does

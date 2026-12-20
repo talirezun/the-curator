@@ -50,7 +50,7 @@ const SUB = { domain: 'work', project: 'p', harness: 'codex' };
 const want = [['Folder not set', {}, 'folder', 'project:work/p'], ['No instructions', {}, 'instructions', 'project:work/p'], ['old', {}, 'instructions', 'project:work/p'],
   ['No skills', {}, 'skills', 'harness:codex'], ['1 of 2 skills', {}, 'skills', 'harness:codex'], ['Update available', { part: 'skills' }, 'skills', 'harness:codex'],
   ['Update available · still works', { part: 'instructions' }, 'instructions', 'project:work/p'], ['Not connected', {}, 'harness', 'harness:codex'], ['Lost its connection', {}, 'harness', 'harness:codex'],
-  ['Set up later · No skills', {}, 'skills', 'harness:codex'], ['Not set up', { part: 'connect' }, 'harness', 'harness:codex'], ['Connected in the Claude app only', {}, null, 'harness:codex']];
+  ['Set up later · No skills', {}, 'skills', 'harness:codex'], ['Not set up', { part: 'connect' }, 'harness', 'harness:codex'], ['Not connected in the terminal', {}, null, 'harness:codex']];
 for (const [w, x, flow, item] of want) {
   const t = D.stateFix(w, { ...SUB, ...x });
   const s = setupTarget(t);
@@ -173,7 +173,7 @@ for (const pro of [false, true]) {
   screen('The folder line', q, false);
 }
 ok(seen > 100 && doors > 100, 'CONTROL: the screens carry real states (' + seen + ' with a fix, ' + doors + ' doors)');
-for (const w of ['folder not set', 'no instructions', 'no skills', 'not connected', 'update available', '1 of 2 skills', 'failed', 'lost its connection', 'connected in the claude app only', 'needs you']) ok([...words].some((x) => x.includes(w)), 'CONTROL: "' + w + '" was met on a real screen');
+for (const w of ['folder not set', 'no instructions', 'no skills', 'not connected', 'update available', '1 of 2 skills', 'failed', 'lost its connection', 'not connected in the terminal', 'needs you']) ok([...words].some((x) => x.includes(w)), 'CONTROL: "' + w + '" was met on a real screen');
 
 section('§3 the control');
 ok(ST.stateDoor('<i>x</i>', null, { word: 'x' }) === '<i>x</i>', 'no fix → the mark, unchanged');

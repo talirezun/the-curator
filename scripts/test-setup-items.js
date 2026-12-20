@@ -135,6 +135,21 @@ try {
     const ag = (await item('harness:antigravity')).body;
     ok(ag.rows[0].state === 'needs-you' && ag.rows[0].act.target.flow === 'harness' && ag.rows[1].state === 'update' && ag.rows[1].words.simple === 'No skills' && ag.rows[1].act.target.flow === 'skills', 'a harness found but not connected: To do, Connect Antigravity', ag.rows.slice(0, 2));
 
+    // v4.21.0 (owner picture: "No entry for The Curator" beside a green "Last call 4 days ago"): the terminal
+    // Claude Code named only in the Claude app's file. A call under the name claude-code is the Claude app's
+    // Code tab as much as the terminal's: never a ✓ for the terminal; its own Connect stays.
+    {
+      const was = DEPS.machineRows[0].bridge;
+      DEPS.machineRows[0].bridge = { state: 'none', word: 'not connected in the terminal', via: 'readAlso', appOnly: true };
+      try {
+        const t = (await item('harness:claude-code')).body;
+        const lc = t.rows.find((r) => r.id === 'last-call');
+        ok(lc.state === 'off' && /^A call named Claude Code, /.test(lc.words.simple) && /Code tab calls under the same name/.test(lc.words.pro), '★ app-only terminal: a call named Claude Code is never the terminal\'s ✓', lc);
+        ok(t.rows[0].state === 'needs-you' && t.rows[0].act && t.rows[0].act.target.flow === 'harness' && t.rows[0].act.target.args.harness === 'claude-code' && t.actions.some((x) => x.id === 'connect'), '…and its own Connect Claude Code stays (never the Claude app\'s)', t.rows[0]);
+      } finally { DEPS.machineRows[0].bridge = was; }
+      const back = (await item('harness:claude-code')).body.rows.find((r) => r.id === 'last-call');
+      ok(back.state === 'ready', 'control: with its own entry, the same call is its Last call ✓', back);
+    }
     const d = (await item('domain:exhibit')).body;
     ok(d.ok && d.rows.map((r) => r.id).join() === 'pages,folder,backup,sources,projects' && d.rows.every(rowShape), '★ domain rows: pages · folder · backup · sources · projects', d.rows.map((r) => r.id));
     ok(d.rows.find((r) => r.id === 'backup').route.route === 'curator' && d.rows.find((r) => r.id === 'sources').words.simple === '1 source', 'backup travels by The Curator; 1 source', d.rows);

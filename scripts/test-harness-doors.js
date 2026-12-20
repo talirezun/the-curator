@@ -562,7 +562,7 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
   // as cant-read. ~/.claude.json has no my-curator in the "desktop only" world.
   const worlds = { 'desktop only': { desktop: true }, 'CLI only': { cli: true }, both: { desktop: true, cli: true }, neither: {} };
   const want = {
-    'desktop only': { cd: ['ready', 'Ready'], cc: ['off', 'Connected in the Claude app only'], ccProject: 'Connected in the Claude app only' },
+    'desktop only': { cd: ['ready', 'Ready'], cc: ['off', 'Not connected in the terminal'], ccProject: 'Not connected in the terminal' },
     'CLI only': { cd: ['off', 'Not set up'], cc: ['ready', 'Ready'], ccProject: 'Not on this project' },
     both: { cd: ['ready', 'Ready'], cc: ['ready', 'Ready'], ccProject: 'Not on this project' },
     neither: { cd: ['off', 'Not set up'], cc: ['off', 'Not set up'], ccProject: 'Not set up' },
@@ -621,9 +621,9 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
   t.parts = { ...(t.parts || {}), mcp: { state: 'none', word: 'connected in the Claude app only', travels: 'this-computer' } };
   t.bridge = { ...(t.bridge || {}), state: 'none', word: 'connected in the Claude app only', appOnly: true };
   const hs = M.harnessState(t, d, { machineWord: 'Mac' });
-  ok(M.isAppOnly(t) && hs.kind === 'off' && hs.word === 'Connected in the Claude app only', 'the Agent harnesses table: Claude Code named only in the Claude app\'s file is never Can continue — it says "Connected in the Claude app only"', hs);
+  ok(M.isAppOnly(t) && hs.kind === 'off' && hs.word === 'Not connected in the terminal', 'the Agent harnesses table: Claude Code named only in the Claude app\'s file is never Can continue — it says "Connected in the Claude app only"', hs);
   const row = M.stepsRow(t, d, { machineWord: 'Mac' });
-  ok(row.end.word === 'Connected in the Claude app only' && row.cells.connected.kind !== 'ready', '…and its row\'s Connected cell is not ✓', row.cells.connected);
+  ok(row.end.word === 'Not connected in the terminal' && row.cells.connected.kind !== 'ready', '…and its row\'s Connected cell is not ✓', row.cells.connected);
 }
 
 section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work is never Ready; another product\'s file never blames this one');
@@ -647,7 +647,7 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     ['CLI reads another folder', null, (W) => ({ mcpServers: { 'my-curator': { command: 'node', args: [W, '--domains-path', '/some/other/folder'] } } }),
       { cd: 'off', cc: 'needs-you', ccWhy: /different knowledge folder/ }],
     ['control: desktop clean and working', (L) => entry(L) + '}', null,
-      { cd: 'ready', cc: 'off', ccWord: 'Connected in the Claude app only', cdConnected: true, n: 1 }],
+      { cd: 'ready', cc: 'off', ccWord: 'Not connected in the terminal', cdConnected: true, n: 1 }],
     // v4.11.2 fix round (audit M4): three more broken own entries.
     ['desktop BOM + launcher missing', () => '\uFEFF' + entry('/nope/gone/my-curator-mcp') + '}', null,
       { cd: 'needs-you', cdWhy: /missing file/, cc: 'off', ccWord: 'Not set up', cdConnected: false, n: 0 }],
@@ -656,7 +656,7 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     ['CLI empty command', null, { mcpServers: { 'my-curator': { command: '' } } },
       { cd: 'off', cc: 'needs-you', ccWhy: /no launch command/, n: 0 }],
     ['control: desktop BOM + working entry', (L) => '\uFEFF' + entry(L) + '}', null,
-      { cd: 'ready', cc: 'off', ccWord: 'Connected in the Claude app only', cdConnected: true, n: 1 }],
+      { cd: 'ready', cc: 'off', ccWord: 'Not connected in the terminal', cdConnected: true, n: 1 }],
   ];
   const serverJs = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'mcp', 'server.js');
   for (const [name, d, c, want] of worlds) {

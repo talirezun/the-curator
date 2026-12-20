@@ -137,7 +137,7 @@ const CC_MACHINE = {
   // v4.11 (owner D7): the app is "the Claude app" on screen (its row: "Claude app (chat)").
   // v4.11.1 (owner, 2026-12-03): another product's entry is said, never counted.
   // Retired pin: "…with the quiet line" = "Uses the Claude app’s entry.".
-  eq('…with the quiet line, which never counts it as this row’s', c.connectedVia.text, 'Connected in the Claude app only.');
+  eq('…with the quiet line, which never counts it as this row’s', c.connectedVia.text, 'Not connected here; the Claude app has its own connection.');
   ok('…marked only (the Claude app’s, not Claude Code’s)', c.connectedVia.only === true && c.namedOwn === false);
   eq('…naming the file', c.connectedVia.display, '~/Library/Application Support/Claude/claude_desktop_config.json');
   ok('…and `named` is true (a file this check reads names my-curator)', c.named === true);

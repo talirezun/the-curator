@@ -149,7 +149,7 @@ export const START_HERE = 'Start here';
  *           the same words as Next session (v4.11.1, B).
  * NEVER one product's file for another (owner bug, 2026-12-03): `connected`
  * is the entry's OWN file; `appOnly` (Claude Code named only in the Claude
- * app's file) reads "Connected in the Claude app only", a state that is off.
+ * app's file) reads "Not connected in the terminal" (APP_ONLY_WORD), a state that is off.
  */
 export function pickState(e, door, onProject, states) {
   if (door === 'project') {

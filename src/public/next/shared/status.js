@@ -193,8 +193,9 @@ export const UNSEEN_WORD = 'Can’t be seen from here';
 
 /** v4.13.0 (owner T1): proven connected here, no settings entry found. */
 export const ENTRY_NOT_FOUND_WORD = 'Connected · entry not found';
-/** v4.11.1: named only in the Claude app's own settings file. */
-export const APP_ONLY_WORD = 'Connected in the Claude app only';
+/** v4.11.1: named only in the Claude app's own settings file. v4.21.0 (owner): said plainly — the terminal is its
+ *  own agent harness and is not connected; the Claude app's own row says that the Claude app is. */
+export const APP_ONLY_WORD = 'Not connected in the terminal';
 /** F35: the person does not use this agent harness on this computer; another computer saved the project with it. */
 export const HIDDEN_HERE_WORD = 'Hidden on this computer';
 
@@ -242,7 +243,7 @@ export const MARKER_WORDS = Object.freeze({
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Connected in the Claude app only', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
+  'off': Object.freeze(['Off', 'Not set up', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Not connected in the terminal', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',
