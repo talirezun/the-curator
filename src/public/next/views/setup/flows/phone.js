@@ -22,7 +22,7 @@
 // line, and only then.
 
 import { button, linkButton } from '../../../shared/button.js';
-import { markerShape } from '../../../shared/status.js';
+import { markerShape, stateDoor } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
 import { renderInfoMark } from '../../../shared/text.js';
 import { fmtAge } from '../../../shared/format.js';
@@ -145,10 +145,10 @@ function pagePicture(title, rows, presses) {
   let y = 34;
   const r = rows.map((t) => { const out = '<text x="30" y="' + (y + 13) + '" class="su-ph-pic-t">' + esc(t) + '</text><path d="M14 ' + (y + 9) + 'l3 3 6-6" class="su-ph-pic-ok"/>'; y += 20; return out; }).join('');
   let x = 14;
-  const b = presses.map((t, i) => { const w = 18 + t.length * 6.2; const out = '<rect x="' + x + '" y="' + (y + 10) + '" width="' + w + '" height="22" rx="5" class="su-ph-pic-btn"/><text x="' + (x + 9) + '" y="' + (y + 25) + '" class="su-ph-pic-bt">' + esc(t) + '</text>' +
+  const b = presses.map((t, i) => { const w = 20 + t.length * 7.2; const out = '<rect x="' + x + '" y="' + (y + 10) + '" width="' + w + '" height="22" rx="5" class="su-ph-pic-btn"/><text x="' + (x + 9) + '" y="' + (y + 25) + '" class="su-ph-pic-bt">' + esc(t) + '</text>' +
     '<circle cx="' + (x + w) + '" cy="' + (y + 10) + '" r="8" class="su-ph-pic-n"/><text x="' + (x + w - 3) + '" y="' + (y + 14) + '" class="su-ph-pic-nt">' + (i + 1) + '</text>'; x += w + 22; return out; }).join('');
-  return '<svg class="su-ph-pic" viewBox="0 0 320 ' + h + '" role="img" aria-label="' + esc(title + ': ' + rows.join(', ') + '. You press ' + presses.join(', then ')) + '">' +
-    '<rect x="1" y="1" width="318" height="' + (h - 2) + '" rx="8" class="su-ph-pic-page"/><rect x="1" y="1" width="318" height="24" rx="8" class="su-ph-pic-bar"/><text x="12" y="17" class="su-ph-pic-h">' + esc(title) + '</text>' + r + b + '</svg>';
+  return '<svg class="su-ph-pic" viewBox="0 0 380 ' + h + '" role="img" aria-label="' + esc(title + ': ' + rows.join(', ') + '. You press ' + presses.join(', then ')) + '">' +
+    '<rect x="1" y="1" width="378" height="' + (h - 2) + '" rx="8" class="su-ph-pic-page"/><rect x="1" y="1" width="378" height="24" rx="8" class="su-ph-pic-bar"/><text x="12" y="17" class="su-ph-pic-h">' + esc(title) + '</text>' + r + b + '</svg>';
 }
 export function pictureTip(id, which, perms) {
   const pic = which === 'github'
@@ -271,10 +271,10 @@ function connectedHtml(st, pro) {
   const facts = pro ? '<p class="su-pro-detail">' + esc([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '';
   return liveLine('su-outcome', markerShape(c && c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
     (c && c.ok === false ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
-    (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + markerShape('needs-you', 14) + ' <b>' + esc(PHONE_WORDS.updateAvail) + '</b> · your server has an older version than this copy of The Curator.</p>' : '') +
+    // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
+    (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.</span></p>' : '') +
     addressHtml(s.address) + '<p class="su-gs-then">' + esc(PHONE_WORDS.pairLead) + '</p><p class="su-acts">' + pairButton(st) + '</p>' + codeHtml(st) +
     (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
-    (upd ? primary({ label: PHONE_WORDS.update, id: 'su-ph-update', attrs: act('ph-update') }) : '') +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.signOut, id: 'su-ph-signout', disabled: st.busy, attrs: act('ph-signout') }) +
     button({ kind: 'quiet', size: 'sm', label: PHONE_WORDS.removeAsk, asks: true, id: 'su-ph-remove', attrs: act('ph-remove') }) + '</p>';
 }

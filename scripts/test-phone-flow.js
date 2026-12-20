@@ -225,7 +225,7 @@ const screens = [];
   ok(screens[2][1].includes('Continue to summary') && screens[2][1].includes('Create Token') && screens[2][1].includes('Sign up free'), 'Cloudflare: what you do in its own words, and the sign-up link');
   ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
   ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('claude.ai') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
-  ok(/kit-mk-needs-you/.test(screens[7][1]) && screens[7][1].includes('Update available'), 'an update the person can do is the ◆ (the one status rule)');
+  ok(/kit-mk-need-act/.test(screens[7][1]) && /data-said="Update available"/.test(screens[7][1]), 'an update the person can do is the ◆ (the one status rule)');
   ok(screens[12][1].includes(H(PF.PHONE_WORDS.noBackup)) && screens[12][1].includes('Open Backup'), 'no Backup: one sentence and one button to Backup');
   ok(PF.checksOf({ ok: true, version: '1', asOf: null, lastAskedAt: null }).map((x) => x.kind).join() === 'ready,waiting,waiting', 'checking: answers, index waiting, no question yet');
 
