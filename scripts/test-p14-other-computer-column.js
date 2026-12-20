@@ -125,7 +125,8 @@ section('§3 Pro’s table carries the same column');
   const pc = tbl.columns.find((c) => c.id === 'pc-' + col.id);
   ok(pc && pc.label === 'MacBook Pro' && pc.sub === 'as of its newest save, 2 min ago', 'Pro’s column header: “MacBook Pro · as of its newest save, 2 min ago”', pc);
   const r = tbl.rows.find((x) => x.tool === 'claude-desktop');
-  ok(r && r.cells['pc-' + col.id] && r.cells['pc-' + col.id].text === 'Can continue' && r.cells['pc-' + col.id].line === 'saved 2 min ago', 'Pro’s Claude app cell says the same', r && r.cells);
+  // v4.21.0 (design B, HARNESSTAB): a ready cell for another computer says when it was saved, not a second "Can continue".
+  ok(r && r.cells['pc-' + col.id] && r.cells['pc-' + col.id].kind === 'ready' && r.cells['pc-' + col.id].text === 'saved 2 min ago', 'Pro’s Claude app cell says the same: ready, saved 2 min ago', r && r.cells);
 }
 
 section('§4 a terminal Claude Code save stays Claude Code’s (the same rule, other answer)');
