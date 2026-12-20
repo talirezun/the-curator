@@ -145,6 +145,13 @@ try {
 
   await page.navigate(O + '/api/version');
   await page.evaluate((c) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', 'home'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); localStorage.setItem('curator-setup-commit-v1', JSON.stringify(c)); }, COMMIT);
+  // v4.21.0: exhibit-site now has a folder (its commit row is read from facts), so the server checks it first; wait for that
+  // check, as Home itself does, before the counts are compared.
+  for (let i = 0; i < 100; i++) {
+    const st = await page.evaluate(async () => { try { const j = await (await fetch('/api/setup/connect/overview')).json(); const it = (j.sections || []).flatMap((x) => x.items || []).find((x) => /exhibit-site$/.test(x.id || '')); return it ? it.state : 'none'; } catch { return 'error'; } });
+    if (st !== 'checking') break;
+    await delay(600);
+  }
   await page.navigate(O + '/');
   await until('Home with its levels', () => !!document.querySelector('.hm-page') && !!document.querySelector('.hm-lvl'), null, 40000);
   await delay(1500);
