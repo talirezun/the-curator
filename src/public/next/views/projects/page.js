@@ -716,7 +716,7 @@ export function readsSectionHtml(m) {
   const state = (kind, w, door, about, id) => stateDoor(marker(kind, { word: w }), door || null, { word: w, about, id });
   let opened = false;
   const fileRows = noFolder
-    ? [row({ id: 'file:folder', icon: 'project', title: 'Project folder', meta: 'not set on ' + (m.hereName || 'this ' + word),
+    ? [row({ id: 'file:folder', icon: 'project', title: 'Project folder', meta: 'on ' + (m.hereName || 'this ' + word),   // "not set" is the state's own word, said once (v4.21.0)
       status: state(m.folderNeed ? 'needs-you' : 'off', 'Folder not set', files[0].door, 'Project folder', 'prj-reads-folder') })]
     : files.map((f, i) => {
       const mk = fileMark(f);

@@ -180,7 +180,8 @@ section('§8 polish — said once');
   const pageSrc = readFileSync(path.join(NEXT, 'views/projects/page.js'), 'utf8');
   ok('the project page’s needs home carries no count (its header says it)', /needsHome\(\{ label: NEEDS_HOME_LABEL, noCount: true/.test(pageSrc));
   // v4.17.0 (q1): the one chip names the computer — "Project folder · not set on ‹computer›" (rendered, not read from source).
-  ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · not set on …"', (none.match(/Project folder/g) || []).length === 1 && /not set on /.test(none), none.slice(0, 300));
+  // v4.21.0: the row is "Project folder · on ‹computer› · Folder not set" (the state's word said once, its place beside it).
+  ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · on ‹computer›" row', (none.match(/Project folder/g) || []).length === 1 && /Project folder\s*on this Mac/.test(none) && /Folder not set/.test(none), none.slice(0, 300));
   ok('the timeline draws no legend list under it', !/prj-relay-legend/.test(pageSrc.replace(/\/\/.*$/gm, '').replace(/export const RELAY_LEGEND[\s\S]*?\]\);/, '')));
   const EX = await import(path.join(NEXT, 'shared/explainers.js'));
   const e = (EX.EXPLAINERS || EX.default || {})['context.overview'];
