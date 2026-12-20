@@ -184,7 +184,7 @@ export function mapModel(o = {}) {
     });
   }
   const cloud = o.cloud && o.cloud.setUp === true;
-  add({ id: 'cloud', slot: 'k', icon: 'phone', off: !cloud, title: 'Phone & web', sub: 'Claude and ChatGPT, through your cloud',
+  add({ id: 'cloud', slot: 'k', icon: 'phone', off: !cloud, title: 'Phone & web', sub: 'Claude, ChatGPT',
     mark: cloud ? mark('ready', 'Connected') : OFF,
     door: cloud || backupOn ? { setup: MAP_SETUP.phone } : null, goes: cloud || backupOn ? MAP_GOES.phone : '',
     cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator in your cloud (your own Cloudflare server), from the Backup copy, never this computer. They read only.'

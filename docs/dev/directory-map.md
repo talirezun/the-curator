@@ -283,7 +283,9 @@ src/
                     views/shared.js's Team's brain block (registerView('shared'), no sidebar).
     next/views/home.js + next/views/home/ — Home (2026-12-02, B-18): home.js gathers the local reads
                     and draws; model.js decides Needs you and the three cards; page.js draws them;
-                    home.css (layout only, `hm-*`).
+                    home.css (layout only, `hm-*`). v4.21.0: map-model.js (PURE) + map.js (DOM-free) +
+                    map-wire.js (wires, pointing, the one backed-up event): "How your knowledge moves",
+                    three places and their routes, every node its one door, fixed height (MAP_CAPS).
     next/views/shared-brain/ — phase 5 release 2 (v4.7.0, CONTRACT-sharedbrain-v470): the Domain
                     page's SHARED BRAIN TAB on the kit. model.js — pure, DOM-free: the role, the ONE
                     status sentence, the "Next steps" checklist (ticked from last_push_at /

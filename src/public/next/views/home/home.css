@@ -105,7 +105,7 @@
 .hm-map-node[data-brain] .hm-map-tile { background: var(--brain-tint); color: var(--brain); }
 .hm-map-node[data-off] .hm-map-tile { background: transparent; color: var(--text-3); outline: 1px dashed var(--border-strong); }
 .hm-map-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.hm-map-title { color: var(--text); font-weight: var(--weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-title { color: var(--text); font-weight: var(--weight-semibold); line-height: 1.25; overflow-wrap: normal; word-break: normal; }
 .hm-map-node[data-off] .hm-map-title { color: var(--text-2); }
 .hm-map-sub { color: var(--text-3); font: var(--type-body-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-map-text .kit-mk { margin-top: 2px; }
