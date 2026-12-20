@@ -539,7 +539,7 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const teams = [{ domain: 'work', project: 'ticket-search', brain: { id: 'c1', label: 'Platform team' }, repo: 'acme-demo/platform-brain', checkedAt: ago(1) }];
   const P9 = { ...base, lane: ON, people };
   const h9 = draw(P9, { teams }); const t9 = text(h9);
-  const routes = h9.split('<div class="hm-pc-route">').slice(1);
+  const routes = h9.split(/<div class="hm-pc-route"[^>]*>/).slice(1);
   ok(routes.length === 2 && /Your backup/.test(text(routes[0])) && /Mac mini/.test(text(routes[0])) && !/Ben Ito/.test(text(routes[0])) && text(routes[1]).includes('Shared Brain “Platform team” your team’s tasks come and go here checked 1 min ago') && /Ben Ito[^]*Cara Lund/.test(text(routes[1])) && !/Mac mini/.test(text(routes[1])), '★ one node per way to travel, each beside what travels on it', routes.map(text));
   ok(t9.includes('Ben Ito as of their last update, 14 min ago') && /Codex ThinkPad · ticket-search T-009 Highlight matches In progress/.test(t9) && !/(Ben|Cara)[^.]{0,60}(live|in use now|kept in step)/.test(t9), '★ a person is as of their last update, never live, never in step', t9);
   ok(t9.includes('as of their last update, 3 days ago · waiting for GitHub to confirm'), 'a copy GitHub has not confirmed yet: the last confirmed one, said quietly');

@@ -112,7 +112,7 @@
 .hm-map-go { flex: none; align-self: center; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .hm-map-node[role="link"]:hover .hm-map-go, .hm-map-node[role="link"]:focus-visible .hm-map-go, .hm-map-node.is-lit .hm-map-go { opacity: 1; }
 .hm-map-monos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); align-items: center; }
-.hm-map-mono { width: 22px; height: 22px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; font: var(--weight-semibold) 9.5px/1 var(--font-mono); color: var(--text-2); }
+.hm-map-mono { width: 22px; height: 22px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono); color: var(--text-2); }
 .hm-map-plus { color: var(--text-3); font: var(--weight-semibold) var(--text-xs) var(--font-mono); }
 .hm-map-list { list-style: none; margin: 0; padding: 0 0 0 34px; max-height: 92px; overflow: auto; display: flex; flex-direction: column; }
 .hm-map-list li { display: flex; gap: var(--space-3); align-items: center; padding: 3px 0; border-top: 1px solid var(--border-subtle); color: var(--text-2); font: var(--type-body-sm); min-width: 0; }

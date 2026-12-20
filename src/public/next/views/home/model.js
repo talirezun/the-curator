@@ -829,8 +829,8 @@ export const PRESENCE_LEGEND = Object.freeze([
   Object.freeze({ state: 'used', word: USED + ' 3 days ago', means: 'when it last asked (an example)' }),
 ]);
 
-/** v4.21.0 (scale): Who is working where's caps — harness rows here, computer boxes, people per Shared Brain. */
-export const PRESENCE_CAPS = Object.freeze({ rows: 4, computers: 2, people: 2 });
+/** v4.21.0 (scale): Who is working where's caps — harness rows here and computer boxes. */
+export const PRESENCE_CAPS = Object.freeze({ rows: 4, computers: 2 });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const PRESENCE_STATES = new Set(['in-use-now', 'open-now', 'used', 'set-up-later']);
@@ -898,6 +898,7 @@ export function presenceModel(p, o = {}) {
   const activeRow = (c) => c.live || c.open || !!c.task || (c.at > 0 && now - c.at <= DAY_MS);
   const chips = allChips.filter(activeRow).slice(0, PRESENCE_CAPS.rows);
   const foldedCount = allChips.length - chips.length;
+  const folded = allChips.filter((c) => !chips.includes(c));
   const moreLine = foldedCount ? '+' + fmtCount(foldedCount) + ' more, used earlier' : '';
   const idleLine = later.length ? PRESENCE_WORDS.setUpLater
     // N-6 + P1 (routes/computers.js): the Claude app whose Code tab is not
@@ -960,7 +961,7 @@ export function presenceModel(p, o = {}) {
   });
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
   const tasks = chips.concat(...others.concat(people).map((c) => c.saves)).filter((c) => c.task);
-  return { thisComputer: tc, chips, moreLine, idleLine, idleCount: later.length, others, people,
+  return { thisComputer: tc, chips, folded, moreLine, idleLine, idleCount: later.length, others, people,
     connection: conn, backupConnected: !!(p.lane && p.lane.backupConnected === true), teamRoutes: teamRoutes(people, p.teams, now),
     // The legend explains a task line with a REAL one, and "kept in step" only while it is said.
     lane: conn.state === 'ok' || conn.state === 'quiet', hasTasks: tasks.length > 0, legendTask: tasks.length ? tasks[0].task : null,

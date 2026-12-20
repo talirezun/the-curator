@@ -274,8 +274,7 @@ export function presenceHtml(m, o = {}) {
   let at = 0;
   const routes = (computers ? route(link, computers + morePcs) : '') + m.teamRoutes.map((t) => route(
     t.known ? linkNode('team', t.title, line(HOME_WORDS.teamBoxDetail) + (o.pro && t.repo ? line('GitHub · ' + t.repo) : '') + (t.checked ? line(t.checked, true) : ''), ' data-pc-team="1"') : '',
-    t.people.slice(0, PRESENCE_CAPS.people).map((x) => node(x, { attr: 'data-person="' + esc(x.key) + '"', icon: 'person', tip: infoTip({ id: 'hm-pp-info-' + at++, key: 'home.other-person' }) })).join('')
-      + (t.people.length > PRESENCE_CAPS.people ? '<p class="hm-pc-idle" data-pc-more-people="' + (t.people.length - PRESENCE_CAPS.people) + '">' + esc('+' + (t.people.length - PRESENCE_CAPS.people) + ' more ' + (t.people.length - PRESENCE_CAPS.people === 1 ? 'person' : 'people')) + '</p>' : ''), t.key)).join('');
+    t.people.map((x) => node(x, { attr: 'data-person="' + esc(x.key) + '"', icon: 'person', tip: infoTip({ id: 'hm-pp-info-' + at++, key: 'home.other-person' }) })).join(''), t.key)).join('');
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     // v4.19.0 (F3): no line at the right: every head says "live", "as of …" or "last change …" itself.

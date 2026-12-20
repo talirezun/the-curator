@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const HM = await import('../src/public/next/views/home/model.js');
+const MAPM = await import('../src/public/next/views/home/map-model.js');
 const { homePageHtml } = await import('../src/public/next/views/home/page.js');
 const { primaryCount } = await import('../src/public/next/shared/bands.js');
 
@@ -88,7 +89,7 @@ section('§2 one primary by state');
   const n = HM.homeNeeds(DATA);
   eq(n.filter((x) => x.primary).length, 1, 'exactly one row is primary');
   ok(n[0].primary && n[0].fix.kind === 'send' && n[0].fix.paid && n[0].fix.paid.low === 0.02, 'the first row, and its Send carries the price');
-  const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' });
+  const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), map: MAPM.homeMap(DATA), folder: '~/Curator' });
   eq(primaryCount(html), 1, 'the page draws ONE primary');
   ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(words(html)), 'the primary is Send 23 with its price ON it', words(html).slice(0, 400));
   const quiet = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
@@ -103,14 +104,17 @@ section('§3 never-hide and Pro parity over the real render');
 {
   // v4.12.0: with Who is working where (h1) and Pro's 24-hour strip (h2).
   const PRES = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
-  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator',
+  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), map: MAPM.homeMap(DATA), folder: '~/Curator',
     presence: HM.presenceModel(PRES, { now: Date.parse(PRES.now) }), activity: HM.activityModel(PRES, { now: Date.parse(PRES.now) }) });
   const s = homePageHtml(model(false));
   const p = homePageHtml(model(true));
   const faults = pageParityFaults({ simpleTabs: { home: s }, proTabs: { home: p } });
   ok(faults.length === 0, 'never-hide parity, Simple vs Pro', faults.join('\n      '));
-  ok(/How your knowledge moves/.test(words(p)) && !/How your knowledge moves/.test(words(s)), 'the flow is Pro only (B-18)');
-  ok(/Who is working where/.test(words(s)) && /Who is working where/.test(words(p)) && words(s).indexOf('Who is working where') < words(s).indexOf('Needs you'), 'h1: Who is working where comes first, in both modes');
+  // v4.21.0: How your knowledge moves is in Simple AND Pro (it carries states and doors; B-18's "Pro only" retired).
+  ok(/How your knowledge moves/.test(words(p)) && /How your knowledge moves/.test(words(s)), 'v4.21.0: the map is in both modes');
+  // v4.21.0 (owner-approved order): Needs you → Who is working where → How your knowledge moves → the three brains.
+  const order = (h) => ['class="hm-needs', 'class="hm-presence"', 'class="hm-map-sec"', 'class="hm-cards"'].map((t) => h.indexOf(t));
+  ok([s, p].every((h) => { const o = order(h); return o.every((x) => x >= 0) && o.every((x, i) => i === 0 || x > o[i - 1]); }), 'v4.21.0: Needs you, then Who is working where, then the map, then the brains — both modes', order(s));
   ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
   ok(/24 h ago 12 h ago now/.test(words(p)) && !/used here \(its own log\)/.test(words(p)), 'G11: the strip says its time (24 h ago · 12 h ago · now); the captions say the sources once, no second hint in the head');
   // U2 (v4.15.1): the Agents' brain card's ⓘ names itself, never "About Home" (that is the page heading's).
@@ -482,7 +486,7 @@ for (const RULE of RULES) {
   eq(s3.snoozed.length, 0, 'past its day, a snoozed need is back in the count');
   // Page: Not now only on snoozable rows; the snoozed line in BOTH modes.
   const cards = HM.homeCards(base);
-  const page = (pro) => homePageHtml({ pro, needs: s1.active, snoozed: line, cards, sentence: 'x', flow: HM.homeFlow(base), folder: '~/Curator' });
+  const page = (pro) => homePageHtml({ pro, needs: s1.active, snoozed: line, cards, sentence: 'x', map: MAPM.homeMap(base), folder: '~/Curator' });
   const simple = page(false);
   const sw = words(simple);
   const notNowIn = (re) => { const li = simple.split('<li class="hm-need"').find((x) => re.test(x)); return !!li && /Not now · back in 3 days/.test(li); };
@@ -518,7 +522,10 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
       saves: [{ harnessId: 'antigravity', label: 'Antigravity', at: ago(72), project: 'exhibit-site' }] }],
   };
   const m = HM.presenceModel(P, { now: NOW });
-  eq(m.chips.map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now opencode:used', 'three states, in order: in use now › open now › used');
+  eq(m.chips.concat(m.folded).map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now opencode:used', 'three states, in order: in use now › open now › used');
+  // v4.21.0 (scale): a row only while active (in use now, open now, a task, used in the last 24 h); OpenCode,
+  // used 4 days ago, is in ONE line "+1 more, used earlier", never a row.
+  eq(m.chips.map((c) => c.id).join(' ') + ' | ' + m.moreLine, 'claude-desktop antigravity cursor | +1 more, used earlier', 'v4.21.0: a harness not active now folds into one line');
   ok(!/Cursor/.test(m.idleLine) && /^Set up later here: Codex · used /.test(m.idleLine), 'N-4: a harness open now is never under "Set up later" (Cursor), the rest are (Codex)', m.idleLine);
   // Integration: the Claude app whose Code tab is not used here sits under Set up later
   // CARRYING its chat line (P1, routes/computers.js) — named once, never a row of its own.
@@ -526,12 +533,13 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
     hereIdle: [{ id: 'claude-desktop', label: 'Claude app', state: 'set-up-later', lastUsedAt: null, chat: { lastUsedAt: ago(24 * 35) } }] }, { now: NOW });
   // Fix round 1 (cold gate 8): a Claude app whose chat was used lately is never "Set up later" —
   // ONE quiet row "its chat only" with its chat line (never in use, never a need).
-  const ca8 = idleChat.chips.find((c) => c.id === 'claude-desktop');
+  const ca8 = idleChat.chips.concat(idleChat.folded).find((c) => c.id === 'claude-desktop');
   ok(!/Claude app/.test(idleChat.idleLine || '') && ca8 && ca8.state === 'chat' && ca8.line === 'its chat only' && /^its chat: last searched your brain /.test(ca8.sub) && !ca8.live && !ca8.open,
     'gate 8: a chat-only Claude app is ONE quiet row, "its chat only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
   const ca = m.chips[0];
   ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
-  ok(m.chips[1].line === 'exhibit-site' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "last save …"; a missing save is never said (v4.19.0 §10, retired: "no save here yet"); "used ‹age›" on the right');
+  const all = m.chips.concat(m.folded);
+  ok(all[1].line === 'exhibit-site' && all[3].used === 'used 4 days ago' && /last save/.test(all[3].line), 'what saves prove: "last save …"; a missing save is never said (v4.19.0 §10, retired: "no save here yet"); "used ‹age›" on the right');
   // A v4.12-shaped chat-app entry beside the same app's harness row: still ONE row.
   const P2 = JSON.parse(JSON.stringify(P));
   delete P2.here[0].chat;
@@ -548,7 +556,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
   const t = words(h);
   ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
-  ok(/Antigravity exhibit-site open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
+  ok(/Antigravity exhibit-site open now/.test(t) && !/OpenCode/.test(t) && /\+1 more, used earlier/.test(t), 'open now on its row; OpenCode, used 4 days ago, only in "+1 more, used earlier" (v4.21.0 scale)', t);
   // v4.19.0 (pictures 01, 09): RETIRED BY NAME 'the backup node: … what waits from this computer' — the header's chip says that count, once.
   ok(/Your backup GitHub · you\/my-brain handoffs travel only when you back up/.test(t) && !/20 changes/.test(t), 'the backup node: where, and how the connection stands', t);
   ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used 3 days ago when it last asked \(an example\)/.test(t), 'the legend (v4.15.1: a real example, never the template "‹age›")', t);
