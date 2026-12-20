@@ -201,6 +201,43 @@ try {
     step('C-7: no scan is reading now, so no card says "checking…"', !(await page.evaluate(() => /checking…/.test(document.querySelector('.hm-cards').textContent))));
   }
   await shot('h1-home-simple');
+  // ── v4.21.0: How your knowledge moves (design A), in a real browser ──
+  {
+    const wires = await page.evaluate(() => document.querySelectorAll('.hm-map .hm-map-wire').length);
+    step('v4.21.0: the map is drawn with its wires from the real boxes', wires >= 4, String(wires));
+    const pt = await page.evaluate(() => {
+      const el = document.querySelector('[data-map-node="backup"]'); el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+    await delay(250);
+    const lit = await page.evaluate(() => ({ wires: document.querySelectorAll('.hm-map-wire.is-lit').length, cap: (document.querySelector('[data-map-cap]') || {}).textContent || '' }));
+    step('v4.21.0: pointing at Backup lights its routes and says where a press goes', lit.wires >= 2 && /Backup/.test(lit.cap) && (/Press to open/.test(lit.cap) || /set up/i.test(lit.cap)), JSON.stringify(lit));
+    const fit = async (w) => {
+      await page.setViewport(w, 1000, 1); await delay(400);
+      return page.evaluate(() => { const m = document.querySelector('.hm-map'); const g = m.getBoundingClientRect(); return [...m.querySelectorAll('.hm-map-node')].every((n) => { const r = n.getBoundingClientRect(); return r.right <= g.right + 1 && r.left >= g.left - 1; }) && document.scrollingElement.scrollWidth <= innerWidth + 1; });
+    };
+    for (const w of [1440, 1000, 720]) step('v4.21.0: at ' + w + ' px every node sits inside the map, no sideways scroll', await fit(w));
+    if (SHOTS) {
+      for (const [w, theme] of [[1440, 'dark'], [1440, 'light'], [1000, 'dark'], [1000, 'light'], [720, 'dark']]) {
+        await page.setViewport(w, 1000, 1);
+        await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t); document.querySelector('.hm-map-sec').scrollIntoView({ block: 'start' }); }, theme);
+        await delay(400);
+        await shot('v421-map-' + w + '-' + theme);
+      }
+      await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+      await page.setViewport(1440, 1000, 1);
+      const full = await page.evaluate(() => Math.ceil(document.scrollingElement.scrollHeight));
+      await page.setViewport(1440, Math.min(full, 6000), 1); await delay(400);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot('v421-home-full-1440-dark');
+    }
+    await page.setViewport(1440, 1000, 1); await delay(300);
+    await pressAt('[data-map-node="you"]');
+    await until('Your brain', () => /domains/.test(location.hash) || !!document.querySelector('[data-view="domains"], .dm-page, .domains-page'), null, 8000).catch(() => null);
+    step('v4.21.0: pressing Your brain on the map opens Your brain', await page.evaluate(() => /domains/.test(location.hash) || !document.querySelector('.hm-page')));
+    await home();
+  }
   const cls = await page.evaluate(() => window.__cls || 0);
   // Home's own content only (the shell's boot swap is not Home's); 0.1 is the
   // web's own "good" line for a first visit, which has nothing cached to draw.
