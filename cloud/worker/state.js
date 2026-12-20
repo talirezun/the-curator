@@ -1,20 +1,21 @@
 /**
- * What the Worker keeps between calls, all in its one KV namespace (OAUTH_KV,
- * shared with workers-oauth-provider, whose keys never start with "curator:").
+ * What the Worker keeps between calls: its KV namespace (OAUTH_KV, shared with
+ * workers-oauth-provider, whose keys never start with "curator:"), and the
+ * pairing code in the Durable Object PairingGate (below):
  *
  *   curator:cfg    { epoch, timeZone, token: {iv, data} | absent, tokenSetAt }
- *   curator:pair   { salt, hash, issuedAt, expiresAt, tries, lockedUntil }
  *   curator:asked  { at }   the time of the last question, nothing else
+ *
+ *   PairingGate    'pair': { salt, hash, issuedAt, expiresAt, tries, lockedUntil }
  *
  * THE PAIRING CODE. Eight digits, issued by the desktop through the admin
  * channel, valid 10 minutes, used once. Only its salted SHA-256 is stored and
  * it is compared in constant time. Five wrong tries burn the code and lock the
  * sign-in page for 15 minutes; a new code from the desktop (the owner, holding
  * the admin secret) lifts the lock, because the burnt code can no longer be
- * guessed. KV is eventually consistent across Cloudflare locations, so two
- * guesses at the same moment from two continents could both be counted from
- * the same number of tries; the bound is then a few more than five guesses
- * against 100,000,000 codes in a 10-minute window, stated in the report.
+ * guessed. The tries are counted in one Durable Object that takes one call at
+ * a time, so guesses sent at the same moment are counted exactly: five, never
+ * more (test-cloud-worker: 500 parallel guesses).
  *
  * THE GITHUB TOKEN. The deploy may set it as the Worker secret GITHUB_TOKEN;
  * a replacement sent later through the admin channel is kept here, encrypted
@@ -26,6 +27,7 @@
  * the grants are revoked too.
  */
 
+import { DurableObject } from 'cloudflare:workers';
 import { eightDigits, randomHex, sha256Hex, sameSecret } from './util.js';
 
 export const PAIR_TTL_MS = 10 * 60 * 1000;
@@ -85,18 +87,21 @@ export async function githubToken(env, cfg) {
 }
 
 // ── the pairing code ─────────────────────────────────────────────────────────
+//
+// v4.21.0 (AUDIT421 I1): the code lives in ONE Durable Object, PairingGate,
+// never in KV. KV has no transaction: guesses sent at the same moment each read
+// `tries: 0` before the first write lands, and 499 of 500 parallel guesses were
+// all tested. The object takes its calls ONE AT A TIME (its own queue: a call
+// waits for the one before it, across every await, also crypto's), so the
+// count and the lock are exact: at most five wrong guesses per code, anywhere.
 
-export async function issuePairingCode(env, now = Date.now()) {
+/** The record kept in the object's storage under 'pair'. Pure helpers below work on it. */
+async function issueRecord(now) {
   const code = eightDigits();
   const salt = randomHex(16);
-  const rec = { salt, hash: await sha256Hex(`${salt}:${code}`), issuedAt: now, expiresAt: now + PAIR_TTL_MS, tries: 0, lockedUntil: 0 };
-  await env.OAUTH_KV.put(K_PAIR, JSON.stringify(rec));
-  return { code, expiresAt: new Date(rec.expiresAt).toISOString() };
+  return { code, rec: { salt, hash: await sha256Hex(`${salt}:${code}`), issuedAt: now, expiresAt: now + PAIR_TTL_MS, tries: 0, lockedUntil: 0 } };
 }
-
-/** What the sign-in page and the status may say about the code (never the code). */
-export async function pairingState(env, now = Date.now()) {
-  const rec = await getJson(env.OAUTH_KV, K_PAIR);
+function stateOf(rec, now) {
   if (!rec) return { active: false, locked: false };
   if (rec.lockedUntil && now < rec.lockedUntil) return { active: false, locked: true, lockedUntil: new Date(rec.lockedUntil).toISOString() };
   if (!rec.hash || now >= rec.expiresAt) return { active: false, locked: false, expired: !!rec.hash };
@@ -104,33 +109,73 @@ export async function pairingState(env, now = Date.now()) {
 }
 
 /**
+ * The Durable Object (binding PAIRING, class PairingGate; cloud-deploy.js
+ * WORKER_CONTRACT.durableObjects). One instance, by name, holds the code.
+ */
+export class PairingGate extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.queue = Promise.resolve();
+  }
+  /** Run `fn` after every call before it has finished (one at a time). */
+  serial(fn) {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => {});
+    return run;
+  }
+  issue(now = Date.now()) {
+    return this.serial(async () => {
+      const { code, rec } = await issueRecord(now);
+      await this.ctx.storage.put('pair', rec);
+      return { code, expiresAt: new Date(rec.expiresAt).toISOString() };
+    });
+  }
+  state(now = Date.now()) {
+    return this.serial(async () => stateOf(await this.ctx.storage.get('pair'), now));
+  }
+  check(typed, now = Date.now()) {
+    return this.serial(async () => {
+      const rec = await this.ctx.storage.get('pair');
+      if (!rec) return { ok: false, reason: 'no-code' };
+      if (rec.lockedUntil && now < rec.lockedUntil) return { ok: false, reason: 'locked' };
+      if (!rec.hash) return { ok: false, reason: 'no-code' };
+      if (now >= rec.expiresAt) return { ok: false, reason: 'expired' };
+      const clean = typeof typed === 'string' ? typed.replace(/[\s-]/g, '') : '';
+      const good = /^\d{8}$/.test(clean) && await sameSecret(await sha256Hex(`${rec.salt}:${clean}`), rec.hash);
+      if (good) {
+        await this.ctx.storage.delete('pair');
+        return { ok: true };
+      }
+      const tries = (rec.tries || 0) + 1;
+      if (tries >= MAX_TRIES) {
+        // Burn the code and lock: the page refuses every code for 15 minutes.
+        await this.ctx.storage.put('pair', { lockedUntil: now + LOCK_MS, tries });
+        return { ok: false, reason: 'locked' };
+      }
+      await this.ctx.storage.put('pair', { ...rec, tries });
+      return { ok: false, reason: 'wrong', triesLeft: MAX_TRIES - tries };
+    });
+  }
+  drop() {
+    return this.serial(async () => { await this.ctx.storage.delete('pair'); return true; });
+  }
+}
+
+const gate = (env) => env.PAIRING.get(env.PAIRING.idFromName('pairing'));
+
+export async function issuePairingCode(env, now = Date.now()) { return gate(env).issue(now); }
+
+/** What the sign-in page and the status may say about the code (never the code). */
+export async function pairingState(env, now = Date.now()) { return gate(env).state(now); }
+
+/**
  * Check a typed code. Returns { ok: true } once (the code is then used up), or
  * { ok: false, reason: 'no-code' | 'expired' | 'locked' | 'wrong', triesLeft? }.
  */
-export async function checkPairingCode(env, typed, now = Date.now()) {
-  const rec = await getJson(env.OAUTH_KV, K_PAIR);
-  if (!rec) return { ok: false, reason: 'no-code' };
-  if (rec.lockedUntil && now < rec.lockedUntil) return { ok: false, reason: 'locked' };
-  if (!rec.hash) return { ok: false, reason: 'no-code' };
-  if (now >= rec.expiresAt) return { ok: false, reason: 'expired' };
-  const clean = typeof typed === 'string' ? typed.replace(/[\s-]/g, '') : '';
-  const good = /^\d{8}$/.test(clean) && await sameSecret(await sha256Hex(`${rec.salt}:${clean}`), rec.hash);
-  if (good) {
-    await env.OAUTH_KV.delete(K_PAIR);
-    return { ok: true };
-  }
-  const tries = (rec.tries || 0) + 1;
-  if (tries >= MAX_TRIES) {
-    // Burn the code and lock: the page refuses every code for 15 minutes.
-    await env.OAUTH_KV.put(K_PAIR, JSON.stringify({ lockedUntil: now + LOCK_MS, tries }), { expirationTtl: Math.ceil(LOCK_MS / 1000) + 60 });
-    return { ok: false, reason: 'locked' };
-  }
-  await env.OAUTH_KV.put(K_PAIR, JSON.stringify({ ...rec, tries }));
-  return { ok: false, reason: 'wrong', triesLeft: MAX_TRIES - tries };
-}
+export async function checkPairingCode(env, typed, now = Date.now()) { return gate(env).check(String(typed), now); }
 
 /** Forget the code (sign out every app). */
-export async function dropPairingCode(env) { await env.OAUTH_KV.delete(K_PAIR); }
+export async function dropPairingCode(env) { await gate(env).drop(); }
 
 // ── the last question ────────────────────────────────────────────────────────
 

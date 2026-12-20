@@ -10,7 +10,8 @@
  *   2. discovery: 401 + WWW-Authenticate with resource_metadata; protected-resource
  *      metadata (resource = the address, resource_name "My Curator"); AS metadata
  *      (PKCE S256, DCR, CIMD, offline_access)
- *   3. sign-in: the pairing code; wrong codes (5 → locked 15 min), expiry (10 min),
+ *   3. sign-in: the pairing code; wrong codes (5 → locked 15 min, also 500 sent at
+ *      once: the Durable Object counts them one at a time), expiry (10 min),
  *      used once, no code, Cancel, a new code lifts the lock, no handle / no cookie
  *   4. the admin channel: secret required (wrong, missing, short), pairing-code,
  *      status ("as of backup"), github-token (shape, must read), sign-out-all (old
@@ -87,9 +88,23 @@ section('1. the bundle');
 const dist = await readFile(path.join(ROOT, 'cloud/dist/worker.mjs'), 'utf8');
 ok(dist === await buildCloudWorker(), 'cloud/dist/worker.mjs is what the sources build (node scripts/build-cloud.mjs)');
 const importLines = dist.split('\n').filter((l) => /^\s*import\b/.test(l));
-ok(importLines.length === 1 && importLines[0].includes('"cloudflare:workers"'), 'the bundle imports only cloudflare:workers', importLines.join(' | '));
+ok(importLines.length >= 1 && importLines.every((l) => l.includes('"cloudflare:workers"')), 'the bundle imports only cloudflare:workers', importLines.join(' | '));
 ok(!/\bfrom ["']node:|\brequire\(|process\.env/.test(dist), 'no Node module, require or process.env in the bundle');
-ok((dist.match(/^export\b/gm) || []).length === 1 && /^export default __m\d+\.default;$/m.test(dist), 'the bundle exports only its default handler (workerd refuses other named exports of a main module)');
+{
+  const exps = dist.match(/^export\b.*$/gm) || [];
+  const classes = WORKER_CONTRACT.durableObjects.map((d) => d.className);
+  ok(exps.length === 1 + classes.length && /^export default __m\d+\.default;$/m.test(dist) && classes.every((c) => exps.some((l) => new RegExp(`^export const ${c} = __m\\d+\\.${c};$`).test(l))),
+    'the bundle exports its default handler and the Durable Object classes of WORKER_CONTRACT, nothing else (workerd refuses other named exports)', exps.join(' | '));
+  ok(classes.every((c) => typeof worker[c] === 'function'), 'the exported class is the one the binding names', classes.join());
+}
+{
+  // AUDIT421 M4: the vendored library is pinned. A change of it is a decision: compare it with the
+  // published @cloudflare/workers-oauth-provider of the version below, then update both lines.
+  const { createHash } = await import('node:crypto');
+  const vend = await readFile(path.join(ROOT, 'cloud/worker/vendor/workers-oauth-provider.js'));
+  ok(createHash('sha256').update(vend).digest('hex') === '22a86769dcb901f6468f40c50a42f630cad9bab1020ff0511ae97ef028a050e5' && vend.toString().includes('var version = "1.5.0";'),
+    'the vendored workers-oauth-provider is the pinned copy of 1.5.0 (sha256)');
+}
 const defs = await cloudDefinitions();
 const local = localTools.map((t) => t.definition);
 ok(defs.length === 13, '13 read tools under their local names', String(defs.length));
@@ -141,7 +156,9 @@ Date.now = () => realNow() + shift;
   const { json: pc } = await H.admin(worker, env, '/admin/pairing-code', {});
   ok(/^\d{8}$/.test(pc.code) && Date.parse(pc.expiresAt) - Date.now() <= 10 * 60 * 1000 + 1000, 'the admin channel issues an 8-digit code valid 10 minutes');
   const stored = [...env.OAUTH_KV.map.values()].map((v) => v.value).join('\n');
-  ok(!stored.includes(pc.code), 'the code itself is never stored (only a salted hash)');
+  const kept = [...env.PAIRING.instances.values()].map((i) => JSON.stringify(i)).join('');
+  ok(!stored.includes(pc.code) && !stored.includes('"tries"') && env.PAIRING.instances.size === 1, 'the code is kept in the Durable Object, never in KV', env.PAIRING.instances.size);
+  ok(!kept.includes(pc.code), 'the code itself is never stored (only a salted hash)');
   const wrong = pc.code === '00000000' ? '11111111' : '00000000';
   for (let i = 1; i <= 4; i++) {
     s = await H.submitCode(worker, env, p, wrong);
@@ -178,6 +195,23 @@ Date.now = () => realNow() + shift;
   const p2 = await H.openSignIn(worker, env, client);
   s = await H.submitCode(worker, env, p2, pc4.code);
   ok(s.status === 403, 'a code is used once');
+
+  // AUDIT421 I1: guesses sent at the same moment. KV read-then-write let 499 of 500 be tested and the
+  // last (right) one sign in; the Durable Object counts them one at a time: four wrong, then locked.
+  {
+    const N = 500;
+    const { json: pcx } = await H.admin(worker, env, '/admin/pairing-code', {});
+    const pages = [];
+    for (let i = 0; i < N; i++) pages.push(await H.openSignIn(worker, env, client));
+    const guess = (i) => String((Number(pcx.code) + 1 + i) % 100000000).padStart(8, '0');
+    const sent = await Promise.all(pages.map((pg, i) => H.submitCode(worker, env, pg, i === N - 1 ? pcx.code : guess(i))));
+    const by = sent.reduce((a, r) => { a[r.status] = (a[r.status] || 0) + 1; return a; }, {});
+    const tested = sent.filter((r) => r.status === 401).length + sent.filter((r) => r.status === 302).length;
+    ok(!by[302] && by[401] === 4 && by[403] === N - 4, `${N} guesses at the same moment, the right one last: none signs in, four are tested, the rest find the page locked`, JSON.stringify(by));
+    ok(tested <= 5, 'no more than five codes are ever compared per pairing code', String(tested));
+    const st = await H.admin(worker, env, '/admin/status');
+    ok(st.json.pairing.locked === true && st.json.pairing.active === false, 'and the page is locked afterwards', st.json.pairing);
+  }
 
   // Cancel, and a form without its browser cookie
   const { json: pc5 } = await H.admin(worker, env, '/admin/pairing-code', {});

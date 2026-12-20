@@ -54,7 +54,7 @@ import {
 // change of cloud/dist/worker.mjs: Setup shows "Update available" when the
 // deployed version differs.
 export const WORKER_CONTRACT = Object.freeze({
-  version: '1',
+  version: '2',
   bundle: ['cloud', 'dist', 'worker.mjs'],
   mainModule: 'worker.mjs',
   compatibilityDate: '2026-12-01',
@@ -62,8 +62,9 @@ export const WORKER_CONTRACT = Object.freeze({
   compatibilityFlags: Object.freeze(['nodejs_compat', 'global_fetch_strictly_public']),
   kvBinding: 'OAUTH_KV',
   // [{ binding, className }]; created by `migrations` on the first upload (SQLite-backed).
-  durableObjects: Object.freeze([]),
-  migrationTag: null,
+  // v4.21.0 (AUDIT421 I1): PairingGate counts pairing-code tries one call at a time (cloud/worker/state.js).
+  durableObjects: Object.freeze([Object.freeze({ binding: 'PAIRING', className: 'PairingGate' })]),
+  migrationTag: 'v1',
   secrets: Object.freeze({ githubToken: 'GITHUB_TOKEN', admin: 'ADMIN_SECRET' }),
   plain: Object.freeze({ repo: 'BACKUP_REPO', branch: 'INDEX_BRANCH' }),
   indexBranch: 'curator-cloud',

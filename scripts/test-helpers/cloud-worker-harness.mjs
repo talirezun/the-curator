@@ -16,20 +16,59 @@ export const REPO = 'someone/brain-backup';
 export const ADMIN = 'a'.repeat(16) + randomBytes(24).toString('hex');
 export const TOKEN = 'github_pat_' + 'T'.repeat(70);
 
-/** Import the bundle with `cloudflare:workers` stood in (the only import it has). */
+/** Import the bundle with `cloudflare:workers` stood in (WorkerEntrypoint, DurableObject: the only imports it has). */
 export async function loadWorker(tmpDir, text = null) {
-  const src = text ?? await readFile(path.join(ROOT, 'cloud/dist/worker.mjs'), 'utf8');
-  const line = 'import { WorkerEntrypoint as __ext_WorkerEntrypoint } from "cloudflare:workers";';
-  if (!src.includes(line)) throw new Error('harness: the bundle imports something else from cloudflare:workers');
+  let src = text ?? await readFile(path.join(ROOT, 'cloud/dist/worker.mjs'), 'utf8');
+  const stand = {
+    WorkerEntrypoint: 'class __ext_WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }',
+    DurableObject: 'class __ext_DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }',
+  };
+  for (const [name, cls] of Object.entries(stand)) {
+    const line = `import { ${name} as __ext_${name} } from "cloudflare:workers";`;
+    if (!src.includes(line)) throw new Error(`harness: the bundle does not import ${name} from cloudflare:workers`);
+    src = src.replace(line, cls);
+  }
+  if (/^import\b/m.test(src)) throw new Error('harness: the bundle imports something else');
   globalThis.Cloudflare = { compatibilityFlags: { global_fetch_strictly_public: true } };
   const file = path.join(tmpDir, `worker-${randomBytes(4).toString('hex')}.mjs`);
   const entry = (/^\/\/ entry module: (__m\d+)$/m.exec(src) || [])[1];
   if (!entry) throw new Error('harness: the bundle does not name its entry module');
   // Test-only: the entry's named exports (SERVER_VERSION, __test) are added here,
   // never in the bundle (workerd allows only handlers as a main module's exports).
-  await writeFile(file, src.replace(line, 'class __ext_WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')
-    + `export const SERVER_VERSION = ${entry}.SERVER_VERSION;\nexport const __test = ${entry}.__test;\n`);
-  return import(pathToFileURL(file).href);
+  await writeFile(file, src + `export const SERVER_VERSION = ${entry}.SERVER_VERSION;\nexport const __test = ${entry}.__test;\n`);
+  const mod = await import(pathToFileURL(file).href);
+  lastWorker = mod;
+  return mod;
+}
+let lastWorker = null;
+
+/**
+ * A Durable Object namespace in memory: one instance per name, its storage a Map
+ * whose every call yields to the event loop first (as a real storage call does),
+ * so calls that do not wait for each other interleave. Calls through the stub are
+ * async, like RPC. `Cls`: the class the bundle exports (PairingGate).
+ */
+export function memoryDurableObjects(getClass) {
+  const instances = new Map();
+  const tick = () => new Promise((r) => setImmediate(r));
+  return {
+    instances,
+    idFromName: (name) => ({ name: String(name), toString() { return this.name; } }),
+    get(id) {
+      const key = String(id.name);
+      if (!instances.has(key)) {
+        const data = new Map();
+        const storage = {
+          async get(k) { await tick(); return data.has(k) ? structuredClone(data.get(k)) : undefined; },
+          async put(k, v) { await tick(); data.set(k, structuredClone(v)); },
+          async delete(k) { await tick(); return data.delete(k); },
+        };
+        instances.set(key, new (getClass())({ storage, id }, {}));
+      }
+      const inst = instances.get(key);
+      return new Proxy({}, { get: (_, m) => async (...args) => { await tick(); return inst[m](...structuredClone(args)); } });
+    },
+  };
 }
 
 /** Workers KV in memory: get (text / json), put (expirationTtl, metadata), delete, list. Counts operations. */
@@ -110,7 +149,11 @@ export function fakeGitHub({ files = new Map(), oid = 'a'.repeat(40), token = TO
 }
 
 export function makeEnv(extra = {}) {
-  return { OAUTH_KV: memoryKV(), GITHUB_TOKEN: TOKEN, ADMIN_SECRET: ADMIN, BACKUP_REPO: REPO, INDEX_BRANCH: 'curator-cloud', ...extra };
+  const pairing = memoryDurableObjects(() => {
+    if (!lastWorker || typeof lastWorker.PairingGate !== 'function') throw new Error('harness: load the worker before using its Durable Object');
+    return lastWorker.PairingGate;
+  });
+  return { OAUTH_KV: memoryKV(), PAIRING: pairing, GITHUB_TOKEN: TOKEN, ADMIN_SECRET: ADMIN, BACKUP_REPO: REPO, INDEX_BRANCH: 'curator-cloud', ...extra };
 }
 
 /** One request to the Worker; resolves after its waitUntil work. */

@@ -155,10 +155,16 @@ export async function buildCloudWorker() {
     out.push('})();');
   }
   const entry = idOf.get(ENTRY);
-  // ONLY the default export: workerd refuses a main module whose other named
-  // exports are not handlers ("Incorrect type for map entry"). The offline
+  // ONLY the default export and the Durable Object classes: workerd refuses a
+  // main module whose other named exports are not handlers or classes ("Incorrect type for map entry"). The offline
   // suites reach the entry's other exports through the name on the last line.
   out.push(`export default ${entry}.default;`);
+  // The Durable Object classes of WORKER_CONTRACT, which workerd finds by their
+  // exported names (v4.21.0, AUDIT421 I1: PairingGate counts pairing-code tries).
+  for (const d of WORKER_CONTRACT.durableObjects) {
+    if (!modules.get(ENTRY).exports.some((e) => e.exported === d.className)) throw new Error(`build-cloud: ${ENTRY} does not export the Durable Object ${d.className}`);
+    out.push(`export const ${d.className} = ${entry}.${d.className};`);
+  }
   out.push(`// entry module: ${entry}`);
   return out.join('\n') + '\n';
 }

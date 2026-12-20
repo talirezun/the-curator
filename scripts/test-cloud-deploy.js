@@ -234,6 +234,11 @@ let deployed;
   ok(!meta.bindings.some((b) => b.type === 'secret_text') && !JSON.stringify(meta).includes(GH_TOKEN), 'no secret travels in the upload’s metadata');
   ok(meta.observability && meta.observability.enabled === false && meta.logpush === false, 'server logs are off');
   ok(!('keep_bindings' in meta), 'a first upload keeps nothing');
+  // AUDIT421 I1: the pairing code's tries are counted in a Durable Object (one call at a time).
+  const doB = meta.bindings.find((b) => b.type === 'durable_object_namespace');
+  ok(C.durableObjects.length === 1 && doB && doB.name === C.durableObjects[0].binding && doB.class_name === C.durableObjects[0].className, 'the Durable Object binding of the contract (PAIRING → PairingGate)', meta.bindings);
+  ok(meta.migrations && !meta.migrations.old_tag && meta.migrations.new_tag === C.migrationTag && JSON.stringify(meta.migrations.new_sqlite_classes) === JSON.stringify([C.durableObjects[0].className]), 'a first upload creates it (a SQLite-backed migration)', meta.migrations);
+  ok(readFileSync(new URL('../cloud/dist/worker.mjs', import.meta.url), 'utf8').includes(`export const ${C.durableObjects[0].className} = `), 'the built cloud/dist/worker.mjs exports the class the binding names');
   ok(sc.secrets.get(C.secrets.githubToken) === GH_TOKEN, 'the GitHub read token of GitHub access is the GITHUB_TOKEN secret');
   const admin = CC.readAdminSecret(name);
   ok(admin && sc.secrets.get(C.secrets.admin) === admin.secret, 'the admin secret is kept here and set on the server');
@@ -330,6 +335,15 @@ section('§4  update in place');
   ok(u.ok === true && u.steps.every((s) => s.state === 'done'), 'update succeeds', u);
   const after = cf.scripts.get(d.worker);
   ok(after.uploads === 2 && JSON.stringify(after.meta.keep_bindings) === '["secret_text"]', 'the upload keeps the secrets (keep_bindings)', after.meta.keep_bindings);
+  ok(!after.meta.migrations && after.meta.bindings.some((b) => b.type === 'durable_object_namespace'), 'an update of a server that has the Durable Object sends no migration again', after.meta.migrations);
+  {
+    // A server sent before the Durable Object existed (no migration tag): the update creates it.
+    const s0 = CC.readCloudSettings();
+    CC.writeCloudSettings({ ...s0, migrationTag: null });
+    const old = await CD.update({ cfToken: CF_TOKEN });
+    const m = cf.scripts.get(d.worker).meta.migrations;
+    ok(old.ok && m && !m.old_tag && m.new_tag === CD.WORKER_CONTRACT.migrationTag && CC.readCloudSettings().migrationTag === CD.WORKER_CONTRACT.migrationTag, 'an update of an older server creates the Durable Object and records the tag', m);
+  }
   ok(after.secrets.get(CD.WORKER_CONTRACT.secrets.githubToken) === GH_TOKEN && after.secrets.get(CD.WORKER_CONTRACT.secrets.admin) === adminBefore, 'the secrets are those of before');
   ok(!requests.slice(n).some((r) => r.body.includes(GH_TOKEN)), 'an update sends no GitHub token');
   ok(cf.kv.size === 1, 'no second storage');

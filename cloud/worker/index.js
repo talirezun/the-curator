@@ -19,6 +19,7 @@
  *                                GET status, POST pairing-code, sign-out-all, github-token
  *
  * BINDINGS (cloud-deploy.js WORKER_CONTRACT holds the same names): KV OAUTH_KV;
+ * Durable Object PAIRING (class PairingGate: the pairing code, one call at a time);
  * secrets GITHUB_TOKEN (read only, the Backup repository) and ADMIN_SECRET
  * (≥ 32 characters, held by the desktop that set it up); plain BACKUP_REPO
  * ("owner/name") and INDEX_BRANCH ("curator-cloud"). No log line is written
@@ -34,11 +35,13 @@ import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
 import { json, sameSecret, validTimeZone } from './util.js';
 import {
   readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode,
-  dropPairingCode, noteAsked, lastAsked, __resetAskedMemo,
+  dropPairingCode, noteAsked, lastAsked, __resetAskedMemo, PairingGate,
 } from './state.js';
 import { signInPage, messagePage, homePage, PAGE_CSP, PROBLEM_WORDS } from './pages.js';
 
 export { SERVER_VERSION };
+/** The Durable Object that counts pairing-code tries (state.js); workerd needs it exported by the main module. */
+export { PairingGate };
 /** For the offline suites only: reach no network, change no answer. */
 export const __test = { forgetBranch, resetAskedMemo: __resetAskedMemo };
 const USER = 'owner';
