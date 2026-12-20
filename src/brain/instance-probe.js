@@ -159,7 +159,6 @@
 
 import path from 'path';
 import crypto from 'crypto';
-import http from 'http';
 import { realpathSync, unlinkSync } from 'fs';
 import { mkdir, writeFile, readFile, readdir, unlink, link } from 'fs/promises';
 import { getAppSupportDir, getBundleUserDataDir, getUserDataDir, appPath } from './paths.js';
@@ -304,9 +303,12 @@ export const PROBE_TIMEOUT_MS = 700;
 export const IDENTITY_PATH = '/api/config/instance';
 /** What GET /api/config/instance answers: enough to tell this process from a stale record. */
 export function instanceIdentity() { return { curator: true, pid: process.pid }; }
-function realProbe(record) {
+async function realProbe(record) {
   const port = record.port;
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) return Promise.resolve('unknown');
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return 'unknown';
+  // Loaded only when a record of another process is to be checked: this module is reached by the tray's
+  // summary and the session-start hook, which start no network module (test-tray-summary, test-session-start).
+  const http = (await import('node:http')).default;
   return new Promise((resolve) => {
     let done = false;
     const end = (v) => { if (!done) { done = true; resolve(v); } };
