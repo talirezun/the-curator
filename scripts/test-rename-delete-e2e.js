@@ -196,7 +196,6 @@ try {
   const rs = await call('POST', `/api/trash/projects/${encodeURIComponent(id)}/restore`, {});
   eq('restored', [rs.status, rs.body && rs.body.project], [200, '00t']);
   eq('F2: its folder record came back with it', repoOf('00t'), OTT);
-  await recheck('00t');
   ({ m } = await left());
   cr = commitRow(m);
   ok('F1: the files are still not committed: the row is back, from facts', cr && cr.title === '00t has changes to commit', JSON.stringify(cr));
