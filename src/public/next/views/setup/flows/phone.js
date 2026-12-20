@@ -194,7 +194,7 @@ function cfStepsHtml(st, verb) {
     '<li id="su-ph-cf-2"><span class="su-gs-n">2</span><p class="su-gs-t">On Cloudflare, you do</p><p class="su-gs-then">Press <b>Continue to summary</b>, then <b>Create Token</b>, then <b>Copy</b>.</p></li>' +
     '<li id="su-ph-cf-3"><span class="su-gs-n">3</span><p class="su-gs-t">Paste it here</p>' +
       fieldHtml({ id: CF_FIELD, label: 'Cloudflare token', secret: true, busy, placeholder: 'Paste the Cloudflare token' }).replace('<label class="cn-label"', '<label class="visually-hidden"') +
-      (st.cfShape === false ? '<p class="su-gs-why" role="alert" data-never-pro>' + esc(PHONE_WORDS.cfShape) + '</p>' : st.cfShape === true ? '<p class="su-gs-then">' + markerShape('ready', 14) + ' ' + esc(PHONE_WORDS.cfLooks) + '</p>' : '<p class="su-gs-then">' + esc(PHONE_WORDS.cfLooks) + '</p>') + '</li></ol>';
+      (st.cfShape === false ? liveLine('su-gs-why', esc(PHONE_WORDS.cfShape), 'alert', ' data-never-pro') : st.cfShape === true ? '<p class="su-gs-then">' + markerShape('ready', 14) + ' ' + esc(PHONE_WORDS.cfLooks) + '</p>' : '<p class="su-gs-then">' + esc(PHONE_WORDS.cfLooks) + '</p>') + '</li></ol>';
   const accounts = Array.isArray(st.accounts) && st.accounts.length ? '<div class="su-pick" role="radiogroup" aria-label="' + esc(PHONE_WORDS.account) + '"><p class="su-ph">' + esc(PHONE_WORDS.account) + '</p>' +
     st.accounts.map((a) => button({ kind: 'secondary', size: 'sm', label: (a.name || 'Account') + (st.account === a.id ? ' ✓' : ''), id: 'su-ph-acc-' + a.id, attrs: act('ph-account', a.id) })).join('') + '</div>' : '';
   return steps + accounts + progressHtml(st.steps) + (st.error ? '<div class="su-gs-err">' + refusalHtml(st.error, false) + '</div>' : '') +
