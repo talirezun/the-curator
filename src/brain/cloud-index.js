@@ -64,7 +64,8 @@
  *   p/<d>/<project>/context-<key>.json   [page 1, page 2, …] of
  *                              get_project_context at include "index"
  *   p/<d>/<project>/state-<key>.json     get_working_state
- *                              (<key> = "latest" or "s-<scope>")
+ *                              (<key> = "list" without a scope, "latest" for
+ *                              scope 'latest', or "s-<scope>")
  *
  * LIMITS (stated, measured by scripts/test-cloud-index.js): a get_index reply
  * ≤ 60 KB (INDEX_PAGE_BYTES; one over-long row is kept whole); a body chunk aims
@@ -100,7 +101,7 @@ import { listAllProjects, listWorkingScopes, curatorVersion } from './working-st
 import { getDomainsDir } from './config.js';
 import { parseReadonlyFlag } from './files.js';
 import {
-  CLOUD_INDEX_FORMAT, nameKey, termShard, nameShard, chunkOf, paths, scopeKey,
+  CLOUD_INDEX_FORMAT, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey,
 } from './cloud-index-read.js';
 
 export { CLOUD_INDEX_FORMAT };
@@ -350,10 +351,13 @@ async function buildProjects(ticked, problems) {
       const idx = await listWorkingScopes(r.domain, { project: r.project });
       const scopes = [...new Set((idx && idx.ok && idx.scopes ? idx.scopes : []).map((s) => s.scope))].sort(byCodeUnits);
       const context = { latest: await contextPages(base) };
-      const state = { latest: await getWorkingStateHandler(base, null) };
+      const state = {
+        [stateKey(undefined)]: await getWorkingStateHandler(base, null),
+        [stateKey('latest')]: await getWorkingStateHandler({ ...base, scope: 'latest' }, null),
+      };
       for (const scope of scopes) {
         context[scopeKey(scope)] = await contextPages({ ...base, scope });
-        state[scopeKey(scope)] = await getWorkingStateHandler({ ...base, scope }, null);
+        state[stateKey(scope)] = await getWorkingStateHandler({ ...base, scope }, null);
       }
       items.push({ domain: r.domain, project: r.project, scopes, context, state });
     } catch (err) {

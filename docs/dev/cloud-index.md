@@ -52,7 +52,7 @@ Compact JSON, keys in code-unit order; `<d>` a domain, `<p>` a project.
 | `d/<d>/a/tags.json`, `overview.json` | `get_tags`, `get_graph_overview` with default arguments | those tools |
 | `p/list-projects.json` | `{ all, domains: { <d>: answer } }` | `list_projects` |
 | `p/<d>/<p>/context-<key>.json` | `[page 1, page 2, …]` of `get_project_context` at include "index" (`key` = `latest` or `s-<scope>`) | `get_project_context` |
-| `p/<d>/<p>/state-<key>.json` | `get_working_state` | `get_working_state` |
+| `p/<d>/<p>/state-<key>.json` | `get_working_state` (`key` = `list` without a scope, `latest` for scope 'latest', or `s-<scope>`: the first two are different answers) | `get_working_state` |
 
 `hash32` is FNV-1a over UTF-16 code units. Readers look keys up with `hasOwnProperty` (a word such as
 "constructor" is a key like any other).

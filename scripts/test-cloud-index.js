@@ -271,7 +271,7 @@ const asOfMs = Date.parse(asOf);
 }
 let ctxBad = 0, ctxChecked = 0; firstBad = '';
 for (const pr of built.manifest.projects) {
-  for (const scope of [undefined, ...pr.scopes]) {
+  for (const scope of [undefined, 'latest', ...pr.scopes]) {
     const args = { project: pr.project, domain: pr.domain, ...(scope ? { scope } : {}) };
     const a = normaliseSnapshot(await wsTools.getProjectContextHandler({ ...args, include: 'index' }, null), asOfMs);
     const b = await R.getProjectContext(args);

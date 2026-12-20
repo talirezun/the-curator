@@ -71,20 +71,36 @@ export const paths = {
   overview: (d) => `d/${d}/a/overview.json`,
   listProjects: () => 'p/list-projects.json',
   context: (d, p, key) => `p/${d}/${p}/context-${key}.json`,
-  workingState: (d, p, key) => `p/${d}/${p}/state-${key}.json`,
+  workingState: (d, p, key) => `p/${d}/${p}/state-${key}.json`, // key: stateKey()
 };
 /** A project file's key: 'latest', or 's-' + the scope name. */
 export const scopeKey = (scope) => (scope === undefined || scope === null || scope === '' || scope === 'latest' ? 'latest' : `s-${scope}`);
+/**
+ * A get_working_state file's key. Unlike get_project_context (whose scope
+ * defaults to 'latest'), get_working_state WITHOUT a scope lists the scopes,
+ * and with 'latest' opens the newest: two answers, two files.
+ */
+export const stateKey = (scope) => (scope === undefined || scope === null || scope === '' ? 'list' : scopeKey(scope));
 
 const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 
 /**
  * A reader over one index. `read(path)` returns the file's text or null.
  * `touched` is the set of files opened so far (each parsed once).
+ *
+ * `prefetch(paths)` (optional, WP3) is told, before a search or a walk opens
+ * them one by one, which files it is about to need, so the Worker can fetch
+ * them in ONE request instead of one each (a free Worker has 50 subrequests).
+ * It is a hint only: the answers are the same with or without it.
  */
-export function createCloudIndexReader(read) {
+export function createCloudIndexReader(read, { prefetch = null } = {}) {
   const cache = new Map();
   const touched = new Set();
+  async function hint(list) {
+    if (typeof prefetch !== 'function') return;
+    const want = [...new Set(list)].filter((p) => !cache.has(p));
+    if (want.length) await prefetch(want);
+  }
   async function json(p) {
     if (cache.has(p)) return cache.get(p);
     touched.add(p);
@@ -126,6 +142,19 @@ export function createCloudIndexReader(read) {
   async function wordEntry(dom, w) {
     const s = await json(paths.shard(dom.slug, termShard(w, dom.shards)));
     return s && own(s.w, w) ? s.w[w] : null;
+  }
+  /** Every term shard a search of `query` may open in `dom` (a superset). */
+  function shardPlan(dom, query) {
+    const out = [];
+    const add = (w) => { out.push(paths.shard(dom.slug, termShard(w, dom.shards))); };
+    for (const term of terms(query)) {
+      add(term);
+      if (isCompound(term)) for (const w of words(term)) { add(w); if (w.length >= 5 && w.endsWith('e')) add(w.slice(0, -1)); }
+      if (term.length >= 5 && term.endsWith('e')) add(term.slice(0, -1));
+    }
+    const key = nameKey(words(query));
+    if (key !== '') out.push(paths.shard(dom.slug, nameShard(key, dom.shards)));
+    return out;
   }
   async function heldWhole(dom, query) {
     const out = new Set();
@@ -231,8 +260,13 @@ export function createCloudIndexReader(read) {
       if (dom.nodes === 0) return `No wiki pages found in domain "${domain}".`;
       const qterms = query.toLowerCase().split(/\s+/).filter(Boolean);
       if (qterms.length === 0) return 'Empty query.';
+      await hint([...shardPlan(dom, query), paths.slugs(dom.slug)]);
       const { hits } = await rank(dom, query);
       const top = hits.slice(0, max_results);
+      if (top.length) {
+        const sl = await json(paths.slugs(dom.slug));
+        await hint(top.map(({ idx }) => paths.chunk(dom.slug, chunkOf(sl[idx], dom.chunks))));
+      }
       const results = [];
       for (const { idx, score } of top) {
         const slug = await slugAt(dom, idx);
@@ -256,11 +290,25 @@ export function createCloudIndexReader(read) {
       if (qterms.length === 0) return 'Empty query.';
       const doms = [];
       for (const d of domains) doms.push(await domainOf(d));
+      await hint(doms.flatMap((dom) => (dom && dom.nodes ? [...shardPlan(dom, query), paths.slugs(dom.slug)] : [])));
       const held = new Set();
       for (const dom of doms) if (dom.nodes) for (const t of await heldWhole(dom, query)) held.add(t);
+      // Rank every domain first, then open the excerpts' chunks in one go: the
+      // order of the answer is the same (ranks never read a chunk).
+      const metas = [];
+      for (const dom of doms) metas.push(await rank(dom, query, { held }));
+      const wanted = [];
+      for (let k = 0; k < doms.length; k++) {
+        const ranked = metas[k].hits.slice(0, max_results_per_domain);
+        if (!ranked.length) continue;
+        const sl = await json(paths.slugs(doms[k].slug));
+        for (const { idx } of ranked) wanted.push(paths.chunk(doms[k].slug, chunkOf(sl[idx], doms[k].chunks)));
+      }
+      await hint(wanted);
       const merged = [];
-      for (const dom of doms) {
-        const meta = await rank(dom, query, { held });
+      for (let k = 0; k < doms.length; k++) {
+        const dom = doms[k];
+        const meta = metas[k];
         const ranked = meta.hits.slice(0, max_results_per_domain);
         for (const { idx, score, exact } of ranked) {
           const slug = await slugAt(dom, idx);
@@ -337,6 +385,101 @@ export function createCloudIndexReader(read) {
       return json(paths.index(domain, view, type, page));
     },
 
+    // get_connected_nodes (mcp/tools/connected.js), walked over the body records:
+    // each record carries the page's outgoing links, backlinks, type, tags and
+    // body, in the graph's order, so the walk, the ranking and the previews are
+    // the local tool's. The chunks of each hop are asked for together.
+    async getConnected({
+      slug, domain,
+      depth = 1,
+      direction = 'both',
+      max_nodes = 60,
+      preview_chars = 120,
+      include_start_neighbourhood = true,
+    }) {
+      if (!isValidDomain(domain)) return `Invalid domain name "${domain}". Use list_domains.`;
+      if (!isValidSlug(slug)) return `Invalid slug "${slug}".`;
+      const dom = await domainOf(domain);
+      if (!dom) return notHere(domain);
+      const hit = await resolveRecord(dom, slug);
+      if (!hit) return `Page "${slug}" not found in domain "${domain}".`;
+      const startSlug = hit.slug;
+      const recs = new Map([[startSlug, hit.rec]]);
+      const exists = async (s) => {
+        if (!recs.has(s)) { const r = await recordOf(dom, s); recs.set(s, r && r.node ? r : null); }
+        return recs.get(s) !== null;
+      };
+      const maxDepth = Math.min(Math.max(1, depth), 2);
+      const visited = new Map();
+      visited.set(startSlug, 0);
+      let frontier = [startSlug];
+      const neighboursOf = (rec) => {
+        const out = [];
+        if (direction === 'outgoing' || direction === 'both') for (const link of rec.node.outgoing_links) out.push(link.slug);
+        if (direction === 'incoming' || direction === 'both') for (const back of rec.node.backlinks) out.push(back.slug);
+        return out;
+      };
+      for (let hop = 1; hop <= maxDepth; hop++) {
+        const nextFrontier = [];
+        const ask = [];
+        for (const s of frontier) { const r = recs.get(s); if (r) for (const n of neighboursOf(r)) if (!recs.has(n) && isValidSlug(n)) ask.push(paths.chunk(dom.slug, chunkOf(n, dom.chunks))); }
+        await hint(ask);
+        for (const currentSlug of frontier) {
+          const rec = recs.get(currentSlug);
+          if (!rec) continue;
+          for (const neighbour of neighboursOf(rec)) {
+            if (!(await exists(neighbour))) continue;
+            if (visited.has(neighbour)) continue;
+            visited.set(neighbour, hop);
+            nextFrontier.push(neighbour);
+          }
+        }
+        if (nextFrontier.length === 0) break;
+        frontier = nextFrontier;
+      }
+      const ranked = [];
+      for (const [s, hop] of visited) {
+        if (s === startSlug) continue;
+        const r = recs.get(s);
+        if (!r) continue;
+        ranked.push({ r, hop, degree: r.node.backlink_count + r.node.outgoing_count });
+      }
+      ranked.sort((a, b) => a.hop - b.hop || b.degree - a.degree);
+      const totalConnected = ranked.length;
+      const cap = Math.max(1, max_nodes);
+      const top = ranked.slice(0, cap);
+      const connected = top.map(({ r, hop }) => {
+        const entry = {
+          slug: r.node.slug,
+          type: r.node.type,
+          tags: r.node.tags,
+          hop,
+          in_degree: r.node.backlink_count,
+          out_degree: r.node.outgoing_count,
+        };
+        if (preview_chars > 0) entry.preview = r.body.slice(0, preview_chars).replace(/\s+/g, ' ').trim();
+        return entry;
+      });
+      const result = {
+        start: startSlug,
+        domain,
+        depth: maxDepth,
+        direction,
+        connected_count_total: totalConnected,
+        connected_count_returned: connected.length,
+        connected,
+      };
+      if (include_start_neighbourhood) {
+        result.outgoing_from_start = hit.rec.node.outgoing_links;
+        result.backlinks_to_start = hit.rec.node.backlinks;
+      }
+      if (totalConnected > connected.length) {
+        result._hint = `${totalConnected - connected.length} more connected node(s) exist beyond max_nodes. ` +
+          `Raise max_nodes, narrow direction to "outgoing"/"incoming", or inspect specific slugs via get_node.`;
+      }
+      return result;
+    },
+
     // get_tags and get_graph_overview with their default arguments
     async getTags({ domain }) { const dom = await domainOf(domain); return dom ? json(paths.tags(domain)) : notHere(domain); },
     async getGraphOverview({ domain }) { const dom = await domainOf(domain); return dom ? json(paths.overview(domain)) : notHere(domain); },
@@ -356,7 +499,7 @@ export function createCloudIndexReader(read) {
       return pages[n - 1] || null;
     },
     async getWorkingState({ project, domain, scope }) {
-      return json(paths.workingState(domain, project, scopeKey(scope)));
+      return json(paths.workingState(domain, project, stateKey(scope)));
     },
   };
 }
