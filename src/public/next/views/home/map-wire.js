@@ -67,7 +67,8 @@ function point(sec, id) {
   text.className = 'hm-map-said';
   text.textContent = n.getAttribute('data-cap') || '';
   cap.replaceChildren(text);
-  const goes = n.getAttribute('data-goes');
+  const door = map.querySelector('[data-map-door="' + id + '"]');
+  const goes = n.getAttribute('data-goes') || (door ? door.getAttribute('data-goes') : '');
   if (goes) { const g = document.createElement('span'); g.className = 'hm-map-goes'; g.textContent = 'Press to open ' + goes + ' ›'; cap.appendChild(g); }
 }
 
@@ -78,10 +79,11 @@ export function bindMap(root) {
   drawMapWires(sec.querySelector('.hm-map'));
   if (sec.__mapBound) return;
   sec.__mapBound = true;
-  const at = (e) => (e.target && e.target.closest ? e.target.closest('[data-map-node]') : null);
-  sec.addEventListener('mouseover', (e) => { const n = at(e); if (n) point(sec, n.getAttribute('data-map-node')); });
+  const at = (e) => (e.target && e.target.closest ? e.target.closest('[data-map-node], [data-map-door]') : null);
+  const idOf = (n) => n.getAttribute('data-map-node') || n.getAttribute('data-map-door');
+  sec.addEventListener('mouseover', (e) => { const n = at(e); if (n) point(sec, idOf(n)); });
   sec.addEventListener('mouseleave', () => point(sec, null));
-  sec.addEventListener('focusin', (e) => { const n = at(e); if (n) point(sec, n.getAttribute('data-map-node')); });
+  sec.addEventListener('focusin', (e) => { const n = at(e); if (n) point(sec, idOf(n)); });
   sec.addEventListener('focusout', (e) => { if (!sec.contains(e.relatedTarget)) point(sec, null); });
   sec.addEventListener('keydown', (e) => {
     const n = at(e);

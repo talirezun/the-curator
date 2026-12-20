@@ -46,9 +46,10 @@ export function mapHtml(m) {
   const folder = m.nodes.find((n) => n.id === 'folder');
   const slot = (k) => {
     if (k === 'f') {
-      return '<div class="hm-map-slot hm-map-f">' + (folder ? '<div class="hm-map-folder" data-map-node="folder" tabindex="0" data-cap="' + esc(folder.cap) + '"'
-        + (folder.door ? ' role="link"' + doorAttrs(folder.door) + ' data-goes="' + esc(folder.goes) + '"' : '') + '>'
-        + '<span class="hm-map-path">' + icon('markdown', { size: 13 }) + '<span>' + esc(folder.title) + '</span></span>'
+      // The folder holds the brains' doors, so its own door is its path line (never a door around doors).
+      return '<div class="hm-map-slot hm-map-f">' + (folder ? '<div class="hm-map-folder" data-map-node="folder" data-cap="' + esc(folder.cap) + '">'
+        + '<span class="hm-map-path"' + (folder.door ? ' role="link" tabindex="0" data-map-door="folder" data-cap="' + esc(folder.cap) + '" data-goes="' + esc(folder.goes) + '"' + doorAttrs(folder.door) : '') + '>'
+        + icon('markdown', { size: 13 }) + '<span>' + esc(folder.title) + '</span></span>'
         + by('f').filter((n) => n.id !== 'folder').map(nodeHtml).join('') + '</div>' : '') + '</div>';
     }
     return '<div class="hm-map-slot hm-map-' + k + '">' + by(k).map(nodeHtml).join('') + '</div>';

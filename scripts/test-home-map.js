@@ -91,7 +91,10 @@ section('§3 one door per node; a door another control holds is not drawn twice'
   ok(!/data-map-node="backup"[^>]*role="link"/.test(page) && /data-map-node="backup"/.test(page), 'the map\'s Backup node is drawn, not as a second door');
   const cards = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), sentence: 'x', map: m, folder: '' });
   ok(!/hm-card-open/.test(cards) && controlsOf(cards).filter((c) => /data-hm-act=place data-hm-brain=you/.test(c.action)).length === 1, 'the brain cards have no Open: the map\'s brain node is the one door', controlsOf(cards).map((c) => c.action));
-  ok(controlsOf(mapHtml(m)).every((c) => c.kind.startsWith('div')), 'a node is the door itself (role=link), never a second button in it', controlsOf(mapHtml(m)).map((c) => c.kind));
+  ok(controlsOf(mapHtml(m)).every((c) => c.kind.startsWith('div') || c.kind.startsWith('span')), 'a node is the door itself (role=link), never a second button in it', controlsOf(mapHtml(m)).map((c) => c.kind));
+  const nested = (h) => { const st = []; let bad = 0; for (const t of h.matchAll(/<(\/?)([a-z]+)([^>]*?)(\/?)>/g)) { if (t[1]) { st.pop(); continue; } if (t[4]) continue; const link = /role="link"/.test(t[3]); if (link && st.some(Boolean)) bad++; st.push(link); } return bad; };
+  ok(nested(mapHtml(m)) === 0 && /<div class="hm-map-folder" data-map-node="folder" data-cap="[^"]*">/.test(mapHtml(m)), 'never a door around doors: the folder\'s door is its path line, the brains inside keep theirs');
+  ok(nested('<div role="link"><span><div role="link">x</div></span></div>') === 1, 'the control: a door inside a door is caught');
 }
 
 section('§4 never twice: nothing Who is working where says');
@@ -140,7 +143,7 @@ section('§7 Who is working where: 4 rows, then one line; 2 computer boxes, then
   const here = Array.from({ length: 7 }, (_, i) => ({ id: 'h' + i, label: 'Harness ' + i, kind: 'harness', inUseNow: i < 2, openNow: i === 2, lastUsedAt: ago(i < 5 ? 30 : 60 * 24 * 5) }));
   const others = Array.from({ length: 4 }, (_, i) => ({ key: 'k' + i, name: 'Computer ' + i, backupAt: ago(60), saves: [] }));
   const pm = HM.presenceModel({ ok: true, here, hereIdle: [], others, lane: { on: false } }, { now });
-  ok(pm.chips.length === HM.PRESENCE_CAPS.rows && pm.moreLine === '+3 more, used earlier', '7 harnesses, 5 active: 4 rows and "+3 more, used earlier"', [pm.chips.length, pm.moreLine]);
+  ok(pm.chips.length === HM.PRESENCE_CAPS.rows && /^\+3 more · Harness 4, Harness 5, Harness 6$/.test(pm.moreLine), '7 harnesses, 5 active: 4 rows and ONE line naming the other 3', [pm.chips.length, pm.moreLine]);
   const h = presenceHtml(pm, {});
   ok((h.match(/data-computer="/g) || []).length === 2 && /\+2 more computers · Computer 2, Computer 3/.test(text(h)), '4 computers: 2 boxes and "+2 more computers · …"');
 }

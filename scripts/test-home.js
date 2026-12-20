@@ -525,7 +525,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   eq(m.chips.concat(m.folded).map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now opencode:used', 'three states, in order: in use now › open now › used');
   // v4.21.0 (scale): a row only while active (in use now, open now, a task, used in the last 24 h); OpenCode,
   // used 4 days ago, is in ONE line "+1 more, used earlier", never a row.
-  eq(m.chips.map((c) => c.id).join(' ') + ' | ' + m.moreLine, 'claude-desktop antigravity cursor | +1 more, used earlier', 'v4.21.0: a harness not active now folds into one line');
+  eq(m.chips.map((c) => c.id).join(' ') + ' | ' + m.moreLine, 'claude-desktop antigravity cursor | +1 more, used earlier · OpenCode', 'v4.21.0: a harness not active now folds into one line');
   ok(!/Cursor/.test(m.idleLine) && /^Set up later here: Codex · used /.test(m.idleLine), 'N-4: a harness open now is never under "Set up later" (Cursor), the rest are (Codex)', m.idleLine);
   // Integration: the Claude app whose Code tab is not used here sits under Set up later
   // CARRYING its chat line (P1, routes/computers.js) — named once, never a row of its own.
@@ -556,7 +556,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
   const t = words(h);
   ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
-  ok(/Antigravity exhibit-site open now/.test(t) && !/OpenCode/.test(t) && /\+1 more, used earlier/.test(t), 'open now on its row; OpenCode, used 4 days ago, only in "+1 more, used earlier" (v4.21.0 scale)', t);
+  ok(/Antigravity exhibit-site open now/.test(t) && !/OpenCode exhibit-site/.test(t) && /\+1 more, used earlier · OpenCode/.test(t), 'open now on its row; OpenCode, used 4 days ago, only in "+1 more, used earlier" (v4.21.0 scale)', t);
   // v4.19.0 (pictures 01, 09): RETIRED BY NAME 'the backup node: … what waits from this computer' — the header's chip says that count, once.
   ok(/Your backup GitHub · you\/my-brain handoffs travel only when you back up/.test(t) && !/20 changes/.test(t), 'the backup node: where, and how the connection stands', t);
   ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used 3 days ago when it last asked \(an example\)/.test(t), 'the legend (v4.15.1: a real example, never the template "‹age›")', t);

@@ -899,7 +899,8 @@ export function presenceModel(p, o = {}) {
   const chips = allChips.filter(activeRow).slice(0, PRESENCE_CAPS.rows);
   const foldedCount = allChips.length - chips.length;
   const folded = allChips.filter((c) => !chips.includes(c));
-  const moreLine = foldedCount ? '+' + fmtCount(foldedCount) + ' more, used earlier' : '';
+  // Each folded harness is named once, on this line (N-6: the Claude app is named ONCE on this computer).
+  const moreLine = foldedCount ? '+' + fmtCount(foldedCount) + (folded.every((c) => !activeRow(c)) ? ' more, used earlier · ' : ' more · ') + folded.map((c) => c.label).join(', ') : '';
   const idleLine = later.length ? PRESENCE_WORDS.setUpLater
     // N-6 + P1 (routes/computers.js): the Claude app whose Code tab is not
     // used here is listed under Set up later CARRYING its chat line — the
