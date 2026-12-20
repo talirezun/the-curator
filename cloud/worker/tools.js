@@ -1,5 +1,5 @@
 /**
- * The tools of the phone and web server (v4.21.0, Phone & web, WP3): the 13
+ * The tools of the phone and web server (v4.21.0, Claude & ChatGPT, WP3): the 13
  * read tools under their local names, answered by src/brain/cloud-index-read.js
  * (the same reader the parity suite checks against the local tools), plus
  * ChatGPT's `search` and `fetch`.
@@ -80,10 +80,10 @@ function checkScope(row, scope) {
  * not read (an older or newer Curator), else null.
  */
 export function formatRefusal(m) {
-  if (!m || typeof m !== 'object') return 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on. Back up once on your computer, then ask again.';
+  if (!m || typeof m !== 'object') return 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Claude & ChatGPT on. Back up once on your computer, then ask again.';
   if (m.format === CLOUD_INDEX_FORMAT) return null;
   if (Number.isInteger(m.format) && m.format > CLOUD_INDEX_FORMAT) {
-    return 'Your phone copy was made by a newer Curator than this server reads. In The Curator on your computer, open Setup › Connect your AI agent › Phone & web and press Update.';
+    return 'Your phone copy was made by a newer Curator than this server reads. In The Curator on your computer, open Setup › Connect your AI agent › Claude & ChatGPT and press Update.';
   }
   return 'Your phone copy was made by an older Curator than this server reads. Back up once from a computer with the newest Curator, then ask again.';
 }

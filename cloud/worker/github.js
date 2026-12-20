@@ -1,7 +1,7 @@
 /**
  * The Worker's ONE way to read the person's brain: the cloud index on the
  * hidden branch `curator-cloud` of their Backup repository, read with a
- * read-only GitHub token (v4.21.0, Phone & web, WP3).
+ * read-only GitHub token (v4.21.0, Claude & ChatGPT, WP3).
  *
  * WHY GraphQL. A free Worker may make 50 subrequests per call and has 10 ms of
  * CPU. The index is many small files (cloud-index.js); one REST request per
@@ -80,10 +80,10 @@ function remember(p, text) {
  */
 export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
   if (typeof token !== 'string' || token.length < 20) {
-    throw new BranchError('github-token-missing', 'Your server has no GitHub token to read your brain with. In The Curator on your computer, open Setup › Connect your AI agent › Phone & web and add the token again.');
+    throw new BranchError('github-token-missing', 'Your server has no GitHub token to read your brain with. In The Curator on your computer, open Setup › Connect your AI agent › Claude & ChatGPT and add the token again.');
   }
   if (typeof repo !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) {
-    throw new BranchError('repo-missing', 'Your server does not know which Backup repository to read. Set up Phone & web again in The Curator.');
+    throw new BranchError('repo-missing', 'Your server does not know which Backup repository to read. Set up Claude & ChatGPT again in The Curator.');
   }
   const [owner, name] = repo.split('/');
   const call = { requests: 0, files: 0, smallFiles: 0 };
@@ -102,12 +102,12 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     try { res = await fetchImpl(url, init); } catch {
       throw new BranchError('github-unreachable', 'GitHub did not answer your server. Try again in a minute.');
     }
-    if (res.status === 401) throw new BranchError('github-token-ended', 'GitHub refused the token your server reads with: it has ended or was removed. In The Curator, open GitHub access › Phone & web and replace it.');
+    if (res.status === 401) throw new BranchError('github-token-ended', 'GitHub refused the token your server reads with: it has ended or was removed. In The Curator, open GitHub access › Claude & ChatGPT and replace it.');
     if (res.status === 403 || res.status === 429) {
       const limited = res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429 || res.headers.has('retry-after');
       throw new BranchError(limited ? 'github-rate-limit' : 'github-no-access', limited
         ? 'GitHub asked your server to slow down. Try again in a minute.'
-        : 'The token your server reads with may not read your Backup repository. In The Curator, open GitHub access › Phone & web and check it.');
+        : 'The token your server reads with may not read your Backup repository. In The Curator, open GitHub access › Claude & ChatGPT and check it.');
     }
     return res;
   }
@@ -123,7 +123,7 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     if (body && Array.isArray(body.errors) && body.errors.length && !body.data) {
       const notFound = body.errors.some((e) => e && e.type === 'NOT_FOUND');
       throw new BranchError(notFound ? 'github-no-access' : 'github-error', notFound
-        ? 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Phone & web and check it.'
+        ? 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Claude & ChatGPT and check it.'
         : 'GitHub could not answer your server. Try again in a minute.');
     }
     return body.data || {};
@@ -137,9 +137,9 @@ export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
       'query($o:String!,$n:String!,$r:String!){repository(owner:$o,name:$n){ref(qualifiedName:$r){target{oid}}}}',
       { o: owner, n: name, r: `refs/heads/${BRANCH}` },
     );
-    if (!data.repository) throw new BranchError('github-no-access', 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Phone & web and check it.');
+    if (!data.repository) throw new BranchError('github-no-access', 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Claude & ChatGPT and check it.');
     const oid = data.repository.ref && data.repository.ref.target ? data.repository.ref.target.oid : null;
-    if (!oid || !/^[0-9a-f]{40}$/.test(oid)) throw new BranchError('not-published', 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on. Back up once on your computer, then ask again.');
+    if (!oid || !/^[0-9a-f]{40}$/.test(oid)) throw new BranchError('not-published', 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Claude & ChatGPT on. Back up once on your computer, then ask again.');
     if (memory.key !== key || memory.oid !== oid) { memory.files = new Map(); memory.bytes = 0; }
     memory.key = key; memory.oid = oid; memory.checkedAt = now();
     return oid;

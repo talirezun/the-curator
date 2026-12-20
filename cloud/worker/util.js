@@ -1,5 +1,5 @@
 /**
- * Small pure helpers of the Worker (v4.21.0, Phone & web, WP3): the response
+ * Small pure helpers of the Worker (v4.21.0, Claude & ChatGPT, WP3): the response
  * size guard, the "as of backup" words, constant-time comparison, HTML escape.
  */
 

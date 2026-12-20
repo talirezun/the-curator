@@ -1,5 +1,5 @@
 /**
- * The MCP endpoint `/mcp` of the phone and web server (v4.21.0, Phone & web,
+ * The MCP endpoint `/mcp` of the phone and web server (v4.21.0, Claude & ChatGPT,
  * WP3): Streamable HTTP, stateless, in both protocol eras.
  *
  *  - Modern (2026-07-28): no handshake; every request carries

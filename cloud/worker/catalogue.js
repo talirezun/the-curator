@@ -1,6 +1,6 @@
 /**
  * Which tools the phone and web server answers, and with which arguments
- * (v4.21.0, Phone & web, WP3). Pure data: scripts/build-cloud.mjs reads it to
+ * (v4.21.0, Claude & ChatGPT, WP3). Pure data: scripts/build-cloud.mjs reads it to
  * copy each tool's name, description and argument words from the LOCAL list
  * (mcp/tools/index.js), so the skill and the tool descriptions stay the two
  * canonical sources; the Worker reads it to refuse an argument it cannot honour.

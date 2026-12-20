@@ -1,5 +1,5 @@
 /**
- * My Curator, the phone and web server (v4.21.0, Phone & web, WP3).
+ * My Curator, the phone and web server (v4.21.0, Claude & ChatGPT, WP3).
  *
  * A Cloudflare Worker on the person's OWN free account. It answers Claude and
  * ChatGPT (web and phone) with the 13 read tools of the local MCP plus
@@ -69,7 +69,7 @@ const apiHandler = {
     const cfg = await readConfig(env);
     const props = ctx.props || {};
     if (props.epoch !== cfg.epoch) {
-      // Signed out by "Sign out every phone and web app": the grant predates it.
+      // Signed out by "Sign out every app": the grant predates it.
       return new Response(JSON.stringify({ error: 'invalid_token', error_description: 'Signed out. Connect again with a new pairing code.' }), {
         status: 401,
         headers: { 'content-type': 'application/json', 'www-authenticate': `Bearer error="invalid_token", resource_metadata="${new URL(request.url).origin}/.well-known/oauth-protected-resource/mcp"` },

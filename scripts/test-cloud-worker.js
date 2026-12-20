@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The phone and web server (v4.21.0, Phone & web, WP3): the BUILT
+ * The phone and web server (v4.21.0, Claude & ChatGPT, WP3): the BUILT
  * cloud/dist/worker.mjs, run in Node with an in-memory KV and GitHub stood in.
  * Offline, synthetic data only, no network.
  *
@@ -260,7 +260,7 @@ let session;
   gh.token = newToken;
   worker.__test.forgetBranch();
   const after = await H.tool(worker, env, session.access_token, 'list_domains');
-  ok(after.isError && after.text.includes('has ended or was removed') && after.text.includes('GitHub access › Phone & web'), 'with the secret token refused, the answer says the token ended and where to replace it', after.text);
+  ok(after.isError && after.text.includes('has ended or was removed') && after.text.includes('GitHub access › Claude & ChatGPT'), 'with the secret token refused, the answer says the token ended and where to replace it', after.text);
   const set = await H.admin(worker, env, '/admin/github-token', { token: newToken });
   ok(set.status === 200 && set.json.ok, 'a token that reads the repository is kept');
   ok(![...env.OAUTH_KV.map.values()].some((v) => v.value.includes(newToken)), 'the kept token is encrypted in KV (its text is nowhere in it)');

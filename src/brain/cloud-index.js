@@ -1,5 +1,5 @@
 /**
- * The cloud index, BUILD side (v4.21.0, Phone & web, work package 1).
+ * The cloud index, BUILD side (v4.21.0, Claude & ChatGPT, work package 1).
  *
  * WHAT. A deterministic set of small JSON files, built from the knowledge folder
  * on this computer, from which a Cloudflare Worker on the person's own free

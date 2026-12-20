@@ -1,5 +1,5 @@
 /**
- * The cloud index, READ side (v4.21.0, Phone & web). Pure: no Node module, no
+ * The cloud index, READ side (v4.21.0, Claude & ChatGPT). Pure: no Node module, no
  * file system, no network, no clock. It is the reference reader for the files
  * `cloud-index.js` builds, and the code the Worker (WP3) runs, so the phone's
  * answers and the computer's answers come from one place.

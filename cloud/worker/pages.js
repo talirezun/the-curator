@@ -1,5 +1,5 @@
 /**
- * The one page a person sees on their own server (v4.21.0, Phone & web, WP3):
+ * The one page a person sees on their own server (v4.21.0, Claude & ChatGPT, WP3):
  * the sign-in page Claude or ChatGPT opens, which asks for the pairing code The
  * Curator shows on their computer. Everything that came from the client (its
  * name, its address) is escaped. No script, no outside resource.

@@ -7079,7 +7079,7 @@ const isValidDomain = __m2.isValidDomain;
 const isValidSlug = __m2.isValidSlug;
 const normaliseSlug = __m2.normaliseSlug;
 /**
- * The cloud index, READ side (v4.21.0, Phone & web). Pure: no Node module, no
+ * The cloud index, READ side (v4.21.0, Claude & ChatGPT). Pure: no Node module, no
  * file system, no network, no clock. It is the reference reader for the files
  * `cloud-index.js` builds, and the code the Worker (WP3) runs, so the phone's
  * answers and the computer's answers come from one place.
@@ -7683,7 +7683,7 @@ const __m4 = (() => {
 
 /**
  * Which tools the phone and web server answers, and with which arguments
- * (v4.21.0, Phone & web, WP3). Pure data: scripts/build-cloud.mjs reads it to
+ * (v4.21.0, Claude & ChatGPT, WP3). Pure data: scripts/build-cloud.mjs reads it to
  * copy each tool's name, description and argument words from the LOCAL list
  * (mcp/tools/index.js), so the skill and the tool descriptions stay the two
  * canonical sources; the Worker reads it to refuse an argument it cannot honour.
@@ -7786,7 +7786,7 @@ return { CLOUD_TOOLS, NEVER_IN_CLOUD, CLOUD_LIMITS, OPENAI_TOOLS, READ_ONLY };
 const __m5 = (() => {
 
 /**
- * Small pure helpers of the Worker (v4.21.0, Phone & web, WP3): the response
+ * Small pure helpers of the Worker (v4.21.0, Claude & ChatGPT, WP3): the response
  * size guard, the "as of backup" words, constant-time comparison, HTML escape.
  */
 
@@ -7964,7 +7964,7 @@ const __m6 = (() => {
 /**
  * The Worker's ONE way to read the person's brain: the cloud index on the
  * hidden branch `curator-cloud` of their Backup repository, read with a
- * read-only GitHub token (v4.21.0, Phone & web, WP3).
+ * read-only GitHub token (v4.21.0, Claude & ChatGPT, WP3).
  *
  * WHY GraphQL. A free Worker may make 50 subrequests per call and has 10 ms of
  * CPU. The index is many small files (cloud-index.js); one REST request per
@@ -8043,10 +8043,10 @@ function remember(p, text) {
  */
 function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
   if (typeof token !== 'string' || token.length < 20) {
-    throw new BranchError('github-token-missing', 'Your server has no GitHub token to read your brain with. In The Curator on your computer, open Setup › Connect your AI agent › Phone & web and add the token again.');
+    throw new BranchError('github-token-missing', 'Your server has no GitHub token to read your brain with. In The Curator on your computer, open Setup › Connect your AI agent › Claude & ChatGPT and add the token again.');
   }
   if (typeof repo !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) {
-    throw new BranchError('repo-missing', 'Your server does not know which Backup repository to read. Set up Phone & web again in The Curator.');
+    throw new BranchError('repo-missing', 'Your server does not know which Backup repository to read. Set up Claude & ChatGPT again in The Curator.');
   }
   const [owner, name] = repo.split('/');
   const call = { requests: 0, files: 0, smallFiles: 0 };
@@ -8065,12 +8065,12 @@ function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     try { res = await fetchImpl(url, init); } catch {
       throw new BranchError('github-unreachable', 'GitHub did not answer your server. Try again in a minute.');
     }
-    if (res.status === 401) throw new BranchError('github-token-ended', 'GitHub refused the token your server reads with: it has ended or was removed. In The Curator, open GitHub access › Phone & web and replace it.');
+    if (res.status === 401) throw new BranchError('github-token-ended', 'GitHub refused the token your server reads with: it has ended or was removed. In The Curator, open GitHub access › Claude & ChatGPT and replace it.');
     if (res.status === 403 || res.status === 429) {
       const limited = res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429 || res.headers.has('retry-after');
       throw new BranchError(limited ? 'github-rate-limit' : 'github-no-access', limited
         ? 'GitHub asked your server to slow down. Try again in a minute.'
-        : 'The token your server reads with may not read your Backup repository. In The Curator, open GitHub access › Phone & web and check it.');
+        : 'The token your server reads with may not read your Backup repository. In The Curator, open GitHub access › Claude & ChatGPT and check it.');
     }
     return res;
   }
@@ -8086,7 +8086,7 @@ function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
     if (body && Array.isArray(body.errors) && body.errors.length && !body.data) {
       const notFound = body.errors.some((e) => e && e.type === 'NOT_FOUND');
       throw new BranchError(notFound ? 'github-no-access' : 'github-error', notFound
-        ? 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Phone & web and check it.'
+        ? 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Claude & ChatGPT and check it.'
         : 'GitHub could not answer your server. Try again in a minute.');
     }
     return body.data || {};
@@ -8100,9 +8100,9 @@ function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
       'query($o:String!,$n:String!,$r:String!){repository(owner:$o,name:$n){ref(qualifiedName:$r){target{oid}}}}',
       { o: owner, n: name, r: `refs/heads/${BRANCH}` },
     );
-    if (!data.repository) throw new BranchError('github-no-access', 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Phone & web and check it.');
+    if (!data.repository) throw new BranchError('github-no-access', 'The token your server reads with cannot see your Backup repository. In The Curator, open GitHub access › Claude & ChatGPT and check it.');
     const oid = data.repository.ref && data.repository.ref.target ? data.repository.ref.target.oid : null;
-    if (!oid || !/^[0-9a-f]{40}$/.test(oid)) throw new BranchError('not-published', 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on. Back up once on your computer, then ask again.');
+    if (!oid || !/^[0-9a-f]{40}$/.test(oid)) throw new BranchError('not-published', 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Claude & ChatGPT on. Back up once on your computer, then ask again.');
     if (memory.key !== key || memory.oid !== oid) { memory.files = new Map(); memory.bytes = 0; }
     memory.key = key; memory.oid = oid; memory.checkedAt = now();
     return oid;
@@ -8190,7 +8190,7 @@ const enforceSizeLimit = __m5.enforceSizeLimit;
 const asOfWords = __m5.asOfWords;
 const BranchError = __m6.BranchError;
 /**
- * The tools of the phone and web server (v4.21.0, Phone & web, WP3): the 13
+ * The tools of the phone and web server (v4.21.0, Claude & ChatGPT, WP3): the 13
  * read tools under their local names, answered by src/brain/cloud-index-read.js
  * (the same reader the parity suite checks against the local tools), plus
  * ChatGPT's `search` and `fetch`.
@@ -8271,10 +8271,10 @@ function checkScope(row, scope) {
  * not read (an older or newer Curator), else null.
  */
 function formatRefusal(m) {
-  if (!m || typeof m !== 'object') return 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Phone & web on. Back up once on your computer, then ask again.';
+  if (!m || typeof m !== 'object') return 'Your brain is not on your phone yet: The Curator publishes it after the next backup with Claude & ChatGPT on. Back up once on your computer, then ask again.';
   if (m.format === CLOUD_INDEX_FORMAT) return null;
   if (Number.isInteger(m.format) && m.format > CLOUD_INDEX_FORMAT) {
-    return 'Your phone copy was made by a newer Curator than this server reads. In The Curator on your computer, open Setup › Connect your AI agent › Phone & web and press Update.';
+    return 'Your phone copy was made by a newer Curator than this server reads. In The Curator on your computer, open Setup › Connect your AI agent › Claude & ChatGPT and press Update.';
   }
   return 'Your phone copy was made by an older Curator than this server reads. Back up once from a computer with the newest Curator, then ask again.';
 }
@@ -8415,7 +8415,7 @@ const __m8 = (() => {
 const toolList = __m7.toolList;
 const callTool = __m7.callTool;
 /**
- * The MCP endpoint `/mcp` of the phone and web server (v4.21.0, Phone & web,
+ * The MCP endpoint `/mcp` of the phone and web server (v4.21.0, Claude & ChatGPT,
  * WP3): Streamable HTTP, stateless, in both protocol eras.
  *
  *  - Modern (2026-07-28): no handshake; every request carries
@@ -8743,7 +8743,7 @@ return { PAIR_TTL_MS, LOCK_MS, MAX_TRIES, readConfig, writeConfig, sealToken, gi
 const __m10 = (() => {
 const e = __m5.escapeHtml;
 /**
- * The one page a person sees on their own server (v4.21.0, Phone & web, WP3):
+ * The one page a person sees on their own server (v4.21.0, Claude & ChatGPT, WP3):
  * the sign-in page Claude or ChatGPT opens, which asks for the pairing code The
  * Curator shows on their computer. Everything that came from the client (its
  * name, its address) is escaped. No script, no outside resource.
@@ -8858,7 +8858,7 @@ const homePage = __m10.homePage;
 const PAGE_CSP = __m10.PAGE_CSP;
 const PROBLEM_WORDS = __m10.PROBLEM_WORDS;
 /**
- * My Curator, the phone and web server (v4.21.0, Phone & web, WP3).
+ * My Curator, the phone and web server (v4.21.0, Claude & ChatGPT, WP3).
  *
  * A Cloudflare Worker on the person's OWN free account. It answers Claude and
  * ChatGPT (web and phone) with the 13 read tools of the local MCP plus
@@ -8925,7 +8925,7 @@ const apiHandler = {
     const cfg = await readConfig(env);
     const props = ctx.props || {};
     if (props.epoch !== cfg.epoch) {
-      // Signed out by "Sign out every phone and web app": the grant predates it.
+      // Signed out by "Sign out every app": the grant predates it.
       return new Response(JSON.stringify({ error: 'invalid_token', error_description: 'Signed out. Connect again with a new pairing code.' }), {
         status: 401,
         headers: { 'content-type': 'application/json', 'www-authenticate': `Bearer error="invalid_token", resource_metadata="${new URL(request.url).origin}/.well-known/oauth-protected-resource/mcp"` },
