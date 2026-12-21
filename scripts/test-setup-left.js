@@ -162,7 +162,7 @@ const withCommit = L.leftModel(ovC, { plan: afterRun, settled: new Set() });
 const ci = withCommit.items.find((i) => i.kind === 'commit');
 ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lantern have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lantern have changes to commit", grey (never one per file)');
 ok(withCommit.projects.find((l) => l.title === 'lantern').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
-ok(ci && /- cedar-notes: CLAUDE\.md\n- lantern: CLAUDE\.md and AGENTS\.md\n/.test(ci.prompt) && /commit only the named files/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
+ok(ci && /- cedar-notes: CLAUDE\.md\n- lantern: CLAUDE\.md and AGENTS\.md\n/.test(ci.prompt) && /git commit -m "[^"]+" -- <files>/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
 // v4.21.0 (F1, the owner's case): a project that left the overview (deleted, in the Trash) gives no row; a browser note is never read.
 const gone = (o, names) => { const c = JSON.parse(JSON.stringify(o)); const sec = c.sections.find((x) => x.id === 'agents-brain');
   const keep = (arr) => (Array.isArray(arr) ? arr.filter((i) => !names.some((n) => String(i && i.id).endsWith('/' + n))) : arr);
@@ -194,7 +194,7 @@ ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skil
   const none = L.leftModel(ov, at);
   ok(m.count === none.count + 1 && HM.homeLevels([], m).setupRows === m.count && L.railLeft(m).left === m.count && L.leftTitle(m) === 'Setup · ' + m.count + ' left', '★ it counts ONCE (one request does all), the same on the head, the rail and Home', [m.count, none.count]);
   const own = L.commitOf(m, 'project:projects/lantern');
-  ok(own.title === 'lantern has commits to push' && /- lantern: AGENTS\.md\n/.test(own.prompt) && !/cedar-notes|git commit/.test(own.prompt) && L.commitOf(m, 'project:projects/river-gate') === null, '★ P1: one project’s request names that project only', own.title);
+  ok(own.title === 'lantern has commits to push' && /- lantern: AGENTS\.md\n/.test(own.prompt) && !/cedar-notes/.test(own.prompt) && L.commitOf(m, 'project:projects/river-gate') === null, '★ P1: one project’s request names that project only', own.title);
   const doorsOf = (x) => HM.homeLevels([], x).grey.filter((r) => /to commit|to push/.test(r.title)).map((r) => r.fix.door);
   ok(JSON.stringify(doorsOf(m)) === JSON.stringify([{ section: 'agents-brain', left: 'commit' }]), 'Home, two projects: one row, to the shared card', doorsOf(m));
   const single = L.leftModel(facts(ov, { lantern: { files: ['AGENTS.md'], push: ['AGENTS.md'] } }), at);

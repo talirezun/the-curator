@@ -1665,14 +1665,22 @@ async function standingFromFacts(repo, name, present) {
   const f = await repoFileFacts(repo, [name]);
   if (!f || f.ok !== true) return null;
   if (!f.repo) return { repo: false };
-  const rec = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null };
+  const rec = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, ownRemote: null };
   if (!present) return rec;
   const x = f.files && f.files[name];
   if (!x) return null;
   rec.tracked = x.tracked === true;
   rec.uncommitted = x.status === null ? null : x.status.length > 0;
   if (f.upstream) { rec.upstream = f.upstream; rec.unpushed = x.unpushed === null ? null : x.unpushed === true; }
+  if (rec.unpushed) rec.ownRemote = f.ownRemote === true;   // v4.21.1: setup-commit.js
   return rec;
+}
+
+/** v4.21.1: is the upstream this same branch on a remote? The per-command twin of git-facts.js `ownRemote`. */
+async function upstreamIsOwn(repo, git) {
+  const full = await git(repo, ['rev-parse', '--symbolic-full-name', '@{u}']);
+  const head = await git(repo, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  return full.ok && head.ok && full.out.trim().startsWith('refs/remotes/') && full.out.trim().endsWith('/' + head.out.trim());
 }
 
 export async function inspectMarker(repo, { domain, project, git = gitRead } = {}) {
@@ -1681,7 +1689,7 @@ export async function inspectMarker(repo, { domain, project, git = gitRead } = {
   if (git === gitRead) {
     const g = await standingFromFacts(repo, '.curator-project', rec.present);
     if (g) {
-      rec.git = g.repo ? { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, ...g } : { repo: false };
+      rec.git = g.repo ? { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, ownRemote: null, ...g } : { repo: false };
       if (g.repo && rec.present) {
         rec.git.committed = rec.git.tracked === true && rec.git.uncommitted === false;
         rec.git.pushed = rec.git.committed && rec.git.upstream ? rec.git.unpushed === false : null;
@@ -1691,7 +1699,7 @@ export async function inspectMarker(repo, { domain, project, git = gitRead } = {
   }
   const inside = await git(repo, ['rev-parse', '--is-inside-work-tree']);
   if (!inside.ok || inside.out.trim() !== 'true') { rec.git = { repo: false }; return rec; }
-  rec.git = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null };
+  rec.git = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, ownRemote: null };
   if (!rec.present) return rec;
   const tracked = await git(repo, ['ls-files', '--error-unmatch', '--', '.curator-project']);
   rec.git.tracked = tracked.ok;
@@ -1702,6 +1710,7 @@ export async function inspectMarker(repo, { domain, project, git = gitRead } = {
     rec.git.upstream = up.out.trim().slice(0, 200);
     const ahead = await git(repo, ['rev-list', '@{u}..HEAD', '--', '.curator-project']);
     rec.git.unpushed = ahead.ok ? ahead.out.trim().length > 0 : null;
+    if (rec.git.unpushed) rec.git.ownRemote = await upstreamIsOwn(repo, git);
   }
   // v3.79.0 — the same two words the file reader uses.
   rec.git.committed = rec.git.tracked === true && rec.git.uncommitted === false;
@@ -1731,7 +1740,7 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
   }
   const inside = await git(repo, ['rev-parse', '--is-inside-work-tree']);
   if (!inside.ok || inside.out.trim() !== 'true') return { repo: false, committed: null, pushed: null };
-  const rec = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, committed: null, pushed: null };
+  const rec = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, ownRemote: null, committed: null, pushed: null };
   if (!present) return rec;
   rec.tracked = (await git(repo, ['ls-files', '--error-unmatch', '--', name])).ok;
   const st = await git(repo, ['status', '--porcelain', '--', name]);
@@ -1741,6 +1750,7 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
     rec.upstream = up.out.trim().slice(0, 200);
     const ahead = await git(repo, ['rev-list', '@{u}..HEAD', '--', name]);
     rec.unpushed = ahead.ok ? ahead.out.trim().length > 0 : null;
+    if (rec.unpushed) rec.ownRemote = await upstreamIsOwn(repo, git);
   }
   rec.committed = rec.tracked === true && rec.uncommitted === false;
   rec.pushed = rec.committed && rec.upstream ? rec.unpushed === false : null;

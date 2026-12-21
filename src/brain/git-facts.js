@@ -267,13 +267,20 @@ async function readRepoUncached(repo, names) {
   const behind = upstream && commit ? s.ab.behind : null;
   let fetchedAt = null;
   if (fetchHead) { try { fetchedAt = iso(statSync(path.resolve(repo, fetchHead)).mtimeMs); } catch { fetchedAt = null; } }
-  let unpushedLog = null; let unpushedDiff = null; let behindDiff = null;
+  let unpushedLog = null; let unpushedDiff = null; let behindDiff = null; let ownRemote = null;
   if (upstream && ahead > 0) {
     const a = await gitRead(repo, ['log', '--format=', '--name-only', '-z', '@{u}..HEAD', '--', ...specs]);
     const b = await gitRead(repo, ['diff', '--name-only', '-z', '@{u}...HEAD', '--', ...specs]);
     if (a.code === -1 || b.code === -1) return { ok: false, reason: 'timeout' };
     unpushedLog = a.code === 0 ? zset(a) : null;
     unpushedDiff = zset(b);
+    // v4.21.1: only where a file waits. The upstream's SHORT name cannot say it: `feature/login` may be a
+    // local branch. True = this same branch on a remote, the one place the commit request sends it to.
+    if (unpushedLog && unpushedLog.size) {
+      const u = await gitRead(repo, ['rev-parse', '--symbolic-full-name', '@{u}']);
+      const full = u.code === 0 ? u.stdout.trim() : '';
+      ownRemote = full.startsWith('refs/remotes/') && !!branch && full.endsWith('/' + branch);
+    }
   }
   if (upstream && behind > 0) {
     const c = await gitRead(repo, ['diff', '--name-only', '-z', 'HEAD...@{u}', '--', ...specs]);
@@ -292,7 +299,7 @@ async function readRepoUncached(repo, names) {
     };
   }
   const oid = s && /^[0-9a-f]{40,64}$/.test(s.oid || '') ? s.oid : null;
-  return { ok: true, repo: true, branch, commit, oid, upstream, ahead, behind, fetchedAt, files };
+  return { ok: true, repo: true, branch, commit, oid, upstream, ownRemote, ahead, behind, fetchedAt, files };
 }
 
 // Each file's last commit time, asked ONLY by gitFacts (the route marks' "when"), per file
@@ -339,7 +346,8 @@ async function readRepo(repo, extra) {
 
 /**
  * Every named file's git standing in ONE reading of `repo` (v4.17.1), kept.
- * → {ok: true, repo: false} | {ok: true, repo: true, upstream, files: {name:
+ * → {ok: true, repo: false} | {ok: true, repo: true, upstream, ownRemote (true: the
+ * upstream is this same branch on a remote; read only when a file is unpushed), files: {name:
  * {tracked, status ('' clean, 'XY', null unknown), unpushed (null unknown)}}}
  * | {ok: false, reason}. Never throws. Names are paths relative to `repo`.
  * The same answer the per-command reading gave: `status` is porcelain v1's XY
@@ -351,7 +359,7 @@ export async function repoFileFacts(repo, names = []) {
     const { list, r } = await readRepo(repo, names);
     if (!r || r.ok !== true) return r && r.reason === 'not_a_folder' ? { ok: false, reason: 'not_a_git_repo' } : r;
     if (!r.repo) return { ok: true, repo: false };
-    const out = { ok: true, repo: true, upstream: r.upstream, files: {} };
+    const out = { ok: true, repo: true, upstream: r.upstream, ownRemote: r.ownRemote, files: {} };
     for (const n of list) {
       const f = r.files[n];
       const e = f.entry;
