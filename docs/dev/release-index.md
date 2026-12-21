@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.20.0` | Backup never replaces a newer text with an older one (one settle step after every merge, kept copies beside), one Setup page for every GitHub token that tells a read-only token from one that writes, the Tasks page for one to six people, Setup's wide form as a tree, a lighter app, and the owner's findings F31 to F67 on v4.19.0. |
 | `v4.19.0` | Team projects for people who trust each other (one branch per person and computer, a task starts only after its person presses Accept), a three-answer widget, a lighter app (no web cache, the resource gate), and the owner's findings F1 to F9 and F11 to F30 of the first real two-computer run. |
 | `v4.18.1` | Hotfix: The Curator no longer rewrites the knowledge git index on every Sync status reading (8.6 GB written in 8 hours on the owner's laptop); one copy per real index per process, guarded by the new `test-idle-writes`. |
 | `v4.18.0` | Several agent harnesses, one plan, one or several computers: Orchestrate a project (a Spec, an orchestrator and workers, a Tasks tab), Home's "Who is working where" alive, task-based continuity, a fast lane that keeps your computers' handoffs in step beside Backup, Remove from this computer, and the owner's production findings P1-P15 from v4.17.1 answered. |
