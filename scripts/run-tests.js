@@ -646,6 +646,7 @@ const OFFLINE = [
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   'test-setup-target.js',            // v4.17.0 F: the door's pure normaliser setupTarget (contract §3.8) — every flow id and its args, unknown → section, malformed → section, gone, every fixture target valid
   'test-setup-panel-v2.js',          // v4.17.0 F: the Setup panel over every v2 overview fixture, Simple and Pro, strict vocabulary — head per computer, sections by place, one open, A1 lists/filter/fold/drill-ins, never Pro-only, no "To do", no Home chip
+  'test-setup-blocked.js',           // v4.21.1 (P14): every code that withholds Connect for the Claude app, read out of the planner's source, has its reason, its steps and a control on screen; installed and never opened on Windows and macOS
   'test-setup-flows.js',             // v4.17.0 F: every hosted flow (≤ 3 steps, strict), setup-changed once per completed step, the Backup token never stored, A6 two directions → one checklist, A12 folder, A10/A13 instructions, page doors
   'test-setup-flow-orchestrate.js',  // v4.18.0: Setup's Orchestrate this project — the door, Who plans / Who builds, ONE POST …/orchestration, refusals, done (Undo, Copy "continue" prompt), Turn it off, G1/G7, and Add this computer's fast-lane consent (Q6)
   'test-setup-flow-imports.js',      // v4.17.0 F: no module outside views/setup/ imports a Setup flow (A8: one place to do) — with planted-import mutations built in
@@ -860,6 +861,8 @@ const LIVE_LOCAL = [
   'e2e-home.mjs',
   // e2e-button-centring.mjs: v4.17.0 K (owner A4) — every kit button measured with getBoundingClientRect in the real app, light and dark: label centre within 0.5 px of the button centre at every size, the icon on the centre, kit-seg and listbox the height of their tier. Self-skips at exit 0 without a browser.
   'e2e-button-centring.mjs',
+  // e2e-first-screen.mjs (v4.21.1, P13 and P14): a new computer in a real browser: the three ways to begin, a brain brought from a repository that receives nothing, and a Windows PC where the Claude app was never opened.
+  'e2e-first-screen.mjs',
   // e2e-setup.mjs (the Setup release, S4): the Setup panel in a real browser with REAL pointer presses — a first run opens it (non-modal, no focus taken), Dismiss and reopen from the rail (aria-expanded, focus back), Home's chip, Settings › Show Setup, the rail toggle from Home, a domain page and Agents' brain; Connect Codex through a FAKE vendor binary in a FAKE HOME (preview → Connect → checklist turned green by a usage-log line → Try it), Undo (said honestly for a vendor change; exact restore for the Claude app's file); the Pro tile and the theme pair.
   // e2e-setup-left.mjs (v4.17.1, package UI, A31): real pointer presses on the isolated demo world — Setup's head "N left" = the rail's figure = Home's rows that open Setup, the Home badge = red + amber; every Home row kind reaches the press that does it in ≤ 3 presses (Fix in Setup → its card at level 2 → its verb → the doer on screen); a quiet refresh removes no element (MutationObserver) and only "Checking…" appears in the head; every copy control met answers "Copied ✓" on itself (D10). `--shots <dir>`.
   'e2e-setup-left.mjs',

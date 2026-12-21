@@ -265,7 +265,13 @@ Setup's installer says what it did not do, in plain words in Simple and with the
 |---|---|---|
 | `location_unverified` | The Curator has not verified where this harness keeps that file on your operating system, so it does not write there | Press **Let my agent do it**: the prompt does that part |
 | `no_writer` · `cli_capability_missing` | No verified way to write this harness, or no installed copy of its own command can add the entry | **Let my agent do it** |
-| `claude_app_running` | The Claude app is running. Its settings are read only at start and rewritten at times, so Setup waits for it to be fully quit | Quit it (⌘Q, or the tray icon › Quit), then press **Connect after quitting Claude** |
+| `config_not_found` | Windows: the Claude app was never opened, so it has no settings file | Open the Claude app, sign in, quit it fully (right-click its icon in the tray, beside the clock, then **Quit**), press **Check again** |
+| `config_moving` | Windows: the Claude app is moving its data, or its data folder can't be read | Open it, wait a minute, **Check again** |
+| `config_ambiguous` · `config_unverified` · `config_unconfirmed` · `appdata_unknown` | Windows: Setup can't be sure which settings file the Claude app reads | **Copy the entry**, add it in the Claude app under Settings › Developer › Edit Config, quit and reopen the app |
+| `not_detected` | The harness was not found on this computer | Claude app: install it, open it once, quit it, **Check again**. Others: **Let my agent do it** |
+| `invalid_json` · `duplicate_key` · `not_object` · `servers_not_object` | The settings file has a mistake in it, so Setup does not touch it | Correct it (Claude app: Settings › Developer › Edit Config), then **Check again** |
+| `read_only` · `unopenable` | The settings file is locked or can't be opened | Take off **Read-only**, or close the program that holds it, then **Check again** |
+| `claude_app_running` · `app_running` (Windows) | The Claude app is running. Its settings are read only at start and rewritten at times, so Setup waits for it to be fully quit | Quit it (⌘Q, or the tray icon › Quit), then press **Connect after quitting Claude** |
 | `claude_app_missing` | The Claude app was not found on this computer | Install it, open it once, check again |
 | `extension_unverified` · `extension_build_failed` | The Claude app extension is not switched on for this computer, or could not be made. The extension is not on yet | Connect the Claude app with its settings entry |
 | `upload_only` | The Claude app takes skills only as an upload | **Download my-curator.zip** and **Download curator-continuity.zip**, then upload each in the Claude app (Customize › Skills › Upload a skill) |

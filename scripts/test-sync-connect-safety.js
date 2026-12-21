@@ -850,6 +850,31 @@ console.log('\n12. The refusals a wrong mode produces are sentences, never raw g
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+console.log('\n12b. "Get it from GitHub" (v4.21.1, P13): Start from GitHub\u2019s copy sends NOTHING\n');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // The first screen and Add this computer say "This only downloads: nothing on GitHub changes". A push of any
+  // kind to this remote (a branch, a tag, the computer file, the fast lane's branch) would run its hook.
+  const remote = await makeSeededRemote({ 'alpha/CLAUDE.md': '# alpha\n', 'alpha/wiki/index.md': '# Index\n', 'alpha/wiki/concepts/a.md': '# A\n' });
+  const mark = path.join(path.dirname(remote), 'received');
+  await writeFile(path.join(remote, 'hooks', 'pre-receive'), `#!/bin/sh\ncat >> "${mark}"\n`, { mode: 0o755 });
+  const before = await treeFingerprint(remote);
+  const { base, domains } = await makeDomains({});
+  await mkdir(domains, { recursive: true });
+  const { gitDir } = await useInstall(base);
+  const pre = await preflightSetup(`file://${remote}`, 'tok');
+  const r = await setup(`file://${remote}`, 'tok', 'pull');
+  await getStatus();
+  ok(pre.ok === true && r.mode === 'pull' && existsSync(path.join(domains, 'alpha/wiki/concepts/a.md')), '12b-1: the brain is here');
+  ok(!existsSync(mark), '12b-2: GitHub received no push, by the check or by the connect');
+  eq(await treeFingerprint(remote), before, '12b-3: the repository on GitHub is byte-identical');
+  eq(inRepo(gitDir, domains, 'rev-list --count origin/main..main').trim(), '0', '12b-4: and no commit waits here to be sent');
+  await writeFile(path.join(domains, 'alpha/wiki/concepts/b.md'), '# B\n');
+  await push();
+  ok(existsSync(mark), '12b-5: CONTROL: Back up now does reach the hook');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 console.log('\n13. Copy and call-site guards\n');
 // ═══════════════════════════════════════════════════════════════════════════
 {

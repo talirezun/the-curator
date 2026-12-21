@@ -92,7 +92,7 @@ function decisionHtml(st) {
   }
   if (d.kind === 'overwrite') {
     const n = d.count;
-    return card('Starting from GitHub’s copy would overwrite ' + n + (n === 1 ? ' file' : ' files'), p('These files are in your knowledge folder with other content than GitHub’s version. Starting from GitHub’s copy replaces them, and what is on this computer now can’t be brought back.') +
+    return card('Starting from GitHub’s copy would overwrite ' + n + (n === 1 ? ' file' : ' files'), p('These files are in your knowledge folder with other content than GitHub’s version. Starting from GitHub’s copy replaces them, and what is on this computer now can’t be brought back. Merge keeps both, and sends this folder’s files to GitHub too.') +
       (d.files.length ? '<ul class="sync-decision-files">' + d.files.map((x) => '<li>' + esc(x) + '</li>').join('') + (n > d.files.length ? '<li class="sync-decision-more">…and ' + (n - d.files.length) + ' more</li>' : '') + '</ul>' : ''),
       button({ kind: 'primary', label: busy && st.running === 'merge' ? 'Merging…' : 'Merge — keep both', id: 'su-bk-ok', disabled: busy, attrs: act('bk-decided', 'merge') }) +
       button({ kind: 'destructive', label: busy && st.running === 'pull' ? 'Overwriting…' : 'Overwrite my local files', id: 'su-bk-overwrite', disabled: busy, attrs: act('bk-overwrite') }) + no());

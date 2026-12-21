@@ -331,6 +331,10 @@
 .su-num { margin: var(--space-6) 0 0; padding-left: 1.4em; font: var(--type-body-sm); color: var(--text-2); text-wrap: pretty; }
 .su-num li + li { margin-top: var(--space-3); }
 .su-num b { color: var(--text); font-weight: var(--weight-medium); }
+/* v4.21.1 (P14): why Connect is withheld, where the button would be: its own action row is part of the card. */
+.su-blocked .su-acts-main, .su-sec.is-open.is-page .su-blocked .su-acts-main { position: static; margin: var(--space-6) 0 0; padding: 0; border: 0; background: none; }
+.su-blocked .su-line { margin: var(--space-5) 0 0; }
+.su-blocked ~ .su-gloss { margin-top: var(--space-5); }
 .su-card-file { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); font: var(--type-body-sm); color: var(--text-3); }
 .su-card-file code { font: var(--text-xs)/1.4 var(--font-mono); color: var(--text); }
 

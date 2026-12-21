@@ -398,7 +398,7 @@ export function resolveWinClaude({ home, roots, io = defaultIO(), appx } = {}) {
     if (out.legacy && legacyFile && legacyFile.write && !legacyFile.exists && isUnderHome(home, legacyFile.file, platform)) {
       out.decision = { ok: true, file: legacyFile.file, n: 4, role: 'documented', createAllowed: true };
     } else {
-      out.decision = { ok: false, reason: 'config_not_found', message: `The Claude app's settings file was not found. Open the Claude app once, then press Check again. (Looked in ${names(out.candidates.filter((c) => c.write))}.)` };
+      out.decision = { ok: false, reason: 'config_not_found', message: `The Claude app's settings file was not found. Open the Claude app once, sign in, quit it fully, then press Check again. (Looked in ${names(out.candidates.filter((c) => c.write))}.)` };
     }
   }
   return out;

@@ -582,6 +582,9 @@ fs.writeFileSync(f, JSON.stringify(d));
       cfg.__setDomainsDirOverride(DOM); usage = keepUsage; seam();
       const ids = fr.body.sections.filter((x) => x.shown && x.counted).map((x) => x.id);
       eq('first run: Get started · Your brain · Connect · Agents\' brain, nothing ready', [fr.body.counted, fr.body.ready, ids.join()], [4, 0, 'get-started,your-brain,connect,agents-brain']);
+      const yb = fr.body.sections.find((x) => x.id === 'your-brain').actions;
+      ok('v4.21.1 (P13): with no domain, Your brain offers New domain and Get it from GitHub (Add this computer); with one, only New domain', yb.map((a) => a.id).join() === 'new-domain,from-github' && yb[1].target.flow === 'add-computer'
+        && ov.body.sections.find((x) => x.id === 'your-brain').actions.map((a) => a.id).join() === 'new-domain', JSON.stringify(yb));
       ok('a section that is not shown is never marked needs-you', fr.body.sections.every((x) => x.shown || x.state !== 'needs-you') && ov.body.sections.every((x) => x.shown || x.state !== 'needs-you'));
     }
     fixture('overview', ov.body);

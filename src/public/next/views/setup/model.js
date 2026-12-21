@@ -494,7 +494,7 @@ export function outcomeModel(res, pro, label) {
   return {
     kind: refused.length ? 'needs-you' : 'ready', line, changed,
     // A sentence with no "title — sub" split is the sub; the part names the line (never the sentence twice).
-    rows: refused.map((x) => ({ kind: 'needs-you', word: 'Needs you', upload: x.reason === 'upload_only',
+    rows: refused.map((x) => ({ kind: 'needs-you', word: 'Needs you', upload: x.reason === 'upload_only', part: String(x.part || ''),
       title: String((x.words || {}).simple || '').indexOf(' — ') !== -1 ? splitWords((x.words || {}).simple).title : partTitle(x), sub: String(((x.words || {})[pro ? 'pro' : 'simple']) || '') })),
   };
 }

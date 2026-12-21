@@ -631,8 +631,8 @@ conversion and no database rebuild, because there is no database — pointing th
 the folder *is* the migration.
 
 **Where the button is.** Step one has two entrances and you will meet whichever you
-reach first. In **Your brain** the sidebar carries **Use existing folder** on
-every state of that screen, and the *"No domains here yet"* card carries it too. In
+reach first. In **Your brain**, while there is no domain yet, the *"No domains here yet"* card
+carries **Use existing folder** (and **Get it from GitHub**, if Backup already holds your brain). In
 **Settings › Knowledge folder** the same thing is called **Choose folder**. They do the
 same job.
 
@@ -736,6 +736,28 @@ Two things make this easy to stay on top of:
 ## 5. First run — the Setup panel
 
 This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the rest of a Shared Brain. Every GitHub token is in [Setup › GitHub access](#github-access). What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+
+### Your brain is empty: three ways to begin
+
+On a computer with no domain yet, **Your brain** shows three choices. They are equal: take the one that is true for you.
+
+| You see | Take it when | What happens |
+|---|---|---|
+| **Start a new brain** · **New domain** | This is your first brain | You name a domain, pick a template, and add your first source |
+| **My brain is in a folder on this computer** · **Use existing folder** | You copied the folder here, or another copy of The Curator on this computer uses it | The app reads that folder where it is. Nothing is copied, moved or converted |
+| **My brain is on GitHub** · **Get it from GitHub** | You back it up from another computer | Setup downloads it here, step by step (below) |
+
+**Get your brain from GitHub, step by step** (v4.21.1). It only downloads: connecting sends nothing and changes nothing on GitHub.
+
+1. On your other computer, open **Backup** and press **Back up now**, so GitHub has the newest copy.
+2. On this computer, do not create a domain first. Open **Your brain** and press **Get it from GitHub**. Setup opens at **Add this computer**, step 1, **Backup**.
+3. Paste the address of the same repository your other computer backs up to.
+4. Press **Create the token on GitHub**, pick that repository there, press **Generate token**, copy the token and paste it into **GitHub token**. Each computer has its own token.
+5. Press **Connect Backup**. Your domains appear in **Your brain** at once.
+6. If Setup asks *Keep your computers in step automatically?*, **Not now** sends nothing; **Keep them in step** sends handoffs and Tasks from then on.
+7. Go on with steps 2 and 3 of Setup: connect your agent harnesses here, and set each project's folder.
+
+If the folder on this computer already holds other files, Setup stops first and names them. **Merge — keep both** keeps them, and also sends them to GitHub; **Cancel** changes nothing. After that, this computer sends its changes only when you press **Back up now** (or switch on automatic backup).
 
 ### What Setup is
 
@@ -973,6 +995,15 @@ All four saved a handoff on a real Windows PC on 2026-12-15 ([what was checked](
 
 The Claude app's chat reads its settings only when it starts, and rewrites that file at times. So Setup writes it only with the app **fully quit** (closing the window is not quitting). While it runs, the one button reads **Connect after quitting Claude**; Setup never quits another app for you. A Claude app **extension** that would need no quit is built but **not on yet**: it switches on only after its proof, so for now the quit route is the only one and the extension is never offered as a step. Claude Code and the Code tab never need a quit.
 
+**Claude is installed, but there is no Connect button?** Then Setup says why, exactly where the button would be, with what to do. On a new computer it is nearly always this: the Claude app was never opened, so it has no settings file yet (*Open the Claude app once first*). On Windows:
+
+1. Open the Claude app and sign in.
+2. Quit it fully: right-click its icon in the tray, beside the clock (perhaps behind the **^** arrow), and press **Quit**. Closing its window is not enough.
+3. Go back to Setup and press **Check again**. Now it shows what will change, with **Connect**.
+4. Press **Connect**, then open the Claude app again.
+
+If you press **Check again** and nothing changed, Setup says so. If Claude still runs, it says *Quit the Claude app first*. On a Mac, Setup can connect a Claude app that was never opened. The two skill downloads below are the last part, not the connection.
+
 The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download my-curator.zip** and **Download curator-continuity.zip** save one file each, and both buttons stay: press again for a file that did not arrive. Upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. On a Mac the Claude app keeps a read-only local copy of the skills you uploaded to your Claude account (delivered as plugins; an older synced folder is read too, and the newest copy of each skill counts); Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available**, with the versions in Pro (for example *v4.17.1 in your account · v4.18.0 available*) and the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without a local copy the row says so in plain words: this computer holds no copy of your Claude account's skills, and an upload counts for every computer on the same Claude account. That is not a fault. On Windows the same copy is read from `%APPDATA%\Claude\rpm` (measured on one real Windows computer on 2026-12-15, Claude app 19.9903.1.0; the reader is **not tested** on other Windows computers); on Linux there is no such copy, and the row reads **Not checked here**.
 
 ### Instruction files: which file does my harness read?
@@ -1028,7 +1059,7 @@ Afterwards the harness reads **Not connected here · removed from this computer*
 
 ### A second computer: Add this computer
 
-Everything marked "this computer only" is set up again on each computer, and only that. Setup's first question on a new computer is **Already using The Curator on another computer?** Yes opens **Add this computer**, three steps:
+Everything marked "this computer only" is set up again on each computer, and only that. The empty **Your brain** has **Get it from GitHub**, and Setup's **Get started** asks **Already using The Curator on another computer?** Both open **Add this computer** ([every press](#your-brain-is-empty-three-ways-to-begin)), three steps:
 
 ```mermaid
 flowchart LR
@@ -1070,6 +1101,8 @@ The connection turns green at the harness's **first real call** (since v4.19.0 a
 | A need Setup has no step for: an agent harness **saves under another name**, or the project's mark is not committed or not pushed | The fix is a message to your agent harness, not a setup step | On the project page the row offers **Copy the fix message** (or the command to copy); paste it into that harness. Home's row opens the project |
 | *Waiting for ‹harness› to start it* | The entry is written; the harness has not started it | Quit and reopen the harness |
 | *Not started yet* | Five minutes passed with no session | Restart the harness, then **Check again** |
+| *Open the Claude app once first* | The Claude app is installed but was never opened, so it has no settings file | Open it, sign in, quit it fully, press **Check again** |
+| *Add The Curator to the Claude app yourself* | Setup can't be sure which settings file the Claude app reads, or may not change it; the sentence says which | **Copy the entry**, add it in the Claude app under Settings › Developer › Edit Config, quit and reopen the app |
 | **Connect after quitting Claude** | The Claude app is running | Quit it from the menu or the system tray, then press the button |
 | *not committed yet · your other computers won't get it* | The instruction file exists only here | Commit and push it, or choose **Keep it on this computer only** |
 | *older here · update it with git pull* | This copy of the code folder is behind | Run `git pull` in the project folder |
@@ -1263,7 +1296,7 @@ A **GitHub owner** is the account or the organization a repository belongs to: `
 | *Backup could not be connected. Nothing was changed.* | Read the sentence under it; the [error list](errors.md#backup) says each one |
 | *Connected …, but not everything could be backed up: Backup shows what.* | Open the Backup page: it names the files and why |
 
-**The second computer.** Install The Curator there, then the same steps with the **same repository**, a token for this computer, and **Start from GitHub's copy**. Do not create a domain first. Your domains and projects appear.
+**The second computer.** Install The Curator there, then the same steps with the **same repository**, a token for this computer, and **Start from GitHub's copy**. Do not create a domain first: press **Get it from GitHub** in the empty **Your brain** ([every step](#your-brain-is-empty-three-ways-to-begin)). Your domains and projects appear.
 
 ### When both computers changed the same file: a kept copy
 
@@ -2349,7 +2382,7 @@ The state line, **Goes to**, the three tabs (**Add · Pages · Health**) and the
 
 ### Where first run sends you
 
-To **Home**, with **Setup** open beside it. Setup's section **Get started** asks for an API key, and **Your brain** for a first domain. Press **I only use agents** if you need no key: project context and the connection to your agents work without one. See [§5](#5-first-run--the-setup-panel).
+To **Home**, with **Setup** open beside it. Setup's section **Get started** asks for an API key, and **Your brain** for a first domain. Your brain is on another computer already? Take one of the [three ways to begin](#your-brain-is-empty-three-ways-to-begin). Press **I only use agents** if you need no key: project context and the connection to your agents work without one. See [§5](#5-first-run--the-setup-panel).
 
 ---
 
@@ -3467,8 +3500,8 @@ checked yet"*, *"3 choices wait at the last check"*).
 
 The foot of the list holds **Use your brain in AI apps**: which apps on this computer are connected, and Claude & ChatGPT on your phone and the web. Each row opens its steps in Setup ([Connect an AI app](#connect-an-ai-app-your-brain)).
 
-Above the list are **New domain** and **Use existing folder** — the second points the app at a
-`domains/` folder you already have rather than creating an empty one
+Above the list is **New domain**. With no domain yet, the page itself shows the [three ways to begin](#your-brain-is-empty-three-ways-to-begin); to
+point the app at another `domains/` folder later, use **Settings › Knowledge folder**
 ([§16](#pick-the-folder-that-contains-your-domains)). Click any row to open that domain.
 
 ### What a domain's page shows you
@@ -5364,7 +5397,7 @@ One row with the path, **Copy** and **Choose folder**, and how many domains and 
 
 - **If no folder window opens**, a field appears: paste the full path and press **Use this folder**.
 - **On Windows** the folder is checked against Windows' own rules (OneDrive, Controlled folder access, long paths, reserved names, network drives). A refusal says what is wrong; what to do is in [windows-app.md](windows-app.md#choosing-a-folder) and [errors.md](errors.md#choosing-a-folder-on-windows).
-- **Your brain** has the same action under **Use existing folder**.
+- **Your brain** has the same action, **Use existing folder**, while it has no domain.
 
 #### Pick the folder that CONTAINS your domains
 

@@ -543,6 +543,7 @@ src/brain/cloud-config.js       : Claude & ChatGPT's synced settings (`<knowledg
 src/brain/cloud-connector-state.js : Home map's Claude & ChatGPT node (`/api/presence` field `cloud`)
 src/routes/cloud.js             : /api/cloud (status, deploy, update, remove, check, pairing-code, sign-out-all, read-token)
 src/public/next/views/setup/flows/phone.js : Setup › Connect your AI agent › Claude & ChatGPT (five steps, the row's page, Remove)
+src/public/next/views/setup/flows/blocked.js : why Connect is withheld for the Claude app, every code: title, steps, one control (v4.21.1)
 cloud/worker/*.js               : the Claude & ChatGPT server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
 scripts/check-built-app.mjs     : the BUILT Mac or Windows app against the repository: every file the app opens (test-helpers/runtime-files.mjs derives them from the code) is inside, unchanged; run by desktop-dmg.yml (v4.21.1)
 cloud/dist/worker.mjs           : the built server, committed; scripts/build-cloud.mjs builds it (`--check` fails when stale)

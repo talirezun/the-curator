@@ -129,6 +129,20 @@
             "step": 1,
             "args": {}
           }
+        },
+        {
+          "id": "from-github",
+          "words": {
+            "simple": "Get it from GitHub",
+            "pro": "Get it from GitHub"
+          },
+          "target": {
+            "section": "backup",
+            "item": "backup",
+            "flow": "add-computer",
+            "step": 1,
+            "args": {}
+          }
         }
       ],
       "nowYouCan": null

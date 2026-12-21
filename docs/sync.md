@@ -304,9 +304,12 @@ unrequested decision that caused the data loss in the first place.
 Once back up is working on your first computer, adding a second one takes about 2 minutes.
 
 1. Install The Curator on the second computer ([install](install.md))
-2. Open it and go to **Backup**
-3. Press **Connect Backup…** — same repository, with a GitHub token for this computer
-4. At Step 5, choose **Start from GitHub’s copy** to download the knowledge from GitHub — if this computer already has files that differ, Setup offers **Merge — keep both**
+2. Open it, go to **Your brain** and press **Get it from GitHub** (v4.21.1; do not create a domain first). It opens Setup › **Add this computer**, which starts from GitHub's copy
+3. Paste the same repository's address and a GitHub token for this computer, then press **Connect Backup**
+
+**Nothing is sent to GitHub by this.** The check and the connect only read; the repository stays byte for byte as it was (`scripts/test-sync-connect-safety.js`, 12b). If this computer already has files that differ, Setup names them first and offers **Merge — keep both**, which keeps both and does send this computer's files.
+
+With a domain here already, use **Backup › Connect Backup…** and choose **Start from GitHub’s copy** or merge.
 
 Once it connects, all your wiki pages and conversations will appear on the new computer.
 

@@ -184,7 +184,7 @@ A key is like a password: never share it, and never paste it into this chat. It 
 
 The **Setup** panel opens on the right, once, and never blocks the app. Its head says **"Setup · N left"**: what Setup can fix on this computer. It shows one card, the next thing to do, and under it one line per project and per agent on this computer. A card's button (**Set up…**, **Connect…**, **Update…**, **Add…**) shows first what will change; a second press does it and leaves a line with **Undo**. **Let my agent do it** copies a prompt instead. **Fix everything on this computer…** does several at once.
 
-On a first run it asks "Already using The Curator on another computer?". **More, when you need it** holds Your brain, Team's brain, Backup, Messaging, Orchestrate, **Join a Team project** and **Recent changes** (Undo for 30 days). Close it with ×; open it again with **Setup** at the bottom of the rail, any **Fix in Setup** button, or a state word with a border (**Not connected**, **1 of 2 skills**, **Folder not set** …): such a word opens Setup at the step that fixes it.
+On a first run its **Get started** asks "Already using The Curator on another computer?". **More, when you need it** holds Your brain, Team's brain, Backup, Messaging, Orchestrate, **Join a Team project** and **Recent changes** (Undo for 30 days). Close it with ×; open it again with **Setup** at the bottom of the rail, any **Fix in Setup** button, or a state word with a border (**Not connected**, **1 of 2 skills**, **Folder not set** …): such a word opens Setup at the step that fixes it.
 
 **Wide panel** fills the window with a map of everything: see "How do I use the wide Setup?".
 
@@ -200,7 +200,7 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 
 | Harness | What is special | After connecting | Project file it reads |
 |---|---|---|---|
-| Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then the card shows three steps: download each skill's ZIP (one press, one file), upload it in the Claude app (Customize → Skills → Upload a skill; it replaces the old one), come back and press **Check again**. An older skill is named ("Its skill my-curator is from an earlier version") | Open it again | None for its chat |
+| Claude app | It must have been opened once: with no **Connect** button and *Open the Claude app once first*, open Claude, sign in, quit it fully, press **Check again**. Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then the card shows three steps: download each skill's ZIP (one press, one file), upload it in the Claude app (Customize → Skills → Upload a skill; it replaces the old one), come back and press **Check again**. An older skill is named ("Its skill my-curator is from an earlier version") | Open it again | None for its chat |
 | Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line and uses the Claude app's connection. Connecting the Claude app does not connect the terminal: until it has its own connection Setup does not list it, and while the Claude app is connected a call or save named claude-code (the Code tab uses that name too) counts for the Claude app, never for the terminal. Press its line, then **Connect**: Setup runs Claude Code's own `claude mcp add` command | Start a new session | `CLAUDE.md` |
 | Codex | | Restart Codex | `AGENTS.md` |
 | Antigravity | | Restart Antigravity | `AGENTS.md` (also `GEMINI.md`, never `CLAUDE.md`) |
@@ -422,7 +422,7 @@ Every row opens in the right-side reader; a Source's reader shows its original f
 
 A domain is a focused knowledge silo: a dedicated wiki for one topic, with its own AI schema, pages, conversations and Obsidian graph cluster. Domains are siloed from each other by default.
 
-Click **Your brain** in the rail; the panel lists your domains. **RO** marks a read-only Shared Brain copy, **◆ N** that N choices wait in Health. Above the list: **New domain** and **Use existing folder**.
+Click **Your brain** in the rail; the panel lists your domains. **RO** marks a read-only Shared Brain copy, **◆ N** that N choices wait in Health. Above the list: **New domain**. With no domain yet the page shows three ways to begin: **New domain** (a new brain), **Use existing folder** (the brain is in a folder on this computer) and **Get it from GitHub** (it is backed up from another computer; this only downloads it, see "How do I set up a second computer?").
 
 | Action | What happens |
 |---|---|
@@ -434,7 +434,7 @@ If something else is writing to that domain (an add, a backup, an MCP write) you
 
 ## How do I point The Curator at wiki files I already have?
 
-**Use existing folder** in the Domains sidebar, or **Choose folder** in **Settings → Knowledge folder**. Both open a folder picker (on Linux via zenity, kdialog or yad). If it cannot open, paste the folder's full path into the field and press **Use this folder**.
+**Use existing folder** in **Your brain** while it has no domain, or **Choose folder** in **Settings → Knowledge folder**. Both open a folder picker (on Linux via zenity, kdialog or yad). If it cannot open, paste the folder's full path into the field and press **Use this folder**.
 
 **Pick the folder that CONTAINS your domains, not a domain.** Each domain folder holds a `CLAUDE.md` and a `wiki/`.
 
@@ -757,7 +757,7 @@ Connect found a hidden `.knowledge-git` folder: another copy of The Curator back
 
 The first computer must already use Backup and have pressed **Back up now**.
 
-1. Install The Curator on the second computer. In Setup's first question choose **Yes, add this computer** (or **Setup → More, when you need it → Backup → Add this computer**).
+1. Install The Curator on the second computer. Click **Your brain** and press **Get it from GitHub** (it only downloads; or **Yes, add this computer** in Setup's Get started, or **Setup → More, when you need it → Backup → Add this computer**).
 2. **Backup**: the address of the SAME repository and a GitHub token (tokens never travel; make a new one or use the same), **Connect Backup**. It starts from GitHub's copy; your domains and projects appear. Do not create a domain first.
 3. It asks once "Keep your computers in step automatically?". **Keep them in step** brings handoffs and tasks to your other computers within about 2 minutes while The Curator is open on both. **Not now**: they travel with **Back up now** only. Change it later on Home (**Keep computers in step…**) or in Setup under Backup. Do this on both computers.
 4. **Agent harness**: connect each one here too; a connection never travels. Add your API key here too, unless you only use agents.

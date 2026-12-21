@@ -107,6 +107,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('curator:setup-changed', () => {
     const f = state && state.lifecycle;
     if (f && f.mode === 'delete' && Array.isArray(f.teams) && f.teams.length) readDeleteTeams(f.slug, myMountToken);
+    // v4.21.1 (P13): Setup may just have brought the brain here (Start from GitHub's copy): the empty first screen reads again.
+    if (state && state.loaded && !state.loadError && state.domains.length === 0 && !f) loadDomainsList(myMountToken).catch(reportAsyncActionFailure);
   });
 }
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
@@ -284,7 +286,7 @@ import {
 // app" door. Another build owns the drawer; this hook is its slot.
 import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, sidebarFootRowsHtml, CHAT_APP_TARGET, CHAT_APP_DOOR_ID } from './domain/sidebar-foot.js';
 import { wireTabs, wireSegmented } from '../shared/tabs.js';
-import { wireRows } from '../shared/row.js';
+import { wireRows, row as kitRow } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { whileVisible } from '../shared/while-visible.js';
@@ -3645,6 +3647,24 @@ function knowledgeFolderBtn(id, kind) {
 }
 
 /**
+ * v4.21.1 (P13): the three ways to begin, shown only while this computer has no
+ * domain. Equal choices, so no primary. "Get it from GitHub" opens the one flow
+ * that exists for it (Setup › Add this computer), whose first step starts from
+ * GitHub's copy. Its connect sends nothing: scripts/test-sync-connect-safety.js.
+ */
+function startWaysHtml() {
+  const way = (id, iconName, title, meta, control) => kitRow({ id, icon: iconName, title, meta, wrap: true, wrapMeta: true, control });
+  return '<div class="dm-ways">' +
+    way('way-new', 'domain', 'Start a new brain', 'Name your first domain, then add a source.',
+      kitButton({ kind: 'secondary', id: 'dm-new-domain-btn', label: 'New domain' })) +
+    way('way-folder', 'folder', 'My brain is in a folder on this computer', 'Choose it, and every page is here as it was. Nothing is copied or moved.',
+      knowledgeFolderBtn('dm-empty-kb-btn')) +
+    way('way-github', 'sync', 'My brain is on GitHub', 'You back it up from another computer. This only downloads it: nothing on GitHub changes.',
+      setupDoor({ section: 'backup', item: 'backup', flow: 'add-computer' }, { label: 'Get it from GitHub', id: 'dm-empty-github-btn', size: 'md' })) +
+  '</div>';
+}
+
+/**
  * The outcome of the last switch, rendered wherever the user is looking.
  *
  * v3.6.0's finding 7 is the reason this is never silent: a refused action
@@ -3759,6 +3779,8 @@ function bindKnowledgeListeners() {
 
 function renderSidebar(token) {
   if (!isCurrentMount(token)) return;
+  // v4.21.1 (P13): with no domain, New domain is one of the page's three ways to begin, so it is not drawn here too.
+  const empty = state.loaded && !state.loadError && state.domains.length === 0;
   // THE TITLE AND THE TWO ACTIONS, THROUGH THE KIT. The primary slot is
   // "create the kind of thing this list holds" and the secondary is the one
   // alternative route; see shared/sidebar.js's head for why those two slots
@@ -3767,7 +3789,7 @@ function renderSidebar(token) {
     title: 'Domains',
     // Fix round A (audit, gate #14; pictures y2/y4): a SECONDARY face — the
     // page beside it owns the view's one primary (as New project already is).
-    primary: {
+    primary: empty ? null : {
       label: 'New domain', id: 'dm-new-domain-btn', kind: 'secondary',
       className: 'dm-new-btn', iconHtml: icon('grid', 13),
     },
@@ -3827,7 +3849,7 @@ function renderSidebar(token) {
   if (state.domains.length === 0) {
     setSidebar(
       newBtn + groupHead +
-      '<div class="sidebar-note">No domains yet. A domain is one compounding wiki — create your first one above.</div>',
+      '<div class="sidebar-note">No domains yet. A domain is one compounding wiki.</div>',
       token
     );
     bindSidebarButtons();
@@ -3976,7 +3998,7 @@ function bindSidebarFoot() {
 
 function bindSidebarButtons() {
   const btn = document.getElementById('dm-new-domain-btn');
-  if (btn) btn.addEventListener('click', () => openLifecycle('create'));
+  if (btn && !btn.__dmBound) { btn.__dmBound = true; btn.addEventListener('click', () => openLifecycle('create')); }
 }
 
 // Entered synchronously by a click handler — reading myMountToken here is
@@ -5026,39 +5048,15 @@ function renderMain(token) {
       (state.lifecycleOutcome ? renderBanner(state.lifecycleOutcome) : '') +
       emptyCard({
         title: 'No domains here yet',
-        // ── WHY THE EXISTING USER IS ADDRESSED FIRST ──────────────────────
-        // The two readers of this screen are a brand-new user and a
-        // long-time user whose wiki is in another folder, and NOTHING on
-        // this screen can tell them apart — the read layer returns the same
-        // empty list for a fresh install, an unmounted drive and someone's
-        // Pictures folder (measured; see the section header above). So the
-        // choice is made on the COST OF BEING WRONG, and it is wildly
-        // asymmetric: the new user who reads one extra sentence loses a few
-        // seconds, while the existing user who does not see this sentence
-        // concludes that years of work are gone. That is the failure this
-        // release exists to close, so it is the one the copy is aimed at.
-        //
-        // Both routes are present and neither is hidden behind a
-        // disclosure. "Use existing folder" takes the card's primary
-        // styling; "New domain" keeps a primary-styled button of its own in
-        // the sidebar, three inches away and visible in this exact state, so
-        // the create path is not demoted anywhere on the screen — it simply
-        // stops being the only thing the eye lands on.
-        body:
-          '<div class="dm-empty-lines">' +
-            '<div>Already have a knowledge folder? If you have used The Curator before — on this computer, ' +
-            'another computer, or a backed-up folder — point it at that folder and every domain, page and ' +
-            'link comes back exactly as it was. Nothing is copied, moved or converted.</div>' +
-            '<div>Starting fresh? Press New domain: name it, pick a starting schema, and it is ready to ' +
-            'add sources into. Nothing is written until you confirm.</div>' +
-          '</div>' + renderLookedInLine(),
-        actionHtml:
-          '<div class="dm-empty-actions">' +
-            knowledgeFolderBtn('dm-empty-kb-btn', 'primary') +
-          '</div>',
+        // Two readers see this screen and nothing here can tell them apart: a new
+        // person, and one whose brain is somewhere else (in another folder, or on
+        // GitHub from another computer). The second must not conclude that years of
+        // work are gone, so all the ways to begin are said here, as equals.
+        body: startWaysHtml() + renderLookedInLine(),
       }),
       token
     );
+    bindSidebarButtons();   // New domain stands in the card here
     bindKnowledgeListeners();
     bindLifecycleListeners();
     return;

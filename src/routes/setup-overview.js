@@ -862,7 +862,9 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     state: brainReady ? 'ready' : 'needs-you',
     summary: !domains.length ? W('No domain yet') : W(plural(domains.length, 'domain', 'domains'), plural(domains.length, 'domain', 'domains') + ' · ' + domains.slice(0, 6).join(', ') + (domains.length > 6 ? ', …' : '')),
     items: [...askItem, ...domItems],
-    actions: [action('new-domain', 'New domain', tgt('your-brain', null, 'new-domain', {}))],
+    actions: [action('new-domain', 'New domain', tgt('your-brain', null, 'new-domain', {})),
+      // v4.21.1 (P13): nothing here yet, and it may be on GitHub from another computer.
+      ...(!domains.length && !bk.configured ? [action('from-github', 'Get it from GitHub', tgt('backup', 'backup', 'add-computer', {}))] : [])],
     nowYouCan: brainReady ? W('Now you can ask your brain and see the pages it read on the Map.', 'Ask, and open the Map.') : null,
   });
 

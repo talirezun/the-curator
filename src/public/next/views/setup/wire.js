@@ -1393,6 +1393,9 @@ function cardOutcome(f) {
     const c = st.outcome && st.outcome.connected ? st.outcome.connected[st.harness] : undefined;
     const results = st.outcome && Array.isArray(st.outcome.results) ? st.outcome.results : [];
     const unseen = results.some((x) => x && x.part === 'mcp' && x.harness === st.harness && (x.reason === 'not_seen' || x.seen === false));
+    // v4.21.1 (P14): refused at the last moment (the Claude app was opened after the preview): its reason, never "didn’t confirm".
+    const no = results.find((x) => x && x.part === 'mcp' && x.harness === st.harness && x.outcome === 'refused');
+    if (no && no.words && no.words.simple) return { text: label + ' is not connected. ' + no.words.simple, runIds, kind: 'error', label };
     if (c === false) return { text: label + ' didn’t confirm the connection', runIds, kind: 'error', unconfirmed: unseen && results.every((x) => !x || x.outcome !== 'refused'), label };
     return { text: label + ' connected', runIds };
   }

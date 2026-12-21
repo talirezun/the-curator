@@ -171,6 +171,21 @@ export function world(over) {
     ...(over && over.state),
   };
 }
+/** v4.21.1 (P13): the first screen of a computer with no domain, the real renderMain and startWaysHtml with the real kit. */
+const { row: kitRow } = await import('../../src/public/next/shared/row.js');
+const { button: kitButton } = await import('../../src/public/next/shared/button.js');
+const { setupDoor } = await import('../../src/public/next/views/projects/doors.js');
+export function firstScreenHtml(kbBusy = false) {
+  return new Function('kitRow', 'kitButton', 'setupDoor', 'escapeHtml', `
+    const state = { loaded: true, loadError: null, domains: [], kbBusy: ${!!kbBusy}, kb: { domainsPath: '/demo/domains' }, banner: null, lifecycleOutcome: null };
+    let out = ''; let bound = 0;
+    const isCurrentMount = () => true; const domainsHeader = () => ''; const renderKnowledgeNotice = () => ''; const renderLifecycleCard = () => '';
+    const setMain = (h) => { out = h; }; const bindKnowledgeListeners = () => {}; const bindLifecycleListeners = () => {}; const bindSidebarButtons = () => { bound++; };
+    const emptyCard = (o) => '<div class="empty-card"><div class="empty-title">' + escapeHtml(o.title) + '</div>' + o.body + (o.actionHtml || '') + '</div>';
+    ${['renderMain', 'startWaysHtml', 'knowledgeFolderBtn', 'renderLookedInLine'].map((n) => extract(DOM, n)).join('\n')}
+    renderMain(1); return { html: out, bound };
+  `)(kitRow, kitButton, setupDoor, (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+}
 /** The panels ON SCREEN (header, notices, the shown tab) of one paint. */
 export function shownHtml(html) {
   const root = parseHtml(html);

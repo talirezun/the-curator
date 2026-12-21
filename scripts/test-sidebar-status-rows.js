@@ -979,9 +979,10 @@ function renderSidebar(token) {
   }
   if (state.domains.length === 0) {
     setSidebar(
-      '<div class="sidebar-title">Domains</div>' + newBtn +
+      // v4.21.1 (P13): changed on purpose: New domain stands in the page's card here, so the sidebar draws neither it nor "above".
+      '<div class="sidebar-title">Domains</div>' +
       '<div class="cur-eyebrow" style="margin-top:10px">KNOWLEDGE</div>' +
-      '<div class="sidebar-note">No domains yet. A domain is one compounding wiki — create your first one above.</div>',
+      '<div class="sidebar-note">No domains yet. A domain is one compounding wiki.</div>',
       token
     );
     bindSidebarButtons();

@@ -227,7 +227,7 @@ Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your
 
 | Harness | What a press does on Windows | What your agent or you do |
 |---|---|---|
-| **Claude app** | Writes its settings entry, only with the app fully quit | Quit it from the system tray (right-click its icon by the clock › **Quit**; closing its window is not enough), press **Connect after quitting Claude**, open it again. Upload the two skill ZIPs (Customize › Skills › Upload a skill) |
+| **Claude app** | Writes its settings entry, only with the app opened once before and fully quit now ([steps](#the-claude-app-on-a-new-windows-pc)) | Quit it from the system tray (right-click its icon by the clock › **Quit**; closing its window is not enough), press **Connect after quitting Claude**, open it again. Upload the two skill ZIPs (Customize › Skills › Upload a skill) |
 | **Claude Code** | Its own command, `claude mcp add`; skills; `CLAUDE.md` | Start a new session |
 | **Codex** | Appends to `%USERPROFILE%\.codex\config.toml` and checks it with Codex's own `codex.exe` (found in `%LOCALAPPDATA%\OpenAI\Codex\bin\…`); skills into `%USERPROFILE%\.agents\skills`; `AGENTS.md` | Restart Codex |
 | **Antigravity** | Merges into `%USERPROFILE%\.gemini\config\mcp_config.json` (an empty file is fine); skills into `%USERPROFILE%\.gemini\config\skills`; `AGENTS.md` | Restart Antigravity |
@@ -237,6 +237,16 @@ Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your
 **Verified on a real Windows PC on 2026-12-15 with v4.18.1:** OpenCode, Codex, the Claude app and Antigravity each connected and each recorded a handoff in one project. At that version Antigravity got only one of the two skills (`my-curator`, in `%USERPROFILE%\.gemini\config\skills`); since v4.19.0 Setup installs both, and that has **not** been checked on Windows yet. The Claude app's skills copy was measured at `%APPDATA%\Claude\rpm\<id>\<id>` (Claude app 19.9903.1.0) and is read there since v4.19.0, also not yet checked on that PC. v4.19.0 also fixes a Windows-only fault in how a wiki page is named (backslashes against forward slashes): Ask called every cited page an unverified mention and a small domain showed no backlinks or map dots; the fix is tested in the suites and **not yet checked on Windows**. Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
 
 The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; you never type it. Setup refuses, with the reason, when the app runs from Downloads or a temporary folder (a path that would later disappear): install it with the installer and open it from the Start menu. Every refusal is in [errors](errors.md#setup-refusals-when-connecting-an-agent-harness). The `my-curator` command is not on your PATH in the Windows app; the **Let my agent do it** prompt names this install's own command by its full path (PowerShell form, with `ELECTRON_RUN_AS_NODE=1` set first), so nothing has to be on PATH.
+
+### The Claude app on a new Windows PC
+
+Claude makes its settings file when it is first opened. Until then The Curator has no file to add its entry to, and it does not guess where the file will be. Setup then shows *Open the Claude app once first* in the place of the Connect button (since v4.21.1).
+
+1. Open the **Claude** app and sign in.
+2. Quit it fully: right-click its icon in the tray, beside the clock, and press **Quit**. If you don't see it, click the **^** arrow first. Closing the window is not enough.
+3. In The Curator: **Setup › Connect your AI agent**, choose **Claude app** and **Knowledge**, press **Continue**. If the page is still open, press **Check again**.
+4. Press **Connect Claude app**, then open Claude again.
+5. The two skill downloads on that page come after this. They teach Claude how to use The Curator; they do not connect it.
 
 ---
 
@@ -262,6 +272,8 @@ setup check, the agents' working state and the `my-curator` command line).
 - Folder names with `%`, `$`, quotes or a network share root no longer break Backup (v4.1.2).
 - **The knowledge folder can't change while Backup is connected** (v4.1.2): disconnect Backup, change the
   folder, then connect again. See [User Guide § 16 → Knowledge folder](user-guide.md#knowledge-folder--where-your-domains-live).
+
+**Your brain is on GitHub from another computer?** Do not create a domain first. Open **Your brain** and press **Get it from GitHub**: it downloads your brain and sends nothing. [Every step](user-guide.md#your-brain-is-empty-three-ways-to-begin).
 
 ---
 
