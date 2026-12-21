@@ -257,7 +257,11 @@
   .cur-sb-pair > [data-mem-project] .cur-sb-dot { grid-column: 1; grid-row: 1; }
   .cur-sb-pair > [data-mem-project] .cur-sb-name { grid-column: 2 / -1; grid-row: 1; }
   .cur-sb-pair > [data-mem-project] .cur-sb-meta { grid-column: 3; grid-row: 2; justify-self: end; }
-  .cur-sb-pair > [data-mem-project] + * { grid-column: 2; grid-row: 2; align-self: center; z-index: 1; justify-self: start; }
+  .cur-sb-pair > [data-mem-project] + :not(.prj-more) { grid-column: 2; grid-row: 2; align-self: center; z-index: 1; justify-self: start; }
+  /* v4.21.1: a plain state mark stands on line 2 too, and the ··· menu at the end of line 1 (it lay over the mark, and made an empty third line). */
+  .cur-sb-pair > [data-mem-project] > :not(.cur-sb-dot):not(.cur-sb-main) { grid-column: 2; grid-row: 2; }
+  .cur-sb-pair > .prj-more { grid-column: 3; grid-row: 1; justify-self: end; z-index: 1; }
+  .cur-sb-pair:has(> .prj-more) > [data-mem-project] .cur-sb-name { padding-right: 26px; }
   @container (max-width: 190px) {
     .cur-sb-pair > [data-mem-project] .cur-sb-meta { grid-column: 2 / -1; grid-row: 3; justify-self: start; }
   }

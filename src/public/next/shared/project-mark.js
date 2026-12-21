@@ -28,7 +28,7 @@
  * no rows and no checkedAt) means "not checked here".
  *
  * Need classes: folder · instructions · instructions-old · skills ·
- * skills-old · connect · sync-incoming · wrong-scope · first-save · copy ·
+ * skills-old · connect · sync-incoming · wrong-scope · first-save · copy · commit ·
  * other. "skills-old" is NEVER counted (A9). A folder need is not counted for
  * a knowledge-only project (v4.14.2), and no THIS-COMPUTER need (folder, skills,
  * connect, first save) is counted for a project not in use here (v4.17.0, the
@@ -50,7 +50,7 @@ import { rowName } from './agent-name.js';
 export const OPEN_TO_CHECK_MS = 24 * 60 * 60 * 1000;
 
 export const NEED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old',
-  'connect', 'sync-incoming', 'wrong-scope', 'first-save', 'copy', 'other']);
+  'connect', 'sync-incoming', 'wrong-scope', 'first-save', 'copy', 'commit', 'other']);
 
 /** The Setup flow that fixes each class; a class not here has none (→ "Open the project"). */
 export const FLOW_OF_CLASS = Object.freeze({
@@ -60,9 +60,9 @@ export const FLOW_OF_CLASS = Object.freeze({
 /**
  * The need classes Setup owns (one row per project or agent: views/setup/left.js): the ones Setup can fix, so they count in "N left"
  * on the rail, in Setup's head and on Home, and the sidebar, the tree and the project's page wear the same mark (v4.20.1: another
- * copy is one of them; its fix is the folder step, "which one is the folder"). Every other need is the page's own.
+ * copy is one of them; its fix is the folder step, "which one is the folder"; v4.21.1: changes to commit or push, whose request is on the project's page in Setup). Every other need is the page's own.
  */
-export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save', 'copy']);
+export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save', 'copy', 'commit']);
 
 /**
  * Does a need of this class make its project "Needs you" whatever Setup's line
@@ -201,6 +201,7 @@ function firstWords(cls, row, hereName) {
     case 'wrong-scope': return 'a save under another name';
     case 'first-save': return 'its first save ' + here;
     case 'copy': return 'another copy of the project';
+    case 'commit': return 'its agent instructions, to commit or push';
     default: return str(row && row.title) ? row.title.charAt(0).toLowerCase() + row.title.slice(1) : 'a step';
   }
 }

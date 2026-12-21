@@ -40,7 +40,7 @@ import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { projectMenu } from '../../shared/project-actions.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
-import { leftModel, nextCard, railLeft } from './left.js';
+import { leftModel, nextCard, railLeft, commitOf, commitWaits } from './left.js';
 import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, hiddenHtml, HIDE_TEXT, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
@@ -247,6 +247,8 @@ function saveTeamLeft(keys) {
   return sendJson('POST', TEAM_LEFT, { keys }).catch(() => null);
 }
 
+/** The request a commit card's press is about: one project's ('project:<domain>/<project>'), or all of them. */
+const commitAsked = (key) => { const m = setupLeftNow(); return key ? commitOf(m, key) : m.items.find((i) => i.key === 'commit') || null; };
 /** WHAT IS LEFT on this computer (views/setup/left.js) — the one answer the head, the rail and Home read. */
 export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled }); }
 /** The rail's figure: {known, left, red}. */
@@ -1080,7 +1082,8 @@ async function openLine(key, o) {
   render();
   // Another project's page starts at its top, so the panel names it at once.
   if (o && o.top === true) { const sc = dock() && dock().querySelector('.su-scroll'); if (sc) sc.scrollTop = 0; }
-  if (!(o && o.focus === false)) focusId('su-card-2-go') || focusId('su-level-back');
+  // v4.21.1 (P1): a project with nothing left but its changes to commit or push: the request's own button.
+  if (!(o && o.focus === false)) focusId('su-card-2-go') || (el0('su-card-2') && el0('su-card-2').contains(el0('su-commit-copy')) && focusId('su-commit-copy')) || focusId('su-level-back');
   await loadLine(k);
 }
 
@@ -1514,8 +1517,8 @@ function composePanel() {
       sections: m.sections.concat([{ key: 'team-join', title: FLOWS['team-join'].title, sub: TEAM_SETUP.joinSub, word: '', markKind: 'off', dim: true }]), recent: true });
   } else if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
-    body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
-      : liveLine('su-card-s', 'Nothing is waiting to be committed.', 'status', ' data-never-pro'));
+    body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2' })
+      : liveLine('su-card-s', 'Nothing is waiting to be committed or pushed.', 'status', ' data-never-pro'));
   } else if (pg.kind === 'item' && pg.key === 'hidden') {
     body = crumbHtml(HIDE_TEXT.title) + doneLinesHtml(S.done) + hiddenHtml(m);
   } else if (pg.kind === 'item') {
@@ -1525,7 +1528,7 @@ function composePanel() {
     const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
     const people = line && line.kind === 'project' && !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
     const needHere = line ? null : needView(null);
-    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: doneLines(), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, optional: [orch, people].filter(Boolean), need: needView(line), settling: S.settling })
+    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: doneLines(), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean), need: needView(line), settling: S.settling })
       // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
       : needHere && isOne(pg.key) && !/^project:/.test(pg.key) ? crumbHtml(needHere.title) + needCardHtml(needHere, { flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '' })
       // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
@@ -1585,8 +1588,8 @@ function composeWide(m, pro, flowHtml) {
     body = leftHtml(m, x);
   } else if (pg && pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
-    body = it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
-      : liveLine('su-card-s', 'Nothing is waiting to be committed.', 'status', ' data-never-pro');
+    body = it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2' })
+      : liveLine('su-card-s', 'Nothing is waiting to be committed or pushed.', 'status', ' data-never-pro');
   } else if (pg && pg.kind === 'item' && pg.key === 'hidden') {
     title = HIDE_TEXT.title;
     body = hiddenHtml(m);
@@ -1594,7 +1597,7 @@ function composeWide(m, pro, flowHtml) {
     if (line && line.kind === 'project') {
       const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
       const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
-      body = projectHtml(line, item, Object.assign(x, { optional: [orch, people].filter(Boolean) }));
+      body = projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) }));
     } else if (line) body = agentHtml(line, item, x);
     else {
       title = 'Setup';
@@ -1772,21 +1775,22 @@ function onPress(e) {
       });
       return;
     }
-    case 'copy-commit': { const it = setupLeftNow().items.find((i) => i.key === 'commit'); copyPress(el, it && it.prompt ? it.prompt : ''); return; }
+    case 'copy-commit': { const it = commitAsked(val); copyPress(el, it && it.prompt ? it.prompt : ''); return; }
     // Picture 08: what happened, for us (content-free; composed by the server's overview).
     case 'copy-report': { const it = setupLeftNow().items.find((i) => i.key === val); copyPress(el, it && it.report ? it.report : ''); return; }
     // Picture 09: the entry to paste into the agent's own MCP settings (read when its card opened).
     case 'copy-entry': copyPress(el, S.entry || ''); return;
     case 'commit-done': {
-      // v4.21.0 (F1): git is asked again for these projects; the row goes only when git says the files are committed.
-      const it = setupLeftNow().items.find((i) => i.key === 'commit');
+      // v4.21.0 (F1): git is asked again for these projects; the row goes only when git says the files are committed (v4.21.1: and pushed).
+      const it = commitAsked(val);
       const list = it && Array.isArray(it.projects) ? it.projects : [];
       el.setAttribute('disabled', '');
       Promise.all(list.map((p) => sendJson('POST', '/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/recheck', {}).catch(() => null)))
         .then(() => refreshSetup()).catch(() => {}).then(() => {
-          const still = setupLeftNow().items.find((i) => i.key === 'commit');
-          if (still) S.done.unshift({ id: 'd' + (++doneSeq), text: 'Not committed yet: git still shows these changes', kind: 'undone', runIds: [] });
-          notify(); render(); focusId('su-card-go') || focusId('su-commit-copy') || focusId('su-title');
+          const still = commitAsked(val);
+          S.done = S.done.filter((d) => d.waits !== true);   // one answer, the newest
+          if (still) S.done.unshift({ id: 'd' + (++doneSeq), text: 'Still waiting · ' + commitWaits(still.list), kind: 'undone', runIds: [], waits: true, ...(val ? { at: val } : {}) });
+          notify(); render(); focusId('su-commit-copy') || focusId('su-card-go') || focusId('su-dh') || focusId('su-title');
         });
       return;
     }

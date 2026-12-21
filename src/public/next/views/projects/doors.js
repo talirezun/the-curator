@@ -87,7 +87,7 @@ export const FIX_WORDS = Object.freeze({
   'no skills': 'skills', '1 of 2 skills': 'skills',
   'not connected': 'connect', 'not connected here': 'connect', 'lost its connection': 'connect', failed: 'connect',
   'not connected in the terminal': 'card', 'connected in the claude app only': 'card',
-  'not committed yet': 'commit',
+  'not committed yet': 'commit', 'not pushed yet': 'commit',
   'update available': 'part', 'needs you': 'part', 'needs a fix': 'part', 'not set up': 'part', 'not yet': 'part',
 });
 
@@ -109,7 +109,8 @@ export function fixStepOf(word, part) {
 export function stateFix(word, subject) {
   const s = subject || {};
   const step = fixStepOf(word, s.part);
-  if (step === 'commit') return { section: 'agents-brain', left: 'commit' };
+  // v4.21.1 (P1): a project's changes to commit or push are on ITS page in Setup, with a request for that project only.
+  if (step === 'commit') return projectItemId(s.domain, s.project) ? projectTarget(s.domain, s.project) : null;
   if (step === 'skills') return isStr(s.harness) ? projectItemId(s.domain, s.project) ? projectTarget(s.domain, s.project, 'skills', s) : harnessSkillsTarget(s.harness) : null;
   if (step === 'connect') return isStr(s.harness) ? projectItemId(s.domain, s.project) ? projectTarget(s.domain, s.project, 'connect', s) : harnessConnectTarget(s.harness) : null;
   if (step === 'card') return isStr(s.harness) ? { section: 'connect', item: 'harness:' + s.harness } : null;
@@ -142,7 +143,7 @@ export function statusTarget(domain, project, state) {
   if (s.flow === 'team') t = { section: 'agents-brain', item: projectItemId(domain, project), flow: 'team', args: { domain, project } };
   else if (s.needClass) t = hasSetupFlow(s.needClass) ? projectTarget(domain, project, s.needClass) : null;
   else if (s.word === 'Folder not set') t = projectTarget(domain, project, 'folder');
-  else if (s.word === LEFT_WORDS.commit) t = { section: 'agents-brain', left: 'commit' };
+  else if (s.word === LEFT_WORDS.commit || s.word === LEFT_WORDS.push) t = projectTarget(domain, project);
   else if (s.counted === true) t = projectTarget(domain, project, 'instructions');
   return t ? { ...t, keepWork: true } : null;
 }
@@ -167,7 +168,7 @@ export function projectRowState(line, other, read = null) {
   const known = line.markKind === 'unknown' && Array.isArray(read) ? read : null;
   const own = known ? (known.includes('instructions') ? { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: 'instructions' }
     : { word: 'Ready', markKind: 'ready', counted: false }) : { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true, ...(line.needClass ? { needClass: line.needClass } : {}), ...(line.flow ? { flow: line.flow } : {}) };
-  if (!(o.count > 0) || line.word === 'Folder not set' || own.markKind === 'needs-you') return own;
+  if (!(o.count > 0) || line.word === 'Folder not set' || (own.markKind === 'needs-you' && own.counted)) return own;
   return { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: o.needClass || 'other' };
 }
 
@@ -224,6 +225,19 @@ export function needFix(it, domain, project, cls) {
   // message to copy — a door would open Setup where nothing fixes it.
   if (!hasSetupFlow(cls) && COPY_ACTS.has(a['data-setup-act'])) return it.fix;
   return doorFix(projectTarget(domain, project, cls, { harness: it && it.tool }), needSaid(it && it.reason, it && it.detail));
+}
+
+/**
+ * v4.21.1 (P2): changes to commit or push, as a row of the project page's own Needs you, from Setup's one answer
+ * (views/setup/left.js commitOf): the same state the sidebar and Setup show, with the same door. null when none waits. Pure.
+ */
+export function commitNeed(c, domain, project) {
+  if (!c) return null;
+  const files = c.list[0].files;
+  const names = files.length > 1 ? files.slice(0, -1).join(', ') + ' and ' + files[files.length - 1] : files[0];
+  const reason = c.push ? 'Its agent instructions are not pushed yet.' : 'Its agent instructions are not committed yet.';
+  return { id: 'commit', rawId: 'commit', cls: 'commit', icon: 'git', reason, detail: names + ' · your other computers get ' + (files.length > 1 ? 'them' : 'it') + ' after your agent ' + (c.push ? 'pushes' : 'commits and pushes'),
+    fix: doorFix(projectTarget(domain, project)) };
 }
 
 /** Does Setup have a flow for this need class? (The ONE test a door is offered by.) */

@@ -162,7 +162,7 @@ const withCommit = L.leftModel(ovC, { plan: afterRun, settled: new Set() });
 const ci = withCommit.items.find((i) => i.kind === 'commit');
 ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lantern have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lantern have changes to commit", grey (never one per file)');
 ok(withCommit.projects.find((l) => l.title === 'lantern').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
-ok(ci && /- cedar-notes: CLAUDE\.md\n- lantern: CLAUDE\.md and AGENTS\.md\n$/.test(ci.prompt) && /commit ONLY the file\(s\) named/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
+ok(ci && /- cedar-notes: CLAUDE\.md\n- lantern: CLAUDE\.md and AGENTS\.md\n/.test(ci.prompt) && /commit only those files/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
 // v4.21.0 (F1, the owner's case): a project that left the overview (deleted, in the Trash) gives no row; a browser note is never read.
 const gone = (o, names) => { const c = JSON.parse(JSON.stringify(o)); const sec = c.sections.find((x) => x.id === 'agents-brain');
   const keep = (arr) => (Array.isArray(arr) ? arr.filter((i) => !names.some((n) => String(i && i.id).endsWith('/' + n))) : arr);
@@ -176,10 +176,37 @@ const renamedOv = JSON.parse(JSON.stringify(ovC)); projectsOf(renamedOv).find((i
 ok((L.leftModel(renamedOv, { plan: afterRun, settled: new Set() }).items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes and Lumina site have changes to commit', 'the row names a project as its own line does (its live title)');
 const noFolder = JSON.parse(JSON.stringify(ovC)); for (const it of projectsOf(noFolder)) it.folderSet = false;
 ok(!L.leftModel(noFolder, { plan: afterRun, settled: new Set() }).items.some((i) => i.kind === 'commit'), 'a project with no folder here has no row (a new project of an old name)');
-const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: 'grey', word: ci.word, markKind: 'info', verb: 'Copy' }, { id: 'c' });
+const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: 'grey', word: ci.word, markKind: ci.markKind, verb: 'Copy' }, { id: 'c' });
 ok(/Copy the request for my agent/.test(ch) && !/btn-primary/.test(ch), 'its card\'s press is "Copy the request for my agent" (secondary + copy, per the verb map)');
 ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skills old', tool: 'codex' }, { title: 'Codex · Instructions old', tool: 'codex' }] }, { inUse: false })) === JSON.stringify([{ cls: 'instructions-old', tool: 'codex', reason: null }]),
   'the overview\'s counted needs: no this-computer class for an idle project, never "Skills old" (A9)');
+
+// v4.21.1 (P1, P3, P6): each project's word leads to its own request; what is committed and not pushed is its own state.
+{
+  const D2 = await import('../src/public/next/views/projects/doors.js');
+  const facts = (o, f) => { const c = JSON.parse(JSON.stringify(o)); for (const it of projectsOf(c)) { const n = String(it.id).split('/').pop(); if (f[n]) it.commit = { folder: n, files: f[n].files, push: f[n].push }; } return c; };
+  const at = { plan: afterRun, settled: new Set() };
+  const m = L.leftModel(facts(ov, { 'cedar-notes': { files: ['CLAUDE.md'] }, lantern: { files: ['AGENTS.md'], push: ['AGENTS.md'] } }), at);
+  const line = (n, x = m) => x.projects.find((l) => l.title === n);
+  ok(line('lantern').word === 'Not pushed yet' && line('cedar-notes').word === 'Not committed yet' && [line('lantern'), line('cedar-notes')].every((l) => l.markKind === 'needs-you' && l.counted === false), '★ P6, P3: committed and not pushed is “Not pushed yet”; both wear the ◆', m.projects);
+  const all = m.items.filter((i) => i.kind === 'commit');
+  ok(all.length === 1 && all[0].title === 'cedar-notes and lantern have changes to commit or push' && all[0].word === 'Not committed yet', 'What is left: still ONE shared request for both', all.map((i) => i.title));
+  const none = L.leftModel(ov, at);
+  ok(m.count === none.count + 1 && HM.homeLevels([], m).setupRows === m.count && L.railLeft(m).left === m.count && L.leftTitle(m) === 'Setup · ' + m.count + ' left', '★ it counts ONCE (one request does all), the same on the head, the rail and Home', [m.count, none.count]);
+  const own = L.commitOf(m, 'project:projects/lantern');
+  ok(own.title === 'lantern has commits to push' && /- lantern: AGENTS\.md\n/.test(own.prompt) && !/cedar-notes|git commit/.test(own.prompt) && L.commitOf(m, 'project:projects/river-gate') === null, '★ P1: one project’s request names that project only', own.title);
+  const doorsOf = (x) => HM.homeLevels([], x).grey.filter((r) => /to commit|to push/.test(r.title)).map((r) => r.fix.door);
+  ok(JSON.stringify(doorsOf(m)) === JSON.stringify([{ section: 'agents-brain', left: 'commit' }]), 'Home, two projects: one row, to the shared card', doorsOf(m));
+  const single = L.leftModel(facts(ov, { lantern: { files: ['AGENTS.md'], push: ['AGENTS.md'] } }), at);
+  ok(JSON.stringify(doorsOf(single)) === JSON.stringify([D2.projectTarget('projects', 'lantern')]), '★ P1: Home, one project: its own page', doorsOf(single));
+  // The same chip and the same place from the list, Home’s card and the project page’s row.
+  const html = D2.statusDoor('projects', 'lantern', D2.projectRowState(line('lantern'), null), '');
+  ok(/data-state="needs-you"/.test(html) && />Push</.test(html) && /aria-label="Push for lantern \(Not pushed yet\), open Setup"/.test(html) && />Commit</.test(D2.statusDoor('projects', 'cedar-notes', D2.projectRowState(line('cedar-notes'), null), '')), '★ P4: the chip names the action; the state stays in its name', html);
+  const need = D2.commitNeed(own, 'projects', 'lantern');
+  const t = JSON.parse(need.fix.attrs['data-setup-door']);
+  ok(t.item === 'project:projects/lantern' && !t.left && need.reason === 'Its agent instructions are not pushed yet.' && D2.commitNeed(null) === null, 'P2: the project page’s row has the same door', need);
+  ok(D2.projectRowState(line('lantern'), { count: 1, needClass: 'wrong-scope' }).word === 'Needs you', 'a need only the project’s page can answer stays the stronger word');
+}
 
 section('§7 one order inside a level (01b): projects, then agents, then the commit row');
 const withC = L.leftModel(withFacts(ov, { 'cedar-notes': ['CLAUDE.md'] }), { plan: macPlan(), settled: new Set() });

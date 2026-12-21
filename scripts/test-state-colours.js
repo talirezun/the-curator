@@ -43,7 +43,7 @@ ok(Object.keys(S.STATE_COLOURS).sort().join() === S.MARKER_KINDS.slice().sort().
 
 console.log('§2 every door is the action chip');
 const DOOR = { flow: 'folder', args: { domain: 'd', project: 'p' } };
-const words = Object.keys(S.ACTION_LABELS).concat(['Needs you', 'Not committed yet']);
+const words = Object.keys(S.ACTION_LABELS).concat(['Needs you']);
 for (const w of words) {
   for (const k of ['ready', 'off', 'unknown', 'update', 'info', 'needs-you']) {
     const html = S.stateDoor(S.markerShape(k, 14) + '<span>' + w + '</span>', DOOR, { word: w, about: 'x' });

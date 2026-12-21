@@ -653,7 +653,7 @@ export function homeCards(o = {}) {
     };
   }).map((row) => {
     // v4.17.1 (C3, C5): when Setup's answer knows the project, the card says Setup's ONE word
-    // for it (Ready / Update available / Needs you / Folder not set / Not committed yet), never "N need a step".
+    // for it (Ready / Update available / Needs you / Folder not set / Not committed yet / Not pushed yet), never "N need a step".
     const L = o.left && o.left.known ? o.left : null;
     const line = L ? L.projects.find((l) => l.key === 'project:' + row.key) : null;
     if (!line || row.word === 'Waiting for its first handoff') {
@@ -1219,7 +1219,8 @@ function ownedBySetup(it, left) {
 /** A Setup item → its Home row (one door: the item's own card in Setup). PURE. */
 export function leftRow(item) {
   const door = item.kind === 'github' ? item.target : item.kind === 'section' ? { section: item.section }
-    : item.kind === 'commit' ? { section: 'agents-brain', left: 'commit' }
+    // Changes to commit: one project's are on its own page; several share one card (What is left, B6).
+    : item.kind === 'commit' ? (item.projects.length === 1 ? projectTarget(item.projects[0].domain, item.projects[0].project) : { section: 'agents-brain', left: 'commit' })
       : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
   return {
     key: 'left:' + item.key, brain: item.kind === 'section' || item.kind === 'github' ? 'setup' : 'agents', level: item.level, setup: true,

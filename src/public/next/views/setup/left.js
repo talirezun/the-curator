@@ -18,7 +18,11 @@
 // THREE LEVELS (C2, R5): red — an agent can't work (a connect that failed);
 // amber — needs you (a team repository waits for a choice; agent
 // instructions missing; skills missing); grey — when you have time (Update
-// available, Not connected, Not committed yet). One word per state (C5).
+// available, Not connected, changes to commit or push). One word per state (C5).
+//
+// CHANGES TO COMMIT count ONCE for the whole computer (B6): one request does
+// all of them. Each project's line wears the ◆ and its word, as an optional
+// update does (v4.21.0: what a person can do is the ◆), and leads to its own request.
 //
 // Inputs:
 //   ov        GET /api/setup/connect/overview (v2) — projects carry `needs`
@@ -29,7 +33,7 @@
 //             repository (left by default until the person chooses).
 //   x.settled the "domain/project" keys whose team choice was made here
 //             ("Leave it as it is" settles a project for good, A31).
-//   (v4.21.0, F1) a project item's `commit` ({folder, files}) — the Curator
+//   (v4.21.0, F1) a project item's `commit` ({folder, files, push}) — the Curator
 //             files a Setup press changed in its folder that git says are not
 //             committed, read from facts by the server (brain/setup-commit.js).
 //             Never a note kept in the browser: a deleted project, a commit
@@ -62,6 +66,7 @@ export const LEFT_WORDS = Object.freeze({
   lostLine: 'Lost its connection',
   manual: 'Can’t be connected automatically yet',
   commit: 'Not committed yet',
+  push: 'Not pushed yet',
   // v4.18.0 (P8b): an agent removed from this computer (Setup › Remove): quiet, never counted.
   removed: 'removed from this computer',
 });
@@ -187,7 +192,7 @@ function projectEntry(it, x) {
   const has = (c) => !!(needs && needs.some((n) => n && n.cls === c));
   const pf = planFacts(x.plan, ids.domain, ids.project);
   const settled = x.settled && typeof x.settled.has === 'function' && x.settled.has(key);
-  const committing = !!commitOfItem(it);
+  const c = commitOfItem(it);
   const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false, ...(it.mark && it.mark.kind === 'needs' && it.mark.page ? { page: str(it.mark.page.needClass) || 'other' } : {}) };
   const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
   // v4.19.0: Backup brought a Team project and its GitHub token cannot travel: this computer neither reads nor sends
@@ -223,7 +228,7 @@ function projectEntry(it, x) {
     Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true }, item.group === 'copy' ? { needClass: 'copy' } : {});
     return { line, item: Object.assign(item, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target(item.group === 'copy' ? 'folder' : item.adds ? 'instructions' : null) }) };
   }
-  if (committing) return { line: Object.assign(line, { word: LEFT_WORDS.commit, markKind: 'info', sub: 'Agent instructions updated' }), item: null };
+  if (c) return { line: Object.assign(line, { word: commitWord(c), markKind: 'needs-you', sub: 'Agent instructions updated' }), item: null };
   if (pf && pf.team.length && settled) return { line: Object.assign(line, { sub: LEFT_WORDS.teamLeft }), item: null };
   if (needs === null) return { line: Object.assign(line, { word: 'Not checked here', markKind: 'unknown' }), item: null };
   return { line, item: null };
@@ -309,32 +314,97 @@ export function namesOf(list) {
   return n.slice(0, 2).join(', ') + ' and ' + (n.length - 2) + ' more';
 }
 
-/** A project item's commit fact ({folder, files}) from the server, or null. Pure. */
+/**
+ * A project item's commit fact from the server ({folder, files, push}), or null.
+ * `files` = every file that waits, `push` = those that are committed and wait only for a push. Pure.
+ */
 function commitOfItem(it) {
   const c = it && it.commit;
-  const files = c && Array.isArray(c.files) ? c.files.filter((f) => str(f)) : [];
-  return files.length && it.folderSet !== false ? { folder: str(c.folder), files } : null;
+  const names = (l) => (Array.isArray(l) ? l.filter((f) => str(f)) : []);
+  const files = c ? names(c.files) : [];
+  return files.length && it.folderSet !== false ? { folder: str(c.folder), files, push: names(c.push).filter((f) => files.includes(f)) } : null;
 }
+/** v4.21.1: does this project wait only for a push? */
+const onlyPush = (c) => c.files.every((f) => (c.push || []).includes(f));
+/** Its one word: Not committed yet, or (all of it committed) Not pushed yet. */
+export const commitWord = (c) => (onlyPush(c) ? LEFT_WORDS.push : LEFT_WORDS.commit);
+const filesOf = (l) => (l.length > 2 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(' and '));
 
 /**
- * The request an agent is given to commit them (B6): ONLY the files named,
- * one line per folder. `list` = [{folder, files}]. Pure; the one wording,
- * also the apply answer's (routes/setup-instructions-all.js commitSummary).
+ * The request an agent is given (B6; v4.21.1: safe on every computer). The app
+ * never fetches a project's repository, so it cannot know that another computer
+ * already sent the same section: the REQUEST looks first. It drops a change only
+ * when GitHub has the same text, moves forward only by fast-forward, commits and
+ * pushes only the files named, and otherwise stops before changing anything.
+ * A folder that waits only for a push gets a request that only pushes.
+ * scripts/test-setup-commit-request.js runs these very commands on real repositories.
+ * `list` = [{folder, files, push?}]. Pure; the one wording, also the apply
+ * answer's (routes/setup-instructions-all.js commitSummary).
  */
 export function commitPrompt(list) {
-  const lines = (Array.isArray(list) ? list : []).filter((x) => x && Array.isArray(x.files) && x.files.length)
-    .map((x) => `- ${x.folder}: ${x.files.join(' and ')}`).join('\n');
-  return 'The Curator updated its short section in these projects’ instruction files. In each project folder below, commit ONLY the file(s) named, with the message "Update The Curator section", and push. Change nothing else; if a folder has other uncommitted changes, leave them alone and tell me.\n\n' + lines + '\n';
+  const all = (Array.isArray(list) ? list : []).filter((x) => x && Array.isArray(x.files) && x.files.length);
+  const lines = (l) => l.map((x) => `- ${x.folder}: ${filesOf(x.files)}`).join('\n') + '\n';
+  const commit = all.filter((x) => !onlyPush(x));
+  const push = all.filter(onlyPush);
+  const stop = '"Stop" means: leave that folder exactly as it is, tell me what you found, and go on with the next folder.';
+  const tell = 'Tell me in one line per folder what you did. If the branch is not the repository’s main one, name it: my other computers get the change only where that branch goes.';
+  const parts = [];
+  if (commit.length) {
+    parts.push(`The Curator updated its short section in the files named here. Another of my computers may have sent the same change to GitHub already, so look first. In each folder below (the files are at its top), on the branch that is checked out, do these steps in order. Never force, rebase, stash or make a merge commit. ${stop}
+
+${lines(commit)}
+1. If no branch is checked out (\`git branch --show-current\` prints nothing), stop. Then run \`git fetch\`; if it fails, stop. If the branch has no copy on GitHub (\`git rev-parse @{u}\` fails), leave out every check below that names @{u} and steps 3, 4 and 6: commit, and do not push.
+2. Change nothing yet, and stop if one of these is true:
+   - \`git status --porcelain --untracked-files=no\` lists a file that is not named above.
+   - \`git diff HEAD -- <file>\` shows a change to a named file outside The Curator’s section, and GitHub does not have the same text (\`git diff --quiet @{u} -- <file>\` fails). All of .curator-project is The Curator’s.
+   - \`git log --name-only @{u}..HEAD\` lists a commit that changes a file not named above. It may be unfinished work of mine.
+   - \`git log @{u}..HEAD\` and \`git log HEAD..@{u}\` both list commits: the two sides went different ways.
+   - GitHub changed a named file (\`git diff --quiet HEAD...@{u} -- <file>\` fails) and its text is not the text in the folder (\`git diff --quiet @{u} -- <file>\` fails).
+3. For each named file whose text GitHub already has (\`git diff --quiet @{u} -- <file>\` succeeds), drop the local change to that file only: \`git checkout HEAD -- <file>\`.
+4. Bring in what is new on GitHub: \`git merge --ff-only @{u}\`. If git refuses, stop.
+5. If a named file still has a change, commit only those files: \`git commit -m "Update The Curator section" -- <files>\`. If git refuses, stop.
+6. If the branch has commits that are not on GitHub, send this branch only: \`git push\`. If git refuses, stop.
+7. ${tell}
+`);
+  }
+  if (push.length) {
+    parts.push(`${commit.length ? 'In each folder below' : 'The Curator’s short section in the files named here is committed but not on GitHub yet, so my other computers cannot get it. In each folder below'} (the files are at its top), on the branch that is checked out, only push. Do not commit, merge, rebase, stash or force. ${commit.length ? 'Here the change is committed and waits only for that.' : stop}
+
+${lines(push)}
+1. Run \`git fetch\`; if it fails, stop.
+2. Push nothing, and stop if one of these is true:
+   - \`git log --name-only @{u}..HEAD\` lists a commit that changes a file not named above, or \`git diff @{u}...HEAD -- <file>\` shows a change outside The Curator’s section. It may be unfinished work of mine: tell me which commits, and ask me.
+   - \`git log HEAD..@{u}\` lists a commit: GitHub has something that is not here.
+3. Send this branch only: \`git push\`. If git refuses, stop.
+4. ${tell} Say so too if a file has changes that are not committed; they stay here.
+`);
+  }
+  return parts.join('\n');
 }
 
-function commitEntry(list) {
-  if (!list.length) return null;
+/** What each project still waits for, after git was asked again: "conduit: AGENTS.md is committed, not pushed yet". Pure. */
+export function commitWaits(list) {
+  return (Array.isArray(list) ? list : []).map((p) => {
+    const push = p.push || [];
+    const open = p.files.filter((f) => !push.includes(f));
+    const say = (l, w) => (l.length ? filesOf(l) + (l.length === 1 ? ' is ' : ' are ') + w : '');
+    return (p.title || p.project || p.folder) + ': ' + [say(open, 'not committed yet'), say(push, 'committed, not pushed yet')].filter(Boolean).join('; ');
+  }).join(' · ');
+}
+
+/** The one thing left for these projects: one request for an agent. Several: What is left's shared card; one: that project's own. Pure. */
+export function commitEntry(list) {
+  if (!Array.isArray(list) || !list.length) return null;
   const names = list.map((p) => p.title || p.project || p.folder).filter(Boolean);
-  const title = namesOf(names) + (names.length === 1 ? ' has changes to commit' : ' have changes to commit');
-  return { key: 'commit', kind: 'commit', level: 'grey', word: LEFT_WORDS.commit, markKind: 'info', title,
-    detail: 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: commitPrompt(list),
+  const push = list.every(onlyPush);
+  const what = push ? 'commits to push' : list.some(onlyPush) ? 'changes to commit or push' : 'changes to commit';
+  const title = namesOf(names) + (names.length === 1 ? ' has ' : ' have ') + what;
+  return { key: 'commit', kind: 'commit', level: 'grey', word: push ? LEFT_WORDS.push : LEFT_WORDS.commit, markKind: 'needs-you', title, push,
+    detail: push ? 'Agent instructions updated · your other computers can’t get them yet' : 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: commitPrompt(list), list,
     projects: list.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
 }
+/** v4.21.1: one project's own request (`key` = 'project:<domain>/<project>'), or null. Pure. */
+export const commitOf = (m, key) => commitEntry((m && Array.isArray(m.toCommit) ? m.toCommit : []).filter((p) => 'project:' + p.domain + '/' + p.project === key));
 
 const RANK = { red: 0, amber: 1, grey: 2 };
 // One order inside a level (picture 01b): projects, then agents, then the commit row.
@@ -349,7 +419,7 @@ const OWN_SECTIONS = Object.freeze(['connect', 'agents-brain']);
 export function leftModel(ov, x) {
   const xx = x || {};
   if (!ov || ov.ok === false || ov.v !== 2 || !Array.isArray(ov.sections)) {
-    return { known: false, items: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], sections: [], fixAll: [] };
+    return { known: false, items: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], sections: [], toCommit: [], fixAll: [] };
   }
   const projects = [];
   const agents = [];
@@ -411,7 +481,7 @@ export function leftModel(ov, x) {
   const n = (lv) => items.filter((i) => i.level === lv).length;
   return {
     known: true, items, count: items.length, red: n('red'), amber: n('amber'), grey: n('grey'),
-    projects: order(projects), agents: order(agents), hiddenAgents, sections,
+    projects: order(projects), agents: order(agents), hiddenAgents, sections, toCommit,
     // One press, no choice: connects, instruction updates outside a team's repository, skills.
     fixAll: items.filter((i) => (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
   };

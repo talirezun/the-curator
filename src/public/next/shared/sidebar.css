@@ -121,6 +121,7 @@
   display: flex;
   flex: none;
   align-items: center;
+  gap: var(--space-2);   /* the chip's mark, its word and its ›, as everywhere (v4.21.1) */
   min-width: 28px;
   min-height: 28px;
   padding: 0 8px;
