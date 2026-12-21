@@ -4327,10 +4327,10 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     await refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir);
     await stageAll(safety);
     let haveLocalCommit = true;
+    // After a set-aside, a subject of its own: the same tree committed in the
+    // same second under the first connect's subject would BE that commit
+    // (same id), and so share history with GitHub again.
     try {
-      // After a set-aside, a subject of its own: the same tree committed in the
-      // same second under the first connect's subject would BE that commit
-      // (same id), and so share history with GitHub again.
       await git(['commit', '-m', commitMessage(setAside ? 'Local wiki, before connecting sync again' : 'Local wiki, before connecting sync')], { gitDir });
     } catch (err) {
       if (!isCleanIndexError(err)) throw err;
