@@ -530,6 +530,7 @@ src/routes/team.js              : /api/team/* (options, start, connect, find, jo
 src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" for Home, Tasks, Setup and the widget
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
+src/public/next/views/projects/plan-view.js: the whole plan (SPEC.md), read only: ONE reader for Tasks and What they read (v4.21.1); its text is orchestration-view.js planPayload (GET …/plan)
 src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts (accepting, who plans, held changes)
 <user data>/.team/              : Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub

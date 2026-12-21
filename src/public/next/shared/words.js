@@ -123,6 +123,9 @@ export const HIDDEN = 'Hidden';
 // v4.18.0 (contract §1): orchestration words. Spec and Worker are not on screen
 // in Simple; "To do" has ONE meaning, a task state (retired for Setup's states).
 export const SPEC = 'Spec';
+/** v4.21.1 (P9, P10): the Spec's name on a screen, Simple and Pro; Pro adds the file (`SPEC.md · version N`). */
+export const PLAN_ROW = 'Plan';
+export const READ_WHOLE_PLAN = 'Read the whole plan';
 export const TASKS = 'Tasks';
 export const ORCHESTRATOR = 'Orchestrator';
 export const WORKER = 'Worker';

@@ -2527,6 +2527,23 @@ router.get('/:domain/:project/tasks', async (req, res) => {
   }
 });
 
+// v4.21.1 (P9) — THE WHOLE PLAN (SPEC.md), to read. Same guards as GET …/tasks;
+// the store finds the file, and nothing of the request but the two names is used.
+router.get('/:domain/:project/plan', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (!validProjectName(ws(), project)) {
+      return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
+    }
+    const { planPayload } = await import('../brain/orchestration-view.js');
+    res.json(await planPayload(domain, project));
+  } catch (err) {
+    console.error('Memory plan error:', (err && err.code) || 'failed');
+    res.status(500).json({ ok: false, error: 'The plan could not be read on this computer.' });
+  }
+});
+
 // v4.20.0 (F58) — ASK GITHUB, read-only, about the pull requests of tasks in
 // review (src/brain/pull-check.js holds every limit). The project page calls it
 // when it opens and when its window comes back; GET …/tasks then has the answer.

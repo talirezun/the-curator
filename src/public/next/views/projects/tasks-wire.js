@@ -240,6 +240,8 @@ export function createBoardFlip() {
 
 /** The board at a time (GET …/plan-at) and every save (the moments one can step to). */
 export const planAtPath = (d, p, at) => '/api/memory/' + encodeURIComponent(String(d || '')) + '/' + encodeURIComponent(String(p || '')) + '/plan-at?at=' + encodeURIComponent(at);
+/** The whole plan's text, to read (v4.21.1, P9). */
+export const planPath = (d, p) => '/api/memory/' + encodeURIComponent(String(d || '')) + '/' + encodeURIComponent(String(p || '')) + '/plan';
 const everySavePath = (d, p) => '/api/memory/' + encodeURIComponent(String(d || '')) + '/' + encodeURIComponent(String(p || '')) + '/saves?days=all&offset=0&limit=500';
 
 /**
@@ -248,6 +250,7 @@ const everySavePath = (d, p) => '/api/memory/' + encodeURIComponent(String(d || 
  *   o = { fetchImpl?, onChange(domain, project) }
  * → at(d, p, iso)        GET …/plan-at's answer, null while it is read, { ok: false } when it failed
  *   saves(d, p, stamp)   every save, or null while it is read (`stamp`: the newest save known, so a newer one is read)
+ *   text(d, p, stamp)    GET …/plan's answer: the plan of now, whole (`stamp`: the plan's hash)
  *   since(d, p, stamp)   { map: id → when the plan first said its state, from } of the newest plan, or null
  */
 export function createPlanHistory(o = {}) {
@@ -269,6 +272,7 @@ export function createPlanHistory(o = {}) {
   return {
     at: (d, p, iso) => ask('at\n' + keyOf(d, p) + '\n' + iso, 'at\n' + keyOf(d, p) + '\n' + iso, planAtPath(d, p, iso), d, p),
     saves: (d, p, stamp) => ask('saves\n' + keyOf(d, p) + '\n' + stamp, 'saves\n' + keyOf(d, p), everySavePath(d, p), d, p),
+    text: (d, p, stamp) => ask('text\n' + keyOf(d, p) + '\n' + stamp, 'text\n' + keyOf(d, p), planPath(d, p), d, p),
     since(d, p, version, now) {
       const g = 'since\n' + keyOf(d, p);
       const a = ask(g + '\n' + version, g, planAtPath(d, p, now || new Date().toISOString()), d, p);

@@ -139,6 +139,8 @@ section('§5 an earlier moment');
   ok(/You are looking at Wednesday 13 January, 14:00/.test(words(d.querySelector('.pn-band'))) && /‹ Plan 8/.test(words(d)) && /Plan 10 ›/.test(words(d)) && /Back to now/.test(words(d.querySelector('.btn-primary'))), 'the band: which moment, the steps from plan to plan, the way back');
   ok([...d.querySelectorAll('.pn-h b')].map((x) => x.textContent).join() === '16,7,1,11', 'the numbers of that moment', [...d.querySelectorAll('.pn-h b')].map((x) => x.textContent).join());
   ok(!d.querySelector('.kit-home-needs') && !d.querySelector('.is-need') && !d.querySelector('[data-prj-act]') && !d.querySelector('.kit-ho-foot'), '★ nothing can be answered, accepted, merged or copied there', [...d.querySelectorAll('[data-prj-act]')].map((x) => x.outerHTML.slice(0, 120)));
+  // v4.21.1 (P9): the file on disk is the plan of now, so it is never offered beside an earlier board.
+  ok(/data-kit-row-open="spec"/.test(draw(six, { pro: true })) && !/data-kit-row-open="spec"|SPEC\.md/.test(draw(six, { pro: true, past, band: { at: iso } })), '★ Pro: "SPEC.md · version N" opens the plan now, and is not there at an earlier moment');
   const t17 = T.taskDrawerParts(m, 'T-017', { past, now: NOW });
   ok(t17 && t17.footer.end.length === 0 && !/data-prj-act/.test(t17.body) && t17.marker.word === 'To do' && /As it stood yesterday at 14:00\./.test(t17.line), '★ its pop-up tells the same moment and offers no press', t17 && [t17.line, t17.marker]);
   ok(d.querySelector('[data-pn-who="p200"]') && /as plan 9 said/.test(words(d.querySelector('[data-pn-who="p200"]'))) && /from your saves/.test(words(d.querySelector('[data-pn-who="p100"]'))), 'whose word it is');

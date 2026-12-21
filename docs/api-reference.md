@@ -4128,6 +4128,8 @@ One person, one or several computers. The owner turns orchestration on for a pro
 - `presence`: `in-use-now` (a save within 10 minutes), `used` (within 14 days) or null.
 - **What GitHub said (v4.20.0).** A task may carry `github: { state, seenAt, mergedAt?, closedAt? }`, the answer kept on this computer; `state` is `merged`, `open`, `closed` (without a merge), `no-access`, `no-token`, `no-repo` or `unreachable`, and only `merged` ever means merged. An In review task whose pull request is merged reads `state: 'merged'`, `source: 'github'`, `needsYou: null`, `since` = GitHub's time; the plan file is unchanged. The top level carries `github: { ask: true }` only while the route below has something to ask. This GET never asks GitHub.
 
+**`GET /api/memory/:domain/:project/plan`** (v4.21.1) — the whole plan, to read. Same guards as `GET …/tasks`; the store finds the file, and nothing else of the request is used. Off: `{ ok, on: false }`. Nothing written yet: `{ ok, on: true, present: false, by, here, from }`. On: `{ ok, on: true, present: true, version, saved, by, here, inherited?, from, whole, bytes, text }`, with `cut: true` when the file is over the store's limit (agents get the same part) and `error: 'unreadable'|'newer'` when it is not a plan this version reads (the text is still there). `whole: false`: another person plans this Team project, so `text` is only the goal, the decisions and the tasks that reached this computer, `from` says whose they are, and `removed` lists what the store's cleaning took out.
+
 **`POST /api/memory/:domain/:project/tasks/github`** (v4.20.0) — asks GitHub, read-only, about the pull requests of this project's tasks in review. No body. → `{ ok: true, asked, changed }`: `asked` is the number of requests made, `changed` says that `GET …/tasks` now answers differently. Only a checked number (`#12`, or the own repository's address) in the repository this computer knows: the project folder's git origin, else the one repository its foundations come from. At most 20 a call, one request at a time for a pull request, 5 seconds between two, silence for as long as GitHub asks. Trouble with GitHub is a state on the task, never an error here and never GitHub's text.
 
 **`POST /api/memory/:domain/:project/orchestration`** — Setup only. Body exactly `{on, orchestrator?, excluded?, expect}`; `expect` is the `orchestration.version` you read (0 when never set). → `{ ok: true, version, runId }`. `runId` is a Setup run (`kind: 'apply'`, one item `part: 'orchestration'`): Setup's Undo puts `project.json` back by compare-and-swap for 30 days on this computer; the previous bytes are copied first, and a failed copy stops the write. Refusals: `moved` (409, carries `current: {version, on, orchestrator}`), `config_unreadable` (409 — an unreadable `project.json` is never overwritten), `unknown-agent` (400 — not an agent with a save on this project, or the orchestrator listed as excluded), `readonly` (403), `unexpected_fields` (400). Turning it off keeps every file.
@@ -4184,6 +4186,7 @@ collision (see below the table).
 | `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every computer's saved copy, read fresh. Read-only |
 | `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm}` |
 | `GET` | `/api/memory/:domain/:project/tasks` | **New in v4.18.0.** The Tasks tab and Setup's Orchestrate flow: orchestration, the Spec's head and its tasks with each one's state by the rule (see *Orchestration* below). Read-only |
+| `GET` | `/api/memory/:domain/:project/plan` | **New in v4.21.1.** The plan's whole text (`SPEC.md` without its front matter), to read (see *Orchestration* below). Read-only |
 | `POST` | `/api/memory/:domain/:project/tasks/github` | **New in v4.20.0.** Asks GitHub, read-only, whether the pull requests of tasks in review were merged — `{ok, asked, changed}` |
 | `POST` | `/api/memory/:domain/:project/orchestration` | **New in v4.18.0.** Setup › Orchestrate this project only: turn orchestration on or off — `{on, orchestrator?, excluded?, expect}` → `{ok, version, runId}`; undoable 30 days on this computer |
 | `PATCH` | `/api/memory/:domain/:project/knowledge/domains` | **New in v3.65.0.** Which wikis this project's knowledge lives in — `{knowledgeDomains}`, a list or `null` |
@@ -6004,6 +6007,14 @@ effectiveChars}` — what Ask itself would actually hand an agent for this proje
 smaller of the reading budget and that ceiling (`0` when the reading budget is Index only).
 This is additive and lets a client show "what Ask is really handed" without duplicating
 Ask's own budget constant. It is a pure read: nothing is written, ever.
+
+**New in v4.21.1**, only while one agent plans the project (without one, nothing changes): a layer
+`plan` after `brief`, which is the reply's whole `orchestration` field (the plan's text with its
+label, and who plans). The total always held it; until then it was counted as `framing`.
+`tiers.plan{bytes, present, ownPart}`: the start is measured as a call that names no agent, and
+`ownPart{builder, planner}` (each `{bytes, tokens}` or null; null in a preview) is the most that
+comes on top for one of this computer's agents when it passes its own `scope`: a builder's open
+tasks with their latest handoffs, the planner's list of agents.
 
 ### POST /api/memory/:domain/:project/session-start/preview
 

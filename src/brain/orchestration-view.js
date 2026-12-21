@@ -3,6 +3,7 @@
  * project, ONE builder for every route that shows it (CONTRACT-v4180 §6):
  *
  *   tasksPayload()          GET /api/memory/:domain/:project/tasks (exact JSON)
+ *   planPayload()           GET /api/memory/:domain/:project/plan: the plan's whole text
  *   orchestrationOverview() every project's orchestration, for Setup's
  *                           Orchestrate items, Home's Needs you rows and
  *                           /api/presence's task lines
@@ -20,7 +21,7 @@ import { normaliseHarness } from './harness-names.js';
 import { agentName } from '../public/next/shared/agent-name.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName, getProjectRepo } from './config.js';
-import { prOf } from './spec.js';
+import { prOf, splitFrontMatter, SPEC_MAX_BYTES } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
 import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath, prIsOwn } from './team-view.js';
 import { getGithubConnectionForRepo, getSharedBrains } from './sharedbrain-config.js';
@@ -213,6 +214,52 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     ...(tb.board && tb.board.tasks.some((t) => t.state === 'in-review' && pullNumberOf(t.pr, repo) !== null) ? { github: { ask: true } } : {}),
     ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project), names }) } : {}),
   };
+}
+
+/**
+ * v4.21.1 (P9): THE WHOLE PLAN, to read — GET /api/memory/:domain/:project/plan.
+ * The file is found by the store (readOrchestration: the one the board is drawn
+ * from), never by anything in the request. Its front matter is left out: the
+ * version and the time are fields.
+ *
+ * Off: { ok, on: false }.  On, nothing written yet: { ok, on, present: false, by, here }.
+ * On:  { ok, on, present, version, saved, by, here, inherited?, bytes, whole, text,
+ *        cut?, error?: 'unreadable'|'newer', from, removed? }
+ *
+ * `whole: false`: ANOTHER PERSON plans this Team project. Only the goal, the
+ * decisions and the tasks of their file ever leave their computer (team-view.js
+ * publishSpec), so that is all there is here, and `text` is composed from the
+ * store's cleaned view (what the Tasks page already shows), never from the raw
+ * copy. `from` says whose words they are.
+ */
+export async function planPayload(domain, project) {
+  const orch = await ws.readOrchestration(domain, project);
+  if (!orch.on) return { ok: true, on: false };
+  const view = orch.team || null;
+  const spec = orch.spec;
+  const from = view ? fromWire(view.spec.from) : null;
+  const names = await namesFor(await ws.listProjectAgents(domain, project, { orchestrator: view && !(view.orchestrator && view.orchestrator.here) ? null : orch.orchestrator }));
+  if (view) for (const [ref, n] of refNames(view)) if (!names.has(ref)) names.set(ref, n);
+  const n = names.get(spec ? spec.agent : orch.orchestrator);
+  const who = { by: n ? n.name : from ? from.name : null, here: !!(n && n.here), from };
+  if (!spec) return { ok: true, on: true, present: false, ...who };
+  const head = { ok: true, on: true, present: true, version: spec.version, saved: spec.saved, ...who, ...(spec.inherited ? { inherited: true } : {}) };
+  if (view && view.plan && view.plan.source === 'team') {
+    const text = teamPlanText(view);
+    return { ...head, whole: false, bytes: Buffer.byteLength(text, 'utf8'), text, removed: removedWire(view.spec.removed) };
+  }
+  return {
+    ...head, whole: true, bytes: spec.bytes, text: splitFrontMatter(spec.text).body.trim(),
+    ...(spec.bytes > SPEC_MAX_BYTES + 4096 ? { cut: true } : {}),
+    ...(spec.parsed.ok ? {} : { error: spec.parsed.newer ? 'newer' : 'unreadable' }),
+  };
+}
+
+/** Another person's plan as this computer has it: the goal, the decisions and the tasks, in the file's order. Pure. */
+function teamPlanText(view) {
+  const tasks = view.tasks.map((t) => `- ${t.id} ${t.title}${isPersonId(t.person) ? ` (${personOf(view, t.person)})` : ''}${t.note ? `: ${t.note}` : ''}`);
+  return [['Goal', view.spec.goal], ['Decisions', view.spec.decisions], ['Tasks', tasks.join('\n')]]
+    .filter(([, x]) => typeof x === 'string' && x.trim()).map(([h, x]) => `## ${h}\n\n${x.trim()}`).join('\n\n');
 }
 
 /**

@@ -112,6 +112,7 @@ How to find your way:
 | You press | You get |
 |---|---|
 | A task, anywhere | Its pop-up: its state, its latest handoff and its way so far. **‹** and **›** go to the next task of the list |
+| The goal | The goal and the decisions. **Read the whole plan** opens all of the plan, to read (Pro: press **SPEC.md · version N**) |
 | A person | Everything of theirs; the others fold to one line. Press again, or **Show all**, to let go |
 | A number, such as **14 Merged** | Those tasks; the finished ones by day |
 | **Find a task** | Type a number (*17*) or words of the title. Esc clears it |
@@ -139,6 +140,7 @@ A **pull request** is a finished change that waits on GitHub. To **merge** it me
 - **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app.
 - **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a token for that repository's owner in [Setup › GitHub access](user-guide.md#github-access), under **Your code**. Without them the page says that it cannot see the repository and gives you a text to paste after the merge, and the task's pop-up leads to Setup › GitHub access; it never guesses.
 - **Asked to review is not reviewed** *(v4.20.0)*. A task in review says what the app knows: *Codex is asked to review* until the reviewer reports, then *Codex approved it* or *Codex asks for changes*. The reviewer names the builder's report it read; when the builder reports again after it, the task says *Codex reviewed an earlier state*, and the review must be done again before a merge. Only the agent the plan names as reviewer counts, never the one who built it.
+- **You can read the whole plan, also under What they read.** Every agent gets the plan when it starts, so **What they read › Plan** shows it and counts it. Where another person plans, you see their goal, decisions and tasks; the rest of their plan stays on their computer.
 - **The app never edits the plan.** After a merge the agent that plans updates it at its next `continue`; it is told what the app saw on GitHub. To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
 
 ### An example day

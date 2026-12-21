@@ -69,8 +69,18 @@ export const SESSION_CHAT_CEILING_CHARS = 40000;
 
 /** The layers IN THE WINDOW, in drawing order. `readFirst` is the document text. */
 export const SESSION_LAYER_KEYS = Object.freeze(['framing', 'brief', 'handoff', 'journal', 'index', 'readFirst']);
+/**
+ * v4.21.1 (P10) — THE PLAN, on an orchestrated project only (without one the
+ * report is byte for byte what it was). It is the reply's whole `orchestration`
+ * field: the Spec's text with its label, who plans, and in a Team project the
+ * people. The TOTAL always counted it; until now it was named "framing". It
+ * comes after the brief, where the reply has it.
+ */
+export const SESSION_LAYER_KEYS_PLANNED = Object.freeze(['framing', 'brief', 'plan', 'handoff', 'journal', 'index', 'readFirst']);
+/** At most this many of this computer's agents are asked for their own part. */
+const OWN_PART_AGENTS_MAX = 6;
 /** The bucket kit's name for each layer key (src/public/next/shared/bucket.js LAYER_KEYS). */
-const KIT_KEY = Object.freeze({ framing: 'framing', brief: 'brief', handoff: 'handoff', journal: 'journal', index: 'index', readFirst: 'read' });
+const KIT_KEY = Object.freeze({ framing: 'framing', brief: 'brief', plan: 'plan', handoff: 'handoff', journal: 'journal', index: 'index', readFirst: 'read' });
 
 const utf8 = (x) => Buffer.byteLength(typeof x === 'string' ? x : JSON.stringify(x ?? null), 'utf8');
 /** Exactly as mcp/tools/index.js serialises a reply. */
@@ -89,6 +99,29 @@ export function budgetPresetOf(bytes, source) {
   const p = workingStore.readingBudgetPreset(bytes);
   if (!p) return { preset: null, custom: false, nearest: null };
   return { preset: p.id, custom: p.custom === true, nearest: p.custom ? p.nearest : null };
+}
+
+/**
+ * WHAT COMES ON TOP FOR ONE AGENT. The start is measured as an agent's first
+ * call is made: with the project's name and no agent's name. An agent that says
+ * which one it is (its `scope`) gets more in the same field: a builder its open
+ * tasks, each with its latest handoff, the planner the list of agents. Measured
+ * on the real reply for this computer's own agents (another computer's cannot
+ * be asked for here), the largest of each kind.
+ *   → { builder: {bytes, tokens} | null, planner: {bytes, tokens} | null }
+ */
+async function ownParts(handler, domain, project, base) {
+  const out = { builder: null, planner: null };
+  let agents = [];
+  try { const me = workingStore.machineId(); agents = (await workingStore.listProjectAgents(domain, project)).filter((a) => a.machine === me); } catch { return out; }
+  for (const a of agents.slice(0, OWN_PART_AGENTS_MAX)) {
+    const r = await handler({ domain, project, scope: a.scope, include: 'index', journal_limit: 1 }, null);
+    const o = r && r.ok === true ? r.orchestration : null;
+    const kind = !o ? null : o.role === 'orchestrator' ? 'planner' : Array.isArray(o.your_tasks) && o.your_tasks.length ? 'builder' : null;
+    const bytes = kind ? utf8(o) - base : 0;
+    if (bytes > 0 && (!out[kind] || bytes > out[kind].bytes)) out[kind] = { bytes, tokens: tok(bytes) };
+  }
+  return out;
 }
 
 /**
@@ -184,8 +217,13 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
     domainPages: { domains: Array.isArray(out.knowledgeDomains) ? out.knowledgeDomains.slice(0, 12) : [], bytes: 0 },
     framing: { bytes: 0 },
   };
+  const orch = out.orchestration && typeof out.orchestration === 'object' ? out.orchestration : null;
+  if (orch) {
+    const bytes = utf8(orch);
+    tiers.plan = { bytes, present: !!(orch.spec && orch.spec.present), ownPart: withPresets && !whatIf ? await ownParts(getProjectContextHandler, domain, out.project, bytes) : null };
+  }
   const counted = tiers.brief.bytes + tiers.handoff.bytes + tiers.journal.bytes + tiers.index.bytes
-    + tiers.readFirst.bytes + tiers.otherText.bytes;
+    + tiers.readFirst.bytes + tiers.otherText.bytes + (orch ? tiers.plan.bytes : 0);
   // "Framing and structure": labels, the report, the authority note, the
   // JSON keys and indentation, and (paged) every later page's envelope —
   // everything delivered that is not a tier. So the parts add up to the whole.
@@ -213,9 +251,9 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
   const docLabel = planned || tiers.otherText.count === 0 ? 'read first' : 'documents sent at start';
   const layerBytes = {
     framing: tiers.framing.bytes, brief: tiers.brief.bytes, handoff: tiers.handoff.bytes,
-    journal: tiers.journal.bytes, index: tiers.index.bytes, readFirst: sentText,
+    journal: tiers.journal.bytes, index: tiers.index.bytes, readFirst: sentText, plan: orch ? tiers.plan.bytes : 0,
   };
-  const LABEL = { framing: 'framing', brief: 'standing brief', handoff: 'latest handoff', journal: 'journal', index: 'document list', readFirst: docLabel };
+  const LABEL = { framing: 'framing', brief: 'standing brief', handoff: 'latest handoff', journal: 'journal', index: 'document list', readFirst: docLabel, plan: 'plan' };
 
   // ── v3.70.1: THE DOCUMENT LAYER, ONE ENTRY PER DOCUMENT ────────────────
   // Every document whose text is in the window, in DELIVERY ORDER (page 1's,
@@ -239,7 +277,7 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
       readFirst: d.readFirst === true,
     };
   });
-  const layers = SESSION_LAYER_KEYS.map((key) => ({
+  const layers = (orch ? SESSION_LAYER_KEYS_PLANNED : SESSION_LAYER_KEYS).map((key) => ({
     key, label: LABEL[key], bytes: layerBytes[key], tokens: tok(layerBytes[key]),
     ...(key === 'readFirst' ? { documents: tiers.readFirst.count + tiers.otherText.count, entries } : {}),
   }));

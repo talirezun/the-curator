@@ -269,6 +269,23 @@ for (const [name, d] of PAYLOADS) {
   }
 }
 
+// v4.21.1 (P9): ONE way to the whole plan per layout: Pro's "SPEC.md · version N" on the page, Simple's button in the goal's drawer.
+{
+  const TT = await import('../src/public/next/views/projects/tasks.js');
+  const PV = await import('../src/public/next/views/projects/plan-view.js');
+  const { drawerContent, drawerMarkup } = await import('../src/public/next/shared/drawer.js');
+  const { soloAnswer, teamAnswer, NOW } = await import('./fixtures/panel-v420/world.mjs');
+  for (const [name, r] of [['one person', soloAnswer('day')], ['many tasks', soloAnswer('many')], ['six people', teamAnswer()]]) for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    const m = TT.tasksModel(r, { now: NOW, domain: 'work', project: 'ticket-search' });
+    const pageHtml = screen('Agents’ brain · Tasks · ' + name + ' · ' + mode, () => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: m.sentence, needs: m.needs.length, panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: [], every: { line: 'x' }, tasks: m, panel: { resp: r, now: NOW, held: {} } }) }), pro);
+    const b = TT.planDrawerBody(m, { now: NOW });
+    const drawer = screen('Drawer · the goal · ' + name + ' · ' + mode, () => drawerMarkup(drawerContent({ ...b, kicker: 'plan', brain: 'agents', footer: { end: PV.wholePlanBtn(m.spec, pro) } })), pro);
+    const onPage = (pageHtml.match(/data-kit-row-open="spec"/g) || []).length; const inDrawer = (drawer.match(/data-prj-act="plan-read"/g) || []).length;
+    ok(onPage === (pro ? 1 : 0) && inDrawer === (pro ? 0 : 1), 'one way to the whole plan: ' + name + ' · ' + mode, { onPage, inDrawer });
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel — every section open in turn (Simple and Pro)');
 {

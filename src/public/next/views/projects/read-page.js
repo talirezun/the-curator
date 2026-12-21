@@ -32,7 +32,7 @@ const head = (label, o = {}) => '<div class="rd-head"><h2 class="rd-eyebrow"' + 
   + (o.info || '') + (o.aside ? '<span class="rd-aside">' + o.aside + '</span>' : '') + '</div>';
 
 /** The drawer each row opens, by row id (the e2e and the selection key on these). */
-export const ROW_DRAWER = Object.freeze({ brief: 'brief', documents: 'documents', brains: 'brains' });
+export const ROW_DRAWER = Object.freeze({ brief: 'brief', plan: 'plan', documents: 'documents', brains: 'brains' });
 
 /**
  * THE PICTURE (N-14): the headline, the window chips, the start TO SCALE
@@ -70,11 +70,11 @@ export function pictureHtml(m, o = {}) {
   return out.join('');
 }
 
-/** THE THREE ROWS (N-14), the pressed one kept selected while its drawer is open. */
+/** THE ROWS (N-14), the pressed one kept selected while its drawer is open. */
 export function rowsHtml(rows) {
   return head('What goes into it') + '<section class="rd-card rd-rows" aria-label="What goes into it">'
     + rows.map((r) => {
-      let h = row({ id: 'rd:' + r.id, icon: r.icon, title: r.title, meta: r.meta, opens: true, wrap: true, targetId: 'rd-row-' + r.id,
+      let h = row({ id: 'rd:' + r.id, icon: r.icon, title: r.title, meta: r.meta, opens: true, wrap: true, wrapMeta: r.wrapMeta === true, targetId: 'rd-row-' + r.id,
         action: r.action ? { label: r.action.label, attrs: { 'data-rd-act': r.action.act } } : undefined });
       h = h.replace('data-kit-row-open="rd:' + r.id + '"', 'data-kit-row-open="rd:' + r.id + '" aria-haspopup="dialog" aria-expanded="' + (r.selected ? 'true' : 'false') + '"');
       return '<div class="rd-row' + (r.selected ? ' is-selected' : '') + '" data-rd-row="' + esc(r.id) + '"' + (r.selected ? ' data-selected="1"' : '') + '>' + h + '</div>';

@@ -127,6 +127,29 @@ console.log('§2 three rows');
   ok('no brief / no documents say so, and offer Write / Add', /Not written yet/.test(empty[0].meta) && empty[0].action.label === 'Write' && /None yet/.test(empty[1].meta));
 }
 
+console.log('§2b the Plan row (v4.21.1), only while one agent plans');
+{
+  const PLAN = { ok: true, on: true, present: true, whole: true, version: 3, saved: '2026-12-05T10:00:00Z', by: 'Claude Code · MacBook Pro', here: true, from: null, bytes: 6152, text: '## Goal\n\nShip.' };
+  const SSP = { ...SS, meter: { layers: [SS.meter.layers[0], SS.meter.layers[1], { key: 'plan', label: 'plan', tokens: 1600 }, ...SS.meter.layers.slice(2)] }, tiers: { plan: { ownPart: { builder: { bytes: 4000, tokens: 1000 }, planner: null } } } };
+  const rows = (o) => M.rowsModel({ read: READ, ss: SSP, plan: PLAN, now: NOW, stats: STATS, ...o });
+  for (const pro of [false, true]) {
+    const r = rows({ pro, selected: 'plan' });
+    const html = P.rowsHtml(r);
+    const say = pro ? 'Pro' : 'Simple';
+    ok(say + ': the row is right under Brief, opens, and has no button', JSON.stringify(r.map((x) => x.id)) === JSON.stringify(M.ROW_IDS) && r[1].title === 'Plan' && r[1].action === null
+      && /data-kit-row-open="rd:plan" aria-haspopup="dialog" aria-expanded="true"/.test(html) && (html.match(/data-rd-act="/g) || []).length === 3);
+    ok(say + ': who writes it, when, its size as the picture has it, and that it is always read', r[1].meta === 'written by Claude Code · saved 2 hr ago · ' + (pro ? '≈1.6k tokens · SPEC.md · version 3' : '≈1,200 words') + ' · always read', r[1].meta);
+    const pic = M.pictureModel({ ss: SSP, pro, receivedAt: NOW, now: NOW });
+    ok(say + ': the picture has its part between Brief and Latest handoff, and the parts add up to the total', pic.parts.map((x) => x.label).slice(1, 4).join('|') === 'Brief|Plan|Latest handoff' && pic.parts.reduce((a, x) => a + x.tokens, 0) === pic.total && pic.total === 4603, pic.total);
+    ok(say + ': what one agent gets on top is said, in the layout’s own unit', M.ownPartLine(SSP, pro).includes(pro ? 'up to ≈1.0k tokens more' : 'up to ≈750 words more') && !/list of agents/.test(M.ownPartLine(SSP, pro)), M.ownPartLine(SSP, pro));
+  }
+  const off = rows({ plan: { ok: true, on: false }, ss: SS });
+  ok('no agent plans: the three rows, byte for byte, and no line under them', P.rowsHtml(off) === P.rowsHtml(M.rowsModel({ read: READ, ss: SS, stats: STATS })) && off.length === 3 && M.ownPartLine(SS, true) === '');
+  ok('nothing written yet: the row says who will write it', /^Not written yet/.test(rows({ plan: { ok: true, on: true, present: false } })[1].meta));
+  ok('the plan could not be read, but agents get one: the row stays and says so', rows({ plan: { ok: false } })[1].meta === 'It could not be read just now' && rows({ plan: { ok: false }, ss: SS }).length === 3);
+  ok('another person’s: theirs, as of their last update, never "saved … ago"', rows({ plan: { ...PLAN, whole: false, from: { name: 'Ben Ito', agent: 'Codex', asOf: '2026-12-05T11:00:00Z' } } })[1].meta.startsWith('written by Ben Ito’s Codex · as of their last update, 1 hr ago · '), rows({ plan: { ...PLAN, from: { name: 'Ben Ito', agent: 'Codex', asOf: '2026-12-05T11:00:00Z' } } })[1].meta);
+}
+
 console.log('§3 every write re-reads; focus re-reads');
 {
   const calls = [];
