@@ -417,6 +417,7 @@ const OFFLINE = [
   'test-resource-budget.js',         // v4.19.0 THE RESOURCE GATE's short half: the REAL server on a 12-project computer — a page load's git processes and bytes, nothing at all for an open window's timers or a closed one, nothing storable by a browser, what the app and the MCP load at start. Real idle time per state: scripts/resource-gate.mjs, before a release
   'test-temp-root.js', // v4.18.2 GUARD: the runner leaves nothing in the OS temp folder
   'test-lane-arrived.js', // v4.20.0 GUARD (F44): "Back up now" is asked only for a handoff that has not arrived; real git, three computers: the lane off, stopped, half arrived, damaged, two projects
+  'test-plan-reader.js', // v4.21.1 (P9, P10): the whole plan to read (route, a damaged or huge SPEC.md, a Team project), its part of the start, one reader for two pages
   'test-plan-history.js', // v4.20.0 the plan at an earlier time: the journal line's `plan`, readPlanAt, and what it says it does not know
   'test-save-place.js', // v4.20.0 which Claude made a save: `place` on its line, from the bridge's parent process and never from clientInfo
   'test-team-review.js', // v4.20.0 the result of a review between three people with three clocks: who is believed, when it is outdated, six fields sent, read by v4.19.0
@@ -868,6 +869,8 @@ const LIVE_LOCAL = [
   'e2e-world-v412.mjs',
   // e2e-what-they-read.mjs (v4.13.0, N-14…N-17): What they read on the ONE world through the real app's Projects tab — three rows into the right-side drawer with the pressed row kept selected, the brief edited in the Markdown editor and saved through PATCH, the picture re-read after the write, one Add a document door, Add a brain… listing a Shared Brain mirror; real pointer presses. `--shots <dir>` writes r1–r4. Self-skips at exit 0 without a browser.
   'e2e-what-they-read.mjs',
+  // e2e-plan-reader.mjs (v4.21.1, P9/P10): the whole plan from Tasks and from What they read, one reader, Simple and Pro, 1440 and 900 px, on an invented project; real pointer presses. `--shots <dir>` writes plan-*.png. Self-skips at exit 0 without a browser.
+  'e2e-plan-reader.mjs',
   // e2e-press-everything.mjs (verification harness): every screen of every computer of a 2-computer world (scripts/world-computers.mjs: isolated servers, one local bare Backup remote) in Simple/Pro × light/dark × 1440/900, failing on "Could not draw", console errors, exceptions and failed /api; every visible control pressed with a real pointer and a press that changes nothing visible is a dead press. Outward routes answered by the harness (press-kit.mjs BLOCKED_ROUTES). Long (tens of minutes). Self-skips at exit 0 without a browser.
   'e2e-press-everything.mjs',
   // e2e-computers-agree.mjs (verification harness): 2 then 3 computers — a save on A through the real MCP server, Back up now on each through the UI, then the latest handoff, Home's presence, Setup's figure (rail, panel, chip, server) and the sidebar ◆ agree; every project's three tabs draw without error. Self-skips at exit 0 without a browser.

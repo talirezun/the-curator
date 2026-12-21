@@ -1310,10 +1310,19 @@ Backup never deletes a kept copy: if the same file conflicts again before you lo
 | A task, anywhere | Its pop-up: its state, its latest handoff and its way so far. **‹** and **›** go to the next task |
 | A person | Everything of theirs; the rest folds to one line. **Show all** lets go |
 | A large number, such as **14 Merged** | Those tasks |
+| The goal | The goal and the decisions. **Read the whole plan** opens all of it ([below](#read-the-whole-plan)) |
 | **Find a task** | Type a number (*17*) or words of the title. **Esc** clears it |
 | **Earlier** | The whole page as an earlier plan had it. Nothing can be answered there. **Back to now** returns |
 
 **What Earlier can show.** The app keeps each plan from the first plan saved with version 4.20 on. Before that there is no board, and the page says so (*The app keeps earlier boards from the next saved plan on.*). When another person plans, your computer has no earlier boards (*Another person plans this project, …*).
+
+<a id="read-the-whole-plan"></a>**Read the whole plan.** The plan is one text, and the page shows only its goal and tasks. To read all of it, with the decisions, the notes for a review and what changed:
+
+1. Press the goal, then **Read the whole plan**. In Pro, press **SPEC.md · version N** beside *Who builds what*.
+2. It opens at the right, for reading. The top says who wrote it and when.
+3. **Esc** closes it. The same text opens from [What they read › Plan](#what-they-read--what-every-agent-reads-first).
+
+You cannot edit it here: only the agent that plans changes it. To change something, tell that agent. While you look at **Earlier**, the plan is not offered, because the file is always the plan of now.
 
 **Answering a blocked task.** Its row in **Needs you** says the agent's question. Press its button: it copies a reply for the agent that plans. Paste it into that agent and write your answer at the end.
 
@@ -1889,7 +1898,7 @@ The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180).
 |---|---|---|
 | **Handoffs** | **Needs you** · **Latest handoff** with **Who can continue on this computer** · **How it travels** · the timeline · **Earlier work (N)** · **Every save** | The time range, a lane for each agent harness, saves per day, the name each save went under |
 | **Agent harnesses** | The grid: agent harness × computer, then **Instructions and skills** (the instruction files and the skills folders, each once) | A table **instead of** the grid (connected, last read or save, each other computer, Can continue here); the same **Instructions and skills** list |
-| **What they read** | The picture in words, then **Brief**, **Foundations**, **Your brain and Team's brain** | The same in tokens, and buttons that redraw the picture for another context window size |
+| **What they read** | The picture in words, then **Brief**, **Plan** (while one agent plans), **Foundations**, **Your brain and Team's brain** | The same in tokens, and buttons that redraw the picture for another context window size |
 
 #### The sidebar marks
 
@@ -1942,7 +1951,7 @@ A **chat app**, today the Claude app's chat, can search your domains (or a Share
 
 ### Start of a session and the context window
 
-**What an agent receives when it starts**, in this order: The Curator's guide, the **brief**, the **latest handoff**, the headlines of recent saves, the list of the other documents, and the full text of the foundations marked **Always read**, up to the **reading budget**.
+**What an agent receives when it starts**, in this order: The Curator's guide, the **brief**, the **plan** (only while [one agent plans](multi-harness-guide.md#let-one-agent-plan-orchestrate)), the **latest handoff**, the headlines of recent saves, the list of the other documents, and the full text of the foundations marked **Always read**, up to the **reading budget**.
 
 **What they read at the start** draws exactly that, measured on the real answer: the size (*words* in Simple, *tokens* in Pro), its share of the context window, and what is left for the work. It is drawn twice: to scale against the window, then enlarged in named parts. It is measured again after every change on the tab. If it does not fit, the page says *"The start does not fit this window."* in both layouts.
 
@@ -2015,13 +2024,24 @@ Under it, **Instructions and skills** (Simple and Pro) lists **this project's in
 
 ##### What they read — what every agent reads first
 
-Under the picture are three rows. Each opens its drawer; each has one button:
+Under the picture are three rows, and a fourth, **Plan**, while one agent plans. Each opens its drawer:
 
 | Row | Its button | Its drawer |
 |---|---|---|
 | **Brief** | **Edit** (**Write** when there is none) | The brief, and the [editor](#editing-the-brief) |
+| **Plan** *(only while one agent plans)* | none: only the agent that plans changes it | The whole plan, to read |
 | **Foundations** | **Add a document…** | A table, **Document · At start · Words** (Tokens in Pro) **· Updated**, with the picker for **Always read / When needed / Hidden** in each row; then **Fit them to the budget**. Press a row to read the document |
 | **Your brain and Team's brain** | **Add a brain…** | The brains this project may search, each with **Remove** |
+
+**The Plan row** says who wrote the plan, when it was saved and how large it is, and every agent reads it at the start. In the picture, **Plan** is that text and who plans. The line under the rows says what comes on top for one agent: an agent that builds also gets its own tasks with their latest handoffs, and the agent that plans gets the list of agents. The app can measure this only for the agents of this computer.
+
+**When another person plans** ([Team project](multi-harness-guide.md#situation-3-several-people-a-team-project)), the row and the text name that person. You see the goal, the decisions and the tasks. Anything else in their plan never left their computer, and the page says so.
+
+| The plan says | What it means |
+|---|---|
+| *Not written yet* | Tell the agent that plans what you want to reach |
+| *The app cannot read this file as a plan* | Its text is still shown. Ask the agent that plans to write it again |
+| *A newer version of The Curator wrote this plan* | Update The Curator on this computer |
 
 **Add a document…** offers four ways: **From this computer** (pick a folder, tick the files; **Copy once**, or **Keep in sync with this folder**), **From GitHub** (name a repository, tick the files), **Write one here**, and **Ask your agent to draft them**, which copies a request for your agent. The Curator itself sends nothing to a model.
 
@@ -4381,7 +4401,7 @@ reaches its limit: [Let one agent plan](multi-harness-guide.md#let-one-agent-pla
 agent only reports on its own tasks when it saves. Only the setting you make in Setup turns this on, never a plan by itself; after **Undo** or
 **Turn it off** the plan is shown nowhere and an agent that tries to save one is told why. With it on, an agent gets for each of its open tasks the
 newest handoff of that task, also when another agent wrote it before. With it off, it gets the newest handoff of any agent. Pro shows the name and
-version of the file (`SPEC.md · version 14`).
+version of the file (`SPEC.md · version 14`); press it to [read the whole plan](#read-the-whole-plan).
 
 ---
 

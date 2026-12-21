@@ -16,7 +16,7 @@
 //
 // DOM-FREE. Every word of an agent or of another person is escaped here or by the kit.
 
-import { button, infoTip } from '../../shared/button.js';
+import { button, infoTip, linkButton } from '../../shared/button.js';
 import { icon } from '../../shared/icons.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { noteCard, monoTile, codeWords } from '../../shared/handoff.js';
@@ -25,6 +25,7 @@ import { optionButton } from '../setup/page.js';
 import { atWords, clockOf, dayHead, dayOf, dayStartOf, shortAt } from './moments.js';
 import { monogram } from './model.js';
 import { harnessHalf, pullWords } from './tasks.js';
+import { specPressShown } from './plan-view.js';
 
 export { plainGoal };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -447,7 +448,7 @@ export function panelHtml(p, o = {}) {
   const finished = !p.past && live.length > 0 && live.every((t) => t.state === 'merged');
   const start = !p.tasks.length && !p.past;
   const head = '<div class="lv-h"><h2 class="prj-eyebrow">' + (start ? 'Start here' : finished ? 'Who built what' : 'Who builds what') + '</h2>' + infoTip({ id: 'prj-tasks-info', key: 'projects.tasks' })
-    + (p.pro && !p.past && p.layout === 'one' && p.m.spec.version !== null && p.m.spec.present ? '<span class="prj-sub prj-tasks-spec"><code>SPEC.md</code> · version ' + esc(String(p.m.spec.version)) + '</span>' : '')
+    + (!p.past && specPressShown(p.pro, p.m.spec) ? '<span class="prj-tasks-spec">' + linkButton({ label: 'SPEC.md · version ' + p.m.spec.version, id: 'prj-spec', attrs: { 'data-kit-row-open': 'spec', 'aria-haspopup': 'dialog', 'aria-label': 'SPEC.md, version ' + p.m.spec.version + ': read the whole plan' } }) + '</span>' : '')
     + '<span class="pn-tools">' + (p.many ? findHtml(p) : '') + (p.past || start || o.earlier === false ? '' : button({ kind: 'secondary', size: 'sm', label: 'Earlier', icon: 'clock', id: 'prj-earlier', attrs: { 'data-pn-earlier': '1' } })) + '</span></div>';
   const f = p.past ? null : footFacts(p);
   const miss = p.past && p.past.missing ? '<p class="pn-empty" data-never-pro>' + (p.past.missing === 1 ? 'One more task was in this plan.' : fmtCount(p.past.missing) + ' more tasks were in this plan.') + ' What they were then is not kept' + (p.past.unknown.length ? ': ' + esc(p.past.unknown.join(', ')) : '') + '.</p>' : '';

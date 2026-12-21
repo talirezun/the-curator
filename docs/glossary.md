@@ -135,7 +135,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Not now · back in 3 days | Snoozing an optional need | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
 | Pro · Simple | The two layouts. Simple has no name on screen. Pro is a free view: "Pro view: more detail and controls. Free." | "upgrade"; "unlock"; "Pro feature" |
-| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). Not on screen in Simple; Pro shows the file name and its version. Its changes are the orchestrator's saves, shown under Save history. | "plan" (for the Spec); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
+| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). On screen it is **the plan** (the row **Plan** under What they read, **Read the whole plan** on Tasks); the word Spec is not on screen in Simple. Pro adds the file name and its version. Its changes are the orchestrator's saves, shown under Save history. | "Spec" (on screen in Simple); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
 | Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |
 | Board | The Pro view of Tasks and their states | "Task board"; "Kanban board" |
 | To do · In progress · In review · Merged · Blocked · Canceled | The six task states, drawn as markers. "To do" has ONE meaning, a task state; it stays retired for Setup's states (Setup says Needs you). | "Building"; "Dropped" |

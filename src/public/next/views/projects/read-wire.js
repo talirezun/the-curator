@@ -49,7 +49,7 @@ import { writeClipboard, markCopied } from '../../shared/copy.js';
 // as the old tab's sections did — the words come by key, never as free text.
 import { infoTip } from '../../shared/button.js';
 import {
-  pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
+  ownPartLine, pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
   windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_LABEL, WINDOW_CHOICES, shareOptions,
   FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, ASK_AGENT_DRAFT,
 } from './read-model.js';
@@ -57,6 +57,7 @@ import {
   whatTheyReadHtml, pictureHtml, rowsHtml, briefReadBody, editorBody, newDocFields, documentsBody, startPickerCfg,
   addDocumentBody, draftBody, brainsBody, addBrainBody, budgetBody,
 } from './read-page.js';
+import { planReader } from './plan-view.js';
 
 const enc = encodeURIComponent;
 const FOCUS_MIN_MS = 2000;
@@ -114,6 +115,7 @@ export function mountWhatTheyRead(el, ctx) {
 
   const S = {
     read: null, readError: null,
+    plan: null,              // GET …/plan: { on: false } without one agent planning
     ss: null, ssError: null, receivedAt: null,
     settings: null,
     domains: [], readonlyDomains: [], stats: {},
@@ -139,6 +141,12 @@ export function mountWhatTheyRead(el, ctx) {
     if (S.destroyed) return;
     if (r.ok) { S.ss = r.data; S.ssError = null; S.receivedAt = Date.now(); } else S.ssError = r.error;
   }
+  /** v4.21.1: the plan's whole text (P9). One small local read; without orchestration it answers { on: false }. */
+  async function loadPlan() {
+    const r = await getJson(base + '/plan');
+    if (S.destroyed) return;
+    S.plan = r.ok ? r.data : { ok: false };
+  }
   async function loadSettings() {
     const r = await getJson('/api/config/context-window');
     if (!S.destroyed && r.ok && r.data.settings) S.settings = r.data.settings;
@@ -158,7 +166,7 @@ export function mountWhatTheyRead(el, ctx) {
   }
   /** Re-read the read and the picture (after a write, on focus). */
   async function reread() {
-    await Promise.all([loadRead(), loadPicture()]);
+    await Promise.all([loadRead(), loadPicture(), loadPlan()]);
     if (S.destroyed || !live()) return;
     await loadStats(brainsOf(S.read, S).map((b) => b.slug));
     if (S.destroyed || !live()) return;
@@ -183,7 +191,8 @@ export function mountWhatTheyRead(el, ctx) {
       notices,
       picture: pictureModel({ ss: S.ss, settings: S.settings, chosen: S.chosenWindow, pro: p, receivedAt: S.receivedAt, now: Date.now() }),
       pictureError: S.ssError,
-      rows: rowsModel({ read: S.read || {}, ss: S.ss, pro: p, stats: S.stats, readonlyDomains: S.readonlyDomains, selected: S.selected, readonly: readonly() }),
+      quiet: ownPartLine(S.ss, p),
+      rows: rowsModel({ read: S.read || {}, ss: S.ss, plan: S.plan, now: Date.now(), pro: p, stats: S.stats, readonlyDomains: S.readonlyDomains, selected: S.selected, readonly: readonly() }),
     };
   }
   function paint() {
@@ -224,6 +233,7 @@ export function mountWhatTheyRead(el, ctx) {
   };
   const unRows = wireRows(el, (id) => {
     if (id === 'rd:brief') openBrief({});
+    else if (id === 'rd:plan') openPlan();
     else if (id === 'rd:documents') openDocuments();
     else if (id === 'rd:brains') openBrains();
   });
@@ -262,6 +272,12 @@ export function mountWhatTheyRead(el, ctx) {
     else if (d.kind === 'brains') openBrains();
     else if (d.kind === 'brain-add') openAddBrain();
     else if (d.kind === 'brief' && !editor) openBrief({});
+    else if (d.kind === 'plan') openPlan();
+  }
+
+  // Plan (read only; the same reader the Tasks page opens) ──────────────
+  function openPlan() {
+    show(drawer('plan', planReader(S.plan, { pro: pro(), now: Date.now(), md: renderMarkdown })), 'plan');
   }
 
   // Brief ────────────────────────────────────────────────────────────────
@@ -798,7 +814,7 @@ export function mountWhatTheyRead(el, ctx) {
   // ── FIRST PAINT: the skeleton in its final shape, then the reads ────────
   paint();
   (async () => {
-    await Promise.all([loadRead(), loadPicture(), loadSettings(), loadDomains()]);
+    await Promise.all([loadRead(), loadPicture(), loadPlan(), loadSettings(), loadDomains()]);
     if (S.destroyed || !live()) return;
     paint();
     await loadStats(brainsOf(S.read, S).map((b) => b.slug));
@@ -812,11 +828,12 @@ export function mountWhatTheyRead(el, ctx) {
     /**
      * Open one of the tab's drawers from outside (the host's needs-you rows:
      * "the always-read documents are over their budget" → 'documents';
-     * "the start does not fit" → 'budget'). kind ∈ brief · brief-edit ·
+     * "the start does not fit" → 'budget'). kind ∈ brief · brief-edit · plan ·
      * documents · doc-add · brains · brain-add · budget.
      */
     open(kind) {
       if (kind === 'brief') openBrief({});
+      else if (kind === 'plan') openPlan();
       else if (kind === 'brief-edit') openBrief({ edit: true });
       else if (kind === 'documents') openDocuments();
       else if (kind === 'doc-add') openAddDocument();

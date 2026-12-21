@@ -11,6 +11,7 @@
  *      REAL `get_project_context` reply measured by `GET …/session-start`,
  *      re-read after every write on this tab and when the window regains
  *      focus; "measured just now" is the client's receive time.
+ *      (v4.21.1: with one agent planning, a fourth row, Plan, right under Brief.)
  *   2. THREE ROWS — Brief · Foundational documents · Your brain and Team’s
  *      brain — each opening the right-side drawer, the pressed row kept
  *      selected while its drawer is open (N-14). The Reading budget row is
@@ -30,16 +31,17 @@ import { sizeOf, meterWords } from '../../shared/md-editor.js';
 // Agents' brain; shared/bucket.js's meter keeps its pinned v3.70.0 words.
 const overWindowSentence = (over) => 'Over the window by ≈' + formatTokens(over) + ' tokens when an agent harness starts.';
 import { wordsOfTokens } from './model.js';
-import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT } from '../../shared/words.js';
+import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT, PLAN_ROW } from '../../shared/words.js';
+import { planWriter, planSaved } from './plan-view.js';
 
 export { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT };
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : (many || one + 's'));
 
-/** The three rows, in order (N-14). Ids are stable: the e2e and the drawer selection key on them. */
-export const ROW_IDS = Object.freeze(['brief', 'documents', 'brains']);
-export const ROW_TITLES = Object.freeze({ brief: 'Brief', documents: FOUNDATIONAL, brains: BRAINS_ROW });
+/** The rows, in order (N-14; `plan` only while one agent plans). Ids are stable: the e2e and the drawer selection key on them. */
+export const ROW_IDS = Object.freeze(['brief', 'plan', 'documents', 'brains']);
+export const ROW_TITLES = Object.freeze({ brief: 'Brief', plan: PLAN_ROW, documents: FOUNDATIONAL, brains: BRAINS_ROW });
 
 /** The windows a picture can be drawn against (the chips). */
 export const WINDOW_CHOICES = Object.freeze([200000, 400000, 1000000]);
@@ -53,6 +55,7 @@ export const BRIEF_LIMIT_BYTES = 32479; // = working-state.js MAX_BRIEF_BODY_BYT
 export const PARTS = Object.freeze({
   framing: Object.freeze({ label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' }),
   brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
+  plan: Object.freeze({ label: PLAN_ROW, sub: 'the goal, the decisions, the tasks and who plans', tone: 'off' }),
   handoff: Object.freeze({ label: 'Latest handoff', sub: 'where the last agent stopped', tone: 'brain-soft' }),
   journal: Object.freeze({ label: 'Recent saves (headlines)', sub: 'one line per save', tone: 'brain-dim' }),
   index: Object.freeze({ label: 'List of the other documents', sub: 'so an agent can ask for one', tone: 'neutral' }),
@@ -214,7 +217,7 @@ export function brainsOf(read, o = {}) {
 }
 
 /**
- * THE THREE ROWS. o = { read, ss, pro, stats, readonlyDomains, selected, readonly }.
+ * THE ROWS. o = { read, ss, plan (GET …/plan), pro, stats, readonlyDomains, selected, readonly, now }.
  * Each: { id, title, meta, action: { label, act } | null, selected }.
  */
 export function rowsModel(o) {
@@ -231,6 +234,13 @@ export function rowsModel(o) {
   const briefMeta = b
     ? ['your standing instructions for every agent harness', briefWords, pro && bl ? sayTokens(bl.tokens, true) : null, 'always read'].filter(Boolean).join(' · ')
     : 'Not written yet — your standing instructions for every agent harness';
+  // Plan (v4.21.1, P10): only while one agent plans. Its size is the picture's own figure for it.
+  const pl = layer('plan');
+  const plan = x.plan && x.plan.ok === true && x.plan.on === true ? x.plan : null;
+  const planned = !!plan || (!!pl && !(x.plan && x.plan.ok === true));
+  const planMeta = !plan ? 'It could not be read just now'
+    : !plan.present ? 'Not written yet: the agent that plans writes it'
+      : ['written by ' + planWriter(plan), planSaved(plan, x.now), sayTokens(pl ? pl.tokens : plan.bytes / 4, pro), pro && Number.isInteger(plan.version) ? 'SPEC.md · version ' + plan.version : null, 'always read'].filter(Boolean).join(' · ');
   // 2 · Foundational documents
   const f = read.foundations || {};
   const docs = docsOf(read);
@@ -256,10 +266,25 @@ export function rowsModel(o) {
     'searched when needed, not read at the start'].filter(Boolean).join(' · ');
   const rows = [
     { id: 'brief', title: ROW_TITLES.brief, icon: 'page', meta: briefMeta, action: readonly ? null : { label: b ? 'Edit' : 'Write', act: 'brief-edit' } },
+    ...(planned ? [{ id: 'plan', title: ROW_TITLES.plan, icon: 'project', meta: planMeta, wrapMeta: true, action: null }] : []),
     { id: 'documents', title: ROW_TITLES.documents, icon: 'markdown', meta: docMeta, action: readonly ? null : { label: ADD_A_DOCUMENT, act: 'doc-add' } },
     { id: 'brains', title: ROW_TITLES.brains, icon: 'domain', meta: brainMeta, action: readonly ? null : { label: ADD_A_BRAIN, act: 'brain-add' } },
   ];
   return rows.map((r) => ({ ...r, selected: x.selected === r.id }));
+}
+
+/**
+ * What comes on top of the start for ONE agent (measured, session-start.js
+ * ownParts): the picture is the start of an agent that does not say which one
+ * it is. '' when nothing does. In both layouts: the total would mislead without it.
+ */
+export function ownPartLine(ss, pro) {
+  const p = ss && ss.tiers && ss.tiers.plan && ss.tiers.plan.ownPart;
+  const has = (v) => !!v && Number.isFinite(v.tokens) && v.tokens > 0;
+  const out = [];
+  if (p && has(p.builder)) out.push('An agent that builds also gets its own tasks with their latest handoffs once it says which agent it is: up to ' + sayTokens(p.builder.tokens, pro) + ' more on this computer.');
+  if (p && has(p.planner)) out.push('The agent that plans also gets the list of agents and what each is on: ' + sayTokens(p.planner.tokens, pro) + ' more.');
+  return out.join(' ');
 }
 
 /** The documents drawer's table rows. */

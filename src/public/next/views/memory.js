@@ -442,6 +442,7 @@ import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt
 import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, refName, roleWords } from './projects/panel.js';
 import { panelTimeline, taskWay, tookWords } from './projects/timeline.js';
 import { taskTrail } from './projects/handoff-view.js';
+import { planReader, wholePlanBtn } from './projects/plan-view.js';
 import { createTasksStore, createBoardFlip, createPlanHistory, planStops, stepsAround, wirePanel, drawFlow, openTaskPr } from './projects/tasks-wire.js';
 import { createTeamPage, TEAM_DRAWERS } from './projects/team-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
@@ -5398,8 +5399,16 @@ function taskDrawer(id, whole) {
 function planDrawer() {
   const tr = prjTasksResp();
   if (!tr) return null;
-  const b = planDrawerBody(prjTasksModel(tr), { md: renderMarkdown, now: Date.now() });
-  return drawerContent({ kicker: 'plan', brain: 'agents', title: b.title, line: b.line, body: b.body, returnFocusTo: 'prj-goal' });
+  const m = prjTasksModel(tr);
+  const b = planDrawerBody(m, { md: renderMarkdown, now: Date.now() });
+  return drawerContent({ kicker: 'plan', brain: 'agents', title: b.title, line: b.line, body: b.body, footer: { end: wholePlanBtn(m.spec, isPro()) }, returnFocusTo: 'prj-goal' });
+}
+/** v4.21.1 (P9): the whole plan (SPEC.md), read only: the reader the Plan row of What they read opens. */
+function planTextDrawer() {
+  const tr = prjTasksResp();
+  if (!tr) return null;
+  const p = planHistory.text(state.activeDomain, state.activeProject, String((tr.spec && tr.spec.sha256) || ''));
+  return drawerContent({ brain: 'agents', ...planReader(p, { pro: isPro(), now: Date.now(), md: renderMarkdown }), returnFocusTo: 'prj-spec' });
 }
 /** v4.20.0: how this project travels, the whole picture behind the time line's one line. */
 function travelDrawer() {
@@ -5536,7 +5545,7 @@ function prjDrawerContent(w) {
             : w.kind === 'save' ? saveDrawer(w)
               : w.kind === 'older' ? olderDrawer()
                 : w.kind === 'task' ? taskDrawer(w.key, w.whole)
-                  : w.kind === 'goal' ? planDrawer() : w.kind === 'travel' ? travelDrawer()
+                  : w.kind === 'goal' ? planDrawer() : w.kind === 'spec' ? planTextDrawer() : w.kind === 'travel' ? travelDrawer()
                   : TEAM_DRAWERS.includes(w.kind) ? teamDrawer(w) : null;
 }
 
@@ -5603,6 +5612,7 @@ function showPrjDrawer(which, token) {
       const again = document.getElementById('prj-handoff-whole') || document.getElementById('prj-handoff-parts');
       if (again) again.focus();
     }
+    else if (act === 'plan-read') showPrjDrawer({ kind: 'spec', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'save-latest' && state.timelineLatestKey) showPrjDrawer({ kind: 'save', key: state.timelineLatestKey, pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'show-edits') {
@@ -10906,7 +10916,7 @@ function wireProjects(token) {
     }
     // v4.21.0 (H4): each instruction file's row (`instructions:<file>`) opens the one instructions drawer.
     if (s === 'instructions' || s.startsWith('instructions:')) { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
-    if (s === 'goal' || s === 'travel') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
+    if (s === 'goal' || s === 'spec' || s === 'travel') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
     if (s === 'older') { showPrjDrawer({ kind: 'older', back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }

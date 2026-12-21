@@ -550,6 +550,7 @@ const EXPECTED = [
   ['patch', '/:domain/:project/reading/budget'],
   // v4.18.0 — orchestration: the Tasks tab's read and Setup's one write.
   ['get', '/:domain/:project/tasks'],
+  ['get', '/:domain/:project/plan'],   // v4.21.1 (P9): the plan's whole text, to read; writes nothing
   ['post', '/:domain/:project/tasks/github'],   // v4.20.0 (F58): GitHub is asked about the waiting pull requests, when a person looks
   ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
