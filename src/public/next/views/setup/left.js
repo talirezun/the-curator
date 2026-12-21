@@ -345,55 +345,42 @@ export const commitWord = (c) => (onlyPush(c) ? LEFT_WORDS.push : LEFT_WORDS.com
 const filesOf = (l) => (l.length > 2 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(' and '));
 
 /**
- * The request an agent is given (B6; v4.21.1: safe on every computer). The app
- * never fetches a project's repository, so it cannot know that another computer
- * already sent the same section: the REQUEST looks first. It drops a change only
- * when GitHub has the same text, moves forward only by fast-forward, commits and
- * pushes only the files named, leaves every other change alone, staged or not,
- * and stops where that cannot be done without touching the person's work.
- * A folder that waits only for a push gets a request that only pushes.
- * scripts/test-setup-commit-request.js runs these very commands on real repositories.
- * `list` = [{folder, files, push?}]. Pure; the one wording, also the apply
- * answer's (routes/setup-instructions-all.js commitSummary).
+ * The request an agent is given (B6; v4.21.1: safe in a person's real repository).
+ * ONE request for every folder, waiting for a commit or only for a push: the plain
+ * case is done, every other state stops, and git itself decides wherever it can.
+ *   1 one look (branch, both sides, the index) and a short list of what may go on;
+ *   3 `git add` of the named files, then a fast-forward: git takes it exactly when
+ *     GitHub has not touched them or has the same text, so nothing is ever dropped;
+ *   4 what the commit really holds is read back (a hook can add files);
+ *   5 everything that would be sent is read once, whoever committed it, and goes
+ *     by remote and refspec, never by what `git push` means in this repository.
+ * scripts/test-setup-commit-request.js follows this text on real repositories and
+ * takes each guard out of it to show, in git, what then goes wrong.
+ * `list` = [{folder, files}]. Pure; the one wording, also the apply answer's
+ * (routes/setup-instructions-all.js commitSummary).
  */
 export function commitPrompt(list) {
   const all = (Array.isArray(list) ? list : []).filter((x) => x && Array.isArray(x.files) && x.files.length);
-  const lines = (l) => l.map((x) => `- ${x.folder}: ${filesOf(x.files)}`).join('\n') + '\n';
-  const commit = all.filter((x) => !onlyPush(x));
-  const push = all.filter(onlyPush);
-  const stop = '"Stop" means: change nothing more in that folder, tell me what you found, and go on with the next.';
-  const tell = 'Tell me in one line per folder what you did. If the branch is not the repository’s main one, name it: my other computers get the change only where that branch goes.';
-  const parts = [];
-  if (commit.length) {
-    parts.push(`The Curator updated its short section in the files named here. Another of my computers may have sent the same change to GitHub already, so look first. In each folder below (the files are at its top), stay on the branch that is checked out and do these steps in order. Never force, rebase, stash or make a merge commit. Leave every other change in the folder alone, staged or not, and tell me it is there. ${stop}
+  if (!all.length) return '';
+  return `The Curator updated its short section in the files named here. Commit them and send them to GitHub, and leave all my other work as it is. Another of my computers may have sent the same text already.
 
-${lines(commit)}
-1. If \`git branch --show-current\` prints nothing, stop. If \`git rev-parse @{u}\` fails, the branch is not on GitHub: skip every line below that names @{u}, and do not fetch or push. Otherwise run \`git fetch\`; if it fails, stop.
-2. Before you change anything, stop if one of these is true:
-   - \`git diff HEAD -- <file>\` shows a change to a named file outside The Curator’s section, and step 3 does not find the same text on GitHub. All of .curator-project is The Curator’s.
-   - \`git log --name-only @{u}..HEAD\` lists a commit that changes a file not named above. It may be unfinished work of mine.
-   - \`git log @{u}..HEAD\` and \`git log HEAD..@{u}\` both list commits: the two sides went different ways.
-   - \`git diff --quiet HEAD...@{u} -- <file>\` fails (GitHub changed a named file) and step 3 does not find the same text there.
-3. For each named file whose text GitHub already has (\`git diff --quiet @{u} -- <file>\` succeeds), drop the local change to that file only: \`git checkout HEAD -- <file>\`.
-4. Bring in what is new: \`git merge --ff-only @{u}\`. If git refuses, stop, and say which files are in the way and which ones step 3 dropped (nothing is lost, GitHub has their text).
-5. If a named file still has a change, commit only the named files: \`git commit -m "Update The Curator section" -- <files>\`. If git refuses, stop.
-6. If \`git log @{u}..HEAD\` lists commits, send this branch only: \`git push\`. If git refuses, stop.
-7. ${tell}
-`);
-  }
-  if (push.length) {
-    parts.push(`${commit.length ? 'In each folder below' : 'The Curator’s short section in the files named here is committed but not on GitHub yet, so my other computers cannot get it. In each folder below'} (the files are at its top), on the branch that is checked out, only push. Do not commit, merge, rebase, stash or force. ${commit.length ? 'Here the change is committed and waits only for that.' : stop}
+${all.map((x) => `- ${x.folder}: ${filesOf(x.files)}`).join('\n')}
 
-${lines(push)}
-1. Run \`git fetch\`; if it fails, stop.
-2. Push nothing, and stop if one of these is true:
-   - \`git log --name-only @{u}..HEAD\` lists a commit that changes a file not named above, or \`git diff @{u}...HEAD -- <file>\` shows a change outside The Curator’s section. It may be unfinished work of mine: tell me which commits, and ask me.
-   - \`git log HEAD..@{u}\` lists a commit: GitHub has something that is not here.
-3. Send this branch only: \`git push\`. If git refuses, stop.
-4. ${tell} Say so too if a file has changes that are not committed; they stay here.
-`);
-  }
-  return parts.join('\n');
+Do these steps in order in each folder; <files> are its files above. Use only the git commands written here. Never force, and never skip a hook. If a command fails and no step says what then, stop. "Stop" means: change nothing more in that folder, do step 6 there, and go on with the next.
+
+1. Run \`git fetch\`, then \`git status --porcelain --branch -- <files>\`. Its first line shows the branch:
+   - \`## X...R/X\` (the same branch X on the remote R): go on, but stop if the fetch failed.
+   - \`## HEAD (no branch)\`: stop.
+   - Anything else: this branch has no place of its own on GitHub. Skip steps 3 and 5; a failed fetch does not matter.
+   Each other line starts with a code. Stop if a code is not one single letter, \`M\` or \`A\`: \`MM\` means I staged a text that is not the one in the file.
+2. Stop if \`git diff HEAD -- <files>\` shows a change outside The Curator’s section ("Working state"). All of .curator-project is The Curator’s.
+3. Run \`git add -- <files>\`, then \`git merge --ff-only --no-autostash "@{u}"\`. If git refuses the merge, run \`git restore --staged -- <files>\` and stop.
+4. If \`git diff HEAD -- <files>\` now shows nothing, go to step 5. Otherwise run \`git commit -m "Update The Curator section" -- <files>\`, then \`git show --name-only --format= HEAD\`. If that lists any file but <files>, a hook of mine added it: run \`git reset --soft HEAD~1\`, then \`git restore --staged -- <files>\`, and stop.
+5. Read \`git log -p -m "@{u}..HEAD"\`: all of it would be sent. If it is empty, go to step 6. If it shows anything but The Curator’s section in <files>, send nothing and stop: it is work of mine that is not finished. Otherwise run \`git push --no-follow-tags R HEAD:refs/heads/X\`.
+6. Run \`git status --short\` and tell me in one line what you did or why you stopped, which commits are not sent, and which other changes of mine it shows. If the branch is not the repository’s main one, name it: my other computers get the change only where that branch goes.
+
+Git names files from the repository’s top, which can be above the folder: a file of the same name elsewhere is not one of <files>.
+`;
 }
 
 /** What each project still waits for, after git was asked again: "conduit: AGENTS.md is committed, not pushed yet". Pure. */

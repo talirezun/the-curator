@@ -53,7 +53,9 @@
  * §11 runs before §10 so the NOT ENFORCED block stays last in the output.
  */
 
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { inflateSync as zlibInflateSync } from 'node:zlib';
 import path from 'node:path';
@@ -877,6 +879,13 @@ section('§14 Every file the app opens when it runs is in the pack list');
   eq(bad, ['cloud/dist/worker.mjs is missing'], 'check-built-app names a missing server file');
   const changed = await checkFiles({ repo: ROOT, app: ROOT, files: [...all], readApp: (p) => (p.endsWith('worker.mjs') ? Buffer.from('x') : readFileSync(p)) });
   eq(changed, ['cloud/dist/worker.mjs is not the repository\'s file'], 'check-built-app names a changed server file');
+  // Started through a link to the checkout it must still check (it compared an unresolved path and exited 0, silent).
+  const linkDir = mkdtempSync(path.join(os.tmpdir(), 'cur-built-link-'));
+  try {
+    symlinkSync(ROOT, path.join(linkDir, 'repo'), 'junction');
+    const linked = spawnSync(process.execPath, [path.join(linkDir, 'repo', 'scripts', 'check-built-app.mjs'), '--app', path.join(linkDir, 'nothing')], { encoding: 'utf8' });
+    ok(linked.status === 2 && /usage/.test(linked.stderr), 'check-built-app started through a linked folder still checks', { status: linked.status, stderr: linked.stderr });
+  } finally { rmSync(linkDir, { recursive: true, force: true }); }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

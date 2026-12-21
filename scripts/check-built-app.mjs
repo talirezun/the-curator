@@ -8,7 +8,7 @@
  * and loads the index builder. Run by .github/workflows/desktop-dmg.yml on both
  * Mac disk images, and by ci-win-app.mjs check-build on Windows. Reads only.
  */
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, realpathSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
@@ -64,7 +64,8 @@ export async function checkBuiltApp(app) {
   return { problems, count: run.files.size };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// The real path: node gives import.meta.url the real one, so through a link a plain compare checked nothing and exited 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const app = process.argv[process.argv.indexOf('--app') + 1];
   if (!process.argv.includes('--app') || !app || !existsSync(path.join(app, 'main.js'))) {
     console.error('usage: check-built-app.mjs --app <the built app\'s Resources/app folder>');

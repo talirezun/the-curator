@@ -14,8 +14,10 @@
 //   3. git says the file is tracked and not committed (a file git does not
 //      track is the person's choice, never listed: commitSummary's rule), or
 //      committed and NOT PUSHED (v4.21.1: the other computers cannot get it).
-//      Committed is the end where there is nowhere to push: no remote, no
-//      upstream, or an upstream that is a branch of this same repository.
+//      Committed is the end where this branch has no place of its own on a
+//      remote: no remote, no upstream, or an upstream that is a branch of this
+//      same repository or a remote's branch of another name. The request
+//      (left.js commitPrompt) sends nothing in exactly those cases.
 //
 // The folder is the project's CURRENT folder on this computer, and only a
 // listed project is ever read, so a deleted project, a project in the Trash
@@ -64,7 +66,7 @@ export function setupWritesIn(folder, rows, nowMs = Date.now()) {
  * on their way yet: `{folder (its name), files: [names], push?: [names]}`, or
  * null. `files` = every file that waits; `push` = those of them that are
  * committed and wait only for a push. `standing` = (repo, name) → {tracked,
- * uncommitted, unpushed, upstream} (setup-check.js inspectGitFile; git reads
+ * uncommitted, unpushed, ownRemote} (setup-check.js inspectGitFile; git reads
  * only what this computer last fetched, nothing here asks the network).
  */
 export async function pendingCommitOf(folder, { rows = null, now = Date.now(), io = defaultIO(), standing } = {}) {
@@ -81,8 +83,7 @@ export async function pendingCommitOf(folder, { rows = null, now = Date.now(), i
     let g = null;
     try { g = await standing(folder, w.name); } catch { g = null; }
     if (!g || g.tracked !== true) continue;
-    // A remote's branch is always "<remote>/<branch>"; a name without "/" is a branch of this repository.
-    const waitsForPush = g.uncommitted === false && g.unpushed === true && String(g.upstream || '').includes('/');
+    const waitsForPush = g.uncommitted === false && g.unpushed === true && g.ownRemote === true;
     if (g.uncommitted !== true && !waitsForPush) continue;
     files.push(w.name);
     if (waitsForPush) push.push(w.name);
