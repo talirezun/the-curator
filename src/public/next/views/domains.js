@@ -93,9 +93,8 @@ import { openPublishedDrawer } from './domain/published-dates.js';
 // is hoisted and available whichever of the two views evaluates first — and it
 // is called from a click handler, long after both have finished evaluating.
 import { requestProject } from './memory.js';
-// v4.11: Your brain › Connect a chat app (owner D2).
+// v4.11: Your brain › Connect an AI app (owner D2).
 import { takeConnectChatRequest } from './connect-chat.js';
-import { cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue.js';
 // v4.17.0 (owner A8, contract §3.8): the doors into Setup. A door is a kit
 // button carrying `data-setup-door` (views/projects/doors.js); ONE document
 // listener hands its press to openSetupAt (views/projects/door-wire.js).
@@ -110,7 +109,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (f && f.mode === 'delete' && Array.isArray(f.teams) && f.teams.length) readDeleteTeams(f.slug, myMountToken);
   });
 }
-import { chatFootLine } from './connect-chat-model.js';
+import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 
 // ── THE TWO PANELS THIS PAGE HOSTS (v3.64.0) ─────────────────────────────
 //
@@ -283,7 +282,7 @@ import {
 } from './domain/page.js';
 // "Your brain" (B-10, 2026-12-02): the sidebar's foot — the "Connect a chat
 // app" door. Another build owns the drawer; this hook is its slot.
-import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, sidebarFootRowHtml, CHAT_APP_TARGET, CHAT_APP_DOOR_ID } from './domain/sidebar-foot.js';
+import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, sidebarFootRowsHtml, CHAT_APP_TARGET, CHAT_APP_DOOR_ID } from './domain/sidebar-foot.js';
 import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
@@ -3944,43 +3943,30 @@ function renderSidebar(token) {
 // of renderSidebar's branches and a binder that covered only one of them
 // would leave a live-looking button dead in three of them.
 /** The sidebar foot's context (views/domain/sidebar-foot.js): none since
- *  v4.17.0 — the foot's one control is a Setup door (data-setup-door). */
+ *  v4.17.0 — its controls are Setup doors (data-setup-door). */
 function sidebarFootCtx() {
   return {};
 }
 
-// B-10 (integration, 2026-12-02): the foot of Your brain's sidebar shows
-// whether a chat app reaches this brain; v4.17.0 (owner A8): its one control
-// is a door into Setup › Connect your AI agent (the chat-app flow), handled
-// by the one document listener (views/projects/door-wire.js).
-// v4.11.2 (screen compare E11): the row's line is the state once the install
-// status has been read (the same reading and rule as the drawer's state
-// line); before it, the default line. ONE read per session (the catalogue is
-// cached), and the line is patched in place when it lands.
-// v4.11.2 fix round (audit L7): the line follows every new reading (a
-// connect or a disconnect in the chat drawer re-reads), patched on the foot
-// painted last; a FAILED first read is tried once more on the next paint.
-const footState = { el: null, reads: 0, pending: false, failed: false, subscribed: false };
+// The foot of Your brain's sidebar, "Use your brain in AI apps" (v4.21.1,
+// P11): two doors into Setup, drawn from the reading Setup, the rail and Home
+// share (views/setup/wire.js). It asks for nothing itself and has no timer;
+// every new reading patches the foot painted last, in place, so a focused row
+// keeps its focus.
+const footState = { el: null, subscribed: false };
 setYourBrainSidebarFoot({
-  render: () => sidebarFootRowHtml(chatFootLine(cachedCatalogue(), { machineWord: 'computer' })),
+  render: () => sidebarFootRowsHtml(setupLeftNow()),
   bind(el) {
-    const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
-    if (!b) return;
     footState.el = el;
-    const patch = (catalogue) => {
+    if (footState.subscribed) return;
+    footState.subscribed = true;
+    onSetupOverview(() => {
       const e = footState.el;
-      const line = catalogue ? chatFootLine(catalogue, { machineWord: 'computer' }) : null;
-      const l = line && e && e.isConnected && e.querySelector ? e.querySelector('[data-yb-foot-line]') : null;
-      if (l) l.textContent = line;
-    };
-    if (!footState.subscribed) { footState.subscribed = true; onCatalogue(patch); }
-    if (!cachedCatalogue() && !footState.pending && (footState.reads === 0 || (footState.failed && footState.reads < 2))) {
-      footState.reads++; footState.pending = true; footState.failed = false;
-      loadCatalogue().then((r) => {
-        footState.pending = false;
-        if (r && r.ok) patch(r.catalogue); else footState.failed = true;
-      }).catch(() => { footState.pending = false; footState.failed = true; });
-    }
+      if (!e || !e.isConnected) return;
+      const next = e.cloneNode(false);
+      next.innerHTML = sidebarFootRowsHtml(setupLeftNow());
+      patchInPlace(e, next);
+    });
   },
 });
 function bindSidebarFoot() {
@@ -10438,10 +10424,10 @@ registerView('domains', {
     // guarded, for the reason that import's comment gives.
     const unsubscribeWriteGate = typeof shell.onWriteGateChange === 'function'
       ? shell.onWriteGateChange(() => onWriteGateEdge(mountToken)) : null;
-    // v4.11: the agent door's cross-link asked for Your brain's chat door.
+    // v4.11: the agent door's cross-link asked for Your brain's app door.
     // Consumed here, synchronously (it clears on read, as the domain request
-    // does). v4.17.0 (owner A8): it opens Setup's chat-app flow, the one
-    // place that connects a chat app, once the list is in.
+    // does). v4.17.0 (owner A8): it opens Setup's `chat-app` flow, the one
+    // place that connects an app, once the list is in.
     const wantChatDoor = takeConnectChatRequest();
     if (typeof loadDomainSnoozes === 'function') loadDomainSnoozes(mountToken);
     loadDomainsList(mountToken)

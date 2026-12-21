@@ -64,10 +64,8 @@ export const ALLOW = [
   { word: 'Pull', in: /Pull request\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 task drawer)' },
   { word: 'pull', in: /git pull|pull there|pull the model that run is using/, why: 'git, or the plain verb for taking a model away; not Backup or a Shared Brain' },
   { word: 'push', in: /somewhere to push to|unpushed work, push it/, why: 'git, about a repository the user owns' },
-  // — "chat": the glossary's own term is "chat app" (an app that only reads the brain over MCP) ——
+  // — "chat" in another product's own words ("Chat app" itself is retired since v4.21.1: "AI app") ——
   { word: 'chat', in: /its chat/, file: /views\/home\/model\.js$/, why: 'the Claude app’s OWN Chat tab (Anthropic’s product), where its chats call the MCP — not The Curator’s Ask' },
-  { word: 'chat', in: /chat app/, why: 'glossary: “Chat app” is the term for an app that only reads the brain over MCP' },
-  { word: 'Chat', in: /Chat apps?/, why: 'glossary: “Chat app”' },
   { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
   { word: 'chat', in: /email or chat/, why: 'ordinary English: how a person might send a code to someone' },
   { word: 'token', in: /Cloudflare token/, why: 'Cloudflare’s own credential, always named as Cloudflare’s (Phone & web, v4.21.0; the same rule as “GitHub token”, glossary D8)' },

@@ -196,7 +196,7 @@ An agent harness is the app an AI agent runs in. Connecting it adds The Curator'
 2. Read what changes, then press **Connect**. The card becomes a done line with **Undo**.
 3. Restart the harness (table). Ask it: "What domains does my Curator have?" When it answers with your domains, the connection works.
 
-**The harness is not in the list?** Open it once so that it creates its settings, then look again. Or use the full list: **Your brain**, at the bottom of the sidebar **Connect a chat app** (it lists every harness, not only chat apps): pick yours, choose **Knowledge** or **Build a project**, **Continue**, then **Connect it for me** or **Let my agent do it**.
+**The harness is not in the list?** Open it once so that it creates its settings, then look again. Or use the full list: **Your brain**, at the bottom of the sidebar, **Use your brain in AI apps** → **On this computer**: pick yours (**Another app** gives a prompt), choose **Knowledge** or **Build a project**, **Continue**, then **Connect it for me** or **Let my agent do it**.
 
 | Harness | What is special | After connecting | Project file it reads |
 |---|---|---|---|

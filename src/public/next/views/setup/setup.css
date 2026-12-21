@@ -58,6 +58,9 @@
 .su-who { flex: none; color: var(--text-2); font: var(--type-body-sm); white-space: nowrap; }
 /* A first-use gloss (UX1 item 6): one quiet line. */
 .su-gloss { margin: 0 0 var(--space-3); color: var(--text-3); font: var(--type-body-sm); }
+/* A question of a flow (its eyebrow and its choices) stands clear of what is above it. */
+.su-which { margin: var(--space-10) 0 var(--space-6); }
+.su-which > * > .su-pick, .su-which > * > .su-cards { margin: 0; }
 /* Get started: whose key, and where to get one (UX1 item 1). */
 .su-key-where-row { margin-top: var(--space-2); }
 .su-key-list { list-style: none; margin: var(--space-2) 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); color: var(--text-2); font: var(--type-body-sm); }

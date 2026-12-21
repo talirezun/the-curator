@@ -558,6 +558,54 @@ section('§18 A11: four harnesses connect by themselves; every other one is ONE 
   ok(CF.pickList(list, 'cursor').isCustom === true && CF.pickList(list, 'custom').isCustom === true, 'choosing a custom one leads to the custom path');
 }
 
+section('§18b v4.21.1 (P11, P12): the list says what Setup\'s tree says; "app" from Your brain, "agent harness" elsewhere');
+{
+  const { leftModel } = await import('../src/public/next/views/setup/left.js');
+  const X = (x) => ({ simple: x, pro: x });
+  const H = (id, title, x) => ({ id: 'harness:' + id, kind: 'harness', title: X(title), state: 'ready', skills: 'current', summary: X(''), ...x });
+  const ov = (phone) => ({ ok: true, v: 2, sections: [{ id: 'connect', title: 'Connect your AI agent', phone: phone || { setUp: false }, items: [
+    H('claude-desktop', 'Claude app'), H('codex', 'Codex', { state: 'waiting' }), H('antigravity', 'Antigravity', { skills: 'older' }),
+    H('claude-code', 'Claude Code (terminal)', { entry: 'app-only', state: 'off' }), H('cursor', 'Cursor', {})] }] });
+  // P12, as the owner saw it: every one is found as installed; Claude Code even calls from inside the Claude app.
+  const found = HARN.map((h) => ({ ...h, live: h.id === 'claude-code' ? 'openNow' : h.id === 'claude-desktop' ? 'inUseNow' : undefined, detected: h.id === 'custom' ? null : 'installed' }));
+  const rows = (html) => Object.fromEntries([...html.matchAll(/data-su-act="harness"[^>]*data-su-value="([^"]+)"[\s\S]*?<b>([^<]*)<\/b>(?:<span>([^<]*)<\/span>)?/g)].map((x) => [x[1], [x[2], x[3]]]));
+  const draw = (flow, o, pro) => { const st = Object.assign(CF.flow.init({ flow, args: {} }), { harnesses: found }); return { st, html: CF.flow.html(st, { pro, overview: o }) }; };
+  for (const flow of ['connect', 'chat-app']) for (const pro of [false, true]) {
+    const r = rows(draw(flow, ov(), pro).html);
+    const tag = (flow === 'chat-app' ? 'from Your brain' : 'from Agents\' brain') + (pro ? ', Pro: ' : ', Simple: ');
+    ok(r['claude-desktop'][1] === 'connected · in use now' && r.codex[1] === 'connected' && r.antigravity[1] === 'connected' && r.cursor[1] === 'connected', tag + 'connected in the tree is "connected" in the list, never "installed"', r);
+    ok(r['claude-code'][1] === 'not connected in the terminal', tag + '…and one the tree says is not connected is not, whoever calls from there', r['claude-code']);
+    ok(r.opencode[1] === 'installed', tag + 'an app the tree does not list keeps what was found', r.opencode);
+    const m = leftModel(ov());
+    ok(m.agents.filter((l) => l.kind === 'agent').every((l) => /^connected/.test(r[l.harness][1]) === l.connected), tag + 'every line of the tree and its row agree');
+  }
+  const app = draw('chat-app', ov(), false);
+  const text = visible(app.html);
+  ok(!/agent harness|MCP/i.test(app.html) && /Which app\?/.test(text) && /What for\?/.test(text) && /Join a team/.test(text), 'from Your brain: "Which app?", no "agent harness" and no "MCP" anywhere on the page', text);
+  ok(rows(app.html).phone.join('|') === 'Claude &amp; ChatGPT|on your phone and the web' && !/su-phone-door/.test(app.html), 'Claude & ChatGPT is a choice in the list, and the line under it is gone', rows(app.html).phone);
+  ok(rows(draw('chat-app', ov({ setUp: true }), false).html).phone[1] === 'connected · on your phone and the web', '…connected when the tree says so');
+  const agent = draw('connect', ov(), false);
+  ok(/Which agent harness\?/.test(visible(agent.html)) && visible(agent.html).includes(W.GLOSS_AGENT_HARNESS) && /su-phone-door/.test(agent.html) && !rows(agent.html).phone && !/Which app\?|AI app/.test(agent.html), 'from Agents\' brain and Setup: "agent harness" as before (P6-D0), the phone line under the list');
+  const { flowTitle } = await import('../src/public/next/views/setup/tree.js');
+  const { setupTarget } = await import('../src/public/next/views/setup/target.js');
+  const { FLOWS } = await import('../src/public/next/views/setup/flows/index.js');
+  const title = (raw) => { const t = setupTarget(raw); const mod = FLOWS[t.flow]; const st = mod.init(t, {}); return flowTitle({ id: t.flow, mod, st }) + '|' + mod.titleOf(st); };
+  ok(title({ flow: 'chat-app' }) === 'Connect an AI app|Connect an AI app' && title({ flow: 'connect' }) === 'Connect an agent harness|', 'the title, wide and narrow, is the door\'s');
+  const opened = []; const api = { open: (t) => opened.push(t), render() {} };
+  const press = (st, v) => CF.flow.press('harness', { getAttribute: () => v }, st, api);
+  await press(app.st, 'phone'); await press(app.st, 'custom'); await press(agent.st, 'custom');
+  ok(opened[0].flow === 'phone' && opened[0].item === 'phone' && setupTarget(opened[0]).valid && app.st.harness === 'custom', 'Claude & ChatGPT opens its own flow and is never the chosen agent', opened[0]);
+  ok(title(opened[1]) === 'Connect an AI app|Connect an AI app' && !/agent harness/.test(FLOWS.custom.html(FLOWS.custom.init(setupTarget(opened[1])), {})), '"Another app" keeps the door\'s words');
+  ok(title(opened[2]) === 'Connect an agent harness|' && /agent harness/.test(FLOWS.custom.html(FLOWS.custom.init(setupTarget(opened[2])), {})), '…and the other door keeps its own');
+  for (const [door, want] of [['app', 'chat-app'], [undefined, 'harness']]) {
+    const st = Object.assign(FLOWS.extension.init(setupTarget({ flow: 'extension', args: door ? { door } : {} })));
+    opened.length = 0; await FLOWS.extension.press('installed', null, st, api);
+    const t = setupTarget(opened[0]); const c = CF.flow.init(t);
+    ok(t.valid && t.flow === want && t.step === 3 && c.step === 3 && c.harness === 'claude-desktop' && c.role === 'knowledge', 'the desktop extension leads back to the Claude app\'s checklist, in the words of its door (' + want + ')', t);
+  }
+  ok(!('door' in setupTarget({ flow: 'custom', args: { door: '<x>' } }).args), 'a door that is not on the list is dropped');
+}
+
 section('§19 UX1-6 first-use glosses (Simple and Pro)');
 {
   for (const pro of [false, true]) {

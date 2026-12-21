@@ -294,8 +294,8 @@ section('§7 D2 — the two doors');
   {
     const kh = HP.pickListHtml(kd, { machineWord: 'Mac' });
     ok(!/Agent harness/.test(text(kh)) && /Others/.test(text(kh)) && kh.includes('data-kit-row-open="pick:' + HP.CHAT_OTHER_ID + '"')
-      && /Another chat app \(MCP\)/.test(text(kh)) && /You paste the setup text into it/.test(text(kh)),
-      'E4: …and an "Others" row: "Another chat app (MCP) · You paste the setup text into it", which opens', text(kh));
+      && /Another AI app \(MCP\)/.test(text(kh)) && /You paste the setup text into it/.test(text(kh)),
+      'E4: …and an "Others" row: "Another AI app (MCP) · You paste the setup text into it", which opens', text(kh));
     const om = CC.chatDoorModel({ step: 'app', id: HP.CHAT_OTHER_ID }, w, { platform: 'darwin', tools: [], manualSnippets: { 'claude-desktop': '{"mcpServers":{"my-curator":{"command":"x"}}}' } }, { domainCount: 2, machineWord: 'Mac' });
     const oh = CC.chatDoorHtml(om);
     ok(/Copy the setup text/.test(text(oh)) && oh.includes('data-part="other-setup"') && /mcpServers/.test(text(oh)) && /Another app/.test(text(oh))
@@ -326,7 +326,7 @@ section('§7 D2 — the two doors');
   const copyOnly = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, appW, { platform: 'linux', tools: [{ ...status.tools[0], status: 'manual' }], manualSnippets: status.manualSnippets }, {});
   ok(copyOnly.connect.action && copyOnly.connect.action.label === 'Copy the entry' && copyOnly.connect.action.kind === 'primary', 'where The Curator cannot write (a copy-only row): Copy the entry, the one thing to do');
   // Retired pin (B): "Agents’ brain › Connect an agent harness" as the link's words.
-  ok(at.includes(HP.CROSS_TO_AGENT + ' Connect an agent harness') && /Connect a chat app/.test(P.CONNECT_LABEL === 'Connect an agent harness' ? HP.CHAT_DOOR : ''), 'each door links to the other in one quiet line', at);
+  ok(at.includes(HP.CROSS_TO_AGENT + ' Connect an agent harness') && /Connect an AI app/.test(P.CONNECT_LABEL === 'Connect an agent harness' ? HP.CHAT_DOOR : ''), 'each door links to the other in one quiet line', at);
   ok(CC.tryAnswerWords(0) === 'the answer should say there are no domains yet' && CC.tryAnswerWords(1) === 'the answer should name your one domain', 'the expected answer counts honestly');
 }
 
@@ -402,80 +402,37 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
 {
   // ONE entry point on the page: the "···" menu no longer carries it.
   ok(!DP.domainMenuOptions({}).some((o) => o.value === 'connect-chat') && !DP.domainMenuOptions({ offerChat: true }).some((o) => o.value === 'connect-chat'),
-    'the domain page\'s "···" menu never offers Connect a chat app (retired by name: "…sits before Delete")');
-  // The foot the Domains view installs, run for real: its row, and its press opens the drawer.
+    'the domain page\'s "···" menu never offers Connect an AI app (retired by name: "…sits before Delete")');
+  // The foot the Domains view installs, run for real: it draws the reading Setup shares and patches itself when a new one lands.
   const dm = readFileSync(path.join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
   const at = dm.indexOf('setYourBrainSidebarFoot({');
   let i = dm.indexOf('{', at), d = 0;
   for (; i < dm.length; i++) { if (dm[i] === '{') d++; else if (dm[i] === '}') { d--; if (d === 0) { i++; break; } } }
-  const SF = await import('../src/public/next/views/domain/sidebar-foot.js');
-  // v4.11.2 (E11): the foot reads the cached catalogue and, when there is none, loads it ONCE.
-  let cat = null; let loads = 0; let landed = null;
-  const env = { cat: () => cat, load: () => { loads++; return { then: (f) => { landed = f; return { catch() {} }; } }; } };
-  let heard = null;
-  const make = () => new Function('sidebarFootRowHtml', 'chatFootLine', 'cachedCatalogue', 'loadCatalogue', 'thisMachine', 'footState', 'onCatalogue',
-    'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(SF.sidebarFootRowHtml, CC.chatFootLine, env.cat, env.load, () => 'Mac',
-    { el: null, reads: 0, pending: false, failed: false, subscribed: false }, (f) => { heard = f; });
-  const foot = make();
-  const before = SF.setYourBrainSidebarFoot(foot);
-  const html = SF.yourBrainSidebarFootHtml({});
-  ok(/id="dm-chat-app-door"/.test(html) && /Connect a chat app/.test(html), 'the foot draws the Connect a chat app row (focus returns to dm-chat-app-door)');
-  let handler = null;
-  const btn = { addEventListener: (t, f) => { if (t === 'click') handler = f; } };
-  const el = { querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : null) };
-  foot.bind(el, {});
-  // v4.17.0 (owner A8): the press is a DOOR into Setup › Connect your AI agent
-  // (the chat-app flow) — the one document listener's, so the foot binds no click.
-  const door = /data-setup-door="([^"]*)"/.exec(html);
-  ok(!handler && door && JSON.parse(door[1].replace(/&quot;/g, '"')).flow === 'chat-app' && JSON.parse(door[1].replace(/&quot;/g, '"')).section === 'connect',
-    'pressing it opens Setup › Connect your AI agent at the chat-app flow (a door; no drawer, no Settings)', door && door[1]);
-  {
-    ok(/Use this brain from the Claude app/.test(foot.render()), 'E11: before any reading the foot says what it is for, no state (P11)');
-    ok(loads === 1, 'E11: …and its bind starts ONE read of the install status', loads);
-    let line = null;
-    const el2 = { isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line = v; } } : null) };
-    foot.bind(el2, {});
-    ok(loads === 1, 'E11: a second paint does not read again', loads);
-    landed && landed({ ok: true, catalogue: world(['claude-desktop'], ['claude-desktop']) });
-    ok(line === 'Claude app connected', 'E11 / L7: the reading patches the foot painted LAST (the second bind\'s, connected)', line);
-    const f2 = make(); let line2 = null;
-    f2.bind({ isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line2 = v; } } : null) }, {});
-    landed({ ok: true, catalogue: world([], []) });
-    ok(line2 === 'None yet on this computer', 'E11: when the reading lands the line is patched in place to the state (A26: "this computer")', line2);
-    cat = world(['claude-desktop'], ['claude-desktop']);
-    ok(/Claude app connected/.test(f2.render()) && /data-yb-foot-line/.test(f2.render()), 'E11: with the reading cached, the row draws "Claude app connected"');
-    // L7 (v4.11.2 fix round): a connect or a disconnect in the chat drawer re-reads; the foot hears it.
-    ok(typeof heard === 'function', 'L7: the foot listens for every new reading (onCatalogue)');
-    heard && heard(world([], []));
-    ok(line2 === 'None yet on this computer', 'L7: a disconnect (a new reading) repaints the line without a navigation', line2);
-    heard && heard(world(['claude-desktop'], ['claude-desktop']));
-    ok(line2 === 'Claude app connected', 'L7: …and a connect repaints it back', line2);
-    // L7: a FAILED first read is tried once more on the next paint, and only once.
-    cat = null;
-    const f3 = make(); const n0 = loads;
-    const el3 = { isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : null) };
-    f3.bind(el3, {}); landed({ ok: false, message: 'offline' });
-    f3.bind(el3, {});
-    ok(loads === n0 + 2, 'L7: a failed first read is tried again on the next paint', loads - n0);
-    landed({ ok: false, message: 'offline' });
-    f3.bind(el3, {}); f3.bind(el3, {});
-    ok(loads === n0 + 2, 'L7: …once — a second failure does not read on every paint', loads - n0);
-    // L7: the real catalogue module tells its listeners on every fresh answer (the drawer's apply re-reads fresh).
-    const HC = await import('../src/public/next/views/harness-catalogue.js');
-    HC.__resetCatalogue();
-    const fetchBefore = globalThis.fetch; let gen = 0; const got = [];
-    globalThis.fetch = async () => { gen++; const body = JSON.stringify({ tools: [], catalogue: [{ id: 'g' + gen }] });
-      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(body), text: async () => body }; };
-    try {
-      HC.onCatalogue((c) => got.push(c && c[0] && c[0].id));
-      await HC.loadCatalogue(); await HC.loadCatalogue(); await HC.loadCatalogue({ fresh: true });
-      ok(got.join() === 'g1,g2', 'L7: harness-catalogue tells its listeners each NEW answer (a cached answer is not news)', got.join());
-    } finally { globalThis.fetch = fetchBefore; HC.__resetCatalogue(); }
-  }
-  SF.setYourBrainSidebarFoot(before === undefined ? null : before);
+  let model = 'm0'; let heard = 0; let hear = null; const patched = [];
+  const foot = new Function('sidebarFootRowsHtml', 'setupLeftNow', 'footState', 'onSetupOverview', 'patchInPlace', 'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(
+    (m) => 'rows of ' + m, () => model, { el: null, subscribed: false }, (f) => { heard++; hear = f; }, (live, next) => patched.push([live.n, next.innerHTML]));
+  const el = (n, on = true) => ({ n, isConnected: on, cloneNode: () => ({}) });
+  ok(foot.render() === 'rows of m0', 'the foot draws Setup\'s own reading (setupLeftNow)');
+  foot.bind(el(1)); foot.bind(el(2));
+  model = 'm1'; hear();
+  ok(heard === 1 && patched.join('|') === '2,rows of m1', 'ONE subscription; a new reading patches the foot painted last, in place', patched);
+  foot.bind(el(3, false)); hear();
+  ok(patched.length === 1, '…and never one that has left the page');
+  ok(!/loadCatalogue|cachedCatalogue|setInterval|setTimeout|fetch\(/.test(dm.slice(at, i)), 'it asks for nothing itself: no request, no timer');
+  // The real catalogue module tells its listeners on every fresh answer (Agents' brain hears it).
+  const HC = await import('../src/public/next/views/harness-catalogue.js');
+  HC.__resetCatalogue();
+  const fetchBefore = globalThis.fetch; let gen = 0; const got = [];
+  globalThis.fetch = async () => { gen++; const body = JSON.stringify({ tools: [], catalogue: [{ id: 'g' + gen }] });
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(body), text: async () => body }; };
+  try {
+    HC.onCatalogue((c) => got.push(c && c[0] && c[0].id));
+    await HC.loadCatalogue(); await HC.loadCatalogue(); await HC.loadCatalogue({ fresh: true });
+    ok(got.join() === 'g1,g2', 'L7: harness-catalogue tells its listeners each NEW answer (a cached answer is not news)', got.join());
+  } finally { globalThis.fetch = fetchBefore; HC.__resetCatalogue(); }
   // v4.17.0 (owner A8): Settings has no Agents tab; it links to no connect flow.
   const st = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  ok(!/'data-mcpi-act': 'to-chat-app'/.test(st) && !/requestConnectChat/.test(st), 'Settings no longer carries a Connect a chat app link (the Agents tab is Setup\'s)');
+  ok(!/'data-mcpi-act': 'to-chat-app'/.test(st) && !/requestConnectChat/.test(st), 'Settings no longer carries a Connect an AI app link (the Agents tab is Setup\'s)');
 }
 
 
@@ -495,9 +452,9 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
   // agent harness is Setup's connect flow; the chat door's drawer keeps the order of parts.
   const cw = world(['claude-desktop'], []);
   const csl = CC.chatStateLine(cw, { machineWord: 'Mac' });
-  const chat = whole(drawerContent({ kicker: 'chat app', brain: 'you', title: HP.CHAT_DOOR, marker: csl.marker, line: csl.line,
+  const chat = whole(drawerContent({ kicker: 'AI app', brain: 'you', title: HP.CHAT_DOOR, marker: csl.marker, line: csl.line,
     body: CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick' }, cw, null, { machineWord: 'Mac' })) }));
-  ok(inOrder(chat), 'Connect a chat app: kicker → title → state line → preview rail → question → search → list → one line to the other door → Close', order(chat));
+  ok(inOrder(chat), 'Connect an AI app: kicker → title → state line → preview rail → question → search → list → one line to the other door → Close', order(chat));
   for (const [name, h] of [['chat', chat]]) {
     ok((h.match(/data-part="cross-door"/g) || []).length === 1, name + ' door: exactly ONE quiet line to the other door');
     ok(!/kit-steps-item is-now|aria-current="step"/.test(h), name + ' door: before a pick the rail is a preview — nothing marked, no ring');
@@ -507,12 +464,8 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
   // v4.17.1 (B7): this payload's Antigravity never saved the project (only its first save left) — not on this project, so 1, not 2.
   ok(/Needs you/.test(M.connectStateLine(d0, o).marker.word) && /^1 needs you/.test(M.connectStateLine(d0, o).line), 'the agent state line counts what needs you', M.connectStateLine(d0, o));
   // v4.11.2 (gate F5): ONE empty-state word in the header and the rows — "Not set up" (was "Not yet" in the header).
-  ok(!/Not yet/.test(text(chat)) && /Not set up/.test(text(chat).split('No chat app connected')[0]) && /No chat app connected on this Mac/.test(text(chat)), 'F5: the chat door\'s state line says "Not set up" (the rows\' word), never "Not yet"', text(chat).slice(0, 160));
+  ok(!/Not yet/.test(text(chat)) && /Not set up/.test(text(chat).split('No AI app connected')[0]) && /No AI app connected on this Mac/.test(text(chat)), 'F5: the chat door\'s state line says "Not set up" (the rows\' word), never "Not yet"', text(chat).slice(0, 160));
   // v4.11.2 (E11): the sidebar foot's line is the same reading, said shortly — and nothing before the reading.
-  ok(CC.chatFootLine(null, { machineWord: 'Mac' }) === null, 'E11: before the reading the foot draws no state (P11)');
-  ok(CC.chatFootLine(world([], []), { machineWord: 'Mac' }) === 'None yet on this Mac', 'E11: no chat app connected → "None yet on this Mac"');
-  ok(CC.chatFootLine(world(['claude-desktop'], ['claude-desktop']), { machineWord: 'Mac' }) === 'Claude app connected', 'E11: the Claude app connected → "Claude app connected"', CC.chatFootLine(world(['claude-desktop'], ['claude-desktop']), { machineWord: 'Mac' }));
-  ok(CC.chatFootLine(world(['claude-code'], ['claude-code']), { machineWord: 'Mac' }) === 'None yet on this Mac', 'E11: an agent harness connected is not a chat app');
   // After a pick: step 1 ✓ with the name and Change; the ring on step 2.
   const cp = CC.chatDoorHtml(CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, cw, null, { machineWord: 'Mac' }));
   const ci = parse(cp).querySelectorAll('.kit-steps-item');

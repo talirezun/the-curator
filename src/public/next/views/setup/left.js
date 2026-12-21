@@ -153,9 +153,10 @@ export function phoneLine(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'connect') : null;
   if (!sec || !sec.phone || typeof sec.phone !== 'object') return null;
   const p = sec.phone;
-  const line = { key: 'phone', kind: 'phone', title: PHONE_WORDS.title, sub: PHONE_WORDS.sub, word: PHONE_WORDS.off, markKind: 'off', dim: true, counted: false };
+  const line = { key: 'phone', kind: 'phone', title: PHONE_WORDS.title, sub: PHONE_WORDS.sub, word: PHONE_WORDS.off, markKind: 'off', dim: true, counted: false, connected: false };
   if (p.removeLeft === true) return Object.assign(line, { dim: false, sub: PHONE_WORDS.leftSub, word: PHONE_WORDS.left, markKind: 'needs-you' });
   if (p.setUp !== true) return line;
+  line.connected = true;
   const t = typeof p.asOfBackup === 'string' ? new Date(p.asOfBackup) : null;
   const at = t && !Number.isNaN(t.getTime()) ? String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '';
   return Object.assign(line, { dim: false, sub: at ? 'as of backup ' + at : PHONE_WORDS.sub, ...(p.updateAvailable === true ? { word: PHONE_WORDS.update, markKind: 'update' } : { word: 'Connected', markKind: 'ready' }) });
@@ -234,10 +235,23 @@ function projectEntry(it, x) {
   return { line, item: null };
 }
 
+/**
+ * v4.21.1 (P12): is this agent harness connected on this computer? The ONE answer: the line's word above, the
+ * connect flow's list (flows/connect.js pickList) and the foot of Your brain's sidebar (views/domain/sidebar-foot.js)
+ * all read it. An app that is only installed, one whose connect failed and one that lost its connection are not. Pure.
+ */
+function isConnectedHere(it) {
+  return it.failed !== true && (it.entry === 'not-found' || it.state === 'ready' || it.state === 'waiting');
+}
+/** The names of the connected ones, in the tree's order (`m` = leftModel(…)); null before the first reading. Pure. */
+export function connectedNames(m) {
+  return m && m.known ? m.agents.filter((l) => l.kind === 'agent' && l.connected).map((l) => l.title) : null;
+}
+
 function agentEntry(it) {
   const id = String(it.id).slice(8);
   const name = W(it.title) || labelOfHarness(id);
-  const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false,
+  const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false, connected: isConnectedHere(it),
     // The Pro table's facts (picture 07b) — read, never decided here.
     facts: { settingsFile: str(it.settingsFile), reads: str(it.reads), skills: str(it.skills), skillsWord: str(it.skillsWord), skillsNeeded: it.skillsNeeded === true, lastAsked: W(it.use), summary: it.summary && typeof it.summary === 'object' ? str(it.summary.pro) : '' } };
   const target = (flow) => ({ section: 'connect', item: 'harness:' + id, flow, args: { harness: id } });

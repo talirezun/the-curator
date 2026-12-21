@@ -417,23 +417,43 @@ section('§7 the sidebar foot hook (B-10)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const html = F.yourBrainSidebarFootHtml({});
-  ok(/^<div class="dmp-sb-foot" data-yb-foot>/.test(html) && /Connect a chat app/.test(html) && F.isDefaultSidebarFoot(), 'the default foot: "Connect a chat app"');
-  ok(!/none yet|connected|not connected/i.test(words(html)), 'the default foot claims no status it cannot know (no "none yet on this computer")');
+  ok(/^<div class="dmp-sb-foot" data-yb-foot /.test(html) && /^Use your brain in AI apps/.test(words(html)) && F.isDefaultSidebarFoot(), 'the foot is headed "Use your brain in AI apps"', words(html));
+  ok(!/none yet|connected|not set up/i.test(words(html)) && !/kit-mk-shape/.test(html), 'before the first reading the foot claims no state (no "None yet", no mark)');
   let bound = 0;
   const el = { querySelector: () => ({ addEventListener: () => { bound++; } }) };
   F.bindYourBrainSidebarFoot({ querySelector: () => el }, {});
-  // v4.17.0 (owner A8): ONE control, a door into Setup's chat-app flow; the one
-  // document listener opens it, so the foot binds no click of its own.
-  const t = /data-setup-door="([^"]*)"/.exec(html);
-  ok(bound === 0 && t && /"flow":"chat-app"/.test(t[1].replace(/&quot;/g, '"')) && /data-kit-btn="secondary"/.test(html),
-    'its one control is a kit door into Setup › Connect your AI agent (chat-app flow), not Settings', t && t[1]);
+  // v4.21.1 (P11): two rows, ONE press each, both doors into Setup; the one document listener opens them.
+  const doors = (h) => [...h.matchAll(/data-setup-door="([^"]*)"/g)].map((x) => JSON.parse(x[1].replace(/&quot;/g, '"')));
+  const d = doors(html);
+  ok(bound === 0 && d.length === 2 && (html.match(/<button/g) || []).length === 2 && d[0].flow === 'chat-app' && !d[0].item && d[1].flow === 'phone' && d[1].item === 'phone' && d.every((x) => x.section === 'connect'),
+    'two rows, one press each: the connect flow, and Claude & ChatGPT directly', d);
+  // The facts are Setup's own lines, over a real overview's shape: whatever the tree says, the foot says.
+  const { leftModel } = await import('../src/public/next/views/setup/left.js');
+  const W = (x) => ({ simple: x, pro: x });
+  const H = (id, title, x) => ({ id: 'harness:' + id, kind: 'harness', title: W(title), state: 'ready', skills: 'current', summary: W(''), ...x });
+  const model = (items, phone) => leftModel({ ok: true, v: 2, sections: [{ id: 'connect', title: 'Connect your AI agent', items, phone }] });
+  const line = (m, i) => words(F.sidebarFootRowsHtml(m).split('<div class="kit-row ')[i + 1].replace(/^[^>]*>/, '')).trim();
+  const off = { setUp: false };
+  const all = [H('claude-desktop', 'Claude app'), H('codex', 'Codex', { state: 'waiting' }), H('antigravity', 'Antigravity', { entry: 'not-found', state: 'waiting' }), H('opencode', 'OpenCode', { skills: 'older' })];
+  const none = [H('claude-desktop', 'Claude app', { state: 'off' }), H('codex', 'Codex', { failed: true }), H('claude-code', 'Claude Code (terminal)', { entry: 'app-only', state: 'off' }), H('opencode', 'OpenCode', { lost: true, state: 'needs-you' }), H('antigravity', 'Antigravity', { removed: true, state: 'off' })];
+  ok(line(model(none, off), 0) === 'On this computer None yet', 'none connected: "None yet" (failed, lost, removed, app-only and only-installed ones are not connected)', line(model(none, off), 0));
+  ok(line(model([all[0]], off), 0) === 'On this computer Claude app', 'one: its name');
+  ok(/^On this computer \S.* and 2 more$/.test(line(model(all, off), 0)), 'four: two names "and 2 more"; an older skill or an entry not found is still connected', line(model(all, off), 0));
+  const phone = [[off, 'Not set up', 'off'], [{ setUp: true }, 'Connected', 'ready'], [{ setUp: true, updateAvailable: true }, 'Update available', 'needs-you']];
+  for (const [f, word, mark] of phone) {
+    const m = model(all, f);
+    const h = F.sidebarFootRowsHtml(m).split('id="dm-phone-door"')[1];
+    ok(line(m, 1) === 'On your phone and the web Claude & ChatGPT · ' + word && h.includes('kit-mk-' + mark) && m.agents.find((l) => l.key === 'phone').word === word, 'phone and web: "' + word + '", the tree\'s own word and mark', line(m, 1));
+  }
+  const m0 = model(none.slice(0, 1), off);
+  ok(!/kit-mk-needs-you/.test(F.sidebarFootRowsHtml(m0)) && !m0.items.some((i) => i.key === 'phone'), 'nothing set up is never amber here, and the phone row is never counted');
   const before = F.setYourBrainSidebarFoot({ render: (ctx) => '<button type="button" class="x" data-test-foot>' + (ctx.tag || '') + '</button>', bind: (e, ctx) => { ctx.bound = true; } });
   ok(/data-test-foot/.test(F.yourBrainSidebarFootHtml({ tag: 'T' })) && /data-test-foot>T</.test(F.yourBrainSidebarFootHtml({ tag: 'T' })) && !F.isDefaultSidebarFoot(), 'an installed foot draws instead, given the context');
   const ctx = {};
   F.bindYourBrainSidebarFoot({ querySelector: () => ({}) }, ctx);
   ok(ctx.bound === true, '…and binds');
   F.setYourBrainSidebarFoot({ render: () => { throw new Error('boom'); }, bind() {} });
-  ok(/Connect a chat app/.test(F.yourBrainSidebarFootHtml({})), 'a foot whose render throws never takes the sidebar down: the default is drawn');
+  ok(/Use your brain in AI apps/.test(F.yourBrainSidebarFootHtml({})), 'a foot whose render throws never takes the sidebar down: the default is drawn');
   let threw = false;
   try { F.setYourBrainSidebarFoot({ render: 'x' }); } catch { threw = true; }
   ok(threw, 'a malformed foot is refused');

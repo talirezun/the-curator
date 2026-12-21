@@ -1,5 +1,6 @@
-// views/domain/sidebar-foot.js — THE FOOT OF YOUR BRAIN'S SIDEBAR (owner
-// decision B-10, 2026-12-02): the "Connect a chat app" door.
+// views/domain/sidebar-foot.js — THE FOOT OF YOUR BRAIN'S SIDEBAR: "Use your
+// brain in AI apps" (v4.21.1, owner finding P11; the "Chat apps" box until
+// then, owner decision B-10, 2026-12-02).
 //
 // ── THE HOOK (the contract another build fills) ─────────────────────────────
 // The Your-brain sidebar (views/domains.js renderSidebar) draws its foot
@@ -25,17 +26,23 @@
 // returned (a test can put it back). A foot whose render() throws is not
 // allowed to take the sidebar down: the default is drawn instead.
 //
-// ── THE DEFAULT ─────────────────────────────────────────────────────────────
-// One row: "Chat apps" and a plain line saying what it is for. The default
-// says NO status: a status it cannot know is never drawn (P11). Since
-// v4.11.2 (E11) the installed foot (views/domains.js) draws the state from
-// the install-status reading once it exists (sidebarFootRowHtml(line)).
-// v4.17.0 (owner A8): the one control is "Connect a chat app", a door into
-// Setup › Connect your AI agent (the chat-app flow); Settings › Agents is gone.
+// ── WHAT IT DRAWS ───────────────────────────────────────────────────────────
+// Two kit rows, each ONE press into Setup (`data-setup-door`, heard by the one
+// document listener, views/projects/door-wire.js):
+//   On this computer            the connected apps by name → the connect flow
+//   On your phone and the web   Claude & ChatGPT and its state → its own flow
+// The facts are the lines of Setup's tree (views/setup/left.js leftModel), so
+// the two never disagree. Nothing here is a need: an app that is not connected
+// is a quiet ring, never amber, never counted. Before the first reading the
+// rows say what they open and no state (a state it cannot know is never drawn).
+// The default foot is that form; views/domains.js installs the live one.
 //
 // DOM-free at import: scripts/test-your-brain-domain.js renders it in Node.
 
-import { button } from '../../shared/button.js';
+import { row } from '../../shared/row.js';
+import { markerShape, actionMarkKind } from '../../shared/status.js';
+import { AI_APPS } from '../../shared/words.js';
+import { connectedNames, namesOf, PHONE_WORDS } from '../setup/left.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -43,45 +50,44 @@ function esc(s) {
   ));
 }
 
-export const DEFAULT_FOOT_LABEL = 'Connect a chat app';
-export const DEFAULT_FOOT_LINE = 'Use this brain from the Claude app';
-/** v4.17.0 (owner A8): the foot SHOWS the state; its one control is a door
- *  into Setup › Connect your AI agent, at the chat-app flow (contract §3.8). */
+/** Where the two rows lead (contract §3.8). The first flow keeps its id, `chat-app`: "Connect an AI app". */
 export const CHAT_APP_TARGET = Object.freeze({ section: 'connect', flow: 'chat-app' });
+export const PHONE_TARGET = Object.freeze({ section: 'connect', item: 'phone', flow: 'phone' });
 export const CHAT_APP_DOOR_ID = 'dm-chat-app-door';
-
-const CHAT_GLYPH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5h16v10.5H9.5L4 20z"/></svg>';
+export const PHONE_DOOR_ID = 'dm-phone-door';
 
 /**
- * The foot (v4.17.0): a read-only line — the state when it is KNOWN ("None
- * yet on this computer" / "Claude app connected"), from the same catalogue
- * reading; before that reading exists, the default line, never a guessed
- * state (P11) — and ONE door, a kit secondary carrying its Setup target. The
- * press is handled by the one document listener (views/projects/door-wire.js
- * `[data-setup-door]`), so nothing here binds a click.
+ * The two rows' facts from Setup's own model (`m` = leftModel(…)). Pure.
+ *   → [{ id, door, icon, title, line, kind }]; `kind` null = not known yet, no mark.
  */
-export function sidebarFootRowHtml(line) {
-  const l = typeof line === 'string' && line.trim() ? line : DEFAULT_FOOT_LINE;
-  return '<div class="dmp-sb-foot-head">'
-    + '<span class="dmp-sb-foot-ic">' + CHAT_GLYPH + '</span>'
-    + '<span class="dmp-sb-foot-text"><span class="dmp-sb-foot-title">Chat apps</span>'
-    + '<span class="dmp-sb-foot-line" data-yb-foot-line>' + esc(l) + '</span></span></div>'
-    + button({ kind: 'secondary', size: 'sm', label: DEFAULT_FOOT_LABEL, id: CHAT_APP_DOOR_ID,
-      attrs: { 'data-setup-door': JSON.stringify(CHAT_APP_TARGET), 'data-yb-foot-open': '' } });
+export function footRows(m) {
+  const names = connectedNames(m);
+  const ph = m && m.known ? m.agents.find((l) => l.key === 'phone') : null;
+  return [
+    { id: CHAT_APP_DOOR_ID, door: CHAT_APP_TARGET, icon: 'computer', title: AI_APPS.here,
+      line: !names ? AI_APPS.connect : names.length ? namesOf(names) : AI_APPS.none, kind: !names ? null : names.length ? 'ready' : 'off' },
+    // Drawn as in Setup's tree: its word, and its mark by the same rule.
+    { id: PHONE_DOOR_ID, door: PHONE_TARGET, icon: 'phone', title: AI_APPS.away,
+      line: PHONE_WORDS.title + (ph ? ' · ' + ph.word : ''), kind: ph ? actionMarkKind(ph.markKind, ph.word) : null },
+  ];
+}
+
+export function sidebarFootRowsHtml(m) {
+  return '<p class="dmp-sb-foot-title" id="dm-apps-h">' + esc(AI_APPS.title) + '</p>' +
+    footRows(m).map((r) => row({
+      id: r.id, targetId: r.id, icon: r.icon, title: r.title, quiet: true, opens: true, wrapMeta: true,
+      metaHtml: (r.kind ? markerShape(r.kind, 12) : '') + '<span>' + esc(r.line) + '</span>',
+      openAttrs: { 'data-setup-door': JSON.stringify(r.door), 'aria-label': r.title + ': ' + r.line },
+    })).join('');
 }
 
 const DEFAULT_FOOT = Object.freeze({
-  render() { return sidebarFootRowHtml(null); },
-  // The door's press is the document listener's (data-setup-door).
+  render() { return sidebarFootRowsHtml(null); },
+  // The doors' press is the document listener's (data-setup-door).
   bind() {},
 });
 
 let current = DEFAULT_FOOT;
-
-/** The default row's markup (a foot that only changes the press reuses it). */
-export function defaultSidebarFootHtml() {
-  return DEFAULT_FOOT.render();
-}
 
 /** Install the foot (see the contract above); null restores the default.
  *  Returns the foot that was installed before. */
@@ -104,7 +110,7 @@ export function isDefaultSidebarFoot() {
 export function yourBrainSidebarFootHtml(ctx) {
   let inner;
   try { inner = String(current.render(ctx || {}) || ''); } catch { inner = DEFAULT_FOOT.render(); }
-  return '<div class="dmp-sb-foot" data-yb-foot>' + inner + '</div>';
+  return '<div class="dmp-sb-foot" data-yb-foot role="group" aria-labelledby="dm-apps-h">' + inner + '</div>';
 }
 
 /** Wire the foot after a paint. `root` holds the sidebar. */

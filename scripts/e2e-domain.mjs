@@ -532,25 +532,41 @@ try {
   await key('Escape', 'Escape', 27);
   await delay(300);
 
-  // ── 6b. B-10 (integration, 2026-12-02): Connect a chat app is the foot of
-  //    Your brain's sidebar — one entry point; "···" no longer carries it. ──
+  // ── 6b. v4.21.1 (P11): "Use your brain in AI apps" is the foot of Your
+  //    brain's sidebar: two rows, one press each; "···" carries neither. ──
   await click('#dm-more');
   await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
-  step('"···" no longer offers Connect a chat app (one entry point: the sidebar foot, B-10)', await page.evaluate(() => !document.querySelector('[role="option"][data-lb-value="connect-chat"]')));
+  step('"···" does not offer to connect an app (one entry point: the sidebar foot, B-10)', await page.evaluate(() => !document.querySelector('[role="option"][data-lb-value="connect-chat"]')));
   await key('Escape', 'Escape', 27);
   await delay(300);
-  // v4.17.0 (owner A8, "pages show, Setup does"): the foot's ONE control is a
-  // door into Setup › Connect your AI agent at the chat-app flow; no drawer here.
-  await click('#dm-chat-app-door');
-  await until('Setup at the chat-app flow', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!d.querySelector('[data-su-flow]'); }, null, 15000).catch(() => null);
-  step('…the sidebar foot\'s door opens Setup docked beside the page, at the chat-app flow (no drawer of its own)', await page.evaluate(() => {
-    const d = document.getElementById('setup-dock');
-    return !!d && !d.hidden && !!d.querySelector('[data-su-flow]') && !document.querySelector('#reader-root .reader-panel'); }));
-  await shot('simple-connect-chat-1440');
-  await key('Escape', 'Escape', 27);
-  await until('Setup to close', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).catch(() => null);
-  await delay(300);
-  step('…Esc closes Setup and focus returns to the sidebar foot\'s door', await page.evaluate(() => (document.activeElement || {}).id === 'dm-chat-app-door'), JSON.stringify(await active()));
+  const setupShut = () => until('Setup to close', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).catch(() => null);
+  // A real press at the row's far end: the whole row is the target.
+  const pressRow = async (id) => {
+    const at = await page.evaluate((x) => {
+      const el = document.getElementById(x); const row = el && el.closest('.kit-row'); if (!row) return null;
+      row.scrollIntoView({ block: 'nearest' });
+      const r = row.getBoundingClientRect(); const p = { x: r.right - 12, y: r.top + r.height / 2 }; const hit = document.elementFromPoint(p.x, p.y);
+      return { ...p, ok: !!hit && row.contains(hit) };
+    }, id);
+    if (at && at.ok) await page.click(at.x, at.y);
+    return !!at && at.ok;
+  };
+  for (const [id, flow, title] of [['dm-chat-app-door', 'chat-app', 'Connect an AI app'], ['dm-phone-door', 'phone', 'Claude & ChatGPT']]) {
+    const hit = await pressRow(id);
+    const seen = await until('Setup at ' + flow, (f) => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!d.querySelector('[data-su-flow="' + f + '"]') && !d.querySelector('[data-su-flow] .su-pick [aria-busy]') && (d.querySelector('.su-crumb-t') || {}).textContent; }, flow, 15000).catch(() => null);
+    step('one press on "' + id + '" opens Setup beside the page at "' + title + '" (no drawer of its own)', hit && String(seen || '').startsWith(title) && await page.evaluate(() => !document.querySelector('#reader-root .reader-panel')), JSON.stringify({ hit, seen }));
+    if (flow === 'chat-app') {
+      const t = await page.evaluate(() => document.querySelector('#setup-dock [data-su-flow]').innerText);
+      step('…it asks "Which app?" and never says "agent harness" or "MCP"', /which app\?/i.test(t) && /Claude & ChatGPT/.test(t) && !/agent harness|MCP/i.test(t), t);
+      const gap = await page.evaluate(() => [...document.querySelectorAll('#setup-dock .su-which')].map((w) => Math.round(w.getBoundingClientRect().top - w.previousElementSibling.getBoundingClientRect().bottom)));
+      step('…each question stands clear of what is above it (' + gap.join(', ') + ' px)', gap.length === 2 && gap.every((g) => g >= 16));
+      await shot('simple-connect-chat-1440');
+    }
+    await key('Escape', 'Escape', 27);
+    await setupShut();
+    await delay(300);
+    step('…Esc closes Setup and focus returns to that row', await page.evaluate((x) => (document.activeElement || {}).id === x, id), JSON.stringify(await active()));
+  }
 
   // ── 7. tab memory across a reload ─────────────────────────────────────────
   await tab('pages');

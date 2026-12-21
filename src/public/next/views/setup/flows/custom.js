@@ -7,6 +7,7 @@
 // press). Ends in "Try it": the custom harness's first call shows on the
 // Connect section like every other one.
 
+import { AI_APPS } from '../../../shared/words.js';
 import { esc, words, mainActs, fieldHtml, refusalHtml, saidLine } from './common.js';
 
 export const NAME_ID = 'su-custom-name';
@@ -14,10 +15,11 @@ export const NAME_ID = 'su-custom-name';
 export const flow = {
   id: 'custom',
   steps: null,
-  init(t) { return { name: (t.args && t.args.name) || '', prompt: '', busy: false, error: null, copied: null }; },
+  init(t) { return { door: (t.args && t.args.door) || null, name: (t.args && t.args.name) || '', prompt: '', busy: false, error: null, copied: null }; },
+  titleOf: (st) => (st.door === 'app' ? AI_APPS.connect : ''),
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
-    return '<p class="su-lead">Any other agent harness connects by a prompt: paste it into the harness, and it sets up its own connection with The Curator’s setup command, showing you each change first.</p>' +
+    return '<p class="su-lead">' + (st.door === 'app' ? 'Any other app connects by a prompt: paste it into the app, and' : 'Any other agent harness connects by a prompt: paste it into the harness, and') + ' it sets up its own connection with The Curator’s setup command, showing you each change first.</p>' +
       fieldHtml({ id: NAME_ID, label: 'Its name', placeholder: 'Cursor, Zed, …', value: st.name, hint: 'Only used in the prompt’s words.' }) +
       (st.error ? refusalHtml(st.error, pro) : '') +
       saidLine(st.copied) +
@@ -36,7 +38,7 @@ export const flow = {
     }
     st.prompt = j.text;
     const ok = await api.copy(j.text);
-    st.copied = ok ? 'Copied. Paste it into ' + (name || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the prompt.';
+    st.copied = ok ? 'Copied. Paste it into ' + (name || (st.door === 'app' ? 'the app' : 'your agent harness')) + '.' : 'Could not copy here. Turn on Pro view to see the prompt.';
     api.changed({ section: 'connect', item: null, flow: 'custom' });
     api.render();
   },

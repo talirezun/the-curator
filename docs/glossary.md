@@ -82,7 +82,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 |---|---|---|
 | Agent | One agent harness on one computer, run by one person (for example "Codex · Mac mini · Dennis") | "seat" |
 | Agent harness | The app an AI agent runs in. Glossed on first use with the ⓘ. | "another tool"; "your tool"; "agent app" |
-| Chat app | An app that only reads your brain over MCP. Pro says "MCP client". | "add-ons" |
+| AI app | An app you use your brain in: the Claude app, ChatGPT, Codex and others. Your brain's word (the box **Use your brain in AI apps** and **Connect an AI app**, v4.21.1); Agents' brain and Setup's Agents say **agent harness** for the same app, and one screen never says both. What each vendor calls its own page (Claude: Connectors; ChatGPT: Plugins) stands only in the steps for that app. | "Chat app" (retired in v4.21.1); "add-ons" |
 | Agent instructions | The paragraphs The Curator puts in an agent's instructions file | "Curator part"; "Instruction block" |
 | Instructions file | CLAUDE.md or AGENTS.md | — |
 | Skills | Instruction files that teach an agent to use The Curator. "Agent Skills" is Anthropic's own term. | — |

@@ -178,7 +178,7 @@ function visuals(theme) {
         '<p class="k2-note k2-gap">Wizard — “Step N of M”, the later steps dimmed</p>' +
         '<div class="k2-gap" data-brain="team">' + stepsRail({ label: 'Join a Shared Brain', kind: 'wizard', steps: [{ label: 'The invite', state: 'done' }, { label: 'Your GitHub token', state: 'now' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }] }) + '</div>' +
         '<p class="k2-note k2-gap">Preview — before a pick: numbers only, nothing marked</p>' +
-        '<div class="k2-gap">' + stepsRail({ label: 'Connect a chat app', kind: 'preview', steps: [{ label: 'Which app?', state: 'todo' }, { label: 'Connect', state: 'todo' }, { label: 'Add the skill', state: 'todo' }, { label: 'Try it', state: 'todo' }] }) + '</div>') +
+        '<div class="k2-gap">' + stepsRail({ label: 'Connect an AI app', kind: 'preview', steps: [{ label: 'Which app?', state: 'todo' }, { label: 'Connect', state: 'todo' }, { label: 'Add the skill', state: 'todo' }, { label: 'Try it', state: 'todo' }] }) + '</div>') +
     '</div>' +
     cell('6 · Readiness grid', 'harness × computer — another computer shows only what a save proves', readinessGrid(GRID)) +
     '<details class="k2-alt"><summary>The text every visual carries (shown with showText)</summary>' +

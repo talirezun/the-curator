@@ -81,7 +81,7 @@ function paint(p = {}) {
   // The state line (v4.11.1, B): which chat apps are connected here.
   const sl = chatStateLine(cachedCatalogue(), { machineWord: door.opts.machineWord });
   door.epoch = openReader(drawerContent({
-    kicker: 'chat app', brain: 'you', title: CHAT_DOOR,
+    kicker: 'AI app', brain: 'you', title: CHAT_DOOR,
     infoHtml: infoTip({ id: 'cc-dr-info', key: 'connect.chat-app' }),
     marker: sl ? sl.marker : undefined, line: sl ? sl.line : undefined,
     body: chatDoorHtml(m, { query: door.s.query }),

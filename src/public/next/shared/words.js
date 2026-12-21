@@ -161,6 +161,14 @@ export const PRO_VIEW_TURN_ON = 'Turn on';
 // One short line each, from docs/glossary.md's "What it means" column, shown
 // where Setup first uses the word (Simple and Pro alike).
 export const GLOSS_DOMAIN = 'A domain is one subject area with its own wiki, for example “Early computing”.';
+/**
+ * v4.21.1 (owner finding P11): on Your brain's side the thing you connect is an AI APP (the Claude app, ChatGPT,
+ * Codex…): the foot of its sidebar and the connect flow opened from it. Agents' brain and Setup's Agents keep "agent harness".
+ */
+export const AI_APPS = Object.freeze({
+  title: 'Use your brain in AI apps', here: 'On this computer', away: 'On your phone and the web', none: 'None yet',
+  connect: 'Connect an AI app', another: 'Connect another app', which: 'Which app?', knowledge: 'Ask and build your brain from the app.',
+});
 export const GLOSS_AGENT_HARNESS = 'An agent harness is the app an AI agent runs in, such as Claude Code, Codex or Cursor.';
 export const GLOSS_MCP_SERVER = 'The MCP server is the program the agent harness starts to reach The Curator. It runs on this computer and puts nothing online itself.';
 export const GLOSS_SKILLS = 'Skills are instruction files that teach the agent to use The Curator.';
@@ -214,7 +222,10 @@ export const RETIRED_WORDS = Object.freeze([
   'Getting started', 'Setup guide', 'setup guide', 'Setup check', 'Dismiss Setup', 'seat', 'seats', 'Seat',
   'work-stream', 'work-streams', 'workstream', 'Work-stream', 'standing brief', 'Standing brief', 'project brief',
   'Memory', 'agent memory', 'Starting kit', 'read first', 'on request', 'not at start', 'index only', 'Index only',
-  'Session start', 'SESSION START', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons', 'Curator part',
+  'Session start', 'SESSION START', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons',
+  // v4.21.1 (P11): "AI app" took its place.
+  'Chat app', 'Chat apps', 'chat app', 'chat apps',
+  'Curator part',
   'Instruction block', 'Connect messaging', 'checkpoint',
   // phrases and single words added once the first scan was green
   'push', 'pull', 'memory', 'Window', 'Another Curator install', 'Two installs', 'two installs', 'agent tools', 'AI tools',
