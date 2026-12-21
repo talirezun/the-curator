@@ -384,6 +384,8 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   fields[PF.CF_FIELD] = CF_TOKEN;
   PF.flow.input({ id: PF.CF_FIELD, value: CF_TOKEN }, st, api);
   ok(st.cfShape === true, 'a whole one is accepted for sending');
+  const paste = PF.flow.html(st, {}).split('id="su-ph-cf-3"')[1].split('</li>')[0];
+  ok(paste.includes('It is checked with Cloudflare when you press') && !paste.includes('<svg'), 'v4.21.1: no tick under the field: only its shape is known, Cloudflare checks it at the press');
   await PF.flow.press('ph-open', el('ph-open', 'cf-token'), st, api);
   ok(opened[opened.length - 1] === CD.CF_TOKEN_LINK, 'the Cloudflare page opens with the permissions filled in');
   await PF.flow.press('ph-deploy', el(), st, api);

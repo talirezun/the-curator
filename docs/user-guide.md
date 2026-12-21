@@ -4904,6 +4904,7 @@ When it has finished, the token field is emptied and the flow goes to step 4. Th
 | *Your Cloudflare account has reached a limit of the free plan* | In Cloudflare, delete a Worker or a KV namespace you no longer use, then press again |
 | *Cloudflare asked us to slow down* / *had a problem on its side* | Wait a minute (or a few), then press again |
 | *Cloudflare could not be reached* | Check this computer's internet connection and press again |
+| *This copy of The Curator is incomplete: the server it should send is missing* | Version 4.21.0 of the Mac and Windows apps had this fault. Update to 4.21.1 or newer (Settings › General › *Check for updates*). On a newer version, download the app again from the [latest release](https://github.com/talirezun/the-curator/releases/latest) and install it over the old copy: your pages, keys and settings stay. Then press **Create my server** again |
 | *Your server was created, but it does not answer yet* | A new workers.dev address can take a minute or two. The flow goes on to step 4; press **Check again** in step 5 |
 
 If anything fails before the server answers, The Curator takes back what that press made on Cloudflare, so nothing half-made is left behind.

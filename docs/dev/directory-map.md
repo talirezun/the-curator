@@ -543,6 +543,7 @@ src/brain/cloud-connector-state.js : Home map's Claude & ChatGPT node (`/api/pre
 src/routes/cloud.js             : /api/cloud (status, deploy, update, remove, check, pairing-code, sign-out-all, read-token)
 src/public/next/views/setup/flows/phone.js : Setup › Connect your AI agent › Claude & ChatGPT (five steps, the row's page, Remove)
 cloud/worker/*.js               : the Claude & ChatGPT server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
+scripts/check-built-app.mjs     : the BUILT Mac or Windows app against the repository: every file the app opens (test-helpers/runtime-files.mjs derives them from the code) is inside, unchanged; run by desktop-dmg.yml (v4.21.1)
 cloud/dist/worker.mjs           : the built server, committed; scripts/build-cloud.mjs builds it (`--check` fails when stale)
 src/brain/github-access-seen.js : what GitHub last said about each saved token, kept on this computer (`github-access-seen.json`); no token in it, no network
 src/public/next/shared/github-step.js : the three steps that make and enter a GitHub token, the address of GitHub's form, and the check in words (v4.20.0)

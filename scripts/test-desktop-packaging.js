@@ -59,6 +59,8 @@ import { inflateSync as zlibInflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { runtimeFiles, packFilter, isPacked, filesUnder } from './test-helpers/runtime-files.mjs';
+import { checkFiles } from './check-built-app.mjs';
 import { decideQuit, MAX_DIALOG_OPERATIONS } from '../desktop/lib/quit-decision.js';
 import { fetchWriteStatus } from '../desktop/lib/write-status.js';
 import { pickFreePort, appUrl } from '../desktop/lib/port.js';
@@ -819,6 +821,62 @@ section('§11 The `files` mapping — the defect that shipped a broken .app');
   // electron-builder.yml header applies again.
   ok(/^asar:\s*false\s*$/m.test(builderNoComments),
      'asar is still false — extraResources into app/ only makes sense on an unpacked app root');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§14 Every file the app opens when it runs is in the pack list');
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// v4.21.0 shipped without cloud/: Setup could not create the server
+// (cloud-deploy.js reads cloud/dist/worker.mjs) and no index could have been
+// built for it (cloud-index.js imports cloud/worker/util.js). The files needed
+// are derived from the code (test-helpers/runtime-files.mjs), so the next file
+// outside the packed folders turns this red without anybody listing it here.
+{
+  const filter = packFilter(read(path.join(DESKTOP, 'electron-builder.yml')));
+  const run = await runtimeFiles(ROOT);
+  const needed = [...run.files.keys()];
+  const by = (f) => [...(run.files.get(f) || [])];
+  ok(filter.length >= 10 && filter.includes('src/**/*') && run.scanned > 200,
+     `CONTROL: the pack list was read (${filter.length} lines) and ${run.scanned} program files were scanned`);
+  for (const f of ['src/server.js', 'mcp/server.js', 'bin/curator.js', 'src/brain/constellation-worker.js', 'src/public/next/index.html', 'skills/my-curator/SKILL.md', 'package.json']) {
+    ok(needed.includes(f), `CONTROL: the scan finds ${f}`);
+  }
+  const { WORKER_CONTRACT } = await import('../src/brain/cloud-deploy.js');
+  const server = WORKER_CONTRACT.bundle.join('/');
+  ok(by(server).includes('src/brain/cloud-deploy.js'), `the server Setup sends (${server}) counts as needed`);
+  ok(by('cloud/worker/util.js').includes('src/brain/cloud-index.js'), 'the file the index builder imports counts as needed');
+
+  eq(needed.filter((f) => !isPacked(filter, f)).map((f) => `${f} (needed by ${by(f)[0]})`), [], 'every needed file is copied into the app');
+  eq(run.unresolved, [], 'no path the scan cannot read (write it out as text, or teach the scan its constant)');
+  // A path that is not in the repository: the user's own .env, and a file the Claude extension carries itself.
+  eq(run.missing, ["src/brain/paths.js: appPath('.env')", "src/brain/setup-install/mcpb-shim.template.mjs: path.join(here, 'target.json')"],
+     'every other needed file exists in the repository');
+
+  // DUMB CROSS-CHECK: a folder name of this repository, as a path segment in server code, is a packed one.
+  const unpacked = readdirSync(ROOT).filter((n) => /^(cloud|desktop|docs|images|llm-docs|research|scripts)$/.test(n));
+  const named = jsFilesUnder(path.join(ROOT, 'src')).concat(jsFilesUnder(path.join(ROOT, 'mcp')), jsFilesUnder(path.join(ROOT, 'bin')))
+    .filter((f) => !f.includes(`${path.sep}public${path.sep}`))
+    .flatMap((f) => read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && unpacked.some((d) => new RegExp(`\\.\\./${d}/|(ROOT, |appPath\\()'${d}'`).test(l)))
+      .map(() => path.relative(ROOT, f).split(path.sep).join('/')));
+  eq([...new Set(named)].sort(), ['src/brain/cloud-index.js'], 'CROSS-CHECK: only cloud-index.js names an unpacked folder in a path (cloud-deploy.js through its constant)');
+
+  // Nothing of the maintainer's comes along with cloud/.
+  eq(filesUnder(ROOT, 'cloud').filter((f) => isPacked(filter, f)), ['cloud/dist/worker.mjs', 'cloud/worker/util.js'], 'of cloud/, exactly the two files the app opens are packed');
+
+  // The built app is checked too, on both systems, before anything is published.
+  const wf = stripYamlComments(read(DMG_WORKFLOW));
+  const mac = wf.indexOf('node scripts/check-built-app.mjs --app "$mnt/The Curator.app/Contents/Resources/app"');
+  ok(mac > 0 && mac < wf.indexOf('gh release create'), 'the Mac job checks the app inside each DMG before the release is made');
+  const win = read(path.join(ROOT, 'scripts', 'ci-win-app.mjs'));
+  ok(/async function checkBuild[\s\S]*?check-built-app\.mjs[\s\S]*?finish\('check-build'\)/.test(win), 'the Windows job checks win-unpacked in check-build');
+
+  // …and that check really refuses an app without the server file.
+  const all = new Set(needed);
+  const bad = await checkFiles({ repo: ROOT, app: ROOT, files: [...all], readApp: (p) => (p.endsWith('worker.mjs') ? null : readFileSync(p)) });
+  eq(bad, ['cloud/dist/worker.mjs is missing'], 'check-built-app names a missing server file');
+  const changed = await checkFiles({ repo: ROOT, app: ROOT, files: [...all], readApp: (p) => (p.endsWith('worker.mjs') ? Buffer.from('x') : readFileSync(p)) });
+  eq(changed, ['cloud/dist/worker.mjs is not the repository\'s file'], 'check-built-app names a changed server file');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

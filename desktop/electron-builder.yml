@@ -205,6 +205,13 @@ files:
       # copies file by file (Setup check) and hand out a current .zip
       # without a repository checkout. Markdown only, ~40 KB.
       - skills/**/*
+      # v4.21.1: what Setup › Claude & ChatGPT needs from cloud/. The built
+      # server it sends to Cloudflare (cloud-deploy.js WORKER_CONTRACT.bundle)
+      # and the one source file cloud-index.js imports to build the index.
+      # v4.21.0 shipped without both. test-desktop-packaging.js §14 derives
+      # every such file from the code; check-built-app.mjs reads the built app.
+      - cloud/dist/worker.mjs
+      - cloud/worker/util.js
       - LICENSE
       - LICENSES/**/*
       # NOT the repo root's package.json — the packaged app must keep THIS

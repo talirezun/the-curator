@@ -113,7 +113,7 @@ export const CF_WORDS = Object.freeze({
   offline: ['Cloudflare could not be reached.', 'Check this computer’s internet connection and press again.'],
   'not-answering': ['Your server was created, but it does not answer yet.', 'A new workers.dev address can take a minute or two. Press “Check again”.'],
   'wrong-version': ['Your server answers, but with another version than the one just sent.', 'Press “Update” again in a minute.'],
-  'no-bundle': ['This copy of The Curator has no server to send.', 'Update The Curator, then press again.'],
+  'no-bundle': ['This copy of The Curator is incomplete: the server it should send is missing.', 'Download The Curator again from github.com/talirezun/the-curator/releases/latest and install it over this copy. Your pages, keys and settings stay. Then press again.'],
   'no-read-token': ['Claude & ChatGPT has no GitHub token yet.', 'Add it in step 2: “Create the token on GitHub”, then paste it.'],
   'read-token-unreadable': ['Your settings file could not be read, so the GitHub token could not be taken from it.', 'Fix the settings file, or move it out of the way, and try again.'],
   'no-backup': ['Claude and ChatGPT read the copy Backup keeps on GitHub.', 'Connect Backup first, back up once, then come back.'],
@@ -161,7 +161,8 @@ async function backupRunning() {
   if (dep('backupRunning')) return dep('backupRunning')();
   try { return (await (await import('./sync.js')).laneContext()).syncRunning === true; } catch { return false; }
 }
-function workerBundle() {
+/** The server file this copy of the app carries, or null. Exported for scripts/check-built-app.mjs, which reads it in the BUILT app. */
+export function workerBundle() {
   if (dep('bundle') !== null) return dep('bundle');
   const file = appPath(...WORKER_CONTRACT.bundle);
   try { return existsSync(file) ? readFileSync(file) : null; } catch { return null; }

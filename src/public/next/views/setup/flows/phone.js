@@ -233,6 +233,7 @@ function cfStepsHtml(st, verb, why) {
   const perms = Array.isArray(s.permissions) && s.permissions.length ? s.permissions : PERMS_DEFAULT;
   const busy = !!st.busy;
   const looks = PHONE_WORDS.cfLooks(verb.name || verb.label);
+  // No tick under the field (v4.21.1): only the token's SHAPE is known here; Cloudflare checks it at the press.
   const steps = '<ol class="su-gs">' +
     '<li id="su-ph-cf-1"><span class="su-gs-n">1</span><p class="su-gs-t">Open Cloudflare ' + pictureTip('su-ph-cf-pic', 'cloudflare', perms) + '</p>' +
       (why ? '<p class="su-gs-then">' + esc(why) + '</p>' : '') +
@@ -242,7 +243,7 @@ function cfStepsHtml(st, verb, why) {
     '<li id="su-ph-cf-2"><span class="su-gs-n">2</span><p class="su-gs-t">On Cloudflare, you do</p><p class="su-gs-then">Press <b>Continue to summary</b>, then <b>Create Token</b>, then <b>Copy</b>.</p></li>' +
     '<li id="su-ph-cf-3"><span class="su-gs-n">3</span><p class="su-gs-t">Paste it here</p>' +
       fieldHtml({ id: CF_FIELD, label: 'Cloudflare token', secret: true, busy, placeholder: 'Paste the Cloudflare token' }).replace('<label class="cn-label"', '<label class="visually-hidden"') +
-      (st.cfShape === false ? liveLine('su-gs-why', esc(PHONE_WORDS.cfShape), 'alert', ' data-never-pro') : st.cfShape === true ? '<p class="su-gs-then">' + markerShape('ready', 14) + ' ' + looks + '</p>' : '<p class="su-gs-then">' + looks + '</p>') + '</li></ol>';
+      (st.cfShape === false ? liveLine('su-gs-why', esc(PHONE_WORDS.cfShape), 'alert', ' data-never-pro') : '<p class="su-gs-then">' + looks + '</p>') + '</li></ol>';
   const accounts = Array.isArray(st.accounts) && st.accounts.length ? '<div class="su-pick" role="radiogroup" aria-label="' + esc(PHONE_WORDS.account) + '"><p class="su-ph">' + esc(PHONE_WORDS.account) + '</p>' +
     st.accounts.map((a) => button({ kind: 'secondary', size: 'sm', label: (a.name || 'Account') + (st.account === a.id ? ' ✓' : ''), id: 'su-ph-acc-' + a.id, attrs: act('ph-account', a.id) })).join('') + '</div>' : '';
   const go = Object.assign({}, verb); delete go.name;

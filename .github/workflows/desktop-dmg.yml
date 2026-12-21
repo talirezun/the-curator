@@ -316,6 +316,9 @@ jobs:
             mnt="$(mktemp -d)"
             hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt" >/dev/null
             got="$(lipo -archs "$mnt/The Curator.app/Contents/MacOS/The Curator")"
+            # v4.21.1: every file the app opens is inside it, byte for byte, and the
+            # app's own code reads the Cloudflare server (v4.21.0 shipped without it).
+            node scripts/check-built-app.mjs --app "$mnt/The Curator.app/Contents/Resources/app"
             hdiutil detach "$mnt" >/dev/null
             echo "$(basename "$dmg"): name claims $want, lipo reports '$got'"
             if [ "$got" != "$want" ]; then

@@ -69,6 +69,7 @@ The three permissions only let The Curator send, update and delete your server, 
 | Your Cloudflare account has reached a limit of the free plan | In Cloudflare delete a Worker or KV namespace you no longer use, then press again |
 | Cloudflare asked us to slow down, or had a problem on its side | Wait a minute or a few, press again |
 | Cloudflare could not be reached | Check this computer's internet, press again |
+| This copy of The Curator is incomplete, or (in 4.21.0) "has no server to send" | The 4.21.0 Mac and Windows apps lacked the server file: update to 4.21.1 or newer. On a newer version, download the app again from https://github.com/talirezun/the-curator/releases/latest and install it over the old copy; pages, keys and settings stay |
 | Your server was created, but it does not answer yet | A new address can take a minute or two; go on, and press **Check again** in step 5 |
 
 If something fails before the server answers, The Curator takes back what that press made, so nothing half-made stays on Cloudflare.

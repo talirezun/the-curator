@@ -18,7 +18,8 @@
  *     the bundle marker, the bundled git (`git --version` = 2.56.1.windows.1,
  *     file-for-file the verified MinGit), LICENSE.txt + package-versions.txt,
  *     the notices (MinGit + the GPL source file's name), tray icons, every root
- *     runtime dependency in resources\app\node_modules, the RunAsNode fuse
+ *     runtime dependency in resources\app\node_modules, every file the app
+ *     opens when it runs (check-built-app.mjs), the RunAsNode fuse
  *     (the exe RUN as Node, plus the fuse wire read), no blockmap / latest.yml
  *     / app-update.yml, and the app LAUNCHED from a copy outside the
  *     workspace (a space and a non-ASCII letter in its path) answering
@@ -812,6 +813,10 @@ async function checkBuild({ unpacked, setup, version }) {
   ok(!existsSync(path.join(res, 'app-update.yml')), 'no resources\\app-update.yml (no electron-updater feed)');
   const dist = path.dirname(unpacked);
   eq(readdirSync(dist).filter((n) => /\.blockmap$/i.test(n) || /^latest.*\.ya?ml$/i.test(n)), [], 'no .blockmap and no latest*.yml in the output');
+
+  section('every file the app opens when it runs (v4.21.1)');
+  const files = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-built-app.mjs'), '--app', app], { encoding: 'utf8', timeout: 120000, windowsHide: true });
+  ok(files.status === 0, 'check-built-app.mjs: nothing missing, nothing changed, and the app\'s own code reads the Cloudflare server it sends', `${files.stdout || ''}${files.stderr || ''}`);
 
   section('bundled git (MinGit, unmodified)');
   const gitExe = path.join(res, 'git', 'cmd', 'git.exe');
