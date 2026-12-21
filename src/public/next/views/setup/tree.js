@@ -16,7 +16,7 @@
 
 import { markerShape, actionMarkKind } from '../../shared/status.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
-import { KEEP_COMPUTERS_IN_STEP } from '../../shared/words.js';
+import { KEEP_COMPUTERS_IN_STEP, AI_APPS } from '../../shared/words.js';
 import { liveLine, optionButton } from './page.js';
 import { LEVEL_TEXT, esc } from './level.js';
 import { faceOf, hiddenLine } from './left.js';
@@ -32,9 +32,10 @@ const SECTION_ORDER = Object.freeze(['backup', 'team', 'github', 'your-brain', '
 /** What a flow without a title of its own is called as a row and as the right side's title. */
 const FLOW_TITLES = Object.freeze({ folder: 'Project folder', skills: 'Curator skills', instructions: 'Agent instructions', goals: 'What you came for',
   remove: LEVEL_TEXT.remove, lane: KEEP_COMPUTERS_IN_STEP, 'fix-all': LEVEL_TEXT.fixAll, 'backup-connect': 'Connect Backup', connect: 'Connect an agent harness',
-  harness: 'Connect an agent harness', custom: 'Connect an agent harness', extension: 'Connect an agent harness', 'chat-app': 'Connect a chat app', undo: 'Undo' });
+  harness: 'Connect an agent harness', custom: 'Connect an agent harness', extension: 'Connect an agent harness', 'chat-app': AI_APPS.connect, undo: 'Undo' });
 export function flowTitle(f) {
   if (!f) return '';
+  if (f.st && f.st.door === 'app') return AI_APPS.connect;
   if (Object.prototype.hasOwnProperty.call(FLOW_TITLES, f.id)) return FLOW_TITLES[f.id];
   const m = f.mod || {};
   return (typeof m.titleOf === 'function' ? m.titleOf(f.st) : '') || (typeof m.title === 'string' ? m.title : '') || 'Setup';

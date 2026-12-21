@@ -73,7 +73,7 @@ export function doorFaults(html) {
   return faults;
 }
 /** A control on a page that connects or installs (the A8 list), by its words. */
-const SETUP_CONTROL_WORDS = /\b(Connect an agent(?: harness)?|Install for me|Restore original|Show Setup|Connect a chat app)\b/;
+const SETUP_CONTROL_WORDS = /\b(Connect an agent(?: harness)?|Install for me|Restore original|Show Setup|Connect an AI app)\b/;
 function setupControlsOf(html) {
   const bad = [];
   for (const m of String(html).matchAll(/<(button|a)\b([^>]*)>([\s\S]*?)<\/\1>/g)) {
@@ -117,11 +117,10 @@ section('§2 Your brain: the doors, and no create form of its own');
 {
   const foot = FOOT.yourBrainSidebarFootHtml({});
   const fd = doorsOf(foot);
-  ok(fd.length === 1 && fd[0].t.valid && fd[0].t.section === 'connect' && fd[0].t.flow === 'chat-app' && /Connect a chat app/.test(words(foot)),
-    'the sidebar foot: ONE door, "Connect a chat app", into Setup › Connect at the chat-app flow', foot);
-  ok(/id="dm-chat-app-door"/.test(foot) && /data-kit-btn="secondary"/.test(foot), '…a kit secondary with the id focus returns to');
-  const live = FOOT.sidebarFootRowHtml('None yet on this computer');
-  ok(/None yet on this computer/.test(words(live)) && !/this Mac/.test(words(live)), 'the foot SHOWS the state, in A26\'s words ("this computer")');
+  ok(fd.length === 2 && fd.every((x) => x.t.valid && x.t.section === 'connect') && fd[0].t.flow === 'chat-app' && fd[1].t.flow === 'phone' && /Use your brain in AI apps/.test(words(foot)),
+    'the sidebar foot: two doors, one per row, into Setup › Connect: the connect flow, and Claude & ChatGPT', foot);
+  ok(/<button[^>]* id="dm-chat-app-door"/.test(foot) && /<button[^>]* id="dm-phone-door"/.test(foot), '…each a row with the id focus returns to');
+  ok(!/this Mac/.test(words(foot)), 'A26: "this computer"');
 
   const proj = DP.projectsPanel({ slug: 'early-computing', state: 'ready', rows: [], canWrite: true, notes: [], active: true, backTo: 'Pages' });
   const pd = doorsOf(proj);
@@ -186,7 +185,7 @@ section('§5 the checker, proven on planted screens');
   ok(doorFaults(bad2).some((x) => /two doors to one place/.test(x)), 'two doors to one place on one screen are caught');
   // (c) the old Connect button left on a page.
   ok(setupControlsOf('<button type="button" class="btn btn-secondary">Connect an agent harness</button>').length === 1
-    && setupControlsOf('<button type="button" class="btn" data-mcpi-act="to-chat-app">Connect a chat app</button>').length === 1,
+    && setupControlsOf('<button type="button" class="btn" data-mcpi-act="to-chat-app">Connect an AI app</button>').length === 1,
   'an old connect control left on a page (not a door) is caught');
   ok(setupControlsOf(FOOT.yourBrainSidebarFootHtml({})).length === 0, 'CONTROL: the same words on a DOOR are not a fault');
   ok(doorFaults(good).length === 0, 'CONTROL: the real page passes');

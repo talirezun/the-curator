@@ -1928,9 +1928,23 @@ If your own edits in an instruction file say "not" or "never", one line says so 
 
 Connecting is Setup's job: **Setup for this project**, or **Fix in Setup** where something is missing. The steps are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), once.
 
-#### Connect a chat app (Your brain)
+<a id="connect-a-chat-app-your-brain"></a>
+#### Connect an AI app (Your brain)
 
-A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. **Connect a chat app**, at the foot of Your brain's sidebar, opens **Setup › Connect your AI agent** beside the page, with the Claude app and **Knowledge** already picked. The skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer. Claude on the web and on your phone cannot start The Curator's MCP server on your computer; since v4.21.0 they **read** your brain through **Claude & ChatGPT** instead ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)).
+An **AI app** is an app you use your brain in: the Claude app, ChatGPT, Codex and others. At the foot of Your brain's sidebar, **Use your brain in AI apps** has two rows. Each is one press:
+
+- **On this computer** names the apps that are connected here, or says *None yet*. It opens **Connect an AI app** in Setup.
+- **On your phone and the web** is **Claude & ChatGPT**, with its state. It opens its own steps ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). It is optional: *Not set up* asks nothing of you.
+
+To connect an app on this computer:
+
+1. Press **On this computer**. The page asks **Which app?** The Claude app and **Knowledge** are already picked. A connected app says *connected*, the same as Setup's own list; one that is only on this computer says *installed*.
+2. Pick your app. **Another app** gives you a prompt to paste into an app that is not in the list. **Claude & ChatGPT** in the list leads to the phone and web steps.
+3. Under **What for?** keep **Knowledge** to ask and add to your brain. **Build a project** and **Join a team** work here too.
+4. Press **Continue**, read what changes, and connect. For the Claude app, the `my-curator` skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer.
+5. Ask the app: *"What domains are in my Curator?"* The answer names your domains.
+
+Claude on the web and on your phone cannot start The Curator's MCP server on your computer; they **read** your brain through **Claude & ChatGPT** instead. Opened from Agents' brain or from Setup's **Agents**, the same page says *agent harness*: that is the same app, seen from your projects.
 
 ### How to choose the right context
 
@@ -3451,7 +3465,7 @@ you scanned yesterday still shows its result, and a result from **before the wik
 never shown as a current count. The domain page's state line says the same in words (*"Health not
 checked yet"*, *"3 choices wait at the last check"*).
 
-The foot of the list holds **Connect a chat app**, the door to using this brain from the Claude app. It opens Setup beside the page; its line says *"None yet on this computer"* or *"Claude app connected"* once this computer was read.
+The foot of the list holds **Use your brain in AI apps**: which apps on this computer are connected, and Claude & ChatGPT on your phone and the web. Each row opens its steps in Setup ([Connect an AI app](#connect-an-ai-app-your-brain)).
 
 Above the list are **New domain** and **Use existing folder** — the second points the app at a
 `domains/` folder you already have rather than creating an empty one

@@ -6,8 +6,8 @@
 // it", side by side in Simple and Pro) → 3 the same live checklist for both,
 // green only when that harness's first real call (and, for a project, its
 // first save) arrive. Undo for 30 days. Flow ids: `connect`, `harness`
-// {harness} (starts at step 1 with it chosen) and `chat-app` (the Claude app,
-// Knowledge).
+// {harness} (starts at step 1 with it chosen) and `chat-app` (Your brain's
+// door, "Connect an AI app": the Claude app, Knowledge).
 //
 // A11: four harnesses connect automatically (the Claude app incl. its Code
 // tab / Claude Code, Antigravity, Codex, OpenCode); EVERY other one is ONE
@@ -19,7 +19,8 @@ import { marker } from '../../../shared/status.js';
 import { icon } from '../../../shared/icons.js';
 import { drawerGroup, drawerSection } from '../../../shared/drawer.js';
 import { renderFoldRow } from '../../../shared/section.js';
-import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
+import { GLOSS_AGENT_HARNESS, AI_APPS } from '../../../shared/words.js';
+import { leftModel, PHONE_WORDS, LEFT_WORDS } from '../left.js';
 import {
   ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
@@ -34,21 +35,40 @@ export const CUSTOM_LABEL = 'Custom agent harness';
 const FOUND = Object.freeze({ running: 'running now', installed: 'installed', used: 'used here lately' });
 const LIVE = Object.freeze({ inUseNow: 'connected · in use now', openNow: 'connected · open now' });
 const liveOf = (h) => (h && Object.prototype.hasOwnProperty.call(LIVE, h.live) ? h.live : null);
+const PHONE_ID = 'phone';
+/** v4.21.1 (P11): opened from Your brain ("Use your brain in AI apps") the flow says "app"; from Agents' brain and Setup, "agent harness" (P6-D0). */
+const appDoor = (st) => st.door === 'app';
+/** The door goes along into the flows this one opens. */
+const doorArg = (st) => (appDoor(st) ? { door: 'app' } : {});
+const titleOfFlow = (st) => (appDoor(st) ? AI_APPS.connect : 'Connect your AI agent');
+/**
+ * v4.21.1 (P12): what a row of the list says, from the SAME line Setup's tree draws (`line`, left.js), never from
+ * what the search for installed apps found. That is said only of an app the tree does not list. Pure.
+ */
+export function pickWord(h, line) {
+  const live = liveOf(h);
+  if (!line) return live ? LIVE[live] : FOUND[h.detected] || '';
+  if (line.connected) return live ? LIVE[live] : 'connected';
+  const w = line.lost ? LEFT_WORDS.lostLine : line.word;
+  return w.charAt(0).toLowerCase() + w.slice(1);
+}
 const labelClean = (l) => String(l || '').replace(/ \(chat\)$/, '');
 
 /**
  * The picker (A11): the automatic harnesses (found ones first, with what
  * "found" means), then ONE "Custom agent harness" row; a custom harness found
- * here is listed by name as "(custom)". Pure.
+ * here is listed by name as "(custom)". `lines` = the agents' lines of Setup's
+ * tree (leftModel(…).agents). Pure.
  */
-export function pickList(list, chosen) {
+export function pickList(list, chosen, lines) {
+  const lineOf = (h) => (Array.isArray(lines) ? lines : []).find((l) => l && l.kind === 'agent' && l.harness === h.id);
   const rows = (Array.isArray(list) ? list : []).filter((h) => h && typeof h.id === 'string');
   const isAuto = (h) => (typeof h.automatic === 'boolean' ? h.automatic : AUTOMATIC.indexOf(h.id) !== -1);
   const auto = rows.filter((h) => h.id !== CUSTOM_ID && isAuto(h));
   const rank = (h) => (liveOf(h) === 'inUseNow' ? 0 : liveOf(h) === 'openNow' ? 1 : h.detected === 'running' ? 2 : h.detected === 'installed' ? 3 : h.detected === 'used' ? 4 : 9);
   auto.sort((a, b) => rank(a) - rank(b));
   const customFound = rows.filter((h) => h.id !== CUSTOM_ID && !isAuto(h) && (h.detected || liveOf(h)));
-  const word = (h) => (liveOf(h) ? LIVE[liveOf(h)] : FOUND[h.detected] || '');
+  const word = (h) => pickWord(h, lineOf(h));
   const pick = typeof chosen === 'string' && (rows.some((h) => h.id === chosen) || chosen === CUSTOM_ID) ? chosen
     : (auto.find((h) => rank(h) < 9) || auto[0] || { id: null }).id;
   return {
@@ -61,17 +81,23 @@ export function pickList(list, chosen) {
   };
 }
 
-function pickRow(h, chosen) {
+function pickRow(h, chosen, ic) {
   return optionButton({ cls: 'su-opt', radio: true, on: h.id === chosen, id: 'su-h-' + String(h.id).replace(/[^A-Za-z0-9_-]/g, '-'), act: 'harness', value: h.id,
-    inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('harness', { size: 16 }) + '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') });
+    inner: '<span class="su-radio" aria-hidden="true"></span>' + icon(ic || 'harness', { size: 16 }) + '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') });
 }
 
 function step1(st, ctx) {
-  const pk = pickList(st.harnesses, st.harness);
-  const list = '<div class="su-pick" role="radiogroup" aria-label="Which agent harness?">' +
-    (st.harnesses === null ? '<p class="su-lead su-pad" aria-busy="true">Looking for agent harnesses on this computer…</p>'
+  const app = appDoor(st);
+  const lines = leftModel(ctx.overview).agents;
+  const pk = pickList(st.harnesses, st.harness, lines);
+  const which = app ? AI_APPS.which : 'Which agent harness?';
+  const phone = lines.find((l) => l.key === PHONE_ID);
+  const list = '<div class="su-pick" role="radiogroup" aria-label="' + which + '">' +
+    (st.harnesses === null ? '<p class="su-lead su-pad" aria-busy="true">' + (app ? 'Looking for apps on this computer…' : 'Looking for agent harnesses on this computer…') + '</p>'
       : pk.auto.map((h) => pickRow(h, pk.chosen)).join('') + pk.custom.map((h) => pickRow(h, pk.chosen)).join('') +
-        pickRow({ id: CUSTOM_ID, label: CUSTOM_LABEL, word: 'any other one, by a prompt' }, pk.chosen)) + '</div>';
+        // v4.21.1 (P11): from Your brain, Claude and ChatGPT on a phone and the web are a choice like any other.
+        (app ? pickRow({ id: PHONE_ID, label: PHONE_WORDS.title, word: (phone && phone.connected ? 'connected · ' : '') + PHONE_WORDS.sub }, pk.chosen, 'phone') : '') +
+        pickRow({ id: CUSTOM_ID, label: app ? 'Another app' : CUSTOM_LABEL, word: app ? 'by a prompt' : 'any other one, by a prompt' }, pk.chosen)) + '</div>';
   const role = st.role || null;
   let build = '';
   if (role === 'build') {
@@ -95,13 +121,14 @@ function step1(st, ctx) {
       '</div>';
   }
   const cards = pk.isCustom ? '' : '<div class="su-cards" role="radiogroup" aria-label="What for?">' + ROLES.map((r) =>
-    choiceCard({ id: 'su-role-' + r.id, act: 'role', value: r.id, on: role === r.id, title: r.title, line: r.line }) + (r.id === 'build' ? build : r.id === 'team' ? team : '')).join('') + '</div>';
-  return railHtml('Connect your AI agent', CONNECT_STEPS, 1) +
-    '<p class="su-gloss" data-su-gloss>' + esc(GLOSS_AGENT_HARNESS) + '</p>' +
-    drawerSection({ label: 'Which agent harness?', body: list }) +
+    choiceCard({ id: 'su-role-' + r.id, act: 'role', value: r.id, on: role === r.id, title: r.title, line: app && r.id === 'knowledge' ? AI_APPS.knowledge : r.line }) + (r.id === 'build' ? build : r.id === 'team' ? team : '')).join('') + '</div>';
+  const ask = (label, body) => '<div class="su-which">' + drawerSection({ label, body }) + '</div>';
+  return railHtml(titleOfFlow(st), CONNECT_STEPS, 1) +
+    (app ? '' : '<p class="su-gloss" data-su-gloss>' + esc(GLOSS_AGENT_HARNESS) + '</p>') +
+    ask(which, list) +
     // v4.21.0 (WP5): Claude and ChatGPT on a phone and the web have their own row, Claude & ChatGPT (flows/phone.js).
-    '<p class="su-line su-phone-door">Claude or ChatGPT on your phone or the web? ' + linkButton({ label: 'Set up Claude & ChatGPT', id: 'su-phone-door', attrs: { 'data-su-act': 'phone' } }) + '</p>' +
-    (cards ? drawerSection({ label: 'What for?', body: cards }) : '<p class="su-line" data-never-pro>A custom agent harness is connected by a prompt you copy into it. Continue to get it.</p>') +
+    (app ? '' : '<p class="su-line su-phone-door">Claude or ChatGPT on your phone or the web? ' + linkButton({ label: 'Set up Claude & ChatGPT', id: 'su-phone-door', attrs: { 'data-su-act': 'phone' } }) + '</p>') +
+    (cards ? ask('What for?', cards) : '<p class="su-line" data-never-pro>' + (app ? 'This app' : 'A custom agent harness') + ' is connected by a prompt you copy into it. Continue to get it.</p>') +
     (st.fault ? refusalHtml(st.fault, false) : '') +
     mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy });
 }
@@ -110,7 +137,7 @@ function step2(st, ctx) {
   const pro = ctx.pro;
   const label = st.label || 'it';
   if (st.planError) {
-    return railHtml('Connect your AI agent', CONNECT_STEPS, 2) + refusalHtml(st.planError, pro) +
+    return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) + refusalHtml(st.planError, pro) +
       mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } });
   }
   const pm = planModel(st.plan, label, pro);
@@ -143,10 +170,10 @@ function step2(st, ctx) {
       : { label: 'Check it now', id: 'su-check', attrs: { 'data-su-act': 'check' } };
   const adds = pm.adds.map((a, i) => renderFoldRow({ key: 'su-add-' + i, open: true, label: 'Added to ' + a.file, meta: 'the rest of the file is not touched', hostClass: 'su-fold',
     bodyHtml: '<pre class="su-pre">' + esc(a.text) + '</pre>' })).join('');
-  return railHtml('Connect your AI agent', CONNECT_STEPS, 2) +
+  return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) +
     '<p class="su-plan-line" data-never-pro>' + esc(pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : pm.line) + '</p>' +
     (pro && pm.proLine ? '<p class="su-pro-detail">' + esc(pm.proLine) + '</p>' : '') +
-    grp + pm.glosses.map((g) => '<p class="su-gloss" data-su-gloss>' + esc(g) + '</p>').join('') + lines + dirs + ext +
+    grp + pm.glosses.map((g) => '<p class="su-gloss" data-su-gloss>' + esc(appDoor(st) ? g.replace('the agent harness', 'the app') : g) + '</p>').join('') + lines + dirs + ext +
     (st.applyError ? refusalHtml(st.applyError, pro) : '') +
     saidLine(st.copied) +
     mainActs(primary) +
@@ -171,10 +198,10 @@ function step3(st, ctx) {
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
     button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
   const undo = undoHtml(st, pro, label);
-  return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + ended + tryIt +
+  return railHtml(titleOfFlow(st), CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + ended + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +
     saidLine(st.copied) + undo +
-    '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
+    '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: appDoor(st) ? AI_APPS.another : 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
       undoButton(st) + '</p>';
 }
 
@@ -302,7 +329,7 @@ export const flow = {
     const st = { flowId: t.flow || 'connect', step: 1, harnesses: null, harness: a.harness || null, role: a.role || null, domain: a.domain || null, project: a.project || null,
       projects: null, invite: null, plan: null, planError: null, applyError: null, busy: false, outcome: null, runId: null, since: null, sinceMs: 0,
       checklist: null, undo: null, label: null, canBack: false, fault: null, copied: null, changed: null, dir: 'me', extension: null, copyTexts: {} };
-    if (t.flow === 'chat-app') { st.harness = 'claude-desktop'; st.role = 'knowledge'; }
+    if (t.flow === 'chat-app') { st.door = 'app'; st.harness = 'claude-desktop'; st.role = 'knowledge'; }
     if (t.flow === 'harness' && !st.role) st.role = a.domain && a.project ? 'build' : null;
     // v4.17.1 (A31, ≤3 presses): a card's "Connect…" knows the harness — straight to its preview.
     if (a.auto === true && st.harness) { st.auto = true; st.role = st.role || 'knowledge'; }
@@ -326,6 +353,8 @@ export const flow = {
     if (st.role === 'build' && !st.projects) await loadProjects(st, api);
     if (st.auto && st.step === 1 && !st.plan) { st.auto = false; await plan(st, api); }
   },
+  /** The page's title in the narrow panel ('' = the section's own). */
+  titleOf: (st) => (appDoor(st) ? AI_APPS.connect : ''),
   /** Nothing would change: the need this was opened from is over. */
   settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.label || '', false).nothing,
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
@@ -340,8 +369,9 @@ export const flow = {
     const v = el && el.getAttribute ? el.getAttribute('data-su-value') : null;
     switch (act) {
       case 'harness':
+        if (v === PHONE_ID) { api.open({ section: 'connect', item: 'phone', flow: 'phone' }); return; }
         st.harness = v; st.fault = null;
-        if (pickList(st.harnesses, v).isCustom) { api.open({ section: 'connect', flow: 'custom', args: v === CUSTOM_ID ? {} : { name: labelOf(st, v) } }); return; }
+        if (pickList(st.harnesses, v).isCustom) { api.open({ section: 'connect', flow: 'custom', args: { ...(v === CUSTOM_ID ? {} : { name: labelOf(st, v) }), ...doorArg(st) } }); return; }
         api.render(); return;
       case 'role': st.role = v; st.fault = null; api.render(); if (v === 'build' && !st.projects) loadProjects(st, api); return;
       case 'project-pick': { const [d, p] = String(v || '').split('/'); if (d && p) { st.domain = d; st.project = p; st.fault = null; api.render(); } return; }
@@ -353,7 +383,7 @@ export const flow = {
         api.render(); return;
       }
       case 'phone': api.open({ section: 'connect', item: 'phone', flow: 'phone' }); return;
-      case 'continue': if (pickList(st.harnesses, st.harness).isCustom) { api.open({ section: 'connect', flow: 'custom', args: {} }); return; } await plan(st, api); return;
+      case 'continue': if (pickList(st.harnesses, st.harness).isCustom) { api.open({ section: 'connect', flow: 'custom', args: doorArg(st) }); return; } await plan(st, api); return;
       case 'back': stopPoll(st); st.step = 1; st.plan = null; st.planError = null; st.applyError = null; st.copied = null; api.render(); api.focus('su-continue'); return;
       case 'direction': st.dir = v === 'agent' ? 'agent' : 'me'; api.render(); return;
       case 'apply': await apply(st, api); return;
@@ -370,7 +400,7 @@ export const flow = {
       }
       case 'check': st.step = 3; st.since = null; st.sinceMs = Date.now(); st.pollFrom = 0; st.outcome = null; api.render(); pollChecklist(st, api, true); return;
       case 'poll-again': st.pollFrom = Date.now(); st.pollEnded = false; api.render(); pollChecklist(st, api, true); return;
-      case 'extension': api.open({ section: 'connect', item: 'harness:claude-desktop', flow: 'extension', args: {} }); return;
+      case 'extension': api.open({ section: 'connect', item: 'harness:claude-desktop', flow: 'extension', args: doorArg(st) }); return;
       case 'copy': {
         const key = el.getAttribute('data-su-copy') || '';
         const ok = await api.copy(st.copyTexts[key] || '');
@@ -378,7 +408,7 @@ export const flow = {
         api.render(); return;
       }
       case 'download-skills': downloadSkill(el, st, api); return;
-      case 'another': stopPoll(st); api.open({ section: 'connect', flow: 'connect', args: {} }); return;
+      case 'another': stopPoll(st); api.open({ section: 'connect', flow: appDoor(st) ? 'chat-app' : 'connect', args: {} }); return;
       case 'undo-plan': case 'undo-keep': await undoPress(act, st, api); return;
       case 'undo-go': {
         await undoPress(act, st, api, { section: 'connect', item: 'harness:' + st.harness, flow: 'undo' });

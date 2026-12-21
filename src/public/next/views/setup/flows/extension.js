@@ -11,14 +11,19 @@
 
 import { button } from '../../../shared/button.js';
 import { drawerFacts } from '../../../shared/drawer.js';
+import { AI_APPS } from '../../../shared/words.js';
 import { esc, words, railHtml, refusalHtml, mainActs, outcomeHtml, missing } from './common.js';
 
 export const STEPS = Object.freeze(['What it is', 'Install it', 'Checking']);
 
+/** The Claude app's own flow, in the words of the door this one was entered from. */
+const back = (st) => ({ section: 'connect', item: 'harness:claude-desktop', ...(st.door === 'app' ? { flow: 'chat-app', args: {} } : { flow: 'harness', args: { harness: 'claude-desktop', role: 'knowledge' } }) });
+
 export const flow = {
   id: 'extension',
   steps: STEPS,
-  init() { return { step: 1, plan: null, loading: true, error: null, busy: false, built: null, opened: null }; },
+  init(t) { return { door: (t && t.args && t.args.door) || null, step: 1, plan: null, loading: true, error: null, busy: false, built: null, opened: null }; },
+  titleOf: (st) => (st.door === 'app' ? AI_APPS.connect : ''),
   async load(st, api) {
     const j = await api.post('/api/setup/connect/extension/plan', {}).catch(() => null);
     st.loading = false;
@@ -48,7 +53,7 @@ export const flow = {
       mainActs({ label: st.busy ? 'Building…' : 'Build the extension', id: 'su-ext-build', attrs: { 'data-su-act': 'build' }, disabled: st.busy });
   },
   async press(act, el, st, api) {
-    if (act === 'settings-entry') { api.open({ section: 'connect', item: 'harness:claude-desktop', flow: 'chat-app', args: {} }); return; }
+    if (act === 'settings-entry') { api.open(back(st)); return; }
     if (act === 'build') {
       if (!st.plan || !st.plan.token || st.busy) return;
       st.busy = true; api.render();
@@ -67,6 +72,6 @@ export const flow = {
       if (!st.opened) st.applyError = j && j.words ? j.words : { simple: 'The Claude app could not be opened from here. Open the file yourself (Pro view shows where it is).' };
       api.render(); return;
     }
-    if (act === 'installed') { api.open({ section: 'connect', item: 'harness:claude-desktop', flow: 'chat-app', step: 3, args: {} }); }
+    if (act === 'installed') { api.open({ ...back(st), step: 3 }); }
   },
 };

@@ -42,8 +42,9 @@ export const FLOW_ARGS = Object.freeze({
   goals: { args: {}, req: [] },
   connect: { args: { harness: 'harness', role: 'role', domain: 'slug', project: 'slug' }, req: [] },
   harness: { args: { harness: 'harness', role: 'role', domain: 'slug', project: 'slug' }, req: ['harness'] },
-  custom: { args: { name: 'name' }, req: [] },
-  extension: { args: {}, req: [] },
+  // `door`: 'app' when the flow was entered from Your brain (its words are "app", v4.21.1).
+  custom: { args: { name: 'name', door: 'door' }, req: [] },
+  extension: { args: { door: 'door' }, req: [] },
   skills: { args: { harness: 'harness', domain: 'slug', project: 'slug' }, req: ['harness'] },
   folder: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
   instructions: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
@@ -139,6 +140,7 @@ function cleanArg(kind, v) {
   if (kind === 'ghrow') return GH_ROW_RE.test(t) ? t : null;
   if (kind === 'ghrepo') return /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/.test(t) ? t : null;
   if (kind === 'teamkey') return /^u[0-9]{1,12}-[0-9a-f]{8}$/.test(t) ? t : null;
+  if (kind === 'door') return t === 'app' ? t : null;
   if (kind === 'name') return t.length <= 60 && !/[\u0000-\u001f<>]/.test(t) ? t : null;
   return null;
 }

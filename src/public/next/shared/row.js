@@ -50,6 +50,8 @@
  *   info     (v4.21.0, Settings) TRUSTED markup of ONE ⓘ button (shared/explainer.js
  *            explainerMark's `btn`) drawn right after the title; its panel is the
  *            caller's to place. Without it the markup is byte-identical.
+ *   openAttrs (v4.21.1, Your brain's foot) data- and aria- attributes on the open target itself: a row that
+ *            is a door names where it leads (`data-setup-door`). Without it the markup is byte-identical.
  *   control  (v4.21.0, Settings) TRUSTED markup of the row's ONE control, built
  *            only from kit parts (segmented, switch, listbox, a kit button), drawn
  *            where `action` would be. A row has `action` OR `control`, never both
@@ -106,11 +108,12 @@ export function row(o) {
   // opened can hand focus back to it on close (focus never lands on body).
   const tid = typeof opts.targetId === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.targetId)
     ? ' id="' + opts.targetId + '"' : '';
+  const openAttrs = attrsHtml(opts.openAttrs);
   const target = !opens
     ? '<span class="kit-row-title">' + titleHtml + '</span>'
     : href !== null
-      ? '<a class="kit-row-title kit-row-open"' + tid + ' href="' + escapeHtml(href) + '" data-kit-row-open="' + escapeHtml(id) + '">' + titleHtml + '</a>'
-      : '<button type="button" class="kit-row-title kit-row-open"' + tid + ' data-kit-row-open="' + escapeHtml(id) + '">' + titleHtml + '</button>';
+      ? '<a class="kit-row-title kit-row-open"' + tid + ' href="' + escapeHtml(href) + '" data-kit-row-open="' + escapeHtml(id) + '"' + openAttrs + '>' + titleHtml + '</a>'
+      : '<button type="button" class="kit-row-title kit-row-open"' + tid + ' data-kit-row-open="' + escapeHtml(id) + '"' + openAttrs + '>' + titleHtml + '</button>';
   const a = opts.action;
   const control = typeof opts.control === 'string' && opts.control ? opts.control : '';
   if (control && a && typeof a === 'object' && a.label) throw new Error('row: an action OR a control, never both');

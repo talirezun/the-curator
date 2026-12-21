@@ -94,14 +94,14 @@ const E = {
     guide: { key: 'connect.one-setup', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
   'connect.chat-app': {
-    label: 'About connecting a chat app',
-    title: 'A chat app',
-    lead: 'A chat app searches your domains and saves to them. It needs the connection and the my-curator skill.',
+    label: 'About connecting an AI app',
+    title: 'An AI app',
+    lead: 'An AI app searches your domains and saves to them. It needs the connection and the my-curator skill.',
     points: [
       { icon: 'harness', text: 'No project, instruction file or first save.' },
       { icon: 'check', text: 'Try one question; the answer names your domains.' },
     ],
-    guide: { key: 'connect.chat-app', heading: 'Connect a chat app (Your brain)' },
+    guide: { key: 'connect.chat-app', heading: 'Connect an AI app (Your brain)' },
   },
 
   'projects.budget': {

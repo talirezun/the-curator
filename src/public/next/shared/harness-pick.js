@@ -4,7 +4,7 @@
  *
  * The pick step BOTH doors open on:
  *   Agents' brain › Connect an agent harness   (door 'project')
- *   Your brain   › Connect a chat app          (door 'knowledge')
+ *   Your brain   › Connect an AI app           (door 'knowledge')
  *
  * ONE ENTRY PER AGENT HARNESS. A harness is one setup on a computer; the
  * places it runs (its terminal command, its desktop app, its editor
@@ -52,7 +52,7 @@ export const CHAT_PICK_HINT = 'An app or a name: “Claude”, “ChatGPT”…'
 export const PICK_FOLD_AFTER = 3;
 /** The two doors' names (one name per thing). */
 export const AGENT_DOOR = 'Connect an agent harness';
-export const CHAT_DOOR = 'Connect a chat app';
+export const CHAT_DOOR = 'Connect an AI app';
 /** Each door's ONE quiet line to the other (v4.11.1, B; pictures c1, c2). */
 export const CROSS_TO_AGENT = 'Working on a project with an agent harness?';
 export const CROSS_TO_CHAT = 'Only want to ask your pages from the Claude app?';
@@ -88,7 +88,7 @@ export function crossLineHtml(door) {
 export function changeLineHtml(door) {
   const chat = door === 'knowledge';
   return '<p class="kit-pick-change">' + linkButton({ label: 'Change',
-    attrs: chat ? { 'data-cc-act': 'change', 'aria-label': 'Change the chat app' } : { 'data-prj-connect': 'back', 'aria-label': 'Change the agent harness' } }) + '</p>';
+    attrs: chat ? { 'data-cc-act': 'change', 'aria-label': 'Change the app' } : { 'data-prj-connect': 'back', 'aria-label': 'Change the agent harness' } }) + '</p>';
 }
 
 /** Fold a string for matching: lower case, letters and digits, single spaces. */
@@ -242,7 +242,7 @@ function pickRow(e, m, o) {
   // trailing commas, for an app whose tolerance is unverified — one neutral line.
   const note = !crossing && !fixWhy && e.note && str(e.note.text) ? str(e.note.text) : '';
   const meta = crossing
-    ? (door === 'project' ? 'A chat app: set up in Your brain, no project steps' : 'An agent harness: set up in Agents’ brain')
+    ? (door === 'project' ? 'An AI app: set up in Your brain, no project steps' : 'An agent harness: set up in Agents’ brain')
     : fixWhy ? fixWhy
     : note ? note
       : e.adapter === false && str(e.ownSetup) ? [runs, 'its own setup'].filter(Boolean).join(' · ')
@@ -282,7 +282,7 @@ export function moreLabelHtml(rest) {
 
 /** The chat door's "Others" row (v4.11.2, E4): an app The Curator does not list. */
 export const CHAT_OTHER_ID = 'other-app';
-export const CHAT_OTHER_TITLE = 'Another chat app (MCP)';
+export const CHAT_OTHER_TITLE = 'Another AI app (MCP)';
 export const CHAT_OTHER_META = 'You paste the setup text into it';
 
 /** A labelled group of rows; its count only when it is more than 1 (v4.11.1, B). */
@@ -316,9 +316,9 @@ export function pickListHtml(m, o = {}) {
         : rest.map(rowOf).join('');
       out.push(group(m.found.length ? 'Others The Curator knows' : 'Agent harnesses The Curator knows', head.map(rowOf).join('') + folded, m.others.length, 'kit-pick-others'));
     }
-    if (m.cross.length) out.push(group('Chat apps', m.cross.map(rowOf).join(''), m.cross.length, 'kit-pick-cross'));
+    if (m.cross.length) out.push(group('AI apps', m.cross.map(rowOf).join(''), m.cross.length, 'kit-pick-cross'));
   } else {
-    if (m.found.length) out.push(group('Chat apps', m.found.map(rowOf).join(''), m.found.length, 'kit-pick-found'));
+    if (m.found.length) out.push(group('AI apps', m.found.map(rowOf).join(''), m.found.length, 'kit-pick-found'));
     if (m.cross.length) out.push(group('Agent harnesses', m.cross.map(rowOf).join(''), m.cross.length, 'kit-pick-cross'));
     // v4.11.2 (E4, picture c1): any other app that takes an MCP add-on.
     out.push(group('Others', row({ id: 'pick:' + CHAT_OTHER_ID, icon: 'chat', title: CHAT_OTHER_TITLE, meta: CHAT_OTHER_META, wrap: true, opens: true }), 1, 'kit-pick-other-app'));

@@ -234,7 +234,7 @@ src/
                     the lanes (Pro: one table), the quiet rows. health.css — their layout (yh-*).
                     sidebar-foot.js — THE
                     HOOK for the foot of Your brain's sidebar (setYourBrainSidebarFoot({ render,
-                    bind }); default: "Connect a chat app" → a door into Setup › Connect your AI agent).
+                    bind }); "Use your brain in AI apps": two rows, doors into Setup › Connect your AI agent).
                     domain.css — layout only (`dmp-*`). views/domains.js keeps the state, requests,
                     the column patch and the hosted Ingest / Shared Brain / Wiki health.
                     Guards: scripts/test-domain-page.js, scripts/test-your-brain-domain.js
@@ -367,8 +367,8 @@ src/
                     you use?" — the search, the "Runs in …" line, the doors' groups, the picked
                     harness's head (one setup covers …) and its not-covered note
     next/views/harness-catalogue.js — v4.11: the install status's `catalogue`, read once per session
-    next/views/connect-chat-model.js + connect-chat.js — v4.11: Your brain › Connect a chat app
-                    (pure model/markup, then the drawer; opened from a domain page's "···" menu)
+    next/views/connect-chat-model.js + connect-chat.js — v4.11: Your brain › Connect an AI app; no page opens it since v4.17.0
+                    (pure model/markup, then the drawer; the flow is Setup's, setup/flows/connect.js)
 src/dev/kit/        — the DEV-ONLY kit page (kit.html; kit.js for v1, kit-v2.js for v2), every part in every
                     state, both themes. Outside src/public/; served at /next/kit.html only with
                     CURATOR_KIT_PAGE=1 by src/routes/kit-page.js. scripts/kit-shots.mjs renders it
