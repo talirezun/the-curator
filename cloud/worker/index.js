@@ -27,7 +27,7 @@
  */
 
 import { OAuthProvider, AuthorizationError, CimdFetchError } from './vendor/workers-oauth-provider.js';
-import { DEFINITIONS, SERVER_VERSION, CURATOR_VERSION } from 'curator:definitions';
+import { DEFINITIONS, SERVER_VERSION } from 'curator:definitions';
 import { handleMcp } from './mcp.js';
 import { backupWords } from './tools.js';
 import { CLOUD_INDEX_FORMAT } from '../../src/brain/cloud-index-read.js';
@@ -155,7 +155,7 @@ async function adminRoute(request, env, path) {
   if (path === '/admin/status' && (request.method === 'GET' || request.method === 'POST')) {
     const gh = await githubToken(env, cfg);
     const out = {
-      ok: true, version: SERVER_VERSION, curator: CURATOR_VERSION, repo: repoOf(env), branch: branchOf(env),
+      ok: true, version: SERVER_VERSION, repo: repoOf(env), branch: branchOf(env),
       githubToken: gh.source, asOf: null, asOfWords: null, indexCurator: null,
       pairing: await pairingState(env), lastAskedAt: await lastAsked(env), timeZone: cfg.timeZone,
     };

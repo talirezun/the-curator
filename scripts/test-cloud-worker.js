@@ -29,7 +29,9 @@
  *      index, reads no slugs.json or chunk, makes no Intl.DateTimeFormat, and
  *      answers as the local tool does
  */
-import { mkdtemp, mkdir, writeFile, readFile } from 'fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, cp, symlink } from 'fs/promises';
+import { existsSync, realpathSync } from 'fs';
+import { spawnSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -90,6 +92,25 @@ const worker = await H.loadWorker(TMP);
 section('1. the bundle');
 const dist = await readFile(path.join(ROOT, 'cloud/dist/worker.mjs'), 'utf8');
 ok(dist === await buildCloudWorker(), 'cloud/dist/worker.mjs is what the sources build (node scripts/build-cloud.mjs)');
+{
+  // v4.21.0 release refusal: build-cloud embedded package.json's version, so
+  // release.js's version bump made the committed dist stale and the release's
+  // own test run refused it. A copy of the sources with ANOTHER app version
+  // must still build exactly the committed dist (`build-cloud.mjs --check`).
+  // realpath: build-cloud runs only when argv[1] is its own resolved path (/tmp is /private/tmp on a Mac).
+  const copy = path.join(realpathSync(TMP), 'bumped');
+  for (const d of ['cloud', 'src', 'mcp']) await cp(path.join(ROOT, d), path.join(copy, d), { recursive: true });
+  await mkdir(path.join(copy, 'scripts'), { recursive: true });
+  await cp(path.join(ROOT, 'scripts/build-cloud.mjs'), path.join(copy, 'scripts/build-cloud.mjs'));
+  const pkg = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8'));
+  await writeFile(path.join(copy, 'package.json'), JSON.stringify({ ...pkg, version: '98.76.54' }, null, 2) + '\n');
+  let nm = ROOT;
+  while (!existsSync(path.join(nm, 'node_modules')) && path.dirname(nm) !== nm) nm = path.dirname(nm);
+  await symlink(path.join(nm, 'node_modules'), path.join(copy, 'node_modules'), 'dir');
+  const r = spawnSync(process.execPath, [path.join(copy, 'scripts/build-cloud.mjs'), '--check'], { cwd: copy, encoding: 'utf8', env: { ...process.env, CURATOR_NO_OPEN: '1' } });
+  ok(r.status === 0 && /is up to date/.test(r.stdout || ''), 'a version bump (package.json 98.76.54) leaves cloud/dist/worker.mjs what the sources build (build-cloud.mjs --check ran and agreed)', (r.stderr || r.stdout || '').slice(0, 400));
+  ok(!dist.includes('98.76.54') && !/CURATOR_VERSION/.test(dist), 'the bundle carries no app version (the server\'s version is WORKER_CONTRACT.version)');
+}
 const importLines = dist.split('\n').filter((l) => /^\s*import\b/.test(l));
 ok(importLines.length >= 1 && importLines.every((l) => l.includes('"cloudflare:workers"')), 'the bundle imports only cloudflare:workers', importLines.join(' | '));
 ok(!/\bfrom ["']node:|\brequire\(|process\.env/.test(dist), 'no Node module, require or process.env in the bundle');

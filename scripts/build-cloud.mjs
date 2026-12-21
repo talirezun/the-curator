@@ -18,7 +18,11 @@
  *   node scripts/build-cloud.mjs           write cloud/dist/worker.mjs
  *   node scripts/build-cloud.mjs --check   exit 1 when the file is not what the sources build
  *
- * The same sources give the same bytes (no clock, no path of this computer).
+ * The same sources give the same bytes (no clock, no path of this computer,
+ * no app version: package.json's version is NOT read, so a release's version
+ * bump leaves cloud/dist/worker.mjs exactly what the sources build; the
+ * server's own version is WORKER_CONTRACT.version, which changes only with
+ * the server).
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -102,7 +106,6 @@ function parseModule(file, src) {
 export async function buildCloudWorker() {
   const defs = await cloudDefinitions();
   const { WORKER_CONTRACT } = await import(pathToFileURL(path.join(ROOT, 'src/brain/cloud-deploy.js')).href);
-  const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const modules = new Map();   // rel path → parsed
   const order = [];
   const visit = (abs, stack = []) => {
@@ -131,7 +134,7 @@ export async function buildCloudWorker() {
   const ext = new Map();
   for (const r of order) for (const im of modules.get(r).imports) if (EXTERNAL.has(im.spec)) for (const n of im.names) ext.set(n.imported, im.spec);
   for (const [name, spec] of ext) out.push(`import { ${name} as __ext_${name} } from ${JSON.stringify(spec)};`);
-  out.push(`const __defs = ${JSON.stringify({ DEFINITIONS: defs, SERVER_VERSION: WORKER_CONTRACT.version, CURATOR_VERSION: pkg.version })};`);
+  out.push(`const __defs = ${JSON.stringify({ DEFINITIONS: defs, SERVER_VERSION: WORKER_CONTRACT.version })};`);
   for (const r of order) {
     const m = modules.get(r);
     const pre = [];
