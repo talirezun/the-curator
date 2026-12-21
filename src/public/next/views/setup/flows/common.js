@@ -51,13 +51,20 @@ export function outcomeHtml(kind, text, proText, pro) {
     (pro && proText && proText !== text ? '<p class="su-pro-detail">' + esc(proText) + '</p>' : '');
 }
 
+/**
+ * What a press answers with (a refusal, a progress list): wire.js brings a NEW one into sight with the press under it, in
+ * every form of the panel (v4.21.1): an outcome is never below the fold. With a value, a later change of its lines is the
+ * same answer. The check of a pasted GitHub token carries it too (shared/github-step.js).
+ */
+export const TELL = ' data-su-tell';
+
 /** A refusal or failure line (both layouts; role=alert). */
 export function refusalHtml(w, pro) {
   const simple = words(w, false);
   if (!simple) return '';
   const proT = pro ? words(w, true) : '';
   // `detail` and `code` (a server's support line, v4.20.0): shown in Simple too, as everywhere in the app.
-  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro') + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '') + (w && typeof w === 'object' && (w.detail || w.code) ? renderErrorDetail(w.detail, w.code) : '');
+  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro' + TELL) + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '') + (w && typeof w === 'object' && (w.detail || w.code) ? renderErrorDetail(w.detail, w.code) : '');
 }
 
 /** One choice card (a radio) — the panel's own (page.js). */

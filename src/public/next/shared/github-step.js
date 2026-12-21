@@ -95,7 +95,7 @@ export const pasteHtml = (n, html, at) => '<ol class="su-gs su-gs-last">' + li(n
 
 const line = (mk, html, right = '', cls = '') => '<li' + (cls ? ' class="' + cls + '"' : '') + '>' + markerShape(mk, 16) + '<span>' + html + '</span>' + right + '</li>';
 const small = (t) => (t ? '<small>' + esc(t) + '</small>' : '');
-const listOf = (body, busy) => '<ul class="su-gs-see" data-never-pro' + (busy ? ' aria-busy="true"' : ' aria-live="polite"') + '>' + body + '</ul>';
+const listOf = (body, busy) => '<ul class="su-gs-see" data-never-pro data-su-tell' + (busy ? ' aria-busy="true"' : ' aria-live="polite"') + '>' + body + '</ul>';
 /** While GitHub is asked. Pure. */
 export const checkingHtml = () => listOf(line('working', STEP_WORDS.checking), true);
 

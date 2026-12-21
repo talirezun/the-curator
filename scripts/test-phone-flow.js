@@ -20,7 +20,7 @@
  * the publisher's refs not deleted by Remove; the time zone not forwarded; the read token removable
  * while Claude & ChatGPT is on; the saved token not sent to the server.
  */
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire as __cr } from 'node:module';
@@ -384,6 +384,12 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   fields[PF.CF_FIELD] = CF_TOKEN;
   PF.flow.input({ id: PF.CF_FIELD, value: CF_TOKEN }, st, api);
   ok(st.cfShape === true, 'a whole one is accepted for sending');
+  // v4.21.1: a refusal and the progress list are what the panel brings into sight (wire.js showTold); the row under them is never sticky.
+  const told = PF.flow.html({ ...st, error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
+  const [pAt, rAt, bAt] = [told.search(/<ul class="su-steps su-ph-progress"[^>]* data-su-tell="progress"/), told.search(/<p class="su-refusal" role="alert"[^>]* data-su-tell/), told.indexOf('su-acts-main')];
+  ok(pAt > 0 && pAt < rAt && rAt < bAt, 'the progress list, then the refusal (an alert), then the button, both marked as the answer of the press');
+  const sheet = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
+  ok(/:is\(\.su-refusal, \.su-gs-err, \.su-gs, \.su-steps\) ~ \.su-acts-main \{ position: static;/.test(sheet), 'under a refusal, steps or a list of lines the action row scrolls with them');
   const paste = PF.flow.html(st, {}).split('id="su-ph-cf-3"')[1].split('</li>')[0];
   ok(paste.includes('It is checked with Cloudflare when you press') && !paste.includes('<svg'), 'v4.21.1: no tick under the field: only its shape is known, Cloudflare checks it at the press');
   await PF.flow.press('ph-open', el('ph-open', 'cf-token'), st, api);

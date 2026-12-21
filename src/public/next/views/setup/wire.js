@@ -1695,13 +1695,30 @@ function render() {
   const show = S.moved ? el0(rowId(S.row)) : turned && S.flow && !S.form ? d.querySelector('.su-flow') : null;
   if (show && typeof show.scrollIntoView === 'function') show.scrollIntoView({ block: 'nearest' });
   S.moved = false;
+  // v4.21.1: what the press answered (common.js TELL) is in sight, once, when it is new.
+  const told = [...d.querySelectorAll('.su-flow [data-su-tell]')].map((t) => t.getAttribute('data-su-tell') || t.textContent).join('\n');
+  S.tell = !!told && told !== S.told;
+  S.told = told;
+  showTold();
+}
+
+/** The new answer and the press under it, in sight; the answer wins where both do not fit. */
+function showTold() {
+  if (!S.tell) return;
+  const all = dock() ? dock().querySelectorAll('.su-flow [data-su-tell]') : [];
+  const el = all[all.length - 1];
+  if (!el || typeof el.scrollIntoView !== 'function') return;
+  let row = (el.closest('.su-gs-err, .su-gs') || el).nextElementSibling;
+  while (row && !row.classList.contains('su-acts-main')) row = row.nextElementSibling;
+  if (row) row.scrollIntoView({ block: 'nearest' });
+  el.scrollIntoView({ block: 'nearest' });
 }
 
 function focusId(id) {
   if (S.still) return true;
   // Wide: the branch's name stands for the narrow form's title and its Back.
   const el = (S.form && id === 'su-title' && el0('su-dh')) || el0(id) || (S.form && id === 'su-level-back' ? el0('su-dh') : null);
-  if (el && typeof el.focus === 'function') { el.focus({ preventScroll: false }); return true; }
+  if (el && typeof el.focus === 'function') { el.focus({ preventScroll: false }); showTold(); S.tell = false; return true; }
   return false;
 }
 

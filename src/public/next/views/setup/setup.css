@@ -111,7 +111,7 @@
 .su-plan-line { margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body); }
 .su-outcome { display: flex; align-items: flex-start; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body-sm); }
 .su-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 0; }
-.su-acts-main { margin-top: var(--space-6); }
+.su-acts-main { margin-top: var(--space-6); scroll-margin-bottom: var(--space-6); }
 /* v4.15.1 (cold gate, 1000 px Pro): the step's one press never hides under the
    footer — it stays at the bottom of the scrolling panel while its section is
    in view (Continue was cut in half by the footer bar). */
@@ -337,6 +337,8 @@
 .su-sec.is-page { margin: 0; border: 0; border-radius: 0; background: transparent; }
 .su-sec.is-page > .su-sec-b { padding: 0; }
 .su-sec.is-open.is-page .su-acts-main { margin-left: 0; margin-right: 0; padding: 0 0 var(--space-6); background: var(--surface-overlay); border-top: 0; }
+/* v4.21.1: a refusal, a list of lines or numbered steps stand above the press: the press scrolls with it and never covers it. */
+.su-sec.is-open.is-page :is(.su-refusal, .su-gs-err, .su-gs, .su-steps) ~ .su-acts-main { position: static; padding-bottom: 0; }
 .su-stack { display: flex; flex-direction: column; gap: var(--space-6); }
 /* Here a refusal stands right above the press: the press scrolls with it and never covers it. */
 .su-sec.is-open.is-page .su-stack .su-acts-main { position: static; padding-bottom: 0; }

@@ -37,7 +37,7 @@ import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, STEP_WORDS } from '..
 import { dayOf } from '../github.js';
 import { copyButton } from '../level.js';
 import { tokenField, lifeLine, readField, forget } from './github-token.js';
-import { esc, refusalHtml, fieldHtml, liveLine, mainActs } from './common.js';
+import { esc, refusalHtml, fieldHtml, liveLine, mainActs, TELL } from './common.js';
 
 export const PHONE_STEPS = Object.freeze(['What it reads', 'GitHub token', 'Cloudflare', 'Add to an app', 'Checking']);
 export const GH_FIELD = 'su-ph-gh-token';
@@ -173,7 +173,7 @@ export function progressHtml(steps) {
   const list = Array.isArray(steps) ? steps : [];
   if (!list.length) return '';
   const kind = (s) => (s.state === 'done' ? 'ready' : s.state === 'doing' ? 'working' : s.state === 'failed' ? 'error' : 'off');
-  return '<ul class="su-steps su-ph-progress" aria-live="polite" data-never-pro>' + list.map((s) => '<li>' + markerShape(kind(s), 16) + '<span>' + esc(s.words || s.id) + '</span></li>').join('') + '</ul>';
+  return '<ul class="su-steps su-ph-progress" aria-live="polite" data-never-pro' + TELL + '="progress">' + list.map((s) => '<li>' + markerShape(kind(s), 16) + '<span>' + esc(s.words || s.id) + '</span></li>').join('') + '</ul>';
 }
 
 // ── The small annotated pictures (the ⓘ of a token step) ────────────────
