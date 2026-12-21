@@ -22,6 +22,8 @@ Claude Code, Codex, the Claude app and the other agent harnesses on your compute
 
 Nothing from The Curator. A Cloudflare account and the server on its free plan cost nothing (sign-up asks only for an email address and a password; the free plan needs no card). The GitHub token is free. You use the Claude or ChatGPT plan you already have. Adding your own server ("custom connector") is something Anthropic and OpenAI decide per plan; if the button is not there, your plan does not offer it.
 
+Speed on the free plan: the free plan gives the server very little computing time per question, and a server idle for a while starts cold, which is its slowest case. On a very large brain Cloudflare can occasionally refuse a question with Error 1102. Ask again; if it persists, Workers Paid on the Cloudflare account is the remedy. Nothing is lost.
+
 ## Step 1: what does "What it reads" ask me?
 
 The step lists your domains, all ticked. Untick every domain your phone must not read: an unticked domain leaves nothing on the server, not even its name. Shared Brain copies are never included. Press **Continue**. With nothing ticked it says "Tick at least one domain."
@@ -140,7 +142,8 @@ Every answer from Claude & ChatGPT ends with how fresh it is, for example: "My C
 | GitHub refused the token your server reads with: it has ended or was removed | In The Curator: Setup → GitHub access → Claude & ChatGPT, **Replace…** the token; it goes to your server at once, no Cloudflare token needed |
 | The token your server reads with cannot see your Backup repository | Same row: make sure the token includes your Backup repository |
 | Your phone copy was made by a newer Curator than this server reads | Setup → Connect your AI agent → Claude & ChatGPT, press **Update** |
-| Your phone copy was made by an older Curator than this server reads | Back up once from a computer with the newest Curator |
+| Your phone copy was made by an older Curator than this server reads | After a Curator update changes the index format, press **Back up now** once on a computer with the newest Curator; the index is rebuilt. (If the server is the older one, press **Update** in the row) |
+| Cloudflare says Error 1102 | The free plan's computing time was exceeded by a cold server on a very large brain. Ask again; if it keeps happening, switch the Cloudflare account to Workers Paid (a few dollars a month) |
 | GitHub asked your server to slow down, or did not answer | Wait a minute, ask again |
 | ... is answered by The Curator on the owner's computer only | The AI asked for an option only your computer answers; ask again more simply, or on your computer |
 | Domain "..." is not available here | You unticked it in step 1, or it is a Shared Brain copy |

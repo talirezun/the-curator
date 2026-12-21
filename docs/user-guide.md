@@ -4817,6 +4817,8 @@ Until v4.21.0 this was not possible: The Curator runs on your computer, and a we
 
 The Curator's maker charges nothing and hosts nothing.
 
+**One thing to know about the free plan: speed.** Cloudflare's free plan gives your server only a few thousandths of a second of computing time per question. A server that has been idle starts cold, and a cold start is the slowest case. On a small or medium brain this is fine. On a very large brain (thousands of pages in many domains) Cloudflare can now and then refuse one question with **Error 1102** (the server used more computing time than the free plan allows). Ask again: the second try usually works, because the server is then warm. If it keeps happening, the remedy is Cloudflare's **Workers Paid** plan (a few dollars a month, set on Cloudflare, nothing to change in The Curator). Nothing is lost and nothing is shown to anyone else when this happens.
+
 ### Where to find it
 
 Open **Setup** (the bottom entry of the rail) › **Connect your AI agent**. In the list of agents, the last row is **Claude & ChatGPT · on your phone and the web**. It says **Not set up** with an empty ring until you set it up: it is optional, so it is never counted in *Setup · N left* and never asks for you on Home.
@@ -5007,7 +5009,8 @@ These read tools have the same names, words and answers as on your computer, so 
 | *GitHub refused the token your server reads with: it has ended or was removed.* | In The Curator, **Setup › GitHub access › Claude & ChatGPT**, **Replace…** the token. The new one is sent to your server at once; no Cloudflare token is needed |
 | *The token your server reads with cannot see your Backup repository.* | Same row: check that the token includes your Backup repository |
 | *Your phone copy was made by a newer Curator than this server reads.* | In The Curator, **Setup › Connect your AI agent › Claude & ChatGPT**, press **Update** |
-| *Your phone copy was made by an older Curator than this server reads.* | Back up once from a computer with the newest Curator |
+| *Your phone copy was made by an older Curator than this server reads.* | After an update of The Curator changes the index format, back up once from a computer with the newest Curator (**Back up now**); the index is then rebuilt. If it was your server that is older, press **Update** in the row instead |
+| Cloudflare shows **Error 1102** (a cold server on a very large brain on the free plan) | Ask again; if it keeps happening, move your Cloudflare account to **Workers Paid** |
 | *GitHub asked your server to slow down* / *GitHub did not answer your server* | Wait a minute and ask again |
 | *… is answered by The Curator on the owner's computer only. Ask again without it.* | The AI asked for an option only your computer answers; ask again in simpler words, or on your computer |
 | *Domain "…" is not available here.* | You unticked it in step 1, or it is a Shared Brain copy |

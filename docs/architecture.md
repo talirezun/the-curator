@@ -2468,6 +2468,10 @@ The token page is pre-filled by URL (`CF_TOKEN_LINK`: `permissionGroupKeys` for 
 
 A damaged settings file of ours or a damaged `.curator-config.json` refuses every write and every mutating route with `config_unreadable` (409).
 
+### Speed on the free plan
+
+A cross-domain search on a large brain costs a cold isolate about 26 to 30 ms CPU projected against the free plan's 10 ms (the floor of any tool, about 13 to 15 ms, is the OAuth library and the first compile); live runs showed no exceeded-CPU at a 73 ms measured max, but Cloudflare may answer **Error 1102** on a large brain after a cold start. Index format 3 (footer words made at publish time, 4 KB shards, `pos.json`, search cards) cut the work; the remedy for a brain still too large is Workers Paid. A format-2 index read by a format-3 server says "made by an older Curator", answered by **Back up now** once; the reverse says "press Update".
+
 ### Security model, in one list
 
 - The address is public; nothing answers without an OAuth grant, and a grant needs a pairing code shown only on the computer holding the admin secret.

@@ -46,6 +46,11 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
 # THE LIVE GITHUB CHECK FOR TEAM PROJECTS (a person runs it; two tokens, asked there, never in a chat; an empty private repository you delete after):
 node scripts/live-team-check.mjs        # who pushed? GitHub must name the real account. Run so far (2026-12-15): two organizations, two personal accounts (the last complete). Still unmeasured: a fine-grained token for the second person, a member with read only. A person runs it, never an agent; see CONTRIBUTING, "Testing Team projects"
 
+# THE PHONE AND WEB SERVER BUNDLE (v4.21.0):
+node scripts/build-cloud.mjs            # builds cloud/dist/worker.mjs from cloud/worker + mcp/tools (committed; no app version embedded)
+node scripts/build-cloud.mjs --check    # fails when the committed bundle is stale; release.js runs it. Suites: test-cloud-{index,publish,worker,deploy,parity}.js
+                    # Measured speed (free plan, 10 ms CPU): see docs/dev/cloud-index.md; a cold isolate can exceed it on a very large brain (Error 1102; Workers Paid is the remedy).
+
 # THE RESOURCE GATE (before a release; no browser, $0; about 3 x the minutes):
 node scripts/resource-gate.mjs --minutes 5         # an idle hour of the app's server: no window, Home, Setup
 node scripts/resource-gate.mjs --minutes 5 --slow  # the same on a slowed-down computer (macOS, Linux)

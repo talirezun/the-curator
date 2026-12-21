@@ -44,7 +44,7 @@ Format 3 (CPUFIX, 2026-12-20) cuts what a search parses: on a 6,600-page demo br
 search parsed ~880 KB in format 2 and ~300 KB in format 3, and the Worker made an
 `Intl.DateTimeFormat` (~9 ms in a fresh isolate) for its footer. Format 3 adds `pos.json`, `s/NNNN.json`,
 `b/NNNNN.json` and `manifest.asOfWords`, and makes shards 4 KB. A Worker refuses a format-2 index
-("back up again"); a format-2 Worker refuses format 3 ("press Update"); `WORKER_CONTRACT.version` is 3.
+("back up again"); a format-2 Worker refuses format 3 ("press Update"); `WORKER_CONTRACT.version` is 4 (4 added the Claude & ChatGPT words and the as-of line inside search and fetch).
 
 Compact JSON, keys in code-unit order; `<d>` a domain, `<p>` a project.
 
