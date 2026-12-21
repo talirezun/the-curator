@@ -652,23 +652,39 @@ section('§6  THE TRAP: the route must survive the wrong click');
     __setState(Object.assign(baseState(), st));
     renderSidebar(1);
     const html = __calls().sidebar.join('');
-    ok(!html.includes('dm-kb-choose-btn') && !/Use existing folder/.test(html) && /id="dm-new-domain-btn"/.test(html),
-       'the sidebar draws New domain and NO "Use existing folder" when ' + label +
+    // v4.21.1 (P13): with zero domains New domain is one of the page's three ways to begin, so the sidebar does not repeat it.
+    const zero = label === 'zero domains';
+    ok(!html.includes('dm-kb-choose-btn') && !/Use existing folder/.test(html) && /id="dm-new-domain-btn"/.test(html) === !zero,
+       'the sidebar draws ' + (zero ? 'no New domain' : 'New domain') + ' and NO "Use existing folder" when ' + label +
        ' (v4.17.0: the knowledge folder is set up in Setup; one control per action per screen)');
   }
 
-  // And the create path is not demoted anywhere: the sidebar keeps a
-  // primary-styled New domain button in the same states.
+  // With a domain here, the create path is the sidebar's first action.
   __reset();
-  __setState(baseState());
+  __setState(baseState({ loaded: true, activeSlug: 'a', domains: [{ slug: 'a', displayName: 'A', pageCount: 3 }] }));
   renderSidebar(1);
   const emptyHtml = __calls().sidebar.join('');
   // Fix round A (orchestrator ruling, pictures y2/y4): New domain is SECONDARY
   // everywhere — the page beside it owns the one primary; the create path is
   // still the sidebar's first action. Retired by name: "keeps its PRIMARY styling".
   ok(/id="dm-new-domain-btn"/.test(emptyHtml) && /btn-secondary[^"]*dm-new-btn/.test(emptyHtml),
-     'and "New domain" is a secondary button in the sidebar (one primary per view) — the empty ' +
-     'card make the other action primary without demoting the create path anywhere on screen');
+     'and "New domain" is a secondary button in the sidebar (one primary per view)');
+
+  // v4.21.1 (P13): the first screen, whole: three equal ways to begin.
+  {
+    const { firstScreenHtml } = await import('./test-helpers/domain-sandbox.js');
+    const { html: first, bound } = firstScreenHtml();
+    const kinds = [...first.matchAll(/data-kit-btn="([a-z]+)"[^>]*/g)].map((m) => m[1]);
+    ok(kinds.length === 3 && kinds.every((k) => k === 'secondary') && !/btn-primary/.test(first),
+       'no domain yet: three choices, all of one weight, no primary (' + kinds.join() + ')');
+    const at = ['id="dm-new-domain-btn"', 'id="dm-empty-kb-btn"', 'id="dm-empty-github-btn"'].map((x) => first.indexOf(x));
+    ok(at.every((n) => n > 0) && at[0] < at[1] && at[1] < at[2], 'New domain, Use existing folder, Get it from GitHub, in that order', at);
+    ok(/My brain is on GitHub/.test(first) && /This only downloads it: nothing on GitHub changes\./.test(first), 'the GitHub way says that it only downloads');
+    const door = JSON.parse((/id="dm-empty-github-btn"[^>]*data-setup-door="([^"]+)"|data-setup-door="([^"]+)"[^>]*id="dm-empty-github-btn"/.exec(first) || []).slice(1).find(Boolean).replace(/&quot;/g, '"'));
+    ok(door.flow === 'add-computer' && door.section === 'backup', 'it is a door to the existing flow, Setup › Add this computer', door);
+    ok(bound === 1, 'New domain in the card is bound by the one binder');
+    ok(/Looking in/.test(first), 'where it looked is still said');
+  }
 
   // The buttons are actually WIRED. A binder that covers one control and not
   // the other leaves a live-looking button dead.

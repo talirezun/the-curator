@@ -88,7 +88,7 @@ const OVER = { ...CLEAN, remoteHasMain: true, overwriteCount: 4, overwriteSample
   const x = await open({ '/api/sync/preflight': OVER }, { mode: 'pull' });
   await x.press('bk-connect');
   const w = words(x.html());
-  ok(!x.setups().length && /would overwrite 4 files/.test(w) && /a\/wiki\/x\.md/.test(w) && /…and 2 more/.test(w) && /can’t be brought back/.test(w), 'asked first: how many, which ones, and that it cannot be undone', w);
+  ok(!x.setups().length && /would overwrite 4 files/.test(w) && /a\/wiki\/x\.md/.test(w) && /…and 2 more/.test(w) && /can’t be brought back/.test(w) && /Merge keeps both, and sends this folder’s files to GitHub too\./.test(w), 'asked first: how many, which ones, that it cannot be undone, and that Merge sends', w);
   ok(/&lt;y&gt;/.test(x.html()) && !/<y>/.test(x.html()), 'a file name is escaped');
   ok((x.html().match(/btn-primary/g) || []).length === 1 && /btn-primary[^>]*id="su-bk-ok"[^>]*data-su-value="merge"|id="su-bk-ok"[^>]*data-su-value="merge"/.test(x.html()) && /btn-danger[^>]*id="su-bk-overwrite"/.test(x.html()), 'Keep both is the main button; overwriting is not');
   ok(x.focused === 'su-bk-decide-t' && x.fields[TOKEN_ID] === TOK && /id="su-bk-token"/.test(x.html()), 'the focus is on the question, and the token still in its field');

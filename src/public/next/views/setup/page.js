@@ -188,7 +188,7 @@ export const FIRST_QUESTION = 'Already using The Curator on another computer?';
 function firstQuestionHtml() {
   return '<div class="su-cards" role="group" aria-label="' + esc(FIRST_QUESTION) + '"><p class="su-lead"><b>' + esc(FIRST_QUESTION) + '</b></p>' +
     '<button type="button" class="su-card" id="su-first-yes" data-su-act="target" data-su-target="' + esc(targetAttr({ section: 'backup', item: 'backup', flow: 'add-computer' })) + '">' +
-      '<span class="su-card-text"><b>Yes, add this computer</b><span>Your backup brings your knowledge folder; then connect an agent harness and set your project folders.</span></span></button>' +
+      '<span class="su-card-text"><b>Yes, add this computer</b><span>Your knowledge folder comes from your backup on GitHub; then connect an agent harness and set your project folders.</span></span></button>' +
     '<button type="button" class="su-card" id="su-first-no" data-su-act="first-no">' +
       '<span class="su-card-text"><b>No, this is my first</b><span>Start here: an API key, then your first domain.</span></span></button></div>';
 }

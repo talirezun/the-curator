@@ -96,7 +96,7 @@ export const flow = {
     if (st.done) return rail + outcomeHtml('ready', 'This computer is added. Its handoffs, brief and pages come and go through your backup.');
     if (st.step === 1) {
       if (!backupConnected(ov)) {
-        return rail + '<p class="su-lead">Connect the same GitHub repository your other computer backs up to. Your knowledge folder comes from it.</p>' + backupForm(st, ctx, 'pull');
+        return rail + '<p class="su-lead">Connect the same GitHub repository your other computer backs up to. This only downloads your knowledge folder: nothing on GitHub changes.</p>' + backupForm(st, ctx, 'pull');
       }
       const asked = laneAsked(st, ov);
       // v4.18.0 (05b): after the press, the outcome and its Undo replace the card.

@@ -534,6 +534,8 @@ section('§3b Settings, the Domain page and Team\'s brain (v4.17.0, package P2; 
       }
     }
   }
+  // v4.21.1 (P13): a computer with no domain: three equal ways to begin.
+  for (const pro of [false, true]) screen('Domain page · no domain yet · ' + (pro ? 'Pro' : 'Simple'), DS.firstScreenHtml().html, pro);
   ok(domainScreens >= 12, 'control: the Domain page rendered its tabs and the Projects detail in both modes (' + domainScreens + ' screens)');
 
   // Team's brain: the REAL composition.

@@ -25,6 +25,7 @@ import {
   ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
 import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines, skillButtons, skillButtonsHtml, downloadSkill } from './common.js';
+import { blockedOf, blockedHtml } from './blocked.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
 /** A11: the harnesses Setup connects by itself (the server's `automatic` wins once I's /harnesses carries it). */
@@ -141,17 +142,16 @@ function step2(st, ctx) {
       mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } });
   }
   const pm = planModel(st.plan, label, pro);
+  // v4.21.1 (P14): Connect is withheld: the reason and the one thing to do stand where the button would be.
+  const blocked = blockedOf(st.plan);
   const rows = pm.rows.map((r, i) => {
     const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
     const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
     if (r.refused && r.upload) row.extraHtml = skillButtonsHtml();
     else if (r.refused) row.action = { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
-  });
-  // macOS, the Claude app's settings entry (I): refused while the app runs. Setup never quits it
-  // (§9.2): the person quits it (⌘Q, not just the window), then ONE press plans and connects.
-  const running = !!(st.plan && Array.isArray(st.plan.items) && st.plan.items.some((it) => it && it.action === 'refuse' && it.reason === 'claude_app_running'));
-  const grp = rows.length ? drawerGroup({ label: 'On this computer', route: pm.os, rows }) : '';
+  }).filter((_, i) => !blocked || !/^mcp:/.test(pm.rows[i].id));
+  const grp = rows.length ? drawerGroup({ label: blocked ? 'Once it is connected' : 'On this computer', route: pm.os, rows }) : '';
   const lines = (pm.backup ? '<p class="su-line su-backup-note" data-never-pro>' + esc(pm.backup) + '</p>' : '') +
     (pm.repo ? '<p class="su-line su-repo-note" data-never-pro>' + esc(pm.repo) + '</p>' : '') +
     (pm.restart ? '<p class="su-line su-restart-note" data-never-pro>' + esc(pm.restart) + '</p>' : '') +
@@ -163,8 +163,11 @@ function step2(st, ctx) {
   const ext = st.harness === 'claude-desktop' && st.extension && st.extension.supported === true
     ? '<p class="su-line" data-never-pro>The Claude app can also take The Curator as a desktop extension, with no need to quit it.</p><p class="su-acts">' +
       button({ kind: 'secondary', size: 'sm', label: 'Use the desktop extension instead', id: 'su-ext', attrs: { 'data-su-act': 'extension' } }) + '</p>' : '';
-  const primary = running ? { label: 'Connect after quitting Claude', id: 'su-connect-quit', attrs: { 'data-su-act': 'continue' } }
-    : dir === 'agent'
+  if (blocked) {
+    return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) + blockedHtml(blocked, { pro, busy: st.busy, same: st.same }) + saidLine(st.copied) + grp +
+      pm.glosses.slice(1).map((g) => '<p class="su-gloss" data-su-gloss>' + esc(g) + '</p>').join('') + ext;
+  }
+  const primary = dir === 'agent'
     ? { label: 'Copy the prompt', icon: 'copy', id: 'su-copy-agent', attrs: { 'data-su-act': 'agent-go' } }
     : canMe ? { label: st.busy ? 'Connecting…' : 'Connect ' + label, id: 'su-connect', attrs: { 'data-su-act': 'apply' }, disabled: !!st.busy }
       : { label: 'Check it now', id: 'su-check', attrs: { 'data-su-act': 'check' } };
@@ -187,7 +190,8 @@ function step3(st, ctx) {
   const cm = checklistModel(st.checklist, label, pro);
   const outcome = out ? outcomeHtml(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', out.line) +
     (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r, i) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
-      action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-out-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
+      action: r.upload ? undefined : r.part === 'mcp' && st.harness === 'claude-desktop' ? { kind: 'secondary', label: SETUP_WORDS.checkAgain, id: 'su-check-again', attrs: { 'data-su-act': 'continue' } }
+        : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-out-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
   const agentLine = st.dir === 'agent' && !st.outcome ? '<p class="su-line" data-never-pro>Paste the prompt into ' + esc(label) + '. This list turns green when ' + esc(label) + ' first calls The Curator.</p>' : '';
   const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, unseen: r.state === 'unknown', word: r.word,
     ...(r.download ? { extraHtml: skillButtonsHtml(r.download) } : {}),
@@ -216,13 +220,16 @@ export function cardBody(st, ctx) {
   if (st.planError) return cardChangesHtml({ error: st.planError, pro });
   if (!st.plan) return cardChangesHtml({ loading: true });
   const pm = planModel(st.plan, label, pro);
-  const running = Array.isArray(st.plan.items) && st.plan.items.some((it) => it && it.action === 'refuse' && it.reason === 'claude_app_running');
+  const blocked = blockedOf(st.plan);
+  if (blocked) {
+    const later = { items: st.plan.items.filter((it) => it && it.part !== 'mcp') };
+    return blockedHtml(blocked, { pro, busy: st.busy, same: st.same, card: true }) + cardChangesHtml({ pro, lines: changeLines(later, pro), download: pm.uploads ? skillButtons() : null, said: st.copied });
+  }
   return cardChangesHtml({
     pro, lines: changeLines(st.plan, pro),
-    note: [pm.canConnect ? pm.backup : '', pm.canConnect ? pm.restart : '', running ? 'Quit the Claude app first (⌘Q, not just the window); The Curator never quits it.' : ''].filter(Boolean).join(' '),
+    note: [pm.canConnect ? pm.backup : '', pm.canConnect ? pm.restart : ''].filter(Boolean).join(' '),
     nothing: pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : '',
-    verb: running ? { label: 'Connect after quitting Claude', id: 'su-card-do', act: 'continue' }
-      : pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
+    verb: pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
     download: pm.uploads ? skillButtons() : null,
     agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
     applyError: st.applyError, said: st.copied,
@@ -290,6 +297,7 @@ async function plan(st, api) {
   st.fault = connectFault(st);
   if (st.fault) { api.render(); return; }
   if (st.role === 'team' && !(st.invite && st.invite.result && st.invite.result.ok !== false)) { st.fault = 'Read the invite first, or choose Knowledge.'; api.render(); return; }
+  const was = st.step === 2 && st.plan ? blockedOf(st.plan) : null;
   st.busy = true; st.planError = null; st.applyError = null; api.render();
   const j = await api.post('/api/setup/connect/plan', planBody(st)).catch(() => null);
   st.busy = false;
@@ -297,8 +305,14 @@ async function plan(st, api) {
   st.step = 2; st.canBack = true;
   if (j && j.ok !== false) { st.plan = j; st.copyTexts.prompt = (j.otherWays && j.otherWays.prompt) || ''; st.copyTexts.command = (j.otherWays && j.otherWays.command) || ''; }
   else { st.plan = null; st.planError = j && j.words ? j.words : { simple: 'The Curator could not work out what to change, so it changed nothing.' }; }
+  const now = blockedOf(st.plan);
+  st.same = !!(was && now && was.code === now.code);
+  if (now && now.next === 'hand' && !st.copyTexts.entry) {
+    const e = await api.get('/api/mcp/claude-config').catch(() => null);
+    if (e && e.mcpServers && typeof e.mcpServers === 'object') st.copyTexts.entry = JSON.stringify({ mcpServers: e.mcpServers }, null, 2);
+  }
   api.render();
-  api.focus('su-connect') || api.focus('su-copy-agent') || api.focus('su-check') || api.focus('su-replan');
+  api.focus('su-connect') || (now && (api.focus('su-check-again') || api.focus('su-connect-quit') || api.focus('su-copy-entry'))) || (was && api.focus('su-card-do')) || api.focus('su-copy-agent') || api.focus('su-check') || api.focus('su-replan');
 }
 
 async function apply(st, api) {

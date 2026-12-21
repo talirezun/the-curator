@@ -434,8 +434,8 @@ costs. The reasoning behind each row is in
 
 The one thing that must work is that **your existing wiki appears**. There is no
 importer and no conversion: the wiki is plain markdown, and pointing the app at
-the folder *is* the migration. The Domains view's sidebar carries a **Use existing
-folder** button for exactly this, on every state of that screen.
+the folder *is* the migration. While **Your brain** has no domain, its card carries **Use existing
+folder** for exactly this; later it is **Settings › Knowledge folder › Choose folder**.
 
 > ⚠️ **Pick the folder that CONTAINS your domains, not a domain itself.** If your
 > wiki is at `~/the-curator/domains/articles/`, the folder to pick is

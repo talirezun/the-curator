@@ -57,6 +57,7 @@ section('§2 step 1');
     ok(/Start from GitHub’s copy/.test(h) && /id="su-bk-repo"/.test(h) && /type="password"[^>]*id="su-bk-token"|id="su-bk-token"/.test(h) && !/su-bk-mode-push/.test(h), (pro ? 'Pro' : 'Simple') + ': the same repository, a GitHub token, and "Start from GitHub\'s copy" — no other start offered');
     ok(!/Keep your computers in step|fast lane|kept in step/i.test(h), (pro ? 'Pro' : 'Simple') + ': NO fast-lane card (a later step)');
   }
+  ok(/This only downloads your knowledge folder: nothing on GitHub changes\./.test(AC.html(AC.init(T), { pro: false, overview: FIRST })), 'P13: the step says that it only downloads (proved in test-sync-connect-safety 12b)');
   const { api, log } = fakeApi(MINI, { '/api/sync/preflight': { ok: true, overwriteCount: 0 }, '/api/sync/setup': { success: true }, '/api/setup/connect/travel': fx('travel-two-computers') },
     { 'su-bk-repo': 'https://github.com/you/brain', 'su-bk-token': 'ghp_' + 'y'.repeat(36) });
   await AC.press('bk-connect', el({}), st, api);

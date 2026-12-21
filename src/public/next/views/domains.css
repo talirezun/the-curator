@@ -102,16 +102,9 @@
    that role's type and needs only separation from the prose above it. */
 .dm-kb-lookedin { margin-top: 12px; }
 
-/* The empty state addresses two different readers in two paragraphs. */
-.dm-empty-lines > * + * { margin-top: 10px; }
-
-/* Two peer actions. Wraps rather than overflowing on a narrow window. */
-.dm-empty-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+/* The three ways to begin (v4.21.1), as wide as the card. */
+.empty-card .empty-body:has(.dm-ways) { max-width: none; }
+.dm-ways { margin-top: 12px; }
 
 /* ── THE SIDEBAR ROW MOVED TO shared/sidebar.css (v3.65.0) ────────────
    `.dm-row-list`, `.dm-row`, its hover / active / press states and
