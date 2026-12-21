@@ -2347,8 +2347,8 @@ export function collectProjectSetup(o) {
     // bridge only while the harness STILL calls here (in-use.js stillCallsHere,
     // 3 days, over `o.callStamps` — the stamps Setup's overview reads). An old
     // save with no recent call proves nothing: the harness lost its connection.
-    // v4.21.0 (WP8 W4): never for the terminal Claude Code: its save and calls without an entry are the Code tab's.
-    else if (m.bridge.state === STATES.NONE && s && s.thisMachine && namedCallsAreItsOwn(id, { hasEntry: false }) && stillCallsHere(lastCallMsOf(o.callStamps, id), Number.isFinite(o.now) ? o.now : Date.now())) {
+    // v4.21.0 (WP8 W4): never for the terminal Claude Code while only the Claude app has an entry: its save and calls are the Code tab's.
+    else if (m.bridge.state === STATES.NONE && s && s.thisMachine && namedCallsAreItsOwn(id, { hasEntry: false, appHasEntry: m.bridge.appOnly === true || byId.get('claude-desktop')?.configured === true }) && stillCallsHere(lastCallMsOf(o.callStamps, id), Number.isFinite(o.now) ? o.now : Date.now())) {
       row.bridge = { state: STATES.OK, word: 'working', note: 'entry not found in the files read — a save from this computer proves it works' };
     } else row.bridge = { ...m.bridge };
     if (a && a.mcpConfig && a.mcpConfig.verified !== true && row.bridge.state !== STATES.OK) {

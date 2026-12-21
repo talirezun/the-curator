@@ -890,7 +890,7 @@ A harness on a project is in one of these states, and Home, the sidebar, Setup a
 Two more rules keep the words the same everywhere:
 
 - **Instruction files.** One check decides what a file's Curator section is. An earlier section The Curator wrote is a grey **Update available · still works**, never ◆; your own working-state section has nothing to do; an `AGENTS.md` that is a link to `CLAUDE.md` is one file. When a file is the need, the line names it and says why, for example *"AGENTS.md is missing: Codex reads only AGENTS.md"*.
-- **Claude Code (terminal)** is the command-line Claude Code, with its own settings in `~/.claude.json`, named apart from the Claude app's **Code tab** (part of the Claude app's row). A terminal without a connection of its own is not listed as something to set up. Connecting the Claude app does not connect the terminal (v4.21.0; its row said *Connected in the Claude app only*), and a call or save under the name *Claude Code* from the Code tab never lists it, never turns it green and never says *Connected · entry not found* ([§5d](#claude-code-in-the-terminal-is-its-own-agent-harness)).
+- **Claude Code (terminal)** is the command-line Claude Code, with its own settings in `~/.claude.json`, named apart from the Claude app's **Code tab** (part of the Claude app's row). A terminal without a connection of its own is not listed as something to set up. Connecting the Claude app does not connect the terminal (v4.21.0; its row said *Connected in the Claude app only*), and while only the Claude app is connected, a call or save under the name *Claude Code* is the Code tab's: it counts for the Claude app's line (a project you work on in the Code tab reads *Can continue* there), and it never lists the terminal, never turns it green and never says *Connected · entry not found* ([§5d](#claude-code-in-the-terminal-is-its-own-agent-harness)).
 
 ### The one-minute picture
 
@@ -1524,7 +1524,7 @@ Connecting the Claude app does **not** connect the terminal. Until v4.21.0 the t
 
 **What you see when it worked:** the row says **Connected**, and `claude mcp list` in a terminal lists `my-curator`. The Claude app's settings file is not touched.
 
-**A call named "Claude Code" while the terminal is not connected.** The Claude app's Code tab calls and saves under the same name, *claude-code*. So while the terminal has no connection of its own, such a call or save is not the terminal's: Setup does not list the terminal for it, never says *Connected · entry not found* or *lost its connection* for it, and a project never reads it as ready. Its card shows the call quietly, without a ✓: *A call named Claude Code, 4 days ago*. Pro adds why.
+**A call named "Claude Code" while the terminal is not connected.** The Claude app's Code tab calls and saves under the same name, *claude-code*. So while the terminal has no connection of its own and the Claude app has one, such a call or save is the Claude app's, not the terminal's: Setup does not list the terminal for it, never says *Connected · entry not found* or *lost its connection* for it, and a project never reads it as ready. Its card shows the call quietly, without a ✓: *A call named Claude Code, 4 days ago*. Pro adds why.
 
 ### Rename or delete a project that has a code folder
 

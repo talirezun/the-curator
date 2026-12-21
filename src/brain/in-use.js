@@ -79,13 +79,28 @@ export function stillCallsHere(lastCallMs, nowMs, openNow = false) {
  * the name `claude-code` (the Code tab's bridge does not always name its
  * parent app). So such a call proves the TERMINAL's connection only while the
  * terminal has an entry of its own here (working or one that needs a fix):
- * without one, the terminal cannot reach The Curator, and the calls are the
- * Code tab's. Every other harness: always its own. ONE predicate for Setup's
- * tree, Home and the project page (never "Connected · entry not found" and
- * never "lost its connection" for a terminal that was never connected). Pure.
+ * without one, while the Claude app HAS one (`appHasEntry`), the terminal
+ * cannot reach The Curator and the calls are the Code tab's. Every other
+ * harness: always its own. ONE predicate for Setup's tree, Home and the
+ * project page (never "Connected · entry not found" and never "lost its
+ * connection" for a terminal that was never connected). Pure.
+ * Gate fix (v4.21.0): with NO entry in either file, nothing says the Code tab
+ * made them (a project's own entry or `--mcp-config` reaches either place),
+ * so they stay the row's, under the rule every harness has (a recent save
+ * from here proves it works, "entry not found in the files read").
  */
-export function namedCallsAreItsOwn(harnessId, { hasEntry = false } = {}) {
-  return harnessId !== 'claude-code' || hasEntry === true;
+export function namedCallsAreItsOwn(harnessId, { hasEntry = false, appHasEntry = false } = {}) {
+  return harnessId !== CLAUDE_CODE_ROW || hasEntry === true || appHasEntry !== true;
+}
+
+/**
+ * v4.21.0 (gate fix): the Claude rows connected here (`connected`, ids) say
+ * the Code tab is the ONLY Claude place that can call The Curator: the Claude
+ * app has an entry, the terminal has none. Pure; anything else → false.
+ */
+export function codeTabOnly(connected) {
+  const c = Array.isArray(connected) ? connected : connected instanceof Set ? [...connected] : [];
+  return c.includes(CLAUDE_APP_ROW) && !c.includes(CLAUDE_CODE_ROW);
 }
 
 export function lostConnectionHere({ lastCallMs, nowMs, automatic, ownFileHere = false } = {}) {
@@ -111,7 +126,7 @@ export function proofHereOf({ stamps = null, sessions = [], saves = [], connecte
   let lastAt = lastCallMsOf(stamps, harnessId);
   let savedAt = null;
   const later = (a, b) => (Number.isFinite(b) && (a === null || b > a) ? b : a);
-  for (const s of sessions || []) if (harnessOfSession(s, saves) === harnessId) lastAt = later(lastAt, s.lastAt);
+  for (const s of sessions || []) if (harnessOfSession(s, saves, connected) === harnessId) lastAt = later(lastAt, s.lastAt);
   for (const sv of attributeSaves(saves, { sessions, connected })) {
     if (sv.rowId !== harnessId) continue;
     savedAt = later(savedAt, typeof sv.at === 'number' ? sv.at : Date.parse(sv.at));
@@ -174,9 +189,14 @@ export const CLAUDE_CODE_ROW = 'claude-code';
  * v4.19.0 (§10): Claude Code INSIDE the Claude app is the app's Code tab, so
  * for that one client the parent app is asked first.
  */
-export function harnessOfClientApp(client, app) {
+export function harnessOfClientApp(client, app, connected = null) {
   if (isChatAppClient(client)) return null;
   if (client === CLAUDE_CODE_ROW && app === CLAUDE_APP_ROW) return CLAUDE_APP_ROW;
+  // v4.21.0 (WP8 W4, gate fix): a `claude-code` call whose parent app is not
+  // named, on a computer where ONLY the Claude app has an entry (the terminal
+  // has none), can only be the Claude app's Code tab: credited to that row.
+  // `connected` (the Claude rows connected here) is optional: without it, as before.
+  if (client === CLAUDE_CODE_ROW && (!app || app === 'other') && codeTabOnly(connected)) return CLAUDE_APP_ROW;
   const direct = harnessOfClient(client);
   if (direct) return direct;
   if (typeof app === 'string' && app && app !== 'other') return app;
@@ -260,10 +280,10 @@ export function readRowOf(session, { connected = [] } = {}) {
  * null. THE ORDER (CONTRACT §1.3): (1) its canonical client; (2) its bridge's
  * parent app; (3) a save made here within ±2 s of one of its save calls.
  */
-export function harnessOfSession(session, savesHereAnyProject = []) {
+export function harnessOfSession(session, savesHereAnyProject = [], connected = null) {
   if (!session) return null;
   if (isChatAppClient(session.client)) return null;
-  const byClientOrApp = harnessOfClientApp(session.client, session.app);
+  const byClientOrApp = harnessOfClientApp(session.client, session.app, connected);
   if (byClientOrApp) return byClientOrApp;
   // `other` / null and no app: a save made here within ±2 s of one of its save calls names it.
   for (const t of session.saveAts || []) {
@@ -298,14 +318,14 @@ export function rowOfSave(save, { sessions = [], connected = [] } = {}) {
   const rows = new Set([CLAUDE_CODE_ROW, CLAUDE_APP_ROW]);
   if (Number.isFinite(at)) {
     for (const s of sessions || []) {
-      const r = harnessOfClientApp(s.client, s.app);
+      const r = harnessOfClientApp(s.client, s.app, connected);
       if (!rows.has(r)) continue;
       if ((s.saveAts || []).some((t) => Math.abs(t - at) <= SAME_SESSION_SLACK_MS)) return r;
     }
     let best = null;
     let bestAt = -Infinity;
     for (const s of sessions || []) {
-      const r = harnessOfClientApp(s.client, s.app);
+      const r = harnessOfClientApp(s.client, s.app, connected);
       if (!rows.has(r) || !Number.isFinite(s.firstAt) || s.firstAt > at) continue;
       if (s.firstAt > bestAt) { best = r; bestAt = s.firstAt; }
     }
@@ -456,12 +476,12 @@ export function projectUseByDomain(sessions, { now, harnessOf = () => null } = {
  * A save counts for the row it is credited to (`rowId` when present —
  * attributeSaves — else its harnessId).
  */
-export function inUseOf({ harnessId, project = null, now, sessions = [], savesHere = [], savesHereAnyProject = [], addedTools = [], openBridges = [] } = {}) {
+export function inUseOf({ harnessId, project = null, now, sessions = [], savesHere = [], savesHereAnyProject = [], addedTools = [], openBridges = [], connected = null } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.now();
   let lastUsed = -Infinity;
   for (const s of sessions || []) {
     if (!sessionTouchesProject(s, project)) continue;
-    if (harnessOfSession(s, savesHereAnyProject) !== harnessId) continue;
+    if (harnessOfSession(s, savesHereAnyProject, connected) !== harnessId) continue;
     const at = lastAtOn(s, project);
     if (at > lastUsed) lastUsed = at;
   }

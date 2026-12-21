@@ -276,10 +276,21 @@ try {
     ok(old && old.bridge.state !== 'ok' && old.bridge.word !== 'working', 'an old save (5 days) with no call since does NOT read "working"', old && old.bridge);
     const none = at(undefined);
     ok(none && none.bridge.state !== 'ok', '…nor with no usage log at all', none && none.bridge);
-    // v4.21.0 (WP8 W4): the terminal Claude Code is the one harness whose named save and calls are NOT its own
-    // without an entry (the Claude app's Code tab saves and calls as claude-code too): it never reads "working".
+    // v4.21.0 gate fix, case (b): no entry in EITHER file. Nothing says the Code tab made them (a project's own
+    // entry or --mcp-config reaches either place), so the rule every harness has stands: the save proves it.
     const fresh = at({ used: { 'claude-code': iso(1 * DAY) }, started: {} });
-    ok(fresh && fresh.bridge.state !== 'ok' && fresh.bridge.word !== 'working', '★ W4: the terminal with NO entry, a claude-code save and a call 1 day ago: never "working" (they are the Code tab\'s)', fresh && fresh.bridge);
+    ok(fresh && fresh.bridge.state === 'ok' && fresh.bridge.word === 'working', 'case (b): no entry in either file, a claude-code save and a call 1 day ago: "working" (evidence first, as for Codex)', fresh && fresh.bridge);
+    // v4.21.0 (WP8 W4), case (a), the owner's: ONLY the Claude app's file names my-curator (a real reading).
+    // The same save and call are the Code tab's: the terminal never reads "working" from them.
+    const appHome = path.join(TMP, 'apphome');
+    const appDir = path.join(appHome, 'Library', 'Application Support', 'Claude');
+    mkdirSync(appDir, { recursive: true });
+    writeFileSync(path.join(appDir, 'claude_desktop_config.json'), JSON.stringify({ mcpServers: { 'my-curator': { command: process.execPath, args: [path.join(process.cwd(), 'mcp', 'server.js')] } } }));
+    const appRows = SC.collectMachineSetup({ home: appHome, repo: '', skillsDir: null, domainsDir: DOM, platform: 'darwin' });
+    ok(appRows.find((r) => r.id === 'claude-code').bridge.appOnly === true && appRows.find((r) => r.id === 'claude-desktop').configured === true, 'fixture (a): only the Claude app names my-curator in this home');
+    const freshA = SC.collectProjectSetup({ domain: 'projects', project: 'ott', pairs, machine: { ids: ['mac-a-111111'] }, machineRows: appRows,
+      repo: null, template: TEMPLATE, usedHere: ['claude-code'], callStamps: { used: { 'claude-code': iso(1 * DAY) }, started: {} }, now: NOW }).tools.find((x) => x.id === 'claude-code');
+    ok(freshA && freshA.bridge.state !== 'ok' && freshA.bridge.word !== 'working', '★ W4 case (a): only the Claude app has an entry: the terminal never reads "working" from a claude-code save and call (the Code tab\'s)', freshA && freshA.bridge);
     // Every other harness keeps the rule: Codex, same save and call, no entry.
     const cxPairs = [{ scope: 'codex', machine: 'mac-a-111111', harness: 'Codex', writtenAt: iso(SAVED) }];
     const cx = (stamps) => SC.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: cxPairs, machine: { ids: ['mac-a-111111'] }, machineRows: rows,
@@ -306,9 +317,12 @@ try {
     // calls and saves named claude-code without a terminal entry are the Claude app's Code tab's. No row, no
     // "Connected", no "lost its connection", on Setup's tree, Home and the project page alike.
     const SAVE = [{ scope: 'claude-code', machine: 'mac-a-111111', harness: 'Claude Code', writtenAt: iso(MIN5), saveTimes: [NOW - MIN5], saveHarnesses: ['claude-code'] }];
+    // Case (a), the owner's: the Claude app has an entry (its file names my-curator), the terminal none.
+    const ccAppOnly = { ...ccRow, bridge: { state: 'none', via: 'readAlso', appOnly: true } };
+    const appRow = { id: 'claude-desktop', label: 'Claude app', configured: true, bridge: { state: 'ok' }, files: [{ file: path.join(TMP, 'home', 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'), present: true, via: 'own', named: true }], skills: { installed: [] } };
     for (const [ago, what] of [[1 * DAY, 'a call 1 day ago'], [MIN5, 'a call 5 minutes ago'], [5 * DAY, 'a call 5 days ago']]) {
       const stamps = { used: { 'claude-code': iso(ago) }, started: {} };
-      seam({ usage: stamps, machineRows: [codexRow('ok'), ccRow], saves: SAVE });
+      seam({ usage: stamps, machineRows: [codexRow('ok'), ccAppOnly, appRow], saves: SAVE });
       const ov = await overview();
       const it = ccItem(ov);
       const left = L.leftModel(ov, {});
@@ -318,12 +332,37 @@ try {
       ok(!it && !line && !left.items.some((i) => i.key === 'harness:claude-code') && !home.amber.concat(home.grey, home.red).some((r) => /claude-code/.test(r.key)),
         `★ W4: terminal with no entry, ${what}: no row on Setup's tree, no need, no Home row`, { it, line });
       ok(!/Connected · entry not found|lost its connection/.test(words), `★ W4: …and never "Connected · entry not found" or "lost its connection" (${what})`, words.slice(0, 400));
-      const result = { tools: [{ id: 'claude-code', bridge: { state: 'none' } }], toFix: [] };
-      await SETUP.attachInUse({ project: 'p', pairs: [], machineIds: [], result, facts: { sessions: [], open: [], connected: [], stamps, ownFile: ['claude-code'] }, now: NOW });
+      const result = { tools: [{ id: 'claude-code', bridge: { state: 'none', appOnly: true } }], toFix: [] };
+      await SETUP.attachInUse({ project: 'p', pairs: [], machineIds: [], result, facts: { sessions: [], open: [], connected: ['claude-desktop'], stamps, ownFile: ['claude-code'] }, now: NOW });
       const u = result.tools[0].use;
       ok(u && u.callsHere === false && u.lost === false && STEP.connectionProvenHere(result.tools[0]) === false,
         `★ W4: the project page agrees (${what}): not proven, not lost`, u);
     }
+    // ★ Gate fix, case (a) on the PROJECT PAGE: the work is the Claude app's. A claude-code session with no parent
+    // app named and its save, the Claude app connected, the terminal not: the Claude app row is credited (in use,
+    // calls here, saved), the terminal row is not; and the saves' row is the Claude app.
+    {
+      const sess = [{ sid: '5e5530000001', client: 'claude-code', app: null, firstAt: NOW - 30 * 60e3, lastAt: NOW - MIN5, projects: ['p'], saveAts: [NOW - MIN5], calls: 3, touches: [], proofs: [] }];
+      const pairsA = [{ scope: 'claude-code', machine: 'mac-a-111111', harness: 'Claude Code', writtenAt: iso(MIN5), saveTimes: [NOW - MIN5], saveHarnesses: ['claude-code'] }];
+      const stampsA = { used: { 'claude-code': iso(MIN5) }, started: {} };
+      const result = { tools: [{ id: 'claude-desktop', bridge: { state: 'ok' } }, { id: 'claude-code', bridge: { state: 'none', appOnly: true } }], toFix: [] };
+      await SETUP.attachInUse({ project: 'p', pairs: pairsA, machineIds: ['mac-a-111111'], result, facts: { sessions: sess, open: [], connected: ['claude-desktop'], stamps: stampsA, ownFile: [] }, now: NOW });
+      const [appT, ccT] = result.tools;
+      ok(appT.use.inUse === true && appT.use.callsHere === true && !!appT.use.lastSavedAt && STEP.connectionProvenHere(appT) === true,
+        '★ case (a): the project page credits the Claude app (in use, calls here, saved here)', appT.use);
+      ok(ccT.use.inUse === false && ccT.use.callsHere === false && !ccT.use.lastSavedAt, '★ case (a): …and not the terminal', ccT.use);
+      ok(IU.rowOfSave({ at: NOW - MIN5, harnessId: 'claude-code' }, { sessions: sess, connected: ['claude-desktop'] }) === 'claude-desktop'
+        && SETUP.harnessesUsedHere({ sessions: sess, open: [], connected: ['claude-desktop'] }, 'p', NOW).has('claude-desktop'),
+        '★ case (a): the save and the session are the Claude app row\'s');
+      // Case (b): no entry in either file — the same session stays the row its name says, as before W4.
+      ok(IU.rowOfSave({ at: NOW - MIN5, harnessId: 'claude-code' }, { sessions: sess, connected: [] }) === 'claude-code', 'case (b): no Claude entry here: the save keeps the journal\'s row');
+      // Case (c): the terminal has its own entry: its calls are its own (both connected: the session is the terminal's).
+      ok(IU.harnessOfClientApp('claude-code', null, ['claude-code']) === 'claude-code' && IU.harnessOfClientApp('claude-code', null, ['claude-code', 'claude-desktop']) === 'claude-code'
+        && IU.harnessOfClientApp('claude-code', 'claude-desktop', ['claude-code']) === 'claude-desktop', 'case (c): with a terminal entry the unnamed calls are the terminal\'s; a named parent app still decides');
+    }
+    // Case (b) on Setup: no entry in either file, a call 1 day ago: the row every harness has ("Connected · entry not found").
+    seam({ usage: { used: { 'claude-code': iso(1 * DAY) }, started: {} }, machineRows: [codexRow('ok'), ccRow], saves: SAVE });
+    { const it = ccItem(await overview()); ok(it && it.entry === 'not-found', 'case (b): no entry in either file and a call 1 day ago: Setup says "Connected · entry not found", as for Codex', it); }
     // Its own entry: the same calls are its own again.
     const ccOk = { ...ccRow, bridge: { state: 'ok' }, files: [{ ...ccRow.files[0], named: true }] };
     seam({ usage: { used: { 'claude-code': iso(2 * DAY) }, started: {} }, machineRows: [codexRow('ok'), ccOk] });

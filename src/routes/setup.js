@@ -428,7 +428,7 @@ export function harnessesUsedHere(facts, project, nowMs) {
   for (const s of facts.sessions || []) {
     if (nowMs - s.lastAt > USED_WINDOW_MS) continue;
     if (!sessionTouchesProject(s, project)) continue;   // M6: used on THIS project only
-    const h = harnessOfSession(s, []);
+    const h = harnessOfSession(s, [], facts.connected || null);
     if (h) used.add(h);
   }
   return used;
@@ -462,7 +462,7 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
   let removedHere = new Set();
   try { removedHere = (await import('../brain/setup-install/runs.js')).removedHarnesses(); } catch { removedHere = new Set(); }
   for (const t of result.tools || []) {
-    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
+    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open, connected: f.connected || [] });
     // v4.13.0 (§1.5): + openNow, openSince (in u) and the ONE display state.
     t.use = { ...u, state: presenceState(u) };
     // A32 (owner, 2026-12-14): does it still CALL The Curator here (any
@@ -481,7 +481,8 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
       t.use.lost = !t.use.callsHere && lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
       // v4.21.0 (WP8 W4): a call named claude-code without a terminal entry is the Claude app's Code tab: the terminal
       // neither "still calls" nor "lost its connection" (the same predicate as Setup's tree, in-use.js namedCallsAreItsOwn).
-      if (!namedCallsAreItsOwn(t.id, { hasEntry: !!(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix')) })) {
+      if (!namedCallsAreItsOwn(t.id, { hasEntry: !!(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix')),
+        appHasEntry: (f.connected || []).includes(CLAUDE_APP_ROW) || !!(t.bridge && t.bridge.appOnly === true) })) {
         Object.assign(t.use, { callsHere: false, lost: false });
       }
     }

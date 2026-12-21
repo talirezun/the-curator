@@ -657,7 +657,8 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
     const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
     // v4.21.0 (WP8 W4): the terminal's calls are its own only with an entry of its own (in-use.js namedCallsAreItsOwn).
-    const ownCalls = namedCallsAreItsOwn(r.id, { hasEntry: bridgeOk || entryBroken });
+    const ownCalls = namedCallsAreItsOwn(r.id, { hasEntry: bridgeOk || entryBroken,
+      appHasEntry: !!(r.bridge && r.bridge.appOnly === true) || rows.some((x) => x && x.id === CLAUDE_APP_ROW && x.bridge && x.bridge.state === STATES.OK) });
     const seenAt = ownCalls ? lastCallMsOf(stamps, r.id) : null;
     // On this computer: connected, an entry that needs fixing, files or
     // skills of its own here, or used here within 14 days. (The login-shell

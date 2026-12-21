@@ -424,9 +424,19 @@ section('§9  the project view');
     callStamps: { used: { 'claude-code': iso(40 * 60e3) }, started: {} }, now,
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
-  // v4.21.0 (WP8 W4): NOT for the terminal Claude Code: a claude-code save and call with no terminal entry are the
-  // Claude app's Code tab's (the rule itself, for every other harness: test-entry-quiet-window.js §6).
-  ok(cc && cc.bridge.state !== 'ok' && cc.bridge.word !== 'working', 'Claude Code (terminal) with no entry found and a claude-code save from THIS machine (a call 40 min ago) does NOT read "working": the Code tab saves under that name too', cc?.bridge);
+  // v4.21.0 gate fix (case b): with NO entry in either file, nothing says the Code tab made the save, so the rule
+  // every harness has stands (W4's set-apart is case a only, below).
+  ok(cc && cc.bridge.state === 'ok' && cc.bridge.word === 'working', 'Claude Code with no entry found (in neither file) but a save from THIS machine (a call 40 min ago) reads "working" — evidence first', cc?.bridge);
+  // v4.21.0 (WP8 W4, case a): ONLY the Claude app has an entry (HOME2: my-curator in its file alone). The same
+  // claude-code save and call are the Code tab's: the terminal row never reads "working" from them.
+  {
+    const appOnlyRows = S.collectMachineSetup({ home: HOME2, repo: REPO, skillsDir, domainsDir: DOMAINS });
+    ok(row(appOnlyRows, 'claude-code').bridge.appOnly === true && row(appOnlyRows, 'claude-desktop').configured === true, 'fixture: in HOME2 only the Claude app names my-curator');
+    const ra = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs, machine: { ids: ['mac-a-111111'] }, machineRows: appOnlyRows,
+      repo: { path: REPO, source: 'set' }, marker, template: TEMPLATE, callStamps: { used: { 'claude-code': iso(40 * 60e3) }, started: {} }, now });
+    const cca = ra.tools.find((t) => t.id === 'claude-code');
+    ok(cca && cca.bridge.state !== 'ok' && cca.bridge.word !== 'working', '★ W4 (case a): only the Claude app has an entry: the terminal row does NOT read "working" from a claude-code save and call (the Code tab\'s)', cca?.bridge);
+  }
   const ag = r.tools.find((t) => t.id === 'antigravity');
   ok(ag && ag.saved.state === 'fix' && ag.saved.wrongScope, 'Antigravity\'s newest save under "main" is flagged', ag?.saved);
   // v3.79.0: its block is MISSING, so the wrong save joins the block line
@@ -664,8 +674,8 @@ section('§15 per-tool status, parts and evidence; custom tools (v3.78.0)');
     callStamps: { used: { 'claude-code': iso(5) }, started: {} }, now,
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
-  // v4.21.0 (WP8 W4): its save without a terminal entry proves nothing for the terminal, so it is not ready.
-  ok(cc.status !== 'ready' && cc.parts.mcp.state !== 'ok', 'Claude Code (terminal): saved under claude-code but NO terminal entry → not ready (the save may be the Code tab\'s)', { status: cc.status, mcp: cc.parts.mcp });
+  // v4.21.0 gate fix: no entry in either file (case b), so the save proves it as for every harness (case a: §9).
+  ok(cc.status === 'ready', 'Claude Code: saved here under its own scope, bridge proven, block current → ready', cc);
   ok(['mcp', 'skills', 'block', 'hooks'].every((k) => cc.parts[k] && typeof cc.parts[k].state === 'string' && typeof cc.parts[k].word === 'string'), 'four parts, each {state, word}', cc.parts);
   ok(Array.isArray(cc.evidence) && ['Saved', 'MCP bridge', 'Skills', 'Instruction block', 'Hooks'].every((h) => cc.evidence.some((e) => e.heading === h && e.lines.length)), 'evidence: a heading per part, each with lines', cc.evidence.map((e) => e.heading));
   ok(cc.evidence.find((e) => e.heading === 'Instruction block').reveal === path.join(REPO, 'CLAUDE.md'), 'the block evidence reveals the instruction file');
