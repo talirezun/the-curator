@@ -296,7 +296,7 @@ The Curator writes its short section into a project's CLAUDE.md or AGENTS.md whe
 
 1. Press **Commit** or **Push** beside the project. Setup opens on that project (its own page says the same under **Needs you**).
 2. Press **Copy the request for my agent** and paste it into an agent that can use git, such as Claude Code.
-3. The agent looks on GitHub first. If another of your computers already sent the same text, it only brings the folder up to date and commits nothing. If not, it commits and pushes only the files named. If the folder holds other unfinished work, or GitHub went a different way, it changes nothing and tells you.
+3. The agent looks on GitHub first. If another of your computers already sent the same text, it only brings the folder up to date and commits nothing. If not, it commits and pushes only the files named. Your other changes stay as they are, and it tells you they are there. If you have commits of your own that are not pushed, or GitHub went a different way, it stops and tells you.
 4. Press **They're committed** or **They're pushed** to check at once, or wait: it clears by itself. If something still waits, Setup names the project and the file.
 
 Several projects at once: Setup → **What is left** has one request for all of them; they count as one thing. The same change on two computers is normal: each computer writes the section itself, so use the request on each one. A folder whose branch has nowhere to push to is done once committed.

@@ -72,7 +72,7 @@ function follow(prompt, dir, files) {
   const has = (re) => { if (!re.test(prompt)) throw new Error('the request no longer says: ' + re); return true; };
   const lines = (t) => t.split('\n').map((l) => l.trim()).filter(Boolean);
   const hash = (t) => createHash('sha256').update(t).digest('hex');
-  has(/leave that folder exactly as it is/);
+  has(/change nothing more in that folder/);
   if (/only push\./.test(prompt)) {
     if (!cmd('git fetch').ok) return 'stop: fetch';
     const names = lines(cmd('git log --name-only @{u}..HEAD').out);
@@ -87,11 +87,11 @@ function follow(prompt, dir, files) {
     return cmd('git push').ok ? 'done' : 'stop: push refused';
   }
   if (!lines(cmd('git branch --show-current').out).length) return 'stop: no branch';
-  if (!cmd('git fetch').ok) return 'stop: fetch';
   const up = cmd('git rev-parse @{u}').ok;
+  has(/`git rev-parse @\{u\}` fails[^]*do not fetch or push\. Otherwise run `git fetch`/);
+  if (up && !cmd('git fetch').ok) return 'stop: fetch';
   const same = (f) => up && cmd('git diff --quiet @{u} -- <file>', f).ok;
-  const dirty = cmd('git status --porcelain --untracked-files=no').out.split('\n').filter(Boolean).map((l) => l.slice(3));
-  if (dirty.some((f) => !files.includes(f))) return 'stop: other changes';
+  has(/Leave every other change in the folder alone, staged or not, and tell me it is there/);
   for (const f of files) if (cmd('git diff HEAD -- <file>', f).out && f !== '.curator-project' && !same(f) && outside(run(dir, ['show', 'HEAD:' + f]).out) !== outside(read(dir, f))) return 'stop: a change outside the section';
   if (up) {
     if (lines(cmd('git log --name-only @{u}..HEAD').out).some((x) => existsSync(path.join(dir, x)) && !files.includes(x))) return 'stop: other work';
@@ -165,8 +165,25 @@ try {
     const w = world(); write(w.b, 'CLAUDE.md', NEW); commitAll(w.b, 'Update The Curator section'); write(w.b, 'AGENTS.md', NEW);
     ok(follow(ask(BOTH, ['CLAUDE.md']), w.b, BOTH) === 'done' && onGithub(w, 'CLAUDE.md') === NEW && onGithub(w, 'AGENTS.md') === NEW, 'one file committed here already, the other not: one request finishes both');
   }
-  { const w = world(); write(w.b, 'AGENTS.md', NEW); write(w.b, 'app.js', 'mine, unfinished\n'); stops('a dirty tree', w, w.b, ['AGENTS.md'], 'stop: other changes'); }
-  { const w = world(); write(w.b, 'AGENTS.md', NEW); write(w.b, 'app.js', 'mine, staged\n'); g(w.b, 'add', 'app.js'); stops('another file staged', w, w.b, ['AGENTS.md'], 'stop: other changes'); }
+  // A person mid-work is the normal case: their other changes stay, here only, staged exactly as they were.
+  for (const staged of [false, true]) {
+    const name = staged ? 'another file staged' : 'a dirty tree';
+    const mine = (w) => { write(w.b, 'app.js', 'mine, unfinished\n'); write(w.b, 'new.js', 'mine, new\n'); if (staged) { g(w.b, 'add', 'app.js', 'new.js'); write(w.b, 'app.js', 'mine, and more since\n'); } };
+    const kept = (w, was) => read(w.b, 'app.js') === (staged ? 'mine, and more since\n' : 'mine, unfinished\n') && read(w.b, 'new.js') === 'mine, new\n' && g(w.b, 'status', '--porcelain') === was
+      && (!staged || (g(w.b, 'show', ':app.js') === 'mine, unfinished\n' && g(w.b, 'show', ':new.js') === 'mine, new\n')) && onGithub(w, 'app.js') === 'one\n' && !run(w.remote, ['show', 'main:new.js']).ok;
+    const want = staged ? 'MM app.js\nA  new.js\n' : ' M app.js\n?? new.js\n';
+    { const w = world(); mine(w); write(w.b, 'AGENTS.md', NEW);
+      ok(follow(ask(['AGENTS.md']), w.b, ['AGENTS.md']) === 'done' && onGithub(w, 'AGENTS.md') === NEW && g(w.b, 'show', '--name-only', '--format=', 'HEAD').trim() === 'AGENTS.md' && kept(w, want), '★ ' + name + ': only the named file is committed and pushed; the rest stays as it was', g(w.b, 'status', '--porcelain')); }
+    { const w = world(); write(w.a, 'AGENTS.md', NEW); commitAll(w.a, 'same'); g(w.a, 'push', '-q'); mine(w); write(w.b, 'AGENTS.md', NEW);
+      ok(follow(ask(['AGENTS.md']), w.b, ['AGENTS.md']) === 'done' && g(w.b, 'rev-parse', 'HEAD') === g(w.a, 'rev-parse', 'HEAD') && read(w.b, 'AGENTS.md') === NEW && kept(w, want), '★ ' + name + ', and GitHub has the section already: brought up to date, the rest stays as it was', g(w.b, 'status', '--porcelain')); }
+    { // The incoming commit changes the file the person is working on: git refuses the fast-forward, after step 3.
+      const w = world(); write(w.a, 'AGENTS.md', NEW); write(w.a, 'app.js', 'theirs\n'); commitAll(w.a, 'section and work'); g(w.a, 'push', '-q'); mine(w); write(w.b, 'AGENTS.md', NEW);
+      const head = g(w.b, 'rev-parse', 'HEAD'); const remote = g(w.remote, 'for-each-ref');
+      const got = follow(ask(['AGENTS.md']), w.b, ['AGENTS.md']);
+      ok(got === 'stop: cannot fast-forward' && g(w.b, 'rev-parse', 'HEAD') === head && g(w.remote, 'for-each-ref') === remote && read(w.b, 'app.js') === (staged ? 'mine, and more since\n' : 'mine, unfinished\n') && (!staged || g(w.b, 'show', ':app.js') === 'mine, unfinished\n') && read(w.b, 'new.js') === 'mine, new\n' && g(w.b, 'status', '--porcelain') === want, '★ ' + name + ' that the incoming commit changes too: git refuses, the person’s work is untouched', [got, g(w.b, 'status', '--porcelain')]);
+      ok(read(w.b, 'AGENTS.md') === OLD && g(w.b, 'show', '@{u}:AGENTS.md') === NEW && /which ones step 3 dropped/.test(ask(['AGENTS.md'])), '…the section step 3 dropped is whole on GitHub, and the request has the agent say so');
+    }
+  }
   { const w = world(); write(w.b, 'AGENTS.md', NEW + '\nMy own new rule.\n'); stops('the person’s own words in the same file', w, w.b, ['AGENTS.md'], 'stop: a change outside the section'); }
   { const w = world(); write(w.b, 'app.js', 'mine\n'); commitAll(w.b, 'unfinished'); write(w.b, 'AGENTS.md', NEW); stops('an unpushed commit of other work', w, w.b, ['AGENTS.md'], 'stop: other work'); }
   {
@@ -180,6 +197,10 @@ try {
   {
     const w = world(); g(w.b, 'checkout', '-q', '--no-track', '-b', 'draft'); write(w.b, 'app.js', 'draft\n'); commitAll(w.b, 'draft'); write(w.b, 'AGENTS.md', NEW);
     ok(follow(ask(['AGENTS.md']), w.b, ['AGENTS.md']) === 'done' && !g(w.b, 'status', '--porcelain') && !/draft/.test(g(w.remote, 'for-each-ref')), 'a branch that is not on GitHub: committed, and the branch is not published');
+  }
+  {
+    const w = world(); g(w.b, 'remote', 'remove', 'origin'); write(w.b, 'AGENTS.md', NEW); write(w.b, 'app.js', 'mine\n');
+    ok(follow(ask(['AGENTS.md']), w.b, ['AGENTS.md']) === 'done' && g(w.b, 'status', '--porcelain') === ' M app.js\n' && g(w.b, 'show', 'HEAD:AGENTS.md') === NEW, 'a repository with no remote: committed, nothing to fetch or push');
   }
   {
     const w = world(); write(w.b, 'notes.txt', 'mine\n'); write(w.b, 'AGENTS.md', NEW);

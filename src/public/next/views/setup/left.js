@@ -335,7 +335,8 @@ const filesOf = (l) => (l.length > 2 ? l.slice(0, -1).join(', ') + ' and ' + l[l
  * never fetches a project's repository, so it cannot know that another computer
  * already sent the same section: the REQUEST looks first. It drops a change only
  * when GitHub has the same text, moves forward only by fast-forward, commits and
- * pushes only the files named, and otherwise stops before changing anything.
+ * pushes only the files named, leaves every other change alone, staged or not,
+ * and stops where that cannot be done without touching the person's work.
  * A folder that waits only for a push gets a request that only pushes.
  * scripts/test-setup-commit-request.js runs these very commands on real repositories.
  * `list` = [{folder, files, push?}]. Pure; the one wording, also the apply
@@ -346,24 +347,23 @@ export function commitPrompt(list) {
   const lines = (l) => l.map((x) => `- ${x.folder}: ${filesOf(x.files)}`).join('\n') + '\n';
   const commit = all.filter((x) => !onlyPush(x));
   const push = all.filter(onlyPush);
-  const stop = '"Stop" means: leave that folder exactly as it is, tell me what you found, and go on with the next folder.';
+  const stop = '"Stop" means: change nothing more in that folder, tell me what you found, and go on with the next.';
   const tell = 'Tell me in one line per folder what you did. If the branch is not the repository’s main one, name it: my other computers get the change only where that branch goes.';
   const parts = [];
   if (commit.length) {
-    parts.push(`The Curator updated its short section in the files named here. Another of my computers may have sent the same change to GitHub already, so look first. In each folder below (the files are at its top), on the branch that is checked out, do these steps in order. Never force, rebase, stash or make a merge commit. ${stop}
+    parts.push(`The Curator updated its short section in the files named here. Another of my computers may have sent the same change to GitHub already, so look first. In each folder below (the files are at its top), stay on the branch that is checked out and do these steps in order. Never force, rebase, stash or make a merge commit. Leave every other change in the folder alone, staged or not, and tell me it is there. ${stop}
 
 ${lines(commit)}
-1. If no branch is checked out (\`git branch --show-current\` prints nothing), stop. Then run \`git fetch\`; if it fails, stop. If the branch has no copy on GitHub (\`git rev-parse @{u}\` fails), leave out every check below that names @{u} and steps 3, 4 and 6: commit, and do not push.
-2. Change nothing yet, and stop if one of these is true:
-   - \`git status --porcelain --untracked-files=no\` lists a file that is not named above.
-   - \`git diff HEAD -- <file>\` shows a change to a named file outside The Curator’s section, and GitHub does not have the same text (\`git diff --quiet @{u} -- <file>\` fails). All of .curator-project is The Curator’s.
+1. If \`git branch --show-current\` prints nothing, stop. If \`git rev-parse @{u}\` fails, the branch is not on GitHub: skip every line below that names @{u}, and do not fetch or push. Otherwise run \`git fetch\`; if it fails, stop.
+2. Before you change anything, stop if one of these is true:
+   - \`git diff HEAD -- <file>\` shows a change to a named file outside The Curator’s section, and step 3 does not find the same text on GitHub. All of .curator-project is The Curator’s.
    - \`git log --name-only @{u}..HEAD\` lists a commit that changes a file not named above. It may be unfinished work of mine.
    - \`git log @{u}..HEAD\` and \`git log HEAD..@{u}\` both list commits: the two sides went different ways.
-   - GitHub changed a named file (\`git diff --quiet HEAD...@{u} -- <file>\` fails) and its text is not the text in the folder (\`git diff --quiet @{u} -- <file>\` fails).
+   - \`git diff --quiet HEAD...@{u} -- <file>\` fails (GitHub changed a named file) and step 3 does not find the same text there.
 3. For each named file whose text GitHub already has (\`git diff --quiet @{u} -- <file>\` succeeds), drop the local change to that file only: \`git checkout HEAD -- <file>\`.
-4. Bring in what is new on GitHub: \`git merge --ff-only @{u}\`. If git refuses, stop.
-5. If a named file still has a change, commit only those files: \`git commit -m "Update The Curator section" -- <files>\`. If git refuses, stop.
-6. If the branch has commits that are not on GitHub, send this branch only: \`git push\`. If git refuses, stop.
+4. Bring in what is new: \`git merge --ff-only @{u}\`. If git refuses, stop, and say which files are in the way and which ones step 3 dropped (nothing is lost, GitHub has their text).
+5. If a named file still has a change, commit only the named files: \`git commit -m "Update The Curator section" -- <files>\`. If git refuses, stop.
+6. If \`git log @{u}..HEAD\` lists commits, send this branch only: \`git push\`. If git refuses, stop.
 7. ${tell}
 `);
   }

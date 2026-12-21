@@ -144,7 +144,7 @@ export function cardText(it) {
   // another kind's sentence (the e2e-setup gate found "Its agents still work…" on Get started).
   if (it.kind === 'section') return (it.detail || 'Not set up yet').replace(/[.]?$/, '.');
   if (it.kind === 'commit') return it.push ? 'It is committed on this computer but not pushed, so your other computers can’t get it. We copy one request for your agent: it only pushes, and stops to tell you if other work of yours would go along.'
-    : 'The Curator never commits. We copy one request for your agent: it looks on GitHub first, because another computer may have sent the same change, then commits and pushes only the files named. If anything else is in the way, it stops and tells you.';
+    : 'The Curator never commits. We copy one request for your agent: it looks on GitHub first, because another computer may have sent the same change, then commits and pushes only the files named. Your other changes stay as they are; if it can’t finish safely, it stops and tells you.';
   if (it.kind === 'agent') {
     if (it.unconfirmed) return unconfirmedText(it);
     if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
