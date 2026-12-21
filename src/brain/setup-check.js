@@ -44,7 +44,7 @@ import {
 } from './harness-adapters.js';
 import { normaliseHarness, harnessRowLabel } from './harness-names.js';
 import { saveNamesFrom } from './save-names.js';
-import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
+import { gitRead as gitFactsRead, repoFileFacts, upstreamIsOwn } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere, namedCallsAreItsOwn } from './in-use.js';
 
@@ -1676,13 +1676,6 @@ async function standingFromFacts(repo, name, present) {
   return rec;
 }
 
-/** v4.21.1: is the upstream this same branch on a remote? The per-command twin of git-facts.js `ownRemote`. */
-async function upstreamIsOwn(repo, git) {
-  const full = await git(repo, ['rev-parse', '--symbolic-full-name', '@{u}']);
-  const head = await git(repo, ['rev-parse', '--abbrev-ref', 'HEAD']);
-  return full.ok && head.ok && full.out.trim().startsWith('refs/remotes/') && full.out.trim().endsWith('/' + head.out.trim());
-}
-
 export async function inspectMarker(repo, { domain, project, git = gitRead } = {}) {
   const file = path.join(repo, '.curator-project');
   const rec = { file, ...readMarkerLine(repo, { domain, project }), git: null };
@@ -1710,7 +1703,7 @@ export async function inspectMarker(repo, { domain, project, git = gitRead } = {
     rec.git.upstream = up.out.trim().slice(0, 200);
     const ahead = await git(repo, ['rev-list', '@{u}..HEAD', '--', '.curator-project']);
     rec.git.unpushed = ahead.ok ? ahead.out.trim().length > 0 : null;
-    if (rec.git.unpushed) rec.git.ownRemote = await upstreamIsOwn(repo, git);
+    if (rec.git.unpushed) rec.git.ownRemote = await upstreamIsOwn(repo);
   }
   // v3.79.0 — the same two words the file reader uses.
   rec.git.committed = rec.git.tracked === true && rec.git.uncommitted === false;
@@ -1750,7 +1743,7 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
     rec.upstream = up.out.trim().slice(0, 200);
     const ahead = await git(repo, ['rev-list', '@{u}..HEAD', '--', name]);
     rec.unpushed = ahead.ok ? ahead.out.trim().length > 0 : null;
-    if (rec.unpushed) rec.ownRemote = await upstreamIsOwn(repo, git);
+    if (rec.unpushed) rec.ownRemote = await upstreamIsOwn(repo);
   }
   rec.committed = rec.tracked === true && rec.uncommitted === false;
   rec.pushed = rec.committed && rec.upstream ? rec.unpushed === false : null;

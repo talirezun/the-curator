@@ -79,7 +79,26 @@ export async function gitRead(cwd, args, { timeoutMs = TIMEOUT_MS } = {}) {
     extra = filterNeutralizerArgs(cfg.code === 0 ? cfg.stdout : '');
     if (extra === null) return { code: 128, stdout: '' };
   }
+  // v4.21.1: with diff.relative=true these two name files from the folder and hide the rest, so a
+  // file in a nested project folder read as already pushed. `-c`, because `--no-relative` needs git 2.28.
+  if (args[0] === 'log' || args[0] === 'diff') extra = ['-c', 'diff.relative=false'];
   return spawnRead(cwd, args, extra, timeoutMs, site);
+}
+
+/**
+ * v4.21.1: is the checked-out branch's upstream this SAME branch on its remote, the whole name compared
+ * (`login` following origin/feature/login is not)? The upstream's short name cannot say it: `feature/login`
+ * may be a local branch. → true | false | null (git did not answer in time).
+ */
+export async function upstreamIsOwn(repo, { timeoutMs = TIMEOUT_MS } = {}) {
+  const r = await gitRead(repo, ['rev-parse', '--symbolic-full-name', 'HEAD', '@{u}'], { timeoutMs });
+  if (r.code === -1) return null;
+  const [head, up] = r.code === 0 ? r.stdout.trim().split('\n') : [];
+  if (!up || !head.startsWith('refs/heads/')) return false;
+  const branch = head.slice('refs/heads/'.length);
+  const c = await spawnRead(repo, ['config', '--get', `branch.${branch}.remote`], [], timeoutMs);
+  if (c.code === -1) return null;
+  return c.code === 0 && up === `refs/remotes/${c.stdout.trim()}/${branch}`;
 }
 
 const line = (r) => (r && r.code === 0 ? r.stdout.trim() : '');
@@ -274,12 +293,9 @@ async function readRepoUncached(repo, names) {
     if (a.code === -1 || b.code === -1) return { ok: false, reason: 'timeout' };
     unpushedLog = a.code === 0 ? zset(a) : null;
     unpushedDiff = zset(b);
-    // v4.21.1: only where a file waits. The upstream's SHORT name cannot say it: `feature/login` may be a
-    // local branch. True = this same branch on a remote, the one place the commit request sends it to.
-    if (unpushedLog && unpushedLog.size) {
-      const u = await gitRead(repo, ['rev-parse', '--symbolic-full-name', '@{u}']);
-      const full = u.code === 0 ? u.stdout.trim() : '';
-      ownRemote = full.startsWith('refs/remotes/') && !!branch && full.endsWith('/' + branch);
+    if (unpushedLog && unpushedLog.size) {   // only where a file waits: setup-commit.js
+      ownRemote = await upstreamIsOwn(repo);
+      if (ownRemote === null) return { ok: false, reason: 'timeout' };
     }
   }
   if (upstream && behind > 0) {
