@@ -156,7 +156,7 @@ try {
   let { m } = await left();
   let cr = commitRow(m);
   ok('F1: the row "00t has changes to commit" comes from the server’s facts', cr && cr.title === '00t has changes to commit', JSON.stringify(cr));
-  ok('F1: … its request names the three files', cr && /\.curator-project and AGENTS\.md and CLAUDE\.md|CLAUDE\.md and AGENTS\.md and \.curator-project/.test(cr.prompt), cr && cr.prompt);
+  ok('F1: … its request names the three files', cr && /CLAUDE\.md, AGENTS\.md and \.curator-project/.test(cr.prompt), cr && cr.prompt);
   const page3 = (await get(`/api/setup/projects/${D}/00t`)).body;
   ok('F4: after the press nothing old is left on the page', !(page3.updates || []).some((f) => /old-name/.test(f.kind)) && !(page3.toFix || []).some((f) => /wrong/.test(f.kind)));
   const need3 = ((await get('/api/memory/projects/needs-summary')).body.projects || []).find((e) => e.slug === '00t');
@@ -202,10 +202,19 @@ try {
   // "They're committed" before they are: git is asked, the row stays.
   await recheck('00t');
   ok('F1: "They’re committed" before a commit: the row stays (git says so)', !!commitRow((await left()).m));
-  commitAll(OTT, 'Update The Curator section');
+  // v4.21.1 (P6): committed and not pushed is not done: the other computers cannot get it.
+  g(OTT, 'add', '-A'); g(OTT, 'commit', '-q', '-m', 'Update The Curator section');
+  await recheck('00t');
+  {
+    const now = (await left()).m; const row = commitRow(now); const line = now.projects.find((l) => l.project === '00t');
+    ok('P6: committed, not pushed: the row stays and says what it waits for', row && row.title === '00t has commits to push' && line.word === 'Not pushed yet' && now.count === HM.homeLevels([], now).setupRows, JSON.stringify([row && row.title, line]));
+    const need = ((await get('/api/memory/projects/needs-summary')).body.projects || []).find((e) => e.slug === '00t');
+    ok('P6: its project file is no second need beside it', need && !need.needs.some((n) => /^marker-un/.test(String(n.kind))), JSON.stringify(need && need.needs));
+  }
+  g(OTT, 'push', '-q');
   eq('the person committed and pushed', status(OTT), []);
   eq('"They’re committed" asks git again', (await recheck('00t')).body.ok, true);
-  ok('F1: committed: the row is gone by itself', !commitRow((await left()).m));
+  ok('F1: committed and pushed: the row is gone by itself', !commitRow((await left()).m));
 
   section('§6 delete for good, then a new 00t');
   await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t' });

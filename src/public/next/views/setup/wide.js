@@ -19,7 +19,7 @@ import { ROW_CHEVRON } from '../../shared/row.js';
 import { BRAINS, railFooter } from '../../shared/brains.js';
 import { liveLine, optionButton, targetAttr } from './page.js';
 import { nextCard, filesSentence, pageNeedWords, LEFT_WORDS } from './left.js';
-import { COMMIT_FACT, cardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
+import { cardHtml, commitButtonsHtml, commitCardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
 
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 
@@ -96,9 +96,6 @@ export function projectParts(dm, line, item, pro) {
     const fine = r.kind === 'ready' && !own;
     out.push({ kind: own ? 'needs-you' : r.kind || 'info', title: r.title, sub: fine ? (pro ? r.sub : '') : own || r.sub || r.word || '', act: r.kind === 'ready' ? null : act(r) });
   }
-  if (line.word === LEFT_WORDS.commit) {
-    out.push({ kind: 'info', title: COMMIT_FACT.title, sub: COMMIT_FACT.sub, act: { id: 'su-row-commit', label: COMMIT_FACT.open + '…', kind: 'secondary', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } } });
-  }
   // A need only the project's page can answer (newer handoffs, a save under another name): said here, never "nothing is left".
   if (line.page && !line.counted) {
     out.push({ kind: 'needs-you', title: pageNeedWords(line.page), sub: 'On the project’s page', act: null });
@@ -144,7 +141,9 @@ const unread = (dm) => (dm.gone || dm.error ? liveLine('su-refusal', esc(dm.word
 export function projectHtml(line, item, x) {
   const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, item, x.pro));
   const opt = Array.isArray(x.optional) && x.optional.length ? '<div class="su-parts su-parts-own">' + x.optional.map(openPartHtml).join('') + '</div>' : '';
-  return needHtml(x) + parts + opt + stepHtml(item, x);
+  // v4.21.1 (P1): its own changes to commit or push, the last step; not while a pressed need is open (F63).
+  const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2') : '';
+  return needHtml(x) + parts + opt + stepHtml(item, x) + commit;
 }
 
 export function agentHtml(line, item, x) {
@@ -159,8 +158,7 @@ function restHtml(items) {
   const go = (it) => ({ id: 'su-go-' + idOf(it.key), label: (it.verb || 'Update') + '…', kind: 'secondary', attrs: { 'data-su-act': 'card-open', 'data-su-value': it.key } });
   return items.length ? '<div class="su-parts su-q">' + items.map((it) => {
     if (it.kind === 'commit') {
-      return partHtml({ all: true, kind: 'info', title: it.title, sub: 'Your agent commits them, The Curator never does', html: copyButton({ id: 'su-commit-copy', size: 'sm', label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit' } }) +
-        optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', extra: ' data-kit-link', inner: esc(LEVEL_TEXT.commitDone) }) });
+      return partHtml({ all: true, kind: it.markKind, title: it.title, sub: it.push ? 'Your other computers can’t get them yet. Your agent pushes them' : 'Your agent commits them, The Curator never does', html: commitButtonsHtml(it, 'sm') });
     }
     const name = it.group === 'skills' ? it.title + ' · Curator skills' : it.group === 'team-token' ? it.title + ' · Team project' : it.group === 'copy' ? it.title + ' · project folder' : it.kind === 'project' ? it.title + ' · agent instructions' : it.title;
     if (it.unconfirmed) return partHtml({ all: true, kind: it.markKind, title: it.title, sub: it.detail, html: copyButton({ id: 'su-report-' + idOf(it.key), size: 'sm', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) });

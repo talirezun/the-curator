@@ -12,7 +12,10 @@
 //   2. the file still holds exactly the bytes that press wrote (an Undo, a
 //      later edit or a later press of another version changes them);
 //   3. git says the file is tracked and not committed (a file git does not
-//      track is the person's choice, never listed: commitSummary's rule).
+//      track is the person's choice, never listed: commitSummary's rule), or
+//      committed and NOT PUSHED (v4.21.1: the other computers cannot get it).
+//      Committed is the end where there is nowhere to push: no remote, no
+//      upstream, or an upstream that is a branch of this same repository.
 //
 // The folder is the project's CURRENT folder on this computer, and only a
 // listed project is ever read, so a deleted project, a project in the Trash
@@ -58,8 +61,11 @@ export function setupWritesIn(folder, rows, nowMs = Date.now()) {
 
 /**
  * The Curator files Setup changed in this project's folder that are not
- * committed yet: `{folder (its name), files: [names]}`, or null. `standing`
- * = (repo, name) → {tracked, uncommitted} (setup-check.js inspectGitFile).
+ * on their way yet: `{folder (its name), files: [names], push?: [names]}`, or
+ * null. `files` = every file that waits; `push` = those of them that are
+ * committed and wait only for a push. `standing` = (repo, name) → {tracked,
+ * uncommitted, unpushed, upstream} (setup-check.js inspectGitFile; git reads
+ * only what this computer last fetched, nothing here asks the network).
  */
 export async function pendingCommitOf(folder, { rows = null, now = Date.now(), io = defaultIO(), standing } = {}) {
   if (!folder || typeof standing !== 'function') return null;
@@ -68,12 +74,18 @@ export async function pendingCommitOf(folder, { rows = null, now = Date.now(), i
   const writes = setupWritesIn(folder, list, now);
   if (!writes.length) return null;
   const files = [];
+  const push = [];
   for (const w of writes) {
     const cur = readExact(path.join(folder, w.name), io, {});
     if (cur.state !== 'ok' || cur.sha !== w.shaAfter) continue;
     let g = null;
     try { g = await standing(folder, w.name); } catch { g = null; }
-    if (g && g.tracked === true && g.uncommitted === true) files.push(w.name);
+    if (!g || g.tracked !== true) continue;
+    // A remote's branch is always "<remote>/<branch>"; a name without "/" is a branch of this repository.
+    const waitsForPush = g.uncommitted === false && g.unpushed === true && String(g.upstream || '').includes('/');
+    if (g.uncommitted !== true && !waitsForPush) continue;
+    files.push(w.name);
+    if (waitsForPush) push.push(w.name);
   }
-  return files.length ? { folder: path.basename(folder), files } : null;
+  return files.length ? { folder: path.basename(folder), files, ...(push.length ? { push } : {}) } : null;
 }

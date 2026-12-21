@@ -145,6 +145,8 @@ const type = (id, v) => { const f = $(id); f.value = v; f.fire('input'); };
 const dialog = () => doc.querySelector('.cfd-root');
 const answerWith = async (cls) => { doc.querySelector(cls).press(); await tick(); };
 
+/** The server's fact on one project: files that wait (`push`: committed, waiting only for a push), or null. */
+function commitFact(name, c) { const s2 = world.ov.sections.find((x) => x.id === 'agents-brain'); const it = [].concat(s2.items, (s2.fold && s2.fold.items) || [], s2.rest || []).find((x) => x.id === P(name)); if (c) it.commit = { folder: name, ...c }; else delete it.commit; }
 async function fresh(o = {}) {
   if (dialog()) await answerWith('.cfd-confirm');
   SU.closeSetup(); await tick(); SU.__resetSetup();
@@ -152,7 +154,7 @@ async function fresh(o = {}) {
   if (o.wide !== false) kept.set('curator-next-setup-dock', 'wide');
   world.ov = o.ov || overviewOf();
   // v4.21.0 (F1): "changes to commit" is the server's fact on the project's item, never a note kept in the browser.
-  if (o.commit) { const s2 = world.ov.sections.find((x) => x.id === 'agents-brain'); const it = s2.items.find((x) => x.id === P(o.commit)); if (it) it.commit = { folder: o.commit, files: ['CLAUDE.md'] }; }
+  for (const name of [].concat(o.commit || [])) commitFact(name, { files: ['CLAUDE.md'] });
   world.plan = o.plan || planOf(); world.posts = []; world.writes = []; world.plans = 0; world.runs = o.runs || []; world.folder = o.folder || null; world.copies = o.copies || []; world.applied = null; world.text = '## Working state';
   win.width = 1440; history.list = [null]; history.at = 0; history.pushes = 0;
   globalThis.__nav = []; globalThis.__asked = []; globalThis.__mounts = []; globalThis.__viewed = { domain: 'early-computing', project: 'lecture-series' };
@@ -428,6 +430,8 @@ ok(!$('su-tree-find'), 'six projects: no search field');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§13 F63: the need a door was pressed for');
 const needCard = () => dock().querySelector('[data-su-need]');
+const copied = [];
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (t) => { copied.push(t); } } } });
 const firstCard = () => dock().querySelector('.su-nextcard');
 const A = { domain: 'early-computing', project: 'alpha-notes' };
 const COPY = 'Another copy of alpha-notes is on this computer.';
@@ -466,7 +470,33 @@ for (const w of [true, false]) {
   }
   ok(!bad.length, '★ ' + form + ': every kind of need that leads to a branch is first there, with one fix', bad);
   await fresh({ wide: w, open: false, commit: 'alpha-notes' }); await SU.openSetupAt({ section: 'agents-brain', item: P('alpha-notes'), from: 'page-btn' }); await tick();
-  ok(/Agent instructions updated/.test(text(dock())) && !/Nothing is left/.test(text(dock())) && !/^Not committed yet/.test(text(firstCard())), form + ', opened without a need: changes to commit are a quiet fact with their own way', text(dock()).slice(0, 300));
+  ok(/^Not committed yetalpha-notes has changes to commit/.test(text(firstCard())) && !/Nothing is left/.test(text(dock())), form + ', opened without a need: its changes to commit, as its own card', text(dock()).slice(0, 300));
+  // v4.21.1 (P1): two projects wait; each one's word opens that one, with a request for its folder only.
+  const mark = (html) => html.replace(/\s+/g, ' ');
+  await fresh({ wide: w, open: false, commit: ['alpha-notes', 'exhibit-site'] }); commitFact('exhibit-site', { files: ['AGENTS.md'], push: ['AGENTS.md'] }); await SU.refreshSetup();
+  const DR = await import('../src/public/next/views/projects/doors.js');
+  for (const [name, other, word] of [['alpha-notes', 'exhibit-site', 'Not committed yet'], ['exhibit-site', 'alpha-notes', 'Not pushed yet']]) {
+    const t = DR.statusTarget('early-computing', name, { word, markKind: 'needs-you' });
+    await SU.openSetupAt({ ...t, from: 'page-btn' }); await tick();
+    const card = $('su-commit-copy').closest('.su-nextcard');
+    ok(card.id === 'su-card-2' && card.getAttribute('data-su-card') === P(name) && text(card).includes(name + ' has') && !text(card).includes(other) && /kit-mk-needs-you/.test(mark(card.innerHTML)) && text(card).includes(word), '★ P1 ' + form + ': the word on ' + name + ' opens ' + name, text(card));
+    ok(w || doc.activeElement === $('su-commit-copy'), form + ': the focus is on the request’s button', doc.activeElement && doc.activeElement.id);
+    ok(!w || focused(), form + ': the focus is in Setup');
+    copied.length = 0; await press($('su-commit-copy'));
+    ok(copied.length === 1 && copied[0].includes('- ' + name + ': ') && !copied[0].includes(other), '★ ' + form + ': the copied request names ' + name + ' only', copied[0]);
+  }
+  await press($('su-commit-done'));
+  ok(/Still waiting · exhibit-site: AGENTS\.md is committed, not pushed yet/.test(text(dock())) && !/alpha-notes: /.test(text(dock().querySelector('.su-done-line'))), form + ': “They’re pushed” says which project still waits and for what', text(dock()).slice(0, 400));
+  await press($('su-commit-done'));
+  ok(dock().querySelectorAll('.su-done-line').length === 1, form + ': pressed again, one answer, not two');
+  commitFact('exhibit-site', null); await press($('su-commit-done'));
+  ok(!$('su-commit-copy') && !dock().querySelector('.su-done-line') && focused(), form + ': pushed: the card and the answer are gone, the focus stays in Setup');
+  // What is left keeps the one shared request.
+  await fresh({ wide: w, open: false, commit: ['alpha-notes', 'exhibit-site'] }); await SU.openSetupAt({ section: 'agents-brain', left: 'commit' }); await tick();
+  copied.length = 0; await press($('su-commit-copy'));
+  ok(copied[0].includes('- alpha-notes: ') && copied[0].includes('- exhibit-site: '), form + ': the shared card’s request names both folders');
+  await press($('su-commit-done'));
+  ok(/Still waiting · .*alpha-notes: CLAUDE\.md is not committed yet/.test(text(dock())) && /exhibit-site: CLAUDE\.md is not committed yet/.test(text(dock())), form + ': …and its answer names each project that waits', text(dock()).slice(0, 400));
 }
 await fresh({ open: false, folder: '/home/demo/Projects/alpha-notes', copies: ['/home/demo/old/alpha-notes'] }); await SU.openSetupAt({ ...copyDoor, need: { cls: 'copy', title: '<img src=x onerror=1>' + 'x'.repeat(400), line: 'a\nb' } }); await tick();
 ok(!dock().querySelector('img') && text($('su-need')).length === 200, 'a door’s words are plain text of a bounded length');

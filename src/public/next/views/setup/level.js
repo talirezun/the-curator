@@ -23,7 +23,7 @@ import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
-import { LEVEL_WORDS, LEFT_WORDS, faceOf, hiddenLine, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
+import { LEVEL_WORDS, faceOf, hiddenLine, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools, targetAttr } from './page.js';
 
 export function esc(s) {
@@ -43,8 +43,9 @@ export const LEVEL_TEXT = Object.freeze({
   recentSub: 'Undo anything Setup changed here, for 30 days',
   checking: 'Checking…',
   commitCopy: 'Copy the request for my agent',
-  commitWhere: 'Paste it into Claude Code, or any agent that can use git. This line clears once you mark them committed.',
+  commitWhere: 'Paste it into Claude Code, or any agent that can use git. This clears by itself once git says it is done.',
   commitDone: 'They’re committed',
+  pushDone: 'They’re pushed',
   optional: 'Optional',
   // v4.18.0 (P8b): Remove from this computer (the destructive outline; its confirm is the flow).
   remove: 'Remove from this computer',
@@ -121,13 +122,29 @@ export function heldHtml(title) {
   return title ? liveLine('su-line su-held', esc(setupHeldWords(title === 'Setup' ? '' : title)), 'status', ' id="su-held" tabindex="-1" data-never-pro') : '';
 }
 
+/** The two presses of a request to commit or push: copy it, and "They’re committed" (git is asked again). `it.about` = one project's key; none: all of them. */
+export function commitButtonsHtml(it, size) {
+  const about = it.about || '';
+  return copyButton({ id: 'su-commit-copy', size, label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit', 'data-su-value': about } }) +
+    optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', value: about, extra: ' data-kit-link', inner: esc(it.push ? LEVEL_TEXT.pushDone : LEVEL_TEXT.commitDone) });
+}
+/**
+ * v4.21.1 (P1): a project's own changes to commit or push, as its own card: the request names this folder only.
+ *   c = commitOf(m, line.key); `id` 'su-card-2' when nothing else is left for the project, else a card of its own under that.
+ */
+export function commitCardHtml(c, line, id) {
+  const it = Object.assign({}, c, { about: line.key });
+  return cardHtml({ key: line.key, items: [it], first: it, title: c.title, level: c.level, word: c.word, markKind: c.markKind, verb: c.verb }, { id });
+}
+
 /** What a card says under its title. */
 export function cardText(it) {
   if (!it) return '';
   // A section Setup counts (a first run's API key or first domain): its own summary, never
   // another kind's sentence (the e2e-setup gate found "Its agents still work…" on Get started).
   if (it.kind === 'section') return (it.detail || 'Not set up yet').replace(/[.]?$/, '.');
-  if (it.kind === 'commit') return 'The Curator never commits. We copy one request for your agent: it commits only the agent instruction files in those folders, one commit each, and nothing else.';
+  if (it.kind === 'commit') return it.push ? 'It is committed on this computer but not pushed, so your other computers can’t get it. We copy one request for your agent: it only pushes, and stops to tell you if other work of yours would go along.'
+    : 'The Curator never commits. We copy one request for your agent: it looks on GitHub first, because another computer may have sent the same change, then commits and pushes only the files named. Your other changes stay as they are; if it can’t finish safely, it stops and tells you.';
   if (it.kind === 'agent') {
     if (it.unconfirmed) return unconfirmedText(it);
     if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
@@ -209,8 +226,7 @@ export function cardHtml(card, o) {
       copyButton({ id: (opts.id || 'su-card') + '-report', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) + '</div>';
   } else if (it.kind === 'commit') {
     acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
-      '<div class="su-card-acts">' + copyButton({ id: 'su-commit-copy', label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit' } }) +
-      optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', extra: ' data-kit-link', inner: esc(LEVEL_TEXT.commitDone) }) + '</div>';
+      '<div class="su-card-acts">' + commitButtonsHtml(it, 'md') + '</div>';
   } else {
     acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: true, id: opts.id ? opts.id + '-go' : 'su-card-go',
       attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (opts.remove || '') +
@@ -285,9 +301,6 @@ export function needCardHtml(n, x) {
     '</section>';
 }
 
-/** Changes of this project wait to be committed: a quiet fact beside its state, never the headline (F63). */
-export const COMMIT_FACT = Object.freeze({ title: 'Agent instructions updated', sub: 'Not committed yet · your agent commits them', open: 'Changes to commit' });
-
 /** One item as a card (cardHtml). */
 export function cardOf(item, title) {
   return { key: item.key, items: [item], first: item, title: title || (item.group === 'team-token' ? item.title + ' · Team project' : item.group === 'copy' ? item.title + ' · project folder' : item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title),
@@ -310,28 +323,30 @@ export function itemPageHtml(line, item, e) {
   }
   // A need the person came for stands first. Until it is done, nothing else here asks for a press or says that nothing is left.
   const need = x.need ? needCardHtml(x.need, { flowHtml: open || x.open === x.need.key ? x.flowHtml : undefined, flow: x.flow }) : '';
-  const committing = line.word === LEFT_WORDS.commit;
+  // Its changes to commit or push stand under a need, and wait while a pressed one is open (F63).
+  const commit = x.commit && !(x.need && !x.need.done) ? x.commit : null;
   let calm = '';
   if (!item) {
     if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
     else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
     // An open step is something to do, whatever the overview says: "Nothing is left" never stands beside it.
     else if (open && x.flowHtml !== undefined) calm = '';
-    else calm = '<p class="su-card-s">' + esc(committing ? COMMIT_FACT.title + '. ' + COMMIT_FACT.sub + '.' : line.page ? pageNeedWords(line.page) + '. Its page has the way forward; nothing is left to set up here.' : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
+    else calm = '<p class="su-card-s">' + esc(line.page ? pageNeedWords(line.page) + '. Its page has the way forward; nothing is left to set up here.' : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
       (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
   }
   const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
-    '<p class="su-card-k">' + (committing && !line.page ? marker('ready', { word: 'Ready' }) : marker(faceOf(line).markKind, { word: faceOf(line).word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
+    '<p class="su-card-k">' + marker(faceOf(line).markKind, { word: faceOf(line).word }) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
       : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
-        : committing ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: COMMIT_FACT.open, asks: true, id: 'su-card-2-commit', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } }) + '</div>'
         : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn });
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
     '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
   // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
   const optional = Array.isArray(x.optional) && x.optional.length ? linesHtml(LEVEL_TEXT.optional, x.optional) : '';
-  const card2 = need ? need + (x.need.done && item && !x.settling ? cardHtml(card, { id: 'su-card', open: false }) : '') : calmCard;
+  const alone = commit && !need && !item && !line.page && !(open && x.flowHtml !== undefined);
+  const card2 = (need ? need + (x.need.done && item && !x.settling ? cardHtml(card, { id: 'su-card', open: false }) : '') : alone ? '' : calmCard) +
+    (commit ? commitCardHtml(commit, line, alone ? 'su-card-2' : 'su-card-commit') : '');
   return crumbHtml(line.title) + doneLinesHtml(x.done) + card2 + facts + optional + hideButtonHtml(line);
 }
 

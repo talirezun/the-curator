@@ -393,11 +393,12 @@ const thisMachine = () => 'computer';
 // v4.17.0 (owner A8, storyboard s01–s08): "pages show, Setup does" — every
 // setup press on this page is ONE door into Setup (views/projects/doors.js),
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
-import { needFix, classOfNeed, projectTarget, FIX_IN_SETUP, projectRowState, statusDoor, stateFix } from './projects/doors.js';
+import { needFix, classOfNeed, commitNeed, projectTarget, FIX_IN_SETUP, projectRowState, statusDoor, stateFix } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark, needClass, raisesProject } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
+import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
@@ -1609,7 +1610,7 @@ registerView('memory', {
     offLeft = typeof onSetupOverview !== 'function' ? null : onSetupOverview(() => {
       if (!isCurrentMount(mountToken)) return;
       let sig = '';
-      try { const L = setupLeftNow(); sig = L && L.known ? JSON.stringify([L.projects.map((l) => [l.key, l.word]), L.agents.map((l) => [l.key, l.word, l.facts])]) : ''; } catch { sig = ''; }
+      try { const L = setupLeftNow(); sig = L && L.known ? JSON.stringify([L.projects.map((l) => [l.key, l.word]), L.agents.map((l) => [l.key, l.word, l.facts]), L.toCommit]) : ''; } catch { sig = ''; }
       if (sig === leftSig) return;
       leftSig = sig;
       render(mountToken);
@@ -4005,7 +4006,7 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
 function prjSidebarMark(p) {
   if (!p) return '';
   // v4.17.1 (C3/C5): when Setup's answer knows this project, the row says Setup's ONE word for it
-  // (Needs you / Update available / Ready / Folder not set / Not committed yet) — never a ◆ count.
+  // (Needs you / Update available / Ready / Folder not set / Not committed yet / Not pushed yet) — never a ◆ count.
   // v4.19.0 (F18): with the needs Setup does not own, the stronger state wins (projectRowState).
   const sl = typeof prjRowState === 'function' ? prjRowState(p) : null;
   if (sl) return sl.markKind === 'ready' ? kitMarker('ready', { word: sl.word, solo: true }) : kitMarker(sl.markKind || 'off', { word: sl.word });
@@ -4706,7 +4707,8 @@ function prjNowModel(read) {
   m.folderQuiet = m.needs.find((n) => n && n.rawId === 'folder') || null;
   if (m.folderQuiet) m.needs = m.needs.filter((n) => n !== m.folderQuiet);
   m.snoozedHtml = prjSnoozedLineHtml();
-  m.primary = primaryByState({ hasSave: true, needs: m.needs.length });
+  // Changes to commit or push stop no session: Copy “continue” prompt stays the primary beside them (v4.21.1).
+  m.primary = primaryByState({ hasSave: true, needs: m.needs.filter((n) => n.cls !== 'commit').length });
   const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
   const eff = effectiveSave(cur || newest);
   const who = (newest && (newest.harnessLabel || newest.harness)) || harnessOf(nd) || '';
@@ -4988,6 +4990,14 @@ function prjNeeds(read) {
   if (typeof prjSnoozedNow !== 'undefined') prjSnoozedNow = snoozedOut;
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = (data && data.tools) || [];
+  // v4.21.1 (P2): changes to commit or push, from Setup's one answer. Its row names the project file too, so that file's own row is not drawn beside it.
+  let commit = null;
+  let own = null;
+  try {
+    commit = commitOf(setupLeftNow(), 'project:' + state.activeDomain + '/' + state.activeProject);
+    own = commitNeed(commit, state.activeDomain, state.activeProject);
+  } catch { commit = null; }
+  const covered = (it) => !!commit && commit.list[0].files.includes('.curator-project') && /^fix:marker-un(committed|pushed):/.test(it.id);
   return items.map((it) => {
     const m = /^fix:(\d+)$/.exec(String(it.id || ''));
     const f = m ? toFix[Number(m[1])] : null;
@@ -5009,7 +5019,7 @@ function prjNeeds(read) {
     // (Back up now and What they read's own choices stay, they are not setup).
     const cls = classOfNeed(it, f ? reasonWordOfItem(f) : prjReasonWord(it, data));
     return { ...it, rawId: it.id, id, cls, reason: title || it.reason, detail, fix: needFix({ ...it, fix, reason: title || it.reason, detail }, state.activeDomain, state.activeProject, cls), opens };
-  }).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
+  }).filter((it) => !covered(it)).concat(own || []).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
     // Audit F4: a need snoozed on Home leaves this list's ◆ too; it is said below it, grey.
     .filter((it) => {
       const until = typeof prjSnoozedUntil === 'function' ? prjSnoozedUntil(it, data, state.activeDomain, state.activeProject) : null;

@@ -326,7 +326,7 @@ try {
     ok(readFileSync(path.join(repos['projects/lantern'], 'AGENTS.md'), 'utf8').includes('Make your first action of every session'), 'lantern\'s AGENTS.md link now reads the short section too');
     const cs = ALL.commitSummary(p2.projects, out.results);
     ok(cs && cs.count === 4 && cs.words.simple === '4 projects have changes to commit' && cs.action === 'Let my agent commit them' && cs.projects.find((x) => x.project === 'harbor').files.join() === 'AGENTS.md', 'B6: ONE line — 4 projects have changes to commit (harbor\'s ignored CLAUDE.md is not one)', cs);
-    ok(/harbor: AGENTS\.md\n/.test(cs.prompt) && !/harbor: CLAUDE\.md/.test(cs.prompt) && /quiet-notes: CLAUDE\.md and AGENTS\.md/.test(cs.prompt) && /commit ONLY the file/.test(cs.prompt), '…with one prompt for an agent: each folder, only the files named', cs.prompt);
+    ok(/harbor: AGENTS\.md\n/.test(cs.prompt) && !/harbor: CLAUDE\.md/.test(cs.prompt) && /quiet-notes: CLAUDE\.md and AGENTS\.md/.test(cs.prompt) && /commit only the named files/.test(cs.prompt), '…with one prompt for an agent: each folder, only the files named', cs.prompt);
     ok(git(repos['projects/harbor'], 'log', '--oneline').trim().split('\n').length === 1, 'the app committed nothing');
     // ONE Undo.
     const u = EX.planUndo(out.runId, ctx);

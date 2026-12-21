@@ -148,7 +148,7 @@ export function statusChip(kind, o) {
 //   unknown     dashed ring                   --st-off       Unknown
 //   error       ✕ rounded square              --st-fail      Failed · Refused
 //   update      ring + up arrow               --st-update    Update available   (v4.17.0; quiet, never ◆)
-//   info        ring + i                      --st-off       Not committed yet · Older here   (v4.17.0)
+//   info        ring + i                      --st-off       Older here   (v4.17.0)
 //   waiting     ● filled dot (no tick)        --st-wait      Waiting · ‹n› person / people sent since
 //               (MARKER ONLY, v4.11.1 V-1: work is there and nothing is wrong;
 //               neutral grey, never amber; not a v1 chip kind)
@@ -183,7 +183,9 @@ export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', '1 of 
   // v4.19.1: no entry found and no call for 3 days (owner A32) — the word the table's last column and the drawer draw.
   'Lost its connection',
   // v4.18.0 (contract §1.1): a task that waits on you.
-  'Blocked']);
+  'Blocked',
+  // v4.21.1 (P3, P6): what an agent does in the project's git, after a Setup press changed its instruction files.
+  'Not committed yet', 'Not pushed yet']);
 
 /** "Can't be seen from here" (P7-15, gate #8): another computer's set-up,
  *  which this computer cannot read. NOT unknown-as-loading: it has its own
@@ -282,8 +284,8 @@ export const MARKER_WORDS = Object.freeze({
   // v4.19.0 (F24): skills that are not all here, for an agent that is on no project yet.
   'update': Object.freeze(['Update available', '1 of 2 skills', 'No skills']),
   // v4.17.0 (§3.7): a fact about where a thing is, not a need — the project's
-  // repository has it and this computer is behind or has not committed it.
-  'info': Object.freeze(['Not committed yet', 'Older here']),
+  // repository has it and this computer is behind.
+  'info': Object.freeze(['Older here']),
 });
 
 /** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only
@@ -424,6 +426,7 @@ export const ACTION_LABELS = Object.freeze({
   'No instructions': 'Add instructions',
   'Not connected': 'Connect', 'Not connected here': 'Connect', 'Not connected in the terminal': 'Connect', 'Lost its connection': 'Connect',
   'Not set up': 'Set up',
+  'Not committed yet': 'Commit', 'Not pushed yet': 'Push',
 });
 const ACTION_BY_LOWER = new Map(Object.entries(ACTION_LABELS).map(([k, v]) => [k.toLowerCase(), v])
   .concat([['old', 'Update'], ['missing', 'Add instructions'], ['update ready', 'Update']]));

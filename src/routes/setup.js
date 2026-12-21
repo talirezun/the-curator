@@ -585,12 +585,12 @@ export async function projectNeedsFor(domain, project, ctx = {}) {
       }
       return { ...r, reason: reason || undefined };
     });
-    // v4.21.0 (F1): the Curator files a Setup press changed here that git says are not committed, read
+    // v4.21.0 (F1): the Curator files a Setup press changed here that git says are not committed (v4.21.1: or not pushed), read
     // from facts each time (setup-commit.js). One request covers the project file too (F6).
     let commit = null;
     const folder = getProjectRepo(domain, project);
     if (folder) { try { commit = await pendingCommitOf(folder, { standing: (repo, name) => inspectGitFile(repo, name) }); } catch { commit = null; } }
-    const kept = commit && commit.files.includes('.curator-project') ? rows.filter((r) => r && r.kind !== 'marker-uncommitted') : rows;
+    const kept = commit && commit.files.includes('.curator-project') ? rows.filter((r) => r && r.kind !== 'marker-uncommitted' && r.kind !== 'marker-unpushed') : rows;
     const needs = kept.map((r, i) => ({
       needId: r.needId || null,
       key: 'agents:' + domain + '/' + project + ':' + i,

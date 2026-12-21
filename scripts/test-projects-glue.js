@@ -156,6 +156,37 @@ section('§1 audit M1 — before a first save the needs-you items are drawn AND 
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+section('§1b v4.21.1 (P2): the project page says its changes to commit or push, once, with the list’s own door');
+{
+  const LF = await import('../src/public/next/views/setup/left.js');
+  const PATH = 'project:early-computing/exhibit-site';
+  const over = (commit) => LF.leftModel({ ok: true, v: 2, sections: [{ id: 'connect', items: [] }, { id: 'agents-brain', items: [{ id: PATH, title: 'exhibit-site', needs: [], folderSet: true, ...(commit ? { commit } : {}) }] }] }, {});
+  const at = (data, commit) => { const g = glue(data, READ); g.env.setupLeftNow = () => over(commit); g.env.commitOf = LF.commitOf; return g; };
+  const d = payload('ready');
+  const before = at(d, null).api.prjNeeds(READ).length;
+  const g = at(d, { folder: 'exhibit-site', files: ['AGENTS.md'] });
+  const items = g.api.prjNeeds(READ);
+  const it = items.find((x) => x.id === 'commit');
+  ok(items.length === before + 1 && it && it.reason === 'Its agent instructions are not committed yet.' && /^AGENTS\.md · /.test(it.detail), '★ it is a row of the page’s own Needs you', items.map((x) => x.reason));
+  const html = P.needsHtml(items);
+  const line = over({ folder: 'exhibit-site', files: ['AGENTS.md'] }).projects[0];
+  const same = (a) => JSON.stringify({ ...a, keepWork: 0 });
+  ok(/Fix in Setup/.test(html) && same(JSON.parse(it.fix.attrs['data-setup-door'])) === same(DRS.statusTarget('early-computing', 'exhibit-site', line)), '★ its door is the list’s own', it.fix);
+  ok(PMK.needClass(g.api.prjNeedRow(it, d)) === 'commit' && !PMK.raisesProject('commit'), 'the list keeps the word that says what to do, never a bare “Needs you”');
+  g.api.renderProjectsPage(); ok(g.calls.page.needs === items.length, 'the tab counts the rows drawn', g.calls.page.needs);
+  const calm = { ...payload('ready'), toFix: [], tools: [] };
+  ok(at(calm, null).api.prjNeeds(READ).length === 0, 'control: a page with nothing else left', at(calm, null).api.prjNeeds(READ).map((n) => n.reason));
+  const alone = at(calm, { folder: 'exhibit-site', files: ['AGENTS.md'] }).api.prjNowModel(READ);
+  ok(alone.needs.length === 1 && alone.primary === 'continue', 'it stops no session: alone, Copy “continue” prompt stays the primary', [alone.needs.length, alone.primary]);
+  // The project file: the request names it, so its own row is not drawn beside it.
+  for (const kind of ['marker-uncommitted', 'marker-unpushed']) {
+    const x = payload('ready'); x.toFix = [{ kind, text: '.curator-project', detail: 'x', fix: { kind: 'copy-message', message: 'm', label: 'Copy' } }].concat(x.toFix || []);
+    const drawn = (c) => at(x, c).api.prjNeeds(READ).filter((n) => n.id === 'commit' || /marker-un/.test(n.id)).map((n) => n.id).join();
+    ok(drawn({ folder: 'exhibit-site', files: ['AGENTS.md', '.curator-project'] }) === 'commit' && drawn(null) === 'fix:' + kind + ':project' && drawn({ folder: 'exhibit-site', files: ['AGENTS.md'] }) === 'fix:' + kind + ':project,commit', '★ never twice: ' + kind + ' is drawn only when the request does not name that file', [drawn({ folder: 'exhibit-site', files: ['AGENTS.md', '.curator-project'] }), drawn(null)]);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 section('§2 one count source — the open project’s sidebar mark is the header’s count (m3)');
 {
   for (const { name } of PAYLOADS) {

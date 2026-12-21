@@ -265,7 +265,7 @@ Optional: write the **Brief** (tab **What they read**): what the project is, its
 
 Every project has a small **···** menu: at the right end of its row in **Agents' brain** (shown when you point at the row, always on the open project), beside its name on its page, and in the wide Setup's map.
 
-**Rename:** **···** → **Rename…** → type the **New name** (small letters, digits and dashes; the line under it says "It will be called “…”" or "This is its name now.") → **Rename**. Its handoffs, documents and settings come along; an agent that still uses the old name opens it too; other computers get the new name with their next backup. The code folder may still say the old name: Setup shows "still says the old name · agents still find it" (an update) and changes it only when you press; one press updates CLAUDE.md, AGENTS.md and `.curator-project` together, then "has changes to commit" stays until git says they are committed.
+**Rename:** **···** → **Rename…** → type the **New name** (small letters, digits and dashes; the line under it says "It will be called “…”" or "This is its name now.") → **Rename**. Its handoffs, documents and settings come along; an agent that still uses the old name opens it too; other computers get the new name with their next backup. The code folder may still say the old name: Setup shows "still says the old name · agents still find it" (an update) and changes it only when you press; one press updates CLAUDE.md, AGENTS.md and `.curator-project` together, then "has changes to commit" stays until git says they are committed and pushed.
 
 **Delete:** **···** → **Delete…** → read **What happens** (brief, documents and every agent's handoffs and history go to the Trash; the domain's wiki pages are not touched; with Backup on the next backup removes it from GitHub and from your other computers; an agent that saves there before that brings back that one handoff) → type the project's name → **Delete project**. The code folder is never touched: the message after it names what The Curator's section and `.curator-project` left there (remove them, or **Undo** in Setup › Recent changes while offered). Back: **Settings → Trash → Restore**, its code folder with it; a new project of the same name starts with no folder.
 
@@ -290,6 +290,17 @@ Ask which agent harness, and whether the agent can name your domains ("What doma
 
 In a terminal, `my-curator doctor` prints what is connected here (only with the browser or developer install).
 
+## What do Commit and Push beside a project mean?
+
+The Curator writes its short section into a project's CLAUDE.md or AGENTS.md when you press Update in Setup, but it never commits or pushes. **Commit** means git has the change on this computer only as an edited file. **Push** means it is committed here but not sent, so your other computers can't get it yet.
+
+1. Press **Commit** or **Push** beside the project. Setup opens on that project (its own page says the same under **Needs you**).
+2. Press **Copy the request for my agent** and paste it into an agent that can use git, such as Claude Code.
+3. The agent looks on GitHub first. If another of your computers already sent the same text, it only brings the folder up to date and commits nothing. If not, it commits and pushes only the files named. Your other changes stay as they are, and it tells you they are there. If you have commits of your own that are not pushed, or GitHub went a different way, it stops and tells you.
+4. Press **They're committed** or **They're pushed** to check at once, or wait: it clears by itself. If something still waits, Setup names the project and the file.
+
+Several projects at once: Setup → **What is left** has one request for all of them; they count as one thing. The same change on two computers is normal: each computer writes the section itself, so use the request on each one. A folder whose branch has nowhere to push to is done once committed.
+
 ## Something is red or amber, or says "Needs you". What now?
 
 | Mark | Meaning | What to do |
@@ -297,8 +308,9 @@ In a terminal, `my-curator doctor` prints what is connected here (only with the 
 | Red, "An agent can't work" | The last connection failed | Press its button in Setup; the card says what was tried |
 | Amber ◆, "Needs you" | A choice or a missing piece only you can settle | Press the row's one button (**Fix in Setup**, **Back up now**, **Review…**, **Read the task…**) |
 | Amber chip "◆ Set folder ›", "◆ Update ›", "◆ Connect ›", "◆ Add skills ›" | The one look of every press that fixes or updates something (4.21.0); the word is the action | Press it: Setup opens at that step. An update drawn this way is still optional and never counted |
+| Amber chip "◆ Commit ›" or "◆ Push ›" beside a project | The Curator changed its short section in that project's instruction files. They are not committed yet, or committed but not pushed, so your other computers can't get them | See "What do Commit and Push beside a project mean?" |
 | "Update available" | It still works; a newer text or skill exists | Press it when you have time |
-| Grey, an empty ring: "Not set up", "Not yet", "Not committed yet", "Not checked here" (dashed), "Ready to start" | Not yet, or cannot be told from here; never "do this" | Nothing, unless you want to work there |
+| Grey, an empty ring: "Not set up", "Not yet", "Not checked here" (dashed), "Ready to start" | Not yet, or cannot be told from here; never "do this" | Nothing, unless you want to work there |
 | A red banner "can't read its settings file" | A damaged settings file | Its own answer below |
 | An error with a code | | The error file |
 

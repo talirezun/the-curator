@@ -368,7 +368,30 @@ try {
   // compared with its own tab in §6b (an amber count on the tab beside a calm word in the sidebar was the owner's finding).
   const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
   const bad6 = Object.entries(want).filter(([p, w]) => { const r = side.find((x) => x.p === p); return !r || !r.word.includes(w); });
-  step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not committed yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
+  step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not committed yet|Not pushed yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
+  // v4.21.1 (P4): with the longest names and the chip beside them, the name, the agent and the age stay readable and nothing overlaps.
+  for (const [w, pro] of [[1440, false], [1440, true], [900, false]]) {
+    await page.setViewport(w, 900, 1);
+    await page.evaluate(async (p) => { const m = await import('/next/shared/pro.js'); m.setPro(p); }, pro); await delay(400);
+    const geo = await page.evaluate(() => {
+      const chipOf = (label) => { const b = document.createElement('button'); b.className = 'cur-sb-fix kit-mk-need-act'; b.innerHTML = '<svg width="14" height="14"></svg><span class="kit-mk-need-act-word">' + label + '</span><svg class="kit-mk-door-go" width="11" height="11"></svg>'; return b; };
+      const like = document.querySelector('#sidebar .cur-sb-pair'); const out = [];
+      for (const label of ['Commit', 'Push', 'Set folder']) {
+        const row = like.cloneNode(true); for (const x of row.querySelectorAll('.cur-sb-fix, .kit-mk')) x.remove();
+        row.querySelector('.cur-sb-name').textContent = 'museum-ticket-search-api'; row.querySelector('.cur-sb-age').textContent = '15 hr ago';
+        const f = row.querySelector('.cur-sb-figure'); if (f) f.textContent = 'Claude Code · 14 handoffs';
+        row.querySelector('.cur-sb-row').after(chipOf(label)); like.after(row);
+        const b = (s) => { const el = row.querySelector(s); return el ? el.getBoundingClientRect() : null; }; const hit = (p, q) => !!p && !!q && p.width > 1 && q.width > 1 && p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
+        const name = b('.cur-sb-name'); const chip = b('.cur-sb-fix'); const age = b('.cur-sb-age'); const more = b('.prj-more');
+        out.push({ label, name: Math.round(name.width), figure: f && b('.cur-sb-figure').width > 1 ? Math.round(b('.cur-sb-figure').width) : null, over: [hit(name, chip), hit(age, chip), hit(more, chip), hit(more, age)].some(Boolean), out: age.right > row.getBoundingClientRect().right + 0.5 });
+        row.remove();
+      }
+      return out;
+    });
+    step('P4 at ' + w + (pro ? ' Pro' : '') + ': a long name beside its chip: at least 90 px of it, its age whole, no overlap', geo.length === 3 && geo.every((x) => x.name >= 90 && !x.over && !x.out), JSON.stringify(geo));
+  }
+  await page.setViewport(1440, 900, 1);
+  await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(false); }); await delay(300);
   step('no "need a step" anywhere on Agents\' brain or Home (C3/C5)', !(await page.evaluate(() => /needs? a step/.test(document.body.innerText))));
   await pressAt('.prj-agents-page [data-kit-row-open="here:opencode"]');
   await until('OpenCode\'s card in Setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'OpenCode', null, 20000);

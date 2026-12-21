@@ -300,7 +300,7 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
 {
   const T = (line) => DRS.statusTarget('early-computing', 'x', line);
   ok(T({ word: 'Ready', markKind: 'ready' }) === null && T({ word: 'Not checked here', markKind: 'unknown' }) === null, 'Ready and “Not checked here” lead nowhere: plain');
-  ok(T({ word: 'Not committed yet', markKind: 'info' }).left === 'commit' && commitState, '“Not committed yet” → the card that copies the commit request');
+  ok(['Not committed yet', 'Not pushed yet'].every((w) => { const t = T({ word: w, markKind: 'needs-you' }); return t.item === 'project:early-computing/x' && !t.left && !t.flow; }) && commitState, '★ P1: “Not committed yet” and “Not pushed yet” → THAT project’s own page in Setup');
   const same = ['folder', 'instructions'].every((c) => JSON.stringify({ ...DRS.projectTarget('early-computing', 'x', c), keepWork: true }) === JSON.stringify(T(c === 'folder' ? { word: 'Folder not set' } : { word: 'Update available', counted: true })));
   ok(same, 'the target IS the project page’s own (projectTarget), so every door lands in one place');
 }

@@ -182,9 +182,9 @@ export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamTo
   if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
   item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
   item.knowledgeOnly = knowledgeOnly === true;
-  // v4.21.0 (F1): the Curator files Setup changed in its folder that git says are not committed (setup-commit.js).
+  // v4.21.0 (F1): the Curator files Setup changed in its folder that git says are not committed, or not pushed (setup-commit.js).
   const c = entry && entry.commit;
-  if (c && Array.isArray(c.files) && c.files.length && item.folderSet !== false) item.commit = { folder: typeof c.folder === 'string' ? c.folder : '', files: c.files.filter((f) => typeof f === 'string') };
+  if (c && Array.isArray(c.files) && c.files.length && item.folderSet !== false) item.commit = { folder: typeof c.folder === 'string' ? c.folder : '', files: c.files.filter((f) => typeof f === 'string'), ...(Array.isArray(c.push) && c.push.length ? { push: c.push.filter((f) => typeof f === 'string') } : {}) };
   return item;
 }
 
