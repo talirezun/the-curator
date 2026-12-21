@@ -134,6 +134,10 @@ jobs:
       # cites, scans and dismisses on real Windows paths.
       - name: Windows app, pages, citations and backlinks
         run: node scripts/test-page-path.js
+      # v4.21.1 (P14): why Setup withholds Connect for the Claude app on Windows
+      # (never opened, still running, moved files), and that each reason says what to do.
+      - name: Windows app, every reason that withholds Connect
+        run: node scripts/test-setup-blocked.js
       - name: Windows app, subprocess environment and git plan
         run: node scripts/test-subprocess-env.js
       # The bundled git, for real: the pinned MinGit (re-checked against its

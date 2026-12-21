@@ -1021,7 +1021,17 @@ const CREDENTIAL_ENV = [
 // two providers and legitimately take minutes (beta15-production ingests on BOTH
 // Gemini and Anthropic). Give live suites a generous ceiling so a slow-but-fine
 // run isn't killed; offline keeps a tight one.
-const OFFLINE_TIMEOUT_MS = 120_000;  // 2 min (deterministic; never approached)
+const OFFLINE_TIMEOUT_MS = 120_000;  // 2 min
+// Offline suites that drive hundreds of real git processes, so their time follows
+// the machine's load. Measured on one Mac, 2026-12-21: test-team-merge 72 s alone,
+// 86 s in a full run and once over 120 s (the only red of 610, green alone); the
+// others 48 to 79 s. A cap that a busy hour reaches says nothing about the code.
+const OFFLINE_SUITE_TIMEOUT_MS = {
+  'test-team-merge.js': 300_000,
+  'test-team-transport.js': 300_000,
+  'test-backup-both-changed.js': 300_000,
+  'test-lane.js': 300_000,
+};
 const LIVE_TIMEOUT_MS = 600_000;     // 10 min — most live suites
 
 // ── PER-SUITE LIVE TIMEOUTS ────────────────────────────────────────────────
@@ -1306,7 +1316,7 @@ function tail(out, n = 12) {
       // a correct offline suite — it can only expose one that was silently
       // relying on a key it is not supposed to have.
       stripCreds: !isLive,
-      timeoutMs: isLive ? (LIVE_SUITE_TIMEOUT_MS[file] || LIVE_TIMEOUT_MS) : OFFLINE_TIMEOUT_MS,
+      timeoutMs: isLive ? (LIVE_SUITE_TIMEOUT_MS[file] || LIVE_TIMEOUT_MS) : (OFFLINE_SUITE_TIMEOUT_MS[file] || OFFLINE_TIMEOUT_MS),
     };
     let r = await runSuite(file, opts);
 
