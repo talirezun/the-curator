@@ -254,6 +254,32 @@ section('§5 v4.13.0 presence: open now, the Claude app row, another computer as
   bs.__clearOpenBridgesCache();
 }
 
+section('§6 v4.21.0 (W4 gate fix): only the Claude app connected — an unnamed claude-code session is the Claude app\'s');
+{
+  const SN = await import('../src/brain/save-names.js');
+  const appDir = path.join(process.env.HOME, 'Library', 'Application Support', 'Claude');
+  mkdirSync(appDir, { recursive: true });
+  writeFileSync(path.join(appDir, 'claude_desktop_config.json'), JSON.stringify({ mcpServers: { 'my-curator': { command: process.execPath, args: ['server.js'] } } }));
+  process.env.CURATOR_TEST_SETUP_HOME = process.env.HOME;
+  SN.__resetConnectedClaudeRows();
+  const t = Date.now();
+  writeFileSync(logPath, [
+    { ts: new Date(t - 300000).toISOString(), ev: 'session', sid: 'ffffffffffff', client: 'claude-code' },
+    { ts: new Date(t - 60000).toISOString(), tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 5, sid: 'ffffffffffff', project: 'curator' },
+  ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  __clearUsageCache();
+  mod.invalidatePresence();
+  const p = await call('GET', '/api/presence');
+  ok(JSON.stringify(await SN.connectedClaudeRows()) === '["claude-desktop"]', 'fixture: only the Claude app names my-curator in this home');
+  const app = p.body.here.find((h) => h.id === 'claude-desktop');
+  ok(app && app.state === 'in-use-now', '★ case (a): the unnamed claude-code session puts the Claude app in use now', JSON.stringify(p.body.here));
+  ok(![...p.body.here, ...p.body.hereIdle].some((h) => h.id === 'claude-code'), '★ case (a): …and the terminal is named nowhere on this computer', JSON.stringify([...p.body.here, ...p.body.hereIdle].map((h) => h.id)));
+  const proj = (p.body.projects || []).find((x) => x.project === 'curator');
+  ok(proj && proj.harnesses.length && proj.harnesses.every((h) => h.id === 'claude-desktop'), '★ case (a): the project\'s use names the Claude app, never the terminal', JSON.stringify(proj));
+  ok((p.body.activity.here || []).every((s) => s.id !== 'claude-code'), '★ case (a): the 24-hour strip has no terminal line', JSON.stringify(p.body.activity.here));
+  delete process.env.CURATOR_TEST_SETUP_HOME;
+  SN.__resetConnectedClaudeRows();
+}
 
 server.close();
 rmSync(TMP, { recursive: true, force: true });

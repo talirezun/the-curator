@@ -360,6 +360,16 @@ try {
       ok(IU.harnessOfClientApp('claude-code', null, ['claude-code']) === 'claude-code' && IU.harnessOfClientApp('claude-code', null, ['claude-code', 'claude-desktop']) === 'claude-code'
         && IU.harnessOfClientApp('claude-code', 'claude-desktop', ['claude-code']) === 'claude-desktop', 'case (c): with a terminal entry the unnamed calls are the terminal\'s; a named parent app still decides');
     }
+    // ★ Gate fix, case (a) on HOME: a project's "in use" words name the Claude app, never the terminal.
+    {
+      const sessH = [{ sid: '5e5530000002', client: 'claude-code', app: null, firstAt: NOW - 30 * 60e3, lastAt: NOW - 60e3, projects: ['p'], lastProject: 'p', lastDomain: 'projects', saveAts: [], calls: 3, touches: [{ domain: 'projects', project: 'p', at: NOW - 60e3 }], proofs: [], mixed: false }];
+      seam({ usage: { used: { 'claude-code': iso(60e3) }, started: {} }, sessions: sessH, machineRows: [codexRow('ok'), ccAppOnly, appRow],
+        projects: { ok: true, projects: [{ domain: 'projects', project: 'p' }] }, projectUse: { 'projects/p': true } });
+      const ov = await overview();
+      const items = ov.sections.flatMap((x) => x.items || []).filter((i) => i.kind === 'project');
+      const it = items.find((i) => i.id === 'project:projects/p');
+      ok(it && it.use && /^Claude app, now$/.test(it.use.simple) && !/terminal/.test(JSON.stringify(it)), '★ case (a) on Home: the project reads "Claude app, now", never the terminal', it && it.use);
+    }
     // Case (b) on Setup: no entry in either file, a call 1 day ago: the row every harness has ("Connected · entry not found").
     seam({ usage: { used: { 'claude-code': iso(1 * DAY) }, started: {} }, machineRows: [codexRow('ok'), ccRow], saves: SAVE });
     { const it = ccItem(await overview()); ok(it && it.entry === 'not-found', 'case (b): no entry in either file and a call 1 day ago: Setup says "Connected · entry not found", as for Codex', it); }

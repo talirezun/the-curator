@@ -40,7 +40,7 @@ import { assignedToolIds, STATES, setupDisplay, oldSectionStops, inspectInstruct
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
-import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, namedCallsAreItsOwn, savesFromPairs, mayHide, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
+import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, namedCallsAreItsOwn, harnessOfClientApp, savesFromPairs, mayHide, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
 import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { nameStanding } from '../brain/project-names.js';
@@ -361,14 +361,15 @@ export async function sessionsOfThisComputer() {
 }
 
 /** The harnesses whose connection is open on this computer now (mcp-bridge-status openBridges, kept 15 s). Never throws. */
-async function openHarnessesHere() {
+async function openHarnessesHere(connected = null) {
   const seamed = dep('open');
   if (seamed !== undefined) return new Set(seamed);
   if (dep('sessions') !== undefined) return new Set();   // a suite's world: the real process list is never read
   try {
     const { openBridges } = await import('../brain/mcp-bridge-status.js');
     const r = await openBridges();
-    return new Set(r && r.checked ? r.bridges.map((b) => b.harnessId).filter(Boolean) : []);
+    // v4.21.0 (W4 gate fix): an open bridge's row by the same step as its sessions.
+    return new Set(r && r.checked ? r.bridges.map((b) => harnessOfClientApp(b.client, b.app, connected) || b.harnessId).filter(Boolean) : []);
   } catch { return new Set(); }
 }
 
@@ -573,10 +574,12 @@ function proofReader(rows, { stamps, sessions, saves }) {
  * has no project facts at hand (the Connect checklist)? → ms or null. One
  * project's saves only; never throws.
  */
-export async function lastProofHere(harnessId, { domain = null, project = null, stamps = null } = {}) {
+export async function lastProofHere(harnessId, { domain = null, project = null, stamps = null, connected = null } = {}) {
   try {
     const saves = domain && project ? savesFromPairs(await pairsOf(domain, project), await machineIdsHere(), harnessIdOf) : [];
-    return proofHereOf({ stamps, sessions: await sessionsOfThisComputer(), saves }, harnessId).lastAt;
+    // v4.21.0 (W4 gate fix): the Claude rows connected here decide whose an unnamed claude-code session is.
+    const conn = Array.isArray(connected) ? connected : connectedClaudeRows(machineRowsFor(target().home, ''));
+    return proofHereOf({ stamps, sessions: await sessionsOfThisComputer(), saves, connected: conn }, harnessId).lastAt;
   } catch { return lastCallMsOf(stamps, harnessId); }
 }
 
@@ -586,14 +589,17 @@ async function readsHere(sessions) {
 }
 
 /** The projects with every fact Agents' brain needs (also used by /item). */
-async function projectFacts({ now, entries }) {
+async function projectFacts({ now, entries, machineRows = null }) {
   const rows = await listProjectsRows();
   if (!rows.length) return [];
   const sessions = await sessionsOfThisComputer();
   const ids = await machineIdsHere();
   const reads = await readsHere(sessions);
   const seats = dep('teamSeats') || await teamSeats();
-  const useBy = projectUseByDomain(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
+  // v4.21.0 (W4 gate fix): the same session-to-row step as Setup and the project page — with only the Claude app
+  // connected here, an unnamed claude-code session is the Claude app's (in-use.js codeTabOnly), never the terminal's.
+  const connected = connectedClaudeRows(Array.isArray(machineRows) ? machineRows : machineRowsFor(target().home, ''));
+  const useBy = projectUseByDomain(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s, [], connected); } catch { return null; } } });
   const out = [];
   for (const r of rows) {
     const pairs = await pairsOf(r.domain, r.project);
@@ -624,9 +630,9 @@ async function assignedHere(projects) {
 /** Why this harness may not be hidden here now, or null. One answer for the press and for both readers. */
 async function hideRefusal(id, rows, now) {
   const r = (rows || []).find((x) => x && x.id === id);
-  const projects = await projectFacts({ now, entries: [] });
+  const projects = await projectFacts({ now, entries: [], machineRows: rows });
   return mayHide(id, {
-    hasEntry: !!(r && r.bridge && (r.bridge.state === STATES.OK || r.bridge.state === STATES.FIX)), openNow: (await openHarnessesHere()).has(id),
+    hasEntry: !!(r && r.bridge && (r.bridge.state === STATES.OK || r.bridge.state === STATES.FIX)), openNow: (await openHarnessesHere(connectedClaudeRows(rows))).has(id),
     assigned: (await assignedHere(projects)).has(id), sessions: await sessionsOfThisComputer(), saves: savesOf(projects), connected: connectedClaudeRows(rows), now,
   });
 }
@@ -639,7 +645,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
   const stamps = dep('usage') || await sessionStampsById();
   const proofOf = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves });
   let openSet = null;
-  const openHere = async () => openSet || (openSet = await openHarnessesHere());
+  const openHere = async () => openSet || (openSet = await openHarnessesHere(connectedClaudeRows(rows)));
   const items = [];
   // F35 (v4.20.0): the ones the person hid, said apart and never as items, so no list, count or word can show them.
   const hidden = [];
@@ -890,7 +896,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   // The projects first: their saves from this computer prove a harness's session (F17).
   const reading = needsReading(peek);
   const entries = Array.isArray(reading.projects) ? reading.projects : [];
-  const projects = await projectFacts({ now, entries });
+  const projects = await projectFacts({ now, entries, machineRows: rows });
   const cf = await connectFacts(rows, now, savesOf(projects), new Set(projects.flatMap((p) => p.readBy || [])), projects);
   // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
   // (a session in this computer's usage log) means agents are connected —
@@ -1287,7 +1293,7 @@ export async function harnessItem(p, now) {
   const r = rows.find((x) => x && x.id === p.harnessId);
   const stamps = dep('usage') || await sessionStampsById();
   // v4.19.0 (F17): the same proof as the lists — a save from this computer is a call.
-  const projects = await projectFacts({ now, entries: [] });
+  const projects = await projectFacts({ now, entries: [], machineRows: rows });
   const proof = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves: savesOf(projects) })(p.harnessId);
   const lastCall = proof.lastAt;
   const skills = skillsAnswerOf(r || { id: p.harnessId });

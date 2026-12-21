@@ -68,7 +68,7 @@ import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
   inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState, mayHide,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, namedCallsAreItsOwn,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, namedCallsAreItsOwn, harnessOfClientApp,
 } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -402,6 +402,8 @@ async function useFactsHere(machineRows = null) {
   } catch { open = []; }
   const connected = (Array.isArray(machineRows) ? machineRows : [])
     .filter((r) => r && (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
+  // v4.21.0 (W4 gate fix): an open bridge's row by the same step as its sessions.
+  open = open.map((b) => ({ ...b, harnessId: harnessOfClientApp(b.client, b.app, connected) || b.harnessId }));
   // v4.17.1 (A32): each harness's last usage-log line here — the SAME stamps
   // Setup's overview reads (setup-overview connectFacts), so both decide
   // "Connected · entry not found" vs "lost its connection" from one input.
@@ -499,7 +501,7 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
   // on this computer are on every project and prove nothing about this one.
   let projectWhy = null;
   for (const t of result.tools || []) {
-    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools: [], openBridges: [] });
+    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools: [], openBridges: [], connected: f.connected || [] });
     if (u.inUse) { projectWhy = u.why; break; }
   }
   result.projectUse = { inUse: projectWhy !== null, why: projectWhy };

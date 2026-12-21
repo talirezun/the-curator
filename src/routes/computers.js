@@ -25,7 +25,7 @@ import { groupComputers2, installIdOfMachine } from '../public/next/shared/machi
 import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import {
   inUseOf, projectUseByDomain, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
-  CLAUDE_APP_ROW, USED_WINDOW_MS, readRowOf,
+  CLAUDE_APP_ROW, USED_WINDOW_MS, readRowOf, harnessOfClientApp,
 } from '../brain/in-use.js';
 import { connectedClaudeRows, saveNamesFrom } from '../brain/save-names.js';
 
@@ -356,8 +356,9 @@ export async function presencePayload(now = Date.now()) {
   const labelOf = (id) => harnessRowLabel(id) || id;
   // v4.13.0: open connections (§1.2), and each save from here credited to ONE
   // row (§6-2: a Claude Code save → the Claude app or Claude Code).
-  const openList = await openHere();
   const connectedRows = await connectedClaudeRows();
+  // v4.21.0 (W4 gate fix): an open bridge's row by the same step as its sessions (only the Claude app connected → its Code tab).
+  const openList = (await openHere()).map((b) => ({ ...b, harnessId: harnessOfClientApp(b.client, b.app, connectedRows) || b.harnessId }));
   const credited = attributeSaves(savesHere, { sessions, connected: connectedRows });
   // v4.19.1 (F38): a save has ONE name on every screen. A Claude row that stands here only for saves
   // (no session of the log says the app or the terminal) is named by its newest save, never by a guess.
@@ -368,7 +369,7 @@ export async function presencePayload(now = Date.now()) {
   let reads = null;
   try { reads = await (await import('../brain/project-reads.js')).projectReadsHere({ sessions, connected: connectedRows }); } catch { reads = null; }
   const ids = new Set(addedTools);
-  for (const s of sessions) { const h = harnessOfSession(s, savesHere); if (h) ids.add(h); }
+  for (const s of sessions) { const h = harnessOfSession(s, savesHere, connectedRows); if (h) ids.add(h); }
   for (const s of credited) if (s.rowId) ids.add(s.rowId);
   for (const b of openList) if (b.harnessId) ids.add(b.harnessId);
   // The Claude app's CHAT: a sub-line of the Claude app's row, never its own
@@ -379,8 +380,8 @@ export async function presencePayload(now = Date.now()) {
   const idle = [];
   for (const id of ids) {
     const mine = credited.filter((s) => s.rowId === id).sort((a, b) => b.at - a.at);
-    const u = inUseOf({ harnessId: id, now, sessions, savesHere: mine, savesHereAnyProject: savesHere, addedTools, openBridges: openList });
-    const lastSession = sessions.filter((s) => harnessOfSession(s, savesHere) === id).sort((a, b) => b.lastAt - a.lastAt)[0];
+    const u = inUseOf({ harnessId: id, now, sessions, savesHere: mine, savesHereAnyProject: savesHere, addedTools, openBridges: openList, connected: connectedRows });
+    const lastSession = sessions.filter((s) => harnessOfSession(s, savesHere, connectedRows) === id).sort((a, b) => b.lastAt - a.lastAt)[0];
     // H8 (fix round 2): a harness in use on a project it has not SAVED from
     // here (Codex reading exhibit-site) still names that project — its call
     // says which (the usage log's `project`); the domain is the save's when known.
@@ -506,7 +507,7 @@ export async function presencePayload(now = Date.now()) {
   }
   // Pro's 24-hour strip.
   const from = now - 24 * HOUR;
-  const sidHarness = new Map(sessions.map((s) => [s.sid, harnessOfSession(s, savesHere)]));
+  const sidHarness = new Map(sessions.map((s) => [s.sid, harnessOfSession(s, savesHere, connectedRows)]));
   const strips = new Map();
   for (const r of records) {
     if (!r || typeof r.tool !== 'string') continue;
@@ -528,7 +529,8 @@ export async function presencePayload(now = Date.now()) {
   for (const r of records) { const t = Date.parse(r && r.ts); if (Number.isFinite(t) && t < oldest) oldest = t; }
   // M6: every project a session here named, with ITS OWN use (never the
   // computer's): { domain, project, inUseNow, lastUsedAt, harnesses }.
-  const projectUse = projectUseByDomain(sessions, { now, harnessOf: (s) => harnessOfSession(s, savesHere) });
+  // v4.21.0 (W4 gate fix): one session-to-row step everywhere (connectedRows: only the Claude app → its Code tab).
+  const projectUse = projectUseByDomain(sessions, { now, harnessOf: (s) => harnessOfSession(s, savesHere, connectedRows) });
   const projects = [...projectUse.values()].map((e) => {
     const sv = e.domain ? null : saves.find((x) => String(x.project).toLowerCase() === e.project.toLowerCase());
     return { domain: e.domain || (sv ? sv.domain : null), project: e.project, inUseNow: e.inUseNow, lastUsedAt: e.lastUsedAt, harnesses: e.harnesses };

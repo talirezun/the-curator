@@ -1093,7 +1093,8 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
     const repo = domain && project ? getProjectRepo(domain, project) : null;
     let repoOk = false;
     try { repoOk = !!repo && statSync(repo).isDirectory(); } catch { repoOk = false; }
-    const row = machineRowsFor(home, repoOk ? repo : '').find((r) => r.id === harness) || null;
+    const machineRowsHere = machineRowsFor(home, repoOk ? repo : '');
+    const row = machineRowsHere.find((r) => r.id === harness) || null;
     const stamps = dep('usage') || await sessionStampsById();
     const nowMs = dep('now') ? dep('now') : Date.now();
     const cmd = (only) => commandHere(`my-curator setup --harness ${harness} --role ${role}${domain && project ? ` --project ${domain}/${project}` : ''}${only ? ` --only ${only}` : ''}`, platform);
@@ -1105,7 +1106,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
       // v4.19.0 (F17): the same proof Setup's lists and the project page use (a session by
       // its parent app, a save from here), not the client label alone: Antigravity has none.
       const { lastProofHere } = await import('./setup-overview.js');
-      const seenAt = bridgeOk ? await lastProofHere(harness, { domain, project, stamps }) : null;
+      const seenAt = bridgeOk ? await lastProofHere(harness, { domain, project, stamps, connected: machineRowsHere.filter((x) => x && (x.id === 'claude-desktop' || x.id === 'claude-code') && x.bridge && x.bridge.state === STATES.OK).map((x) => x.id) }) : null;
       let r;
       if (!bridgeOk) {
         r = { id: 'mcp', state: 'off', words: { simple: `Not connected to ${label} yet`, pro: `No my-curator entry found for ${harness}${row && row.bridge && row.bridge.word ? ` (${row.bridge.word})` : ''}` }, copyStep: { kind: 'command', text: cmd('mcp') } };

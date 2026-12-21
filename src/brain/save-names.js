@@ -14,6 +14,8 @@ import { claudePlaceOf, sessionsFromUsage, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } fro
 
 const CONNECTED_TTL_MS = 60 * 1000;
 let _connected = { at: 0, value: null };
+/** Tests only: forget the kept answer (a suite that writes a settings file mid-run). */
+export function __resetConnectedClaudeRows() { _connected = { at: 0, value: null }; }
 /** Which of the two Claude rows is set up on this computer (its own settings file names my-curator). Kept 60 s. */
 export async function connectedClaudeRows() {
   if (_connected.value && Date.now() - _connected.at < CONNECTED_TTL_MS) return _connected.value;
