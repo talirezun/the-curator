@@ -351,9 +351,12 @@ const filesOf = (l) => (l.length > 2 ? l.slice(0, -1).join(', ') + ' and ' + l[l
  *   1 one look (branch, both sides, the index) and a short list of what may go on;
  *   3 `git add` of the named files, then a fast-forward: git takes it exactly when
  *     GitHub has not touched them or has the same text, so nothing is ever dropped;
+ *     An ignored file of the person's is never overwritten (--no-overwrite-ignore);
  *   4 what the commit really holds is read back (a hook can add files);
  *   5 everything that would be sent is read once, whoever committed it, and goes
  *     by remote and refspec, never by what `git push` means in this repository.
+ * --no-relative: diff.relative=true hides what lies above a nested folder. It needs git
+ * 2.28; step 2 has it too, so an older git stops there, before anything changed.
  * scripts/test-setup-commit-request.js follows this text on real repositories and
  * takes each guard out of it to show, in git, what then goes wrong.
  * `list` = [{folder, files}]. Pure; the one wording, also the apply answer's
@@ -366,17 +369,17 @@ export function commitPrompt(list) {
 
 ${all.map((x) => `- ${x.folder}: ${filesOf(x.files)}`).join('\n')}
 
-Do these steps in order in each folder; <files> are its files above. Use only the git commands written here. Never force, and never skip a hook. If a command fails and no step says what then, stop. "Stop" means: change nothing more in that folder, do step 6 there, and go on with the next.
+Do these steps in order in each folder; <files> are its files above. Use only the git commands written here. Never force, and never skip a hook. If a command fails, stop, unless its step says otherwise. "Stop" means: change nothing more in that folder, do step 6 there, and go on with the next.
 
 1. Run \`git fetch\`, then \`git status --porcelain --branch -- <files>\`. Its first line shows the branch:
    - \`## X...R/X\` (the same branch X on the remote R): go on, but stop if the fetch failed.
    - \`## HEAD (no branch)\`: stop.
    - Anything else: this branch has no place of its own on GitHub. Skip steps 3 and 5; a failed fetch does not matter.
-   Each other line starts with a code. Stop if a code is not one single letter, \`M\` or \`A\`: \`MM\` means I staged a text that is not the one in the file.
-2. Stop if \`git diff HEAD -- <files>\` shows a change outside The Curator’s section ("Working state"). All of .curator-project is The Curator’s.
-3. Run \`git add -- <files>\`, then \`git merge --ff-only --no-autostash "@{u}"\`. If git refuses the merge, run \`git restore --staged -- <files>\` and stop.
-4. If \`git diff HEAD -- <files>\` now shows nothing, go to step 5. Otherwise run \`git commit -m "Update The Curator section" -- <files>\`, then \`git show --name-only --format= HEAD\`. If that lists any file but <files>, a hook of mine added it: run \`git reset --soft HEAD~1\`, then \`git restore --staged -- <files>\`, and stop.
-5. Read \`git log -p -m "@{u}..HEAD"\`: all of it would be sent. If it is empty, go to step 6. If it shows anything but The Curator’s section in <files>, send nothing and stop: it is work of mine that is not finished. Otherwise run \`git push --no-follow-tags R HEAD:refs/heads/X\`.
+   Each other line starts with a code. Stop if a code is not one single letter, \`M\` or \`A\`: \`MM\` means I staged another text than the file’s.
+2. Stop if \`git diff --no-relative HEAD -- <files>\` shows a change outside The Curator’s section ("Working state"). All of .curator-project is The Curator’s.
+3. Run \`git add -- <files>\`, then \`git merge --ff-only --no-autostash --no-overwrite-ignore "@{u}"\`. If git refuses the merge, run \`git restore --staged -- <files>\` and stop.
+4. If \`git diff HEAD -- <files>\` now shows nothing, go to step 5. Otherwise run \`git commit -m "Update The Curator section" -- <files>\`, then \`git show --no-relative --name-only --format= HEAD\`. If it lists any other file, a hook added it: run \`git reset --soft HEAD~1\`, then \`git restore --staged -- <files>\`, and stop.
+5. Read \`git log --no-relative -p -m "@{u}..HEAD"\`: all of it would be sent. If it is empty, go to step 6. If it shows anything but The Curator’s section in <files>, send nothing and stop: it is my unfinished work. Otherwise run \`git push --no-follow-tags R HEAD:refs/heads/X\`.
 6. Run \`git status --short\` and tell me in one line what you did or why you stopped, which commits are not sent, and which other changes of mine it shows. If the branch is not the repository’s main one, name it: my other computers get the change only where that branch goes.
 
 Git names files from the repository’s top, which can be above the folder: a file of the same name elsewhere is not one of <files>.

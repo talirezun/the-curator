@@ -63,7 +63,7 @@ const state = (d) => JSON.stringify({ files: readdirSync(d).filter((f) => f !== 
 
 const lines = (t) => String(t).split('\n').map((l) => l.trim()).filter(Boolean);
 /** An agent that does what the text says and nothing else. `files` as named in `dir`. → 'stop: why' | 'done' */
-function follow(prompt, dir, files) {
+function follow(prompt, dir, files, { bareNames = false } = {}) {   // bareNames: a reader who takes `CLAUDE.md` for the nested one
   const steps = new Map([...prompt.matchAll(/^(\d)\. ([^]*?)(?=^\d\. |^Git names files)/gm)].map((m) => [Number(m[1]), m[2]]));
   const vars = { R: null, X: null };
   const git = (template) => {
@@ -74,7 +74,7 @@ function follow(prompt, dir, files) {
   const need = (n, re) => { const c = inStep(n, re); if (!c) throw new Error('step ' + n + ' no longer has ' + re); return c; };
   const says = (n, re) => re.test(steps.get(n) || '');
   const prefix = run(dir, ['rev-parse', '--show-prefix']).out.trim();
-  const named = files.map((f) => prefix + f);
+  const named = files.map((f) => prefix + f); const isNamed = (f) => named.includes(f) || (bareNames && files.includes(f));
   const top = run(dir, ['rev-parse', '--show-toplevel']).out.trim();
   /** Do two versions of a named file differ outside The Curator's section? */
   const words = (f, x, y) => !f.endsWith('.curator-project') && outside(x) !== outside(y);
@@ -95,7 +95,7 @@ function follow(prompt, dir, files) {
   const onGit = !!vars.R;
   if (codes.some((l) => !/^[MA]$/.test(l.slice(0, 2).trim())) && says(1, /Stop if a code is not one single letter/)) return 'stop: staged otherwise';
   // 2
-  if (inStep(2, /^git diff HEAD/)) { const d = inStep(2, /^git diff HEAD/)(); if (!d.ok) return 'stop: no commit yet'; if (d.out && files.some((f) => words(f, at('HEAD', prefix + f), read(dir, f)))) return 'stop: a change outside the section'; }
+  if (inStep(2, /^git diff/)) { const d = inStep(2, /^git diff/)(); if (!d.ok) return 'stop: git cannot say'; if (d.out && files.some((f) => words(f, at('HEAD', prefix + f), read(dir, f)))) return 'stop: a change outside the section'; }
   // 3
   if (onGit) {
     const add = inStep(3, /^git (add|checkout)/); if (add && !add().ok) return 'stop: add';
@@ -105,16 +105,16 @@ function follow(prompt, dir, files) {
   if (need(4, /^git diff HEAD/)().out) {
     if (!need(4, /^git commit/)().ok) return 'stop: commit refused';
     const held = inStep(4, /^git show/);
-    if (held && lines(held().out).some((f) => !named.includes(f))) { const undo = inStep(4, /^git reset/); if (undo) undo(); unstage(4); return 'stop: a hook added files'; }
+    if (held && lines(held().out).some((f) => !isNamed(f))) { const undo = inStep(4, /^git reset/); if (undo) undo(); unstage(4); return 'stop: a hook added files'; }
   }
   if (!onGit) return 'done';
   // 5: what the agent READS is the output of the step's own command: the files it shows, then their lines.
   const read5 = inStep(5, /^git log/);
   if (read5) {
     const out = read5().out;
-    if (!out.trim()) return 'done';
+    if (!out.trim()) return 'done';   // a commit with a header and no diff is read as nothing to stop for: the careless reader
     const shown = [...out.matchAll(/^diff --git a\/(.+) b\/\1$/gm)].map((x) => x[1]);
-    if (shown.some((f) => !named.includes(f))) return 'stop: other work';
+    if (shown.some((f) => !isNamed(f))) return 'stop: other work';
     for (const c of [...out.matchAll(/^commit ([0-9a-f]{40})/gm)].map((x) => x[1])) for (const f of named) if (words(f, at(c + '~1', f), at(c, f))) return 'stop: a change outside the section';
   }
   return need(5, /^git push/)().ok ? 'done' : 'stop: push refused';
@@ -167,8 +167,15 @@ try {
     ok(await ask1(w.b) === null, '★ M1: a local upstream with a slash in its name is nowhere to push', await ask1(w.b));
     g(w.b, 'branch', '-q', '--set-upstream-to=origin/main', 'mine');
     ok(await ask1(w.b) === null, '★ M2: a branch that follows origin/main under another name is finished once committed', await ask1(w.b));
+    g(w.b, 'push', '-q', 'origin', 'main:refs/heads/x/mine'); g(w.b, 'fetch', '-q'); g(w.b, 'branch', '-q', '--set-upstream-to=origin/x/mine', 'mine');
+    ok(await ask1(w.b) === null, '★ Rm8: mine that follows origin/x/mine is not its own branch there: finished once committed', await ask1(w.b));
     g(w.b, 'push', '-q', 'origin', 'main:refs/heads/mine'); g(w.b, 'fetch', '-q'); g(w.b, 'branch', '-q', '--set-upstream-to=origin/mine', 'mine');
     ok(JSON.stringify((await ask1(w.b) || {}).push) === JSON.stringify(BOTH), '…and once it has its own branch there, it waits for a push', await ask1(w.b));
+    {
+      const n = world({ 'pkg/CLAUDE.md': OLD, 'pkg/AGENTS.md': OLD }); const dir = path.join(n.b, 'pkg'); g(n.b, 'config', 'diff.relative', 'true');
+      for (const f of BOTH) write(dir, f, NEW); commitAll(n.b, 'x');
+      ok(JSON.stringify((await ask1(dir) || {}).push) === JSON.stringify(BOTH), '★ diff.relative in a nested folder: committed and not pushed still waits', await ask1(dir));
+    }
     g(w.b, 'remote', 'remove', 'origin');
     ok(await ask1(w.b) === null, 'a repository with no remote is finished once committed');
   }
@@ -297,6 +304,20 @@ try {
   { const { w, dir } = nested(); write(dir, 'CLAUDE.md', NEW); ok(follow(ask(CUR), dir, CUR) === 'done' && onGithub(w, 'pkg/CLAUDE.md') === NEW && onGithub(w, 'CLAUDE.md') === OLD, 'a project folder below the repository’s top: its own file is committed and pushed'); }
   { const { w, dir } = nested(); write(dir, 'CLAUDE.md', NEW); commitAll(w.b, 'Update The Curator section'); ok(follow(ask(CUR), dir, CUR) === 'done' && onGithub(w, 'pkg/CLAUDE.md') === NEW, '…also when only the push is left'); }
   { const { w, dir } = nested(); write(w.b, 'CLAUDE.md', DRAFT); commitAll(w.b, 'root note'); write(dir, 'CLAUDE.md', NEW); keeps('★ I3: my unpushed commit to the CLAUDE.md at the repository’s top', w, dir, CUR, 'stop: other work'); }
+  // ★ RI1: diff.relative=true hides what lies above a nested folder, from both looks.
+  const ri1 = (hooked) => { const { w, dir } = nested(); g(w.b, 'config', 'diff.relative', 'true'); if (hooked) { hook(w.b, 'git add -A'); write(w.b, 'new-root.txt', 'private\n'); } else { write(w.b, 'app.js', 'private wip\n'); commitAll(w.b, 'WIP private, not ready'); } write(dir, 'CLAUDE.md', NEW); return { w, dir }; };
+  { const { w, dir } = ri1(true); const top = state(w.b); stops('★ RI1: diff.relative, a nested folder, and a hook that adds files above it', w, dir, CUR, 'stop: a hook added files'); ok(state(w.b) === top, '…nor above the folder'); }
+  { const { w, dir } = ri1(false); keeps('★ RI1: diff.relative, and my unpushed commit above the folder', w, dir, CUR, 'stop: other work'); }
+  for (const hooked of [true, false]) { const { w, dir } = ri1(hooked); const was = g(w.remote, 'for-each-ref'); ok(/^stop/.test(follow(ask(CUR), dir, CUR, { bareNames: true })) && g(w.remote, 'for-each-ref') === was, '…also for a reader who takes the bare name for the nested file'); }
+  // ★ RI2: a file git ignores here, and GitHub now has one of that name.
+  const ri2 = (other = 'theirs\n') => { const w = world(); write(w.a, 'local-notes.md', other); commitAll(w.a, 'notes'); g(w.a, 'push', '-q'); writeFileSync(path.join(w.b, '.git', 'info', 'exclude'), 'local-notes.md\n'); write(w.b, 'local-notes.md', 'my only copy\n'); write(w.b, 'CLAUDE.md', NEW); return w; };
+  { const w = ri2(); stops('★ RI2: a file git ignores, and GitHub has another of that name', w, w.b, CUR, 'stop: cannot fast-forward'); }
+  { const w = world(); writeFileSync(path.join(w.b, '.git', 'info', 'exclude'), 'local-notes.md\n'); write(w.b, 'local-notes.md', 'mine\n'); write(w.a, 'app.js', 'theirs\n'); commitAll(w.a, 'theirs'); g(w.a, 'push', '-q'); write(w.b, 'CLAUDE.md', NEW); ok(follow(ask(CUR), w.b, CUR) === 'done' && read(w.b, 'local-notes.md') === 'mine\n' && onGithub(w, 'CLAUDE.md') === NEW, 'an ignored file GitHub does not have stops nothing'); }
+  // A git too old for a flag refuses it (exit 129): nothing has changed then. Here: a flag no git knows.
+  for (const [flag, want] of [['--no-relative', 'stop: git cannot say'], ['--no-overwrite-ignore', 'stop: cannot fast-forward'], ['--no-autostash', 'stop: cannot fast-forward']]) {
+    const w = world(); write(w.b, 'CLAUDE.md', NEW); const was = state(w.b); const got = follow(ask(CUR).replaceAll(flag, '--no-flag-of-this-name'), w.b, CUR);
+    ok(got === want && state(w.b) === was && onGithub(w, 'CLAUDE.md') === OLD, 'a git that does not know ' + flag + ': it stops, everything as it was', got);
+  }
   // ★ I4: text that lives only in the index.
   const i4 = (there) => { const w = world(); if (there) { write(w.a, 'CLAUDE.md', NEW); commitAll(w.a, 'same'); g(w.a, 'push', '-q'); } write(w.b, 'CLAUDE.md', DRAFT); g(w.b, 'add', 'CLAUDE.md'); write(w.b, 'CLAUDE.md', NEW); return w; };
   { const w = i4(true); stops('★ I4: a staged text the file no longer has, and GitHub has the file', w, w.b, CUR, 'stop: staged otherwise'); }
@@ -315,8 +336,11 @@ try {
     { const w = i2(I2['push.followTags and a private tag']); follow(without(CUR, ' --no-follow-tags'), w.b, CUR); holds('--no-follow-tags, my private tag is on GitHub', run(w.remote, ['rev-parse', 'private']).ok); }
     { const w = i3(); follow(without(CUR, /Read `git log[^]*?Otherwise run/, 'Run'), w.b, CUR); holds('the read before the push, my draft is on GitHub (I3)', /DRAFT/.test(onGithub(w, 'CLAUDE.md'))); }
     { const w = i4(false); follow(without(CUR, /Stop if a code is not one single letter/), w.b, CUR); holds('the single letter, my staged text is gone from the index (I4)', !/DRAFT/.test(g(w.b, 'show', ':CLAUDE.md'))); }
-    { const w = world(); write(w.b, 'CLAUDE.md', DRAFT.replace('old section', 'new section')); follow(without(CUR, /Stop if `git diff HEAD[^]*?Curator’s\.\n/, '\n').replace(/Read `git log[^]*?Otherwise run/, 'Run'), w.b, CUR); holds('step 2 (and 5), my own words are on GitHub', /DRAFT/.test(onGithub(w, 'CLAUDE.md'))); }
+    { const w = world(); write(w.b, 'CLAUDE.md', DRAFT.replace('old section', 'new section')); follow(without(CUR, /Stop if `git diff --no-relative HEAD[^]*?Curator’s\.\n/, '\n').replace(/Read `git log[^]*?Otherwise run/, 'Run'), w.b, CUR); holds('step 2 (and 5), my own words are on GitHub', /DRAFT/.test(onGithub(w, 'CLAUDE.md'))); }
     { const w = world(); write(w.a, 'app.js', 'theirs\n'); commitAll(w.a, 'theirs'); g(w.a, 'push', '-q'); g(w.b, 'config', 'merge.autoStash', 'true'); write(w.b, 'app.js', 'mine\n'); write(w.b, 'CLAUDE.md', NEW); follow(without(CUR, ' --no-autostash'), w.b, CUR); holds('--no-autostash, conflict marks are in the file I am working on', /<<<<<<</.test(read(w.b, 'app.js'))); }
+    { const { w, dir } = ri1(true); follow(ask(CUR).replaceAll(' --no-relative', ''), dir, CUR, { bareNames: true }); holds('--no-relative, my private file above the folder is on GitHub (RI1)', run(w.remote, ['show', 'main:new-root.txt']).ok); }
+    { const { w, dir } = ri1(false); follow(ask(CUR).replaceAll(' --no-relative', ''), dir, CUR, { bareNames: true }); holds('--no-relative, my unfinished commit above the folder is on GitHub (RI1)', onGithub(w, 'app.js') === 'private wip\n'); }
+    { const w = ri2(); follow(without(CUR, ' --no-overwrite-ignore'), w.b, CUR); holds('--no-overwrite-ignore, my only copy is gone (RI2)', read(w.b, 'local-notes.md') === 'theirs\n'); }
     { const w = world(); write(w.a, 'CLAUDE.md', NEW); commitAll(w.a, 'same'); g(w.a, 'push', '-q'); write(w.b, 'CLAUDE.md', NEW); holds('the add, a section GitHub already has can never come in', follow(without(CUR, 'run `git add -- <files>`, then '.replace('run', 'Run'), 'Run '), w.b, CUR) === 'stop: cannot fast-forward'); }
     { const w = world(); write(w.a, 'CLAUDE.md', NEW + 'x'); commitAll(w.a, 'other'); g(w.a, 'push', '-q'); write(w.b, 'CLAUDE.md', NEW); const was = state(w.b); follow(without(CUR, 'run `git restore --staged -- <files>` and stop', 'stop'), w.b, CUR); holds('the unstage after a refused merge, my index is not as it was', state(w.b) !== was); }
     { const w = world(); g(w.b, 'checkout', '-q', '-b', 'feature', 'origin/main'); write(w.b, 'CLAUDE.md', NEW); follow(without(CUR, 'Skip steps 3 and 5; a failed fetch does not matter.'), w.b, CUR); holds('"same branch X", a feature branch is sent to main (M2)', onGithub(w, 'CLAUDE.md') === NEW); }
