@@ -850,6 +850,7 @@ section('§14 Every file the app opens when it runs is in the pack list');
   ok(by('cloud/worker/util.js').includes('src/brain/cloud-index.js'), 'the file the index builder imports counts as needed');
 
   eq(needed.filter((f) => !isPacked(filter, f)).map((f) => `${f} (needed by ${by(f)[0]})`), [], 'every needed file is copied into the app');
+  ok(!isPacked(filter, '.env'), 'the person\'s own .env is never copied into the app');
   eq(run.unresolved, [], 'no path the scan cannot read (write it out as text, or teach the scan its constant)');
   // A path that is not in the repository: the user's own .env, and a file the Claude extension carries itself.
   eq(run.missing, ["src/brain/paths.js: appPath('.env')", "src/brain/setup-install/mcpb-shim.template.mjs: path.join(here, 'target.json')"],

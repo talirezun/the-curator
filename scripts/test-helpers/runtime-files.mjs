@@ -50,7 +50,8 @@ export async function runtimeFiles(root) {
   const need = (abs, from, call) => {
     const rel = slash(path.relative(root, abs));
     if (rel === '') return;                       // the app's own folder
-    if (!existsSync(abs)) { missing.push(`${from}: ${call}`); return; }
+    // The person's own .env is never part of the app, also when this checkout has one (release.js 4.21.1 refused on it).
+    if (!existsSync(abs) || path.basename(abs) === '.env') { missing.push(`${from}: ${call}`); return; }
     for (const f of filesUnder(root, rel)) {
       if (!files.has(f)) files.set(f, new Set());
       files.get(f).add(from);
