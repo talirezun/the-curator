@@ -375,6 +375,17 @@ section('§4  update in place');
   // AUDIT421 M3: a token kept by the server is sealed under the old key; the new key's computer sends its token again.
   const resent = worker.received.filter((x) => x.path === '/admin/github-token');
   ok(moved.tokenResent === true && resent.length === 1 && JSON.parse(resent[0].body).token === GH_TOKEN, 'and sends this computer’s GitHub read token again, through the new key', moved);
+  // This computer HAS a key, but another one took over since (its key is refused): Update makes a new one.
+  cf.scripts.get(d.worker).secrets.set(CD.WORKER_CONTRACT.secrets.admin, 'k'.repeat(64));
+  ok((await CD.issuePairingCode()).code === 'admin-refused', '(control) the other computer’s key is on the server now');
+  const back = await CD.update({ cfToken: CF_TOKEN });
+  ok(back.ok && back.tokenResent === true && (await CD.issuePairingCode()).ok, '★ a refused key: the same press gives this computer a new one, and codes work', back);
+  // A sentence never names a button: the page decides which one stands there.
+  ok(['no-admin', 'admin-refused'].every((k) => !/press|“/i.test(CD.CF_WORDS[k].join(' '))), 'the two "no key here" sentences name no button');
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: '99' });
+  const before = requests.length;
+  ok((await CD.update({ cfToken: CF_TOKEN })).code === 'app-older' && requests.length === before && CD.cloudStatus().appOlder === true, '★ a server newer than this app is never replaced: refused, nothing sent');
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: CD.WORKER_CONTRACT.version });
   // Another account's token.
   cf.accounts = [{ id: OTHER_ACCOUNT, name: 'B' }];
   const wrong = await CD.update({ cfToken: CF_TOKEN });

@@ -304,6 +304,29 @@ const screens = [];
     cl.code = null; delete cl.check.signInsClosed;
     ok(!PF.flow.html(cl, { pro: false }).includes('Too many sign-ins'), 'a version-4 server: no such line');
   }
+  // A computer without the server's key (it set nothing up, or another took over).
+  for (const code of ['no-admin', 'admin-refused']) {
+    const [words, fix] = CD.CF_WORDS[code];
+    const mk = (extra) => { const k = PF.flow.init(); k.status = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', domains: ['work'], ...extra }; k.check = { ok: false, code, words, fix }; return k; };
+    const clean = (h) => screenFaults('<div class="su-flow">' + h + '</div>', { pro: false }).length === 0 && !/su-ph-pair|su-ph-signout|did not answer/.test(h) && h.split(words.replace(/&/g, '&amp;')).length === 2;
+    const cur = PF.flow.html(mk({}), { pro: false });
+    ok(clean(cur) && cur.includes('id="su-ph-move"') && !cur.includes('su-ph-update'), code + ', server current: ★ says where codes are shown, and has the button that moves them here', cur.slice(0, 500));
+    const old = PF.flow.html(mk({ updateAvailable: true }), { pro: false });
+    ok(clean(old) && old.includes('id="su-ph-update"') && old.includes('Update also moves the codes') && !old.includes('su-ph-move'), code + ', server older: Update is the one door, and says it moves them too');
+    const newer = PF.flow.html(mk({ appOlder: true }), { pro: false });
+    ok(clean(newer) && !/su-ph-move|su-ph-update/.test(newer) && newer.includes('Open The Curator there.'), code + ', server newer than this app: only where to do it');
+  }
+  {
+    const k = PF.flow.init(); k.status = { ...STATUS, setUp: true, domains: ['work'] };
+    const api0 = { render() {}, focus(id) { this.at = id; }, clear() {} };
+    await PF.flow.press('ph-move', null, k, api0);
+    const h = PF.flow.html(k, { pro: false });
+    ok(k.page === 'update' && h.includes('signed-in apps stay signed in') && h.includes('>Show codes here<') && !h.includes('newer version of your server'), 'the move page says what it does, with its own verb', h.slice(0, 300));
+    await PF.flow.press('ph-keep', null, k, api0);
+    ok(k.page === null && api0.at === 'su-ph-move', 'Back returns to the button');
+    await PF.flow.press('ph-remove', null, k, api0); await PF.flow.press('ph-keep', null, k, api0);
+    ok(api0.at === 'su-ph-remove', 'and from Remove to Remove, also after a move');
+  }
   ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
   ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('from Claude and from ChatGPT') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
   ok(screens[10][1].includes('when you press <b>Remove Claude &amp; ChatGPT</b>') && !screens[10][1].includes('su-ph-keep') && screens[10][1].includes(H(PF.PHONE_WORDS.removeWhy)), 'Remove: the hint names Remove’s own verb, says why once, and offers no "Keep it" beside Back (W18, W19)');
