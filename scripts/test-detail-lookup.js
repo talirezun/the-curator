@@ -18,6 +18,9 @@
  *   §7 THE READER: the claim behind a number, and the block of a page that states it.
  *   §8 EVERY DETAIL OF A TEXT, and those that stand on none of its pages.
  *
+ *   §12 A SENTENCE OF AN ORIGINAL ON TWO LINES: found and shown whole; its lines stay; a
+ *      table row, an item, a heading, a paragraph and a short line start afresh.
+ *
  * The REAL router with the provider SDK faked. No network, no spend, synthetic data.
  */
 import { createHash } from 'node:crypto';
@@ -343,6 +346,46 @@ section('§11 a figure written with spaces is one figure');
   ok(miss('We are 1 234 567 people.', 'Step 1') === '["1 234 567"]' && miss('We are 1 234 people.', 'We are 234.') === '["1 234"]', '★ what an agent left out: a piece of a figure is not the figure', miss('We are 1 234 567 people.', 'Step 1'));
   ok(miss('We are 234 people.', 'We are 1 234.') === '["234"]' && miss('In all 12,34,567.', 'Step 12') === '["12,34,567"]', '★ nor is a longer figure that ends in it', miss('We are 234 people.', 'We are 1 234.'));
   ok(miss('1 234, 1 234 567 and 1,250', '1,234 then 1.234.567 and 1250') === '[]' && miss('rows 1,2,3', 'rows 1,2,3') === '[]', 'the same value in another form is there');
+}
+
+section('§12 a sentence of an original that stands on two lines');
+{
+  const orig = (text, p = 'summaries/study.md') => ({ path: p, content: text, original: true });
+  const say = (text, q, o) => look([orig(text), page('entities/kiln.md', '# Kiln\n\nA kiln.\n')], q, o).map((h) => h.line);
+  const q = 'How many glazed tiles does a Brno furnace fire on average?';
+  // the subject on one line, the figure on the next (the paid test's two misses had this shape)
+  const wrapped = 'The trial went on for a year. A Brno furnace of the older kind was found to\nfire on average 107.4 glazed tiles, and nobody expected that. Other makers\nwere not asked about it at the time.\n';
+  ok(say(wrapped, q)[0] === 'A Brno furnace of the older kind was found to fire on average 107.4 glazed tiles, and nobody expected that.', '★ found, and shown whole as written', J(say(wrapped, q)));
+  const bare = 'In the last trial, the number of glazed tiles that a Brno furnace could fire was\n107.4 when everything had been counted twice over by the two inspectors there.\n';
+  ok(say(bare, q)[0] && /could fire was 107\.4 when/.test(say(bare, q)[0]), '★ also when the second line has the figure and no word of the question', J(say(bare, q)));
+  const three = 'As we wrote in the first part, the average number of glazed tiles\nthat was counted by the inspectors in the town for every single\nBrno furnace came to 107.4 in the end, more than anyone said.\n';
+  ok(say(three, q)[0] && /glazed tiles that was counted .* came to 107\.4/.test(say(three, q)[0]), '★ and on three lines', J(say(three, q)));
+  ok(look([page('summaries/study.md', wrapped)], q).every((h) => !/found to fire/.test(h.line)), 'a page of the wiki is read as before');
+  // real breaks: nothing runs on into a table row, a list item, a heading or a new paragraph
+  const subject = 'The glazed tiles that a Brno furnace can fire on average';
+  for (const [what, next] of [['a table row', 'Olomouc | 107.4 | 12'], ['a list item', '- Olomouc fires 107.4 of them'], ['a numbered item', '2. Olomouc fires 107.4 of them'], ['a heading', '## Olomouc 107.4'], ['a new paragraph', '\nOlomouc fires 107.4 of them']]) {
+    ok(!say(`${subject}\n${next}\n`, q).some((l) => /average .*107\.4/.test(l)), `★ ${what} starts afresh`, J(say(`${subject}\n${next}\n`, q)));
+  }
+  ok(!say('Brno furnace, glazed tiles, average\nOlomouc 107.4 a day, as they told us when we asked\n', q).some((l) => /average Olomouc/.test(l)), '★ a short line is a label: it does not run on');
+const halls = say('Everybody who wanted to see the old hall had to walk down\nthe whole length of the yard, up to the gate with number 5\n300 people live beside it and have done so for as long as anyone knows.\n\nThe hall sold 5300 tickets.\n', 'Which hall had 5300 people?');
+  ok(halls[0] === 'The hall sold 5300 tickets.', '★ "5" and "300" on two lines are not 5300', J(halls));
+  // nothing a line gave is lost: the lines stay, the sentence comes beside them
+  const both = `${wrapped}\nBrno furnace, glazed tiles, average: 98\n`;
+  const lines = say(both, q);
+  ok(lines.some((l) => /107\.4/.test(l)) && lines.some((l) => /average: 98$/.test(l)), '★ a detail that stands on one line is still found beside it', J(lines));
+  const fill = Array.from({ length: 3 }, (_, k) => orig('We fire on average a lot of glazed things here.\n', `summaries/f-${k}.md`));
+  const less = look([orig(wrapped), orig('Brno, glazed tiles, fire: 98\n', 'summaries/z.md'), ...fill], q).map((h) => h.line);
+  ok(/107\.4/.test(less[0]) && less[1] === 'Brno, glazed tiles, fire: 98', '★ a fuller sentence does not raise the bar for a line that answered before', J(less));
+  const crowd = Array.from({ length: 40 }, (_, k) => orig(`Fact sheet.\n${wrapped}`, `summaries/s-${k}.md`));
+  const kept = look([...crowd, orig('Brno furnace fires 98 on average\n', 'summaries/z.md')], 'Which Brno furnace fires 98?', { max: 5 });
+  ok(kept[0].path === 'summaries/z.md', '★ in a crowd the line with the asked figure stays first', J(kept.slice(0, 2)));
+  // a line that holds more than the whole sentence of another place keeps its rank and its own words
+  const line = 'A Brno furnace fires on average 107.4 glazed tiles.';
+  ok(J(say(`${line}\nIt is a fine thing to see and we went there twice to look at it all.\n`, q)) === J([line]), 'a sentence on one line is shown once', J(say(`${line}\nIt is a fine thing.\n`, q)));
+  // no detail asked: not a character more than before
+  ok(say('Brine and miso are both salty and old, and both were made in the towns of\nthe coast in 3 kinds of barrels, which is why people know them.\n', 'Tell me about brine and miso').length === 0, '★ a question for no detail finds nothing, over two lines too');
+  ok(say('Brine and miso are both salty and old, and both were made in the towns of\nthe coast in 3 kinds of barrels, which is why people know them as salty.\n', 'Tell me about Zanzibar, salty brine, miso, coast and barrels').length === 0, '★ nor does a name that stands nowhere open them');
+  ok(look([orig(wrapped)], q).every((h) => !('joined' in h)), 'the hit has the shape it had');
 }
 
 await H.close();

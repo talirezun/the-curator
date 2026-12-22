@@ -3251,19 +3251,14 @@ function normalizeReportedUsage(u) {
   // `normalizeOpenRouterUsage` already computes it (llm.js), and it arrived
   // here only to be dropped by the fixed four-field list above. It is added
   // here as a FIFTH, OPTIONAL field rather than a fifth required one, and that
-  // distinction is the whole design: the Anthropic and Gemini normalizers emit
-  // no such field at all — Anthropic's API reports no separate count, and
-  // Gemini's `thoughtsTokenCount` is not surfaced by its normalizer — so
-  // requiring it would make this function return null for those providers and
-  // silently delete every cost figure in the app.
+  // distinction is the whole design: Anthropic's normalizer emits no such field,
+  // so requiring it would make this function return null there and silently delete
+  // every cost figure in the app.
   //
-  // ABSENT MEANS "NOT TOLD", NOT "ZERO". A missing or malformed value is
-  // OMITTED rather than written as 0, so the renderer can tell the two apart
-  // and say nothing rather than claim an answer did no hidden reasoning. The
-  // known gap is stated plainly: on Anthropic-direct and Gemini this field
-  // never arrives, so the breakdown there still cannot account for reasoning
-  // that is nonetheless being billed. Surfacing it would mean changing
-  // llm.js's normalizers, which feed the ingest queue's spend arithmetic.
+  // ABSENT MEANS "NOT TOLD", NOT "ZERO": a missing or malformed value is OMITTED, so
+  // the renderer says nothing rather than claim an answer did no hidden reasoning.
+  // On Gemini and OpenRouter it is a PART of outputTokens (v4.22.0; an answer written
+  // before that on Gemini has it beside a too low outputTokens and a too low price).
   const r = u.reasoningTokens;
   if (typeof r === 'number' && Number.isFinite(r) && r >= 0) out.reasoningTokens = r;
   return out;

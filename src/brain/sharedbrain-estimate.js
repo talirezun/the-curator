@@ -30,8 +30,8 @@
 // HIGH end is an ASSUMPTION, not a measurement: an UPDATED page of about 8 KB
 // (prior + current ≈ 16 KB ≈ 4,600 tokens) plus the instruction block. The
 // output is the delta JSON (title, facts, links): assumed 200 tokens for a short page, 900 for a long one. It was
-// NOT measured (no paid call was made), and on a thinking model it is a FLOOR
-// (hidden reasoning bills as output).
+// NOT measured (no paid call was made). A model that thinks bills its hidden reasoning
+// as output, so its high end carries llm.js `thinkingTokensPerCall` more for each page.
 //
 //   low   ≈ the demo's median new page:   500 in / 200 out
 //   high  ≈ an updated 8 KB page:       5,000 in / 900 out
@@ -40,7 +40,7 @@
 // It asks no model: two facts that disagree are both kept, with who said each.
 
 import { describeRun } from './ai-run.js';
-import { priceUsageUsd, isFreeModel } from './llm.js';
+import { priceUsageUsd, isFreeModel, thinkingTokensPerCall } from './llm.js';
 
 export const SB_PUSH_PAGE_RANGE = Object.freeze({
   low: Object.freeze({ inputTokens: 500, outputTokens: 200 }),
@@ -90,7 +90,7 @@ export function estimateSharedBrain(a, deps) {
   }
   const price = typeof d.price === 'function' ? d.price : oneCall;
   const lo = price(run.model, SB_PUSH_PAGE_RANGE.low);
-  const hi = price(run.model, SB_PUSH_PAGE_RANGE.high);
+  const hi = price(run.model, { ...SB_PUSH_PAGE_RANGE.high, outputTokens: SB_PUSH_PAGE_RANGE.high.outputTokens + thinkingTokensPerCall(run.model) });
   if (lo !== null && hi !== null) {
     out.push = {
       pages,

@@ -362,6 +362,12 @@ section('§7  The breakdown names the hidden reasoning, and the scope');
     'This answer: 998 in / 247 out tokens' + TODAY,
     'a reported ZERO prints nothing either — there is nothing hidden to disclose');
 
+  // An answer kept from before v4.22.0 on Gemini: its count left the reasoning out.
+  eq(panelText(assistantCostHtml(
+    MSG({ inputTokens: 5109, outputTokens: 252, cachedReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 905 }), {}, 0)),
+    'This answer: 5,109 in / 252 out tokens, and 905 reasoning the model did not show, which this older figure does not count' + TODAY,
+    'more reasoning than output can only be an older record, and the breakdown says what its figure leaves out');
+
   // The cache clauses are unchanged and still conditional.
   eq(panelText(assistantCostHtml(
     MSG({ inputTokens: 1000, outputTokens: 200, cachedReadTokens: 512, cacheWriteTokens: 64, reasoningTokens: 100 }), {}, 0)),
@@ -378,11 +384,9 @@ section('§8  Gemini reports a count; Anthropic does not, and says so');
 // ═══════════════════════════════════════════════════════════════════════════
 /* The disclosure has to cover the case that prompted it, and that case is
    Sonnet 5 on Anthropic — where there is no count to show. Two halves:
-   §8a  Gemini's `thoughtsTokenCount` is surfaced ADDITIVELY, proven by
-        executing the real normalizer over one payload with and without it and
-        requiring the four BILLED fields, and the price computed from them, to
-        be byte-identical — and by running the REAL ingest accumulator over
-        both and requiring its totals not to move.
+   §8a  Gemini's `thoughtsTokenCount` is part of the output that is billed, and
+        is named on its own: the real normalizer and the REAL ingest
+        accumulator run over one payload with and without it.
    §8b  On Anthropic the clause is stated WITHOUT a number, gated on llm.js's
         MEASURED per-model `thinks` flag rather than a hand-written list. */
 {
@@ -400,20 +404,14 @@ section('§8  Gemini reports a count; Anthropic does not, and says so');
   eq(with_.reasoningTokens, 4900, '§8a Gemini\'s thoughtsTokenCount is surfaced as reasoningTokens');
   eq(without.reasoningTokens, 0, '§8a …and is 0 when the call did no thinking (Gemini genuinely reports none)');
 
-  // ADDITIVE — the four BILLED fields, byte-identical either way.
+  // v4.22.0: Google bills the reasoning BESIDE the reply (total = prompt + candidates +
+  // thoughts, test-thinking-cost.js), so it is IN outputTokens and nowhere else.
   const billed = (x) => JSON.stringify([x.inputTokens, x.outputTokens, x.cachedReadTokens, x.cacheWriteTokens]);
-  eq(billed(with_), billed(without),
-    '§8a the four billed counts are byte-identical with and without thoughtsTokenCount');
-  eq(billed(with_), JSON.stringify([18738, 6150, 512, 0]),
-    '§8a CONTROL: …and they are the values the pre-existing arithmetic produced (input still has cached subtracted)');
-  // The priced cost, from those four, cannot move either.
-  const price = (x) => (x.inputTokens / 1e6) * 0.10 + (x.outputTokens / 1e6) * 0.40 +
-    (x.cachedReadTokens / 1e6) * 0.01 + (x.cacheWriteTokens / 1e6) * 0.125;
-  eq(price(with_), price(without), '§8a the cost computed from them is unchanged to the last digit');
+  eq(billed(with_), JSON.stringify([18738, 6150 + 4900, 512, 0]), '§8a the reasoning is billed as output, once');
+  eq(billed(without), JSON.stringify([18738, 6150, 512, 0]), '§8a CONTROL: a reply without reasoning is counted as before');
 
   // THE REAL INGEST ACCUMULATOR. `accumulateUsage` in src/brain/ingest.js is
-  // where a per-call usage payload becomes a running spend total; if a fifth
-  // key could move that, this change would be a money change.
+  // where a per-call usage payload becomes a running spend total.
   const accSrc = /totals\.calls\+\+;[\s\S]{0,400}?cacheWriteTokens\s*\+=[^\n]*\n/.exec(ingestSrc);
   ok(!!accSrc, '§8a CONTROL: the real accumulator body was found in src/brain/ingest.js');
   const runTotals = (usage) => {
@@ -422,8 +420,8 @@ section('§8  Gemini reports a count; Anthropic does not, and says so');
     new Function('totals', 'r', 'num', accSrc[0])(totals, usage, num);
     return JSON.stringify(totals);
   };
-  eq(runTotals(with_), runTotals(without),
-    '§8a the REAL ingest accumulator produces identical totals from both payloads');
+  eq(JSON.parse(runTotals(with_)).outputTokens, 6150 + 4900,
+    '§8a the REAL ingest accumulator counts the reasoning once');
   ok(!/reasoningTokens/.test(accSrc[0]),
     '§8a …because it sums four NAMED fields and never spreads the object');
 

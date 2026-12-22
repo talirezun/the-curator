@@ -7275,9 +7275,7 @@ function costMarkHtml(panelId, title, text) {
  * total that is climbing for no reason. Naming the scope costs two words.
  *
  * ── WHAT IT WILL NOT DO ──────────────────────────────────────────────────
- * Say "0 reasoning". `reasoningTokens` is absent on every provider except
- * OpenRouter (Anthropic reports no separate count; Gemini's
- * `thoughtsTokenCount` is not surfaced by its normalizer), and "not reported"
+ * Say "0 reasoning". `reasoningTokens` is absent on Anthropic, and "not reported"
  * is not "none". A missing field produces no clause at all, so this sentence
  * is never the reason someone believes a thinking model did not think.
  * A reported ZERO is equally not printed — there is nothing hidden to
@@ -7387,7 +7385,10 @@ function assistantCostHtml(m, ctx, index) {
       (u.cacheWriteTokens ? ' / ' + Number(u.cacheWriteTokens).toLocaleString() + ' cache write' : '') +
       ' tokens' +
       (u.reasoningTokens
-        ? ', of which ' + Number(u.reasoningTokens).toLocaleString() + ' reasoning the model did not show'
+        // More hidden than out: a Gemini answer from before v4.22.0, whose count and price left it out.
+        ? (u.reasoningTokens > u.outputTokens
+          ? ', and ' + Number(u.reasoningTokens).toLocaleString() + ' reasoning the model did not show, which this older figure does not count'
+          : ', of which ' + Number(u.reasoningTokens).toLocaleString() + ' reasoning the model did not show')
         : (unreportedReasoning
           ? '. "Out" includes the model\'s hidden reasoning; this provider does not report how much'
           : '')) +

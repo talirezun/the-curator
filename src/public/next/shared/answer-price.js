@@ -30,6 +30,25 @@
  *   null = not priced (free, no published price, or a usage that is not one).
  */
 
+/**
+ * Hidden reasoning tokens (billed as output) to allow for ONE call of a model that
+ * thinks by default, at the high end of an estimate built on visible text. 0 for a
+ * model the catalogue measured as not thinking.
+ *   3,500  gemini-3.7-flash, 80 real Ask answers (2026-12-22): median 885, 95 % under
+ *          3,300, the largest 8,152. Used for every Gemini and Anthropic model that
+ *          thinks: theirs is not measured per answer.
+ *   7,000  OpenRouter (an id with a "/"): one thinking model measured, z-ai/glm-5.3-flash,
+ *          7,384 output tokens for one Balanced answer, visible text included.
+ * An allowance, not a limit: a rare answer thinks longer. What it really cost is
+ * stated on the answer.
+ */
+export const THINKING_TOKENS = 3500;
+export const THINKING_TOKENS_OPENROUTER = 7000;
+export function thinkingAllowance(entry) {
+  if (!entry || entry.thinks !== true) return 0;
+  return typeof entry.id === 'string' && entry.id.includes('/') ? THINKING_TOKENS_OPENROUTER : THINKING_TOKENS;
+}
+
 function cacheMultipliers(provider) {
   if (provider === 'anthropic') return { read: 0.1, write: 1.25 };
   return { read: 1, write: 1.25 };
