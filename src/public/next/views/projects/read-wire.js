@@ -124,6 +124,7 @@ export function mountWhatTheyRead(el, ctx) {
   };
   let editor = null;
   let lastFocusRead = 0;
+  let lastRead = 0;                 // when the project was last read, here or by the host
   /** The measured age counts on only while the figures are on screen. */
   let tick = 0;
   const stopTick = () => { if (tick) { doc.defaultView.clearInterval(tick); tick = 0; } };
@@ -134,6 +135,7 @@ export function mountWhatTheyRead(el, ctx) {
   async function loadRead() {
     const r = await getJson(base);
     if (S.destroyed) return;
+    lastRead = Date.now();
     if (r.ok) { S.read = r.data; S.readError = null; } else S.readError = r.error;
   }
   async function loadPicture() {
@@ -199,11 +201,14 @@ export function mountWhatTheyRead(el, ctx) {
   const scrim = () => doc.querySelector('#reader-root .reader-scrim:not(.reader-closing)');
   function show(payload, kind, extra) {
     if (S.destroyed || !live()) return;
+    // A panel that opens shows what is stored NOW (another window or an agent may have written it): one re-read, after it is drawn.
+    const first = !S.drawer && S.read && Date.now() - lastRead > FOCUS_MIN_MS;
     const p = { ...payload, afterDismiss: () => { onDrawerGone(); return false; } };
     if (editor) { editor.destroy(); editor = null; }
     S.drawer = { kind, ...(extra || {}) };
     c.openReader(p, c.token);
     wireDrawer();
+    if (first) reread();
   }
   function onDrawerGone() {
     stopTick();
@@ -789,7 +794,7 @@ export function mountWhatTheyRead(el, ctx) {
   /** A reading is taken only when it is a new one, so what was read here after a write is never replaced by an older copy. */
   function seed(h) {
     if (S.destroyed || !h) return;
-    if (h.read && h.read !== hostRead) { hostRead = h.read; S.read = h.read; S.readError = null; loadStats(brainsOf(S.read, S).map((b) => b.slug)).then(() => { if (!S.destroyed && live()) paint(); }); }
+    if (h.read && h.read !== hostRead) { hostRead = h.read; lastRead = Date.now(); S.read = h.read; S.readError = null; loadStats(brainsOf(S.read, S).map((b) => b.slug)).then(() => { if (!S.destroyed && live()) paint(); }); }
     if (h.ss && h.ss !== hostSs) { hostSs = h.ss; S.ss = h.ss; S.ssError = null; S.receivedAt = h.receivedAt || Date.now(); if (S.drawer && S.drawer.kind === 'figures') openFigures(); }
     else if (!S.ss && h.ssError) S.ssError = h.ssError;
     if (h.settings && h.settings !== hostSettings) { hostSettings = h.settings; S.settings = h.settings; }

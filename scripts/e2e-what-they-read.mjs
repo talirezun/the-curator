@@ -142,44 +142,40 @@ try {
   const drawerTitle = () => page.evaluate(() => ((document.querySelector('#reader-root .reader-scrim:not(.reader-closing) #kit-drawer-title') || {}).textContent || '').trim());
   const drawerGone = () => until('the drawer to close', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'), null, 6000);
   const st = () => page.evaluate(() => { const h = document.getElementById('rd-host'); return h && h.__whatTheyRead ? h.__whatTheyRead.state() : null; });
-  const selected = () => page.evaluate(() => [...document.querySelectorAll('.rd-row.is-selected')].map((r) => r.getAttribute('data-rd-row')));
+  const selected = () => page.evaluate(() => [...document.querySelectorAll('.rd-tile[aria-expanded="true"]')].map((r) => r.getAttribute('data-rd-tile')));
 
   /** The REAL tab: memory.js has mounted What they read in its slot. */
   const mount = async () => {
-    await until('the kit tab', () => !!document.querySelector('[data-prj-panel="kit"]'), null, 30000);
-    await until('the mounted tab', () => !!document.querySelector('[data-prj-panel="kit"] #rd-slot > #rd-host'), null, 20000);
-    await until('the picture', () => !!document.querySelector('#rd-host .rd-picture [data-rd-total]'), null, 20000);
-    await until('the rows', () => document.querySelectorAll('#rd-host .rd-row').length === 3, null, 20000);
+    await until('the tiles', () => document.querySelectorAll('#rd-slot > #rd-host .rd-tile').length === 4, null, 30000);
+    await until('the figure', () => /\d%/.test((document.getElementById('prj-open-reading') || {}).textContent || ''), null, 20000);
     await delay(400);
-  };
-  const setPro = async (on) => {
-    await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
   };
   const openKit = async () => {
     await page.navigate(origin);
     for (let i = 0; i < 100 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
-    await until('the project page', () => !!document.querySelector('#prj-tab-kit'), null, 30000);
-    await pressAt('#prj-tab-kit');
     await mount();
   };
 
-  // ═══ 1 · The picture, to scale; three rows; the Reading budget row is gone ══
-  await setPro(true);
+  // ═══ 1 · The tiles on the page; the figures' panel, to scale ══
   await openKit();
   {
+    const tiles = await page.evaluate(() => [...document.querySelectorAll('.rd-tile strong')].map((t) => t.textContent.trim()));
+    step('the tiles: Brief, the documents, the domains, Add', tiles.length === 4 && tiles[0] === 'Brief' && /documents?$/.test(tiles[1]) && /domains?$/.test(tiles[2]) && tiles[3] === 'Add', JSON.stringify(tiles));
+    await pressAt('#prj-open-reading');
+    await until('the picture', () => !!document.querySelector('#reader-root .rd-picture [data-rd-total]'), null, 20000);
     const m = await page.evaluate(() => {
-      const root = document.getElementById('rd-host');
+      const root = document.querySelector('#reader-root .kit-drawer-body');
       const scale = root.querySelector('.rd-scale');
       const track = scale.querySelector('.kit-stack-track');
       const fill = scale.querySelector('rect.kit-stack-brain');
       const tw = track.getBoundingClientRect().width; const fw = fill ? fill.getBoundingClientRect().width : 0;
-      return { share: parseFloat(scale.getAttribute('data-rd-scale')), drawnPct: (fw / tw) * 100, rows: [...root.querySelectorAll('.rd-row .kit-row-title')].map((t) => t.textContent.trim()),
-        text: root.textContent, measured: (root.querySelector('[data-rd-measured]') || {}).textContent || '' };
+      return { share: parseFloat(scale.getAttribute('data-rd-scale')), drawnPct: (fw / tw) * 100, text: root.textContent, measured: (root.querySelector('[data-rd-measured]') || {}).textContent || '' };
     });
     step('the window bar is drawn to scale (the fill is the share of the window, ±0.3 points)', Math.abs(m.drawnPct - m.share) <= 0.3, JSON.stringify(m).slice(0, 300));
-    step('three rows: Brief · Foundations · Your brain and Team’s brain', JSON.stringify(m.rows) === JSON.stringify(['Brief', 'Foundations', 'Your brain and Team’s brain']), JSON.stringify(m.rows));
-    step('no Reading budget row, no "Knowledge", no "session" on the tab', !/Reading budget|Knowledge|\bsession\b|\bnote\b/i.test(m.text.replace(/Change window or budget/g, '')), m.text.slice(0, 400));
-    step('"measured just now" is said beside the picture', /^measured just now/.test(m.measured.trim()), m.measured);
+    step('no "Knowledge", no "session" in it', !/Knowledge|\bsession\b|\bnote\b/i.test(m.text), m.text.slice(0, 400));
+    step('"measured just now" is said', /^measured just now/.test(m.measured.trim()), m.measured);
+    await shot('r1-figures');
+    await esc(); await drawerGone();
   }
   await shot('r1-what-they-read');
 
@@ -202,36 +198,36 @@ try {
   await pressAt('#rd-row-brains');
   await until('the brains drawer', () => !!document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
   await page.evaluate(() => { window.__rdHostRef = document.getElementById('rd-host'); });
-  // The page's own Pro switch (shared/pro.js setPro tells every view): views/memory.js repaints the whole page.
-  await page.evaluate(async () => { const pro = await import('/next/shared/pro.js'); await pro.setPro(false); });
-  await delay(900);
-  await page.evaluate(async () => { const pro = await import('/next/shared/pro.js'); await pro.setPro(true); });
-  await delay(1500);
+  // The page repaints on a reading: three of them.
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await delay(900); }
   const kept = await page.evaluate(() => ({ same: window.__rdHostRef === document.getElementById('rd-host') && document.getElementById('rd-host').isConnected,
-    inSlot: !!document.querySelector('[data-prj-panel="kit"] #rd-slot > #rd-host'),
-    sel: [...document.querySelectorAll('.rd-row.is-selected')].map((r) => r.getAttribute('data-rd-row')),
-    rows: document.querySelectorAll('#rd-host .rd-row').length }));
-  step('the seam: after page repaints (focus re-read, a Pro switch) the SAME mounted node is in the slot, its selected row kept', kept.same && kept.inSlot && kept.rows === 3 && JSON.stringify(kept.sel) === '["brains"]', JSON.stringify(kept));
+    inSlot: !!document.querySelector('.prj-page #rd-slot > #rd-host'),
+    sel: [...document.querySelectorAll('.rd-tile[aria-expanded="true"]')].map((r) => r.getAttribute('data-rd-tile')),
+    rows: document.querySelectorAll('#rd-host .rd-tile').length }));
+  step('the seam: after page repaints (focus re-read) the SAME mounted node is in the slot, its selected row kept', kept.same && kept.inSlot && kept.rows === 4 && JSON.stringify(kept.sel) === '["brains"]', JSON.stringify(kept));
   await esc();
   await drawerGone();
 
   // ═══ 3 · Change window or budget… — the three pickers; a window change redraws ═══
-  await pressAt('#rd-host [data-rd-act="budget"]');
+  await pressAt('#prj-open-reading');
+  await until('the figures', () => !!document.querySelector('#reader-root #rd-change-budget'));
+  await pressAt('#reader-root #rd-change-budget');
   await until('the budget drawer', () => !!document.getElementById('rd-win-lb'));
   step('Change window or budget… opens the three pickers', await page.evaluate(() => !!document.getElementById('rd-win-lb') && !!document.getElementById('rd-bud-lb') && !!document.getElementById('rd-share-lb')));
   await pressAt('#rd-win-lb');
   await until('the window list', () => !!document.querySelector('[role="option"][data-value="1000000"], [role="listbox"] [role="option"]'));
   const opt = await page.evaluate(() => { const o = [...document.querySelectorAll('[role="option"]')].find((x) => /^1M/.test(x.textContent.trim())); if (!o) return null; o.id = o.id || 'rd-e2e-1m'; return '#' + o.id; });
   if (opt) await pressAt(opt);
-  await until('the 1M window in the picture', () => /of a 1M window/.test((document.querySelector('#rd-host .rd-sub') || {}).textContent || ''), null, 10000).catch(() => null);
-  const after1m = await page.evaluate(() => ({ sub: (document.querySelector('#rd-host .rd-sub') || {}).textContent || '' }));
+  await delay(900);
+  await pressAt('#reader-root [data-rd-dr="figures"]');
+  await until('the 1M window in the picture', () => /of a 1M window/.test((document.querySelector('#reader-root .rd-sub') || {}).textContent || ''), null, 10000).catch(() => null);
+  const after1m = await page.evaluate(() => ({ sub: (document.querySelector('#reader-root .rd-sub') || {}).textContent || '' }));
   const set = await api('/api/config/context-window');
   step('a window picked in the drawer is saved for this computer and the picture redraws against it', set.settings && set.settings.contextWindowTokens === 1000000 && /1M window/.test(after1m.sub), JSON.stringify({ set: set.settings, after1m }));
   await esc();
   await drawerGone();
 
   // ═══ 4 · The brief: reader → editor; ⌘S; Esc asks; over-size refused ═══
-  await setPro(false);
   await openKit();
   await shot('r1-what-they-read-simple');
   const before = await st();
@@ -242,7 +238,7 @@ try {
   await until('the editor', () => !!document.getElementById('rd-ed-text'));
   step('Edit turns the drawer into the editor (toolbar, line numbers, outline, size meter)', await page.evaluate(() => !!document.querySelector('.md-ed-tools [data-md-tool="bold"]')
     && document.querySelectorAll('#rd-ed-gutter .md-ed-gnums > div').length > 100 && document.querySelectorAll('#rd-ed-outline .md-ed-ol').length >= 6 && /of 32,400 characters/.test(document.getElementById('rd-ed-size').textContent)));
-  step('the Brief row stays selected while the editor is open', JSON.stringify(await selected()) === '["brief"]');
+  step('the Brief tile stays selected while the editor is open', JSON.stringify(await selected()) === '["brief"]');
   // Jump to "Firm decisions" in the outline, then type at the end of decision 5.
   await pressAt('#rd-ed-outline [data-md-line]:nth-child(1)');
   const firm = await page.evaluate(() => { const b = [...document.querySelectorAll('#rd-ed-outline .md-ed-ol')].find((x) => x.textContent === 'Firm decisions'); if (!b) return null; b.id = 'rd-e2e-firm'; return '#rd-e2e-firm'; });
@@ -293,7 +289,9 @@ try {
   await drawerGone();
 
   // ═══ 5 · Foundational documents: the one door, the choice, Fit them to the budget ═══
-  await pressAt('#rd-host [data-rd-act="doc-add"]');
+  await pressAt('#rd-row-add');
+  await until('Add', () => !!document.querySelector('#reader-root #rd-doc-add'));
+  await pressAt('#rd-doc-add');
   await until('the choice drawer', () => !!document.querySelector('#reader-root [data-rd-doors]'));
   const doors = await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-rd-doors] .kit-row-title')].map((t) => t.textContent.trim()));
   step('Add a document… opens ONE choice drawer with four doors', JSON.stringify(doors) === JSON.stringify(['From this computer', 'From GitHub', 'Write one here', 'Ask your agent to draft them']), JSON.stringify(doors));
@@ -321,7 +319,9 @@ try {
   await drawerGone();
 
   // ═══ 6 · Your brain and Team’s brain: Add a brain… lists the Shared Brain mirror ═══
-  await pressAt('#rd-host [data-rd-act="brain-add"]');
+  await pressAt('#rd-row-add');
+  await until('Add', () => !!document.querySelector('#reader-root #rd-brain-add'));
+  await pressAt('#rd-brain-add');
   await until('the brain picker', () => !!document.querySelector('#reader-root [data-rd-brain-add]'), null, 15000);
   const groups = await page.evaluate(() => [...document.querySelectorAll('#reader-root .kit-drawer-sec')].map((s) => ({ h: (s.querySelector('h3') || {}).textContent, rows: [...s.querySelectorAll('.kit-row-title')].map((t) => t.textContent.trim()) })));
   step('Add a brain… lists Your brain and Team’s brain (the Shared Brain you are in)', groups.length === 2 && groups[1].h === 'Team’s brain' && groups[1].rows.includes('Lab Notes'), JSON.stringify(groups));
@@ -336,17 +336,18 @@ try {
   step('Add writes knowledgeDomains through the existing PATCH (the read-only copy included)', Array.isArray(kd.knowledgeDomains) && kd.knowledgeDomains.includes('shared-lab-notes'), JSON.stringify(kd.knowledgeDomains));
   await esc();
   await drawerGone();
-  await until('the row meta', () => /Team’s brain: Lab Notes/.test((document.querySelector('#rd-host [data-rd-row="brains"] .kit-row-meta') || {}).textContent || ''), null, 6000).catch(() => null);
-  step('the row says "Team’s brain: Lab Notes"', await page.evaluate(() => /Team’s brain: Lab Notes/.test((document.querySelector('#rd-host [data-rd-row="brains"] .kit-row-meta') || {}).textContent || '')));
+  step('the tile names both', await page.evaluate(() => /Lab Notes/.test(document.getElementById('rd-row-brains').textContent)), await page.evaluate(() => document.getElementById('rd-row-brains').textContent));
 
   // ═══ 7 · Focus re-reads: a write elsewhere shows when the window comes back ═══
+  await pressAt('#rd-row-brief');
+  await until('the brief', () => !!document.querySelector('#reader-root [data-rd-dr="brief-edit"]'));
   const t0 = (await st()).receivedAt;
   await api('/api/memory/' + DOMAIN + '/projects/' + PROJECT, { method: 'PATCH', body: JSON.stringify({ brief: '# Short brief\n\nOne line.\n' }) });
   await delay(2200);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await until('a re-read on focus', (t) => document.getElementById('rd-host').__whatTheyRead.state().receivedAt > t, t0, 8000).catch(() => null);
-  const meta = await page.evaluate(() => (document.querySelector('#rd-host [data-rd-row="brief"] .kit-row-meta') || {}).textContent || '');
-  step('when the window regains focus the picture and rows are measured again (a brief written elsewhere shows)', (await st()).receivedAt > t0 && /about \d+ words/.test(meta), meta); // gate 7: the editor's own word count
+  await until('the brief of now', () => /One line\./.test(document.querySelector('#reader-root .kit-drawer-body').textContent), null, 8000).catch(() => null);
+  step('with a panel open, a window that comes back shows what was written meanwhile', (await st()).receivedAt > t0 && await page.evaluate(() => /One line\./.test(document.querySelector('#reader-root .kit-drawer-body').textContent)));
+  await esc(); await drawerGone();
 } catch (err) {
   step('the suite ran to the end', false, (err && err.stack) || String(err));
 } finally {

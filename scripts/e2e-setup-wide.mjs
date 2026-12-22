@@ -391,16 +391,14 @@ try {
   for (const w of [1132, 1440, 1920]) {
     for (const dock of ['normal', 'wide']) {
       await page.setViewport(w, 900, 1);
-      // P6: the project page's Agent harnesses tab, its instruction-files card.
+      // P6: the project's panel of agent harnesses, its instruction-files card.
       await load('dark', 'memory', { 'curator-next-setup-dock': dock });
-      await until('the project page', () => !!document.querySelector('#prj-tab-agents'), null, 30000).catch(() => null);
-      if (await page.evaluate(() => !!document.querySelector('#prj-tab-agents'))) {
-        await pressAt('#prj-tab-agents');
-        await until('the agents tab', () => !!document.querySelector('[data-prj-panel="agents"]'), null, 15000).catch(() => null);
+      await until('the project page', () => !!document.querySelector('#prj-open-agents'), null, 30000).catch(() => null);
+      if (await page.evaluate(() => !!document.querySelector('#prj-open-agents'))) {
+        await pressAt('#prj-open-agents');
+        await until('the panel', () => !!document.querySelector('#reader-root #prj-agents-reads'), null, 15000).catch(() => null);
         await delay(400);
       }
-      await openSetup();
-      await delay(400);
       // v4.21.0 (design B): the file chips became rows of "Instructions and skills" (#prj-agents-reads), one state each.
       const files = await page.evaluate(() => {
         const list = document.getElementById('prj-agents-reads');
@@ -424,8 +422,11 @@ try {
         step(`P6 ${w} ${dock}: every file row inside the card, the door never over a row, one state word on one line`, files.inCard && files.overlaps === 0 && files.oneLineWords, JSON.stringify(files));
         step(`P6 ${w} ${dock}: no ISO time and no tooltip over the text in Simple`, files.pro || (!files.iso && !files.titled), JSON.stringify(files));
       }
-      await gate(`P6 ${w} ${dock} project page, Agent harnesses tab`);
       await shot(`p6-files-${w}-${dock}`);
+      await page.evaluate(() => { const b = document.getElementById('reader-close-btn'); if (b) b.click(); }); await delay(400);
+      await openSetup();
+      await delay(400);
+      await gate(`P6 ${w} ${dock} project page`);
       // P1: the instructions flow's first step, its "Keep it on this computer only" row.
       await page.evaluate(() => {
         const b = document.createElement('button');
@@ -450,38 +451,6 @@ try {
       await gate(`P1 ${w} ${dock} the instructions flow`);
       await shot(`p1-keep-${w}-${dock}`);
     }
-  }
-
-  // ── §2c v4.18.0 (P10): the harness table's › opens its reader (Pro) ──────
-  console.log('\n§2c P10 the Agent harnesses table: no › that opens nothing');
-  {
-    await page.setViewport(1440, 900, 1);
-    await load('dark', 'memory', { 'curator-next-setup-dock': 'normal' });
-    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
-    await page.evaluate(() => location.reload());
-    await until('Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#prj-tab-agents'), null, 30000).catch(() => null);
-    await delay(600);
-    await pressAt('#prj-tab-agents');
-    await until('the harness table', () => !!document.querySelector('[data-prj-panel="agents"] .kit-st-row'), null, 20000).catch(() => null);
-    await delay(400);
-    const { deadChevrons } = await import('./test-helpers/press.mjs');
-    const dead = await deadChevrons(page);
-    step('P10: no › on the project page that is not a press (the gate\'s dead-chevron check)', dead.length === 0, JSON.stringify(dead));
-    // v4.18.0 (P10, owner: never the same information twice): the harness table's rows open nothing and draw no ›.
-    const t = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')];
-      return { rows: rows.length, chev: rows.filter((r) => r.querySelector('.kit-st-chev')).length, open: rows.filter((r) => r.querySelector('[data-kit-row-open]')).length };
-    });
-    step('P10: the harness table draws its rows, none with a › and none opening a reader', t.rows >= 1 && t.chev === 0 && t.open === 0, JSON.stringify(t));
-    // v4.21.0 (design B): each row of Instructions and skills has ONE door, inside its row: its state's chip, or its ›.
-    const f = await page.evaluate(() => {
-      const list = document.getElementById('prj-agents-reads'); if (!list) return null;
-      const rows = [...list.querySelectorAll('.kit-row')];
-      const bad = rows.filter((r) => { const d = r.querySelectorAll('.kit-mk-need-act, [data-kit-row-open]').length; const doors = r.querySelectorAll('.kit-mk-need-act').length + (r.matches('[data-kit-row-open]') ? 1 : 0); return doors > 1 || d > 1; }).length;
-      return { rows: rows.length, bad };
-    });
-    step('P10: each row of Instructions and skills has at most ONE door, inside it', !!f && f.rows >= 1 && f.bad === 0, JSON.stringify(f));
-    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 
   // ── §2d the approved people (v4.22.0, setup-design), every layer's page, and on a phone's width ──

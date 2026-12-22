@@ -351,16 +351,10 @@ try {
     await closeSetup();
   }
 
-  console.log('\n§6 Agents\' brain › Agent harnesses (07a Simple, 07b Pro); the sidebar says Setup\'s word');
+  console.log('\n§6 the list of projects says Setup\'s word');
   await pressAt('#rail .rail-btn[data-view="memory"]');
-  await until('the agents row', () => !!document.querySelector('[data-mem-agents-here]'), null, 30000);
-  await pressAt('[data-mem-agents-here]');
-  await until('the agents page', () => !!document.querySelector('.prj-agents-page'), null, 20000);
+  await until('the projects', () => !!document.querySelector('#sidebar .mem-row[data-mem-project]'), null, 30000);
   await delay(400);
-  const ag = await page.evaluate(() => [...document.querySelectorAll('.prj-agents-page .kit-row')].map((r) => ({ title: r.querySelector('.kit-row-title').textContent.trim(), word: (r.querySelector('.kit-mk-word') || {}).textContent || '', btns: r.querySelectorAll('button').length })));
-  step('Simple: one line per agent (5), Setup\'s one word each (OpenCode · Failed, Codex · Update available), only the line opens (one button)',
-    ag.length === 5 && ag.find((a) => a.title === 'OpenCode').word === 'Failed' && ag.find((a) => a.title === 'Codex').word === 'Update available' && ag.every((a) => a.btns === 1), JSON.stringify(ag));
-  await shot('07a-agents-page-simple-light-1440');
   // v4.21.0 colour table: a word with a fix is the action chip, its meaning in data-said; both are read.
   const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => { const at = r.closest('.cur-sb-pair') || r; return { p: r.getAttribute('data-mem-project'), word: [...at.querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).concat([...at.querySelectorAll('[data-said]')].map((x) => x.getAttribute('data-said'))).join('|') }; }));
   // v4.19.0 (F18): a need only the project's own page can answer raises its word over Setup's calm one, so exhibit-site's word is
@@ -368,8 +362,8 @@ try {
   const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
   const bad6 = Object.entries(want).filter(([p, w]) => { const r = side.find((x) => x.p === p); return !r || !r.word.includes(w); });
   step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not committed yet|Not pushed yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
-  // v4.21.1 (P4): with the longest names and the chip beside them, the name, the agent and the age stay readable and nothing overlaps.
-  for (const [w, pro] of [[1440, false], [1440, true], [900, false]]) {
+  // v4.21.1 (P4): with the longest names and the chip beside them, the name stays readable and nothing overlaps.
+  for (const [w, pro] of [[1440, false], [900, false]]) {
     await page.setViewport(w, 900, 1);
     await page.evaluate(async (p) => { const m = await import('/next/shared/pro.js'); m.setPro(p); }, pro); await delay(400);
     const geo = await page.evaluate(() => {
@@ -377,34 +371,21 @@ try {
       const like = document.querySelector('#sidebar .cur-sb-pair'); const out = [];
       for (const label of ['Commit', 'Push', 'Set folder']) {
         const row = like.cloneNode(true); for (const x of row.querySelectorAll('.cur-sb-fix, .kit-mk')) x.remove();
-        row.querySelector('.cur-sb-name').textContent = 'museum-ticket-search-api'; row.querySelector('.cur-sb-age').textContent = '15 hr ago';
+        row.querySelector('.cur-sb-name').textContent = 'museum-ticket-search-api'; 
         const f = row.querySelector('.cur-sb-figure'); if (f) f.textContent = 'Claude Code · 14 handoffs';
         row.querySelector('.cur-sb-row').after(chipOf(label)); like.after(row);
         const b = (s) => { const el = row.querySelector(s); return el ? el.getBoundingClientRect() : null; }; const hit = (p, q) => !!p && !!q && p.width > 1 && q.width > 1 && p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
-        const name = b('.cur-sb-name'); const chip = b('.cur-sb-fix'); const age = b('.cur-sb-age'); const more = b('.prj-more');
+        const name = b('.cur-sb-name'); const chip = b('.cur-sb-fix'); const age = null; const more = b('.prj-more');
         out.push({ label, name: Math.round(name.width), figure: f && b('.cur-sb-figure').width > 1 ? Math.round(b('.cur-sb-figure').width) : null, over: [hit(name, chip), hit(age, chip), hit(more, chip), hit(more, age)].some(Boolean), out: age.right > row.getBoundingClientRect().right + 0.5 });
         row.remove();
       }
       return out;
     });
-    step('P4 at ' + w + (pro ? ' Pro' : '') + ': a long name beside its chip: at least 90 px of it, its age whole, no overlap', geo.length === 3 && geo.every((x) => x.name >= 90 && !x.over && !x.out), JSON.stringify(geo));
+    step('P4 at ' + w + (pro ? ' Pro' : '') + ': a long name beside its chip: at least 90 px of it, no overlap', geo.length === 3 && geo.every((x) => x.name >= 90 && !x.over && !x.out), JSON.stringify(geo));
   }
   await page.setViewport(1440, 900, 1);
   await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(false); }); await delay(300);
   step('no "need a step" anywhere on Agents\' brain or Home (C3/C5)', !(await page.evaluate(() => /needs? a step/.test(document.body.innerText))));
-  await pressAt('.prj-agents-page [data-kit-row-open="here:opencode"]');
-  await until('OpenCode\'s card in Setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'OpenCode', null, 20000);
-  step('a line opens THAT agent\'s card in Setup (level 2, Back)', await page.evaluate(() => !!document.getElementById('su-level-back') && /Connect…/.test((document.getElementById('su-card-2-go') || {}).textContent || '')));
-  await closeSetup();
-  await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(true); });
-  await until('the Pro table', () => !!document.querySelector('.prj-agents-page table'), null, 20000);
-  await delay(300);
-  const tb = await page.evaluate(() => ({ rows: document.querySelectorAll('.prj-agents-page tbody tr').length, head: [...document.querySelectorAll('.prj-agents-page thead th')].map((t) => t.textContent.trim()), door: !!document.querySelector('.prj-agents-page tbody [data-setup-door]'), claudeSkills: (() => { const r = [...document.querySelectorAll('.prj-agents-page tbody tr')].find((x) => /Claude app/.test(x.textContent)); return r ? r.children[3].textContent.trim() : null; })() }));
-  step('Pro: the same 5 agents as a table (Connection, Settings file, Skills, Reads, Last asked), and a state with a fix is the press that opens it (v4.20.0)', tb.rows === 5 && tb.head.join('|').includes('Settings file') && tb.head.join('|').includes('Last asked') && tb.door, JSON.stringify(tb));
-  step('…the Claude app\'s Skills cell reads "Not checked here" (v4.19.0, F15)', tb.claudeSkills === 'Not checked here', tb.claudeSkills);
-  await shot('07b-agents-pro-light-1440');
-  await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(false); });
-
   console.log('\n§6b Setup follows the project, and the sidebar\'s status word (v4.19.0, F16 + F18)');
   {
     const ROW = (n) => '#mem-row-early-computing--' + n;
@@ -418,9 +399,9 @@ try {
       await delay(300);
       await pressAt(ROW('exhibit-site'));
       await until('exhibit-site', () => !!document.querySelector('#mem-row-early-computing--exhibit-site[aria-current="true"]') && !!document.getElementById('prj-setup'), null, 20000);
-      const f18 = await page.evaluate((s) => { const r = document.querySelector(s); const t = document.getElementById('prj-tab-now');
+      const f18 = await page.evaluate((s) => { const r = document.querySelector(s); const t = document.querySelector('.prj-page');
         return { word: [...(r.closest('.cur-sb-pair') || r).querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|'), tabNeeds: !!(t && t.querySelector('.kit-count-need')), tab: t ? t.textContent : '' }; }, ROW('exhibit-site'));
-      step(mode + ': the sidebar and the project agree: exhibit-site is “Needs you” exactly when its first tab counts a need', !!f18.tab && /Needs you/.test(f18.word) === f18.tabNeeds, JSON.stringify(f18));
+      step(mode + ': the sidebar and the project agree: exhibit-site is “Needs you” exactly when its page lists a need', !!f18.tab && /Needs you/.test(f18.word) === f18.tabNeeds, JSON.stringify(f18));
       await pressAt('#prj-setup');
       await until('its setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'exhibit-site', null, 20000);
       const y0 = await page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top, ROW('lecture-series'));

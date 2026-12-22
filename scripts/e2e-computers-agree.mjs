@@ -169,12 +169,9 @@ async function onComputer(page, W, s, A, label, isA) {
   try {
     await pressSel(page, '#sidebar .cur-sb-row', 'engine-sim');
     await settled(page, { quiet: 700, max: 15000 });
-    await pressSel(page, '#main [role="tab"]', '^\\s*Handoffs');
-    await settled(page, { quiet: 700, max: 15000 });
-  } catch (e) { step(label, `${s.name}: reach Agents' brain › engine-sim › Handoffs`, false, e.message); }
+  } catch (e) { step(label, `${s.name}: reach Agents' brain › engine-sim`, false, e.message); }
   const card = await evalSafe(page, () => {
-    const sec = document.querySelector('[data-prj-section="now"]');
-    const h = sec && (sec.querySelector('.kit-ho-note') || sec);
+    const h = document.querySelector('.prj-page .prj-last');
     return h ? h.textContent.replace(/\s+/g, ' ').trim().slice(0, 1200) : '';
   });
   step(label, `${s.name}: engine-sim's latest handoff is A's save ("${A.headline}")`, typeof card === 'string' && card.includes(A.headline), card);
@@ -283,19 +280,19 @@ async function onComputer(page, W, s, A, label, isA) {
     step(label, `${s.name}: ${p.project} — the page's figure (${tab}) is ${waiting ? 'none: it waits for its first handoff' : 'the rows it draws under Needs you (' + drawn + ')'}`, tab === (waiting ? 0 : drawn), json({ ...nums, waiting }));
   }
 
-  // ── Every project's three tabs draw, in Simple and in Pro.
+  // ── Every project's page and its two panels draw, whatever the Pro switch says.
   if (!TABS) return;
   for (const pro of [false, true]) {
     for (const p of PROJECTS) {
       const kind = c.repos[p.domain + '/' + p.project] ? c.repos[p.domain + '/' + p.project].kind : 'no folder';
-      for (const tabName of ['Handoffs', 'Agent harnesses', 'What they read']) {
+      for (const tabName of ['the page', 'which agent can continue', 'how much they read']) {
         const m = page.mark();
         let reach = null;
         try {
           await load(page, s.origin, 'memory', { pro });
           await pressSel(page, '#sidebar .cur-sb-row', p.project);
           await settled(page, { quiet: 600, max: 15000 });
-          await pressSel(page, '#main [role="tab"]', '^\\s*' + tabName);
+          if (tabName !== 'the page') await pressSel(page, tabName === 'how much they read' ? '#prj-open-reading' : '#prj-open-agents');
           await delay(400);
           await settled(page, { quiet: 700, max: 15000 });
         } catch (e) { reach = e.message; }
