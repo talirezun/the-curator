@@ -1,17 +1,14 @@
-// views/setup/level.js — THE SETUP PANEL's two levels (v4.17.1, package UI;
-// owner approval A31, pictures 02–09).
+// views/setup/level.js — THE SETUP PANEL's cards and its narrow form (v4.17.1,
+// owner approval A31, pictures 02–09; v4.22.0: in layers, setup-design/06–08).
 //
 // DOM-FREE: strings only, so scripts/test-setup-left.js renders them in Node.
 //
-// LEVEL 1: the head ("Setup · N left", its sentence with "Checking…" at the
-// END of it, the × pinned right), this visit's outcome lines (each with
-// Undo), the ONE next card (the only control that does anything), "Fix
-// everything on this computer…" (only when it covers 2 or more), then the
-// Projects lines and the Agents lines — each line only OPENS its card
-// (chevron, no button) — and the quieter lines (More, Recent changes).
-// LEVEL 2: a real Back button and a title, then that line's own card (the
-// same card, the same verb), the Fix-everything preview, Recent changes, or
-// one of the other sections. Never deeper than 2 (D1).
+// NARROW, FIRST LEVEL: the head ("Setup · N left", its sentence, the × pinned
+// right), this visit's outcome lines (each with Undo), the ONE next card, one
+// line for the rest ("1 more · 1 update"), then the same blocks the wide form
+// draws (tree.js), and Recent changes last.
+// SECOND LEVEL: a real Back button and a title, then that row's page, the same
+// one the wide form draws (wide.js, layers.js). Never deeper than 2 (D1).
 //
 // The card hosts a flow (views/setup/flows/*) inside `.su-flow`, so a press
 // inside it goes to the flow; its first press is "Connect…" / "Update…" (the
@@ -23,8 +20,8 @@ import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
-import { LEVEL_WORDS, faceOf, hiddenLine, pageNeedWords, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
-import { liveLine, optionButton, headTools, targetAttr } from './page.js';
+import { itemName, leftTitle, leftSentence, namesOf, filesSentence, labelOfHarness } from './left.js';
+import { liveLine, optionButton, headTools } from './page.js';
 
 export function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,15 +35,12 @@ export const LEVEL_TEXT = Object.freeze({
   aside: 'You see every change before anything is written.',
   projects: 'Projects',
   agents: 'Agents',
-  more: 'More, when you need it',
   recent: 'Recent changes',
-  recentSub: 'Undo anything Setup changed here, for 30 days',
   checking: 'Checking…',
   commitCopy: 'Copy the request for my agent',
   commitWhere: 'Paste it into Claude Code, or any agent that can use git. This clears by itself once git says it is done.',
   commitDone: 'They’re committed',
   pushDone: 'They’re pushed',
-  optional: 'Optional',
   // v4.18.0 (P8b): Remove from this computer (the destructive outline; its confirm is the flow).
   remove: 'Remove from this computer',
 });
@@ -97,7 +91,7 @@ export function copyButton(o) {
 /** The head (no ring): title, the sentence + "Checking…" at its end, [Wide panel] [×] pinned right (A33). */
 export function levelHead(m, o) {
   const opts = o || {};
-  const sentence = opts.sentence || leftSentence(m, { count: !opts.wide });
+  const sentence = leftSentence(m);
   return '<header class="su-head su-head-left">' +
     // B12: "Checking…" sits beside the title, reserved when quiet: an invisible mark at the end of the sentence wrapped onto a line of its own.
     '<div class="su-head-text"><div class="su-title-line"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(opts.wide ? 'Setup' : leftTitle(m)) + '</h2>' +
@@ -142,7 +136,7 @@ export function cardText(it) {
   if (!it) return '';
   // A section Setup counts (a first run's API key or first domain): its own summary, never
   // another kind's sentence (the e2e-setup gate found "Its agents still work…" on Get started).
-  if (it.kind === 'section') return (it.detail || 'Not set up yet').replace(/[.]?$/, '.');
+  if (it.kind === 'section') return it.detail.replace(/[”.]?$/, (c) => (c === '”' ? '”.' : '.'));
   if (it.kind === 'commit') return it.push ? 'It is committed on this computer but not pushed, so your other computers can’t get it. We copy one request for your agent: it only pushes, and stops to tell you if other work of yours would go along.'
     : 'The Curator never commits. We copy one request for your agent: it looks on GitHub first, because another computer may have sent the same change, then commits and pushes only the files named. Your other changes stay as they are; if it can’t finish safely, it stops and tells you.';
   if (it.kind === 'agent') {
@@ -162,7 +156,7 @@ export function cardText(it) {
     // v4.22.0 (C1 F5): the instruction files are fine; what is missing is the line that says which project the folder is.
     if (!it.need && Array.isArray(it.files) && it.files.length && it.files.every((f) => f && f.state === 'current')) return 'This folder isn’t marked as this project yet, so an agent opened in it can’t tell which project it is.';
     // v4.18.0 (P3): the real need first — the file that would change and why.
-    if (typeof it.need === 'string' && it.need) { const rest = filesSentence((it.files || []).slice(1).filter((f) => f && f.state !== 'current')); return (it.need + '.' + (rest ? ' ' + rest + '.' : '')).trim(); }
+    if (typeof it.need === 'string' && it.need) { const rest = filesSentence((it.files || []).slice(1).filter((f) => f && f.state !== 'current')); return ((it.plain || it.need + '.') + (rest ? ' ' + rest + '.' : '')).trim(); }
     // True per file (v4.17.1): only the files that lack a section are said to lack one.
     const per = filesSentence(it.files);
     const all = Array.isArray(it.files) && it.files.length && it.files.every((f) => f && f.state === 'no-section');
@@ -202,7 +196,6 @@ export function manualCardHtml(line, o) {
 /**
  * THE CARD. `card` = nextCard(m) (level 1) or {items:[it], title, …} (level 2).
  *   o.open      the flow on screen belongs to this card: `o.flowHtml` is drawn inside it
- *   o.counter   "1 of N" (level 1 only)
  *   o.id        the card's DOM id
  *   o.bare      the wide form's card under a branch's parts (wide.js): the parts say the state, so no state
  *               line here, and the sentence only with o.says (a reason or a choice the parts cannot say)
@@ -212,8 +205,7 @@ export function cardHtml(card, o) {
   if (!card) return '';
   const it = card.first || card.items[0];
   const tone = card.level === 'red' ? ' is-broken' : card.level === 'done' ? ' is-done' : '';
-  const k = opts.bare ? '' : '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) +
-    (opts.counter ? '<span class="su-card-k-end">' + esc(opts.counter) + '</span>' : '') + '</p>';
+  const k = opts.bare ? '' : '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) + '</p>';
   const own = card.items.filter((i) => !i.team).map((i) => i.title);
   const team = card.items.filter((i) => i.team).map((i) => i.title);
   const text = card.items.length > 1
@@ -230,10 +222,10 @@ export function cardHtml(card, o) {
     acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
       '<div class="su-card-acts">' + commitButtonsHtml(it, 'md') + '</div>';
   } else {
-    acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: true, id: opts.id ? opts.id + '-go' : 'su-card-go',
-      attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (opts.remove || '') +
+    acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: !it.opens, id: opts.id ? opts.id + '-go' : 'su-card-go',
+      attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (it.agentsOnly ? button({ kind: 'secondary', size: 'sm', label: 'I only use agents', id: 'su-agents-only', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'false' } }) : '') +
       // Nothing on this computer is changed by a GitHub token but the app's own list of connections.
-      (it.group === 'team-token' || it.kind === 'github' ? '' : '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span>') + '</div>';
+      (it.group === 'team-token' || it.kind === 'github' || it.kind === 'section' ? '' : '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span>') + '</div>';
   }
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
     '<p class="su-card-t">' + esc(card.title) + '</p>' +
@@ -247,32 +239,15 @@ export function fixAllLineHtml(m) {
   const n = m && Array.isArray(m.fixAll) ? m.fixAll.length : 0;
   if (n < 2) return '';
   return '<p class="su-fixall">' + button({ kind: 'secondary', size: 'sm', label: LEVEL_TEXT.fixAll, asks: true, id: 'su-fixall', attrs: { 'data-su-act': 'fixall' } }) +
-    '<span>' + n + ' of ' + m.count + ' · one Undo</span></p>';
+    '<span>' + n + ' of ' + m.items.length + ' · one Undo</span></p>';
 }
 
-/** One line: mark · title · quiet sub · one word · chevron; it only OPENS its card. */
-export function lineHtml(l) {
-  return '<li>' + optionButton({ cls: 'su-li' + (l.dim ? ' is-dim' : ''), id: 'su-li-' + idOf(l.key), act: 'open-line', value: l.key,
-    inner: markerShape(faceOf(l).markKind, 16) +
-      '<span class="su-li-text"><span class="su-li-t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="su-li-s">' + esc(l.sub) + '</span>' : '') + '</span>' +
-      '<span class="su-li-word">' + esc(faceOf(l).word) + '</span>' + ROW_CHEVRON }) + '</li>';
-}
-export function linesHtml(label, lines) {
-  if (!lines || !lines.length) return '';
-  return '<section class="su-lines" aria-label="' + esc(label) + '"><h3 class="su-eyebrow">' + esc(label) + '</h3><ul class="su-list">' + lines.map(lineHtml).join('') + '</ul></section>';
-}
+/** One line that only opens a page: "1 more · 1 update", "Recent changes". */
+export const doorLineHtml = (key, title) => optionButton({ cls: 'su-tn su-door', id: 'su-li-' + idOf(key), act: 'open-line', value: key, inner: '<b>' + esc(title) + '</b>' + ROW_CHEVRON });
 
-/** Level 1, whole. `extra` = { done, open (the card key whose flow shows), flowHtml, flow, checking, sections (the other sections' lines) } */
-export function levelOneHtml(m, x) {
-  const e = x || {};
-  const card = nextCard(m, { seen: e.seen });
-  const cardOpen = card && e.open === card.key;
-  const body = doneLinesHtml(e.done) +
-    (card ? cardHtml(card, { id: 'su-card', counter: card.index + ' of ' + card.of, open: cardOpen, flowHtml: cardOpen ? e.flowHtml : undefined, flow: e.flow }) : '') +
-    fixAllLineHtml(m) +
-    linesHtml(LEVEL_TEXT.projects, m.projects) + linesHtml(LEVEL_TEXT.agents, m.agents.concat(hiddenLine(m) || [])) +
-    linesHtml(LEVEL_TEXT.more, (e.sections || []).concat(e.recent ? [{ key: 'recent', title: LEVEL_TEXT.recent, sub: LEVEL_TEXT.recentSub, word: '', markKind: 'off', dim: true }] : []));
-  return body;
+/** The narrow first level. `x` = { done, card (its HTML, or the line that says nothing is left), rest (restWords), tree (treeHtml), recent }. */
+export function levelOneHtml(x) {
+  return doneLinesHtml(x.done) + x.card + (x.rest ? doorLineHtml('left', x.rest) : '') + x.tree + (x.recent ? doorLineHtml('recent', LEVEL_TEXT.recent) : '');
 }
 
 /** Level 2's crumb: a real Back button and the page's title. */
@@ -305,57 +280,8 @@ export function needCardHtml(n, x) {
 
 /** One item as a card (cardHtml). */
 export function cardOf(item, title) {
-  return { key: item.key, items: [item], first: item, title: title || (item.group === 'team-token' ? item.title + ' · Team project' : item.group === 'copy' ? item.title + ' · project folder' : item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title),
+  return { key: item.key, items: [item], first: item, title: title || itemName(item),
     level: item.level, word: item.word, markKind: item.markKind, verb: item.verb };
-}
-
-/** Level 2 for one line: its own card (an item when something is left, else a calm card), then plain facts. */
-export function itemPageHtml(line, item, e) {
-  const x = e || {};
-  const card = item ? cardOf(item) : { key: line.key, items: [{ kind: line.kind, title: line.title }], title: line.title, level: 'done', word: line.word, markKind: line.markKind, verb: line.kind === 'agent' ? 'Connect' : 'Update' };
-  const open = x.open === card.key;
-  // v4.18.0 (P8b): Remove from this computer — once, on the agent's own item; its preview opens in the same card.
-  const rmBtn = removeButtonHtml(line);
-  const rmOpen = line.kind === 'agent' && x.open === 'remove:' + line.harness && x.flowHtml !== undefined;
-  if (rmOpen) {
-    return crumbHtml(line.title) + doneLinesHtml(x.done) +
-      '<section class="su-nextcard" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
-      '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(REMOVE_TEXT.title(line.title)) + '</p>' +
-      '<div class="su-flow su-card-flow" data-su-flow="remove">' + x.flowHtml + '</div></section>';
-  }
-  // A need the person came for stands first. Until it is done, nothing else here asks for a press or says that nothing is left.
-  const need = x.need ? needCardHtml(x.need, { flowHtml: open || x.open === x.need.key ? x.flowHtml : undefined, flow: x.flow }) : '';
-  // Its changes to commit or push stand under a need, and wait while a pressed one is open (F63).
-  const commit = x.commit && !(x.need && !x.need.done) ? x.commit : null;
-  const untried = line.kind === 'agent' && !item && line.markKind === 'ready' && !!(x.agent && x.agent.tryIt);
-  // Another settings file of this agent's with an old entry of ours (Antigravity has three): said, and what to do.
-  const strays = line.kind === 'agent' && x.agent && Array.isArray(x.agent.strays) && x.agent.strays.length ? x.agent.strays.map((t) => '<p class="su-card-s" data-never-pro>' + esc(t) + '</p>').join('') +
-    '<div class="su-card-acts">' + copyButton({ id: 'su-entry-copy', label: 'Copy the entry', attrs: { 'data-su-act': 'copy-entry', 'data-su-value': line.harness || '' } }) + '</div>' : '';
-  let calm = '';
-  if (!item) {
-    if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
-    else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
-    // An open step is something to do, whatever the overview says: "Nothing is left" never stands beside it.
-    else if (open && x.flowHtml !== undefined) calm = '';
-    // v4.22.0 (C1 F4): connected, and it has not asked The Curator anything since: the one thing left is the person's.
-    else if (untried) calm = '<p class="su-card-s">' + esc(x.agent.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>';
-    else calm = '<p class="su-card-s">' + esc(line.page ? pageNeedWords(line.page) + '. Its page has the way forward; nothing is left to set up here.' : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
-      (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
-  }
-  const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
-    '<p class="su-card-k">' + (untried ? marker('waiting', { word: 'Waiting' }) : marker(faceOf(line).markKind, { word: faceOf(line).word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm + strays +
-    (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
-      : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
-        : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
-    '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn }) + strays;
-  const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
-    '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
-  // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
-  const optional = Array.isArray(x.optional) && x.optional.length ? linesHtml(LEVEL_TEXT.optional, x.optional) : '';
-  const alone = commit && !need && !item && !line.page && !(open && x.flowHtml !== undefined);
-  const card2 = (need ? need + (x.need.done && item && !x.settling ? cardHtml(card, { id: 'su-card', open: false }) : '') : alone ? '' : calmCard) +
-    (commit ? commitCardHtml(commit, line, alone ? 'su-card-2' : 'su-card-commit') : '');
-  return crumbHtml(line.title) + doneLinesHtml(x.done) + card2 + facts + optional + hideButtonHtml(line);
 }
 
 /** The project of a Team project press ("ticket-search · project.json" until the server names it). Pure. */
@@ -365,9 +291,15 @@ export function teamProjectOf(r) {
   return r && typeof r.project === 'string' && r.project ? r.project : m ? m[1] : '';
 }
 
-/** Level 2: Recent changes (this computer's Setup runs, 30 days), each with Undo. */
-export function recentPageHtml(runs, done) {
-  return crumbHtml(LEVEL_TEXT.recent) + doneLinesHtml(done) + recentRowsHtml(runs);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** When a change was made: "Today, 13:40" · "Yesterday, 09:12" · "19 Dec". '' when not known. Pure. */
+export function whenOf(iso, now = Date.now()) {
+  const t = new Date(typeof iso === 'string' ? iso : NaN);
+  if (Number.isNaN(t.getTime())) return '';
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const ago = Math.round((day(new Date(now)) - day(t)) / 86400000);
+  const at = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  return ago === 0 ? 'Today, ' + at : ago === 1 ? 'Yesterday, ' + at : t.getDate() + ' ' + MONTHS[t.getMonth()];
 }
 /** The runs as rows. `skip`: runs this visit's outcome lines already say, with their own Undo (the wide form shows both together). */
 export function recentRowsHtml(runs, skip) {
@@ -382,10 +314,8 @@ export function recentRowsHtml(runs, skip) {
     const title = rm || what[0] || 'Setup changed something here';
     const undone = putBack(r);
     const where = r.kind === 'team' ? teamProjectOf(r) : '';
-    const sub = (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : 'Undo works for 30 days');
+    const sub = (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : whenOf(r.at) || 'Undo works for 30 days');
     return '<li class="su-fact">' + markerShape(undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
-      (undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
+      (undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
   }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
 }
-
-export { LEVEL_WORDS };

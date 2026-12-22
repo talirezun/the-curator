@@ -10,7 +10,7 @@
 
 import { button } from '../../../shared/button.js';
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, isWholeToken, looksLikeToken, repoTyped, STEP_WORDS } from '../../../shared/github-step.js';
-import { rowName, stepTitle, keeperOf, lifeOf, lifeHtml, dayOf, ADD_CODE_ROW, GITHUB_EMPTY } from '../github.js';
+import { rowName, stepTitle, keeperOf, lifeOf, lifeHtml, dayOf, ADD_CODE_ROW, CODE_LEAD } from '../github.js';
 import { fieldHtml, refusalHtml, esc, mainActs } from './common.js';
 
 const FIELD = 'su-gh-token';
@@ -193,7 +193,7 @@ const REPO_WORDS = Object.freeze({
 });
 /** Your code without a row yet: which repository (and so which owner) the token is for. Nothing is asked of GitHub yet. */
 function askHtml(st) {
-  return '<p class="su-lead su-gs-lead">' + esc(GITHUB_EMPTY.code) + '</p>' +
+  return '<p class="su-lead su-gs-lead">' + esc(CODE_LEAD) + '</p>' +
     fieldHtml({ id: REPO_FIELD, label: REPO_WORDS.label, placeholder: 'owner/name', hint: REPO_WORDS.hint, error: st.error ? st.error.simple : '' }) +
     mainActs({ label: REPO_WORDS.go, id: 'su-gh-repo-go', attrs: { 'data-su-act': 'gh-repo' } });
 }

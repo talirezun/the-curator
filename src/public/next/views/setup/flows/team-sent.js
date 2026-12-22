@@ -12,7 +12,7 @@ import { fmtAge } from '../../../shared/format.js';
 import { monogram } from '../../projects/model.js';
 import { TASK_STATES, TEAM_SETUP, TEAM_SENT as S, cleanName, joinList } from '../../../shared/words.js';
 
-const STATE = { todo: 'To do', 'in-progress': 'In progress', 'in-review': 'In review', merged: 'Merged', blocked: 'Blocked', canceled: 'Canceled' };
+const STATE = { todo: 'To do', 'in-progress': 'In progress', 'in-review': 'In review', merged: 'Merged', blocked: 'Blocked', canceled: 'Canceled', done: 'Done' };
 const stateWord = (s) => (TASK_STATES.indexOf(STATE[s]) !== -1 ? STATE[s] : String(s));
 const parse = (t) => { try { return JSON.parse(t); } catch { return undefined; } };
 /** Every single value of a JSON document by its address ("computer.name"); an empty list or object is one value. */

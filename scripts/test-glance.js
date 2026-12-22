@@ -186,14 +186,14 @@ await on(ana, async () => {
   ok(fingerprint(ana.dom) + fingerprint(ana.ud) === before, '★ not one byte written');
   ok(requests === asked && runs === 0, '★ no request, and no check of the projects started', { requests: requests - asked, runs });
   await get('/api/memory/projects/needs-summary'); await NS.sharedNeedsSummary().whenIdle(); ok(runs === 1, 'control: Home\'s reading does start it');
-  const { setSetupGoals } = await import(mod('src/brain/config.js'));
-  const n1 = (await get('/api/glance')).needs.length; setSetupGoals(['your-brain', 'team', 'connect', 'agents-brain']);
+  const { setApiKeys } = await import(mod('src/brain/config.js'));
+  const n1 = (await get('/api/glance')).needs.length; setApiKeys({ geminiApiKey: 'zz-not-a-real-key-000000000000' });   // one need fewer: “Add an API key”
   const n2 = (await get('/api/glance')).needs.length; noteWrite(); const n3 = (await get('/api/glance')).needs.length;
-  ok(n1 === n2 && n3 > n2, 'the dear parts are kept until something is written, then read again', [n1, n2, n3]);
+  ok(n1 === n2 && n3 === n2 - 1, 'the dear parts are kept until something is written, then read again', [n1, n2, n3]);
   // v4.22.0 (B2 F10): the Setup overview kept from before the projects were checked has no project's line in it.
-  setSetupGoals([]); noteWrite(); NS.__resetSharedNeedsSummary(); NS.__setSharedNeedsSummaryDeps({ listProjects: async () => [{ domain: 'work', project: 'tidepool' }], compute: async () => [] });
+  noteWrite(); NS.__resetSharedNeedsSummary(); NS.__setSharedNeedsSummaryDeps({ listProjects: async () => [{ domain: 'work', project: 'tidepool' }], compute: async () => [] });
   G.__resetGlance(); const e1 = (await get('/api/glance')).needs.length;
-  setSetupGoals(['your-brain', 'team', 'connect', 'agents-brain']); const e2 = (await get('/api/glance')).needs.length;
+  setApiKeys({ geminiApiKey: '' }); const e2 = (await get('/api/glance')).needs.length;
   await get('/api/memory/projects/needs-summary'); await NS.sharedNeedsSummary().whenIdle(); const e3 = (await get('/api/glance')).needs.length;
   ok(e1 === e2 && e3 > e2, '★ a check of the projects that has answered since drops the kept Setup reading', [e1, e2, e3]);
 });

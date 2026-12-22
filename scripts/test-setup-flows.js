@@ -89,7 +89,7 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
       RENDERED.push([id + ' (' + (pro ? 'Pro' : 'Simple') + ')', id, st, pro, html]);
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
-      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
+      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply|copy-repo)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
     }
   }
@@ -124,20 +124,6 @@ section('§2 setup-changed fires once per completed step, never on a refusal');
     await FLOWS.skills.press('apply', el({}), st, api);
     ok(log.changed.length === 1 && log.finish.length === 1 && log.finish[0].outcome.text === 'Antigravity’s skills are installed. It can continue from its next session.', 's04b: skills once; the outcome line', log.finish);
   }
-  // goals
-  {
-    const { api, log } = fakeApi({ '/api/setup/connect/goals': { m: 'PUT', a: (b) => ({ ok: true, goals: { chosen: b.chosen, source: 'chosen' } }) } });
-    const st = FLOWS.goals.init(T({ flow: 'goals' }), { overview: OV });
-    await FLOWS.goals.press('goal', el({ 'data-su-value': 'team' }, true), st, api);
-    await FLOWS.goals.press('goals-save', el({}), st, api);
-    const put = log.req.find((r) => r.m === 'PUT');
-    ok(put && JSON.stringify(put.body) === JSON.stringify({ chosen: ['your-brain', 'team', 'connect', 'agents-brain'] }), 'goals: the body is the allow-list, in the canonical order', put && put.body);
-    ok(log.changed.length === 1, 'goals: once');
-    const r = fakeApi({ '/api/setup/connect/goals': { m: 'PUT', a: { ok: false, reason: 'goals_invalid', words: { simple: 'Those choices could not be saved.', pro: 'x' } } } });
-    const st2 = FLOWS.goals.init(T({ flow: 'goals' }), { overview: OV });
-    await FLOWS.goals.press('goals-save', el({}), st2, r.api);
-    ok(r.log.changed.length === 0 && /could not be saved/.test(FLOWS.goals.html(st2, { pro: false })), 'goals refused: no event, said');
-  }
   // instructions (I's routes)
   {
     const { api, log } = fakeApi({
@@ -161,6 +147,18 @@ section('§2 setup-changed fires once per completed step, never on a refusal');
     await FLOWS.instructions.press('keep-local', el({}, true), st2, k.api);
     Object.assign(st2, { step: 3, outcome: null });
     ok(st2.keepLocal === true, 'keep-local is the person\'s tick');
+    // v4.22.0 (C1 F6): in a card, what the rule recommends is planned at once, a file to CREATE too; with every file fine, the same press adds the project's mark.
+    const asked = async (recommendation, files) => {
+      const c = fakeApi({ '/api/setup/connect/instructions/scan': { m: 'POST', a: { ok: true, repo: { known: true }, files, harnessesHere: ['codex'], recommendation } }, '/api/setup/connect/instructions/plan': { m: 'POST', a: Object.assign({}, fx('plan-codex-build'), { otherWays: { prompt: 'P' } }) } });
+      const s3 = FLOWS.instructions.init(T({ flow: 'instructions', args: { domain: 'exhibit', project: 'exhibit-site' } })); s3.card = true;
+      await FLOWS.instructions.load(s3, c.api);
+      const sent = c.log.req.find((r) => /instructions\/plan/.test(r.url));
+      return { files: sent ? sent.body.files.join() : '', html: FLOWS.instructions.html(s3, { pro: false }) };
+    };
+    const none = await asked({ rule: 'create', write: [], create: ['AGENTS.md'], warn: null }, [{ name: 'CLAUDE.md', present: false }, { name: 'AGENTS.md', present: false }, { name: 'GEMINI.md', present: false }]);
+    ok(none.files === 'AGENTS.md' && /id="su-card-do"/.test(none.html) && !/type="checkbox"|GEMINI/.test(none.html), '★ C1 F6: a folder with no instruction file: one press, no file list, no box to tick', none);
+    const mark = await asked({ rule: 'add-to-existing', write: [], create: [], warn: null }, [{ name: 'CLAUDE.md', present: false }, { name: 'AGENTS.md', present: true, block: 'current' }, { name: 'GEMINI.md', present: false }]);
+    ok(mark.files === 'AGENTS.md' && /id="su-card-do"/.test(mark.html), '…and one where only the project’s mark is missing', mark);
   }
   // instructions on a build without I's routes → v4.16 path
   {
@@ -250,6 +248,11 @@ section('§5 the folder (A12)');
   ok(/Found on this computer/.test(h) && /~\/code\/exhibit-site/.test(h) && /It belongs to exhibit-site/.test(h) && /btn-primary[^>]*data-su-act="use-found"|data-su-act="use-found"[^>]*>/.test(h), 's02: the found folder is a one-press pick ("It belongs to exhibit-site")');
   ok(/Choose another folder…/.test(h) && /Paste a path instead/.test(h), 's02: "Choose another folder…" and the closed "Paste a path instead"');
   await FLOWS.folder.press('pick', el({}), st, api);
+  // From the retired test-setup-goals.js: the dialog's words are the server's own.
+  const { pickPathHandler } = await import('../src/routes/config.js');
+  const said = [];
+  for (const prompt of ['project', 'Delete everything']) await pickPathHandler({ body: { prompt } }, { status() { return this; }, json() { return this; } }, { caps: { folderPickerStyle: 'native-dialog' }, pickFolderHook: async (o) => { said.push(o.prompt); return '/picked'; } });
+  ok(said.join('|') === 'Choose this project’s folder:|Choose a folder:', 'the folder dialog says a sentence of the server\'s, never the caller\'s text', said);
   const pick = log.req.find((r) => r.url === '/api/config/pick-path');
   ok(pick && pick.body.prompt === 'project', 'Choose… asks the OS picker with the key `project` (never a sentence)');
   const h2 = FLOWS.folder.html(st, { pro: false });

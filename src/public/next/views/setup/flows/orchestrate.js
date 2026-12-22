@@ -3,7 +3,7 @@
 //
 // Two steps, in Setup's existing Orchestrate section (pages show, Setup does:
 // no page button, no drawer). It is reached by the project's own Setup line
-// ("Orchestrate this project · Off ›") and by Setup › More › Orchestrate.
+// ("Orchestrate this project · Off ›") and by the project's own page in Setup.
 //   1 Who plans    one press on an agent (harness · computer, its lab, in use
 //                  now / last save). The merge rule is said ONCE, here, where
 //                  the person hands over the role (§9).

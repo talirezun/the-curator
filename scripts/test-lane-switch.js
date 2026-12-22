@@ -36,12 +36,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const SO = await import('../src/routes/setup-overview.js');
 const SCN = await import('../src/routes/setup-connect.js');
-const P = await import('../src/public/next/views/setup/page.js');
+const P = await import('../src/public/next/views/setup/layers.js');
 const F = await import('../src/public/next/views/setup/flows/index.js');
 const AC = await import('../src/public/next/views/setup/flows/add-computer.js');
 
 const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const buttons = (h) => (String(h).match(/<button\b[^>]*>[\s\S]*?<\/button>/g) || []).map((b) => ({ label: text(b), act: (/data-su-act="([^"]*)"/.exec(b) || [])[1] || '', primary: /btn-primary/.test(b), quiet: /btn-quiet|btn-ghost|kit-link/.test(b) }));
+const buttons = (h) => (String(h).match(/<button\b[^>]*>[\s\S]*?<\/button>/g) || []).map((b) => ({ label: text(b.replace(/<span class="visually-hidden">[^<]*<\/span>/g, '')), act: (/data-su-act="([^"]*)"/.exec(b) || [])[1] || '', primary: /btn-primary/.test(b), quiet: /btn-quiet|btn-ghost|kit-link/.test(b) }));
 
 async function rowFor(status, configured = true) {
   SCN.__setSetupDeps({ laneStatus: status });
@@ -51,11 +51,9 @@ async function rowFor(status, configured = true) {
 }
 const OV = { ok: true, sections: [{ id: 'backup', title: 'Backup', state: 'ready', summary: { simple: 'Backed up', pro: 'Backed up' },
   items: [{ id: 'backup', kind: 'backup', state: 'ready', title: 'Backup', summary: { simple: 'Last backup 2 min ago', pro: 'x' } }] }] };
-const drill = (rows, pro = false) => P.sectionBodyHtml(OV, { pro, view: { section: 'backup', kind: 'item', item: 'backup',
-  drill: drillOf(rows, pro), outcome: null } }, 'backup');
-// drillModel is what wire.js renders the item through.
-const IT = await import('../src/public/next/views/setup/items.js');
-function drillOf(rows, pro) { return IT.drillModel({ ok: true, id: 'backup', kind: 'backup', title: { simple: 'Backup', pro: 'Backup' }, rows, actions: [] }, { pro }); }
+// v4.22.0: its line stands on GitHub and your computers, under the drawing (layers.js githubHtml); two computers here.
+OV.sections[0].items[0].facts = { repo: 'demo/brain', lastBackupAt: null, auto: false, computers: [{ name: 'A', here: true, lastBackupAt: null }, { name: 'B', here: false, lastBackupAt: null }] };
+const drill = (rows, pro = false) => { const h = P.githubHtml(OV, { ans: { ok: true, id: 'backup', kind: 'backup', rows, actions: [] }, rows: [], pro }); return h.slice(h.indexOf('Automatic backup')); };
 
 section('§1 the server row');
 {
@@ -123,7 +121,7 @@ section('§4 G1 by source: no second lane control anywhere');
   ok(JSON.stringify(writers) === JSON.stringify(['src/public/next/views/setup/flows/add-computer.js', 'src/public/next/views/setup/flows/lane.js', 'src/public/next/views/setup/wire.js']),
     'the lane is written only by the consent card (Add this computer, the lane flow) and Backup’s Turn off', writers);
   const offPress = files.filter((f) => /data-su-act['"]?\s*:\s*['"]lane-off['"]|data-su-act="lane-off"/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
-  ok(offPress.length === 1 && offPress[0] === 'src/public/next/views/setup/page.js', 'one “Turn off” press, drawn in one place (Setup’s item rows)', offPress);
+  ok(offPress.length === 1 && offPress[0] === 'src/public/next/views/setup/layers.js', 'one “Turn off” press, drawn in one place (GitHub and your computers)', offPress);
 }
 
 section('§5 a stopped lane says so, in both layouts, with its fix (audit M4/M5)');

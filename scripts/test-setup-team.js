@@ -134,7 +134,8 @@ const read = (n) => (n.nodeType === 3 ? n.nodeValue : / (visually-hidden|is-off)
 const text = (n) => (n ? read(n).replace(/\s+/g, ' ').trim() : '');
 const body = () => text(dock().querySelector('.su-body'));
 const el = (id) => doc.getElementById(id);
-const crumb = () => text(dock().querySelector('.su-crumb-t'));
+// v4.22.0: a step's title names its project too ("ticket-search · Work with other people").
+const crumb = () => text(dock().querySelector('.su-crumb-t')).replace(/^[a-z-]+ · /, '');
 
 // §8, on every screen met: the faults are collected here and said once at the end.
 const faults = { back: [], primary: [], control: [], time: [], words: [], token: [], names: [], cut: [] }; let screens = 0;
@@ -158,6 +159,7 @@ const type = async (id, v) => { const f = el(id); if (!f) { ok(false, 'the field
 const be = async (c) => { SU.closeSetup(); await settle(); SU.__resetSetup(); me = c; globalThis.__viewed = null; await SU.initSetup(); await settle(); SU.closeSetup(); await settle(); };
 const open = async (t) => { await SU.openSetupAt({ ...t, from: 'rail-setup' }); await settle(); look('open'); };
 const page = (d, p) => open({ section: 'agents-brain', item: `project:${d}/${p}` });
+const ROW = (k) => 'su-tn-' + k.replace(/[^A-Za-z0-9_-]/g, '-');
 const line = (d, p) => `su-li-team-${d}-${p}`;
 const tick = async (...cs) => { for (const c of cs) { clock += 61000; await asMe(c, () => T.teamTick()); } for (const c of cs) { clock += 2000; await asMe(c, () => T.teamCheck(REPO, { force: true })); } };
 const posts = (end) => sent.filter(([m, u]) => m === 'POST' && u.endsWith(end));
@@ -234,7 +236,8 @@ ok(/No agent has worked on this project on this computer yet\./.test(body()) && 
 
 section('§4 Ben joins');
 await be(ben); await open({ section: 'agents-brain' });
-ok(/Join a Team project With the invitation someone sent you/.test(text(el('su-li-team-join'))), 'the first level has the door the invitation names', body());
+el(ROW('layer:team')).press(); await settle();
+ok(/You were invited Paste the invitation you were sent/.test(body()) && /Join with an invitation…/.test(text(el('su-li-team-join'))), 'Team has the door for an invitation', body());
 await press('su-li-team-join', '04a-empty');
 await press('su-team-next');
 ok(/This invite code is not complete\. Copy the whole invitation again/.test(body()), 'nothing pasted: what to do', body());
@@ -295,7 +298,7 @@ section('§4b a personal account: the broad token, said before it is made (03c, 
   ok(/Add people on GitHub/.test(body()) && /Add them as collaborators of the repository “search-team”\./.test(body()), '02d: collaborators', body());
   await press('su-team-people'); ok(opened.pop() === 'https://github.com/ana-demo/search-team/settings/access', '…on the repository’s own page');
   await press('su-team-copy'); const code = clip;
-  await be(car); await open({ section: 'agents-brain' }); await press('su-li-team-join'); await type('su-team-code', code); await press('su-team-next');
+  await be(car); await open({ section: 'team' }); await press('su-li-team-join'); await type('su-team-code', code); await press('su-team-next');
   await type('su-team-token', tokens[300]); await press('su-team-check', '04d-no-access-personal');
   ok(/Your GitHub token is kept\. You do not need a new one\./.test(body()) && !/Already accepted/.test(body()), '04d: the older kind of token works as soon as she is let in', body());
   // B1 (the screens review): "kept" is true only while the token is in the open panel; the server stores nothing GitHub refused.
@@ -413,6 +416,9 @@ section('§5b “What the team sees”: every value that was sent has its line')
   const b = await sentOf(ben, 'work'); const pb = check(b.files, b.team, 'Ben');
   ok(/Ben Ito[^]*last save[^]*You accepted the task[^]*/.test(pb) && pb.includes('Your agent says: In review') && pb.includes('Uses the new index.') && pb.includes('The slow part is the first search.\n\nNext: measure it again.') && !/private/.test(pb), 'his name, his agent, his task with its state, note and short handoff word for word', pb);
   dump(b.files, b.team, 'flow-sent-ben');
+  // v4.22.0: a worker may report "done" too; every state its agent can save has a word on this page.
+  const words = ['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled', 'done'].filter((state) => { const files = b.files.map((f) => Object.assign({}, f, { text: f.text.replace(/"in-review"/g, JSON.stringify(state)) })); return !/Your agent says: [A-Z]/.test(plain(drawn(files, b.team, true))); });
+  ok(!words.length, '★ every state an agent can report is said in a word, “Done” too', words);
   const a = await sentOf(ana, 'code'); dump(a.files, a.team, 'flow-sent-ana'); const pa = check(a.files, a.team, 'Ana');
   ok(pa.includes('Your Claude Code plans the tasks') && pa.includes('Highlight matches') && pa.includes('Keep it fast.') && pa.includes('Fast search.') && pa.includes('Ben Ito'), 'the tasks, whose they are, the goal, who plans', pa);
   // Everything the composer can write at once: an open request, earlier planners, a removed person, a stop.
@@ -494,7 +500,7 @@ ok(/You left the Team project\./.test(body()) && lastBody('/leave').deleteSent =
 await press('su-level-back'); await press('su-level-back');
 ok(/Work with other people Off/.test(text(el(line('work', 'ticket-search')))), 'the project is his alone', body());
 await press('su-level-back'); await press('su-li-recent', 'recent');
-ok(/Left the Team project Project ticket-search · Undo works for 30 days/.test(body()) && /Joined the Team project/.test(body()), 'Recent changes names the press and the project', body());
+ok(/Left the Team project Project ticket-search · Today, \d\d:\d\d Undo/.test(body()) && /Joined the Team project/.test(body()), 'Recent changes names the press and the project', body());
 const undo = dock().querySelectorAll('[data-su-act="undo-run"]')[0]; const n0 = sent.length; await press(undo.id, 'recent-undone');
 ok(sent.slice(n0).filter(([m, u]) => m === 'POST' && u === '/api/team/work/ticket-search/undo').length === 1 && !sent.slice(n0).some(([, u]) => /connect\/undo/.test(u)) && /Put back as it was/.test(body()), '★ a Team project’s press is undone by its own route, never by Setup’s', sent.slice(n0).map((x) => x.slice(0, 2)));
 ok((await asMe(ben, () => W.WS.readTeam('work', 'ticket-search'))).on === true && /put back/.test(body()) && dock().querySelectorAll('[data-su-act="undo-run"]').length >= 1, 'Ben is in again, and the line says “put back”', body());
@@ -512,7 +518,7 @@ await tick(ana); await press('su-team-undo'); ok(/Put back as it was\./.test(bod
 
 section('§7 the same name, another domain, a project found in a Shared Brain');
 repo.people[300] = 'write';   // GitHub still holds the copy from before the Undo: stopped
-await be(car); await open({ section: 'agents-brain' }); await press('su-li-team-join'); await type('su-team-code', invitation); await press('su-team-next');
+await be(car); await open({ section: 'team' }); await press('su-li-team-join'); await type('su-team-code', invitation); await press('su-team-next');
 await type('su-team-token', tokens[300]); await press('su-team-check', 'not-found'); await type('su-team-name', 'Cara Lund');
 ok(/The project “ticket-search” was not found on GitHub\. It may have been stopped/.test(body()) && !!el('su-team-again'), 'an invitation to a project that was stopped: said before the press, with the way forward', body());
 await tick(ana); await press('su-team-again', 'same-name');
