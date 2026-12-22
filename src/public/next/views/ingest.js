@@ -5708,6 +5708,11 @@ function patchAddRowProgress(token) {
   return true;
 }
 
+/** The one cell patchAddRowProgress patches: in the staged file's row, or the source's own. */
+function addProgressCell() {
+  return '<span class="ing-add-progress" id="ing-add-progress" role="status">' + renderAddRowProgress() + '</span>';
+}
+
 function stagedRowHtml(r, i, m) {
   const running = state.submitting && state.file === r.file;
   const uploading = state.queueSubmitting;
@@ -5719,7 +5724,7 @@ function stagedRowHtml(r, i, m) {
     meta.push(fmtTokens(tok) + ' tokens' + (Number.isFinite(r.entry.calls) ? ' · ' + r.entry.calls + ' AI call' + (r.entry.calls === 1 ? '' : 's') : ''));
   }
   let status;
-  if (running) status = '<span class="ing-add-progress" id="ing-add-progress" role="status">' + renderAddRowProgress() + '</span>';
+  if (running) status = addProgressCell();
   else if (uploading) status = marker('working', { word: 'Saving…' });
   else if (r.rejected) status = tag({ label: 'Won’t be added' });
   else if (!r.entry && (m.loading || !m.est) && !m.error) status = '<span class="ing-add-price" aria-label="Working out the price">' + skeletonBar(84, 12) + '</span>';
@@ -5771,6 +5776,10 @@ function addDropHtml() {
       '<input type="file" id="ing-file-input" accept="' + SOURCE_ACCEPT + '" multiple hidden' + (disabled ? ' disabled' : '') + ' aria-label="Choose sources to add" />' +
     '</div>'
   );
+}
+
+function addFailureHtml() {
+  return renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail);
 }
 
 function addStagedHtml(m) {
@@ -5855,7 +5864,7 @@ function addStagedHtml(m) {
     '</div>' +
     notes.join('') +
     renderDuplicate() +
-    (state.writeLeftFailed ? '' : renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail)) +
+    (state.writeLeftFailed ? '' : addFailureHtml()) +
     '<div class="ing-add-actions">' +
       '<span class="ing-add-buttons">' + addBtn + clearBtn + '</span>' +
       addModelLineHtml(m.runsOn, m.est) +
@@ -6052,7 +6061,7 @@ function addRecentHtml() {
         meta: meta.join(' · '),
         // THE NOTES ARE ON THE ROW (never-hide): a run whose pipeline dropped,
         // redirected or renamed something says so here, in both modes.
-        status: running ? '<span class="ing-add-progress" id="ing-add-progress" role="status">' + renderAddRowProgress() + '</span>'
+        status: running ? addProgressCell()
           : (left ? statusChip('needs-you', { count: left, label: left === 1 ? 'page not written' : 'pages not written' }) + ' ' : '') +
             (notes ? tag({ label: notes + (notes === 1 ? ' note' : ' notes') }) : ''),
         control: running ? '' : write.control,
@@ -6067,7 +6076,7 @@ function addRecentHtml() {
       '<h2 class="ing-add-eyebrow" id="ing-add-recent-h">Added recently</h2>' +
       addOutcomeHtml() +
       // A staged file shows a failure under its own row; this press has no staged file.
-      (state.writeLeftFailed ? renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail) : '') +
+      (state.writeLeftFailed ? addFailureHtml() : '') +
       (state.recentError ? addNotice('error', 'Could not read what was added recently', String(state.recentError)) : '') +
       body +
     '</section>'
