@@ -137,7 +137,7 @@ export function handoffBody(d) {
   return out.join('');
 }
 
-const IN_PLAN = { todo: ['off', 'Set back to to do in the plan'], 'in-progress': ['state', 'Set to in progress in the plan'], 'in-review': ['waiting', 'Set to in review in the plan'], merged: ['ready', 'Set to merged in the plan'], blocked: ['needs-you', 'Set to blocked in the plan'], canceled: ['off', 'Canceled in the plan'] };
+const IN_PLAN = { todo: ['off', 'Set back to to do in the plan'], 'in-progress': ['state', 'Set to in progress in the plan'], 'in-review': ['waiting', 'Set to in review in the plan'], merged: ['ready', 'Set to merged in the plan'], blocked: ['needs-you', 'Set to blocked in the plan'], canceled: ['off', 'Canceled in the plan'], done: ['ready', 'Set to done in the plan'] };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 /**
  * WHAT A SAVE OF THE PLAN DID TO A TASK (`change` of GET …/saves), in plain words, the most important
@@ -178,6 +178,6 @@ export function taskTrail(saves, t, o = {}) {
   }
   const inPlan = (s) => { const w = planWords((s.tasks.find((x) => x && x.id === id) || {}).change, o.nameOf); const n = Number.isInteger(s.version) ? 'plan ' + s.version : 'the plan'; return w ? w.title + ' · ' + n : 'Changed in ' + n; };
   const trail = mine.filter((s) => s.at !== o.skipAt).map((s) => ({ key: o.key(s), mono: o.mono(s), when: o.when(s),
-    title: s.kind === 'spec' ? inPlan(s) : (s.tasks.find((x) => x.id === id).state === 'released' ? 'Given back: ' : '') + (str(s.headline) || 'A save without a headline') }));
+    title: s.kind === 'spec' ? inPlan(s) : (s.tasks.find((x) => x.id === id).state === 'released' ? 'Given back: ' : s.tasks.find((x) => x.id === id).state === 'done' ? 'Finished: ' : '') + (str(s.headline) || 'A save without a headline') }));
   return { trail, startedAt };
 }

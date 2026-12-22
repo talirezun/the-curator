@@ -278,7 +278,7 @@
 // creates no cycle.
 import { queueBusyTransition } from './shared/ingest-queue-logic.js';
 import { docsUrl } from './shared/docs-links.js';
-import { watchFront } from './shared/while-visible.js';
+import { watchFront, visibleTimeout } from './shared/while-visible.js';
 import { fmtSize } from './shared/format.js';
 import { drawerMarkup, trapTab } from './shared/drawer.js';
 import { createSidebarDrawer } from './shared/sidebar-drawer.js';
@@ -2543,6 +2543,25 @@ export function setHomeNeedsCount(n, tone) {
   } catch { /* no rail yet — the next renderRail() draws it */ }
 }
 export function homeNeedsCount() { return _homeNeeds; }
+/**
+ * The number before Home has been opened, from GET /api/glance (Home's own rows, read without a request or a
+ * write). Home's later reading wins. Where the projects' setup check has not run yet it is started, and the
+ * number read once more; no timer beyond that.
+ */
+export const HOME_NUMBER_AGAIN_MS = 15000;
+async function homeNumberAtStart(again = false) {
+  try {
+    const r = await fetch('/api/glance');
+    const j = r.ok ? await r.json() : null;
+    // Home opened meanwhile: its own reading stands.
+    if (!j || j.ok !== true || state.view === 'home' || (!again && _homeNeeds !== null)) return;
+    setHomeNeedsCount(j.badge, j.tone);
+    if (!again && j.setup && j.setup.known === false) {
+      await fetch('/api/memory/projects/needs-summary');
+      visibleTimeout(() => homeNumberAtStart(true), HOME_NUMBER_AGAIN_MS);
+    }
+  } catch { /* no number is better than a guessed one */ }
+}
 // On a phone the Home item lives inside the menu, so the menu button carries
 // the same count (fix round A): its name says it, a small ◆ shows it.
 function paintMenuNeeds() {
@@ -4365,6 +4384,8 @@ function boot() {
   armSettingsFileRecheck();
 
   navigate(savedView);
+  // v4.22.0 (B2 F10): the app reopens on the last page, so Home's number is read once even when Home is not it.
+  if (state.view !== 'home') homeNumberAtStart();
 
   // HIGH-2 fix: cover a hard page reload landing mid-batch, not just an
   // in-app navigate-away-and-back — see the active-job watcher's own

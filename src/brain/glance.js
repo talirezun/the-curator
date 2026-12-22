@@ -36,12 +36,12 @@ export const KEEP_MS = 10 * 60 * 1000;
 const kept = new Map();   // name → { epoch, at, value }
 /** TEST-ONLY: forget what was kept. */
 export function __resetGlance() { kept.clear(); }
-async function keep(name, now, read) {
+async function keep(name, now, read, mark = '') {
   const k = kept.get(name);
-  if (k && k.epoch === writeEpoch() && now - k.at < KEEP_MS) return k.value;
+  if (k && k.epoch === writeEpoch() && k.mark === mark && now - k.at < KEEP_MS) return k.value;
   const epoch = writeEpoch();
   const value = await read();
-  if (value) kept.set(name, { epoch, at: now, value });
+  if (value) kept.set(name, { epoch, at: now, value, mark });
   return value;
 }
 
@@ -49,19 +49,22 @@ async function keep(name, now, read) {
 export async function glanceFacts(now = Date.now()) {
   const missing = [];
   const part = async (name, read, none) => { try { const v = await read(); return v === undefined || v === null ? (missing.push(name), none) : v; } catch { missing.push(name); return none; } };
+  // v4.22.0 (B2 F10): the projects' check is looked at first: the Setup overview kept from before it answered has no
+  // project's line in it, so it is read again when the check's answer changes.
+  let summary = { projects: [], computing: false, known: false };
+  try { summary = sharedNeedsSummary().peek(); } catch { missing.push('setup'); }
+  const checkedMark = (summary.projects || []).map((e) => e.domain + '/' + e.slug + ':' + e.checkedAt).join();
   const [presence, rows, snoozes, overview, plan, team, sync] = await Promise.all([
     part('working', async () => (await import('../routes/computers.js')).presenceKept(now), null),
     part('tasks', () => readNeedsRows(now), []),
     part('snoozes', async () => (await import('../routes/needs.js')).readSnoozes(now), []),
-    part('setup', () => keep('overview', now, async () => (await import('../routes/setup-overview.js')).buildOverview({ peek: true })), null),
+    part('setup', () => keep('overview', now, async () => (await import('../routes/setup-overview.js')).buildOverview({ peek: true }), checkedMark), null),
     part('instructions', () => keep('plan', now, async () => (await import('../routes/setup-instructions-all.js')).planAll({})), null),
     part('team', () => keep('team', now, sharedBrains), { enabled: false, connections: [] }),
     part('backup', () => keep('sync', now, async () => (await import('./sync.js')).getStatus()), null),
   ]);
   let settled = new Set();
   try { settled = new Set((await import('./team-choices.js')).readTeamLeft()); } catch { settled = new Set(); }
-  let summary = { projects: [], computing: false, known: false };
-  try { summary = sharedNeedsSummary().peek(); } catch { missing.push('setup'); }
   return { now, presence, rows, snoozes, overview, plan, team, sync, settled, summary, missing: [...new Set(missing)] };
 }
 /** What GET /api/sharedbrain/list says of the pages waiting to be sent (Home's Team row). */
@@ -88,8 +91,8 @@ function targetOf(it) {
   return { view: 'home' };
 }
 
-/** Home's red and amber rows over the facts. Pure. */
-export function needsOf(f) {
+/** Home's three levels over the facts: the one answer for the rows and for Home's number. Pure. */
+function levelsOf(f) {
   // Home lists the projects by their newest save (when the agent saved, never when the file arrived).
   const entries = (f.summary.projects || []).slice().sort((a, b) => (Date.parse(b.savedAt || '') || 0) - (Date.parse(a.savedAt || '') || 0));
   const projects = entries.map((e) => HM.mergeNeedsSummary({ domain: e.domain, project: e.slug, needs: null, needRows: null, resumes: null, keptAt: null, savedAnywhere: undefined }, e));
@@ -100,7 +103,10 @@ export function needsOf(f) {
   const active = HM.applySnooze(list, { rule: SNOOZE, items: f.snoozes, now: f.now }).active;
   // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in `active` by their key.
   for (const r of f.rows) if (r.kind !== 'tasks' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
-  const levels = HM.homeLevels(active, leftModel(f.overview, { plan: f.plan, settled: f.settled }));
+  return HM.homeLevels(active, leftModel(f.overview, { plan: f.plan, settled: f.settled }));
+}
+/** Home's red and amber rows over the facts. Pure. */
+export function needsOf(f, levels = levelsOf(f)) {
   return [...levels.red, ...levels.amber].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.detail || '', ...(it.from ? { from: it.from } : {}), target: targetOf(it) }));
 }
 
@@ -153,12 +159,13 @@ export function heardOf(f) {
 export async function glance(now = Date.now()) {
   const f = await glanceFacts(now);
   const guard = (fn, none) => { try { return fn(); } catch { f.missing.push(fn.name || 'part'); return none; } };
-  const needs = guard(() => needsOf(f), []);
+  const levels = guard(function needs() { return levelsOf(f); }, null);
+  const needs = levels ? needsOf(f, levels) : [];
   const w = guard(() => workingOf(f), { rows: [], last: null });
   const heard = guard(() => heardOf(f), arrivals({ now }));
   return {
     ok: true, readAt: new Date(now).toISOString(),
-    needs, working: w.rows, lastWorking: w.last,
+    needs, badge: levels ? levels.badge : null, tone: levels ? levels.tone : null, working: w.rows, lastWorking: w.last,
     heard: heard.others, connection: heard.connection, inStep: heard.inStep,
     alone: !(f.presence && f.presence.others && f.presence.others.length) && !heard.others.length,
     setup: { known: f.summary.known === true, computing: f.summary.computing === true },

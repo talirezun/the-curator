@@ -4293,6 +4293,8 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     extractFunction(viewSrc, 'forgetProject', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'payloadSignature', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'refreshIndex', 'memory.js') + '\n' +
+    extractFunction(viewSrc, 'applyProjectRead', 'memory.js') + '\n' +
+    'async function loadScope() {}\n' +
     extractFunction(viewSrc, 'refreshScopeList', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'nextPollDelay', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'stopPoll', 'memory.js') + '\n' +
@@ -4565,20 +4567,22 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 try { blockStart();
-  // Nothing selected (an empty project receiving its first save): adopting
-  // would paint a scope name over a document that was never read. The Reload
-  // offer owns this case.
-  // MEASURED LIMIT, recorded rather than implied away: this pins the COMBINED
-  // behaviour, not the `!state.scope` line. Removing that line alone leaves
-  // this green — the membership check below it returns for a falsy scope
-  // anyway — so it is defence in depth and is described as such in the source.
-  // The membership check itself IS load-bearing and is mutation-proven above.
+  // v4.22.0 (C1 F2): an EMPTY project receiving its first save. Nothing is on screen to swap, so the poll puts the
+  // first handoff there, list and document together, and no Reload offer is raised for it.
   const s = liveState({ scope: null, detail: null, projectRead: { scopes: [] } });
-  const r = makeRevalidator(s, thirdScopeWritten(1_005_000));
+  const first = { scope: 'claude', machine: 'mac', headline: 'First handoff', harness: 'Claude Code', writtenAt: new Date(1_005_000).toISOString(), ageSeconds: 1 };
+  const r = makeRevalidator(s, (url) => url === '/api/memory'
+    ? { ok: true, json: async () => ({ ok: true, projects: [{ project: 'projects', hasBrief: false, scopeCount: 1, savedCopies: 1,
+        lastWriteAt: first.writtenAt, ageSeconds: 1, headline: first.headline }] }) }
+    : { ok: true, json: async () => ({ ok: true, scopes: [first],
+        ...(/open=newest/.test(url) ? { open: { scope: 'claude', machine: 'mac', current: { headline: first.headline } } } : {}) }) });
   await r.refreshIndex(1);
-  eq('with nothing selected the picker is left to the Reload offer', s.projectRead.scopes.length, 0);
-  ok('...and that offer is raised', s.staleWrite === true);
-  ok('...and no document was invented for a scope that was never read', s.detail === null);
+  eq('the first save appears on the open page: the list has it', s.projectRead.scopes.length, 1);
+  eq('...it is the pair on screen', s.scope, 'claude');
+  eq('...with its document, read and not invented', s.detail && s.detail.current.headline, 'First handoff');
+  ok('...nobody picked a computer', s.machine === null);
+  ok('...and no Reload offer stands beside it', s.staleWrite === false);
+  ok('...it is painted', r.calls.render >= 1);
 } catch (e) { blockCrashed(e); }
 
 try { blockStart();
@@ -8729,24 +8733,18 @@ try { blockStart();
   ok('...and NO pointer away from the one control that answers the question '
     + 'this screen asked',
   !unchosen.includes('id="mem-fnd-to-domains"')
-    && !/Create a project in Domains/.test(unchosen), unchosen.slice(-400));
+    && !/>New project</.test(unchosen), unchosen.slice(-400));
 
-  // ── (a2) THE POINTER'S NEW HOME: renderNoProjects (v3.62.0) ────────────
-  // The counterpart to (a): `renderNoProjects` is the one screen `renderMain`
-  // paints when `!state.activeProject`, so the missing thing really is a
-  // project and "Create a project in Domains" is the true next step — for
-  // either of its two sentences, since a domain must exist before a project
-  // can and Domains is where both are made.
+  // ── (a2) THE BUTTON ON renderNoProjects (v4.22.0, B2 F4) ───────────────
+  // It makes what is missing: a domain where there is none, a project otherwise (it used to open a domain's
+  // Add tab, where nothing creates a project).
   {
     const noDomains = makeRenderers({ domainsScanned: 0 }).renderNoProjects();
-    ok('no domains at all: still gets the pointer to Domains',
-      noDomains.includes('id="mem-fnd-to-domains"')
-      && /Create a project in Domains/.test(noDomains), noDomains.slice(-400));
+    ok('no domains at all: the button says Create a domain',
+      noDomains.includes('id="mem-fnd-to-domains"') && />Create a domain</.test(noDomains), noDomains.slice(-400));
     const noneSaved = makeRenderers({ domainsScanned: 3 }).renderNoProjects();
-    ok('domains exist, nothing saved: SAME pointer, same control id — one '
-      + 'binder, one navigation, never a second write path',
-    noneSaved.includes('id="mem-fnd-to-domains"')
-      && /Create a project in Domains/.test(noneSaved), noneSaved.slice(-400));
+    ok('domains exist, nothing saved: the button says New project, and no page is named that has none',
+      noneSaved.includes('id="mem-fnd-to-domains"') && />New project</.test(noneSaved) && !/domain’s Projects|Create a project in Domains/.test(noneSaved), noneSaved.slice(-400));
     // ── WHO IT IS FOR, ON BOTH ARMS (v3.64.0, §5.2) ────────────────────
     // The rail cannot carry prose, so a researcher with no agents meets a
     // button called "Context" and can only find out what it is by pressing

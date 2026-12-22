@@ -321,6 +321,8 @@ export function homeNeeds(o = {}) {
   // ONE "Fix in Setup". Agents' brain and Backup are not repeated here: their
   // needs are already rows of their own above (one door per need).
   out.unshift(...setupNeedRows(o.setup));
+  // v4.22.0 (C1 F8): an agent that asks you something waits for you: its row stands first.
+  out.sort((a, b) => (a.question === b.question ? 0 : a.question ? -1 : 1));
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
@@ -333,6 +335,9 @@ export const TASK_NEED_WORDS = Object.freeze({
   blocked: (id) => id + ' asks you a question',
 });
 export const REVIEW = 'Review…';
+/** A question as far as one row shows it; the task's page has all of it. */
+export const QUESTION_MAX = 160;
+const cutQuestion = (q) => (q.length > QUESTION_MAX ? q.slice(0, QUESTION_MAX - 1).trimEnd() + '…' : q);
 /**
  * v4.18.0 (contract §6 `kind: "tasks"`, A1): GET /api/needs `rows` → Home
  * rows, ONE per project, never per task; its press opens the project's Tasks
@@ -350,11 +355,15 @@ export function taskNeedRows(rows) {
     if (!domain || !project || seen.has(domain + '/' + project)) continue;
     seen.add(domain + '/' + project);
     const named = (Array.isArray(r.tasks) ? r.tasks : []).filter((x) => x && TASK_ID_RE.test(str(x.id)) && TASK_NEED_WORDS[x.why]);
-    const detail = named.length ? named.slice(0, 3).map((x) => TASK_NEED_WORDS[x.why](x.id)).join(' · ') + (named.length > 3 ? ' · +' + fmtCount(named.length - 3) : '') : str(r.detail);
+    // v4.22.0 (C1 F8): a question comes first, in its own words (quoted: they are the agent's).
+    const asks = named.filter((x) => x.why === 'blocked');
+    const words = asks.concat(named.filter((x) => x.why !== 'blocked'))
+      .map((x, i) => (i === 0 && x.why === 'blocked' && str(x.question) ? x.id + ' asks: “' + cutQuestion(x.question) + '”' : TASK_NEED_WORDS[x.why](x.id)));
+    const detail = words.length ? words.slice(0, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : '') : str(r.detail);
     const task = TASK_ID_RE.test(str(t.task)) ? t.task : (named[0] ? named[0].id : '');
     out.push({
       key: 'tasks:' + domain + '/' + project, brain: 'agents', cls: 'tasks', level: 'amber',
-      title: HOME_WORDS.needsProject(project), short: project, detail,
+      title: HOME_WORDS.needsProject(project), short: project, detail, ...(asks.length ? { question: true } : {}),
       fix: { kind: 'tasks', label: REVIEW, target: { domain, project, task } },
     });
   }
@@ -682,7 +691,7 @@ export function homeCards(o = {}) {
     // Its fix is on the project's own page (a task, a role, a held change), never in Setup: the word goes there.
     return tn ? { ...row, kind: 'needs-you', word: 'Needs you', door: tn.fix.kind === 'door' ? tn.fix.door : null, page: tn.fix.kind === 'door' ? null : tn.fix.target } : row;
   });
-  const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
+  const cap = (rows) => ({ rows: rows.slice(0, 3), rest: rows.slice(3), more: Math.max(0, rows.length - 3) });
   // Reaudit N1: how many of each card's sources (ALL of them, not only the
   // three drawn) the app could not say anything about — a domain never
   // scanned or scanned before a change, a project with no fresh reading, a
@@ -1021,6 +1030,7 @@ export const TASK_MARK = Object.freeze({
   'merged': Object.freeze(['ready', TASK_STATES[3]]),
   'blocked': Object.freeze(['needs-you', TASK_STATES[4]]),
   'canceled': Object.freeze(['off', TASK_STATES[5]]),
+  'done': Object.freeze(['ready', TASK_STATES[6]]),
 });
 export const TASK_ID_RE = /^T-\d{3,}$/;
 /** Blocked always waits on you (§2.4 rule 5): the line says so. */
@@ -1258,8 +1268,9 @@ export function homeLevels(active, left) {
     out.amber.push({ ...it, level: 'amber', primary: false });
   }
   if (L) for (const item of L.items) out[item.level].push(leftRow(item));
-  // Setup's items lead each level in Setup's own order; the rest follow.
-  for (const k of ['amber', 'grey']) out[k].sort((a, b) => (a.setup === b.setup ? 0 : a.setup ? -1 : 1));
+  // An agent's question first (v4.22.0); then Setup's items in Setup's own order; then the rest.
+  const rank = (x) => (x.question ? 0 : x.setup ? 1 : 2);
+  for (const k of ['amber', 'grey']) out[k].sort((a, b) => rank(a) - rank(b));
   const badge = needsCount(out.red) + needsCount(out.amber);
   return { ...out, badge, tone: out.red.length ? 'error' : badge ? 'needs-you' : null, setupRows: L ? L.count : 0 };
 }

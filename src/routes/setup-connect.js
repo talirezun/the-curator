@@ -657,6 +657,7 @@ router.post('/apply', gate, async (req, res) => {
   dropHarnessesCache();
   // v4.17.0 (B amendment 6): the project's needs are re-checked in the ONE needs summary.
   await refreshAfter(rec.request.domain, rec.request.project);
+  runProjects.set(out.runId, { domain: rec.request.domain, project: rec.request.project });
   // Audit F2: Undo is promised only when Undo can do it.
   const undo = await undoAnswer(out.runId);
   res.json({
@@ -722,6 +723,9 @@ router.post('/undo', gate, async (req, res) => {
   if (!out.ok && out.reason === 'busy') return fail(res, 409, 'busy');
   if (!out.ok && out.reason === 'config_changed') return fail(res, 409, 'plan_changed');
   if (!out.ok && (!out.results || !out.results.length)) return fail(res, 409, out.reason || 'apply_failed', { items: (out.refusals || []).map(publicUndoItem) });
+  // What was put back (all or part) changes the project's needs, a commit that was waiting among them.
+  const at = runProjects.get(rec.runId);
+  if (at) await refreshAfter(at.domain, at.project);
   res.json({
     ok: !!out.ok, runId: out.runId || null, undoes: rec.runId, complete: out.complete === true,
     // Audit F7: an undo that stopped part way says so in Simple — what is back, what is not, why.
@@ -1213,6 +1217,12 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
 // v4.17.0 — instruction files (A10/A13) and the Claude app extension (A14)
 // ─────────────────────────────────────────────────────────────────────────
 
+/**
+ * v4.22.0 (B2 F3): which project each run of this server wrote for, so its Undo checks it again. Memory only: after a
+ * restart there is no kept check to be stale.
+ */
+const runProjects = new Map();   // runId → { domain, project }
+
 /** After a write that may change a project's needs: re-check it in the ONE needs summary (≤ 3 s). */
 async function refreshAfter(domain, project) {
   if (!domain || !project) return;
@@ -1339,6 +1349,7 @@ router.post('/instructions/apply', gate, async (req, res) => {
   const results = out.results.map(publicResult);
   dropHarnessesCache();
   await refreshAfter(rec.domain, rec.project);
+  runProjects.set(out.runId, { domain: rec.domain, project: rec.project });
   const undo = await undoAnswer(out.runId);
   res.json({
     ok: true, runId: out.runId, results, writtenAt: out.writtenAt, recorded: out.recorded,

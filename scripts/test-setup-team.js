@@ -416,6 +416,9 @@ section('§5b “What the team sees”: every value that was sent has its line')
   const b = await sentOf(ben, 'work'); const pb = check(b.files, b.team, 'Ben');
   ok(/Ben Ito[^]*last save[^]*You accepted the task[^]*/.test(pb) && pb.includes('Your agent says: In review') && pb.includes('Uses the new index.') && pb.includes('The slow part is the first search.\n\nNext: measure it again.') && !/private/.test(pb), 'his name, his agent, his task with its state, note and short handoff word for word', pb);
   dump(b.files, b.team, 'flow-sent-ben');
+  // v4.22.0: a worker may report "done" too; every state its agent can save has a word on this page.
+  const words = ['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled', 'done'].filter((state) => { const files = b.files.map((f) => Object.assign({}, f, { text: f.text.replace(/"in-review"/g, JSON.stringify(state)) })); return !/Your agent says: [A-Z]/.test(plain(drawn(files, b.team, true))); });
+  ok(!words.length, '★ every state an agent can report is said in a word, “Done” too', words);
   const a = await sentOf(ana, 'code'); dump(a.files, a.team, 'flow-sent-ana'); const pa = check(a.files, a.team, 'Ana');
   ok(pa.includes('Your Claude Code plans the tasks') && pa.includes('Highlight matches') && pa.includes('Keep it fast.') && pa.includes('Fast search.') && pa.includes('Ben Ito'), 'the tasks, whose they are, the goal, who plans', pa);
   // Everything the composer can write at once: an open request, earlier planners, a removed person, a stop.

@@ -139,10 +139,8 @@ import {
   openReader, isCurrentReader,
   // v3.78.0: step 5's "Remove <custom tool>" closes the evidence it was on.
   closeReader,
-  // THE SHELL'S ONE NAVIGATION CHOKEPOINT. Used by the POINTER this view
-  // carries — "Create a project in Domains", on the screen `renderMain`
-  // reaches when there is no project to select — which is a pointer rather
-  // than a second write path.
+  // THE SHELL'S ONE NAVIGATION CHOKEPOINT. Used by the empty screen's
+  // "Create a domain" when there is no domain to put a project in.
   navigate,
   // ── WHICH DOMAIN THE DOMAINS VIEW SHOULD LAND ON (v3.62.0, P1-9) ──────
   // `views/domains.js` keeps its active slug in module state and falls back
@@ -2496,21 +2494,13 @@ async function refreshIndex(token) {
  * less: the picker is now current, so "what is below may not be the latest"
  * is a claim about the document alone, which is exactly what it says.
  *
- * Two cases where the fresh list is deliberately NOT adopted:
+ * NOTHING SELECTED has two cases. A project that had NO save when it was read
+ * takes its first one, list and document together (v4.22.0: the page said
+ * "No save yet" until the person left it and came back). Otherwise a read is
+ * still out or failed, and nothing is adopted.
  *
- *   · NOTHING SELECTED. An empty project that has just received its first
- *     save would otherwise gain a picker while state.detail is still null,
- *     painting a scope name over a document that was never read. The Reload
- *     offer already covers that case correctly, and one healing path is
- *     better than two that must agree.
+ * One case where the fresh list is deliberately NOT adopted:
  *
- *     STATED RATHER THAN OVER-CLAIMED: this check is DEFENCE IN DEPTH and is
- *     not independently load-bearing today. Deleting it leaves the suite
- *     green, because the membership check below already returns for a falsy
- *     state.scope — no real scope list contains null, and slugSegment cannot
- *     mint an empty scope name. It is kept because it says what is meant, and
- *     because it is what still holds if the membership check is ever loosened
- *     (a mutation removing THAT one goes red). Measured, not assumed.
  *   · THE SELECTED SCOPE IS GONE. A save can only add, so this needs a
  *     directory removed out of band — but adopting then would leave the
  *     picker unable to show state.scope, and it would silently
@@ -2524,9 +2514,22 @@ async function refreshIndex(token) {
 async function refreshScopeList(token, domain, project) {
   const startedAt = Date.now();
   const key = keyOf(domain, project);
-  const read = await fetchState(domain, project, {}, token);
+  // v4.22.0 (C1 F2): no save was there when the project was read, so there is no document a reader could lose.
+  const first = !state.scope && !state.detail && !!state.projectRead && !(state.projectRead.scopes || []).length;
+  const read = await fetchState(domain, project, first ? { open: 'newest', as: 'project' } : {}, token);
   if (!isCurrentMount(token) || activeKey() !== key) return;
   if (!read.data) return;
+  if (first && (read.data.scopes || []).length) {
+    // The first handoff goes on screen as it would on arrival; the poll's own paint (it waits while the person
+    // types or a list is open) shows it.
+    forgetProject(domain, project);
+    state.staleWrite = false;
+    const applied = applyProjectRead(read.data, startedAt);
+    if (!applied.opened && applied.pick) {
+      await loadScope(applied.pick.scope, applied.pick.machine || null, token, { deliberate: false, keepDetail: true });
+    }
+    return;
+  }
   if (!state.scope) return;
   const names = (read.data.scopes || []).map((s) => s.scope);
   if (!names.includes(state.scope)) return;
@@ -5429,7 +5432,7 @@ function taskPress(act, b) {
   const id = b.getAttribute('data-task') || '';
   // F56: a pull request without an address: the press opens the task.
   if (act === 'task-open') { showPrjDrawer({ kind: 'task', key: id, back: b.id || null }, myMountToken); return true; }
-  if (act === 'copy-goal' || act === 'copy-goal-next') { prjCopy(b, goalPrompt({ domain: state.activeDomain, project: state.activeProject, next: act === 'copy-goal-next' }), 'Copied — paste it and finish its last sentence'); return true; }
+  if (act === 'copy-goal' || act === 'copy-goal-next') { prjCopy(b, goalPrompt({ domain: state.activeDomain, project: state.activeProject, next: act === 'copy-goal-next', done: ((prjTasksResp() || {}).tasks || []).some((t) => t.state === 'done') }), 'Copied — paste it and finish its last sentence'); return true; }
   if (act === 'panel-at') { prjGoTo(b.getAttribute('data-at')); return true; }
   if (act === 'task-copy-merged') {
     const tr = prjTasksResp(); const t = tr && (tr.tasks || []).find((x) => x && x.id === id);
@@ -5869,25 +5872,18 @@ function renderNoProjects() {
     : (Number.isInteger(n) && n > 0
         ? 'Nothing has been saved in ' + (n === 1 ? 'your domain' : 'any of your ' + n + ' domains') + ' yet. '
         : 'Nothing has been saved yet. ') +
-      'A project appears here the moment an agent saves a handoff, or you write it a brief in Your brain › a domain’s Projects.';
+      'A project appears here when you make one, or the moment an agent saves a handoff.';
   const audience = 'A project is for work that outlives one conversation: a book, a research programme, a codebase.';
-  // ── §8(e): THE POINTER LIVES WHERE THE MISSING THING IS A PROJECT ──────
-  // Moved here from `renderFoundations`'s no-manifest arm (v3.62.0): that
-  // state is reached INSIDE a project that has already been selected — the
-  // chooser right there IS the way to answer it, and a pointer away from the
-  // page would send the person who came to make that choice somewhere else.
-  // Here the project itself does not exist yet — by definition, this is the
-  // one screen `renderMain` reaches only when `!state.activeProject` — so
-  // "Create a project in Domains" is the true next step whichever of the two
-  // sentences above is on screen, and `mem-fnd-to-domains` is the one control
-  // id `bindFoundationRows` already wires, never a second navigation path.
+  // ── §8(e): THE PRESS MAKES THE MISSING THING (v4.22.0, B2 F4) ──────────
+  // This is the one screen `renderMain` reaches only when `!state.activeProject`, so its button makes a
+  // project (the New project flow). With no domain at all there is nowhere to put one: it says so first.
   return (
     '<div class="empty-card">' +
       '<div class="empty-title">' + title + '</div>' +
       renderDescription(body + ' ' + audience, { html: true }) +
       '<div class="mem-fnd-elsewhere">' +
         '<button type="button" class="btn btn-secondary btn-xs" id="mem-fnd-to-domains">' +
-        'Create a project in Domains</button>' +
+        (noDomains ? 'Create a domain' : 'New project') + '</button>' +
       '</div>' +
     '</div>'
   );
@@ -8589,11 +8585,14 @@ function bindFoundationRows(root, token) {
   // GitHub instead" — see shared/foundations-add.js.
   bindAddDoors(root, token);
 
-  // ── "Create a project in Domains" (§8(e)) ──────────────────────────────
-  // A POINTER, not a second create path. `navigate` is the shell's single
-  // navigation chokepoint and this is an ordinary use of it.
+  // ── The empty screen's button (§8(e)): a domain where there is none, else the New project flow ──
   const toDomains = root.getElementById ? root.getElementById('mem-fnd-to-domains') : null;
-  if (toDomains) toDomains.addEventListener('click', () => { navigate('domains'); });
+  if (toDomains) {
+    toDomains.addEventListener('click', () => {
+      if (state.domainsScanned === 0) { navigate('domains'); return; }
+      openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-fnd-to-domains' });
+    });
+  }
 
   // ── "Copy the drafting request" (P2-8) ─────────────────────────────────
   // The text is composed by shared/agent-instructions.js from THIS project's

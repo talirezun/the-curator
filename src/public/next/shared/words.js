@@ -146,7 +146,7 @@ export const LANE_TROUBLE = Object.freeze({
   refused: { simple: 'Waiting: handoffs are not reaching your other computers right now. Back up now still carries them.', act: 'Try again…' },
 });
 
-export const TASK_STATES = Object.freeze(['To do', 'In progress', 'In review', 'Merged', 'Blocked', 'Canceled']);
+export const TASK_STATES = Object.freeze(['To do', 'In progress', 'In review', 'Merged', 'Blocked', 'Canceled', 'Done']);
 
 // ── Pro is a free VIEW, never a plan (v4.15.1, the cold gate on Setup) ────
 // A newcomer read the rail's PRO tile and Home's "More in Pro · Turn on Pro"

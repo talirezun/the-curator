@@ -735,5 +735,46 @@ section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Back
   ok(/data-tx-info="syn-auto-info"|id="syn-auto-info/.test(body), 'the switch’s ⓘ ("sends only") is beside its heading');
 }
 
+section('§18 v4.22.0 (C1 F8) — an agent\'s question to the person stands first on Home, with its text');
+{
+  const HM18 = await import('../src/public/next/views/home/model.js');
+  const NS18 = await import('../src/brain/needs-summary.js');
+  const task = (id, needsYou, more) => ({ id, needsYou, source: 'report', reportNote: '', note: '', ...more });
+  const rows = NS18.taskNeedsRows([
+    { domain: 'd', project: 'alpha', on: true, board: { tasks: [task('T-007', 'merge')] } },
+    { domain: 'd', project: 'beta', on: true, board: { tasks: [task('T-002', 'merge'), task('T-001', 'blocked', { reportNote: 'Which floor plan do you want,\nA or B? ' + 'x'.repeat(300), note: 'the planner’s note' })] } },
+  ]);
+  const beta = HM18.taskNeedRows(rows).find((r) => r.short === 'beta');
+  ok(/^T-001 asks: “Which floor plan do you want, A or B\? x+…” · T-002 waits for your merge$/.test(beta.detail), '★ the row says the question itself, first, on one line, quoted and bounded', beta.detail);
+  ok(beta.detail.length < 240, '...a long question is cut where it shows it', String(beta.detail.length));
+  const list = HM18.homeNeeds({ taskNeeds: rows, team: { enabled: true, connections: [] }, projects: [], sync: { configured: true, needs: [{ id: 'never-backed-up' }] } });
+  const lv = HM18.homeLevels(list, { known: true, projects: [], items: [{ level: 'amber', key: 'x', title: 'Add an API key', section: 'get-started' }] });
+  ok(lv.amber[0] && lv.amber[0].key === 'tasks:d/beta', '★ it is the first of Needs you, before Setup\'s own steps and everything else', lv.amber.map((r) => r.key).join());
+  ok(list[0].key === 'tasks:d/beta' && list[0].primary === true, '...and first in the list the widget reads', list.map((r) => r.key).join());
+  const plain = HM18.taskNeedRows([{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'blocked' }] }]);
+  ok(plain[0].detail === 'T-001 asks you a question', 'a blocked task without words still says it asks', plain[0].detail);
+}
+
+section('§19 v4.22.0 (B2 F7) — Home\'s cards open the thing they name');
+{
+  const HM19 = await import('../src/public/next/views/home/model.js');
+  const HP19 = await import('../src/public/next/views/home/page.js');
+  const domains = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ slug: 'dom-' + x, displayName: 'Domain ' + x, pageCount: 1 }));
+  const cards = HM19.homeCards({ domains, projects: [{ domain: 'dom-a', project: 'star-atlas', needs: null }] });
+  const html = HP19.homePageHtml({ pro: false, needs: [], cards, sentence: 'x', folder: '' });
+  ok((html.match(/role="link" tabindex="0" id="hm-card-open-dom-[abc]" data-hm-act="review" data-hm-target="dom-[abc]"/g) || []).length === 3, '★ each domain\'s name opens that domain');
+  ok(/data-hm-act="open" data-hm-domain="dom-a" data-hm-project="star-atlas"/.test(html), '★ a project\'s name opens that project');
+  ok(/data-hm-act="more" data-hm-brain="you"/.test(html) && !/hm-card-open-dom-d/.test(html), '★ "and 2 more" is a press');
+  const all = HP19.homePageHtml({ pro: false, needs: [], cards, sentence: 'x', folder: '', allRows: new Set(['you']) });
+  ok(/hm-card-open-dom-d/.test(all) && /hm-card-open-dom-e/.test(all) && !/data-hm-act="more"/.test(all), '...which shows the rest');
+}
+
+section('§20 v4.22.0 — Home asks who is working once a minute, not twice (B3 no. 8)');
+{
+  const src = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
+  const every = Number(/export const PRESENCE_EVERY_MS = ([0-9_]+);/.exec(src)[1].replace(/_/g, ''));
+  ok(every === 60000, 'every 60 s (the value scripts/resource-gate.mjs counts with)', String(every));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

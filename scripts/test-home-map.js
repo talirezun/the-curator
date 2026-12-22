@@ -67,7 +67,14 @@ section('§2 growth: a quiet node until it is set up, each with its one Setup do
   ok(off.map((n) => n.id).join(' ') === 'harnesses backup shared:none computers cloud', 'a new user: five quiet nodes', off.map((n) => n.id));
   ok(off.every((n) => n.mark && n.mark.word === 'Not set up'), 'each says "Not set up" (one kit mark)');
   ok(node(m, 'harnesses').door.setup.section === 'connect' && node(m, 'backup').door.setup.flow === 'backup-connect' && node(m, 'shared:none').door.setup.section === 'team', 'Connect an agent, Back up and Share pages open their Setup step');
-  ok(!node(m, 'computers').door && !node(m, 'cloud').door, 'without Backup, another computer and Phone & web have no door yet (Backup\'s is the one)');
+  // v4.22.0 (B2 F17): both were drawn under "press it to go there" and did nothing.
+  const pc = node(m, 'computers').door, cl = node(m, 'cloud').door;
+  ok(pc && pc.setup.section === 'backup' && !pc.setup.flow && cl && cl.setup.flow === 'phone' && MM.doorKey(pc) !== MM.doorKey(node(m, 'backup').door),
+    '★ without Backup, another computer opens Setup’s Backup page and Phone & web its own flow (which says Backup first)', [pc, cl]);
+  const team = MM.homeMap({ team: { enabled: true, connections: [{ id: 'x', label: 'Lab Notes' }] } });
+  const cards = HM.homeCards({ team: { enabled: true, connections: [{ id: 'x', label: 'Lab Notes' }] } });
+  const both = homePageHtml({ pro: false, needs: [], cards, sentence: 'x', map: team, folder: '' });
+  ok(/hm-row-open[^>]*data-hm-act="team-brain" data-hm-target="x"/.test(both) && screenFaults(both).length === 0, '★ F7: the Team card’s row opens its Shared Brain, and the map holds no second press for it', screenFaults(both));
   ok(!node(m, 'agents') && !node(m, 'mcp'), 'no Agents\' brain node without a project, no My Curator node without a harness');
   const g = MM.mapModel({ projects: 2, harnesses: H(1), backup: { configured: true } });
   ok(node(g, 'mcp') && node(g, 'agents') && !node(g, 'backup').off && node(g, 'computers').door.setup.flow === 'add-computer' && node(g, 'cloud').door.setup.item === 'phone' && node(g, 'cloud').door.setup.flow === 'phone',
