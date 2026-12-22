@@ -83,17 +83,6 @@ section('§2 the GitHub token left Settings (v4.20.0, F66)');
   ok(l.tab === 'storage' && l.anchor === null && l.setup === 'github', 'an old door to it opens Setup › GitHub access', JSON.stringify(l));
 }
 
-section('§3 Projects › the "no setup text" toast');
-{
-  const m = /\nconst NO_SETUP_TEXT_TOAST = (Object\.freeze\(\{[^\n]*\}\));/.exec(MEMORY);
-  ok(!!m, 'the toast is one named constant');
-  const t = m ? new Function('return ' + m[1])() : {};
-  ok(t.title === 'No setup text to copy' && t.lines && t.lines[0] === 'Open Settings › Agents for this agent’s setup text.',
-    'it says Settings › Agents and the setup text (P5-D3)', JSON.stringify(t));
-  ok(!/MCP bridge|MCP entry/.test(JSON.stringify(t)), 'never "MCP bridge" or "MCP entry"');
-  ok(/showToast\(NO_SETUP_TEXT_TOAST\)/.test(MEMORY), 'it is the toast the copy press shows');
-}
-
 section('§4 Domains › a build with no folder picker');
 {
   const classify = new Function(fn(DOMAINS, 'classifyPickResponse') + '\nreturn classifyPickResponse;')();

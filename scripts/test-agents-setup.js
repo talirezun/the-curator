@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { pageOf, agentsPanelOf } from './test-helpers/project-page.mjs';
 
 const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
@@ -111,10 +112,9 @@ function agentsModel(d, pro, view) {
   // Round 3 (P7-7): the steps table, the instruction file chips; Pro's
   // Rows/Table switch and the per-computer matrix are retired (another
   // computer is a column of the steps table in Pro, a row in Simple).
-  return { pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, { ...o, pro }),
+  return { pro, machineWord: 'Mac', state: 'ok', grid: M.harnessGrid(d, { ...o, pro: true }),
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
     skills: M.skillsFolders(d), // v4.21.0 (owner H4): both layouts, as memory.js builds it
-    travel: M.NOT_TRAVEL_NOTICE,
     notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' };
 }
 /** Round 3 (P7-3): the needs-you items live ONCE, at the top of Next
@@ -123,10 +123,7 @@ function agentsModel(d, pro, view) {
  *  your next session" and the Agent harnesses tab. */
 function agentsPage(d, pro, view, needsOverride) {
   const needs = needsOverride || M.needsItems(d, { pro, machineWord: 'Mac' });
-  const home = P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
-    note: { title: 'The latest note', by: 'Claude Code · this Mac' }, picks: M.harnessPicks(d, { machineWord: 'Mac', pro }), picksLabel: 'Picks it up on this Mac' });
-  return P.renderProjectsPage({ pro, tab: 'now', title: 'harbor-api', sentence: 's', needs: needs.length, panelHtml: home })
-    + P.renderProjectsPage({ pro, tab: 'agents', title: 'harbor-api', sentence: 's', needs: needs.length, panelHtml: P.agentsPanel(agentsModel(d, pro, view)) });
+  return pageOf(P, { title: 'harbor-api', needs }) + P.agentsPanel(agentsModel(d, pro, view));
 }
 /** One harness's checklist as the DRAWER draws it (release 6.1: the v4.9.0
  *  card moved from the page into the harness drawer, both modes). */
@@ -766,10 +763,6 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
       ok(body && !/Set it up for me|data-prj-act="connect-tool"/.test(body) && !/Not connected to The Curator/.test(body),
         '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': toolReaderContent never offers "Set it up for me" nor says "Not connected to The Curator"', body.slice(0, 300));
     }
-    const stm = M.stepsTableModel(d, { machineWord: 'Mac', pro: true });
-    const strow = stm.rows.find((r) => r.tool === t.id);
-    ok(strow && !/Not connected to The Curator/.test(JSON.stringify(strow)) && !/Set it up for me/.test(JSON.stringify(strow)),
-      '★ ' + name + ': Pro\'s steps-table row never says "Not connected to The Curator" nor offers "Set it up for me…"', JSON.stringify(strow).slice(0, 400));
     // C-3: it IS in use (its call or open connection proves it), and the missing entry is NO ◆.
     ok(M.toolInUse(t) === true && !M.setUpLaterItems(d, { machineWord: 'Mac' }).some((it) => (it.tools || []).includes(t.id)), '★ ' + name + ': counted in use (C-3), never Set up later');
     const needs = M.needsItems(d, { machineWord: 'Mac' }).filter((it) => (it.tools || []).includes(t.id) && /Not connected|connect/i.test(String(it.reason)));

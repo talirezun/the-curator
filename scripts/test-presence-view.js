@@ -141,8 +141,7 @@ console.log('\n§5 another computer\'s name is escaped everywhere');
   const mn = (x) => (M.computerOfMachine(x, names) || { name: x }).name;
   let sh = '';
   for (const pro of [false, true]) {
-    const t = M.handoffsTimeline(resp, { pro, now: NOW, machineName: mn, isHere: () => false });
-    sh += P.relayFigure(t, 820) + P.olderDrawerBody(M.olderHandoffsModel(resp, { pro, machineName: mn }))
+    sh += P.olderDrawerBody(M.olderHandoffsModel(resp, { pro, machineName: mn }))
       + P.saveDrawerBody(M.saveDrawerModel(resp.saves[0], resp.saves, null, { machineName: mn }));
   }
   ok(!/<img/.test(sh) && sh.includes('&lt;img src=x onerror=alert(1)&gt;'), 'the timeline, Older handoffs and a save\'s drawer escape a headline, a harness and a computer name (Simple and Pro)');
@@ -171,11 +170,6 @@ console.log('\n§5b G13 — no harness id under a title');
   const xp = EXPLAINERS['context.overview'];
   const xpText = xp.lead + ' ' + xp.points.map((q) => q.text).join(' ');
   ok(/A save writes a computer.s latest handoff/.test(xpText) && /handoff/.test(xpText), 'the timeline\'s ⓘ defines a save and a handoff', xpText);
-  const mdl = M.handoffsTimeline(resp, {});
-  for (const pro of [false, true]) {
-    const h = textOf(parseHtml(P.timelineHtml({ model: mdl, days: 7 }, pro)));
-    ok(/About the saves timeline/.test(h) || /prj-relay-info/.test(P.timelineHtml({ model: mdl, days: 7 }, pro)), 'the ⓘ that carries the definition is drawn in ' + (pro ? 'Pro' : 'Simple'));
-  }
 }
 
 // ── §6 names (C-1): the contract's /api/computers ─────────────────────────
@@ -213,8 +207,6 @@ console.log('\n§7 H1 a newer handoff waiting on GitHub · H5 friendly names onl
     // its friendly name' and 'H5: with no name known, "Another computer" —
     // never the raw host name' — Pro's steps table has no per-computer column
     // now; the grid's column heads keep H5 (friendlyGroupName, pinned above).
-    const tbl = M.stepsTableModel(d2, { machineWord: 'computer', pro: true, now: NOW, names });
-    ok(!tbl.columns.some((c) => /^c\d/.test(c.id)), 'N-7: Pro’s steps table holds no column per other computer', tbl.columns.map((c) => c.label));
   } else ok(false, 'fixture saved-both.json has another computer and a harness');
   const relay = { saves: [{ machine: 'sams-mac-mini-7b2c90', at: PRES.now, tool: 'codex', label: 'Codex' }], since: new Date(NOW - 7 * 864e5).toISOString(), windowDays: 7 };
   const r = M.relayModel(relay, { machineName: (x) => x, isHere: () => true, hereName: 'Mac mini', now: NOW, waiting: [{ name: 'MacBook Pro', count: 1 }] });

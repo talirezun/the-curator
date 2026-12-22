@@ -59,7 +59,7 @@ const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [20000
   meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'brief', tokens: 1800 }] } };
 const KIT_READ = { ok: true, project: 'tidepool', domain: 'work', readonly: false, brief: { present: true, text: '# tidepool\n', bytes: 120 },
   foundations: { budgetBytes: 204800, totalBytes: 0, documents: [] }, knowledgeDomains: ['work'] };
-const kitTab = (pro) => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: KIT_SS, pro }), rows: RM.rowsModel({ read: KIT_READ, ss: KIT_SS, pro }) });
+const needsOf = (items) => P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', last: null, needs: items });
 let passed = 0, failed = 0;
 function ok(c, m, detail) {
   if (c) { passed++; console.log('  ✓ ' + m); }
@@ -113,26 +113,18 @@ section('§1 P7-4 — every to-fix kind has its reason word (the effect, from th
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§2 "Can continue" from ONE place: pick = steps table = harnessRow, every payload');
+section('§2 "Can continue" from ONE place: the pick is the harness row, every payload');
 {
   let cells = 0;
   for (const [name, d] of payloads) {
     const picks = M.harnessPicks(d, MW);
-    const table = M.stepsTableModel(d, MW);
     for (const t of d.tools || []) {
       const h = M.harnessRow(t, d, MW);
       const pk = picks.find((p) => p.id === t.id);
-      const rw = table.rows.find((r) => r.tool === t.id);
       cells++;
-      ok(pk.kind === h.kind && rw.end.kind === h.kind && pk.word === rw.end.word, name + ' · ' + t.id + ': ' + h.kind + ' / ' + pk.word);
+      ok(pk.kind === h.kind, name + ' · ' + t.id + ': ' + h.kind + ' / ' + pk.word);
       if (h.kind === 'ready') ok(pk.word === 'Can continue', name + ' · ' + t.id + ': ready says Can continue');
       if (h.kind === 'needs-you') ok(NEEDS_REASONS.includes(pk.word), name + ' · ' + t.id + ': needs-you says a reason word, ' + pk.word);
-      // v4.21.0 (owner H4): the table shows Connected and Last read or save only; the skills and file steps are
-      // their own rows (Instructions and skills) and the drawer's steps (stepsRow keeps all four). The step it is on is read there.
-      const steps = M.stepsRow(t, d, MW).cells;
-      ok(Object.keys(rw.cells).every((k) => M.TABLE_COLUMNS.some((c) => c.id === k)), name + ' · ' + t.id + ': the table row carries only its table\'s cells', Object.keys(rw.cells));
-      if (h.kind === 'needs-you') ok(Object.values(steps).some((c) => c && c.kind === 'needs-you'), name + ' · ' + t.id + ': the amber outcome has an amber step (the step it is on)');
-      if (h.kind !== 'needs-you') ok(!Object.values(steps).some((c) => c && c.kind === 'needs-you'), name + ' · ' + t.id + ': no amber step on a harness that does not need you');
     }
   }
   ok(cells > 25, 'control: harness cells checked', cells);
@@ -173,10 +165,6 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
     ok(/Your edits/.test(text(sH)) && /your 1 line stays/i.test(text(sH)) && !/MY OWN WORDS/.test(sH) && /MY OWN WORDS/.test(pH), 'the harness drawer: an edited block shows "Your edits" — a line summary in Simple, the owner’s words in Pro');
     ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
   }
-  const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
-  ok(/AGENTS\.md/.test(msg) && /Replace ALL of that part/.test(msg) && /scope "main"/.test(msg) && /Keep every line OUTSIDE that part/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator section, keep the owner’s lines, then commit and push; it carries the instructions');
-  const lead = readFileSync(path.join(ROOT, 'src/brain/setup-check.js'), 'utf8').match(/const BLOCK_LEAD = "([^"]+)"/);
-  ok(lead && lead[1] === M.BLOCK_LEAD_WORDS, 'the message names the block by the SAME lead sentence the check finds it by');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -339,7 +327,7 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
     ok(/\.reader-body \{[^}]*overflow-y: auto/.test(shell), 'control: the reader body is the scrolling box the footer sticks in');
   }
   // m2: the needs-you › carries a stable id.
-  const nh = P.needsHtml([{ id: 'fix:block-outdated:codex', reason: 'r', detail: 'd', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } }, opens: { id: 'instructions' } }]);
+  const nh = needsOf([{ id: 'fix:block-outdated:codex', reason: 'r', detail: 'd', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } }, opens: { id: 'instructions' } }]);
   ok(/id="prj-need-fix-block-outdated-codex-open" data-kit-row-open="instructions"/.test(nh), 'm2: the ›’s id is the item’s, so a drawer hands focus back to it');
   ok(/id="prj-need-fix-block-outdated-codex"/.test(nh), 'm10: a fix button’s id is keyed on the item’s kind and harness, never its index');
   // m5: the two new reason words.
@@ -410,10 +398,7 @@ section('§11 the integration fixes (orchestrator screen comparison, 2026-12-02)
   const onlyPunct = D.wordDiff({ diff: { changed: [{ from: 'x,', to: 'x' }], changedWords: 1 } });
   ok(/…and 1 more not shown/.test(onlyPunct), 'a diff of punctuation only still says how many it left out (never silently empty)', onlyPunct);
   // 2. the ◆ marker sits right after the sentence (before the reserved Checking… place).
-  const page = P.renderProjectsPage({ pro: false, tab: 'now', title: 'exhibit-site', sentence: 'Claude Code saved 2 hours ago.', needs: 2, panelHtml: '<p>x</p>', checking: false });
-  const st = page.slice(page.indexOf('kit-op-status'));
   // v4.17.0 (storyboard s01, SIMPLIFY #17): RETIRED BY NAME 'the ◆ "N need a step" marker comes right after the sentence' — the count is said once, on the tab.
-  ok(st.indexOf('prj-needs-line') === -1 && /data-kit-tab="now"[\s\S]*?kit-count-need/.test(page), 'the header carries no second ◆ count; the Handoffs tab says it', st.slice(0, 400));
   // 3. every drawer kicker carries its brain (P7-13).
   const kick = (o) => { const h = drawerContent({ title: 'T', body: '<p>b</p>', ...o }).drawer.headHtml; const m = /kit-drawer-kicker">[\s\S]*?<span>([^<]*)<\/span>/.exec(h); return m ? m[1] : ''; };
   ok(kick({ kicker: 'instructions', brain: 'agents' }) === 'Agents’ brain · instructions', 'Projects: “Agents’ brain · instructions”', kick({ kicker: 'instructions', brain: 'agents' }));
@@ -481,7 +466,7 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
     { id: 'fix:0', reason: 'Claude Code doesn’t know this project', detail: 'CLAUDE.md is not in the folder yet', fix: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, tool: 'claude-code', tools: ['claude-code'] },
     { id: 'fix:1', reason: 'This folder isn’t marked as this project yet.', fix: { label: 'Copy a message for your agent harness', attrs: { 'data-setup-act': 'copy-message', 'data-message': msg } }, tool: null, tools: [] },
   ];
-  const j = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Knows this project', state: 'now' }], actions: [railAct] }, needs });
+  const j = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', last: null, rail: { steps: [{ label: 'Knows this project', state: 'now' }], actions: [railAct] }, needs });
   ok((j.match(/data-setup-act="copy-block"/g) || []).length === 1, 'page j: Copy the instructions appears ONCE (the rail\'s), never again on a row', (j.match(/data-setup-act="copy-block"/g) || []).length);
   ok(text(j).includes('Claude Code doesn’t know this project') && /data-prj-act="harness-open"/.test(j), '…and the row keeps its reason, opening its harness\'s steps instead (never-hide)');
   ok(!/\/var\/folders/.test(text(j)), 'page j: no temp path anywhere on the panel');

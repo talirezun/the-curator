@@ -72,9 +72,6 @@ for (const [name, html] of [['table', table], ['Instructions and skills', reads]
 ok(/>Connect</.test(table) && />Set folder</.test(table) && />Update</.test(reads), 'each chip says its action (Connect, Set folder, Update)');
 ok(/>Up to date</.test(reads) && !/>current</.test(reads), 'a file that holds says "Up to date", never "current"');
 
-console.log('§5 one glyph per thing');
-const railSetup = B.RAIL_FOOTER.find((r) => r.id === 'setup');
-ok(railSetup && P.SETUP_GLYPH === railSetup.glyph && P.SETUP_GLYPH !== 'gear', 'the project’s Setup door wears the rail’s Setup glyph (' + P.SETUP_GLYPH + '), never Settings’ gear');
 
 console.log('§6 the same fix never twice on the tab (orchestrator decision 1), over the 17 real setup payloads');
 {
@@ -88,7 +85,7 @@ console.log('§6 the same fix never twice on the tab (orchestrator decision 1), 
     for (const pro of [false, true]) {
       const o = { machineWord: 'computer', pro };
       const files = M.instructionFiles(d);
-      const html = P.agentsPanel({ pro, machineWord: 'computer', state: 'ok', table: M.stepsTableModel(d, o), grid: M.harnessGrid(d, o),
+      const html = P.agentsPanel({ pro, machineWord: 'computer', state: 'ok', grid: M.harnessGrid(d, o),
         files: files.map((x) => ({ name: x.name, kind: x.kind, word: x.word, readers: x.readers, door: D.stateFix(x.word, { domain: 'work', project: 'p', part: 'instructions' }) })),
         skills: M.skillsFolders(d), notices: [], folderNeed: true, hereName: 'this computer' });
       const targets = (html.match(/data-setup-door="[^"]*"/g) || []).map((x) => { const t = JSON.parse(x.slice(17, -1).replace(/&quot;/g, '"')); return [t.flow, (t.args || {}).harness || '', t.part || ''].join('|'); });

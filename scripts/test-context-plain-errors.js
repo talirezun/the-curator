@@ -242,23 +242,11 @@ section('8. Leftovers (agent F): the reader overlay and the Setup step show the 
   const readerErrorHtml = new Function('icon', 'escapeHtml', 'errorDetailHtml',
     functionSource(appSrc, 'readerErrorHtml') + '\nreturn readerErrorHtml;')(() => '<svg></svg>', esc, globalThis.errorDetailHtml);
 
-  // The handoff reader's failure, through the REAL request code: memory.js's
-  // openPreviousHandoff, lifted, against a fake fetch, with the payload the
-  // reader would be handed recorded.
-  const memSrc = stripComments(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8'));
-  const opened = [];
-  const openPrev = new Function('fetch', 'openReader', 'isCurrentMount', 'isCurrentReader', 'state', 'previousReaderContent',
-    functionSource(memSrc, 'openPreviousHandoff') + '\nreturn openPreviousHandoff;')(
-    async () => ({ ok: false, status: 500, json: async () => ({ ok: false, message: RAW }) }),
-    (c) => { opened.push(c); return opened.length; }, () => true, () => true,
-    { detail: { previous: { path: 'previous.md' }, scope: 's', machine: 'm' }, activeDomain: 'd', activeProject: 'p' }, () => null);
-  await openPrev(1);
-  const last = opened[opened.length - 1] || {};
-  ok('reader: CONTROL the replaced-handoff reader is opened with an error sentence',
-    typeof last.error === 'string' && !last.error.includes('EACCES'), last.error);
-  const rh = readerErrorHtml(last.error);
-  ok('reader: the error shows its technical detail under the sentence',
-    rh.includes(renderErrorDetail(errorDetailOf(last.error), errorCodeOf(last.error))) && rh.includes('(code: files-not-allowed)'), rh);
+  // A panel's error, through the real helpers: its sentence, and the technical detail under it.
+  const lastError = FI.failText({ ok: false, message: RAW }, 500, 'The handoff could not be read.');
+  const rh = readerErrorHtml(lastError);
+  ok('reader: CONTROL an error is a sentence, never the raw text', typeof lastError === 'string' && !lastError.includes('EACCES'), lastError);
+  ok('reader: the error shows its technical detail under the sentence', rh.includes(renderErrorDetail(errorDetailOf(lastError), errorCodeOf(lastError))), rh);
   ok('reader: CONTROL an error with nothing remembered has no detail line', !readerErrorHtml('Plain.').includes('tx-error-detail'));
 
   const SS = await import('../src/public/next/views/setup-step.js');

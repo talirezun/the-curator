@@ -86,8 +86,8 @@ const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&':
 
 /** The Projects glue, lifted, over a setup payload and a project read. */
 // Retired v4.13.0 (P3, the Handoffs tab): prjSavesPerDay, deleted from memory.js with the old History bars; no lifted function calls it.
-const NAMES = ['prjNowModel', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
-  'renderProjectsPage', 'prjCheckingShown', 'prjOpenNeedCount', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
+const NAMES = ['prjNowModel', 'prjLast', 'prjCantWork', 'prjWaysHtml', 'prjKnowNotices', 'prjFoot', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
+  'renderProjectsPage', 'prjCheckingShown', 'prjRowState', 'prjReadClasses', 'prjSetupLine', 'prjNeedsPerson', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
 function glue(data, read, o = {}) {
   const calls = { page: null };
   const state = { activeDomain: 'early-computing', activeProject: 'exhibit-site', projectRead: read, detail: o.detail || null, wsDelete: null, wsDeleteOutcome: null, ...(o.state || {}) };
@@ -100,15 +100,14 @@ function glue(data, read, o = {}) {
     prjHarnessRows: () => (data ? M.harnessRows(data, { machineWord: 'Mac' }) : null),
     newerOnAnotherMachine: () => null, unlistedCount: () => 0, firstNote: () => null, wsDeleteCardHtml: () => '', escapeHtml: esc,
     fmtSize: F.fmtSize, fmtCount: F.fmtCount, fmtAge: F.fmtAge, CAPTURE_WINDOW_DAYS: 30, PRJ_QUIET_CHECK_MS: 400,
-    computerRows: M.computerRows, relayWidthFor: P.relayWidthFor, historyBars: P.historyBars, relayModel: M.relayModel,
     foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '',
     // Retired v4.13.0 (What they read → read-wire.js): the prjKitFigure stub, its function is deleted and nothing lifted calls it.
-    COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, CONNECT_LABEL: P.CONNECT_LABEL,
+    COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, 
     kitCount: LABELS.count, kitMarker: STATUS.marker, prjNeedsSummary: o.needsSummary || null, prjSnoozes: null,
-    renderCopyOutcome: () => '', prjPanelHtml: o.panel || ((tab, rd) => (rd && rd.scopes && rd.scopes.length ? '' : '')),
+    renderCopyOutcome: o.panel || (() => ''), prjTravel: () => o.travel || null, sessionStartFor: () => null, prjTasksResp: () => null, renderMarkdown: (t) => esc(t),
     renderListboxHtml: () => '', prjMoreCfg: () => ({}), prjSentence: () => 'sentence.',
-    renderProjectsPageHtml: (m) => { calls.page = m; return P.renderProjectsPage(m); },
-    stepDownPrimaries: P.stepDownPrimaries, currentTab: () => o.tab || 'now', setupFor0: null,
+    projectPage: (m) => { calls.page = m; return P.projectPage(m); },
+    
     drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, toolReaderContent: () => null, hooksWordOf: S.hooksWord, effectiveFileOf: S.effectiveFile,
     // v4.17.0 (package P1): the doors into Setup and the ONE project mark.
     ...DRS, projectMark: PMK.projectMark, prjHereName: () => null, prjComputerNames: () => null, prjRouteFacts: () => null,
@@ -130,30 +129,18 @@ section('§1 audit M1 — before a first save the needs-you items are drawn AND 
   const items = g.api.prjNeeds(NOREAD);
   ok(items.length >= 2, 'control: the real payload has needs-you items with no save', items.length);
   const m = g.api.prjNowModel(NOREAD);
-  ok(!m.hasSave && Array.isArray(m.needs) && m.needs.length === items.length, 'prjNowModel draws the needs before a first save (never-hide)', m.needs && m.needs.length);
-  const html = P.nowPanel(m);
+  ok(!!m.rail && Array.isArray(m.needs) && m.needs.length === items.length, 'prjNowModel draws the needs before a first save (never-hide)', m.needs && m.needs.length);
+  const html = P.projectPage({ title: 'p', domain: 'early-computing', project: 'exhibit-site', sentence: 's.', ...m });
   const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
-  ok(home && html.indexOf('kit-home-needs') > html.indexOf('data-viz="steps"'), 'they are UNDER the first-visit rail');
+  ok(home && html.indexOf('kit-home-needs') < html.indexOf('data-viz="steps"'), 'they stand over the first-visit rail (v4.23.0: what needs you comes first)');
   ok(items.every((it) => words(home).includes(words(it.reason))), 'every item says its reason', words(home).slice(0, 200));
   ok(BANDS.primaryCount(home) === 0 && BANDS.primaryCount(html) <= 1, 'the rail’s pending step keeps the one primary; the rows’ fixes are secondary');
   g.api.renderProjectsPage();
-  ok(g.calls.page && g.calls.page.needs === items.length, 'A11: the header and tab are given the REAL count (no save)', g.calls.page && g.calls.page.needs);
-  const page = P.renderProjectsPage(g.calls.page);
-  ok(/◆|data-state="needs-you"/.test(page.slice(0, page.indexOf('data-prj-panel'))) && new RegExp(items.length + ' need').test(words(page)), 'the header says "N need a step" and the tab carries the ◆ count', words(page).slice(0, 200));
+  ok(g.calls.page && g.calls.page.needs.length === items.length, 'A11: the header and tab are given the REAL count (no save)', g.calls.page && g.calls.page.needs);
+  const page = P.projectPage(g.calls.page);
+  ok(new RegExp('kit-count-need[^>]*>(?:<span[^>]*></span>)?' + (page.match(/class="kit-home-need[ "]/g) || []).length + '<').test(page), 'the figure beside Needs you is the rows drawn', words(page).slice(0, 200));
 }
 
-{
-  // The tabs stand under the sentence and "This computer: …": both keep their place from the first paint on, so a press on
-  // a tab never meets empty page (v4.19.0: the line came 29 px late on every load, and presses were lost).
-  const CN = await import('../src/public/next/shared/computer-name.js');
-  const above = (h) => (h.slice(0, h.indexOf('kit-op-tabs')).match(/class="(?:kit-op-status|kit-op-subline|cn-line)"/g) || []).join();
-  const at = (read, computers) => { const g = glue(read ? payload('marker-missing') : null, read, read ? {} : { setup: null });
-    g.env.thisComputerLineHtml = () => CN.thisComputerLine({ computers, idPrefix: 'prj', showCount: true }); g.env.THIS_COMPUTER_PLACE = CN.THIS_COMPUTER_PLACE; g.env.prjCheckingShown = () => false;
-    g.api.renderProjectsPage(); return P.renderProjectsPage(g.calls.page); };
-  const first = at(null, null); const full = at(READ, { ok: true, thisComputer: { name: 'Mac mini' }, others: [] });
-  ok(/Mac mini/.test(words(full)) && above(full).split(',').length === 3 && above(first) === above(full), '★ the first paint keeps the place of every line above the tabs', [above(first), above(full)]);
-  ok(!/data-cn-act/.test(first) && /aria-hidden="true"/.test(CN.THIS_COMPUTER_PLACE), 'the kept place holds no control and says nothing');
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§1b v4.21.1 (P2): the project page says its changes to commit or push, once, with the list’s own door');
@@ -168,16 +155,16 @@ section('§1b v4.21.1 (P2): the project page says its changes to commit or push,
   const items = g.api.prjNeeds(READ);
   const it = items.find((x) => x.id === 'commit');
   ok(items.length === before + 1 && it && it.reason === 'Its agent instructions are not committed yet.' && /^AGENTS\.md · /.test(it.detail), '★ it is a row of the page’s own Needs you', items.map((x) => x.reason));
-  const html = P.needsHtml(items);
+  const html = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', needs: items, last: null });
   const line = over({ folder: 'exhibit-site', files: ['AGENTS.md'] }).projects[0];
   const same = (a) => JSON.stringify({ ...a, keepWork: 0 });
   ok(/Fix in Setup/.test(html) && same(JSON.parse(it.fix.attrs['data-setup-door'])) === same(DRS.statusTarget('early-computing', 'exhibit-site', line)), '★ its door is the list’s own', it.fix);
   ok(PMK.needClass(g.api.prjNeedRow(it, d)) === 'commit' && !PMK.raisesProject('commit'), 'the list keeps the word that says what to do, never a bare “Needs you”');
-  g.api.renderProjectsPage(); ok(g.calls.page.needs === items.length, 'the tab counts the rows drawn', g.calls.page.needs);
+  g.api.renderProjectsPage(); ok(g.calls.page.needs.length === items.length, 'the tab counts the rows drawn', g.calls.page.needs);
   const calm = { ...payload('ready'), toFix: [], tools: [] };
   ok(at(calm, null).api.prjNeeds(READ).length === 0, 'control: a page with nothing else left', at(calm, null).api.prjNeeds(READ).map((n) => n.reason));
   const alone = at(calm, { folder: 'exhibit-site', files: ['AGENTS.md'] }).api.prjNowModel(READ);
-  ok(alone.needs.length === 1 && alone.primary === 'continue', 'it stops no session: alone, Copy “continue” prompt stays the primary', [alone.needs.length, alone.primary]);
+  ok(alone.needs.length === 1, 'alone it is the one row', alone.needs.length);
   // The project file: the request names it, so its own row is not drawn beside it.
   for (const kind of ['marker-uncommitted', 'marker-unpushed']) {
     const x = payload('ready'); x.toFix = [{ kind, text: '.curator-project', detail: 'x', fix: { kind: 'copy-message', message: 'm', label: 'Copy' } }].concat(x.toFix || []);
@@ -198,7 +185,7 @@ section('§2 one count source — the open project’s sidebar mark is the heade
     const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'exhibit-site', scopeCount: 1 });
     const got = (/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1];
     // (with Setup absent, as here, the sidebar still counts the folder row; with Setup it says Setup's quiet word. The page's tab never counts it.)
-    ok(name === 'folder-not-set' ? g.calls.page.needs === 0 : n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
+    ok(name === 'folder-not-set' ? g.calls.page.needs.length === 0 : n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs.length === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
   }
 }
 
@@ -232,8 +219,8 @@ section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-
   ok(g.api.prjCheckingShown({ loading: true, data: {}, since: now - 100 }, now) === false, 'a re-check over a reading, under 400 ms: NOTHING shows (G4, the first frame)');
   ok(g.api.prjCheckingShown({ loading: true, data: {}, since: now - 900 }, now) === true, '…over 400 ms: the quiet marker shows');
   ok(g.api.prjCheckingShown({ loading: true, data: null, since: now }, now) === true, 'loading with no data: shows');
-  const calm = P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's.', checking: false, needs: 0, panelHtml: '' });
-  const busy = P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's.', checking: true, needs: 0, panelHtml: '' });
+  const calm = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', checking: false, last: null });
+  const busy = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', checking: true, last: null });
   ok(/class="prj-checking" aria-hidden="true"/.test(calm) && /class="prj-checking" data-on="1"/.test(busy), 'the marker’s place is reserved in both (no layout shift); only data-on shows it');
   ok(!/Checking…/.test(calm.replace(/data-word="Checking…"/g, '')) && /class="kit-mk-word prj-checking-ph" data-word="Checking…"><\/span>/.test(calm) && />Checking…</.test(busy),
     'G4: while off, the reserved place has NO loading word in the page text (CSS draws it from data-word, same width); on, the word is real text');
@@ -247,12 +234,12 @@ section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-
       'm11: projects.css stops every animation under the hidden Checking… place (its svg and all inside)'); }
   const d = payload('ready');
   const kept = glue(d, READ, { setup: { domain: 'early-computing', project: 'exhibit-site', data: d, loading: true, keptAt: iso(3 * 86400e3), since: Date.now() } });
-  const picks = kept.api.prjNowModel(READ).picks;
-  ok(picks.length && !picks.some((p) => p.word === 'Can continue'), 'm6: a reading kept on disk, while the check runs, draws no "Can continue" (its ready picks say Checking…)', JSON.stringify(picks.map((p) => p.word)));
+  const say = kept.api.prjNowModel(READ).foot.canContinue;
+  ok(/checking…$/.test(say), 'm6: a reading kept on disk, while the check runs, counts no agent as able to continue', say);
   kept.api.renderProjectsPage();
   ok(/^as of /.test(kept.calls.page.asOf), 'm6: …and the header says how old it is ("as of ‹age›")', kept.calls.page.asOf);
   const fresh = glue(d, READ);
-  ok(fresh.api.prjNowModel(READ).picks.some((p) => p.word === 'Can continue'), 'control: a fresh reading says Can continue');
+  ok(/here: [1-9]\d* of \d+$/.test(fresh.api.prjNowModel(READ).foot.canContinue), 'control: a fresh reading counts them', fresh.api.prjNowModel(READ).foot.canContinue);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -286,13 +273,7 @@ section('§5 behaviour pins — S1, S7, A5, the step-down');
   const page = { __prjWired: true };
   liftMem(['wireProjects'], { maybeLoadNewest: () => {}, prjFlashApply: () => { applied++; }, tasksStore: { ensure: () => {} }, boardFlip: { after: () => {} }, document: { querySelector: (s) => (s === '.prj-page' ? page : null), getElementById: () => null } }).wireProjects(1);
   ok(applied === 1, 'A5: every paint re-applies "Copied ✓" (wireProjects, even when the page is already wired)');
-  // The step-down: an open editor's primary and the view's primary never make two (the page would throw).
-  const flow = '<button type="button" class="btn btn-primary" id="mem-brief-save">Save</button><button type="button" class="btn btn-primary" id="other">x</button>';
-  const sd = glue(payload('ready'), READ, { panel: () => flow, tab: 'kit' });
-  let threw = '';
-  try { sd.api.renderProjectsPage(); } catch (e) { threw = e.message; }
-  const out = threw ? '' : P.renderProjectsPage(sd.calls.page);
-  ok(!threw && BANDS.primaryCount(out) === 1 && /class="btn btn-primary" id="mem-brief-save"/.test(out), 'the view steps an extra primary down — ONE primary, the page never throws', threw);
+
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -386,46 +367,6 @@ section('§8 merge leftover e — a Now card read after the last write never say
   const src = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(/staleWrite: !!state\.staleWrite && !prjNewestReadSinceWrite\(\)/.test(src) && /nowDetail = \{ key: w\.key, d: read\.data, sig: w\.sig, at: startedAt \}/.test(src),
     'the Now tab\'s notices ask it, and the newest read records when it started');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§9 gate final #1 — a project that is not open: the sidebar counts its KEPT reading as Home does (one function, one day rule)');
-{
-  const HM = await import('../src/public/next/views/home/model.js');
-  const PM = M;
-  let bad = [];
-  for (const { name } of PAYLOADS) {
-    const d = payload(name);
-    for (const [age, label] of [[60 * 60 * 1000, 'fresh'], [3 * 24 * 60 * 60 * 1000, 'old']]) {
-      const at = iso(age);
-      const kept = new Map([['early-computing/other', d]]);
-      const keptAt = new Map([['early-computing/other', at]]);
-      const g = glue(d, READ, { kept, keptAt });
-      const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'other', scopeCount: 1 });
-      const got = Number((/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1] || 0);
-      const k = PM.keptReadingNeeds(d, at);
-      const home = HM.homeCards({ projects: [{ domain: 'early-computing', project: 'other', needs: k.state === 'none' ? null : k.reasons, resumes: false, keptAt: at }] }).agents.rows[0];
-      const homeN = home.kind === 'needs-you' ? Number(home.count) : 0;
-      if (label === 'old' && (got !== 0 || /Can continue/.test(mark))) bad.push(name + ' old: the sidebar still marks ' + mark.slice(0, 80));
-      if (label === 'fresh' && got !== homeN) bad.push(name + ' fresh: sidebar ' + got + ' vs Home ' + homeN);
-    }
-  }
-  ok(bad.length === 0, 'over every real payload, fresh and 3 days old: the sidebar ◆ = Home\'s count, and an old reading marks nothing (' + PAYLOADS.length + ' payloads)', bad.join('; '));
-}
-
-section('§10 gate final #4 — the footer says what the folder is; Simple never shows a state/ path');
-{
-  const d = payload(PAYLOADS[0].name);
-  const gs = glue(d, READ); gs.api.renderProjectsPage();
-  const gp = glue(d, READ, { pro: true }); gp.api.renderProjectsPage();
-  const sq = String(gs.calls.page.quietPath || ''); const pq = String(gp.calls.page.quietPath || '');
-  ok(!/state\//.test(sq) && /This project’s handoffs · kept with the early-computing domain/.test(sq), 'Simple: "This project’s handoffs · kept with the ‹domain› domain", no state/ path', sq);
-  ok(/^early-computing\/state\/exhibit-site\/ · this project’s handoffs/.test(pq), 'Pro: the path, said for what it is', pq);
-  // v4.11.2 (gate F5): Simple names the domain by its display name when the read carries it for THIS domain.
-  const gn = glue(d, { ...READ, domain: 'early-computing', domainName: 'Early Computing' }); gn.api.renderProjectsPage();
-  ok(/kept with the Early Computing domain/.test(String(gn.calls.page.quietPath || '')), 'F5: Simple says the domain\'s display name, not its slug', gn.calls.page.quietPath);
-  const go = glue(d, { ...READ, domain: 'another-domain', domainName: 'Another' }); go.api.renderProjectsPage();
-  ok(/kept with the early-computing domain/.test(String(go.calls.page.quietPath || '')), 'F5: a read for another domain never lends its name (the slug stays)', go.calls.page.quietPath);
 }
 
 console.log('\n' + '─'.repeat(60));

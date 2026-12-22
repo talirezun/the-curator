@@ -34,7 +34,6 @@ const R = await import('../src/routes/setup-connect.js');
 const OV = await import('../src/routes/setup-overview.js');
 const SETUP = await import('../src/routes/setup.js');
 const L = await import('../src/public/next/views/setup/left.js');
-const AH = await import('../src/public/next/views/projects/agents-here.js');
 const PM = await import('../src/public/next/views/projects/model.js');
 const express = (await import('express')).default;
 
@@ -92,7 +91,6 @@ try {
   ok(!/codex/i.test(JSON.stringify(ov.sections.map((s) => ({ ...s, hidden: null })))), '★ the answer of Setup names it nowhere else', JSON.stringify(ov.sections.find((s) => s.id === 'connect').items));
   ok(!left.agents.some((a) => a.harness === 'codex') && !left.items.some((a) => a.harness === 'codex') && left.agents.some((a) => a.harness === 'opencode' && a.canHide === true), 'no line and no item; the other one stays, and may be hidden');
   ok(JSON.stringify(left.hiddenAgents) === '[{"harness":"codex","title":"Codex"}]', '★ Setup’s model names it for the way back', left.hiddenAgents);
-  ok(!/Codex/.test(JSON.stringify(AH.agentsHereModel(left))), 'the Agent harnesses page follows');
   seam({ sessions: [ses('codex', null, DAY)], usage: { used: { codex: new Date(NOW - DAY).toISOString() }, started: {} } });
   ok(L.leftModel(await overview(), {}).agents.some((a) => a.harness === 'codex'), '★ used again: shown again, with nothing pressed');
   seam({ machineRows: [row('codex', 'Codex', 'ok'), row('opencode', 'OpenCode')] });

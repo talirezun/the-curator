@@ -165,34 +165,16 @@ for (const name of ingImports) {
 // explains itself behind the `context.page` mark.
 {
   const pg = read('views/projects/page.js');
-  // Round 3 (P7-5 / P7-10, owner 2026-12-02): the object page is drawn through
-  // kit v2's TABBED variant (tabbedPage); the header's "Connect an agent
-  // harness" is ALWAYS secondary, and the view's one primary is chosen by
-  // state inside the tab. RETIRED BY NAME: 'ONE btn-primary on a calm page,
-  // and it is "Connect an agent harness" in the header' and '...and it steps
-  // down to secondary while a needs-you fix holds the primary' — re-pointed:
-  // Connect is secondary on a calm page AND a busy one, the header holds no
-  // primary, and the tab's Copy "continue" prompt is the calm page's primary.
-  // 'Copy agent instructions is still one press away, in the "···" menu' —
-  // P7-14's one name: "Copy the instructions".
   const PP = await import('../src/public/next/views/projects/page.js');
-  const calmPanel = PP.nowPanel({ hasSave: true, notices: [], needs: [], primary: 'continue', note: { title: 'T', by: 'x' }, picks: [] });
-  const busyPanel = PP.nowPanel({ hasSave: true, notices: [], needs: [{ id: 'a', reason: 'r', fix: { label: 'Fix', attrs: { 'data-prj-act': 'reload' } } }], primary: 'fix', note: { title: 'T', by: 'x' }, picks: [] });
-  const calm = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 0, panelHtml: calmPanel });
-  const busy = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 1, panelHtml: busyPanel });
-  const primary = (/<button[^>]*id="prj-setup"[^>]*>[\s\S]*?<\/button>/.exec(calm) || [''])[0];
-  ok('memory.js: the centre is the object page (views/projects/page.js renderProjectsPage, the tabbed variant)',
-    callSiteCount(memSrc, 'renderProjectsPageHtml', { within: 'renderProjectsPage' }) > 0 && /tabbedPage\(\{/.test(pg));
-  ok('...and it explains itself behind the context.page mark', /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg));
-  // v4.17.0 (owner A8, package P1): RETIRED BY NAME '"Connect an agent harness" is in the header…',
-  // '…and on a busy page too, where the first fix holds the ONE primary' and 'Copy the instructions is still
-  // one press away, in the "···" menu' — the header's ONE action is the door "Setup for this project".
-  ok('"Setup for this project" is in the header and SECONDARY on a calm page (P7-10)',
-    /btn-secondary/.test(primary) && /Setup for this project/.test(primary) && (calm.match(/class="btn btn-primary/g) || []).length === 1
-    && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(calm), primary);
-  ok('...and on a busy page too', /<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-setup"/.test(busy) && (busy.match(/class="btn btn-primary/g) || []).length <= 1);
-  ok('...at the md rung, not btn-xs', !/btn-xs|data-kit-size="sm"/.test(primary), primary);
-  ok('no "···" menu in the header (Copy the instructions is Setup\'s)', !/id="prj-more"/.test(calm + busy) && !/prjMoreCfg/.test(memSrc));
+  const base = { title: 'p', domain: 'd', project: 'p', sentence: 's', last: { by: 'x', text: 'T' } };
+  const calm = PP.projectPage(base);
+  const busy = PP.projectPage({ ...base, needs: [{ id: 'a', reason: 'r', fix: { label: 'Fix', attrs: { 'data-prj-act': 'reload' } } }] });
+  const setup = (/<button[^>]*id="prj-setup"[^>]*>[\s\S]*?<\/button>/.exec(calm) || [''])[0];
+  ok('memory.js: the centre is the object page (views/projects/page.js projectPage)', callSiteCount(memSrc, 'projectPage', { within: 'renderProjectsPage' }) > 0 && /objectPage\(\{/.test(pg));
+  ok('...a new project explains itself behind the context.page mark', /infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg));
+  ok('"Setup for this project" is in the header and SECONDARY, on a calm page and on a busy one (P7-10)', /btn-secondary/.test(setup) && /Setup for this project/.test(setup)
+    && [calm, busy].every((h) => (h.match(/class="btn btn-primary/g) || []).length <= 1 && !/btn-primary[^>]*id="prj-setup"/.test(h)), setup);
+  ok('...at the md rung, not btn-xs', !/btn-xs|data-kit-size="sm"/.test(setup), setup);
 }
 // COMMENT-STRIPPED, and that is not a loosening. memory.js's own docblocks
 // explain the move and NAME the component that used to do it ("this was a
@@ -217,8 +199,6 @@ ok('memory.js: the sidebar error is a STATUS, not a hint (renderStatus inside re
 // an INSTRUMENT. What moved is where it is painted — `renderHandoff` printed the
 // document on the page and is gone; `handoffReaderContent` composes the payload
 // the shell's reader overlay shows. The readout is in that payload's body.
-ok('memory.js: the handoff provenance is a READOUT (renderReadout inside handoffReaderContent)',
-  callSiteCount(memSrc, 'renderReadout', { within: 'handoffReaderContent' }) > 0);
 // EXPIRED CLAIM, REPLACED — the assertion was right and its premise is gone.
 // It pinned a renderDescription call inside ingest's renderMain, i.e. a
 // paragraph rendered under the <h1>. That paragraph is DELETED: every clause of

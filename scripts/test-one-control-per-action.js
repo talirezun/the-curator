@@ -65,6 +65,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { screenFaults, controlsOf } from './test-helpers/screen-controls.js';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { pageOf, agentsPanelOf } from './test-helpers/project-page.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 {
@@ -208,45 +209,21 @@ const NOTE = { by: 'Codex · this Mac · 12 min ago', mono: 'CX', title: 'Offlin
 const SS_READ = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
   meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'brief', tokens: 1800 }] } };
 for (const [name, d] of PAYLOADS) {
-  for (const pro of [false, true]) {
-    const mode = pro ? 'Pro' : 'Simple';
-    const o = { machineWord: 'Mac', pro };
-    const needs = M.needsItems(d, o);
-    screen('Agents’ brain · Handoffs · ' + mode + ' · ' + name, () => P.renderProjectsPage({ pro, tab: 'now', title: 'p', sentence: 's', needs: needs.length,
-      counts: { harnesses: (d.tools || []).length },
-      panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
-        note: NOTE, picks: M.harnessPicks(d, o), picksLabel: 'Picks it up on this Mac' }) }), pro);
-    // Handoffs before the first save: the three steps and the pending step's
-    // ONE press, as memory.js prjFirstRail composes them.
-    {
-      const steps = M.connectChecklist({ harnessRows: M.harnessRows(d, { machineWord: 'Mac' }), setup: d }).filter((x) => !x.pre);
-      const pending = steps.find((x) => !x.done) || null;
-      let actions = pending && pending.action ? [{ label: pending.action.label, attrs: pending.action.attrs }] : [];
-      if (pending && pending.key === 'tell') actions = [{ label: P.COPY_INSTRUCTIONS || 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' }, id: 'prj-first-copy' }];
-      if (pending && pending.key === 'connect' && !actions.length) actions = [{ label: P.CONNECT_LABEL, attrs: { 'data-prj-act': 'connect' }, id: 'prj-first-connect' }];
-      const rail = { steps: steps.map((x) => ({ label: x.title, state: x.done ? 'done' : x === pending ? 'now' : 'todo', sub: x.line || '' })), actions, note: '' };
-      screen('Agents’ brain · Handoffs before the first save · ' + mode + ' · ' + name, () => P.renderProjectsPage({ pro, tab: 'now', title: 'p', sentence: 's', needs: needs.length,
-        counts: { harnesses: (d.tools || []).length },
-        panelHtml: P.nowPanel({ pro, hasSave: false, notices: [], needs, rail, primary: M.primaryByState({ hasSave: false, needs: needs.length }) }) }), pro);
-    }
-    // Agent harnesses, composed as memory.js prjAgentsModel composes it — the
-    // legacy picker and the custom field included (agentsPanel draws the
-    // picker in Pro only).
-    const rest = [];
-    M.needsItems(d, { ...o, rest });
-    const files = M.instructionFiles(d);
-    screen('Agents’ brain · Agent harnesses · ' + mode + ' · ' + name, () => P.renderProjectsPage({ pro, tab: 'agents', title: 'p', sentence: 's', needs: 0,
-      panelHtml: P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), grid: M.harnessGrid(d, o),
-        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
-        skills: pro ? M.skillsFolders(d) : [], travel: (d.tools || []).length ? M.NOT_TRAVEL_NOTICE : null,
-        notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now',
-        pickerHtml: renderListboxHtml(SS.setupToolPickerCfg(d, false)),
-        customHtml: SS.customField({ customOpen: false, customDraft: '', customError: null }) }) }), pro);
-    screen('Agents’ brain · What they read · ' + mode + ' · ' + name, () => P.renderProjectsPage({ pro, tab: 'kit', title: 'p', sentence: 's', needs: 0,
-      panelHtml: RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: SS_READ, pro }),
-        rows: RM.rowsModel({ read: { ok: true, project: 'p', domain: 'work', readonly: false, brief: { present: true, text: '# p\n', bytes: 12 },
-          foundations: { budgetBytes: 204800, totalBytes: 0, documents: [] }, knowledgeDomains: ['work'] }, ss: SS_READ, pro }) }) }), pro);
+  const needs = M.needsItems(d, { machineWord: 'Mac', pro: false });
+  const tiles = RP.tilesHtml(RM.tilesModel({ read: { ok: true, project: 'p', domain: 'work', readonly: false, brief: { present: true }, foundations: { documents: [] }, knowledgeDomains: ['work'] } }));
+  const withTiles = (h) => h.replace('data-morph-owned="">', 'data-morph-owned="">' + tiles);
+  screen('A project · ' + name, () => withTiles(pageOf(P, { needs })), false);
+  // Before the first save: the three steps and the pending step's ONE press, as memory.js prjFirstRail composes them.
+  {
+    const steps = M.connectChecklist({ harnessRows: M.harnessRows(d, { machineWord: 'Mac' }), setup: d }).filter((x) => !x.pre);
+    const pending = steps.find((x) => !x.done) || null;
+    let actions = pending && pending.action ? [{ label: pending.action.label, attrs: pending.action.attrs }] : [];
+    if (pending && pending.key === 'tell') actions = [{ label: P.COPY_INSTRUCTIONS, attrs: { 'data-setup-act': 'copy-block' }, id: 'prj-first-copy' }];
+    const rail = { steps: steps.map((x) => ({ label: x.title, state: x.done ? 'done' : x === pending ? 'now' : 'todo', sub: x.line || '' })), actions, note: '' };
+    screen('A project before the first save · ' + name, () => withTiles(pageOf(P, { needs, rail, last: null })), false);
   }
+  screen('Panel · which agent can continue here · ' + name, () => agentsPanelOf(P, M, d), false);
+  screen('Panel · how much they read · ' + name, () => RP.figuresBody(RM.pictureModel({ ss: SS_READ })), false);
 }
 
 // v4.19.0 (package U2): the Tasks tab with several people, and the drawers a press in it opens (pictures 05 to 08c, 12b, 12c).
@@ -259,7 +236,7 @@ for (const [name, d] of PAYLOADS) {
     const mode = pro ? 'Pro' : 'Simple';
     for (const [name, o] of [['Ana', { viewer: 'ana', t9: 'accepted' }], ['Ana, a held change', { viewer: 'ana', t9: 'accepted', held: true, waiting: true }], ['Ben, asked', { viewer: 'ben', plan: true }], ['Ben, accepted', { viewer: 'ben', t9: 'accepted' }]]) {
       const m = TT.tasksModel(teamTasks(o), { domain: 'code', project: 'ticket-search', pro });
-      screen('Agents’ brain · Tasks with people · ' + name + ' · ' + mode, () => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: m.sentence, needs: m.needs.length, panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: [], every: { line: 'x' }, tasks: m }) }), pro);
+      screen('Agents’ brain · Tasks with people · ' + name + ' · ' + mode, () => pageOf(P, { title: 'ticket-search', sentence: m.sentence, tasks: m, panel: { resp: m.resp, held: {} } }), pro);
       const dr = (n, parts) => parts && screen('Drawer · ' + n + ' · ' + name + ' · ' + mode, () => drawerMarkup(drawerContent({ ...parts, brain: 'agents' })), pro);
       dr('asked', TM.offerDrawerParts(m.team, 'build:T-009', { seenAll: true }, { pro }));
       dr('who plans', TM.planDrawerParts(m.team, {}, { pro }));
@@ -269,7 +246,7 @@ for (const [name, d] of PAYLOADS) {
   }
 }
 
-// v4.21.1 (P9): ONE way to the whole plan per layout: Pro's "SPEC.md · version N" on the page, Simple's button in the goal's drawer.
+// v4.21.1 (P9): the whole plan opens from the Plan tile and from the goal's panel; the board itself has no second way.
 {
   const TT = await import('../src/public/next/views/projects/tasks.js');
   const PV = await import('../src/public/next/views/projects/plan-view.js');
@@ -278,11 +255,11 @@ for (const [name, d] of PAYLOADS) {
   for (const [name, r] of [['one person', soloAnswer('day')], ['many tasks', soloAnswer('many')], ['six people', teamAnswer()]]) for (const pro of [false, true]) {
     const mode = pro ? 'Pro' : 'Simple';
     const m = TT.tasksModel(r, { now: NOW, domain: 'work', project: 'ticket-search' });
-    const pageHtml = screen('Agents’ brain · Tasks · ' + name + ' · ' + mode, () => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: m.sentence, needs: m.needs.length, panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: [], every: { line: 'x' }, tasks: m, panel: { resp: r, now: NOW, held: {} } }) }), pro);
+    const pageHtml = screen('Agents’ brain · Tasks · ' + name + ' · ' + mode, () => pageOf(P, { title: 'ticket-search', sentence: m.sentence, tasks: m, panel: { resp: m.resp, held: {} } }), pro);
     const b = TT.planDrawerBody(m, { now: NOW });
-    const drawer = screen('Drawer · the goal · ' + name + ' · ' + mode, () => drawerMarkup(drawerContent({ ...b, kicker: 'plan', brain: 'agents', footer: { end: PV.wholePlanBtn(m.spec, pro) } })), pro);
+    const drawer = screen('Drawer · the goal · ' + name + ' · ' + mode, () => drawerMarkup(drawerContent({ ...b, kicker: 'plan', brain: 'agents', footer: { end: PV.wholePlanBtn(m.spec) } })), pro);
     const onPage = (pageHtml.match(/data-kit-row-open="spec"/g) || []).length; const inDrawer = (drawer.match(/data-prj-act="plan-read"/g) || []).length;
-    ok(onPage === (pro ? 1 : 0) && inDrawer === (pro ? 0 : 1), 'one way to the whole plan: ' + name + ' · ' + mode, { onPage, inDrawer });
+    ok(onPage === 0 && inDrawer === 1, 'one way to the whole plan: ' + name + ' · ' + mode, { onPage, inDrawer });
   }
 }
 
@@ -375,7 +352,6 @@ section('§2c Setup’s item pages, the instruction files’ routes, the Agent h
   const WD2 = await import('../src/public/next/views/setup/wide.js');
   const RT = await import('../src/public/next/shared/route.js');
   const RTM = await import('../src/public/next/shared/route-mark.js');
-  const AH = await import('../src/public/next/views/projects/agents-here.js');
   const LF = await import('../src/public/next/views/setup/left.js');
   const dir = path.join(ROOT, 'scripts/fixtures/setup-api/v2');
   const OV = JSON.parse(readFileSync(path.join(dir, 'overview-pro.json'), 'utf8'));
@@ -400,13 +376,8 @@ section('§2c Setup’s item pages, the instruction files’ routes, the Agent h
       .concat(['backup', 'local', 'lane'].map((via) => RTM.routeMarkHtml(RT.routeOf({}, { route: 'curator', via, at }), { pro, compact: true })));
     ok(marks.every((m) => (m.match(AGE) || []).length <= 2 && m.length > 40), 'control: every route mark drew (' + marks.length + ')');
     screen('Route marks, every state · ' + (pro ? 'Pro' : 'Simple'), marks.join(''), pro);
-    screen('Agent harnesses on this computer · ' + (pro ? 'Pro' : 'Simple'), () => AH.agentsHerePage(AH.agentsHereModel(LF.leftModel(clone(OV), {})), { pro }), pro);
   }
-  // F15: the Claude app with no copy of its skills here reads "Not checked here", as on every other screen.
-  const ov = clone(OV);
-  ov.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:claude-desktop').skills = 'not-checked';
-  const tbl = AH.agentsHerePage(AH.agentsHereModel(LF.leftModel(ov, {})), { pro: true });
-  ok(/Not checked here/.test(tbl) && !/can’t check here/i.test(tbl), 'F15: the Claude app’s skills, no copy here: “Not checked here”');
+
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

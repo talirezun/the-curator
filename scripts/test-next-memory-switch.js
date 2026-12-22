@@ -133,13 +133,11 @@ function liftConst(name) {
   const m = new RegExp('(?:^|\\n)const\\s+' + name + '\\s*=\\s*(-?[\\d_]+)\\s*;').exec(viewSrc);
   return m ? Number(m[1].replace(/_/g, '')) : null;
 }
-const WS_WINDOW = liftConst('WS_WINDOW');
 const JOURNAL_PAGE = liftConst('JOURNAL_PAGE');
-const JOURNAL_MORE = liftConst('JOURNAL_MORE');
 const MAX_CACHE = liftConst('MAX_CACHE');
 ok('the view\'s own constants were read off disk, not typed here',
-  WS_WINDOW === 5 && JOURNAL_PAGE === 10 && JOURNAL_MORE === 50 && MAX_CACHE > 0,
-  JSON.stringify([WS_WINDOW, JOURNAL_PAGE, JOURNAL_MORE, MAX_CACHE]));
+  JOURNAL_PAGE === 10 && MAX_CACHE > 0,
+  JSON.stringify([JOURNAL_PAGE, MAX_CACHE]));
 
 // ═════════════════════════════════════════════════════════════════════════
 // THE HARNESS
@@ -175,11 +173,8 @@ function makeSwitcher(stateObj, responder, opts = {}) {
     lift('forgetProject') + '\n' +
     lift('payloadSignature') + '\n' +
     lift('effectiveSave') + '\n' +
-    lift('workStreamOrder') + '\n' +
     lift('fetchState') + '\n' +
     lift('applyProjectRead') + '\n' +
-    // v3.72.1: selectProject re-asks step ③'s count once it is this old (F5).
-    'const KNOWLEDGE_SELECT_MAX_AGE_MS = ' + liftConst('KNOWLEDGE_SELECT_MAX_AGE_MS') + ';\n' +
     lift('selectProject') + '\n' +
     lift('loadScope') + '\n' +
     'return { selectProject, applyProjectRead, loadScope, readCache, forgetProject, ' +
@@ -188,7 +183,7 @@ function makeSwitcher(stateObj, responder, opts = {}) {
   const api = new Function(
     'state', 'isCurrentMount', 'render', 'rememberProject', 'refreshIndex',
     'reportAsyncMountFailure', 'fetch', 'URLSearchParams', 'encodeURIComponent',
-    'JOURNAL_PAGE', 'WS_WINDOW', 'patchOpenPair', 'loadKnowledge', 'loadCapture', 'Date', body)(
+    'JOURNAL_PAGE', 'loadCapture', 'Date', body)(
     stateObj,
     () => mounted,
     () => { calls.renders++; },
@@ -199,9 +194,7 @@ function makeSwitcher(stateObj, responder, opts = {}) {
       calls.urls.push(String(url));
       return responder(String(url), calls.urls.length);
     },
-    URLSearchParams, encodeURIComponent, JOURNAL_PAGE, WS_WINDOW,
-    () => { calls.patches++; },
-    async (domain) => { calls.knowledgeAsks.push(domain); },
+    URLSearchParams, encodeURIComponent, JOURNAL_PAGE,
     async (domain, project) => { calls.captureAsks.push(domain + '/' + project); },
     // A controllable clock, so "the mark is the READ's time, not now" is a
     // measurement rather than a race with the wall clock.
@@ -274,7 +267,7 @@ function freshStateStub(over = {}) {
     scope: null,
     machine: null,
     journalLimit: JOURNAL_PAGE,
-    wsWindow: WS_WINDOW,
+    
     openFolds: {},
     detailFetchedAt: 0,
     scopesFetchedAt: 0,
@@ -689,7 +682,7 @@ section('§7 — Opening a work-stream row: no main-column repaint, and the patc
     activeDomain: 'acme', activeProject: 'alpha',
     projectRead: payload('alpha', PAIRS_A, OPEN_A),
     detail: payload('alpha', PAIRS_A, OPEN_A).open,
-    scope: 'alpha-new', journalLimit: JOURNAL_MORE,
+    scope: 'alpha-new', journalLimit: 50,
   });
   const s = makeSwitcher(st, respond([['scope=', payload('alpha', PAIRS_A, OPEN_A).open]]));
   await s.loadScope('alpha-new', 'box-a', 1, { cache: true });
@@ -746,25 +739,6 @@ section('§9 — No motion in the view\'s stylesheets');
   const pcss = readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
   ok('memory.css declares no animation', !/^\s*animation\s*:/m.test(css.replace(/\/\*[\s\S]*?\*\//g, '')));
   ok('...and neither does projects.css', !/^\s*animation\s*:/m.test(pcss.replace(/\/\*[\s\S]*?\*\//g, '')));
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§10 — The journal\'s "Show more" keeps the reader where it is');
-// ═════════════════════════════════════════════════════════════════════════
-// One call site now (`wire`; the copy in `patchOpenPair` went with the patch).
-// `keepDetail` is what stops `loadScope` nulling `state.detail` and rendering
-// before the fetch, so the Pro Now tab's journal does not vanish for the
-// round trip.
-{
-  const strip = (x) => x.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
-  const w = lift('wire');
-  const i = w.indexOf('state.journalLimit = JOURNAL_MORE;');
-  const j = w.indexOf('loadScope(', i);
-  const a = i < 0 || j < 0 ? null : strip(w.slice(i, w.indexOf(';', j) + 1));
-  ok('the handler was found', !!a, String(a));
-  ok('...it re-reads the open pair', !!a && a.includes('loadScope(state.scope'), String(a));
-  ok('...with `keepDetail`, so the column does not shrink under the reader', !!a && /keepDetail: true/.test(a), String(a));
-  ok('CONTROL: patchOpenPair no longer carries a second copy', !lift('patchOpenPair').includes('JOURNAL_MORE'));
 }
 
 // ═════════════════════════════════════════════════════════════════════════

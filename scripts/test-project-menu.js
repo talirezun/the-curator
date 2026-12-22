@@ -164,8 +164,8 @@ section('§4 one place');
   const mem = code('src/public/next/views/memory.js');
   ok((mem.match(/projectMenu\(\{/g) || []).length === 2 && /place: 'list'/.test(mem) && /place: 'page'/.test(mem), 'Agents’ brain shows the one menu in the list and beside the name');
   const PG = await import('../src/public/next/views/projects/page.js');
-  const html = PG.renderProjectsPage({ title: 'x', tab: 'next', menuHtml: '<i id="menu-here"></i>', domain: 'a', project: 'x', panelHtml: '' });
-  ok(/kit-op-title-row[^]*menu-here[^]*<\/header>/.test(html), 'on the page it stands beside the project’s name');
+  const html = PG.projectPage({ title: 'x', menuHtml: '<i id="menu-here"></i>', domain: 'a', project: 'x', sentence: 's.', last: null });
+  ok(/kit-op-acts[^]*id="prj-setup"[^]*menu-here[^]*<\/header>/.test(html), 'on the page it ends the header’s presses');
 }
 
 section('§5 the list’s row');

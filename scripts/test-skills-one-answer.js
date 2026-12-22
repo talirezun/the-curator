@@ -40,7 +40,6 @@ const OV = await import('../src/routes/setup-overview.js');
 const L = await import('../src/public/next/views/setup/left.js');
 const V = await import('../src/public/next/views/setup/level.js');
 const IT = await import('../src/public/next/views/setup/items.js');
-const AH = await import('../src/public/next/views/projects/agents-here.js');
 const HM = await import('../src/public/next/views/home/model.js');
 const PM = await import('../src/public/next/views/projects/model.js');
 const SS = await import('../src/public/next/views/setup-step.js');
@@ -77,15 +76,6 @@ async function wordsEverywhere(onProject) {
   if (onProject) it.skillsNeeded = S.skillsNeedNow(OV.skillsAnswerOf(rows[0]), true);
   const left = L.leftModel(ov, {});
   const line = left.agents.find((a) => a.harness === 'antigravity'); const item = left.items.find((i) => i.key === 'harness:antigravity') || null;
-  const table = AH.agentTableHtml(AH.agentsHereModel(left));
-  // v4.21.0 colour table: a cell with a fix in Setup is the action chip (◆ · action · ›); its state's word is in
-  // data-said (status.js stateDoor). A cell without one draws its mark and word. Each cell is read by what it SAYS.
-  const marks = [...table.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => {
-    const chip = /data-state="([a-z-]+)" data-said="([^"]+)"/.exec(m[1]);
-    if (chip) return [chip[1], chip[2]];
-    const k = /kit-mk-[a-z-]+[^>]*data-state="([a-z-]+)"[\s\S]*?kit-mk-word">([^<]+)</.exec(m[1]);
-    return k ? [k[1], k[2]] : null;
-  }).filter(Boolean);
   const page = IT.drillModel(await OV.harnessItem({ harnessId: 'antigravity' }, NOW), { pro: false }).rows.find((r) => r.id === 'skills');
   const tool = S.collectProjectSetup({ domain: 'code', project: 'ticket-search', pairs: [], machine: { ids: ['desk-a1b2c3'] }, machineRows: rows, repo: null, template: '', usedHere: ['antigravity'], home: W.HOME, now: NOW });
   const t = tool.tools.find((x) => x.id === 'antigravity');
@@ -93,7 +83,7 @@ async function wordsEverywhere(onProject) {
   const doctor = execFileSync(process.execPath, [path.join(ROOT, 'bin/curator.js'), 'doctor'], { cwd: W.TMP, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: W.HOME, USERPROFILE: W.HOME, TMPDIR: process.env.TMPDIR || '', CURATOR_TEST_USER_DATA_DIR: path.join(W.TMP, 'ud-doctor'), CURATOR_TEST_DOMAINS_DIR: DOM, CURATOR_NO_OPEN: '1' } });
   const at = doctor.indexOf('Antigravity');
   CN.__setSetupDeps(null);
-  return { answer: rows[0].skills.answer, item, line, page, table: marks[1], project: t.skills.answer.word, fix: (tool.toFix || []).find((f) => f.tool === 'antigravity' && f.kind === 'skills') || null, home,
+  return { answer: rows[0].skills.answer, item, line, page, project: t.skills.answer.word, fix: (tool.toFix || []).find((f) => f.tool === 'antigravity' && f.kind === 'skills') || null, home,
     doctor: (/Curator skills: ([^(\n]+)/.exec(doctor.slice(at)) || [])[1] };
 }
 
@@ -101,7 +91,7 @@ section('§1 one answer, one word, every screen');
 for (const [name, files, word, status] of CASES) {
   put(files);
   const w = await wordsEverywhere(false);
-  const said = { 'the check': w.answer.word, 'Agent harnesses page': w.table && w.table[1], 'Setup’s item page': w.page.sub.split(' · ')[0], 'the project page’s facts': w.project, doctor: (w.doctor || '').trim(), ...(w.item ? { 'Setup’s list': w.line.word, 'Home': (w.home.grey.concat(w.home.amber).find((r) => r.title === 'Antigravity') || {}).word || w.item.word } : {}) };
+  const said = { 'the check': w.answer.word, 'Setup’s item page': w.page.sub.split(' · ')[0], 'the project page’s facts': w.project, doctor: (w.doctor || '').trim(), ...(w.item ? { 'Setup’s list': w.line.word, 'Home': (w.home.grey.concat(w.home.amber).find((r) => r.title === 'Antigravity') || {}).word || w.item.word } : {}) };
   ok('★ ' + name + ': “' + word + '” on ' + Object.keys(said).length + ' screens', w.answer.status === status && Object.values(said).every((x) => x === word), said);
   ok('…and Setup ' + (status === 'part' || status === 'missing' ? 'offers the one press' : 'has nothing to offer'), status === 'part' || status === 'missing' ? !!w.item && w.item.verb === 'Add' && w.item.target.flow === 'skills' && w.page.act.target.flow === 'skills' : !w.item && !w.page.act, [w.item, w.page.act]);
   if (w.fix) ok('…the project’s need says the same word, never “No skills” for one of two', w.fix.word === word, w.fix);

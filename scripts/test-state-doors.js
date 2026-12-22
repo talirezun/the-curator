@@ -23,13 +23,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 import { isControl } from './test-helpers/screen-controls.js';
+import { pageOf } from './test-helpers/project-page.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const N = '../src/public/next/';
 const M = await import(N + 'views/projects/model.js');
 const P = await import(N + 'views/projects/page.js');
 const D = await import(N + 'views/projects/doors.js');
-const AH = await import(N + 'views/projects/agents-here.js');
 const L = await import(N + 'views/setup/left.js');
 const ST = await import(N + 'shared/status.js');
 const HM = await import(N + 'views/home/model.js');
@@ -137,26 +137,22 @@ const PAYLOADS = readdirSync(FX).filter((f) => f.endsWith('.json')).sort().map((
 const { notOnProject } = await import(N + 'views/setup-step.js');
 for (const [name, d] of PAYLOADS) {
   const off = (d.tools || []).filter((t) => notOnProject(t, d));
-  // A harness that is not on this project: what it lacks is a plain fact here (P5). Its row is found by its id.
-  const rowOff = (s) => { const ids = controlsIn(s.row).map((c) => c.attrs['data-kit-row-open'] || ''); return off.some((t) => ids.includes('harness:' + t.id)); };
   for (const pro of [false, true]) {
     const o = { machineWord: 'Mac', pro };
     const mode = pro ? 'Pro' : 'Simple';
     const files = M.instructionFiles(d).map((f) => ({ name: f.name, kind: f.kind, word: f.word, door: D.stateFix(f.word, { domain: d.domain, project: d.project, part: 'instructions' }) }));
-    const table = M.stepsTableModel(d, o); const grid = M.harnessGrid(d, o);
+    const grid = M.harnessGrid(d, { ...o, pro: true });
     const offNames = new Set(off.map((t) => t.id));
-    const onTable = { ...table, rows: table.rows.filter((r) => !offNames.has(r.tool)) };
     const onGrid = grid ? { ...grid, rows: grid.rows.filter((r) => !offNames.has(r.id)) } : grid;
-    const agentsHtml = P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: onTable, grid: onGrid, files, skills: M.skillsFolders(d), notices: [] });
+    const agentsHtml = P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', grid: onGrid, files, skills: M.skillsFolders(d), notices: [] });
     // v4.21.0 (orchestrator decision 1): a harness's skills, instructions or folder fix lives ONLY on the file or
     // folder row of "Instructions and skills" — so a harness state naming that step is plain IF, and only if, that
     // row on the same screen carries the press for the same step.
     const reads = agentsHtml.slice(Math.max(0, agentsHtml.indexOf('id="prj-agents-reads"')));
     const readsSteps = new Set((reads.match(/data-setup-door="[^"]*"/g) || []).map((x) => JSON.parse(x.slice(17, -1).replace(/&quot;/g, '"')).flow));
-    if (onTable.rows.length) screen('Agent harnesses · ' + name + ' · ' + mode, agentsHtml, pro,
+    if (onGrid && onGrid.rows.length) screen('Agent harnesses · ' + name + ' · ' + mode, agentsHtml, pro,
       // "Last read or save · not yet": nothing to set up, the agent has not read the project yet.
       { plain: (s) => (!!s.row && s.row.attrs['data-label'] === 'Last read or save') || readsSteps.has(D.fixStepOf(s.word, 'x')) });
-    screen('Who can continue · ' + name + ' · ' + mode, P.nowPanel({ pro, hasSave: true, notices: [], needs: [], note: { by: 'x', title: 'y', line: '' }, picks: M.harnessPicks(d, o), picksLabel: 'w' }), pro, { plain: rowOff });
     for (const t of (d.tools || []).filter((x) => !offNames.has(x.id))) {
       const st = M.harnessState(t, d, o); const dm = M.harnessDrawerModel(t, d, o);
       screen('Drawer · ' + t.id + ' · ' + name + ' · ' + mode, drawerContent({ title: dm.label, marker: { kind: dm.kind, word: dm.word, door: M.harnessDoor(t, d, st) }, body: '<p>x</p>' }).drawer.headHtml, pro);
@@ -171,8 +167,6 @@ for (const pro of [false, true]) {
     h('claude-code', { state: 'off', entry: 'app-only' }), h('claude-desktop', { state: 'needs-you', failed: true })] },
   { id: 'agents-brain', items: [pj('a', { folderSet: false }), pj('b', { needs: [{ cls: 'instructions', tool: 'codex' }] }), pj('c', { needs: [{ cls: 'instructions-old' }] }), pj('d', { teamToken: 'missing' })] }] };
   const left = L.leftModel(ov, {});
-  const am = AH.agentsHereModel(left);
-  screen('Agents on this computer · ' + mode, AH.agentsHerePage(am, { pro }), pro, { plain: (s) => !pro && controlsIn(s.row).some((c) => /^here:/.test(c.attrs['data-kit-row-open'] || '')) });
   for (const from of [0, 3]) {
     const projects = ['a', 'b', 'c', 'd'].slice(from).map((p) => ({ domain: 'work', project: p, savedAnywhere: true, keptAt: new Date().toISOString(), lastWriteAt: new Date().toISOString(), needs: [], needRows: [] }));
     const cards = HM.homeCards({ projects, left, domains: [] });

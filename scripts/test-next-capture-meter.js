@@ -118,7 +118,6 @@ function numConst(name) {
 
 const WINDOW_DAYS = numConst('CAPTURE_WINDOW_DAYS');
 const SESSION_LIMIT = numConst('CAPTURE_SESSION_LIMIT');
-const WS_WINDOW = numConst('WS_WINDOW');
 
 const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

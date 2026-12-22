@@ -69,6 +69,7 @@ import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, 
 import { row } from '../src/public/next/shared/row.js';
 import { placeKitTip, KIT_TIP_MARGIN } from '../src/public/next/shared/text.js';
 import { drawerContent, drawerMarkup, drawerSection, drawerFacts, trapTab, DRAWER_CLOSE } from '../src/public/next/shared/drawer.js';
+import { pageOf, agentsPanelOf } from './test-helpers/project-page.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = path.join(ROOT, 'src', 'public', 'next');
@@ -1160,7 +1161,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   const KIT_READ = { ok: true, project: 'harbor-api', domain: 'software', readonly: false, brief: { present: true, text: '# harbor-api\n', bytes: 120 },
     foundations: { budgetBytes: 204800, totalBytes: 300, documents: [{ slug: 'architecture.md', title: 'Architecture', bytes: 300, readFirst: true, atStart: 'read-first', source: { kind: 'curator' } }] },
     knowledgeDomains: ['software'] };
-  const kitTab = (pro) => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: KIT_SS, pro }), rows: RM.rowsModel({ read: KIT_READ, ss: KIT_SS, pro }) });
+  const kitTab = () => RP.tilesHtml(RM.tilesModel({ read: KIT_READ })) + RP.figuresBody(RM.pictureModel({ ss: KIT_SS }));
   const fx = (n) => JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/agents-setup', n + '.json'), 'utf8'));
   const MW = { machineWord: 'Mac' };
   const ago = (ms) => new Date(Date.now() - ms).toISOString();
@@ -1176,43 +1177,26 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   const build = (data, pro, tab, calm) => {
     const rows = PM.harnessRows(data, MW);
     const needs = calm ? [] : PM.needsItems(data, { pro, machineWord: 'Mac' });
-    const files = PM.instructionFiles(data);
-    const panel = tab === 'agents'
-      ? PP.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: PM.stepsTableModel(data, { ...MW, pro }), files, filesNeed: files.some((f) => f.kind === 'needs-you'), notices: [] })
-      : tab === 'kit' ? kitTab(pro)
-        : PP.nowPanel({ pro, hasSave: true, notices: [], needs, primary: PM.primaryByState({ hasSave: true, needs: needs.length }),
-          note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC', line: 'Cart is done.', counts: ['2 next steps'] },
-          picks: PM.harnessPicks(data, { ...MW, pro }), picksLabel: 'Picks it up on this Mac', others: PM.earlierNotes(READ.scopes, READ.scopes[0], {}), history: { line: '2 saves in 30 days' } });
-    return PP.renderProjectsPage({ pro, tab, title: 'harbor-api',
-      sentence: PM.statusSentence({ read: READ, harnessRows: rows, thisNames: PM.thisComputerNames(data), machineWord: 'Mac' }),
-      needs: needs.length, panelHtml: PP.stepDownPrimaries(panel, 1),
-      counts: { harnesses: rows.length }, quietPath: 'software/state/harbor-api/' });
+    if (tab === 'agents') return agentsPanelOf(PP, PM, data);
+    if (tab === 'kit') return kitTab();
+    return pageOf(PP, { title: 'harbor-api', needs, sentence: PM.statusSentence({ read: READ, harnessRows: rows, thisNames: PM.thisComputerNames(data), machineWord: 'Mac' }) });
   };
   const busy = fx('saved-both');
   const calm = fx('ready'); calm.tools = calm.tools.filter((t) => SS.agentKind(t, calm) === 'ready'); calm.toFix = []; calm.otherCopies = [];
   ok(PM.needsItems(busy, MW).length > 0 && calm.tools.length > 0 && PM.needsItems(calm, MW).length === 0, 'control: one real payload with needs-you items, one with none');
-  for (const pro of [false, true]) for (const tab of ['now', 'agents', 'kit']) for (const [which, data, isCalm] of [['needs', busy, false], ['calm', calm, true]]) {
-    const m = (pro ? 'Pro ' : 'Simple ') + tab + ' (' + which + ')';
+  for (const tab of ['now', 'agents', 'kit']) for (const [which, data, isCalm] of [['needs', busy, false], ['calm', calm, true]]) {
+    const pro = false;
+    const m = tab + ' (' + which + ')';
     let html = '';
     try { html = build(data, pro, tab, isCalm); } catch (e) { ok(false, m + ': renders', e.message); continue; }
-    const at = (re) => { const x = re.exec(html); return x ? x.index : -1; };
-    const order = [at(/<h1 /), at(/data-kit-tabs="prj"/), at(/data-prj-panel=/), at(/class="kit-band-quiet"/)];
-    ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), m + ': header → tabs → the tab’s content → quiet line (the tabbed variant)', JSON.stringify(order));
-    ok(!/class="kit-band-glance|class="kit-band-needs"/.test(html), m + ': no page-level glance band, no page-level needs band');
+    ok(!/role="tab"|class="kit-band-glance|class="kit-band-needs"/.test(html), m + ': no tab, no page-level glance band');
     ok(primaryCount(html) <= 1, m + ': at most ONE primary', primaryCount(html));
-    ok(!/btn-primary[^"]*"\s+id="prj-connect"/.test(html), m + ': Connect an agent harness is never the primary (P7-10)');
     if (tab === 'now') {
-      // v4.17.0 (owner A8, package P1): RETIRED BY NAME 'Next session has its ONE primary' and 'the first
-      // needs-you fix wins the primary' — a need's fix is a secondary door ("Fix in Setup") or a run that stays.
-      if (!isCalm) {
-        const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
-        ok(home && primaryCount(home) === 0, m + ': no needs-you fix is the primary (the doors are secondary)');
-      } else {
-        ok(/btn-primary[^"]*"\s+id="prj-copy-continue"/.test(html), m + ': nothing needs you — Copy “continue” prompt is the one primary');
-      }
-    } else {
-      ok(!/kit-home-needs/.test(html), m + ': the needs-you rows are not repeated on this tab (one home, P7-3)');
-    }
+      const at = (re) => { const x = re.exec(html); return x ? x.index : -1; };
+      const order = [at(/<h1 /), ...(isCalm ? [] : [at(/class="kit-home-needs"/)]), at(/class="prj-last"/), at(/class="prj-know"/), at(/class="prj-foot"/)];
+      ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), m + ': the page: what needs you, the last handoff, what they know, the two lines', JSON.stringify(order));
+      ok(/Setup for this project/.test(text(html)) && !/Connect an agent/.test(text(html)), m + ': the header says "Setup for this project"; no "Connect an agent…" button on the page');
+    } else ok(!/kit-home-needs/.test(html), m + ': the needs-you rows are not repeated in this panel (one home, P7-3)');
     const amber = (html.match(/kit-mk-needs-you|kit-count-need|kit-home-needs|kit-viz-need/g) || []).length;
     const anyNeedKind = data.tools.some((t) => SS.agentKind(t, data) === 'needs-you');
     ok(isCalm && !anyNeedKind ? amber === 0 : amber > 0, m + ': amber ' + (isCalm ? 'nowhere (nothing needs you)' : 'where a needs-you item / kind is'), amber);
@@ -1226,10 +1210,6 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
       ok(!NEED_RE.test(rest), m + ': no other need mark outside the home, the markers, the counts, the cells and the lines', (rest.match(/class="[^"]*need[^"]*"/) || [''])[0]);
     }
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
-    // v4.17.0 (A8): RETIRED BY NAME '"Connect an agent harness", never a bare "Connect an agent" button' — the header's ONE door is "Setup for this project".
-    ok(!/Connect an agent/.test(text(html)) && /Setup for this project/.test(text(html)), m + ': the header says "Setup for this project"; no "Connect an agent…" button on the page');
-    const strip =html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
-    ok(/Handoffs/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Handoffs · Agent harnesses · What they read (v4.13.0 N-9)');
   }
 }
 

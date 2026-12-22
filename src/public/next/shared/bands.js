@@ -168,8 +168,7 @@ export function quietLine(o) {
 /**
  * THE NEEDS-YOU HOME (P7-3, owner 2026-12-02): the needs-you items live ONCE, at
  * the top of a project's page (v4.23.0) or of a tab.
- *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }], noCount? })
- *     noCount  true → the heading carries no ◆ N (a page whose header already says it, audit polish 1)
+ *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }], tone? })
  *     tone     'error' → red: an agent can't work (v4.23.0); else amber
  *     over     a quiet line above the title (the task a question belongs to)
  *     mono     two letters in place of the icon: who asks
@@ -206,7 +205,7 @@ export function needsHome(o) {
     '</li>';
   }).join('');
   return '<section class="kit-home-needs" data-state="' + state + '" aria-label="' + escapeHtml(label) + '">' +
-    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (opts.noCount === true ? '' : ' ' + (state === 'error' ? '<span class="kit-home-needs-n">' + markerShape('error', 10) + items.length + '</span>' : count(items.length, { need: true }))) + '</h2>' +
+    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (' ' + (state === 'error' ? '<span class="kit-home-needs-n">' + markerShape('error', 10) + items.length + '</span>' : count(items.length, { need: true }))) + '</h2>' +
     '<ul class="kit-home-needs-list">' + rows + '</ul></section>';
 }
 

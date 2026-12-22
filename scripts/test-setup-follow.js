@@ -111,12 +111,12 @@ const env = {
   // The selection: what selectProject tells the rest of the app, in its order (the event, then the paint).
   selectProject: (domain, project) => { globalThis.__viewed = { domain, project }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); paint(); return Promise.resolve(); },
 };
-const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjOpenNeedCount', 'prjOpenNeedQuiet', 'wire'], env);
+const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjNeedsPerson', 'isActiveAge', 'wire'], env);
 const bound = new Map();   // the view's ledger: one listener per element and event
 function paint() {
   side.paints++;
   const v = globalThis.__viewed || {};
-  const html = '<div class="sidebar-inner">' + mem.renderProjectGroups(side.names.map((n) => ({ domain: 'early-computing', project: n, scopeCount: 1 })), v.domain, v.project, {}, false, mem.prjSidebarMark, mem.prjSidebarDoor) + '</div>';
+  const html = '<div class="sidebar-inner">' + mem.renderProjectGroups(side.names.map((n) => ({ domain: 'early-computing', project: n, scopeCount: 1 })), v.domain, v.project, {}, { markOf: mem.prjSidebarMark, doorOf: mem.prjSidebarDoor }) + '</div>';
   const host = doc.getElementById('sidebar');
   const t = doc.createElement('template'); t.innerHTML = html;
   if (!host.firstElementChild || !patchInPlace(host.firstElementChild, t.content.firstElementChild)) host.innerHTML = html;
@@ -319,7 +319,7 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
   ok(same, 'the target IS the project page’s own (projectTarget), so every door lands in one place');
 }
 
-section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head and the rail (A9)');
+section('§7 one level — the list, the project’s page, Home, Setup’s head and the rail (A9)');
 {
   const PG = await import('../src/public/next/views/projects/page.js');
   const HM = await import('../src/public/next/views/home/model.js');
@@ -331,8 +331,9 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
     globalThis.__viewed = { domain: 'early-computing', project: name };
     Object.assign(state, { projects: [{ domain: 'early-computing', project: name }], activeDomain: 'early-computing', activeProject: name });
     paint();
-    const html = PG.renderProjectsPage({ pro: false, tab: 'now', title: name, domain: 'early-computing', project: name, panelHtml: '', needs: mem.prjOpenNeedCount(drawn), needsQuiet: mem.prjOpenNeedQuiet(drawn) });
-    const strip = /<button[^>]*data-kit-tab="now"[\s\S]*?<\/button>/.exec(html)[0];
+    const html = PG.projectPage({ title: name, domain: 'early-computing', project: name, sentence: 's.', last: null,
+      needs: drawn.map((n, i) => ({ id: (n.needId || 'x') + i, reason: n.title || 'A need', fix: { label: 'Fix in Setup', attrs: { 'data-setup-act': 'check' } } })) });
+    const strip = (/<h2 class="kit-home-needs-head">[\s\S]*?<\/h2>/.exec(html) || [''])[0];
     const row = word(name) || rowBtn(name);
     // v4.21.0 colour table (HARNESSTAB): every door is the ACTION CHIP (◆ · action · ›, amber drawing);
     // what it means stays in data-said. So the sidebar is read by MEANING: a counted need ("Needs you"),

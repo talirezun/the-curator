@@ -40,7 +40,7 @@ const model = (r) => T.tasksModel(r, O);
 const isHere = (x) => /macbook/.test(x);
 const side = { width: 980, isHere, hereName: 'MacBook Pro', machineName: () => 'Mac mini' };
 /** The tab's panel as the page draws it. */
-const draw = (r, o = {}) => T.tasksPanel(model(r), { resp: r, now: NOW, ...o, timelineHtml: (p) => P.panelTimelineHtml(p, { pro: !!o.pro, panelSaves: { ...side, saves: o.saves || savesAnswer(r.team ? 'team' : 'day'), keptFrom: o.keptFrom } }) });
+const draw = (r, o = {}) => (o.past || o.band ? '' : T.taskNeedSpecs(model(r)).map((n) => [n.over, n.reason, n.detailHtml || n.detail].filter(Boolean).join(' ')).map((h) => '<p>' + h + '</p>').join('')) + T.tasksPanel(model(r), { resp: r, now: NOW, ...o });
 const panelOf = (r, o = {}) => PN.panelModel(r, model(r), { now: NOW, ...o });
 const six = teamAnswer();
 
@@ -244,16 +244,8 @@ section('§7b F39, F40: the table of Agent harnesses');
   ok(/container: kitst \/ inline-size/.test(css) && /@container kitst \(max-width: 760px\)/.test(css) && !/@media \(max-width: (1000|760)px\)/.test(css), 'the table becomes cards by the width of its place');
 }
 
-section('§8 the time line and the way');
+section('§8 the way of a finished task');
 {
-  const t = TL.panelTimeline(panelOf(six), { ...side, saves: savesAnswer('team') });
-  ok(t.label === 'Handoffs · today' && t.lanes.length === 6 && t.lanes[0].name === 'Ana Kos' && t.lanes[1].sub === 'latest save per task' && /^last save Monday$/.test(t.lanes[5].sub), 'a line per person; what is known of the others is said', t.lanes);
-  ok(t.saves.filter((s) => s.lane === 'p200' && !s.done).map((s) => s.key).join() === 't:T-015,t:T-024,t:T-017' && t.saves.find((s) => s.key === 't:T-014').done === true && new Set(t.saves.map((s) => s.key)).size === t.saves.length, 'another person: one save per task, and its press is the task', t.saves.filter((s) => s.lane === 'p200').map((s) => s.key));
-  ok(t.saves.some((s) => s.caption === 'Plan 12') && t.saves.some((s) => s.caption === 'T-020'), 'every save carries its number');
-  const g = TL.panelTimeline(panelOf(soloAnswer('merged')), { ...side, saves: savesAnswer('merge') });
-  ok(g.saves.at(-1).done === true && g.saves.at(-1).caption === 'T-002' && g.lanes.find((l) => l.id === g.saves.at(-1).lane).sub === 'Antigravity', 'a merge GitHub reports stands on the line of the one who built it');
-  ok(/T-002 merged on GitHub/.test(words(draw(soloAnswer('merged'), { saves: savesAnswer('merge') }))), '… and is a merge, not a save, for a screen reader');
-  ok(/last 7 days/.test(TL.panelTimeline(panelOf(soloAnswer('start')), { ...side, saves: savesAnswer('start') }).label), 'a day with one save only: the week');
   const at = (min) => new Date(NOW - min * 60e3).toISOString();
   const sv = (min, label, o) => ({ at: at(min), label, harnessId: label.toLowerCase(), machine: 'm', stream: label, ...o });
   const saves = [sv(4000, 'Claude Code', { kind: 'spec', version: 3, tasks: [{ id: 'T-012' }] }), sv(3900, 'Codex', { headline: 'Cannot repeat it', tasks: [{ id: 'T-012', state: 'released' }] }), sv(3000, 'Claude Code', { kind: 'spec', version: 6, tasks: [{ id: 'T-012' }] }),
@@ -280,8 +272,8 @@ section('§8 the time line and the way');
   const gone = saves.concat([sv(1410, 'Antigravity', { headline: 'One more change', tasks: [{ id: 'T-012', state: 'in-review' }] })]);
   ok(!/approved it/.test(JSON.stringify(TL.taskWay({ id: 'T-012', state: 'merged' }, { saves: gone, now: NOW, mergedAt: { at: at(1400), from: 'github' } }))), '★ the way: a report after the review, so it was about an earlier state');
   const stale = soloAnswer('approved'); stale.tasks[1].reviewed.outdated = true; const sm = model(stale); const sd = T.taskDrawerParts(sm, 'T-002', { resp: stale, now: NOW, way: TL.taskWay(sm.all[1], { saves, now: NOW }) });
-  const every = [draw(stale), draw(stale, { pro: true }), sd.body, sd.line, JSON.stringify(sm.needs), JSON.stringify(TL.taskWay(sm.all[1], { saves: [], now: NOW })), JSON.stringify(TL.taskWay({ ...sm.all[1], id: 'T-012' }, { saves, now: NOW }))];
-  ok(every.every((h) => !/approved/i.test(h)) && every.slice(0, 3).every((h) => /reviewed an earlier state/.test(words(h))), '★ outdated: not on the page, in Needs you, the pop-up, the way or the time line', every.map((h) => /approved/i.test(h)));
+  const every = [draw(stale), draw(stale, { held: { person: 'p1' } }), sd.body, sd.line, JSON.stringify(sm.needs), JSON.stringify(TL.taskWay(sm.all[1], { saves: [], now: NOW })), JSON.stringify(TL.taskWay({ ...sm.all[1], id: 'T-012' }, { saves, now: NOW }))];
+  ok(every.every((h) => !/approved/i.test(h)) && every.slice(0, 3).every((h) => /reviewed an earlier state/.test(words(h))), '★ outdated: not on the page, in Needs you, the pop-up or the way', every.map((h) => /approved/i.test(h)));
   const bits = JSON.parse(JSON.stringify(six)); const own = bits.tasks.find((x) => x.id === 'T-021'); own.reviewed = { result: 'approved', agent: 'u300', by: 'Cara Lund', at: at(5), outdated: false, note: 'Reads well' };
   ok(/Cara Lund approved it/.test(words(dom(draw(bits)).querySelector('#prj-tcard-T-021'))), 'another person’s result, from the team’s data, names the person');
   const no = TL.taskWay({ id: 'T-001', state: 'merged' }, { saves: [], now: NOW, mergedAt: { at: null } });

@@ -249,12 +249,10 @@ try {
     // Rendered: the quiet Pro line appears only in Pro.
     const base = { notices: [], hasSave: false, rail: { steps: [], actions: [] }, needs: [] };
     // v4.18.0 (P13): never on the Handoffs tab (Simple or Pro); in Pro, ONE quiet line inside that save's reader.
-    const tabPro = PP.nowPanel({ ...base, pro: true, savedNote: PM.savedNotedLine('noted', [OBS], true) });
-    const tabSimple = PP.nowPanel({ ...base, pro: false, savedNote: PM.savedNotedLine('noted', [OBS], true) });
-    ok(!tabPro.includes('data-prj-save-noted') && !tabSimple.includes('data-prj-save-noted') && !/normalised|observation time/.test(tabSimple + tabPro), 'P13: the Handoffs tab never shows the normalisation note, in Simple or Pro');
+    const page = PP.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', last: null, savedNote: PM.savedNotedLine('noted', [OBS], true) });
+    ok(!page.includes('data-prj-save-noted') && !/normalised|observation time/.test(page), 'P13: the page never shows how a save was normalised', page.slice(0, 200));
     const proHtml = PP.noteDrawerBody({ parts: [], pro: true, savedNote: PM.savedNotedLine('noted', [OBS, OBS], true) });
-    const simpleHtml = PP.noteDrawerBody({ parts: [], pro: false, savedNote: PM.savedNotedLine('noted', [OBS], true) });
-    ok((proHtml.match(/data-prj-save-noted/g) || []).length === 1 && !simpleHtml.includes('data-prj-save-noted'), 'P13: the save\'s reader draws it in Pro only, as ONE plain line (not a notice)', proHtml.slice(0, 300));
+    ok((proHtml.match(/data-prj-save-noted/g) || []).length === 1, 'P13: the save\'s panel draws it, as ONE plain line (not a notice)', proHtml.slice(0, 300));
     ok(/\(and 1 more\)$/.test(PM.savedNotedLine('noted', [OBS, OBS], true)), 'P13: several notes are one line ("and N more")');
     ok(!/role="alert"/.test(proHtml), '...and nothing in it is an alert');
   }

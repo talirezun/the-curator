@@ -338,6 +338,8 @@ import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { routeOf } from '../shared/route.js';
+import { runsInWords } from '../shared/harness-pick.js';
+import { cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
 // ── THE PROJECTS PAGE (phase 2, 2026-11-27) ─────────────────────────────────
 // The page's words are decided in views/projects/model.js and drawn from the
 // shared kit in views/projects/page.js; this view gathers its state into them.
@@ -347,7 +349,7 @@ import {
 } from './projects/page.js';
 import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, connectChecklist, connectionNotice,
-  continuePrompt, nowCardRead, routeNoteNotices, needsItems, harnessPicks, harnessState, harnessDoor,
+  continuePrompt, nowCardRead, routeNoteNotices, needsItems, harnessPicks, surfacesOf, harnessState, harnessDoor,
   instructionFiles, wrongPlaceMessage, instructionsCountLine, needTitle, monogram, skillsFolders,
   harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
@@ -3971,7 +3973,12 @@ function harnessDrawer(toolId) {
   const dm = harnessDrawerModel(t, data, { machineWord: word, pro: true, hereName: prjHereName() });
   const cap = prjCapture();
   const t7 = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool.tools.find((x) => x && x.id === toolId) : null;
+  // Where it runs, and which of those places were found here (read once, after the drawer is drawn).
+  const found = cachedCatalogue();
+  const runs = runsInWords(surfacesOf(t, found ? Object.fromEntries(found.map((e) => [e.id, Object.fromEntries((e.surfaces || []).map((x) => [x.id, typeof x.detected === 'boolean' ? x.detected : null]))])) : null), { pro: true });
+  if (!found && !state.prjCatalogueAsked) { state.prjCatalogueAsked = true; const tk = myMountToken; loadCatalogue().then((r) => { if (r && r.ok && isCurrentMount(tk)) refreshPrjDrawer(tk); }).catch(() => {}); }
   const facts = [
+    ...(runs ? [{ k: 'Runs in', v: runs.replace(/^Runs in /, '') }] : []),
     { k: 'Project folder', v: data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : 'not set' },
     { k: 'Saves · 7 days', v: t7 && Number.isInteger(t7.events) ? (cap.savesByTool.lowerBound ? 'at least ' : '') + fmtCount(t7.events) : '—' },
     { k: 'Hooks', v: 'optional · ' + hooksWordOf(t) },
