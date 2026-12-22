@@ -59,6 +59,13 @@ export function isWikiPagePath(p) {
   return !(parts.length === 3 && (parts[2] === 'index.md' || parts[2] === 'log.md'));
 }
 
+/**
+ * The kept full text of a source, `<domain>/sources/<slug>.<8 hex>.txt`
+ * (v4.22.0). The hex is the hash of its text, so it is written once and never
+ * changed; it is backed up like a page, and is not one.
+ */
+export function isSourceTextPath(p) { return /^[^/]+\/sources\/[^/]+\.[0-9a-f]{8}\.txt$/.test(String(p)); }
+
 const topOf = (p) => (p.includes('/') ? p.slice(0, p.indexOf('/')) : '');
 const isDomainTop = (t) => t !== '' && !t.startsWith('.');
 
@@ -129,6 +136,7 @@ export function summarizeDeletions(direction, entries, before, otherSide, isJunk
     direction,
     count: kept.length,
     pages,
+    sourceTexts: paths.filter(isSourceTextPath).length,
     total,
     byDomain,
     wholeDomains,
@@ -143,10 +151,11 @@ export function summarizeDeletions(direction, entries, before, otherSide, isJunk
 // One wording, used by the refusal's sentence (what the API, the rail's notice
 // and the Context page show) and by the Sync page's confirm card.
 
-/** "41 pages", "41 files", or "41 files (38 of them pages)". */
+/** "41 pages", "3 source texts", "41 files", or "41 files (38 of them pages)". */
 export function deletionWhat(s) {
   const n = s.count;
   if (s.pages === n) return `${n} page${n === 1 ? '' : 's'}`;
+  if (s.sourceTexts === n) return `${n} source text${n === 1 ? '' : 's'}`;
   if (!s.pages) return `${n} file${n === 1 ? '' : 's'}`;
   return `${n} files (${s.pages} of them page${s.pages === 1 ? '' : 's'})`;
 }

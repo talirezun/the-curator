@@ -19,6 +19,7 @@
  *  §8 shapes: folder/file clashes, links, other spelling, a renamed domain
  *  §9 a copy that cannot be made stops the merge
  *  §10 kept copies and half-written files never leave this computer
+ *  §11 a source's kept full text (`<domain>/sources/<slug>.<8 hex>.txt`) is backed up like a page
  */
 import { execFileSync, spawn } from 'child_process';
 import { readFileSync, readdirSync } from 'fs';
@@ -300,7 +301,7 @@ try {
   try {
     // A name nearly as long as a disk allows.
     const { A, B } = await world();
-    const long = 'dom/raw/' + 'é'.repeat(120) + '.txt';
+    const long = 'dom/raw/' + 'e'.repeat(240) + '.txt';
     await put(B.domains, long, 'LOCAL\n');
     await someone(remoteOf(A), (d) => put(d, long, 'REMOTE\n'));
     const r = await press(B);
@@ -372,6 +373,30 @@ try {
     await put(B.domains, 'gone/CLAUDE.md', '# g\n'); await put(B.domains, 'gone/raw/x.txt.kept-here-mac-1', 'LOCAL X\n'); await press(B); await press(A);
     await rm(path.join(A.domains, 'gone'), { recursive: true }); await press(A); await press(B);
     eq('a domain deleted elsewhere keeps the folder that holds one', await read(B.domains, 'gone/raw/x.txt.kept-here-mac-1'), 'LOCAL X\n');
+  } catch (e) { W.fail(e); }
+
+  section('§11 source texts');
+  try {
+    const { A, B } = await world();
+    const D = await import('../src/brain/sync-deletions.js');
+    const same = 'dom/sources/report.0a1b2c3d.txt';
+    await put(A.domains, same, 'the text\n'); await put(B.domains, same, 'the text\n');
+    for (let i = 0; i < 300; i++) await put(A.domains, `dom/sources/a${i}.${String(10000000 + i)}.txt`, `alpha ${i}\n`);
+    await put(B.domains, 'dom/sources/token.0a1b2c3e.txt', 'bravo\n');
+    ok('both back up', (await press(A)).ok && (await press(B)).ok && (await press(A)).ok);
+    const names = async (m) => (await readdir(P(m, 'sources'))).sort();
+    eq('both computers hold all of them, no copy', [(await names(A)).length, await names(A)], [302, await names(B)]);
+    ok('… and GitHub', onGitHub(A).split('\n').filter((x) => x.startsWith('dom/sources/')).length === 302);
+    // One name, two texts: a damaged file. Either is right, nothing is kept beside it.
+    await put(A.domains, same, 'the text, alpha\n'); await press(A);
+    await put(B.domains, same, 'the text, bravo\n');
+    const r = await press(B);
+    eq('two texts under one name: no copy', [r.ok, r.ok && r.r.pullResult.keptCopies], [true, []]);
+    // Seven deleted here: the question counts them and does not call them pages.
+    for (let i = 0; i < 7; i++) await rm(P(B, `sources/a${i}.${10000000 + i}.txt`));
+    at(B); const e = await refused(() => sync.sync());
+    ok('the deletion question says source texts', e && /would delete 7 source texts from your GitHub backup/.test(e.message), e && e.message);
+    ok('a file of the person in that folder is a file', !D.isSourceTextPath('dom/sources/notes.txt') && !D.isSourceTextPath('dom/raw/a.0a1b2c3d.txt'));
   } catch (e) { W.fail(e); }
 } catch (e) { W.fail(e); } finally { await W.close(); }
 const { passed, failed } = W.counts();

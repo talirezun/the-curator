@@ -23,7 +23,7 @@ import { getComputerName } from './config.js';
 import { tokenWrites } from './github-write-check.js';
 import { parseGitHubRemote } from './github-read-client.js';
 import {
-  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode,
+  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode, isSourceTextPath,
 } from './sync-deletions.js';
 import {
   CREDENTIAL_GITIGNORE_RULES, isCredentialPath, scanWorkTree, anchoredIgnoreLine,
@@ -1124,9 +1124,9 @@ export function laterSave(ours, theirs, ownPair) {
   if (a !== null && b !== null && a !== b) return a > b ? ours : theirs;
   return ownPair ? ours : theirs;
 }
-/** Files the settle step never keeps a copy of: one writer, or app bookkeeping. */
+/** Files the settle step never keeps a copy of: one writer, app bookkeeping, or a text whose name is its hash. */
 function keptCopyApplies(p) {
-  return !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
+  return !isSourceTextPath(p) && !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
 }
 /** Did both sides change the same lines (git merge-file reports a conflict)? */
 async function bothChangedSameLines(base, ours, theirs, opts) {
