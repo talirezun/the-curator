@@ -955,8 +955,8 @@ ok(/REPLACED a larger saved handoff/i.test(forced?.notes_meaning || ''),
   '...and notes_meaning says so, rather than the routine "nothing was dropped" reassurance');
 ok(!/the save is complete/i.test(forced?.notes_meaning || ''),
   '...specifically NOT the normalised-save wording, which would understate what happened');
-ok(/not recoverable/i.test(forced?.notes_meaning || ''),
-  '...and it states that the replaced text is not recoverable');
+ok(/kept once, as previous\.md/.test(forced?.notes_meaning || ''),
+  '...and it states where the replaced text is (v4.22.0)');
 ok(/replaced a LARGER saved handoff/i.test(forced?.report || ''),
   '...and the report escalates it too');
 ok(!(forced?.notes || []).some((n) => /\bdropped\b/i.test(n)),
@@ -967,8 +967,8 @@ ok(!(forced?.notes || []).some((n) => /\bdropped\b/i.test(n)),
 const replaceProp = def('save_working_state').inputSchema?.properties?.replace || {};
 ok(replaceProp.type === 'boolean',
   '`replace` is declared in the save schema as a boolean, so a model can see the way past the refusal');
-ok(/OVERWRIT/i.test(replaceProp.description || '')
-   && /(gone for good|not recoverable)/i.test(replaceProp.description || ''),
+ok(/OVERWRITE/.test(replaceProp.description || '')
+   && /kept as previous\.md/.test(replaceProp.description || ''),
   '...and its description names the consequence, not just the mechanism');
 
 // ─────────────────────────────────────────────────────────────────────────────

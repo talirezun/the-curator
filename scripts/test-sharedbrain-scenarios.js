@@ -326,7 +326,8 @@ section('5.11 — scale probe: 10 fellows × 50 pages through synthesis');
   assert(r.pages_failed === 0, 'zero failed pages');
 
   const hub = await adapter.readPage('work-ai', 'concepts/page-00.md');
-  const hubFacts = (hub.match(/^- /gm) || []).length;
+  // A fact stands as a bullet of its own, or inside a disagreement.
+  const hubFacts = (hub.match(/^(- |  - )Fellow \d/gm) || []).length;
   assert(hubFacts >= FELLOWS, `hub page accumulated all fellows' facts (${hubFacts} bullets)`);
 
   const index = await adapter.readPage('work-ai', 'index.md');

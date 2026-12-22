@@ -146,7 +146,7 @@ async function call(method, p, { params, body } = {}) {
   ok(['present', 'version', 'saved', 'by', 'route', 'goal', 'warnings'].every((k) => k in on.body.spec) && on.body.spec.route.route === 'curator' && on.body.spec.route.via === 'local', 'spec carries the §6 fields; a Spec of this computer routes local', on.body.spec);
   const t = on.body.tasks[0];
   ok(t && ['id', 'title', 'state', 'needsYou', 'by', 'byAgent', 'pr', 'review', 'needs', 'after', 'note', 'since', 'source', 'handoff'].every((k) => k in t), 'each task carries the §6 fields', t);
-  ok(JSON.stringify(Object.keys(on.body.counts)) === JSON.stringify(['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled']), 'counts: the six states');
+  ok(JSON.stringify(Object.keys(on.body.counts)) === JSON.stringify(['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled', 'done']), 'counts: the six states, and done');
 
   const cur = (await WS.readOrchestration(D, P)).version;
   const before = readFileSync(META);

@@ -583,7 +583,8 @@ export function backupRows(f, now, { pro = false, auto = null } = {}) {
       title: plural(o.count, 'original file', 'original files') + (o.count === 1 ? ' is' : ' are') + ' only on this computer',
       // H9 (fix round 2): the row's plain verdict — where they are and what a
       // lost disk means — beside ○ Not in the backup · See which files.
-      meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'only on ' + (f.thisName || 'this computer') + ' · a lost disk loses them',
+      meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'only on ' + (f.thisName || 'this computer') + ' · a lost disk loses them · the full text kept from them is backed up',
+      wrapMeta: true,
       mark: { kind: 'off', word: 'Not in the backup' },
       link: BACKUP_VERBS.SEE_WHICH_FILES,
       opens: true,
@@ -679,7 +680,7 @@ export function originalsDrawerModel(og, { thisName = null } = {}) {
     keepCopyWords: 'Copy the files to a cloud folder or an external disk' + (win ? '.' : ', or set up Time Machine.')
       // Only when a domain's folder can be opened from here (revealable).
       + (domains.some((d) => d.revealable === true) ? ' ' + (win ? BACKUP_VERBS.SHOW_IN_EXPLORER : BACKUP_VERBS.SHOW_IN_FINDER) + ' opens each domain’s folder of original files.' : ''),
-    whyWords: 'The wiki pages made from them ARE backed up. The originals are left out because they can be large; GitHub refuses a file over 100 MB.',
+    whyWords: 'The wiki pages made from them ARE backed up, and so is the full text kept from each one. The originals are left out because they can be large; GitHub refuses a file over 100 MB.',
   };
 }
 

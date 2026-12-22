@@ -59,6 +59,9 @@ if (process.send) {
       sample: m.sample, at: Date.now(), cpuMs: (cpu.user + cpu.system) / 1000, rss: mem.rss, heapUsed: mem.heapUsed, external: mem.external,
       resources: process.getActiveResourcesInfo().filter((r) => r !== 'Timeout' && r !== 'Immediate').length,
       writes: W ? W.rows() : null, children: [...children], where: [...where],
+      // v4.22.0: readings of the computer's process list (on Windows each one is a PowerShell start).
+      // Counted by mcp-bridge-status.js itself, so a test world's stand-in listing counts too.
+      listings: globalThis.__curatorProcessListings || 0,
     });
   });
   if (process.channel && process.channel.unref) process.channel.unref();

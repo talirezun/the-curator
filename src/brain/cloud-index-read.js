@@ -23,6 +23,7 @@
 
 import { terms, words, isCompound, displayScore } from '../../mcp/search-score.js';
 import { isValidDomain, isValidSlug, normaliseSlug } from '../../mcp/util.js';
+import { excerptFor } from '../public/next/shared/detail-lookup.js';
 
 /** The format this reader understands; cloud-index.js writes the same number. */
 export const CLOUD_INDEX_FORMAT = 3;
@@ -35,6 +36,9 @@ const SLUG_BONUS = 3;
 const TAG_BONUS = 2;
 const PREFIX_MIN = 4;
 const PREFIX_WEIGHT = 0.25;
+// The excerpt lengths of mcp/tools/search.js and cross.js (the parity suite holds the two together).
+const EXCERPT_MAX = 280;
+const CROSS_EXCERPT_MAX = 220;
 
 /** mcp/search-score.js nameKey: words in order, one trailing "s" dropped from words over 3 letters. */
 export function nameKey(ws) {
@@ -330,13 +334,6 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     const s = await json(paths.idsPart(dom.slug, partOf(idx)));
     return s.ids[idx % IDS_PER_FILE];
   }
-  function excerptOf(body, term0, before, after) {
-    const firstIdx = body.toLowerCase().indexOf(term0);
-    return firstIdx >= 0
-      ? body.slice(Math.max(0, firstIdx - before), firstIdx + after).replace(/\s+/g, ' ').trim()
-      : body.slice(0, after).replace(/\s+/g, ' ').trim();
-  }
-
   return {
     touched,
     manifest,
@@ -352,8 +349,7 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       const dom = await domainOf(domain);
       if (!dom) return notHere(domain);
       if (dom.nodes === 0) return `No wiki pages found in domain "${domain}".`;
-      const qterms = query.toLowerCase().split(/\s+/).filter(Boolean);
-      if (qterms.length === 0) return 'Empty query.';
+      if (!query.trim()) return 'Empty query.';
       await hint([...shardPlan(dom, query), paths.pos(dom.slug)]);
       const { hits: top, total } = await rank(dom, query, { limit: max_results });
       if (top.length) {
@@ -370,7 +366,7 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
           slug, path, type, tags,
           score: displayScore(score),
           outgoing_count: outgoingCount, backlink_count: backlinkCount,
-          excerpt: excerptOf(body, qterms[0], 80, 200),
+          excerpt: excerptFor(body, query, EXCERPT_MAX),
         });
       }
       return { query, domain, total_matches: total, returned: results.length, results };
@@ -381,8 +377,7 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
       const m = await manifest();
       const domains = m.list_domains && m.list_domains.domains ? m.list_domains.domains : [];
       if (domains.length === 0) return 'No domains found.';
-      const qterms = query.toLowerCase().split(/\s+/).filter(Boolean);
-      if (qterms.length === 0) return 'Empty query.';
+      if (!query.trim()) return 'Empty query.';
       const doms = [];
       for (const d of domains) doms.push(await domainOf(d));
       await hint(doms.flatMap((dom) => (dom && dom.nodes ? [...shardPlan(dom, query), paths.pos(dom.slug)] : [])));
@@ -407,7 +402,7 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
           const slug = await slugAt(dom, idx);
           const [, type, tags, , , body] = await cardOf(dom, slug);
           merged.push({
-            hit: { domain: dom.slug, slug, type, tags, score: displayScore(score), excerpt: excerptOf(body, qterms[0], 60, 160) },
+            hit: { domain: dom.slug, slug, type, tags, score: displayScore(score), excerpt: excerptFor(body, query, CROSS_EXCERPT_MAX) },
             exact, score, norm: score / Math.max(meta.weight, 1),
           });
         }

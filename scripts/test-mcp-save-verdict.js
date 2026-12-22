@@ -189,8 +189,8 @@ ok(!/stored in full/i.test(M(trimmed)),
 ok(/NORMALISED/.test(M(noted)) && /Nothing was dropped/i.test(M(noted)),
   'the noted meaning is a normalisation, not a loss', M(noted));
 ok(/No notes/i.test(M(complete)), 'a save with nothing to disclose says exactly that', M(complete));
-ok(/REPLACED a larger saved handoff/i.test(M(replaced)) && /not recoverable/i.test(M(replaced)),
-  'the replaced meaning still names the destroyed document', M(replaced));
+ok(/REPLACED a larger saved handoff/i.test(M(replaced)) && /kept once, as previous\.md/.test(M(replaced)),
+  'the replaced meaning names the replaced document and where it is', M(replaced));
 
 section('§5 · THE FIVE MEANINGS ARE PAIRWISE DISTINCT');
 

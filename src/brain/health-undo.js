@@ -194,9 +194,14 @@ function sameState(a, b) {
   return a.sha === b.sha;
 }
 
+const KEPT_TEXT_REL_RE = /^\.\.\/sources\/[^/\\\0]+\.[0-9a-f]{8}\.txt$/;
+
 function relInside(wikiDir, abs) {
   if (typeof abs !== 'string') return null;
   const rel = path.relative(path.resolve(wikiDir), path.resolve(abs));
+  // The kept texts of sources stand beside wiki/ (source-text.js) and are undone like pages.
+  const kept = rel && rel.split(path.sep).join('/');
+  if (kept && KEPT_TEXT_REL_RE.test(kept)) return kept;
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
   return rel.split(path.sep).join('/');
 }
@@ -233,7 +238,7 @@ function ownerLive(rec, now = Date.now()) {
 }
 
 const isIndexFile = (rel) => rel === 'index.md' || rel === 'log.md';
-const pageName = (rel) => rel.replace(/\.md$/i, '');
+const pageName = (rel) => rel.replace(/^\.\.\//, '').replace(/\.md$/i, '');
 
 function summarise(files) {
   const deleted = [], created = [], changed = [];

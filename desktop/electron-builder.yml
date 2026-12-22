@@ -130,6 +130,12 @@ afterSign: ./lib/win-pack.mjs
 # ─────────────────────────────────────────────────────────────────────────────
 asar: false
 
+# v4.22.0 (audit B3 7): the app is English; Electron's other languages are about 48 MB on a Mac. "en-US",
+# not "en": on Windows the file is en-US.pak and "en" would delete it (app-builder-lib matches a wanted name
+# that is equal to the file's, or starts with it and a dash). On a Mac "en-US" keeps en.lproj.
+electronLanguages:
+  - en-US
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  files — VERIFIED BY BUILDING, 2026-08-31, electron-builder 26.15.3.
 #
@@ -235,10 +241,30 @@ files:
 extraResources:
   - from: ../node_modules
     to: app/node_modules
+    # v4.22.0 (audit B3 7): about 40 MB of files the app never opens stay out. Every LICENSE stays.
+    # scripts/test-packed-modules.js loads the app and reads a PDF with exactly what is left.
     filter:
       - '**/*'
       # A stray .env inside a dependency would be shipped verbatim otherwise.
       - '!**/.env'
+      # type files and source maps: read by editors and debuggers, never by node
+      - '!**/*.map'
+      - '!**/*.ts'
+      - '!**/*.cts'
+      - '!**/*.mts'
+      # a package's own tests, examples, readme and history
+      - '!**/test/**/*'
+      - '!**/tests/**/*'
+      - '!**/examples/**/*'
+      - '!**/README.md'
+      - '!**/readme.md'
+      - '!**/CHANGELOG.md'
+      - '!**/HISTORY.md'
+      # pdf-parse ships four copies of pdf.js and opens one, v1.10.100, unless asked for another
+      # ("*.*": their LICENSE files have no extension and stay)
+      - '!pdf-parse/lib/pdf.js/v1.9.426/**/*.*'
+      - '!pdf-parse/lib/pdf.js/v1.10.88/**/*.*'
+      - '!pdf-parse/lib/pdf.js/v2.0.550/**/*.*'
 
 mac:
   category: public.app-category.productivity

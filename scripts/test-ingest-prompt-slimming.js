@@ -856,9 +856,9 @@ section('15. DEFECT 2 — a path missing .md is written, not silently discarded'
       'nothing was written outside the wiki folder');
 
     // Existing guards must be intact.
-    const idx = await writePage(domain, 'index.md', '# Index\n\n| a | b |\n');
+    const idx = await writePage(domain, 'index.md', '# Index\n\n| a | b |\n', { appFile: true });
     eq(idx && idx.canonPath, 'index.md', 'index.md is still special-cased to the wiki root');
-    const log = await writePage(domain, 'log.md', '## [2026-08-22] test\n');
+    const log = await writePage(domain, 'log.md', '## [2026-08-22] test\n', { appFile: true });
     eq(log && log.canonPath, 'log.md', 'log.md is still special-cased');
     const nonCanon = await writePage(domain, 'people/some-person.md', '# Person\n');
     eq(nonCanon && nonCanon.canonPath, 'entities/some-person.md', 'non-canonical folders still redirect to entities/');
@@ -899,8 +899,8 @@ section('15. DEFECT 2 — a path missing .md is written, not silently discarded'
     // The legitimate shapes must be untouched by the flatten rule.
     eq((await writePage(domain, 'concepts/legit-page.md', '# L\n')).canonPath, 'concepts/legit-page.md',
       'a normal one-folder-deep page is unaffected');
-    eq((await writePage(domain, 'index.md', '# Index\n')).canonPath, 'index.md', 'index.md still writes to the wiki root');
-    eq((await writePage(domain, 'log.md', '## [2026-08-22] x\n')).canonPath, 'log.md', 'log.md still writes to the wiki root');
+    eq((await writePage(domain, 'index.md', '# Index\n', { appFile: true })).canonPath, 'index.md', 'index.md still writes to the wiki root');
+    eq((await writePage(domain, 'log.md', '## [2026-08-22] x\n', { appFile: true })).canonPath, 'log.md', 'log.md still writes to the wiki root');
 
     // Free win from the same guard: "." used to produce "concepts/..md".
     {
@@ -1221,7 +1221,7 @@ section('18. Concise single-page retry (v3.0.17) before falling back to a stub')
   ok(/Stub page created for/.test(src), 'the stub fallback is still written when the retry also fails');
   // Anchored inside the fallback loop itself — 'Stub page created for' also
   // appears in AGGREGATABLE_WARNINGS' matcher, earlier in the file.
-  const loop = src.slice(src.indexOf('const cacheSinglePages ='));
+  const loop = src.slice(src.indexOf('const writeOnePage ='));
   ok(loop.indexOf('retrying with a brevity directive') < loop.indexOf('Stub page created for'),
     'the concise retry is attempted BEFORE the stub, not after');
   ok(loop.indexOf('CONCISE_PAGE_DIRECTIVE') < loop.indexOf('stubPageContent('),

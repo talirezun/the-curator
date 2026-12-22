@@ -354,11 +354,12 @@ console.log('\n§5  Ingest refusals match the source the user actually uploaded'
   ok(/sourceKind\(originalName\)/.test(ingestFileSrc),
     'both refusals classify from originalName (what the user recognises), not the staged path');
 
-  // The rollback the task requires to stay intact.
-  ok(/unlink\(destPath\)/.test(ingestFileSrc),
-    'the raw-file rollback on refusal is still present in ingestFile');
-  okLit(true, ingestFileSrc.includes('The raw file has been removed so you can re-upload after fixing it.'),
-    'the empty-source refusal still tells the user the raw file was rolled back');
+  // v4.22.0: nothing to roll back. The text is read, and a bad file refused, before
+  // raw/ is touched (behaviour: test-nothing-silent §5).
+  ok(!/unlink\(/.test(ingestFileSrc) && ingestFileSrc.indexOf('textFromBuffer(') < ingestFileSrc.indexOf('writeFileAtomic(destPath'),
+    'ingestFile reads the text before it saves the file, so a refusal leaves raw/ as it was');
+  okLit(true, ingestFileSrc.includes('Nothing was saved, so you can add it again after fixing it.'),
+    'the empty-source refusal tells the user nothing was saved');
 
   // Unconditional PDF advice must be gone from ingestFile's own body.
   ok(!/This usually means the PDF is image-only/.test(ingestFileSrc),

@@ -411,10 +411,11 @@ const BODY = {
   const prevFile = path.join(pairDir, 'previous.md');
   const curFile = path.join(pairDir, 'current.md');
   const readB = (f) => { try { return readFileSync(f); } catch { return null; } };
-  // A same-tool re-save first: it must NOT write previous.md.
+  // A same-tool re-save first (v4.22.0): silent, and the text it replaces is kept.
+  const firstBytes = readB(curFile);
   const sameFirst = await mcpTools.saveWorkingStateHandler(big('claude-code', null, 'CC handoff: parser half done'), storage);
-  ok(sameFirst.ok === true && sameFirst.overwrote === null && readB(prevFile) === null,
-    'a SAME-tool save (another spelling) writes NO previous.md');
+  ok(sameFirst.ok === true && sameFirst.overwrote === null && Buffer.compare(readB(prevFile) || Buffer.alloc(0), firstBytes) === 0,
+    'a SAME-tool save (another spelling) warns about nobody and keeps the text it replaced');
   const ccBytes = readB(curFile);
 
   // The CLI, as Antigravity, over Claude Code's handoff.
@@ -482,7 +483,7 @@ const BODY = {
   const same = await mcpTools.saveWorkingStateHandler(big('Claude Code (desktop)', null, 'CC again'), storage);
   ok(same.ok === true && same.overwrote === null && !/WARNING/.test(same.report),
     'ONE tool under two spellings (claude-code → Claude Code (desktop)) raises NO warning', JSON.stringify(same.overwrote));
-  ok(Buffer.compare(readB(prevFile) || Buffer.alloc(0), prev2) === 0, '…and a same-tool save leaves previous.md untouched');
+  ok(Buffer.compare(readB(prevFile) || Buffer.alloc(0), prev2) === 0, '…and the copy of the other tool\'s handoff stays: a session never pushes it out with its own earlier save');
   // Unknown harness on either side → silent, by design.
   const anon = await mcpTools.saveWorkingStateHandler({ ...big(undefined, null, 'no tool named'), harness: undefined }, storage);
   ok(anon.ok === true && anon.overwrote === null, 'a save naming NO tool warns about nothing (no evidence it is a different tool)');

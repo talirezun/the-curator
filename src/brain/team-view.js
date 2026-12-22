@@ -24,7 +24,7 @@ import { createHash, randomBytes } from 'crypto';
 import { cleanComputerName } from './computer-name-rule.js';
 import { normaliseHarness } from './harness-names.js';
 import {
-  parseSpec, serialiseSpec, taskBoard, isAgent, TASK_ID_RE, REPORT_STATES, REVIEW_RESULTS, MAX_TASK_NOTE_CHARS, prOf,
+  parseSpec, serialiseSpec, taskBoard, isAgent, TASK_ID_RE, REPORT_STATES, reportStateOf, reportWire, settleDone, REVIEW_RESULTS, MAX_TASK_NOTE_CHARS, prOf,
   SPEC_MAX_BYTES, PUBLISHED_AGENT_RE,
 } from './spec.js';
 
@@ -376,7 +376,7 @@ export function parseReports(text, clean) {
     const note = oneLine(r.note, MAX_TASK_NOTE_CHARS, clean);
     const pr = safePr(r.pr);
     const { removed } = tidyTeamText(r.note);
-    out.push({ id: r.task, agent: agentId(r.agent), state: r.state, at, ...(pr ? { pr } : {}), ...(note ? { note, ...(removed.length ? { removed } : {}) } : {}) });
+    out.push({ id: r.task, agent: agentId(r.agent), state: reportStateOf(r), at, ...(pr ? { pr } : {}), ...(note ? { note, ...(removed.length ? { removed } : {}) } : {}) });
   }
   return out;
 }
@@ -895,6 +895,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     row.teamReport = said.get(row.id) || null;
     if (removedIn(row.id).length) row.removed = removedIn(row.id);
   }
+  settleDone(board);
   for (const a of myAnswers.values()) {
     if (a.answer !== 'accepted' || a.kind !== 'build' || !plan) continue;
     const e = extra.get(a.task);
@@ -1038,7 +1039,7 @@ export function composeTeamProject({ rec, view, machine, computerOf, agents = []
     const k = r.tasks.find((x) => x.id === task);
     const pr = safePr(k.pr);
     const note = k.note ? cut(scrub(tidyTeamText(k.note).text), MAX_TASK_NOTE_CHARS) : null;
-    out.push({ task, agent: publicAgent(harnessOf.get(agent)).id, state: k.state, pr, note, at: new Date(r.at).toISOString() });
+    out.push(reportWire({ task, agent: publicAgent(harnessOf.get(agent)).id, state: k.state, pr, note, at: new Date(r.at).toISOString() }));
   }
   out.sort((a, b) => (a.task < b.task ? -1 : 1));
   // The results of this computer's agents' reviews: these six fields, never the note (it may hold anything).

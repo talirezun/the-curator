@@ -23,7 +23,7 @@
  *     timeout → `{ok: false, reason}`; an unreadable fact → null.
  */
 import { execFile } from 'node:child_process';
-import { statSync, readFileSync, readdirSync } from 'node:fs';
+import { statSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { gitReadInvocation, filterNeutralizerArgs } from './subprocess-env.js';
 import { runLimited, callSite, memo } from './git-limit.js';
@@ -119,19 +119,29 @@ function iso(v) {
 //     inside + prefix, upstream, ls-files, status, unpushed (≤ 6 children
 //     cold, whatever the number of files) — setup-check's inspectMarker and
 //     inspectGitFile answer from it.
-//   · Both it and gitFacts() are KEPT, keyed by repoFingerprint(): a stat-only
-//     key (no child) over the git dir's HEAD, the ref HEAD names, index,
-//     packed-refs, config, FETCH_HEAD, info/exclude, the remote-tracking ref
-//     folders, the top folder and .gitignore, and each named file. A commit,
-//     a checkout, an add, a fetch, a push, an edit, a new or deleted file is a
-//     new key at once — never a stale answer for what it covers. A lifetime
-//     (FACTS_TTL_MS, × 4 while the computer is slow) bounds anything it does
-//     not cover; while slow, the kept answer is served at once (git-limit.js).
-export const FACTS_TTL_MS = 60 * 1000;
+//   · Both it and gitFacts() are KEPT, keyed by repoFingerprint(): a key made
+//     without a child from the stats of the git dir's HEAD, the ref HEAD names,
+//     index, packed-refs, config, FETCH_HEAD, shallow, info/exclude and
+//     info/attributes, the reftable, the branch and remote-tracking ref folders,
+//     every .gitignore and .gitattributes from a named file up to the top, the
+//     person's own git config and ignore files (and the ignore file a config
+//     names), the top folder, and each named file. A commit, a checkout, an add,
+//     a fetch, a push, an edit, a new or deleted file is a new key at once —
+//     never a stale answer for what it covers. A lifetime (FACTS_TTL_MS, × 4
+//     while the computer is slow) bounds anything it does not cover: a file a
+//     config pulls in with `include`, a `safe.directory` change outside those
+//     files, a folder whose owner changed. While slow, the kept answer is served
+//     at once (git-limit.js).
+//   v4.22.0: 60 s → 10 min (Setup open asked 7 repositories every minute, 524
+//   processes an hour), with the key widened to what a minute used to cover.
+export const FACTS_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_FILE_NAMES = Object.freeze(['.curator-project', 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
 
 function statKey(p) {
   try { const st = statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; }
+}
+function linkKey(p) {
+  try { const st = lstatSync(p); return st.isSymbolicLink() ? `${st.mtimeMs}:${st.ino}` : ''; } catch { return ''; }
 }
 function commonDirOf(gitdir) {
   try { const c = readFileSync(path.join(gitdir, 'commondir'), 'utf8').slice(0, 4096).trim(); return c ? path.resolve(gitdir, c) : gitdir; } catch { return gitdir; }
@@ -164,11 +174,58 @@ function dirTreeKeys(dir, depth, out) {
   try { ents = readdirSync(dir, { withFileTypes: true }); } catch { return; }
   for (const e of ents) if (e.isDirectory()) dirTreeKeys(path.join(dir, e.name), depth - 1, out);
 }
+/** A config file's text, or '' (a missing file, a huge one). */
+function smallText(p) {
+  try { return statSync(p).size < 256 * 1024 ? readFileSync(p, 'utf8') : ''; } catch { return ''; }
+}
+
+/**
+ * The git config files and ignore files OUTSIDE the repository that change what `status` answers, found
+ * from the same environment a read git is given (subprocess-env.js): the person's and the system's
+ * config, the default ignore and attributes files, and the files `core.excludesFile` /
+ * `core.attributesFile` name in any of them or in the repository's own config.
+ */
+function outsideKeys(repo, repoConfigs, parts) {
+  const env = process.env;
+  const home = env.HOME || env.USERPROFILE || '';
+  const xdg = env.XDG_CONFIG_HOME || (home ? path.join(home, '.config') : '');
+  const configs = [
+    home && path.join(home, '.gitconfig'),
+    xdg && path.join(xdg, 'git', 'config'),
+    env.PROGRAMDATA && path.join(env.PROGRAMDATA, 'Git', 'config'),
+    '/etc/gitconfig',
+  ].filter(Boolean);
+  for (const f of configs) parts.push(statKey(f));
+  if (xdg) parts.push(statKey(path.join(xdg, 'git', 'ignore')), statKey(path.join(xdg, 'git', 'attributes')));
+  for (const f of [...configs, ...repoConfigs]) {
+    for (const m of smallText(f).matchAll(/^[ \t]*(?:excludesfile|attributesfile)[ \t]*=[ \t]*(.+?)[ \t]*$/gim)) {
+      let v = m[1].replace(/^"(.*)"$/, '$1');
+      if (v.startsWith('~/')) v = path.join(home, v.slice(2));
+      parts.push(v + '=' + statKey(path.resolve(repo, v)));
+    }
+  }
+}
+
+/** .gitignore and .gitattributes from each named file's folder (and `repo`) up to the top. */
+function ruleKeys(repo, top, names, parts) {
+  const dirs = new Set([top]);
+  for (const n of ['.', ...names]) {
+    let d = n === '.' ? repo : path.dirname(path.join(repo, n));
+    for (let i = 0; i < 64 && !dirs.has(d); i++) {
+      dirs.add(d);
+      const up = path.dirname(d);
+      if (up === d) break;
+      d = up;
+    }
+  }
+  for (const d of dirs) parts.push(statKey(path.join(d, '.gitignore')), statKey(path.join(d, '.gitattributes')));
+}
+
 /** A stat-only key for what a reading of `repo` (and `names`) depends on. Never throws. */
 export function repoFingerprint(repo, names = []) {
   try {
     const parts = [repo, statKey(repo)];
-    for (const n of names) parts.push(n + '=' + statKey(path.join(repo, n)));
+    for (const n of names) parts.push(n + '=' + statKey(path.join(repo, n)) + ',' + linkKey(path.join(repo, n)));
     const g = findGitDirs(repo);
     if (!g) return parts.join('|') + '|nogit';
     let head = '';
@@ -176,10 +233,13 @@ export function repoFingerprint(repo, names = []) {
     parts.push(head, statKey(path.join(g.gitdir, 'HEAD')), statKey(path.join(g.gitdir, 'index')));
     const ref = /^ref:\s*(\S+)/.exec(head);
     if (ref) parts.push(statKey(path.join(g.common, ref[1])), statKey(path.join(g.gitdir, ref[1])));
-    for (const f of ['packed-refs', 'config', 'FETCH_HEAD', 'info/exclude']) parts.push(statKey(path.join(g.common, f)));
+    for (const f of ['packed-refs', 'config', 'FETCH_HEAD', 'info/exclude', 'info/attributes', 'shallow', 'reftable', 'reftable/tables.list']) parts.push(statKey(path.join(g.common, f)));
     if (g.gitdir !== g.common) parts.push(statKey(path.join(g.gitdir, 'FETCH_HEAD')), statKey(path.join(g.gitdir, 'config.worktree')));
-    dirTreeKeys(path.join(g.common, 'refs', 'remotes'), 3, parts);
-    parts.push(statKey(g.top), statKey(path.join(g.top, '.gitignore')));
+    dirTreeKeys(path.join(g.common, 'refs', 'remotes'), 8, parts);
+    dirTreeKeys(path.join(g.common, 'refs', 'heads'), 8, parts);   // an upstream may be a local branch
+    parts.push(statKey(g.top));
+    ruleKeys(repo, g.top, names, parts);
+    outsideKeys(repo, [path.join(g.common, 'config'), path.join(g.gitdir, 'config.worktree')], parts);
     return parts.join('|');
   } catch { return null; }
 }
@@ -249,8 +309,8 @@ const stable = new Map();   // repository + names → { fp, rp, ls }
 async function readRepoUncached(repo, names) {
   try { if (!statSync(repo).isDirectory()) return { ok: false, reason: 'not_a_folder' }; } catch { return { ok: false, reason: 'not_a_folder' }; }
   // v4.19.0: what `rev-parse` and `ls-files` answer is made only of files the fingerprint covers
-  // (HEAD, its ref, the index, config, FETCH_HEAD). The one-minute lifetime exists for what it does
-  // NOT cover (a person's global ignore file), and that can only change `status`. So a reading asked
+  // (HEAD, its ref, the index, config, FETCH_HEAD). The lifetime exists for what it does
+  // NOT cover (see FACTS_TTL_MS), and that can only change `status`. So a reading asked
   // again with the same fingerprint asks `status` again and keeps these two: 2 processes, not 4.
   const fp = repoFingerprint(repo, names);
   const key = [repo, ...names].join('\0');

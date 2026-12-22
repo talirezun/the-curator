@@ -289,17 +289,17 @@ try {
   step('…the Send row follows the state: All sent, no "N to send" left', /All sent/.test(t) && !/Before your first send/i.test(t) && !/\b\d+ to send\b/.test(t), t.slice(0, 400));
   await shot('simple-after-push-1440');
 
-  // Combine (the old "Run synthesis") IN SIMPLE, admin, priced per difference.
+  // Combine (the old "Run synthesis") IN SIMPLE, admin, free (v4.22.0).
   await until('the Combine button', (s) => !!document.querySelector(s + ' [data-sb-action="synthesize-open"]'), LAB_PAGE, 20000);
-  step('Simple, admin: Combine is a row of Send and receive, with its per-difference price',
+  step('Simple, admin: Combine is a row of Send and receive, and its button carries no price',
     /Combine what people sent/.test(await mainWords())
-    && await page.evaluate((s) => /per difference/.test(document.querySelector(s + ' [data-sb-action="synthesize-open"]').textContent), LAB_PAGE));
+    && await page.evaluate((s) => !/\$|per difference/.test(document.querySelector(s + ' [data-sb-action="synthesize-open"]').textContent), LAB_PAGE));
   await press(LAB_PAGE + ' [data-sb-action="synthesize-open"]');
   await until('the Combine confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
   a = await active();
   t = await mainWords();
-  step('Combine…: its confirm with the per-pair price, "Nothing has been written yet.", focus never on body',
-    /Combine the new sends now\?/.test(t) && /for each such pair/.test(t) && /Nothing has been written yet\./.test(t) && a && !a.body, JSON.stringify(a));
+  step('Combine…: its confirm says it is free, "Nothing has been written yet.", focus never on body',
+    /Combine the new sends now\?/.test(t) && /It is free: no AI is asked/.test(t) && /Nothing has been written yet\./.test(t) && a && !a.body, JSON.stringify(a));
   step('…still Simple', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   await shot('simple-synthesis-confirm-1440');
   await press('.sbp-confirm [data-sb-action="synthesize-confirm"]');

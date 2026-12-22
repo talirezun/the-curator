@@ -2,7 +2,7 @@
 /**
  * resource-gate.mjs — THE RESOURCE GATE (v4.19.0). What does The Curator cost while nobody uses it?
  *
- *   node scripts/resource-gate.mjs [--minutes 5] [--state none|home|setup|all] [--slow] [--json <file>] [--where]
+ *   node scripts/resource-gate.mjs [--minutes 5] [--state none|lane|home|setup|all] [--slow] [--json <file>] [--where]
  *   node scripts/resource-gate.mjs --state drawing [--seconds 20]     only the pages' own drawing (about 4 minutes)
  *   node scripts/resource-gate.mjs --state long [--minutes 30] [--mcp-idle-minutes 11]
  *        v4.20.0 (F67): does memory come back on a long day? Server and MCP, heap after a forced garbage
@@ -17,10 +17,12 @@
  * projects, 7 project repositories, Backup connected to a local bare repository, the background jobs
  * ON as in a real install — and measures, per state:
  *   none    no window: the server alone
+ *   lane    no window, this computer's fast lane ON (v4.22.0); the first tick's send is waited out
  *   home    Home open and visible: the page's load, then its timers, at their real intervals
  *   setup   Setup open over Home: the same, and the overview read every minute
  * Measured: CPU seconds of the server process, bytes its code wrote (by call site), git processes
- * started, resident memory, growth of the app's data folder, and what a browser could have stored on disk.
+ * started, readings of the process list (a PowerShell start on Windows; the test world answers with a
+ * stand-in, which is counted the same), resident memory, growth of the app's data folder, and what a browser could have stored on disk.
  *
  *   drawing each page of scripts/test-helpers/idle-page.mjs in a real headless Chrome, left alone: CPU of the
  *           renderer and the GPU process, and every animation that is still running (none may be)
@@ -52,9 +54,9 @@ const MCP_IDLE_MINUTES = Number(opt('mcp-idle-minutes', '11'));
 const SLOW = argv.includes('--slow');
 const WHERE = argv.includes('--where');
 const SECONDS = Number(opt('seconds', '20'));
-const STATES = STATE === 'all' ? ['none', 'home', 'setup'] : STATE === 'drawing' || LONG ? [] : [STATE];
+const STATES = STATE === 'all' ? ['none', 'lane', 'home', 'setup'] : STATE === 'drawing' || LONG ? [] : [STATE];
 const DRAWING = (STATE === 'all' || STATE === 'drawing') && !SLOW;
-if (!(MINUTES > 0) || !(SECONDS > 0) || !(MCP_IDLE_MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|home|setup|drawing|long|all] [--seconds N] [--mcp-idle-minutes N] [--slow] [--json file] [--where]'); process.exit(2); }
+if (!(MINUTES > 0) || !(SECONDS > 0) || !(MCP_IDLE_MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|lane|home|setup|drawing|long|all] [--seconds N] [--mcp-idle-minutes N] [--slow] [--json file] [--where]'); process.exit(2); }
 if (SLOW && !I.slowPrefix()) { console.error('--slow: this system has no command that slows one process down.'); process.exit(2); }
 
 const MB = 1048576;
@@ -102,11 +104,13 @@ try {
   // v4.19.0 was first measured with 3: the needs run and the Sync status come round every 5, so both were missed.
   if (world && MINUTES < 5) console.log('⚠ Under 5 minutes this says nothing about what the app does every 5 minutes. Not a release result.');
   for (const state of STATES) {
+    I.setLane(world, state === 'lane');
     s = await I.startMeasured(world, { background: true, slow: SLOW });
-    console.log(`\n${state === 'none' ? 'No window' : state === 'home' ? 'Home open' : 'Setup open'} (started in ${s.startMs} ms)`);
+    console.log(`\n${state === 'none' ? 'No window' : state === 'lane' ? 'No window, fast lane on' : state === 'home' ? 'Home open' : 'Setup open'} (started in ${s.startMs} ms)`);
     const first = await s.sample();
     const out = report.states[state] = { startMs: s.startMs };
-    if (state !== 'none') {
+    const windowed = state === 'home' || state === 'setup';
+    if (windowed) {
       const t = Date.now();
       await I.openHome(s);
       const load = I.delta(first, await s.sample());
@@ -116,29 +120,33 @@ try {
       check('page load, written', load.bytes / 1024, PAGE_LOAD.bytes / 1024, 'KB');
       if (WHERE) load.where.forEach(([k, n]) => console.log(`      ${n} ${k}`));
     }
-    await wait(20_000);   // the start's own work: the first background jobs, the needs check
+    // The start's own work: the first background jobs, the needs check, and with the lane on its first tick (90 s), which sends.
+    await wait(state === 'lane' ? 100_000 : 20_000);
     const sizeBefore = I.folderSize(world.userData);
     const a = await s.sample();
     // The 10-minute check of GitHub is measured once and counted six times an hour: a short window would miss it or count it twenty times.
-    const polls = state === 'none' ? [] : (state === 'home' ? I.HOME_POLLS : I.SETUP_POLLS).filter(([every]) => every < 600_000);
+    const polls = !windowed ? [] : (state === 'home' ? I.HOME_POLLS : I.SETUP_POLLS).filter(([every]) => every < 600_000);
     await idle(s, polls, MINUTES * 60_000 + 5000);   // + 5 s: the last round of a whole-minute timer lands inside
     const b = await s.sample();
     const d = I.delta(a, b);
     const sizeAfter = I.folderSize(world.userData);
     let remote = { cpuMs: 0, git: 0, bytes: 0 };
-    if (state !== 'none') { await s.get('/api/sync/remote-status'); await s.get('/api/sync/status'); remote = I.delta(b, await s.sample()); }
+    if (windowed) { await s.get('/api/sync/remote-status'); await s.get('/api/sync/status'); remote = I.delta(b, await s.sample()); }
     const hours = d.ms / 3600_000;
     const per = (f) => f(d) / hours + 6 * f(remote);
     const B = PER_IDLE_HOUR[state];
     Object.assign(out, {
       cpuS: per((x) => x.cpuMs) / 1000, git: per((x) => x.git), bytes: per((x) => x.bytes), rss: b.rss,
       growthMB: (sizeAfter.bytes - sizeBefore.bytes) / MB / hours, newFiles: sizeAfter.files - sizeBefore.files,
-      children: d.children, writes: d.writes.slice(0, 12),
+      listings: per((x) => x.listings || 0), children: d.children, writes: d.writes.slice(0, 12),
       storable: s.seen.filter((x) => x.storable).map((x) => x.url), requests: s.seen.length,
     });
     console.log('  per idle hour:');
     check('CPU', out.cpuS, B.cpuS * (SLOW ? SLOW_CPU_FACTOR : 1), 's');
     check('git processes', out.git, B.git, '', (x) => x.toFixed(0));
+    // A lane state whose lane never ran would be green for the wrong reason.
+    if (state === 'lane' && !(out.git >= 12)) { fails++; console.log('  ✗ CONTROL: the fast lane did not run; this state measured nothing'); }
+    check('process list readings (a PowerShell start on Windows)', out.listings, B.listings, '', (x) => x.toFixed(0));
     check('written', out.bytes / 1024, B.bytes / 1024, 'KB');
     check('growth of the app\'s data folder', out.growthMB, B.growthMB, 'MB', (x) => x.toFixed(2));
     check('memory (now)', b.rss / MB, B.rss / MB, 'MB', (x) => x.toFixed(0));

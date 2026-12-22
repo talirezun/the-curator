@@ -61,6 +61,9 @@ async function offDigest() {
   const h = createHash('sha256');
   for (const o of OPTS) {
     const r = await MCP.getProjectContextHandler({ domain: D, project: P, ...o }, STORAGE);
+    // v4.22.0 adds ONE thing on purpose: a named scope mentions a newer save in another one (here
+    // opencode's). Set aside, so the rest stays pinned; asserted in test-roundtrip-canary.js §6.
+    if (r.newerElsewhere) { delete r.newerElsewhere; r.report = r.report.replace(/ A NEWER save is in another scope: [^.]*\.\d+Z\. Read it too if you continue that work\./, ''); }
     h.update(JSON.stringify(norm(r)));
   }
   return h.digest('hex');
