@@ -1,132 +1,20 @@
-// View: Agent memory — "your agents' brain".
+// views/memory.js — AGENTS' BRAIN: the list of projects, and one page per project (v4.23.0).
 //
-// Renders the working-state store (src/brain/working-state.js) that agents
-// read and write over MCP: a standing project brief, a per-scope /
-// per-machine handoff, and an append-only journal of saves.
+// Renders the working-state store (src/brain/working-state.js) that agents read and write over MCP: a project's
+// brief, one handoff per stream and computer, and an append-only history of saves.
 //
-// Backend used (see src/routes/memory.js):
-//   GET   /api/memory                       -> { projects: [...] } index,
-//                                              one row per PROJECT, each
-//                                              carrying its `domain`
-//   GET   /api/memory/:domain/:project      -> brief + work-stream index
-//   GET   /api/memory/:domain/:project?scope=&machine=&journalLimit=
-//                                           -> brief + current.md + journal
-//   PATCH /api/memory/:domain/projects/:project  {brief} -> the ONE write
+// WHO DOES WHAT. This view owns the state, every request and every listener. views/projects/model.js decides what
+// the page SAYS; views/projects/page.js draws it (its header names the order of the page); tasks.js and panel.js draw
+// who builds what; read-wire.js owns the tiles of What they know at the start and the panels behind them;
+// team-wire.js owns what a press may do in a Team project. Everything else opens in the shell's right-side reader
+// (showPrjDrawer): the panels are listed in prjDrawerContent.
 //
-// ─────────────────────────────────────────────────────────────────────────
-// PROJECTS INSIDE A DOMAIN (v3.48.0)
-// ─────────────────────────────────────────────────────────────────────────
-// A DOMAIN is where knowledge lives. A PROJECT is a thing you build, and a
-// domain can host several. So the rail's list is GROUPED — domain, then the
-// projects inside it — and the last project you looked at in each domain is
-// remembered, because coming back to the wrong one of five is the whole
-// friction this grouping exists to remove.
+// THE READS (src/routes/memory.js): GET /api/memory (the list) · /:domain/:project (brief, handoffs, documents) with
+// ?scope=&machine= (one handoff) · …/session-start · …/tasks · …/saves, …/handoff, …/plan, …/plan-at (when a panel asks).
 //
-// Every user-facing word here is the one from the model, not the one from
-// the filesystem: PROJECT, WORK-STREAM (the store calls it a `scope`, and
-// the slug is still shown as one), STANDING BRIEF. "Tier" and a bare
-// "handoff" are never used on screen without saying what they mean.
-//
-// ─────────────────────────────────────────────────────────────────────────
-// THIS VIEW WRITES EXACTLY ONE THING: THE STANDING BRIEF
-// ─────────────────────────────────────────────────────────────────────────
-// Tiers 2 and 3 — the per-(work-stream, machine) handoff and its journal —
-// have exactly one writer, an agent through the MCP tools, and that is what
-// makes the per-machine layout safe (working-state.js's LAYOUT block: two
-// machines never touch one file, so `git pull -X theirs` has no conflicting
-// hunk to silently resolve away). Nothing here can write them; there is no
-// editor, no Save, and no endpoint on the route to reach.
-//
-// The standing brief is a different file with a different owner. It is the
-// HUMAN's — docs/working-state.md has said since v3.17.0 that you edit it by
-// opening `state/<project>/project.md` in Obsidian — and the edit here is
-// that same edit through a nicer door, stamped `authoredBy.kind: 'human'`,
-// which is exactly what the store's own brief-authority reading looks for.
-// It is not written under an agent's provenance line, because it is not
-// written by an agent.
-//
-// Because the brief write is a real write, the Save button IS gated while it
-// is in flight (one at a time, disabled while busy) — but this view still
-// does not participate in the cross-view write gate (app.js's isAnyWriteBusy
-// / beginDomainWrite) the way Sync and Ingest do: an ingest cannot conflict
-// with `state/`, and refusing to read or edit a brief during one would be
-// inventing a restriction the backend does not enforce.
-//
-// ─────────────────────────────────────────────────────────────────────────
-// DESIGN — A DASHBOARD, IN FOUR BLOCKS (v3.55.0, narrowed v3.56.0)
-// ─────────────────────────────────────────────────────────────────────────
-// The maintainer's verdict on the v3.54.0 page was "not okay", in six parts,
-// and the shape below is each of them answered. See `renderProject` for the
-// list and for which block answers which.
-//
-//   ① STATUS         — "Working on:", the Last-saved reading, every caveat
-//   ② WORK-STREAMS   — a TABLE of the project's (scope, machine) pairs,
-//                      the newest FIVE with a "Show N more" footer; press a
-//                      row and its handoff opens in the shell's READER
-//   ③ STANDING BRIEF — yours, with a pencil beside the title and an editor
-//   ④ SESSION JOURNAL— history, folded, last
-//
-// THERE IS NO "CURRENT HANDOFF" BLOCK (v3.56.0). It printed the whole document
-// under the table, which made a dashboard into a document viewer: the thing
-// that answers "where does this project stand" was sitting on top of fifteen
-// hundred words about ONE work-stream. The wiki settled this years ago — a list
-// of pages, and a press opens one in the right-hand reader — and a handoff is
-// the same shape of thing. `handoffReaderContent` composes the payload;
-// `openWorkStream` performs the press. Nothing new was added to the backend:
-// the read is the one `loadScope` already made, and views/domains.js has opened
-// a memory row in that same reader through that same route since v3.50.0.
-//
-// ONE COLUMN, ONE RIGHT EDGE, ONE RHYTHM. The four blocks are
-// shared/block.js's `renderBlock`, so shell.css's `.settings-job-block`
-// declaration — 24 | 1px hairline | 24 — owns every gap between them, and this
-// view declares that gap nowhere. `.mem-section` survives for the elements
-// ABOVE the first block (the breadcrumb, the read-only note, the copy
-// confirmation) and for the error and loading arms, with ONE bridging rule in
-// memory.css so the step into the first block is the same 24.
-//
-// NOTHING IS CAPPED AT READING WIDTH ANY MORE, and that is a deliberate
-// reversal. `.mem-doc`, `.mem-doc-headline` and `.mem-save-line` each stopped
-// at `--prose-max` while the journal beside them ran the full column; on a
-// 1200px column that is 47% of the width, and the page read as endlessly long
-// because everything on it was half as wide as it could be. A measure cap is
-// right for a DOCUMENT and wrong for a dashboard, and memory.css records the
-// reversal against the rule it reverses.
-//
-// ONE FOLD. The journal keeps its <details> — fifty rows of history, and it is
-// the section that made the page long. The standing brief is NOT a fold: a
-// block head is a heading, and a pencil in a <summary> would be the hazard
-// below. The handoff's fold went with the block it led: a document that opens
-// in an overlay has no collapsed state to remember, and the reader's own ✕ and
-// `esc` are the close.
-//
-// "How this works" is not a card. It explains the three tiers and the
-// read-only rule, which is read once per user and then never again, so it is
-// the header's ⓘ panel — a mark beside the title (see renderMain). Each block
-// carries its own ⓘ for the same reason, with the lede at twenty visible words
-// or fewer and the depth behind the mark. WHAT NEVER FOLDS is a warning
-// (v3.16.1): every save verdict, the stale notice and the unlisted note are in
-// block ①'s BODY.
-//
-// Native <details> rather than a hand-rolled disclosure: keyboard operation
-// and screen-reader announcement come free, which is the same reasoning
-// settings.js's model picker records.
-//
-// THE <summary> HAZARD (v3.0.1-beta.18, and settings.js's model picker):
-// an interactive control placed inside a <summary> toggles its own section
-// when clicked. Every control in this view — the work-stream table's row
-// buttons, its "Show N more" footer, the journal's "Show more", the brief's
-// pencil, Save, Preview, Cancel — is a SIBLING of its <details>, or lives in a
-// <details> BODY, or sits in a block that is not a <details> at all. The one
-// remaining <summary>, the journal's, holds spans only. There is therefore no
-// propagation path to suppress, so no later edit can drop a stopPropagation
-// that isn't there.
-//
-// SQUARE marker, not round: agent memory is a different KIND of thing from a
-// knowledge domain, and the rail already puts them side by side. Domains use
-// a round dot (.dm-row-dot border-radius: 50%); this uses a square
-// (.mem-row-mark, radius 2px). Both docs/architecture.md and this view's own
-// previous placeholder promised that distinction; it is honoured here.
-
+// WHAT THE APP WRITES HERE: the brief, the documents and their start state, the domains a project searches, the reading
+// budget (read-wire.js), and the deletion of a handoff behind its typed confirm. Handoffs and their history have exactly
+// one writer, an agent through the MCP: two computers never touch one file, and nothing here can write them.
 import {
   registerView, setSidebar, setMain, patchMain, patchSidebar, escapeHtml, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure, refreshSyncBadge, openReader, isCurrentReader,
@@ -141,28 +29,10 @@ import { renderMarkdown } from '../shared/markdown.js';
 // asserts these imports are present AND reached, because a component that ships
 // unused is the shape this repo keeps re-learning.
 import { renderDescription, renderStatus } from '../shared/text.js';
-// ── EVERY ⓘ ON THIS PAGE IS AN EXPLAINER (v3.71.0) ──────────────────────
-// One shape, one copy file (shared/explainers.js, keys `context.*`). A panel
-// on this view is composed ONLY through these three — `memStep` takes an
-// `infoKey`, never text — and scripts/test-next-memory-view.js's adoption
-// guard fails any Context ⓘ panel whose body is not one.
 
 // (docs-links.js is no longer imported here: every link out of this page is
 // an explainer's guide card, which resolves through that same frozen table.)
 import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-gate.js';
-// THE PAGE RHYTHM, imported rather than re-declared. v3.53.0 built the section
-// block for Providers & keys, v3.54.0 moved the other four Settings sections
-// onto it and lifted it into shared/block.js, and this screen is the first
-// consumer outside Settings. Its CSS (24 | hairline | 24, the `.settings-*`
-// names shared/block.js's header explains) lives in shell.css, so a view can
-// rely on it without depending on another view's stylesheet.
-// ── THE OVERVIEW CARD (v3.64.2) ────────────────────────────────────────────
-// The three readings above the three steps used to be a three-cell mono strip
-// of `renderReadout`s with a lone ⓘ pushed to the right, while the domain page
-// answered the same question — "what are the readings about this screen?" —
-// with a grid of stat cards under an eyebrow with an ⓘ. The maintainer's
-// question was the whole brief: "how are these the same?" They are one
-// component now, and the domain page's card is the design that won.
 
 // v3.76.0 (F4): the app's ONE age clock, run from this view's own interval.
 import { tickAges as tickSharedAges, ageWordsFor } from '../shared/age-ticker.js';
@@ -175,32 +45,6 @@ import { tickAges as tickSharedAges, ageWordsFor } from '../shared/age-ticker.js
 // as an ALIAS on the same elements, so the four suites that address this
 // rail's rows by name keep addressing them.
 import { renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass } from '../shared/sidebar.js';
-// ── EVERY LIVE READING ON THIS PAGE IS ONE COMPONENT (v3.65.0) ──────────────
-// The maintainer, with three screenshots of three different report cards:
-// *"these active-state cards ... show specific data, the data that is
-// changing, and my idea was to make this similar to a CLI, a terminal kind of
-// data input or output, so it has a distinguished design so people can
-// immediately see what's going on ... All these three cards show something
-// different but the design could be the same."* Two of the three were on this
-// screen (the "Last saved" card and the CAPTURE block) and the third was step
-// ③'s readouts. All three are `renderMonitor` now.
-// ── AND THE THIRD VISUAL CHANNEL (v3.65.1) ─────────────────────────────────
-// `renderDepthCell` draws a figure's SHARE behind it, right-anchored, against
-// a NAMED denominator. Two placements on this screen, both with an exact
-// denominator rather than "the largest visible row": the Documents table's
-// SIZE column against the 200 KB PROJECT budget, and each Knowledge row's
-// entity / concept / summary counts against that domain's own `pageCount`.
-// It is in shared/monitor.js because a bar is a CELL decoration, which is what
-// a monitor line already is; its CSS is separate because the table below uses
-// the bar without rendering a monitor.
-// ── v3.66.0: THE BAR'S PUBLIC ADDRESS IS shared/depth-bar.js ───────────────
-// The Documents and Handoffs tables are hosts OUTSIDE a monitor, and the kit
-// names depth-bar.js as the one address such a host imports the cell from (it
-// re-exports the same function object monitor.js defines). Three placements on
-// this screen now: Documents (the monitor above the table, stored vs the
-// project budget and read-first vs the per-session READING budget, plus each
-// row's SIZE), Handoffs (each handoff's size vs the 48 KB ceiling the store
-// trims at) and Capture (sessions that saved, as a share of all sessions).
 
 
 // v3.70.0: the window meter — the SEGMENTED depth bar (rule 6 as amended).
@@ -215,14 +59,6 @@ import { fmtSize, fmtCount, fmtAge, clockAheadNote } from '../shared/format.js';
 // to remove. `closeAllListboxes` is called on teardown, because navigate()
 // does not reach into view-owned popovers.
 import { closeAllListboxes } from '../shared/listbox.js';
-// ── v3.67.0: THE RUN LINE AND THE CONFIRM, FOR THE READING-PLAN HELPER ─────
-// `shared/ai-run.js` is the one line every AI action in the app renders under
-// itself (which model, roughly how many tokens, what it should cost, and the
-// door to Providers & keys); `renderSpent` is its after-the-run twin. The
-// helper is an AI action like any other, so it takes the same line rather
-// than a sentence of its own. `shared/confirm.js` is the gate for a run whose
-// upper estimate is a cent or more, or whose price is not published
-// (CONTRACT-v3.67.0 §1.4) — a cheaper run is gated by the unfolded line alone.
 
 import { closeConfirmIfOpen } from '../shared/confirm.js';
 
@@ -248,12 +84,6 @@ import { closeConfirmIfOpen } from '../shared/confirm.js';
 // system's own arrangement (design-system-source.md §6).
 import { freshnessTier } from '../shared/age.js';
 
-// ── "ASK THIS DOMAIN", THE EXISTING WRAPPER RATHER THAN A SECOND ONE ─────
-// `requestChatScope` + `navigate('chat')` is a producer/consumer pair with a
-// documented no-slug hazard (app.js). views/domains.js has wrapped it since
-// v3.55.0; that wrapper is LIFTED to shared/ rather than copied here, so the
-// hazard stays guarded once and the two hosts cannot drift.
-
 
 // The paste-into-your-entry-file block. ONE text, shared with the Domains
 // view — see that module's header for what was measured and why the wording
@@ -266,38 +96,6 @@ import { composeProjectSection, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES } from '.
 // it hands over the text to be selected by hand (see renderCopyOutcome).
 import { showToast } from '../shared/toast.js';
 
-// ── THE OWNERSHIP CHOOSER, SHARED WITH THE DOMAINS VIEW ──────────────────
-//
-// Where a project's canonical documents come from is asked in TWO places: on
-// the "New project" form (views/domains.js) and here, on a project that has no
-// manifest yet. The store sets that ownership ONCE and refuses a mismatch on
-// every later write, so two copies of the question would be two descriptions
-// of WHICH WRITER OWNS A FILE — and a project created with one answer and
-// initialised with the other is a refusal the user cannot act on. Imported,
-// never re-implemented: shared/foundations-init.js owns the markup, the state
-// shape, the request body and the outcome words.
-//
-// The four store mirrors — the slug grammar, the seven role names, the
-// per-document byte wall and the project budget — come from there for the same
-// reason `BRIEF_MAX_BYTES` is a constant in this file rather than a literal at
-// its call sites: they are numbers the SERVER enforces, and a copy that drifts
-// either blocks a save the server would accept or offers one it refuses with a
-// 400 the user cannot act on. scripts/test-next-foundations-editor.js pins
-// every one of them against src/brain/working-state.js.
-// ── THE DRAFTING REQUEST'S ONE SOURCE (P2-8) ─────────────────────────────
-// Model-read instruction text, sha-pinned in shared/agent-instructions.js
-// beside its three siblings, and IMPORTED here rather than typed: a second
-// copy of model-read text is this repository's most reliably recurring defect,
-// and scripts/test-agent-instructions.js §S9 scans this file for its sentences
-// and fails on one. It is deliberately NOT part of
-// `composeAgentInstructionsFull` — that output is pasted into CLAUDE.md, where
-// "draft these now" would become a standing instruction to keep re-drafting.
-
-// ── THE TWO DOORS (v3.68.0) ─────────────────────────────────────────────
-// "Add from this computer" and "Add from GitHub", always both, leading to one
-// checklist. The rules — what each door does for THIS project's ownership, and
-// the sentence for a door that cannot work — live in the DOM-free module so a
-// plain Node suite drives them; this view owns only state and wiring.
 
 // ── ONE PROJECT, MANY SOURCES (v3.69.0) ─────────────────────────────────
 // Every per-document rule — what a row IS (written, copied, a folder mirror,
@@ -404,32 +202,6 @@ import { plainError } from '../shared/net.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
 import { failText, supportOf, errorLines } from '../shared/foundations-init.js';
 
-// ── THE TWO PICKERS ARE GONE, AND SO IS THE HANDOFF THEY NEEDED ──────────
-//
-// `renderScopeControls` built a scope listbox and a machine listbox, and a
-// module-level `pendingListboxes` array carried each control's cfg from the
-// render pass to the wiring pass. Both are deleted.
-//
-// WHY. The maintainer's verdict on the shipped screen was that work-streams
-// were hard to FIND: a dropdown answers "which one am I looking at" and
-// refuses to answer "what have I got, and which of them moved today" — you
-// have to open it, read it, close it, and hold the list in your head. This screen
-// shows the rows, on every system (v4.19.0: the menu-bar and tray widget no
-// longer lists them; it says what needs you and who is working where).
-//
-// `renderWorkStreams` therefore renders a TABLE, one row per (scope, machine)
-// pair, newest first, each row a button — no picker, no cfg, no menu.
-//
-// ── ONE ADOPTION IS BACK, AND IT IS A DIFFERENT QUESTION (v3.65.0) ────────
-// Step ③'s "+ Add a wiki" IS a listbox, and it is the shape the component was
-// built for: a short, closed set of names, one of which is chosen, with a
-// real commit behind it. What was wrong about the two pickers this file
-// deleted was that they hid a LIST the user needed to see; this one adds to a
-// list that is already on screen as rows. scripts/test-next-listbox.js counts
-// this view's adoptions and expects exactly ONE.
-//
-// The `<summary>` hazard this file's header records is unaffected: the table
-// is a SIBLING of every <details> on the page, exactly as the pickers were.
 
 // The standing brief's wall. src/routes/memory.js refuses a longer document
 // with 400 `brief_too_large`, so the editor shows the limit rather than
@@ -2552,12 +2324,6 @@ export function effectiveSave(row, now = Date.now()) {
   return none;
 }
 
-// THE FIVE FRESHNESS STEPS used to be declared here. They are now in
-// shared/age.js — same five bands, same numbers, same null-is-not-zero rule —
-// because the pip they drive is one mark on an app-wide scale rather than
-// this screen's private ladder, and shared/freshness.css paints the same
-// scale on both sidebars. See the import at the top of this file for why
-// `formatAge` above is still a copy while this one is an import.
 
 /**
  * One-line summary of a project's memory for the sidebar row.
@@ -3140,22 +2906,6 @@ function renderSidebar(token) {
   seedNeedsSummary(token);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// THE PROJECTS PAGE (phase 2 of the Simple/Pro redesign, 2026-11-27)
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// The owner's verdict on the five-step Context page (ANALYSIS-pro-ux §A) was
-// that it followed the storage model, hid the value behind folds and showed
-// the measuring instrument instead of the answer. It is now ONE object page
-// (shared/object-page.js): the project's name, one status sentence, and a tab
-// strip — Now · Agents · Starting kit, and in Pro History · Budget · Computers.
-//
-// WHO DECIDES WHAT. This view still owns the state, every request and every
-// listener (the loaders, the brief editor, the add doors, the setup check and
-// its actions are unchanged). views/projects/model.js decides what the page
-// SAYS from that state; views/projects/page.js draws it from kit parts. The
-// functions below only gather the state into those models.
-//
 /** A save row's age in seconds, by this view's one clock. */
 function prjSeconds(row) { return effectiveSave(row).seconds; }
 
@@ -3364,7 +3114,6 @@ function oneSaveOf(s) {
   if (!s) return null;
   return oneSaveCache.get(state.activeDomain + '\n' + state.activeProject + '\n' + saveSig(s)) || null;
 }
-
 
 
 function prjIsHere(raw) {
@@ -3953,11 +3702,6 @@ function renderProjectsPage() {
   return projectPage(m);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// THE DRAWERS (P7-13: one pattern — kicker, title + ⓘ, marker + one line,
-// a step rail where there are steps, grouped sections with route labels,
-// one action per line, a short note, the footer)
-// ═══════════════════════════════════════════════════════════════════════════
 
 /** Which page drawer is open (repainted with the page), or null. */
 let prjDrawerOpen = null;
@@ -4687,37 +4431,6 @@ async function copyAgentInstructions(token) {
 }
 
 /**
- * THE FIVE FIGURES, FROM ONE REQUEST (P1-8).
- *
- * ── WHAT IT COSTS, MEASURED AT THE PRODUCER ───────────────────────────
- * `GET /api/domains/:domain/stats` is one `CLAUDE.md` read, one dirent-only
- * recursive walk of `wiki/` (`countWikiPages` reads no file's CONTENT), one
- * `readdir` of `conversations/`, and one `stat` of `log.md` that becomes a
- * `readFile` only when `mtimeNs:size` changed. `pageCount === entities +
- * concepts + summaries + other` is an invariant the producer states, so the
- * five figures cannot disagree with each other.
- *
- * ── AND WHAT WAS RULED OUT, BY NAME ───────────────────────────────────
- *   · `GET /api/wiki/:domain` — reads EVERY page's full content; ~14 MB on
- *     the real `articles` domain.
- *   · `GET /api/wiki/:domain/list` — cheap, but a 3,300-entry ~300 KB payload
- *     whose only use here would be to recount what `pageCounts` carries.
- *   · `GET /api/health/:domain` — 735-800 ms cold. A view that issues no
- *     health request must not start paying a cold scan to draw a summary.
- *   · every `…/ai-suggest`, `…/semantic-dupes/scan`, `…/broken-links/plan`,
- *     `…/orphans/plan` — LLM calls. This step never makes one.
- *
- * ── CACHED PER DOMAIN, AND STAMPED ────────────────────────────────────
- * Switching between two projects of one domain must not re-fetch; switching
- * domain must not paint the previous domain's figures. The Map is keyed by
- * domain and every write checks the stamp, the same discipline the project
- * read cache already follows. An in-flight domain is recorded so two project
- * switches in the same domain do not issue two requests.
- *
- * NEVER THROWS, and a failure is a DISCLOSURE rather than a blank: the step
- * says it could not read, and both doors stay offered.
- */
-/**
  * THE INSTALL'S DOMAIN LIST — one cheap read, once per mount (v3.65.0).
  *
  * `GET /api/domains` is a `readdir` plus one readonly probe per domain. No
@@ -4845,9 +4558,6 @@ async function loadCapture(domain, project, token, opts) {
 }
 
 
-
-
-
 /** The harness that wrote the handoff on screen, from the journal's newest entry. */
 function harnessOf(d) {
   const j0 = d && d.journal && d.journal.entries && d.journal.entries.length ? d.journal.entries[0] : null;
@@ -4872,13 +4582,6 @@ function firstNote(notes) {
  * contract renderDescription uses, and every interpolated value above goes
  * through escapeHtml at its own site.
  */
-// `saveLine` IS GONE (v3.65.0). It built one of three hand-styled sentence
-// rows — `.mem-save-line`, `-loud`, `-brief` — and every one of its callers
-// now hands `renderMonitor` a LINE or a `loud` entry instead. The escaping
-// went with it: it took a trailing `html = false` flag and four of its six
-// call sites passed `true`, so four sentences interpolated a scope name, a
-// machine id and a store note into hand-written `<b>` and `<span>` markup.
-// The component escapes every field and emphasises exactly one named one.
 
 /**
  * How many directory entries the store can SEE but will not address.
@@ -4893,8 +4596,6 @@ function unlistedCount(read) {
   const n = read && read.unlistedEntries;
   return typeof n === 'number' && n > 0 ? n : 0;
 }
-
-
 
 
 /**
@@ -5092,84 +4793,6 @@ export const BRIEF_TEMPLATE = [
 ].join('\n');
 
 /**
- * BLOCK ③'s BODY — the standing brief, folded shut, with a pencil on its head.
- *
- * ── IT IS A FOLD AGAIN, AND THAT IS NOT A REVERSAL OF v3.55.0 ────────────
- * v3.55.0 took the brief OUT of a <details> for one reason and one only: its
- * `<summary>` had to carry the edit control, and an interactive control inside
- * a summary toggles its own section when clicked (the v3.0.1-beta.18 hazard).
- * That argument is about where the PENCIL lives, not about whether the
- * document is collapsible — and the pencil is not in the summary here. It is a
- * SIBLING of the <details>, anchored over the summary row by memory.css, so
- * there is again no propagation path to suppress and no stopPropagation for a
- * later edit to drop.
- *
- * What brought the fold back is a measurement. On this repo's own `curator`
- * project, at a 1370px window (a 1,015px main column), the page was 3,241px
- * and this block was 2,100px of it — 65% of everything you scroll past, spent
- * on the section that changes least. The maintainer's words were that the
- * brief "is usually a page or more and takes a lot of scrolling".
- *
- * ── CLOSED BY DEFAULT, REMEMBERED AFTERWARDS ────────────────────────────
- * `open` is emitted from `state.openFolds.brief` and from NOTHING else — never
- * from "there is a brief", never from "the editor is open", never from "this
- * is the only content on the page". That last one is the v3.54.0 defect by
- * name: a transient loading render made the brief the only section, the code
- * opened it for that reason, Chrome queued a `toggle` for the <details> it had
- * just parsed `open`, and the transient was recorded as a user decision.
- * Deriving `open` from one field that only a real toggle (or the Edit button,
- * which is a real decision to read it) ever writes makes that inexpressible.
- *
- * ── THE SUMMARY HAS TO BE ENOUGH TO DECIDE WITH ─────────────────────────
- * "The brief · updated 23 hr ago · 1,309 words". Age answers "is this the one
- * I wrote last week"; the word count answers "is this two lines or four
- * screens", which is the question a collapsed section creates. It does NOT
- * repeat the block's own title — the journal's summary says "Recent saves"
- * under a head reading "Session journal" for the same reason, and a section
- * that names itself twice is the v3.50.0 finding on Wiki health.
- *
- * The word count is `briefStats` over the WHOLE stored document, which is the
- * same figure the editor's own counter shows, so the closed summary and the
- * open editor cannot quote two different sizes for one file.
- *
- * ── THE AGE, AND DELIBERATELY NO PIP ────────────────────────────────────
- * The brief changes on the order of weeks; an old brief is not a stale one,
- * and marking it the way a handoff is marked would state something false. It
- * carries `data-mem-age-at` + `.mem-age-words` so `tickAges` keeps it moving
- * without a render, exactly as the table's age cells do.
- *
- * ── THE PENCIL IS ICON-ONLY ─────────────────────────────────────────────
- * It was a glyph plus the word "Edit", and the maintainer's report is that it
- * "reads as unattached" — floating at the far right of a toolbar row with a
- * short age phrase at the other end and 800px of nothing between them. The row
- * is gone; the control sits on the fold's own head, at the block's right edge,
- * inside the card it edits. A word is no longer paying for itself there: the
- * button is next to the thing it acts on and the accessible name carries the
- * meaning.
- *
- * `aria-label` is the accessible name and there is NO visually-hidden twin of
- * it. Both would occupy the same channel — an `aria-label` overrides element
- * text outright — so a hidden span would be markup that nothing can ever
- * announce. There is no `title=` either: memory.js's tooltip budget is 1 and
- * may not grow (scripts/test-next-header-adoption.js), and a tooltip is
- * unreachable by keyboard and by touch anyway.
- *
- * THE GLYPH IS NOT `icon('pencil')`: app.js's ICON_BODY has no such entry and
- * `icon()` renders a loud placeholder for a name it does not know rather than
- * guessing (v3.9.0), so inventing one would ship a broken glyph. It follows
- * the kit's own geometry exactly — 24-unit viewBox, `fill: none`,
- * `currentColor` stroke, width 1.7, round caps — so it reads as a member of
- * the same set.
- *
- * ── IT IS WITHHELD WHILE THE EDITOR IS UP ───────────────────────────────
- * Not tidiness: the click handler builds a FRESH `state.briefEdit` from the
- * last read, so pressing it during an edit silently discarded an unsaved
- * draft. The editor's own Cancel is the way out, and it asks (v3.55.0's
- * `briefDismissDecision`). A read-only mirror gets no pencil at all — the
- * backend answers 403, and a control whose only outcome is a refusal is worse
- * than no control.
- */
-/**
  * THE BRIEF'S TWO CLOCKS (v3.76.0, truth audit F2).
  *
  * "The brief · updated 7 hr ago" was the FILE's mtime — and a restore, a pull
@@ -5193,47 +4816,6 @@ export function briefClocks(b) {
   return { written, file: written ? (differ ? fileAt : null) : fileAt };
 }
 
-
-
-// ═════════════════════════════════════════════════════════════════════════
-// TIER 0 — FOUNDATIONS, THE CANONICAL DOCUMENTS THAT TRAVEL
-// ═════════════════════════════════════════════════════════════════════════
-//
-// There are three kinds of context a project carries, and until now this
-// screen could show two of them. VOLATILE STATE is the brief, the handoff and
-// the journal — tiers 1 to 3, above. COMPOUNDED KNOWLEDGE is the wiki, one
-// view over. CANONICAL DOCUMENTS — the architecture note, the decisions log,
-// the conventions, the roadmap — lived only inside a code repository, which
-// means they were invisible to any agent without a checkout, and `raw/` is
-// gitignored so an ingested copy never travelled either.
-//
-// Tier 0 stores them VERBATIM beside the state, so they travel with the
-// project and an agent reads them in one call. This block is the window onto
-// that: what is here, how big, where each one came from, and — for a mirror —
-// whether the copy still matches the file it was copied from.
-//
-// ── FOUR KINDS OF DOCUMENT, ONE PROJECT (v3.69.0) ─────────────────────────
-// Through v3.68.0 a project's documents were all CURATOR-owned or all
-// REPO-owned. The maintainer retired that: the source is recorded PER
-// DOCUMENT, and one project may hold all four kinds at once —
-//
-//   · WRITTEN here (the owner's pen, or an agent they commissioned);
-//   · COPIED in once from a folder ("Copy once") — never refreshed;
-//   · a FOLDER mirror ("Keep in sync") — re-copied by Refresh;
-//   · a GITHUB mirror — re-read from the repository by Refresh.
-//
-// The two mirrored kinds belong to a SOURCE GROUP (a folder or a repository,
-// up to 8 per project), and each group refreshes on its own. The rules — what
-// a row is, what it says, what deleting it does — live in
-// shared/foundations-sources.js (`FSRC`); `ownership` is display-only.
-//
-// ── FRESHNESS IS COMPUTED, NOT REMEMBERED ────────────────────────────────
-// `fresh` / `stale` / `unreachable` come off a sha256 comparison the store
-// makes at read time against the file at `repo.root`. `unreachable` is a fact
-// about THIS computer — the checkout is not here — and it is never smoothed
-// into `stale`, which would claim a comparison that was not made. A
-// curator-authored document has no upstream and gets no reading at all rather
-// than a fabricated one.
 
 /**
  * EVERY FIGURE THIS BLOCK QUOTES, DERIVED ONCE.
@@ -5429,32 +5011,7 @@ function fndSize(bytes) {
   return fmtSize(Number.isInteger(bytes) && bytes > 0 ? bytes : 0);
 }
 
-// ── `foundationsRefreshOffer`, `foundationsControlOffer` AND
-//    `foundationsRemoteSource` ARE GONE (v3.61.0, v3.69.0) ───────────────
-// The last two answered "which head controls does this project's ONE source
-// get" and "is that one source read from GitHub". A project has many sources
-// now, so the refresh controls moved to the SOURCES STRIP — one Refresh per
-// group (FSRC.sourcesStripModel) — and "is this read from GitHub" is a
-// question about a document's own group (FSRC.rowFreshWord). The v3.67.2
-// "disabled, never hidden" folder controls went with them: both doors are
-// always enabled (§4.1), and a group whose folder is not here still refreshes
-// over GitHub when it has a remote recorded.
 
-/**
- * IS THIS DOCUMENT STILL A SET OF PROMPTS — from the FLAG, never the text (P1-2).
- *
- * The store writes a skeleton whose first line is a bold banner naming itself,
- * and it would be very easy to recognise one by matching that sentence. That
- * is the mistake this function exists to make impossible: the banner is COPY,
- * the owner is invited to delete it the moment they answer the prompts, and a
- * view that read the identity out of it would call a half-filled document a
- * skeleton and a filled one whose owner left the line in place a skeleton for
- * ever. `skeleton` is a boolean the store computes and the wire carries; it is
- * the only thing this view may read.
- *
- * `=== true` rather than truthiness so a build that sends no flag at all reads
- * FALSE rather than `undefined`-as-maybe — a fact and its absence stay apart.
- */
 /**
  * THE FOLDER A CURATOR-KEPT DOCUMENT WAS COPIED FROM, or '' (v3.68.0).
  * The store's `copiedFrom` (a basename); absent on anything written here and
@@ -5468,95 +5025,6 @@ function skeletonOf(d) {
   return !!d && d.skeleton === true;
 }
 
-// ═════════════════════════════════════════════════════════════════════════
-// THE FOUNDATION EDITOR — the OWNER's pen on a curator-owned document
-// ═════════════════════════════════════════════════════════════════════════
-//
-// ── WHY THE APP MAY WRITE THIS AT ALL, WHEN IT MAY NOT WRITE A HANDOFF ───
-//
-// The property tiers 2 and 3 rest on was never "one process": it is ONE
-// WRITER PER FILE and PROVENANCE THAT MATCHES. A handoff has exactly one
-// writer — the agent that owns that (work-stream, machine) folder — and a
-// browser write there would be a SECOND writer stamping a human edit with the
-// last agent's provenance line.
-//
-// Tier 0 splits PER DOCUMENT (v3.69.0; per project before it), and the store
-// enforces it before any write: a save to a slug whose entry is a MIRROR is
-// refused, whatever else the project holds. So
-//
-//   · on a MIRRORED document the app is a COPIER, never an author — Refresh
-//     re-copies bytes the source already wrote, and two copiers of one byte
-//     string converge rather than conflict (the v3.59.0 argument);
-//   · on a KEPT document (written or copied here) the app is the OWNER'S PEN,
-//     exactly as it is on the standing brief: the write carries
-//     `authoredBy.kind: 'human'`, so it can never be mistaken for a
-//     commissioned agent's, and it cannot land on a mirror because the store
-//     refuses a save to a mirrored slug;
-//   · on tiers 2 and 3 it is NEITHER, and those stay agent-only.
-//
-// THE COST, STATED. Tier 0 has no `<machine>` segment, so two machines editing
-// one curator-owned document converge to whichever SAVED LAST under Personal
-// Sync's `pull -X theirs` — and unlike a mirror there is no upstream to
-// re-assert it on the next save and no journal behind it. That is the same
-// carve-out `state/project.md` has carried since v3.48.0: edit rarely, sync
-// after. docs/sync.md records it.
-//
-// ── IT LOADS RAW BYTES, AND THAT IS A CORRECTNESS PROPERTY ───────────────
-//
-// The read path DEFANGS protocol-shaped text (a URL, a `<tool_use>` tag, a
-// role marker) because these bytes arrive over sync from other machines and,
-// in a shared mirror, from other people. The WRITE path is verbatim, because a
-// canonical document cannot be trimmed or rewritten honestly. Load the defanged
-// read into an editor and the first save writes the defanged text back — the
-// document is corrupted by opening it. So the editor asks for `?raw=1`, which
-// answers the verbatim file with `sanitisedOnRead: false`, and the round trip
-// is byte-exact. The READER keeps the defanged default: it renders markdown
-// into the page, which is where the escaping duty belongs.
-
-// ── `renderFoundationsStatus` IS GONE (v3.62.0) ──────────────────────────
-// It was the Status block's one line about tier 0 — `4 documents · fresh` on
-// the shared readout — and the Status block is REPLACED by the three-cell
-// strip, whose cell ① is that same reading with the app's freshness dot beside
-// it. The old line could not carry the dot at all: `renderReadout` escaped its
-// value until v3.62.0's one kit change added `markHtml`, which is why the
-// shipped line was the only figure on this page with no mark.
-//
-// One behaviour changed with the move and it is deliberate. The line was
-// SILENT on a project with no documents ("a dash in the status strip is noise
-// on every project that has not adopted the tier") — right for a line inside a
-// four-line block, wrong for one of three readings the page exists to give: a
-// missing cell is a fourth thing to wonder about. `renderLayerStrip` says
-// "not set up yet" and "no documents yet" instead, which are different states
-// and now read differently.
-//
-// Deleted rather than left calling nothing: a renderer nothing calls is the
-// same claim about the screen that a CSS rule nothing can match is.
-
-// ═════════════════════════════════════════════════════════════════════════
-// v3.67.0 — THE RIGHT CONTEXT, NOT ALL OF IT
-// ═════════════════════════════════════════════════════════════════════════
-//
-// The maintainer's governing principle, which every string below answers to:
-// an agent starting work needs its instructions (the standing brief), where
-// things stand (the latest handoff) and a little foundational knowledge (the
-// documents marked read first). Everything else is one request away. The
-// magic is just enough.
-//
-// Three things on this page carry it:
-//   · ① Documents — each document's START STATE (read first · on request ·
-//     not at start), in the cell the read-first toggle used to hold, and the
-//     "Suggest a reading plan" helper, which PROPOSES and never applies;
-//   · ④ Session start — the ONE number the owner sets (the reading budget,
-//     five presets, no slider) and a live monitor of what an agent is handed;
-//   · the SESSION START overview tile — the same total, as a reading.
-//
-// ── WHAT THIS VIEW WRITES, AND WHAT IT NEVER DOES ─────────────────────────
-// Two new writes, both curator METADATA ABOUT the project, never its state:
-//   PATCH …/foundations/:slug {atStart}   → the manifest, and nothing else
-//   PATCH …/reading/budget {readingBudgetBytes} → project.json, and nothing else
-// The helper's two calls are READS (an estimate and a proposal); the preview
-// is a read too. No handoff, no journal, no document byte is reachable from
-// any of them, which is the tier boundary this file's header states.
 
 /**
  * THE OLD PER-BROWSER WINDOW, READ ONCE (v3.67.0 → v3.70.0).
@@ -6089,18 +5557,6 @@ function patchSessionStart(token) {
   render(token, 'idle');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  v3.70.1 — "DOCUMENTS AT START": THE PLANNER VIEW OF STEP ①'s START STATES
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// A second HOST of the one manifest field step ①'s start-state control
-// writes — not a second control of record. Step ① stays canonical: it shows
-// what is SAVED and writes at once. The planner holds a DRAFT (never
-// persisted: leaving the project drops it), previews it through the existing
-// `POST …/session-start/preview` (a read; writes nothing), and writes only on
-// Apply — through the same `writeStartState` step ① uses, one PATCH per
-// changed row — then re-reads the project, so both hosts show the store.
-// Discard returns to the saved plan.
 
 /**
  * THIS COMPUTER'S WINDOW AND HARNESS — read once per mount, and the old
@@ -6340,17 +5796,6 @@ async function runWorkStreamDelete(token) {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// THE PROJECTS PAGE'S LISTENERS (phase 2)
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// One delegated pass over the page after every paint (`render` calls it after
-// `wire`). Every control that already had a listener keeps it: the setup
-// actions are `data-setup-act` (bindSetup), a handoff delete is
-// `data-ws-delete` (bindWorkStreamDelete), the document doors and editors are
-// bindFoundationRows', the pickers are mounted from the same cfg they were
-// rendered from. What is new here is only the page's own: the tabs, the
-// rows' opens, the tables' sorts and opens, the "···" menu, and `data-prj-act`.
 
 /** Put focus on an element by id after a paint (never on body). */
 function prjFocus(id, select) {
