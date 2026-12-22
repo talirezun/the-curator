@@ -111,7 +111,7 @@ export const PHONE_WORDS = Object.freeze({
   aMinute: 'A new workers.dev address can take a minute or two. Press “Check again”.',
   noCopy: 'Your server answers, but GitHub does not have everything yet',
   sendAgain: 'Send it again',
-  newToken: 'Create a new token',
+  newToken: 'Create a new Cloudflare token',
   retry: 'Try again',
   lost: 'The Curator did not answer, so it is not known whether your server was created. Close Setup and open it again to see.',
   account: 'Which Cloudflare account should your server live on?',
@@ -311,7 +311,7 @@ function step2(st) {
 /** What stands on the person's Cloudflare, from the top down (each is a step of cloud-deploy.js). */
 const LAYERS = [['address', 'Address', 'globe'], ['secrets', 'Keys', 'key'], ['upload', 'Server', 'server'], ['storage', 'Sign-ins', 'storage']];
 /** The sentence of each step while it runs. */
-export const DOING = Object.freeze({ token: 'Cloudflare is checking your token', account: 'Finding your Cloudflare account', storage: 'Making room for sign-ins', upload: 'Sending your server to Cloudflare',
+export const DOING = Object.freeze({ token: 'Cloudflare is checking the Cloudflare token', account: 'Finding your Cloudflare account', storage: 'Making room for sign-ins', upload: 'Sending your server to Cloudflare',
   secrets: 'Giving your server its keys', address: 'Switching on its address', check: 'Asking your server if it is there', index: 'Sending the copy your phone reads to GitHub' });
 /** What travels while a step runs. */
 const CARRY = { token: 'key', account: 'ask', storage: 'storage', upload: 'server', secrets: 'key', address: 'globe' };

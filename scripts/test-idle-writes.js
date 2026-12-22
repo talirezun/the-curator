@@ -143,6 +143,7 @@ try {
   const afterCommit = await sync.getStatus();
   ok(afterCommit.uncommittedCount === 0 && afterCommit.unpushedCommits === 1, 'after a commit: 0 uncommitted, 1 commit ahead (the new index was read)', afterCommit);
   ok(sync.__readIndexCopyStats().made === 2, 'the commit made exactly one new copy', sync.__readIndexCopyStats());
+  ok(path.basename(sync.__readIndexCopyStats().dir).startsWith(`curator-read-index-${process.pid}-`), 'the kept folder is named for its process', sync.__readIndexCopyStats().dir);
   fs.writeFileSync(path.join(dir, 'page-00200-of-a-knowledge-folder.md'), '# page 200, edited\n');
   L.noteWrite();
   const afterEdit = await sync.getStatus();
@@ -160,8 +161,16 @@ try {
   const freshDir = mk('curator-read-index-NEW123', 1);
   const otherOld = mk('curator-other-OLD123', 30);
   const nearPrefix = mk('xcurator-read-index-OLD', 30);
+  // v4.22.0: the name carries the owner's process id. One whose owner runs is never removed.
+  const runs = mk(`curator-read-index-${process.pid}-Ab12Cd`, 30);
+  const { spawnSync } = await import('node:child_process');
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  const dead = mk(`curator-read-index-${gone}-Ab12Cd`, 30);
+  const deadFresh = mk(`curator-read-index-${gone}-Ef34Gh`, 1);
   const removed = sync.__sweepStaleReadIndexDirs(base);
-  ok(!fs.existsSync(oldDir) && removed.length === 1, 'a curator-read-index-* folder older than 24 hours is removed', removed);
+  ok(!fs.existsSync(oldDir) && !fs.existsSync(dead) && removed.length === 2, 'a curator-read-index-* folder older than 24 hours is removed (an old name, and one whose process is gone)', removed);
+  ok(fs.existsSync(runs), 'a folder whose process still runs is kept, however old');
+  ok(fs.existsSync(deadFresh), 'a fresh folder is kept even when its process is gone');
   ok(fs.existsSync(freshDir), 'a folder from the last 24 hours is kept (a live process may own it)');
   ok(fs.existsSync(otherOld) && fs.existsSync(nearPrefix), 'a folder without exactly that prefix is never touched');
   ok(Array.isArray(sync.__sweepStaleReadIndexDirs(path.join(base, 'does-not-exist'))), 'a missing base folder does not throw');

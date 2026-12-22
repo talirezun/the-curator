@@ -31,7 +31,7 @@ The situations build on each other. Start with the first one, also when you want
 Two agents, one project, one computer. You need The Curator ([install](install.md)) and two agent harnesses. An API key is **not** needed for this: choose **I only use agents** in Setup.
 
 1. **Make a project.** Open **Agents' brain**, press **+ New project** and give it a name. A project lives in a **domain** (a subject with its own wiki). If you have none yet, make one first in **Your brain**.
-2. **Connect the first agent harness.** Open **Setup** (bottom left), then **Connect your AI agent**. Press **Connect…**, read what will change, press **Connect**. The Claude app must be fully quit first. Every change has an **Undo**.
+2. **Connect the first agent harness.** Open **Setup** (bottom left); in the **Agents** block press your agent harness. Press **Connect…**, read what will change, press **Connect**. The Claude app must be fully quit first. Every change has an **Undo**.
 3. **Choose the project's folder**, the one your agents work in. Setup adds a short text to the instruction file there, so that each agent knows about the project.
 4. **Restart the agent harness**, open it in the project's folder and say the word below. (The Claude app's chat has no folder: press **Copy "continue" prompt** on the project's page and paste that.)
    ```text
@@ -398,7 +398,7 @@ Look at the screen first. Rows that say **Needs you** have a button that leads t
 |---|---|---|
 | **Ready to start** | Connected, nothing to fix. This agent has not opened the project here yet | Say `continue` in it once |
 | **Needs you** with **Fix in Setup** | A piece is missing on this computer | Press it |
-| The agent says it has no Curator tools | It was not restarted after connecting, or is not connected here | Quit and reopen it. Then look in **Setup › Connect your AI agent** |
+| The agent says it has no Curator tools | It was not restarted after connecting, or is not connected here | Quit and reopen it. Then look in **Setup › Agents** |
 | The agent starts without reading the project | It was opened in another folder, or the folder has no instruction file | Open it in the project's folder. On the project's page, look at **Agent harnesses** |
 | The agent continues from **old** work | The last agent did not save, or the handoff is still on the other computer | Look at **Latest handoff** on the project's page. With two computers: **Back up now** on both |
 | **Orchestrate this project** is not there | Fewer than two agents have saved on this project | Say `continue` in a second one and ask it to save |

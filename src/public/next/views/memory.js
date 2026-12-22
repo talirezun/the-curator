@@ -398,7 +398,7 @@ import { projectMark, needClass, raisesProject } from '../shared/project-mark.js
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
-import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
+import { agentsHereModel, agentsHerePage, agentTarget, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
 import { travelHtml, wireTravel } from '../shared/travel.js';
 // v4.2 — THE APP-WIDE PRO SWITCH (shared/pro.js, package P). Steps 4 and 5 ask
@@ -11046,7 +11046,7 @@ function wireAgentsHere() {
   if (!agentsPage || !state.agentsHere) return;
   wireRows(agentsPage, (id, el) => {
     const s = String(id || '');
-    if (s.startsWith('here:')) openSetupAt({ section: 'connect', item: 'harness:' + s.slice(5), from: el && el.id ? el.id : undefined });
+    if (s.startsWith('here:')) openSetupAt({ ...agentTarget(s.slice(5)), from: el && el.id ? el.id : undefined });
   });
   wireSetupDoors(agentsPage);
 }

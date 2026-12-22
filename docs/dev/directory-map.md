@@ -540,18 +540,24 @@ src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" f
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
 src/public/next/views/projects/plan-view.js: the whole plan (SPEC.md), read only: ONE reader for Tasks and What they read (v4.21.1); its text is orchestration-view.js planPayload (GET …/plan)
+src/public/next/shared/changed.js : v4.22.0: "something changed here", one event after a successful write (test-changed.js)
+src/public/next/shared/live-steps.{js,css} : v4.22.0: work the person watches, as one picture that follows reported steps
+src/public/next/views/sync/live.js : v4.22.0: Backup's picture and its one line, pure
+src/public/next/views/setup/layers.js, parts.js : v4.22.0: the pages of Setup's blocks (Start, GitHub and your computers, Team, Connect another) and one part of them
+src/public/next/shared/constellation/overlay.js : v4.22.0: the Map's words and lines, kept and moved so that a frame adds no element (test-constellation-overlay.js)
 src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts (accepting, who plans, held changes)
 <user data>/.team/              : Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
 scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md); --state long (v4.20.0) via test-helpers/long-run.mjs
 src/brain/github-access.js      : every GitHub token of this computer as rows, the one look at GitHub, and the save through the writers that exist (v4.20.0)
 src/brain/cloud-index.js        : Claude & ChatGPT (v4.21.0): builds the cloud index (pure); cloud-index-read.js answers the 13 read tools from it (the Worker runs it); docs/dev/cloud-index.md
-src/brain/cloud-publish.js      : publishes the index to the hidden branch curator-cloud after a Backup push (one marked call in sync.js pushCore), only when Claude & ChatGPT is on
+src/brain/cloud-publish.js      : publishes the index to the hidden branch curator-cloud as a job beside the backup, only when Claude & ChatGPT is on
+src/brain/cloud-index-worker.js : v4.22.0: builds the index in a worker thread, so the app stays responsive
 src/brain/cloud-deploy.js       : deploy, update, remove the person's Worker over the Cloudflare API; pairing code, sign-out, server status, the read token (admin channel); WORKER_CONTRACT, CF_TOKEN_LINK, CF_WORDS
 src/brain/cloud-config.js       : Claude & ChatGPT's synced settings (`<knowledge folder>/.curator/cloud/<install-id>.json`), the local admin secret (`.cloud-admin.json`, 0600) and publish record (`cloud-published.json`)
 src/brain/cloud-connector-state.js : Home map's Claude & ChatGPT node (`/api/presence` field `cloud`)
 src/routes/cloud.js             : /api/cloud (status, deploy, update, remove, check, pairing-code, sign-out-all, read-token)
-src/public/next/views/setup/flows/phone.js : Setup › Connect your AI agent › Claude & ChatGPT (five steps, the row's page, Remove)
+src/public/next/views/setup/flows/phone.js : Setup › Agents › Claude & ChatGPT (four steps, two live pictures, the row's page, Remove)
 src/public/next/views/setup/flows/blocked.js : why Connect is withheld for the Claude app, every code: title, steps, one control (v4.21.1)
 cloud/worker/*.js               : the Claude & ChatGPT server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
 scripts/check-built-app.mjs     : the BUILT Mac or Windows app against the repository: every file the app opens (test-helpers/runtime-files.mjs derives them from the code) is inside, unchanged; run by desktop-dmg.yml (v4.21.1)

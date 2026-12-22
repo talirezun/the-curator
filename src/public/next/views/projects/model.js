@@ -2856,7 +2856,7 @@ export function needTitle(kind, label, f) {
 /** Simple's words for a developer step (gate #4): "commit and push" → "save the change to the project". */
 export function plainSteps(text) {
   return String(text == null ? '' : text)
-    .replace(/,? then commit and push( it)?/gi, ', then save the change to the project')
+    .replace(/[;,]? then commit and push( it)?/gi, ', then save the change to the project')
     .replace(/\bcommit and push( it)?\b/gi, 'save the change to the project')
     .replace(/\bgit pull\b/g, 'get the latest from the project');
 }
@@ -3324,7 +3324,9 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
   return {
     title: headline || 'A save by ' + saveWho(s),
     kept,
-    keptWord: kept === 'full' ? LATEST_HANDOFF + ' · kept in full' : 'Older handoff · only its headline is kept',
+    // v4.22.0: the one before the latest is kept too (previous.md), and is never called the latest.
+    keptWord: kept !== 'full' ? 'Older handoff · only its headline is kept'
+      : one && one.previous === true ? 'The handoff before the latest · kept in full' : LATEST_HANDOFF + ' · kept in full',
     who: saveWho(s), mono: monogram(s.harnessId, saveWho(s)), where: comp, when: fmtAge(s.at, Number.isFinite(o.now) ? o.now : Date.now()) || '', savedWords: 'saved ' + saved, more, pro: o.pro === true,
     text: kept === 'full' && one && one.ok === true && typeof one.text === 'string' ? one.text : null,
     waiting: kept === 'full' && !one,
@@ -3332,7 +3334,7 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
     replacedBy: one && one.replacedBy && isStr(one.replacedBy.headline) ? one.replacedBy.headline + ' · ' + fullDate(one.replacedBy.at) : '',
     bundle: same ? { label: 'The ' + fmtCount(list.length) + ' saves, ' + dayLabel(s.at), rows: list.map((x, i) => ({
       i, time: fullDate(x.at).replace(/^.*, /, ''), headline: isStr(x.headline) ? x.headline : saveWho(x), current: x === s })) } : null,
-    keptNote: 'The full text is kept for the latest handoff of each agent harness on each computer. An older save keeps only its headline, who, where and when.',
+    keptNote: 'The full text is kept for the latest handoff of each agent harness on each computer, and for the one before it. An older save keeps only its headline, who, where and when.',
   };
 }
 

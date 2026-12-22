@@ -132,6 +132,7 @@ section('§2 one save — the text only while kept, never another stream’s');
   ok(old.body.headline === 'cc ten days ago' && old.body.replacedBy && old.body.replacedBy.headline === 'cc two days ago', '…and the save that replaced it', JSON.stringify(old.body.replacedBy));
   const prev = await get('/handoff' + q({ stream: 'antigravity', computer: MBP, at: agSaves[0].at }));
   ok(prev.status === 200 && prev.body.kept === 'full' && /BODY-PREVIOUS-COPY/.test(prev.body.text || ''), '★ a save kept in previous.md (its stamp matches): its text', JSON.stringify(prev.body).slice(0, 200));
+  ok(prev.body.previous === true && cur.body.previous === undefined, '★ v4.22.0: the reply says which of the two it is: previous.md is never the latest', JSON.stringify([prev.body.previous, cur.body.previous]));
   // A time that belongs to stream A, asked of stream B: never B's (or A's) text.
   const cross = await get('/handoff' + q({ stream: 'antigravity', computer: MBP, at: ccSaves[3].at }));
   ok(cross.status === 404 && cross.body.reason === 'save_not_found' && !('text' in cross.body), '★ NEVER another stream’s text: A’s time asked of B → save_not_found', JSON.stringify(cross.body));

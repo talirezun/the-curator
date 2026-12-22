@@ -256,9 +256,9 @@ join") stay on their pages as doors into the same Setup flow. Settings keeps pre
 
 | Since v4.17.0 | What it means |
 |---|---|
-| What is counted | Each project and agent that needs something, changes to commit, and the sections Get started and Your brain until they are ready; Backup once a second computer has backed up (the goals of v4.17.0 still decide it underneath, with their default) |
+| What is counted | Since v4.22.0, only what needs the person (`views/setup/left.js`): each project and agent that needs something, changes to commit (once), a GitHub token that needs something, Backup once a second computer has backed up, and a new install's first steps. Updates are never counted |
 | Every item can be opened | Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a filter box over 8 items |
-| Agents' brain | Projects in use on this computer first (an agent harness here named it within 14 days, or saved it from here within 30), from the same need source as Home, the sidebar and the project page, then every other project; there is no Setup chip on Home, and a counted section that is not ready is a Home Needs-you row with Fix in Setup |
+| Agents' brain | Projects in use on this computer first (until v4.22.0, which lists projects by name); Home, the sidebar and the project page share one need source; there is no Setup chip on Home, and what is left is a Home Needs-you row with Fix in Setup |
 | First question at first run | "Already using The Curator on another computer?" Yes → Add this computer: connect Backup → connect each agent harness → set the project folders |
 | Backup section | Under "More" until Backup has seen a second computer (`BACKUP_COUNTED_AT = 2`); counted after |
 
@@ -272,7 +272,7 @@ join") stay on their pages as doors into the same Setup flow. Settings keeps pre
 
 ```mermaid
 flowchart TB
-    A["Setup › Connect your AI agent › an agent harness"] --> B["① Connect it for me<br/>one press · preview · backup · Undo"]
+    A["Setup › Agents › an agent harness"] --> B["① Connect it for me<br/>one press · preview · backup · Undo"]
     A --> C["② Let my agent do it<br/>copy one prompt into the agent harness"]
     C --> D["the agent runs my-curator setup<br/>(preview, then --yes)<br/>and may commit the instructions file"]
     B --> E["The live checklist<br/>green at that harness's first real call"]
@@ -406,7 +406,7 @@ work tree, the index, `HEAD` or `main`:
   refuses reserved and Windows device names; everything goes through `sync.js`'s chokepoints (argv-only git,
   no GitHub token or path in any error text).
 
-It is switched on by one explicit press per computer (the card "Keep your computers in step automatically?" in Setup › Add this computer, config `laneOn`,
+It is switched on by one explicit press per computer (the card "Keep your computers in step automatically?" in Setup › Add this computer and GitHub and your computers, config `laneOn`,
 `POST /api/sync/lane {"on": true}`), never by default, and is turned off by Disconnect. It runs while the app
 is open, about every 90 seconds; an MCP save may call `laneSendAfterSave()` for one send at once. A read
 from the lane carries `current.via: "lane"` and `current.lane: {from, sentAt, checkedAt}` for the route mark
@@ -510,7 +510,8 @@ the fix and is never minted automatically.
 | Automatic backup is opt-in and sends only | v4.13.0 | A receive merges; merging is the person's decision | `auto-backup.js`; `docs/sync.md` |
 | Agent instructions name agent harnesses by mapping only | v4.16.0 | An identity claim about another vendor's agent made Antigravity refuse every request (HTTP 429), found by a 14-day bisection ending 2026-12-11 | `test-no-antigravity-refusal.js` |
 | Setup is the only writer of another application's files: on press, after a preview, backed up, undoable 30 days | v4.16.0 | Multi-harness work needs per-harness entries, skills and instruction files on every computer | `src/brain/setup-install/`; `test-setup-install-*.js` |
-| Setup is per computer; "What you came for" decides what counts | v4.17.0 | Counts differed between computers and confused | `test-setup-panel-v2.js`; `setup-overview.js` |
+| Setup is per computer; counts differ between computers | v4.17.0 | Counts differed between computers and confused | `test-setup-left.js`; `setup-overview.js` |
+| Setup shows six blocks in one fixed order; a need never moves a row (reverses the owner's rule of 2026-12-16) | v4.22.0 | Owner approved the picture on 2026-12-22 | `test-setup-layers.js` |
 | One place to do, many places to see ("Fix in Setup") | v4.17.0 | Setup flows were scattered across six pages | `test-doors-agents.js`, `test-doors-others.js`, `test-one-control-per-action.js` |
 | Two directions: Connect it for me / Let my agent do it, both via the one installer | v4.17.0 | Covers unverified combinations and computers nobody presses on | `src/cli/setup.js`; `test-cli-setup.js` |
 | A fixed list of automatic agent harnesses (four in v4.17.0; Claude Code counted apart since v4.18.0); everything else custom | v4.17.0 | No growing named list | `test-setup-four-harnesses.js` |

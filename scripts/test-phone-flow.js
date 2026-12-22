@@ -536,7 +536,7 @@ section('§4b the picture of step 3: only real steps, slow, refused, closed, pre
   w = world(); p = go(w); await wait(30);
   w.answer({ ok: false, code: 'cf-permission', words: CD.CF_WORDS['cf-permission'][0], fix: CD.CF_WORDS['cf-permission'][1], clean: true, steps: steps(2, 'failed') }); await p;
   let h = w.shots.at(-1).h;
-  ok(/kl-layer is-failed[\s\S]*?Sign-ins/.test(h) && /role="alert"[^>]*><b>This Cloudflare token is missing a permission\./.test(h) && h.includes('Nothing was left on your Cloudflare account.') && h.includes('>Create a new token<') && primaries(h.split('id="su-ph-form"')[0]) === 1, '★ it stops at its place, says why, and one button leads on');
+  ok(/kl-layer is-failed[\s\S]*?Sign-ins/.test(h) && /role="alert"[^>]*><b>This Cloudflare token is missing a permission\./.test(h) && h.includes('Nothing was left on your Cloudflare account.') && h.includes('>Create a new Cloudflare token<') && primaries(h.split('id="su-ph-form"')[0]) === 1, '★ it stops at its place, says why, and one button leads on');
   await PF.flow.press('ph-form', el(), w.st, w.api);
   ok(!w.st.live && w.token === '' && w.at === 'su-ph-cf-create', 'Create a new token: the form again, the refused token gone from its field');
   // A failure in the middle, with something left behind: "nothing was left" is not said.
