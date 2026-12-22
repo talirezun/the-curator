@@ -142,8 +142,13 @@ const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
  *  (the lit pages still pop). One static figure per link vertex and the
  *  camera's own depth: no upload on a toggle, no frame of its own. Measured with
  *  scripts/e2e-constellation-density.mjs (3,500 pages, 17,864 links;
- *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged). */
+ *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged).
+ *  THE LIGHT STAGE (S3, owner 2026-12-22): there links blend normally and never blow out, but 17,900 of them cover
+ *  the ground: 3,500 pages were a solid blue disc. The same gain on each link's alpha, from a smaller overlap on; not
+ *  under `min`, where 8-bit colour rounds a link's few levels into another hue. Behind an answer it is let go (that
+ *  picture was right). At 20,000 pages the middle is still nearly full: the dots alone fill it. */
 const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
+const DENSITY_LIGHT = Object.freeze({ links: 1.5, min: 0.11 });
 
 /** A SMALL BRAIN (v4.19.0, F22; navigate.js FEW has the rule and the why): the
  *  opposite of the dense overview. Uniforms set from the number of pages on the
@@ -838,7 +843,7 @@ export async function mountStage(el, o) {
     const stageRgb = srgb(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#EFF1F7');
     const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
     const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) }, uFocus: { value: focus.to },
-      uDenseKL: { value: DENSITY.links }, uDenseMin: { value: DENSITY.min },
+      uDenseKL: { value: LS ? DENSITY_LIGHT.links : DENSITY.links }, uDenseMin: { value: LS ? DENSITY_LIGHT.min : DENSITY.min },
       uFew: { value: fewGain(N) }, uFewR: { value: 1 }, uFewLink: { value: 1 }, uFewAll: { value: 1 } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
@@ -984,7 +989,7 @@ export async function mountStage(el, o) {
       vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin; varying vec3 vC; varying float vF; varying float vG;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         // the dense overview: a link is one pixel wide, so its overlap = link length per world area × the world one pixel covers
-        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = ' + (LS ? '1.0' : 'clamp(uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6), uDenseMin, 1.0)') + '; vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
+        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = ' + 'clamp(uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6), uDenseMin, 1.0)' + '; vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
         ' gl_Position = projectionMatrix * mvw; }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
@@ -998,7 +1003,7 @@ export async function mountStage(el, o) {
       // A link with a faint end (vF): not drawn under The answer's, drawn at FAINT_ALPHA of All's under All.
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
-        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink; gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
+        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf * vG); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink * mix(vG, 1.0, uFade); gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
         : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(mix(0.13 * uRest, 0.045, uFade), ' + BEHIND.web.toFixed(3) + ' * uRest, uFocus); a = min(a * uFewLink, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
@@ -3378,7 +3383,7 @@ export async function mountStage(el, o) {
         // `off()` / `on()`: the gain held at 1 (as before 2026-12-08) or as designed — for
         // the density suite's same-camera comparison; one uniform, one paint
         density: G ? { k: DENSITY, uScale: G.U.uScale.value, gainOn: G.U.uDenseMin.value < 1,
-          off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = DENSITY.min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
+          off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = (G.lightStage ? DENSITY_LIGHT : DENSITY).min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
         // the small brain's gain (FEW): `off()` / `on()` draw the same camera without and with it, one paint
         few: G ? { gain: G.U.uFew.value, link: G.U.uFewLink.value, all: G.U.uFewAll.value, off: () => { fewOff = true; syncFew(true); paint(); }, on: () => { fewOff = false; syncFew(false); paint(); } } : null,
         wait: waitNow(),
