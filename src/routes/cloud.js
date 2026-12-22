@@ -34,7 +34,7 @@ const router = express.Router();
 const STATUS = {
   bad_request: 400, 'cf-shape': 400, 'no-domains': 400,
   config_unreadable: 409, busy: 409, 'already-set-up': 409, 'not-set-up': 409, 'no-backup': 409, 'no-read-token': 409, 'read-token-unreadable': 409,
-  'no-admin': 409, 'backup-running': 409, 'cf-choose-account': 409, 'cf-no-subdomain': 409, 'cf-no-account': 409, 'cf-other-account': 409,
+  'no-admin': 409, 'app-older': 409, 'backup-running': 409, 'cf-choose-account': 409, 'cf-no-subdomain': 409, 'cf-no-account': 409, 'cf-other-account': 409,
   'cf-token-refused': 422, 'cf-token-inactive': 422, 'cf-permission': 422, 'remove-partial': 207,
   'cf-busy': 503, 'cf-down': 502, offline: 502, 'admin-failed': 502, 'admin-refused': 502, 'not-answering': 504, 'wrong-version': 502,
   'cf-too-large': 422, 'cf-limit': 422, 'cf-refused': 502, 'no-bundle': 500, failed: 500,
