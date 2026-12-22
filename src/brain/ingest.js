@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, readdir, unlink } from 'fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'fs/promises';
 import { localDateStamp } from './local-date.js';
 import path from 'path';
 import { jsonrepair } from 'jsonrepair';
@@ -11,7 +11,6 @@ import {
   writePage,
   appendLog,
   syncSummaryEntities,
-  mergeWikiPage,
   tidyWrittenLinks,
   repairSummaryLayout,
   isStubPage,
@@ -37,7 +36,10 @@ import { recordRecentNewPages, createdPageKeys } from './recent-new-pages.js';
 // with a lazy dynamic import inside readRawSourceText, so there is no static
 // import cycle here.
 import { appendManifestRecord, findCompletedIngest, hashRawSource, readManifest } from './raw-store.js';
-import { decodeTextBuffer, notUtf8Notice, strayBytesNotice } from './text-decode.js';
+import { decodeTextBuffer, notUtf8Notice, strayBytesNotice, whyNotText } from './text-decode.js';
+import { readPdf, unreadPagesNotice } from './pdf-text.js';
+import { composeMergedPage } from './page-merge.js';
+import { keepSourceText } from './source-text.js';
 import { assertIngestCanWrite } from './ingest-preflight.js';
 import { existingFactsFor, renderExistingFactsBlock, renderExistingFactsOutlineNote } from './existing-facts.js';
 import {
@@ -161,6 +163,18 @@ export const REPEAT_READ_BY_OTHER_MODEL = true;
  */
 export const KEY_FACTS_VERSION = 1;
 
+/**
+ * The same marker for a PDF: 2 since v4.22.0, when the PDF reader began to keep the
+ * figures of a table apart (pdf-text.js). Before that "Team | 12 | 500" reached the model
+ * as "Team12500", so a PDF with such a line, read earlier, earns the one fresh reading
+ * 'key-facts' gives: the bytes are the same, but what the model is shown is not.
+ */
+const PDF_KEY_FACTS_VERSION = 2;
+const isPdfName = (name) => /\.pdf$/i.test(String(name));
+export const keyFactsVersionFor = (name) => (isPdfName(name) ? PDF_KEY_FACTS_VERSION : KEY_FACTS_VERSION);
+/** A line where the reader put a cell mark beside a figure. */
+const FIGURES_WERE_JOINED_RE = /[\d%)] \| |\| [-–−+(€$£]{0,3}\d/;
+
 
 /**
  * The text the gate reads from bytes in hand (an upload, a staged queue file), whatever
@@ -168,13 +182,8 @@ export const KEY_FACTS_VERSION = 1;
  */
 export async function sourceTextForGate(filePath, originalName) {
   try {
-    const name = String(originalName || filePath);
-    if (/\.pdf$/i.test(name)) {
-      const pdfParse = (await import('pdf-parse/lib/pdf-parse.js')).default;
-      return String((await pdfParse(await readFile(filePath))).text || '').slice(0, 80_000);
-    }
-    // The same decode as extractText, so the gate reads what the model will read.
-    return decodeTextBuffer(await readFile(filePath)).text.slice(0, 80_000);
+    // The same reading as extractText, so the gate reads what the model will read.
+    return (await textFromBuffer(await readFile(filePath), originalName || filePath)).text.slice(0, 80_000);
   } catch { return null; }
 }
 
@@ -210,7 +219,10 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
   // the page itself arrives, so a lost marker does not buy a second reading.
   let summaryHasKeyFacts = false;
   try { summaryHasKeyFacts = /^##[ \t]+Key Facts[ \t]*$/m.test(await readFile(path.join(wikiDir, latest.summaryPath), 'utf8')); } catch { summaryHasKeyFacts = false; }
-  if (!summaryHasKeyFacts && !((Number(latest.keyFacts) || 0) >= KEY_FACTS_VERSION)) {
+  const marker = Number(latest.keyFacts) || 0;
+  const hadKeyFacts = summaryHasKeyFacts || marker >= KEY_FACTS_VERSION;
+  const oldPdfReader = isPdfName(latest.filename) && marker < PDF_KEY_FACTS_VERSION;
+  if (!hadKeyFacts || oldPdfReader) {
     // The gate reads the BYTES IN HAND when the caller has them (`opts.sourceText`: the
     // upload in the 409 plan, the file in ingestFile), so the plan and the run decide on
     // the same text. raw/ is not synced, so on a second computer it is often empty, and
@@ -231,9 +243,11 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
       text = same ? await rawSourceText(domain, latest.filename) : null;
       known = typeof text === 'string';
     }
-    if (known && sourceHasHardData(text)) {
+    if (known && sourceHasHardData(text) && (!hadKeyFacts || FIGURES_WERE_JOINED_RE.test(text))) {
       out.kind = 'key-facts';
-      out.reason = 'This source holds figures that earlier versions did not keep; reading it again keeps them.';
+      out.reason = hadKeyFacts
+        ? 'This PDF holds tables whose figures ran together when earlier versions read it; reading it again keeps them apart.'
+        : 'This source holds figures that earlier versions did not keep; reading it again keeps them.';
       return out;
     }
     if (known) out.gateCheckedFalse = true;   // ingestFile records it: the next estimate is exact
@@ -650,16 +664,18 @@ export async function extractText(filePath) {
  * `{ text, encoding, converted, label, notUtf8?, strayBytes? }`. Every text file
  * reads exactly as the old `readFile(p, 'utf8')` did, except UTF-16 with a BOM;
  * a file that is not UTF-8 is flagged, never converted by guess. A PDF is never
- * flagged.
+ * flagged; it carries `pdf` instead, the reader's answer with the pages it could
+ * not read (pdf-text.js).
  */
 export async function extractTextWithEncoding(filePath) {
-  if (/\.pdf$/i.test(String(filePath))) {   // `.PDF` too, as sourceTextForGate tests it
-    const pdfParse = (await import('pdf-parse/lib/pdf-parse.js')).default;
-    const buffer = await readFile(filePath);
-    const data = await pdfParse(buffer);
-    return { text: data.text, encoding: 'pdf', converted: false, label: 'PDF' };
-  }
-  return decodeTextBuffer(await readFile(filePath));
+  return textFromBuffer(await readFile(filePath), filePath);
+}
+
+/** The same, from bytes in hand. `name` decides PDF or text (`.PDF` too). */
+async function textFromBuffer(buffer, name) {
+  if (!isPdfName(name)) return decodeTextBuffer(buffer);
+  const pdf = await readPdf(buffer);
+  return { text: pdf.text, encoding: 'pdf', converted: false, label: 'PDF', pdf };
 }
 
 /**
@@ -675,8 +691,8 @@ export async function extractTextWithEncoding(filePath) {
  *
  * Both refusals in `ingestFile` used to give PDF/OCR advice UNCONDITIONALLY,
  * so a user whose empty `.md` was refused was told "this usually means the PDF
- * is image-only … run ocrmypdf". The Curator ingests .txt, .md and .pdf
- * (`src/routes/ingest.js` fileFilter), and only .pdf goes through pdf-parse —
+ * is image-only". The Curator ingests the types in
+ * src/public/next/shared/source-types.js, and only .pdf goes through the PDF reader (pdf-text.js) —
  * for the other two `extractText` decodes the bytes as text (text-decode.js), so there is no
  * OCR path and none of that advice can ever apply.
  *
@@ -698,6 +714,7 @@ function sourceKind(originalName) {
   if (name.endsWith('.pdf')) return 'pdf';
   if (name.endsWith('.md') || name.endsWith('.markdown')) return 'md';
   if (name.endsWith('.txt')) return 'txt';
+  if (name.endsWith('.csv')) return 'csv';
   return 'other';
 }
 
@@ -706,8 +723,8 @@ function extractionFailureAdvice(kind) {
   if (kind === 'pdf') {
     return 'This is usually caused by an encrypted PDF, a scanned / image-only PDF ' +
       'that needs OCR first, or a malformed file. Try: opening the PDF and ' +
-      're-saving without encryption; running OCR (e.g. macOS Preview → Tools → ' +
-      'Adjust Text → OCR, or ocrmypdf); or converting to .md / .txt first.';
+      're-saving without encryption; running text recognition (OCR) on it; ' +
+      'or converting to .md / .txt first.';
   }
   return 'This is usually caused by a file that is not valid UTF-8 text — for example ' +
     'a binary file given a text extension — or by a file The Curator could not read ' +
@@ -719,8 +736,8 @@ function extractionFailureAdvice(kind) {
 function emptySourceAdvice(kind) {
   if (kind === 'pdf') {
     return 'This usually means the PDF is image-only (scanned, no embedded text layer) ' +
-      'and needs OCR before it is added. Try: macOS Preview → Tools → Adjust Text → OCR, ' +
-      'or run ocrmypdf, or paste the article text into a .md file and add that instead.';
+      'and needs OCR (text recognition) before it is added. Try: a scanner app or PDF program that has OCR, ' +
+      'or paste the article text into a .md file and add that instead.';
   }
   const label = kind === 'md' ? 'Markdown' : 'text';
   return `This usually means the ${label} file is empty or nearly empty. Try: opening it ` +
@@ -901,7 +918,7 @@ export function tableDataWarning(text) {
 let keyFactsGateOverride = null;
 /** Test seam: force the gate (true/false) or restore it (null). */
 export function __setKeyFactsGateForTest(v) { keyFactsGateOverride = v; }
-function keyFactsGate(text) {
+export function keyFactsGate(text) {
   return keyFactsGateOverride === null ? sourceHasHardData(text) : keyFactsGateOverride;
 }
 
@@ -1606,7 +1623,7 @@ export function validateOutline(outline, summaryPath, originalName, originatorHi
 // one then composes through page-merge.js so the kept text stays, instead of the
 // incoming page replacing it as ordinary reuse does.
 
-const FOLDED_FROM = Symbol('foldedFrom');
+export const FOLDED_FROM = Symbol('foldedFrom');
 
 const SEMANTIC_DUPE_WARN_THRESHOLD = 0.5;
 // Within one outline only the pairs that used to be dropped get a notice: the
@@ -1792,6 +1809,53 @@ function withMdExtension(p) {
   return /\.md$/i.test(p) ? p.slice(0, -3) + '.md' : p + '.md';
 }
 
+const SUMMARY_FIELD_RE = /^\*{0,2}(tags|type|source|date ingested)\*{0,2}\s*:/i;
+/**
+ * Two summaries of one source as one text, with every line of both. The second one's
+ * title and the fields the first already states are not text and are left out.
+ */
+function joinSummaryCopies(base, other, label) {
+  const field = (l) => ((l.match(SUMMARY_FIELD_RE) || [])[1] || '').toLowerCase();
+  const stated = new Set(base.split('\n').map(field).filter(Boolean));
+  let titled = false;
+  const rest = other.split('\n').filter((l) => {
+    if (!titled && /^#[ \t]+\S/.test(l)) { titled = true; return false; }
+    return !stated.has(field(l));
+  }).join('\n');
+  try { return composeMergedPage(base, rest, { sourceLabel: label }); }
+  catch { return `${base.trimEnd()}\n\n${rest.trim()}\n`; }
+}
+
+/**
+ * The same page twice in one reply. Ingest (every mode) and compile share this rule.
+ *
+ * Both texts are kept: the last copy is written, and the earlier one folds on after it
+ * (writePage's no-lost-line merge). Equal copies are one. A page the spelling guard
+ * folded is not a repeat of the page it landed on: it holds its own text, so it has its
+ * own key. Keyed on the .md-normalised path, since writePage appends a missing extension.
+ */
+export function keepRepeatedPages(pages, warnings) {
+  const seen = new Map();
+  const earlier = [];
+  const hasText = (p) => typeof p.content === 'string' && p.content.trim() !== '';
+  for (const page of pages) {
+    const key = withMdExtension(page.path) + (page[FOLDED_FROM] ? `\0${page[FOLDED_FROM]}` : '');
+    const prev = seen.get(key);
+    if (prev && !page.path.startsWith('summaries/') && hasText(prev) && hasText(page)
+        && prev.content.trim() !== page.content.trim()) {
+      const slug = path.basename(withMdExtension(page.path), '.md');
+      if (!prev[FOLDED_FROM]) prev[FOLDED_FROM] = slug;
+      earlier.push(prev);
+      warnings.push(
+        `The AI returned "${page.path}" more than once with different text. Both are kept on that page: ` +
+        `the earlier copy is under "Merged from ${slug}".`
+      );
+    }
+    seen.set(key, prev && hasText(prev) && !hasText(page) ? prev : page);
+  }
+  return [...seen.values(), ...earlier];
+}
+
 /**
  * Enforce the outline's structural guarantees on what Phase 2 actually RETURNED.
  *
@@ -1831,13 +1895,12 @@ function withMdExtension(p) {
  *     filterBatchReply sets them aside per batch, so the owning batch's copy is
  *     the one written. Single-pass has no batches, so the case does not arise.)
  *
- * MERGE DIRECTION for a summary collision: `mergeWikiPage(existing, incoming)`
- * treats `incoming` as the base and injects `existing`'s ACCUMULATE bullets plus
- * any prose section `incoming` dropped entirely. So the AUTHORITATIVE entry (the
- * one the model actually returned at the canonical path) is passed as `incoming`
- * and wins every conflict, while the redirected entry's unique bullets and
- * sections survive as `existing`. If no authoritative entry exists, the first
- * redirected entry becomes the base.
+ * Two summaries become one through page-merge.js's composer (joinSummaryCopies): the
+ * AUTHORITATIVE entry (the one the model returned at the canonical path) is the base;
+ * the other's bullets join its sections and the rest of its text stands under
+ * `## Merged from`. Until v4.22.0 a table or prose in a section both had was lost while
+ * the warning said "merged". If no authoritative entry exists, the first redirected
+ * entry becomes the base.
  *
  * Pure and deterministic — no I/O, no clock. Exported for offline testing.
  *
@@ -1888,11 +1951,9 @@ export function reconcileGeneratedPages(pages, { summaryPath, plannedPaths = [] 
       const held = out[summaryIdx];
       const base = (authoritative && !summaryIsAuthoritative) ? page : held;
       const other = base === page ? held : page;
-      let merged = base.content;
-      try {
-        if (other.content && base.content) merged = mergeWikiPage(other.content, base.content);
-        else merged = base.content || other.content;
-      } catch { /* merge failure → keep the base content rather than crash */ }
+      const merged = base.content && other.content
+        ? joinSummaryCopies(base.content, other.content, path.basename(canonicalSummary, '.md'))
+        : base.content || other.content;
       out[summaryIdx] = {
         ...base,
         path: summaryPath,
@@ -3039,6 +3100,104 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
   let deferredCount = 0;
   let deferredSummaryCount = 0;
 
+  // One planned page, asked for by itself: once in full, once shorter, then a visible stub.
+  // Two callers: a batch whose reply could not be used, and a page its batch left out.
+  const writeOnePage = async (singlePage, into, { pct, label, cache }) => {
+    // The fallback is itself one LLM call per page — a cancel must stop it
+    // between pages, not only between batches.
+    throwIfCancelled(signal);
+    let singleRaw = null;
+    const singleParts = buildBatchPromptParts(today, originalName, text, [singlePage], promptFiles, allPages, factsBlock);
+    try {
+      singleRaw = (await llm(
+        schema,
+        singleParts.prefix + singleParts.suffix,
+        MULTI_PHASE_SINGLE_PAGE_TOKENS,
+        'json',
+        (msg) => progress(pct, `${label}, page ${singlePage.path} — ${msg}${tail()}`, 'wait'),
+        { onUsage, cachePrefixChars: cache ? singleParts.prefix.length : 0, signal }
+      )).trim();
+    } catch (singleGenErr) {
+      if (isAbortError(singleGenErr)) throw singleGenErr;         // cancelled — never recover
+      if (!isOutputTokenLimit(singleGenErr)) throw singleGenErr;  // fatal — surface it
+      // token-limit on a single page → fall through to a stub below
+    }
+    // Accept ONLY a non-empty array. Previously any truthy `.pages` was
+    // spread straight into batchResult, which meant an empty array silently
+    // produced no page at all for a path the outline had planned — the
+    // silent-content-loss shape v3.0.16 removed elsewhere — and a non-array
+    // object made `push(...)` throw and kill the whole ingest. Both now fall
+    // through to the concise retry and, failing that, to a VISIBLE stub.
+    let singlePages = extractPageArray(singleRaw);
+
+    // v3.0.17: one concise retry before giving up. Same budget, same prefix
+    // (so the cache still hits), plus a brevity directive on the suffix.
+    if (!singlePages) {
+      console.warn(`[ingest]   ↻ ${singlePage.path} — retrying with a brevity directive...`);
+      throwIfCancelled(signal);
+      let conciseRaw = null;
+      try {
+        conciseRaw = (await llm(
+          schema,
+          singleParts.prefix + singleParts.suffix + CONCISE_PAGE_DIRECTIVE + (keyFactsGate(text) ? KEY_FACTS_CONCISE : ''),
+          MULTI_PHASE_SINGLE_PAGE_TOKENS,
+          'json',
+          (msg) => progress(pct, `${label}, page ${singlePage.path} (shorter retry) — ${msg}${tail()}`, 'wait'),
+          { onUsage, cachePrefixChars: cache ? singleParts.prefix.length : 0, signal }
+        )).trim();
+      } catch (conciseErr) {
+        if (isAbortError(conciseErr)) throw conciseErr;         // cancelled — never recover
+        if (!isOutputTokenLimit(conciseErr)) throw conciseErr;  // fatal — surface it
+        // token-limit again → fall through to a stub below
+      }
+      singlePages = extractPageArray(conciseRaw);
+      if (singlePages) {
+        // CAUSE-NEUTRAL BY DESIGN. The retry fires whenever extractPageArray
+        // returns null, which is FOUR different failures: an output-token
+        // limit, unparseable JSON, `pages: []`, and a non-array `pages`.
+        // The first wording named only the token limit, so a page that
+        // failed to parse was told it "overran the AI's response limit" —
+        // the same wrong-cause messaging the Phase 1 warning was just fixed
+        // for. Say what is certainly true (the first attempt was unusable)
+        // and what the user can act on (this page is briefer than the rest).
+        //
+        // ⚠ CLASSIFIER COUPLING, deliberate — KEEP the phrase "briefer than
+        // the rest". classifyIngestEntry in src/public/app.js buckets by
+        // SUBSTRING, and that phrase is its dedicated ⚠ For review trigger
+        // for this warning: the message ends in an instruction to go and
+        // look at the page, so amber is correct, not the quiet blue Info.
+        // (An earlier version reached amber only by ACCIDENT — the trigger
+        // 'stub page' matching inside the negation "not a stub page", which
+        // is semantically backwards and one reword away from silently going
+        // blue. That negation is gone now the trigger is first-class.)
+        // The aggregate form in AGGREGATABLE_WARNINGS keeps the same phrase.
+        warnings.push(
+          `The AI's first attempt at "${singlePage.path}" came back unusable, so The Curator asked ` +
+          `for a shorter version and saved that instead. This is real content, but it is ` +
+          `briefer than the rest — open it in the Wiki tab; if it reads too thin, add the source again with another model.`
+        );
+      }
+    }
+
+    if (singlePages) {
+      into.push(...singlePages);
+      console.error(`[ingest]   ✓ ${singlePage.path}`);
+    } else {
+      // Absolute last resort — create a clearly-marked stub page so the
+      // ingest completes; the user can see and re-ingest to fix.
+      // v3.84.0: the warning is pushed AFTER the loop, and only if no
+      // sibling batch returned real content for this page (see below).
+      console.warn(`[ingest]   ✗ ${singlePage.path} — stub created.`);
+      const stub = {
+        path: singlePage.path,
+        content: stubPageContent(singlePage.path, singlePage.summary, originalName),
+        summary: singlePage.summary,
+      };
+      stubEntries.add(stub);
+      into.push(stub);
+    }
+  };
+
   for (let i = 0; i < allPages.length; i += BATCH_SIZE) {
     // THE checkpoint that makes cancel feel instant on a real ingest: a large
     // document is dozens of batches, so at most one is in flight when the user
@@ -3127,99 +3286,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
           else { unreadExisting.push(singlePage.path); console.warn(`[ingest]   ? ${singlePage.path} — existing page, the batch reply could not be read`); }
           continue;
         }
-        // The fallback is itself one LLM call per page — a cancel must stop it
-        // between pages, not only between batches.
-        throwIfCancelled(signal);
-        let singleRaw = null;
-        const singleParts = buildBatchPromptParts(today, originalName, text, [singlePage], promptFiles, allPages, factsBlock);
-        try {
-          singleRaw = (await llm(
-            schema,
-            singleParts.prefix + singleParts.suffix,
-            MULTI_PHASE_SINGLE_PAGE_TOKENS,
-            'json',
-            (msg) => progress(batchPct, `Batch ${batchNum} of ${totalBatches}, page ${singlePage.path} — ${msg}${tail()}`, 'wait'),
-            { onUsage, cachePrefixChars: cacheSinglePages ? singleParts.prefix.length : 0, signal }
-          )).trim();
-        } catch (singleGenErr) {
-          if (isAbortError(singleGenErr)) throw singleGenErr;         // cancelled — never recover
-          if (!isOutputTokenLimit(singleGenErr)) throw singleGenErr;  // fatal — surface it
-          // token-limit on a single page → fall through to a stub below
-        }
-        // Accept ONLY a non-empty array. Previously any truthy `.pages` was
-        // spread straight into batchResult, which meant an empty array silently
-        // produced no page at all for a path the outline had planned — the
-        // silent-content-loss shape v3.0.16 removed elsewhere — and a non-array
-        // object made `push(...)` throw and kill the whole ingest. Both now fall
-        // through to the concise retry and, failing that, to a VISIBLE stub.
-        let singlePages = extractPageArray(singleRaw);
-
-        // v3.0.17: one concise retry before giving up. Same budget, same prefix
-        // (so the cache still hits), plus a brevity directive on the suffix.
-        if (!singlePages) {
-          console.warn(`[ingest]   ↻ ${singlePage.path} — retrying with a brevity directive...`);
-          throwIfCancelled(signal);
-          let conciseRaw = null;
-          try {
-            conciseRaw = (await llm(
-              schema,
-              singleParts.prefix + singleParts.suffix + CONCISE_PAGE_DIRECTIVE + (keyFactsGate(text) ? KEY_FACTS_CONCISE : ''),
-              MULTI_PHASE_SINGLE_PAGE_TOKENS,
-              'json',
-              (msg) => progress(batchPct, `Batch ${batchNum} of ${totalBatches}, page ${singlePage.path} (shorter retry) — ${msg}${tail()}`, 'wait'),
-              { onUsage, cachePrefixChars: cacheSinglePages ? singleParts.prefix.length : 0, signal }
-            )).trim();
-          } catch (conciseErr) {
-            if (isAbortError(conciseErr)) throw conciseErr;         // cancelled — never recover
-            if (!isOutputTokenLimit(conciseErr)) throw conciseErr;  // fatal — surface it
-            // token-limit again → fall through to a stub below
-          }
-          singlePages = extractPageArray(conciseRaw);
-          if (singlePages) {
-            // CAUSE-NEUTRAL BY DESIGN. The retry fires whenever extractPageArray
-            // returns null, which is FOUR different failures: an output-token
-            // limit, unparseable JSON, `pages: []`, and a non-array `pages`.
-            // The first wording named only the token limit, so a page that
-            // failed to parse was told it "overran the AI's response limit" —
-            // the same wrong-cause messaging the Phase 1 warning was just fixed
-            // for. Say what is certainly true (the first attempt was unusable)
-            // and what the user can act on (this page is briefer than the rest).
-            //
-            // ⚠ CLASSIFIER COUPLING, deliberate — KEEP the phrase "briefer than
-            // the rest". classifyIngestEntry in src/public/app.js buckets by
-            // SUBSTRING, and that phrase is its dedicated ⚠ For review trigger
-            // for this warning: the message ends in an instruction to go and
-            // look at the page, so amber is correct, not the quiet blue Info.
-            // (An earlier version reached amber only by ACCIDENT — the trigger
-            // 'stub page' matching inside the negation "not a stub page", which
-            // is semantically backwards and one reword away from silently going
-            // blue. That negation is gone now the trigger is first-class.)
-            // The aggregate form in AGGREGATABLE_WARNINGS keeps the same phrase.
-            warnings.push(
-              `The AI's first attempt at "${singlePage.path}" came back unusable, so The Curator asked ` +
-              `for a shorter version and saved that instead. This is real content, but it is ` +
-              `briefer than the rest — open it in the Wiki tab; if it reads too thin, add the source again with another model.`
-            );
-          }
-        }
-
-        if (singlePages) {
-          batchResult.pages.push(...singlePages);
-          console.error(`[ingest]   ✓ ${singlePage.path}`);
-        } else {
-          // Absolute last resort — create a clearly-marked stub page so the
-          // ingest completes; the user can see and re-ingest to fix.
-          // v3.84.0: the warning is pushed AFTER the loop, and only if no
-          // sibling batch returned real content for this page (see below).
-          console.warn(`[ingest]   ✗ ${singlePage.path} — stub created.`);
-          const stub = {
-            path: singlePage.path,
-            content: stubPageContent(singlePage.path, singlePage.summary, originalName),
-            summary: singlePage.summary,
-          };
-          stubEntries.add(stub);
-          batchResult.pages.push(stub);
-        }
+        await writeOnePage(singlePage, batchResult.pages, { pct: batchPct, label: `Batch ${batchNum} of ${totalBatches}`, cache: cacheSinglePages });
       }
     }
 
@@ -3250,6 +3317,44 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
       }
     }
     writtenPages.push(...batchResult.pages);
+  }
+
+  // v4.22.0: a page the plan promised and no reply holds. Before this it was gone without
+  // a word, the summary included: only a reply with NO page at all was asked again. It
+  // goes through the same one-page step, which ends in a visible stub if nothing works.
+  // Not asked for: a page another batch's reply holds (the reserve, below), and an
+  // existing page this source might have updated (no reply for it means "unchanged").
+  {
+    // Compared by name only, so a page that came back as `concepts/x` for `entities/x`,
+    // or spelled `air-flow` for `airflow`, is not paid for twice.
+    const nameKey = (p) => (p.startsWith('summaries/') ? 'summaries/'
+      : path.basename(withMdExtension(p)).toLowerCase().replace(/[\s_-]+/g, ''));
+    const hasText = (p) => p && typeof p.path === 'string' && typeof p.content === 'string' && p.content.trim() !== '';
+    const held = new Set([...writtenPages, ...reserve.values()].filter(hasText).map((p) => nameKey(p.path)));
+    const missing = allPages.filter((p) => p && typeof p.path === 'string' && !p.existingUpdate && !held.has(nameKey(p.path)));
+    if (missing.length) {
+      console.warn(`[ingest] Phase 2 — ${missing.length} planned page(s) in no reply: ${missing.map((p) => p.path).join(', ')}`);
+      const names = new Set(missing.map((p) => nameKey(p.path)));
+      // An empty copy of such a page is what made it missing.
+      for (let k = writtenPages.length - 1; k >= 0; k--) {
+        const p = writtenPages[k];
+        if (p && typeof p.path === 'string' && names.has(nameKey(p.path))) writtenPages.splice(k, 1);
+      }
+      for (const page of missing) {
+        progress(78, `The AI left out "${page.path}", asking for it by itself…${tail()}`);
+        const got = [];
+        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || missing.length >= 2 });
+        const own = got.filter((p) => hasText(p) && nameKey(p.path) === nameKey(page.path));
+        if (!own.length) {
+          // It answered, but about other pages.
+          const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
+          stubEntries.add(stub);
+          own.push(stub);
+        }
+        for (const p of own) if (!p.summary && page.summary) p.summary = page.summary;
+        writtenPages.push(...own);
+      }
+    }
   }
 
   // v3.84.0: the reserve. A deferred copy is used only where the owning batch
@@ -3569,12 +3674,52 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // page folder is not a problem: those are created.
   await assertIngestCanWrite(domain, summaryPath);
 
+  // Read the source's text before anything is saved or spent. What cannot be read is
+  // refused here: a damaged or picture-only PDF, a Word file or a photo renamed .txt, a
+  // file with next to nothing in it (the model would write pages from the file name
+  // alone). raw/ is untouched, so an earlier original of the same name stays (until
+  // v4.22.0 the bad file replaced it first and was then deleted).
+  progress(4, 'Extracting text from document…');
+  const buffer = await readFile(filePath);
+  const MIN_TEXT_LEN = 200;          // empirical: useful sources are far longer
+  let extracted;
+  try {
+    extracted = await textFromBuffer(buffer, originalName);
+  } catch (err) {
+    throw new Error(
+      `Could not extract text from "${originalName}". ` +
+      `${extractionFailureAdvice(sourceKind(originalName))} ` +
+      `(Underlying error: ${String((err && err.message) || err).slice(0, 200)})`
+    );
+  }
+  const fullText = extracted.text;
+  const notText = extracted.pdf ? null : whyNotText(fullText, { otherEncoding: extracted.notUtf8 === true });
+  if (notText) throw new Error(`"${originalName}" ${notText} Nothing was sent to the AI and nothing was charged.`);
+  if (!fullText || fullText.trim().length < MIN_TEXT_LEN) {
+    const got = fullText ? fullText.trim().length : 0;
+    throw new Error(
+      `"${originalName}" yielded only ${got} characters of text — too little to ` +
+      `produce meaningful wiki pages. ${emptySourceAdvice(sourceKind(originalName))} ` +
+      `Nothing was saved, so you can add it again after fixing it.`
+    );
+  }
+  {
+    const note = extracted.notUtf8 ? notUtf8Notice(originalName)
+      : extracted.strayBytes ? strayBytesNotice(originalName, extracted.strayBytes)
+        : extracted.pdf ? unreadPagesNotice(originalName, extracted.pdf) : null;
+    if (note) {
+      console.warn(`[ingest] ${note}`);
+      warnings.push(note);
+      // Pages nobody read are said before the first paid call, while Cancel still saves it.
+      if (extracted.pdf) progress(5, note);
+    }
+  }
+
   // Save to raw/
-  progress(4, 'Saving source file…');
+  progress(6, 'Saving source file…');
   const rawDir = rawPath(domain);
   await mkdir(rawDir, { recursive: true });
   const destPath = path.join(rawDir, originalName);
-  const buffer = await readFile(filePath);
   // v3.0.1-beta.8: atomic raw save so a kill mid-write doesn't leave a
   // half-saved PDF in raw/ that the duplicate-check (routes/ingest.js)
   // then blocks future retries on.
@@ -3607,7 +3752,13 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   if (!plannedModel && !(opts && typeof opts.llm === 'function')) {
     try { const i = getProviderInfo(); plannedModel = answeringModel(i.provider, i.model); } catch { plannedModel = null; }
   }
-  const repeatPlan = await planRepeatIngest(domain, sourceHash, plannedModel, { sourceText: () => sourceTextForGate(destPath, originalName) });
+  // The WHOLE text, past what the model reads, stays beside the summary (source-text.js).
+  // A failure costs the person nothing they had: it is said, and the pages stand.
+  const keepText = async (summary) => {
+    try { await keepSourceText(domain, { summaryPath: summary, text: fullText }); return []; }
+    catch (err) { return [`The full text of "${originalName}" was not kept: ${String((err && err.message) || err).slice(0, 200)}. Its pages were saved.`]; }
+  };
+  const repeatPlan = await planRepeatIngest(domain, sourceHash, plannedModel, { sourceText: () => fullText.slice(0, 80_000) });
   // See planRepeatIngest: only another model's reading may bring in new wording.
   const repeatSource = repeatPlan.sameContent && repeatPlan.kind !== 'other-model' && repeatPlan.kind !== 'key-facts';
   if (repeatPlan.kind === 'nothing') {
@@ -3620,6 +3771,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     const notice = fixed.length
       ? `This source's content has not changed and this model has already read it, so no AI call was made. The summary gained its missing ${fixed.join(' and ')}, at no cost.`
       : `This source's content has not changed and this model has already read it, so no AI call was made and nothing was charged. Pick another model to read it again.`;
+    const notKept = await keepText(summaryRel);
     if (fixed.length) await appendLog(domain, `## [${localDateStamp()}] repair | ${originalName}\nThe summary gained its missing ${fixed.join(' and ')}. No AI call.\n`);
     // The gate was read on these bytes and said no: record it, so a batch estimate without
     // the bytes stops pricing "one more reading (at most)" for this source (no call made).
@@ -3627,7 +3779,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       await appendManifestRecord(domain, {
         filename: repeatPlan.previous.filename, sha256: sourceHash, bytes: buffer.length, summaryPath: summaryRel,
         ingestedAt: new Date().toISOString(), completed: true, model: repeatPlan.previous.model || plannedModel || undefined,
-        keyFacts: KEY_FACTS_VERSION, noCall: true,
+        keyFacts: keyFactsVersionFor(originalName), noCall: true,
       });
     }
     progress(100, 'Nothing to do');
@@ -3635,7 +3787,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       title: originalName,
       pagesWritten: fixed.length ? [summaryRel] : [],
       changes: [],
-      warnings: [notice],
+      warnings: [notice, ...notKept],
       truncated: false,
       tokenUsage: { calls: 0, inputTokens: 0, outputTokens: 0, cachedReadTokens: 0, cacheWriteTokens: 0, provider: null, model: null },
       newPagesToCompare: null,
@@ -3651,47 +3803,6 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   appendManifestRecord(domain, { ...manifestRecord, ingestedAt: new Date().toISOString(), completed: false })
     .catch(() => { /* best-effort: never surfaces to the user */ });
 
-  // v3.0.1-beta.8: extract text inside a try/catch so a corrupt / encrypted /
-  // image-only PDF doesn't (a) crash the pipeline with an unhandled
-  // pdf-parse error and (b) leave the raw file lingering — which would then
-  // 409-block the user when they try to re-upload the file after fixing it.
-  //
-  // ALSO guards against silent garbage ingest: if pdf-parse returns 0 or
-  // near-0 characters (image-only PDF, encrypted PDF that "extracts" empty
-  // text), the LLM would otherwise see an empty document and hallucinate
-  // wiki pages from the filename alone. Refuse early with an actionable
-  // message instead.
-  progress(8, 'Extracting text from document…');
-  const MIN_TEXT_LEN = 200;          // empirical: useful sources are far longer
-  let fullText;
-  try {
-    const extracted = await extractTextWithEncoding(destPath);
-    fullText = extracted.text;
-    const note = extracted.notUtf8 ? notUtf8Notice(originalName)
-      : extracted.strayBytes ? strayBytesNotice(originalName, extracted.strayBytes) : null;
-    if (note) {
-      console.warn(`[ingest] ${note}`);
-      warnings.push(note);
-    }
-  } catch (err) {
-    // Best-effort cleanup of the raw file so the user can retry without
-    // hitting the duplicate-check 409.
-    try { await unlink(destPath); } catch { /* ignore */ }
-    throw new Error(
-      `Could not extract text from "${originalName}". ` +
-      `${extractionFailureAdvice(sourceKind(originalName))} ` +
-      `(Underlying error: ${err.message.slice(0, 200)})`
-    );
-  }
-  if (!fullText || fullText.trim().length < MIN_TEXT_LEN) {
-    try { await unlink(destPath); } catch { /* ignore */ }
-    const got = fullText ? fullText.trim().length : 0;
-    throw new Error(
-      `"${originalName}" yielded only ${got} characters of text — too little to ` +
-      `produce meaningful wiki pages. ${emptySourceAdvice(sourceKind(originalName))} ` +
-      `The raw file has been removed so you can re-upload after fixing it.`
-    );
-  }
   const TEXT_CAP = 80_000;
   const truncated = fullText.length > TEXT_CAP;
   const text = fullText.slice(0, TEXT_CAP);
@@ -3998,42 +4109,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     }
   }
 
-  // Deduplicate result.pages — multi-phase ingest can return the same path in
-  // multiple batches (the LLM sometimes adds extra pages it wasn't asked for).
-  // Keep the LAST occurrence so the most-complete LLM version wins; writePage's
-  // mergeWikiPage will still union it with any existing on-disk content.
-  {
-    // v3.0.16: key on the .md-normalised path. writePage now appends a missing
-    // extension, so "concepts/x" and "concepts/x.md" are the same file — keying
-    // on the raw string let both survive and write the same file twice (create,
-    // then merge), producing two change records and two warnings for one page.
-    //
-    // A page the spelling guard folded is not a repeat of the page it landed on:
-    // it holds its own text, so it has its own key. And in a single-pass reply
-    // every entry IS text, so a repeat with different words is not discarded: the
-    // last copy is written as before and the earlier one folds on after it. (A
-    // multi-phase batch's repeat is a copy of a page it was never asked for.)
-    const seen = new Map();
-    const earlier = [];
-    for (const page of result.pages) {
-      const key = withMdExtension(page.path) + (page[FOLDED_FROM] ? `\0${page[FOLDED_FROM]}` : '');
-      const prev = seen.get(key);
-      if (!usedMultiPhase && prev && /^(entities|concepts)\//.test(page.path) && !prev[FOLDED_FROM]
-          && typeof prev.content === 'string' && prev.content.trim()
-          && typeof page.content === 'string' && page.content.trim()
-          && prev.content.trim() !== page.content.trim()) {
-        const slug = path.basename(withMdExtension(page.path), '.md');
-        prev[FOLDED_FROM] = slug;
-        earlier.push(prev);
-        warnings.push(
-          `The AI returned "${page.path}" more than once with different text. Both are kept on that page: ` +
-          `the earlier copy is under "Merged from ${slug}".`
-        );
-      }
-      seen.set(key, page);
-    }
-    result.pages = [...seen.values(), ...earlier];
-  }
+  result.pages = keepRepeatedPages(result.pages, warnings);
 
   // v3.0.1-beta.1: if the validator injected pages in single-pass mode that
   // never got content (the LLM emits {path, content}; the validator emits
@@ -4309,6 +4385,9 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     console.warn(`[ingest] Broken-link audit failed (non-fatal): ${auditErr.message}`);
   }
 
+  const writtenSummary = canonicalPaths.find((p) => p.startsWith('summaries/'));
+  if (writtenSummary) warnings.push(...await keepText(writtenSummary));
+
   // v3.0.17: collapse repeated same-class warnings BEFORE any consumer sees the
   // array. This is the single chokepoint — the log entry below and the returned
   // `warnings` (which becomes the SSE `done` payload and the result panel) both
@@ -4338,7 +4417,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     completed: true,
     model: usage.totals.model || plannedModel,
     gaps: warnings.filter((w) => FELL_SHORT_RE.test(w)).length,
-    keyFacts: KEY_FACTS_VERSION,   // one Key Facts reading, whatever it wrote (owner)
+    keyFacts: keyFactsVersionFor(originalName),   // one Key Facts reading, whatever it wrote (owner)
   });
 
   // v3.0.16: real token spend for this ingest. stderr, never stdout — this

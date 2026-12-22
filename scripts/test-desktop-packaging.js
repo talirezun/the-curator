@@ -1447,8 +1447,8 @@ section('§10 main.js source scan, and what is NOT enforced');
   const pathsSrc = read(path.join(ROOT, 'src', 'brain', 'paths.js'));
   ok(/export const APP_ROOT = path\.resolve\(__dirname, '\.\.\/\.\.'\)/.test(pathsSrc),
      'APP_ROOT is still derived from __dirname — which inside an asar archive is not a real directory');
-  const ingestSrc = read(path.join(ROOT, 'src', 'brain', 'ingest.js'));
-  ok(/await import\('pdf-parse\/lib\/pdf-parse\.js'\)/.test(ingestSrc),
+  const pdfSrc = read(path.join(ROOT, 'src', 'brain', 'pdf-text.js'));
+  ok(/await import\('pdf-parse\/lib\/pdf\.js\/v1\.10\.100\/build\/pdf\.js'\)/.test(pdfSrc),
      'the dynamic pdf-parse import is still there — hazard (c) for asar is live');
 
   console.log(`

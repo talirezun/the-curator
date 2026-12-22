@@ -171,7 +171,18 @@ export function quietRows(o) {
     '</li>';
   return '<ul class="yh-quiet" aria-label="Record">' +
     (o.changes === null ? '' : row('changes', 'undo', 'Recent changes', o.changes, 'undo for 30 days')) +
-    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + publishedRow(o.published, o.publishedOutcome) + '</ul>';
+    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + publishedRow(o.published, o.publishedOutcome) + sourceTextsRow(o.sourceTexts, o.sourceTextsOutcome) + '</ul>';
+}
+
+/** A quiet row whose press opens a door of its own (the three rows below): one shape.
+ *  `outcome`: the row now says what a press did, never only in Pro. */
+function quietDoor({ key, attr, ic, label, note, outcome = false }) {
+  return '<li class="yh-quiet-row" data-row-key="quiet:' + key + '"' + (outcome ? ' data-never-pro' : '') + '>' +
+    '<button type="button" class="yh-quiet-btn" id="yh-open-' + key + '" ' + attr + '>' + icon(ic, { size: 15 }) +
+      '<span class="yh-quiet-label"' + (outcome ? ' role="status"' : '') + '>' + escapeHtml(label) + '</span>' +
+      '<span class="yh-quiet-note">' + note + '</span>' + CHEV + '</button>' +
+    '<div class="yh-after"></div>' +
+  '</li>';
 }
 
 /**
@@ -188,12 +199,8 @@ export function quietRows(o) {
  */
 export function garbledRow(n) {
   if (!Number.isInteger(n) || n <= 0) return '';
-  return '<li class="yh-quiet-row" data-row-key="quiet:garbled">' +
-    '<button type="button" class="yh-quiet-btn" id="yh-open-garbled" data-yh-garbled="' + n + '">' + icon('source', { size: 15 }) +
-      '<span class="yh-quiet-label">' + escapeHtml(n + (n === 1 ? ' original file name is garbled' : ' original file names are garbled')) + '</span>' +
-      '<span class="yh-quiet-note">Repair… · free</span>' + CHEV + '</button>' +
-    '<div class="yh-after"></div>' +
-  '</li>';
+  return quietDoor({ key: 'garbled', attr: 'data-yh-garbled="' + n + '"', ic: 'source', note: 'Repair… · free',
+    label: n + (n === 1 ? ' original file name is garbled' : ' original file names are garbled') });
 }
 
 /**
@@ -212,19 +219,31 @@ export function garbledRow(n) {
  */
 export function publishedRow(n, outcome) {
   if (Number.isInteger(n) && n > 0) {
-    return '<li class="yh-quiet-row" data-row-key="quiet:published">' +
-      '<button type="button" class="yh-quiet-btn" id="yh-open-published" data-yh-published="' + n + '">' + icon('clock', { size: 15 }) +
-        '<span class="yh-quiet-label">' + escapeHtml(n + (n === 1 ? ' summary states when it was published' : ' summaries state when they were published')) + '</span>' +
-        '<span class="yh-quiet-note">Add… · free</span>' + CHEV + '</button>' +
-      '<div class="yh-after"></div>' +
-    '</li>';
+    return quietDoor({ key: 'published', attr: 'data-yh-published="' + n + '"', ic: 'clock', note: 'Add… · free',
+      label: n + (n === 1 ? ' summary states when it was published' : ' summaries state when they were published') });
   }
   const added = outcome && Number.isInteger(outcome.added) ? outcome.added : 0;
   if (added <= 0) return '';
-  return '<li class="yh-quiet-row" data-row-key="quiet:published" data-never-pro>' +
-    '<button type="button" class="yh-quiet-btn" id="yh-open-published" data-health-open="changes">' + icon('clock', { size: 15 }) +
-      '<span class="yh-quiet-label" role="status">' + escapeHtml('Added ' + added + (added === 1 ? ' publication date' : ' publication dates')) + '</span>' +
-      '<span class="yh-quiet-note">undo in Recent changes</span>' + CHEV + '</button>' +
-    '<div class="yh-after"></div>' +
-  '</li>';
+  return quietDoor({ key: 'published', attr: 'data-health-open="changes"', ic: 'clock', note: 'undo in Recent changes', outcome: true,
+    label: 'Added ' + added + (added === 1 ? ' publication date' : ' publication dates') });
+}
+
+/**
+ * v4.22.0: ONE quiet row when sources were added before their full text was kept —
+ * "134 sources have no full text kept · Keep… · free" — or when a kept text's summary
+ * is gone. The shape of publishedRow; a press opens views/domain/source-texts.js (the
+ * list, the size, where it goes, one primary). `x` is GET /api/health/:domain
+ * `sourceTexts` ({ keep, remove }); null on a read-only domain. After a press the row
+ * keeps the outcome, and its press opens Recent changes, where the undo is.
+ */
+export function sourceTextsRow(x, outcome) {
+  const keep = x && Number.isInteger(x.keep) ? x.keep : 0;
+  const remove = x && Number.isInteger(x.remove) ? x.remove : 0;
+  const door = (note, label) => quietDoor({ key: 'source-texts', attr: 'data-yh-source-texts="' + (keep || remove) + '"', ic: 'source', note, label });
+  if (keep > 0) return door('Keep… · free', keep + (keep === 1 ? ' source has no full text kept' : ' sources have no full text kept'));
+  if (remove > 0) return door('Remove… · free', remove + (remove === 1 ? ' kept text has no summary any more' : ' kept texts have no summary any more'));
+  if (!outcome || !(outcome.kept > 0 || outcome.removed > 0)) return '';
+  return quietDoor({ key: 'source-texts', attr: 'data-health-open="changes"', ic: 'source', note: 'undo in Recent changes', outcome: true,
+    label: outcome.kept > 0 ? 'Kept the full text of ' + outcome.kept + (outcome.kept === 1 ? ' source' : ' sources')
+      : 'Removed ' + outcome.removed + (outcome.removed === 1 ? ' kept text' : ' kept texts') });
 }

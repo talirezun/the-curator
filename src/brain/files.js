@@ -415,14 +415,6 @@ function injectBulletsIntoSection(content, sectionName, extraBullets) {
  *   - Sections only in existing: preserved via bullet injection logic above.
  */
 /**
- * Remove duplicate bullets from all accumulating sections.
- * Safety net: catches any case where the dedup logic in injectBulletsIntoSection
- * is bypassed (e.g. multi-phase ingest returning the same page in multiple batches,
- * causing writePage() to write the file twice with partially overlapping content).
- * Keyed on the same dedupKey() as the injection logic — link target for Related-
- * style bullets, full text otherwise.
- */
-/**
  * Parse all `## Section` headings in a markdown document and collect the
  * bullet lines under each. Returns a Map of section-name → array of bullet
  * lines (trimmed). Used by diffBulletSections() to compute change records.
@@ -467,38 +459,6 @@ function diffBulletSections(existing, final) {
     }
   }
   return { sectionsChanged, bulletsAdded };
-}
-
-function deduplicateBulletSections(content) {
-  const ACCUMULATE = new Set([
-    'Key Facts', 'Key Ideas', 'Key Points', 'Related',
-    'Key Takeaways', 'Entities Mentioned',
-    'Concepts Introduced or Referenced', 'Applications', 'Examples',
-  ]);
-  const lines = content.split('\n');
-  const result = [];
-  let inSection = false;
-  let sectionName = '';
-  let seenInSection = new Set();
-
-  for (const line of lines) {
-    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch && headingMatch[1] === '##') {
-      sectionName = headingMatch[2].trim();
-      inSection = ACCUMULATE.has(sectionName);
-      seenInSection = new Set();
-      result.push(line);
-      continue;
-    }
-    if (inSection && line.startsWith('- ')) {
-      const key = sectionDedupKey(sectionName, line);
-      if (seenInSection.has(key)) continue; // drop duplicate bullet
-      seenInSection.add(key);
-    }
-    result.push(line);
-  }
-
-  return result.join('\n');
 }
 
 /**
@@ -619,7 +579,7 @@ function blockLineFlags(text) {
  * drop each bullet line the rewrite CHANGED that is now IDENTICAL to another
  * bullet in the same section (headings of any level delimit sections).
  *
- * Deliberately narrower than deduplicateBulletSections: Health's rewriters
+ * Deliberately narrower than dedupBulletsKeepingText: Health's rewriters
  * (fix a broken link, apply an AI broken-link plan, repoint links after a
  * merge) are a SECOND write surface and must not apply writePage's first-link
  * key to prose bullets the user never asked them to touch. Only lines the
@@ -1405,6 +1365,13 @@ function isUnsafePagePath(p) {
   return p.includes('\0') || p.includes('\\') || path.isAbsolute(p) || p.split('/').includes('..');
 }
 
+/** index.md, log.md or CLAUDE.md, by itself or in a folder the wiki does not have (`wiki/log.md`). */
+function isAppFile(p) {
+  const parts = p.trim().split('/').filter((x) => x && x !== '.');
+  const name = parts[parts.length - 1] || '';
+  return (/^(index|log)\.md$/i.test(name) || name === 'CLAUDE.md') && !CANONICAL.has(parts[0]);
+}
+
 // ── A fold: a page the model named differently lands on an existing page ─────
 //
 // The model wrote about `agents`, or `talirezun`, without reading the page it
@@ -1416,12 +1383,16 @@ let __foldComposeForTest = null;
 export function __setFoldComposeForTest(fn) { __foldComposeForTest = fn; }
 
 /**
- * deduplicateBulletSections keys a bullet on its first link, so it drops a
- * different sentence that opens with the same link. Writing onto an existing page
- * that is lost text, so here a bullet goes only if the same line is already in
- * the section, or it is a bare `- [[x]]` and the section already names x.
+ * Remove repeated bullets from the accumulating sections. Never text: a bullet goes
+ * only if the same line is already in the section, or it is a bare `- [[x]]` and the
+ * section already names x. (Until v4.22.0 a new page used a second function that
+ * kept one bullet per first link: six facts opening with one link became one.)
+ *
+ * `fresh`: the page is being written new, so a bare `- [[x]]` also goes when the
+ * bullet that says something about x comes after it. On an existing page the order
+ * stands, or adding the same source again would change bytes.
  */
-function dedupBulletsKeepingText(content) {
+function dedupBulletsKeepingText(content, { fresh = false } = {}) {
   const ACCUMULATE = new Set([
     'Key Facts', 'Key Ideas', 'Key Points', 'Related',
     'Key Takeaways', 'Entities Mentioned',
@@ -1431,23 +1402,28 @@ function dedupBulletsKeepingText(content) {
   let inSection = false;
   let lines = new Set();
   let keys = new Set();
+  let bareAt = new Map();   // link -> where its bare bullet stands in `result`
   for (const line of content.split('\n')) {
     const h = line.match(/^(#{1,3})\s+(.+)$/);
     if (h && h[1] === '##') {
       inSection = ACCUMULATE.has(h[2].trim());
       lines = new Set();
       keys = new Set();
+      bareAt = new Map();
     } else if (inSection && line.startsWith('- ')) {
       // Case kept: on a write that may not lose text, `- Foo` and `- foo` are two lines.
       const norm = line.trim();
       const key = dedupKey(line);
-      if (lines.has(norm) || (linkOnlyTarget(line) !== null && keys.has(key))) continue;
+      const bare = linkOnlyTarget(line) !== null;
+      if (lines.has(norm) || (bare && keys.has(key))) continue;
+      if (fresh && bare) bareAt.set(key, result.length);
+      else if (bareAt.has(key)) { result[bareAt.get(key)] = null; bareAt.delete(key); }
       lines.add(norm);
       keys.add(key);
     }
     result.push(line);
   }
-  return result.join('\n');
+  return result.filter((l) => l !== null).join('\n');
 }
 
 // A page The Curator wrote because the AI failed: "Re-ingest to fix" must fix it,
@@ -1682,6 +1658,15 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   // (path normalisation, dedup passes, frontmatter, link normalisation,
   // backlinks) runs unchanged, so this stays the single write path.
   const today = localDateStamp(); // LOCAL calendar day — see ./local-date.js (v3.72.1)
+
+  // 0. The files the app keeps itself are not pages. A model that returned "index.md" or
+  //    "log.md" replaced that file whole, and the ingest log was gone (v4.22.0). Only a
+  //    caller that maintains one of them says so (opts.appFile). `claude.md` in small
+  //    letters is a page about Claude; `concepts/index.md` is a page like any other.
+  if (!opts.appFile && isAppFile(relativePath)) {
+    warn(`The AI returned "${relativePath}" as a page. The Curator keeps that file itself, so it was left as it is and this text was not saved.`);
+    return null;
+  }
 
   // 1. Redirect mis-filed paths to canonical folders
   let canonPath = normalizePath(relativePath);
@@ -1951,7 +1936,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   //     cases where the same page is written more than once in a multi-phase
   //     ingest (the LLM returns a page in multiple batches), causing mergeWikiPage
   //     to produce duplicate bullets before the regular dedup can catch them.
-  const dedup = (guarded || opts.keepLines) ? dedupBulletsKeepingText : deduplicateBulletSections;
+  const dedup = (text) => dedupBulletsKeepingText(text, { fresh: !guarded && !opts.keepLines });
   if (!skipMerge) final = dedup(final);
 
   // 5b-5c. The link tidy (linkRewriterFor). It also runs on the originals before

@@ -895,5 +895,5 @@ export async function ensurePagesInIndex(domain, entries, opts = {}) {
   }
   const { text } = ensureRowsInIndex(current, list, { today, displayName, inventory });
   if (text === null) return null;
-  return writePage(domain, 'index.md', text);
+  return writePage(domain, 'index.md', text, { appFile: true });
 }

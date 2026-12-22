@@ -174,6 +174,7 @@
  *    what bounds a 48 MB manifest to a sane response.
  */
 
+import { isSourceFile, refusedSourceAdvice } from '../public/next/shared/source-types.js';
 import { mkdir, readdir, readFile, rm, copyFile, unlink } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
@@ -257,7 +258,6 @@ const MAX_WIRE_ITEMS = 500;
 const MAX_STAGED_BASENAME = 180;
 
 /** Mirrors routes/ingest.js's multer fileFilter — kept in sync by hand. */
-const ACCEPTED_EXTENSIONS = new Set(['.txt', '.md', '.pdf']);
 /**
  * THE one per-file size cap for ingest, single-file and batch (v3.72.1, truth
  * audit F14): routes/ingest.js and routes/ingest-queue.js import it for their
@@ -400,7 +400,7 @@ function sanitizeBaseName(name) {
 function stagedFileName(idx, originalName) {
   const base = sanitizeBaseName(originalName);
   if (base.length <= MAX_STAGED_BASENAME) return `${idx}-${base}`;
-  // Preserve the extension — pdf-parse vs readFile is chosen by extension in
+  // Preserve the extension — PDF or text is chosen by extension in
   // ingest.js, so a truncated name that lost ".pdf" would change how the
   // staged file is read. (item.name, which is what ingestFile is told the
   // file is called, is never truncated.)
@@ -1317,9 +1317,8 @@ export async function estimateIngestQueueCost(domain, files, opts = {}) {
       continue;
     }
     const size = rawSize;
-    const ext = path.extname(name).toLowerCase();
-    if (!ACCEPTED_EXTENSIONS.has(ext)) {
-      rejected.push({ name, reason: `Unsupported file type: ${ext || '(none)'} — The Curator can add .txt, .md and .pdf files.` });
+    if (!isSourceFile(name)) {
+      rejected.push({ name, reason: refusedSourceAdvice(name) });
       continue;
     }
     if (size > MAX_FILE_BYTES) {

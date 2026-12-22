@@ -1385,7 +1385,7 @@ export async function pullCollective(connection, opts = {}) {
       // cross-folder dedup.
       let result;
       try {
-        result = await writePage(localDomain, remotePath, content, { replace: true });
+        result = await writePage(localDomain, remotePath, content, { replace: true, appFile: true });
       } catch (err) {
         console.error(`[pullCollective] writePage failed for "${remotePath}": ${err.message}`);
         skipped++;

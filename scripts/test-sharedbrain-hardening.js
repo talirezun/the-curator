@@ -761,7 +761,7 @@ section('14. Phase 2 source-level guards');
   const filesJs = src('src/brain/files.js');
   assert(filesJs.includes('opts.replace'), 'writePage carries the replace flag');
   const brain = src('src/brain/sharedbrain.js');
-  assert(brain.includes('{ replace: true }'), 'pullCollective uses replace semantics');
+  assert(brain.includes('{ replace: true, appFile: true }'), 'pullCollective uses replace semantics');
   assert(brain.includes('skipped === 0'), 'prune is gated on a fully-processed pull');
   const routes = src('src/routes/sharedbrain.js');
   assert(routes.includes('timingSafeEqual'), 'admin-token compare is constant-time');

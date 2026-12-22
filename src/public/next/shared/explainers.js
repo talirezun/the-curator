@@ -546,7 +546,7 @@ const E = {
   'ingest.page': {
     label: 'About adding a source',
     title: 'Add a source',
-    lead: '**Add a source** reads a PDF, Markdown or text file and turns it into pages of your knowledge.',
+    lead: '**Add a source** reads a PDF, Markdown, text or CSV file and turns it into pages of your knowledge.',
     points: [
       { icon: 'file', text: 'Each source becomes entity, concept and summary pages.' },
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },
@@ -1003,7 +1003,7 @@ const E = {
   'backup.originals': {
     label: 'About the original files',
     title: 'Original files',
-    lead: 'The files you added are kept only on this computer. Your pages are what travel.',
+    lead: 'The files you added stay on this computer. Your pages and each file’s full text travel with Backup.',
     points: [
       { icon: 'folder', text: 'Each domain keeps them in its own originals folder.' },
       { icon: 'file', text: '**Copy the list** to keep a record of them elsewhere.' },

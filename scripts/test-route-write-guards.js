@@ -1433,6 +1433,18 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     }],
   });
 
+  // v4.22.0: "Keep the full text", the same shape and the same three guards.
+  auditRouteGuards('src/routes/source-texts.js', {
+    label: 'source-texts.js',
+    expectedMutatingCount: 1, // POST /keep
+    guardClasses: [{
+      name: 'concurrency',
+      guardTokens: ['registerWrite', 'acquireFileLock', 'isUpdateInProgress'],
+      guardMode: 'all',
+      exemptions: [],
+    }],
+  });
+
   // Control: prove the classifier CAN see a missing guard on a synthetic
   // handler shaped like the real bug this section exists to catch (an
   // unguarded call to a destructive write helper) — so the assertions above
