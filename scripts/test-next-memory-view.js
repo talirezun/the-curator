@@ -8733,24 +8733,18 @@ try { blockStart();
   ok('...and NO pointer away from the one control that answers the question '
     + 'this screen asked',
   !unchosen.includes('id="mem-fnd-to-domains"')
-    && !/Create a project in Domains/.test(unchosen), unchosen.slice(-400));
+    && !/>New project</.test(unchosen), unchosen.slice(-400));
 
-  // ── (a2) THE POINTER'S NEW HOME: renderNoProjects (v3.62.0) ────────────
-  // The counterpart to (a): `renderNoProjects` is the one screen `renderMain`
-  // paints when `!state.activeProject`, so the missing thing really is a
-  // project and "Create a project in Domains" is the true next step — for
-  // either of its two sentences, since a domain must exist before a project
-  // can and Domains is where both are made.
+  // ── (a2) THE BUTTON ON renderNoProjects (v4.22.0, B2 F4) ───────────────
+  // It makes what is missing: a domain where there is none, a project otherwise (it used to open a domain's
+  // Add tab, where nothing creates a project).
   {
     const noDomains = makeRenderers({ domainsScanned: 0 }).renderNoProjects();
-    ok('no domains at all: still gets the pointer to Domains',
-      noDomains.includes('id="mem-fnd-to-domains"')
-      && /Create a project in Domains/.test(noDomains), noDomains.slice(-400));
+    ok('no domains at all: the button says Create a domain',
+      noDomains.includes('id="mem-fnd-to-domains"') && />Create a domain</.test(noDomains), noDomains.slice(-400));
     const noneSaved = makeRenderers({ domainsScanned: 3 }).renderNoProjects();
-    ok('domains exist, nothing saved: SAME pointer, same control id — one '
-      + 'binder, one navigation, never a second write path',
-    noneSaved.includes('id="mem-fnd-to-domains"')
-      && /Create a project in Domains/.test(noneSaved), noneSaved.slice(-400));
+    ok('domains exist, nothing saved: the button says New project, and no page is named that has none',
+      noneSaved.includes('id="mem-fnd-to-domains"') && />New project</.test(noneSaved) && !/domain’s Projects|Create a project in Domains/.test(noneSaved), noneSaved.slice(-400));
     // ── WHO IT IS FOR, ON BOTH ARMS (v3.64.0, §5.2) ────────────────────
     // The rail cannot carry prose, so a researcher with no agents meets a
     // button called "Context" and can only find out what it is by pressing

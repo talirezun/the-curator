@@ -139,10 +139,8 @@ import {
   openReader, isCurrentReader,
   // v3.78.0: step 5's "Remove <custom tool>" closes the evidence it was on.
   closeReader,
-  // THE SHELL'S ONE NAVIGATION CHOKEPOINT. Used by the POINTER this view
-  // carries — "Create a project in Domains", on the screen `renderMain`
-  // reaches when there is no project to select — which is a pointer rather
-  // than a second write path.
+  // THE SHELL'S ONE NAVIGATION CHOKEPOINT. Used by the empty screen's
+  // "Create a domain" when there is no domain to put a project in.
   navigate,
   // ── WHICH DOMAIN THE DOMAINS VIEW SHOULD LAND ON (v3.62.0, P1-9) ──────
   // `views/domains.js` keeps its active slug in module state and falls back
@@ -5874,25 +5872,18 @@ function renderNoProjects() {
     : (Number.isInteger(n) && n > 0
         ? 'Nothing has been saved in ' + (n === 1 ? 'your domain' : 'any of your ' + n + ' domains') + ' yet. '
         : 'Nothing has been saved yet. ') +
-      'A project appears here the moment an agent saves a handoff, or you write it a brief in Your brain › a domain’s Projects.';
+      'A project appears here when you make one, or the moment an agent saves a handoff.';
   const audience = 'A project is for work that outlives one conversation: a book, a research programme, a codebase.';
-  // ── §8(e): THE POINTER LIVES WHERE THE MISSING THING IS A PROJECT ──────
-  // Moved here from `renderFoundations`'s no-manifest arm (v3.62.0): that
-  // state is reached INSIDE a project that has already been selected — the
-  // chooser right there IS the way to answer it, and a pointer away from the
-  // page would send the person who came to make that choice somewhere else.
-  // Here the project itself does not exist yet — by definition, this is the
-  // one screen `renderMain` reaches only when `!state.activeProject` — so
-  // "Create a project in Domains" is the true next step whichever of the two
-  // sentences above is on screen, and `mem-fnd-to-domains` is the one control
-  // id `bindFoundationRows` already wires, never a second navigation path.
+  // ── §8(e): THE PRESS MAKES THE MISSING THING (v4.22.0, B2 F4) ──────────
+  // This is the one screen `renderMain` reaches only when `!state.activeProject`, so its button makes a
+  // project (the New project flow). With no domain at all there is nowhere to put one: it says so first.
   return (
     '<div class="empty-card">' +
       '<div class="empty-title">' + title + '</div>' +
       renderDescription(body + ' ' + audience, { html: true }) +
       '<div class="mem-fnd-elsewhere">' +
         '<button type="button" class="btn btn-secondary btn-xs" id="mem-fnd-to-domains">' +
-        'Create a project in Domains</button>' +
+        (noDomains ? 'Create a domain' : 'New project') + '</button>' +
       '</div>' +
     '</div>'
   );
@@ -8594,11 +8585,14 @@ function bindFoundationRows(root, token) {
   // GitHub instead" — see shared/foundations-add.js.
   bindAddDoors(root, token);
 
-  // ── "Create a project in Domains" (§8(e)) ──────────────────────────────
-  // A POINTER, not a second create path. `navigate` is the shell's single
-  // navigation chokepoint and this is an ordinary use of it.
+  // ── The empty screen's button (§8(e)): a domain where there is none, else the New project flow ──
   const toDomains = root.getElementById ? root.getElementById('mem-fnd-to-domains') : null;
-  if (toDomains) toDomains.addEventListener('click', () => { navigate('domains'); });
+  if (toDomains) {
+    toDomains.addEventListener('click', () => {
+      if (state.domainsScanned === 0) { navigate('domains'); return; }
+      openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-fnd-to-domains' });
+    });
+  }
 
   // ── "Copy the drafting request" (P2-8) ─────────────────────────────────
   // The text is composed by shared/agent-instructions.js from THIS project's
