@@ -55,7 +55,7 @@ try {
   if (o.domains) CC.setCloudDomains(o.domains);
   if (o.remove) { CC.writeCloudRemoved(); CC.clearPublished(); }
   if (o.press) out.press = await CP.sendAfterPress();
-  if (o.backup) { const r = await sync.sync(); out.backup = { pushed: r.pushResult.pushed, cloudIndex: r.pushResult.cloudIndex || null }; }
+  if (o.backup) { const J = await load('src/brain/sync-job.js'); const r = await sync.sync(); if (J.phoneJobSettled) await J.phoneJobSettled(); const ph = J.getSyncJob().phone; out.backup = { pushed: r.pushResult.pushed, cloudIndex: r.pushResult.cloudIndex || (ph ? ph.result || { ok: false, line: ph.line, code: ph.code } : null) }; }
   if (o.status) out.status = await sync.getStatus();
   out.settings = CC.readCloudSettings();
 } catch (err) { out.error = String(err && err.message || err); }

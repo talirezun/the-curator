@@ -252,7 +252,9 @@ export function stableCount(need, prev, max) {
 function wikiHashOf(domain, files, version) {
   const h = createHash('sha256');
   h.update(`cloud-index ${CLOUD_INDEX_FORMAT} ${version || ''} ${domain}\n`);
-  for (const f of files) { h.update(f.path); h.update('\u0000'); h.update(f.content); h.update('\u0000'); }
+  // By path, not in the folder listing's order: another computer lists the same pages in another order,
+  // and its index of them is reused (v4.22.0).
+  for (const f of [...files].sort((a, b) => byCodeUnits(a.path, b.path))) { h.update(f.path); h.update('\u0000'); h.update(f.content); h.update('\u0000'); }
   return h.digest('hex');
 }
 
@@ -528,10 +530,11 @@ function previousIds(prevFiles, d, was) {
  * @param {string[]} [o.timeZones] zones (besides UTC) whose "as of backup" words
  *                               the manifest carries (`asOfWords`): the Worker
  *                               then needs no Intl, ~9 ms of CPU in a fresh isolate
+ * @param {(n: number, of: number) => void} [o.onDomain] told after each domain: n of all are done
  * @returns {Promise<{files: Map<string,string>, manifest: object, leftOut: object[],
  *   problems: object[], reused: string[]}>}
  */
-export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [] } = {}) {
+export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [], onDomain = null } = {}) {
   const root = getDomainsDir();
   const base = createStorageAdapter({ domainsPath: root });
   if (path.resolve(base.getBase()) !== path.resolve(root)) {
@@ -554,6 +557,8 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
   const files = new Map();
   const doms = [];
   const reused = [];
+  let done = 0;
+  const domainDone = () => { done++; if (onDomain) onDomain(done, ticked.length); };
   for (const d of ticked) {
     const wikiHash = wikiHashOf(d, await storage.listWikiFiles(d), version);
     const was = prevManifest ? prevManifest.domains.find((x) => x && x.slug === d) : null;
@@ -563,10 +568,12 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
       for (const [p, t] of prevFiles) if (p.startsWith(prefix)) files.set(p, t);
       doms.push(before);
       reused.push(d);
+      domainDone();
       continue;
     }
     const info = await buildDomain(d, storage, files, was ? previousIds(prevFiles, d, was) : null);
     doms.push({ ...info, wikiHash });
+    domainDone();
   }
 
   const problems = [];
