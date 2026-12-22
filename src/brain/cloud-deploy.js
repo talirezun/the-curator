@@ -54,7 +54,7 @@ import {
 // change of cloud/dist/worker.mjs: Setup shows "Update available" when the
 // deployed version differs.
 export const WORKER_CONTRACT = Object.freeze({
-  version: '4', // 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
+  version: '5', // 5 (v4.22.0): strangers cannot use up KV's writes, no 15-minute lock, the copy's age in words, figures looked up (tools.js); 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
   bundle: ['cloud', 'dist', 'worker.mjs'],
   mainModule: 'worker.mjs',
   compatibilityDate: '2026-12-01',
@@ -70,6 +70,15 @@ export const WORKER_CONTRACT = Object.freeze({
   indexBranch: 'curator-cloud',
   admin: Object.freeze({ status: '/admin/status', pairingCode: '/admin/pairing-code', signOutAll: '/admin/sign-out-all', githubToken: '/admin/github-token' }),
 });
+
+/**
+ * Is `v` (the version a server says, or the one recorded) older than this app's server? Never true for a
+ * NEWER one: a computer still on an older Curator must not offer to send its older server over it.
+ */
+export function serverIsOlder(v) {
+  const n = Number(v);
+  return Number.isInteger(n) ? n < Number(WORKER_CONTRACT.version) : v !== WORKER_CONTRACT.version;
+}
 
 export const CF_API = 'https://api.cloudflare.com/client/v4';
 
@@ -612,14 +621,16 @@ export async function signOutAll() {
   return r.ok ? { ok: true, signedOut: Number.isSafeInteger(r.body.signedOut) ? r.body.signedOut : null } : r;
 }
 
-/** Ask the server how it is (a person opened the row). → { ok, version, asOf, lastAskedAt, updateAvailable } | refusal */
+/** Ask the server how it is (a person opened the row). → { ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed } | refusal */
 export async function serverStatus() {
   const r = await adminHere('status', null, 'GET');
   if (!r.ok) return r;
   const b = r.body;
   const iso = (x) => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
   return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
-    updateAvailable: typeof b.version === 'string' && b.version !== WORKER_CONTRACT.version };
+    updateAvailable: typeof b.version === 'string' && serverIsOlder(b.version),
+    // Version 5 and newer say it; an older server does not know the word.
+    signInsClosed: !!(b.pairing && b.pairing.signInsClosed === true) };
 }
 
 /** GitHub access saved a new Phone & web token: send it to the server (no Cloudflare token needed). → { ok } | refusal */
@@ -642,7 +653,7 @@ export function cloudStatus() {
   const mine = readAdminSecret(s.worker);
   return {
     setUp: true, address: s.address, worker: s.worker, domains: s.domains, deployedAt: s.deployedAt, deployedVersion: s.deployedVersion,
-    updateAvailable: s.deployedVersion !== WORKER_CONTRACT.version, adminHere: !!mine, setUpOn: s.adminOn,
+    updateAvailable: serverIsOlder(s.deployedVersion), adminHere: !!mine, setUpOn: s.adminOn,
     tokenLink: CF_TOKEN_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
     running: runningJob(),
   };
