@@ -632,7 +632,7 @@ export const flow = {
       api.render(); api.focus('su-ph-signout'); return;
     }
     if (a === 'ph-update' || a === 'ph-move') { st.page = 'update'; st.moving = a === 'ph-move'; st.said = ''; st.error = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
-    if (a === 'ph-remove') { st.page = 'remove'; st.removed = null; st.error = null; st.code = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
+    if (a === 'ph-remove') { st.page = 'remove'; st.moving = false; st.removed = null; st.error = null; st.code = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
     if (a === 'ph-keep') { api.clear(CF_FIELD); cfReset(st); st.page = null; st.error = null; api.render(); api.focus(st.removed ? 'su-title' : st.moving ? 'su-ph-move' : 'su-ph-remove'); return; }
     if (a === 'ph-removed') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: PHONE_WORDS.removed } }); }
   },

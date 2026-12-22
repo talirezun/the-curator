@@ -324,6 +324,8 @@ const screens = [];
     ok(k.page === 'update' && h.includes('signed-in apps stay signed in') && h.includes('>Show codes here<') && !h.includes('newer version of your server'), 'the move page says what it does, with its own verb', h.slice(0, 300));
     await PF.flow.press('ph-keep', null, k, api0);
     ok(k.page === null && api0.at === 'su-ph-move', 'Back returns to the button');
+    await PF.flow.press('ph-remove', null, k, api0); await PF.flow.press('ph-keep', null, k, api0);
+    ok(api0.at === 'su-ph-remove', 'and from Remove to Remove, also after a move');
   }
   ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
   ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('from Claude and from ChatGPT') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
