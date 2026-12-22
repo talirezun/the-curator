@@ -891,6 +891,9 @@ function apiFor(f) {
 
 async function openItem(id, o) {
   const opts = o || {};
+  // v4.22.0 (B2 F1): Claude & ChatGPT is a row of the first level whose page IS its flow; the server has no item of that
+  // name, so asking for one answered "That request was not understood". Back out of it is the first level.
+  if (id === 'phone') { toLevelOne(); return; }
   // Wide: a project or an agent has one place, its branch; what was said of it stands there as an outcome line.
   if (S.form && isOne(id)) {
     const said = opts.outcome && opts.outcome.text ? opts.outcome : opts.notice ? { text: opts.notice } : null;
