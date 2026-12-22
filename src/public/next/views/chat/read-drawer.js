@@ -58,7 +58,7 @@ export function readDrawerContent(o, st) {
   const s = st || {};
   const sources = Array.isArray(x.sources) ? x.sources : sourcesOfMessage(x.message);
   const model = readDrawerModel({
-    message: x.message, readList: x.readList, sources, titleOf: x.titleOf, pro: !!x.pro,
+    message: x.message, readList: x.readList, sources, titleOf: x.titleOf,
     costText: x.costText, modelLabel: x.modelLabel, elapsedMs: x.elapsedMs,
     modelLabelOf: x.modelLabelOf,
   });
@@ -72,7 +72,7 @@ export function readDrawerContent(o, st) {
     brain: 'you',
     infoHtml: info,
     line: questionLine(x),
-    body: readDrawerBodyHtml(model, { showAll: s.showAll === true, pro: !!x.pro }),
+    body: readDrawerBodyHtml(model, { showAll: s.showAll === true }),
     returnFocusTo: x.returnFocusTo,
     slug: 'answer-read-' + (Number.isInteger(x.index) ? x.index : 0),
   });

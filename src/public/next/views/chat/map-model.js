@@ -245,18 +245,6 @@ export function unlinkedPaths(paths, layout) {
   return out;
 }
 
-/** How many pages link TO a page, from the layout's `linksIn` (Pro's "linked
- *  from N pages" — the reader's backlinks count, never `degree`, which counts
- *  neighbours in both directions), by path. A layout without it says nothing. */
-export function linkCounts(layout) {
-  const out = new Map();
-  if (!layout || !Array.isArray(layout.nodes)) return out;
-  for (const nd of layout.nodes) {
-    if (nd && typeof nd.path === 'string' && countOk(nd.linksIn)) out.set(nd.path, { linksIn: nd.linksIn, hub: nd.hub === true });
-  }
-  return out;
-}
-
 /**
  * What `stage.settle` receives: the FINAL Sources, number for number — the
  * final numbering governs (CN-7). `sources` is the list the thread's paint

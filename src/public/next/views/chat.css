@@ -145,13 +145,12 @@
    --space-4 step down to the subject. */
 .cfd-body > .ai-run:first-child { margin: 0 0 var(--space-4); }
 
-/* ── THE COMPOSER'S SCOPE PILLS (v3.72.0, M2) ─────────────────────────────
-   Domain, Project, then Length and Model — every control that changes the
-   NEXT answer, on the composer. One pill face for all four (the shared
-   listbox trigger, restyled here), so no control reads as a different kind
-   of thing. A dashed edge marks the domain FIXED once the conversation
-   exists: it cannot re-scope the thread, only start a new chat. */
-.chat-composer-pickers .lb-btn.chat-pill,
+/* ── THE COMPOSER'S CONTROLS ──────────────────────────────────────────────
+   The domain and Options on the row; the model, the answer length and the
+   project in Options' panel above it. One pill face for the listboxes (the
+   shared trigger, restyled here). A dashed edge marks the domain FIXED once
+   the conversation exists: it cannot re-scope the thread, only start a new one. */
+.chp-options .lb-btn,
 .chat-composer-pickers .lb-btn {
   height: var(--hit-min);
   padding: 0 9px;
@@ -162,19 +161,16 @@
   color: var(--text-2);
   font-size: var(--text-sm);
 }
+.chp-options .lb-btn:hover:not(:disabled),
 .chat-composer-pickers .lb-btn:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); }
+.chp-options .lb-btn[aria-expanded="true"],
 .chat-composer-pickers .lb-btn[aria-expanded="true"] { color: var(--text); border-color: var(--accent-border); }
+.chp-options .lb-btn.is-placeholder .lb-btn-text,
 .chat-composer-pickers .lb-btn.is-placeholder .lb-btn-text { color: var(--text-2); }
 .chat-composer-pickers .lb-btn.chat-domain-pill.is-fixed { background: transparent; border-style: dashed; }
 .chat-pill-lead { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.chat-pill-k { color: var(--text-3); }
-.chat-composer-vsep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; flex: none; }
-/* In a row too narrow for one line of pills they wrap, and a divider between
-   two pills that no longer sit side by side is a stray line. v3.77.0: decided
-   by the ROW's width (the chatctl container, below), not the viewport's — at
-   a 900px window the row is ~495px and the divider sat alone at a line end. */
-@container chatctl (max-width: 719.98px) { .chat-composer-vsep { display: none; } }
-.chat-project-host { display: inline-flex; align-items: center; min-width: 0; }
+.chat-project-host { display: flex; align-items: center; min-width: 0; }
+.chat-project-host:empty { display: none; }
 .chat-dom-foot {
   margin: 0;
   font-size: var(--text-xs);
@@ -1332,54 +1328,18 @@
    above — everything else about the control is shared/listbox.css's, which is
    the point of adopting it. */
 .chat-composer-pickers { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-/* v3.72.0: four pills now (domain, project, length, model). They WRAP to a
-   second row rather than squeezing a domain name to "Arti…".
-   v3.77.0: and they never SHRINK. A v3.72.0 P4 rule used to
-   switch the strip to `nowrap` once the row was 720px wide and let each pill
-   give way by a flex-shrink weight (model 10, domain and project 0.1). At the
-   1280px reference width the row is 754px and four pills measured ~50px over
-   it, so the model name lost 24px and the domain and project lost a FRACTION
-   of a pixel each — 0.22px, measured — which is still enough for ellipsis to
-   drop whole glyphs: "Early Computi…", "No proje…" on the README's own
-   screenshot. A shrink weight cannot express "not below the name", so the
-   pills now keep their natural width (capped only by the strip itself) and
-   the strip wraps; a pill that has not got room goes to the next row whole. */
+/* Two controls (the domain and Options). They wrap whole rather than shrink: a
+   shrink weight cannot express "not below the name" (v3.77.0, "Early Computi…"). */
 .chat-composer-pickers { flex: 1 1 0%; flex-wrap: wrap; row-gap: 6px; column-gap: 6px; }
-.chat-composer-pickers > .lb,
-.chat-composer-pickers > .chat-project-host { flex: 0 0 auto; max-width: 100%; min-width: 0; }
-.chat-composer-pickers .lb-btn { max-width: 100%; }
-
-/* ── ONE ROW WHEN THE ROW HAS ROOM ────────────────────────────────────────
-   The row is a size container (not the viewport — the sidebar decides this
-   width). Once it is 720px or wider, two COMPACT LABELS buy the room for the
-   usual case to sit on one row with every value whole:
-   - the cost hint sets on two short lines beside Send (same words, same size),
-     which frees ~70px (v3.72.0 P4; now at every width, see below);
-   - the Model pill drops its leading word "Model" (v3.77.0). Its value is a
-     model's name, which says what it is on its own; the trigger's accessible
-     name still begins "Model", and the word returns below 720px, where the
-     pills wrap anyway. (At 720px+ a long domain name can still send the Model
-     pill to a second row without its word; its value still names a model.) Domain, Project and Length keep their
-     words: "Balanced" alone would not say what it sets.
-   Nothing shrinks: if a pinned project or a long model name still does not
-   fit, that pill wraps to a second row whole. */
+.chat-composer-pickers > .lb { flex: 0 0 auto; max-width: 100%; min-width: 0; }
+.chat-composer-pickers .lb-btn,
+.chp-options .lb-btn { max-width: 100%; }
+/* A narrow row: the strip takes it whole and Ask wraps to the next line. */
 .chat-composer-controls { container-type: inline-size; container-name: chatctl; }
-@container chatctl (min-width: 720px) {
-  .chat-composer-pickers { column-gap: 4px; }
-  .chat-composer-pickers > .chat-model-lb-root .chat-pill-k { display: none; }
-}
-/* ── A NARROW ROW: Send gets its own line (v4.5.0 fix round) ─────────────
-   Pro's length control is a kit segmented (Short · Balanced · Long, about
-   200px) and it does not shrink. At 375px the row is ~235px, so the strip
-   beside Send was ~175px and the segmented ran UNDER Send: a press on the
-   right of "Long" sent the message. Below 300px the strip takes the whole
-   row and Send wraps to the next line, at its right. */
 @container chatctl (max-width: 299px) {
   .chat-composer-pickers { flex-basis: 100%; }
   .chat-composer-controls > .chat-send-btn { margin-left: auto; }
 }
-/* .chat-cost-hint went with v4.5.0's quiet line (views/chat/page.js
-   quietLineHtml, `.chp-quiet`). */
 
 /* ── ASK AGAIN ────────────────────────────────────────────────────────────
    Quiet by construction: it sits under an answer the user is reading, and it

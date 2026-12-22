@@ -56,17 +56,16 @@ import { claimAt, claimForSource, showCitedLine } from '../shared/reader-line.js
 // not an edge case. See shared/format-usd.js.
 import { formatUsdHonest } from '../shared/format-usd.js';
 import { fmtSize, fmtTokens } from '../shared/format.js';
-// v4.5.0 (CONTRACT-chat-v4): the Simple/Pro switch, and the page's model and
-// kit markup. Simple is the text box, the domain and Send with ONE quiet line;
-// Pro adds the pickers, each answer's internals and "What was read".
-import { isPro, onProChange } from '../shared/pro.js';
+// v4.23.0: one version of Ask. The composer is the text box, the domain,
+// Options (model, answer length, project) and Ask with its price; what an answer
+// read, its model, time and tokens are behind "What it read ›".
 import { wireSegmented } from '../shared/tabs.js';
 import {
-  quietLineText, typicalAnswerRange, PLAN_WORDS, proHeadSentence, proHeadLine, exampleQuestion,
+  optionsWords, askLineText, nextQuestionLine, typicalAnswerRange, PLAN_WORDS, exampleQuestion,
 } from './chat/model.js';
 import {
-  chatHeadHtml, answerFootHtml, readTableHtml, readNoticeHtml, quietLineHtml, quietLineInner,
-  lengthSegmentedHtml, emptyStateHtml, emptyLedeText, qlineHtml, secondsText,
+  chatHeadHtml, quietLineHtml, quietLineInner, optionsButtonHtml, optionsPanelHtml, optionsProjectHtml,
+  lengthSegmentedHtml, emptyStateHtml, emptyLedeText, qlineHtml,
 } from './chat/page.js';
 import { migrateStoredChatModel } from '../shared/model-retirement.js';
 import { formatModelSummary, formatDurationMs } from '../shared/model-summary.js';
@@ -150,9 +149,9 @@ import { mountSplit } from './chat/split.js';
 // Amendment 6: the answer body is package H's (views/chat/answer-*.js,
 // read-drawer.js, shared/answer.js) — this view draws it and wires it.
 import { readRowModel, costWords } from './chat/answer-model.js';
-import { readRowHtml, answerActionsHtml, planNoticeHtml, lightLineHtml } from './chat/answer-parts.js';
+import { readRowHtml, leftOutHtml, answerActionsHtml, planNoticeHtml, lightLineHtml } from './chat/answer-parts.js';
 import { wireAnswerBody } from './chat/answer-actions.js';
-import { infoTip, button, costText } from '../shared/button.js';
+import { infoTip, button, iconButton, costText } from '../shared/button.js';
 import { drawerContent } from '../shared/drawer.js';
 
 // ── Markdown rendering ──────────────────────────────────────────────────
@@ -204,7 +203,7 @@ const PROVIDER_LABELS = Object.assign(Object.create(null), {
   openrouter: 'OpenRouter',
 });
 // The answer lengths, in order; their words (Short · Balanced · Long) are
-// views/chat/model.js STYLE_WORDS, drawn by Pro's segmented control.
+// views/chat/model.js STYLE_WORDS, drawn by Options' segmented control.
 const STYLE_ORDER = ['concise', 'balanced', 'comprehensive'];
 
 // Compile to Wiki (v3.0.14/v3.0.1-beta.15 parity — src/public/app.js's
@@ -350,6 +349,8 @@ const state = {
   // filter is set. Each row: {id, title, createdAt, messageCount, domain,
   // updatedAt?, lastProject?, matchField?}; `domain` is the storage path's.
   conversations: [],
+  // Options on the composer (model, answer length, project): open or shut.
+  optionsOpen: false,
   // The list's domain filter: null = all domains, else one slug.
   domainFilter: null,
   // The server's TRUE count for the last list answer (GET /api/chat's
@@ -360,6 +361,8 @@ const state = {
   // Select mode (M3): checkboxes and the contextual bar are shown only while
   // this is on; the per-row trash is hidden while it is.
   selectMode: false,
+  // The filter by domain, the count and Select, behind the button beside the search field.
+  listTools: false,
   // What the search box currently HOLDS. It is NOT a client-side filter:
   // `conversations` is already whatever the server returned for the last
   // COMPLETED search, so this is read only to (a) repopulate the input's
@@ -835,26 +838,11 @@ function onAskViewClick(e) {
 }
 // The age ticker's unsubscribe, held for the teardown (v3.72.0).
 let stopAgeTicker = null;
-let stopProWatch = null;
-
-/**
- * THE PRO SWITCH, PRESSED (v4.5.0). A press asked for this paint, so it is
- * never deferred. The composer's draft and caret survive it (the text box is
- * rebuilt by renderShell); focus goes back where it was when that control
- * still exists, else to the composer — never to <body>. A turn that is
- * streaming keeps streaming: its slot is repainted from `sendStream`.
- */
-function onChatProChange(mountToken) {
-  if (!isCurrentMount(mountToken)) return;
-  closeAllListboxes();
-  renderShellKeepingComposer(mountToken);
-}
 
 /**
  * renderShell, keeping what the person has in hand: the draft in the
  * composer, its caret, and the focused control (by id; else the composer
- * when focus was anywhere in the view). The Pro switch uses it, and so does
- * the deferred full repaint after a new conversation's first answer lands
+ * when focus was anywhere in the view). For the deferred full repaint after a new conversation's first answer lands
  * (audit M3: that paint ran up to 700 ms after the menu closed and wiped a
  * follow-up the user had started typing, dropping focus to <body>).
  */
@@ -1132,7 +1120,7 @@ registerView('chat', {
         const src = answerSources.get(i) || [];
         const list = Array.isArray(m.readPaths) ? m.readPaths : null;
         return { map: {
-          readRow: readRowHtml(readRowModel(m, list, src), { index: i, panel: true }),
+          readRow: readRowHtml(readRowModel(m, list, src), { index: i }),
           info: infoTip({ id: 'ask-src-info-p', key: 'ask.sources' }),
         } };
       },
@@ -1240,7 +1228,10 @@ registerView('chat', {
       if (e.key !== 'Escape') return;
       // Save ▾'s menu is a panel: Esc closes it first, focus back on Save.
       if (saveMenu && saveMenu.onKey(e)) return;
-      if (isBrowseDialogOpen()) { e.preventDefault(); closeBrowseDialog(); }
+      if (isBrowseDialogOpen()) { e.preventDefault(); closeBrowseDialog(); return; }
+      // Options: Esc from inside it closes it, focus back on its button.
+      const inOptions = e.target && e.target.closest ? e.target.closest('#chat-options, #chat-options-btn') : null;
+      if (state.optionsOpen && inOptions) { e.preventDefault(); setOptionsOpen(false); }
     };
     document.addEventListener('keydown', escHandler);
 
@@ -1253,14 +1244,8 @@ registerView('chat', {
       onDayChange: () => { if (isCurrentMount(mountToken)) renderSidebarConversationsOnly(mountToken); },
     });
 
-    // v4.5.0: the Pro switch redraws this page in the other layout — never
-    // losing the draft, and never leaving focus on <body>.
-    if (stopProWatch) stopProWatch();
-    stopProWatch = onProChange(() => onChatProChange(mountToken));
-
     return () => {
       if (stopAgeTicker) { stopAgeTicker(); stopAgeTicker = null; }
-      if (stopProWatch) { stopProWatch(); stopProWatch = null; }
       // Timer hygiene (load-bearing): an armed delay timer that survives
       // this teardown would paint a loader into whatever view comes next.
       if (bootGate) { bootGate.cancel(); bootGate = null; }
@@ -2160,7 +2145,7 @@ async function sendCurrentMessage() {
   // slot so this turn can only ever clear ITS OWN record (same discipline, and
   // the same reason, as `sendAbort` above), and so an abandoned turn keeps
   // writing into a detached object that nothing paints from.
-  const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: 'tail',
+  const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: 'hidden',
     // plan, then read: true from the `planning` frame to the `plan` frame (step 1 is running)
     planning: false, planned: null,
     // Constellation (CN-7): the map's frame handler for THIS turn — the `read`
@@ -3782,8 +3767,14 @@ function listCtx() {
     bulkNotice: state.bulkNotice,
     emptyExtraHtml: filterAskRowHtml(),
     now: Date.now(),
-    pro: isPro(),
+    tools: listToolsShown(),
   };
+}
+
+/** The filter by domain, the count and Select stand behind the button beside
+ *  the search field; while one of them is in use they are always shown. */
+function listToolsShown() {
+  return state.listTools === true || state.selectMode === true || !!state.domainFilter;
 }
 
 /**
@@ -3831,17 +3822,6 @@ function domainFilterCfg() {
 
 function conversationPaneBody() {
   if (state.domains.length === 0) return '';
-  // Select and the "From" filter are Pro's (D6). With Pro off, a selection in
-  // progress ends (nothing is deleted) and the list shows every domain again,
-  // as the Simple list says nothing about a filter.
-  if (!isPro() && (state.selectMode || state.domainFilter)) {
-    state.selectMode = false;
-    state.selectedConvKeys.clear();
-    if (state.domainFilter) {
-      state.domainFilter = null;
-      loadConversationList(myMountToken, { q: state.searchQuery, sidebarOnly: true }).catch(reportAsyncActionFailure);
-    }
-  }
   return conversationPaneHtml(listCtx());
 }
 
@@ -4104,6 +4084,8 @@ function renderSidebar(token) {
       ? '<div class="chat-search-wrap">' +
           '<span class="chat-search-icon">' + icon('search', 13) + '</span>' +
           '<input type="text" class="chat-search-input" id="chat-search-input" placeholder="Search conversations" aria-label="Search conversations" value="' + escapeHtml(state.searchQuery) + '">' +
+          iconButton({ icon: 'more', size: 'sm', label: 'Filter by domain, or select several', id: 'chat-list-tools',
+            attrs: { 'aria-expanded': listToolsShown() ? 'true' : 'false', 'aria-controls': 'chat-list-head' } }) +
         '</div>' +
         '<div class="chat-conv-pane">' + conversationPaneBody() + '</div>'
       // ── CUT: "No domains exist yet — nothing to chat with." ──────────────
@@ -4135,6 +4117,7 @@ function renderSidebar(token) {
   if (newChatBtn) newChatBtn.addEventListener('click', startNewChat);
   if (state.domains.length === 0) { newChatBtn && (newChatBtn.disabled = true); }
 
+  document.getElementById('chat-list-tools')?.addEventListener('click', toggleListTools);
   const searchInput = document.getElementById('chat-search-input');
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
@@ -4178,6 +4161,23 @@ function renderSidebar(token) {
 // H1 fix: this bypasses setSidebar() entirely (it patches an already-
 // rendered subtree directly), so it needs its OWN isCurrentMount guard —
 // setSidebar's built-in guard can't protect a call site that never calls it.
+/** The button beside the search field. Closing it puts the whole list back: no
+ *  filter and no selection is left working out of sight. */
+function toggleListTools() {
+  const on = !listToolsShown();
+  state.listTools = on;
+  let refetch = false;
+  if (!on) {
+    state.selectMode = false;
+    state.selectedConvKeys.clear();
+    refetch = !!state.domainFilter;
+    state.domainFilter = null;
+  }
+  document.getElementById('chat-list-tools')?.setAttribute('aria-expanded', on ? 'true' : 'false');
+  renderSidebarConversationsOnly(myMountToken);
+  if (refetch) loadConversationList(myMountToken, { q: state.searchQuery, sidebarOnly: true }).catch(reportAsyncActionFailure);
+}
+
 function renderSidebarConversationsOnly(token) {
   if (!isCurrentMount(token)) return;
   // v4.5.0: a pane repaint replaces the "From" filter's trigger, which would
@@ -4756,21 +4756,20 @@ function projectPickerHtml() {
 }
 
 /**
- * Give a mounted pill its leading glyph and word.
+ * Give a mounted pill its leading mark.
  *
  * shared/listbox.js renders a trigger's TEXT only (and rewrites only its
  * `[data-lb-text]` child on a pick), so a view that wants a mark on the pill
  * adds it beside that child once the trigger is in the document. Idempotent.
- * `markClass` is one of this file's own literal class names; the word is a
- * literal too, and `aria-hidden` — the trigger's aria-label already names it.
+ * `markClass` is one of this file's own literal class names; `aria-hidden` —
+ * the trigger's aria-label already names it.
  */
-function decoratePill(id, markClass, word) {
+function decoratePill(id, markClass) {
   const trigger = document.getElementById(id);
   if (!trigger || trigger.querySelector('.chat-pill-lead')) return;
   trigger.insertAdjacentHTML('afterbegin',
     '<span class="chat-pill-lead" aria-hidden="true">' +
       (markClass ? '<span class="' + markClass + '"></span>' : '') +
-      (word ? '<span class="chat-pill-k">' + escapeHtml(word) + '</span>' : '') +
     '</span>');
 }
 
@@ -4791,14 +4790,14 @@ function patchProjectPicker(token) {
   // for), so an open menu is never closed under the user: it waits.
   if (isListboxOpen()) { paintWhenNoMenu(token, 'project', () => patchProjectPicker(token)); return; }
   const queued = pendingListboxes.length;
-  host.innerHTML = projectPickerHtml();
+  host.innerHTML = optionsProjectHtml(projectPickerHtml());
   projectLbApi = null;
   for (const cfg of pendingListboxes.slice(queued)) {
     const api = mountListbox(cfg);
     if (cfg.id === 'chat-project-lb') projectLbApi = api;
   }
   pendingListboxes.length = queued;
-  decoratePill('chat-project-lb', 'chat-pmark', 'Project');
+  decoratePill('chat-project-lb', 'chat-pmark');
 }
 
 /**
@@ -4893,13 +4892,11 @@ function renderMain(token) {
 
   // ── THE PAGE ON THE KIT (v4.5.0, CONTRACT-chat-v4) ──────────────────────
   // The head is the kit's page anatomy (views/chat/page.js chatHeadHtml): the
-  // domain as the kicker, the conversation's title, Save to wiki as the one
-  // action, and — in Pro — ONE status sentence of live facts. The thread and
-  // the composer follow. Every control that changes THE NEXT ANSWER is on the
-  // composer (v3.72.0, M2): the domain in both modes; project, length and
-  // model in Pro, stated in Simple's quiet line when not at their default.
+  // conversation's title and Save. The thread and the composer follow. Every
+  // control that changes THE NEXT ANSWER is on the composer (v3.72.0, M2): the
+  // domain, and Options for the model, the length and the project.
   setMain(
-    '<div class="chat-view chp-view" data-chat-mode="' + (isPro() ? 'pro' : 'simple') + '">' +
+    '<div class="chat-view chp-view">' +
       chatHeadHtml(chatHeadModel()) +
       '<div class="chat-thread" id="chat-thread"></div>' +
       renderComposerHtml(active) +
@@ -4954,41 +4951,19 @@ function chatHeadTitle() {
 }
 
 /**
- * The project the conversation's LAST ANSWER recorded, or null. A message
- * from before v3.72 carries no `project` key and says nothing — never a
- * guess from the pin, which is about the NEXT question, not the last one.
- */
-function lastAnswerProject() {
-  for (let i = state.thread.length - 1; i >= 0; i--) {
-    const m = state.thread[i];
-    if (!m || m.role !== 'assistant' || m.error) continue;
-    return typeof m.project === 'string' && m.project ? m.project : null;
-  }
-  return null;
-}
-
-/**
- * What the head draws (views/chat/page.js chatHeadHtml), from `state`:
- * the domain (identity dot + name), the title, Save to wiki, and in Pro the
- * one sentence — the counts, about this conversation (its project, when it
- * started, its id) and the token estimate of the conversation the next
- * question carries (views/chat/model.js proHeadSentence).
+ * What the head draws (views/chat/page.js chatHeadHtml), from `state`: the
+ * title, Ask's ⓘ, Save, and the map's door while no answer carries one.
  */
 function chatHeadModel() {
-  const d = state.domains.find(x => x.slug === state.activeDomain) || null;
   const action = compileControlHtml();
   return {
-    pro: isPro(),
     title: chatHeadTitle(),
-    dotClass: d ? identitySlotClass(d.identitySlot) : '',
-    domainName: d ? (d.displayName || d.slug) : '',
-    sentence: chatHeadSentence(),
     actionHtml: action,
     // Amendment 6 (ASK-15): Ask's ⓘ right after the title — the kit's
     // toggletip, kept inside the column (`data-tip-bound` on the head), with
     // "More about Ask ›" into the drawer.
     infoHtml: infoTip({ id: 'chat-page-info', key: 'chat.page', more: { label: 'More about Ask', attrs: { 'data-ask-more': '' } } }),
-    // Constellation: the Map button, composed by views/chat/map.js ('' Off).
+    // Constellation: the map's door while no answer carries one, or the Off line (views/chat/map.js).
     mapHtml: typeof state.mapButtonHtml === 'string' ? state.mapButtonHtml : '',
     qline: questionLineFor(state.qlineAnswer),
   };
@@ -5013,14 +4988,8 @@ function questionLineFor(answerIndex) {
   return null;
 }
 
-/** The Pro head's sentence, from the thread on screen. */
-function chatHeadSentence() {
-  const { questions, answers } = compileTurnCounts();
-  let lastRead = null;
-  for (let i = state.thread.length - 1; i >= 0; i--) {
-    const m = state.thread[i];
-    if (m && m.role === 'assistant' && !m.error) { lastRead = m.read && typeof m.read === 'object' ? m.read : null; break; }
-  }
+/** The line at the foot of Options (views/chat/model.js nextQuestionLine), from the thread on screen. */
+function nextQuestionText() {
   const row = activeConversationRow();
   const started = row && typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? row.createdAt : null;
   // The conversation the NEXT question carries: the server sends the last
@@ -5030,11 +4999,10 @@ function chatHeadSentence() {
   const recent = state.thread.filter(m => m && (m.role === 'user' || (m.role === 'assistant' && !m.error)))
     .slice(-PROMPT_HISTORY_MESSAGES);
   for (const m of recent) chars += typeof m.content === 'string' ? m.content.length : 0;
-  // ASK-14: one meta line in plain words (views/chat/model.js proHeadLine).
-  return proHeadLine({
-    questions, answers, lastRead,
+  return nextQuestionLine({
+    modelLabel: nextAnswerModel().label,
+    questions: compileTurnCounts().questions,
     conversationId: state.activeConversationId || null,
-    project: lastAnswerProject(),
     startedAge: started ? (ageWordsFor(started, Date.now(), 'started') || '') : '',
     tokensText: state.activeConversationId && chars > 0 ? fmtTokens(Math.round(chars / 4)) : '',
   });
@@ -5042,8 +5010,8 @@ function chatHeadSentence() {
 
 
 /**
- * Re-state the header's live facts IN PLACE — the title, the meta line and
- * the Compile caption — never by repainting the header, which would close its
+ * Re-state the header's live facts IN PLACE — the title, the map's door,
+ * Options' line and the Compile caption — never by repainting the header, which would close its
  * open ⓘ and drop focus from Compile. Called after a turn, and after a
  * compile refreshed the domain's page count (truth audit F1: the fresh number
  * sat in `state.domains` while the DOM kept the stale one).
@@ -5054,20 +5022,11 @@ function patchChatHead() {
     const m = chatHeadModel();
     const title = head.querySelector('.kit-op-title');
     if (title && title.textContent !== m.title) { title.textContent = m.title; title.setAttribute('title', m.title); }
-    const hd = head.querySelector('.kit-op-head');
-    let status = head.querySelector('.kit-op-status');
-    const want = m.pro ? m.sentence : '';
-    if (want && !status && hd) {
-      status = document.createElement('p');
-      status.className = 'kit-op-status';
-      hd.insertAdjacentElement('afterend', status);
-    }
-    if (status) {
-      if (!want) status.remove();
-      else if (status.textContent !== want) status.textContent = want;
-    }
+    if (typeof state.mapRefreshButton === 'function') state.mapRefreshButton();
     patchQline();
   }
+  const line = document.getElementById('chat-next-line');
+  if (line) line.textContent = nextQuestionText();
   refreshCompileCaption();
 }
 
@@ -5462,6 +5421,7 @@ function renderComposerHtml(active) {
         // the inert-control defect this repo has recorded twice.
         '<textarea class="chat-input" id="chat-input" rows="2" placeholder="' + escapeHtml(placeholder) + '"' +
           (state.sending ? ' disabled' : '') + '></textarea>' +
+        '<div class="chp-options" id="chat-options" role="group" aria-label="Options for your next question" hidden></div>' +
         // REMOVED (cutover): a permanently-disabled paperclip sat here whose
         // own tooltip said it was not wired up. The shipping composer has no
         // attach control at all, so this was a NEW dead affordance in the
@@ -5478,8 +5438,7 @@ function renderComposerHtml(active) {
           composerPrimaryButtonHtml(state.sending) +
         '</div>' +
       '</div>' +
-      // v4.5.0 (D6): ONE quiet line — the domain, the model, what a typical
-      // answer costs, and every Pro setting not at its default, in words.
+      // Only when something stands in the way: no key, or the AI model is not available.
       quietLineHtml(composerQuietText()) +
     '</div>'
   );
@@ -5949,7 +5908,7 @@ function streamShapeKey() {
   return [
     'text',
     s.reasoningView,
-    s.reasoning && isPro() ? 'r' : '-',
+    s.reasoning ? 'r' : '-',
     s.content ? 'c' : '-',
   ].join('|');
 }
@@ -6013,9 +5972,9 @@ function streamSlotHtml(elapsedMs) {
     return '<div class="chat-thinking"' + (s && s.planning ? ' data-planning' : '') + '>' + preRollRingHtml(elapsedMs, label) + '</div>';
   }
 
-  // v4.5.0: the reasoning stream is Pro detail; Simple keeps the title and
-  // the clock ("Thinking…", "Answering…") and the streamed answer itself.
-  const hasReasoning = !!s.reasoning && isPro();
+  // The reasoning stream stays shut until "Show reasoning" is pressed: the title
+  // and the clock ("Thinking…", "Answering…") say that work goes on.
+  const hasReasoning = !!s.reasoning;
   const started = !!s.content;
   const view = hasReasoning ? s.reasoningView : 'hidden';
 
@@ -6026,10 +5985,8 @@ function streamSlotHtml(elapsedMs) {
 
   let toggle = '';
   if (hasReasoning) {
-    const next = view === 'full' ? (started ? 'hidden' : 'tail') : 'full';
-    const label = view === 'full'
-      ? (started ? 'Hide reasoning' : 'Show less')
-      : (view === 'hidden' ? 'Show reasoning' : 'Show all');
+    const next = view === 'full' ? 'hidden' : (view === 'hidden' && !started ? 'tail' : 'full');
+    const label = view === 'full' ? 'Hide reasoning' : (view === 'hidden' ? 'Show reasoning' : 'Show all');
     // A real focusable <button>, not a hover affordance: this repo already
     // carries 11 strings that exist only in `title=`, invisible to keyboard and
     // touch, and a twelfth is not being added.
@@ -7441,9 +7398,7 @@ function assistantCostHtml(m, ctx, index) {
  *           available — answered by B" when nothing was picked and the
  *           fallback chain served the turn on another model than the quiet
  *           line named (`expectedModel`, live turns). '' otherwise.
- *   foot    the answer's foot line (views/chat/page.js answerFootHtml): the
- *           cost in both modes; Pro adds the model that answered, the
- *           in / out / cached tokens and the time; then Copy and Ask again.
+ *   answeredBy, costText, costParts   the action row's words.
  *
  * Silent fallback is correct BEHAVIOUR and invisible fallback is a lie about
  * money, so the notice says which model the bill follows. Everything is
@@ -7452,8 +7407,7 @@ function assistantCostHtml(m, ctx, index) {
  */
 /**
  * One answer's cost line (Amendment 6, ASK-13: the full-screen panel's foot):
- * Simple "Cost $0.0048"; Pro "Flash Lite 3.5 · 1.9 s · Cost $0.0048". The
- * cost is in BOTH modes (the caller wraps it `data-never-pro`); '' for an
+ * "Cost $0.0048" (the caller wraps it `data-never-pro`); '' for an
  * answer with nothing to say.
  */
 function answerCostLineHtml(index) {
@@ -7461,18 +7415,12 @@ function answerCostLineHtml(index) {
   if (!m || m.role !== 'assistant' || m.error) return '';
   const ctx = { offerable: state.offerable, availableProviders: state.availableProviders, modelProvider: state.modelProvider, activeProvider: state.activeProvider };
   const cost = assistantCostHtml(m, ctx, index).replace(/^ · /, '');
-  const parts = [];
-  if (isPro()) {
-    const d = describeAnswerModel(m, ctx);
-    if (d.label) parts.push('<span>' + escapeHtml(d.label) + '</span>');
-    if (typeof m.elapsedMs === 'number' && Number.isFinite(m.elapsedMs) && m.elapsedMs >= 0) parts.push('<span class="chp-fig">' + escapeHtml(secondsText(m.elapsedMs)) + '</span>');
-  }
+  if (!cost) return '';
   const split = costWords({ message: m }).parts;
-  if (cost) parts.push('<span>Cost ' + cost + (split ? ' <span data-never-pro>(' + escapeHtml(split) + ')</span>' : '') + '</span>');
-  return parts.join('<span class="chp-sep" aria-hidden="true"> · </span>');
+  return '<span>Cost ' + cost + (split ? ' <span data-never-pro>(' + escapeHtml(split) + ')</span>' : '') + '</span>';
 }
 
-function answerMetaHtml(m, ctx, index, pro, controls) {
+function answerMetaHtml(m, ctx, index) {
   const d = describeAnswerModel(m, ctx);
   const c = ctx || {};
   const fellBack = !d.diverged && !!m && typeof m.expectedModel === 'string' && !!m.expectedModel &&
@@ -7489,28 +7437,17 @@ function answerMetaHtml(m, ctx, index, pro, controls) {
           '. You are billed for the model that answered.' +
         '</div>'
       : '');
-  const k = controls || {};
-  // Simple names the model only when it is not the one the quiet line names
-  // and no notice above already named it (audit M4: a fallback, reopened,
-  // was invisible in Simple; the live-only notice needs `expectedModel`).
-  const answeredBy = !pro && !notice && !!d.usedModel && typeof c.quietModelId === 'string' && !!c.quietModelId &&
+  // The model is named under the answer only when it is not the one Ask is set to
+  // and no notice above already named it (audit M4: a fallback, reopened, was
+  // invisible; the live-only notice needs `expectedModel`).
+  const answeredBy = !notice && !!d.usedModel && typeof c.quietModelId === 'string' && !!c.quietModelId &&
     d.usedModel !== c.quietModelId ? d.label : '';
-  const foot = answerFootHtml({
-    pro: !!pro,
-    costHtml: assistantCostHtml(m, ctx, index).replace(/^ · /, ''),
-    answeredBy,
-    modelLabel: d.label,
-    usage: messageUsageTokens(m),
-    elapsedMs: m && typeof m.elapsedMs === 'number' ? m.elapsedMs : null,
-    copyHtml: k.copyHtml || '',
-    reaskHtml: k.reaskHtml || '',
-  });
   // Amendment 6: the action row's cost is the figure ALONE, as plain words
   // ("$0.0048"); the token breakdown is the drawer's.
   const costCell = assistantCostHtml(m, ctx, index);
   const costMatch = /<button[^>]*class="chat-msg-cost"[^>]*>([^<]*)<\/button>/.exec(costCell);
   const costText = costMatch ? costMatch[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '';
-  return { notice, foot, answeredBy, modelLabel: d.label, costText, costParts: costWords({ message: m }).parts };
+  return { notice, answeredBy, modelLabel: d.label, costText, costParts: costWords({ message: m }).parts };
 }
 
 // ── THE MODEL ROW (v3.72.0, P4) ─────────────────────────────────────────────
@@ -7978,29 +7915,30 @@ function renderComposerPickers() {
   closeAllListboxes();
   pendingListboxes.length = 0;
   const showModelPicker = composerShowsModelPicker();
-  // v3.72.0 (M2): the per-question scope lives HERE, in the order a question
-  // is shaped — which wiki (fixed once the conversation exists), which
-  // project's context, then how long and who answers. The project control has
-  // its own host so a background project fetch repaints it alone.
-  // v4.5.0 (D6): Simple's composer is the text, the domain and Send; Pro adds
-  // the project scope, the answer length (a kit segmented) and the model with
-  // its prices. What those three are set to is said in the quiet line when
-  // not at their default, so Simple never runs on a setting it cannot see.
-  const pro = isPro();
-  host.innerHTML =
-    renderDomainPickerHtml() +
-    (pro
-      ? '<span class="chat-project-host" id="chat-project-host">' + projectPickerHtml() + '</span>' +
-        lengthSegmentedHtml(state.responseStyle) +
-        (showModelPicker ? renderModelDropdownHtml() : '')
-      : '');
-  if (pro) {
-    wireSegmented(host, (value) => {
-      if (!STYLE_ORDER.includes(value)) return;
-      state.responseStyle = value;
-      try { localStorage.setItem(LS_STYLE, value); } catch { /* ignore */ }
-      patchQuietLine();
-    });
+  // Two controls: the domain (which wiki — fixed once the conversation exists)
+  // and Options. Options' panel is drawn only while it is open; what is set
+  // there and is not the default is on the button (patchOptionsButton).
+  host.innerHTML = renderDomainPickerHtml() + optionsButtonHtml({ open: state.optionsOpen === true, words: composerOptionsWords() });
+  document.getElementById('chat-options-btn')?.addEventListener('click', () => setOptionsOpen(state.optionsOpen !== true));
+  const panel = document.getElementById('chat-options');
+  if (panel) {
+    const open = state.optionsOpen === true;
+    panel.innerHTML = open ? optionsPanelHtml({
+      modelHtml: showModelPicker ? renderModelDropdownHtml() : '',
+      lengthHtml: lengthSegmentedHtml(state.responseStyle),
+      projectHtml: optionsProjectHtml(projectPickerHtml()),
+      line: nextQuestionText(),
+    }) : '';
+    panel.hidden = !open;
+    if (!panel.__segWired) {
+      panel.__segWired = true;
+      wireSegmented(panel, (value) => {
+        if (!STYLE_ORDER.includes(value)) return;
+        state.responseStyle = value;
+        try { localStorage.setItem(LS_STYLE, value); } catch { /* ignore */ }
+        patchQuietLine();
+      });
+    }
   }
   domainLbApi = null;
   projectLbApi = null;
@@ -8012,45 +7950,55 @@ function renderComposerPickers() {
   pendingListboxes.length = 0;
   const dd = state.domains.find(d => d.slug === state.activeDomain);
   const dotCls = dd ? identitySlotClass(dd.identitySlot) : '';
-  decoratePill('chat-domain-lb', dotCls ? 'cur-sb-dot ' + dotCls : '', '');
-  decoratePill('chat-project-lb', 'chat-pmark', 'Project');
-  decoratePill('chat-model-lb', '', 'Model');
+  decoratePill('chat-domain-lb', dotCls ? 'cur-sb-dot ' + dotCls : '');
+  decoratePill('chat-project-lb', 'chat-pmark');
   patchQuietLine();
 }
 
+/** Open or close Options. A press asked for it: focus goes into the panel, or back to the button. */
+function setOptionsOpen(open) {
+  state.optionsOpen = !!open;
+  renderComposerPickers();
+  const el = open ? document.querySelector('#chat-options button') : document.getElementById('chat-options-btn');
+  if (el) el.focus({ preventScroll: true });
+}
+
+/** What the Options button says besides its name: every option not at its default. */
+function composerOptionsWords() {
+  const next = nextAnswerModel();
+  return optionsWords({ modelLabel: next.label, modelPicked: next.picked, style: state.responseStyle, project: state.activeProject || null });
+}
+function patchOptionsButton() {
+  const btn = document.getElementById('chat-options-btn');
+  if (!btn) return;
+  const words = composerOptionsWords();
+  const label = btn.querySelector('span');
+  const want = ['Options'].concat(words).join(' · ');
+  if (label && label.textContent !== want) label.textContent = want;
+  if (words.length) btn.setAttribute('data-options-set', String(words.length)); else btn.removeAttribute('data-options-set');
+  const line = document.getElementById('chat-next-line');
+  if (line) line.textContent = nextQuestionText();
+}
+
 /**
- * The quiet line's words (views/chat/model.js quietLineText), from `state`:
- * the domain the next answer reads, the model it runs on (the composer's pick,
- * else the AI model a model-less question is answered by), what a typical
- * answer costs on it, and the Pro settings that are not at their default.
+ * The line under the composer (views/chat/model.js askLineText), from `state`:
+ * no key, or the AI model a model-less question is answered by is not served.
  */
 function composerQuietText() {
-  const d = state.domains.find(x => x.slug === state.activeDomain) || null;
   const noModel = !(Array.isArray(state.availableProviders) && state.availableProviders.length > 0);
   const next = nextAnswerModel();
-  const row = next.id ? resolveChatModel(next.id, state.offerable, state.availableProviders, next.provider || undefined) : null;
   const fellFrom = !next.picked && state.buildFellBackFrom && state.buildFellBackFrom !== next.id
     ? modelDisplayLabel(state.buildFellBackFrom, state.offerable, state.availableProviders) : '';
-  // The model this line NAMES, kept for the thread paint: in
-  // Simple an answer whose model differs from it names its own model on its
-  // foot line, so a fallback stays visible after the conversation is reopened.
+  // The model Ask is set to, kept for the thread paint: an answer whose model
+  // differs from it names its own model under it, so a fallback stays visible
+  // after the conversation is reopened.
   state.quietModelId = next.id || null;
-  return quietLineText({
-    domainName: d ? (d.displayName || d.slug) : '',
-    noModel,
-    modelLabel: next.label + (fellFrom ? ' (' + fellFrom + ' is not available)' : ''),
-    modelPicked: next.picked,
-    // Amendment 6 (ASK-9): the price left this line — it is ON the Ask
-    // button now (composerPrimaryButtonHtml), the same estimate.
-    price: null,
-    style: state.responseStyle,
-    project: state.activeProject || null,
-  });
+  return askLineText({ noModel, missing: fellFrom, modelLabel: next.label });
 }
 
 /**
  * What a typical answer costs on the model the next answer runs on — the
- * quiet line's "about $x–$y an answer" and the Map's "Ask about this link"
+ * Ask button and the Map's "Ask about this link"
  * button read this ONE estimate: { low, high } | 'free' | null. A RANGE
  *, priced by the app's own tier-aware formula for one answer
  * (messageCostUsd), never a flat rate read off the entry.
@@ -8090,7 +8038,7 @@ function nextAnswerPriceRange(rowIn) {
  * the composer's pick; else the default of a provider picked apart from the
  * AI model's; else the AI model (the build model a model-less question is
  * answered by — itself the fallback when the chosen one is not served).
- * `picked` is true when the user chose it in Pro (said in the quiet line).
+ * `picked` is true when the person chose it (said on the Options button).
  */
 function nextAnswerModel() {
   const label = (id, provider) => {
@@ -8117,6 +8065,8 @@ function patchQuietLine() {
   if (!el) return;
   const want = composerQuietText();
   if (el.textContent !== want) el.innerHTML = quietLineInner(want);
+  el.hidden = !want;
+  patchOptionsButton();
   patchSendPrice();
   // fix round A (F1): the length, the project and its scope shape a selection's
   // prompt — the map repaints its ONE priced button and asks the plan again
@@ -8221,10 +8171,10 @@ function closeBrowseDialog() {
   // have been replaced by a repaint while the dialog was up (a composer pick
   // re-renders the trigger; a send re-renders the whole thread). The v3.8.0
   // pattern that views/onboarding.js established.
-  // v4.5.0 fix round (audit minor 1): the id may name a control this mode
-  // does not draw (Simple has no Model picker), so the composer is the
+  // v4.5.0 fix round (audit minor 1): the id may name a control that is not
+  // drawn (Options is shut), so its button, then the composer, is the
   // fallback — focus never stays on <body>.
-  for (const id of [restoreFocusTo, 'chat-input']) {
+  for (const id of [restoreFocusTo, 'chat-options-btn', 'chat-input']) {
     const el = id ? document.getElementById(id) : null;
     if (el && !el.disabled && typeof el.focus === 'function') {
       try { el.focus(); } catch { /* detached */ }
@@ -9001,7 +8951,6 @@ function renderThreadOnly(token, opts) {
     return;
   }
 
-  const pro = isPro();
   // Everything the eyebrow needs that is NOT a property of the message
   // itself: the catalogue used to turn a model id into a friendly name, and
   // the provider fallback for a message with no model recorded. The MODEL is
@@ -9116,43 +9065,27 @@ function renderThreadOnly(token, opts) {
       via: m.citedVia && typeof m.citedVia === 'object' ? m.citedVia : undefined,
     });
     answerSources.set(i, rendered.sources);
-    // ── THE ANSWER ON THE KIT (v4.5.0) ────────────────────────────────────
-    // The text, its numbered citations, the Sources (titles; Pro adds each
-    // page's type and path), then ONE foot line: the cost, Copy and Ask again
-    // in both modes; Pro adds the model, in / out / cached tokens and the
-    // time. Every fallback, cut-off and budget notice is drawn in BOTH modes:
-    // the model-divergence line here, the cut-off note inside the answer text
-    // (llm.js appends it), the budget notice under the Sources. Pro adds the
-    // "What was read" table last.
-    const meta = answerMetaHtml(m, eyebrowCtx, i, pro, {});
-    // ── THE ANSWER BODY (Amendment 6, package H's parts) ─────────────────
-    // ONE Sources block (one-line rows; Pro adds kind and pages linking
-    // here), its last row "+ N more pages read, not quoted ›" with the calm
-    // left-out line when true (never-hide), then ONE action row — Copy · Ask
-    // again… · Show this answer on the map — with the cost at its right in
-    // both modes. The read table and the foot line left the thread (the
-    // drawer holds the read record).
+    // ── THE ANSWER ────────────────────────────────────────────────────────
+    // The text with its numbered citations, any notice about the model, the
+    // cited pages as chips, the left-out line when true, then ONE action row:
+    // Copy · Ask again… · Show on the map … What it read › · Cost. The pages
+    // read, the limits, the model, the time and the tokens are in that drawer.
+    const meta = answerMetaHtml(m, eyebrowCtx, i);
     const mapOpts = typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null;
     const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
     const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
     delete map.readList;
-    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources), { index: i });
-    map.readRow = readRow;
     const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();
-    // Q3: with the map Off there is no layout, so no "stands alone" and no
-    // links column — Sources' ⓘ says so
-    map.info = infoTip({ id: 'ask-src-info-' + i, key: 'ask.sources', detail: mapAvail ? undefined : 'The Map is off, so no page is marked as standing alone.' });
-    let sourcesBlock = sourcesHtml(rendered.sources, rendered.mentions, { detail: pro, map });
-    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Cited pages">' + readRow + '</section>';
+    const sourcesBlock = sourcesHtml(rendered.sources, rendered.mentions, { map }) +
+      leftOutHtml(readRowModel(m, readList, rendered.sources));
     const shown = !!map.current;
     const actions = answerActionsHtml({
-      index: i, copy: true, reask: true,
+      index: i, copy: true, reask: true, read: true,
       map: mapAvail ? (shown ? 'on' : 'show') : 'off',
       mapFull: typeof state.mapOpensFull === 'function' && state.mapOpensFull(),
       costHtml: meta.costText ? escapeHtml(meta.costText) : '',
       costParts: meta.costParts,
-      answeredBy: meta.answeredBy, pro, modelLabel: meta.modelLabel,
-      elapsedMs: m && typeof m.elapsedMs === 'number' ? m.elapsedMs : null,
+      answeredBy: meta.answeredBy,
     });
     return (
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
@@ -9225,7 +9158,6 @@ function renderThreadOnly(token, opts) {
 function answerBodyDeps() {
   return {
     thread: () => state.thread,
-    pro: () => isPro(),
     reask: (i, btn) => {
       const q = questionForAnswerIndex(i);
       if (!q) return;
@@ -9233,9 +9165,8 @@ function answerBodyDeps() {
         mode: 'reask',
         messageIndex: i,
         question: q,
-        // Focus returns to the composer's model trigger (the thread is usually
-        // rebuilt by the re-ask itself); in Simple there is none and
-        // closeBrowseDialog falls back to the composer (audit minor 1).
+        // Focus returns to the composer (the thread is usually rebuilt by the
+        // re-ask itself): the model's trigger, or Options while it is shut.
         restoreFocusTo: 'chat-model-lb',
       });
     },
@@ -9252,7 +9183,7 @@ function answerBodyDeps() {
     drawerOpts: (i) => {
       const m = state.thread[i];
       const ctx = { offerable: state.offerable, availableProviders: state.availableProviders, modelProvider: state.modelProvider, activeProvider: state.activeProvider, quietModelId: state.quietModelId || null };
-      const meta = m ? answerMetaHtml(m, ctx, i, isPro(), {}) : null;
+      const meta = m ? answerMetaHtml(m, ctx, i) : null;
       // fix round R3: the drawer names the model that chose the pages by its label
       const modelLabelOf = (id) => { const r = resolveChatModel(id, state.offerable, state.availableProviders); return r && r.entry && r.entry.label ? r.entry.label : id; };
       return { costText: meta ? meta.costText : '', modelLabel: meta ? meta.modelLabel : '', sources: answerSources.get(i) || undefined, modelLabelOf };

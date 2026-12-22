@@ -19,8 +19,7 @@
 /* ── THE ITEM: [checkbox] · row · trash ─────────────────────────────────────
    The row is a <button> and a <button> may not contain another interactive
    element, so the checkbox (Select mode) and the trash are its SIBLINGS.
-   `align-items: flex-start` keeps the trash on the title's line when the row
-   runs to three lines. The row takes the free width; the trash never shrinks
+   `align-items: flex-start` keeps the trash on the title's first line. The row takes the free width; the trash never shrinks
    it below its own target. */
 .chat-conv-item {
   display: flex;
@@ -31,7 +30,15 @@
 .chat-conv-item > .cur-sb-row { flex: 1 1 auto; min-width: 0; align-items: flex-start; }
 /* The identity dot rides the title's line, not the row's middle. */
 .chat-conv-item > .cur-sb-row > .cur-sb-dot { margin-top: 5px; }
-.chat-conv-item > .row-act { margin-top: 6px; }
+.chat-conv-item > .row-act { margin-top: 2px; }
+/* The row is its title alone, so a long one may take a second line. */
+.chat-conv-item .cur-sb-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 /* A ticked row reads as selected: the kit's active overlay, on the ITEM so
    the checkbox beside the row is inside the same band. */
 .chat-conv-item.selected { background: var(--mat-row-active); }
@@ -41,8 +48,7 @@
    An 8px HOLLOW rounded square, 1.5px stroke, greyscale by design. A second
    8px round dot would read as a second DOMAIN — rule 5 reserves that shape
    for identity — so the project is told apart by shape, and always with its
-   NAME in words beside it. The same glyph is on the composer's project pill
-   and in the header's meta line: one mark wherever Chat names a project. */
+   NAME in words beside it: on Options' project pill. */
 .chat-pmark {
   display: inline-block;
   flex: none;

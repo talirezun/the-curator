@@ -120,19 +120,28 @@ blockquote.chat-md-quote > p.chat-md-attrib {
    shown as inert text so nothing opens a joined or invented path. */
 .chat-cite-unresolved { color: var(--text-3); font-size: 0.88em; }
 
-/* ── THE SOURCES BLOCK (Ask answer redesign, CONTRACT Amendment 6, H) ──────
-   ONE bordered block: the head "Sources · 8 quoted ⓘ", one-line rows on the
-   kit table (number + title; Pro adds "kind" and "pages linking here"), the
-   "N more pages read, not quoted ›" row, mentions, an optional foot. Layout
-   only: every row, button and ⓘ is the kit's own (no kit- class restyled). */
-.answer-sources {
-  max-width: min(var(--prose-max), 100%);
-  margin-top: var(--space-6);
+/* ── THE CITED PAGES ───────────────────────────────────────────────────────
+   Under an answer: chips (shared/page-chip.css), the number in its domain's
+   colour, the title and any side note. In the full-screen map's panel
+   (`.is-panel`): one bordered list on the kit table, with a head and a foot.
+   Layout only: every row, button and ⓘ is the kit's own. */
+.answer-sources { max-width: min(var(--prose-max), 100%); margin-top: var(--space-6); }
+.answer-sources.is-panel {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   overflow: hidden;
 }
+.answer-sources-list { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+/* the chip's ground is the page's own surface: the only colour is the number's */
+.answer-chip { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+.answer-chip .answer-src-notes { margin-left: 0; max-width: 24ch; }
+.answer-chip .answer-src-notes:has(.answer-src-companion) { max-width: none; }
+.answer-sources:not(.is-panel) > .answer-sources-head { min-height: 0; padding: 0 0 var(--space-3); border-bottom: 0; }
+.answer-sources:not(.is-panel) > .answer-sources-more { padding: var(--space-3) 0 0; }
+.answer-sources:not(.is-panel) > .answer-mentions { padding: var(--space-3) 0 0; border-top: 0; }
+.answer-sources:not(.is-panel) .answer-sources-fold { border-top: 0; margin-top: var(--space-3); }
+.answer-left-out { max-width: min(var(--prose-max), 100%); margin: var(--space-4) 0 0; color: var(--text-2); font-size: var(--text-sm); }
 .answer-sources-head {
   display: flex;
   align-items: center;
@@ -146,8 +155,8 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 .answer-sources-words { min-width: 0; }
 .answer-sources-name { font-weight: var(--weight-semibold); color: var(--text); }
 .answer-sources-head-end { margin-left: auto; flex: none; }
-/* Simple has no labelled columns: its (empty) head row is not drawn */
-.answer-sources:not(.is-pro) table > thead { display: none; }
+/* the panel's list has one unnamed column: its (empty) head row is not drawn */
+.answer-sources table > thead { display: none; }
 .answer-src { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; vertical-align: middle; }
 /* Fix round B (B6): a row with a side note spans its cell, and the NOTE gives
    way first: it takes at most about a third of the row's text room (the cell less the
@@ -226,7 +235,6 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   border-radius: var(--radius-full);
   border: 1.5px dashed currentColor;
 }
-.answer-src-kind { color: var(--text-2); font-size: var(--text-sm); }
 .answer-sources-more { padding: var(--space-3) var(--space-5); color: var(--text-3); font-size: var(--text-sm); }
 .answer-sources-fold { border-top: 1px solid var(--border-subtle); }
 .answer-sources-fold-note { color: var(--text-2); }
@@ -242,7 +250,7 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.answer-sources.is-on-map { box-shadow: inset 3px 0 0 var(--accent-border); }
+.answer-sources.is-on-map { padding-left: var(--space-5); box-shadow: inset 3px 0 0 var(--accent-border); }
 /* the full-screen panel's block (320 px): the title may take the room */
 .answer-sources.is-panel .answer-src-title { max-width: 22ch; }
 
@@ -257,8 +265,8 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 }
 .answer-mention { font-style: italic; }
 
-/* ── THE ACTION ROW: Copy · Ask again… · Show this answer on the map, and
-   the cost at the right (it wraps under the buttons when narrow) ───────── */
+/* ── THE ACTION ROW: Copy · Ask again… · Show on the map, then What it read ›
+   and the cost at the right (it wraps under the buttons when narrow) ───────── */
 .answer-actions {
   display: flex;
   flex-wrap: wrap;
@@ -270,7 +278,8 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 }
 .answer-actions-btns { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .answer-act-copy { display: inline-flex; }
-.answer-cost { margin-left: auto; color: var(--text-2); font-size: var(--text-sm); white-space: nowrap; }
+.answer-actions-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin-left: auto; }
+.answer-cost { color: var(--text-2); font-size: var(--text-sm); white-space: nowrap; }
 .answer-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-medium); color: var(--text); } /* B9: the kit's paid figure face (mono, medium) */
 /* the cost figure may carry G's token-breakdown control: a plain figure face */
 .answer-sep { color: var(--text-3); }

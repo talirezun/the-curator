@@ -21,10 +21,10 @@
 //   leftOutLine(model)    the calm second line, or '' when nothing was left
 //                         out: "1 page that matched was left out for space",
 //                         "A page that matched was left out for space"
-//   readDrawerModel({ message, readList, sources, titleOf, pro })
+//   readDrawerModel({ message, readList, sources, titleOf })
 //       → the drawer's sections as data (bars, left out, read-not-quoted,
 //         cost); see the function.
-//   costWords({ message, costText, modelLabel, elapsedMs, pro }) → strings
+//   costWords({ message, costText, modelLabel, elapsedMs }) → strings
 
 import { fmtCount } from '../../shared/format.js';
 import { formatUsdHonest } from '../../shared/format-usd.js';
@@ -32,7 +32,7 @@ import { pageTypeOf } from '../../shared/answer.js';
 import { cleanPageTitle, slugTitle, readUnits } from '../../shared/cited-path.js';
 
 export const LEFT_OUT_UNCOUNTED = 'A page that matched was left out for space';
-/** The kind column's words (Pro), and the drawer's rows. */
+/** The kind words of the drawer's rows. */
 export const KIND_WORD = Object.freeze({ entity: 'entity', concept: 'concept', summary: 'summary', other: 'page' });
 /** How many read-not-quoted rows the drawer shows before "Show all N". */
 export const DRAWER_FIRST = 6;
@@ -219,7 +219,7 @@ function barsOf(read) {
 
 // ── HOW THE PAGES WERE CHOSEN (2026-12-08, "plan, then read", DESIGN §3.3) ───
 // `read.plan` is the record of step 1 (the AI choosing pages from a short card
-// each); the words below are the same in Simple and Pro and never behind a
+// each); the words below are never behind a
 // control: a fallback's reason and a chosen page that was not sent are
 // outcomes (data-never-pro).
 const PLAN_HOWS = ['planner', 'fallback', 'small-wiki', 'date'];
@@ -427,8 +427,7 @@ export function readDrawerModel(o) {
 
 /**
  * The cost's words: `figure` "$0.0048" (G's costText first, else the price
- * recorded when answered), `line` "$0.0048 · Flash Lite 3.5 · 1.9 s", and in
- * Pro `tokens` "12,343 tokens in · 426 out" and `rates` "priced when
+ * recorded when answered), `line` "$0.0048 · Flash Lite 3.5 · 1.9 s", `tokens` "12,343 tokens in · 426 out" and `rates` "priced when
  * answered: $0.10 in / $0.40 out per 1M".
  */
 export function costWords(o) {
@@ -446,7 +445,7 @@ export function costWords(o) {
   const secs = secondsWords(typeof x.elapsedMs === 'number' ? x.elapsedMs : (m && m.elapsedMs));
   const line = [figure || 'not recorded for this answer', model, secs].filter(Boolean).join(' · ');
   let tokens = ''; let rates = '';
-  if (x.pro) {
+  {
     const u = m && m.usage && typeof m.usage === 'object' ? m.usage : null;
     if (u && isCount(u.inputTokens) && isCount(u.outputTokens) && (u.inputTokens || u.outputTokens)) {
       tokens = fmtCount(u.inputTokens) + ' tokens in · ' + fmtCount(u.outputTokens) + ' out' +
@@ -459,7 +458,7 @@ export function costWords(o) {
   }
   // THE TWO PARTS (plan, then read): when step 1 (choosing the pages) was
   // billed, the cost says it apart — "choosing pages $0.005 · answer $0.008" —
-  // in both modes (never Pro-only); Pro adds each step's tokens. The figure
+  // with each step's tokens. The figure
   // above is then the TOTAL (the caller sums the two recorded prices).
   let parts = ''; let planTokens = ''; let answerTokens = '';
   const plan = planOf(m);
@@ -469,7 +468,7 @@ export function costWords(o) {
     const a = money(pp); const b = money(pr);
     if (a && b) parts = PLAN_PART_LABEL + ' ' + a + ' · ' + ANSWER_PART_LABEL + ' ' + b;
   }
-  if (x.pro && pp && plan.usage) {
+  if (pp && plan.usage) {
     // final audit B2: the tokens of BOTH tries when the planning model's first try was billed (the cost beside it is their sum)
     const f = plan.firstTry && plan.firstTry.usage && isCount(plan.firstTry.usage.inputTokens) && isCount(plan.firstTry.usage.outputTokens) ? plan.firstTry.usage : null;
     const u = f ? { inputTokens: plan.usage.inputTokens + f.inputTokens, outputTokens: plan.usage.outputTokens + f.outputTokens } : plan.usage;

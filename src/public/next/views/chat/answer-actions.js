@@ -13,21 +13,20 @@
 //       copy(i, btn)        optional; default: copyText(thread()[i].content)
 //                           + markCopyOutcome
 //       reask(i, btn)       Ask again… (G opens its priced dialog)
-//       showOnMap(i, btn)   Show this answer on the map
-//       openPage(path, title, backId, i, n)   a Sources row (its answer and number) or a drawer row (neither)
+//       showOnMap(i, btn)   Show on the map
+//       openPage(path, title, backId, i, n)   a cited page (its answer and number) or a drawer row (neither)
 //       sourceOf(i, n)      → { path, title } | null — answer i's source n
 //                           (G's answerSources + sourceByNumber)
 //       flyTo(i, path)      optional: the map is open, fly to that page
 //       openReader(content) → epoch   app.js openReader bound to the mount
 //       thread()            → the messages
-//       pro()               → Pro on
 //       titleOf(path)       → a page title or ''
 //       drawerOpts(i)       optional → extra openAnswerReadDrawer options
 //                           ({ costText, modelLabel, sources, readList })
 //     Hooks: `data-ans-copy`, `data-ans-reask`, `data-ans-map`,
-//     `data-ans-read`, and a Sources row (`data-src-row="<n>"` inside a kit
-//     table row; a press anywhere on the row opens it). The answer's index is
-//     the hook's value, or — for a Sources row — the nearest
+//     `data-ans-read`, and a cited page (`data-src-row="<n>"`: a chip under the
+//     answer, a kit table row in the panel, pressed anywhere). The answer's index is
+//     the hook's value, or — for a cited page — the nearest
 //     `[data-msg-index]` (the thread) or `[data-ans-index]` (the full-screen
 //     panel, which G marks with the shown answer's index).
 
@@ -116,7 +115,7 @@ export function wireAnswerBody(threadEl, deps) {
     const extra = typeof d.drawerOpts === 'function' ? (d.drawerOpts(i) || {}) : {};
     openAnswerReadDrawer(Object.assign({
       message: m, index: i, question: q.question, questionNo: q.questionNo,
-      pro: !!call(d.pro), titleOf: d.titleOf, openReader: d.openReader, openPage: d.openPage,
+      titleOf: d.titleOf, openReader: d.openReader, openPage: d.openPage,
       returnFocusTo: opener && opener.id ? opener.id : undefined,
     }, extra));
   };
@@ -139,10 +138,10 @@ export function wireAnswerBody(threadEl, deps) {
       else call(d.showOnMap, i, b);
       return;
     }
-    // ── the read row ("42 more pages read, not quoted ›") ──
+    // ── "What it read ›" under an answer; the read row in the full-screen map's panel ──
     const rd = t.closest('[data-ans-read]');
     if (rd && el.contains(rd)) {
-      const open = t.closest('[data-kit-row-open]');
+      const open = rd.hasAttribute('data-kit-link') ? rd : t.closest('[data-kit-row-open]');
       if (!open) return;
       const i = Number(rd.getAttribute('data-ans-read'));
       if (!Number.isInteger(i) || i < 0) return;
@@ -150,21 +149,23 @@ export function wireAnswerBody(threadEl, deps) {
       openDrawer(i, open);
       return;
     }
-    // ── a Sources row: anywhere on the row but another control ──
-    const tr = t.closest('.answer-sources .kit-tr-opens');
-    if (tr && el.contains(tr)) {
-      const control = t.closest('button, a, input, select, textarea, summary, [role="button"]');
+    // ── a cited page: its chip, or anywhere on its row in the panel but another control ──
+    const chip = t.closest('.answer-sources button[data-src-row]');
+    const tr = chip ? null : t.closest('.answer-sources .kit-tr-opens');
+    const at = chip || tr;
+    if (at && el.contains(at)) {
+      const control = tr ? t.closest('button, a, input, select, textarea, summary, [role="button"]') : null;
       if (control && !control.hasAttribute('data-kit-row-open')) return;
-      const mark = tr.querySelector('[data-src-row]');
+      const mark = chip || tr.querySelector('[data-src-row]');
       const n = mark ? Number(mark.getAttribute('data-src-row')) : NaN;
-      const i = indexOf(tr);
+      const i = indexOf(at);
       if (!Number.isInteger(n) || i === null) return;
       const src = call(d.sourceOf, i, n);
       if (!src || typeof src.path !== 'string') return;
       if (typeof e.preventDefault === 'function') e.preventDefault();
-      // focus goes back to the row's own button when the reader closes
-      const btn = tr.querySelector('[data-kit-row-open]');
-      if (btn && !btn.id) btn.id = 'ans-src-' + i + '-' + n + (tr.closest('[data-ans-index]') ? '-p' : '');
+      // focus goes back to the pressed page when the reader closes
+      const btn = chip || tr.querySelector('[data-kit-row-open]');
+      if (btn && !btn.id) btn.id = 'ans-src-' + i + '-' + n + (at.closest('[data-ans-index]') ? '-p' : '');
       call(d.openPage, src.path, src.title || null, btn ? btn.id : undefined, i, n);
       call(d.flyTo, i, src.path);
     }

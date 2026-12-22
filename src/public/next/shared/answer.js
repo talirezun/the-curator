@@ -38,7 +38,7 @@
 //                'entity' | 'concept' | 'summary' | 'other'.
 //   sourcesHtml(sources, mentions, opts) → the Sources block ('' when there
 //                is neither); the count is pages only, mentions listed apart.
-//                Its rows are the kit table (shared/table.js) — see below.
+//                Chips under an answer, rows in the full-screen map's panel.
 //   sourceByNumber(sources, n) → the entry, or null for anything that is not
 //                one of its numbers (so a stray attribute cannot index
 //                outside the list)
@@ -50,7 +50,6 @@
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { CITED_PAGES } from './words.js';
 import { table } from './table.js';
-import { pageKindTag } from './page-kind.js';
 import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel, cleanPageTitle, slugTitle, keyFactsParent } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
@@ -245,49 +244,37 @@ export function sourceByNumber(sources, n) {
 // 'other' reads "wiki page": it was "page", which made a screen reader say
 // "page page" for a source outside the three folders.
 const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'wiki' });
-// Pro's "kind" column (ASK-4): plain words, never pills — drawn as the kit's neutral kind tag (pageKindTag).
-const KIND_COLUMN_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'page' });
 
-// The Sources block. Every string that came from a page or a model goes
-// through escHtml; the only attribute values are this file's own literals and
-// the integer `n`. A row's accessible name reads "Source 3: Servant
-// leadership, concept page" — the number is aria-hidden (spoken in words) and
-// no path is in it or on the face, and no title= (hover-only text is a
-// defect, test-next-title-affordances): the full title is the button's name.
+// The cited pages. Every string that came from a page or a model goes through
+// escHtml; the only attribute values are this file's own literals and the
+// integer `n`. A page's accessible name reads "Source 3: Servant leadership,
+// concept page": the number is aria-hidden (spoken in words) and no path is in
+// it or on the face.
 //
-// ── sourcesHtml(sources, mentions, opts) — Ask answer redesign (CONTRACT
-// Amendment 6 §2.2, package H; PROPOSAL ASK-4, ASK-8, mockups m1 m2 m5) ─────
-// ONE bordered block: the head "Sources · N quoted ⓘ", then ONE-LINE rows on
-// the kit table (shared/table.js `table` + `drawnColumns`): the number (in the
-// domain's colour when `map.numClass` is given) and the title. No raw path on
-// the face in either mode (the reader and the drawer show it). A row press
-// opens the page (views/chat/answer-actions.js wireAnswerBody, `data-src-row`).
+// ── sourcesHtml(sources, mentions, opts) ────────────────────────────────────
+// v4.23.0 (one version of Ask): under an answer the pages are CHIPS, the ONE
+// page chip (shared/page-chip.css): the number (in the domain's colour when
+// `map.numClass` is given), the title and any side note. A press opens the page
+// (views/chat/answer-actions.js wireAnswerBody, `data-src-row`), where its kind
+// and the pages linking to it stand. The full-screen map's panel
+// (`map.panel`, 320 px) keeps its bordered list on the kit table.
 //
-//   opts.detail   Pro: the labelled columns "kind" (plain text) and "pages
-//                 linking here" (only with `map.linksIn`, i.e. a layout).
 //   opts.map      (any answer the thread draws; '' fields mean "not known"):
-//     head       the head's words (default "Sources · N quoted")
+//     head       a line above the pages. The panel's default is "Cited pages ·
+//                N quoted"; under an answer there is one only when given (an
+//                answer from a selection says what it read)
 //     words      the Map's words ({ unlinked, andMore, more }) — the ONE words
 //                file (shared/constellation/model.js via SOURCES_WORDS)
-//     unlinked   a Set of paths: "◌ stands alone", BOTH modes (a layout only;
-//                with the map Off there is none and nothing is claimed)
-//     linksIn    a Map path → N pages linking here (Pro column; a layout only)
-//     outside    a Map path → words (CN-24.11), BOTH modes, on the row
+//     unlinked   a Set of paths: "◌ stands alone" (a layout only; with the map
+//                Off there is none and nothing is claimed)
+//     outside    a Map path → words (CN-24.11), on the page
 //     numClass   the domain's identity class for each number
-//     foldAfter  CN-20: rows after this many go in ONE "and N more" fold
+//     foldAfter  CN-20: pages after this many go in ONE "and N more" fold
 //     fold       the caller's kit fold renderer (keeps its open state)
 //     current    true: this answer is the one on the map
 //     more       true while the answer streams ("more as the answer quotes them")
-//     readRow    TRUSTED: views/chat/answer-parts.js readRowHtml — the last row
-//     info       TRUSTED: the head's ⓘ (shared/button.js infoTip, key
-//                'ask.sources'; with the map Off its `detail` says there is no
-//                stands-alone / links column)
-//     panel      true: the full-screen panel (320 px): no columns at all
-//     headEnd    TRUSTED: a control at the head's end (the panel's "Hide list")
-//     foot       TRUSTED: a foot line inside the block (the panel's cost,
-//                drawn `data-never-pro` here)
-//   Retired: `show`, `keyHtml`, `after`, `linkedFrom` (now `linksIn`), the type
-//   legend and the colour-key line (into the ⓘ).
+//     panel      true: the full-screen panel. Only it takes readRow, info,
+//                headEnd and foot (TRUSTED markup)
 /** The "and N more" fold: the caller's kit fold (`map.fold`), else the same
  *  cur-fold markup drawn here (closed). `parts.metaHtml` / `bodyHtml` TRUSTED. */
 function foldHtml(parts, map) {
@@ -303,7 +290,6 @@ export const COMPANION_WORDS = 'quoted from its Key Facts';
 export function sourcesHtml(sources, mentions, opts) {
   const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : {};
   const panel = map.panel === true;
-  const detail = !!(opts && opts.detail) && !panel;
   const mw = map.words && typeof map.words === 'object' ? map.words : {};
   const mwText = (k) => (typeof mw[k] === 'string' ? mw[k] : '');
   // beside the map a number wears its domain's identity colour (the map's)
@@ -320,7 +306,6 @@ export function sourcesHtml(sources, mentions, opts) {
       + '</div>'
     : '';
   const unlinked = map.unlinked instanceof Set ? map.unlinked : null;
-  const linksMap = map.linksIn instanceof Map ? map.linksIn : (map.linkedFrom instanceof Map ? map.linkedFrom : null);
   const outsideOf = (p) => (map.outside instanceof Map && typeof map.outside.get(p) === 'string' ? map.outside.get(p) : '');
   // "◌ stands alone" (ASK-8): the Map's word (one words file), both modes;
   // only from a layout (`unlinked`), so with the map Off nothing is claimed.
@@ -335,51 +320,29 @@ export function sourcesHtml(sources, mentions, opts) {
     return parts;
   };
   const notes = list.map(noteOf);
-  const anyNote = notes.some((n) => n.length);
-  const links = detail && linksMap !== null;
-  // Fix round B (B6): the side notes ("◌ stands alone", "from the earlier
-  // answer, not in your selection") sit INSIDE the title's cell, after the
-  // title, no longer in a column of their own: the kit's one-line table gives
-  // every column after the first its full width, so a long note crushed the
-  // title to "Notes on …" (l1–l3). In the cell the note gives way first
-  // (answer.css .answer-src-notes): at most about a third of the row's text room,
-  // ellipsized, its full words as its tooltip; the title keeps the rest.
-  const columns = [
-    { id: 'page', label: '' },
-    ...(detail ? [{ id: 'kind', label: 'kind', align: 'right' }] : []),
-    ...(links ? [{ id: 'links', label: 'pages linking here', numeric: true }] : []),
-  ];
-  const rowOf = (s, k) => {
+  // One page: the same number, title and notes on a chip and on a panel row.
+  const inner = (s, k) => {
     const type = Object.hasOwn(TYPE_WORD, s.type) ? s.type : 'other';
     const n = String(Number.isInteger(s.n) ? s.n : 0);
     const note = notes[k];
-    const cells = {
-      // The press target is the kit table's first-cell button; its name reads
-      // "Source 3: Servant leadership, concept page, stands alone". No path.
-      page: { html: '<span class="answer-src" data-src-row="' + n + '">' +
-        '<span class="answer-src-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
-        '<span class="visually-hidden">Source ' + n + ': </span>' +
-        '<span class="answer-src-title">' + escHtml(s.title) + '</span>' +
-        '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
-          note.map((x) => ', ' + escHtml(x.text)).join('') + '</span>' +
-        (note.length ? '<span class="answer-src-notes" data-never-pro aria-hidden="true" title="' + escHtml(note.map((x) => x.text).join(' · ')) + '">' +
-          note.map((x) => '<span class="' + x.cls + '">' + (x.mark ? '<span class="answer-src-alone-mark"></span>' : '') +
-            '<span class="answer-src-note-t">' + escHtml(x.text) + '</span></span>').join('') + '</span>' : '') +
-        '</span>' },
-    };
-    // pre-release consistency pass (owner 2026-12-08): the word is the kit's KIND tag with the app's page-type dot
-    // (shared/page-kind.js) — the same tag the map's cards and the read drawer show; never a pill or a chip
-    if (detail) cells.kind = { html: '<span class="answer-src-kind">' + pageKindTag(KIND_COLUMN_WORD[type]) + '</span>' };
-    if (links) {
-      const v = linksMap.get(s.path);
-      cells.links = Number.isInteger(v) && v >= 0 ? v : { text: '—' };
-    }
-    return { id: 'src-' + n, cells };
+    return { n, html: '<span class="answer-src-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
+      '<span class="visually-hidden">Source ' + n + ': </span>' +
+      '<span class="' + (panel ? 'answer-src-title' : 'page-chip-label') + '">' + escHtml(s.title) + '</span>' +
+      '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
+        note.map((x) => ', ' + escHtml(x.text)).join('') + '</span>' +
+      (note.length ? '<span class="answer-src-notes" data-never-pro aria-hidden="true" title="' + escHtml(note.map((x) => x.text).join(' · ')) + '">' +
+        note.map((x) => '<span class="' + x.cls + '">' + (x.mark ? '<span class="answer-src-alone-mark"></span>' : '') +
+          '<span class="answer-src-note-t">' + escHtml(x.text) + '</span></span>').join('') + '</span>' : '') };
   };
-  const tableOf = (rows) => table({
-    id: 'answer-sources', compact: true, line: true, opens: true, pro: true,
-    columns, rows,
-  });
+  const rowOf = (s, k) => {
+    const x = inner(s, k);
+    // the panel: the press target is the kit table's first-cell button
+    if (panel) return { id: 'src-' + x.n, cells: { page: { html: '<span class="answer-src" data-src-row="' + x.n + '">' + x.html + '</span>' } } };
+    return '<button type="button" class="page-chip answer-chip" data-src-row="' + x.n + '">' + x.html + '</button>';
+  };
+  const listOf = (rows) => (panel
+    ? table({ id: 'answer-sources', compact: true, line: true, opens: true, columns: [{ id: 'page', label: '' }], rows })
+    : '<div class="answer-sources-list">' + rows.join('') + '</div>');
   const rows = list.map(rowOf);
   // A long list (CN-20): the first `foldAfter` rows, then the rest in ONE
   // fold "and N more" — every quoted page stays in the list, one press away.
@@ -389,37 +352,36 @@ export function sourcesHtml(sources, mentions, opts) {
     const folded = list.slice(foldAfter);
     const foldedUnlinked = unlinked ? folded.filter((s) => unlinked.has(s.path)).length : 0;
     const foldedOutside = folded.filter((s) => outsideOf(s.path)).length;
-    body = tableOf(rows.slice(0, foldAfter)) +
+    body = listOf(rows.slice(0, foldAfter)) +
       // the kit's ONE fold (cur-fold), drawn by the caller's `fold` (it keeps
       // its open state across repaints — fix round 4, F7). A fact that is
-      // never Pro-only ("stands alone") is also said on the fold's own line.
+      // never hidden ("stands alone") is also said on the fold's own line.
       foldHtml({
         label: typeof mw.andMore === 'function' ? mw.andMore(rows.length - foldAfter) : 'and ' + (rows.length - foldAfter) + ' more',
         metaHtml: (foldedUnlinked ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedUnlinked + ' ' + aloneWord) + '</span>' : '') +
           (foldedOutside ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedOutside + ' ' + (foldedOutside === 1 ? 'is' : 'are') + ' not in your selection') + '</span>' : ''),
-        bodyHtml: tableOf(rows.slice(foldAfter)),
+        bodyHtml: listOf(rows.slice(foldAfter)),
       }, map);
   } else if (rows.length) {
-    body = tableOf(rows);
+    body = listOf(rows);
   }
   // THE COUNT IS PAGES, AND ONLY PAGES (v3.76.0, F9).
   const headWords = typeof map.head === 'string' && map.head && list.length ? map.head
-    : list.length ? CITED_PAGES + ' · ' + list.length + ' quoted' : CITED_PAGES + ' · no wiki page';
+    : !panel ? '' : list.length ? CITED_PAGES + ' · ' + list.length + ' quoted' : CITED_PAGES + ' · no wiki page';
   const cut = headWords.indexOf(' · ');
   const headHtml = cut > 0
     ? '<strong class="answer-sources-name">' + escHtml(headWords.slice(0, cut)) + '</strong>' + escHtml(headWords.slice(cut))
-    : '<strong class="answer-sources-name">' + escHtml(headWords) + '</strong>';
+    : headWords ? '<strong class="answer-sources-name">' + escHtml(headWords) + '</strong>' : '';
   const more = map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
+  const slot = (k) => (panel && typeof map[k] === 'string' ? map[k] : '');
   return (
-    '<section class="answer-sources' + (detail ? ' is-pro' : '') + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="Cited pages">' +
-      '<div class="answer-sources-head"><span class="answer-sources-words">' + headHtml + '</span>' +
-        (typeof map.info === 'string' ? map.info : '') +
-        (typeof map.headEnd === 'string' && map.headEnd ? '<span class="answer-sources-head-end">' + map.headEnd + '</span>' : '') +
-      '</div>' +
-      body + more +
-      (typeof map.readRow === 'string' ? map.readRow : '') +
-      mentionsHtml +
-      (typeof map.foot === 'string' && map.foot ? '<div class="answer-sources-foot">' + map.foot + '</div>' : '') +
+    '<section class="answer-sources' + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="' + CITED_PAGES + '">' +
+      (headHtml
+        ? '<div class="answer-sources-head"><span class="answer-sources-words">' + headHtml + '</span>' + slot('info') +
+            (slot('headEnd') ? '<span class="answer-sources-head-end">' + slot('headEnd') + '</span>' : '') + '</div>'
+        : '') +
+      body + more + slot('readRow') + mentionsHtml +
+      (slot('foot') ? '<div class="answer-sources-foot">' + slot('foot') + '</div>' : '') +
     '</section>'
   );
 }
