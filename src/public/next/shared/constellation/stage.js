@@ -185,9 +185,10 @@ const DENSITY_LIGHT = Object.freeze({ links: 1.5, min: 0.11 });
 /** S1 (owner, 2026-12-22; replaces "at the lowest brightness" of 2026-12-08 on the DARK stage): behind an answer the brain
  *  stays faintly lit. Three dimmings had multiplied to 0.3 % of a link's resting light. Now ONE: `web`, a resting link's
  *  alpha behind an answer (0.13 at rest; light goes with its square: 12 %), the same share in Full and Light; `dot`, the
- *  most another page's dot may have. Measured at 60, 3,500 and 20,000 pages: the quoted pages stay ≥ 12× the rest's p90
+ *  most another page's dot may have; `lightMin`: Light's links are drawn stronger (no glow), so behind an answer the
+ *  dense overview's gain may go lower there (at 20,000 pages they made a red glare). Measured at 60, 3,500 and 20,000 pages: the quoted pages stay ≥ 12× the rest's p90
  *  and ≥ 4× the median other dot (e2e-constellation-focus asks for 3). Links · All keeps its two floors. */
-const BEHIND = Object.freeze({ dot: 0.22, web: 0.045 });
+const BEHIND = Object.freeze({ dot: 0.22, web: 0.045, lightMin: 0.32 });
 const FOCUS_MS = 900;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -986,10 +987,10 @@ export async function mountStage(el, o) {
     webGeo.setAttribute('kpair', new THREE.BufferAttribute(wk.subarray(0, e * 2), 1));
     webGeo.setAttribute('lam', new THREE.BufferAttribute(wl.subarray(0, e * 2), 1));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
-      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin; varying vec3 vC; varying float vF; varying float vG;\n' +
+      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin, uFocus, uRest; varying vec3 vC; varying float vF; varying float vG;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         // the dense overview: a link is one pixel wide, so its overlap = link length per world area × the world one pixel covers
-        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = ' + 'clamp(uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6), uDenseMin, 1.0)' + '; vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
+        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6); vG = clamp(vG, ' + (LS ? 'uDenseMin' : 'mix(uDenseMin, ' + BEHIND.lightMin.toFixed(2) + ', uFocus * step(1.5, uRest))') + ', 1.0); vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
         ' gl_Position = projectionMatrix * mvw; }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,

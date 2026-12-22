@@ -560,7 +560,7 @@ try {
   }
 
   // ── 5. The still drawing (c5): the grey line and its ⓘ ─────────────────
-  await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: 'still' }) }); });
+  await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: { level: 'still', at: new Date().toISOString() } }) }); });
   await page.evaluate(() => { location.reload(); });
   await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
   await until('the map, remembered open', () => document.documentElement.getAttribute('data-chat-map') === 'split', null, 15000);
@@ -1156,8 +1156,8 @@ try {
   await until('Settings › General', () => !!document.getElementById('stg-map-host') && !!document.querySelector('#stg-map-host [data-kit-seg="auto"]'), null, 30000);
   await delay(600);
   const sect = await page.evaluate(() => document.getElementById('stg-map').innerText.replace(/\s+/g, ' '));
-  step('Settings › General has "Map beside Ask": Auto · Full · Light · Off with one line each', /Map beside Ask/i.test(sect) && /Auto/.test(sect) && /Full/.test(sect) && /Light/.test(sect) && /Off/.test(sect) && /No map; Ask works as before\./.test(sect), sect.slice(0, 300));
-  step('one line says what Auto does on this computer', /Auto is drawing it .* on this computer|Auto picks the level/.test(sect), sect.slice(0, 300));
+  step('Settings › General has "Map beside Ask": Auto · Full · Light · Off, and one line for the chosen one (v4.21.0: the others are in its ⓘ)', /Map beside Ask/i.test(sect) && /Auto/.test(sect) && /Full/.test(sect) && /Light/.test(sect) && /Off/.test(sect) && /steps down by itself when it stays slow/.test(sect), sect.slice(0, 300));
+  step('one line says what Auto does on this computer', /Auto is drawing it .* on this computer|Auto draws the full map while this computer keeps up/.test(sect), sect.slice(0, 300));
   await page.evaluate(() => document.getElementById('stg-map').scrollIntoView({ block: 'start' }));
   await shot('c7-setting');
   // F3: the Light level's resting network, on the real Ask page (the one world)

@@ -586,7 +586,10 @@ async function faintRender(conn) {
   await lp.evaluate((on) => window.__stage.setLayers({ on }), onlyOn);
   await H.asleep();
   const sp = await H.space();
-  const fadeNow = await lp.evaluate((fs) => fs.filter((x) => window.__stage.debug().nav.faint(x.g)), pick.fade);
+  // where the faint pages stand NOW (the narrow stage may have been fitted anew meanwhile), those with no bright page or title at the pointer
+  const fadeNow = await lp.evaluate((fs) => { const n = window.__stage.debug().nav; const at = window.__stage.pageList().map((r, g) => ({ g, p: n.screen(r) })).filter((x) => x.p);
+    const bright = at.filter((x) => !n.faint(x.g));
+    return fs.filter((x) => n.faint(x.g)).map((x) => at.find((y) => y.g === x.g)).filter((x) => x && !bright.some((b) => Math.hypot(b.p[0] - x.p[0], b.p[1] - x.p[1]) < 16) && !n.labels.some((l) => x.p[0] >= l.box[0] && x.p[0] <= l.box[0] + l.box[2] && x.p[1] >= l.box[1] && x.p[1] <= l.box[1] + l.box[3])); }, pick.fade);
   // hover: a real pointer at a faint page's own coordinates — no hover, no card; the same point with the type on hovers it
   const hov = [];
   for (const f of fadeNow.slice(0, 6)) {
