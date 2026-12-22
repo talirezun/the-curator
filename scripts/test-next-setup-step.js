@@ -69,9 +69,10 @@ const section = (t) => console.log(`\n${t}`);
 // on here (shared/pro.js's own setPro, over a stub fetch). §25 holds Simple.
 const PRO = await import('../src/public/next/shared/pro.js');
 PRO.__setProEnv({ fetch: async (_u, o) => ({ ok: true, json: async () => ({ uiDetail: JSON.parse(o.body).uiDetail }) }), toast: () => null, dismissToast: () => false });
-await PRO.setPro(true);
 const S0 = await import('../src/public/next/views/setup-step.js');
 const S = { ...S0, renderSetupBody: (s, ui = {}) => S0.renderSetupBody(s, { pro: true, ...ui }) };
+// v4.23.0: one wording. The server's to-fix lines say their plain twin for everyone;
+// the `pro` arms of renderSetupBody (dead in the app) are still exercised here.
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
 const ALL_OPEN = { 'setup-tools': true, 'setup-repo': true, 'setup-computers': true };
 
@@ -327,7 +328,7 @@ section('§6  the fix buttons');
   ok(/<span class="mem-setup-inline-path">~\/\.gemini\/antigravity\/mcp_config\.json<\/span>/.test(nh), 'the file path in the sentence is set in mono', nh);
   ok(/href="\/api\/setup\/skills\/my-curator\.zip" download/.test(S.fixButtons({ fix: { kind: 'skills' } }, null)), 'outdated skills → Open Settings › Agents and the two .zip downloads');
   ok(/data-setup-act="change-repo">Change folder</.test(S.fixButtons({ fix: { kind: 'change-repo' } }, null)), 'a folder not on this computer → Change folder');
-  ok(/data-setup-act="copy-marker">Copy marker line</.test(S.fixButtons({ fix: { kind: 'copy-marker' } }, null)), 'a missing marker → Copy marker line');
+  ok(/data-setup-act="copy-marker">Copy the project line</.test(S.fixButtons({ fix: { kind: 'copy-marker' } }, null)), 'a missing marker → Copy marker line');
 }
 
 section('§7  the Tools table');
@@ -436,15 +437,15 @@ section('§10 a tool\'s evidence, in the reader');
   const custom = { ...maint(), tools: [{ id: 'my-harness', label: 'My Harness', custom: true, status: 'no-save', saved: { at: null },
     mcpSnippet: { format: 'json', text: '{"mcpServers":{"my-curator":{}}}' }, instructionFile: 'AGENTS.md' }] };
   const c = S.toolReaderContent(custom, 'my-harness').bodyHtml;
-  ok(/<pre class="mem-setup-snippet"><code>\{&quot;mcpServers&quot;/.test(c) && /data-setup-act="copy-snippet" data-tool="my-harness">Copy MCP entry</.test(c), 'a custom tool: its MCP entry, "Copy MCP entry"');
+  ok(/<pre class="mem-setup-snippet"><code>\{&quot;mcpServers&quot;/.test(c) && /data-setup-act="copy-snippet" data-tool="my-harness">Copy the setup text</.test(c), 'a custom tool: its MCP entry, "Copy the setup text"');
   ok(/reads AGENTS\.md/.test(c) && /data-setup-act="copy-block">Copy agent instructions</.test(c), '…the AGENTS.md hint with "Copy agent instructions"');
   ok(/my-curator\.zip/.test(c) && /curator-continuity\.zip/.test(c), '…the skills .zip links');
   ok(/data-setup-act="remove-tool" data-tool="my-harness">Remove from this list</.test(c), '…and Remove (a v3.79.0 payload: a custom tool the owner added)');
   const dsh = { ...maint(), tools: [{ id: 'dsh', label: 'DeepSeek Harness', status: 'no-save', saved: { at: null }, mcpSnippet: { format: 'yaml', text: 'plugins:\n  - my-curator' } }] };
-  ok(/Paste into ~\/\.dsh\/cordis\.patch\.yml \(merge — do not copy over the file\); never cordis\.yml\./.test(S.toolReaderContent(dsh, 'dsh').bodyHtml.replace(/<[^>]+>/g, '')),
+  ok(/Paste the setup text into ~\/\.dsh\/cordis\.patch\.yml, adding to what is there — never into cordis\.yml\./.test(S.toolReaderContent(dsh, 'dsh').bodyHtml.replace(/<[^>]+>/g, '')),
     'dsh (contract amendment A1): paste into ~/.dsh/cordis.patch.yml, merge, never cordis.yml');
   const unm = { ...maint(), tools: [{ id: 'goose', label: 'goose', measured: false, status: 'no-save', saved: { at: null }, mcpSnippet: { format: 'json', text: '{}' } }] };
-  ok(/Config location not measured — copy the entry by hand/.test(S.toolReaderContent(unm, 'goose').bodyHtml), 'an unmeasured config location: "config location not measured — copy the entry by hand"');
+  ok(/doesn’t know where goose keeps its settings — copy the setup text into them by hand/.test(S.toolReaderContent(unm, 'goose').bodyHtml), 'an unmeasured config location: "config location not measured — copy the entry by hand"');
   // Amendment A2: a known tool whose MCP is fine is not handed an entry to paste.
   const known = { ...maint(), tools: [{ ...maint().tools[0], mcpSnippet: { format: 'json', text: '{"x":1}' } }] };
   ok(!/mem-setup-snippet/.test(S.toolReaderContent(known, 'claude-code').bodyHtml), 'a known tool with MCP configured: no entry to paste');
@@ -682,7 +683,7 @@ section('§17 a Repository file, in the reader (contract §C)');
   ok(/Not in this folder/.test(miss.bodyHtml) && /Antigravity reads AGENTS\.md every time it starts\. Create it at the top of ~\/code\/ott, paste the agent instructions at its very top, then commit and push\./.test(miss.bodyHtml)
     && /data-setup-act="copy-block">Copy agent instructions</.test(miss.bodyHtml), 'a missing file: what goes there, and Copy agent instructions', miss.bodyHtml);
   const mk = S.fileReaderContent(d, '.curator-project', { ok: true, name: '.curator-project', exists: false, text: '' }, { md });
-  ok(/holds one line — projects\/ott — so agents and hooks/.test(mk.bodyHtml) && /data-setup-act="copy-marker">Copy marker line</.test(mk.bodyHtml)
+  ok(/holds one line — projects\/ott — so agents and hooks/.test(mk.bodyHtml) && /data-setup-act="copy-marker">Copy the project line</.test(mk.bodyHtml)
     && /data-path="\/Users\/t\/code\/ott">Reveal the folder</.test(mk.bodyHtml), 'a missing marker: its one line, Copy marker line, Reveal the folder');
   const mkp = S.fileReaderContent(d, '.curator-project', { ok: true, name: '.curator-project', exists: true, text: 'projects/ott\n', marker: { committed: true, pushed: false } }, { md });
   ok(/<pre class="mem-setup-file-pre">projects\/ott\n<\/pre>/.test(mkp.bodyHtml) && /Committed, not pushed yet\./.test(mkp.bodyHtml) && !/class="MD"/.test(mkp.bodyHtml),
@@ -886,7 +887,7 @@ section('§22 Remove — where it would take the row away, and why a saved tool 
   ok(!/remove-tool/.test(sr) && /has saved this project, so it stays on the list — its saves are this project’s record/.test(sr), 'a tool that has SAVED: no Remove, and the reader says why');
   ok(!/remove-tool/.test(foldNamed(S.renderSetupBody({ data: saved }, { openFolds: ALL_OPEN }), 'setup-tools').body), '…and no row trash');
   const conf = { ...d, tools: [{ ...ws, removable: { ok: false, why: 'configured' } }] };
-  ok(/MCP settings on this computer name The Curator, so The Curator keeps checking it/.test(S.toolReaderContent(conf, 'windsurf').bodyHtml), 'configured here: says why it stays');
+  ok(/settings on this computer name The Curator, so The Curator keeps checking it/.test(S.toolReaderContent(conf, 'windsurf').bodyHtml), 'configured here: says why it stays');
   ok(!/On this computer’s list/.test(S.toolReaderContent(maint(), 'claude-code').bodyHtml), 'a tool nobody added: no Remove section at all');
   ok(S.removableOf({ custom: true, saved: { at: null } }).ok === true && S.removableOf({ custom: true, userAdded: false }).ok === false
     && S.removableOf({ id: 'codex' }).ok === false, 'a v3.79.0 payload (no `removable`): only a custom tool the owner added');
@@ -911,9 +912,9 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
     && !/aria-label="Then"/.test(html) && !/settings-block-num/.test(html),
     'the one step left leads (to-do box), then "Done on this Mac" — a missing first save is no step under "Then" (v4.19.0 §10)');
   ok(html.indexOf('mem-setup-guide') > 0 && html.indexOf('mem-setup-guide') < html.indexOf('mem-setup-ev"'), 'the guide sits ABOVE the evidence');
-  ok(/Add this entry to ~\/\.codeium\/windsurf\/mcp_config\.json \(JSON\) — create the file if it isn’t there, then restart Windsurf \/ Devin Desktop\./.test(text),
+  ok(/Add this setup text to ~\/\.codeium\/windsurf\/mcp_config\.json — create the file if it isn’t there, then restart Windsurf \/ Devin Desktop\./.test(text),
     'step 1 names the exact file and its format', text.slice(0, 500));
-  ok(/<pre class="mem-setup-snippet"><code>\{&quot;mcpServers&quot;/.test(html) && /data-setup-act="copy-snippet" data-tool="windsurf">Copy MCP entry/.test(html), 'step 1 shows the entry and "Copy MCP entry"');
+  ok(/<pre class="mem-setup-snippet"><code>\{&quot;mcpServers&quot;/.test(html) && /data-setup-act="copy-snippet" data-tool="windsurf">Copy the setup text/.test(html), 'step 1 shows the entry and "Copy the setup text"');
   ok(!/data-setup-act="reveal"/.test(html.split('data-guide-step="skills"')[0]), 'no Reveal for a file that does not exist');
   const withFile = { ...d, tools: [{ ...ws, mcpTarget: { ...ws.mcpTarget, exists: true, file: '/Users/t/.codeium/windsurf/mcp_config.json' } }] };
   ok(/data-setup-act="reveal" data-path="\/Users\/t\/\.codeium\/windsurf\/mcp_config\.json">Reveal mcp_config\.json/.test(S.toolReaderContent(withFile, 'windsurf').bodyHtml), '…and Reveal when it does');
@@ -956,7 +957,7 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
     instructionFixes: [{ kind: 'copy-block', label: 'Copy instructions' }, { kind: 'copy-command', label: 'Copy the git command that commits and sends it',
       command: 'git add -- AGENTS.md && git commit -m "Add The Curator instructions" -- AGENTS.md && git push', cwdDisplay: '~/code/ott' }] };
   const cus = S.toolGuideSteps(cu, { ...agd, tools: [cu], toFix: [] }).steps;
-  ok(cus[0].state === 'cant' && /most harnesses read this mcpServers shape/.test(cus[0].html), 'a custom tool: MCP "can’t check here", with the generic entry');
+  ok(cus[0].state === 'cant' && /Add this setup text to [^.]*settings\./.test(cus[0].html), 'a custom tool: MCP "can’t check here", with the generic text');
   ok(cus[2].state === 'todo' && /assumed — most harnesses do/.test(cus[2].html) && /data-cmd="git add -- AGENTS\.md/.test(cus[2].doors), '…its assumed AGENTS.md, with the commit-and-push command');
   const verifiedNoSkills = S.toolGuideSteps({ ...ag, skillsTarget: { path: null, verified: true } }, agd).steps[1];
   ok(verifiedNoSkills.state === 'skip' && /has no skills support — skip this step/.test(verifiedNoSkills.html) && !verifiedNoSkills.doors, 'a tool known to have no skills: skip, no downloads');
@@ -1001,8 +1002,7 @@ section('§24 the Tools fold says what "ready" takes, in one sentence');
 
 section('§25 P5-D12: with Pro off, the server\'s plain twin — in the connect flow\'s steps, the notes and the presses');
 {
-  await PRO.setPro(false);
-  ok(S.setupWordsSimple() === true, 'Pro off: the plain words are in force');
+  ok(S.setupWordsSimple() === true, 'the plain words are in force');
   const line = { tool: 'windsurf', kind: 'bridge', text: 'Windsurf: no MCP entry in ~/.codeium/windsurf/mcp_config.json (JSON).',
     detail: 'Paste the snippet, then restart Windsurf.',
     simpleText: 'Windsurf is not connected to The Curator yet.', simpleDetail: 'Put the setup text in its settings file, then restart Windsurf.',
@@ -1024,9 +1024,7 @@ section('§25 P5-D12: with Pro off, the server\'s plain twin — in the connect 
   ok(/>Copy the project line</.test(S.fixButtons({ fixes: [{ kind: 'copy-marker' }] }, null)), 'an older server with no simpleLabel: Simple\'s own default "Copy the project line"');
   const older = { ...line, simpleText: undefined, simpleDetail: undefined };
   ok(/no MCP entry/.test(S.toFixNotes({ ...d, toFix: [older] })), 'an older server with no twin: its own words are said (never nothing)');
-  await PRO.setPro(true);
-  const pro1 = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
-  ok(/no MCP entry/.test(stripTags(pro1.html)) && />Copy MCP entry</.test(pro1.doors), 'Pro on: the technical words and "Copy MCP entry" (dumb cross-check)');
+
 }
 
 section('§26 P5-D12 (audit M4): the connect flow\'s OWN prose and the steps reader, with Pro off');
@@ -1039,7 +1037,6 @@ section('§26 P5-D12 (audit M4): the connect flow\'s OWN prose and the steps rea
   const plainOk = (txt) => !BAN.test(String(txt).replace(FILE, ''));
   const ws = windsurf380();
   const d = { ...maint(), tools: [ws], addedTools: ['windsurf'] };
-  await PRO.setPro(false);
   const step = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
   const txt = stripTags(step.html + step.doors);
   ok(/Add this setup text to/.test(txt) && plainOk(txt), 'Simple: the step says "Add this setup text to …", with no MCP / JSON / entry', txt.slice(0, 400));
@@ -1052,10 +1049,7 @@ section('§26 P5-D12 (audit M4): the connect flow\'s OWN prose and the steps rea
   ok(ev[0].heading === 'Connection to The Curator', 'Simple: the reader\'s heading is "Connection to The Curator"', ev[0].heading);
   const ev2 = S.toolEvidence({ id: 'x', label: 'X', bridge: { word: 'ok' } }, d);
   ok(ev2.some((e) => e.heading === 'Connection to The Curator') && !ev2.some((e) => /MCP/.test(e.heading)), 'Simple: and so for an older server\'s cells');
-  await PRO.setPro(true);
-  const proStep = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
-  ok(/Add this entry to/.test(stripTags(proStep.html)) && S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP server', lines: ['ok'] }] }, d)[0].heading === 'Connection (MCP)',
-    'Pro: the technical words stay (dumb cross-check)', stripTags(proStep.html).slice(0, 300));
+
 }
 
 console.log(`\n${failed ? '✗' : '✓'} test-next-setup-step: ${passed} passed, ${failed} failed`);
