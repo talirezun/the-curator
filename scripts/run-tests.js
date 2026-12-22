@@ -1051,6 +1051,7 @@ const OFFLINE_SUITE_TIMEOUT_MS = {
   'test-backup-both-changed.js': 300_000,
   'test-backup-left-out-files.js': 300_000,
   'test-lane.js': 300_000,
+  'test-cloud-two-computers.js': 300_000,   // 71 s alone (v4.22.0): five pairs of computers, each step its own process
 };
 const LIVE_TIMEOUT_MS = 600_000;     // 10 min — most live suites
 
