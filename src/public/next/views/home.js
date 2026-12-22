@@ -303,11 +303,11 @@ function modelOf(data) {
 // ── v4.18.0 (contract §6, §8): Home ALIVE ─────────────────────────────────
 // Every real event in GET /api/presence `events` plays ONCE per app session
 // (its key is kept here); a repaint asked for while a token is in flight waits
-// until it lands, so the morph never cuts it. Presence is re-read every 30 s
+// until it lands, so the morph never cuts it. Presence is re-read every 60 s (v4.22.0; 30 s before)
 // while Home is the visible view, and never in the background.
 const seenEvents = new Set();
 let paintHeld = false;
-export const PRESENCE_EVERY_MS = 30000;
+export const PRESENCE_EVERY_MS = 60000;
 let presenceTimer = null;
 
 function mapEl() {

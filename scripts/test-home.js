@@ -769,5 +769,12 @@ section('§19 v4.22.0 (B2 F7) — Home\'s cards open the thing they name');
   ok(/hm-card-open-dom-d/.test(all) && /hm-card-open-dom-e/.test(all) && !/data-hm-act="more"/.test(all), '...which shows the rest');
 }
 
+section('§20 v4.22.0 — Home asks who is working once a minute, not twice (B3 no. 8)');
+{
+  const src = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
+  const every = Number(/export const PRESENCE_EVERY_MS = ([0-9_]+);/.exec(src)[1].replace(/_/g, ''));
+  ok(every === 60000, 'every 60 s (the value scripts/resource-gate.mjs counts with)', String(every));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
