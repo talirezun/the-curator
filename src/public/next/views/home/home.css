@@ -11,7 +11,7 @@
    the end of this file collapse the cards and the map when the column is
    narrow; at every width without Setup they draw exactly what they drew. */
 .hm-page { container-type: inline-size; }
-.hm-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+.hm-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; margin-top: var(--space-10); }
 /* G12 (p1): on a narrow screen the ONE list of what needs you comes first,
    above Who is working where (the picture keeps its first place on wide
    screens, h1). Order only: the DOM and the reading order of a screen
@@ -138,6 +138,16 @@
   .hm-map-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: "p1 p1" "h m" "f f" "p2 p2" "b s" "p3 p3" "c t" "k k"; }
   .hm-map-folder { flex-direction: row; } .hm-map-folder .hm-map-node { flex: 1 1 0; } .hm-map-path { display: none; }
+}
+/* A phone: one column, every fact in full. A wire that passes a heading or a place that is not set up goes behind it. */
+@container (max-width: 480px) {
+  .hm-map-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "p1" "h" "m" "f" "p2" "b" "s" "p3" "c" "t" "k"; gap: var(--space-6); }
+  .hm-map-folder { flex-direction: column; } .hm-map-folder .hm-map-node { flex: none; }
+  .hm-map-sub { white-space: normal; }
+  .hm-map-place, .hm-map-node[data-off] { background: var(--surface); }
+  .hm-row { flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
+  .hm-row-text { flex-basis: calc(100% - 40px); }
+  .hm-row-title, .hm-row-sub { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .hm-map-wire.is-moved { animation: none; } }
 

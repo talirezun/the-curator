@@ -149,8 +149,8 @@ try {
   step('★ after the backup the page says that the phone’s copy is being made, with no reload', going && !/not made here yet/.test(await box()), await words());
   step('★ and its end: same as GitHub, as of just now', await fresh() && copy() === main(), { box: await box(), copy: copy(), main: main() }); await shot('two-6-phone-end');
   await delay(1000);
-  let looks = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /sync\/(job|overview)/.test(e.name)).length); await delay(3000);
-  step('then nothing is asked any more', await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /sync\/(job|overview)/.test(e.name)).length) === looks);
+  await page.evaluate(() => performance.clearResourceTimings()); await delay(3000);
+  step('then nothing is asked any more', await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /sync\/(job|overview)/.test(e.name)).length) === 0);
 
   phoneHook(':'); await backUp();
   step('★ a copy faster than one look: its end is on the page', await fresh() && copy() === main(), { box: await box(), copy: copy(), main: main() });
