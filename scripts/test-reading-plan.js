@@ -339,6 +339,15 @@ section('6. The owner\'s budget wins, and no budget tick is offered');
   const est = await RP.estimateReadingPlan('work', 'lean');
   eq(est.budgetBytes, 32768, 'the estimate reports the owner\'s budget');
   eq(est.budgetSource, 'owner', 'the estimate reports budgetSource owner');
+  // v4.22.0: hidden reasoning bills as output, and the call's own ceiling bounds both together
+  const range = RP.outputTokenRange(est.documentCount);
+  useConfig({ geminiApiKey: 'zz-test-dummy-key-not-real', activeProvider: 'gemini' });
+  const lite = (await RP.estimateReadingPlan('work', 'lean')).runsOn;
+  process.env.LLM_MODEL = 'gemini-3.7-flash';
+  const flash = (await RP.estimateReadingPlan('work', 'lean')).runsOn;
+  delete process.env.LLM_MODEL;
+  eq(lite.outputTokensHigh, range.high, 'a model that does not think: the reply alone, as before');
+  eq(flash.outputTokensHigh, Math.min(Math.max(1024, range.high * 2), range.high + 3500), 'a model that thinks: its reasoning too, up to the call\'s ceiling');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

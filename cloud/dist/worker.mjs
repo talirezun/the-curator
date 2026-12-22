@@ -7452,6 +7452,35 @@ function linesOf(content, only = null) {
   return out;
 }
 
+// ── A sentence that stands on two or three lines of an original ───────────
+// A PDF's text breaks where its page did, so the subject can stand on one line and the
+// figure on the next. Such a sentence is read as well as its lines, never instead of
+// them: joining the lines themselves lost details that one line held on its own.
+const SOFT_MIN = 40;        // a shorter line ended because it was finished: a label, a cell, a heading
+const SPANS_MAX = 4;        // sentences read closely in one original
+const SOFT_LINES = 2;       // on each side of a line that holds a word of the question
+const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+•◦▪●–]\s|>|\d{1,3}[.)]\s|\|)/;
+/** Does the text of line `a` run on in line `b`? Not over a table's cells, nor into a new item or heading. */
+const runsOn = (a, b) => a.trim().length >= SOFT_MIN && !!b && !BLOCK_START.test(b) && !/^#{1,6}\s/.test(a) && !/\||\t/.test(a + b);
+/** The sentences of these lines that stand on more than one of them, as written (a line break becomes a space). */
+function sentencesAcross(lines) {
+  let text = '';
+  const breaks = [];
+  for (const line of lines) {
+    const t = readable(line);
+    // "5" at a line's end and "300" at the next one's start are not "5 300"
+    if (text) { breaks.push(text.length); text += /\d$/.test(text) && /^\d/.test(t) ? '  ' : ' '; }
+    text += t;
+  }
+  const out = [];
+  let from = 0;
+  for (const m of [...text.matchAll(/(?<=[.!?])\s+(?=[A-Z\u00c0-\u00de\u0100-\u1fff"“(])/g), { index: text.length, 0: '' }]) {
+    if (breaks.some((b) => b > from && b < m.index)) out.push(text.slice(from, m.index));
+    from = m.index + m[0].length;
+  }
+  return out;
+}
+
 /** At most `max` characters around `at`, cut at a space that is not inside a number ("1 000"), the cuts marked "…". */
 function windowOf(text, at, max) {
   if (text.length <= max) return text;
@@ -7479,7 +7508,30 @@ const NAMED_SHARE = 0.6;
 const NEAR_BEST = 0.7;
 const ABSENT_MAX = 5;
 const READ_PAGES_MAX = 150;
+const READ_SPANS_MAX = 30;
 const READ_LINES_MAX = 16;
+
+/**
+ * Where a sentence of an original may stand on several lines: around each line with a word of
+ * the question, the lines that run on into it and out of it, when they add a word of the question
+ * or the figure that line does not have. [{ from, to, x }], the most of the question first.
+ */
+function spansOf(rows, held, w) {
+  const out = [];
+  const on = new Map(held);
+  for (const [n, own] of held) {
+    let from = n;
+    let to = n;
+    while (from > 0 && n - from < SOFT_LINES && runsOn(rows[from - 1], rows[from])) from--;
+    while (to - n < SOFT_LINES && runsOn(rows[to], rows[to + 1])) to++;
+    if (from === to) continue;
+    const all = new Set(own);
+    let digit = false;
+    for (let i = from; i <= to; i++) { for (const t of on.get(i) || []) all.add(t); digit = digit || /\d/.test(rows[i]); }
+    if (all.size > own.length || (digit && !/\d/.test(rows[n]))) out.push({ from, to, x: [...all].reduce((sum, i) => sum + w[i], 0) });
+  }
+  return out.sort((a, b) => b.x - a.x || a.from - b.from).slice(0, SPANS_MAX);
+}
 
 /**
  * The lines of `pages` ([{ path, content, lower?, original? }]) that
@@ -7528,26 +7580,43 @@ function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_LINE_MAX
   const rare = terms.map((t, i) => t.exact && (t.kind === 'phrase' || df[i] <= rareMax));
   // the pages worth reading line by line: those with the best single line, by the cheap test
   const read = cand.filter((c) => c.bits.length > 1 || rare[c.bits[0]]);
+  // a question for no detail keeps the prompt it had, so its sentences are not read
+  const across = wordsMin === 2 || rare.some((r, i) => r && df[i] > 0);
   for (const c of read) {
     const by = [];
-    c.body.split('\n').forEach((line, n) => {
+    const held = across && c.p.original === true ? [] : null;   // [n, the terms on line n]
+    const rows = c.body.split('\n');
+    rows.forEach((line, n) => {
       let x = 0;
-      for (const i of c.bits) if (mayHold(line, terms[i])) x += w[i];
-      if (x > 0) by.push({ n, x });
+      const on = [];
+      for (const i of c.bits) if (mayHold(line, terms[i])) { x += w[i]; on.push(i); }
+      if (x > 0) { by.push({ n, x }); if (held) held.push([n, on]); }
     });
     by.sort((a, b) => b.x - a.x || a.n - b.n);
     c.w = by.length ? by[0].x : 0;
+    c.spans = held ? spansOf(rows, held, w) : [];
     c.lines = new Set(by.slice(0, READ_LINES_MAX).map((l) => l.n));
   }
-  read.sort((a, b) => b.w - a.w || (a.p.path < b.p.path ? -1 : a.p.path > b.p.path ? 1 : 0)).splice(READ_PAGES_MAX);
+  read.sort((a, b) => b.w - a.w || (a.p.path < b.p.path ? -1 : a.p.path > b.p.path ? 1 : 0));
+  // the pages read for their lines stay the same ones; beyond them, originals that have a sentence
+  const beyond = read.splice(READ_PAGES_MAX).filter((c) => c.spans.length).sort((a, b) => b.spans[0].x - a.spans[0].x);
+  read.push(...beyond.slice(0, READ_SPANS_MAX));
   const hits = [];
   let passed = 0;
-  for (const { p, bits, lines } of read) {
+  for (const { p, bits, lines, spans } of read) {
     const mine = bits.map((i) => terms[i]);
     const h1 = /^#\s+(.+)$/m.exec(p.content);
     const title = matchLine(foldText(`${h1 ? h1[1] : ''} ${p.path.split('/').pop().replace(/\.md$/, '').replace(/-/g, ' ')}`), mine).got;
     const best = [];
-    for (const l of linesOf(searchable(p.content), (n) => lines.has(n))) {
+    const text = searchable(p.content);
+    const joined = [];
+    if (spans.length) {
+      const rows = text.split('\n');
+      const once = new Set(spans.flatMap(({ from, to }) => sentencesAcross(rows.slice(from, to + 1))).filter((t) => t.length <= lineMax));
+      // a part of a longer sentence that is there too says nothing more
+      for (const t of once) if (![...once].some((o) => o !== t && o.includes(t))) joined.push({ text: t, own: t, link: false, section: '', joined: true });
+    }
+    for (const l of [...linesOf(text, (n) => lines.has(n)), ...joined]) {
       const { got, at } = matchLine(foldText(l.text), mine);
       if (at < 0) continue;
       // a link's target: its words count where the line is a sentence, its figures never
@@ -7560,14 +7629,23 @@ function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_LINE_MAX
       });
       const figure = holdsFigure(l.own);
       if (!hasRare && !(words + about >= wordsMin && figure && line + named >= total * WORDS_SHARE)) continue;
-      best.push({ path: p.path, line: shown(l, at, lineMax), section: l.section, original: p.original === true, figure, words, score: line + named + (figure ? total * 0.1 : 0) });
+      best.push({ path: p.path, line: shown(l, at, lineMax), section: l.section, original: p.original === true, figure, words, score: line + named + (figure ? total * 0.1 : 0), ...(l.joined ? { joined: true } : {}) });
     }
-    passed += best.length;
-    hits.push(...best.sort((a, b) => b.score - a.score).slice(0, perPage));
+    best.sort((a, b) => b.score - a.score);
+    // one sentence a page, beside its lines and only when it holds more than each of them; a line that stands whole in it is not said twice
+    const top = best.find((h) => h.joined);
+    const own = best.filter((h) => !h.joined);
+    const sentence = top && !(own.length && own[0].score >= top.score - 1e-9) ? top : null;
+    const rest = sentence ? own.filter((h) => !sentence.line.includes(h.line)) : own;
+    passed += rest.length + (sentence ? 1 : 0);
+    hits.push(...(sentence ? [sentence] : []), ...rest.slice(0, perPage));
   }
   // equal lines keep the page order above, a page's own line before one of an original
   hits.sort((a, b) => b.score - a.score || Number(a.original) - Number(b.original));
-  const kept = hits.filter((h, i) => h.score >= hits[0].score * NEAR_BEST && hits.findIndex((x) => x.path === h.path && x.line === h.line) === i).slice(0, Math.max(0, max));
+  // a line is measured against the best line, so a sentence never pushes it out
+  const bar = (joined) => (hits.find((h) => joined || !h.joined) || { score: 0 }).score * NEAR_BEST;
+  const bars = [bar(false), bar(true)];
+  const kept = hits.filter((h, i) => h.score >= bars[h.joined ? 1 : 0] && hits.findIndex((x) => x.path === h.path && x.line === h.line) === i).slice(0, Math.max(0, max)).map(({ joined, ...h }) => h);
   return { hits: kept, more: passed - kept.length, absent: terms.filter((t, i) => t.exact && (t.hard || t.kind === 'phrase') && !df[i] && !mayStand(t, list)).map((t) => t.raw).slice(0, ABSENT_MAX) };
 }
 
