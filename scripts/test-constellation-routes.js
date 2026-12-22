@@ -75,6 +75,7 @@ writeSyntheticDomain(DOMAINS, 'shared-team', 80, { seed: 6 });
 writeFileSync(path.join(DOMAINS, 'shared-team', 'CLAUDE.md'), '---\nreadonly: true\n---\n# Domain: Team brain\n');
 
 // ── §1 ───────────────────────────────────────────────────────────────────
+const AT = '2026-12-22T10:00:00.000Z';
 section('§1 the setting route');
 {
   let r = await get('/config/constellation');
@@ -88,7 +89,7 @@ section('§1 the setting route');
   writeFileSync(CONFIG, JSON.stringify({ uiDetail: 'pro', anthropicApiKey: 'zz-fake-key' }, null, 2) + '\n');
   for (const [label, body] of [
     ['an unknown mode', { mode: 'flat' }], ['a mode in another case', { mode: 'Auto' }], ['an unknown key', { mode: 'auto', colour: 'blue' }],
-    ['an empty object', {}], ['mapOpen as a string', { mapOpen: 'true' }], ['an unknown tier', { tier: 'flat' }],
+    ['an empty object', {}], ['mapOpen as a string', { mapOpen: 'true' }], ['an unknown tier', { tier: { level: 'flat', at: AT } }], ['the bare word of v4.21', { tier: 'still' }], ['a tier with no time', { tier: { level: 'still' } }], ['a tier with more in it', { tier: { level: 'still', at: AT, x: 1 } }],
     ['a tier of the wrong type', { tier: 3 }], ['an array', ['mode']], ['a prototype key', JSON.parse('{"__proto__": {"mode": "off"}}')],
   ]) {
     const before = readFileSync(CONFIG, 'utf8');
@@ -98,13 +99,18 @@ section('§1 the setting route');
   }
   let x = await post('/config/constellation', { mode: 'full', mapOpen: true });
   ok(x.status === 200 && JSON.stringify(x.body) === '{"mode":"full","mapOpen":true,"tier":null,"layers":null}', 'a valid subset is saved and answered (CN-25: layers null)', JSON.stringify(x));
-  x = await post('/config/constellation', { tier: 'still' });
-  ok(x.status === 200 && x.body.mode === 'full' && x.body.mapOpen === true && x.body.tier === 'still', 'a second subset keeps the first', JSON.stringify(x));
+  x = await post('/config/constellation', { tier: { level: 'still', at: AT } });
+  ok(x.status === 200 && x.body.mode === 'full' && x.body.mapOpen === true && x.body.tier.level === 'still', 'a second subset keeps the first', JSON.stringify(x));
   r = await get('/config/constellation');
-  ok(JSON.stringify(r.body) === '{"mode":"full","mapOpen":true,"tier":"still","layers":null}', 'GET reads it back (CN-25: layers null)');
+  ok(JSON.stringify(r.body) === '{"mode":"full","mapOpen":true,"tier":{"level":"still","at":"' + AT + '"},"layers":null}', 'GET reads it back (CN-25: layers null)');
   const file = JSON.parse(readFileSync(CONFIG, 'utf8'));
   ok(file.uiDetail === 'pro' && file.anthropicApiKey === 'zz-fake-key', 'other settings in the file survive');
-  ok(JSON.stringify(file.constellation) === '{"mode":"full","mapOpen":true,"tier":"still"}', 'stored as one object');
+  ok(JSON.stringify(file.constellation) === '{"mode":"full","mapOpen":true,"tier":{"level":"still","at":"' + AT + '"}}', 'stored as one object');
+  x = await post('/config/constellation', { mode: 'auto' });
+  ok(x.status === 200 && x.body.tier === null && x.body.mapOpen === true, '★ choosing a mode forgets what was measured');
+  file.constellation = { mode: 'auto', mapOpen: true, tier: 'still' }; writeFileSync(CONFIG, JSON.stringify(file));
+  r = await get('/config/constellation');
+  ok(r.body.tier === null && r.body.mapOpen === true, '★ P16: a computer lowered by v4.21 (a bare word) reads as not measured');
   x = await post('/config/constellation', { tier: null, mode: 'auto', mapOpen: false });
   ok(x.status === 200 && x.body.tier === null, 'tier null is accepted (not probed)');
   file.constellation = { mode: 'warp', mapOpen: 'yes', tier: 'neon', extra: 1 };

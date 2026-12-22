@@ -23,6 +23,7 @@
 // whose citation the final answer dropped is gone after `done`.
 
 import * as W from '../../shared/constellation/model.js';
+import { rememberedLevel } from '../../shared/constellation/tiers.js';
 import { answerShape, degreePercentile, centrePages } from '../../shared/constellation/shape.js';
 
 /** The words — every one of them from shared/constellation/model.js, the ONE
@@ -57,6 +58,7 @@ export const MAP_WORDS = Object.freeze({
   tierLead: EXPLAIN.body[0],
   tierAuto: EXPLAIN.body[1],
   openSettings: W.BUTTONS.openSettings,
+  fullMap: W.BUTTONS.fullMap,
   region: W.REGION_LABEL,
   unlinked: W.UNLINKED,
   moreSoon: W.MORE_SOON,
@@ -76,13 +78,19 @@ export const MAP_MODES = Object.freeze(['auto', 'full', 'light', 'off']);
 /** The drawing levels the stage reports (`stage.tier`). */
 export const MAP_TIERS = Object.freeze(['full', 'light', 'still']);
 
-/** A setting as the client may trust it: never throws, defaults auto / closed / none. */
-export function normalizeMapSetting(raw) {
+/**
+ * A setting as the client may trust it: never throws, defaults auto / closed / none. `measured` is what this computer
+ * remembers ({ level, at }, the server's `tier`); `tier` the level it holds the map at NOW, or null. A bare word (v4.21
+ * and before: one slow moment was enough) is not believed: that computer is measured afresh.
+ */
+export function normalizeMapSetting(raw, now = Date.now()) {
   const r = raw && typeof raw === 'object' ? raw : {};
+  const kept = r.measured && typeof r.measured === 'object' ? r.measured : r.tier && typeof r.tier === 'object' ? r.tier : null;
   return {
     mode: MAP_MODES.indexOf(r.mode) === -1 ? 'auto' : r.mode,
     mapOpen: r.mapOpen === true,
-    tier: MAP_TIERS.indexOf(r.tier) === -1 ? null : r.tier,
+    tier: rememberedLevel(kept, now),
+    measured: kept,
   };
 }
 
@@ -129,7 +137,7 @@ const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
  */
 export function mapHeadline(o) {
   const x = o || {};
-  if (!x.hasAnswer && !x.streaming) return MAP_WORDS.brainHeadline;
+  if (!x.hasAnswer && !x.streaming) return x.answers > 0 ? W.CLEARED_PROMPT : MAP_WORDS.brainHeadline;
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   const q = quoted + ' quoted' + (x.streaming ? ' so far' : '');
   // Fix round B (B2): the pages quoted from their title only are an ASIDE to the

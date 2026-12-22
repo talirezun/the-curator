@@ -30,7 +30,7 @@ export const MAP_SETTING_LEDE = 'A map of your pages beside Ask, lighting the pa
 
 /** The four choices, in order, with one line each (CN-10, c7). */
 export const MAP_CHOICES = Object.freeze([
-  Object.freeze({ id: 'auto', label: 'Auto', line: 'Full when this computer keeps up; steps down to Light by itself when it does not, or on battery.' }),
+  Object.freeze({ id: 'auto', label: 'Auto', line: 'Full when this computer keeps up; steps down to Light by itself when it stays slow, or on battery, and tries again after a day.' }),
   Object.freeze({ id: 'full', label: 'Full', line: 'Moving 3D map with glow · uses the graphics card while it moves, nothing when still.' }),
   Object.freeze({ id: 'light', label: 'Light', line: 'A simpler map without glow, or a still drawing when even that is slow; same pages and numbers · uses little of the computer.' }),
   Object.freeze({ id: 'off', label: 'Off', line: 'No map; Ask works as before.' }),
@@ -48,7 +48,7 @@ export function mapSettingStateLine(raw) {
   if (s.mode === 'auto') {
     return s.tier
       ? { kind: 'ready', words: 'Auto is drawing it ' + LEVEL_WORDS[s.tier] + ' on this computer' }
-      : { kind: 'off', words: 'Auto picks the level the first time the map opens on this computer' };
+      : { kind: 'off', words: 'Auto draws the full map while this computer keeps up' };
   }
   const chosen = LEVEL_WORDS[s.mode];
   if (s.tier && s.tier !== s.mode) {

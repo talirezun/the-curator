@@ -197,7 +197,7 @@ function makeStage() {
     select(ref) { calls.push(['select', ref && ref.path]); },
     flyTo(ref) { calls.push(['flyTo', ref && ref.path]); },
     pageList() { return LAYOUT.nodes.map((nd) => ({ domain: D, label: 'Early Computing', path: nd.path, title: nd.title, kind: nd.kind })).concat(st.held ? [st.held] : []); },
-    setFullScreen() {}, setMode() {}, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
+    setFullScreen() {}, setMode(m) { calls.push(['setMode', m]); }, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
     refreshCard() { calls.push(['refreshCard']); },
   };
   return st;
@@ -429,7 +429,13 @@ function badgesMatch(w, root) {
   w.stage.opts.onTierChange('light', 'slow', { reasonKey: 'slow', remember: false });
   ok(!posts.some((p) => 'tier' in p), '★ F1: remember:false — nothing posted');
   w.stage.opts.onTierChange('still', 'probe', { reasonKey: 'very-slow', remember: true });
-  ok(posts.some((p) => p.tier === 'still'), '★ F1: a MEASURED step down (remember:true) is remembered on this computer (POST {tier})', JSON.stringify(posts));
+  ok(posts.some((p) => p.tier && p.tier.level === 'still' && Date.now() - Date.parse(p.tier.at) < 60000), '★ F1: a MEASURED step down (remember:true) is remembered on this computer, with its time (POST {tier})', JSON.stringify(posts));
+  // v4.22.0 (P16): the way back stands on the map's own grey line; it is the person's choice of Full.
+  w.paint();
+  const back = w.doc.getElementById('chat-map-full-tier');
+  ok(back && /Draw the full map/.test(back.textContent) && back.closest('.chp-map-tier') && /Running lighter/.test(back.closest('.chp-map-tier').textContent), '★ P16: “Draw the full map” stands on the grey line itself');
+  back.click();
+  ok(posts.some((p) => p.mode === 'full') && w.stage.calls.some((c) => c[0] === 'setMode' && JSON.stringify(c).includes('full')) && w.stage.opts.busy() === false, '★ P16: pressed: Full is kept on this computer and the map is told at once', JSON.stringify([posts, w.stage.calls.slice(-3)]));
   w.stage.opts.onTierChange('full', 'setting', {});
 
   w.doc.getElementById('chat-map-full').click();
@@ -661,10 +667,11 @@ section('§6 KEYBOARD — Esc leaves full screen (never under the reader); a bad
 section('§7 SETTINGS › GENERAL — "Map beside Ask"');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const auto = SET.mapSettingBodyHtml({ mode: 'auto', tier: 'full' });
-  ok(/Auto is drawing it Full on this computer/.test(words(auto)) && /kit-mk-ready/.test(auto), '★ one ✓ line says what Auto is doing here');
-  ok(/Auto is drawing it Light · still drawing on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: 'still' }))), 'and when it drew the still drawing');
-  ok(/Auto picks the level the first time the map opens/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: null }))), 'before the first open it says so, without a ✓');
+  const at = new Date().toISOString();
+  const auto = SET.mapSettingBodyHtml({ mode: 'auto', tier: { level: 'light', at } });
+  ok(/Auto is drawing it Light on this computer/.test(words(auto)) && /kit-mk-ready/.test(auto), '★ one ✓ line says what Auto is doing here');
+  ok(/Auto is drawing it Light · still drawing on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: { level: 'still', at } }))), 'and when it drew the still drawing');
+  ok([null, 'still'].every((tier) => /Auto draws the full map while this computer keeps up/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier })))), '★ nothing measured, or only what v4.21 stored: the full map');
   // v4.21.0 (owner-approved redesign): ONE kit row. The CHOSEN choice's line (what it
   // looks like and costs the computer) stays on screen; the four-row table is the
   // row's ⓘ (settings.map). Retired by name: "the line for Auto/Full/Light/Off is drawn".
@@ -837,7 +844,7 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Cited pages · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');
   // F4: the ⓘ says what happens next, true for each reason
   ok(/Plugged in/.test(W2.tierExplain({ tier: 'light', reason: 'battery' }).body[1]) && !/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
-    && /keeps the lighter level it measured/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"; battery says plugging in brings it back');
+    && /tries one level higher again after a day/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"; battery says plugging in brings it back');
   // F2: no layout yet → the band says it and asks again; when it comes the stage reads it again
   store.clear();
   serverSetting = { mode: 'auto', mapOpen: false, tier: null };
@@ -981,7 +988,10 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   const showsC = w.doc.getElementById('chat-thread').querySelectorAll('[data-ans-map][aria-pressed="false"]');
   ok(showsC.length === 2 && !/is-on-map/.test(w.doc.getElementById('chat-thread').innerHTML), '★ owner (b): after Clear the map EVERY answer offers "Show this answer on the map", none is pressed', showsC.length);
   ok(!/pages read, \d+ quoted/.test(bandW()) && /id="chat-map-history"/.test(w.doc.querySelector('.chp-map-headhost').innerHTML) && !!w.doc.getElementById('chat-map-latest'), '★ owner (b): the band says no answer is on the map, and keeps the answers list and Back to latest', bandW());
+  // v4.22.0 (P17): it is SAID, never "Ask a question" over a conversation that has answers; and Clear has nothing left to clear.
+  ok(/Map cleared · pick an answer to show it/.test(bandW()) && !/Ask a question to light/.test(bandW()) && !w.doc.getElementById('chat-map-clear'), '★ P17: cleared: said in the band, and the Clear button is gone', bandW());
   showsC[1].click(); await flush();
+  ok(!!w.doc.getElementById('chat-map-clear') && !/Map cleared/.test(bandW()), 'P17: with an answer on the map again, Clear is back', bandW());
   ok(lastS() === '1=entities/analytical-engine.md', 'Show on the map puts an answer back after a clear', lastS());
   // the stage's own "Clear the map" (a host without head:false) reaches the same function
   ok(typeof w.stage.opts.onClearMap === 'function', 'the stage is told how to clear through Ask (onClearMap)');

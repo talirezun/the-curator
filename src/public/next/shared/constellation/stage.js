@@ -71,15 +71,16 @@
  *   · NO ORBIT WHILE AN ANSWER STREAMS (CN-18): from the first quoted page to
  *     the settled answer the camera does not move; the lit path stays until
  *     showBrain().
- *   · THE LADDER (tiers.js): Full → Light → the still drawing, measured,
- *     never up by itself; the grey line says when it is lighter (CN-17).
+ *   · THE LADDER (tiers.js): Full → Light → the still drawing, one level at a
+ *     time, only after several slow moments apart; the grey line says when it
+ *     is lighter (CN-17).
  *   · Domain names are hidden wherever they would sit on a quoted page, a
  *     badge or a title (labels.js).
  *   · Every word comes from model.js. Stage labels are textContent, never HTML.
  */
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
-import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
+import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, FEW, fewGain, fewShare, fewLift, roomAllowance, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
@@ -257,7 +258,7 @@ export async function mountStage(el, o) {
   if (!el || typeof el.appendChild !== 'function') throw new Error('mountStage: an element is required');
   const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (u, i) => fetch(u, i);
   let setting = ['auto', 'full', 'light', 'off'].includes(opts.mode) ? opts.mode : 'auto';
-  const remembered = ['full', 'light', 'still'].includes(opts.rememberedTier) ? opts.rememberedTier : null;
+  let remembered = ['full', 'light', 'still'].includes(opts.rememberedTier) ? opts.rememberedTier : null;
 
   // ── DOM ────────────────────────────────────────────────────────────────
   const root = document.createElement('section');
@@ -375,7 +376,7 @@ export async function mountStage(el, o) {
   let THREE = null;
   let prevPlace = {};
   let shape = { edges: [], via: [], unlinked: [] };
-  const timing = { flight: null, fade: null, focus: null, flareUntil: 0, traceUntil: 0, turnUntil: 0, probe: null, watch: [] };
+  const timing = { flight: null, fade: null, focus: null, flareUntil: 0, traceUntil: 0, turnUntil: 0, probe: null, stoodAt: null };
   // THE ANSWER FOCUS: `to` the wanted level (0 | 1), `released` after the
   // breadcrumb's Whole brain until an answer is shown (or fitted) again
   const focus = { to: 0, released: false };
@@ -771,6 +772,7 @@ export async function mountStage(el, o) {
     root.setAttribute('data-tier', tier || 'off');
     if (tier === 'still' || tier === null) { timing.flight = null; timing.fade = null; } // the still drawing never moves
     if (tier !== prevTier) {
+      pace.reset(); timing.stoodAt = null; // another level is measured from its own start
       if (G) configureScene();
       // the host hears every tier, the first one too (Settings says what Auto draws here)
       if (typeof opts.onTierChange === 'function') {
@@ -1603,8 +1605,7 @@ export async function mountStage(el, o) {
   // ── the frame ──────────────────────────────────────────────────────────
   function onFrame(t, dt) {
     if (destroyed) return false;
-    if (timing.probe) timing.probe.deltas.push(dt);
-    else if (dt > 0 && G && (timing.flight || timing.fade)) { timing.watch.push(dt); if (timing.watch.length >= WATCH_FRAMES) { watchCheck(timing.watch.splice(0)); } }
+    measureFrame(dt);
     if (!G || tier === 'still') { placeOverlay(); return probeTick(); }
     const now = performance.now();
     G.U.uTime.value = now / 1000;
@@ -1650,26 +1651,36 @@ export async function mountStage(el, o) {
 
   function probeTick() {
     const p = timing.probe; if (!p) return false;
-    const enough = p.deltas.filter((x) => x > 0).length >= PROBE_FRAMES;
-    if (performance.now() - p.t0 < PROBE_MS && !enough) return true;
+    if (counts() && performance.now() - p.t0 < 4 * WINDOW_MS) return true;
     timing.probe = null; probeState = 'done';
-    const v = p90(p.deltas);
-    if (v != null) settleTier(v, 'probe');
     return false;
   }
-  function watchCheck(deltas) { const v = p90(deltas); if (v != null) settleTier(v, 'watch'); }
-  function settleTier(v, why) {
-    const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered, probeP90: v, current: tier, currentReason: tierKey });
-    lastProbe = { p90: v, why };
-    if (next.tier !== tier) applyTier(next, why + ' p90 ' + Math.round(v) + ' ms');
+  /** Is the map itself what this computer is doing now? Only then a frame's time says something about it (tiers.js). */
+  function counts() {
+    if (!G || setting === 'full' || tier === 'still' || tier === null || !D.ready || D.domains.some((d) => !domainReady(d.domain))) return false;
+    if (st.streaming || document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())) return false;
+    if (typeof opts.busy === 'function' && opts.busy() === true) return false;
+    return timing.stoodAt !== null && performance.now() - timing.stoodAt >= WARM_MS;
   }
+  function measureFrame(dt) {
+    if (G && timing.stoodAt === null) timing.stoodAt = performance.now();
+    const w = pace.frame(dt, performance.now(), counts());
+    if (!w) return;
+    lastProbe = { p90: w.p90, slow: w.slow };
+    if (timing.probe) { timing.probe = null; probeState = 'done'; }
+    if (w.down) {
+      const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered, slow: true, current: tier, currentReason: tierKey });
+      if (next.tier !== tier) { applyTier(next, 'slow, p90 ' + Math.round(w.p90) + ' ms'); probeLater(); }
+    } else if (w.slow > 0) probeLater(SLOW_APART_MS); // a slow moment is asked again later, never believed at once
+  }
+  const pace = createPace();
   let lastProbe = null;
   let probeState = 'waiting'; // waiting → running → done (or skipped): the e2e waits for it
   function startProbe() {
     if (setting === 'full' || tier === 'still' || tier === null || !G) { probeState = 'skipped'; return; }
     probeState = 'running';
-    timing.probe = { t0: performance.now(), deltas: [] };
-    driver.wake(PROBE_MS);
+    timing.probe = { t0: performance.now() };
+    driver.wake();
   }
 
   // ── the overlay: badges, titles, names, rings, leaders ─────────────────
@@ -2942,7 +2953,7 @@ export async function mountStage(el, o) {
       reframeOnce(gs, 'a:' + st.domain + ':' + quotedGis().join(','));
     }
     paint();
-    if (!probed) { probed = true; setTimeout(() => { if (!destroyed && !timing.flight) startProbe(); else probeLater(); }, 0); }
+    if (!probed) { probed = true; probeLater(); }
     const unlinked = [...st.unlinked].sort((a, b) => a - b).map((n) => ({ n, ref: st.quoted.get(n).ref }));
     return { unlinked };
   }
@@ -3033,10 +3044,11 @@ export async function mountStage(el, o) {
   }
   function setMode(mode) {
     if (!['auto', 'full', 'light', 'off'].includes(mode)) return;
-    setting = mode;
+    setting = mode; remembered = null; pace.reset(); // the person's choice starts from the top
     const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered: null });
     if (next.tier === null) { driver.sleep(); }
     applyTier(next, 'setting');
+    if (next.tier !== null) probeLater();
     ensureScene().then(() => { if (G) { applyLit(-1); recomputeShape(); applyLit(-1); } paint(); });
   }
   // LM-8: a theme change re-colours the domains (the light or the dark rungs)
@@ -3120,7 +3132,7 @@ export async function mountStage(el, o) {
     destroyed = true;
     pageKeysOff();
     if (newTimer) { clearInterval(newTimer); newTimer = 0; }
-    clearTimeout(waitTimer);
+    clearTimeout(waitTimer); clearTimeout(probeTimer);
     driver.destroy();
     if (ro) ro.disconnect();
     if (headRo) headRo.disconnect();
@@ -3254,7 +3266,17 @@ export async function mountStage(el, o) {
 
   // ── start ──────────────────────────────────────────────────────────────
   let probed = false;
-  function probeLater() { const t = setInterval(() => { if (destroyed) { clearInterval(t); return; } if (!timing.flight && !timing.fade) { clearInterval(t); startProbe(); } }, 200); }
+  let probeTimer = null;
+  /** One window is asked for once the map has stood WARM_MS (or `ms` from now). In a moment that does not count it is left: any later movement of the map is measured too. */
+  function probeLater(ms) {
+    if (probeTimer) clearTimeout(probeTimer);
+    probeTimer = setTimeout(() => {
+      probeTimer = null;
+      if (destroyed) return;
+      if (timing.flight || timing.fade) { probeLater(500); return; }
+      startProbe();
+    }, ms || WARM_MS + 100);
+  }
   const ri = rendererInfo(); env.webgl = ri.webgl; env.renderer = ri.renderer;
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
