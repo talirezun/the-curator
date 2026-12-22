@@ -463,8 +463,9 @@ export async function sendCloudSettings() {
     const file = `.curator/cloud/${name}`;
     let bytes;
     try { bytes = await readFile(path.join(cloudSettingsDir(getDomainsDir()), name)); } catch { return { ok: true, pushed: false }; }
-    const { commitMessage } = await S();
-    const msg = commitMessage('Claude & ChatGPT settings');
+    // No computer line (sync.js commitMessage): this is no backup, and the next one of this computer would read
+    // a commit under its own name on GitHub as a second computer with its id.
+    const msg = 'Claude & ChatGPT settings';
     for (let round = 0; round < 3; round++) {
       try { await (await S()).laneFetch([`+${MAIN_REF}:${MAIN_SEEN_REF}`]); } catch (err) { throw classifyPush(String(err && err.message)); }
       const [base, there, head] = parseBatch((await g(['cat-file', '--batch'], { raw: true, input: `${MAIN_SEEN_REF}\n${MAIN_SEEN_REF}:${file}\nHEAD\n` })).stdout, ['base', 'there', 'head']);

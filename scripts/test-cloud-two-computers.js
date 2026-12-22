@@ -55,7 +55,7 @@ try {
   if (o.domains) CC.setCloudDomains(o.domains);
   if (o.remove) { CC.writeCloudRemoved(); CC.clearPublished(); }
   if (o.press) out.press = await CP.sendAfterPress();
-  if (o.backup) { const J = await load('src/brain/sync-job.js'); const r = await sync.sync(); if (J.phoneJobSettled) await J.phoneJobSettled(); const ph = J.getSyncJob().phone; out.backup = { pushed: r.pushResult.pushed, cloudIndex: r.pushResult.cloudIndex || (ph ? ph.result || { ok: false, line: ph.line, code: ph.code } : null) }; }
+  if (o.backup) { const J = await load('src/brain/sync-job.js'); const r = await sync.sync(); if (J.phoneJobSettled) await J.phoneJobSettled(); const ph = J.getSyncJob().phone; out.backup = { settled: r.pullResult.settled, pushed: r.pushResult.pushed, cloudIndex: r.pushResult.cloudIndex || (ph ? ph.result || { ok: false, line: ph.line, code: ph.code } : null) }; }
   if (o.status) out.status = await sync.getStatus();
   out.settings = CC.readCloudSettings();
 } catch (err) { out.error = String(err && err.message || err); }
@@ -135,6 +135,29 @@ ok(r.press && r.press.ok === false && /Press Back up now to send it\.$/.test(r.p
 renameSync(remote + '-away', remote);
 r = A.run({ backup: true });
 ok(!r.error && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'alpha', 'Back up now sends it', r);
+
+// F2 finding 3: the settings went to GitHub alone, so they are not in A's own history; a later change that was not
+// sent then met them as "added on both sides", and GitHub's older ones won without a word.
+for (const [order, what] of [['A', 'domains'], ['B', 'domains'], ['A', 'removal'], ['B', 'removal']]) {
+  section(`${what === 'domains' ? 'A unticks a domain' : 'A removes the server'}, the send does not happen, then ${order} backs up first`);
+  const C = computer(`C-${order}-${what}`); const D2 = computer(`D-${order}-${what}`);   // a pair and a GitHub of their own
+  const gh = path.join(TMP, `gh-${order}-${what}.git`); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', gh]);
+  const url = pathToFileURL(gh).href; const onGh = (f) => JSON.parse(execFileSync('git', [`--git-dir=${gh}`, 'show', `main:${f}`]).toString());
+  for (const d of ['open', 'private']) { mkdirSync(path.join(C.vault, d, 'wiki'), { recursive: true }); writeFileSync(path.join(C.vault, d, 'CLAUDE.md'), `# ${d}\n`); C.page(d, `${d}-page`, 'Words.'); }
+  C.run({ connect: url, mode: 'push' }); C.run({ backup: true }); D2.run({ connect: url, mode: 'pull' });
+  D2.page('open', 'moved-on', 'So C is behind GitHub.'); D2.run({ backup: true });
+  let x = C.run({ setUp: ['open', 'private'], press: true });
+  const f = execFileSync('git', [`--git-dir=${gh}`, 'ls-tree', '-r', '--name-only', 'main', '.curator/cloud/']).toString().trim();
+  ok(x.press && x.press.ok && onGh(f).domains.join() === 'open,private' && !/\.curator\/cloud/.test(C.git('ls-tree', '-r', '--name-only', 'HEAD')), '(control) the settings are on GitHub and not in this computer’s history', x);
+  C.run(what === 'domains' ? { domains: ['open'] } : { remove: true, serverUp: false });   // the press's own send does not happen
+  const want = (s) => (what === 'domains' ? s.on === true && s.domains.join() === 'open' : s.on === false);
+  D2.page('open', 'again', 'Another page.');
+  const runs = {};
+  for (const c of order === 'A' ? [C, D2, C] : [D2, C, D2]) { const z = c.run({ backup: true, serverUp: what === 'domains' }); runs[c.name[0]] ??= z; }
+  ok(want(onGh(f)), '★ GitHub has the later choice', onGh(f));
+  ok(want(C.run({}).settings) && want(D2.run({}).settings), '★ and so have both computers', { c: C.run({}).settings, d: D2.run({}).settings });
+  ok(!/this computer’s name/.test(runs.C.backup.settled || ''), '★ nobody is told of a computer that was copied', runs.C.backup.settled);
+}
 
 section('A removes the server; B backs up');
 rgit('update-ref', '-d', 'refs/heads/curator-cloud');

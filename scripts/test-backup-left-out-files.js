@@ -387,11 +387,11 @@ try {
     const names = async (m) => (await readdir(P(m, 'sources'))).sort();
     eq('both computers hold all of them, no copy', [(await names(A)).length, await names(A)], [302, await names(B)]);
     ok('… and GitHub', onGitHub(A).split('\n').filter((x) => x.startsWith('dom/sources/')).length === 302);
-    // One name, two texts: a damaged file. Either is right, nothing is kept beside it.
+    // One name, two texts: not a kept text (its name is made from its text), so a file of the person.
     await put(A.domains, same, 'the text, alpha\n'); await press(A);
     await put(B.domains, same, 'the text, bravo\n');
     const r = await press(B);
-    eq('two texts under one name: no copy', [r.ok, r.ok && r.r.pullResult.keptCopies], [true, []]);
+    ok('two texts under one name: this computer\'s is kept beside it', r.ok && r.r.pullResult.keptCopies.length === 1 && r.r.pullResult.keptCopies[0].startsWith(same + '.kept-'), r.ok && r.r.pullResult.keptCopies);
     // Seven deleted here: the question counts them and does not call them pages.
     for (let i = 0; i < 7; i++) await rm(P(B, `sources/a${i}.${10000000 + i}.txt`));
     at(B); const e = await refused(() => sync.sync());

@@ -454,6 +454,46 @@ section('§5 ROUTES — every caller without a token is refused; the job records
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+section('§5b a source added again: its text is replaced, not deleted (F2 finding 4)');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const stamp = (t) => createHash('sha256').update(t).digest('hex').slice(0, 8);
+  const textOf = (i, v) => `Source ${i}, version ${v}.\n`;
+  const nameOf = (i, v) => `articles/sources/s${i}.${stamp(textOf(i, v))}.txt`;
+  const base = domain('articles', 40);
+  for (let i = 0; i < 9; i++) base[nameOf(i, 1)] = textOf(i, 1);
+  for (let i = 0; i < 7; i++) base[`articles/sources/meeting${i}.20261217.txt`] = `minutes ${i}\n`;
+  const { remote, url, c, dir } = await connected(base);
+  const dir2 = fresh('vault'); const c2 = computer(dir2); use(c2); await sync.setup(url, 't', 'pull');
+  const replace = (d, from, to, v) => { for (let i = from; i < to; i++) { rmSync(path.join(d, nameOf(i, v))); write(d, { [nameOf(i, v + 1)]: textOf(i, v + 1) }); } };
+
+  use(c); replace(dir, 0, 7, 1);
+  const auto = await attempt(() => sync.push({ automatic: true }));
+  eq(codeOf(auto), null, '★ automatic backup is not stopped by seven replaced texts');
+  ok(remoteFiles(remote).includes(nameOf(3, 2)) && !remoteFiles(remote).includes(nameOf(3, 1)), 'GitHub has the new ones only');
+  use(c2); const got = await attempt(() => sync.sync());
+  eq(codeOf(got), null, '★ and the other computer is not asked');
+  ok(existsSync(path.join(dir2, nameOf(3, 2))) && !existsSync(path.join(dir2, nameOf(3, 1))), 'it has the new ones only');
+
+  // Three pages gone and four replaced: neither alone would ask, so together they do not.
+  use(c); replace(dir, 0, 4, 2); for (let i = 0; i < 3; i++) rmSync(path.join(dir, `articles/wiki/concepts/p${i}.md`));
+  eq(codeOf(await attempt(() => sync.sync())), null, 'three deleted pages and four replaced texts: not asked');
+  use(c2); eq(codeOf(await attempt(() => sync.sync())), null, 'nor on the other computer');
+
+  // What the guard is for still asks, and counts only what is lost.
+  use(c); replace(dir, 4, 6, 2);
+  for (let i = 0; i < 7; i++) { rmSync(path.join(dir, `articles/sources/meeting${i}.20261217.txt`)); write(dir, { [`articles/sources/meeting${i}.20261218.txt`]: `other minutes ${i}\n` }); }
+  const foreign = await attempt(() => sync.sync());
+  eq(codeOf(foreign), D.DELETION_CODES.out, '★ seven dated files of the person, others of the same name put there: asked');
+  eq(refusalOf(foreign) && refusalOf(foreign).details.count, 7, 'and the two replaced texts are not in the number');
+  for (let i = 0; i < 7; i++) { rmSync(path.join(dir, `articles/sources/meeting${i}.20261218.txt`)); write(dir, { [`articles/sources/meeting${i}.20261217.txt`]: `minutes ${i}\n` }); }
+  eq(codeOf(await attempt(() => sync.sync())), null, '(put back: not asked)');
+  rmSync(path.join(dir, 'articles/sources'), { recursive: true });
+  const folder = await attempt(() => sync.sync());
+  ok(codeOf(folder) === D.DELETION_CODES.out && refusalOf(folder).details.count === 16, 'the whole folder removed by hand: asked', refusalOf(folder));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 section('§6 the words');
 // ═══════════════════════════════════════════════════════════════════════════
 {

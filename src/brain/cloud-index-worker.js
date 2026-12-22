@@ -58,7 +58,8 @@ if (parentPort && workerData && workerData.job === 'cloud-index') {
     // The folder the app reads now, also when a setting changes while this runs.
     if (getDomainsDir() !== workerData.root) __setDomainsDirOverride(workerData.root);
     const out = await composeCloudCommit(workerData, (n, of) => parentPort.postMessage({ domain: { n, of } }));
-    const stream = new Uint8Array(out.stream.buffer, out.stream.byteOffset, out.stream.byteLength);
+    // Bytes of its own: a small Buffer lies in Node's shared pool, which cannot be handed over (a small brain's second copy).
+    const stream = new Uint8Array(out.stream);
     parentPort.postMessage({ ok: true, ...out, stream }, [stream.buffer]);
   } catch (err) {
     parentPort.postMessage({ ok: false, code: err && err.code === 'bad-name' ? 'bad-name' : 'build-failed', error: String((err && err.message) || err).slice(0, 300) });
