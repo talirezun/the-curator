@@ -546,9 +546,9 @@ export function remove({ cfToken, onStep = null } = {}) {
 
 const BY_HAND = Object.freeze([
   Object.freeze({ id: 'github-token', words: 'Delete the Claude & ChatGPT token on GitHub.', link: GITHUB_TOKENS_LINK }),
-  Object.freeze({ id: 'claude', words: 'Remove “My Curator” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK }),
+  Object.freeze({ id: 'claude', words: 'Remove “My Curator Cloud MCP” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK }),
   // WP8 W20: ChatGPT needs its plugin removed too.
-  Object.freeze({ id: 'chatgpt', words: 'Remove “My Curator” from your plugins on chatgpt.com.', link: 'https://chatgpt.com/' }),
+  Object.freeze({ id: 'chatgpt', words: 'Remove “My Curator Cloud MCP” from your plugins on chatgpt.com.', link: 'https://chatgpt.com/' }),
 ]);
 
 /** The rest of a Remove that deleted the server but not the index branch. */

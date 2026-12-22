@@ -8,11 +8,12 @@ import { escapeHtml as e } from './util.js';
 
 export const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
-const WHERE = 'The code is in The Curator on your computer: Setup › Connect your AI agent › Phone &amp; web › <b>Show pairing code</b>.';
+const WHERE = 'The code is in The Curator on your computer: Setup › Claude &amp; ChatGPT › <b>Show a code</b>.';
 
 export const PROBLEM_WORDS = {
   wrong: (left) => `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.`,
   burnt: () => 'Too many wrong codes. Show a new code in The Curator.',
+  'no-page': () => 'This page has ended. Start again from Claude or ChatGPT.',
   closed: () => 'Too many sign-ins were started today. Show a new code in The Curator, then start again from Claude or ChatGPT.',
   expired: () => 'This code has ended: a code lasts 10 minutes. Show a new one in The Curator and type it here.',
   'no-code': () => 'No pairing code is waiting. Show one in The Curator, then type it here.',
@@ -60,8 +61,8 @@ export function signInPage(d, handle, problem = '', closed = false) {
 <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="0000 0000" autofocus>
 <div class="row"><button class="primary" name="decision" value="approve">Allow</button><button name="decision" value="deny">Cancel</button></div>
 </form>`;
-  return shell(`Connect ${name} to My Curator`, `
-<h1>Connect ${name} to My Curator</h1>
+  return shell(`Connect ${name} to My Curator Cloud MCP`, `
+<h1>Connect ${name} to My Curator Cloud MCP</h1>
 <p>${name} asks to read your Curator brain. It can only read: it cannot change anything.</p>
 <p class="muted">${from} Access goes to <b>${e(d.redirectHost || '')}</b>.</p>
 ${loop}
@@ -75,5 +76,5 @@ export function messagePage(title, line) {
 }
 
 export function homePage() {
-  return shell('My Curator', '<h1>My Curator</h1><p>This is your own server for Claude and ChatGPT on your phone and the web. It reads the copy of your brain that Backup keeps, and it can only read.</p><p class="muted">Add it in Claude or ChatGPT with this address followed by <b>/mcp</b>.</p>');
+  return shell('My Curator Cloud MCP', '<h1>My Curator Cloud MCP</h1><p>This is your own server for Claude and ChatGPT on your phone and the web. It reads the copy of your brain that Backup keeps, and it can only read.</p><p class="muted">Add it in Claude or ChatGPT with this address followed by <b>/mcp</b>.</p>');
 }

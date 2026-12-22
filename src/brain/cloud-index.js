@@ -137,7 +137,7 @@ import { getDomainsDir } from './config.js';
 import { asOfWords, AS_OF_WORDS_RE } from '../../cloud/worker/util.js';
 import { parseReadonlyFlag } from './files.js';
 import {
-  CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey,
+  CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey, figureKeys,
 } from './cloud-index-read.js';
 
 export { CLOUD_INDEX_FORMAT };
@@ -285,6 +285,7 @@ async function buildDomain(domain, storage, out, prev = null) {
       const tf = new Map();
       for (const w of tokens(String(node.slug ?? '') + '\n' + String(node.body ?? ''))) tf.set(w, (tf.get(w) || 0) + 1);
       for (const [w, c] of tf) entry(w).p.push(j, c);
+      for (const k of figureKeys(node.body ?? '')) if (!tf.has(k.slice(0, -1))) entry(k).p.push(j, 1);
       for (const w of new Set(tokens(node.slug))) entry(w).s.push(j);
       for (const w of new Set((node.tags || []).flatMap((t) => tokens(t)))) entry(w).g.push(j);
       const keys = new Set([nameKey(words(node.slug))]);
@@ -423,12 +424,12 @@ function ageTo(iso, asOfMs, was) {
   return Math.max(0, Math.round((asOfMs - t) / 1000));
 }
 /** The newest time in the project answers: `asOf` when none is given. */
-function newestTime(values) {
+function newestTime(values, keys = ['lastWriteAt', 'writtenAt', 'updatedAt', 'briefUpdatedAt']) {
   let best = NaN;
   const walk = (v) => {
     if (Array.isArray(v)) { v.forEach(walk); return; }
     if (!v || typeof v !== 'object') return;
-    for (const k of ['lastWriteAt', 'writtenAt', 'updatedAt', 'briefUpdatedAt']) {
+    for (const k of keys) {
       const t = own(v, k) ? Date.parse(v[k] || '') : NaN;
       if (Number.isFinite(t) && !(t <= best)) best = t;
     }
@@ -580,26 +581,33 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
 
   const asOfIso = Number.isFinite(asOfMs) ? new Date(asOfMs).toISOString() : null;
   // The Worker's own words for this backup, by zone (cloud/worker/util.js asOfWords).
-  const zoneWords = {};
-  if (asOfIso) {
+  const wordsByZone = (iso) => {
+    const byZone = {};
     for (const z of [...new Set(['UTC', ...(Array.isArray(timeZones) ? timeZones : [])])].sort(byCodeUnits)) {
       if (typeof z !== 'string' || !z || z.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(z)) continue;
       let ok = true;
       try { new Intl.DateTimeFormat('en-GB', { timeZone: z }); } catch { ok = false; }
       // Only words of the one shape the Worker accepts (audit N-M1).
-      if (ok) { const w = asOfWords(asOfIso, z); if (AS_OF_WORDS_RE.test(w)) zoneWords[z] = w; }
+      if (ok) { const w = asOfWords(iso, z); if (AS_OF_WORDS_RE.test(w)) byZone[z] = w; }
     }
-  }
+    return byZone;
+  };
+  // A handoff can be newer than the backup: it came here by "kept in step" and the pages did not (owner's test T7).
+  // Said only then, per project, so an answer never gives two ages as one.
+  const newer = (i) => {
+    const t = newestTime(Object.values(i.state), ['writtenAt']);
+    return asOfIso && t > asOfMs ? { handoff: { asOf: new Date(t).toISOString(), byZone: wordsByZone(new Date(t).toISOString()) } } : {};
+  };
   const manifest = {
     format: CLOUD_INDEX_FORMAT,
     curator: version,
     asOf: asOfIso,
-    ...(asOfIso ? { asOfWords: { asOf: asOfIso, byZone: zoneWords } } : {}),
+    ...(asOfIso ? { asOfWords: { asOf: asOfIso, byZone: wordsByZone(asOfIso) } } : {}),
     ...(source && typeof source.commit === 'string'
       ? { source: { commit: source.commit, computer: typeof source.computer === 'string' ? source.computer : null } } : {}),
     list_domains: { count: ticked.length, domains: [...ticked] },
     domains: doms,
-    projects: items.map((i) => ({ domain: i.domain, project: i.project, scopes: i.scopes })),
+    projects: items.map((i) => ({ domain: i.domain, project: i.project, scopes: i.scopes, ...newer(i) })),
     limits: { chunkTargetBytes: CHUNK_TARGET_BYTES, shardTargetBytes: SHARD_TARGET_BYTES },
   };
   files.set(paths.manifest(), JSON.stringify(manifest));
