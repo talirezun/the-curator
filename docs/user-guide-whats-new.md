@@ -479,6 +479,7 @@ v4.22.0 is about exactness: what you put in comes out the same, or you are told.
 | Setup is six blocks in one fixed order, and keeps up with what you do | [Setup in six blocks](#setup-in-six-blocks) |
 | The Backup page is a live picture, and a backup is finished when your notes are on GitHub | [Watching a backup](#watching-a-backup) |
 | Claude & ChatGPT: **update your server once**, and it is now called **My Curator Cloud MCP** | [Claude & ChatGPT: update your server once](#claude--chatgpt-update-your-server-once) |
+| Pages of a long source that could not be written are said on its row, with **Write them** and its price | [Pages that were not written](user-guide.md#pages-that-were-not-written-v4220) |
 | A PDF's tables keep their columns, and pages with no text are named | [Supported file types](user-guide.md#supported-file-types) |
 | The full text of every source is kept, and goes to your own private GitHub with Backup. **Read the warning**. Sources added before only after a press | [The full text of a source](user-guide.md#the-full-text-of-a-source) |
 | Ask and your agents look up exact figures, dates and names, and a cited source opens at its line | [Exact figures, dates and names](user-guide.md#exact-figures-dates-and-names) |

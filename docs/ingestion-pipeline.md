@@ -255,6 +255,8 @@ flowchart TD
 
 **Nothing the model produced is left out in silence.** A planned page missing from a batch reply is asked for by itself (at most `LEFT_OUT_MAX_CALLS` = 5 such calls a source, pages of a batch whose reply cannot be used included, priced before), then saved as a marked stub; a page written twice in one reply keeps both texts (`keepRepeatedPages`, `reconcileGeneratedPages`, shared with compile).
 
+**Pages not written can be asked for again (v4.22.0).** A stub is recognised by its whole shape, by one function (`isUnwrittenPage` / `stubShape` in `files.js`; the planned line is `> Planned: …` in the banner), and is never written onto a page that is there. `planRepeatIngest`'s `gaps` carries `fill`, the pages to ask for: there is no plan call, Phase 2 runs on those pages four to a call, the five single-page calls still apply, and `writePage` `opts.onlyUnwritten` writes the exact page only while it is still a stub (no redirect, no backlinks). `estimateIngestQueueCost(…, { onlyUnwritten: n })` prices ceil(n/4) batch calls plus at most five single-page calls; `spendLimit` / `FILL_SPEND_MARGIN` (`ingest-queue.js`) stop the run at 120% of the upper price shown.
+
 Key invariants `writePage` guarantees:
 
 - **One file per canonical slug** — same entity name written in three different ways across three adds lands on one file.

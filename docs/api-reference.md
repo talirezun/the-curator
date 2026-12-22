@@ -397,6 +397,8 @@ Add a file into a domain. Sends a `multipart/form-data` request.
 | `domain` | string | Yes | Domain slug (must match a directory under `domains/`) |
 | `file` | file | Yes | File to add (`.txt`, `.md`, `.pdf`, `.csv`; max 50MB) |
 | `overwrite` | string | No | `"true"` to go ahead after a `409` below |
+| `unwritten` | string | No | v4.22.0: `summaries/<slug>.md`, sent in place of `file`. Asks only for that source's pages not written, from the original kept here. `409` when every page is written, or the original is not here or is another version. The `done` event has `unwritten` (paths) and `onlyUnwritten` |
+| `shownUsd` | number | No | With `unwritten`: the upper price the person saw; the run stops at 120% of it |
 
 **`409`, before anything is spent.** Without `overwrite`, a file whose name is already in `raw/`, or whose bytes were already added here under any name, answers `{duplicate: true, filename, message, plan}`. `plan` says what a press can change: `sameContent` (boolean); `kind`, `null` for a changed file, otherwise `nothing` (the current model read these bytes and no gap remains), `gaps` (one more reading to fill `gaps`, an array of plain phrases), `other-model` (a real reading, adding only what is new) or `unknown` (the model cannot be told); `previous` (`filename`, `ingestedAt`, `model`, `summaryPath`); `model`, `modelLabel`, `previousModelLabel`. With `overwrite`, `kind: nothing` makes no AI call: the stream's `done` event carries `tokenUsage.calls: 0`, no pages, and a notice in `warnings`.
 
@@ -480,6 +482,8 @@ curl 'http://localhost:3333/api/ingest/recent?domain=ai-tech'
   "tokenUsage": { "inputTokens": 41000, "outputTokens": 6000, "calls": 7 },
   "ranIn": "single", "batch": null, "fullReport": true }
 ```
+
+**Pages not written (v4.22.0).** A row whose source left placeholders also carries `unwritten: { summaryPath, pages, count, source, filename, otherVersion, usdLow, usdHigh, runsOn, lastTry: { written, stopped } }`; `filename` is null when the original cannot be read on this computer. Such a row stays in the list beyond the newest 10. Read from the disk each time (`unwrittenPages`); nothing new is stored.
 
 Each row is an `ingest` entry of the domain's `wiki/log.md` (backed up, so it includes runs from other computers): the date, the title, the pages written and its warnings (`notes`). Where this computer still knows more, the row is **enriched**: the single-file run's activity record (`ranIn: "single"`, `fullReport: true` — every change, the spend) or a batch item (`ranIn: "batch"` — its created/updated counts, and `batch: {files, spentUsd, spendIsEstimated, spendUnknown, ranOn}` for the whole batch). A record enriches only the entry with the same title on the same local day, once. A log-only row has `created`/`updated`/`changes`/`spent` `null`.
 
@@ -8463,7 +8467,7 @@ The overview's `others[]` carry `waitingForIt` (int | null) and
 `savesWaiting` (int). `POST /api/sync/folder/reveal` (no body read) opens the
 knowledge folder itself in Finder / Explorer; 404 `no-folder`; 501
 `reveal-unsupported`.
-`GET /api/sync/status` gains `needs[]` and `needsCount` (additive). v4.22.0 adds `job` (the running job) and `lastHandoff` `{ at, direction: "in"|"out", from }`; the overview adds `phone` `{ asOf, state: "same"|"older"|"sent-from-here"|"none", domains, line }` or null.
+`GET /api/sync/status` gains `needs[]` and `needsCount` (additive). v4.22.0 also adds `phone` (the same object as in `GET /api/sync/job`), so a copy made after an automatic backup is seen, and the error code `sync-push-refused`. v4.22.0 adds `job` (the running job) and `lastHandoff` `{ at, direction: "in"|"out", from }`; the overview adds `phone` `{ asOf, state: "same"|"older"|"sent-from-here"|"none", domains, line }` or null.
 
 ### GET /api/setup/projects/:domain/:project (additive)
 `tools[i].use = { inUse, why, inUseNow, lastUsedAt, lastSavedAt }`;
@@ -8587,7 +8591,7 @@ harness last named.
 
 ### GET /api/memory/:domain/:project/handoff?stream&computer&at
 Read-only. `{ ok, stream, computer, computerKey, harnessId, label, at,
-headline, bytes, kept, text?, replacedBy?: { at, headline } }`. `text` only
+headline, bytes, kept, text?, previous? (true: the `previous.md` copy, v4.22.0), replacedBy?: { at, headline } }`. `text` only
 while the save is kept: its pair's current save, or the `previous.md` copy
 whose stamp equals `at`. An older save has its headline and the save that
 replaced it, never another stream's text. 400 `invalid_stream` |
