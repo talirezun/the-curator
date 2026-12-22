@@ -2,22 +2,22 @@
    14-live-view-*). Layout only: every colour, size and space is a token. Its widths follow the PLACE
    it stands in (container queries), never the window: Setup may be open beside it. Nothing here moves. */
 .lv-sec { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-.lv-h { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-6); min-height: var(--hit-min); }
-.lv-h .prj-eyebrow { margin: 0; }
-.lv-way-end { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
-.lv-way { display: inline-flex; align-items: center; gap: var(--space-3); color: var(--text-3); font: var(--type-body-sm); }
-.lv-hatch path { stroke: var(--border-strong); stroke-width: 1.4; }
-.lv-relay { padding: var(--space-8) var(--space-10); overflow: hidden; }
-.lv-links { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); margin: 0; }
-
-/* one person: the strip, then the plan and who builds */
-.lv-strip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); padding: var(--space-6) var(--space-10); border-bottom: 1px solid var(--border-subtle); }
-.lv-strip p { margin: 0 var(--space-6) 0 0; color: var(--text-2); font: var(--type-body); white-space: nowrap; }
-.lv-strip p b { color: var(--text); font: var(--weight-semibold) var(--text-xl)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
-.lv-tk { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--hit-min); padding: 0 var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-raised); color: var(--text); font: var(--weight-semibold) var(--text-sm)/1 var(--font-mono); cursor: pointer; white-space: nowrap; }
-.lv-tk.is-done { color: var(--text-3); }
-.lv-tk.is-need { border-color: var(--status-attn-border); background: var(--status-attn-tint); }
-.lv-say code { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-inset); font: .88em/1.3 var(--font-mono); }
+/* one person: the goal with its progress, then who builds */
+.lv-goal { align-self: center; display: grid; gap: var(--space-5); min-width: 0; padding: var(--space-7); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-raised); }
+.lv-goal small { color: var(--text-3); font: var(--type-body-sm); }
+.lv-goal-t { padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: var(--weight-semibold) var(--text-lg)/1.4 var(--font-sans); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+button.lv-goal-t { cursor: pointer; } button.lv-goal-t:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.lv-goal-t:focus-visible, .lv-seg:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.lv-prog { display: flex; gap: 4px; min-width: 0; }
+/* one task: a thin bar in a press a finger can hit */
+.lv-seg { flex: 1 1 0; min-width: 8px; height: var(--hit-min); padding: 0; border: 0; background: none; cursor: pointer; display: grid; align-items: center; }
+.lv-seg i { display: block; height: 7px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface-inset); }
+.lv-seg:hover i { height: 11px; }
+.lv-seg[data-seg="done"] i { background: var(--st-done); border-color: transparent; }
+.lv-seg[data-seg="need"] i { background: var(--st-need); border-color: transparent; }
+.lv-seg[data-seg="on"] i { background: var(--brain, var(--accent)); border-color: transparent; }
+.lv-seg[data-seg="canceled"] i { border-style: dashed; background: none; }
 .lv-who { min-width: 0; }
 .lv-flow circle { fill: var(--brain, var(--accent)); }
 .lv-flow { align-self: stretch; position: relative; }
@@ -25,25 +25,21 @@
 .lv-flow path { fill: none; stroke: var(--text-faint); stroke-width: 1.8; stroke-dasharray: 3 4; }
 .lv-flow path[data-k="on"] { stroke: var(--text-3); stroke-dasharray: none; }
 .lv-flow path[data-k="live"] { stroke: var(--brain, var(--accent)); stroke-width: 2.4; stroke-dasharray: none; }
+.lv-flow path[data-k="cant"] { stroke: var(--status-err); stroke-width: 2.4; stroke-dasharray: none; }
 .lv-flow path[data-k="need"] { stroke: var(--st-need); stroke-width: 2.4; stroke-dasharray: none; }
 /* one builder: its name and computer, then the task it is on */
 .lv-bs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); min-width: 0; }
 .lv-b { margin: 0; position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-5); padding: var(--space-5) var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-sunken); }
-.lv-b.is-live { border-color: var(--border-strong); }
-.lv-b.is-need { background: var(--status-attn-tint); border-color: var(--status-attn-border); }
+.lv-b[data-k="live"] { border-color: var(--border-strong); }
+.lv-b[data-k="cant"] { background: var(--status-err-tint); border-color: var(--status-err-border); }
+.lv-b[data-k="need"] { background: var(--status-attn-tint); border-color: var(--status-attn-border); }
 .lv-b-n { min-width: 0; color: var(--text-3); font-size: var(--text-xs); }
 .lv-b-n strong { color: var(--text); font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans); margin-right: var(--space-3); }
-.lv-t { grid-column: 1 / -1; color: var(--text); font: var(--weight-semibold) var(--text-xl)/1.3 var(--font-sans); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.lv-b[data-pn-open] { cursor: pointer; } .lv-b[data-pn-open]:hover { border-color: var(--border-strong); } .lv-b.is-need[data-pn-open]:hover { border-color: var(--st-need); } .lv .lv-t { margin: 0; }
-.lv-t i { margin-right: var(--space-3); color: var(--text-2); font: var(--weight-semibold) var(--text-sm)/1 var(--font-mono); }
-.lv-say { grid-column: 1 / -1; margin: 0; color: var(--text-2); font: var(--type-body-sm); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.lv-then { grid-column: 1 / -1; margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); color: var(--text-3); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-then b { font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); color: var(--text-2); }
-.lv-b.is-live > span:first-child { color: var(--text); border-color: var(--text-3); }
-.lv-b.is-done { border-color: var(--st-done); } .lv-flow path[data-k="done"] { stroke: var(--st-done); stroke-width: 2.4; stroke-dasharray: none; }
-.pn-won { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.lv-strip .pn-all b { color: var(--text); font: var(--weight-semibold) var(--text-xl)/1 var(--font-sans); }
-.lv-strip .pn-all { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--st-done); }
+.lv-t { grid-column: 1 / -1; color: var(--text); font: var(--weight-semibold) var(--text-lg)/1.35 var(--font-sans); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lv-b[data-pn-open] { cursor: pointer; } .lv-b[data-pn-open]:hover { border-color: var(--border-strong); } .lv-b[data-k="need"][data-pn-open]:hover { border-color: var(--st-need); } .lv .lv-t { margin: 0; }
+.lv-then { grid-column: 1 / -1; margin: 0; color: var(--text-3); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-b[data-k="live"] > span:first-child { color: var(--text); border-color: var(--text-3); }
+.lv-b[data-k="done"] { border-color: var(--st-done); } .lv-flow path[data-k="done"] { stroke: var(--st-done); stroke-width: 2.4; stroke-dasharray: none; }
 
 /* the panel of several people (or of many tasks): Find and Earlier, the goal, the heads, the rows */
 .pn-tools { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-5); }
@@ -88,7 +84,7 @@
 .pn-c-w { display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); }
 .pn-c-w.is-amber { color: var(--st-need); font-weight: var(--weight-medium); }
 .pn-c-w.is-ok svg, .pn-m svg, .pn-f.is-done > svg:first-child { color: var(--st-done); }
-.pn-c-say, .pn-c-p { color: var(--text-3); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); }
+.pn-c-say { color: var(--text-3); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); }
 .pn-cell > .btn { justify-self: start; }
 .pn-m { display: inline-flex; align-items: center; justify-self: start; gap: var(--space-3); min-height: 24px; padding: 0; border: 0; background: none; color: var(--text-2); font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); cursor: pointer; }
 .pn-n { display: inline-flex; align-items: center; gap: var(--space-3); color: var(--text-2); font: var(--weight-medium) var(--text-sm)/1 var(--font-sans); }
@@ -114,10 +110,10 @@
 .pn-goal.is-still strong { display: block; overflow: visible; }
 .pn-empty { margin: 0; padding: var(--space-7) var(--space-8); color: var(--text-3); font: var(--type-body-sm); }
 .pn-c code, .pn-goal code { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-inset); font: .88em/1.3 var(--font-mono); }
-.pn-c, .pn-f-t, .lv-t, .lv-say, .pn-p { overflow-wrap: anywhere; }
+.pn-c, .pn-f-t, .lv-t, .pn-p { overflow-wrap: anywhere; }
 .pn-c-w > svg { flex: none; } .pn-f-pr { font: var(--text-sm)/1 var(--font-mono); } .pn-r.is-open .pn-cell[data-c="merged"] { padding-top: var(--space-2); }
 .lv button:focus-visible, .pn-band button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.pn-c:hover, .lv-tk:hover { border-color: var(--border-strong); } .pn-c.is-need:hover, .lv-tk.is-need:hover { border-color: var(--st-need); } .pn-f:hover .pn-f-t, .pn-m:hover, .pn-p:hover strong, .pn-h:hover, .lv-b[data-pn-open]:hover .lv-t { color: var(--brain, var(--accent)); }
+.pn-c:hover { border-color: var(--border-strong); } .pn-c.is-need:hover { border-color: var(--st-need); } .pn-f:hover .pn-f-t, .pn-m:hover, .pn-p:hover strong, .pn-h:hover, .lv-b[data-pn-open]:hover .lv-t { color: var(--brain, var(--accent)); }
 /* the heads stay in sight while one scrolls */
 .lv.pn { overflow: clip; } .pn-heads { position: sticky; top: 0; z-index: 2; }
 
@@ -131,12 +127,11 @@
   .pn-r.is-small .pn-cell { display: none; } .pn-r.is-open .pn-nar { visibility: hidden; } .pn-openf { grid-column: 1 / -1; } .pn-f { grid-template-columns: 14px 48px minmax(0, 1fr) auto auto 14px; } .pn-f-w > span:last-child:not(.pn-f-pr) { display: none; } .pn-c-s { display: inline-flex; }
   .pn-r.is-none { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container (max-width: 640px) { .pn-tools:has(.pn-find) { margin-left: 0; flex-basis: 100%; } .pn-find { flex: 1; width: auto; } .lv-way-end { margin-left: 0; flex-basis: 100%; } }
-@container kitho (max-width: 680px) { .lv-flow { display: none; } .lv-b.is-live { border-left: 3px solid var(--brain, var(--accent)); } .lv-b.is-need { border-left: 3px solid var(--st-need); } .lv-b.is-done { border-left: 3px solid var(--st-done); } .lv-strip { padding-inline: var(--space-7); } }
+@container (max-width: 640px) { .pn-tools:has(.pn-find) { margin-left: 0; flex-basis: 100%; } .pn-find { flex: 1; width: auto; } }
+@container kitho (max-width: 680px) { .lv-flow { display: none; } .lv-b[data-k="live"] { border-left: 3px solid var(--brain, var(--accent)); } .lv-b[data-k="need"] { border-left: 3px solid var(--st-need); } .lv-b[data-k="done"] { border-left: 3px solid var(--st-done); } }
 
 /* quiet presses inside the panel read as links */
 .pn-who .btn-ghost.btn { padding-inline: 0; }
 .pn .btn-ghost { color: var(--accent); padding-inline: var(--space-2); } .pn .btn-ghost:hover { color: var(--accent-hover, var(--accent)); }
-.lv-way-end > .btn-ghost { color: var(--text-3); font: var(--type-body-sm); }
 .pn-find:focus-within { outline: 2px solid var(--border-focus); outline-offset: 1px; } .pn-find input:focus-visible { outline: none; box-shadow: none; }
 .pn-r.is-open .pn-c.is-need { background: linear-gradient(var(--status-attn-tint), var(--status-attn-tint)), var(--surface-raised); }

@@ -2912,7 +2912,7 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
   const open = idle.findIndex((x) => x.p.domain === activeDomain && x.p.project === activeProject);
   const cut = o.long && o.allIdle !== true && idle.length > IDLE_SHOWN + 1 && open < IDLE_SHOWN;
   return group('Need you', need) + group('Active', rest.filter((x) => x.live))
-    + group('Idle', idle, cut ? '<p class="prj-more">' + linkButton({ label: fmtCount(idle.length - IDLE_SHOWN) + ' more', attrs: { id: 'mem-more-idle' } }) + '</p>' : '');
+    + group('Idle', idle, cut ? '<p class="prj-idle-more">' + linkButton({ label: fmtCount(idle.length - IDLE_SHOWN) + ' more', attrs: { id: 'mem-more-idle' } }) + '</p>' : '');
 }
 
 /**

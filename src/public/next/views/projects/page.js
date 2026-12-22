@@ -90,7 +90,7 @@ export function projectPage(m) {
     : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
       .replace('class="kit-mk-spin"', 'class="prj-checking-still"')) + '</span>' : '')
     + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '');
-  const acts = (m.rail || m.reading ? '' : button({ kind: 'secondary', size: 'md', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue', 'aria-label': 'Copy the “continue” prompt: paste it into the agent harness you open next' } }))
+  const acts = (m.rail || m.reading ? '' : button({ kind: 'secondary', size: 'md', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue', 'aria-label': COPY_CONTINUE + ': paste it into the agent harness you open next' } }))
     + setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, size: 'md', id: 'prj-setup' });
   const html = '<div class="prj-page">' + objectPage({
     brain: 'agents',
@@ -185,7 +185,7 @@ export function lastHandoffHtml(m) {
       + (w.next ? '<div class="prj-last-text prj-last-next"><b>Next:</b> ' + md(w.next).replace(/^<p>/, '<span>').replace(/<\/p>\s*$/, '</span>') + (w.more ? ' <span class="prj-sub">and ' + fmtCount(w.more) + ' more</span>' : '') + '</div>' : '')
     : (isStr(m.headline) ? '<p class="prj-last-text">' + esc(m.headline) + '</p>' : waiting ? '' : '<p class="prj-sub">This handoff is empty.</p>') + (waiting ? skeletonRows(1) : '');
   return '<section class="prj-last" aria-label="' + esc(LAST_HANDOFF) + '">' + head + '<div class="prj-card prj-last-card"' + (waiting ? ' aria-busy="true"' : '') + '><p class="prj-last-by">' + esc(m.by || '') + '</p>' + body
-    + '<p class="prj-last-all">' + linkButton({ label: READ_IT_ALL, attrs: { 'data-kit-row-open': 'note:latest', id: m.targetId || 'mem-ws-active', 'aria-haspopup': 'dialog', 'aria-label': 'Read the whole of the last handoff' } }) + '</p></div></section>';
+    + '<p class="prj-last-all">' + linkButton({ label: READ_IT_ALL, attrs: { 'data-kit-row-open': 'note:latest', id: m.targetId || 'mem-ws-active', 'aria-haspopup': 'dialog', 'aria-label': READ_IT_ALL + ': the whole of the last handoff' } }) + '</p></div></section>';
 }
 
 /** The two lines at the foot, each a panel on the right. m = { canContinue, howMuch } (words). */

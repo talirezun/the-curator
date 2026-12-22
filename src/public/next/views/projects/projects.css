@@ -1,9 +1,9 @@
 /* views/projects/projects.css — the Projects page's LAYOUT (phase 2).
 
-   LAYOUT ONLY. Every row, chip, notice, tab, table and the page anatomy are
-   the shared kit's (shared/{row,status,notice,tabs,table,object-page}.css);
-   this file places them: a panel's stack, a card that holds a list, the
-   handoff's reading column, the one bar, the numbered checklist, a toolbar.
+   LAYOUT ONLY. Every row, chip, notice, table and the page anatomy are
+   the shared kit's (shared/{row,status,notice,table,object-page}.css);
+   this file places them: the page's one column, the last handoff, a card
+   that holds a list, the grid of agent harnesses.
    scripts/test-projects-page.js refuses a `prj-` class that names a row,
    chip, notice, table or fold. */
 
@@ -15,6 +15,26 @@
   gap: var(--space-8);
   min-width: 0;
 }
+/* The page: one column a person reads down (picture 3 of 2026-12-22). */
+.prj-page > .kit-op { max-width: 900px; margin-inline: auto; }
+.prj-page > .kit-op > .kit-op-body > .prj-stack { gap: var(--space-12); }
+
+/* The last handoff, in the agent's own words. */
+.prj-last-card { padding: var(--space-6) var(--space-8); display: grid; gap: var(--space-4); }
+.prj-last-by { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-3); }
+.prj-last-text { margin: 0; max-width: 72ch; color: var(--text); font: var(--type-body); overflow-wrap: anywhere; }
+.prj-last-text > * { margin: 0; }
+.prj-last-text > * + * { margin-top: var(--space-4); }
+.prj-last-text ul, .prj-last-text ol { padding-left: var(--space-8); }
+.prj-last-text h1, .prj-last-text h2, .prj-last-text h3, .prj-last-text .chat-md-h { font: var(--weight-semibold) var(--text-md)/1.4 var(--font-sans); }
+.prj-last-next > * + * { margin-top: 0; }
+.prj-last-all { margin: 0; }
+
+/* The two lines at the foot, each a panel on the right. */
+.prj-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin: 0; color: var(--text-3); font: var(--type-body-sm); }
+/* The agents' panel: when it was checked, and Check again. */
+.prj-panel-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-4); }
+.prj-range { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; }
 
 /* A card holds a list of rows, the handoff, or one figure. */
 .prj-card {
@@ -24,65 +44,12 @@
   min-width: 0;
   overflow: hidden;
 }
-.prj-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-8);
-  padding: var(--space-8) var(--space-10) var(--space-4);
-}
-.prj-card-titles { flex: 1 1 auto; min-width: 0; }
-/* The note's footer (v4.6.0, owner P-1): the facts on one line, the actions
-   on their OWN line below. `.prj-card` clips overflow, so nothing here may be
-   wider than the card: the facts and each action wrap, never cut. */
-.prj-card-foot {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-6) var(--space-10);
-  border-top: 1px solid var(--border-subtle);
-}
-/* Each takes the whole width of the row, so the actions always wrap to a
-   line of their own under the facts. */
-.prj-foot-facts { margin: 0; flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
-.prj-foot-acts { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }
-.prj-foot-acts > button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; height: auto; }
-.prj-foot-text { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-3); }
-
-.prj-h {
-  margin: 0;
-  font: var(--weight-semibold) var(--text-lg)/var(--leading-snug) var(--font-sans);
-  color: var(--text);
-}
 .prj-sub {
   margin: var(--space-1) 0 0;
   font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans);
   color: var(--text-3);
 }
 .prj-wait { margin: 0; color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
-
-/* The handoff, on the page, as a document. */
-.prj-handoff { padding: var(--space-2) var(--space-10) var(--space-8); min-width: 0; }
-.prj-handoff-title {
-  margin: var(--space-4) 0 var(--space-6);
-  font: var(--weight-semibold) var(--text-xl)/var(--leading-snug) var(--font-sans);
-  color: var(--text);
-}
-.prj-handoff-body { color: var(--text-2); overflow-wrap: anywhere; }
-.prj-handoff-body h1,
-.prj-handoff-body h2,
-.prj-handoff-body h3,
-.prj-handoff-body .chat-md-h {
-  margin: var(--space-10) 0 var(--space-3);
-  font: var(--type-eyebrow);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.prj-handoff-body p,
-.prj-handoff-body ul,
-.prj-handoff-body ol { margin: 0 0 var(--space-6); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
-.prj-handoff-body li + li { margin-top: var(--space-2); }
 
 /* A list of kit rows inside a card. */
 .prj-list { display: block; }
@@ -94,17 +61,6 @@
 .prj-reads-aside { font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; min-width: 0; overflow-wrap: anywhere; }
 .prj-empty { padding: var(--space-10); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); color: var(--text-2); }
 .prj-empty p { margin: 0; }
-
-/* The numbered checklist — the page's only numbers. */
-.prj-steps { list-style: none; margin: 0; padding: 0; }
-.prj-step {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-7) var(--space-10);
-  border-top: 1px solid var(--border-subtle);
-}
-.prj-step:first-child { border-top: 0; }
 .prj-step-num {
   flex: none;
   display: inline-grid;
@@ -116,22 +72,9 @@
   font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
   color: var(--text-2);
 }
-.prj-step.is-done .prj-step-num { color: var(--status-ok); border-color: var(--status-ok); }
-.prj-step.is-current .prj-step-num { color: var(--accent-text); border-color: var(--accent); }
 .prj-step-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .prj-step-title { font: var(--weight-medium) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
-.prj-step.is-done .prj-step-title { color: var(--text-3); }
 .prj-step-line { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
-.prj-steps-compact .prj-step { padding: var(--space-4) 0; border-top: 0; }
-
-/* A toolbar above a list or a table. */
-.prj-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-}
-.prj-toolbar-end { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
 .prj-search {
   flex: 1 1 14rem;
   min-width: 0;
@@ -145,198 +88,42 @@
   font: var(--weight-regular) var(--text-md)/1 var(--font-sans);
 }
 .prj-search:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
-
-.prj-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-
-/* The one bar (Simple's Starting kit). */
-.prj-meter-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-8); padding: var(--space-8) var(--space-10) var(--space-4); }
-.prj-meter-words { margin: 0; font: var(--weight-medium) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
-.prj-meter {
-  position: relative;
-  height: 8px;
-  margin: 0 var(--space-10) var(--space-8);
-  border-radius: var(--radius-full);
-  background: var(--surface-inset);
-  overflow: hidden;
-}
-.prj-meter-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  min-width: 4px;
-  border-radius: var(--radius-full);
-  background: var(--accent);
-}
 .prj-card > .prj-sub { padding: 0 var(--space-10) var(--space-8); margin: 0; }
-
-/* The one quiet line under the tabs (Simple). */
-.prj-quiet { margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
-.prj-link {
-  appearance: none;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--text-link);
-  cursor: pointer;
-}
-.prj-link:hover { text-decoration: underline; }
-.prj-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 
 /* An embedded flow (today's editor or list, reused until its re-skin). */
 .prj-flow { min-width: 0; }
 
-/* The connect flow, in the reader. */
-.prj-connect { display: flex; flex-direction: column; gap: var(--space-8); }
-.prj-connect .prj-list { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.prj-flow-part { display: flex; flex-direction: column; gap: var(--space-6); }
-
 @media (max-width: 600px) {
-  .prj-card-head { flex-wrap: wrap; padding: var(--space-6); }
-  .prj-handoff, .prj-card-foot { padding-left: var(--space-6); padding-right: var(--space-6); }
-  .prj-step { padding: var(--space-6); flex-wrap: wrap; }
   .prj-search { max-width: none; flex-basis: 100%; }
-  .prj-toolbar-end { margin-left: 0; }
 }
 
-/* One sentence per tab, and its "How this works". */
-.prj-lede {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  margin: 0 0 var(--space-8);
-}
-.prj-lede-text { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
-
-/* The sidebar's filter (Pro). */
+/* The list on the left: a search in a long list, and the way to its other idle projects. */
 .prj-sidebar-filter { padding: 0 0 var(--space-6); }
 .prj-sidebar-filter .prj-search { width: 100%; max-width: none; }
-
-/* ── v4.3.0 fix round (the orchestrator's screen review) ────────────────── */
-/* Item 4: a tile's FIGURE never wraps ("≈3.2k tokens" broke in two); its
-   label and sub-line wrap instead. */
-.prj-tiles .cur-ov-value { white-space: nowrap; }
-/* v4.6.0 final round: a tile's sub-line has a FIXED height. A kept-data
-   first paint can carry a longer sub-line (a computer's folder id before its
-   name is read) that wrapped, so the strip was 16 px taller in the first
-   frame than in the last and everything under it moved (e2e-navigation G4
-   measured it on every warm return to Projects). Final round 2: one line cut
-   "Claude Code · this M…" at 1360 px, so the sub-line now ALWAYS takes two
-   lines' height — it wraps instead of being cut, and the strip is the same
-   height in every frame; a third line would be clamped. */
-.prj-tiles .cur-ov-sub {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  overflow: hidden; overflow-wrap: anywhere; min-width: 0;
-  line-height: 1.35; min-height: 2.7em;
-}
-/* Item 9: at phone width Pro's six tiles are a compact strip — three
-   columns, a smaller figure — so the first screen is not all tiles. */
-@media (max-width: 640px) {
-  .prj-tiles .cur-ov-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-  .prj-tiles .cur-ov-value { font-size: var(--text-md); }
-  .prj-tiles .cur-ov-card { padding: var(--space-4); }
-}
-/* Item 5: the Projects sidebar's Pro meta ("Claude Code · 3 work-streams")
-   gives way BEFORE the freshness dot, so the dot is never clipped. */
-.sidebar-inner .cur-sb-meta .cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Third review 6, as the owner asked: at 1000 px or less a project row in the list is THREE short things, never six lines of agent names.
-   Line 1 the project's name over the full width; line 2 the state's word and, at the right end, the age (the age alone on line 3 when
-   both do not fit). The agents' names, the handoff count and the last event are not drawn (the project's page has them) but stay in the
-   row's accessible name. Above 1000 px nothing changes. */
+.prj-idle-more { margin: var(--space-3) var(--space-6) 0; }
+/* A narrow list: a state with a press of its own stands on a second line, under the project's name; the ··· menu ends line 1. */
 @media (max-width: 1000px) {
-  [data-mem-project] .cur-sb-figure, [data-mem-project] .cur-sb-meta .cur-sb-sep, [data-mem-project] .cur-sb-event {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  [data-mem-project] { position: relative; }
-  [data-mem-project] .cur-sb-main { display: contents; }
-  [data-mem-project] .cur-sb-name { min-width: 0; }
-  .cur-sb-pair > [data-mem-project] .cur-sb-name { padding-left: 4px; }
-  /* a row whose state is its own button (the pair): the row spans both lines, the state word sits on line 2 beneath the name */
-  .cur-sb-pair:has(> [data-mem-project]) { display: grid; grid-template-columns: 8px auto minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 9px; container-type: inline-size; }
-  .cur-sb-pair > [data-mem-project] { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; row-gap: 2px; }
-  .cur-sb-pair > [data-mem-project] .cur-sb-dot { grid-column: 1; grid-row: 1; }
-  .cur-sb-pair > [data-mem-project] .cur-sb-name { grid-column: 2 / -1; grid-row: 1; }
-  .cur-sb-pair > [data-mem-project] .cur-sb-meta { grid-column: 3; grid-row: 2; justify-self: end; }
-  .cur-sb-pair > [data-mem-project] + :not(.prj-more) { grid-column: 2; grid-row: 2; align-self: center; z-index: 1; justify-self: start; }
-  /* v4.21.1: a plain state mark stands on line 2 too, and the ··· menu at the end of line 1 (it lay over the mark, and made an empty third line). */
-  .cur-sb-pair > [data-mem-project] > :not(.cur-sb-dot):not(.cur-sb-main) { grid-column: 2; grid-row: 2; }
-  .cur-sb-pair > .prj-more { grid-column: 3; grid-row: 1; justify-self: end; z-index: 1; }
+  .cur-sb-pair:has(> [data-mem-project]) { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 9px; }
+  .cur-sb-pair > [data-mem-project] { grid-column: 1 / -1; grid-row: 1 / -1; }
   .cur-sb-pair:has(> .prj-more) > [data-mem-project] .cur-sb-name { padding-right: 26px; }
-  @container (max-width: 190px) {
-    .cur-sb-pair > [data-mem-project] .cur-sb-meta { grid-column: 2 / -1; grid-row: 3; justify-self: start; }
-  }
-  /* a row whose state mark is inside the button: name, then the mark and the age, wrapping */
-  :not(.cur-sb-pair) > [data-mem-project] { flex-wrap: wrap; row-gap: 2px; }
-  :not(.cur-sb-pair) > [data-mem-project] .cur-sb-name { flex: 1 1 calc(100% - 20px); order: 1; }
-  :not(.cur-sb-pair) > [data-mem-project] .cur-sb-dot { order: 0; }
-  :not(.cur-sb-pair) > [data-mem-project] .cur-sb-meta { order: 3; margin-left: auto; }
-  :not(.cur-sb-pair) > [data-mem-project] > :not(.cur-sb-dot):not(.cur-sb-main) { order: 2; margin-left: 17px; }
+  .cur-sb-pair:has(> .cur-sb-fix) > [data-mem-project] { padding-bottom: calc(var(--hit-min) + var(--space-3)); }
+  .cur-sb-pair > .cur-sb-fix { grid-column: 2; grid-row: 1; align-self: end; justify-self: start; z-index: 1; }
+  .cur-sb-pair > .prj-more { grid-column: 3; grid-row: 1; align-self: start; justify-self: end; z-index: 1; }
 }
-
-/* Agents setup (2026-11-30): the checklist cards stack like the page's cards
-   (shared/checklist.css owns each card). */
-.prj-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-}
-/* The instructions card's two doors, under its files. */
-.prj-card-acts { padding: var(--space-6) var(--space-10) var(--space-8); }
-
 /* ── Release 6.1 — "Your agents' brain" on kit v2 (layout only) ─────────── */
 /* A section's eyebrow: small caps name, its count and ⓘ, an aside at the right. */
-.prj-eyebrow-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: var(--space-4) 0 calc(-1 * var(--space-3)); min-width: 0; }
-.prj-eyebrow { display: inline-flex; align-items: center; gap: var(--space-3); margin: 0; font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.prj-eyebrow-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-5); min-width: 0; min-height: 20px; }
+.prj-eyebrow { display: inline-flex; align-items: center; gap: var(--space-3); margin: 0; font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text-2); }
 .prj-eyebrow:focus { outline: none; }
 .prj-eyebrow-aside { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-4); min-width: 0; }
-.prj-eyebrow-aside .prj-toolbar { margin: 0; }
-.prj-by { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
-/* The latest note: the readable note in two columns (mockup v2/02). */
-.prj-latest { padding: var(--space-8) var(--space-10) var(--space-6); min-width: 0; }
-.prj-latest-title { margin: 0 0 var(--space-8); font: var(--weight-semibold) var(--text-xl)/var(--leading-snug) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-.prj-latest-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-8) var(--space-14); }
-.prj-latest-cols.is-one { grid-template-columns: minmax(0, 1fr); }
-.prj-latest-col { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
-.prj-latest-col p, .prj-latest-col ul, .prj-latest-col ol, .prj-latest-part p, .prj-latest-part ul, .prj-latest-part ol { margin: 0 0 var(--space-6); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
-.prj-latest-col li + li, .prj-latest-part li + li { margin-top: var(--space-2); }
-.prj-latest-h { margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-.prj-latest-col h1, .prj-latest-col h2, .prj-latest-col h3 { font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); margin: 0 0 var(--space-4); }
-.prj-latest-wait { padding: var(--space-2) 0; }
-.prj-latest-foot { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-10) var(--space-6); border-top: 1px solid var(--border-subtle); }
-.prj-latest-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; min-width: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
-/* m11 (audit 2026-12-01): at 375 px "Delete the notes saved as “…”" was cut
-   by its card; it wraps inside it instead. */
-.prj-latest-facts > button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; height: auto; }
-.prj-relay-floor { margin: var(--space-3) 0 0; }
-.prj-latest-part + .prj-latest-part { margin-top: var(--space-6); }
 /* The drawer's own small parts. */
 .prj-drawer-say { margin: 0; max-width: 60ch; color: var(--text-2); font: var(--type-body); }
 .prj-drawer-links { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .prj-drawer-list { margin: 0; padding-left: var(--space-8); display: grid; gap: var(--space-3); color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); }
 .prj-drawer-steps { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
-.prj-kit-picker { align-items: center; }
 @media (max-width: 700px) {
-  .prj-latest-cols { grid-template-columns: minmax(0, 1fr); }
   .prj-eyebrow-aside { margin-left: 0; justify-content: flex-start; }
 }
-/* Release 6.1 (P6-D0): the header action reads "Connect an agent harness",
-   longer than v4.x's "Connect an agent". At phone width it wraps onto two
-   lines instead of pushing the page sideways (e2e-projects measured the main
-   column 5 px wider than the screen at 375 px). The actions box is sized to
-   its content (object-page.css), so the button's own width is capped. */
-@media (max-width: 640px) {
-  #prj-connect { max-width: 12rem; white-space: normal; height: auto; min-height: var(--control-md); padding-top: var(--space-2); padding-bottom: var(--space-2); text-align: left; line-height: 1.2; }
-}
-
-/* ── Round 3 (P7, owner 2026-12-02) — LAYOUT ONLY ────────────────────────── */
-/* The header's state line: the needs count as a ◆ marker, "checking…". */
-.prj-needs-line { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); color: var(--st-need); }
-/* v4.11.2 (gate F2): off Next session the marker is a link to its needs-you home. */
-.prj-needs-link { border: 0; padding: 0; background: none; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
-.prj-needs-link:hover { text-decoration-color: currentColor; }
-.prj-needs-link:focus { outline: none; }
-.prj-needs-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-control); }
 .prj-checking { display: inline-flex; margin-left: var(--space-4); }
 .prj-checking:not([data-on]) { visibility: hidden; }
 /* Audit M3: nothing animates while the place is hidden (page.js also drops the spin class). */
@@ -346,33 +133,10 @@
 /* The first visit's steps rail and its one button. */
 .prj-rail { display: flex; flex-direction: column; gap: var(--space-6); }
 .prj-rail-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
-.prj-card-dashed { border-style: dashed; }
-/* Pro's relay on straight lanes, and its one-line legend. */
-.prj-relay { padding: var(--space-8) var(--space-10); overflow-x: auto; }
-.prj-relay-legend { margin-top: var(--space-4); }
-.prj-daybars { display: inline-flex; align-items: center; gap: var(--space-4); }
-/* What they read: the one bar. */
-.prj-bar-card { padding: var(--space-10) var(--space-12) var(--space-8); }
-.prj-bar-head { margin: 0 0 var(--space-6); }
-.prj-bar-cap { margin: 0 0 var(--space-2); font: var(--weight-medium) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
-.prj-bar-big { font: var(--weight-semibold) var(--text-2xl)/1.1 var(--font-sans); letter-spacing: -0.02em; color: var(--text); }
-.prj-bar-window { margin: var(--space-10) calc(-1 * var(--space-12)) 0; padding: var(--space-8) var(--space-12) 0; border-top: 1px solid var(--border-subtle); }
-.prj-window-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin-bottom: var(--space-6); }
-.prj-window-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-3); }
-.prj-window-fig { margin-left: auto; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
-.prj-window-fig strong { font-size: var(--text-lg); color: var(--text); }
 /* P7-12: "Copied ✓" within 100 ms — the pressed button's own face. */
 .btn[data-prj-flash] { position: relative; }
 .btn[data-prj-flash] > * { visibility: hidden; }
 .btn[data-prj-flash]::after { content: attr(data-prj-flash); position: absolute; inset: 0; display: grid; place-items: center; visibility: visible; }
-/* One motion vocabulary (P7-12): 120 ms for feedback, 180 ms for a panel. */
-.prj-panel { animation: curator-panel-in var(--dur-mid) cubic-bezier(.2, .8, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .prj-panel { animation: none; } }
-@media (max-width: 700px) {
-  .prj-bar-card { padding: var(--space-8); }
-  .prj-bar-window { margin: var(--space-8) calc(-1 * var(--space-8)) 0; padding: var(--space-8) var(--space-8) 0; }
-  .prj-window-fig { margin-left: 0; }
-}
 
 /* ── v4.12.0: the grid agent harness × computer (a1/a2, C-14) ─────────── */
 .prj-grid { --prj-grid-cols: 1; padding: var(--space-6) var(--space-8) var(--space-4); overflow-x: auto; container-type: inline-size; }
@@ -430,23 +194,6 @@
   .prj-grid-quiet { white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* ── v4.12.0: sessions (n1/n2/n3) ─────────────────────────────────────── */
-.prj-sess-title { display: block; font-weight: var(--weight-semibold); }
-.prj-sess-scope { display: block; color: var(--text-2); font: var(--text-xs)/1.3 var(--font-mono); }
-.prj-past-search { margin: var(--space-4) 0; }
-.prj-past-q {
-  width: 100%; box-sizing: border-box; padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit;
-}
-
-/* v4.13.0 (P3) — the Handoffs tab: the timeline's legend and Pro's density,
-   the save drawer's parts, the grid row's place under its name. Layout only. */
-.prj-relay-legend { margin: var(--space-4) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); }
-.prj-relay-legend > li { margin: 0; }
-.prj-range { display: inline-flex; gap: var(--space-2); }
-.prj-perday { padding: 0 var(--space-10) var(--space-8); display: flex; flex-direction: column; gap: var(--space-2); }
-.prj-eyebrow-sub { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
-.prj-save-kept { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-6); color: var(--text-2); font-weight: var(--weight-semibold); }
 .prj-save-list { list-style: none; margin: 0; padding: 0; }
 .prj-save-pick {
   display: flex; align-items: center; gap: var(--space-4); width: 100%; text-align: left; cursor: pointer;
@@ -479,7 +226,6 @@
 .prj-tasks-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: 0; color: var(--text-3); font-size: var(--text-xs); }
 .prj-team-line { display: inline-flex; align-items: flex-start; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .prj-team-line > svg { flex: none; margin-top: 2px; }
-.prj-tasks-spec { font: var(--text-xs)/1.2 var(--font-mono); white-space: nowrap; }
 .prj-task-handoff { padding: var(--space-6) var(--space-8); display: flex; flex-direction: column; gap: var(--space-3); }
 
 /* ── v4.19.0 · a Team project's drawers (pictures 07b, 08c) ──────────────────
