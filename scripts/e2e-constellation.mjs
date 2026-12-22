@@ -62,6 +62,9 @@ import { dateAskOf, selectByDate } from '../src/brain/chat-date-select.js';
 import { localDateStamp } from '../src/brain/local-date.js';
 import { decodePng } from './visual/png.js';
 
+// v4.23.0: the map has ONE door: the head's while the conversation has no answer, else each answer's own "Show on the map"
+const DOOR = '#chat-map-btn, #chat-thread [data-ans-map]';
+
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
@@ -270,9 +273,8 @@ try {
   /** The last answer's Sources rows (or the live ones while streaming), and the stage's badges. */
   const pairs = (live) => page.evaluate((B, lv) => {
     const host = lv ? document.getElementById('chat-map-live-sources') : [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
-    // Amendment 6: settled rows are H's one-line kit rows ([data-src-row]); the live ones keep their chips
-    // Amendment 6: the rows are H's one-line kit rows ([data-src-row]), live and settled
-    const rows = host ? [...host.querySelectorAll('[data-src-row]')].map((b) => ({ n: Number(b.getAttribute('data-src-row')), title: b.querySelector('.answer-src-title').textContent })) : [];
+    // a chip under the answer (live and settled), a row in the full-screen panel: both [data-src-row]
+    const rows = host ? [...host.querySelectorAll('[data-src-row]')].map((b) => ({ n: Number(b.getAttribute('data-src-row')), title: (b.querySelector('.answer-src-title, .page-chip-label') || b).textContent })) : [];
     const badges = [...document.querySelectorAll(B)].map((b) => {
       const mm = /^(?:Source|Step) (\d+): (.*)$/.exec(b.getAttribute('aria-label') || '');
       const r = b.getBoundingClientRect();
@@ -326,23 +328,18 @@ try {
   // deliberate chats with one title — the script, not a bug)
   await ask('What do my notes say about koji?');
   const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText.replace(/\s+/g, ' ') : ''; });
-  // Amendment 6 §5: re-pointed — the head "Sources · 8 quoted", the read row
-  // says the pages read, the action row offers "Show this answer on the map"
   const act1 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const a = m && m.querySelector('.answer-actions'); return a ? a.innerText.replace(/\s+/g, ' ') : ''; });
-  step('map closed: Sources say "8 quoted" with "N of the M pages read, not quoted", and the answer offers "Show this answer on the map"', /Cited pages · 8 quoted/i.test(head1) && /\d+ of the \d+ pages read, not quoted/i.test(head1) && /Show this answer on the map/i.test(act1), head1.slice(0, 160) + ' | ' + act1);
+  step('map closed: eight cited pages, and the answer offers "Show on the map" and "What it read"', (await pairs()).rows.length === 8 && /Show on the map/i.test(act1) && /What it read/.test(act1), head1.slice(0, 160) + ' | ' + act1);
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
   // c1 shows the answer's end: Sources with their key and Show on the map (gate d)
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'end' }); });
-  // Amendment 6 (ASK-8): retired by name — "★ gate d: the Sources block
-  // carries its colour key (map closed)": the key line and the type legend
-  // moved into the Sources ⓘ.
-  step('the Sources head carries its ⓘ (the colour key\'s words live there)', await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); return !!(s2 && s2.querySelector('.answer-sources-head [data-tx-info]')); }));
+  step('★ an answer carries the map\'s door, so the head has none', await page.evaluate(() => !document.getElementById('chat-map-btn')));
   await shot('c1-ask-map-closed');
   // CN-19 entry path: Map pressed on an answer that is already finished, at both sizes
   for (const [vw, vh] of [[1440, 900], [1280, 800]]) {
     await page.setViewport(vw, vh, 1);
     await delay(300);
-    await press('#chat-map-btn');
+    await press(DOOR, 'last');
     await fittedOnEntry('(Map on a finished answer, ' + vw + '×' + vh + ')');
     await press('#chat-map-close');
     await until('closed', () => !document.getElementById('chat-map'), null, 5000);
@@ -353,7 +350,7 @@ try {
   // ── 2. Open with a REAL press, a NEW question streams (c2), settles (c3) ─
   await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-  await press('#chat-map-btn');
+  await press(DOOR, 'last');
   await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .cst'), null, 15000);
   await until('the map\'s pages', () => !document.querySelector('#chat-map .cst-canvas[hidden]') && !!document.querySelector('#chat-map .cst-names span'), null, 20000);
   // Amendment 6 (ASK-18): retired by name — "the Map button is pressed and
@@ -400,7 +397,7 @@ try {
   step('★ CN-19: after the reframe no quoted number is held at an edge', p.badges.length === 8 && p.badges.every((b) => !b.hidden && !b.edge), JSON.stringify(p.badges.map((b) => b.n + (b.edge ? 'E' : ''))));
   step('★ every quoted page keeps its number on the map (a far page sits on the edge, none hidden)', p.badges.length === 8 && p.badges.every((b) => !b.hidden), JSON.stringify(p.badges.map((b) => b.n + (b.hidden ? 'h' : ''))));
   const b5 = p.badges.find((b) => b.n === 5);
-  const row5 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-src-row="5"]'); const tr = r && r.closest('tr'); return tr ? tr.innerText : ''; });
+  const row5 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-src-row="5"]'); return r ? r.innerText : ''; });
   step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /stands alone/.test(row5) && !/not linked/.test(row5), row5);
   const settledBand = await band();
   // retired pin (fix round 4, owner (b)): the band's "Whole brain" button — it is "Clear the map" now
@@ -410,7 +407,7 @@ try {
   step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Cited pages/.test(r.getAttribute('aria-label')); }));
   // Amendment 6 (ASK-18): retired by name — "★ gate c: "Show on the map" is not
   // offered while the map is open"; the shown answer's own button is PRESSED.
-  step('★ the shown answer\'s button is pressed: "This answer is on the map ✓"', await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant [data-ans-map]')].pop(); return !!b && b.getAttribute('aria-pressed') === 'true' && /This answer is on the map ✓/.test(b.textContent); }));
+  step('★ the shown answer\'s button is pressed: "On the map ✓"', await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant [data-ans-map]')].pop(); return !!b && b.getAttribute('aria-pressed') === 'true' && /On the map ✓/.test(b.textContent); }));
   {
     const g = await page.evaluate(() => {
       const panels = [...document.querySelectorAll('#chat-map .cst-inset, #chat-map .cst-legend, #chat-map .chp-map-head')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect());
@@ -572,7 +569,7 @@ try {
   if (!(await page.evaluate(() => !!document.querySelector('[data-e2e-conv="1"]')))) throw new Error('no koji chat in the list: ' + JSON.stringify(convs));
   await press('[data-e2e-conv="1"]');
   await until('the koji answer', () => /Haloth/.test(([...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop() || {}).innerText || ''), null, 15000);
-  await press('#chat-map-btn');
+  await press(DOOR, 'last');
   await until('the still drawing', () => document.querySelector('#chat-map .cst') && document.querySelector('#chat-map .cst').getAttribute('data-tier') === 'still' && !!document.querySelector('#chat-map .cst-still figure'), null, 15000);
   await delay(800);
   const stillBand = await band();
@@ -596,15 +593,14 @@ try {
   await press('#chat-map-tier-info');
   await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: null }) }); });
 
-  // ── 6. Pro (c6): the chips, the hover card, "linked from N pages" ──────
-  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
+  // ── 6. (c6) the hover card, "linked from N pages"; the layers ──────
   await setDomain('ocean-science');
   await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapOpen: false }) }); location.reload(); });
-  await until('Ask in Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.getElementById('chat-input'), null, 30000);
+  await until('Ask', () => !!document.getElementById('chat-input') && !document.getElementById('chat-map'), null, 30000);
   await delay(800);
   await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-  await press('#chat-map-btn');
+  await press(DOOR, 'last');
   await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .cst'), null, 15000);
   await until('the full map', () => { const c = document.querySelector('#chat-map .cst'); return c && c.getAttribute('data-tier') !== 'still' && !!document.querySelector('#chat-map .cst-names span'); }, null, 20000);
   await ask('What shapes the marine food web?');
@@ -618,12 +614,8 @@ try {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await until('the hover card', () => { const c = document.querySelector('#chat-map .cst-card'); return c && !c.hidden; }, null, 5000).catch(() => {});
     const card = await page.evaluate(() => { const c = document.querySelector('#chat-map .cst-card'); return c && !c.hidden ? c.innerText.replace(/\s+/g, ' ') : ''; });
-    // Amendment 6 (ASK-4): Pro's "pages linking here" is a COLUMN of the row
-    const row1 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-src-row="1"]'); const tr = r && r.closest('tr'); const td = tr ? [...tr.children].pop() : null; return td ? 'linked from ' + td.innerText.replace(/\s+/g, ' ').trim() + ' pages' : ''; });
     const nCard = (/linked from ([\d,]+) pages?/.exec(card) || [])[1];
-    const nRow = (/linked from ([\d,]+) pages?/.exec(row1) || [])[1];
-    step('★ Pro\'s hover card: type, "linked from N pages", file and Open', /concept|entity|summary/.test(card) && !!nCard && /\.md/.test(card) && /Open/.test(card), card);
-    step('★ the card and Sources say the SAME "linked from N pages"', !!nCard && nCard === nRow, JSON.stringify({ card: nCard, row: nRow }));
+    step('★ the hover card, for everyone: type, "linked from N pages", file and Open', /concept|entity|summary/.test(card) && !!nCard && /\.md/.test(card) && /Open/.test(card), card);
     const cardOver = await page.evaluate(() => {
       const c = document.querySelector('#chat-map .cst-card'); if (!c || c.hidden) return -1;
       const k = c.getBoundingClientRect();
@@ -633,14 +625,13 @@ try {
     step('★ gate 5: the hover card covers no other number', cardOver === 0, cardOver);
     const proHead = await band();
     const rq = /(\d+) pages? read, (\d+) quoted/.exec(proHead);
-    const tableRead = await page.evaluate(() => { const m = /Page text[^\n]*?\s(\d+)\s/.exec(([...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop() || {}).innerText || ''); return m ? Number(m[1]) : null; });
-    step('★ R1: "pages read" is the server\'s count (Pro\'s "Page text" row); quoted pages beyond it are said as quoted from their titles',
-      !!rq && (tableRead === null || Number(rq[1]) === tableRead) && (Number(rq[1]) >= Number(rq[2]) || /quoted \((at least )?\d+ from (its title|their titles) only\)/.test(proHead)), proHead.slice(0, 160) + ' | table ' + tableRead);
-    await shot('c6-pro');
+        step('★ R1: quoted pages beyond the pages read are said as quoted from their titles',
+      !!rq && (Number(rq[1]) >= Number(rq[2]) || /quoted \((at least )?\d+ from (its title|their titles) only\)/.test(proHead)), proHead.slice(0, 160));
+    await shot('c6-hover-card');
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
   }
   p = await pairs();
-  step('★ T2 Pro: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p).slice(0, 300));
+  step('★ T2: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p).slice(0, 300));
   // RETIRED: "a chip turns on with a real press" → the Layers panel's "Which links · All", pressed
   await press('#chat-map [data-cst-act="layers"]');
   await until('the Layers panel', () => !!document.querySelector('#chat-map [data-kit-segmented="cstlinks"] [data-kit-seg="all"]'), null, 5000);
@@ -649,14 +640,15 @@ try {
     .then(() => step('★ CN-25: a layer turned on with a real press is kept on this computer (POST /api/config/constellation layers)', true))
     .catch((e) => step('★ CN-25: a layer turned on with a real press is kept on this computer (POST /api/config/constellation layers)', false, String(e)));
   await key('Escape', 'Escape', 27);
-  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); location.reload(); });
-  await until('Ask in Simple', () => document.documentElement.getAttribute('data-pro') !== 'on' && !!document.getElementById('chat-input'), null, 30000);
+  await page.evaluate(() => location.reload());
+  await delay(500);
+  await until('Ask again', () => !!document.getElementById('chat-input'), null, 30000);
   await until('the map', () => !!document.querySelector('#chat-map .chp-map-head'), null, 15000);
   await delay(1200);
   const simpleBand = await band();
   // RETIRED: "★ CN-9 a chip not at its default is said in Simple's head line ("all links shown")"
   // Amendment 7 (MAP-14), RETIRED by name: "Custom layers" — the head says the state's words now ("· Custom", "· Concepts only")
-  step('★ CN-25.2 a Layers view that is not the Research view is said in Simple\'s head line, in the state words ("· Custom")',
+  step('★ CN-25.2 a Layers view that is not the Research view is said in the head line, in the state words ("· Custom")',
     / · Custom\b/.test(simpleBand) && !/Custom layers/.test(simpleBand) && !(await page.evaluate(() => !!document.querySelector('.chp-map-toggles'))), simpleBand);
   // fix round R4: "Back to Research" beside the Layers button — ONE real press shows Research and keeps it on this computer
   await press('#chat-map [data-cst-act="layers-research"]');
@@ -671,7 +663,7 @@ try {
   await press('#chat-map-close');
   await until('closed', () => !document.getElementById('chat-map'), null, 5000);
   step('closing brings the conversation list back', await page.evaluate(() => !document.documentElement.hasAttribute('data-chat-map') && getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
-  step('focus returns to the Map button', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-btn'));
+  step('★ focus returns to the map\'s one door: the answer\'s "Show on the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-ans-map')));
   p = await pairs();
   step('★ T2 map closed: Sources still list every page', p.rows.length > 0);
 
@@ -680,7 +672,7 @@ try {
     const NEW = 'Quorvel Probe Basin';
     const file = path.join(ws.domains, 'ocean-science', 'wiki', 'entities', 'quorvel-probe-basin.md');
     const key0 = (await statusNow()).find((d) => d.domain === 'ocean-science').key;
-    await press('#chat-map-btn');
+    await press(DOOR, 'last');
     await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
     // record what the layout route answers from here on (the stage's own fetches)
     await page.evaluate(() => {
@@ -705,7 +697,7 @@ try {
     // the next open asks again (ETag revalidation): the new layout, never the old copy
     await press('#chat-map-close');
     await until('closed', () => !document.getElementById('chat-map'), null, 5000);
-    await press('#chat-map-btn');
+    await press(DOOR, 'last');
     await until('the map again', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
     await delay(600);
     step('★ the stale-layout refresh: re-asked on the next open, the new page is on the map', await onMap(), JSON.stringify(await page.evaluate(() => window.__layoutStates)));
@@ -722,7 +714,7 @@ try {
     if (await page.evaluate(() => !!document.getElementById('chat-map'))) { await press('#chat-map-close'); await until('closed', () => !document.getElementById('chat-map'), null, 5000); }
     await press('#chat-new-btn');
     await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-    await press('#chat-map-btn');
+    await press(DOOR, 'last');
     await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
     await ask('Everything my notes say about koji, miso and their cellars');
     await delay(2500);
@@ -811,7 +803,7 @@ try {
   }
 
   // CN-19 entry path: a reload with the map open on a finished answer, at both sizes
-  await press('#chat-map-btn');
+  await press(DOOR, 'last');
   await until('the map', () => !!document.querySelector('#chat-map .cst'), null, 15000);
   for (const [vw, vh] of [[1440, 900], [1280, 800]]) {
     await page.setViewport(vw, vh, 1);
@@ -837,7 +829,7 @@ try {
     await delay(800);
     await press('#chat-new-btn');
     await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press('#chat-map-btn');
+    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press(DOOR, 'last');
     await until('the full map', () => { const c = document.querySelector('#chat-map .cst'); return c && c.getAttribute('data-tier') !== 'still' && !!document.querySelector('#chat-map .cst-names span'); }, null, 20000);
     await ask(KOJI);
     await until('the answer settled on the map', (B) => document.querySelectorAll(B).length >= 6, BADGE, 20000);
@@ -894,7 +886,7 @@ try {
     const s3 = await page.evaluate(() => {
       const last = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
       const q = [...document.querySelectorAll('.chat-msg-user')].pop();
-      const rows = last ? [...last.querySelectorAll('[data-src-row]')].map((b) => (b.closest('tr') || b).innerText.replace(/\s+/g, ' ')) : [];
+      const rows = last ? [...last.querySelectorAll('[data-src-row]')].map((b) => b.innerText.replace(/\s+/g, ' ')) : [];
       return { head: last ? ((last.querySelector('.answer-sources-head') || {}).innerText || '').replace(/\s+/g, ' ') : '', rows, q: q ? q.innerText.replace(/\s+/g, ' ') : '' };
     });
     step('★ s3: the question wears its chip in the thread', /\d+ pages from the map/.test(s3.q), s3.q);
@@ -974,7 +966,7 @@ try {
       await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
       await delay(1500);
     }
-    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press('#chat-map-btn');
+    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press(DOOR, 'last');
     await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000).catch(() => {});
     if (await page.evaluate(() => !!document.getElementById('chat-sel'))) await press('#chat-sel [data-sel-clear]');
     await press('#chat-compile-btn');
@@ -1109,7 +1101,7 @@ try {
     }
     await press('#chat-new-btn');
     await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-    await press('#chat-map-btn');
+    await press(DOOR, 'last');
     await until('the map\'s pages', () => !!document.querySelector('#chat-map .cst') && !document.querySelector('#chat-map .cst-canvas[hidden]') && !!document.querySelector('#chat-map .cst-names span'), null, 20000);
     ingestFiveSources();
     RECENT_LINKS = recentLinks();
@@ -1127,25 +1119,20 @@ try {
     step('the three links became numbered markers in the text (no raw "](summaries/" left)', inline.n >= 3 && !inline.raw, JSON.stringify(inline));
     const rb = await band();
     const rm = /(\d+) pages? read, (\d+) quoted/.exec(rb);
-    const head = await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); return s2 ? s2.innerText.replace(/\s+/g, ' ') : ''; });
-    const rowM = /(\d+) of the (\d+) pages read, not quoted/.exec(head);
+    const cited = (await pairs()).rows.length;
     // RETIRED by name (fix round V): "★ one count: the band 'N pages read, 3 quoted', Sources '3 quoted', the read row
     // 'N−3 of the N pages read, not quoted'" and "★ the drawer: 'Of the N pages read: 3 quoted · N−3 not quoted'" — they
     // assumed the retired recent intent, which read many pages and quoted three. Plan-then-read reads and quotes THE chosen
     // pages, so the row may say nothing "not quoted" at all. The pin is now the ARITHMETIC in the Sources' unit:
     // read = quoted + not quoted, the same N in the band, the read row and the drawer, with or without an unquoted page.
-    const readTxt = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m && m.querySelector('[data-ans-read]'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
-    const rowM2 = /(\d+) of the (\d+) pages? read, not quoted/.exec(readTxt);
     const N = rm ? Number(rm[1]) : -1; const Q = rm ? Number(rm[2]) : -1;
-    const notQ = rowM2 ? Number(rowM2[1]) : 0;
-    step('★ one count (planned read): the band "N pages read, 3 quoted", Sources "3 quoted"; the read row says "K of the N pages read, not quoted" with K = N − 3, or nothing unquoted when N = 3',
-      !!rm && Q === 3 && /Cited pages · 3 quoted/.test(head) && (rowM2 ? Number(rowM2[2]) === N && notQ === N - 3 : N === 3 && !/not quoted/.test(readTxt)), JSON.stringify({ band: rb, head: head.slice(0, 160), row: readTxt.slice(0, 120) }));
-    // the drawer, opened with a REAL press on the read row: it keeps the list and counts the same
-    await press('[data-ans-read] [id^="ans-read-"]:not([id^="ans-read-p-"])', 'last');
+    step('★ one count (planned read): the band "N pages read, 3 quoted" and three cited pages under the answer', !!rm && Q === 3 && cited === 3, JSON.stringify({ band: rb, cited }));
+    // the drawer, opened with a REAL press on "What it read": it keeps the list and counts the same
+    await press('#chat-thread [data-ans-read]', 'last');
     await delay(600);
     const dr = await page.evaluate(() => { const r = document.getElementById('reader-root') || document.body; return r.innerText.replace(/\s+/g, ' '); });
     const dm = /OF THE (\d+) PAGES? READ: (\d+) QUOTED[^·]*(?:· (\d+) NOT QUOTED)?/i.exec(dr);
-    step('★ the drawer adds up in the same unit: read N = quoted 3 + not quoted (N − 3), the same N as the band and the row; it lists them (never "did not keep the list")',
+    step('★ the drawer adds up in the same unit: read N = quoted 3 + not quoted (N − 3), the same N as the band; it lists them (never "did not keep the list")',
       !!dm && !!rm && Number(dm[1]) === N && Number(dm[2]) === 3 && N === 3 + Number(dm[3] || 0) && !/did not keep the list/.test(dr), JSON.stringify({ dm: dm && dm.slice(1), band: rm && rm.slice(1) }));
     await key('Escape', 'Escape', 27);
     await delay(400);
@@ -1165,7 +1152,7 @@ try {
   await until('Light saved', () => /Light (chosen|on this computer)/.test(document.getElementById('stg-map-host').innerText), null, 8000);
   await page.evaluate(() => { localStorage.setItem('curator-next-view', 'chat'); location.reload(); });
   await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
-  if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press('#chat-map-btn');
+  if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press(DOOR, 'last');
   await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
   if (await page.evaluate(() => !!document.getElementById('chat-map-clear'))) await press('#chat-map-clear');
   await delay(10000);
@@ -1185,8 +1172,8 @@ try {
   step('★ gate 4: Off says "Map is off · Turn on in Settings" where the button was', await page.evaluate(() => { const o = document.getElementById('chat-map-off'); return !!o && /Map is off/.test(o.innerText) && /Turn on in Settings/.test(o.innerText); }));
   await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
   await delay(800);
-  const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Cited pages · \d+ quoted/i.test(offHead) && !/Show this answer on the map|stands alone|not linked/i.test(offHead), offHead.slice(0, 160));
+  const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.chat-msg-assistant')].pop(); return s ? s.innerText : ''; });
+  step('★ T2 + gate 1 Off: the cited pages are there as with the map, and no map words', (await pairs()).rows.length > 0 && !/Show on the map|stands alone|not linked/i.test(offHead), offHead.slice(0, 160));
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'center' }); });
   // Amendment 6: retired by name — "★ gate a: Off, "Map is off · Turn on in
   // Settings" is on screen by the Sources" (`after` is retired). Re-pointed:

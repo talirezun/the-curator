@@ -36,6 +36,9 @@ import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
 import { writeLeftOutConversation, LEFT_OUT_TITLE } from './fixtures/constellation/left-out-conversation.mjs';
 
+// v4.23.0: the map has ONE door: the head's while the conversation has no answer, else each answer's own "Show on the map"
+const DOOR = '#chat-map-btn, #chat-thread [data-ans-map]';
+
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
@@ -187,7 +190,7 @@ try {
     const b = box.getBoundingClientRect();
     const view = document.querySelector('.chp-view').getBoundingClientRect();
     const spill = [...box.querySelectorAll('*')].reduce((m, el) => { const r = el.getBoundingClientRect(); return r.width ? Math.max(m, r.right - b.right) : m; }, -1e9);
-    const rows = [...box.querySelectorAll('.kit-tr')].map((tr) => {
+    const rows = [...box.querySelectorAll('.answer-chip')].map((tr) => {
       const t = tr.querySelector('.answer-src-n').getBoundingClientRect();
       const tb = tr.getBoundingClientRect();
       return { lead: Math.round(t.left - tb.left), h: Math.round(tb.height) };
@@ -202,28 +205,18 @@ try {
       const [x, y] = [L(fg), L(bg)].sort((m, k) => k - m);
       return { idc: /cur-sb-dot-/.test(n.className), alpha: bg.length > 3 ? bg[3] : 1, ratio: (x + 0.05) / (y + 0.05) };
     });
-    // D6: the read row — glyph, words, chevron on ONE row (the words may take
-    // two lines: the title and, when true, the left-out line)
-    const rr = box.querySelector('.answer-read .kit-row');
-    let read = null;
-    if (rr) {
-      const q = (sel) => { const e = rr.querySelector(sel); if (!e) return null; const k = e.getBoundingClientRect(); return { l: k.left, r: k.right, t: k.top, b: k.bottom, w: k.width, h: k.height, cy: k.top + k.height / 2 }; };
-      const ic = rr.querySelector('.kit-row-ic');
-      read = { row: rr.getBoundingClientRect().height, ic: q('.kit-row-ic'), text: q('.kit-row-text'), chev: q('.kit-row-chev'),
-        icBg: ic ? getComputedStyle(ic).backgroundColor : '', left: (rr.querySelector('.answer-read-left') || {}).textContent || '' };
-    }
     // m1: the numbers INSIDE the answer text, drawn the same way as the Sources rows'
     const cites = [...(box.closest('.chat-msg') || document).querySelectorAll('.chat-answer .chat-cite-n')].map((n) => {
       const cs = getComputedStyle(n); const bg = rgb(cs.backgroundColor); const fg = rgb(cs.color);
       const [x, y] = [L(fg), L(bg)].sort((m, k) => k - m); const r = n.getBoundingClientRect();
       return { idc: /cur-sb-dot-/.test(n.className), alpha: bg.length > 3 ? bg[3] : 1, ratio: (x + 0.05) / (y + 0.05), round: parseFloat(cs.borderRadius) >= r.height / 2 - 0.5, h: Math.round(r.height) };
     });
-    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges, cites, read };
+    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges, cites };
   });
   const sourcesFit = async (tag) => {
     const sg = await srcGeo();
     step(tag + ': ★ the Sources block stays inside the column (nothing spills past it)', sg && sg.right <= sg.viewR + 1 && sg.spill <= 1 && sg.scrollOver <= 1, sg && JSON.stringify({ right: sg.right, viewR: sg.viewR, spill: sg.spill, over: sg.scrollOver }));
-    step(tag + ': ★ every Sources row is one line, its number at the row\'s start', sg && sg.rows.length >= 8 && sg.rows.every((r) => r.lead <= 24 && r.h <= 48), sg && JSON.stringify(sg.rows));
+    step(tag + ': ★ every cited page is a one-line chip, its number at its start', sg && sg.rows.length >= 8 && sg.rows.every((r) => r.lead <= 24 && r.h <= 34), sg && JSON.stringify(sg.rows));
     const id = sg ? sg.badges.filter((x) => x.idc) : [];
     step(tag + ': ★ a number in its domain\'s colour is drawn ON that colour and reads (≥ 3:1)', !sg || id.length === 0 || id.every((x) => x.alpha > 0.9 && x.ratio >= 3), sg && JSON.stringify(id.slice(0, 3)));
     // D1 (fix round 1, PROPOSAL "number in the domain colour + title"): EVERY
@@ -231,11 +224,6 @@ try {
     step(tag + ': ★ D1: every Sources number is in the domain\'s colour', sg && sg.badges.length >= 8 && id.length === sg.badges.length, sg && (id.length + ' of ' + sg.badges.length));
     // m1 (owner 2026-12-07): the numbers in the answer's TEXT are the Sources numbers' colour, round, readable
     step(tag + ': ★ m1: every number inside the answer text wears the domain\'s colour, round, and reads (≥ 3:1)', !!sg && sg.cites.length >= 1 && sg.cites.every((x) => x.idc && x.alpha > 0.9 && x.ratio >= 3 && x.round), sg && JSON.stringify(sg.cites.slice(0, 3)));
-    // D6: the read row is ONE row — a small plain "+" glyph, the words, the › at the right
-    const rd = sg && sg.read;
-    const oneRow = !!rd && !!rd.ic && !!rd.text && !!rd.chev && rd.ic.r <= rd.text.l + 1 && rd.chev.l >= rd.text.r - 1 &&
-      rd.ic.cy >= rd.text.t && rd.ic.cy <= rd.text.b && rd.chev.cy >= rd.text.t && rd.chev.cy <= rd.text.b;
-    step(tag + ': ★ D6: the read row is one row (+ · words · ›), its "+" a small plain glyph (no tile)', oneRow && rd.ic.w <= 16 && /rgba\(0, 0, 0, 0\)|transparent/.test(rd.icBg), rd && JSON.stringify(rd));
     return sg;
   };
 
@@ -276,13 +264,13 @@ try {
     const r = await page.evaluate(() => {
       const p = document.getElementById('chat-page-info');
       const b = p.getBoundingClientRect();
-      const hits = [...document.querySelectorAll('#chat-thread .answer-sources .kit-tr, #chat-thread .answer-sources-head, #chat-thread .answer-read, #chat-thread .answer-actions')]
+      const hits = [...document.querySelectorAll('#chat-thread .answer-chip, #chat-thread .answer-left-out, #chat-thread .answer-actions')]
         .map((n) => ({ c: n.className.split(' ')[0], q: n.getBoundingClientRect() }))
         .filter(({ q }) => q.height > 0 && q.bottom > b.top && q.top < b.bottom && q.right > b.left && q.left < b.right)
         .map(({ c, q }) => c + '@' + Math.round(q.top));
       return { open: !p.hidden, top: Math.round(b.top), bottom: Math.round(b.bottom), hits, scroll: document.getElementById('main').scrollTop };
     });
-    step(tag + ': ★ D5: the ⓘ bubble covers no Sources row, Sources head, read row or action row', r.open && r.hits.length === 0, JSON.stringify(r));
+    step(tag + ': ★ D5: the ⓘ bubble covers no cited page, left-out line or action row', r.open && r.hits.length === 0, JSON.stringify(r));
     await key('Escape', 'Escape', 27);
     await delay(250);
     const top2 = await page.evaluate(() => document.getElementById('main').scrollTop);
@@ -306,7 +294,7 @@ try {
   const askPrice = await page.evaluate(() => document.getElementById('chat-send-btn').getAttribute('data-kit-cost'));
   step('★ ASK-9: the composer\'s ONE paid primary "Ask | ≈ price"', /^≈ \$|^up to|^free$/.test(askPrice || '') && /Ask/.test(await page.evaluate(() => document.getElementById('chat-send-btn').textContent)), askPrice);
   step('★ fix C: the composer Ask estimate reads in the shared formatter\'s money style (same as the answer\'s cost)', await moneyStyleOk(askPrice), askPrice);
-  step('the quiet line has no price', await page.evaluate(() => !/\$/.test(document.getElementById('chat-quiet-line').textContent)));
+  step('no line under the composer while nothing stands in the way', await page.evaluate(() => document.getElementById('chat-quiet-line').hidden));
 
   // ── 760, map closed: m1 / m8's left half ──
   for (const t of ['dark', 'light']) {
@@ -326,11 +314,11 @@ try {
   await theme('dark');
 
   // ── the map open; the grip; 420 / 500 / 640 ──
-  await press('#chat-map-btn');
+  await press(DOOR, 'last');
   await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .cst-space'), null, 20000);
   await delay(1500);
-  step('★ ASK-18: pressed, the head\'s button says "Hide the map"', await page.evaluate(() => document.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true' && /Hide the map/.test(document.getElementById('chat-map-btn').textContent)));
-  step('★ the answer\'s own button is pressed: "This answer is on the map ✓"', await page.evaluate(() => [...document.querySelectorAll('[data-ans-map]')].some((b) => b.getAttribute('aria-pressed') === 'true' && /This answer is on the map ✓/.test(b.textContent))));
+  step('★ ONE door: with an answer on screen the head has no map button', await page.evaluate(() => !document.getElementById('chat-map-btn')));
+  step('★ the answer\'s own button is pressed: "On the map ✓"', await page.evaluate(() => [...document.querySelectorAll('[data-ans-map]')].some((b) => b.getAttribute('aria-pressed') === 'true' && /On the map ✓/.test(b.textContent))));
   step('★ the default split column is 500 px', Math.round((await geo()).view.w) === 500, (await geo()).view.w);
   { const sp = await mapSpread(); step('★ D3 (m3): the settled fit fills the split stage — the 8 numbers span ≥ 45 % of its height or width', !!sp && sp.n >= 8 && Math.max(sp.h, sp.w) >= 45, JSON.stringify(sp)); }
 
@@ -410,30 +398,17 @@ try {
   await until('the map again', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('.chp-view'), null, 30000);
   await delay(1500);
   step('★ the width survives a reload (kept on this computer)', Math.abs((await geo()).view.w - 600) <= 2, (await geo()).view.w);
-  // integration (H's narrow-layout bug): Pro adds the kind and pages-linking-here
-  // columns — at 420–500 px they must not push the Sources table past the column
-  {
-    const proTo = async (on) => {
-      await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
-      await page.navigate(origin);
-      await until('the split after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('.chat-msg-assistant .answer-sources'), on ? 'on' : 'off', 30000);
-      await delay(1200);
-    };
-    await proTo(true);
-    for (const w of [420, 460, 500]) {
-      await gripTo(w);
-      for (const t of ['dark', 'light']) {
-        await theme(t);
-        await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
-        await delay(200);
-        const sg = await sourcesFit('Pro ' + t + ' ' + w);
-        if (w === 420 && t === 'dark') step('Pro 420: the kind column is drawn (precondition)', await page.evaluate(() => !!document.querySelector('.chat-msg-assistant .answer-src-kind')), sg && sg.rows.length);
-      }
+  // the cited pages in a narrow column: chips wrap, none passes the column
+  for (const w of [420, 460, 500]) {
+    await gripTo(w);
+    for (const t of ['dark', 'light']) {
+      await theme(t);
+      await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
+      await delay(200);
+      await sourcesFit(t + ' ' + w);
     }
-    await theme('dark');
-    await proTo(false);
-    await gripTo(600);
   }
+  await theme('dark');
   await gripTo(500);
 
   // ── Ask's ⓘ: inside the column, clear of Sources and the actions, nothing moves ──
@@ -507,18 +482,17 @@ try {
 
   // ── the model listbox and a drawer in a narrow column (not trapped by the container) ──
   await gripTo(420);
-  await page.evaluate(() => { localStorage.setItem('curator-next-ui-detail', 'pro'); });
-  const proBtn = await page.evaluate(() => !!document.querySelector('#chat-model-lb'));
-  if (proBtn) {
+  await press('#chat-options-btn', 0, true);
+  await until('Options', () => !!document.querySelector('#chat-model-lb'), null, 5000);
+  {
     await press('#chat-model-lb', 0, true);
     await delay(300);
     const lb = await page.evaluate(() => { const m = [...document.querySelectorAll('.lb-menu, [role="listbox"]')].find((x) => x.offsetParent !== null); if (!m) return null; const r = m.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(20, r.height / 2)); return { w: r.width, h: r.height, onTop: !!top && m.contains(top) }; });
     step('the model listbox opens whole in a 420 px column (on <body>, not clipped by the container)', !!lb && lb.w > 120 && lb.h > 40 && lb.onTop, JSON.stringify(lb));
     await key('Escape', 'Escape', 27);
-  } else {
-    step('the model listbox (Simple has none: Pro is off here) — the domain picker opens instead', true);
   }
-  await press('.answer-read [data-kit-row-open]', 'last');
+  await press('#chat-options-btn', 0, true);
+  await press('#chat-thread [data-ans-read]', 'last');
   await until('the read drawer', () => !!document.querySelector('.kit-drawer-title'), null, 5000).catch(() => null);
   const dr = await page.evaluate(() => { const t = document.querySelector('.kit-drawer-title'); if (!t) return null; const r = t.getBoundingClientRect(); const top = document.elementFromPoint(r.x + 4, r.y + r.height / 2); return { words: t.textContent, onTop: !!top && t.closest('[role="dialog"], .reader, .reader-panel, aside, section').contains(top) }; });
   step('a drawer opens whole from a 420 px column (not trapped by the container)', !!dr && dr.onTop, JSON.stringify(dr));
@@ -527,7 +501,7 @@ try {
   await gripTo(500);
 
   // ── full screen: the panel below the breadcrumb, its cost foot, Hide list ──
-  // ── a way back (owner, 2026-12-07): pressing "This answer is on the map ✓" fits THAT answer again ──
+  // ── a way back (owner, 2026-12-07): pressing "On the map ✓" fits THAT answer again ──
   {
     const freeCheck = () => page.evaluate(() => {
       const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
@@ -558,7 +532,7 @@ try {
     await delay(300);
     const sp1 = await mapSpread();
     const after = await freeCheck();
-    step('★ way back: pressing "This answer is on the map ✓" makes ONE move that fits the answer again — every numbered page inside the free area', sp1 && sp1.moves === m0 + 1 && after.n >= 8 && after.bad.length === 0 && Math.abs(after.cx - before.cx) <= 12, JSON.stringify({ m0, moves: sp1 && sp1.moves, before, after }));
+    step('★ way back: pressing "On the map ✓" makes ONE move that fits the answer again — every numbered page inside the free area', sp1 && sp1.moves === m0 + 1 && after.n >= 8 && after.bad.length === 0 && Math.abs(after.cx - before.cx) <= 12, JSON.stringify({ m0, moves: sp1 && sp1.moves, before, after }));
     // never automatic: a second look a moment later shows no further move
     await delay(1200);
     step('★ way back: nothing moves by itself afterwards (one press = one move)', (await freeCheck()).moves === after.moves);
@@ -589,7 +563,7 @@ try {
   await delay(400);
 
   // ── m8: 760 with the map off beside 500 with it on — the right half is above; the phone ──
-  await press('#chat-map-btn', 0, true);
+  await press('#chat-map-close', 0, true);
   await delay(600);
   await shot('m8');
   // D5 with the map closed (the same bubble, the same rule)
@@ -600,17 +574,17 @@ try {
   await page.send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {});
   await delay(800);
   const phone = await page.evaluate(() => {
-    const b = document.getElementById('chat-map-btn');
+    const b = [...document.querySelectorAll('#chat-thread [data-ans-map]')].pop();
     const ask = document.getElementById('chat-send-btn').getBoundingClientRect();
     const pick = document.querySelector('#chat-composer-pickers .lb-btn');
     const pr = pick ? pick.getBoundingClientRect() : null;
     return { label: b ? b.textContent.trim() : '', askW: ask.width, pickH: pr ? pr.height : 0 };
   });
-  step('★ m7 phone: the head\'s button says "Map ⤢" (it opens full screen)', /Map ⤢/.test(phone.label), phone.label);
-  // the same window narrowed with NO repaint of the thread: each answer's "Show this answer on the map" follows the width
+  step('★ m7 phone: the answer\'s button says "Show on the map ⤢" (it opens full screen)', /^Show on the map ⤢$/.test(phone.label), phone.label);
+  // the same window narrowed with NO repaint of the thread: each answer's "Show on the map" follows the width
   const ansLbl = () => page.evaluate(() => [...document.querySelectorAll('[data-ans-map]')].filter((b) => b.getAttribute('aria-pressed') !== 'true').map((b) => b.textContent.trim()));
   { const l = await ansLbl();
-    step('★ narrowing past the phone width: every "Show this answer on the map" gains its ⤢ without a repaint (precondition: one exists)', l.length >= 1 && l.every((t) => /^Show this answer on the map ⤢$/.test(t)), JSON.stringify(l)); }
+    step('★ narrowing past the phone width: every "Show on the map" gains its ⤢ without a repaint (precondition: one exists)', l.length >= 1 && l.every((t) => /^Show on the map ⤢$/.test(t)), JSON.stringify(l)); }
   step('★ m7: Ask takes its own line; the brain picker never wraps', phone.askW > 250 && phone.pickH > 0 && phone.pickH < 40, JSON.stringify(phone));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'start' }); });
   await delay(200);
@@ -623,16 +597,16 @@ try {
       const cp = document.querySelector('.chat-composer').getBoundingClientRect();
       const m = document.getElementById('main'); const mb = m.getBoundingClientRect();
       const solid = getComputedStyle(document.querySelector('.chp-head')).backgroundColor;
-      return { headTop: Math.round(hd.top), headBottom: Math.round(hd.bottom), headH: Math.round(hd.height), mainTop: Math.round(mb.top), composerTop: Math.round(cp.top), composerH: Math.round(cp.height), vh: innerHeight, scrolled: m.scrollTop > 200, solid, btns: ['#chat-map-btn', '#chat-save-btn, .chp-head [aria-haspopup]'].map((q) => { const e = document.querySelector(q); const r = e ? e.getBoundingClientRect() : null; return !!r && r.width > 0 && r.top >= hd.top - 1 && r.bottom <= hd.bottom + 1; }) };
+      return { headTop: Math.round(hd.top), headBottom: Math.round(hd.bottom), headH: Math.round(hd.height), mainTop: Math.round(mb.top), composerTop: Math.round(cp.top), composerH: Math.round(cp.height), vh: innerHeight, scrolled: m.scrollTop > 200, solid, btns: ['#chat-save-btn, .chp-head [aria-haspopup]'].map((q) => { const e = document.querySelector(q); const r = e ? e.getBoundingClientRect() : null; return !!r && r.width > 0 && r.top >= hd.top - 1 && r.bottom <= hd.bottom + 1; }) };
     });
     step('★ ASK-11 phone: the head is sticky — after scrolling to the end it still sits at the top of the window, on a solid background', h.scrolled && Math.abs(h.headTop - h.mainTop) <= 2 && !/rgba\(0, 0, 0, 0\)|transparent/.test(h.solid), JSON.stringify(h));
-    step('★ ASK-11 phone: its buttons (Map ⤢, Save ▾) are inside it, in view', h.btns.length === 2 && h.btns.every(Boolean), JSON.stringify(h.btns));
+    step('★ ASK-11 phone: its button (Save ▾) is inside it, in view', h.btns.length === 1 && h.btns.every(Boolean), JSON.stringify(h.btns));
     step('★ ASK-11 phone: between the sticky head and the sticky composer the thread keeps ≥ 50 % of the 812 px screen', h.composerTop - h.headBottom >= h.vh * 0.5, (h.composerTop - h.headBottom) + ' of ' + h.vh + ' (head ' + h.headH + ', composer ' + h.composerH + ')'); }
   await shot('m7');
   // the map's band and tool bar at 375 px, full screen, both themes (owner, 2026-12-07): nothing runs past the window's right edge
   for (const t of ['light', 'dark']) {
     await theme(t);
-    await press('#chat-map-btn', 0, true);
+    await press(DOOR, 'last', true);
     await until('the phone map (' + t + ')', () => document.documentElement.getAttribute('data-chat-map') === 'full' && !!document.querySelector('#chat-map .cst-tools'), null, 15000);
     await delay(900);
     const ph = await page.evaluate(() => {
@@ -654,7 +628,7 @@ try {
   await page.setViewport(1440, 900, 1);
   await delay(600);
   { const l = await ansLbl();
-    step('★ widening again: the ⤢ goes (the label follows the width both ways)', l.length >= 1 && l.every((t) => /^Show this answer on the map$/.test(t)), JSON.stringify(l)); }
+    step('★ widening again: the ⤢ goes (the label follows the width both ways)', l.length >= 1 && l.every((t) => /^Show on the map$/.test(t)), JSON.stringify(l)); }
 
   // ── D4 / D6 / ASK-16 (fix round 1): a saved answer whose read record names
   //    a page left out for space (the world never produces one by asking) ──
@@ -662,14 +636,14 @@ try {
     const at = await page.evaluate((t) => [...document.querySelectorAll('.chat-conv-pane [data-conv-select]')].findIndex((x) => x.textContent.includes(t)), LEFT_OUT_TITLE);
     step('the saved left-out answer is listed (precondition)', at >= 0, at);
     await press('.chat-conv-pane [data-conv-select]', at);
-    await until('the left-out answer', () => !!document.querySelector('.chat-msg-assistant .answer-read-left'), null, 15000);
+    await until('the left-out answer', () => !!document.querySelector('[data-left-out]'), null, 15000);
     await delay(600);
-    const lo = await page.evaluate(() => (document.querySelector('.chat-msg-assistant .answer-read-left') || {}).textContent || '');
-    step('★ ASK-16: the read row\'s calm second line says "1 page that matched was left out for space"', lo.trim() === '1 page that matched was left out for space', lo);
+    const lo = await page.evaluate(() => (document.querySelector('[data-left-out]') || {}).textContent || '');
+    step('★ ASK-16: the line under the answer says "1 page that matched was left out for space"', lo.trim() === '1 page that matched was left out for space', lo);
     await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
     await delay(200);
     await sourcesFit('left-out answer, 760');
-    await press('.chat-msg-assistant .answer-read [data-kit-row-open]', 'last');
+    await press('#chat-thread [data-ans-read]', 'last');
     await until('the read drawer', () => !!document.querySelector('#reader-root .answer-rd-rows'), null, 6000);
     await delay(500);
     const dw = await page.evaluate(() => {
@@ -695,20 +669,19 @@ try {
     await page.setViewport(1440, 900, 1);
   }
 
-  // ── FIX ROUND A (F1, F2): Select and ask never dead-ends. Pro; a real lasso;
+  // ── FIX ROUND A (F1, F2): Select and ask never dead-ends. A real lasso;
   //    ask; after the answer the model and the length change and the ONE priced
   //    button re-prices and sends; Ask again… with the selection on the map is
   //    ONE provider call and ONE new answer. Real pointer presses throughout. ──
   {
     const stubPath = path.join(base, 'stub.log');
     const chatCalls = () => readFileSync(stubPath, 'utf8').split('\n').filter((l) => /"kind":"chat"/.test(l));
-    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
     await page.evaluate(() => { localStorage.setItem('curator-next-chat-domain', 'fermentation'); localStorage.setItem('curator-next-view', 'chat'); location.reload(); });
-    await until('Ask (Pro)', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-model-lb'), null, 30000);
+    await until('Ask', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-options-btn'), null, 30000);
     await delay(800);
     await press('#chat-new-btn');
     await until('the empty state', () => !!document.getElementById('chat-empty-lede'), null, 8000);
-    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press('#chat-map-btn');
+    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press(DOOR, 'last');
     await until('the full map', () => { const c = document.querySelector('#chat-map .cst'); return c && c.getAttribute('data-tier') !== 'still' && !!document.querySelector('#chat-map .cst-names span'); }, null, 20000);
     await ask('What do my notes say about wild koji and miso?');
     const BADGE = '#chat-map .chp-map-stage button.cst-badge';
@@ -755,6 +728,8 @@ try {
     // F1: a MODEL pick re-prices at once and leaves the button pressable (no plan is needed)
     const before = await selBtn();
     const p1 = await plans();
+    await press('#chat-options-btn', 0, true);
+    await until('Options', () => !!document.getElementById('chat-model-lb'), null, 5000);
     await press('#chat-model-lb', 0, true);
     await until('the model menu', () => [...document.querySelectorAll('.lb-opt[role="option"]')].some((o) => o.offsetParent !== null), null, 5000);
     const picked = await page.evaluate(() => {
@@ -772,10 +747,6 @@ try {
     step('F1: a model pick asks no plan (the prompt does not depend on the model)', (await plans()) === p1, (await plans()) - p1);
     // F1: a LENGTH pick asks the plan again and comes back ready
     const p2 = await plans();
-    // at the default 500 px column the Pro pickers' length control is covered by the priced
-    // button (a layout fault reported to package fix-b: chat-page.css); the column is widened
-    // here so this pin is about the plan, not the overlap
-    await gripTo(640);
     await press('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]');
     await ready(10000).catch(() => null);
     const afterLen = await selBtn();
@@ -801,7 +772,6 @@ try {
     step('F1: …the composer is not left holding the question, and the ONE button is never a dead "Checking what fits…" afterwards',
       await page.evaluate(() => { const b = document.getElementById('chat-sel-ask'); return document.getElementById('chat-input').value.trim() === '' && (!b || !/Checking what fits/.test(b.innerText)); }),
       JSON.stringify({ composer: await page.evaluate(() => document.getElementById('chat-input').value), btn: await selBtn() }));
-    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 } catch (e) {
   step('the run reached its end', false, (e && e.stack) || e);

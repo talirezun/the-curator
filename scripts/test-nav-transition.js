@@ -1024,7 +1024,7 @@ function dropperOf(src, label) {
   const { sortPagesForList } = await import('../src/public/next/views/domain/model.js');
   const pr = new Function('sortPagesForList', `
     const state = { pagesSort: null };
-    function isPro() { return false; }
+    function pagesAsTable() { return false; }
     function filterPages(e) { return e; } function filterProjectFiles() { return []; }
     function pageRowModel(e) { return e.title; }
     ${fn(DOMAINS, 'pagesRowsNow')}

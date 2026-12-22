@@ -9,11 +9,11 @@
  * is possible, and the stub's refusal log is asserted empty. Then, the way a
  * person does it:
  *
- *   · "Your brain" (2026-12-02): Add · Pages · Health in BOTH modes, Pages
+ *   · "Your brain" (2026-12-02): Add · Pages · Health, Pages
  *     first; the state line with its health mark, Goes to (2
  *     projects), Ask ‹domain› secondary; the Pages picture and kind chips;
- *     Domain files (Pro's chip, was the Files tab); the Projects detail panel
- *     from "···" with its back line; no figure strip; the quiet line;
+ *     Domain files (a chip, was the Files tab); Rows or Table; the Projects detail panel
+ *     from "···" with its back line; no figure strip;
  *     the Add tab's run line with its cost before a file, and a picked tiny .md
  *     file's own estimate (the UI path up to the cost — no real ingest: a
  *     real ingest needs a full model stub, see the report);
@@ -26,10 +26,11 @@
  *     Pages: search, a row opens the reader, Esc puts focus back on the row;
  *   · Health: a FREE repair (no model) — the outcome on the row, focus never on body;
  *   · "···" › Rename… and Delete…: today's confirm cards, Cancel changes nothing;
- *   · tab memory across a reload; Pro on: the same three tabs, the Pages
- *     table with real links and sizes, Domain files, the Projects panel;
+ *   · tab memory across a reload; Pages as a table with real links and sizes,
+ *     kept across a reload; Domain files, the Projects panel; the Pro switch
+ *     changes nothing on this page;
  *   · a background paint never closes the open "···" menu;
- *   · 375 px: no sideways scroll in either mode, the tab strip scrolls, the
+ *   · 375 px: no sideways scroll with rows or with the table, the tab strip scrolls, the
  *     table stacks; both themes.
  *
  *   node scripts/e2e-domain.mjs [--shots <dir>] [--keep]
@@ -160,6 +161,13 @@ try {
     const m = document.querySelector('main.main') || document.scrollingElement;
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
   });
+  /** Pages as rows or as a table: a real press on the page's own choice. */
+  const setTable = async (on) => {
+    await tab('pages');
+    await click('[data-kit-segmented="dm-view"] [data-kit-seg="' + (on ? 'table' : 'rows') + '"]');
+    await until('the pages as ' + (on ? 'a table' : 'rows'), (want) => !!document.querySelector('[data-kit-table="dm-pages"]') === want, on, 8000);
+    await delay(300);
+  };
   const setPro = async (on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
     await page.evaluate(() => location.reload());
@@ -171,10 +179,10 @@ try {
   await until('the health mark', () => /choices? waits?|free repairs?|Healthy|Health not checked yet/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
   await delay(600);
 
-  // ── 1. Simple ─────────────────────────────────────────────────────────────
+  // ── 1. The page ─────────────────────────────────────────────────────────────
   step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   const sTabs = await tabsDrawn();
-  step('Simple draws Add · Pages · Health (B-1; Projects and Shared Brain are not tabs)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
+  step('Add · Pages · Health are the tabs (B-1; Projects and Shared Brain are not)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
   step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
   const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
   step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|free repairs?|Healthy|Health not checked yet)/.test(status), status);
@@ -187,7 +195,7 @@ try {
   await tab('add');
   step('no numbered section, no overview tiles, no PRO label', await page.evaluate(() => !document.querySelector('.cur-section-num, .dm-section-num, .cur-ov, [data-pro-mark], [data-detail="pro"]')
     && !/[①②③④⑤]/.test(document.querySelector('#view-root').textContent)));
-  step('one quiet "More in Pro" line', await page.evaluate(() => document.querySelectorAll('.dmp-quiet:not([hidden])').length === 1));
+  step('no "More in Pro" line', await page.evaluate(() => !/More in Pro|Turn on Pro/.test(document.getElementById('main').textContent)));
   // The Add tab (2026-12-02, "Your brain" B-9 / Y-S6): one card — the drop
   // field, the staged files each with its own price, ONE priced button — and
   // Added recently under it. (If Add is not the tab on screen, open it.)
@@ -199,7 +207,7 @@ try {
   step('Add: the domain picker is not drawn on the domain\'s own page', await page.evaluate(() => !document.getElementById('ing-domain')));
   step('Add: with nothing staged there is NO primary in the Add panel',
     await page.evaluate(() => document.querySelectorAll('[data-dm-panel="add"] [data-kit-btn="primary"]').length === 0));
-  await shot('simple-add-dark');
+  await shot('add-dark');
   {
     const { root } = await page.send('DOM.getDocument', { depth: -1, pierce: true });
     const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#ing-file-input' });
@@ -224,7 +232,7 @@ try {
           && document.querySelectorAll('[data-dm-panel="add"] [data-kit-btn="primary"]').length === 1 && /Add 1 to the wiki/.test(btn.textContent);
       }),
       await page.evaluate(() => (document.querySelector('[data-kit-row^="staged:"]') || {}).textContent));
-    await shot('simple-add-file-dark');
+    await shot('add-file-dark');
   }
 
   // ── 1b. ★ The press: progress in the row, the outcome announced, the run first
@@ -288,7 +296,7 @@ try {
       step('★ ' + w + ' px: one column — Added recently UNDER the card, same left edge and width (≤ 2 px)',
         g.listTop >= g.cardBottom && Math.abs(g.listLeft - g.cardLeft) <= 2 && Math.abs(g.listWidth - g.cardWidth) <= 2, JSON.stringify(g));
       step(w + ' px: no sideways scroll on the Add tab', await noSideways());
-      await shot('simple-add-recent-' + w);
+      await shot('add-recent-' + w);
     }
     await page.setViewport(1360, 1000, 1);
     await delay(400);
@@ -322,7 +330,7 @@ try {
   step('search filters as you type and keeps the caret in the field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'dm-browse-filter'
     && document.querySelectorAll('[data-dm-panel="pages"] .kit-row').length === 2
     && [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row-title')].every((t) => /turing/i.test(t.textContent))));
-  await shot('simple-pages-dark');
+  await shot('pages-dark');
   await click('[data-dm-panel="pages"] [data-kit-row-open]');
   await until('the reader', () => !!document.querySelector('.reader-title') && /Turing/.test(document.querySelector('.reader-title').textContent), null, 10000);
   await key('Escape', 'Escape', 27);
@@ -335,10 +343,10 @@ try {
   //    one list, "Repair N pages · free" — nothing that deletes, no question) ──
   await tab('health');
   await until('the health ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000);
-  await shot('simple-health-dark');
+  await shot('health-dark');
   // ★ v4.11.1 (owner bug: "3,521/3,537" crossed the ring's stroke): the ring's
   // centre — a short percent over "healthy" — sits INSIDE the inner circle, in
-  // the ring's own units (getBBox), at 1440 and 375, in Simple and in Pro.
+  // the ring's own units (getBBox), at 1440 and 375.
   const ringCentreFits = () => page.evaluate(() => {
     const svg = document.querySelector('.dm-health .yh-ring-card [data-viz="ring"] svg');
     if (!svg) return { ok: false, why: 'no ring' };
@@ -356,18 +364,18 @@ try {
     const fig = (svg.querySelector('.kit-ring-c-fig') || {}).textContent || '';
     return { ok: out.length > 0 && out.every((x) => x.far <= x.inner + 0.5) && /^(100|[1-9]?\d|<1)%$/.test(fig), fig, out };
   });
-  for (const pro of [false, true]) {
-    if (pro) { await setPro(true); await tab('health'); await until('the health ring (Pro)', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000); }
+  {
     for (const [w, hgt] of [[1440, 1000], [375, 812]]) {
       await page.setViewport(w, hgt, w === 375 ? 2 : 1);
       await delay(500);
       const g = await ringCentreFits();
-      step('★ ' + (pro ? 'Pro' : 'Simple') + ' ' + w + ' px: the ring\'s centre (' + (g.fig || '?') + ' healthy) sits inside the inner circle — never across the stroke', g.ok, JSON.stringify(g));
+      step('★ ' + w + ' px: the ring\'s centre (' + (g.fig || '?') + ' healthy) sits inside the inner circle — never across the stroke', g.ok, JSON.stringify(g));
     }
     await page.setViewport(1360, 1000, 1);
     await delay(400);
-    if (pro) { await setPro(false); await tab('health'); await until('the health ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000); }
   }
+  const checks = await page.evaluate(() => { const e = document.querySelector('.yh-checks'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; });
+  step('★ the quiet checks are one figure, their names behind its ⓘ, and no row says "nothing open"', /8 checks, (\d|none) clear/.test(checks) && await page.evaluate(() => !/nothing open/.test(document.querySelector('.dm-health').textContent) && !document.querySelector('.yh-table')), checks);
   const free = await page.evaluate(() => { const b = document.getElementById('dm-repair-all-btn'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
   if (step('Health: a free repair is offered (no model), its button says what it repairs', !!free && /Repair \d+ pages?/.test(free) && /free/i.test(free), free)) {
     await click('#dm-repair-all-btn');
@@ -474,7 +482,7 @@ try {
       await key('Escape', 'Escape', 27);
       await until('the outcome row', () => /Added 1 publication date/.test((document.getElementById('yh-open-published') || {}).textContent || ''), null, 15000).catch(() => null);
       const oRow = await page.evaluate(() => { const b = document.getElementById('yh-open-published'); return b ? { t: b.textContent.replace(/\s+/g, ' ').trim(), never: !!b.closest('[data-never-pro]') } : null; });
-      step('…the row keeps the outcome ("Added 1 publication date · undo in Recent changes"), never Pro-only', !!oRow && /Added 1 publication date/.test(oRow.t) && /undo in Recent changes/.test(oRow.t) && oRow.never, JSON.stringify(oRow));
+      step('…the row keeps the outcome ("Added 1 publication date · undo in Recent changes")', !!oRow && /Added 1 publication date/.test(oRow.t) && /undo in Recent changes/.test(oRow.t) && oRow.never, JSON.stringify(oRow));
       step('…Esc returned focus to the row', (await page.evaluate(() => (document.activeElement || {}).id)) === 'yh-open-published', JSON.stringify(await active()));
       // Undo: the outcome row opens Recent changes; Undo asks, then puts the page back.
       step('…the outcome row is hit by a real pointer and opens Recent changes', await pressReal('#yh-open-published'));
@@ -500,7 +508,7 @@ try {
     await page.evaluate((v) => { const o = document.querySelector('[role="option"][data-lb-value="' + v + '"]'); o.click(); }, value);
     await until(label + ' card', () => !!document.getElementById('dm-lc-cancel'), null, 8000);
     if (value === 'delete') await until('the delete preview', () => !!document.getElementById('dm-lc-confirm'), null, 8000);
-    await shot('simple-' + value + '-confirm-dark');
+    await shot('' + value + '-confirm-dark');
     await click('#dm-lc-cancel');
     await delay(500);
     step('"···" › ' + label + '…: today\'s card, Cancel closes it, the domain is unchanged, focus not on body',
@@ -560,7 +568,7 @@ try {
       step('…it asks "Which app?" and never says "agent harness" or "MCP"', /which app\?/i.test(t) && /Claude & ChatGPT/.test(t) && !/agent harness|MCP/i.test(t), t);
       const gap = await page.evaluate(() => [...document.querySelectorAll('#setup-dock .su-which')].map((w) => Math.round(w.getBoundingClientRect().top - w.previousElementSibling.getBoundingClientRect().bottom)));
       step('…each question stands clear of what is above it (' + gap.join(', ') + ' px)', gap.length === 2 && gap.every((g) => g >= 16));
-      await shot('simple-connect-chat-1440');
+      await shot('connect-chat-1440');
     }
     await key('Escape', 'Escape', 27);
     await setupShut();
@@ -575,32 +583,35 @@ try {
   await delay(800);
   step('the selected tab is remembered across a reload', JSON.stringify(await shown()) === '["pages"]', await shown());
 
-  // ── 7b. "Turn on Pro ›" focuses the shown tab IN VIEW (audit minor 1) ──────
-  await page.evaluate(() => { const m = document.querySelector('main.main') || document.scrollingElement; m.scrollTop = m.scrollHeight; });
-  await delay(300);
-  await click('[data-dm-act="pro-on"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
-  await delay(600);
-  const proFocus = await page.evaluate(() => { const a = document.activeElement; const r = a && a.getBoundingClientRect(); return { tab: a && a.getAttribute('data-kit-tab'), top: r ? Math.round(r.top) : null, bottom: r ? Math.round(r.bottom) : null, h: innerHeight }; });
-  step('"Turn on Pro ›": focus on the shown tab, inside the window', !!proFocus.tab && proFocus.top >= 0 && proFocus.bottom <= proFocus.h, JSON.stringify(proFocus));
-  await setPro(false);
+  // ── 7b. The Pro switch changes no word on this page ──────────────────────
+  {
+    const face = () => page.evaluate(() => document.getElementById('main').innerText.replace(/\s+/g, ' '));
+    const before = await face();
+    await page.evaluate(() => document.querySelector('[data-pro-switch]').click());
+    await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
+    await delay(600);
+    step('★ the Pro switch changes no word on a domain', (await face()) === before);
+    await setPro(false);
+  }
 
-  // ── 8. light, Simple ──────────────────────────────────────────────────────
+  // ── 8. light ──────────────────────────────────────────────────────
   await setTheme('light');
   await tab('add');
-  await shot('simple-add-light');
+  await shot('add-light');
   await tab('pages');
-  await shot('simple-pages-light');
+  await shot('pages-light');
   await setTheme('dark');
 
-  // ── 9. Pro ────────────────────────────────────────────────────────────────
-  await setPro(true);
-  const pTabs = await tabsDrawn();
-  step('Pro draws the same three tabs: Add · Pages · Health', JSON.stringify(pTabs) === '["add","pages","health"]', pTabs);
-  step('Pro: no figure strip above the tabs (P7-5)', await page.evaluate(() => !document.querySelector('.dmp-head [class*="cur-ov"]')));
-  await tab('pages');
+  // ── 9. Pages as a table: a choice on the page ─────────────────────────────
+  step('Rows first, with Rows or Table on the page', await page.evaluate(() => !document.querySelector('[data-kit-table="dm-pages"]')
+    && [...document.querySelectorAll('[data-kit-segmented="dm-view"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Rows · Table'));
+  await setTable(true);
+  step('★ Table, by a real press; focus stays on the choice', await page.evaluate(() => (document.activeElement || {}).getAttribute && document.activeElement.getAttribute('data-kit-seg') === 'table'));
+  await page.evaluate(() => location.reload());
+  await until('the table after a reload', () => !!document.querySelector('[data-kit-table="dm-pages"]'), null, 30000);
+  step('★ the choice is kept on this computer', true);
   await until('the page figures', () => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Size"]')].some((td) => /bytes|KB/.test(td.textContent)), null, 20000);
-  step('Pro Pages: a sortable table with Links in, Links out, Size and Changed read from disk', await page.evaluate(() => {
+  step('the table: sortable, with Links in, Links out, Size and Changed read from disk', await page.evaluate(() => {
     const heads = [...document.querySelectorAll('[data-kit-table="dm-pages"] th')].map((t) => t.textContent.trim());
     const linksIn = [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Links in"]')].map((t) => t.textContent.trim());
     return ['Page', 'Type', 'Path', 'Links in', 'Links out', 'Size', 'Changed'].every((h) => heads.includes(h)) && linksIn.some((x) => /^\d+$/.test(x) && x !== '0');
@@ -627,7 +638,7 @@ try {
   await delay(300);
   step('the lens says Wiki · Foundations · All', await page.evaluate(() =>
     [...document.querySelectorAll('[data-kit-segmented="dm-lens"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Wiki · Foundations · All'));
-  await shot('pro-pages-dark');
+  await shot('table-dark');
   await click('[data-kit-segmented="dm-lens"] [data-kit-seg="context"]');
   await delay(400);
   step('Foundations lists the briefs and notes in the same table', await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Type"]')].some((t) => /brief|handoff/.test(t.textContent))));
@@ -643,13 +654,13 @@ try {
   step('a file opens read-only in the reader', true);
   await key('Escape', 'Escape', 27);
   await delay(400);
-  await shot('pro-files-dark');
+  await shot('files-dark');
   await click('[data-dm-panel="pages"] [data-kit-filter="all"]');
   await click('#dm-more');
   await until('the menu', () => !!document.querySelector('[role="option"][data-lb-value="projects"]'), null, 5000);
   await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="projects"]').click());
   await until('the Projects panel', () => { const p = document.querySelector('[data-dm-detail="projects"]'); return p && !p.hidden; }, null, 8000);
-  await shot('pro-projects-dark');
+  await shot('projects-dark');
   step('"···" › Projects…: the panel, one kit row per project, opening in Projects', await page.evaluate(() => document.querySelectorAll('[data-dm-panel="projects"] [data-kit-row-open^="project:"]').length === 2
     && [...document.querySelectorAll('[data-dm-panel]')].filter((p) => !p.hidden && /^(add|pages|health)$/.test(p.getAttribute('data-dm-panel'))).length === 0));
   step('…with focus on its "‹ Back to" line', await page.evaluate(() => (document.activeElement || {}).getAttribute && document.activeElement.getAttribute('data-dm-act') === 'detail-back'));
@@ -658,25 +669,16 @@ try {
   step('the back line returns to the tab, focus on it', JSON.stringify(await shown()) === '["pages"]' && (await active()).tab === 'pages');
   await setTheme('light');
   await tab('pages');
-  await shot('pro-pages-light');
+  await shot('table-light');
   await setTheme('dark');
 
-  // ── 10. Domain files is Pro's (B-2) ─────────────────────────────────────
-  // (Retired by name, "Your brain": "a remembered Files tab falls back to Add
-  // with Pro off", "...and Files is the tab again with Pro on", "a cold boot on
-  // a remembered Files tab lists the files", "turning Pro on with Files
-  // remembered lists the files" and "the hidden, unread Files panel is not
-  // marked busy" — there is no Files tab; the chip's loading is pinned
-  // offline, scripts/test-domain-behaviour.js §C.)
-  await tab('pages');
+  // ── 10. Domain files from the rows too ───────────────────────────────────
+  await setTable(false);
   await click('[data-dm-panel="pages"] [data-kit-filter="files"]');
   await until('the files', () => !!document.querySelector('[data-kit-table="dm-files"]'), null, 15000);
-  await page.evaluate(() => document.querySelector('[data-pro-switch]').click());
-  await until('Simple', () => document.documentElement.getAttribute('data-pro') === 'off', null, 8000);
-  await delay(500);
-  step('with Pro off there is no Domain files chip and the list is All', await page.evaluate(() => !document.querySelector('[data-kit-filter="files"]')
-    && !!document.querySelector('[data-kit-filter="all"][aria-pressed="true"]') && !document.querySelector('[data-kit-table="dm-files"]')));
-  await setPro(false);
+  step('★ Domain files is there with Pages as rows', true);
+  await click('[data-dm-panel="pages"] [data-kit-filter="all"]');
+  await delay(300);
 
   // ── 10a. The rail's footer is named for what it shows (fix round A, gate:
   //    "52" on Backup read as errors; the theme icon had no label). ─────────
@@ -746,8 +748,8 @@ try {
   // ── 11. 375 px ────────────────────────────────────────────────────────────
   await page.setViewport(375, 812, 2);
   await delay(600);
-  for (const [mode, on] of [['Simple', false], ['Pro', true]]) {
-    if (on) await setPro(true);
+  for (const [mode, on] of [['Rows', false], ['Table', true]]) {
+    await setTable(on);
     for (const t of ['add', 'pages', 'health']) {
       await tab(t);
       step(mode + ' 375 px ' + t + ': no sideways scroll', await noSideways());
@@ -787,19 +789,19 @@ try {
       return s && (s.scrollWidth <= s.clientWidth + 1 || getComputedStyle(s).overflowX !== 'visible');
     }));
     await tab('pages');
-    await shot((on ? 'pro' : 'simple') + '-pages-375');
+    await shot((on ? 'table' : 'rows') + '-pages-375');
     if (on) {
-      step('Pro 375 px: the table stacks (cells carry their labels)', await page.evaluate(() => {
+      step('375 px: the table stacks (cells carry their labels)', await page.evaluate(() => {
         const td = document.querySelector('[data-kit-table="dm-pages"] td');
         return !!td && getComputedStyle(td).display !== 'table-cell';
       }));
     }
   }
-  await setPro(false);
+  await setTable(false);
 
   // ── SHOTS for the orchestrator (only with --shots): the running app at 1440
-  //    Simple unless noted — Pages, Health, a Health item's drawer, Add with a
-  //    staged file, the chat-app drawer, Home; Health in Pro; Health at 375. ──
+  //    — Pages, Health, a Health item's drawer, Add with a
+  //    staged file, the chat-app drawer, Home; Pages as a table; Health at 375. ──
   if (SHOTS) {
     await page.setViewport(1440, 1000, 1);
     // Fix round A: the orchestrator's captures are taken in the DARK theme.
@@ -827,9 +829,8 @@ try {
     await until('Setup at the chat-app flow', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; }, null, 8000).catch(() => null);
     await delay(400); await shot('y6-running');
     await key('Escape', 'Escape', 27); await delay(400);
-    await setPro(true);
-    await tab('health'); await delay(800); await shot('y7-running');
-    await setPro(false);
+    await setTable(true); await delay(400); await shot('y7-running');
+    await setTable(false);
     await page.setViewport(375, 812, 1); await delay(400);
     await tab('health'); await delay(800); await shot('p1-running');
     await page.setViewport(1440, 1000, 1);

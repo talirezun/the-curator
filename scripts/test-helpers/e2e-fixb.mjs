@@ -14,7 +14,7 @@
  *                  Ask's column at 640: a ≈ 390 px stage) is fitted, not held
  *                  at the edges; the window grows → the same fit again.
  *                  B6 at 375 px. B7 — the phone (375×812): the end of the
- *                  answer (Copy, Ask again…, Show this answer on the map, the
+ *                  answer (Copy, Ask again…, Show on the map, the
  *                  cost) scrolls clear of the composer, and nothing of a line
  *                  scrolled under the sticky "↑ Q" line shows through it.
  */
@@ -52,21 +52,21 @@ async function composerAtWidths(C, label) {
   await key('Enter', 'Enter', 13); await delay(300);
   return out;
 }
-/** B10 in Simple and Pro (Pro's length control is the kit segmented), at the three column widths. */
+/** B10 with Options shut and open (the length control is the kit segmented), at the three column widths. */
 export async function runComposerFit(C, label) {
   const { page, press, delay, step } = C;
-  const simple = await composerAtWidths(C, label + ' · Simple');
-  await press('#rail [data-pro-switch]'); await delay(900);
-  const pro = await composerAtWidths(C, label + ' · Pro');
+  const simple = await composerAtWidths(C, label + ' · Options shut');
+  await press('#chat-options-btn'); await delay(500);
+  const pro = await composerAtWidths(C, label + ' · Options open');
   // the owner's case: a LONG priced label ("Ask about 125 pages · ≈ $0.0123–$0.0456") leaves the strip
   // ~145 px beside it at the 500 px column — the layout must hold for any width of that button
   await page.evaluate(() => { const e = document.getElementById('chat-sel-ask'); const b = e && e.getBoundingClientRect().width ? e : document.getElementById('chat-send-btn'); if (b) { b.style.minWidth = '300px'; b.setAttribute('data-e2e-wide', ''); } });
   await delay(300);
-  const wide = Object.assign({ want: 500, label: label + ' · Pro · a 300 px priced button' }, await composerFaults(page));
+  const wide = Object.assign({ want: 500, label: label + ' · a 300 px priced button' }, await composerFaults(page));
   await page.evaluate(() => { const b = document.querySelector('[data-e2e-wide]'); if (b) { b.style.minWidth = ''; b.removeAttribute('data-e2e-wide'); } });
-  await press('#rail [data-pro-switch]'); await delay(900);
+  await press('#chat-options-btn'); await delay(500);
   const all = simple.concat(pro, [wide]);
-  step('★ B10 (' + label + '): at 420, 500 and 640 px, Simple and Pro, every composer picker (Pro\'s Short · Balanced · Long included) is inside its strip, clear of the priced button, and a real point on it hits it',
+  step('★ B10 (' + label + '): at 420, 500 and 640 px, Options shut and open, every composer picker (Short · Balanced · Long included) is inside its strip, clear of the priced button, and a real point on it hits it',
     all.length === 7 && wide.segs >= 3 && all.every((o) => !o.missing && o.parts >= 1 && o.bad.length === 0) && pro.some((o) => o.segs >= 3), JSON.stringify(all));
 }
 
@@ -78,10 +78,10 @@ function notesRows(page) {
     const last = withNotes.pop();
     if (!last) return [];
     last.scrollIntoView({ block: 'center' });
-    return [...last.querySelectorAll('.answer-src')].filter((s) => s.querySelector('.answer-src-notes') && s.getBoundingClientRect().width > 0).map((s) => {
+    return [...last.querySelectorAll('.answer-chip')].filter((s) => s.querySelector('.answer-src-notes') && s.getBoundingClientRect().width > 0).map((s) => {
       const box = s.getBoundingClientRect();
       const num = s.querySelector('.answer-src-n').getBoundingClientRect();
-      const t = s.querySelector('.answer-src-title'); const tr = t.getBoundingClientRect();
+      const t = s.querySelector('.page-chip-label'); const tr = t.getBoundingClientRect();
       const nb = s.querySelector('.answer-src-notes').getBoundingClientRect();
       const room = box.width - num.width;
       const truncated = t.scrollWidth > t.clientWidth + 1;
@@ -120,7 +120,7 @@ export async function runEnd(C) {
   await delay(700);
   const mapOpen = () => page.evaluate(() => !!document.querySelector('#chat-map .chp-map-stage .cst'));
   if (!(await mapOpen())) {
-    const b = await page.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => /^Show the map/.test(e.textContent.trim())); if (!x) return false; x.setAttribute('data-e2e-fixb-map', '1'); return true; });
+    const b = await page.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => /^Show (the|on the) map/.test(e.textContent.trim())); if (!x) return false; x.setAttribute('data-e2e-fixb-map', '1'); return true; });
     if (b) { await press('[data-e2e-fixb-map="1"]'); await delay(1500); }
   }
   await page.evaluate((g) => { const e = document.querySelector(g); if (e) e.focus(); }, grip);
@@ -163,7 +163,7 @@ export async function runEnd(C) {
     const ctrls = [...last.querySelectorAll('.answer-actions button, .answer-actions .answer-cost')].filter((e) => e.getBoundingClientRect().width > 0);
     return { composerTop: Math.round(top), ctrls: ctrls.map((e) => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { t: e.textContent.trim().slice(0, 30), bottom: Math.round(r.bottom), clear: r.bottom <= top + 1 && !!hit && (hit === e || e.contains(hit)) }; }) };
   });
-  step('★ B7 (m7, 375×812): scrolled to its end, the answer\'s Copy, Ask again…, Show this answer on the map and its cost sit ABOVE the composer, each pressable',
+  step('★ B7 (m7, 375×812): scrolled to its end, the answer\'s Copy, Ask again…, Show on the map and its cost sit ABOVE the composer, each pressable',
     end.ctrls.length >= 4 && end.ctrls.every((c) => c.clear) && end.ctrls.some((c) => /Copy/.test(c.t)) && end.ctrls.some((c) => /\$|free/.test(c.t)), JSON.stringify(end));
   // B7: a line of the answer scrolled half under the sticky head does not show through under it
   const placed = await page.evaluate(() => {

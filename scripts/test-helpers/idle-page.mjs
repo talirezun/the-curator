@@ -32,7 +32,7 @@ export const PAGES = Object.freeze({
   project: { view: 'memory', project: true, ready: '#prj-tab-now', what: 'a project where nobody works' },
   setup: { view: 'home', press: ['#rail-setup'], ready: '#su-title', what: 'Setup open over Home' },
   backup: { view: 'sync', ready: '#main h1', what: 'Backup' },
-  ask: { view: 'chat', press: ['.chat-conv-row', '#chat-map-btn'], ready: '.cst canvas', settle: 9000, what: 'Ask, an answer with the map' },
+  ask: { view: 'chat', press: ['.chat-conv-row', '#chat-thread [data-ans-map]'], ready: '.cst canvas', settle: 9000, what: 'Ask, an answer with the map' },
 });
 
 export async function openIdlePages({ headless = true, dpr = 2 } = {}) {
