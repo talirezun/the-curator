@@ -196,7 +196,6 @@ export function manualCardHtml(line, o) {
 /**
  * THE CARD. `card` = nextCard(m) (level 1) or {items:[it], title, …} (level 2).
  *   o.open      the flow on screen belongs to this card: `o.flowHtml` is drawn inside it
- *   o.counter   "1 of N" (level 1 only)
  *   o.id        the card's DOM id
  *   o.bare      the wide form's card under a branch's parts (wide.js): the parts say the state, so no state
  *               line here, and the sentence only with o.says (a reason or a choice the parts cannot say)
@@ -206,8 +205,7 @@ export function cardHtml(card, o) {
   if (!card) return '';
   const it = card.first || card.items[0];
   const tone = card.level === 'red' ? ' is-broken' : card.level === 'done' ? ' is-done' : '';
-  const k = opts.bare ? '' : '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) +
-    (opts.counter ? '<span class="su-card-k-end">' + esc(opts.counter) + '</span>' : '') + '</p>';
+  const k = opts.bare ? '' : '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) + '</p>';
   const own = card.items.filter((i) => !i.team).map((i) => i.title);
   const team = card.items.filter((i) => i.team).map((i) => i.title);
   const text = card.items.length > 1

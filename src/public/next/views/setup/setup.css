@@ -48,7 +48,6 @@
 .su-key-list { list-style: none; margin: var(--space-2) 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); color: var(--text-2); font: var(--type-body-sm); }
 .su-key-list[hidden] { display: none; }
 
-/* The ready line: "✓ 2 ready · Get started · Your brain" — a press opens them. */
 
 /* A section card. Its head is ONE button (aria-expanded) — exactly one open. */
 .su-sec {
@@ -193,7 +192,6 @@
 .su-nextcard.is-done { border-color: var(--border); background: var(--surface); }
 .su-card-k { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-5); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
 .su-card-k > :first-child { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); }
-.su-card-k-end { margin-left: auto; letter-spacing: 0.04em; }
 .su-card-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
 .su-card-s { margin: var(--space-2) 0 0; font: var(--type-body-sm); color: var(--text-2); max-width: 60ch; text-wrap: pretty; }
 .su-card-acts { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-7); flex-wrap: wrap; }
