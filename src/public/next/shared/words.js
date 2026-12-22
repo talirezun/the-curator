@@ -153,7 +153,9 @@ export const TASK_STATES = Object.freeze(['To do', 'In progress', 'In review', '
 // as a paid upgrade. ONE source for the words that say what it is: the rail
 // tile's tooltip AND accessible description (shared/pro.js PRO_TOOLTIP reads
 // this), and Home's quiet line.
-export const PRO_VIEW_TIP = 'Pro view: more detail and controls. Free.';
+export const PRO_VIEW_TIP = 'Pro: Home shows the work of all your agents over time. Free.';
+/** Said when Pro is switched on while another page is open: only Home changes (v4.23.0). */
+export const PRO_ON_ELSEWHERE = 'Home now shows the work of all your agents.';
 export const PRO_VIEW_HINT = 'More detail in Pro view (free)';
 export const PRO_VIEW_TURN_ON = 'Turn on';
 

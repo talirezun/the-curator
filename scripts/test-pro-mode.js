@@ -410,7 +410,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   const s0 = P.proSwitchHtml({ id: 'x-sw' });
   ok(/role="switch"/.test(s0) && /aria-checked="false"/.test(s0) && /aria-label="Pro"/.test(s0) && /class="cur-switch"/.test(s0) && /<span class="cur-switch-knob"><\/span>/.test(s0),
     'proSwitchHtml: the shared cur-switch, role="switch", aria-checked, named "Pro"', s0);
-  ok(s0.includes('title="' + P.PRO_TOOLTIP + '"') && s0.includes('aria-description="' + P.PRO_TOOLTIP + '"') && P.PRO_TOOLTIP === 'Pro view: more detail and controls. Free.', 'its tooltip and accessible description are the v4.15.1 sentence (a free view, never a plan)');
+  ok(s0.includes('title="' + P.PRO_TOOLTIP + '"') && s0.includes('aria-description="' + P.PRO_TOOLTIP + '"') && P.PRO_TOOLTIP === 'Pro: Home shows the work of all your agents over time. Free.', 'its tooltip and accessible description are the v4.15.1 sentence (a free view, never a plan)');
   ok(!/id="/.test(P.proSwitchHtml({ id: '"><script>' })), 'an unsafe id is dropped, never interpolated');
 
   // 3h — the delegated clicks: a switch toggles, a door turns Pro on with Undo.
@@ -424,6 +424,15 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   const swb = fakeEl('button', { 'data-pro-switch': '' }, host);
   E.click(swb); await tick();
   ok(P.isPro() === false, 'a click on the switch itself turns it off (one toggle, not two)');
+  // v4.23.0: only Home changes, so the switch pressed on another page says what it did.
+  ok(!E.toasts.length, 'pressed on Home it says nothing: Home itself changes');
+  const plain = doc.querySelector;
+  doc.querySelector = (sel) => (sel === '.rail-btn[data-view="home"]:not(.active)' ? fakeEl('button') : plain(sel));
+  E.click(swb); await tick();
+  ok(E.toasts.length === 1 && /Home now shows/.test(E.toasts[0].lines[0]), 'pressed on another page it says that Home changed', JSON.stringify(E.toasts));
+  E.click(swb); await tick();
+  ok(P.isPro() === false && !E.toasts.length, '…and the words go when it is turned off');
+  doc.querySelector = plain;
   const disabled = fakeEl('button', { 'data-pro-switch': '', disabled: '' });
   E.click(disabled); await tick();
   ok(P.isPro() === false, 'a disabled switch does nothing');
@@ -516,7 +525,7 @@ section('§4 the wiring a browser runs');
     // .rail-pro-word ("Pro" in the markup, upper-cased by CSS).
     ok(new RegExp('role="switch"[^>]*data-pro-switch aria-checked="' + on + '"').test(between) && /aria-label="Pro"/.test(between) && /class="rail-pro-word" aria-hidden="true">Pro<\/span>/.test(between),
       `rail (${on ? 'Pro on' : 'Pro off'}): the tile is role="switch", aria-checked="${on}", named "Pro", its word "Pro"`, between);
-    ok(/title="Pro view: more detail and controls\. Free\."/.test(between) && /aria-description="Pro view: more detail and controls\. Free\."/.test(between) && !/Off: Simple/.test(between), 'the tile\'s tooltip is the glossary\'s (Simple has no name on screen)');
+    ok(/title="Pro: Home shows the work of all your agents over time\. Free\."/.test(between) && /aria-description="Pro: Home shows the work of all your agents over time\. Free\."/.test(between) && !/Off: Simple/.test(between), 'the tile\'s tooltip is the glossary\'s (Simple has no name on screen)');
   }
 
   const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');

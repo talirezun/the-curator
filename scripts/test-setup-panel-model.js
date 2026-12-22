@@ -413,7 +413,7 @@ section('§15 UX1-2 "changed" and "put back" agree or say why');
 
 section('§16 UX1-3 "Pro" is a free view, from one wording source');
 {
-  ok(W.PRO_VIEW_TIP === 'Pro view: more detail and controls. Free.' && PRO.PRO_TOOLTIP === W.PRO_VIEW_TIP && BR.RAIL_CONTROLS.pro.tip === W.PRO_VIEW_TIP, 'the tile\'s tooltip, pro.js and the rail words are ONE sentence');
+  ok(W.PRO_VIEW_TIP === 'Pro: Home shows the work of all your agents over time. Free.' && PRO.PRO_TOOLTIP === W.PRO_VIEW_TIP && BR.RAIL_CONTROLS.pro.tip === W.PRO_VIEW_TIP, 'the tile\'s tooltip, pro.js and the rail words are ONE sentence');
   const sw = PRO.proSwitchHtml({ id: 'x' });
   ok(sw.includes('aria-description="' + W.PRO_VIEW_TIP + '"') && sw.includes('title="' + W.PRO_VIEW_TIP + '"'), 'the switch carries it as its accessible description AND its tooltip', sw);
   const simple = homePageHtml({ pro: false, needs: [], cards: HMM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
