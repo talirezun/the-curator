@@ -10,9 +10,10 @@
 // a destructive outline last; the wide form adds Back inside it). A control
 // that belongs to one numbered step stays inside that step.
 //
-// The agents' row `phone` opens this flow. Not set up: five steps on the steps
+// The agents' row `phone` opens this flow. Not set up: four steps on the steps
 // rail (what it reads → a GitHub token that only reads → Cloudflare → add it to
-// Claude or ChatGPT → checking). Set up: the row's page (the address with Copy,
+// Claude or ChatGPT). Steps 3 and 4 are one live picture each (v4.22.0, owner
+// 2026-12-22; shared/live-steps.js), and "Checking" is a part of the fourth. Set up: the row's page (the address with Copy,
 // Show a code, Sign out every app, Update when one is available, Remove with
 // one confirm that lists every effect).
 //
@@ -25,25 +26,38 @@
 //
 // Nothing is asked of the server until the person opens the row (POST
 // /api/cloud/check), and there is no timer: while a deploy, update or removal
-// is pending, its steps are read from GET /api/cloud/status for the progress
-// line, and only then.
+// is pending, its steps are read from GET /api/cloud/status for the picture or
+// the progress line, and only then. While an app is being added, the server is
+// asked when the person comes back to this window, or presses Check again.
+//
+// THE PICTURE FOLLOWS, IT NEVER LEADS: `st.live` holds the server's own steps
+// (paced by shared/live-steps.js), `st.end` how the set-up ended. A panel closed
+// meanwhile finds both again (status `running` and `last`).
 
 import { button, linkButton, infoTip } from '../../../shared/button.js';
 import { markerShape, stateDoor } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
 import { fmtAge } from '../../../shared/format.js';
 import { notice } from '../../../shared/notice.js';
+import { liveSteps, place, placeChoice, route, stack, pace, TRIP_MS } from '../../../shared/live-steps.js';
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, STEP_WORDS } from '../../../shared/github-step.js';
 import { dayOf } from '../github.js';
 import { copyButton } from '../level.js';
 import { tokenField, lifeLine, readField, forget } from './github-token.js';
 import { esc, refusalHtml, fieldHtml, liveLine, mainActs, TELL } from './common.js';
 
-export const PHONE_STEPS = Object.freeze(['What it reads', 'GitHub token', 'Cloudflare', 'Add to an app', 'Checking']);
+export const PHONE_STEPS = Object.freeze(['What it reads', 'GitHub token', 'Cloudflare', 'Add to an app']);
 export const GH_FIELD = 'su-ph-gh-token';
 export const CF_FIELD = 'su-ph-cf-token';
 /** The server's name as Claude and ChatGPT show it (the server supplies it: cloud/worker, resource_name). */
 export const SERVER_NAME = 'My Curator Cloud MCP';
+/** The two apps of step 4: how each is added, with nothing said twice. */
+export const APPS = Object.freeze({
+  claude: Object.freeze({ name: 'Claude', open: 'Open claude.ai', path: 'Settings › Connectors › Add custom connector', paste: 'Paste the address',
+    after: 'Leave the sign-in on <b>OAuth</b>. Press <b>Add</b>, then <b>Connect</b>. “Not verified by Anthropic” is expected: the server is your own.' }),
+  chatgpt: Object.freeze({ name: 'ChatGPT', open: 'Open chatgpt.com', path: 'Settings › Plugins › Add custom MCP server', paste: 'Paste both',
+    after: 'Leave the sign-in on <b>OAuth</b>. Tick <b>I understand…</b>, then press <b>Create as a plugin</b>.' }),
+});
 /** The names the two filled-in pages give a NEW token (shared/github-step.js NAMES.phone, cloud-deploy.js CF_TOKEN_NAME). */
 export const GH_TOKEN_NAME = 'The Curator Claude and ChatGPT';
 export const CF_TOKEN_NAME = 'The Curator - Claude and ChatGPT';
@@ -84,21 +98,36 @@ export const PHONE_WORDS = Object.freeze({
   // "…when you press <b>verb</b>, and never shown again." The verb is the page's own (W18).
   cfLooks: (verb) => 'It is checked with Cloudflare when you press <b>' + esc(verb) + '</b>, and never shown again.',
   deploy: 'Create my server',
-  deploying: 'Creating your server…',
+  // Step 3, the picture (v4.22.0).
+  picture: 'Creating your server',
+  starting: 'Starting',
+  once: 'Cloudflare token pasted. It is used once and not kept.',
+  slow: (n) => 'Cloudflare needs a minute or two for a new address. Asked ' + n + ' times.',
+  clean: 'Nothing was left on your Cloudflare account.',
+  leftBehind: (w) => 'Not everything could be taken away again: in Cloudflare, delete what is named ' + w + '.',
+  next: 'Next: add it to Claude or ChatGPT.',
+  again: 'Check again',
+  notYetUp: 'Your server does not answer yet.',
+  aMinute: 'A new workers.dev address can take a minute or two. Press “Check again”.',
+  noCopy: 'Your server answers, but GitHub does not have everything yet',
+  sendAgain: 'Send it again',
+  newToken: 'Create a new token',
+  retry: 'Try again',
+  lost: 'The Curator did not answer, so it is not known whether your server was created. Close Setup and open it again to see.',
   account: 'Which Cloudflare account should your server live on?',
-  addLead: 'Your server is ready. Add it to Claude, ChatGPT or both, on the web: the phone app of the same account then has it too. Each app signs in with its own pairing code.',
-  claudeWhere: 'Settings › Connectors › Add custom connector',
-  claudeHow: 'Paste the <b>Address</b> as the Server URL, then press <b>Add</b> and <b>Connect</b>.',
-  claudeLeave: Object.freeze(['Sign-in method · OAuth (Detected)', 'OAuth client · Claude’s OAuth client']),
-  // W9: the owner was unsure whether to switch to No sign-in.
-  claudeNever: 'Never choose <b>No sign-in</b>: your server answers only an app that signed in with a code.',
-  // W12: a calm note in Claude's own step, never loose lines after the steps.
-  unverified: Object.freeze({ title: 'Claude says “This connector isn’t verified by Anthropic”.', line: 'That is expected: the server is your own. Press Connect.' }),
-  chatgptWhere: 'Settings › Plugins › Add custom MCP server',
-  chatgptHow: 'Paste the <b>Address</b> as the Server URL, tick <b>I understand…</b>, then press <b>Create as a plugin</b>.',
-  chatgptLeave: Object.freeze(['Authentication · OAuth']),
-  leave: 'Leave as it is:',
-  asks: (app) => app + ' then asks for a pairing code.',
+  // Step 4, the picture: the two apps are the choice, and only the chosen one's steps are open.
+  addPicture: 'Add your server to Claude or ChatGPT',
+  choose: Object.freeze({ words: 'Choose one, or add both', more: 'Add it on the web. The phone app of the same account then has it too.' }),
+  waitsFor: (app) => ({ words: 'Waiting for ' + app + ' to sign in', more: 'Come back here afterwards: The Curator then asks your server.' }),
+  notYet: (app) => ({ words: app + ' has not signed in yet', more: 'Type the code on your server’s page and press Allow, then come back here.' }),
+  isIn: (app) => ({ words: app + ' is signed in', more: 'Try it: “Use ' + SERVER_NAME + ': list my domains”.' }),
+  hasAsked: (app) => ({ words: app + ' asked, and your server answered', more: 'It is on your phone too, in the same account.' }),
+  notKnown: Object.freeze({ words: 'Which app has signed in is not known', more: 'Your server has an older version, which cannot say it. Your apps work all the same.' }),
+  codeEnded: 'That code has ended or was used up.',
+  later: 'Do this later',
+  laterSaid: 'Your server is ready. Add it to Claude or ChatGPT here any time.',
+  addApp: 'Add an app',
+  apps: 'Apps',
   pairFor: (app) => 'Show a code for ' + app,
   pairShow: 'Show a code',
   pairNew: 'Show a new code',
@@ -106,7 +135,6 @@ export const PHONE_WORDS = Object.freeze({
   pairHow: 'Type it on your server’s sign-in page and press <b>Allow</b>.',
   pairOne: 'One code signs in one app.',
   pairLife: 'It works once, for 10 minutes.',
-  ask: 'Ask something, for example “Use My Curator Cloud MCP: list my domains”, then check again.',
   done: 'Claude & ChatGPT is connected.',
   answers: 'Your server answers',
   signOut: 'Sign out every app',
@@ -158,27 +186,7 @@ export function beforeOf(status) {
   return null;
 }
 
-/**
- * The checklist of step 5 and of the row's page. Pure.
- *   check = POST /api/cloud/check's answer (or null: not asked yet)
- * → [{ id, kind: 'ready'|'needs-you'|'waiting'|'error'|'working', words, sub }]
- * An update the person can do is the needs-you ◆ (the one status rule, shared/status.js).
- */
-export function checksOf(check, busy) {
-  if (busy || !check) return [{ id: 'server', kind: 'working', words: 'Asking your server…', sub: '' }];
-  if (check.ok !== true) return [{ id: 'server', kind: 'error', words: check.words || 'Your server could not be reached just now.', sub: check.fix || '' }];
-  return [
-    check.updateAvailable ? { id: 'server', kind: 'needs-you', words: PHONE_WORDS.updateAvail, sub: 'Your server answers, with an older version.' }
-      : { id: 'server', kind: 'ready', words: PHONE_WORDS.answers, sub: check.version ? 'version ' + check.version : '' },
-    check.asOf ? { id: 'index', kind: 'ready', words: 'Your index is there', sub: 'as of backup ' + hhmm(check.asOf) + (dayOf(check.asOf) ? ' on ' + dayOf(check.asOf) : '') }
-      : { id: 'index', kind: 'waiting', words: 'Your index is not there yet', sub: 'It is sent after your next backup.' },
-    check.lastAskedAt ? { id: 'asked', kind: 'ready', words: 'A question has arrived', sub: 'last asked ' + (fmtAge(check.lastAskedAt) || '') }
-      : { id: 'asked', kind: 'waiting', words: 'No question has arrived yet', sub: PHONE_WORDS.ask },
-  ];
-}
-const checksHtml = (rows) => '<ul class="su-steps su-ph-checks" aria-live="polite" data-never-pro>' + rows.map((r) => '<li>' + markerShape(r.kind, 16) + '<span><b>' + esc(r.words) + '</b>' + (r.sub ? ' · ' + esc(r.sub) : '') + '</span></li>').join('') + '</ul>';
-
-/** The progress line of a running deploy, update or removal (cloud-deploy.js steps). Pure. */
+/** The progress line of a running update or removal (cloud-deploy.js steps). Pure. */
 export function progressHtml(steps) {
   const list = Array.isArray(steps) ? steps : [];
   if (!list.length) return '';
@@ -207,8 +215,8 @@ export function pictureTip(id, which, perms) {
 }
 
 // ── The parts of the screen ──────────────────────────────────────────────
-/** The steps rail. `allDone`: every check is green, so the rail is a list of five ticks (no "Step 5 of 5", W14). */
-const rail = (n, allDone) => '<div class="su-rail">' + stepsRail({ label: PHONE_WORDS.title, kind: allDone ? 'todo' : 'wizard', steps: PHONE_STEPS.map((l, i) => ({ label: l, state: i + 1 < n || (allDone && i + 1 === n) ? 'done' : i + 1 === n ? 'now' : 'todo' })) }) + '</div>';
+/** The steps rail. */
+const rail = (n) => '<div class="su-rail">' + stepsRail({ label: PHONE_WORDS.title, kind: 'wizard', steps: PHONE_STEPS.map((l, i) => ({ label: l, state: i + 1 < n ? 'done' : i + 1 === n ? 'now' : 'todo' })) }) + '</div>';
 const act = (a, v) => ({ 'data-su-act': a, ...(v !== undefined ? { 'data-su-value': v } : {}) });
 const tick = (t) => '<span>' + markerShape('ready', 14) + esc(t) + '</span>';
 const ext = (label, which, id) => button({ kind: 'secondary', size: 'sm', label, icon: 'ext', id, attrs: act('ph-open', which) });
@@ -218,27 +226,23 @@ const copyB = (which) => copyButton({ id: 'su-ph-copy-' + which, size: 'sm', lab
 
 /** One framed row: what, its value, its one control. `text`: the value is words, not an address. */
 const kv = (k, v, control, text) => '<div class="su-ph-addr"><span class="su-ph-k">' + esc(k) + '</span>' + (text ? '<span class="su-ph-v su-ph-vt">' + v + '</span>' : '<code class="su-ph-v">' + esc(v) + '</code>') + control + '</div>';
-/** Name and address, each with Copy (step 4 and the row's page); `more` adds rows to the same list. */
-function addressHtml(address, more) {
-  return '<div class="su-ph-addrs">' + kv('Name', SERVER_NAME, copyB('name')) + kv('Address', address || '', copyB('address')) + (more || '') + '</div>';
-}
-/** The pairing code: the code, its Copy, and one caption that says who it is for (W10, W13). Only one is on screen. */
-function codeBox(st, forWhom) {
+/** The pairing code on the row's page: the code, its Copy, and one caption that says what to do and that it works once (W10, W13). */
+function codeBox(st) {
   const c = st.code;
   if (!c) return '';
-  if (c.ok === false) return refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') });
-  const who = forWhom === 'claude' ? 'For Claude. ' : forWhom === 'chatgpt' ? 'For ChatGPT. ' : PHONE_WORDS.pairOne + ' ';
-  const life = c.expiresAt ? 'It works once, until ' + esc(hhmm(c.expiresAt)) + '.' : esc(PHONE_WORDS.pairLife);
+  if (c.ok === false) return codeRefused(c);
   return '<div class="su-ph-codebox" aria-live="polite" data-never-pro><p class="su-ph-code"><span class="visually-hidden">Pairing code: </span>' + esc(codeSpaced(c.code)) + '</p>' + copyB('code') +
-    '<small>' + esc(who) + PHONE_WORDS.pairHow + ' ' + life + '</small></div>';
+    '<small>' + PHONE_WORDS.pairOne + ' ' + PHONE_WORDS.pairHow + ' ' + codeLife(c) + '</small></div>';
 }
+const codeRefused = (c) => refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') });
+const codeLife = (c) => (c.expiresAt ? 'It works once, until ' + esc(hhmm(c.expiresAt)) + '.' : esc(PHONE_WORDS.pairLife));
 /** The code is for this app (step 4), or for any (the row's page: `which` ''). */
 const codeHere = (st, which) => !!st.code && (st.code.for || '') === which;
 const pairButton = (st, which, label) => button({ kind: 'secondary', size: 'sm', label: codeHere(st, which) && st.code.ok !== false ? PHONE_WORDS.pairNew : label,
   id: 'su-ph-pair' + (which ? '-' + which : ''), disabled: st.codeBusy, attrs: act('ph-pair', which) });
 
-/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label; `first` = what must exist before the token (set-up only). */
-function cfStepsHtml(st, verb, why, first) {
+/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label; `first` = what must exist before the token (set-up only); `folded`: the picture stands in their place, so they have no row of their own. */
+function cfStepsHtml(st, verb, why, first, folded) {
   const s = st.status || {};
   const perms = Array.isArray(s.permissions) && s.permissions.length ? s.permissions : PERMS_DEFAULT;
   const busy = !!st.busy;
@@ -255,6 +259,7 @@ function cfStepsHtml(st, verb, why, first) {
       (st.cfShape === false ? liveLine('su-gs-why', esc(PHONE_WORDS.cfShape), 'alert', ' data-never-pro') : '<p class="su-gs-then">' + looks + '</p>') + '</li></ol>';
   const accounts = Array.isArray(st.accounts) && st.accounts.length ? '<div class="su-pick" role="radiogroup" aria-label="' + esc(PHONE_WORDS.account) + '"><p class="su-ph">' + esc(PHONE_WORDS.account) + '</p>' +
     st.accounts.map((a) => button({ kind: 'secondary', size: 'sm', label: (a.name || 'Account') + (st.account === a.id ? ' ✓' : ''), id: 'su-ph-acc-' + a.id, attrs: act('ph-account', a.id) })).join('') + '</div>' : '';
+  if (folded) return steps;
   const go = Object.assign({}, verb); delete go.name;
   return steps + accounts + progressHtml(st.steps) + (st.error ? refusalHtml(st.error, false) : '') +
     mainActs({ ...go, disabled: busy || st.cfShape !== true || (Array.isArray(st.accounts) && st.accounts.length > 0 && !st.account) });
@@ -303,44 +308,140 @@ function step2(st) {
     mainActs({ label: g.busy ? 'Saving…' : 'Save and continue', id: 'su-ph-gh-save', disabled: g.busy || !(see && see.ok), attrs: act('ph-gh-save') });
 }
 
+/** What stands on the person's Cloudflare, from the top down (each is a step of cloud-deploy.js). */
+const LAYERS = [['address', 'Address', 'globe'], ['secrets', 'Keys', 'key'], ['upload', 'Server', 'server'], ['storage', 'Sign-ins', 'storage']];
+/** The sentence of each step while it runs. */
+export const DOING = Object.freeze({ token: 'Cloudflare is checking your token', account: 'Finding your Cloudflare account', storage: 'Making room for sign-ins', upload: 'Sending your server to Cloudflare',
+  secrets: 'Giving your server its keys', address: 'Switching on its address', check: 'Asking your server if it is there', index: 'Sending the copy your phone reads to GitHub' });
+/** What travels while a step runs. */
+const CARRY = { token: 'key', account: 'ask', storage: 'storage', upload: 'server', secrets: 'key', address: 'globe' };
+/** Codes that a new Cloudflare token repairs. */
+const TOKEN_CODES = ['cf-shape', 'cf-token-refused', 'cf-token-inactive', 'cf-permission', 'cf-no-account', 'cf-other-account'];
+
+/** The line under the picture: { state, words, more }. Pure. */
+export function liveLineOf(steps, end) {
+  const e = end || null;
+  if (e && e.ok) return { state: 'done', words: PHONE_WORDS.answers, more: PHONE_WORDS.next };
+  if (e) {
+    const left = e.left && e.worker ? PHONE_WORDS.leftBehind(e.worker) : e.clean ? PHONE_WORDS.clean : '';
+    return { state: 'failed', words: e.words, more: [e.fix, left].filter(Boolean).join(' ') };
+  }
+  const s = steps.find((x) => x.state === 'doing');
+  if (!s) return { state: 'doing', words: PHONE_WORDS.starting + '…', more: '' };
+  return { state: 'doing', words: DOING[s.id] + '…', more: s.id === 'check' && s.tries > 1 ? PHONE_WORDS.slow(s.tries) : '' };
+}
+/** Step 3 while it works, and how it ended: this computer, your Cloudflare filling from the bottom up, your copy on GitHub. Pure. */
+export function buildPicture(steps, end) {
+  const of = (id) => steps.find((x) => x.id === id) || { state: 'waiting' };
+  const is = (id) => of(id).state;
+  const now = steps.find((x) => x.state === 'doing');
+  const at = now ? now.id : '';
+  const q = of('check');
+  const run = at === 'check' ? (q.answered ? { icon: 'tick', how: 'back', n: q.tries } : q.asking ? { icon: 'ask', how: 'there', n: q.tries } : null) : CARRY[at] ? { icon: CARRY[at], how: 'going' } : null;
+  const early = (state) => ['token', 'account'].some((id) => is(id) === state);
+  const copy = is('index');
+  return liveSteps({
+    label: PHONE_WORDS.picture, attrs: TELL + '="live"',
+    stage: place({ icon: 'computer', name: 'This computer', at: 'pc' }) +
+      route({ id: 'su-ph-r1', dir: 'h', at: 'r1', state: is('check') === 'done' ? 'lit' : '', run }) +
+      stack({ icon: 'cloud', name: 'Your Cloudflare', open: is('account') === 'done', state: early('failed') || is('check') === 'failed' ? 'bad' : early('doing') ? 'on' : '', layers: LAYERS.map(([id, name, ic]) => ({ icon: ic, name, state: is(id) })) }) +
+      route({ id: 'su-ph-r2', dir: 'v', at: 'r2', state: copy === 'done' ? 'lit' : copy === 'waiting' ? 'dim' : '', run: copy === 'doing' ? { icon: 'page', how: 'going' } : null }) +
+      place({ icon: 'git', name: 'GitHub', sub: 'your copy', at: 'gh', state: copy === 'waiting' ? 'dim' : copy === 'doing' ? 'on' : copy === 'failed' ? 'bad' : '' }) +
+      route({ id: 'su-ph-r3', dir: 'h', at: 'r3', state: copy === 'done' ? 'lit' : 'dim' }),
+    line: Object.assign({ id: 'su-ph-line' }, liveLineOf(steps, end)),
+    steps: steps.map((s) => ({ words: DOING[s.id] || s.words || s.id, state: s.state })),
+  });
+}
+/** The one button under a picture that stands still. */
+function endActs(st) {
+  const e = st.end;
+  if (e.ok) return mainActs({ label: 'Continue', id: 'su-ph-next-3', attrs: act('ph-next') });
+  // The server stands; only the copy is missing. It can be sent again, and nobody is held here meanwhile.
+  if (e.again === 'index') return mainActs({ label: PHONE_WORDS.sendAgain, id: 'su-ph-again', attrs: act('ph-send') }, null, [{ kind: 'secondary', label: 'Continue', id: 'su-ph-next-3', attrs: act('ph-next') }]);
+  if (e.again === 'check') return mainActs({ label: PHONE_WORDS.again, id: 'su-ph-again', attrs: act('ph-again') });
+  if (TOKEN_CODES.includes(e.code)) return mainActs({ label: PHONE_WORDS.newToken, id: 'su-ph-again', attrs: act('ph-form') });
+  return mainActs({ label: PHONE_WORDS.retry, id: 'su-ph-again', attrs: act('ph-deploy') }, null, e.code === 'cf-no-subdomain' ? [ext(PHONE_WORDS.cfWorkersLink, 'workers', 'su-ph-workers-2')] : []);
+}
+
+/**
+ * Step 3. While it works the picture stands in place of the three form steps; they stay in the page, hidden, so the token
+ * stays in its field (and nowhere else) for a second try.
+ */
 function step3(st) {
   const line = (words, label, id, which, then) => '<p class="su-gs-then">' + esc(words) + ' ' + linkButton({ label, id, attrs: act('ph-open', which) }) + esc(then) + '</p>';
   const first = line(PHONE_WORDS.cfSignup, PHONE_WORDS.cfSignupLink, 'su-ph-signup', 'signup', '.') +
     line(PHONE_WORDS.cfWorkers, PHONE_WORDS.cfWorkersLink, 'su-ph-workers', 'workers', PHONE_WORDS.cfWorkersThen);
-  return '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: st.busy ? PHONE_WORDS.deploying : PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') }, '', first);
+  const on = !!st.live;
+  const form = '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') }, '', first, on);
+  return (on ? buildPicture(st.live, st.end) + (st.end ? endActs(st) : '<ul class="su-steps"><li>' + markerShape('ready', 16) + '<span>' + esc(PHONE_WORDS.once) + '</span></li></ul>') : '') +
+    '<div id="su-ph-form"' + (on ? ' hidden' : '') + '>' + form + '</div>';
 }
 
-/** One app's numbered step in step 4: open it, where, how, what to leave as it is, then its own code. */
-function appStep(st, n, which, name, openLabel, where, how, leave, notes) {
-  return '<li id="su-ph-app-' + which + '"><span class="su-gs-n">' + n + '</span><p class="su-gs-t">' + esc(name) + '</p>' + stepActs(ext(openLabel, which, 'su-ph-open-' + which)) +
-    '<p class="su-gs-then"><b>' + esc(where) + '</b></p><p class="su-gs-then">' + how + '</p>' +
-    '<p class="su-gs-in"><span>' + esc(PHONE_WORDS.leave) + '</span>' + leave.map(tick).join('') + '</p>' + (notes || '') +
-    '<p class="su-gs-then">' + esc(PHONE_WORDS.asks(name)) + '</p>' + stepActs(pairButton(st, which, PHONE_WORDS.pairFor(name))) + (codeHere(st, which) ? codeBox(st, which) : '') + '</li>';
+// ── Step 4 ───────────────────────────────────────────────────────────────
+/** One app: 'unknown' (an older server cannot say it) · 'none' · 'code' (a code is waiting for it) · 'in' · 'asked'. Pure. */
+export function appState(st, id) {
+  const c = st.check && st.check.ok === true ? st.check : null;
+  const rec = c && c.apps ? c.apps[id] : null;
+  if (rec) return rec.askedAt && Date.parse(rec.askedAt) >= Date.parse(rec.signedInAt) ? 'asked' : 'in';
+  if (st.waitsFor === id) return 'code';
+  return c && c.apps === null ? 'unknown' : 'none';
+}
+const APP_IDS = Object.keys(APPS);
+const APP_SUB = { unknown: 'not known', none: 'not added', code: 'waiting for you', in: 'signed in', asked: 'signed in' };
+const isIn = (s) => s === 'in' || s === 'asked';
+const codeUp = (st) => !!(st.code && st.code.ok && codeHere(st, st.waitsFor || '') && !(st.code.expiresAt && Date.parse(st.code.expiresAt) <= Date.now()));
+
+/** The line under the picture of step 4. Pure. */
+export function addLineOf(st) {
+  const c = st.check;
+  if (c && c.ok === false) return { state: 'failed', words: c.words, more: c.fix || '' };
+  const id = st.pick || st.latest;
+  const s = id ? appState(st, id) : 'none';
+  if (isIn(s)) return { state: 'done', ...(s === 'asked' && !st.move ? PHONE_WORDS.hasAsked(APPS[id].name) : PHONE_WORDS.isIn(APPS[id].name)) };
+  if (s === 'code') return { state: 'waiting', ...(st.looked ? PHONE_WORDS.notYet(APPS[id].name) : PHONE_WORDS.waitsFor(APPS[id].name)) };
+  return { state: 'waiting', ...(s === 'unknown' ? PHONE_WORDS.notKnown : PHONE_WORDS.choose) };
+}
+function addPicture(st) {
+  const down = !!(st.check && st.check.ok === false);
+  const app = (id) => { const s = appState(st, id); return placeChoice({ icon: 'phone', name: APPS[id].name, sub: APP_SUB[s], mark: isIn(s) ? 'done' : '', id: 'su-ph-app-' + id, group: 'su-ph-app', on: st.pick === id, attrs: act('ph-app', id) }); };
+  // Claude stands left of the server, ChatGPT right of it: "to the server" is the one way for the first and the other for the second.
+  const way = (id) => { const m = st.move && st.move.app === id ? st.move : null;
+    return route({ id: 'su-ph-r-' + id, dir: 'h', state: isIn(appState(st, id)) ? 'lit' : 'dim', run: m ? { icon: m.icon, how: (m.to === 'server') === (id === 'claude') ? 'there' : 'back', n: m.n } : null }); };
+  return liveSteps({ label: PHONE_WORDS.addPicture, hub: true,
+    stage: app('claude') + way('claude') + place({ icon: 'cloud', name: 'Your server', sub: down ? 'no answer' : 'answers', mark: down ? 'failed' : 'done', state: down ? 'bad' : '' }) + way('chatgpt') + app('chatgpt'),
+    line: Object.assign({ id: 'su-ph-line' }, addLineOf(st)) });
+}
+/** The chosen app's three steps. */
+function appSteps(st, id) {
+  const a = APPS[id];
+  const address = (st.status && st.status.address) || st.address || '';
+  const li = (n, title, body) => '<li id="su-ph-add-' + n + '"><span class="su-gs-n">' + n + '</span><p class="su-gs-t">' + esc(title) + '</p>' + body + '</li>';
+  const up = st.waitsFor === id && codeUp(st);
+  const code = up
+    ? '<div class="su-acts su-ph-inline" aria-live="polite" data-never-pro><p class="su-ph-code"><span class="visually-hidden">Pairing code: </span>' + esc(codeSpaced(st.code.code)) + '</p>' + copyB('code') + '</div><p class="su-gs-then">Then press <b>Allow</b>. ' + codeLife(st.code) + '</p>'
+    : (st.waitsFor === id ? '<p class="su-gs-then" data-never-pro>' + esc(PHONE_WORDS.codeEnded) + '</p>' : '') +
+      stepActs(button({ kind: 'secondary', size: 'sm', label: st.waitsFor === id ? PHONE_WORDS.pairNew : PHONE_WORDS.pairFor(a.name), id: 'su-ph-pair-' + id, disabled: st.codeBusy, attrs: act('ph-pair', id) })) +
+      (st.code && st.code.ok === false && codeHere(st, id) ? codeRefused(st.code) : '');
+  return '<ol class="su-gs su-ph-add">' + li(1, a.path, stepActs(button({ kind: 'secondary', size: 'sm', label: a.open, id: 'su-ph-open-' + id, attrs: act('ph-open', id) }))) +
+    li(2, a.paste, '<div class="su-ph-addrs">' + (id === 'chatgpt' ? kv('Name', SERVER_NAME, copyB('name')) : '') + kv('Address', address, copyB('address')) + '</div><p class="su-gs-then">' + a.after + '</p>') +
+    li(3, 'Type the code it asks for', code) + '</ol>';
 }
 function step4(st) {
-  const address = (st.status && st.status.address) || st.address || '';
-  return '<p class="su-lead">' + esc(PHONE_WORDS.addLead) + '</p>' + addressHtml(address) +
-    '<ol class="su-gs su-ph-add">' +
-      appStep(st, 1, 'claude', 'Claude', 'Open claude.ai', PHONE_WORDS.claudeWhere, PHONE_WORDS.claudeHow, PHONE_WORDS.claudeLeave,
-        '<p class="su-gs-then">' + PHONE_WORDS.claudeNever + '</p>' + notice({ tone: 'info', title: PHONE_WORDS.unverified.title, line: PHONE_WORDS.unverified.line })) +
-      appStep(st, 2, 'chatgpt', 'ChatGPT', 'Open chatgpt.com', PHONE_WORDS.chatgptWhere, PHONE_WORDS.chatgptHow, PHONE_WORDS.chatgptLeave, '') +
-    '</ol>' + (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') +
-    mainActs({ label: 'Continue', id: 'su-ph-next-4', attrs: act('ph-next') });
-}
-
-/** Step 5: all three checks green → every step done. */
-const allGreen = (st) => !st.checking && checksOf(st.check, st.checking).every((r) => r.kind === 'ready');
-function step5(st) {
-  const rows = checksOf(st.check, st.checking);
-  const all = rows.every((r) => r.kind === 'ready');
-  return '<p class="su-lead">The same checks as for every agent harness. Nothing here asks your server again until you press.</p>' + checksHtml(rows) +
-    (all ? mainActs({ label: 'Done', id: 'su-ph-done', attrs: act('ph-done') }) : mainActs({ label: st.checking ? 'Checking…' : 'Check again', id: 'su-ph-check', disabled: st.checking, attrs: act('ph-check') }));
+  const states = APP_IDS.map((id) => appState(st, id));
+  const done = states.some((s) => isIn(s) || s === 'unknown');
+  const open = st.pick && !isIn(appState(st, st.pick)) ? st.pick : null;
+  const closed = st.check && st.check.ok && st.check.signInsClosed === true && !codeUp(st);
+  // Back to this window is what asks the server; a person who never left it (an app on another device) has the button.
+  const check = st.waitsFor || (st.check && st.check.ok === false) ? [{ kind: 'secondary', label: PHONE_WORDS.again, id: 'su-ph-look', disabled: st.looking === 'pressed', attrs: act('ph-look') }] : [];
+  const later = { label: done ? 'Done' : PHONE_WORDS.later, id: 'su-ph-done', attrs: act('ph-done') };
+  return addPicture(st) + (closed ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.signInsClosed) + '</p>' : '') + (open ? appSteps(st, open) : '') +
+    (done ? mainActs(later, null, check) : mainActs(null, null, [Object.assign({ kind: 'secondary' }, later), ...check]));
 }
 
 /**
- * The row's page once it is set up (W17): the server line, ONE framed list (Name, Address, Reads + Change),
+ * The row's page once it is set up (W17): the server line, ONE framed list (Address, Apps + Add an app, Reads + Change),
  * the code when asked, then ONE action row: [Show a code] [Sign out every app] [Remove…] (a destructive
- * outline, never `quiet`). Which app is signed in is not shown: the server cannot say it yet (v4.21.1).
+ * outline, never `quiet`). Which app has signed in is the server's own answer (v4.22.0); an older one cannot say it.
  * Pro adds facts, never controls.
  */
 function connectedHtml(st, pro) {
@@ -359,12 +460,14 @@ function connectedHtml(st, pro) {
   const facts = pro ? '<p class="su-pro-detail">' + esc([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '';
   const reads = Array.isArray(s.domains) && s.domains.length
     ? kv(PHONE_WORDS.reads, '<span class="visually-hidden">' + esc(PHONE_WORDS.readsLead) + ' </span>' + esc(s.domains.join(' · ')), button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.changeDomains, id: 'su-ph-domains', disabled: st.busy, attrs: act('ph-domains') }), true) : '';
+  // The four steps' picture is one press away; the name to type into ChatGPT stands there.
+  const apps = c && c.ok && !st.checking ? kv(PHONE_WORDS.apps, c.apps ? APP_IDS.map((id) => APPS[id].name + ' ' + APP_SUB[appState(st, id)]).join(' · ') : 'not known', button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.addApp, id: 'su-ph-apps', attrs: act('ph-apps') }), true) : '';
   return liveLine('su-outcome', markerShape(!c || st.checking ? 'working' : keyless ? 'info' : c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
     (c && c.ok === false && !keyless ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
     // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
     (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.' + (keyless ? ' ' + esc(PHONE_WORDS.moveUpdate) : '') + '</span></p>' : '') +
     (c && c.ok && c.signInsClosed === true && !(st.code && st.code.ok) ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.signInsClosed) + '</p>' : '') +
-    addressHtml(s.address, reads) + codeBox(st, '') +
+    '<div class="su-ph-addrs">' + kv('Address', s.address || '', copyB('address')) + apps + reads + '</div>' + codeBox(st) +
     (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
     mainActs(null, null, [
       // Without the key, a code and a sign-out can only be refused: the one repair stands there instead (never beside Update, which does it too).
@@ -403,6 +506,7 @@ function removeHtml(st) {
     if (r.tokenGone !== undefined) done.set('token', r.tokenGone);
     return '<ul class="su-steps" data-never-pro>' + REMOVE_EFFECTS.map((e) => '<li>' + markerShape(done.get(e.id) ? 'ready' : 'error', 16) + '<span>' + esc(e.words) + '</span></li>').join('') + '</ul>' +
       (r.ok ? '' : refusalHtml({ simple: (r.words || 'Some parts could not be removed yet.') + ' ' + (r.fix || '') })) +
+      (r.said ? '<p class="su-line" data-never-pro>' + esc(r.said) + '</p>' : '') +
       '<h4 class="su-eyebrow">' + esc(PHONE_WORDS.byHand) + '</h4><div class="su-ph-addrs" data-never-pro>' +
         BY_HAND.map((h) => kv(h.app, esc(h.words), ext(h.open, h.link, 'su-ph-byhand-' + h.id), true)).join('') + '</div>' +
       (r.ok ? mainActs({ label: 'Done', id: 'su-ph-removed', attrs: act('ph-removed') })
@@ -419,6 +523,11 @@ function removeHtml(st) {
 // ── The flow ─────────────────────────────────────────────────────────────
 /** readField keeps its answer only while THIS flow is on screen: the token step's state is a part of the flow's. */
 const ghApi = (st, api) => Object.assign({}, api, { isCurrent: () => api.isCurrent(st) });
+/** A set-up was started from this page and its end not shown yet (the panel was closed): load() shows it. */
+let unseen = false;
+/** What a press could not send to GitHub, as a sentence after its own, or ''. */
+const notSent = (j) => (j && j.cloudIndex && j.cloudIndex.ok === false && j.cloudIndex.line ? ' ' + j.cloudIndex.line : '');
+const dropCode = (st) => { clearTimeout(st.codeTimer); st.code = null; };
 const cfReset = (st) => { st.cfShape = null; st.accounts = null; st.account = null; st.steps = null; };
 
 export const flow = {
@@ -429,17 +538,144 @@ export const flow = {
   subOf: () => PHONE_WORDS.sub,
   init() {
     return { status: null, step: 1, domains: [], gh: { row: null, see: null, checking: false, shape: false, seq: 0, timer: null, busy: false, error: null, replace: false },
-      cfShape: null, accounts: null, account: null, steps: null, busy: false, error: null, check: null, checking: false, code: null, codeBusy: false, page: null, removed: null, said: '', address: '', seq: 0 };
+      cfShape: null, accounts: null, account: null, steps: null, busy: false, error: null, check: null, checking: false, code: null, codeBusy: false, page: null, removed: null, said: '', address: '', seq: 0,
+      live: null, end: null, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
   },
   async load(st, api) {
     const j = await api.get('/api/cloud/status').catch(() => null);
     if (!api.isCurrent(st)) return;
     st.status = j && j.ok ? j : { ok: false };
     if (st.status.ok && !st.domains.length) st.domains = (st.status.domainsHere || []).slice();
+    // A set-up that runs, or one whose end nobody saw because the panel was closed: its picture again.
+    if (st.status.ok && ((st.status.running && st.status.running.kind === 'deploy') || (unseen && st.status.last))) { await this.follow(st, api, null); return; }
     api.render();
     if (st.status.setUp) await this.ask(st, api);
+    // Set up, and no app has ever signed in or asked: the set-up goes on where it was left.
+    const c = st.check;
+    if (api.isCurrent(st) && c && c.ok && c.apps && !c.apps.claude && !c.apps.chatgpt && !c.lastAskedAt && st.step === 1 && !st.page) { st.step = 4; api.render(); }
   },
-  /** Ask the server how it is (the person opened the row, or pressed Check again). */
+  /**
+   * Step 3 while the server is made: read its steps, show them one after the other, then say how it ended.
+   * `post`: the press's own answer (a promise), or null when another page or an earlier panel pressed.
+   */
+  async follow(st, api, post) {
+    st.busy = true; st.error = null; st.end = null; st.step = 3;
+    st.live = Object.keys(DOING).map((id) => ({ id, state: 'waiting' }));
+    unseen = true;
+    api.render(); api.focus('su-ph-line');
+    const seq = ++st.seq;
+    const on = () => st.seq === seq && api.isCurrent(st);
+    const p = pace({ show: (f) => { if (on()) { st.live = f; api.render(); } } });
+    let out = null;
+    let mine = post;
+    if (post) post.then((j) => { if (j) out = j; else mine = null; });
+    let gap = 120;
+    while (!out && on()) {
+      await Promise.race([new Promise((r) => setTimeout(r, gap)), ...(mine ? [mine] : [])]);
+      gap = 700;
+      if (out || !on()) break;
+      const s = await api.get('/api/cloud/status').catch(() => null);
+      if (out || !on()) break;
+      if (!s || !s.ok) { if (!mine) out = { ok: false, words: PHONE_WORDS.lost, fix: '' }; continue; }
+      if (s.running && s.running.kind === 'deploy') p.push(s.running.steps);
+      else if (!mine) out = s.last || { ok: false, words: PHONE_WORDS.lost, fix: '' };
+    }
+    if (!on()) { p.stop(); return; }
+    if (Array.isArray(out.steps)) p.push(out.steps);
+    await p.done();
+    if (!on()) return;
+    unseen = false;
+    await this.ended(st, api, out);
+  },
+  async ended(st, api, out) {
+    const began = Array.isArray(out.steps) && out.steps.some((s) => s.state !== 'waiting');
+    st.busy = false;
+    if (out.ok || out.address) {
+      // The server stands, answering or not yet: the token has done its work.
+      api.clear(CF_FIELD); cfReset(st); st.address = out.address || '';
+      const s = await api.get('/api/cloud/status').catch(() => null);
+      if (!api.isCurrent(st)) return;
+      if (s && s.ok) st.status = s;
+      st.check = null;
+      const ci = out.cloudIndex;
+      st.end = !out.ok ? { again: 'check', words: out.words, fix: out.fix } : ci && ci.ok === false ? { again: 'index', words: PHONE_WORDS.noCopy, fix: ci.line } : { ok: true };
+      api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
+    } else if (began && out.code !== 'cf-choose-account') {
+      st.end = { code: out.code, words: out.words, fix: out.fix, clean: out.clean === true, left: out.left, worker: out.worker };
+    } else {
+      st.live = null;
+      if (Array.isArray(out.accounts)) st.accounts = out.accounts.slice(0, 20);
+      st.error = { simple: [out.words, out.fix].filter(Boolean).join(' ') };
+      api.render(); api.focus(out.code === 'cf-choose-account' ? 'su-ph-acc-' + ((st.accounts || [])[0] || {}).id : CF_FIELD); return;
+    }
+    api.render(); api.focus(st.end.ok ? 'su-ph-next-3' : 'su-ph-again');
+  },
+  /** Under the picture: ask the server again, or send the copy again. Each is a real step, shown as one. */
+  async goOn(st, api, from) {
+    if (st.busy) return;
+    const set = (id, o) => { st.live = st.live.map((s) => (s.id === id ? { ...s, answered: undefined, ...o } : s)); if (api.isCurrent(st)) api.render(); };
+    const fail = (id, end) => { st.busy = false; st.end = end; set(id, { state: 'failed', asking: false }); api.focus('su-ph-again'); };
+    const trip = () => new Promise((r) => setTimeout(r, TRIP_MS));
+    st.busy = true; st.end = null;
+    if (from === 'check') {
+      const tries = ((st.live.find((s) => s.id === 'check') || {}).tries || 0) + 1;
+      set('check', { state: 'doing', asking: true, tries }); api.focus('su-ph-line');
+      const [c] = await Promise.all([api.post('/api/cloud/check', {}).catch(() => null), trip()]);
+      if (!api.isCurrent(st)) return;
+      if (!c || c.ok !== true || c.updateAvailable) { fail('check', { again: 'check', words: (c && c.words) || PHONE_WORDS.notYetUp, fix: (c && c.fix) || PHONE_WORDS.aMinute }); return; }
+      set('check', { asking: false, answered: true });
+      await trip();
+      if (!api.isCurrent(st)) return;
+      set('check', { state: 'done' });
+    }
+    set('index', { state: 'doing' }); api.focus('su-ph-line');
+    const j = await api.put('/api/cloud/domains', { domains: ((st.status && st.status.domains) || st.domains).slice() }).catch(() => null);
+    if (!api.isCurrent(st)) return;
+    const ci = j && j.ok ? j.cloudIndex : { ok: false, line: (j && j.words) || 'The Curator did not answer.' };
+    if (ci && ci.ok === false) { fail('index', { again: 'index', words: PHONE_WORDS.noCopy, fix: ci.line }); return; }
+    st.busy = false; st.end = { ok: true }; set('index', { state: 'done' }); api.focus('su-ph-next-3');
+  },
+  /** Step 4: how is the server, and has the app signed in? Asked on a press, and when the person comes back to this window. */
+  async look(st, api, pressed) {
+    if (st.looking || (!pressed && Date.now() - st.lookedAt < 2000)) return;
+    st.looking = pressed ? 'pressed' : 'quiet'; st.lookedAt = Date.now();
+    if (pressed) api.render();
+    const was = Object.fromEntries(APP_IDS.map((id) => [id, appState(st, id)]));
+    const c = await api.post('/api/cloud/check', {}).catch(() => null);
+    st.looking = false;
+    if (!api.isCurrent(st) || st.step !== 4) return;
+    st.check = c || { ok: false, words: 'The Curator did not answer.', fix: 'Press Check again.' };
+    const moves = [];
+    for (const id of APP_IDS) {
+      const now = appState(st, id);
+      if (!isIn(now)) continue;
+      if (!isIn(was[id])) { moves.push({ app: id, icon: 'key', to: 'server' }); st.latest = id; if (st.pick === id) st.pick = null; }
+      if (now === 'asked' && was[id] !== 'asked') moves.push({ app: id, icon: 'ask', to: 'server' }, { app: id, icon: 'tick', to: 'app' });
+      if (st.waitsFor === id) { st.waitsFor = null; dropCode(st); }
+    }
+    st.looked = !!st.waitsFor;
+    // The code was used up or ended, and the app is not in: it can no longer be typed.
+    if (st.waitsFor && c && c.ok && c.codeActive === false) dropCode(st);
+    // Only what this answer showed to be new travels.
+    for (const m of moves) {
+      st.move = { ...m, n: ++st.moveN }; api.render();
+      await new Promise((r) => setTimeout(r, TRIP_MS));
+      if (!api.isCurrent(st)) return;
+    }
+    st.move = null;
+    this.listen(st, api);
+    api.render();
+  },
+  /** Listen for the person's return only while something is awaited: a sign-in, or the first question. */
+  listen(st, api) {
+    const wants = st.step === 4 && (st.waitsFor || APP_IDS.some((id) => appState(st, id) === 'in'));
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    if (wants && !st.onBack) { st.onBack = () => { this.resume(st, api); }; window.addEventListener('focus', st.onBack); }
+    if (!wants && st.onBack) { window.removeEventListener('focus', st.onBack); st.onBack = null; }
+  },
+  /** The window is in sight again (wire.js), or has the focus again. */
+  resume(st, api) { if (st.onBack && api.isCurrent(st)) this.look(st, api, false); },
+  /** Ask the server how it is (the person opened the row). */
   async ask(st, api) {
     st.checking = true; api.render();
     const c = await api.post('/api/cloud/check', {}).catch(() => null);
@@ -454,22 +690,26 @@ export const flow = {
     st.gh.row = row || { id: 'phone', kind: 'phone', saved: false, repos: [], owner: '' };
     api.render();
   },
-  stop(st) { forget(st.gh); },
+  stop(st) {
+    forget(st.gh); dropCode(st); st.seq++;
+    if (st.onBack && typeof window !== 'undefined') { window.removeEventListener('focus', st.onBack); st.onBack = null; }
+  },
   idle(st) { return !st.busy && (!st.status || st.status.setUp === true) && st.page !== 'remove'; },
   // ONE exit per screen: once removed, Done is the way out (W20); while Remove asks, Back is (W18: no "Keep it").
-  back(st) { return st.removed ? null : st.page === 'domains' ? 'ph-domains-keep' : st.page ? 'ph-keep' : st.status && !st.status.setUp && st.step > 1 && st.step < 4 && !st.busy ? 'ph-prev' : null; },
+  back(st) { return st.removed ? null : st.page === 'domains' ? 'ph-domains-keep' : st.page ? 'ph-keep' : st.busy ? null : st.status && st.status.setUp ? (st.step === 4 ? 'ph-up' : null) : st.step > 1 && st.step < 4 ? 'ph-prev' : null; },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     if (!st.status) return '<p class="su-card-s" aria-busy="true">Reading…</p>';
     if (st.status.ok === false) return refusalHtml({ simple: 'Claude & ChatGPT could not be read just now.' });
     if (st.page === 'remove' && st.removed) return removeHtml(st);
     if (!st.status.setUp && Array.isArray(st.status.removeLeft) && st.status.removeLeft.length) return removeLeftHtml(st);
-    if (st.status.setUp && st.step !== 4 && st.step !== 5) return connectedHtml(st, pro);
+    if (st.live) return rail(3) + step3(st);
+    if (st.status.setUp && st.step !== 4) return connectedHtml(st, pro);
     const before = beforeOf(st.status);
     const gloss = '<p class="su-gloss" data-su-gloss>' + esc(PHONE_WORDS.gloss) + '</p>';
     if (before) return gloss + notice({ tone: 'attention', title: before.title, line: before.line }) + mainActs({ label: PHONE_WORDS.openBackup, id: 'su-ph-backup', attrs: act('ph-backup') });
-    const body = st.step === 1 ? step1(st) : st.step === 2 ? step2(st) : st.step === 3 ? step3(st) : st.step === 4 ? step4(st) : step5(st);
-    return rail(st.step, st.step === 5 && allGreen(st)) + (st.step === 1 ? gloss : '') + body;
+    const body = st.step === 1 ? step1(st) : st.step === 2 ? step2(st) : st.step === 3 ? step3(st) : step4(st);
+    return rail(st.step) + (st.step === 1 ? gloss : '') + body;
   },
   input(el, st, api) {
     if (el.id === GH_FIELD && !st.gh.busy) { readField(el, st.gh, ghApi(st, api), (token) => api.post('/api/github-access/check', { row: 'phone', token })); return; }
@@ -505,21 +745,21 @@ export const flow = {
       st.busy = false;
       if (!api.isCurrent(st)) return;
       if (!j || j.ok !== true) { st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer, so it is not known whether the change was saved.' }; api.render(); return; }
-      const ci = j.cloudIndex;
-      st.said = PHONE_WORDS.domainsSent + (ci && ci.ok === false && ci.line ? ' ' + ci.line : '');
+      st.said = (notSent(j) ? 'Saved.' + notSent(j) : PHONE_WORDS.domainsSent);
       const s2 = await api.get('/api/cloud/status').catch(() => null);
       if (s2 && s2.ok) st.status = s2;
       st.page = null;
       api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
       api.render(); api.focus('su-ph-domains'); return;
     }
-    if (a === 'ph-prev') { forget(st.gh); api.clear(GH_FIELD); api.clear(CF_FIELD); cfReset(st); st.error = null; st.step = Math.max(1, st.step - 1); api.render(); api.focus('su-title'); return; }
+    if (a === 'ph-prev') { forget(st.gh); api.clear(GH_FIELD); api.clear(CF_FIELD); cfReset(st); st.live = st.end = null; st.error = null; st.step = Math.max(1, st.step - 1); api.render(); api.focus('su-title'); return; }
     if (a === 'ph-next') {
       if (st.step === 1 && !st.domains.length) { st.error = { simple: PHONE_WORDS.noDomain }; api.render(); return; }
-      st.error = null; st.step += 1; api.render();
+      st.error = null; st.live = st.end = null; st.step += 1; api.render();
       if (st.step === 2) await this.github(st, api);
-      if (st.step === 5) await this.ask(st, api);
-      api.focus('su-title'); return;
+      api.focus('su-title');
+      if (st.step === 4) await this.look(st, api, false);
+      return;
     }
     // Step 2: the shared GitHub token step, for the row "Claude & ChatGPT".
     if (a === 'ph-gh-create') { const r = st.gh.row || {}; api.external(githubTokenUrl({ use: 'phone', owner: r.owner || '', can: 'r' })); return; }
@@ -547,7 +787,7 @@ export const flow = {
       if (!api.isCurrent(st)) return;
       if (j && (j.ok || j.code === 'remove-partial')) {
         st.page = 'remove';
-        st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left };
+        st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left, said: notSent(j).trim() };
         if (j.ok) { const d = await api.del('/api/github-access/phone').catch(() => null); st.removed.tokenGone = !!(d && d.ok); if (d && Array.isArray(d.rows)) api.github(d.rows); }
         const s = await api.get('/api/cloud/status').catch(() => null);
         if (s && s.ok) st.status = s;
@@ -557,7 +797,19 @@ export const flow = {
     }
     // Step 3 and Update / Remove: the Cloudflare token, used for ONE call.
     if (a === 'ph-account') { st.account = v; api.render(); api.focus('su-ph-acc-' + v); return; }
-    if (a === 'ph-deploy' || a === 'ph-update-go' || a === 'ph-remove-go') {
+    if (a === 'ph-form') { api.clear(CF_FIELD); cfReset(st); st.live = st.end = null; api.render(); api.focus('su-ph-cf-create'); return; }
+    if (a === 'ph-again' || a === 'ph-send') { await this.goOn(st, api, a === 'ph-again' ? 'check' : 'index'); return; }
+    if (a === 'ph-deploy') {
+      if (st.busy) return;
+      let token = String(api.value(CF_FIELD) || '').trim();
+      if (!cfShape(token)) { st.live = st.end = null; st.cfShape = token ? false : null; api.render(); api.focus(CF_FIELD); return; }
+      const post = api.post('/api/cloud/deploy', { token, domains: st.domains.slice(), ...(st.account ? { account: st.account } : {}) }).catch(() => null);
+      token = '';
+      // Another window is making it already: its picture, not a refusal.
+      await this.follow(st, api, post.then((j) => (j && j.code === 'busy' ? null : j)));
+      return;
+    }
+    if (a === 'ph-update-go' || a === 'ph-remove-go') {
       if (st.busy) return;
       let token = String(api.value(CF_FIELD) || '').trim();
       if (!cfShape(token)) { st.cfShape = false; api.render(); api.focus(CF_FIELD); return; }
@@ -573,9 +825,8 @@ export const flow = {
         }
       };
       watch();
-      const url = a === 'ph-deploy' ? '/api/cloud/deploy' : a === 'ph-update-go' ? '/api/cloud/update' : '/api/cloud/remove';
-      const body = a === 'ph-deploy' ? { token, domains: st.domains.slice(), ...(st.account ? { account: st.account } : {}) } : { token };
-      const j = await api.post(url, body).catch(() => null);
+      const url = a === 'ph-update-go' ? '/api/cloud/update' : '/api/cloud/remove';
+      const j = await api.post(url, { token }).catch(() => null);
       token = '';
       st.busy = false; st.seq++;
       if (!api.isCurrent(st)) return;
@@ -583,45 +834,47 @@ export const flow = {
       if (a === 'ph-remove-go') {
         if (j && (j.ok || j.code === 'remove-partial')) {
           api.clear(CF_FIELD); cfReset(st);
-          st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left };
+          st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left, said: notSent(j).trim() };
           if (j.ok) { const d = await api.del('/api/github-access/phone').catch(() => null); st.removed.tokenGone = !!(d && d.ok); if (d && Array.isArray(d.rows)) api.github(d.rows); }
           api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
           api.render(); api.focus('su-title'); return;
         }
       } else if (j && j.ok) {
         api.clear(CF_FIELD); cfReset(st);
-        if (a === 'ph-deploy') { st.address = j.address || ''; st.step = 4; } else { st.page = null; st.said = st.moving ? PHONE_WORDS.moved : 'Your server is updated.'; }
+        st.page = null; st.said = (st.moving ? PHONE_WORDS.moved : 'Your server is updated.') + notSent(j);
         const s = await api.get('/api/cloud/status').catch(() => null);
         if (s && s.ok) st.status = s;
         api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
-        if (a === 'ph-update-go') await this.ask(st, api);
-        api.render(); api.focus('su-title'); return;
-      } else if (j && a === 'ph-deploy' && (j.code === 'not-answering' || j.code === 'wrong-version') && j.address) {
-        // The server was made and kept: it is set up; the address step says the rest, and Checking asks again.
-        api.clear(CF_FIELD); cfReset(st); st.address = j.address; st.step = 4; st.said = j.words + ' ' + j.fix;
-        const s = await api.get('/api/cloud/status').catch(() => null);
-        if (s && s.ok) st.status = s;
-        api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
+        await this.ask(st, api);
         api.render(); api.focus('su-title'); return;
       }
-      if (j && j.code === 'cf-choose-account' && Array.isArray(j.accounts)) st.accounts = j.accounts.slice(0, 20);
       st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer. Nothing was changed.' };
-      api.render(); api.focus(j && j.code === 'cf-choose-account' ? 'su-ph-acc-' + ((st.accounts || [])[0] || {}).id : CF_FIELD); return;
+      api.render(); api.focus(CF_FIELD); return;
     }
     // Step 4 and the row: a pairing code from the server, said in the person's own time zone.
     // In step 4 it is for one app (`v`: claude or chatgpt) and opens under that app's step; one code at a time.
     if (a === 'ph-pair') {
       if (st.codeBusy) return;
       const forWhom = v === 'claude' || v === 'chatgpt' ? v : '';
-      st.codeBusy = true; api.render();
+      st.codeBusy = true; st.looked = false; api.render();
       const tz = timeZoneHere();
       const j = await api.post('/api/cloud/pairing-code', tz ? { timeZone: tz } : {}).catch(() => null);
       st.codeBusy = false;
       st.code = j && j.ok && /^\d{8}$/.test(String(j.code)) ? { ok: true, code: String(j.code), expiresAt: j.expiresAt || null, for: forWhom } : { ok: false, words: (j && j.words) || 'No pairing code came back.', fix: (j && j.fix) || 'Press again.', for: forWhom };
-      api.render(); api.focus('su-ph-pair' + (forWhom ? '-' + forWhom : '')); return;
+      if (forWhom && st.code.ok) {
+        // Waiting for this app now: the person's return to this window asks the server. The code's end needs no asking.
+        st.waitsFor = forWhom; this.listen(st, api);
+        clearTimeout(st.codeTimer);
+        const left = Date.parse(st.code.expiresAt || '') - Date.now();
+        if (left > 0) { st.codeTimer = setTimeout(() => { if (api.isCurrent(st)) api.render(); }, left + 50); if (st.codeTimer.unref) st.codeTimer.unref(); }
+      }
+      api.render(); api.focus(forWhom ? (st.code.ok ? 'su-ph-copy-code' : 'su-ph-pair-' + forWhom) : 'su-ph-pair'); return;
     }
-    if (a === 'ph-check') { await this.ask(st, api); api.focus('su-ph-check') || api.focus('su-ph-done'); return; }
-    if (a === 'ph-done') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: PHONE_WORDS.done } }); return; }
+    if (a === 'ph-app') { st.pick = APPS[v] ? v : 'claude'; api.render(); api.focus('su-ph-app-' + st.pick); return; }
+    if (a === 'ph-apps') { st.step = 4; st.said = ''; st.code = null; st.latest = null; st.pick = APP_IDS.find((id) => !isIn(appState(st, id))) || null; this.listen(st, api); api.render(); api.focus('su-title'); return; }
+    if (a === 'ph-up') { st.step = 1; st.waitsFor = null; dropCode(st); this.listen(st, api); api.render(); api.focus('su-title'); if (!st.check) await this.ask(st, api); return; }
+    if (a === 'ph-look') { await this.look(st, api, true); api.focus('su-ph-look') || api.focus('su-ph-done'); return; }
+    if (a === 'ph-done') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: APP_IDS.some((id) => isIn(appState(st, id))) ? PHONE_WORDS.done : PHONE_WORDS.laterSaid } }); return; }
     if (a === 'ph-signout') {
       if (st.busy) return;
       st.busy = true; st.error = null; st.said = ''; api.render();
