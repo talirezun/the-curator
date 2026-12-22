@@ -3346,8 +3346,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         const p = writtenPages[k];
         if (p && typeof p.path === 'string' && names.has(nameKey(p.path))) writtenPages.splice(k, 1);
       }
-      // The summary first: it is the page every other one leads to.
-      missing.sort((a, b) => Number(b.path.startsWith('summaries/')) - Number(a.path.startsWith('summaries/')));
+      // In the plan's order: the summary stands first there.
       const askFor = missing.slice(0, LEFT_OUT_MAX_CALLS);
       for (const page of missing.slice(LEFT_OUT_MAX_CALLS)) {
         const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
