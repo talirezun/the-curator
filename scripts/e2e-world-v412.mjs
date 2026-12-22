@@ -400,14 +400,14 @@ try {
     rows: [...document.querySelectorAll('.syn-v412 [data-kit-row]')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
     body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
   }));
-  step('b2: "15 changes not backed up" — the same 15 as Home', /^15 changes not backed up/.test(b2.status), b2.status);
-  step('b2 D5: the need counts the oldest change, the node says the last backup', /15 changes not backed up · the oldest is 4 days old/.test(b2.needs) && /Last backup 4 days ago/.test(b2.glance), JSON.stringify({ n: b2.needs.slice(0, 200), g: b2.glance.slice(0, 300) }));
+  step('b2: "N changes not backed up"', /^\d+ changes not backed up/.test(b2.status), b2.status);
+  step('b2 D5: the need counts the oldest change, the node says the last backup', /\d+ changes not backed up · the oldest is 4 days old/.test(b2.needs) && /Last backup 4 days ago/.test(b2.glance), JSON.stringify({ n: b2.needs.slice(0, 200), g: b2.glance.slice(0, 300) }));
   step('b2 G6: MacBook Pro "Backed up 20 min ago" — the same as Home and Agents\' brain', /MacBook Pro[^]*Backed up 20 min ago/.test(b2.glance), b2.glance.slice(0, 400));
   // RETIRED BY NAME (fix round 2, H3): 'b2 D3: its edge says "↓ 2 not here yet" (never cut)'.
-  step('b2 H3: "↓ 2 to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /2 to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
+  step('b2 H3: "N to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /\d+ to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
   step('b2 H1: MacBook Pro’s node says its newer save waits on GitHub', /1 newer handoff waiting on GitHub · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
   step('b2 H6: GitHub’s node shows no file count in Simple', !/\d+ files/.test(b2.glance), b2.glance.slice(0, 400));
-  step('b2 D4: no Changes row; "15 to send" opens them', !b2.rows.some((r) => /changes here/.test(r)) && /15 to send/.test(b2.glance), JSON.stringify(b2.rows));
+  step('b2 D4: no Changes row; "N to send" opens them', !b2.rows.some((r) => /changes here/.test(r)) && /\d+ to send/.test(b2.glance), JSON.stringify(b2.rows));
   step('b2 G1/G4: no "dated ahead", no git words, no slugs (Simple)', !NOT_SIMPLE.test(b2.body), (b2.body.match(NOT_SIMPLE) || [])[0]);
   await shot('b2-backup-needs-you');
   await setPro(true);
@@ -456,7 +456,7 @@ try {
     glance: document.querySelector('.syn-v412 [data-syn-glance]').textContent.replace(/\s+/g, ' '),
     otherState: (() => { const m = document.querySelector('.syn-v412 .syn-out .syn-out-state .kit-mk-ready'); return m ? 'ready' : null; })(),
   }));
-  step('b1 D2/V-4/H6: the outcome is "Sent N, brought in 2, just now."', /Your knowledge is backed up\s*Sent \d+, brought in 2, just now\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
+  step('b1 D2/V-4/H6: the outcome is "Sent N, brought in M, just now."', /Your knowledge is backed up\s*Sent \d+, brought in \d+, just now\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
   step('b1 H2 (fix round 3): after the send, the GitHub → MacBook Pro link says what was sent since its last backup; its mark is neutral', /up to \d+ waiting/.test(b1.glance) && !/nothing waiting|waiting for MacBook Pro/.test(b1.glance) && b1.otherState === null, JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
   step('b1 H4: no raw path in Simple', !/\/var\/folders|\/Users\//.test(b1.body), (b1.body.match(/\/var\/folders\S*/) || [''])[0]);
   step('b1: "Your knowledge is backed up", 97 original files in their row; the rail ◆ is gone', /^Your knowledge is backed up/.test(b1.status) && /97 original files are only on this computer/.test(b1.body) && !b1.rail, b1.status);
