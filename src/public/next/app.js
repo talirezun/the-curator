@@ -308,6 +308,7 @@ import { initPro, proSwitchHtml, PRO_TOOLTIP } from './shared/pro.js';
 // fetch" (the app's own server not answering) reads as a sentence in every
 // view. Aborts and Responses pass untouched. net.js imports no app.js: no cycle.
 import { installFetchTranslation, errorDetailHtml } from './shared/net.js';
+import { watchChanges, tellChanged } from './shared/changed.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
@@ -3883,6 +3884,8 @@ export function beginDomainWrite(domain, opLabel) {
     // is waiting to see. The badge refresh is an un-awaited network call
     // whose result lands later regardless, so it goes second.
     _refreshSyncBadgeIfWritesSettled();
+    // v4.22.0: these answer as they go, so the fetch rule cannot see their end (shared/changed.js).
+    if (/^(?:ingest|batch|sharedbrain)/.test(label)) tellChanged();
   };
 }
 
@@ -4336,6 +4339,8 @@ function pickStartView(stored) {
 function boot() {
   installFetchTranslation();
   try { watchKnowledgeFolderSwitch(window); } catch (err) { console.error('[next] folder-switch watch failed', err); }
+  // v4.22.0: the ONE place that notices a press that changed something (shared/changed.js).
+  try { watchChanges(window); } catch (err) { console.error('[next] change watch failed', err); }
   // v4.2 — Pro mode, FIRST, before anything paints: initPro()'s synchronous
   // prologue sets <html data-pro> from its mirror, so the first frame already
   // shows the right detail; then it reconciles with the server. Not awaited,

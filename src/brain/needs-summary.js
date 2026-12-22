@@ -61,6 +61,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   let waiting = null;        // the first run's delay timer (E9)
   let firstDone = false;
   let syncedAt = null;       // this computer's last backup (ms), from noteSynced
+  const pressed = new Map();   // `${domain}/${project}` → how many checks a press is waiting for (v4.22.0)
   const forgotten = new Map(); // `${domain}/${project}` → when it was forgotten (F5): a run that began before keeps no answer for it
 
   // v4.17.0 gate (bug 5): a "newer handoffs" row read before the last backup
@@ -130,11 +131,17 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
    * Re-check ONE project now (after its folder was set, an apply, an
    * instructions or exclude apply) and keep the answer; the next read shows
    * it. Resolves to the kept entry, or null when the check could not run
-   * (the last answer stays).
+   * (the last answer stays). `press`: the person just changed this project, so
+   * until the check has answered the old answer is not told: it reads "Checking…".
    */
-  async function refresh(domain, project) {
+  async function refresh(domain, project, { press = false } = {}) {
     if (typeof domain !== 'string' || typeof project !== 'string') return null;
     const key = `${domain}/${project}`;
+    if (!press) return refreshOne(domain, project, key);
+    pressed.set(key, (pressed.get(key) || 0) + 1);
+    try { return await refreshOne(domain, project, key); } finally { const n = pressed.get(key) - 1; if (n > 0) pressed.set(key, n); else pressed.delete(key); }
+  }
+  async function refreshOne(domain, project, key) {
     let inUse = kept.has(key) ? kept.get(key).inUse === true : false;
     if (typeof inUseOf === 'function') {
       try { const m = await inUseOf([{ domain, project }]); if (m instanceof Map && m.has(key)) inUse = m.get(key) === true; } catch { /* keep */ }
@@ -171,6 +178,9 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     return true;
   }
 
+  /** What is told of an entry: while a press waits for its check, that it is being checked, never what it was before. */
+  const tell = (e) => (pressed.has(`${e.domain}/${e.slug}`) ? { slug: e.slug, domain: e.domain, needs: null, checking: true, checkedAt: e.checkedAt, inUse: e.inUse, knowledgeOnly: e.knowledgeOnly } : fresh(e));
+
   function read() { return answer(poke()); }
   /** The same answer without starting a check: for a reading that may not write or wait (the widget, brain/glance.js). */
   function peek() {
@@ -180,8 +190,8 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   }
   function answer(computing) {
     // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`); `refreshedAt` stays inside.
-    return { ok: true, computing, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
-      projects: [...kept.values()].map(({ refreshedAt, savedAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
+    return { ok: true, computing: computing || pressed.size > 0, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
+      projects: [...kept.values()].map(({ refreshedAt, savedAt, ...e }) => tell({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
   }
 
   /** The kept entry of one project (no run started), or null. */
@@ -189,7 +199,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     const e = kept.get(`${domain}/${project}`);
     if (!e) return null;
     const { refreshedAt, savedAt, ...rest } = e;   // eslint-disable-line no-unused-vars
-    return fresh({ ...rest, inUse: rest.inUse === true });
+    return tell({ ...rest, inUse: rest.inUse === true });
   }
 
   /**

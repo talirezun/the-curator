@@ -258,9 +258,8 @@ export async function openDeleteProject({ domain, project, returnFocusTo }) {
   d.paint('pa-confirm');
 }
 
-/** Focus never lands on nothing: the main column at once, then where the host puts it. Setup reads this computer again (and repaints itself when it is open). */
+/** Focus never lands on nothing: the main column at once, then where the host puts it. Setup and Home read again by the one rule (shared/changed.js). */
 function done(change) {
-  import('../views/setup/wire.js').then((m) => m.refreshSetup({ plan: true })).catch(() => { /* its next reading says it */ });
   const el = document.getElementById('main');
   if (el && (!document.activeElement || document.activeElement === document.body)) el.focus({ preventScroll: true });
   tell(change);

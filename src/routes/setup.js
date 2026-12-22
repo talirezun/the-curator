@@ -951,11 +951,12 @@ export function folderPlaceRefusal(p) {
 /**
  * v4.17.0 — re-check one project in the ONE needs-summary instance, waiting
  * at most 3 s (the answer is kept either way; the route never fails on it).
+ * v4.22.0: a check that takes longer reads "Checking…" meanwhile, never the state from before the press.
  */
 export async function refreshNeedsOf(domain, project) {
   try {
     const { sharedNeedsSummary } = await import('../brain/needs-summary.js');
-    const p = sharedNeedsSummary().refresh(domain, project).catch(() => null);
+    const p = sharedNeedsSummary().refresh(domain, project, { press: true }).catch(() => null);
     await Promise.race([p, new Promise((r) => { const t = setTimeout(r, 3000); if (t.unref) t.unref(); })]);
   } catch { /* the next run checks it */ }
 }
