@@ -109,7 +109,7 @@ export function treeRows(m, place, o) {
     if (open) for (const l of lines) add(Object.assign(l, { level: 2, parent: key }));
   };
   const find = m.projects.length > FIND_OVER ? String(x.find || '').trim().toLowerCase() : '';
-  if (x.left !== false) add({ key: 'left', title: TREE_WORDS.left, word: m.count ? String(m.count) : '', markKind: m.red ? 'error' : m.count ? 'needs-you' : 'ready' });
+  if (x.left !== false) add({ key: 'left', title: TREE_WORDS.left, word: m.count ? String(m.count) : '', markKind: m.red ? 'error' : m.count ? 'needs-you' : m.checking ? 'unknown' : 'ready' });
   block('start');
   block('github');
   list('agents', LEVEL_TEXT.agents, m.agents.length, m.agents.map((l) => Object.assign(branch(l), l.kind === 'phone' ? { glyph: 'phone' } : {})).concat([{ key: 'connect', title: TREE_WORDS.connect, add: true }]));

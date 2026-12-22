@@ -155,7 +155,7 @@ function restHtml(items) {
 
 export const LATER = 'When you have time';
 const NOTHING_LEFT = 'Nothing is left on this computer.';
-const nothingHtml = () => '<p class="su-empty" data-never-pro>' + markerShape('ready', 16) + '<span>' + NOTHING_LEFT + '</span></p>';
+const nothingHtml = (m) => '<p class="su-empty" data-never-pro>' + markerShape(m.checking ? 'unknown' : 'ready', 16) + '<span>' + (m.checking ? 'Checking your projects…' : NOTHING_LEFT) + '</span></p>';
 
 /**
  * What is left: the first thing that needs the person, the others, what can wait, Fix everything, and what Setup
@@ -167,7 +167,7 @@ export function leftHtml(m, x) {
   const covered = new Set(card ? card.items.map((i) => i.key) : []);
   const said = new Set((x.done || []).filter((d) => d.kind !== 'undone').flatMap((d) => d.runIds || []));
   const runs = Array.isArray(x.runs) ? x.runs.filter((r) => r && r.kind !== 'undo' && !said.has(r.runId)) : [];
-  return (card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : m.needs.length ? '' : nothingHtml()) +
+  return (card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : m.needs.length ? '' : nothingHtml(m)) +
     restHtml(m.needs.filter((i) => !covered.has(i.key))) +
     (m.later.length ? headHtml(LATER) + restHtml(m.later) : '') + fixAllLineHtml(m) +
     (runs.length ? headHtml(LEVEL_TEXT.recent) + recentRowsHtml(x.runs, said) : '');

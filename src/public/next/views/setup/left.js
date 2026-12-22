@@ -463,7 +463,7 @@ const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3 };
  * THE ANSWER. → { known, items (every one, ordered red > amber > grey; projects,
  * then agents, then the commit), needs (what is left) and later (when you have
  * time), count = needs.length, red, amber, grey, projects and agents (lines, in
- * their fixed order), layers (the lines of Start, GitHub and Team), teams,
+ * their fixed order), checking (nothing is left so far, and the first check since the app started still goes), layers (the lines of Start, GitHub and Team), teams,
  * messages, fixAll (the items one press can do without a choice) }.
  */
 export function leftModel(ov, x) {
@@ -522,7 +522,7 @@ export function leftModel(ov, x) {
   const offer = (i) => i.level === 'grey' && i.group === 'connect';
   const needs = items.filter(isNeed);
   return {
-    known: true, items, needs, later: items.filter((i) => !isNeed(i) && !offer(i)), count: needs.length, red: n('red'), amber: n('amber'), grey: n('grey'),
+    known: true, checking: !needs.length && (sectionOf(ov, 'agents-brain') || {}).firstCheck === true, items, needs, later: items.filter((i) => !isNeed(i) && !offer(i)), count: needs.length, red: n('red'), amber: n('amber'), grey: n('grey'),
     projects: projects.sort(byName), agents: agents.map((l, i) => ({ l, i })).sort((a, b) => (place(a.l) - place(b.l)) || (a.i - b.i)).map((y) => y.l),
     hiddenAgents, layers, teams, messages: !!(sectionOf(ov, 'messaging') && sectionOf(ov, 'messaging').state === 'ready'), toCommit,
     // One press, no choice: connects, instruction updates outside a team's repository, skills.
@@ -530,10 +530,12 @@ export function leftModel(ov, x) {
   };
 }
 
+/** "7 left" / "nothing left" / "checking…": the head's words and the rail's (`left`, or a model's `count`). Pure. */
+export const leftCount = (m) => { const n = m.left || m.count; return n ? n + ' left' : m.checking ? 'checking…' : 'nothing left'; };
 /** The head: "Setup · 7 left" / "Setup · nothing left". */
 export function leftTitle(m) {
   if (!m || !m.known) return 'Setup';
-  return 'Setup · ' + (m.count ? m.count + ' left' : 'nothing left');
+  return 'Setup · ' + leftCount(m);
 }
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four'];
 /** The head's sentence: how the agents are, or what a new person does first. The number stands in the title and in What is left, never here. */
@@ -603,5 +605,5 @@ export function nextCard(m, o) {
 
 /** The rail's figure: {known, left, red}. */
 export function railLeft(m) {
-  return { known: !!(m && m.known), left: m && m.known ? m.count : 0, red: m && m.known ? m.red : 0 };
+  return { known: !!(m && m.known), ...(m && m.checking ? { checking: true } : {}), left: m && m.known ? m.count : 0, red: m && m.known ? m.red : 0 };
 }

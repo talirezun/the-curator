@@ -2271,7 +2271,7 @@ function railSetupInner(f) {
   let lf = null;
   try { lf = setupLeftFigure(); } catch { lf = null; }
   if (lf && lf.known) {
-    const ring = miniRingHtml({ counted: 1, ready: lf.left ? 0 : 1, size: 24, className: 'rail-setup-mini' });
+    const ring = miniRingHtml({ counted: 1, ready: lf.left || lf.checking ? 0 : 1, size: 24, className: 'rail-setup-mini' });
     return '<span class="rail-setup-ring" aria-hidden="true">' + ring + (lf.red ? '<span class="rail-setup-need"></span>' : '') + '</span>' +
       '<span class="rail-setup-cap" aria-hidden="true"><span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('setup').rail) + '</span>' +
       (lf.left ? '<span class="rail-setup-sub" data-setup-left="' + lf.left + '">' + escapeHtml(String(lf.left)) + '</span>' : '') + '</span>';
@@ -2291,7 +2291,7 @@ function setupRailNameLeft(f) {
   try { lf = setupLeftFigure(); } catch { lf = null; }
   if (!lf || !lf.known) return setupRailName(f);
   const where = f && f.computer ? ' on ' + f.computer : '';
-  return 'Setup' + where + ' — ' + (lf.left ? lf.left + ' left' : 'nothing left') + (lf.red ? ', an agent can’t work' : '');
+  return 'Setup' + where + ' — ' + leftCount(lf) + (lf.red ? ', an agent can’t work' : '');
 }
 /** Set an attribute only when it says something else (null removes it): the rail is patched, never redrawn. */
 function patchAttr(el, name, value) {
@@ -4151,6 +4151,7 @@ import './views/settings.js';
 // (views/onboarding.js, deleted). Shell-level, opened from boot() and from the
 // rail's Setup entry; the same cyclic-evaluation rule holds (no shell call at
 // its top level).
+import { leftCount } from './views/setup/left.js';
 import { initSetup, toggleSetup, setupStepAside, paintSetupToggles, onSetupOverview, setupFigureNow, setupLeftFigure } from './views/setup/wire.js';
 // v4.17.0 (contract §3.8): THE DOOR. Every page opens Setup through
 // openSetupAt({section, item?, flow?, step?, args?, from?}); the
