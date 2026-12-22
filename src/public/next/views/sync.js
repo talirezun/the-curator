@@ -542,7 +542,7 @@ function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /*
 const HEARD_MS = 10000;   // how long the line says what arrived by itself, before it says again where things stand
 const ONCE_MS = 900;      // one journey (live-steps' 0.8 s) and then the runner leaves the page
 let live = null;
-function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, done: null, heard: null, timers: [] }; }
+function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, phoneGoes: false, phoneSeen: false, phoneRead: null, done: null, heard: null, timers: [] }; }
 function stopLive() {
   if (!live) return;
   if (live.pacer) live.pacer.stop();
@@ -572,6 +572,11 @@ function onSteps(token) {
   if (!live || !isCurrentMount(token)) return;
   const s = syncSteps();
   live.auto = s.auto || live.auto;
+  // The phone's copy has ended: from the next reading on, /overview says what stands (it knows of later backups).
+  const goes = !!(s.phone && s.phone.state === 'doing');
+  if (live.phoneGoes && !goes) loadOverview(token).then(() => { if (live) { live.phoneRead = s.phone && s.phone.id; patchPage(token); } });
+  live.phoneGoes = goes;
+  live.phoneSeen = live.phoneSeen || goes;
   if (currentSyncRun() && !live.done) {
     showSteps(s.ended ? s.ended.steps : s.steps, token);
     if (s.ended) {
@@ -1367,7 +1372,7 @@ function renderConfigured(s) {
     outcome: o, settling: state.settling, extras: data ? runExtras(o.kind, data) : '', gap: data ? (o.kind === 'sync' ? data.pushResult || {} : data).warning || '' : '',
     ask: state.deletionAsk ? state.deletionAsk.details : null,
     note: state.note ? { ...state.note, more: state.note.more || noteAge(state.note.at, now) } : null,
-    once: state.once, phoneJob: syncSteps().phone, catalogue: isCatalogueCode,
+    once: state.once, phoneJob: phoneJobShown(), catalogue: isCatalogueCode,
   });
   // The alerts' own primary (Try again after a failed status read) comes first: the line's and the needs' step down.
   const asks = SP.primaryCount(alertsHtml) > 0;
@@ -1416,6 +1421,12 @@ function renderConfigured(s) {
     tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
     panelsHtml: panels,
   }) + '</div>';
+}
+
+/** The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after it. */
+function phoneJobShown() {
+  const p = syncSteps().phone;
+  return p && p.state === 'done' && (!live || !live.phoneSeen || live.phoneRead === p.id) ? null : p;
 }
 
 /** "Just now." / "2 min ago." */

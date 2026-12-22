@@ -78,7 +78,7 @@ function extractConst(name) {
   return m[0].trim().replace(/^export\s+/, '');
 }
 
-const LIFT = ['freshState', 'renderConfigured', 'renderDisconnect', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'liveFrame', 'noteAge', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'patchPage', 'hearStatus',
+const LIFT = ['freshState', 'renderConfigured', 'renderDisconnect', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'liveFrame', 'noteAge', 'phoneJobShown', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'patchPage', 'hearStatus',
   'runButtonsHtml', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
   'renderUnconfigured', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
   'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead',

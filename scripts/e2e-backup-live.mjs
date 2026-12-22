@@ -269,6 +269,7 @@ try {
     step('then a phone’s parcel to GitHub', s.run === 'going:phone:' && /Now sending your phone’s copy/.test(s.more), s);
     await delay(600); await shot('1e-phone-send');
     W.phoneJob.steps.forEach((x) => { x.state = 'done'; });
+    W.phone = { asOf: new Date().toISOString(), state: 'same', domains: 8, line: null };
     Object.assign(W.phoneJob, { state: 'done', finishedAt: new Date().toISOString(), result: { pushed: true, asOf: new Date().toISOString() } });
     await until('the end', () => /same as GitHub/.test(document.querySelector('#syn-live').innerText)); await delay(400); s = await seen();
     step('the end: what was sent and brought in, the phone same as GitHub', s.more === 'Sent 1, brought in 21, just now.' && /as of just now/.test(s.outs[2]), s);

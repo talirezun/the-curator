@@ -148,7 +148,7 @@ const SYNC_FNS = [
   // v4.5.1: a page painted from the last visit's read says it is checking.
   'checkingNoteHtml',
   // Phase 5: the page's own parts.
-  'errorHtml', 'liveFrame', 'noteAge', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'runButtonsHtml', 'filesRegionHtml', 'splitDetail',
+  'errorHtml', 'liveFrame', 'noteAge', 'phoneJobShown', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'runButtonsHtml', 'filesRegionHtml', 'splitDetail',
   // Sync fix round: the figure marks and the failed status read.
   'checkingFigureHtml', 'statusReadFailedHtml',
 ];
