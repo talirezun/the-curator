@@ -170,11 +170,14 @@ const PDF_KEY_FACTS_VERSION = 2;
 const isPdfName = (name) => /\.pdf$/i.test(String(name));
 export const keyFactsVersionFor = (name) => (isPdfName(name) ? PDF_KEY_FACTS_VERSION : KEY_FACTS_VERSION);
 /**
- * How many pages the AI left out of its replies are asked for again, one call each. A
+ * How many calls one source may make for single pages: pages the AI left out of its
+ * replies, and pages of a batch whose reply could not be used (a second, shorter try
+ * counts too). What is left after them becomes a visible stub. A
  * fixed number, not a share of the plan: a good model leaves out one to three, a model
  * that leaves out more will not do better one page at a time, and a fixed number is a
  * price that can be shown before the start (ingest-queue.js adds it to the upper figure).
- * Without it a plan of 41 pages cost 74 calls (audit F1, 2026-12-22).
+ * Without it a plan of 41 pages cost 74 calls (audit F1, 2026-12-22), and 94 when no batch
+ * reply could be used (audit F2).
  */
 export const LEFT_OUT_MAX_CALLS = 5;
 /** A line where the reader put a cell mark beside a figure. */
@@ -3106,12 +3109,27 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
   let deferredSummaryCount = 0;
 
   // One planned page, asked for by itself: once in full, once shorter, then a visible stub.
-  // Two callers: a batch whose reply could not be used, and a page its batch left out.
-  // `retry: false`: one call only (a page left out of a reply, whose number of calls is capped).
+  // Two callers: a batch whose reply could not be used, and a page its batch left out. Both
+  // draw on the same few calls (LEFT_OUT_MAX_CALLS); after them a page is a stub at once.
+  // `retry: false`: one call only (a page left out of a reply).
+  let callsLeft = LEFT_OUT_MAX_CALLS;
+  const notAsked = new Set();   // the stubs of pages no call was left for
+  const stubOf = (page) => {
+    const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
+    stubEntries.add(stub);
+    return stub;
+  };
   const writeOnePage = async (singlePage, into, { pct, label, cache, retry = true }) => {
     // The fallback is itself one LLM call per page — a cancel must stop it
     // between pages, not only between batches.
     throwIfCancelled(signal);
+    if (callsLeft <= 0) {
+      const stub = stubOf(singlePage);
+      notAsked.add(stub);
+      into.push(stub);
+      return;
+    }
+    callsLeft--;
     let singleRaw = null;
     const singleParts = buildBatchPromptParts(today, originalName, text, [singlePage], promptFiles, allPages, factsBlock);
     try {
@@ -3138,7 +3156,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
 
     // v3.0.17: one concise retry before giving up. Same budget, same prefix
     // (so the cache still hits), plus a brevity directive on the suffix.
-    if (!singlePages && retry) {
+    if (!singlePages && retry && callsLeft > 0) {
+      callsLeft--;
       console.warn(`[ingest]   ↻ ${singlePage.path} — retrying with a brevity directive...`);
       throwIfCancelled(signal);
       let conciseRaw = null;
@@ -3194,13 +3213,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
       // v3.84.0: the warning is pushed AFTER the loop, and only if no
       // sibling batch returned real content for this page (see below).
       console.warn(`[ingest]   ✗ ${singlePage.path} — stub created.`);
-      const stub = {
-        path: singlePage.path,
-        content: stubPageContent(singlePage.path, singlePage.summary, originalName),
-        summary: singlePage.summary,
-      };
-      stubEntries.add(stub);
-      into.push(stub);
+      into.push(stubOf(singlePage));
     }
   };
 
@@ -3347,27 +3360,12 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         if (p && typeof p.path === 'string' && names.has(nameKey(p.path))) writtenPages.splice(k, 1);
       }
       // In the plan's order: the summary stands first there.
-      const askFor = missing.slice(0, LEFT_OUT_MAX_CALLS);
-      for (const page of missing.slice(LEFT_OUT_MAX_CALLS)) {
-        const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
-        stubEntries.add(stub);
-        writtenPages.push(stub);
-      }
-      if (missing.length > askFor.length) {
-        warnings.push(`The AI left out ${missing.length} of the ${allPages.length} pages it had planned. The Curator asked for ${askFor.length} of them one by one `
-          + `and wrote a stub for the other ${missing.length - askFor.length}, so that the cost stays within the price shown before the start. Add the source again, best with another model, to fill them.`);
-      }
-      for (const page of askFor) {
-        progress(78, `The AI left out "${page.path}", asking for it by itself…${tail()}`);
+      for (const page of missing) {
+        if (callsLeft > 0) progress(78, `The AI left out "${page.path}", asking for it by itself…${tail()}`);
         const got = [];
-        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || askFor.length >= 2, retry: false });
+        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || missing.length >= 2, retry: false });
         const own = got.filter((p) => hasText(p) && nameKey(p.path) === nameKey(page.path));
-        if (!own.length) {
-          // It answered, but about other pages.
-          const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
-          stubEntries.add(stub);
-          own.push(stub);
-        }
+        if (!own.length) own.push(stubOf(page));   // it answered, but about other pages
         for (const p of own) if (!p.summary && page.summary) p.summary = page.summary;
         writtenPages.push(...own);
       }
@@ -3402,6 +3400,11 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         writtenPages[k] = { ...replacement, path: p.path, summary: replacement.summary || p.summary };
         stubEntries.delete(p);
       }
+    }
+    const never = [...notAsked].filter((p) => stubEntries.has(p)).length;
+    if (never) {
+      warnings.push(`The AI planned ${allPages.length} pages, and its replies did not hold all of them. The Curator asked for missing pages one by one, with at most ${LEFT_OUT_MAX_CALLS} extra calls for a source, `
+        + `and wrote a stub for the other ${never}. Add the source again, best with another model, to fill them.`);
     }
     for (const p of stubEntries) {
       warnings.push(`Stub page created for "${p.path}" — LLM could not generate content. Add the source again to fix.`);
