@@ -253,7 +253,7 @@ flowchart TD
 
 `writePage` refuses `index.md`, `log.md` and `CLAUDE.md` unless the caller passes `appFile: true` (`ensurePagesInIndex` and the Shared Brain mirror do).
 
-**Nothing the model produced is left out in silence.** A planned page missing from a batch reply is asked for by itself, then saved as a marked stub; a page written twice in one reply keeps both texts (`keepRepeatedPages`, `reconcileGeneratedPages`, shared with compile).
+**Nothing the model produced is left out in silence.** A planned page missing from a batch reply is asked for by itself (at most `LEFT_OUT_MAX_CALLS` = 5 such calls a source, pages of a batch whose reply cannot be used included, priced before), then saved as a marked stub; a page written twice in one reply keeps both texts (`keepRepeatedPages`, `reconcileGeneratedPages`, shared with compile).
 
 Key invariants `writePage` guarantees:
 

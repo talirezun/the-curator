@@ -92,7 +92,7 @@ the first real update is the first real test.
 
 Your knowledge is plain markdown in a folder you chose, so nothing above affects it. Coming
 from the shell installer below? Your wiki comes across untouched; you re-paste your API key and
-press **Connect** in **Setup › Connect your AI agent**, and point the app at your existing folder, which is
+press **Connect** in **Setup › Agents**, and point the app at your existing folder, which is
 [one button and one trap](user-guide.md#pick-the-folder-that-contains-your-domains). The
 decisions behind the packaging — and, for each, whether code exists yet — are in
 [docs/desktop-app-decisions.md](desktop-app-decisions.md).
@@ -143,7 +143,7 @@ Then open **http://localhost:3333**. Stop it with **Ctrl+C**. To update, stop it
 > or `yad` (otherwise paste the path); add, Ask, wiki, MCP, back up and Health work identically. Set `DOMAINS_PATH=…` to point at your knowledge folder.
 > `CURATOR_NO_OPEN=1` keeps the server from trying to open a browser for you.
 >
-> **Connecting your AI tools:** one place, **Setup › Connect your AI agent**, on macOS, Windows and
+> **Connecting your AI tools:** one place, **Setup › Agents**, on macOS, Windows and
 > Linux. It connects the Claude app, Claude Code, Codex, Antigravity and OpenCode in one press where
 > your operating system is verified, and any other agent harness through one prompt your agent runs.
 > It refuses with a reason rather than guess. What it needs and what it writes: [the chapter](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).

@@ -22,8 +22,8 @@ Skip what the person does not need: someone who only uses agents can skip step 3
 | Step | What to press | What you see when it worked | If not |
 |---|---|---|---|
 | 1. Install | The download for the computer, then allow it once (next answers) | The Curator's window opens | The security warning answers below |
-| 2. Setup | It opens by itself on the right on a new install. Closed it? **Setup** at the bottom of the left rail | "Setup · N left" and ONE card, the next thing to do | Press **Setup** in the rail |
-| 3. API key | The card **Get started**: **Set up…**, then **No, this is my first** if it asks about another computer, then **Add an API key…**. In Settings: **Add key** on the provider's row, paste, **Save** | The row says **Ready** | "Where do I get an API key?" below |
+| 2. Setup | It opens by itself on the right on a new install. Closed it? **Setup** at the bottom of the left rail | "Setup · N left" and one card, the next thing to do, above six blocks | Press **Setup** in the rail |
+| 3. API key | On the card (or Setup's **Start** block) **Add an API key…**. In Settings: **Add key** on the provider's row, paste, **Save** | Setup updates at once; the row reads Ready | "Where do I get an API key?" below |
 | 4. First domain and source | **Your brain** → **New domain**: a name, template **Generic**, **Create domain**. Its **Add** tab: **Choose files…**, then **Add 1 to the wiki** (the price is on the button) | "Added …: 9 new pages"; then press **Ask** and ask a question | "Why does an add spin or fail?" below |
 | 5. Connect an agent | Setup, under **Agents**: the harness's line, **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
 | 6. A project for agents | **Agents' brain** → **+ New project**, a name, **Create project**. Then **Setup for this project**: **Set the folder**, then **Update…** for the agent instructions | The agent can start with "continue"; its first save is a dot on **Handoffs** | "My agent does not save or does not see the project" below |
@@ -182,11 +182,11 @@ A key is like a password: never share it, and never paste it into this chat. It 
 
 ## What happens the first time I open it?
 
-The **Setup** panel opens on the right, once, and never blocks the app. Its head says **"Setup · N left"**: what Setup can fix on this computer. It shows one card, the next thing to do, and under it one line per project and per agent on this computer. A card's button (**Set up…**, **Connect…**, **Update…**, **Add…**) shows first what will change; a second press does it and leaves a line with **Undo**. **Let my agent do it** copies a prompt instead. **Fix everything on this computer…** does several at once.
+The **Setup** panel opens on the right, once, and never blocks the app. Its head says **"Setup · N left"**: only what needs you on this computer. It shows one card, the next thing to do, and six blocks that are always in the same order (next answer). A card's button (**Connect…**, **Update…**, **Add an API key…**) shows first what will change; a second press does it and leaves a line with **Undo**. **Let my agent do it** copies a prompt instead. **Fix everything on this computer…** does several at once. After a key, a domain, a connection, a folder, a backup or a computer name, Setup, Home and the numbers on the left change at once, without a reload.
 
-On a first run its **Get started** asks "Already using The Curator on another computer?". **More, when you need it** holds Your brain, Team's brain, Backup, Messaging, Orchestrate, **Join a Team project** and **Recent changes** (Undo for 30 days). Close it with ×; open it again with **Setup** at the bottom of the rail, any **Fix in Setup** button, or a state word with a border (**Not connected**, **1 of 2 skills**, **Folder not set** …): such a word opens Setup at the step that fixes it.
+On a first day **GitHub and your computers** offers **Get it from GitHub…** ("Already using The Curator on another computer?"), **Connect Backup…** (with **Create one** for the free private repository) and **Add a GitHub token…**. **Recent changes** (Undo for 30 days) is at the foot of the panel. Close it with ×; open it again with **Setup** at the bottom of the rail, any **Fix in Setup** button, or a state word with a border (**Not connected**, **1 of 2 skills**, **Folder not set** …): such a word opens Setup at the step that fixes it.
 
-**Wide panel** fills the window with a map of everything: see "How do I use the wide Setup?".
+**Wide panel** fills the window: see "How do I use the wide Setup?".
 
 ## How do I connect Claude Code, the Claude app, Codex, Antigravity, OpenCode or Cursor?
 
@@ -215,16 +215,29 @@ On Linux the Claude app has no official build. Verified on a real Windows PC wit
 
 Setup never installs hooks, never commits, never puts a key into these files, and keeps a copy of every file it changes. What each press writes: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
 
+## What are the six blocks of Setup?
+
+Since 4.22.0 Setup shows the same six blocks in one order, narrow and wide. A need never moves a row: its mark stands on the row, and **What is left** names it.
+
+| Block | What it holds |
+|---|---|
+| What is left | The next thing to do with its one button, the other things that need you, then **When you have time** (updates) and **Recent changes** |
+| Start | API key (or **I only use agents**), first domain, knowledge folder |
+| GitHub and your computers | A drawing of this computer, GitHub and your other computers (**Add another computer…** there copies the repository's address and says what to do on the other one), **Automatic backup**, **Keep your computers in step**, **GitHub access** with every token |
+| Agents | Every agent harness found here, then **Claude & ChatGPT** (phone sign), then **Connect another…** (not found here, any other, and hidden ones) |
+| Team | Shared Brains, Team projects with the people in them, **Join with an invitation**, **Start a Shared Brain** |
+| Projects | By name; those with no folder here are one line, "9 without a folder here"; **Find a project** above 12 |
+
+Updates are never in the number. A connected agent that has not asked anything yet reads **Waiting**: restart it, ask it "list my domains", and it turns into a tick by itself. An agent you never connected has an empty ring and is not counted.
+
 ## How do I use the wide Setup?
 
-Setup can fill the whole window: a map of everything on the left, the setup of one thing on the right.
-
 1. Open **Setup** (bottom of the rail) and press **Wide panel**, the two arrows pointing out beside ×. Not shown in a window narrower than 800 pixels.
-2. The left side lists, top to bottom: **What is left** (what needs you here), your projects in the projects list's order (above 12, a field **Find a project**), your agents, then one line each for Get started, Your brain, Team's brain, Backup, GitHub access and the rest.
-3. Press a line: its parts appear on the right with marks (a tick when fine) and the one next step, already read. Nothing is written until you press that step's button.
+2. The left side is the same six blocks.
+3. Press a row: its parts appear on the right with marks (a tick when fine) and the one next step, already read. Nothing is written until you press that step's button.
 4. **Open the project ›** (or **Open Agents' brain**, **Open Backup**, …) beside the name opens the page with Setup at normal width beside it, at the same step.
 
-Keys: arrows up and down move, **Enter** opens, **Home**/**End** jump to the ends, a letter jumps to the next line starting with it. Leaving: the arrows again or the browser's **Back** return to normal width at the same step; **×** or **Esc** close Setup on the project chosen, or the page as it was; a rail press keeps Setup's place. If something typed is not applied yet, Setup asks "Discard what you typed?": **Keep editing** or **Discard**.
+Keys: arrows up and down move, **Enter** opens, **Home**/**End** jump to the ends, a letter jumps to the next row starting with it. Leaving: the arrows again or the browser's **Back** return to normal width at the same step; **×** or **Esc** close Setup on the project chosen, or the page as it was. If something typed is not applied yet, Setup asks "Discard what you typed?": **Keep editing** or **Discard**.
 
 ## How do I hide an agent harness I don't use?
 
@@ -326,7 +339,7 @@ Several projects at once: Setup → **What is left** has one request for all of 
 
 | You want to | Do this |
 |---|---|
-| Undo a change Setup made | **Undo** on its line, or Setup → **More, when you need it** → **Recent changes**, for 30 days, on the computer that made it |
+| Undo a change Setup made | **Undo** on its line, or Setup → **Recent changes** (the foot of the panel), for 30 days, on the computer that made it |
 | Disconnect one agent harness | Setup → its line under **Agents** → **Remove from this computer…** → **Remove** (or **Keep it**). Only The Curator's entry and skills come out; your files stay. The Claude app must be quit first; its uploaded skills you remove in the Claude app. For Cursor and other custom ones delete the `my-curator` entry in their MCP settings |
 | Undo a Health repair or merge | The domain's **Health** tab → **Recent changes** → **Undo**, 30 days |
 | Get a deleted domain or project back | **Settings → Trash → Restore** |
@@ -473,7 +486,7 @@ Save `.txt` and `.md` as UTF-8. A file in another encoding is still added, but l
 
 ## What is the full text of a source, and where does it go?
 
-Since version 4.22.0 The Curator keeps the **whole text of every source you add**, beside its page, so Ask and your agents can also find a detail that no page says. It is one plain text file per source in the domain's `sources/` folder; Obsidian's graph, page lists and Health do not show it.
+Since version 4.22.0 The Curator keeps the **whole text of every source you add**, beside its page, so Ask and your agents can also find a detail that no page says. It is one plain text file per source in the domain's `sources/` folder (a changed source replaces its text); Obsidian's graph, page lists and Health do not show it.
 
 It **goes with Backup to your own private GitHub repository**. It never goes to a Shared Brain, a Team project or your phone. The original files (PDF and so on) stay on your computer.
 
@@ -566,7 +579,7 @@ Yes. A source whose value lies in specific data (pricing, a budget, a report, a 
 
 Model choice matters: on one pricing document with 29 facts, Gemini 3.5 Flash Lite kept about 19 and Claude Haiku 5.5 about 26.
 
-Nothing the AI planned is dropped silently: a page missing from its reply is asked for by itself (one small extra call, counted), else saved as a marked stub. Saving a chat with prices, dates or limits writes Key Facts too.
+Nothing the AI planned is dropped silently: a page missing from its reply is asked for by itself (one small extra call, counted), at most 5 such calls a source, else saved as a marked stub. Saving a chat with prices, dates or limits writes Key Facts too.
 
 Figures compound: a later source (next year's report, a changelog) is shown what existing pages say now and adds each new or changed fact with its year or version and the earlier value ("As of v1.5: port 7113 (was 7103)"); the old line stays. On a product changelog the new value reached existing pages in 8 of 9 runs on Claude Haiku 5.5, for about $0.01 extra a follow-up. Limits: technical prose may not be recognised; large tables are summarised; Ask matches words exactly.
 
@@ -622,7 +635,7 @@ Ask does not send the whole wiki: within fixed budgets it reads up to 50 pages a
 
 ## What is the Map beside Ask (Constellation)?
 
-The Map is the 3D picture of your brain beside Ask, shipped in v4.14.0 as the Constellation release ("Map" on screen): it shows which pages an answer read and quoted and how they connect. **Show the map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread: pages are dots, links are lines. The pages an answer read and quoted are lit and numbered with the same numbers as Sources; the rest go faint, and earlier answers half-lit. The camera fits the answer once it settles; the answer's **This answer is on the map** button brings the camera back after you have moved the map. Scroll zooms, drag turns, and a dot's card has **Open** and a free **Ask about this page ›**. **Connect** shows how two pages link, free. **Select** (or Shift-drag) lassoes pages; **Ask about 18 pages · ≈ $x** is the one priced button and reads only those pages, and a free line says what fits. **Layers** switch Summaries, Entities and Concepts; a switched-off type is faint, never removed, and Research, Everything or Custom sets them. The map follows the light or dark theme. **Save to wiki ▾**: Save to wiki (priced), Save this view and Copy as Markdown (free). **Clear the map** clears the selection. Map on/off and layers are remembered on this computer; **Settings › General › Map beside Ask** is Auto · Full · Light · Off. When a computer stays slow (three slow moments, not one) or runs on battery, Auto steps down one level and says "Running lighter on this computer"; it tries again after a day, and **Draw the full map** does it at once.
+The Map is the 3D picture of your brain beside Ask, shipped in v4.14.0 as the Constellation release ("Map" on screen): it shows which pages an answer read and quoted and how they connect. **Show the map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread: pages are dots, links are lines. The pages an answer read and quoted are lit and numbered with the same numbers as Sources; the rest go faint, and earlier answers half-lit. The camera fits the answer once it settles; the answer's **This answer is on the map** button brings the camera back after you have moved the map. Scroll zooms, drag turns, and a dot's card has **Open** and a free **Ask about this page ›**. **Connect** shows how two pages link, free. **Select** (or Shift-drag) lassoes pages; **Ask about 18 pages · ≈ $x** is the one priced button and reads only those pages, and a free line says what fits. **Layers** switch Summaries, Entities and Concepts; a switched-off type is faint, never removed, and Research, Everything or Custom sets them. The map follows the light or dark theme. **Save to wiki ▾**: Save to wiki (priced), Save this view and Copy as Markdown (free). When the layers are your own mix, **Back to Research** returns (before 4.22.0 it wrongly read Save to wiki). Behind an answer the rest of the brain stays faintly lit in the dark theme. A loop around dots too small to pick says "Zoom in to pick pages here". **Clear the map** clears the selection. Map on/off and layers are remembered on this computer; **Settings › General › Map beside Ask** is Auto · Full · Light · Off. When the map itself is slow at three moments at least 10 seconds apart, Auto steps down one level (a little less sharp, then Light, then a still drawing) and says "Running lighter on this computer"; a computer only busy with something else is not counted, and battery is no reason. After an hour the next opening tries one level higher; **Draw the full map** does it at once.
 
 ## Can Ask find an exact figure, date or name?
 
@@ -760,17 +773,17 @@ Backup keeps your knowledge folder in your own private GitHub repository. It is 
 
 **Most likely problems.** "Paste your backup repository’s address first." or "Paste a GitHub token first.": a field is empty. "Backup could not be connected. Nothing was changed.": read the sentence under it (error file). "Connected …, but not everything could be backed up": the Backup page names the files. Git missing on a Mac: run `xcode-select --install` in Terminal once. A failed connect leaves nothing behind.
 
-**Back up automatically** (Backup, under Connection; per computer) sends every 15 minutes while the app is open. It only sends; **Back up now** also brings in.
+**Automatic backup** (a row on the Backup page; per computer) sends every 15 minutes while the app is open. It only sends; **Back up now** also brings in.
 
-**Backup asks before it deletes a lot** (more than 5 files, a whole domain, or at least 3 files over 10%): "This back up would delete 41 pages from your GitHub backup", with **Cancel**, **Show the pages** and **Delete them**. Not intended? **Cancel** and check that the knowledge folder is the right one and complete. To keep pages another computer removed: Cancel, **···** → **Disconnect…**, connect again with **Merge — keep both**, then **Back up now**.
+**Backup asks before it deletes a lot** (more than 5 files, a whole domain, or at least 3 files over 10%): the line under the picture asks "Delete 34 pages from GitHub?", with **Cancel**, **Show the pages** and **Delete them**. Not intended? **Cancel** and check that the knowledge folder is the right one and complete. To keep pages another computer removed: Cancel, **···** → **Disconnect…**, connect again with **Merge — keep both**, then **Back up now**.
 
 **Back up now** is grey while something else writes (*Waiting on another write*). To stop Backup: **···** → **Disconnect…**; your files and the repository stay.
 
 ## What does the Backup page show?
 
-**Backup and your computers**: this computer, GitHub and each other computer, with what waits to be sent, what waits to come in, and when each last backed up. Rows below: Changes, the original files (○ Not in the backup · **See which files ›**) and the connection. An amber ◆ appears only when Backup needs you: changes older than 3 days, a failed backup, a secret in the repository, a folder with its own git history, or connected but never backed up. A grey number is only a count of waiting changes. Pro adds the tabs Now, Changes (with **Send only** and **Get only**) and Connection.
+**Backup and your computers**: one picture (this computer, GitHub, then your other computers and Claude & ChatGPT) with one line under it that says where the backup stands. **1 to send ›** opens the changes by domain. Press **Back up now** and the picture follows each step as it really happens; after about 8 seconds the line says what it waits for. **Your knowledge is backed up** comes as soon as GitHub has your notes; a copy for your phone is made after that, beside it, and if only that fails the backup stays green with a second line. A failure says why, with **Try again** or **Fix in Setup**. Lines to other computers never move; "up to 41 waiting" means changes that came to GitHub since that computer's last backup. Rows below: the original files (○ Not in the backup · **See which files ›**), **Automatic backup** and **Connection**. An amber ◆ appears only when Backup needs you: changes older than 3 days, a failed backup, a secret in the repository, a folder with its own git history, or connected but never backed up. A grey number is only a count of waiting changes. Pro adds the tabs Now, Changes (with **Send only** and **Get only**) and Connection.
 
-Each computer has a friendly name; change it with **Rename** where "This computer: …" stands. It travels with Back up now.
+Each computer has a friendly name; change it with **Rename** in this computer's box. It travels with Back up now.
 
 ## What does "Another install already backs up this folder" mean?
 
@@ -780,9 +793,9 @@ Connect found a hidden `.knowledge-git` folder: another copy of The Curator back
 
 The first computer must already use Backup and have pressed **Back up now**.
 
-1. Install The Curator on the second computer. Click **Your brain** and press **Get it from GitHub** (it only downloads; or **Yes, add this computer** in Setup's Get started, or **Setup → More, when you need it → Backup → Add this computer**).
+1. Install The Curator on the second computer. Click **Your brain** and press **Get it from GitHub** (it only downloads; or press **Get it from GitHub…** on Setup's **GitHub and your computers** page).
 2. **Backup**: the address of the SAME repository and a GitHub token (tokens never travel; make a new one or use the same), **Connect Backup**. It starts from GitHub's copy; your domains and projects appear. Do not create a domain first.
-3. It asks once "Keep your computers in step automatically?". **Keep them in step** brings handoffs and tasks to your other computers within about 2 minutes while The Curator is open on both. **Not now**: they travel with **Back up now** only. Change it later on Home (**Keep computers in step…**) or in Setup under Backup. Do this on both computers.
+3. It asks once "Keep your computers in step automatically?". **Keep them in step** brings handoffs and tasks to your other computers within about 2 minutes while The Curator is open on both. **Not now**: they travel with **Back up now** only. Change it later on Home (**Keep computers in step…**) or in Setup under **GitHub and your computers**. Do this on both computers.
 4. **Agent harness**: connect each one here too; a connection never travels. Add your API key here too, unless you only use agents.
 5. **Project folders**: get each project's code with its own git (`git clone` or `git pull`), then press **Use this folder** or choose it.
 
@@ -826,6 +839,8 @@ You changed the same part of one file on two computers before backing up. Backup
 4. **Back up now**.
 
 What Backup settles by itself: a handoff keeps its later save whole; records (the adding record, the log, Health answers, project journals) keep both computers' entries; a file deleted on one computer and changed on the other stays with its change; a domain renamed on one computer takes the other's changes to the new place. If the same project was renamed to two different names on two computers, the backup stops and says what to do (rename it here to the other name, then **Back up now**). Kept copies exist since 4.20; before, GitHub's version of a part changed on both won.
+
+A second kind of copy, since 4.22.0: a file Backup leaves out (originals in `raw/`, keys, your own ignore rules) that GitHub also holds with other content is kept beside GitHub's as `<file>.kept-here-<computer>-<time>`. It stays on this computer and is never sent; compare, keep one, delete the other. If the copy cannot be made, Backup stops before changing anything and names the file.
 
 ## Antigravity says "models unavailable" (HTTP 429, RESOURCE_EXHAUSTED) after I added The Curator's instructions. What do I do?
 
@@ -1021,7 +1036,7 @@ For people who trust each other: one list of tasks, everyone with their own agen
 
 **Your colleague joins.**
 1. Accept GitHub's invitation (an email).
-2. **Setup** → **More, when you need it** → **Join a Team project**, paste the invite code, **Continue**.
+2. **Setup** → **Team** → **Join with an invitation**, paste the invite code, **Continue**.
 3. The token step with their own GitHub account: **Create the token on GitHub**, pick the team's repository, paste; check the name and what is shared; **Join the project**. Their copy needs a domain; with none yet, **New domain** is offered there. Joining starts no work.
 
 **A task.** Your agent plans the tasks. A task for your colleague shows on their Home as **Read the task…**: they read it, choose which of their agents does it and press **Accept** (or **Decline**); then they say "continue" in that agent, which works on their computer and their AI plan. You see the new state and a short handoff within minutes while The Curator is open on both. Can't go on: open the task, **Give ‹task› back**. To read exactly what was sent: Setup → the project → **Work with other people** → **Everything that was sent**.

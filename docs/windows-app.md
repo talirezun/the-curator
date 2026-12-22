@@ -223,7 +223,7 @@ icon.)
 
 ## Connecting your agent harnesses on Windows
 
-Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your AI agent**. The whole story, with the diagrams, is one chapter, [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). What is specific to Windows:
+Setup connects them: open **Setup** (the rail's bottom entry) › **Agents**. The whole story, with the diagrams, is one chapter, [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). What is specific to Windows:
 
 | Harness | What a press does on Windows | What your agent or you do |
 |---|---|---|
@@ -244,7 +244,7 @@ Claude makes its settings file when it is first opened. Until then The Curator h
 
 1. Open the **Claude** app and sign in.
 2. Quit it fully: right-click its icon in the tray, beside the clock, and press **Quit**. If you don't see it, click the **^** arrow first. Closing the window is not enough.
-3. In The Curator: **Setup › Connect your AI agent**, choose **Claude app** and **Knowledge**, press **Continue**. If the page is still open, press **Check again**.
+3. In The Curator: **Setup › Agents**, press **Claude app**, choose **Knowledge**, press **Continue**. If the page is still open, press **Check again**.
 4. Press **Connect Claude app**, then open Claude again.
 5. The two skill downloads on that page come after this. They teach Claude how to use The Curator; they do not connect it.
 
@@ -334,7 +334,7 @@ from each other.
    token. The app finds the browser install's back up history next to that folder and carries on with
    it, instead of starting a second history over the same files. If you later replace the token in
    one install, replace it in the other too.
-5. Connect the Claude app again in **Setup › Connect your AI agent** (quit it first; Setup says
+5. Connect the Claude app again in **Setup › Agents** (quit it first; Setup says
    **Update available** when an older entry is there), so it starts the app's bridge
    instead of the browser install's (the Claude app holds one My Curator entry).
 
