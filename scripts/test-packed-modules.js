@@ -83,20 +83,23 @@ try {
     const libs = [...Object.keys(pkg.dependencies).filter((d) => d !== 'pdf-parse' && d !== '@modelcontextprotocol/sdk'),
       ...['server/index.js', 'server/stdio.js', 'client/index.js', 'client/stdio.js', 'types.js'].map((s) => '@modelcontextprotocol/sdk/' + s)];
     for (const lib of libs) { try { await import(pathToFileURL(req.resolve(lib)).href); } catch (err) { bad.push(lib + ': ' + err.message); } }
-    let pdf = null;
+    // Through the app's own reader (src/brain/pdf-text.js), not pdf-parse: a small Buffer handed to
+    // pdf.js 1.10 lands in Node's shared pool, and that reading passes or fails by the pool's fill.
+    const pdf = [];
     try {
-      const parse = req('pdf-parse/lib/pdf-parse.js');
+      const { readPdf } = await import(pathToFileURL(path.join(app, 'src', 'brain', 'pdf-text.js')).href);
       const text = 'BT /F1 12 Tf 72 720 Td (Packed 12,500 EUR) Tj ET';
       const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Length ' + text.length + ' >>\\nstream\\n' + text + '\\nendstream'];
+      for (const off of [0, 1, 7, -3]) {
       let out = '%PDF-1.4\\n'; const at = [];
       objs.forEach((o, i) => { at.push(out.length); out += (i + 1) + ' 0 obj\\n' + o + '\\nendobj\\n'; });
       const x = out.length;
-      out += 'xref\\n0 ' + (objs.length + 1) + '\\n0000000000 65535 f \\n' + at.map((a) => String(a).padStart(10, '0') + ' 00000 n \\n').join('');
+      out += 'xref\\n0 ' + (objs.length + 1) + '\\n0000000000 65535 f \\n' + at.map((a) => String(a + off).padStart(10, '0') + ' 00000 n \\n').join('');
       out += 'trailer\\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\\nstartxref\\n' + x + '\\n%%EOF';
-      const bytes = Buffer.alloc(out.length); bytes.write(out, 'latin1');   // unpooled: pdf.js reads the whole ArrayBuffer
-      pdf = (await parse(bytes)).text.trim();
+      pdf.push((await readPdf(Buffer.from(out, 'latin1'))).text.trim());
+      }
     } catch (err) { bad.push('pdf: ' + err.message); }
     process.stdout.write('\\nANSWER ' + JSON.stringify({ n, bad, pdf }) + '\\n'); process.exit(0);`;
   for (const d of ['userdata', 'domains', 'logs', 'home']) mkdirSync(path.join(tmp, d));
@@ -112,7 +115,8 @@ try {
   const m = /^ANSWER (.*)$/m.exec(r.stdout || '');
   const a = m ? JSON.parse(m[1]) : { n: 0, bad: [String(r.stderr || r.error).slice(-800)], pdf: null };
   ok(a.n > 100 && a.bad.length === 0, `${a.n} modules and every library load from the packed files`, a.bad);
-  ok(a.pdf === 'Packed 12,500 EUR', 'a PDF is read by the packed pdf.js', a.pdf);
+  ok(a.pdf && a.pdf[0] === 'Packed 12,500 EUR', 'a PDF is read from the packed files alone, by the app\'s own reader', a.pdf);
+  ok(a.pdf && a.pdf.length === 4 && a.pdf.every((t) => t === 'Packed 12,500 EUR'), 'and one whose xref table is a few bytes off', a.pdf);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

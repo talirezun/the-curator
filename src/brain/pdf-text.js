@@ -481,6 +481,31 @@ const WRONG_LETTER_RE = /(?<=[\u05d0-\u05ea\u0620-\u064a]\p{M}*)(?:[\d!#$%&(+=<>
  *   Throws when the file is not a PDF that can be opened at all.
  */
 export async function readPdf(buffer) {
+  // A plain copy, never the Buffer: pdf.js would copy a small Buffer into Node's shared
+  // pool and then read from the pool's start.
+  const bytes = new Uint8Array(buffer);
+  let first = null;
+  let failed = null;
+  try { first = await readOnce(bytes); } catch (err) { failed = err; }
+  if (first && !first.pagesNotOpened.length) return first;
+  if (failed && failed.name === 'PasswordException') throw failed;
+  // Many real files have a table of contents (xref) that is a few bytes off. pdf.js 1.10
+  // finds the objects itself only when it cannot read that table at all, so it is shown
+  // one that points nowhere.
+  let second = null;
+  try {
+    const end = Buffer.from(`\nstartxref\n${bytes.length}\n%%EOF\n`, 'latin1');
+    const without = new Uint8Array(bytes.length + end.length);
+    without.set(bytes);
+    without.set(end, bytes.length);
+    second = await readOnce(without);
+  } catch { /* the first answer stands */ }
+  if (second && (!first || second.pagesNotOpened.length < first.pagesNotOpened.length)) return second;
+  if (first) return first;
+  throw failed;
+}
+
+async function readOnce(data) {
   const mod = await import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js');
   const pdfjs = mod.default || mod;
   pdfjs.PDFJS.verbosity = pdfjs.PDFJS.VERBOSITY_LEVELS.errors;
@@ -492,7 +517,7 @@ export async function readPdf(buffer) {
   try {
     await worker.promise;
     worker.messageHandler.send('configure', { verbosity: pdfjs.PDFJS.verbosity });
-    doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), worker });
+    doc = await pdfjs.getDocument({ data, worker });
   } catch (err) { worker.destroy(); throw err; }
   const pagesWithoutText = [];
   const pagesNotOpened = [];

@@ -185,6 +185,18 @@ section('Pages that were not read');
   ok(h.pagesNotOpened.includes(2) && /12 figures/.test(h.text), 'a damaged page is said, never swallowed', JSON.stringify(h));
 }
 
+section('A table of contents (xref) that is a few bytes off, as many real files have');
+{
+  const good = tinyPdf([t(50, 700, 10, 'Packed 12,500 EUR'), t(50, 700, 10, 'Second 1 234')]);
+  const off = (by, only = null) => { let n = -1; return Buffer.from(good.toString('latin1').replace(/^(\d{10}) 00000 n /gm, (m, a) => { n++; return only !== null && n !== only ? m : `${String(+a + by).padStart(10, '0')} 00000 n `; }), 'latin1'); };
+  const want = (await readPdf(good)).text;
+  ok(/Packed 12,500 EUR/.test(want) && /Second 1 234/.test(want), 'CONTROL: the good file is read');
+  for (const by of [1, 7, -3]) eq((await readPdf(off(by))).text, want, `every entry ${by} off`);
+  for (const k of [4, 6]) { const r = await readPdf(off(5, k)); eq(r.text, want, `only object ${k + 1} off (one page)`); eq(r.pagesNotOpened.length, 0, '  and no page is called unreadable'); }
+  let err = null; try { await readPdf(Buffer.from('%PDF-1.4\nnot a pdf at all '.repeat(40))); } catch (e) { err = e; }
+  ok(err, 'a file that is no PDF is still refused');
+}
+
 section('Nothing on stdout (the MCP reads PDFs too)');
 {
   const log = console.log; const said = []; console.log = (...a) => said.push(a);
