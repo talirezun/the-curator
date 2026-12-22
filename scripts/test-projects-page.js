@@ -1827,6 +1827,51 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
 // briefMeta call site, deleted. One figure per thing is P4's: the Brief row says the picture's figure (test-what-they-read §2,
 // "Brief meta: … its size in the picture's figure").
 
+section('§20 v4.23.0 — promises of the three tabs, held on the one page and its panels');
+{
+  const S20 = (o = {}) => ({ ok: true, now: iso(0), window: { days: 7, from: iso(7 * 86400e3) }, totals: { saves: 2 }, partial: false,
+    saves: [['full', 60e3], ['headline', 3600e3]].map(([kept, ago]) => ({ at: iso(ago), stream: 'claude-code', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'claude-code', rowId: null, label: 'Claude Code', headline: 'Gallery map', bytes: 2048, kept, ...o })),
+    streams: [{ stream: 'maps', machine: 'studio-mac', harnessId: 'antigravity', label: 'Antigravity', latestAt: iso(60 * 86400e3), headline: 'Maps research', saves: 2, role: 'older', ...o }] });
+  // Escaping: a hostile name in every slot of the page and its panels.
+  for (const H of ['<script>alert(1)</script>', 'x" onmouseover="alert(1)', "y' onfocus='alert(1)", '[[Wiki Link]] & <b>bold</b>']) {
+    const data = demo();
+    data.tools[0].label = H; data.physical[1].installs[0].names = [H]; data.physical[1].installs[0].primary = H; data.tools[3].saved.machine = H;
+    const sv = S20({ stream: H, machine: H, computerKey: H, harnessId: H, label: H, headline: H });
+    const need = { id: 'x', reason: H, detail: H, fix: { label: H, attrs: { 'data-prj-act': 'reload' } } };
+    const html = [nowOf({ title: H, sentence: H, needs: [need], notices: [{ tone: 'info', title: H, line: H }], last: { by: H, text: '## Where things stand\n\n' + H, headline: H }, foot: { canContinue: H, howMuch: H } }),
+      nowOf({ last: { by: H, text: null, headline: H } }),
+      P.agentsPanel(agentsModel(true, null, data)), D.drawerMarkup(harnessDrawerOf(true, data.tools[0].id, data)),
+      P.instructionsDrawerBody({ files: [{ name: H, kind: 'needs-you', word: 'old', readers: [H], diff: { added: [{ text: H, after: H }], missing: [{ text: H, after: H }] } }], folder: { display: H } }),
+      P.everySaveDrawerBody({ sum: H, older: { total: 1, line: H }, rows: [{ key: 'e0', when: H, sort: 1, who: H, computer: H, headline: H, kept: 'full', name: H }] }),
+      P.saveDrawerBody(M.saveDrawerModel(sv.saves[1], sv.saves, { ok: true, kept: 'headline', replacedBy: { at: iso(1), headline: H } }, { machineName: (x) => x })),
+      P.olderDrawerBody(M.olderHandoffsModel(sv, { pro: true, machineName: (x) => x })),
+    ].join('\n');
+    // A quote inside a text cannot end anything; inside an attribute it is &quot;.
+    const attrs = [...html.matchAll(/<[a-z][^<>]*>/gi)].map((m) => m[0]);
+    ok(html.includes(H.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')) && !/<script|<b>bold/i.test(html) && !attrs.some((a) => /\son(mouseover|focus)=/.test(a.replace(/"[^"]*"/g, '""'))), 'escaped everywhere: ' + H, attrs.filter((a) => /\son(mouseover|focus)=/.test(a.replace(/"[^"]*"/g, '""'))).slice(0, 2));
+  }
+  // Amber is needs-you only.
+  const calm = nowOf({});
+  ok(!/data-state="needs-you"|kit-count-need|kit-viz-need/.test(calm), 'nothing needs you: nothing amber on the page');
+  ok(/data-state="needs-you"|kit-count-need/.test(nowOf({ needs: needsOf(false) })), 'CONTROL: with needs, amber is drawn');
+  // Every picture has its words.
+  for (const [k, h] of [['page', whole(false, 'now')], ['agents', whole(false, 'agents')]]) {
+    const bare = [...h.matchAll(/<svg[^>]*>/g)].map((m) => m[0]).filter((x) => !/aria-hidden="true"/.test(x) && !(/role="img"/.test(x) && /aria-label/.test(x)));
+    ok(bare.length === 0, k + ': a picture is decoration, or it has its label', bare.slice(0, 2));
+  }
+  // A save's drawer: an older one never claims, or shows, its text.
+  const sv = S20(); const opt = { pro: true, machineName: (x) => (x === 'studio-mac' ? 'Studio' : x), isHere: () => false };
+  const old = P.saveDrawerBody(M.saveDrawerModel(sv.saves[1], sv.saves, { ok: true, kept: 'headline', text: 'LEAKED TEXT' }, opt));
+  ok(/only its headline is kept/.test(words(old)) && !/LEAKED TEXT/.test(old), 'an older save: "only its headline is kept", and no text even if a reply carried some', words(old));
+  const now = M.saveDrawerModel(sv.saves[0], [sv.saves[0]], { ok: true, kept: 'full', text: '# Gallery map\n\nFilters ship behind a flag.' }, opt); now.md = (t) => '<p>' + t + '</p>';
+  ok(/kept in full/.test(words(P.saveDrawerBody(now))) && /Filters ship behind a flag/.test(P.saveDrawerBody(now)) && /Studio/.test(words(P.saveDrawerBody(now))), 'the latest save: its full text, and where it was saved', words(P.saveDrawerBody(now)));
+  // A skills folder is a fact, not a press that does nothing.
+  const d = demo(); const skills = M.skillsFolders(d);
+  const ag = P.agentsPanel(agentsModel(true, null, d));
+  ok(skills.length > 0 && skills.every((x) => words(ag).includes(x.folder)) && !/data-kit-row-open="skills:/.test(ag), 'each skills folder is shown, and its row opens nothing');
+  ok(!/\b(Next session|Recent sessions|Past sessions|work-stream)\b/.test(words([calm, ag, old].join(' '))), 'no retired word on the page or its panels');
+}
+
 section('§Q3 (v4.12.1) — never a raw host part where a computer is named');
 {
   // A v4.12 server names each computer group (setup-check groupComputers →
