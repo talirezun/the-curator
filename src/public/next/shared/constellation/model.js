@@ -362,8 +362,8 @@ export const LAYER_STATE = Object.freeze({
   custom: 'Custom',
   /** "Concepts only" */
   only: (kind) => typeWord(kind).name + ' only',
-  /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Show Research") */
-  toResearch: 'Save to wiki',
+  /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Back to Research") */
+  toResearch: 'Back to Research',
   toResearchTip: 'Back to the Research layers: the answer, its links and titles. Your layers are kept as Research from now on.',
   /** The tool bar's Layers button: "Layers · Research" · "Layers · Concepts only" (no number) */
   button: (label) => 'Layers · ' + String(label || ''),
