@@ -81,7 +81,7 @@
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, TIERS, REASONS, targetTier } from './tiers.js';
-import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
+import { placeLabels, placeNames, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, FEW, fewGain, fewShare, fewLift, roomAllowance, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
@@ -140,8 +140,7 @@ const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
  *  view) and less only where the sum would saturate, rising back to 1 as one
  *  zooms in. The dots, the answer's links, a lit or read page are untouched
  *  (the lit pages still pop). One static figure per link vertex and the
- *  camera's own depth: no upload on a toggle, no frame of its own. The light
- *  stage blends normally and is unchanged. Measured with
+ *  camera's own depth: no upload on a toggle, no frame of its own. Measured with
  *  scripts/e2e-constellation-density.mjs (3,500 pages, 17,864 links;
  *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged). */
 const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
@@ -1883,7 +1882,7 @@ export async function mountStage(el, o) {
         if (pa.vis && pb.vis) lines.push([pa.x, pa.y, pb.x, pb.y]);
       }
     }
-    const lm = [];
+    const lm = []; const names = [];
     // CN-25: the Domains layer — names, and their counts at the wide view (or with Added recently on)
     // (an answer's view is not the wide view: its counts only with Added recently on)
     const counted = layers.domains && countsShown(layers, st.view === 'brain' && nav.where ? nav.where.level : 'answer', { hasOthers: D.others });
@@ -1892,9 +1891,8 @@ export async function mountStage(el, o) {
     const oneKind = brightOn && brightOn.length === 1 ? KIND_OF_TYPE[typesOn(layers, { hasOthers: D.others })[0]] : null;
     const recentBy = layers.recent === 'month' ? marks.monthBy : marks.weekBy;
     let anyRecentLine = false;
-    // a small brain (FEW): a domain's name stands UNDER its pages, as a caption, not over them (the
-    // plate hid the one page of a one-page brain); it eases back to the middle as the pages grow many
-    const under = fewShare(D.N); const pr = under > 0 && layers.domains ? projectAll(cam, w, h) : null;
+    // S2 (owner, 2026-12-22): a domain's name stands UNDER its pages, as a caption, never over them (labels.js placeNames)
+    const pr = layers.domains ? projectAll(cam, w, h) : null;
     if (layers.domains) for (const d of D.domains) {
       if (!d.nodes) continue;
       const v = new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]).project(cam);
@@ -1909,14 +1907,13 @@ export async function mountStage(el, o) {
       const bright = brightOn && D.kindBy[k] ? { count: brightOn.reduce((a, c) => a + D.kindBy[k][c], 0), kind: oneKind } : null;
       const count = counted ? W.domainCounts({ pages: d.count, recent: rec, added: rec && recentBy ? recentBy[k] || 0 : 0, bright }) : '';
       if (count && rec) anyRecentLine = true;
-      let ly = (1 - v.y) / 2 * h;
-      if (pr) {
-        let low = -Infinity; for (let g = d.offset; g < d.offset + d.nodes.length; g++) if (pr.depth[g] > 0) low = Math.max(low, pr.sy[g]);
-        if (low > -Infinity) ly = Math.min(Math.max(ly, ly + (low + 32 - ly) * under), Math.max(ly, h - 26));
-      }
-      lm.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, y: ly, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
+      let low = -Infinity; let high = Infinity;
+      for (let g = d.offset; g < d.offset + d.nodes.length; g++) if (pr.depth[g] > 0) { const y = pr.sy[g]; if (y > low) low = y; if (y < high) high = y; }
+      if (!(low >= high)) continue;
+      names.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, low, high, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
     }
     if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); forget(); }
+    placeNames(names, { obstacles: measured().panels, width: w, height: h }).forEach((y, k) => { if (y !== null) lm.push({ ...names[k], y }); });
     // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
     const res = placeLabels({ items, lines, obstacles: measured().panels.concat(measured().cards), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;

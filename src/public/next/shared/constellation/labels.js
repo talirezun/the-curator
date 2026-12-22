@@ -260,6 +260,42 @@ export function placeLabels(o) {
   return { items: out.map(({ wantHide, ...rest }) => rest), landmarks: marks, prev, titles, badges, dots, leaders };
 }
 
+/**
+ * placeNames(list, { obstacles, width, height }): WHERE EACH DOMAIN'S NAME STANDS (S2, owner 2026-12-22): UNDER its own
+ * cloud as a caption, never over it, never on another name. PURE.
+ *   list  [{ x, low, high, w, h }] the name's middle, the lowest and highest page of its cloud on screen (px), its box
+ *   → [y | null] the middle of each name's box, in the list's order; null: no free place (not drawn)
+ * In order: under the cloud (below another name that is already there); the cloud reaches past the stage or down to a
+ * panel: as low as there is room; above the cloud. Names whose clouds end higher are placed first.
+ */
+export const NAME_GAP = 15;
+export function placeNames(list, o) {
+  const H = +o.height || 0; const W = +o.width || 0; const obs = o.obstacles || [];
+  const ys = list.map(() => null); const taken = [];
+  const box = (n, y) => ({ x0: n.x - n.w / 2, y0: y - n.h / 2, x1: n.x + n.w / 2, y1: y + n.h / 2 });
+  for (const i of list.map((_, k) => k).sort((a, b) => list[a].low - list[b].low || a - b)) {
+    const n = list[i];
+    if (n.x - n.w / 2 < 0 || n.x + n.w / 2 > W) continue;
+    // from y on, step past whatever is there: down (1) or up (-1), inside [min, max]
+    const slide = (from, dir, min, max) => {
+      let y = from;
+      for (let k = 0; k < 12; k++) {
+        if (y < min || y > max) return null;
+        const b = box(n, y); const hit = taken.concat(obs).find((r) => rectsOverlap(b, r));
+        if (!hit) return y;
+        y = dir > 0 ? hit.y1 + n.h / 2 + 1 : hit.y0 - n.h / 2 - 1;
+      }
+      return null;
+    };
+    const top = n.h / 2 + 4; const bottom = H - n.h / 2 - 4; const under = n.low + NAME_GAP + n.h / 2;
+    let y = slide(under, 1, top, bottom);
+    if (y === null) y = slide(Math.min(under, bottom), -1, Math.max(top, n.high), bottom);
+    if (y === null) y = slide(Math.min(n.high - NAME_GAP - n.h / 2, bottom), -1, top, bottom);
+    if (y !== null) { ys[i] = y; taken.push(box(n, y)); }
+  }
+  return ys;
+}
+
 /** Every intersection the rules forbid, for tests and for a self-check:
  *  [{ kind, a, b }] — empty when the placement is clean. */
 export function placementFaults(res, lines, obstacles, maxLeader) {
