@@ -288,11 +288,11 @@ section('§B the never-hide list, in Simple');
   // Fix round, audit M5 (c7): the old pin read the price anywhere in Simple —
   // the Run synthesis ROW says it too, so a confirm that lost its price stayed
   // green. RETIRED by name: "a synthesis confirm opened in Pro stays in
-  // Simple, with its price per pair". The price is read INSIDE the confirm.
+  // Simple, with its price per pair". The cost (nothing since v4.22.0) is read INSIDE the confirm.
   const synConfirm = (syn.simple.match(/<div class="sbp-frame sbp-confirm"[\s\S]*?<\/div><\/div>/) || [''])[0];
   // Merge leftover b (2026-12-03): the confirm asks in Team's brain's words.
-  ok(/Combine the new sends now\?/.test(words(synConfirm)) && /about \$0\.0005 for each such pair/.test(words(synConfirm)),
-    'a synthesis confirm opened in Pro stays in Simple, and the CONFIRM itself says the price per pair', words(synConfirm));
+  ok(/Combine the new sends now\?/.test(words(synConfirm)) && /It is free: no AI is asked\. .*both, with who said each/.test(words(synConfirm)),
+    'a synthesis confirm opened in Pro stays in Simple, and the CONFIRM itself says that it is free and what a disagreement becomes', words(synConfirm));
   ok(/Next steps/.test(S.admin.sw) && /Next steps/.test(S.admin.pw), 'the checklist is drawn in both modes');
   const left = both('a Leave that finished', { connections: [], domain: 'articles', state: { leftOutcome: { label: 'Silver Harbor' } } });
   ok(/You left Silver Harbor\./.test(left.sw), 'Leave\'s outcome is said on the tab after the connection is gone');
@@ -345,8 +345,8 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   ok(simpleRows.join() === 'leaves,send,synth,invite,pull,token,leave',
     'owner decisions: Simple\'s admin rows carry Combine and Invite someone right after Send', simpleRows.join());
   const synthRow = (S.admin.simple.match(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?<\/div>\s*<div class="sbp-item"/) || [''])[0];
-  ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Combine…/.test(synthRow) && /about \$0\.0005 for each such pair/.test(words(synthRow)),
-    '…with its button and its per-pair price, in Simple', words(synthRow));
+  ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Combine…/.test(synthRow) && /It is free: no AI is asked/.test(words(synthRow)),
+    '…with its button and what it costs (nothing), in Simple', words(synthRow));
   ok(/data-sb-step="synth"[\s\S]*?data-sb-action="synthesize-open"[\s\S]*?<\/li>/.test(S.admin.simple) && !/data-sb-act="pro-on"[^>]*>Turn on Pro ›<\/button><\/li>/.test(S.admin.simple),
     '…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)');
   // Fix round: RETIRED by name — "rotate, the invite token row and Revoke

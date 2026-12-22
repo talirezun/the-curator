@@ -16,7 +16,7 @@
  * kept, budgets, frozen input), 7-9 each protection on its own, 4 and 7 the digest's
  * content, 8 the bounds.
  */
-import { tokenize } from '../src/brain/sharedbrain-delta.js';
+import { tokenize } from '../src/brain/chat-tokens.js';
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {

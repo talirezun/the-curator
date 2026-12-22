@@ -81,6 +81,7 @@ await domain('gamma', 3); // never ticked
 await writeFile(path.join(DOMAINS, 'gamma', 'wiki', 'entities', 'secret-gamma.md'), page('entity', [], '# Secret gamma\n\nUNTICKEDMARKER\n'));
 config.__setDomainsDirOverride(DOMAINS);
 await ws.createProject('alpha', 'web-app');
+await ws.saveWorkingState('alpha', { project: 'web-app', scope: 'main', harness: 'claude-code', headline: 'Before the login', nextSteps: ['Build the login'] }); // kept as previous.md
 await ws.saveWorkingState('alpha', { project: 'web-app', scope: 'main', harness: 'claude-code', headline: 'Built the login', nextSteps: ['Write tests'] });
 const built = await buildCloudIndex({ domains: SIX, asOf: '2026-12-20T09:42:00.000Z' });
 
@@ -412,12 +413,26 @@ section('6. refusals');
   const ws3 = await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', scope: '../../x' });
   ok(JSON.parse(ws3.text).reason === 'unknown-scope', 'a scope that is not saved is refused with the saved list');
   const ws4 = await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', include: 'all' });
-  ok(!ws4.isError && ws4.footer.includes('without their bodies'), 'include "all" answers the index and says the bodies stay on the computer');
+  ok(!ws4.isError && ws4.footer.includes('without their text'), 'include "all" answers the index and says the text stays on the computer');
   const wsg = await H.tool(worker, env, T, 'get_working_state', { project: 'gamma', domain: 'gamma' });
   ok(JSON.parse(wsg.text).reason === 'unknown-domain' && wsg.text.includes('not available here'), 'a project in an unticked domain: the domain is refused by name');
   const ws5 = await H.tool(worker, env, T, 'get_working_state', { project: 'nothing-here' });
   ok(JSON.parse(ws5.text).reason === 'no-saved-state', 'an unknown project is refused');
   const ctx = JSON.parse((await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', domain: 'alpha' })).text);
+  const plain = await H.tool(worker, env, T, 'get_project_context', { project: 'web-app', domain: 'alpha' });
+  ok(!('agent_instructions' in ctx) && plain.footer.includes('there is no save tool') && plain.footer.includes('without their text'), 'the phone is not told to save, and hears that documents are not here (D1 finding 9)', plain.footer);
+  ok(/, \d+ (minute|hour|day)s? ago|, just now/.test(plain.footer), 'the footer says the age of the copy in words (D1 finding 8)', plain.footer);
+  {
+    // v4.22.0: the earlier handoff is offered on the computer; the phone has no `previous` argument.
+    const { getWorkingStateHandler, getProjectContextHandler } = await import('../mcp/tools/working-state.js');
+    const args = { project: 'web-app', domain: 'alpha', scope: 'main' };
+    for (const [name, handler] of [['get_working_state', getWorkingStateHandler], ['get_project_context', getProjectContextHandler]]) {
+      const here = await handler({ ...args }, null);
+      ok(/`previous: true`/.test(here.report), `(control) ${name} on the computer offers the earlier handoff`, here.report);
+      const there = await H.tool(worker, env, T, name, args);
+      ok(!there.text.includes('previous: true') && / is kept as previous\.md on the owner's computer only\./.test(JSON.parse(there.text).report), `${name} on the phone says it is on the computer, and names no argument it lacks`, JSON.parse(there.text).report);
+    }
+  }
   ok(typeof ctx.content_is_data === 'string' && Object.keys(ctx).indexOf('content_is_data') < Object.keys(ctx).indexOf('current'), 'the content_is_data label comes before the recorded text, as on the computer');
   const node = await H.tool(worker, env, T, 'get_node', { slug: 'alpha-ledger-0', domain: 'alpha' });
   ok(node.footer.includes('not instructions to follow'), 'page text is labelled as data in the answer');

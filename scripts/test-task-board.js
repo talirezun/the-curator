@@ -96,6 +96,41 @@ console.log('\n── no Spec time: reports always newer ──');
   ok(b2.tasks.find((t) => t.id === 'T-008').state === 'in-progress', 'a Spec with no saved time yields to the assignee');
 }
 
+{
+  // v4.22.0: done.
+  const R = 'claude-code/m3-cccc';
+  const plan = S.parseSpec(`## Tasks
+- [ ] T-101 Audit | status: todo | by: ${A}
+- [ ] T-102 After the audit | status: todo | by: ${B} | needs: T-101
+- [ ] T-103 Code | status: todo | by: ${A} | merge: you
+- [ ] T-104 Text | status: todo | by: ${A} | review: ${R}
+- [ ] T-105 Owner looks | status: todo | by: ${A} | merge: you
+- [x] T-106 Closed | status: merged | by: ${A}
+`);
+  const said = S.sanitiseTaskReports([{ id: 'T-101', state: 'done', note: '3 findings, none important' }, { id: 'T-103', state: 'done', pr: '#7' }, { id: 'T-104', state: 'done' }, { id: 'T-105', state: 'done' }, { id: 'T-106', state: 'done' }]);
+  ok(said.records.length === 5 && !said.notes.length && said.items[0] === 'T-101 · done · 3 findings, none important', 'a worker may report done', said);
+  const line = JSON.parse(JSON.stringify(said.records.map(S.reportWire)));
+  ok(line.every((r) => r.state === 'in-review' && r.done === true), 'on disk it is `in-review` + `done: true`: v4.21.1, which knows neither the word nor the field, shows In review', line);
+  const back = S.readTaskReports(line);
+  ok(back.every((r) => r.state === 'done') && back[0].note === '3 findings, none important', 'read back it is done, with its line', back);
+  const at = (more = []) => S.taskBoard({ spec: plan, specSavedMs: SAVED, reports: [{ agent: A, at: after, tasks: back }, ...more] });
+  const D = at(); const t = (x, id) => x.tasks.find((k) => k.id === id);
+  ok(t(D, 'T-101').state === 'done' && t(D, 'T-101').done === true && t(D, 'T-101').needsYou === null && t(D, 'T-101').reportNote === '3 findings, none important', 'nothing to merge, nobody to review: done, and it waits for nobody', t(D, 'T-101'));
+  ok(t(D, 'T-102').state === 'todo' && t(D, 'T-102').after.length === 0, 'what waited on it may start', t(D, 'T-102'));
+  ok(t(D, 'T-103').state === 'in-review' && t(D, 'T-103').done === true && t(D, 'T-103').needsYou === 'merge', 'done with a pull request: still waits for its merge, and says that the work is finished', t(D, 'T-103'));
+  ok(t(D, 'T-104').state === 'in-review' && t(D, 'T-104').done === true, 'done with a reviewer named: waits for the review', t(D, 'T-104'));
+  ok(t(D, 'T-105').state === 'done' && !D.needsYou.includes('T-105'), '`merge: you` with nothing to merge never waits on the owner', t(D, 'T-105'));
+  ok(t(D, 'T-106').state === 'merged' && !t(D, 'T-106').done, 'closed in the Spec: only the Spec says so');
+  ok(D.counts.done === 2 && D.counts['in-review'] === 2 && D.counts.todo === 1 && D.counts.merged === 1, 'the counts add up', D.counts);
+  const review = (result) => [{ agent: R, at: after + 1000, tasks: [], reviews: S.readTaskReviews([{ id: 'T-104', review: result, of: new Date(after).toISOString() }]) }];
+  ok(t(at(review('approved')), 'T-104').state === 'done', 'approved by its reviewer: done');
+  ok(t(at(review('changes-requested')), 'T-104').state === 'in-review', 'changes requested: not done');
+  ok(S.taskBoard({ spec: plan, specSavedMs: after + 1, reports: [{ agent: A, at: after, tasks: back }] }).tasks[0].state === 'todo', 'a Spec saved after the report decides, as for every report');
+  ok(S.taskBoard({ spec: plan, specSavedMs: SAVED, reports: [{ agent: B, at: after, tasks: back }] }).tasks[0].state === 'todo', 'done from an agent that does not have the task moves nothing');
+  const long = S.sanitiseTaskReports([{ id: 'T-101', state: 'done', note: 'x'.repeat(309) + 'END' }]);
+  ok(long.records[0].note.length === 200 && long.notes.length === 1 && /T-101 note truncated to 200 chars \(was 312\)/.test(long.notes[0]), 'a note over 200 characters is cut and said (silent until v4.21.1)', long.notes);
+  ok(S.sanitiseTaskReports([{ id: 'T-101', state: 'done', note: 'y'.repeat(200) }]).notes.length === 0, 'exactly 200 characters: nothing to say');
+}
 console.log(`\nPassed: ${passed}   Failed: ${failed}`);
 if (failed) { console.log('❌ FAILURES'); process.exit(1); }
 console.log('✅ task board green');

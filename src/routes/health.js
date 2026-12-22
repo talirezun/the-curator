@@ -53,6 +53,7 @@ import { domainPath } from '../brain/files.js';
 import { scanAndRecord } from '../brain/health-summary.js';
 import { countGarbledNames } from '../brain/raw-names.js';
 import { countUndatedStated } from '../brain/published-fill.js';
+import { countKeepable } from '../brain/source-text.js';
 import { listHealthChanges, checkHealthUndo, undoHealthChange, UNDO_KEEP_DAYS } from '../brain/health-undo.js';
 import {
   registerWrite,
@@ -213,7 +214,11 @@ router.get('/:domain', async (req, res) => {
     // free). Never a page issue: not in the ring, `choices` or `free`.
     let statedPublicationDates = null;
     try { statedPublicationDates = await countUndatedStated(domain); } catch { statedPublicationDates = null; }
-    const extra = { checkedAt, garbledSourceNames, statedPublicationDates, ...(recentChanges === null ? {} : { recentChanges }) };
+    // v4.22.0, additive: sources whose full text is not kept yet, and kept texts whose
+    // summary is gone (source-text.js). Names only; no original is opened.
+    let sourceTexts = null;
+    try { sourceTexts = await countKeepable(domain); } catch { sourceTexts = null; }
+    const extra = { checkedAt, garbledSourceNames, statedPublicationDates, sourceTexts, ...(recentChanges === null ? {} : { recentChanges }) };
     res.json(dismissedRecords === null ? { ...report, ...extra } : { ...report, dismissedRecords, ...extra });
   } catch (err) {
     console.error('[health scan]', err);

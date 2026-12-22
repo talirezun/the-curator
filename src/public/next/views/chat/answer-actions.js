@@ -14,7 +14,7 @@
 //                           + markCopyOutcome
 //       reask(i, btn)       Ask again… (G opens its priced dialog)
 //       showOnMap(i, btn)   Show this answer on the map
-//       openPage(path, title, backId)   a Sources row or a drawer row
+//       openPage(path, title, backId, i, n)   a Sources row (its answer and number) or a drawer row (neither)
 //       sourceOf(i, n)      → { path, title } | null — answer i's source n
 //                           (G's answerSources + sourceByNumber)
 //       flyTo(i, path)      optional: the map is open, fly to that page
@@ -165,7 +165,7 @@ export function wireAnswerBody(threadEl, deps) {
       // focus goes back to the row's own button when the reader closes
       const btn = tr.querySelector('[data-kit-row-open]');
       if (btn && !btn.id) btn.id = 'ans-src-' + i + '-' + n + (tr.closest('[data-ans-index]') ? '-p' : '');
-      call(d.openPage, src.path, src.title || null, btn ? btn.id : undefined);
+      call(d.openPage, src.path, src.title || null, btn ? btn.id : undefined, i, n);
       call(d.flyTo, i, src.path);
     }
   };

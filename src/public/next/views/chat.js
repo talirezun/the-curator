@@ -48,6 +48,7 @@ import { writeClipboard } from '../shared/copy.js';
 // and ONE Sources list under the answer, in the page-type channel. Replaces
 // the raw `[source:]` path tags AND the title-chip row that repeated them.
 import { renderAnswer, withCiteClass, sourcesHtml, sourceByNumber } from '../shared/answer.js';
+import { claimAt, claimForSource, showCitedLine } from '../shared/reader-line.js';
 // The ONE honest USD renderer for /next. Imported, never re-implemented: a
 // local `'$' + n.toFixed(4)` renders any charge below $0.00005 as the string
 // `$0.0000`, i.e. a paid answer labelled free — and a one-word chat turn on the
@@ -1077,7 +1078,7 @@ registerView('chat', {
     if (typeof state.mapDestroy === 'function') state.mapDestroy();
     createMapController({
       state,
-      openPage: (ref, title, back) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back }),
+      openPage: (ref, title, back, i, n) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back, claim: claimOfSource(i, n) }),
       repaintThread: () => renderThreadOnly(myMountToken),
       openSettings: () => { requestSettingsSection('map'); navigate('settings'); },
       // Connect's one paid follow-up is an ORDINARY Ask (CN-6): the question
@@ -3699,6 +3700,8 @@ async function openWikiReader(path, titleHint, opts) {
     if (!isCurrentReader(epoch)) return; // the READER was explicitly closed (or reopened) since we started
     if (!res.ok) throw errorFromResponse(res, page, 'Could not load this page.');
     paintReaderPage(path, page, mount, { domain, back });
+    // a cited source lands on the line that states the claim, marked (v4.22.0)
+    showCitedLine(o.claim);
   } catch (err) {
     if (token !== state.readerToken) return;
     if (!isCurrentMount(mount)) return;
@@ -9238,7 +9241,8 @@ function answerBodyDeps() {
     showOnMap: (i) => { if (typeof state.mapShowAnswer === 'function') state.mapShowAnswer(i); },
     flyTo: (i, path) => { if (typeof state.mapFlyTo === 'function') state.mapFlyTo(i, path); },
     sourceOf: (i, n) => sourceByNumber(answerSources.get(i) || [], n),
-    openPage: (path, title, back) => openWikiReader(path, title || null, back ? { returnFocusTo: back } : undefined),
+    // `i` and `n`: the answer and the number of a pressed Sources row (absent: a page read, not quoted)
+    openPage: (path, title, back, i, n) => openWikiReader(path, title || null, { returnFocusTo: back, claim: claimOfSource(i, n) }),
     openReader: (content) => openReader(content, myMountToken),
     titleOf: (path) => {
       for (const m of state.thread) if (m && m.readTitles && typeof m.readTitles === 'object' && typeof m.readTitles[path] === 'string') return m.readTitles[path];
@@ -9279,7 +9283,12 @@ function onThreadCitationClick(e) {
   const src = sourceByNumber(sources || [], n);
   if (!src) return;
   e.preventDefault();
-  openWikiReader(src.path, src.title || null);
+  openWikiReader(src.path, src.title || null, { claim: hit.getAttribute('data-cite-n') ? claimAt(hit) : claimForSource(msg, n) });
+}
+
+/** What answer `i` says before its first number `n` (a Sources row, a quoted star); '' for a page that is not quoted. */
+function claimOfSource(i, n) {
+  return Number.isInteger(i) ? claimForSource(document.querySelector('#chat-thread [data-msg-index="' + i + '"]'), n) : '';
 }
 
 /** What the empty thread draws (views/chat/page.js emptyStateHtml). */

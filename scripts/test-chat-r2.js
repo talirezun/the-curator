@@ -46,6 +46,7 @@ function ok(c, name, detail) {
   if (c) { pass++; return; }
   fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(detail).slice(0, 900) : ''}`);
 }
+const { lookUp } = await import('../src/brain/detail-lookup.js');
 const section = (s) => console.log(`\n${s}`);
 const J = (x) => JSON.stringify(x);
 const isPlan = (c) => c.system === P.PLANNER_SYSTEM;
@@ -229,13 +230,17 @@ section('§4 findability: the question\'s words in the pages\' text; a gap quest
   pages.push({ path: 'summaries/analysis-2026-11-08-aa77.md', content: fm({ type: 'summary' }) + '# If you analyse my notes, what is missing\n\n## Key Takeaways\n- Four undiscovered research angles were identified: kiln tokenomics, handoff security, cooperative governance, conductor load.\n' });
   pages.push({ path: 'summaries/roadmap.md', content: '# Furnace Roadmap\n\n- Mainnet 1.0 is planned after an external audit.\n- Calendar support is planned, no date promised.\n' });
   const cr = Cd.buildCards(pages, { today: '2026-12-08' });
-  const m = Cd.textMatches(cr, 'What are the latest Glassco models I mention in my notes?');
+  // v4.22.0: textMatches (a rare-word test that named the page, never the line) is
+  // retired; the block's rows are the look-up's lines (detail-lookup.js) under the
+  // family's highest versions.
+  const rowsOf = (q) => Cd.detailRows(cr, q, lookUp(Cd.lookPages(cr.pages), q).hits);
+  const m = rowsOf('What are the latest Glassco models I mention in my notes?');
   const top = m.slice(0, 3).map((x) => x.card.path);
   ok(top.includes('summaries/newest-models.md') && top.includes('summaries/audit-notes.md'), '★ "the latest Glassco models": the pages naming the family\'s highest versions come first (Blaze 5.2 counts: "Glassco Blaze" is written elsewhere)', J(m.map((x) => [x.card.path, x.note])));
   ok(!m.slice(0, 2).some((x) => /s-\d\d/.test(x.card.path)), 'the 60 pages naming old versions come after');
-  const r = Cd.textMatches(cr, 'What changed in release 0.9.4?');
+  const r = rowsOf('What changed in release 0.9.4?');
   ok(r.length && r[0].card.path === 'summaries/older-blaze.md' && /0\.9\.4/.test(r[0].note), '★ a rare version in the question finds the one page whose text names it', J(r.map((x) => [x.card.path, x.note])));
-  ok(Cd.textMatches(cr, 'what do i keep coming back to?').length === 0, 'no rare word → no block');
+  ok(rowsOf('what do i keep coming back to?').length === 0, 'no detail asked for → no block');
 
   const q = 'What did I say was coming next that has not happened yet?';
   ok(Cd.isGapAsk(q) && !Cd.isGapAsk('Tell me about glass.'), 'a gap question is recognised');

@@ -252,7 +252,11 @@ section('§6 end to end: the done frame, the disk; the planner\'s unreadable rep
     if (readPaths.length) ok(same(readPaths, msg.readPaths), 'CONTROL: the read frame and the record list the same pages');
     // Prompt identity on the wire: the captured prompt is buildPrompt's.
     const parsed = parsePrompt(H.calls[H.calls.length - 1].prompt);
-    ok(same(parsed.files, msg.readPaths), 'the prompt carried exactly the pages read, in order');
+    // v4.22.0: a page read by one found line alone follows the loaded ones; its line is in the prompt
+    // (retired pin: "the prompt carried exactly the pages read, in order", when loading was the only way to read)
+    const byLine = msg.readPaths.slice(parsed.files.length);
+    ok(same(parsed.files, msg.readPaths.slice(0, parsed.files.length)) && byLine.every((p) => H.calls[H.calls.length - 1].prompt.includes(`" [source: ${p}]`) || H.calls[H.calls.length - 1].prompt.includes(`") [source: ${p}]`)),
+      'the prompt carried exactly the pages read, in order: loaded, then by a found line', JSON.stringify(byLine));
   }
 }
 

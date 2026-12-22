@@ -11,7 +11,7 @@
 import { createCloudIndexReader, CLOUD_INDEX_FORMAT } from '../../src/brain/cloud-index-read.js';
 import { isValidDomain, isValidSlug } from '../../mcp/util.js';
 import { CLOUD_TOOLS, CLOUD_LIMITS, OPENAI_TOOLS, READ_ONLY } from './catalogue.js';
-import { enforceSizeLimit, asOfWords } from './util.js';
+import { enforceSizeLimit, asOfWords, ageWords } from './util.js';
 import { BranchError } from './github.js';
 
 const WIKI_TOOLS = new Set(['get_index', 'get_graph_overview', 'get_tags', 'search_wiki', 'search_cross_domain', 'get_node', 'get_connected_nodes', 'get_backlinks', 'get_summary', 'search', 'fetch']);
@@ -44,6 +44,17 @@ function checkArgs(name, args, definitions) {
     }
   }
   return null;
+}
+
+/**
+ * The report offers the kept earlier handoff with an argument this server does not have (`previous`,
+ * mcp/tools/working-state.js previousReportTail): here it says where that handoff is instead.
+ * A copy, never a change of `result`: the reader keeps what it parsed for the next question.
+ */
+const READ_PREVIOUS = ': when a detail is missing here, read it with get_working_state and `previous: true`.';
+function onPhone(result) {
+  if (!result || typeof result.report !== 'string' || !result.report.includes(READ_PREVIOUS)) return result;
+  return { ...result, report: result.report.replace(READ_PREVIOUS, ' on the owner\'s computer only.') };
 }
 
 /** The project a working-state tool means, from the projects in the index only. */
@@ -88,9 +99,10 @@ export function formatRefusal(m) {
   return 'Your phone copy was made by an older Curator than this server reads. Back up once from a computer with the newest Curator, then ask again.';
 }
 
-/** "as of backup 10:42 on 20 Dec 2026, from <computer>". */
+/** "as of backup 10:42 on 20 Dec 2026, 2 days ago, from <computer>". */
 export function backupWords(manifest, timeZone) {
-  const words = asOfWords(manifest && manifest.asOf, timeZone, manifest && manifest.asOfWords);
+  const age = ageWords(manifest && manifest.asOf);
+  const words = asOfWords(manifest && manifest.asOf, timeZone, manifest && manifest.asOfWords) + (age ? `, ${age}` : '');
   const raw = manifest && manifest.source && typeof manifest.source.computer === 'string' ? manifest.source.computer : '';
   const computer = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60);
   return computer ? `${words}, from ${computer}` : words;
@@ -105,6 +117,15 @@ export function asOfLine(manifest, timeZone) {
 function titleOf(body, slug) {
   const m = /^#{1,3}\s+(.+)$/m.exec(String(body || ''));
   return m ? m[1].trim().slice(0, 200) : slug;
+}
+/**
+ * ChatGPT's `search` result has three documented fields (id, title, url), so the
+ * matched line stands in the title, after the page's own; never a page's opening
+ * (a match by name only) or the title said again.
+ */
+function titleWithLine(title, line) {
+  if (typeof line !== 'string' || !line || line.startsWith('#') || line === title) return title;
+  return `${title}: ${line}`;
 }
 function pageUrl(repo, domain, path) {
   return `https://github.com/${repo}/blob/main/${encodeURIComponent(domain)}/wiki/${String(path).split('/').map(encodeURIComponent).join('/')}`;
@@ -162,11 +183,14 @@ export async function callTool(name, rawArgs, branch, ctx) {
             if (!Number.isInteger(page) || page < 1) { result = refuse('invalid-argument', '`page` is a whole number from 1. Call without it for page 1.'); break; }
             result = await reader.getProjectContext({ project: row.project, domain: row.domain, scope: args.scope, page });
             if (result === null) result = refuse('page-out-of-range', `There is no page ${page} of this project's context. Call without \`page\`.`);
-            else if (args.include !== undefined && args.include !== 'index') {
-              notes.push('The documents\' text stays on the owner\'s computer: this copy lists them (include "index"), without their bodies.');
+            else {
+              // The standing instructions are for an agent that can save; there is no save tool here (audit D1 finding 9).
+              if (result.agent_instructions) { const { agent_instructions: _unused, ...rest } = result; result = rest; }
+              notes.push('Do not save, report tasks or record `seen` from here: there is no save tool, and nothing told to you in this chat is saved. The project\'s documents are listed without their text, which stays on the owner\'s computer.');
             }
           }
           if (result === null) result = refuse('no-saved-state', 'This project has no saved state in the copy your phone reads. Call list_projects.');
+          result = onPhone(result);
           break;
         }
         case 'search': {
@@ -176,7 +200,7 @@ export async function callTool(name, rawArgs, branch, ctx) {
           if (r && typeof r === 'object') {
             for (const hit of r.results) {
               const node = await reader.getNode({ slug: hit.slug, domain: hit.domain });
-              results.push({ id: `${hit.domain}/${hit.slug}`, title: titleOf(node && node.body, hit.slug), url: node && node.path ? pageUrl(ctx.repo, hit.domain, node.path) : '' });
+              results.push({ id: `${hit.domain}/${hit.slug}`, title: titleWithLine(titleOf(node && node.body, hit.slug), hit.excerpt), url: node && node.path ? pageUrl(ctx.repo, hit.domain, node.path) : '' });
             }
           }
           // WP8 W15: ChatGPT reads the structured answer, not the footer, so the

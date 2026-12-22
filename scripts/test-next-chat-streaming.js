@@ -129,6 +129,7 @@ function escapeHtmlStub(s) {
    loader scripts/test-next-answer.js uses. */
 // Amendment 6: shared/answer.js imports the kit table — the real module loads
 // through H's resolve hook (test-helpers/answer-modules.js).
+const READER_LINE = await import('../src/public/next/shared/reader-line.js');
 const ANSWER = (await loadAnswerModules()).A;
 
 const summarySrc = readFileSync(path.join(ROOT, 'src/public/next/shared/model-summary.js'), 'utf8');
@@ -310,7 +311,7 @@ function makeSandbox(opts = {}) {
     'document', 'state', 'isCurrentMount', 'escapeHtml', 'formatDurationMs',
     'progressRingHtml', 'slowTurnNoticeText', 'renderMarkdown', 'cancelNoticeHtml',
     'assistantEyebrowHtml', 'failedModelNoteHtml', 'reaskButtonHtml',
-    'renderAnswer', 'withCiteClass', 'sourcesHtml', 'sourceByNumber',
+    'renderAnswer', 'withCiteClass', 'sourcesHtml', 'sourceByNumber', 'claimAt', 'claimForSource',
     'openBrowseDialog', 'openWikiReader', 'questionForAnswerIndex', 'window',
     // `icon` is what the extracted copyControlHtml reaches for; the Compile
     // caption's targeted refresh is a no-op here because this fake document
@@ -332,7 +333,7 @@ function makeSandbox(opts = {}) {
       : (c) => { calls.markdown.push(c); return { html: '<md>' + escapeHtmlStub(c) + '</md>', sources: [] }; },
     ANSWER.withCiteClass,
     opts.realChips ? ANSWER.sourcesHtml : () => '',
-    ANSWER.sourceByNumber,
+    ANSWER.sourceByNumber, READER_LINE.claimAt, READER_LINE.claimForSource,
     // BOTH arguments recorded. It used to push only the path, so a mutation
     // dropping openWikiReader's `titleHint` — the reader's loading header —
     // left §8 green (measured). A stub that discards an argument cannot see a

@@ -45,13 +45,15 @@ import { parseJSON } from './ingest.js';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
-const MAX_NEW_FACTS    = 100;
+const MAX_NEW_FACTS    = 1000;
 const MAX_STABLE_FACTS = 200;
 const MAX_KEY_ENTITIES = 50;
 const MAX_LINK_FIELD   = 200;
-const MAX_FACT_CHARS   = 500;
+/** One fact's length, for the sender and for Combine alike (v4.22.0; it was 500 here and 600 there, both silent). */
+export const MAX_FACT_CHARS = 4000;
+const MAX_REPLY_TOKENS = 16384;
 
-/** English stop words for Jaccard tokenisation. Conservative, ~50 entries. */
+/** English stop words for Jaccard tokenisation. Never "not" or "no": they turn a fact round. */
 const STOP_WORDS = new Set([
   'a', 'an', 'the', 'is', 'was', 'were', 'are', 'be', 'been', 'being',
   'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'into',
@@ -65,7 +67,6 @@ const STOP_WORDS = new Set([
   'do', 'does', 'did', 'done',
   'has', 'have', 'had',
   'will', 'would', 'shall', 'should', 'can', 'could', 'may', 'might', 'must',
-  'not', 'no',
   's', 't', 'd', 'll', 're', 've', 'm',
 ]);
 
@@ -145,22 +146,40 @@ export function filterToDomainLinks(links, domainPagePaths) {
 
 // ── Jaccard similarity (for Phase 2E synthesis) ────────────────────────────
 
-/** Tokenise a fact-bullet for Jaccard comparison. Lowercase, strip punct, drop stop-words. */
+/** Scripts written without spaces between words; compared by pairs of letters. */
+const UNSPACED_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]+/gu;
+
+/** Tokenise a fact for comparison, in any script. Lowercase, no punctuation around words, no stop words; every figure stays. */
 export function tokenize(s) {
   if (typeof s !== 'string') return [];
-  return s
-    .toLowerCase()
-    .replace(/[^\w\s'-]/g, ' ')  // keep word chars + apostrophe + hyphen
-    .split(/\s+/)
-    .filter(t => t && !STOP_WORDS.has(t) && t.length > 1);
+  const out = [];
+  const rest = s.normalize('NFC').toLowerCase().replace(UNSPACED_RE, (run) => {
+    const c = [...run];
+    if (c.length === 1) out.push(run);
+    for (let i = 0; i + 1 < c.length; i++) out.push(c[i] + c[i + 1]);
+    return ' ';
+  });
+  for (const w of rest.split(/[^\p{L}\p{M}\p{N}'’.,:\/_-]+/u)) {
+    const t = w.replace(/^[^\p{L}\p{N}-]+|^-(?!\p{N})|[^\p{L}\p{M}\p{N}]+$/gu, '');
+    if (t && !STOP_WORDS.has(t) && (t.length > 1 || /\p{N}/u.test(t))) out.push(t);
+  }
+  return out;
+}
+
+/** A fact within MAX_FACT_CHARS; one that is longer says in its own text how much is missing. */
+export function clipFact(text) {
+  if (text.length <= MAX_FACT_CHARS) return { text, cut: 0 };
+  const note = (n) => ` [cut here: ${n} more characters were not sent]`;
+  let end = MAX_FACT_CHARS - note(text.length).length;
+  if (/[\ud800-\udbff]/.test(text[end - 1])) end--;
+  return { text: text.slice(0, end) + note(text.length - end), cut: text.length - end };
 }
 
 /**
  * Jaccard similarity between two strings.
  *
  * Used by Phase 2E synthesis to detect candidate contradictions (Decision 4):
- *   - 1.0           → exact (token-set) duplicate, drop one
- *   - 0.5 ≤ s < 1.0 → candidate contradiction, send to LLM resolution
+ *   - 0.5 ≤ s       → the two disagree, shown together with who said each
  *   - s < 0.5       → independent facts, keep both
  *
  * @param {string} a
@@ -168,14 +187,15 @@ export function tokenize(s) {
  * @returns {number} 0.0 to 1.0
  */
 export function jaccardSimilarity(a, b) {
-  const tokA = new Set(tokenize(a));
-  const tokB = new Set(tokenize(b));
-  if (tokA.size === 0 && tokB.size === 0) return 1.0; // both empty → identical
-  if (tokA.size === 0 || tokB.size === 0) return 0.0;
-  let intersect = 0;
-  for (const t of tokA) if (tokB.has(t)) intersect++;
-  const unionSize = tokA.size + tokB.size - intersect;
-  return intersect / unionSize;
+  return jaccardOfSets(new Set(tokenize(a)), new Set(tokenize(b)));
+}
+
+export function jaccardOfSets(A, B) {
+  if (A.size === 0 || B.size === 0) return A.size === B.size ? 1 : 0;
+  const [small, large] = A.size <= B.size ? [A, B] : [B, A];
+  let inter = 0;
+  for (const t of small) if (large.has(t)) inter++;
+  return inter / (A.size + B.size - inter);
 }
 
 // ── DeltaSummary generation ────────────────────────────────────────────────
@@ -187,7 +207,8 @@ export function jaccardSimilarity(a, b) {
 export function buildDeltaPrompt(pagePath, pageType, currentContent, priorContent, isNew) {
   const system = `You are pre-processing a wiki page for contribution to a Shared Brain. ` +
     `Extract a structured delta — the changes and key content for collective synthesis. ` +
-    `Be precise and concise. Every string under 500 characters.`;
+    `Be precise. One fact per string. Copy every figure, unit, date, name, identifier and link exactly ` +
+    `as it is written; never round, convert, translate or shorten them. Copy a table row by row, one row per string.`;
 
   const versionsBlock = priorContent
     ? `PRIOR VERSION:\n${priorContent}\n\nCURRENT VERSION:\n${currentContent}`
@@ -269,7 +290,8 @@ export function buildFallbackDelta(pagePath, pageType, currentContent, fellowId,
  * @param {Function} [args.options.llmFn]    Override LLM call (test injection).
  *                                           Signature: (system, user, maxTokens) => Promise<string>
  * @param {Function} [args.options.now]      Returns Date object — for deterministic test timestamps
- * @returns {Promise<{ ok: boolean, delta?: object, error?: string, fallback?: object }>}
+ * @returns {Promise<{ ok: boolean, delta?: object, notes?: string[], error?: string, fallback?: object }>}
+ *   notes: what a limit cut or left out, in words for the person who sends
  */
 export async function generateDeltaSummary(args) {
   const {
@@ -304,7 +326,7 @@ export async function generateDeltaSummary(args) {
 
   let raw;
   try {
-    raw = await llmFn(system, user, 4096);
+    raw = await llmFn(system, user, MAX_REPLY_TOKENS);
   } catch (err) {
     console.error(`[sharedbrain-delta] LLM call failed for ${pagePath}: ${err.message}`);
     return {
@@ -332,13 +354,24 @@ export async function generateDeltaSummary(args) {
     console.error(`[sharedbrain-delta] LLM returned wrong path "${parsed.path}" for input "${pagePath}" — using input path`);
   }
 
+  // What a limit leaves out is said to the sender (`notes`), never only here.
+  const notes = [];
+  const some = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
   // Filter cross-domain links (Decision 2 — strict, hard filter).
-  const safeNewLinks     = filterToDomainLinks(parsed.new_links     || [], domainPagePaths).slice(0, MAX_LINK_FIELD);
-  const safeRemovedLinks = filterToDomainLinks(parsed.removed_links || [], domainPagePaths).slice(0, MAX_LINK_FIELD);
+  const links = (list, what) => {
+    const all = filterToDomainLinks(list || [], domainPagePaths);
+    if (all.length > MAX_LINK_FIELD) notes.push(`${some(all.length - MAX_LINK_FIELD, what)} over the limit of ${MAX_LINK_FIELD} left out`);
+    return all.slice(0, MAX_LINK_FIELD);
+  };
+  const safeNewLinks     = links(parsed.new_links, 'link');
+  const safeRemovedLinks = links(parsed.removed_links, 'removed link');
 
-  // Cap each fact at MAX_FACT_CHARS and cap array sizes.
-  const cap = s => (typeof s === 'string' ? s.slice(0, MAX_FACT_CHARS) : '');
-  const arr = (a, max) => Array.isArray(a) ? a.map(cap).filter(Boolean).slice(0, max) : [];
+  const clip = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string' && s).map(clipFact) : []);
+  const arr = (a, max) => clip(a).slice(0, max).map((c) => c.text);
+  const facts = clip(parsed.new_facts);
+  const long = facts.slice(0, MAX_NEW_FACTS).filter((c) => c.cut).length;
+  if (long) notes.push(`${some(long, 'fact')} longer than ${MAX_FACT_CHARS} characters cut, and marked in the text`);
+  if (facts.length > MAX_NEW_FACTS) notes.push(`${some(facts.length - MAX_NEW_FACTS, 'fact')} over the limit of ${MAX_NEW_FACTS} left out`);
 
   const delta = {
     path: pagePath,
@@ -357,7 +390,7 @@ export async function generateDeltaSummary(args) {
     full_content_fallback: null,
   };
 
-  return { ok: true, delta };
+  return { ok: true, delta, notes };
 }
 
 // Test surface — internals exposed for the battle-test script.

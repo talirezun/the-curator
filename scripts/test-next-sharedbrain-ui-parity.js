@@ -185,13 +185,13 @@ const SHARED_FNS = [
 // renderDescription is the REAL export of shared/text.js, not a stub: §4 below
 // asserts that the off state's CTA descriptions wear the system's own class,
 // and a stub would let this file certify a class it had itself invented.
-const sharedBox = new Function('renderDescription', 'explainerMark', 'formatAge',
+const sharedBox = new Function('renderDescription', 'explainerMark', 'formatAge', 'SBM',
   'let state = { flagError: null, listError: null, enabling: false, connections: [], cards: {}, expandedSkips: new Set(), expandedAdmin: new Set() };\n' +
   extractFunction(appJs, 'escapeHtml', 'app.js') + '\n' +
   ICON_STUB +
   SHARED_FNS.map((n) => extractFunction(shared, n, 'shared.js')).join('\n\n') + '\n' +
   `return { ${SHARED_FNS.join(', ')}, __setState: (s) => { state = s; }, __state: () => state };`
-)(renderDescription, explainerMark, formatAge);
+)(renderDescription, explainerMark, formatAge, await import('../src/public/next/views/shared-brain/model.js'));
 
 /** Brace-free sibling of extractFunction: lifts a top-level `const NAME = …;`
  *  out of live source. Needed because panelStep3() now interpolates a real
@@ -668,8 +668,8 @@ section('3. Phase 4 — the ten admin properties of the third deleted block');
     '…and the caution is actually RENDERED, not merely computed');
 
   // ── 4.5: synthesis runs only after an inline confirm ──────────────────
-  // EXECUTED. Synthesis costs real money on every page it rewrites, so the
-  // gate is the point; the old assertion named a `confirmed: true` wire flag
+  // EXECUTED. Synthesis writes pages everyone in the group reads, so the
+  // gate is the point (it costs nothing since v4.22.0); the old assertion named a `confirmed: true` wire flag
   // that /next does not send and the route never required.
   const actionsClosed = renderActions(conn({ is_admin: true }), card(), false, false, null, false);
   ok(/data-sb-action="synthesize-open"/.test(actionsClosed),
@@ -680,8 +680,8 @@ section('3. Phase 4 — the ten admin properties of the third deleted block');
   ok(/data-sb-action="synthesize-confirm"/.test(confirmHtml) &&
      /data-sb-action="synthesize-cancel"/.test(confirmHtml),
     '…the open confirm offers both run and cancel');
-  ok(/cost|spend|charge|money|\$/i.test(confirmHtml),
-    '…and says what it will cost, which is why the gate exists');
+  ok(/It is free: no AI is asked/.test(confirmHtml) && /Nothing has been written yet/.test(confirmHtml),
+    '…and says that it costs nothing, and that nothing was written yet');
   // The dispatcher must be reachable ONLY through the confirm.
   const dispatch = bodyOf(sharedCode, 'onCardButton');
   ok(/'synthesize-confirm':[\s\S]{0,200}startAction/.test(dispatch),

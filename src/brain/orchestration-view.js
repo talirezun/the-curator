@@ -172,6 +172,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     pr: tb.team ? teamPr(t.pr, repoUrl) : prOf(t.pr, repoUrl),
     review: t.review ? nameOf(t.review) : null, reviewAgent: t.review,
     needs: t.needs, after: t.after, note: t.note, merge: t.merge,
+    ...(t.done ? { done: true } : {}),   // v4.22.0: its agent finished it; still in review while a merge or a review is left
     since: iso(t.since), source: t.source,
     // v4.20.0 (F59): what the named reviewer REPORTED; absent while it was only asked. `outdated`: it does not cover what is there now.
     ...(t.reviewed ? { reviewed: { ...t.reviewed, at: iso(t.reviewed.at), by: nameOf(t.reviewed.agent), ...(t.reviewed.from ? { from: fromWire(t.reviewed.from) } : {}) } } : {}),
@@ -184,7 +185,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     handoff: handoffOf(t),
     ...(tb.team ? teamTask(tb.team, t, repoUrl) : {}),
   }));
-  const counts = tb.board ? tb.board.counts : { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0 };
+  const counts = tb.board ? tb.board.counts : { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0, done: 0 };
   return {
     ok: true, on: true,
     orchestration: {

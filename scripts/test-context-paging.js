@@ -24,8 +24,8 @@
  *      pages is the store's document set, each document once, in order; every
  *      multi-document page measures ≤ 80 KB; `continuation` names the right
  *      next page, the right remaining count and the right slugs.
- *   4. An oversize document alone; one over the 300 KB per-reply guard listed,
- *      not sent. Page out of range, an invalid page. `slugs` are paged too.
+ *   4. An oversize document alone; one over the 300 KB per-reply guard in
+ *      parts that join to the whole. Page out of range, an invalid page. `slugs` are paged too.
  *   5. THE UNTOUCHED >80 KB DECISION: such a project is paged (not spilled).
  *   6. `replyDelivery`, the one delivery shape for the session-start report.
  *   7. The tool description (<3,200 B) and both skills say to fetch every page.
@@ -179,7 +179,10 @@ async function fitDigest() {
 // brief template and the handler's report names how a foundation is marked, and both now speak the
 // glossary ("## Brief"; "Always read" / "when needed" for "read first" / "on request"). Same
 // structure and the same 957,515 normalised bytes; old digest 44cbcb73bd94….
-const FIT_BASELINE = '8b7461babf84e39406daf678390989574e83562260b920f5eb0b8670719c2bd3';
+// RE-TAKEN (v4.22.0): one sentence of the report, in the 3 replies whose document is cut at the budget: "The first
+// document was CUT at the budget." now names the document, both sizes and how to read it whole. Checked by diffing
+// both dumps (CP_DUMP): those 3 lines, nothing else. Old digest 8b7461babf84….
+const FIT_BASELINE = '651bd7a8bb4865d37c2c968b239a917191cce9737ce6b60260bf896fbb81662f';
 
 section('0. A REPLY THAT FITS ONE PAGE IS BYTE-IDENTICAL TO v3.69.0');
 {
@@ -359,9 +362,12 @@ section('4. OVERSIZE, TOO LARGE, OUT OF RANGE, INVALID, and `slugs` paged too');
   await WS.saveFoundation('huge', 'huge', { slug: 'small.md', role: 'guide', text: body('Small', 4), readFirst: true });
   await WS.setReadingBudget('huge', 'huge', 819200);
   const h = await walk({ domain: 'huge', project: 'huge' });
-  const gp = h.pages.find((r) => (r.foundations.tooLarge || []).some((t) => t.slug === 'giant.md'));
-  assert(gp && !slugsOf(gp).includes('giant.md'), 'a 330 KB document is NOT sent (over the 300 KB per-reply guard) …');
-  assert(gp && /NOT sent, too large for any one MCP reply: giant\.md \(33\d KB\)/.test(gp.report), '…and is NAMED with its size in that page\'s report', gp?.report);
+  // v4.22.0: it was listed and never sent; now it arrives in parts that join to the whole.
+  const parts = h.pages.flatMap((r) => r.foundations.documents).filter((d) => d.slug === 'giant.md');
+  const giant = (await WS.readFoundation('huge', 'huge', 'giant.md')).text;
+  assert(parts.length === 2 && parts.every((d, i) => d.part === i + 1 && d.parts === 2) && parts.map((d) => d.text).join('') === giant && giant.length > 330 * 1000,
+    'a 330 KB document, over the 300 KB per-reply guard, arrives in 2 parts; joined they are the document, to the byte', parts.map((d) => [d.part, d.parts, d.text.length]));
+  assert(h.pages.filter((r) => slugsOf(r).includes('giant.md')).every((r) => /giant\.md is 33\d KB, larger than one reply, so it arrives in 2 parts/.test(r.report)), '…and each of its pages says so', h.pages[1]?.report);
   assert(h.pages.every((r) => measure(r) <= 300 * 1024), '…so no page exceeds the 300 KB guard');
   assert(h.pages.flatMap(slugsOf).includes('small.md'), '…and the rest still arrives');
 
