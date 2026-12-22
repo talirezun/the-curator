@@ -118,7 +118,9 @@ export const flow = {
     } else {
       st.scan = j;
       const rec = j.recommendation || {};
-      st.files = Array.isArray(rec.write) ? rec.write.slice() : [];
+      st.files = [...new Set([].concat(rec.write || [], rec.create || []))];
+      // v4.22.0 (C1 F6): every file is fine and only the project's mark is missing: the same one press adds it.
+      if (st.card && !st.files.length && !rec.warn) st.files = (j.files || []).filter((f) => f && f.present && f.name !== 'GEMINI.md' && (f.block === 'current' || f.block === 'edited')).map((f) => f.name).slice(0, 2);
       // v4.17.1 (UI2): inside a card, the recommendation is planned at once (what changes shows in place);
       // a warning, or nothing recommended, keeps the choice on screen.
       if (st.card && st.files.length && !rec.warn) { await flow.press('continue', null, st, api); return; }
@@ -191,7 +193,8 @@ export const flow = {
       ? '<label class="su-opt su-opt-stack"><input type="checkbox" class="cur-check" data-su-act="keep-local"' + (st.keepLocal ? ' checked' : '') + '><span class="su-opt-text"><b>Keep it on this computer only</b>' +
         '<span>For a team repository: your team will not see the file. It then does not travel to your other computers either.</span></span></label>' : '';
     return rail + '<p class="su-lead">' + esc(words(rec.why, pro) || 'What The Curator found in ' + st.project + '’s folder.') + '</p>' +
-      (rows.length ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, pro) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
+      // The choice below names the same files (C1 F6): in a card they stand there once.
+      (rows.length && !st.card ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, pro) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
       // v4.18.0 (P2): the precedence warning ONCE (the scan's and the plan's are
       // the same warning, by its code), in words — never a code in Simple.
       warningsHtml(rec.warn, st.conflict, pro) +

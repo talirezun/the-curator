@@ -87,6 +87,7 @@ const itemOf = (id) => (/^harness:/.test(id) ? { ok: true, id, kind: 'harness', 
   : id === 'backup' ? { ok: true, id, kind: 'backup', title: W('Backup'), rows: [row('repository', 'Connected to GitHub')], actions: [{ id: 'open-page', words: W('Open Backup'), href: '#/sync' }] }
   : { ok: true, id, kind: 'project', title: W(id.split('/')[1]), actions: [], rows: [row('folder', 'Project folder set', { facts: { display: '~/code/' + id.split('/')[1] } }), row('file:CLAUDE.md', 'Curator section up to date'), row('harness:codex', 'Codex · Can continue'),
     row('harness:opencode', 'OpenCode · Not connected', { state: 'off', act: { words: W('Connect…'), target: { section: 'connect', item: 'harness:opencode', flow: 'harness', args: { harness: 'opencode' } } } })] });
+const PLAN = JSON.parse(readFileSync(new URL('./fixtures/setup-api/plan-codex-build.json', import.meta.url), 'utf8'));
 /** The requests that change something. A preview (`…/plan`) and reading the person's own choices are not. */
 const isWrite = (u, o) => o.method && o.method !== 'GET' && !/\/plan$|\/undo-plan$|\/instructions\/scan$/.test(u);
 globalThis.fetch = async (url, o = {}) => {
@@ -106,6 +107,8 @@ globalThis.fetch = async (url, o = {}) => {
   if (u === '/api/setup/connect/runs') return answer({ ok: true, runs: world.runs });
   if (u === '/api/setup/instructions-all/plan') { world.plans++; const p = JSON.parse(JSON.stringify(world.plan)); for (const x of p.projects) for (const f of x.files) f.diff = { after: world.text }; return answer({ token: 't' + world.plans, ...p }); }
   if (u === '/api/setup/instructions-all/apply') { world.applied = JSON.parse(o.body).token; world.plan = planOf(['harbor-docs']); return answer({ ok: true, runId: '20261216T100000Z-abcdef' }); }
+  if (u === '/api/setup/connect/instructions/scan') return answer({ ok: true, repo: { known: true }, harnessesHere: ['codex'], files: [{ name: 'CLAUDE.md', present: false }, { name: 'AGENTS.md', present: false }], recommendation: { rule: 'create', write: [], create: ['AGENTS.md'], warn: null } });
+  if (u === '/api/setup/connect/instructions/plan') { world.plans++; return answer({ ...PLAN, token: 'i' + world.plans }); }
   if (u === '/api/setup/connect/harnesses') return answer({ harnesses: [{ id: 'codex', label: 'Codex' }] });
   if (u === '/api/setup/connect/plan') { world.plans++; return answer({ ok: true, token: 'c' + world.plans, items: [{ action: 'update', part: 'skills', words: W('Codex’s skills — update my-curator') }], otherWays: { prompt: 'p' } }); }
   if (u.startsWith('/api/setup/projects/')) {
@@ -466,6 +469,9 @@ for (const w of [true, false]) {
     for (const f of screenFaults(dock().innerHTML)) bad.push(t + ' ' + f.key);
   }
   ok(!bad.length, '★ ' + form + ': every kind of need that leads to a branch is first there, with one fix', bad);
+  // v4.22.0 (B2 F13, F14): the agent instructions are always the card with its one press, and never tell the person to copy a message.
+  await fresh({ wide: w, open: false }); await SU.openSetupAt({ section: 'agents-brain', item: P('alpha-notes'), flow: 'instructions', args: A, need: { title: 'This folder isn’t marked as this project yet.', line: 'copy the message and paste it there.' }, from: 'page-btn' }); await tick(40);
+  ok(!needCard().querySelector('.su-rail') && !!$('su-card-do') && !/copy the message/.test(text(needCard())), '★ ' + form + ': agent instructions, though Setup counts nothing there: the card, no steps', text(needCard()));
   await fresh({ wide: w, open: false, commit: 'alpha-notes' }); await SU.openSetupAt({ section: 'agents-brain', item: P('alpha-notes'), from: 'page-btn' }); await tick();
   ok(/^Not committed yetalpha-notes has changes to commit/.test(text(firstCard())) && !/Nothing is left/.test(text(dock())), form + ', opened without a need: its changes to commit, as its own card', text(dock()).slice(0, 300));
   // v4.21.1 (P1): two projects wait; each one's word opens that one, with a request for its folder only.

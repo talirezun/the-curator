@@ -147,6 +147,18 @@ section('§2 setup-changed fires once per completed step, never on a refusal');
     await FLOWS.instructions.press('keep-local', el({}, true), st2, k.api);
     Object.assign(st2, { step: 3, outcome: null });
     ok(st2.keepLocal === true, 'keep-local is the person\'s tick');
+    // v4.22.0 (C1 F6): in a card, what the rule recommends is planned at once, a file to CREATE too; with every file fine, the same press adds the project's mark.
+    const asked = async (recommendation, files) => {
+      const c = fakeApi({ '/api/setup/connect/instructions/scan': { m: 'POST', a: { ok: true, repo: { known: true }, files, harnessesHere: ['codex'], recommendation } }, '/api/setup/connect/instructions/plan': { m: 'POST', a: Object.assign({}, fx('plan-codex-build'), { otherWays: { prompt: 'P' } }) } });
+      const s3 = FLOWS.instructions.init(T({ flow: 'instructions', args: { domain: 'exhibit', project: 'exhibit-site' } })); s3.card = true;
+      await FLOWS.instructions.load(s3, c.api);
+      const sent = c.log.req.find((r) => /instructions\/plan/.test(r.url));
+      return { files: sent ? sent.body.files.join() : '', html: FLOWS.instructions.html(s3, { pro: false }) };
+    };
+    const none = await asked({ rule: 'create', write: [], create: ['AGENTS.md'], warn: null }, [{ name: 'CLAUDE.md', present: false }, { name: 'AGENTS.md', present: false }, { name: 'GEMINI.md', present: false }]);
+    ok(none.files === 'AGENTS.md' && /id="su-card-do"/.test(none.html) && !/type="checkbox"|GEMINI/.test(none.html), '★ C1 F6: a folder with no instruction file: one press, no file list, no box to tick', none);
+    const mark = await asked({ rule: 'add-to-existing', write: [], create: [], warn: null }, [{ name: 'CLAUDE.md', present: false }, { name: 'AGENTS.md', present: true, block: 'current' }, { name: 'GEMINI.md', present: false }]);
+    ok(mark.files === 'AGENTS.md' && /id="su-card-do"/.test(mark.html), '…and one where only the project’s mark is missing', mark);
   }
   // instructions on a build without I's routes → v4.16 path
   {
@@ -236,6 +248,11 @@ section('§5 the folder (A12)');
   ok(/Found on this computer/.test(h) && /~\/code\/exhibit-site/.test(h) && /It belongs to exhibit-site/.test(h) && /btn-primary[^>]*data-su-act="use-found"|data-su-act="use-found"[^>]*>/.test(h), 's02: the found folder is a one-press pick ("It belongs to exhibit-site")');
   ok(/Choose another folder…/.test(h) && /Paste a path instead/.test(h), 's02: "Choose another folder…" and the closed "Paste a path instead"');
   await FLOWS.folder.press('pick', el({}), st, api);
+  // From the retired test-setup-goals.js: the dialog's words are the server's own.
+  const { pickPathHandler } = await import('../src/routes/config.js');
+  const said = [];
+  for (const prompt of ['project', 'Delete everything']) await pickPathHandler({ body: { prompt } }, { status() { return this; }, json() { return this; } }, { caps: { folderPickerStyle: 'native-dialog' }, pickFolderHook: async (o) => { said.push(o.prompt); return '/picked'; } });
+  ok(said.join('|') === 'Choose this project’s folder:|Choose a folder:', 'the folder dialog says a sentence of the server\'s, never the caller\'s text', said);
   const pick = log.req.find((r) => r.url === '/api/config/pick-path');
   ok(pick && pick.body.prompt === 'project', 'Choose… asks the OS picker with the key `project` (never a sentence)');
   const h2 = FLOWS.folder.html(st, { pro: false });

@@ -668,8 +668,8 @@ function followProject() {
 }
 
 /** The flows a branch's own next step already is, by its group (left.js). */
-/** The need a target was pressed for (F63), or null. */
-const needOfTarget = (t) => (t.valid && isOne(t.item) && NEED_FLOWS.indexOf(t.flow) !== -1 ? Object.assign({ key: t.item, flow: t.flow, target: t, doneId: null, cls: '', title: '', line: '' }, t.need) : null);
+/** The need a target was pressed for (F63), or null. Agent instructions are always the card with its one press (v4.22.0, B2 F13). */
+const needOfTarget = (t) => (t.valid && isOne(t.item) && NEED_FLOWS.indexOf(t.flow) !== -1 ? Object.assign({ key: t.item, flow: t.flow, target: t.flow === 'instructions' ? Object.assign({}, t, { args: Object.assign({}, t.args, { card: true }) }) : t, doneId: null, cls: '', title: '', line: '' }, t.need) : null);
 /** The steps that fix a need of a project or an agent: a door that names one was pressed for that need. */
 const NEED_FLOWS = Object.freeze(['folder', 'instructions', 'skills', 'connect', 'harness']);
 const STEP_OF = Object.freeze({ instructions: ['instructions', 'instructions-all'], connect: ['harness', 'connect'], skills: ['skills'], copy: ['folder'], 'team-token': ['team'], report: ['harness', 'connect'] });
@@ -686,7 +686,7 @@ async function go(t) {
     const isLeft = !!left;
     // A door that names a step the card does not offer by itself (a folder, another agent harness's skills) opens it at once
     // (D5; v4.20.0: a notice lands on ITS fix, also when the branch needs something else too).
-    if (t.flow && FLOWS[t.flow] && (!isLeft || (STEP_OF[left.group] || []).indexOf(t.flow) === -1 || (t.need && t.need.cls === 'copy'))) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item, { own: true });
+    if (t.flow && FLOWS[t.flow] && (!isLeft || (STEP_OF[left.group] || []).indexOf(t.flow) === -1 || (t.need && t.need.cls === 'copy'))) startCardFlow(Object.assign({}, S.need && S.need.key === t.item && S.need.flow === t.flow ? S.need.target : t), t.item, { own: true });
     return;
   }
   // A list is on the first level itself: its block there. Orchestrate is a part of each project.
@@ -1412,7 +1412,8 @@ function needView(line) {
   const settled = !done && needFlowOpen() && typeof S.flow.mod.settled === 'function' && S.flow.mod.settled(S.flow.st) === true;
   const unset = n.flow === 'folder' && n.cls !== 'copy' && !n.title;
   const ended = { folder: n.cls === 'copy' ? name + '’s folder is chosen. The other copy is not asked about again.' : name + '’s folder is set.', instructions: name + ': its agent instructions are up to date.', skills: name + ': its Curator skills are up to date.' };
-  return { key: n.key, title: n.title || (it ? it.detail : '') || own[n.flow] || name + ': its connection', ended: done || n.flow !== 'folder' || n.cls !== 'copy' ? ended[n.flow] || name + ': this is settled.' : 'The question about the other copy of ' + name + ' is answered.', line: n.line, text: it && !n.title ? '' : it ? cardText(it) : '',
+  return { key: n.key, title: n.title || (it ? it.detail : '') || own[n.flow] || name + ': its connection', ended: done || n.flow !== 'folder' || n.cls !== 'copy' ? ended[n.flow] || name + ': this is settled.' : 'The question about the other copy of ' + name + ' is answered.', // B2 F14: Setup writes the instructions itself, so its preview says what happens, never the page's "copy the message".
+    line: n.flow === 'instructions' ? '' : n.line, text: it && !n.title ? '' : it ? cardText(it) : '',
     word: it ? it.word : unset ? 'Folder not set' : 'Needs you', markKind: it ? it.markKind : unset ? 'off' : 'needs-you', done, settled,
     act: { verb: it ? it.verb : n.flow === 'folder' ? 'Choose the folder' : n.flow === 'instructions' ? 'Update' : n.flow === 'skills' ? 'Add' : 'Connect' } };
 }
