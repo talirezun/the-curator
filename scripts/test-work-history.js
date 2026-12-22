@@ -41,6 +41,7 @@ const ws = await import('../src/brain/working-state.js');
 const { spawnStats } = await import('../src/brain/git-limit.js');
 const WM = await import('../src/public/next/views/home/work/model.js');
 const WP = await import('../src/public/next/views/home/work/page.js');
+const { screenFaults, controlsOf } = await import('./test-helpers/screen-controls.js');
 
 let pass = 0, fail = 0;
 function ok(c, name, detail) { if (c) { pass++; return; } fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 700) : ''}`); }
@@ -197,6 +198,10 @@ section('§6 the page');
   ok((html.match(/<h1/g) || []).length === 1 && html.indexOf('id="n"') > 0, 'one heading, and Home’s needs as given');
   ok(!/btn-primary/.test(html), 'no primary of its own: the first need has it');
   ok(/role="img" aria-label="Saves: [^"]*Wednesday 28 October 6 \(2 by another agent or computer\)/.test(html), 'the boxes in words', (html.match(/aria-label="Saves:[^"]*"/) || [])[0]);
+  for (const range of ['day', 'week', 'month']) {
+    const h = WP.workPageHtml({ data: await see({ range }), range, needsHtml: '', now: NOW });
+    ok(controlsOf(h).length > 6 && !screenFaults(h).length, `${range}: one control for one action`, screenFaults(h));
+  }
   const hostile = JSON.parse(JSON.stringify(d));
   hostile.rows[0].project = '<img src=x onerror=1>'; hostile.list.saves[0].headline = '<script>x</script>'; hostile.computers[1].name = '"><b>'; hostile.others[0].name = '<i>';
   const h2 = WP.workPageHtml({ data: hostile, range: 'week', needsHtml: '' });
