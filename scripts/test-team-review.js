@@ -45,7 +45,7 @@ const row = (c, o, id = 'T-001') => at(c, () => X.view(c, o)).then((v) => v.task
 const all = async (id) => [(await row(ana, A, id)).reviewed, (await row(ben, B, id)).reviewed, (await row(car, C, id)).reviewed];
 const file = (c, name = 'reports.json') => W.hub.branches[`u${c.who.id}/${c.id}`].files[`${P}${name}`];
 const tamper = (c, fn) => { const f = W.hub.branches[`u${c.who.id}/${c.id}`].files; f[`${P}reports.json`] = JSON.stringify(fn(JSON.parse(f[`${P}reports.json`] || '[]'))); for (const x of [ana, ben, car]) W.receive(x); };
-const text = (line, note = '') => `# S\n\n## Goal\ng${note}\n\n## Tasks\n- [ ] T-001 Index | ${line} | by: @ben-demo | review: @cara-demo\n- [ ] T-002 Own | status: in-review | pr: #8 | by: @ben-demo | review: @ben-demo\n- [ ] T-003 Hers | status: in-review | pr: #9 | by: ${A.codex} | review: ${A.plan}\n`;
+const text = (line, note = '') => `# S\n\n## Goal\ng${note}\n\n## Tasks\n- [ ] T-001 Index | ${line} | by: @ben-demo | review: @cara-demo\n- [ ] T-002 Own | status: in-review | pr: #8 | by: @ben-demo | review: @ben-demo\n- [ ] T-003 Hers | status: in-review | pr: #9 | by: ${A.codex} | review: ${A.plan}\n- [ ] T-004 Audit | status: todo | by: ${A.codex} | review: ${A.plan}\n`;
 
 {
   // Ben joined by his own slow clock too (the world joined him by the right one).
@@ -135,6 +135,21 @@ await save(ana, A, 'codex', [{ id: 'T-003', state: 'in-review', pr: '#9' }]); aw
 {
   const [a, b, c] = await all('T-003');
   ok(a.agent === A.plan && b.from.person === 100 && c.agent === 'u100' && [a, b, c].every((r) => r.result === 'approved' && !r.outdated), 'the planner’s own two agents: one builds, the other reviews, and everybody sees it', [a, b, c]);
+}
+
+section('§3b done (v4.22.0): the same on every computer');
+{
+  const states = async (id) => [await row(ana, A, id), await row(ben, B, id), await row(car, C, id)];
+  await save(ana, A, 'codex', [{ id: 'T-004', state: 'done', note: 'nothing to merge' }]); await round();
+  let s = await states('T-004');
+  ok(s.every((r) => r.state === 'in-review' && r.done === true && r.needsYou === null), 'done, with a review asked and no pull request: in review, finished by its agent, nobody asked to merge', s.map((r) => [r.state, r.done, r.needsYou]));
+  const leaves = JSON.parse(file(ana)).find((x) => x.task === 'T-004' && !x.review);
+  ok(leaves.state === 'in-review' && leaves.done === true, 'what leaves: in-review with done: true, so v4.21.1 shows In review', leaves);
+  await review(ana, A, 'claude-code', [{ id: 'T-004', review: 'approved' }]); await round();
+  s = await states('T-004');
+  ok(s.every((r) => r.state === 'done' && r.done === true), '★ approved: done on all three computers', s.map((r) => [r.state, r.reviewed]));
+  const v = await at(ana, () => W.on(ana, () => V.tasksPayload(A.d, A.p)));
+  ok(v.counts.done === 1 && v.tasks.find((t) => t.id === 'T-004').done === true && Object.values(v.counts).reduce((x, y) => x + y, 0) === v.tasks.length, 'GET …/tasks: the state, the flag and the counts agree', v.counts);
 }
 
 section('§4 it moves nothing; hostile entries');
