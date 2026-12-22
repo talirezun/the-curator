@@ -173,6 +173,36 @@ try {
     await key('Enter');
     step('keyboard: Enter opens the form again, the token gone', await X(() => !document.querySelector('.kl-live') && document.getElementById('su-ph-cf-token').value === '' && document.activeElement.id === 'su-ph-cf-create'), await X(() => document.activeElement.id));
   }
+
+  // AN OUTCOME IS NEVER HIDDEN (v4.21.1): e2e-setup-outcome asks it of step 2, Update and Remove; step 3 is a picture, so it is asked here.
+  /** The line's words and the button, whole and with nothing over them; at any scroll the action row covers no line of the picture. Runs in the page. */
+  const sight = (id) => {
+    const el = document.querySelector('.kl-words'); const b = id ? document.getElementById(id) : null; const sc = el && el.closest('.su-scroll');
+    if (!el || !sc || (id && !b)) return { missing: true };
+    const whole = (e) => { const r = e.getBoundingClientRect(); return [r.top + 2, r.top + r.height / 2, r.bottom - 2].every((y) => { const h = y >= 0 && y <= innerHeight && document.elementFromPoint(r.left + 24, y); return !!h && (h === e || e.contains(h)); }); };
+    const out = { seen: whole(el), button: b ? whole(b) : null, role: el.getAttribute('role'), focus: document.activeElement && document.activeElement.id, top: Math.round(sc.scrollTop), room: sc.scrollHeight - sc.clientHeight, covers: 0 };
+    const row = b && b.closest('.su-acts-main');
+    if (row) { const top0 = sc.scrollTop; for (let y = 0; y <= out.room + 1; y += 20) { sc.scrollTop = y; if (el.getBoundingClientRect().bottom > row.getBoundingClientRect().top + 1) out.covers++; } sc.scrollTop = top0; }
+    return out;
+  };
+  const toTop = () => X(() => { document.querySelector('.kl-live').closest('.su-scroll').scrollTop = 0; });
+  const topNow = () => X(() => Math.round(document.querySelector('.kl-live').closest('.su-scroll').scrollTop));
+  for (const [name, w, h, big] of [['docked, 1440 × 900', 1440, 900, false], ['wide, 1440 × 900', 1440, 900, true], ['900 × 800', 900, 800, false], ['900 × 800 wide', 900, 800, true], ['docked, 1280 × 640', 1280, 640, false]]) {
+    console.log('\nstep 3 in sight: ' + name);
+    await page.setViewport(w, h, 1);
+    await toStep3('dark', big); await press('su-ph-deploy'); await report(2, 'doing'); await line('Making room'); await delay(300);
+    let v = await X(sight, null);
+    step('step 3, while it runs: the line that says what happens is in sight, nothing over it', v.seen === true, v);
+    await toTop(); await report(3, 'doing'); await line('Sending your server'); await delay(300);
+    const t1 = await topNow();
+    await X(() => window.__x.hold({ ok: false, code: 'cf-permission', words: 'This Cloudflare token is missing a permission.', fix: 'Create the token again: the link fills in all three permissions for you.', clean: true, steps: window.__x.steps(3, 'failed') }));
+    await has('su-ph-again'); await delay(400);
+    v = await X(sight, 'su-ph-again');
+    step('step 3, refused: the refusal and its button are in sight, an alert, the focus on the button, no line covered', v.seen === true && v.button === true && v.role === 'alert' && v.focus === 'su-ph-again' && v.covers === 0, v);
+    await toTop(); await X(async () => { await (await import('/next/views/setup/wire.js')).refreshSetup({ plan: true }); }); await delay(300);
+    const t2 = await topNow();
+    step('step 3: a later paint leaves the scroll where the person put it, while it runs and after', t1 === 0 && t2 === 0, { t1, t2, room: v.room });
+  }
 } catch (err) { step('the run finished', false, String(err && err.stack || err)); } finally {
   if (conn) { try { await conn.close(); } catch { /* */ } }
   if (browser) { try { await browser.close(); } catch { /* */ } }

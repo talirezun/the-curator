@@ -381,7 +381,12 @@ try {
   // ── 6b. v4.20.0 (F66): the old door `github-token` opens Setup › GitHub access ──
   {
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'github' } })));
-    await until('GitHub access in Setup', () => /These tokens are on this computer only/.test((document.getElementById('setup-dock') || {}).innerText || ''), null, 15000);
+    // v4.22.0: GitHub access is a part of Setup's page "GitHub and your computers"; the door lands on its heading.
+    await until('GitHub access in Setup', () => /Tokens stay on this computer/.test((document.getElementById('setup-dock') || {}).innerText || '') && !!document.querySelector('#setup-dock #su-part-github'), null, 15000);
+    await delay(300);
+    const landed = await page.evaluate(() => { const h = document.getElementById('su-part-github'); const r = h.getBoundingClientRect(); const t = document.elementFromPoint(r.left + 8, r.top + r.height / 2);
+      return { seen: r.top >= 0 && r.bottom <= innerHeight && !!t && (t === h || h.contains(t)), focus: document.activeElement === h, words: h.textContent }; });
+    step('the door lands on GitHub access: its heading in sight, with the focus', landed.seen && landed.focus && /GitHub access/.test(landed.words), JSON.stringify(landed));
     step('GitHub access opens beside Settings, nothing typed and no field yet', await page.evaluate(() => !document.querySelector('#setup-dock input[type="password"]')));
     await shot('simple-github-access');
     await press('#rail-setup');

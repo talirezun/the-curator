@@ -37,12 +37,23 @@ try {
     };
   })();` });
   await I.open('backup');
+  // Setup's first check since the app started ends once, and its ring then says so ("checking…" → its number): that is
+  // news, not flicker. So it is over before anything is counted.
+  const settled = await page.evaluate(async () => {
+    const W = await import('/next/views/setup/wire.js');
+    for (const end = Date.now() + 60000; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) {
+      const j = await (await fetch('/api/setup/connect/overview')).json();
+      if (Array.isArray(j.sections) && !j.sections.some((s) => s && s.firstCheck)) { await W.refreshSetup(); return document.getElementById('rail-setup').getAttribute('aria-label'); }
+    }
+    return null;
+  });
+  ok(!!settled && / — /.test(settled) && !/checking/.test(settled), '0  Setup\'s first check has ended before the measured time', settled);
   await page.evaluate((slow) => {
     window.__t.slow = slow;
     window.__m = [];
     const name = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return e ? e.tagName + '.' + (e.getAttribute('class') || '') : '?'; };
-    new MutationObserver((l) => { for (const r of l) window.__m.push(r.type + ' ' + (r.attributeName || '') + ' ' + name(r.target)); })
-      .observe(document.getElementById('rail'), { subtree: true, childList: true, attributes: true, characterData: true });
+    new MutationObserver((l) => { for (const r of l) window.__m.push(r.type + ' ' + (r.attributeName || '') + ' ' + name(r.target) + (r.type === 'attributes' ? ': ' + r.oldValue + ' → ' + r.target.getAttribute(r.attributeName) : '')); })
+      .observe(document.getElementById('rail'), { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
   }, SLOW);
   const take = () => page.evaluate(() => window.__m.splice(0));
   /** What an open window asks by itself: its focus (the shell's reading) and Setup's own reading. */
