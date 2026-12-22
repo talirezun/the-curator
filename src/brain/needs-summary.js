@@ -318,6 +318,9 @@ export function __setSharedNeedsSummaryDeps(d) { _sharedDeps = d || null; _share
 /** TEST-ONLY: drop the instance (the next read makes a fresh one). */
 export function __resetSharedNeedsSummary() { _shared = null; }
 
+/** Another agent's words as one line of plain text. */
+const oneLine = (v) => String(typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+
 /**
  * v4.18.0 (CONTRACT-v4180 §6, GET /api/needs): one row per ORCHESTRATED
  * project with ◆ tasks — a task Blocked (it waits on the owner, §2.4 rule 5)
@@ -342,8 +345,12 @@ export function taskNeedsRows(projects) {
       // Per task, why it waits on you: 'merge' (In review, `merge: you`) or
       // 'blocked'. ('review' is reserved: an ordinary In review task is
       // reviewed by an agent, never by the owner, so it is never a row.)
-      tasks: ny.map((t) => ({ id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked' })),
-      fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: ny[0].id, domain: p.domain, project: p.project } },
+      // v4.22.0 (C1 F8): a Blocked task carries what it asks: the worker's own note, or the planner's when the planner set it.
+      tasks: ny.map((t) => {
+        const q = t.needsYou === 'blocked' ? oneLine(t.source === 'report' ? t.reportNote : t.note) : '';
+        return { id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked', ...(q ? { question: q } : {}) };
+      }),
+      fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: (ny.find((t) => t.needsYou === 'blocked') || ny[0]).id, domain: p.domain, project: p.project } },
     });
   }
   return out;

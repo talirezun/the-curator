@@ -384,7 +384,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
   const rows = HM.taskNeedRows(N8.rows);
-  ok(rows.length === 2 && rows[0].title === 'Project ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
+  ok(rows.length === 2 && rows[0].title === 'Project ticket-search' && rows[0].detail === 'T-005 asks you a question · T-007 waits for your merge', 'one row per project ("T-005 asks you a question · T-007 waits for your merge", the question first); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
   ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
   const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
   ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);
