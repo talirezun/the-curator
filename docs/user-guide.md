@@ -2042,7 +2042,9 @@ Below are up to three lists. Each row has one button:
 
 **How your knowledge moves** is a map of where your knowledge goes, in three places: **this computer** (your agent harnesses reach your brain through **My Curator**, the connection they use, called MCP), **your GitHub** (Backup, and each Shared Brain) and **elsewhere** (your other computers, your team, and Claude and ChatGPT on your phone and the web). A solid line is a way your knowledge travels now; a dashed one is not set up yet. Point at a place to see what travels there; press it to go there: its page, or the right step in Setup when it is not set up yet. The map grows as you set things up, and stays the same size: many computers become one card that lists them, many agent harnesses one card that counts them. Who is on what is in **Who is working where**, never twice. When a backup has just run, its line lights once.
 
-**Who is working where** shows at most four agent harnesses here (the ones in use, open or used today) and names the rest on one line, and at most two of your other computers, then one line with the others' names.
+**Who is working where** shows at most four agent harnesses here (the ones in use, open or used today) and names the rest on one line, and at most two of your other computers, then one line with the others' names. Home looks at it again **every 60 seconds**, so it can be up to two minutes behind. A task an agent finished shows there as **Done** when nothing else is in hand.
+
+**Also in v4.22.0.** **Saved** is the time the agent saved, not the time the file arrived on this computer. A **question from an agent** stands first in **Needs you**, with its words. On the three brain cards, a name opens that domain, Shared Brain or project, and **and N more** shows the rest. The number on **Home** in the rail is there as soon as the app opens.
 
 **Pro** adds a strip with the calls of the last 24 hours.
 
@@ -2255,7 +2257,7 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 | Where is it? | In the domain's folder, in `sources/`: one plain text file for each source. Obsidian's graph, the page lists and Wiki health do not show it |
 | Where does it go? | **With Backup, to your own private GitHub repository.** Never to a Shared Brain, a Team project or your phone. The original files (PDF and so on) stay on your computer, as before |
 | What if the source is longer than what the AI reads? | The whole text is kept, also the part past the 80,000 characters the AI reads |
-| The same file again? | Nothing new. A changed file keeps both texts |
+| The same file again? | Nothing new. A changed file's text replaces the one before, one text for each source; the earlier one stays in your backup's history on GitHub if it was backed up |
 | You delete a summary page | Its text is not used any more, and Health offers to remove it |
 | You delete a domain | The texts go to the Trash with it, and come back with it |
 
@@ -2282,13 +2284,13 @@ A source whose original is on another computer is named in the panel: press the 
 
 **Another kind of file?** The app says what to do with it. A Word or PowerPoint file: save it as PDF. An Excel or Numbers sheet: save it as CSV or PDF. A photo or screenshot: copy the text out into a text file. A saved web page: print it to PDF. A file that is not really text (a Word file or a photo renamed to `.txt`) is refused before anything is sent or charged.
 
-**Tables in a PDF** keep their columns: a row reads like `Team | 12 | 500 | 650`, an empty cell keeps its place, and a small raised footnote mark is written raised (`650¹`), so it is never part of the number.
+**Tables in a PDF** keep their columns: a row reads like `Team | 12 | 500 | 650`, an empty cell keeps its place, and a small raised footnote mark is written raised (`650¹`), so it is never part of the number. Figures in justified text are not split or joined, and Hebrew and Arabic lines are read in their order.
 
 **Pages with no text** (a scan, a picture, a blank page) are named before the AI is called, and again in the result: *"3 of 4 pages hold no text (scans, pictures or blank pages), and were not read (pages 2 to 4)."* To add them, run text recognition (OCR) on the PDF and add it again. If no page holds text, the file is refused.
 
 A PDF with tables that an earlier version read can be read once more: the dialog says why and what it costs before you press.
 
-> **Text encodings:** save `.txt` and `.md` files as UTF-8. A file saved in another encoding (an older Windows or Mac encoding, for example) is still added, but letters outside plain English, such as č, ž or é, are replaced by a replacement mark (�), and the adding's report says so and names the file. Re-save it as UTF-8 and add it again to keep them. The Curator does not guess the encoding: a wrong guess would put wrong letters into your wiki without warning. UTF-16 with a byte-order mark is read correctly. The copy kept in `raw/` stays exactly as you uploaded it.
+> **Text encodings:** save `.txt` and `.md` files as UTF-8. A file saved in another encoding (an older Windows or Mac encoding, for example) is still added, but letters outside plain English, such as č, ž or é, are replaced by a replacement mark (�). The Curator says so, and names the file, before the AI is called and again in the adding's report. Re-save it as UTF-8 and add it again to keep them. The Curator does not guess the encoding: a wrong guess would put wrong letters into your wiki without warning. UTF-16 with a byte-order mark is read correctly. The copy kept in `raw/` stays exactly as you uploaded it.
 
 ### How to add
 
@@ -2446,7 +2448,7 @@ The AI reads your document and creates:
 - An updated **index** — a master catalog of everything in this domain
 - A **log entry** — a record of this add with today's date
 
-**Nothing is left out without a word.** If the AI planned a page and then did not send it, The Curator asks for that page by itself (one small extra call, counted in the cost). If that fails too, the page is created as a **stub**, marked as one, and the result says so.
+**Nothing is left out without a word.** If the AI planned a page and then did not send it, The Curator asks for that page by itself (one small extra call, counted in the cost). For one source The Curator makes at most 5 such extra calls; after that, or if a call fails, the page is created as a **stub**, marked as one, and the result says so.
 
 On the second, third, and subsequent adds, the AI reads what's already in the wiki and *updates* existing pages rather than duplicating them. The more you add, the smarter it gets.
 
@@ -2606,7 +2608,7 @@ The **Ask** button carries the price of the next question, for example *≈ $0.0
 
 > *Answers from your Early Computing pages · runs on Flash Lite 3.5*
 
-**The price is a range** because one answer can send a thousand tokens (a small wiki, the first question) or about twenty-two thousand (a large wiki, a long conversation). On a model that thinks before it answers, read the high end as "at least". **The real cost is on every answer.** A free model says so, and a model without a published price says *price not published*, never $0.00.
+**The price is a range** because one answer can send a thousand tokens (a small wiki, the first question) or about twenty-two thousand (a large wiki, a long conversation). On a model that thinks before it answers, the high end also holds room for the hidden thinking; about one answer in twenty thinks longer than that, so read it as "usually at most". **The real cost is on every answer.** A free model says so, and a model without a published price says *price not published*, never $0.00.
 
 The line also names every Pro setting that is not the default, so Simple never runs on something you cannot see: *your pick*, *answers Long*, *scoped to project my-app*. Without an API key it says *add an API key to ask*, and those words open Setup where the key is added. If the model you set is not available, it names the one that will answer.
 
@@ -2684,7 +2686,7 @@ Beside the pages it reads in full, the AI gets a list of the titles of the other
 
 ### Exact figures, dates and names
 
-*(v4.22.0)* Ask also **looks up the figures, dates, names and versions of your question in the text of every page**, not only on the pages it chose. The lines it finds go to the answer word for word, and a figure is never rewritten.
+*(v4.22.0)* Ask also **looks up the figures, dates, names and versions of your question in the text of every page**, not only on the pages it chose. The lines it finds go to the answer word for word, and a figure is never rewritten. A sentence that stands on two or three lines of an original is found and shown whole, and so is a figure or date cut in two by the end of a line.
 
 - **Other written forms count as the same:** `1,000`, `1.000` and `1000`; `12%` and `12 percent`; `2026-11-08` and `8 November 2026`; `one agent` and `many agents`. When `1.000` could mean one or a thousand, you see it as your page writes it.
 - **From the original.** A detail that no page says can still be found in the [full text kept from the source](#the-full-text-of-a-source). The answer then says it comes from the original, and its number opens the source's summary.
@@ -2792,6 +2794,8 @@ Every conversation of every domain is in one list, newest first, under **Today**
 | **Half-lit** | An **earlier** answer in this conversation quoted it |
 | **Faint** | Every other page |
 
+In the dark theme the rest of your brain **stays faintly lit** behind an answer: its links and pages can be seen around it, and the quoted pages stay clearly the brightest *(v4.22.0)*. The names of the domains stand under their cloud, not on it, and never on each other while there is room. In the light theme the links of a very big brain are drawn paler where very many lie on each other, so you see the pages and not a solid disc.
+
 While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is under **Cited pages**. Press a number to read the page.
 
 **Answers in this conversation**, in the map's head, lists your earlier answers; **Back to latest** returns to the newest.
@@ -2823,7 +2827,7 @@ Titles appear as you come closer. The line at the top (**Whole brain › Ferment
 
 Ask about exactly the pages you point at, instead of the whole domain.
 
-1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes. The card beside it also offers the answer's pages, the pages read but not quoted, their links, and **Add pages…** by title. Selecting is free.
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes. A loop around dots that are too small to pick says *Zoom in to pick pages here*, and what was selected before stays selected. The card beside it also offers the answer's pages, the pages read but not quoted, their links, and **Add pages…** by title. Selecting is free.
 2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
 3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 
@@ -2831,7 +2835,7 @@ The question reads only the pages you selected, so the answer may say that they 
 
 #### Layers
 
-**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so; **Save to wiki** there brings you back to Research.
+**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so; **Back to Research** there brings you back (before v4.22.0 it wrongly read *Save to wiki*; it never saved anything).
 
 | Layer | What it marks |
 |---|---|
@@ -2853,15 +2857,21 @@ The map follows the app's light or dark theme. This is not the same as **Light**
 
 #### How much the map draws on this computer
 
-The map draws only while something moves, and not at all while the window is hidden. If this computer stays slow, or runs on battery, it draws less by itself and says so: *Running lighter on this computer*. The pages and numbers are the same on every level.
+The map draws only while something moves, and not at all while the window is hidden. It also takes much less of the computer's work since v4.22.0, so a long conversation beside it no longer makes it stutter. The pages and numbers are the same on every level.
 
-*(v4.22.0)* The Map steps down **one level**, and only after it was slow at three separate moments. A short busy moment (a Backup, an answer being written, a hidden window) does not count. A day later it tries one level higher again. To get the full map at once, press **Draw the full map** on the line under the map; it is the same as **Full** below.
+**When the map turns itself down** (only with **Auto**): it steps down **one level** only when the map itself was slow at **three moments at least 10 seconds apart**. If the computer is only busy with something else (a backup, an answer being written, a hidden window), nothing changes. The levels, one at a time:
+
+1. the full map, a little less sharp (only on a sharp screen);
+2. **Light**: no glow;
+3. a still drawing.
+
+A grey line under the map says so (*Running lighter on this computer*) and offers **Draw the full map**, which brings the full map back at once and keeps it. After an hour, the next opening tries one level higher by itself. Running on battery is no reason of its own any more.
 
 **Settings › General › Map beside Ask**, for this computer:
 
 | Choice | What it means |
 |---|---|
-| **Auto** (default) | Full while this computer keeps up; Light when it stays slow or runs on battery; tries again after a day |
+| **Auto** (default) | Full while this computer keeps up, also on battery; one level down when it stays slow; one level up again after an hour |
 | **Full** | A moving 3D map with glow |
 | **Light** | A simpler map, or a still drawing when even that is slow |
 | **Off** | No map. Ask says *Map is off · Turn on in Settings* |
@@ -2899,7 +2909,7 @@ The answer is written out in front of you. What you see on the way:
 
 *Cost $0.10* is the cost of **that one answer**, not of the conversation. Press the row *What this answer read* (or *43 of the 50 pages read, not quoted*) for the details; Pro adds the tokens and rates there.
 
-- **Thinking costs money too.** On models that think, the hidden thinking is billed as output. That is why the same question can cost much more on one model than its price suggests.
+- **Thinking costs money too.** On models that think, the hidden thinking is billed as output. That is why the same question can cost much more on one model than its price suggests. Since v4.22.0 The Curator **counts Gemini's hidden thinking** in the tokens and the cost, and names it (*of which 905 reasoning the model did not show*); before, it was left out. Old answers keep the figure they had: where that shows more thinking than output, the line says the older figure does not count it. Spending limits now count the billed cost too.
 - **Later answers cost more than earlier ones**, because the conversation so far goes along each time. For a new subject, start a **New conversation**.
 
 ### What a good reply looks like
@@ -4626,7 +4636,7 @@ Why your own figures differ:
 
 - **The size of your wiki counts.** With every add the AI also gets the list of pages you already have, so that it links to them instead of making doubles. A short note on a large wiki can cost many times what it costs on an empty one. The estimate takes your wiki into account.
 - **Long documents** are read in several calls. On Claude, the calls share a part that is billed at a lower rate, which saved about 30% of the cost of a typical long document.
-- **Models that think** bill the thinking as output.
+- **Models that think** bill the thinking as output. Since v4.22.0 the estimates for a thinking model hold room for it, so a range can be higher than before.
 - On a very large wiki, only the part of the page list that fits the source is sent. Nothing the AI writes is dropped because of that.
 
 ### Practical guidance

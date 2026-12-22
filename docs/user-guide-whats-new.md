@@ -41,12 +41,8 @@ In this chapter:
 
 1. Open **Setup** (bottom of the rail).
 2. Press **Wide panel**: the button with two arrows pointing out, beside the × at the top right. Your window must be at least 800 pixels wide, otherwise the button is not shown.
-3. The left side is a list, top to bottom:
-   - **What is left**: the things that need you on this computer.
-   - Your **projects**, in the same order as the projects list in Agents' brain. Above 12 projects a field **Find a project** appears: type part of a name.
-   - Your **agents** (agent harnesses).
-   - One line each for **Get started**, **Your brain**, **Team's brain**, **Backup**, **GitHub access** and the rest.
-4. Press a line. Its setup appears on the right: each part with a mark (✓ when it is fine), then the **one next step**. Nothing is written until you press that step's button.
+3. The left side is [six blocks, always in this order](user-guide.md#six-blocks-always-in-this-order-v4220) (since v4.22.0): **What is left**, **Start**, **GitHub and your computers**, **Agents**, **Team**, **Projects**. Above 12 projects a field **Find a project** appears: type part of a name.
+4. Press a row. Its setup appears on the right: each part with a mark (✓ when it is fine), then the **one next step**. Nothing is written until you press that step's button.
 5. To look at the page itself, press **Open the project ›** beside the name (for other lines it says **Open Agents' brain**, **Open Backup** and so on). The page opens, and Setup stays beside it at its normal width, at the same step.
 
 **Keys.** Arrow up and down move through the list. **Enter** opens a line. **Home** and **End** jump to the first and the last line. A letter jumps to the next line that starts with it.
@@ -372,7 +368,7 @@ When this computer still sees the old one: *The Claude app may need a while, or 
 **Join it (everybody else)**
 
 1. Accept GitHub's invitation (an email from GitHub).
-2. **Setup** → **More, when you need it** → **Join a Team project**. Paste the invitation, **Continue**.
+2. **Setup** → **Team** → **Join with an invitation**. Paste the invitation, **Continue**.
 3. The token step: **Create the token on GitHub**, pick the team's repository, paste.
 4. Check the name and what is shared, then **Join the project**. Joining starts no work.
 
@@ -480,14 +476,49 @@ v4.22.0 is about exactness: what you put in comes out the same, or you are told.
 
 | What is new | Read |
 |---|---|
+| Setup is six blocks in one fixed order, and keeps up with what you do | [Setup in six blocks](#setup-in-six-blocks) |
+| The Backup page is a live picture, and a backup is finished when your notes are on GitHub | [Watching a backup](#watching-a-backup) |
+| Claude & ChatGPT: **update your server once**, and it is now called **My Curator Cloud MCP** | [Claude & ChatGPT: update your server once](#claude--chatgpt-update-your-server-once) |
 | A PDF's tables keep their columns, and pages with no text are named | [Supported file types](user-guide.md#supported-file-types) |
-| The full text of every source is kept, and goes to your GitHub with Backup. **Read the warning** | [The full text of a source](user-guide.md#the-full-text-of-a-source) |
+| The full text of every source is kept, and goes to your own private GitHub with Backup. **Read the warning**. Sources added before only after a press | [The full text of a source](user-guide.md#the-full-text-of-a-source) |
 | Ask and your agents look up exact figures, dates and names, and a cited source opens at its line | [Exact figures, dates and names](user-guide.md#exact-figures-dates-and-names) |
 | The handoff before this one is kept | [Working state](user-guide.md#13b-working-state--carrying-context-between-sessions) |
 | A task an agent finished shows **Done** | [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate) |
-| Team's brain shows both of two facts that disagree; update every computer that combines | [Home and Team's brain](user-guide.md#7d-home-and-teams-brain) |
-| Claude & ChatGPT: update your server once (**Update available** in Setup) | [Your brain on your phone](user-guide-phone.md#15c-your-brain-on-your-phone-claude--chatgpt) |
-| The Map lowers itself only after it stays slow, and tries again after a day | [The Map](user-guide.md#how-much-the-map-draws-on-this-computer) |
+| Team's brain shows both of two facts that disagree; **every computer that presses Combine must be on 4.22.0** | [Home and Team's brain](user-guide.md#7d-home-and-teams-brain) |
+| Backup keeps your copy of a file it leaves out, before GitHub's of the same name comes in | [Files Backup leaves out](user-guide.md#files-backup-leaves-out-are-never-replaced-without-a-copy-v4220) |
+| The Map steps down only when it is the map that is slow, and tries again after an hour | [The Map](user-guide.md#how-much-the-map-draws-on-this-computer) |
+| Estimates and costs count a model's hidden thinking | [Ask your brain](user-guide.md#9-ask-your-brain) |
+
+### Setup in six blocks
+
+**What it is.** Setup shows everything on this computer in one order that never changes: **What is left**, **Start**, **GitHub and your computers**, **Agents**, **Team**, **Projects**.
+
+1. Open **Setup** (bottom of the rail). The head says **Setup · N left**: only what needs you is counted.
+2. Read the card on top and press its one button (**Connect…**, **Update…**, **Add an API key** and so on). You see every change before anything is written.
+3. The row that needs you has a mark **where it is**. Press it to open it; **Back** returns.
+4. A connected agent that has not asked anything yet reads **Waiting**: restart it, ask it *list my domains*, and it turns ✓ by itself.
+5. Updates stand under **When you have time**. They are never in the number.
+6. After you save a key, make a domain, connect an agent or set a folder, everything on screen changes at once. No reload.
+
+More: [Setup, the panel](user-guide.md#what-setup-is).
+
+### Watching a backup
+
+1. Open **Backup**. The picture shows this computer, GitHub, your other computers and (if set up) Claude & ChatGPT, with one line under it.
+2. Press **Back up now** and watch each step happen. The line says what is going on.
+3. **Your knowledge is backed up** means GitHub has your notes. If you use Claude & ChatGPT, their copy is made after that; you can leave the page.
+4. A failure stops at its place with one button: **Try again** or **Fix in Setup**.
+
+More: [The Backup page](user-guide.md#the-backup-page-v4120-live-since-v4220).
+
+### Claude & ChatGPT: update your server once
+
+1. Update The Curator on **every** computer first.
+2. **Setup** → the **Agents** block → **Claude & ChatGPT**. The page says **Update available**: press **Update**.
+3. Press **Create the Cloudflare token**, create the token on Cloudflare, paste it, press **Update my server**. Your address and sign-ins stay.
+4. The server is now called **My Curator Cloud MCP**. An app you added before keeps its old label and works the same.
+
+A new set-up is four steps and two live pictures: [Your brain on your phone](user-guide-phone.md#15c-your-brain-on-your-phone-claude--chatgpt).
 
 ---
 
