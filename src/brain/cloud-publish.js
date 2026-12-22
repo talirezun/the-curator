@@ -49,6 +49,8 @@
  */
 
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { getDomainsDir } from './config.js';
 
 export const CLOUD_BRANCH = 'curator-cloud';
@@ -393,6 +395,85 @@ export async function publishIfBehind() {
   const want = [...new Set(record.domains)].sort();
   if (pub && Array.isArray(pub.domains) && pub.domains.length === want.length && pub.domains.every((d, i) => d === want[i])) return null;
   return publishAfterBackup();
+}
+
+// ── the settings, in the same press (v4.22.0, the owner's test T9) ─────────
+//
+// The index is sent by the backup of ANY computer, but only of one that knows
+// the server. That it learns from `.curator/cloud/<install-id>.json`, which
+// waited here for this computer's next backup: a second computer backed up
+// meanwhile and the phone's copy stayed a day old, with no word to anyone.
+// So the press that changes the settings (set-up, domains, update, remove)
+// sends that ONE file: a commit on GitHub's own `main` that adds this file and
+// nothing else, pushed without force. Nothing else of this computer leaves,
+// no page and no change that waits for a backup, and Backup's rules for what
+// it may send are not touched. When this computer stands exactly at GitHub's
+// `main`, its own `main` takes the commit too; else the next backup meets the
+// same file with the same bytes. The commit carries the time of the one before
+// it as its commit time: "as of backup" is read from there, and no page was
+// backed up by it.
+
+const MAIN_REF = 'refs/heads/main';
+const MAIN_SEEN_REF = 'refs/curator-cloud/main';
+const SETTINGS_REF = 'refs/curator-cloud/settings';
+const NOT_SENT = 'Your other computers do not know about this change yet';
+
+/**
+ * Send this computer's Claude & ChatGPT settings file to GitHub's `main`, alone.
+ * → { ok: true, pushed } | { ok: false, code, line }. Never throws.
+ */
+export async function sendCloudSettings() {
+  try {
+    const { installId } = await import('./working-state.js');
+    const { cloudSettingsDir } = await import('./paths.js');
+    const name = `${installId()}.json`;
+    const file = `.curator/cloud/${name}`;
+    let bytes;
+    try { bytes = await readFile(path.join(cloudSettingsDir(getDomainsDir()), name)); } catch { return { ok: true, pushed: false }; }
+    const { commitMessage } = await S();
+    const msg = commitMessage('Claude & ChatGPT settings');
+    for (let round = 0; round < 3; round++) {
+      try { await (await S()).laneFetch([`+${MAIN_REF}:${MAIN_SEEN_REF}`]); } catch (err) { throw classifyPush(String(err && err.message)); }
+      const [base, there, head] = parseBatch((await g(['cat-file', '--batch'], { raw: true, input: `${MAIN_SEEN_REF}\n${MAIN_SEEN_REF}:${file}\nHEAD\n` })).stdout, ['base', 'there', 'head']);
+      if (base.missing) throw new PublishError('git-failed', 'no main');
+      if (!there.missing && there.body.equals(bytes)) return { ok: true, pushed: false };
+      const who = (at) => `The Curator <thecurator@local> ${Math.floor(at / 1000)} +0000`;
+      const now = Date.now();
+      const r = await g(['fast-import', '--quiet', '--force'], { input: Buffer.concat([
+        Buffer.from(`feature done\ncommit ${SETTINGS_REF}\nmark :1\nauthor ${who(now)}\ncommitter ${who(Date.parse(committerTime(base.body)) || now)}\ndata ${Buffer.byteLength(msg)}\n${msg}\nfrom ${base.sha}\nM 100644 inline ${file}\ndata ${bytes.length}\n`),
+        bytes, Buffer.from('\nget-mark :1\ndone\n')]) });
+      const commit = (/([0-9a-f]{40,64})/.exec(String(r.stdout)) || [])[1];
+      if (!commit) throw new PublishError('git-failed', 'no commit');
+      const sent = await g(['push', '--porcelain', '--no-verify', 'origin', `${commit}:${MAIN_REF}`], { okCodes: [1, 128], timeout: 120000 });
+      if (sent.code === 0) {
+        if (!head.missing && head.sha === base.sha) {
+          try {
+            await g(['update-index', '--add', '--cacheinfo', `100644,${blobId(bytes, base.sha.length === 64 ? 'sha256' : 'sha1')},${file}`]);
+            await g(['update-ref', MAIN_REF, commit, base.sha]);
+          } catch { /* the next backup takes it from GitHub */ }
+        }
+        return { ok: true, pushed: true };
+      }
+      // Another computer sent something between the look and the push: look again.
+      if (porcelainRefusal(sent.stdout) !== 'rejected') throw classifyPush(`${sent.stdout}\n${sent.stderr}`, porcelainRefusal(sent.stdout));
+    }
+    throw new PublishError('push-refused');
+  } catch (err) {
+    const code = err instanceof PublishError && REASONS[err.code] ? err.code : 'git-failed';
+    return { ok: false, code, line: `${NOT_SENT}: ${code === 'offline' ? 'GitHub could not be reached.' : code === 'push-refused' ? 'GitHub refused it.' : REASONS[code]} Press Back up now to send it.` };
+  } finally {
+    for (const ref of [MAIN_SEEN_REF, SETTINGS_REF]) await g(['update-ref', '-d', ref], { okCodes: [1] }).catch(() => {});
+  }
+}
+
+/**
+ * After a press that changed Claude & ChatGPT: the settings first (so every other computer's next backup sends the index
+ * too), then the index when it is behind. → null (nothing to send) | { ok: true, … } | { ok: false, code, line }. Never throws.
+ */
+export async function sendAfterPress() {
+  const settings = await sendCloudSettings();
+  const index = await publishIfBehind();
+  return settings.ok ? index : settings;
 }
 
 /** What the index on GitHub is as of (cloud-config.js recordPublished: Home's "as of backup"). Never throws. */
