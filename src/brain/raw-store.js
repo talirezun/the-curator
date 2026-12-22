@@ -490,8 +490,11 @@ export async function appendManifestRecord(domain, record) {
       // The Key Facts version the ingest ran with (2026-11-14). Absent: it ran before Key
       // Facts existed, which earns a data source one more reading (planRepeatIngest).
       ...(Number.isInteger(record.keyFacts) && record.keyFacts > 0 ? { keyFacts: record.keyFacts } : {}),
-      // A record the no-call path wrote to note the gate's answer; not a reading.
+      // A record the no-call path wrote to note the gate's answer, or a run that wrote only
+      // the pages an earlier one missed (v4.22.0); not a reading.
       ...(record.noCall === true ? { noCall: true } : {}),
+      // How a run that wrote only those pages went: the source's row says it (v4.22.0).
+      ...(record.fill && Number.isInteger(record.fill.written) ? { fill: { written: record.fill.written, stopped: record.fill.stopped === true } } : {}),
       // v4.12.0 (C-12): this record follows a rename of the original on this
       // computer; the older lines for the old name stay as history (append-only).
       ...(sanitiseSourceName(record.renamedFrom) ? { renamedFrom: sanitiseSourceName(record.renamedFrom) } : {}),

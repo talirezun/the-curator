@@ -517,7 +517,7 @@ console.log('\n§12  Source guards on the route wiring');
   // AFTER the file lock is acquired, or a lock-refused request would clobber
   // the record of the run that actually holds the lock.
   const lockIdx = routeSrc.indexOf('acquireFileLock(domainPath(domain)');
-  const startIdx = routeSrc.indexOf('startActivity(domain, req.file.originalname)');
+  const startIdx = routeSrc.indexOf('startActivity(domain, source.name)');
   ok(lockIdx > 0 && startIdx > 0 && startIdx > lockIdx,
     'startActivity is called AFTER acquireFileLock — a refused request must not clobber the live run\'s record');
 

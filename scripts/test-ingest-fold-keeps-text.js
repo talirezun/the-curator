@@ -672,7 +672,7 @@ Tags: extra-tag
     await quiet(() => ingestFile(dom2.name, sourceFile('v.md', `${SHORT} Two.`), 'v.md', true, null, { llm: singlePass('v.md', [{ path: 'concepts/rivers.md', content: '# R\n\nGlaciers feed tributaries seasonally.\n' }]) }));
     ok(hasLine(dom2.read('concepts/rivers.md'), 'Glaciers feed tributaries seasonally.'), 'a retried changed file adds its text, with an older summary on disk');
     // Stub still heals; a deleted summary means start again.
-    const stub = '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "w.md" to fix this.\n';
+    const stub = '---\ntype: concept\ntags: [type/concept]\n---\n# stubbed\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "w.md" to fix this.\n';
     const dom3 = makeDomain();
     await quiet(() => ingestFile(dom3.name, sourceFile('w.md', SHORT), 'w.md', false, null, { llm: singlePass('w.md', []) }));
     writeFileSync(path.join(dom3.wiki, 'concepts/stubbed.md'), stub);

@@ -7,7 +7,7 @@ import { unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 import { isSourceFile, refusedSourceAdvice } from '../public/next/shared/source-types.js';
 import { ingestFile, planRepeatIngest, sourceTextForGate } from '../brain/ingest.js';
-import { hashRawSource } from '../brain/raw-store.js';
+import { hashRawSource, resolveRawSource } from '../brain/raw-store.js';
 import { estimateIngestQueueCost } from '../brain/ingest-queue.js';
 import { toUserError } from '../brain/user-errors.js';
 import { scrubPaths } from '../brain/scrub-paths.js';
@@ -36,7 +36,8 @@ import {
 import { MAX_FILE_BYTES, MAX_FILE_MB } from '../brain/ingest-queue.js';
 // "Added recently" on the Add tab (2026-12-02, B-9): read-only, see GET /recent.
 import { listJobs, toWire } from '../brain/ingest-queue.js';
-import { recentIngests } from '../brain/ingest-recent.js';
+import { recentIngests, unwrittenOffer } from '../brain/ingest-recent.js';
+import { ingestRunsOn } from './ingest-queue.js';
 
 // v3.99.2 plain-language errors: an SSE `error` frame never passes through the
 // res.json wrapper, so it is translated here, at the exit. On a hit the frame
@@ -81,6 +82,9 @@ export function ingestDoneEvent(result, overwrite) {
     // Passed through as-is (possibly undefined on an older/partial
     // result shape) — the frontend degrades gracefully when absent.
     tokenUsage: r.tokenUsage,
+    // The pages the AI did not write, and whether only such pages were asked for (v4.22.0).
+    ...(Array.isArray(r.unwritten) && r.unwritten.length ? { unwritten: r.unwritten } : {}),
+    ...(r.onlyUnwritten ? { onlyUnwritten: true } : {}),
     ...(r.newPagesToCompare ? { newPagesToCompare: r.newPagesToCompare } : {}),
     ...(usage ? { spent: spentFromUsage(usage) } : {}),
   };
@@ -98,9 +102,9 @@ async function repeatPlanFor(domain, filePath, file = null) {
     const sha256 = await hashRawSource(filePath);
     // The gate reads the upload itself: the run reads the same bytes (2026-11-14).
     const plan = await planRepeatIngest(domain, sha256, model, file ? { sourceText: () => sourceTextForGate(filePath, file.originalname) } : {});
-    // A Key Facts reading costs money: the plan carries the same estimate the run line
-    // shows, so the dialog can say "about $X" before the press (2026-11-14).
-    if (plan.kind === 'key-facts' && file && Number.isFinite(file.size)) {
+    // A Key Facts reading, or one that fills gaps, costs money: the plan carries the same
+    // estimate the run line shows, so the dialog can say the price before the press.
+    if ((plan.kind === 'key-facts' || plan.kind === 'gaps') && file && Number.isFinite(file.size)) {
       try {
         const e = (await estimateIngestQueueCost(domain, [{ name: file.originalname, size: file.size, sha256 }])).estimate || {};
         plan.estimate = { usdLow: e.usdLow ?? null, usdHigh: e.usdHigh ?? null };
@@ -233,13 +237,25 @@ router.post('/', upload.single('file'), async (req, res) => {
       });
     }
 
-    if (!req.file) return res.status(400).json({ error: 'file is required' });
+    // `unwritten: "summaries/x.md"` instead of a file: write the pages of that source the AI
+    // did not write before, from the original kept in raw/, and nothing else. The press is
+    // on the source's row under Added recently, which shows the number and the price.
+    let source = req.file ? { path: req.file.path, name: req.file.originalname } : null;
+    const onlyUnwritten = !req.file && typeof req.body.unwritten === 'string';
+    if (onlyUnwritten) {
+      const offer = await unwrittenOffer(domain, req.body.unwritten);
+      if (!offer) return res.status(409).json({ error: 'Every page of this source is written. Nothing was sent to the AI.' });
+      const raw = offer.filename ? await resolveRawSource(domain, offer.filename) : null;
+      if (!raw || !raw.ok) return res.status(409).json({ error: `The original${offer.source ? ` "${offer.source}"` : ''} ${offer.otherVersion ? 'on this computer is another version' : 'is not on this computer'}. Add the file again to write these pages.` });
+      source = { path: raw.absPath, name: raw.filename };
+    }
+    if (!source) return res.status(400).json({ error: 'file is required' });
 
     // ── Duplicate check ──────────────────────────────────────────────────────
     // Before any spend: the same bytes under ANY name, and what a press can really change.
     // A plan that cannot be read never blocks: the ingest itself decides again.
-    const existingPath = path.join(rawPath(domain), req.file.originalname);
-    if (overwrite !== 'true') {
+    const existingPath = path.join(rawPath(domain), source.name);
+    if (overwrite !== 'true' && !onlyUnwritten) {
       const plan = await repeatPlanFor(domain, req.file.path, req.file);
       if (existsSync(existingPath) || plan.sameContent) {
         return res.status(409).json({
@@ -318,7 +334,7 @@ router.post('/', upload.single('file'), async (req, res) => {
     // the activity record. Best-effort — a null id degrades to exactly the
     // pre-v3.24.0 behaviour (events stream to whoever is watching and are
     // remembered by nobody), never to a failed ingest.
-    try { activityId = startActivity(domain, req.file.originalname); } catch { activityId = null; }
+    try { activityId = startActivity(domain, source.name); } catch { activityId = null; }
 
     // ── PRE-SPEND GATE: THE MODEL IS GONE, SO DO NOT START ──────────────────
     //
@@ -372,10 +388,11 @@ router.post('/', upload.single('file'), async (req, res) => {
     try {
       const result = await ingestFile(
         domain,
-        req.file.path,
-        req.file.originalname,
-        overwrite === 'true',
-        emit  // onProgress callback → emits {type, pct, message} events
+        source.path,
+        source.name,
+        overwrite === 'true' || onlyUnwritten,
+        emit,  // onProgress callback → emits {type, pct, message} events
+        onlyUnwritten ? { onlyUnwritten: req.body.unwritten, shownUsd: Number(req.body.shownUsd) } : {}
       );
 
       emit(ingestDoneEvent(result, overwrite));
@@ -453,6 +470,15 @@ router.get('/recent', async (req, res) => {
     let jobs = [];
     try { jobs = (await listJobs()).filter((j) => j && j.domain === domain).map(toWire); } catch { jobs = []; }
     const recent = await recentIngests(domain, { activity, jobs });
+    // A read-only copy of a Shared Brain is written by its updates alone: no press there.
+    if (await isDomainReadonly(domain)) for (const row of recent) delete row.unwritten;
+    // The estimate becomes its price and its run line, as the Add button has them.
+    for (const row of recent) {
+      if (!row.unwritten) continue;
+      const { priced, ...offer } = row.unwritten;
+      const e = (priced && priced.estimate) || {};
+      row.unwritten = { ...offer, usdLow: e.usdLow ?? null, usdHigh: e.usdHigh ?? null, runsOn: priced ? ingestRunsOn(priced) : null };
+    }
     res.json({ ok: true, recent });
   } catch (err) {
     console.error('[ingest] recent error:', err);

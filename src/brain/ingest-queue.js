@@ -207,7 +207,7 @@ import {
 } from './ingest.js';
 import { hashRawSource } from './raw-store.js';
 import { EXISTING_FACTS_MAX_CHARS, EXISTING_FACTS_MAX_PAGES } from './existing-facts.js';
-import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall } from './llm.js';
+import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall, cacheRatesFor } from './llm.js';
 import { scanWiki } from './health.js';
 
 const { buildPrompt, buildOutlinePrompt, buildBatchPromptParts, TEXT_CAP } = ingestTesting;
@@ -890,6 +890,38 @@ function onePageOutputTokens(model) {
   return Math.ceil(AVG_OUTPUT_TOKENS_PER_CALL / ingestTesting.BATCH_SIZE) + (batch - AVG_OUTPUT_TOKENS_PER_CALL);
 }
 
+/** A run that writes the pages left over stops at this share of the upper price shown, as Compare all does. */
+export const FILL_SPEND_MARGIN = 1.2;
+
+/**
+ * Keeps a run inside `FILL_SPEND_MARGIN` of the price a person saw. What a call will cost is
+ * not known before it answers, but the longest reply it may give is: `room` lowers that
+ * until even a reply that uses all of it stays inside. It answers 0, and the run asks
+ * nothing more, when what is left would not hold a reply of the planned size.
+ * @returns {{room: Function, reason: Function, stopped: boolean}|null} null: no price to hold
+ */
+export function spendLimit({ model, shownUsd, spentUsd }) {
+  if (!(shownUsd > 0) || !getModelPrice(model)) return null;
+  const stopAt = shownUsd * FILL_SPEND_MARGIN;
+  const usd = (n) => `$${n.toFixed(4)}`;
+  const limit = {
+    stopped: false,
+    room(promptChars, maxTokens, pages) {
+      const spent = spentUsd();
+      const rates = estimateCallRates(model, promptChars, CHARS_PER_TOKEN) || getModelPrice(model);
+      // A tenth more than the estimate's own count, and the dear rate of a first cache write.
+      const input = (promptChars / CHARS_PER_TOKEN) * tokenizerFactorOf(model) * 1.1 * (rates.input / 1e6) * (/^claude-/.test(model) ? cacheRatesFor(model).write : 1);
+      const reply = Number.isFinite(spent) ? Math.floor(((stopAt - spent - input) * 1e6) / rates.output) : 0;
+      const planned = pages > 1 ? outputTokensPerCall(model, 'multi-phase') : onePageOutputTokens(model);
+      if (reply >= Math.min(planned, maxTokens)) return Math.min(reply, maxTokens);
+      limit.stopped = true;
+      return 0;
+    },
+    reason: () => `Stopped at the limit: ${usd(spentUsd() || 0)} was spent, and one more call could have passed ${usd(stopAt)}, 120% of the ${usd(shownUsd)} shown. What was written is kept.`,
+  };
+  return limit;
+}
+
 /**
  * Total-LLM-call-count interpolation, built ONLY from cited real anchors in
  * docs/ingestion-pipeline.md §8 ("Performance characteristics"):
@@ -1016,10 +1048,13 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
   // negative value reaching `'x'.repeat()` throws a RangeError that surfaced
   // as an HTTP 500 (`{"error":"Invalid count value: -5000"}`).
   const chars = Math.max(0, Math.min(f.size, TEXT_CAP));
-  const counts = estimateCallCounts(chars);
+  // `f.fill`: only so many pages are asked for, the ones an earlier run could not write
+  // (ingest.js, planRepeatIngest). No page plan, one call for each BATCH_SIZE of them.
+  const fillBatches = f.fill > 0 ? Math.ceil(f.fill / ingestTesting.BATCH_SIZE) : 0;
+  const counts = fillBatches ? { mode: 'multi-phase', totalCalls: fillBatches, numBatches: fillBatches } : estimateCallCounts(chars);
   const { mode } = counts;
   // The existing-facts block, on a domain that has pages (see EXISTING_FACTS_EXTRA_OUTPUT_TOKENS).
-  const factsChars = withKeyFacts && hasPages(promptFiles) ? EXISTING_FACTS_MAX_CHARS + 2 : 0;
+  const factsChars = withKeyFacts && !fillBatches && hasPages(promptFiles) ? EXISTING_FACTS_MAX_CHARS + 2 : 0;
   // Multi-phase plans each strong existing page the outline left out: at most
   // EXISTING_FACTS_MAX_PAGES pages, so at most EXISTING_FACTS_EXTRA_BATCHES more batch
   // calls, each priced like any batch (audit 2026-11-14: a 31 KB follow-up billed above
@@ -1048,8 +1083,8 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
     const batchChars = batchParts.prefix.length + batchParts.suffix.length + (withKeyFacts ? KEY_FACTS_RULE.length + 2 + factsChars : 0);
     // The outline gets only the pages' names (a line of paths), well within the same allowance.
     const outlineChars = outline.length + (withKeyFacts ? factsChars : 0);
-    promptChars = outlineChars + numBatches * batchChars;
-    callChars = [outlineChars, ...Array(numBatches).fill(batchChars)];
+    callChars = [...(fillBatches ? [] : [outlineChars]), ...Array(numBatches).fill(batchChars)];
+    promptChars = callChars.reduce((n, c) => n + c, 0);
   }
 
   // The model's measured tokenizer premium counts in the figure, on every path: the
@@ -1092,7 +1127,9 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
   if (mode === 'multi-phase') {
     const chars = callChars[callChars.length - 1];
     const r = (model && estimateCallRates(model, chars, CHARS_PER_TOKEN)) || price;
-    retryHigh += LEFT_OUT_MAX_CALLS * (((chars / CHARS_PER_TOKEN) * factor / 1e6) * r.input + (onePageOutputTokens(model) / 1e6) * r.output);
+    // Two tries a page at most, so a few pages cannot use all five.
+    const single = fillBatches ? Math.min(LEFT_OUT_MAX_CALLS, 2 * f.fill) : LEFT_OUT_MAX_CALLS;
+    retryHigh += single * (((chars / CHARS_PER_TOKEN) * factor / 1e6) * r.input + (onePageOutputTokens(model) / 1e6) * r.output);
   }
 
   // ── TIERED PRICE (claude-haiku-5-5): PRICE EACH PLANNED CALL ON ITS OWN ──
@@ -1293,7 +1330,7 @@ const SHA256_RE = /^[0-9a-f]{64}$/;
  * @param {Array<{name:string, size:number, sha256?:string}>} accepted  in run order
  * @returns {Promise<Map<string, string>>} name -> reason
  */
-async function findNoCallFiles(domain, accepted, { overwrite, model, keyFacts = null }) {
+async function findNoCallFiles(domain, accepted, { overwrite, model, keyFacts = null, fills = null }) {
   const out = new Map();
   const seen = new Set();
   const rawDir = rawPath(domain);
@@ -1306,6 +1343,7 @@ async function findNoCallFiles(domain, accepted, { overwrite, model, keyFacts = 
     if (model && typeof f.sha256 === 'string' && SHA256_RE.test(f.sha256)) {
       try {
         const plan = await planRepeatIngest(domain, f.sha256, model);
+        if (plan && plan.fill && fills) fills.set(f.name, plan.fill.length);
         if (plan && plan.kind === 'nothing') out.set(f.name, 'unchanged');
         // Priced like any reading; the caller lists it with its reason (2026-11-14).
         else if (plan && plan.kind === 'key-facts' && keyFacts) keyFacts.set(f.name, plan.gateUnknown === true ? 'maybe' : 'on');
@@ -1321,8 +1359,9 @@ async function findNoCallFiles(domain, accepted, { overwrite, model, keyFacts = 
  * @param {Array<{name: string, size: number, sha256?: string}>} files  metadata only — no
  *   bytes read. `sha256` (optional, lowercase hex) lets a file this model already read
  *   be priced at $0; see findNoCallFiles.
- * @param {{overwrite?: boolean}} [opts]  `overwrite: false` prices a name already in raw/
- *   at $0, because createJob will skip it.
+ * @param {{overwrite?: boolean, onlyUnwritten?: number}} [opts]  `overwrite: false` prices a
+ *   name already in raw/ at $0, because createJob will skip it. `onlyUnwritten` prices the
+ *   one file given as a run that writes only that many pages (ingest-recent.js).
  */
 export async function estimateIngestQueueCost(domain, files, opts = {}) {
   const list = Array.isArray(files) ? files : [];
@@ -1425,8 +1464,10 @@ export async function estimateIngestQueueCost(domain, files, opts = {}) {
   // A file that will finish without a call costs nothing and plans no calls. It stays in
   // `accepted` (the list the user confirms) and is named in `files.noCall`.
   const keyFactsReread = new Map();
-  const noCall = await findNoCallFiles(domain, accepted, { overwrite: opts && opts.overwrite, model, keyFacts: keyFactsReread });
-  const priced = accepted.filter(f => !noCall.has(f.name));
+  const fills = new Map();   // name -> how many pages this reading will ask for, and nothing else
+  if (opts && opts.onlyUnwritten > 0 && accepted[0]) fills.set(accepted[0].name, opts.onlyUnwritten);
+  const noCall = await findNoCallFiles(domain, accepted, { overwrite: opts && opts.overwrite, model, keyFacts: keyFactsReread, fills });
+  const priced = accepted.filter(f => !noCall.has(f.name)).map(f => (fills.has(f.name) ? { ...f, fill: fills.get(f.name) } : f));
   const kfMode = (f) => {
     const v = keyFactsReread.get(f.name);
     if (v === 'on') return 'on';

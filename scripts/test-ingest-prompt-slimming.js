@@ -1051,7 +1051,7 @@ section('16. Phase 1 outline budget is HELD at 24576 (proxy-sizing was wrong, an
     'Phase 1 usage is reported at both attempts, at the accepted outline, and defined once');
   ok(/makeCallUsageProbe\(onUsage\)/.test(src),
     'both outline calls are metered by a probe that wraps the ingest-wide accumulator');
-  ok(/reportOutlineUsage\('complete \(accepted outline\)', acceptedOutlineUsage, allPages\.length\)/.test(src),
+  ok(/reportOutlineUsage\('complete \(accepted outline\)', outlineUsage, allPages\.length\)/.test(src),
     'the accepted outline is logged WITH its page count — the pages-vs-tokens datapoint sizing needs');
   ok(src.indexOf('reportOutlineUsage(firstFailedOnTokenLimit') > src.indexOf('firstFailedOnTokenLimit = true;'),
     'attempt 1 is reported AFTER the catch, so the overflow case (the interesting one) is measured too');
@@ -1213,7 +1213,7 @@ section('18. Concise single-page retry (v3.0.17) before falling back to a stub')
 
   // The retry must reuse the SAME budget — raising it here would re-create the
   // runaway-burn problem this release is fixing, one page at a time.
-  const retryBlock = src.slice(src.indexOf('retrying with a brevity directive'),
+  const retryBlock = src.slice(src.indexOf('one concise retry before giving up'),
                                src.indexOf('stub created.'));
   ok(retryBlock.includes('MULTI_PHASE_SINGLE_PAGE_TOKENS'),
     'the concise retry reuses the single-page budget rather than raising it');

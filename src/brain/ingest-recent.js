@@ -25,10 +25,14 @@
  * yet", which the screen says in words.
  */
 
-import { readFile, stat, open } from 'fs/promises';
+import { readFile, readdir, stat, open } from 'fs/promises';
 import path from 'path';
 import { wikiPath } from './files.js';
 import { localDateStamp } from './local-date.js';
+import { leftByThisSource, unwrittenPages } from './ingest.js';
+import { estimateIngestQueueCost } from './ingest-queue.js';
+import { hashRawSource, readManifest, resolveRawSource } from './raw-store.js';
+import { sourcesPath } from './source-text.js';
 
 /** How much of the end of log.md is read. The newest entries are at the end. */
 export const LOG_TAIL_BYTES = 512 * 1024;
@@ -193,6 +197,43 @@ export function composeRecent(entries, activity, jobs, domain, limit = RECENT_MA
 }
 
 /**
+ * The pages a source was to write and that the AI did not write, with the price of asking
+ * for those pages only. null when there is none. The number comes from the pages on disk
+ * now, so it goes down as they are written, by whatever way.
+ *
+ * `filename` is null when the original is not on this computer (raw/ is not backed up), or
+ * when the copy here is not what the run that left the pages read (`otherVersion`). `lastTry` says how the
+ * last press went: { written, stopped }.
+ * @returns {Promise<{summaryPath:string, pages:string[], source:string|null, filename:string|null,
+ *   otherVersion:boolean, lastTry:object|null, priced:object|null}|null>}  `priced` is the batch estimate's own answer
+ */
+export async function unwrittenOffer(domain, summaryPath) {
+  const pages = await unwrittenPages(domain, summaryPath);
+  if (!pages.length) return null;
+  const out = { summaryPath, pages: pages.map((p) => p.path).slice(0, MAX_PAGES), count: pages.length, source: null, filename: null, otherVersion: false, lastTry: null, priced: null };
+  const records = await readManifest(domain);
+  const last = records.filter((r) => r.summaryPath === summaryPath && r.completed !== false && !r.keptText).pop();
+  out.source = last ? last.filename : null;
+  out.lastTry = last && last.fill ? last.fill : null;
+  const raw = last ? await resolveRawSource(domain, last.filename) : null;
+  if (!raw || !raw.ok) return out;
+  if (!leftByThisSource(records, summaryPath, await hashRawSource(raw.absPath))) return { ...out, otherVersion: true };
+  out.filename = raw.filename;
+  out.priced = await estimateIngestQueueCost(domain, [{ name: raw.filename, size: await textSize(domain, summaryPath, raw.bytes) }], { onlyUnwritten: pages.length });
+  return out;
+}
+
+/** What the price is worked out from: the source's kept text when there is one (a PDF is far larger than its text). */
+async function textSize(domain, summaryPath, fallback) {
+  const stem = `${path.posix.basename(summaryPath, '.md')}.`;
+  try {
+    const kept = (await readdir(sourcesPath(domain))).filter((n) => n.startsWith(stem) && /^[0-9a-f]{8}\.txt$/.test(n.slice(stem.length)));
+    if (kept.length === 1) return (await stat(path.join(sourcesPath(domain), kept[0]))).size;
+  } catch { /* none kept */ }
+  return fallback;
+}
+
+/**
  * The rows for one domain. Reads log.md's tail; the activity records and the
  * batch jobs are passed in by the route (already wire-safe there).
  */
@@ -203,5 +244,20 @@ export async function recentIngests(domain, { activity = [], jobs = [], limit = 
   } catch {
     text = '';
   }
-  return composeRecent(parseIngestLog(text), activity, jobs, domain, limit);
+  const all = composeRecent(parseIngestLog(text), activity, jobs, domain, Infinity);
+  const rows = all.slice(0, limit);
+  // Only a run that said so can have left pages unwritten, so an ordinary list reads no page.
+  // The newest run that names the summary carries it, and stays listed until it is settled,
+  // however much was added since.
+  const seen = new Set();
+  for (const row of all) {
+    const summaryPath = row.pages.find((p) => p.startsWith('summaries/'));
+    if (!summaryPath || seen.has(summaryPath) || seen.size >= RECENT_MAX || !row.notes.some((n) => /\bstub\b/i.test(n))) continue;
+    seen.add(summaryPath);
+    try {
+      const offer = await unwrittenOffer(domain, summaryPath);
+      if (offer) { row.unwritten = offer; if (!rows.includes(row)) rows.push(row); }
+    } catch (err) { console.error('[ingest-recent] unwritten pages:', err && err.message); }
+  }
+  return rows;
 }
