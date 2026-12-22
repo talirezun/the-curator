@@ -1083,7 +1083,7 @@ Afterwards the harness reads **Not connected here · removed from this computer*
 
 ### A second computer: Add this computer
 
-Everything marked "this computer only" is set up again on each computer, and only that. The empty **Your brain** has **Get it from GitHub**, and Setup's **Get started** asks **Already using The Curator on another computer?** Both open **Add this computer** ([every press](#your-brain-is-empty-three-ways-to-begin)), three steps:
+Everything marked "this computer only" is set up again on each computer, and only that. The empty **Your brain** has **Get it from GitHub**, and Setup's **GitHub and your computers** page asks **Already using The Curator on another computer?** (**Get it from GitHub…**). Both open **Add this computer** ([every press](#your-brain-is-empty-three-ways-to-begin)), three steps:
 
 ```mermaid
 flowchart LR
@@ -1985,7 +1985,7 @@ The state line, **Goes to**, the three tabs (**Add · Pages · Health**) and the
 
 ### Where first run sends you
 
-To **Home**, with **Setup** open beside it. Setup's section **Get started** asks for an API key, and **Your brain** for a first domain. Your brain is on another computer already? Take one of the [three ways to begin](#your-brain-is-empty-three-ways-to-begin). Press **I only use agents** if you need no key: project context and the connection to your agents work without one. See [§5](#5-first-run--the-setup-panel).
+To **Home**, with **Setup** open beside it. Its **What is left** card asks for the knowledge folder, an API key and a first domain (all on the **Start** page too). Your brain is on another computer already? Take one of the [three ways to begin](#your-brain-is-empty-three-ways-to-begin). Press **I only use agents** if you need no key: project context and the connection to your agents work without one. See [§5](#5-first-run--the-setup-panel).
 
 ---
 

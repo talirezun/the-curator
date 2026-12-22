@@ -280,9 +280,8 @@ Setup's installer says what it did not do, in plain words in Simple and with the
 | `file_on_remote` | The project's repository already has this file, but this copy does not | `git pull`, then connect again |
 | `tracked_cannot_hide` | The file is already tracked by the repository, so **Keep it on this computer only** cannot hide it | Keep it, or remove it from the repository yourself |
 | `not_a_git_repo` · `exclude_outside_git` · `exclude_changed` | There is nothing to keep out of, the repository's own ignore file is not in a place Setup may write, or it changed after the preview | Preview again; the file stays on this computer anyway |
-| `goals_invalid` | The choices under **What you came for** could not be saved | Pick from the four sections |
 | `item_gone` · `already_done` | The item is no longer listed, or was already done | Close it; Setup refreshes |
-| `retired` (HTTP 410) | An old route that moved: *This moved to Setup › Connect your AI agent.* | Use Setup |
+| `retired` (HTTP 410) | An old route that moved: *This moved to Setup.* | Use Setup |
 | `config_changed` · `changed_since` | A file changed after the preview, or after Setup wrote it, so Setup will not overwrite or undo it | Check again; Undo names the file |
 | `undo_expired` · `already_undone` · `run_not_found` | Undo is kept 30 days on this computer, once | None |
 

@@ -417,7 +417,7 @@ In this chapter:
 
 ### Your brain on your phone and on the web
 
-**What it is.** Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com can now **read** your brain and your projects, through a small server of your own on a free Cloudflare account. **Where:** Setup › Connect your AI agent › **Claude & ChatGPT**. **You need:** Backup connected and backed up once, a free Cloudflare account, about 10 minutes. Every step, with pictures: [§15c Your brain on your phone](#15c-your-brain-on-your-phone-claude--chatgpt).
+**What it is.** Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com can now **read** your brain and your projects, through a small server of your own on a free Cloudflare account. **Where:** Setup › **Claude & ChatGPT** (the last row under **Agents**). **You need:** Backup connected and backed up once, a free Cloudflare account, about 10 minutes. Every step, with pictures: [§15c Your brain on your phone](#15c-your-brain-on-your-phone-claude--chatgpt).
 
 ### Claude Code in the terminal is its own agent harness
 
@@ -428,7 +428,7 @@ In this chapter:
 Connecting the Claude app does **not** connect the terminal. Until v4.21.0 the terminal's row said *Connected in the Claude app only*, which read like "connected". It now says plainly **Not connected in the terminal**, with *the Claude app has its own connection, and the terminal needs its own*.
 
 **Steps to connect the terminal:**
-1. Open **Setup › Connect your AI agent › Connect an agent harness** and choose **Claude Code (terminal)**. (Setup's list shows the terminal only once it has a connection of its own.)
+1. Open **Setup › Agents** and press **Claude Code (terminal)** (or **Connect another…**). (Setup's list shows the terminal only once it has a connection of its own.)
 2. Press **Connect** on its card (or **Connect it for me**). After a preview, Setup runs Claude Code's own command for you (`claude mcp add … --scope user`).
 3. Start a new Claude Code session in the terminal and ask it something about The Curator.
 

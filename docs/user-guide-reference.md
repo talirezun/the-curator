@@ -421,7 +421,7 @@ When a second Curator runs over the same folder, both windows show a banner at t
 
 ### Agents — moved to Setup
 
-Connecting agents, their skills and their instruction files are in **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
+Connecting agents, their skills and their instruction files are in **Setup › Agents** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
 
 <a id="default-domain-for-mcp-writes"></a>
 
