@@ -219,8 +219,8 @@ export async function exchange(worker, env, client, location, verifier) {
 }
 
 /** The whole sign-in, with a fresh pairing code from the admin channel. Returns the token answer. */
-export async function signIn(worker, env) {
-  const client = await registerClient(worker, env);
+export async function signIn(worker, env, redirect = undefined) {
+  const client = await registerClient(worker, env, redirect);
   const { json: pc } = await admin(worker, env, '/admin/pairing-code', {});
   const page = await openSignIn(worker, env, client);
   const sent = await submitCode(worker, env, page, pc.code);

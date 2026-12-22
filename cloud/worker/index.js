@@ -35,8 +35,8 @@ import { CLOUD_INDEX_FORMAT } from '../../src/brain/cloud-index-read.js';
 import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
 import { json, sameSecret, validTimeZone } from './util.js';
 import {
-  readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode,
-  dropPairingCode, openSignIn, noteAsked, lastAsked, __resetAskedMemo, PairingGate,
+  readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode, notePage,
+  dropPairingCode, openSignIn, appOf, noteSignedIn, noteAsked, appsState, forgetApps, __resetAskedMemo, PairingGate,
 } from './state.js';
 import { signInPage, messagePage, homePage, PAGE_CSP, PROBLEM_WORDS } from './pages.js';
 
@@ -83,7 +83,7 @@ const apiHandler = {
       repo: repoOf(env),
       timeZone: cfg.timeZone,
       openBranch: async () => openBranch({ token: gh.token, repo: repoOf(env) }),
-      onAsked: () => { ctx.waitUntil(noteAsked(env).catch(() => {})); },
+      onAsked: () => { ctx.waitUntil(noteAsked(env, props.app || '').catch(() => {})); },
     });
   },
 };
@@ -97,8 +97,9 @@ async function authorize(request, env) {
       const authReq = await oauth.parseAuthRequest(request);
       const details = await oauth.describeConsent(authReq);
       const st = await pairingState(env);
-      const problem = st.burnt ? PROBLEM_WORDS.burnt() : st.active ? '' : st.expired ? PROBLEM_WORDS.expired() : PROBLEM_WORDS['no-code']();
+      const problem = st.active ? '' : st.expired ? PROBLEM_WORDS.expired() : PROBLEM_WORDS['no-code']();
       const consent = await oauth.beginConsent(authReq);
+      await notePage(env, consent.handle);
       return html(signInPage(details, consent.handle, problem), 200, consent.headers);
     }
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'GET, POST' } });
@@ -114,20 +115,23 @@ async function authorize(request, env) {
       redirectHost: String(form.get('host') || '').slice(0, 200),
       redirectIsLoopback: form.get('loop') === '1',
     };
-    const check = await checkPairingCode(env, String(form.get('code') || ''));
+    const check = await checkPairingCode(env, String(form.get('code') || ''), handle);
     if (!check.ok) {
       const line = check.reason === 'wrong' ? PROBLEM_WORDS.wrong(check.triesLeft) : PROBLEM_WORDS[check.reason]();
       return html(signInPage(shown, handle, line), check.reason === 'wrong' ? 401 : 403);
     }
     const approved = await oauth.approveConsent(request, handle);
     const cfg = await readConfig(env);
+    const app = appOf(approved.request.redirectUri);
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: USER,
       metadata: {},
       scope: approved.request.scope.filter((s) => SCOPES.includes(s)),
-      props: { epoch: cfg.epoch },
+      props: { epoch: cfg.epoch, app },
     });
+    // The desktop's picture says which app signed in; a note that fails never stops a sign-in.
+    if (app) await noteSignedIn(env, app).catch(() => {});
     approved.headers.set('Location', redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   } catch (err) {
@@ -158,7 +162,8 @@ async function adminRoute(request, env, path) {
     const out = {
       ok: true, version: SERVER_VERSION, repo: repoOf(env), branch: branchOf(env),
       githubToken: gh.source, asOf: null, asOfWords: null, indexCurator: null,
-      pairing: await pairingState(env), lastAskedAt: await lastAsked(env), timeZone: cfg.timeZone,
+      pairing: await pairingState(env),
+      ...(await appsState(env, () => env.OAUTH_PROVIDER.listUserGrants(USER, { limit: 100 }))), timeZone: cfg.timeZone,
     };
     try {
       const branch = openBranch({ token: gh.token, repo: repoOf(env) });
@@ -184,6 +189,7 @@ async function adminRoute(request, env, path) {
   if (path === '/admin/sign-out-all') {
     await writeConfig(env, { ...cfg, epoch: (cfg.epoch || 1) + 1 });
     await dropPairingCode(env);
+    await forgetApps(env);
     let signedOut = 0;
     let cursor;
     const oauth = env.OAUTH_PROVIDER;
