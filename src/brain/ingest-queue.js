@@ -202,6 +202,7 @@ import {
   planRepeatIngest,
   KEY_FACTS_RULE as ingestKeyFactsRule,
   FOLLOWUP_RETRY_MODEL,
+  LEFT_OUT_MAX_CALLS,
   __testing as ingestTesting,
 } from './ingest.js';
 import { hashRawSource } from './raw-store.js';
@@ -1060,6 +1061,15 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
       const p2 = getModelPrice(FOLLOWUP_RETRY_MODEL);
       retryHigh += Math.max(callUsd(FOLLOWUP_RETRY_MODEL, p2), 0);
     }
+  }
+
+  // Pages the AI leaves out of its replies are asked for again, at most
+  // LEFT_OUT_MAX_CALLS calls the size of a batch call (ingest.js). Not planned, so in the
+  // dear bound only.
+  if (mode === 'multi-phase') {
+    const chars = callChars[callChars.length - 1];
+    const r = (model && estimateCallRates(model, chars, CHARS_PER_TOKEN)) || price;
+    retryHigh += LEFT_OUT_MAX_CALLS * (((chars / CHARS_PER_TOKEN) * factor / 1e6) * r.input + (perCallOut / 1e6) * r.output);
   }
 
   // ── TIERED PRICE (claude-haiku-5-5): PRICE EACH PLANNED CALL ON ITS OWN ──

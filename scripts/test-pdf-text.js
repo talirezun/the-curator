@@ -9,12 +9,12 @@
  *
  * Run: node scripts/test-pdf-text.js
  */
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { tinyPdf, t, tm, tj, widthOf } from './test-helpers/tiny-pdf.mjs';
-import { readPdf, unreadPagesNotice, pageTextFromItems } from '../src/brain/pdf-text.js';
+import { readPdf, unreadPagesNotice, rightToLeftNotice, pageTextFromItems } from '../src/brain/pdf-text.js';
 
 const { removeOnExit } = createRequire(import.meta.url)('./test-helpers/own-temp.cjs');
 
@@ -96,12 +96,51 @@ eq(await read(left.map((s, i) => t(50, 700 - i * 12, 10, s)).join('') + right.ma
   [...left, ...right].join('\n'), 'two columns, drawn one after the other, are read one after the other');
 eq(await read(left.map((s, i) => t(50, 700 - i * 12, 10, s) + t(320, 700 - i * 12, 10, right[i])).join('')),
   left.map((s, i) => `${s} | ${right[i]}`).join('\n'), 'drawn line across line, the order is as before and the columns stay apart');
-eq(pageTextFromItems([{ str: 'ab', dir: 'rtl', width: 10, transform: [10, 0, 0, 10, 100, 700] }, { str: 'cd', dir: 'rtl', width: 10, transform: [10, 0, 0, 10, 87, 700] }]), 'ab cd', 'right-to-left text keeps its order');
+eq(pageTextFromItems([{ str: 'שלום', dir: 'rtl', width: 20, transform: [10, 0, 0, 10, 100, 700] }, { str: 'עולם', dir: 'rtl', width: 20, transform: [10, 0, 0, 10, 77, 700] }]), 'שלום עולם', 'right-to-left words drawn in reading order stay in it');
 {
   let x = 50; const items = [];
   for (const c of 'TOTAL') { items.push({ str: c, width: 6, transform: [10, 0, 0, 10, x, 700] }); x += 9; }
   items.push({ str: '1', width: 5.56, transform: [10, 0, 0, 10, x + 8, 700] }, { str: '2', width: 5.56, transform: [10, 0, 0, 10, x + 8 + 8.56, 700] });
   eq(pageTextFromItems(items), 'TOTAL | 12', 'widely set letters and figures are not torn');
+}
+
+section('Real prints: Chrome and macOS, justified, 7 to 18 points, left to right and right to left');
+{
+  // Made by printing a page of random words and figures and keeping what pdf.js hands the
+  // reader: [text, x, y, width, size, right-to-left]. No font travels with it.
+  const prints = JSON.parse(readFileSync(new URL('./test-helpers/printed-pdf-items.json', import.meta.url), 'utf8'));
+  const items = (list) => list.map(([str, x, y, width, size, rtl]) => ({ str, width, dir: rtl ? 'rtl' : 'ltr', transform: [size, 0, 0, size, x, y] }));
+  const line = (s) => s.replace(/(\d-)\n(?=\d)/g, '$1').replace(/\s*\n\s*/g, ' ').trim();
+  const same = (s) => s.normalize('NFKC').replaceAll('\u06cc', '\u064a');   // the fonts name one yeh for both
+  for (const p of prints) {
+    const got = pageTextFromItems(items(p.items));
+    if (p.kind === 'lines') {
+      const lines = got.split('\n').map(same);
+      for (const w of p.want) ok(lines.includes(same(w)), `${p.from}: ${w}`, got);
+    } else eq(p.kind === 'text' ? line(got) : got.trim(), p.want, `${p.from}: a ${p.kind} of ${p.want.length} characters arrives word for word`);
+  }
+  ok(new Set(prints.map((p) => p.from)).size > 12, `${prints.length} prints`);
+}
+
+section('A typed space is a word space, a typed space at the end of a cell is not');
+eq(pageTextFromItems([{ str: 'The office had 1 ', width: 80, transform: [10, 0, 0, 10, 50, 700] }, { str: '234 people came', width: 75, transform: [10, 0, 0, 10, 131.5, 700] }]), 'The office had 1 234 people came', 'a figure across two drawn pieces of a sentence');
+eq(await read([['Name', 'Plan', 'Real'], ['Fish', '12', '500'], ['Bread', '7', '650']].map((g, i) => { let x = 50; return g.map((s) => { const op = t(x, 700 - i * 15, 10, `${s} `); x += widthOf(`${s} `, 10) + 3; return op; }).join(''); }).join('')).then((s) => s.split('\n')[1]),
+  'Fish | 12 | 500', 'two figures with a typed space after each stay two');
+
+section('Right to left: what cannot be known is said');
+{
+  const he = (str, x, width, dir = 'rtl') => ({ str, dir, width, transform: [10, 0, 0, 10, x, 700] });
+  const doubts = [];
+  eq(pageTextFromItems([he('567', 50, 17, 'ltr'), he(' ', 67, 3, 'ltr'), he('234', 70, 17, 'ltr'), he(' ', 87, 3, 'ltr'), he('שלום', 90, 20)], {}, doubts), 'שלום 234 567', 'groups of three are read from right to left');
+  eq(doubts.length, 1, 'and counted, because the page may mean the other order');
+  ok(/Check "234 567"\./.test(rightToLeftNotice('a.pdf', { eitherOrder: doubts, wrongLetters: [] })), 'the person is told which figure', rightToLeftNotice('a.pdf', { eitherOrder: doubts }));
+  ok(/names wrong letters .*\(pages 2 and 3\)/.test(rightToLeftNotice('a.pdf', { eitherOrder: [], wrongLetters: [2, 3] })), 'and on which pages the file itself names wrong letters');
+  // pdf.js takes the ready-made pointed bet for a Latin letter and leaves this piece as it looks.
+  eq(pageTextFromItems([he('\ufb31 ,\u05dd', 100, 20, 'ltr'), he('\u05e2\u05d5\u05dc', 120, 15)]), '\u05e2\u05d5\u05dc\u05dd, \ufb31', 'a piece that opens with a ready-made pointed letter is read in order');
+  const row = (y, ...cells) => cells.map(([str, x, dir]) => ({ ...he(str, x, 10, dir), transform: [10, 0, 0, 10, x, y] }));
+  eq(pageTextFromItems([...row(700, ['12', 50, 'ltr'], ['34', 100, 'ltr'], ['\u05d0\u05d1', 150]), ...row(685, ['56', 50, 'ltr'], ['78', 100, 'ltr']), ...row(670, ['91', 50, 'ltr'], ['23', 100, 'ltr'], ['\u05d2\u05d3', 150])]),
+    '\u05d0\u05d1 | 34 | 12\n | 78 | 56\n\u05d2\u05d3 | 23 | 91', 'a row without its name keeps the empty first cell, on the right');
+  eq(rightToLeftNotice('a.pdf', { eitherOrder: [], wrongLetters: [] }), null, 'nothing to say, nothing said');
 }
 
 section('Every way to draw a table, 400 random ones');
@@ -144,6 +183,18 @@ section('Pages that were not read');
   const hurt = Buffer.from(tinyPdf([text, text, text]).toString('latin1').replace('/Kids [5 0 R 7 0 R 9 0 R]', '/Kids [5 0 R 99 0 R 9 0 R]'), 'latin1');
   const h = await readPdf(hurt);
   ok(h.pagesNotOpened.includes(2) && /12 figures/.test(h.text), 'a damaged page is said, never swallowed', JSON.stringify(h));
+}
+
+section('A table of contents (xref) that is a few bytes off, as many real files have');
+{
+  const good = tinyPdf([t(50, 700, 10, 'Packed 12,500 EUR'), t(50, 700, 10, 'Second 1 234')]);
+  const off = (by, only = null) => { let n = -1; return Buffer.from(good.toString('latin1').replace(/^(\d{10}) 00000 n /gm, (m, a) => { n++; return only !== null && n !== only ? m : `${String(+a + by).padStart(10, '0')} 00000 n `; }), 'latin1'); };
+  const want = (await readPdf(good)).text;
+  ok(/Packed 12,500 EUR/.test(want) && /Second 1 234/.test(want), 'CONTROL: the good file is read');
+  for (const by of [1, 7, -3]) eq((await readPdf(off(by))).text, want, `every entry ${by} off`);
+  for (const k of [4, 6]) { const r = await readPdf(off(5, k)); eq(r.text, want, `only object ${k + 1} off (one page)`); eq(r.pagesNotOpened.length, 0, '  and no page is called unreadable'); }
+  let err = null; try { await readPdf(Buffer.from('%PDF-1.4\nnot a pdf at all '.repeat(40))); } catch (e) { err = e; }
+  ok(err, 'a file that is no PDF is still refused');
 }
 
 section('Nothing on stdout (the MCP reads PDFs too)');

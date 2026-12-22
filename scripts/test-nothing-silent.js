@@ -33,7 +33,7 @@ Object.assign(process.env, { CURATOR_TEST_USER_DATA_DIR: path.join(ROOT, 'ud'), 
 for (const k of ['LLM_MODEL', 'LLM_PROVIDER', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']) delete process.env[k];
 
 const { __setDomainsDirOverride } = await import('../src/brain/config.js'); __setDomainsDirOverride(DOMAINS);
-const { ingestFile } = await import('../src/brain/ingest.js');
+const { ingestFile, LEFT_OUT_MAX_CALLS } = await import('../src/brain/ingest.js');
 const files = await import('../src/brain/files.js');
 const compile = await import('../src/brain/compile.js');
 const { ensurePagesInIndex } = await import('../src/brain/wiki-index.js');
@@ -96,6 +96,31 @@ section('§1  A planned page that no batch returned');
     return n;
   });
   eq(spelt, 2, 'a page that came back in another spelling is not paid for twice');
+
+  // A model that writes one page of each batch: 74 calls for 41 pages before the cap.
+  const big = ['entities/p0.md', ...Array.from({ length: 39 }, (_, i) => `entities/p${i + 1}.md`), 'summaries/x.md'];
+  const w = world(); const calls = [];
+  const res = await quiet(() => ingestFile(w.name, src('x.md', LONG), 'x.md', false, null, { llm: async (schema, prompt, max, fmt, onWait, opts) => { usage(opts); const a = asked(prompt); calls.push(a);
+    if (!a.length) return JSON.stringify({ title: 'X', pages: big.map((path) => ({ path, summary: 's' })) });
+    if (a.length === 1 && calls.length > 12) return 'not json';
+    return JSON.stringify({ pages: a.slice(0, 1).filter((p) => !p.startsWith('summaries/')).map((p) => ({ path: p, content: body(p) })) }); } }));
+  const batches = Math.ceil(big.length / 4); const alone = calls.slice(1 + batches);
+  ok(alone.length <= LEFT_OUT_MAX_CALLS + 2, `41 pages, one written per batch: ${calls.length} calls in all, ${alone.length} for pages left out`, calls.map((c) => c.length));
+  ok(alone[0] && alone[0][0] === 'summaries/x.md', 'the summary is asked for first', alone);
+  const stubs = big.filter((p) => /Stub page/.test(w.read(p)));
+  ok(big.every((p) => w.read(p)) && stubs.length > 20, `every planned page is there, ${stubs.length} of them as a visible stub`);
+  ok(res.warnings.some((x) => /The AI left out \d+ of the 41 pages .* asked for 5 of them .* price shown before the start/.test(x)), 'and one sentence says how many and why', res.warnings);
+  // The upper figure holds the calls: at least one batch call's price for each of them
+  // more than the planned calls cost without caching.
+  const { estimateIngestQueueCost } = await import('../src/brain/ingest-queue.js');
+  const { getModelPrice } = await import('../src/brain/llm.js');
+  const e = await estimateIngestQueueCost(w.name, [{ name: 'a.md', size: 60000, hardData: false }], {});
+  const p = getModelPrice(e.model); const x = e.estimate;
+  const planned = (x.inputTokensHigh * p.input + x.outputTokensHigh * p.output) / 1e6;
+  const extra = (x.usdHigh - planned) / (planned / x.calls);
+  ok(extra > LEFT_OUT_MAX_CALLS * 0.8 && extra < LEFT_OUT_MAX_CALLS * 1.3, `the price before the start holds ${LEFT_OUT_MAX_CALLS} such calls (${extra.toFixed(1)} average calls above the plan)`, x);
+  const one = (await estimateIngestQueueCost(w.name, [{ name: 'a.md', size: 3000, hardData: false }], {})).estimate;
+  ok(Math.abs(one.usdHigh - (one.inputTokensHigh * p.input + one.outputTokensHigh * p.output) / 1e6) < 1e-6, 'and a source read in one call, which cannot leave a page out this way, costs what it did');
 }
 
 section('§2  Two copies in one reply');
@@ -181,6 +206,13 @@ section('§5  Files that are not text');
   }
   eq(readFileSync(w.raw('report.txt'), 'utf8'), keep, 'the good original of the same name is still there');
   ok(!existsSync(w.raw('photo.md')), 'and nothing of the refused files was kept');
+  // Saved in an old Windows encoding: read as far as it can be, and said while Cancel still saves the call.
+  const said = []; const old = Buffer.from(`Poro\xe8ilo o \xe8ebelah. ${LONG}`, 'latin1');
+  await quiet(() => ingestFile(w.name, src('old.txt', old), 'old.txt', false, (e) => said.push(e.message), { llm: async (sc, prompt, m, f, o, opts) => { usage(opts); said.push('CALL'); const a = asked(prompt);
+    return JSON.stringify(a.length ? { pages: a.map((p) => ({ path: p, content: body(p) })) } : { title: 'X', pages: [{ path: 'summaries/old.md', summary: 's' }] }); } }));
+  const first = said.indexOf('CALL');
+  ok(/"old\.txt" is not saved as UTF-8/.test(said[first - 1]), 'an old encoding: the line on the screen when the first paid call starts says it', said.slice(0, first + 1));
+  ok(!said.slice(first + 2).some((x) => /not saved as UTF-8/.test(x) && !/Phase 1/.test(x)), '  and it does not stay on every later line');
 }
 
 section('§6  The Key Facts rule in the app’s compile');
