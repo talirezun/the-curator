@@ -22,7 +22,7 @@
  *   · zooming never jumps, no upload on a toggle, 0 frames idle.
  * §waiting (F23): the stage's card while a map is opening, queued, failed or not
  * answered, and the map appearing by itself — no press, no reload.
- *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] (`--only frame`: that section alone, or `loop`) [--table] [--stage <dir>]
+ *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] (`--only frame`: that section alone; `loop`, `answer` too) [--table] [--stage <dir>]
  * --stage serves another copy of shared/constellation (a comparison by hand).
  * Self-skips at exit 0 with no browser.
  */
@@ -172,9 +172,10 @@ try {
     }
   };
   const farLoop = async () => { // §loop (v4.22.0, E1 finding 8): real pointer, the opening view
-    await open('620', { vw: 1440, vh: 900 });
+    await open('six-large', { vw: 1440, vh: 900 });
     await page.evaluate(() => { window.__stage.setTool('select'); window.__stage.setSelection([window.__stage.pageList()[5]]); }); await asleep();
-    const at = await page.evaluate(() => { const r = document.querySelector('.cst-space').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    const mid = () => page.evaluate((d) => { const st = window.__stage; const n = st.debug().nav; const p = st.pageList().filter((r) => r.domain === d).map((r) => n.screen(r)).filter(Boolean); return [0, 1].map((i) => p.reduce((a, q) => a + q[i], 0) / p.length); }, NAMES[4]);
+    let at = await mid();
     const drag = async (d) => {
       const pts = [[-d, -d], [d, -d + 9], [d - 9, d], [-d + 9, d - 9], [-d, -d + 9]].map(([x, y]) => [at[0] + x, at[1] + y]);
       const ev = (type, [x, y]) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -182,13 +183,27 @@ try {
       const said = await page.evaluate(() => document.querySelector('.cst-lasso-label').textContent); await ev('mouseReleased', pts[4]); await delay(150);
       return { said, n: await page.evaluate(() => window.__stage.getSelection().count) };
     };
-    const far = await drag(120);
+    const far = await drag(60);
     ok1(far.said === 'Zoom in to pick pages here' && far.n === 1, '★ a loop around dots too small to pick: "Zoom in to pick pages here", and the selection already made stays', far);
-    await page.evaluate(() => { const s = window.__stage; const c = s.cameraState(); s.setCamera({ ...c, pos: c.pos.map((v) => v * 0.3) }); }); await asleep();
-    const near = await drag(120);
+    await page.evaluate((d) => { const s = window.__stage; s.flyTo(s.pageList().find((r) => r.domain === d)); }, NAMES[4]); await asleep(); at = [720, 450];
+    const near = await drag(140);
     ok1(/^\d+ pages? · /.test(near.said) && near.n > 1, '★ closer, the same loop takes pages', near);
   };
+  const smallAnswer = async () => {
+    const nodes = worlds.get('16').doms[0].layout.nodes; const cited = [0, 4].map((i, k) => ({ n: k + 1, ref: { domain: NAMES[0], path: nodes[i].path }, title: nodes[i].title }));
+    await open('16', {});
+    await page.evaluate((d, c) => { window.__stage.beginAnswer({ domain: d, question: 'q', readCount: 2, restore: true }); window.__stage.settle({ cited: c }); }, NAMES[0], cited);
+    await asleep(); await delay(200); const img = await shot({ name: 'answer-16' });
+    const peak = await (async () => { const xy = await page.evaluate((rs) => { const n = window.__stage.debug().nav; const lit = new Set(n.lit); return rs.map((r) => ({ p: n.screen(r), lit: lit.has(n.gi(r)) })); }, nodes.map((n) => ({ domain: NAMES[0], path: n.path })));
+      const Y1 = (x, y) => { const i = (Math.round(y) * img.width + Math.round(x)) * img.channels; return 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; };
+      // the disc, not the one pixel where its links meet: the mean of 5 × 5
+      const Y = (p) => { let t = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) t += Y1(p[0] + a, p[1] + b); return t / 25; };
+      const inView = (p) => p && p[0] > 2 && p[1] > 2 && p[0] < img.width - 2 && p[1] < img.height - 2;
+      const L = xy.filter((x) => x.lit && inView(x.p)).map((x) => Y(x.p)); const R = xy.filter((x) => !x.lit && inView(x.p)).map((x) => Y(x.p)); return { lit: Math.round(Math.min(...L)), rest: Math.round(Math.max(0, ...R)), n: [L.length, R.length] }; })();
+    step('★ the answer focus in a small brain: the dimmest answer page is ≥ 3 × the brightest other page', peak.n[0] >= 2 && peak.lit >= 3 * peak.rest, peak);
+  };
   if (ONLY === 'frame') await frame();
+  else if (ONLY === 'answer') await smallAnswer();
   else if (ONLY === 'loop') await farLoop();
   else if (TABLE) {
     const rows = [];
@@ -259,15 +274,7 @@ try {
     await frame(); await farLoop();
     const f0 = await page.evaluate(() => window.__stage.debug().frames); await delay(2500); const f1 = await page.evaluate(() => window.__stage.debug().frames);
     step('0 frames in 2.5 s idle', f1 === f0, f1 - f0);
-    const nodes = worlds.get('16').doms[0].layout.nodes; const cited = [0, 4].map((i, k) => ({ n: k + 1, ref: { domain: NAMES[0], path: nodes[i].path }, title: nodes[i].title }));
-    await open('16', {});
-    await page.evaluate((d, c) => { window.__stage.beginAnswer({ domain: d, question: 'q', readCount: 2, restore: true }); window.__stage.settle({ cited: c }); }, NAMES[0], cited);
-    await asleep(); await delay(200); const img = await shot({ name: 'answer-16' });
-    const peak = await (async () => { const xy = await page.evaluate((rs) => { const n = window.__stage.debug().nav; const lit = new Set(n.lit); return rs.map((r) => ({ p: n.screen(r), lit: lit.has(n.gi(r)) })); }, nodes.map((n) => ({ domain: NAMES[0], path: n.path })));
-      const Y = (p) => { const i = (Math.round(p[1]) * img.width + Math.round(p[0])) * img.channels; return 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; };
-      const inView = (p) => p && p[0] > 2 && p[1] > 2 && p[0] < img.width - 2 && p[1] < img.height - 2;
-      const L = xy.filter((x) => x.lit && inView(x.p)).map((x) => Y(x.p)); const R = xy.filter((x) => !x.lit && inView(x.p)).map((x) => Y(x.p)); return { lit: Math.round(Math.min(...L)), rest: Math.round(Math.max(0, ...R)), n: [L.length, R.length] }; })();
-    step('★ the answer focus in a small brain: the dimmest answer page is ≥ 2.5 × the brightest other page', peak.n[0] >= 2 && peak.lit >= 2.5 * peak.rest, peak);
+    await smallAnswer();
   }
 } finally {
   if (browser) try { await browser.close(); } catch { /* gone */ }

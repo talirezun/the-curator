@@ -161,10 +161,11 @@ window.__stage = await mountStage(document.getElementById('host'), { mode: 'full
     const ink = (img) => { let k = 0; let n = 0; const bg = [0, 1, 2].map((c) => img.data[(img.width * (img.height - 80) + 4) * img.channels + c]); for (let i = 0; i < img.data.length; i += img.channels) { n++; if (Math.max(Math.abs(img.data[i] - bg[0]), Math.abs(img.data[i + 1] - bg[1]), Math.abs(img.data[i + 2] - bg[2])) > 150) k++; } return Math.round((k / n) * 10000) / 100; };
     await page.evaluate((c) => window.__stage.setCamera(c), whole); const LW = await both('light-whole');
     await page.evaluate((c) => window.__stage.setCamera(c), at(0.08)); const LC = await both('light-close');
-    const v = { off: ink(LW.off.img), on: ink(LW.on.img), closeDiff: LC.diff };
+    const cover = (img) => { let t = 0; let n = 0; const bg = [0, 1, 2].map((c) => LW.on.img.data[(img.width * (img.height - 80) + 4) * img.channels + c]); for (let i = 0; i < img.data.length; i += img.channels) { n++; t += Math.abs(img.data[i] - bg[0]); } return Math.round((t / n) * 10) / 10; };
+    const v = { off: ink(LW.off.img), on: ink(LW.on.img), closeOff: cover(LC.off.img), closeOn: cover(LC.on.img) };
     console.log('    light: ' + JSON.stringify(v));
     step('★ the light stage, whole brain: the solid disc is gone (nearly full-colour pixels ' + v.off + ' % → ' + v.on + ' %)', v.off > 5 && v.on < v.off / 2, v);
-    step('the light stage, close: the links are there as before (' + v.closeDiff + ' % of pixels differ)', v.closeDiff <= 6, v);
+    step('the light stage, close: the links are paler and still there (mean ink ' + v.closeOff + ' → ' + v.closeOn + ')', v.closeOn >= 15 && v.closeOn >= v.closeOff * 0.4 && v.closeOn <= v.closeOff, v);
   }
   const idle = await (async () => { const a = await page.evaluate(() => window.__raf || 0); await delay(3000); const b = await page.evaluate(() => window.__raf || 0); return b - a; })();
   step('0 frames in 3 s idle after the comparisons', idle === 0, idle);

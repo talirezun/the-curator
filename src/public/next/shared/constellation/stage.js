@@ -81,7 +81,7 @@
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, TIERS, REASONS, targetTier } from './tiers.js';
-import { placeLabels, placeNames, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
+import { placeLabels, nameSlide, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, FEW, fewGain, fewShare, fewLift, roomAllowance, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
@@ -1660,7 +1660,7 @@ export async function mountStage(el, o) {
     if (isFull() && !G.lightStage) G.composer.render(); else G.renderer.render(G.scene, G.camera);
     placeOverlay();
     updateWhere();
-    const busy = moving || camMoved || now < timing.flareUntil || now < timing.traceUntil;
+    const busy = moving || camMoved || slide.sliding || now < timing.flareUntil || now < timing.traceUntil;
     return probeTick() || busy;
   }
 
@@ -1853,7 +1853,7 @@ export async function mountStage(el, o) {
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, vis: v.z <= 1 && v.z >= -1 };
   }
 
-  let lastGeometry = null;
+  let lastGeometry = null; const slide = nameSlide();
   function placeOverlay() {
     if (tier === 'still' || !G || useStillView()) return; // the still drawing keeps its own geometry (drawStill)
     forget();
@@ -1902,7 +1902,7 @@ export async function mountStage(el, o) {
     const oneKind = brightOn && brightOn.length === 1 ? KIND_OF_TYPE[typesOn(layers, { hasOthers: D.others })[0]] : null;
     const recentBy = layers.recent === 'month' ? marks.monthBy : marks.weekBy;
     let anyRecentLine = false;
-    // S2 (owner, 2026-12-22): a domain's name stands UNDER its pages, as a caption, never over them (labels.js placeNames)
+    // S2 (owner, 2026-12-22): a domain's name stands UNDER its pages, as a caption, never over them (labels.js nameSlide, placeNames)
     const pr = layers.domains ? projectAll(cam, w, h) : null;
     if (layers.domains) for (const d of D.domains) {
       if (!d.nodes) continue;
@@ -1924,7 +1924,7 @@ export async function mountStage(el, o) {
       names.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, low, high, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
     }
     if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); forget(); }
-    placeNames(names, { obstacles: measured().panels, width: w, height: h }).forEach((y, k) => { if (y !== null) lm.push({ ...names[k], y }); });
+    slide.place(names, { obstacles: measured().panels, width: w, height: h, still: reducedNow() }, performance.now()).forEach((y, k) => { if (y !== null) lm.push({ ...names[k], y }); });
     // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
     const res = placeLabels({ items, lines, obstacles: measured().panels.concat(measured().cards), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;

@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots, edgeFlipRoom, EDGE_FLIP_PX, placeNames, NAME_GAP } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots, edgeFlipRoom, EDGE_FLIP_PX, placeNames, nameSlide, NAME_GAP } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -319,6 +319,16 @@ console.log('§names (S2, owner 2026-12-22): a domain\'s name under its cloud, n
   ok(deep[0] !== null && deep[0] + 9 <= 770, 'inside a cloud larger than the stage: the name stands at the foot of the stage, clear of the legend', deep);
   const up = placeNames([{ x: 760, low: 600, high: 400, w: 100, h: 34 }], { width: W, height: H, obstacles: PAN });
   ok(up[0] !== null && up[0] + 17 <= 630, 'a panel right under the cloud: the name gives way upwards, never under the panel', up);
+  {
+    const O = { width: W, height: H, obstacles: [] }; const n = (id, x, low) => ({ id, x, low, high: low - 100, w: 100, h: 34 });
+    const run = (frames, f) => { const s = nameSlide(); let most = 0; let over = 0; let last = null; let end = null; let i = 0; for (let k = 0; k < frames; k++) { const list = f(k); const ys = s.place(list, O, k * 16); const lows = list.map((q) => q.low); if (last) ys.forEach((y, m) => { most = Math.max(most, Math.abs((y - last.ys[m]) - (lows[m] - last.lows[m]))); }); for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) if (Math.abs(list[a].x - list[b].x) < 86 && Math.abs(ys[a] - ys[b]) < 34) over++; last = { ys, lows }; end = { ys, want: placeNames(list, O), sliding: s.sliding }; i++; } return { most, over, end }; };
+    const meet = run(160, (k) => [n('a', 300, 300), n('b', 460 - Math.min(k, 90), 302)]);
+    ok(meet.most < 8 && meet.over === 0 && !meet.end.sliding && meet.end.ys.join() === meet.end.want.join(), '★ two clouds drift over each other: the lower name slides away (most ' + meet.most.toFixed(1) + ' px a frame), their words never meet, and then no frame is asked for', meet);
+    const swap = run(80, (k) => [n('a', 300, 300 + k * 0.25), n('b', 310, 310)]);
+    ok(swap.most < 1 && swap.over === 0, '★ two clouds whose lower edges pass each other by a few pixels: the names keep their order', swap);
+    const follow = run(40, (k) => [n('a', 300, 100 + k * k * 0.3)]);
+    ok(follow.most < 1e-9 && !follow.end.sliding, 'a name that follows its cloud, however fast, is where its cloud is', follow);
+  }
   const R = rng(7); let faults = 0; let placed = 0; let all = 0; let over = 0;
   for (let s = 0; s < 400; s++) {
     const list = Array.from({ length: 2 + Math.floor(R() * 8) }, () => { const cy = 160 + R() * 480; const r = 20 + R() * 140; return { x: 90 + R() * 680, low: cy + r, high: cy - r, w: 60 + Math.floor(R() * 80), h: R() < 0.5 ? 34 : 18 }; });
