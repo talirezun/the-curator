@@ -82,7 +82,7 @@ try {
   const has = (id) => until('#' + id, (x) => { const e = document.getElementById(x); return !!e && !e.disabled; }, id);
   const press = async (id) => {
     await has(id); await delay(150);
-    const h = await page.evaluate((x) => { const e = document.getElementById(x); let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); } const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const t = document.elementFromPoint(cx, cy); return { cx, cy, ok: !!t && (t === e || e.contains(t)) }; }, id);
+    const h = await page.evaluate((x) => { const e = document.getElementById(x); let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); } const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const t = document.elementFromPoint(cx, cy); if (t && (t === e || e.contains(t))) return { cx, cy, ok: true }; /* under the panel's foot: a person scrolls */ e.scrollIntoView({ block: 'center' }); r = e.getBoundingClientRect(); const mx = r.left + r.width / 2; const my = r.top + r.height / 2; const u = document.elementFromPoint(mx, my); return { cx: mx, cy: my, ok: !!u && (u === e || e.contains(u)) }; }, id);
     if (!h.ok) throw new Error('press refused (covered): ' + id);
     await page.click(h.cx, h.cy);
   };

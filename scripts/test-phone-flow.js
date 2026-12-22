@@ -517,7 +517,7 @@ section('§4b the picture of step 3: only real steps, slow, refused, closed, pre
   ok(seen.slice(1).join('|') === ['token', 'account', 'storage', 'upload'].map((k) => PF.DOING[k] + '…').join('|'), '★ three steps finished between two readings: each is shown, in order, none skipped and none ahead', seen);
   ok(w.shots.at(-1).doing === 'Server' && /su-ph-r1-going-server/.test(w.shots.at(-1).run), 'the server travels while it is sent');
   const n0 = w.sent.filter((u) => u.endsWith('/deploy')).length;
-  await PF.flow.press('ph-deploy', el(), w.st, w.api);
+  PF.flow.press('ph-deploy', el(), w.st, w.api); await wait(50);
   ok(w.sent.filter((u) => u.endsWith('/deploy')).length === n0, 'a second press sends nothing');
   // A slow address: asked, silence, asked again.
   w.status.running.steps = steps(6, 'doing', { tries: 1, asking: true }); await wait(2600);

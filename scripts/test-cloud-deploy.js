@@ -555,6 +555,44 @@ section('§7  the routes');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+section('§9  v4.22.0: what the live picture is told');
+{
+  const steps = (o) => Object.fromEntries((o || []).map((x) => [x.id, x]));
+  // A slow address: refused twice, then there. Each asking and each silence is reported.
+  reset(); worker.mcpStatus = 404;
+  let mcpAsked = 0; const seen = []; let during = null;
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { if (String(u).endsWith('/mcp') && ++mcpAsked === 3) worker.mcpStatus = 401; return fakeFetch(u, i); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 8 });
+  const calls = [];
+  const out = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'], onStep: (s) => { const c = steps(s).check; if (c.state === 'doing' && c.tries) seen.push(c.tries + (c.asking ? '?' : '.')); if (steps(s).upload.state === 'doing') during = CD.cloudStatus(); },
+    sendIndex: async () => { calls.push(steps(CD.runningJob().steps)); return { ok: true, pushed: true }; } });
+  ok(out.ok && seen.join(' ') === '1? 1. 2? 2. 3?', '★ how often the new address was asked, and when it is being asked', seen);
+  ok(calls.length === 1 && calls[0].check.state === 'done' && calls[0].index.state === 'doing' && steps(out.steps).index.state === 'done', '★ the copy goes to GitHub as a step of its own, after the server answered', calls[0] && calls[0].index);
+  ok(during.setUp === false && during.running && steps(during.running.steps).upload.state === 'doing', '★ the steps can be read while the FIRST server is being made (before v4.22.0 only once it was "set up")', during);
+  ok(CD.cloudStatus().running === null && CD.cloudStatus().last.ok === true && !JSON.stringify(CD.cloudStatus()).includes(CF_TOKEN), 'how it ended stays readable for a page that was closed, without a token');
+  // The copy fails: the server stands all the same.
+  reset();
+  const noCopy = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'], sendIndex: async () => ({ ok: false, line: 'x' }) });
+  ok(noCopy.ok === true && noCopy.cloudIndex.ok === false && steps(noCopy.steps).index.state === 'failed' && CC.readCloudSettings().on === true, 'the copy could not be sent: the server is kept, the step says failed');
+  // "Nothing was left" is said only when Cloudflare confirmed it.
+  const after = async (prep) => { reset(); prep(); return CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] }); };
+  ok((await after(() => { faults.push({ re: /^\/accounts$/, status: 403, code: 10000 }); })).clean === true, 'refused before anything was made: clean');
+  ok((await after(() => { faults.push({ re: /\/secrets$/, status: 400, code: 10021 }); })).clean === true, 'made and taken away again: clean');
+  const stuck = await after(() => { faults.push({ re: /\/secrets$/, status: 400, code: 10021 }, { method: 'DELETE', re: /kv\/namespaces\//, status: 500, code: 1 }); });
+  ok(stuck.clean === undefined && stuck.left.join() === 'storage' && /^curator-/.test(stuck.worker), '★ something could not be taken away: what is left and its name, never clean', stuck);
+  ok((await after(() => { faults.push({ re: /kv\/namespaces$/, status: 0 }); })).clean === undefined, '★ no answer to "make the storage": it may be there, so clean is not said');
+  // Which app has signed in: passed on as times only; an older server cannot say it.
+  reset(); await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  const real = fakeFetch; let extra = {};
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { const r = await real(u, i); if (!String(u).endsWith('/admin/status')) return r; const b = await r.json(); return J(200, { ...b, ...extra }); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 3 });
+  ok((await CD.serverStatus()).apps === null, 'an older server: apps not known (null), never "not added"');
+  extra = { apps: { claude: { signedInAt: '2026-12-22T09:00:00.000Z', askedAt: 'nonsense', note: 'x' }, chatgpt: null, evil: { signedInAt: '2026-12-22T09:00:00.000Z' } }, pairing: { active: true } };
+  const st = await CD.serverStatus();
+  ok(JSON.stringify(st.apps) === '{"claude":{"signedInAt":"2026-12-22T09:00:00.000Z","askedAt":null},"chatgpt":null}' && st.codeActive === true, 'the two apps and their times, nothing else', st);
+  CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 3 });
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════
 section('§8  no token anywhere');
 {
   const files = [];
