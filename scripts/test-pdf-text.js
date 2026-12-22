@@ -62,6 +62,8 @@ section('One figure in pieces is one figure');
 eq(await read(t(50, 700, 10, '1,') + t(50 + widthOf('1,', 10), 700, 10, '234', 'F2')), '1,234', 'half of it bold');
 eq(await read(tj(50, 700, 10, ['1', 30, '2', -40, '3', 20, '.', -30, '4'])), '123.4', 'pushed closer and apart a little');
 eq(await read(['1', '2', '3', '4'].map((c, i) => t(50 + i * 5.56, 700, 10, c)).join('')), '1234', 'drawn digit by digit');
+eq(await read(['2', '0', '2', '6'].map((c, i) => t(50 + i * 7.2, 700, 10, c)).join('')), '2026', 'set a little wide');
+eq(await read(['9', '8', '7'].map((c, i) => t(50 + i * 8.4, 700, 10, c)).join('')), '9 8 7', 'single digits further apart: as drawn, neither one figure nor cells');
 eq(await read(t(50, 700, 10, '650') + t(50.3, 700, 10, '650')), '650', 'drawn twice to look bold');
 for (const s of ['1\u00a0234\u00a0567', '1 234', '1.234,50', '-3.2%', '–70', '(45)', '€70', '12:30', '2026-12-22', '10–20', '3/4']) {
   eq(await read(t(50, 700, 10, 'Row') + t(150, 700, 10, s) + t(300, 700, 10, '9')), `Row | ${s.replaceAll('\u00a0', ' ')} | 9`, `${JSON.stringify(s)} arrives as written`);

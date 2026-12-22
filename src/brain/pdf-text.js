@@ -156,14 +156,15 @@ function lineCells(line, gaps) {
     // Two whole figures, "(45)" and "€70", need little more than two bare ones.
     const two = FIGURE_WHOLE.test(before) && FIGURE_START.test(after);
     const limit = last.mark || !two ? gaps[figure || last.mark ? 'mixed' : 'words'] : Math.max(gaps.digits, digits ? 0 : 0.2);
-    // One digit, a sliver, one digit: narrow columns or a widely set figure. Nobody
-    // can tell, so it is shown as drawn, "9 8 7": neither one figure nor cells.
+    // One digit, a sliver, one digit: a widely set figure up to 0.2 ("2026" in a heading);
+    // above that it may be narrow columns too. Nobody can tell, so it is shown as drawn,
+    // "9 8 7": neither one figure nor cells.
     const singles = digits && last.str.trim().length === 1 && after.length === 1 && gap < 0.4;
     const newCell = after && before && gap >= limit && !p.mark && !singles
       && !(cells.length === 1 && LIST_MARK.test(before));
     if (newCell && !(CURRENCY_ONLY.test(before) && DIGIT_START.test(after))) open(p);
     else {
-      const space = !spaced && after && (newCell || gap >= (digits ? TOUCHING_DIGITS : TOUCHING));
+      const space = !spaced && after && (newCell || gap >= (singles ? 0.2 : digits ? TOUCHING_DIGITS : TOUCHING));
       cell.text += (space ? ' ' : '') + p.str;
       cell.start = Math.min(cell.start, p.start);
       cell.end = Math.max(cell.end, p.end);
