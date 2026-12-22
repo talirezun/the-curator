@@ -196,6 +196,13 @@ try {
     R.__setSetupDeps(base);
     const before = await factOf(true);
     ok(before.kind === 'waiting' && before.sub === 'Settings entry found · no session here yet', 'control: no save, no session → still waiting', before);
+    // v4.22.0 (C1 F4, F1): connected and not heard from since: how to restart it and what to ask; its other file's old entry with what to do.
+    const lastOf = async () => IT.drillModel((await item('harness:antigravity')).body, { pro: false }).rows;
+    const TRY = 'Restart Antigravity (in the CLI, /mcp reloads the config). Then ask it: “list my domains”.';
+    ok((await agOf()).tryIt.text === TRY && (await lastOf()).find((r) => r.id === 'last-call').sub.includes(TRY), '★ connected, never heard from: “restart it, then ask it” in the list’s facts and on its own item', [(await agOf()).tryIt, (await lastOf())]);
+    R.__setSetupDeps({ ...base, machineRows: [{ ...row, bridge: { state: STATES.OK, strays: [{ file: '/x', display: '~/x', text: 'STRAY SENTENCE' }] } }] });
+    ok((await agOf()).strays.join() === 'STRAY SENTENCE' && (await lastOf()).some((r) => /STRAY SENTENCE/.test(r.sub)), '★ an old entry in another of its files is said in both', await lastOf());
+    R.__setSetupDeps(base);
     must(await WS.saveWorkingState('exhibit', { project: 'exhibit-site', scope: 'antigravity', headline: 'h2', nowState: 'n'.repeat(120), harness: 'antigravity' }), 'antigravity save');
     R.__setSetupDeps({ ...base, now: Date.now() });
     const after = await factOf(true);
@@ -207,6 +214,16 @@ try {
     ok(tool.use.inUse === true && tool.use.why === 'saved', 'the project page reads the SAME save (why: saved), so the two screens agree', tool.use);
     const h = IT.drillModel((await item('harness:antigravity')).body, { pro: true }).rows.find((r) => r.id === 'last-call');
     ok(h.sub === 'Just now', 'its own item: last call just now, never “No call from it yet”', h);
+    ok((await agOf()).tryIt === undefined, '★ …and “restart it and try” is gone by itself', await agOf());
+    {
+      // Connected AGAIN by Setup after that save: the running app still holds its old settings until it is restarted.
+      const { appendRun, removeRun } = await import('../src/brain/setup-install/runs.js');
+      const runId = '20261222T100000Z-abc123';
+      appendRun({ runId, kind: 'apply', at: new Date(Date.now() + 60000).toISOString(), complete: true, items: [{ part: 'mcp', harness: 'antigravity', outcome: 'written' }] });
+      ok(!!(await agOf()).tryIt, 'connected again: it is asked again, whatever it saved before', await agOf());
+      removeRun(runId, 'apply');
+      ok((await agOf()).tryIt === undefined, 'control: without that run it is not');
+    }
     const cl = (await get('/checklist?harness=antigravity&role=build&domain=exhibit&project=exhibit-site')).body;
     ok(cl.rows[0].id === 'mcp' && cl.rows[0].state === 'ready', 'the Connect checklist takes the same proof', cl.rows[0]);
     const late = (await get('/checklist?harness=antigravity&role=build&domain=exhibit&project=exhibit-site&since=' + encodeURIComponent(new Date(Date.now() + 1000).toISOString()))).body;

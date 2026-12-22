@@ -143,6 +143,9 @@ export function needClass(row) {
   const id = str(row.needId);
   if (NEED_CLASSES.includes(id) && id !== 'other') return id;
   if (row.kind === 'sync-incoming') return 'sync-incoming';
+  // v4.22.0 (C1 F5): "this folder isn't marked as this project yet" is written by Setup's instructions step. Without a class
+  // Setup said Ready while the page said Needs you, and each sent the person to the other.
+  if (row.kind === 'marker-missing') return 'instructions';
   if (id === 'folder') return 'folder';
   const byReason = CLASS_OF_REASON[str(row.reason)];
   if (byReason) return byReason;

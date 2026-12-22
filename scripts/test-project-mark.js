@@ -159,6 +159,8 @@ section('§7 — v4.19.0 (contract §10): a read is enough; "first save" is reti
   ok(e.kind === 'needs' && e.count === 1, 'a read never hides a missing part: the folder is still a need');
   const f = PM.projectMark({ ...base, savedAnywhere: false, readHereAt: 'not a time', needRows: [] }, { now });
   ok(f.kind === 'waiting', 'an unreadable read time proves nothing');
+  // v4.22.0 (C1 F5): one answer for Setup and the page.
+  ok(PM.needClass({ needId: 'fix:3', kind: 'marker-missing', title: 'This folder isn’t marked as this project yet.' }) === 'instructions' && !PM.raisesProject('instructions') && PM.needClass({ needId: 'fix:3', kind: 'marker-wrong' }) === 'other', '★ a folder not marked as this project is Setup’s own need (its instructions step writes the mark); a mark that names another project stays the page’s');
   ok(PM.RETIRED_NEED_CLASSES.join() === 'first-save', 'RETIRED_NEED_CLASSES names the class the Setup views drop (W-API.md)');
 }
 

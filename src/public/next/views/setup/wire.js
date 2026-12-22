@@ -1109,7 +1109,7 @@ async function loadLine(k) {
     }).catch(() => {});
   }
   // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in; an agent's only in the wide form, which shows them.
-  if (!/^project:/.test(k) && !S.form) return;
+  if (!/^project:/.test(k) && !S.form) { S.dmAsking = null; return; }   // not asked: made wide on this page, ensureBranch asks (it stood on "Reading…" for ever)
   const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
   if (!here()) return;
   if (!j || j.ok === false) { if (S.form && !(S.dm && S.dm.key === k)) { S.dm = { key: k, ans: j || { ok: false, words: { simple: 'This could not be read just now.' } } }; render(); } return; }
@@ -1400,7 +1400,7 @@ function cardOutcome(f) {
     const no = results.find((x) => x && x.part === 'mcp' && x.harness === st.harness && x.outcome === 'refused');
     if (no && no.words && no.words.simple) return { text: label + ' is not connected. ' + no.words.simple, runIds, kind: 'error', label };
     if (c === false) return { text: label + ' didn’t confirm the connection', runIds, kind: 'error', unconfirmed: unseen && results.every((x) => !x || x.outcome !== 'refused'), label };
-    return { text: label + ' connected', runIds };
+    return { text: label + ' connected', runIds, agent: 'harness:' + st.harness };
   }
   // v4.18.0 (P8b, picture 03): the outcome line stays on the agent's own page, with its Undo.
   if (f.id === 'remove') return st.result && st.result.removed === false ? { text: label + ': nothing was removed', runIds, kind: 'error', stay: true } : { text: label + ' removed from this computer', runIds, stay: true };
@@ -1420,7 +1420,7 @@ function finishCard(o) {
   const fixed = needFlowOpen() && x.kind !== 'error' && x.kind !== 'needs-you';
   stopFlow();
   S.justClosed = true;
-  S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [], at: S.page && S.page.kind === 'item' ? S.page.key : null });
+  S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [], at: S.page && S.page.kind === 'item' ? S.page.key : null, ...(x.agent ? { agent: x.agent } : {}) });
   // v4.20.0: in the wide form every outcome stays where it happened; the branch is read again before a next step is offered.
   const stay = x.stay || S.form || fixed;
   S.settling = S.form || fixed;
@@ -1519,7 +1519,7 @@ function composePanel() {
     return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null, wide: S.form });
   }
   if (!pg) {
-    body = levelOneHtml(m, { seen: S.seen ? [S.seen] : [], done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '',
+    body = levelOneHtml(m, { seen: S.seen ? [S.seen] : [], done: withTry(S.done), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '',
       sections: m.sections.concat([{ key: 'team-join', title: FLOWS['team-join'].title, sub: TEAM_SETUP.joinSub, word: '', markKind: 'off', dim: true }]), recent: true });
   } else if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
@@ -1534,7 +1534,7 @@ function composePanel() {
     const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
     const people = line && line.kind === 'project' && !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
     const needHere = line ? null : needView(null);
-    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: doneLines(), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean), need: needView(line), settling: S.settling })
+    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: doneLines(), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, agent: line.kind === 'agent' ? (findItem(S.overview, line.key) || {}).item : null, commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean), need: needView(line), settling: S.settling })
       // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
       : needHere && isOne(pg.key) && !/^project:/.test(pg.key) ? crumbHtml(needHere.title) + needCardHtml(needHere, { flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '' })
       // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
@@ -1563,6 +1563,8 @@ function composePanel() {
 
 /** This visit's outcome lines, less the one the need's own card says. */
 const doneLines = () => (S.need && S.need.doneId && S.page && S.page.key === S.need.key ? S.done.filter((d) => d.id !== S.need.doneId || d.kind !== 'ready') : S.done);
+/** v4.22.0 (C1 F4): "Codex connected" says what comes next until it has asked The Curator something (the overview's `tryIt`); then it is only connected. */
+const withTry = (list) => list.map((d) => { const it = d.agent && d.kind === 'ready' ? (findItem(S.overview, d.agent) || {}).item : null; return it && it.tryIt ? Object.assign({}, d, { text: d.text + '. ' + it.tryIt.text }) : d; });
 /** The same moment in the wide form: the tree, and the branch whole. */
 function composeWide(m, pro, flowHtml) {
   const checking = S.checking;
@@ -1616,7 +1618,7 @@ function composeWide(m, pro, flowHtml) {
       githubRows: githubRows(), firstQuestion: !S.firstNo && !backupOn(), wide: true }, sec) + (sec === 'team' && !place.kid ? joinHtml(FLOWS['team-join'].title, TEAM_SETUP.joinSub) : '');
   }
   // An outcome stands at its own branch, and all of this visit's under What is left.
-  const done = place.row === 'left' ? S.done : doneLines().filter((d) => !d.at || d.at === place.row);
+  const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
   const href = itemHref();
   return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, sub, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? menuFor('setup-name')(line.key, true) : '',
     door: href ? 'Open the page' : line || !isOne(place.row) ? doorWords(place.row) : '', held: S.held, done, bodyHtml: body });

@@ -35,6 +35,7 @@ import { listDomains, getDomainStats, listConversations } from '../brain/files.j
 import { accessRows } from '../brain/github-access.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
+import { LOCATIONS as HARNESS_LOCATIONS } from '../brain/harness-locations.js';
 import { APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../public/next/shared/status.js';
 import { assignedToolIds, STATES, setupDisplay, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
@@ -712,8 +713,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
     // v4.19.0 (F17): the same proof as the project page's "can continue": a session
     // here since Setup last wrote the entry, or a save from here (unless the last
     // connect failed: then only what came after it counts).
-    const seenSince = !!proof.lastAt && (wroteAt === null || proof.lastAt > wroteAt);
-    const sessionSeen = seenSince || (proof.savedAt !== null && lastConnect(r.id).failed !== true);
+    const { since: seenSince, seen: sessionSeen, untried } = seenSinceConnect(r.id, proof);
     // One of two still works; none is said (the Claude app's, and a folder nobody could read, are not known to be missing).
     const skillsOk = skills.status !== 'missing';
     const ready = bridgeOk && sessionSeen && skillsOk;
@@ -742,6 +742,8 @@ async function connectFacts(rows, now, saves = [], readBy = new Set(), projects 
       act: state === 'ready' || entryQuiet || removedHere || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
     harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && seenSince, onProject: proof.savedAt !== null || readBy.has(r.id) });
+    if (bridgeOk && untried) items[items.length - 1].tryIt = tryWords(r.id, label);
+    if (bridgeOk && Array.isArray(r.bridge.strays)) items[items.length - 1].strays = r.bridge.strays.map((s) => s.text);
     // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
     if (entryQuiet) items[items.length - 1].entry = 'not-found';
     if (appOnly) items[items.length - 1].entry = 'app-only';
@@ -765,6 +767,27 @@ const ENTRY_QUIET_DAYS = Math.round(ENTRY_QUIET_MS / 86400000);
 
 /** The harnesses a quiet "can't be connected automatically yet" line may name (picture 09). */
 const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
+
+/**
+ * v4.22.0 (C1 F4): connected by Setup and not one call or save since: how to restart it and what to ask, or null. It goes by
+ * itself at its first call, the proof every harness is judged by (`sessionSeen`). The words of its restart are its own row's.
+ */
+function tryWords(id, label) {
+  const r = HARNESS_LOCATIONS[id] && HARNESS_LOCATIONS[id].restart;
+  const restart = (r && str(r.words) ? r.words : `Restart ${label}.`).replace(/\.$/, '');
+  return { restart, text: `${restart}. Then ask it: “list my domains”.` };
+}
+/**
+ * Has this harness reached The Curator here? The ONE rule for the list and the item. `since`: after Setup last wrote its
+ * entry; `seen`: that, or a save from here (F17); `untried`: Setup wrote it and nothing came after (a running app still holds
+ * its old settings, whatever it saved before), or it was never heard from at all.
+ */
+function seenSinceConnect(id, proof) {
+  const wroteAt = connectWrittenAt(id);
+  const since = !!proof.lastAt && (wroteAt === null || proof.lastAt > wroteAt);
+  const seen = since || (proof.savedAt !== null && lastConnect(id).failed !== true);
+  return { since, seen, untried: wroteAt === null ? !seen : !since };
+}
 
 /** v4.17.1 (package UI): what "left" needs to know about one harness item. */
 function harnessExtras(item, r, { entryBroken = false, manual = false, working = false, onProject = false } = {}) {
@@ -1330,7 +1353,10 @@ export async function harnessItem(p, now) {
     // the terminal's proof (no ✓): it says whose name it carried and why that does not mean the terminal.
     termAppOnly && lastCall
       ? mkRow({ id: 'last-call', state: 'off', words: W('A call named Claude Code, ' + (fmtAge(lastCall, now) || 'earlier'), 'The Claude app’s Code tab calls under the same name; the terminal has no entry of its own') })
-      : mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W(sentenceAge(lastCall, now)) : W('No call from it yet') }),
+      : bridgeOk && seenSinceConnect(p.harnessId, proof).untried
+        ? mkRow({ id: 'last-call', state: 'waiting', words: W('Not tried since it was connected'), sub: W(tryWords(p.harnessId, label).text) })
+        : mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W(sentenceAge(lastCall, now)) : W('No call from it yet') }),
+    ...(bridgeOk && Array.isArray(r.bridge.strays) ? r.bridge.strays : []).map((s, i) => mkRow({ id: 'other-file-' + (i + 1), state: 'info', words: W('Another of its settings files has an old entry'), sub: W(s.text) })),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
     // v4.17.0 review M4: the newest change Undo can still put back gets ONE
     // "Undo the last change…" (the undo flow: preview, then put back).
