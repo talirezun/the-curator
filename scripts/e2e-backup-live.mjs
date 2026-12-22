@@ -351,6 +351,14 @@ try {
   });
 
   await part('K', async () => {
+    // Old changes: the button stands at the top right before the press and stays there (release review of v4.22.0).
+    for (const w of [1240, 375]) {
+      await open({ needs: [{ id: 'stale-changes', days: 4, count: 1, fix: 'back-up-now' }] }, { w });
+      const at = () => page.evaluate(() => { const b = document.querySelector('#btn-sync-now'); const r = b.getBoundingClientRect(); const l = document.querySelector('#syn-live').getBoundingClientRect(); return { right: Math.round(r.right), left: Math.round(r.left), top: Math.round(r.top), h: Math.round(r.height), picture: Math.round(l.top), n: document.querySelectorAll('#btn-sync-now').length }; });
+      const a = await at(); await press('#btn-sync-now'); await started(); begin('look'); await delay(500); const b = await at();
+      step(w + ' px, an old change waits: Back up now does not move when it is pressed, nor what is below it', a.top === b.top && a.h === b.h && a.picture === b.picture && (a.right === b.right || a.left === b.left) && a.top < a.picture && a.n === 1, { a, b });
+      await shot('4-old-' + w);
+    }
     await run();
     const n = hits['/api/sync/sync'];
     begin('look'); begin('ask'); begin('in', { n: 21 }); begin('join'); begin('look'); begin('send', { n: 1 });
