@@ -88,6 +88,7 @@ import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
 import { selectCardHtml } from './select-card.js';
+import { createPart, createPool, createSvgPool } from './overlay.js';
 import { layersPanelHtml } from './layers-panel.js';
 import { waitOf, partWait, waitDelay, waitCardHtml } from './wait.js';
 import { segmented, wireSegmented } from '../tabs.js';
@@ -537,17 +538,26 @@ export async function mountStage(el, o) {
       const y0 = Math.min(...hs.map((p) => Y(p.y) - p.d.rw * k * 0.6)) - 3; const y1 = Math.max(...hs.map((p) => Y(p.y) + p.d.rw * k * 0.6)) + 3;
       svg += '<rect class="cst-inset-frame" x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (y1 - y0).toFixed(1) + '" rx="2"/>';
     }
-    // the camera: where it looks (a dot) and which way (a short wedge), seen from above
+    // the camera: where it looks (a dot) and which way (a short wedge), seen from above. Only these two move with the
+    // camera: they are drawn once and moved (overlay.js says why), the clouds are written again when they change
+    const s = insetEl.querySelector('svg');
+    if (s._clouds !== svg) {
+      s._clouds = svg; s.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Hd); s.setAttribute('width', Wd); s.setAttribute('height', Hd);
+      s.innerHTML = svg + (G ? '<path class="cst-inset-cam"/><circle class="cst-inset-target" r="2.5"/>' : '');
+    }
     if (G) {
       const T = G.controls.target; const C = G.camera.position;
       const tx = X(T.x); const ty = Y(T.z); let vx = T.x - C.x; let vz = T.z - C.z; const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl;
       const bx = tx - vx * 14; const by = ty - vz * 14; const px = -vz * 6; const py = vx * 6;
-      svg += '<path class="cst-inset-cam" d="M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (bx + px).toFixed(1) + ' ' + (by + py).toFixed(1) + ' L' + (bx - px).toFixed(1) + ' ' + (by - py).toFixed(1) + ' Z"/>' +
-        '<circle class="cst-inset-target" cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="2.5"/>';
+      let cam = s.querySelector('.cst-inset-cam');
+      if (!cam) { s.insertAdjacentHTML('beforeend', '<path class="cst-inset-cam"/><circle class="cst-inset-target" r="2.5"/>'); cam = s.querySelector('.cst-inset-cam'); }
+      cam.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (bx + px).toFixed(1) + ' ' + (by + py).toFixed(1) + ' L' + (bx - px).toFixed(1) + ' ' + (by - py).toFixed(1) + ' Z');
+      const at = s.querySelector('.cst-inset-target'); at.setAttribute('cx', tx.toFixed(1)); at.setAttribute('cy', ty.toFixed(1));
     }
-    const s = insetEl.querySelector('svg'); s.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Hd); s.setAttribute('width', Wd); s.setAttribute('height', Hd); s.innerHTML = svg;
     const d = camDom && here.has(camDom) ? domainOf(camDom) : domainOf(st.domain);
-    insetEl.querySelector('.cst-inset-label').innerHTML = (st.view === 'connect' && !camDom ? '' : '<i class="cst-dot" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '"></i>') + esc(W.insetLabel({ view: camDom && here.has(camDom) ? 'answer' : st.view, domain: d ? d.label : st.domain }));
+    const label = insetEl.querySelector('.cst-inset-label');
+    const html = (st.view === 'connect' && !camDom ? '' : '<i class="cst-dot" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '"></i>') + esc(W.insetLabel({ view: camDom && here.has(camDom) ? 'answer' : st.view, domain: d ? d.label : st.domain }));
+    if (label._html !== html) { label._html = html; label.innerHTML = html; }
   }
 
   // ── data ───────────────────────────────────────────────────────────────
@@ -1685,6 +1695,21 @@ export async function mountStage(el, o) {
 
   // ── the overlay: badges, titles, names, rings, leaders ─────────────────
   const badgeEls = new Map(); // n → button
+  const marksSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  marksSvg.setAttribute('class', 'cst-marks-svg'); marksEl.appendChild(marksSvg);
+  // every word and line a frame draws, kept and moved, never written as new nodes (overlay.js says why)
+  const over = {
+    titles: createPool(titlesEl, () => createPart('span', { text: true })),
+    leaders: createSvgPool(leadersEl, 'line'), viaDots: createSvgPool(leadersEl, 'circle'), edges: createSvgPool(leadersEl, 'line'),
+    names: createPool(namesEl, () => { const p = createPart('span', { text: true }); p.count = createPart('span', { text: true }).off(); p.el.appendChild(p.count.el); return p; }),
+    rings: createPool(ringsEl, () => createPart('i')),
+    navLabels: createPool(navLabelsEl, () => createPart('span', { text: true })),
+    navLeaders: createSvgPool(marksSvg, 'line'), marks: createSvgPool(marksSvg, 'circle'), cardLeaders: createSvgPool(marksSvg, 'line'),
+  };
+  const line = (p, cls, s) => p.cls(cls).attr('x1', s[0].toFixed(1)).attr('y1', s[1].toFixed(1)).attr('x2', s[2].toFixed(1)).attr('y2', s[3].toFixed(1));
+  const circle = (p, cls, x, y, r) => p.cls(cls).attr('cx', x.toFixed(1)).attr('cy', y.toFixed(1)).attr('r', String(r));
+  const clearNavOverlay = () => { over.navLabels.clear(); over.navLeaders.clear(); over.marks.clear(); over.cardLeaders.clear(); };
+  const clearAnswerOverlay = () => { over.titles.clear(); over.leaders.clear(); over.viaDots.clear(); over.edges.clear(); over.names.clear(); over.rings.clear(); };
   function syncBadges() {
     const want = st.view === 'connect'
       ? st.steps.map((s, k) => ({ n: k + 1, ref: { domain: s.domain, path: s.path }, title: s.title, gi: giOf(s) }))
@@ -1777,6 +1802,40 @@ export async function mountStage(el, o) {
     return out;
   }
 
+  /**
+   * WHERE THE PANELS ARE, read ONCE per frame and BEFORE the frame writes anything: the page is laid out then, so the
+   * reading costs nothing. Read again after a write (as until v4.21.1: after the titles, for the zoom's titles and again
+   * for the cards) it made the browser lay the page out in the middle of the frame.
+   * `forget()` is for the few moments a frame itself changes a panel (the legend's words): measured afresh.
+   */
+  let boxes = null;
+  const forget = () => { boxes = null; };
+  function measured() {
+    if (boxes) return boxes;
+    const stage = stageRect(); const cards = [];
+    for (const c of [selCardEl, hovCardEl]) {
+      if (c.hidden) continue;
+      const r = c.getBoundingClientRect(); cards.push({ x0: r.left - stage.left - 4, y0: r.top - stage.top - 4, x1: r.right - stage.left + 4, y1: r.bottom - stage.top + 4 });
+      if (!cardSize.has(c)) cardSize.set(c, { w: c.offsetWidth || 260, h: c.offsetHeight || 110 });
+    }
+    if (cards.length) for (const b of badgeEls.values()) if (!b.hidden && b._at) { const q = b.getBoundingClientRect(); b._box = { dx: q.left - stage.left - b._at[0], dy: q.top - stage.top - b._at[1], w: q.width, h: q.height }; }
+    boxes = { stage, panels: obstacles(), cards };
+    return boxes;
+  }
+  /** A number's place: the button is moved by its transform only, so its box moves with it. */
+  function placeBadge(b, it) {
+    if (b.hidden) { b.hidden = false; b._box = null; }
+    b._at = [+(it.bx - 10).toFixed(1), +(it.by - 10).toFixed(1)];
+    b.style.transform = 'translate(' + b._at[0].toFixed(1) + 'px,' + b._at[1].toFixed(1) + 'px)';
+  }
+  /** Its box now, for the cards: from the frame's reading; only a number that has just appeared or changed its size is read by itself. */
+  function badgeBox(b) {
+    const s0 = measured().stage;
+    if (!b._box) { const q = b.getBoundingClientRect(); return { x0: q.left - s0.left - 4, y0: q.top - s0.top - 4, x1: q.right - s0.left + 4, y1: q.bottom - s0.top + 4 }; }
+    const x = b._at[0] + b._box.dx; const y = b._at[1] + b._box.dy;
+    return { x0: x - 4, y0: y - 4, x1: x + b._box.w + 4, y1: y + b._box.h + 4 };
+  }
+
   function project(g, cam, w, h) {
     const v = new THREE.Vector3(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]).project(cam);
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, vis: v.z <= 1 && v.z >= -1 };
@@ -1785,14 +1844,15 @@ export async function mountStage(el, o) {
   let lastGeometry = null;
   function placeOverlay() {
     if (tier === 'still' || !G || useStillView()) return; // the still drawing keeps its own geometry (drawStill)
-    const { w, h } = stageRect();
+    forget();
+    const { w, h } = measured().stage;
     const cam = G.camera;
     const items = []; const lines = [];
     const answerish = st.view === 'answer' || st.view === 'connect';
     const edgeMarks = [];
     if (answerish) {
       const badges = [...badgeEls.entries()].sort((a, b) => a[0] - b[0]);
-      const obs = obstacles();
+      const obs = measured().panels;
       // CN-20: with many quoted pages only the label budget's carry a title
       const titled = labelBudget(badges.filter(([, b]) => b._gi != null).map(([n, b]) => ({ n, linksIn: D.linksIn && D.linksIn[b._gi] > 0 ? D.linksIn[b._gi] : 0 })));
       labelState.titled = titled.size; labelState.total = badges.filter(([, b]) => b._gi != null).length;
@@ -1806,7 +1866,7 @@ export async function mountStage(el, o) {
         if (edge) { edgeMarks.push(edge.leader); p = { x: edge.x, y: edge.y, vis: true }; }
         const t = shownTitle(b._gi);
         const has = titled.has(n);
-        b.classList.toggle('is-compact', !has);
+        if (b.classList.contains('is-compact') === has) { b.classList.toggle('is-compact', !has); b._box = null; }
         if (!has) b.setAttribute('title', b.getAttribute('aria-label') || ''); else b.removeAttribute('title');
         items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: has ? Math.ceil(measureTitle(t)) + 10 : 0, h: 20, badge: true, text: has ? t : '', edge: !!edge });
       }
@@ -1854,9 +1914,9 @@ export async function mountStage(el, o) {
       }
       lm.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, y: ly, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
     }
-    if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); }
+    if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); forget(); }
     // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
-    const res = placeLabels({ items, lines, obstacles: obstacles().concat(cardRects()), landmarks: lm, width: w, height: h, prev: prevPlace });
+    const res = placeLabels({ items, lines, obstacles: measured().panels.concat(measured().cards), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
     if (answerish && st.view === 'answer') {
       const shownTitles = res.items.filter((it, k) => items[k].badge && items[k].text && !it.hidden).length;
@@ -1864,7 +1924,7 @@ export async function mountStage(el, o) {
       // (every title that was asked for now finds its place, so the count no longer differs from the budget's — round V)
       const limitedKey = labelState.total > LABEL_BUDGET ? shownTitles + '/' + labelState.total : '';
       if (labelState.total > LABEL_BUDGET) labelState.titled = shownTitles;
-      if (limitedKey !== legendLimitedKey) { legendLimitedKey = limitedKey; drawLegend(); }
+      if (limitedKey !== legendLimitedKey) { legendLimitedKey = limitedKey; drawLegend(); forget(); }
     }
     lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text, edge: items[k].edge || false })), landmarks: res.landmarks, lines, width: w, height: h };
     // badges
@@ -1873,34 +1933,35 @@ export async function mountStage(el, o) {
     for (const [n, b] of badgeEls) {
       const it = byId.get('q' + n);
       if (!it) { b.hidden = true; continue; }
-      b.hidden = false; b.style.transform = 'translate(' + (it.bx - 10).toFixed(1) + 'px,' + (it.by - 10).toFixed(1) + 'px)';
+      placeBadge(b, it);
       b.toggleAttribute('data-edge', !!byEdge.get('q' + n)); // a page off its dot (edge or panel), see labels.js edgePlace
     }
     // titles
-    let th = '';
+    over.titles.begin();
     for (let k = 0; k < res.items.length; k++) {
       const it = res.items[k]; if (it.hidden || !items[k].text) continue;
-      th += '<span class="cst-title' + (it.badge ? '' : ' is-via') + (it.short ? ' is-short' : '') + '" style="transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)' + (it.short ? ';width:' + Math.round(it.w) + 'px' : '') + '">' + esc(items[k].text) + '</span>';
+      over.titles.next().cls('cst-title' + (it.badge ? '' : ' is-via') + (it.short ? ' is-short' : '')).text(items[k].text)
+        .css('transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)' + (it.short ? ';width:' + Math.round(it.w) + 'px' : ''));
     }
-    titlesEl.innerHTML = th;
-    let ls = '';
-    for (const it of res.items) for (const s of it.leaders) ls += '<line x1="' + s[0].toFixed(1) + '" y1="' + s[1].toFixed(1) + '" x2="' + s[2].toFixed(1) + '" y2="' + s[3].toFixed(1) + '"/>';
-    for (const it of res.items) if (!it.badge) ls += '<circle class="cst-via-dot" cx="' + it.x.toFixed(1) + '" cy="' + it.y.toFixed(1) + '" r="2.5"/>';
-    for (const m of edgeMarks) ls += '<line class="cst-edge-leader" x1="' + m[0].toFixed(1) + '" y1="' + m[1].toFixed(1) + '" x2="' + m[2].toFixed(1) + '" y2="' + m[3].toFixed(1) + '"/>';
-    leadersEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h); leadersEl.innerHTML = ls;
+    over.titles.end();
+    leadersEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    over.leaders.begin(); for (const it of res.items) for (const s of it.leaders) line(over.leaders.next(), 'cst-leader', s); over.leaders.end();
+    over.viaDots.begin(); for (const it of res.items) if (!it.badge) circle(over.viaDots.next(), 'cst-via-dot', it.x, it.y, 2.5); over.viaDots.end();
+    over.edges.begin(); for (const m of edgeMarks) line(over.edges.next(), 'cst-edge-leader', m); over.edges.end();
     // domain names: dimmed while an answer is shown, hidden where they would sit on it
-    let nh = '';
+    over.names.begin();
     res.landmarks.forEach((r, k) => {
       if (r.hidden) return;
-      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + (focus.to === 1 && lm[k].id !== st.domain ? ' is-floor' : '') + (lm[k].count ? ' has-count' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) +
-        (lm[k].count ? '<span class="cst-name-count' + (lm[k].filter ? ' cst-dlabel-filter' : '') + '">' + esc(lm[k].count) + '</span>' : '') + '</span>';
+      const p = over.names.next().cls('cst-name' + (answerish ? ' is-quiet' : '') + (focus.to === 1 && lm[k].id !== st.domain ? ' is-floor' : '') + (lm[k].count ? ' has-count' : '')).attr('data-k', String(lm[k].k)).text(lm[k].label)
+        .css('--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)');
+      if (lm[k].count) p.count.cls('cst-name-count' + (lm[k].filter ? ' cst-dlabel-filter' : '')).text(lm[k].count); else p.count.off().text('');
     });
-    namesEl.innerHTML = nh;
+    over.names.end();
     nav.names = res.landmarks.map((r, k) => ({ k: lm[k].k, x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, hidden: r.hidden }));
     // faint rings: read pages linked from many pages, not quoted
-    let rh = '';
-    for (const g of currentRings()) { const p = project(g, cam, w, h); if (p.vis) rh += '<i class="cst-ring" style="transform:translate(' + (p.x - 7).toFixed(1) + 'px,' + (p.y - 7).toFixed(1) + 'px)"></i>'; }
-    ringsEl.innerHTML = rh;
+    over.rings.begin();
+    for (const g of currentRings()) { const p = project(g, cam, w, h); if (p.vis) over.rings.next().cls('cst-ring').css('transform:translate(' + (p.x - 7).toFixed(1) + 'px,' + (p.y - 7).toFixed(1) + 'px)'); }
+    over.rings.end();
     // CN-23: the titles of semantic zoom, the selection's marks and the cards
     const reserved = [];
     for (const it of res.items) {
@@ -1939,7 +2000,6 @@ export async function mountStage(el, o) {
   }
   const titleW = new Map();
   const navW = (g) => { let v = titleW.get(g); if (v == null) { v = Math.ceil(measure(shortTitle(shownTitle(g)))) + 16; titleW.set(g, v); } return v; };
-  const labelPool = [];
   /** The titles of semantic zoom (labels.js placeNavLabels), the selection's and the hover's marks, the cards. */
   function navPass(cam, w, h, reserved, lines, skip) {
     const p = projectAll(cam, w, h);
@@ -1958,51 +2018,40 @@ export async function mountStage(el, o) {
         N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
         pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, total: D.N, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
       }).map((c) => ({ id: c.g, x: c.x, y: c.y, w: navW(c.g), h: 20 }));
-      const obs = obstacles().filter((o) => o.x1 - o.x0 > 0);
+      const obs = measured().panels;
       const base = titleBudget(w, h);
       const budget = scale > 0 ? titleBudgetFor(base, layers) : Math.min(base, sel.set.size + always.size);
-      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, cardRects()), lines, width: w, height: h, budget, prev: nav.prev, margin: 6 });
+      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, measured().cards), lines, width: w, height: h, budget, prev: nav.prev, margin: 6 });
       nav.prev = res.prev; placed = res.placed;
     }
     nav.placed = placed;
-    // the boxes: a pool of spans, reused frame to frame
-    while (labelPool.length < placed.length) { const e = document.createElement('span'); e.className = 'cst-navlabel'; navLabelsEl.appendChild(e); labelPool.push(e); }
-    let svg = '';
-    placed.forEach((pl, k) => {
-      const e = labelPool[k]; const g = pl.id;
-      const t = shortTitle(shownTitle(g));
-      if (e.textContent !== t) e.textContent = t;
-      e.hidden = false;
-      e.style.setProperty('--cst-c', D.domains[D.dom[g]].hex);
-      e.style.transform = 'translate(' + pl.bx.toFixed(1) + 'px,' + pl.by.toFixed(1) + 'px)';
-      e.classList.toggle('is-sel', g === nav.sel); e.classList.toggle('is-near', nav.sel != null && g !== nav.sel && nav.nbrs.includes(g));
-      e.classList.toggle('is-kfocus', g === nav.sel && nav.kbd);
-      e.classList.toggle('is-dim', nav.sel != null && g !== nav.sel && !nav.nbrs.includes(g) && !sel.set.has(g)); // the rest dims with its dots
-      e.classList.toggle('is-picked', sel.set.has(g));
-      svg += '<line class="cst-nav-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '" style="--cst-c:' + D.domains[D.dom[g]].hex + '"/>';
-    });
-    for (let k = placed.length; k < labelPool.length; k++) labelPool[k].hidden = true;
+    // the boxes and their leaders
+    over.navLabels.begin(); over.navLeaders.begin();
+    for (const pl of placed) {
+      const g = pl.id; const hex = D.domains[D.dom[g]].hex; const near = nav.sel != null && g !== nav.sel && nav.nbrs.includes(g);
+      over.navLabels.next().text(shortTitle(shownTitle(g))).css('--cst-c:' + hex + ';transform:translate(' + pl.bx.toFixed(1) + 'px,' + pl.by.toFixed(1) + 'px)')
+        .cls('cst-navlabel' + (g === nav.sel ? ' is-sel' : '') + (near ? ' is-near' : '') + (g === nav.sel && nav.kbd ? ' is-kfocus' : '') +
+          (nav.sel != null && g !== nav.sel && !near && !sel.set.has(g) ? ' is-dim' : '') + // the rest dims with its dots
+          (sel.set.has(g) ? ' is-picked' : ''));
+      line(over.navLeaders.next(), 'cst-nav-leader', pl.leader).css('--cst-c:' + hex);
+    }
+    over.navLabels.end(); over.navLeaders.end();
     // marks: the selected page's white ring, the keyboard's focus ring, the hover's ring
-    const mk = (g, cls, r) => { if (g == null || !(p.depth[g] > 0)) return ''; return '<circle class="' + cls + '" cx="' + p.sx[g].toFixed(1) + '" cy="' + p.sy[g].toFixed(1) + '" r="' + r + '"/>'; };
+    const mk = (g, cls, r) => { if (g != null && p.depth[g] > 0) circle(over.marks.next(), cls, p.sx[g], p.sy[g], r); };
     const ring = 1 + 0.45 * (1 - 1 / fewGain(D.N)); // around a small brain's wider disc (1 from FEW.pages up)
-    svg += mk(nav.sel, 'cst-selring', 9 * ring) + (nav.kbd ? mk(nav.sel, 'cst-kring', 13 * ring) : '') + (nav.hover !== nav.sel ? mk(nav.hover, 'cst-hovring', 7 * ring) : '');
+    over.marks.begin();
+    mk(nav.sel, 'cst-selring', 9 * ring); if (nav.kbd) mk(nav.sel, 'cst-kring', 13 * ring); if (nav.hover !== nav.sel) mk(nav.hover, 'cst-hovring', 7 * ring);
+    over.marks.end();
     // the cards, beside their dots on a leader
-    svg += placeCards(p, w, h, reserved);
-    marksSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); marksSvg.innerHTML = svg;
+    over.cardLeaders.begin(); placeCards(p, w, h, reserved); over.cardLeaders.end();
+    marksSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     drawDomainFocus();
-  }
-  const marksSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  marksSvg.setAttribute('class', 'cst-marks-svg'); marksEl.appendChild(marksSvg);
-  function cardRects() {
-    const s0 = space.getBoundingClientRect(); const out = [];
-    for (const c of [selCardEl, hovCardEl]) { if (c.hidden) continue; const r = c.getBoundingClientRect(); out.push({ x0: r.left - s0.left - 4, y0: r.top - s0.top - 4, x1: r.right - s0.left + 4, y1: r.bottom - s0.top + 4 }); }
-    return out;
   }
   const cardSize = new WeakMap();
   function placeCards(p, w, h, reserved) {
-    let svg = '';
-    const badges = [...badgeEls.values()].filter((b) => !b.hidden).map((b) => { const s0 = space.getBoundingClientRect(); const q = b.getBoundingClientRect(); return { x0: q.left - s0.left - 4, y0: q.top - s0.top - 4, x1: q.right - s0.left + 4, y1: q.bottom - s0.top + 4 }; });
-    const obs = obstacles();
+    if (selCardEl.hidden && hovCardEl.hidden) return;
+    const badges = [...badgeEls.values()].filter((b) => !b.hidden).map(badgeBox);
+    const { panels: obs, cards } = measured();
     const one = (el, g, cursor, avoid) => {
       if (el.hidden || g == null) return null;
       if (!(p.depth[g] > 0) || p.sx[g] < 0 || p.sy[g] < 0 || p.sx[g] > w || p.sy[g] > h) { el.style.visibility = 'hidden'; return null; }
@@ -2012,14 +2061,13 @@ export async function mountStage(el, o) {
       const pl = placeCard({ dot: { x: p.sx[g], y: p.sy[g] }, cursor, w: sz.w, h: sz.h, width: w, height: h, avoid });
       el.style.transform = 'translate(' + Math.round(pl.x) + 'px,' + Math.round(pl.y) + 'px)';
       el._placed = pl;
-      svg += '<line class="cst-card-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '"/>';
+      line(over.cardLeaders.next(), 'cst-card-leader', pl.leader);
       return { x0: pl.x - 4, y0: pl.y - 4, x1: pl.x + pl.w + 4, y1: pl.y + pl.h + 4 };
     };
     // a card never covers a number, an answer's title, a domain name or a panel
-    const avoid = badges.concat(obs.filter((o) => !cardRects().some((c) => Math.abs(c.x0 - o.x0) < 1 && Math.abs(c.y0 - o.y0) < 1)), reserved);
+    const avoid = badges.concat(obs.filter((o) => !cards.some((c) => Math.abs(c.x0 - o.x0) < 1 && Math.abs(c.y0 - o.y0) < 1)), reserved);
     const selR = one(selCardEl, nav.sel, nav.hover === nav.sel ? nav.cursor : null, avoid);
     one(hovCardEl, nav.hover !== nav.sel ? nav.hover : null, nav.cursor, avoid.concat(selR ? [selR] : []));
-    return svg;
   }
   /** The keyboard's ring on a domain name (zoomed out, the arrow keys walk the domains). */
   function drawDomainFocus() {
@@ -2831,9 +2879,9 @@ export async function mountStage(el, o) {
     for (const [n, b] of badgeEls) {
       const it = byN.get(n);
       if (!it) { b.hidden = true; continue; }
-      b.hidden = false; b.style.transform = 'translate(' + (it.bx - 10).toFixed(1) + 'px,' + (it.by - 10).toFixed(1) + 'px)';
+      placeBadge(b, it);
     }
-    titlesEl.innerHTML = ''; leadersEl.innerHTML = ''; namesEl.innerHTML = ''; ringsEl.innerHTML = '';
+    clearAnswerOverlay();
   }
 
   // ── paint: every on-screen word and the still drawing; then one frame ──
@@ -2845,7 +2893,7 @@ export async function mountStage(el, o) {
     canvas.hidden = tier === 'still' || tier === null;
     syncFocus();
     drawHead(); drawWait(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
-    if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
+    if (tier === 'still' || !G) { clearNavOverlay(); hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
     driver.wake();
   }
 

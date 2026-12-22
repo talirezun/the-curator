@@ -114,6 +114,8 @@
 .cst-still, .cst-leaders, .cst-names, .cst-rings, .cst-titles, .cst-badges {
   position: absolute; inset: 0; pointer-events: none;
 }
+/* a word or a line of the overlay that this frame does not need (overlay.js) */
+.cst-off { display: none; }
 .cst-leaders { width: 100%; height: 100%; overflow: visible; }
 .cst-leaders line { stroke: var(--cst-lead); stroke-opacity: 0.55; stroke-width: 1; }
 .cst-leaders .cst-via-dot { fill: var(--cst-lead); fill-opacity: 0.8; }

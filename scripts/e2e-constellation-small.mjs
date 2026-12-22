@@ -22,7 +22,7 @@
  *   · zooming never jumps, no upload on a toggle, 0 frames idle.
  * §waiting (F23): the stage's card while a map is opening, queued, failed or not
  * answered, and the map appearing by itself — no press, no reload.
- *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] [--table] [--stage <dir>]
+ *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] (`--only frame`: that section alone) [--table] [--stage <dir>]
  * --stage serves another copy of shared/constellation (a comparison by hand).
  * Self-skips at exit 0 with no browser.
  */
@@ -153,7 +153,26 @@ try {
   const card = () => page.evaluate(() => { const c = document.querySelector('.cst-wait'); return c && c.getClientRects().length ? c.textContent : ''; });
   const drawn = () => until(() => !document.querySelector('.cst-wait') && document.querySelectorAll('.cst-navlabel:not([hidden])').length >= 4, 12000).then(() => true, () => false);
   const reach = async (w) => { await page.setViewport(1440, 900, 1); await page.navigate(origin + '/h/' + w + '?rm=1'); await until(() => window.__ready === true); await delay(120); };
-  if (TABLE) {
+  const frame = async () => { // §frame (v4.22.0): a moving map adds no element and lays the page out once a frame. One node added per frame made
+    // the browser style the whole Ask page again, twice a frame (overlay.js), and the panels were measured after the titles
+    const ns = worlds.get('620').doms[0].layout.nodes; const q = [3, 40, 90, 200].map((i, k) => ({ n: k + 1, ref: { domain: NAMES[0], path: ns[i].path }, title: ns[i].title }));
+    for (const what of ['titles', 'answer', 'card']) {
+      await open('620', { vw: 1440, vh: 900 });
+      await page.evaluate((d, c, w, ref) => { const st = window.__stage; if (w === 'answer') { st.beginAnswer({ domain: d, question: 'q', readCount: 4, restore: true }); st.settle({ cited: c }); } else if (w === 'card') st.flyTo(ref); else { const k = st.cameraState(); st.setCamera({ ...k, pos: k.pos.map((v) => v * 0.45) }); } }, NAMES[0], q, what, q[1].ref);
+      await asleep(); await page.send('Performance.enable');
+      const layouts = async () => (await page.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount').value;
+      const turn = (n) => page.evaluate(async (k) => {
+        const st = window.__stage; let nodes = 0; let grew = 0; const f = st.debug().frames; const c = st.cameraState(); const o = c.pos.map((v, i) => v - c.target[i]);
+        const mo = new MutationObserver((l) => { let here = 0; for (const m of l) here += m.addedNodes.length + m.removedNodes.length; nodes += here; if (here) grew++; }); mo.observe(document.querySelector('.cst'), { childList: true, subtree: true });
+        for (let i = 1; i <= k; i++) { const a = 0.35 * Math.sin((i / k) * 2 * Math.PI); st.setCamera({ ...c, pos: [c.target[0] + o[0] * Math.cos(a) + o[2] * Math.sin(a), c.target[1] + o[1], c.target[2] - o[0] * Math.sin(a) + o[2] * Math.cos(a)] }); await new Promise((r) => requestAnimationFrame(r)); }
+        await new Promise((r) => requestAnimationFrame(r)); mo.disconnect(); return { nodes, grew, frames: st.debug().frames - f, titles: document.querySelectorAll('.cst-navlabel, .cst-title').length, card: [...document.querySelectorAll('.cst-pcard')].some((e) => !e.hidden) };
+      }, n);
+      await turn(80); await asleep(); const l0 = await layouts(); const r = await turn(80); const per = Math.round(((await layouts()) - l0) / r.frames * 100) / 100;
+      step(`★ a moving map (${what}): the same movement again adds or removes no element, one layout a frame`, r.frames >= 70 && r.titles >= 4 && r.nodes === 0 && per <= 1.15 && (what !== 'card' || r.card), { ...r, layoutsPerFrame: per });
+    }
+  };
+  if (ONLY === 'frame') await frame();
+  else if (TABLE) {
     const rows = [];
     const scenes = [];
     for (const w of ['1', '5', '16', '50', '150', '500', '620', 'six', 'six-large']) for (const theme of ['dark', 'light']) scenes.push([w, { theme }]);
@@ -219,6 +238,7 @@ try {
     const up = await page.evaluate(() => { const a = window.__stage.debug().nav.flagsUploads; const s = window.__stage; s.setLayers({ on: { ...s.layers.on, types: true, links: 'all' } }); return window.__stage.debug().nav.flagsUploads - a; });
     await asleep(); const all = await measure('16', 1, await shot());
     step('Links · All and Page types in a small brain: 0 uploads, the links brighter than at rest', up === 0 && all.link > 130, { up, all });
+    await frame();
     const f0 = await page.evaluate(() => window.__stage.debug().frames); await delay(2500); const f1 = await page.evaluate(() => window.__stage.debug().frames);
     step('0 frames in 2.5 s idle', f1 === f0, f1 - f0);
     const nodes = worlds.get('16').doms[0].layout.nodes; const cited = [0, 4].map((i, k) => ({ n: k + 1, ref: { domain: NAMES[0], path: nodes[i].path }, title: nodes[i].title }));
