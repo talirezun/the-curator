@@ -108,7 +108,10 @@ try {
     const { status, body } = await overview();
     ok(status === 200 && body.ok === true && body.v === 2, 'v2 answers');
     ok(body.computer && body.computer.name === 'Mac mini' && body.computer.named === true && body.computer.platform === 'darwin', 'computer: the name this computer shows', body.computer);
-    ok(body.goals && body.goals.source === 'default' && body.goals.chosen.join() === 'your-brain,connect,agents-brain', 'goals: the default is Your brain + Connect + Agents\' brain', body.goals);
+    ok(body.goals === undefined, 'v4.22.0: no "What you came for"; the counted sections are the same for everybody');
+    const bf = sec(body, 'backup').items[0].facts;
+    ok(bf && bf.repo === 'example/knowledge-backup' && bf.auto === true && bf.computers.length === 1 && bf.computers[0].here === true && bf.lastBackupAt === iso(180_000), 'the computers\' drawing: the repository by its name, automatic, and each computer Backup knows', bf);
+    ok(sec(body, 'team').teams.length === 0, 'Team\'s Team projects: none here', sec(body, 'team').teams);
     const ids = body.sections.map((s) => s.id);
     ok(ids.join() === 'get-started,your-brain,connect,agents-brain,team,backup,github,messaging,orchestrate', 'sections in rail order, then More (unchosen, backup, GitHub access, messaging, orchestrate): GitHub access is always a branch (v4.20.0)', ids);
     const keys = ['id', 'title', 'place', 'counted', 'state', 'summary', 'items', 'actions', 'nowYouCan'];
@@ -144,10 +147,8 @@ try {
     const head = one.sections.filter((s) => s.place === 'main' && s.counted);
     ok(one.counted === head.length && one.ready === head.filter((s) => s.state === 'ready').length, 'counted/ready count ONLY main ∧ counted sections');
     ok(one.next && one.next.section === 'get-started' && one.next.item === 'api-key', 'next names the first counted section that is not ready AND its item (no API key: Get started · api-key)', one.next);
-    cfg.setSetupGoals(['agents-brain']);
     const ao = (await overview('?agentsOnly=1')).body;
-    cfg.setSetupGoals(null);
-    ok(ao.next && ao.next.section === 'agents-brain' && ao.next.item === 'project:exhibit/exhibit-site', '…agents only: Agents\' brain · the project that needs a step', ao.next);
+    ok(ao.agentsOnly === true && ao.next && ao.next.section === 'connect', '…agents only: no key is asked for; connecting an agent is next', ao.next);
     seam({ backup: { ...deps.backup, computers: [{ name: 'Mac mini', here: true, lastBackupAt: iso(180_000) }, { name: 'MacBook Pro', here: false, lastBackupAt: iso(3600_000) }] } });
     const two = (await overview()).body;
     const b = sec(two, 'backup');
@@ -164,14 +165,8 @@ try {
     ok(seen2.count === 2 && seen2.computers.map((c) => c.name).join() === 'Mac mini,MacBook Pro', '★ a second computer\'s backup record → 2 (Backup counted on BOTH computers)', seen2);
     ok(backupComputersFrom({ groups, names, trailers: {}, thisComputer: { name: 'Mac mini', lastBackupAt: iso(1) } }).count === 1, 'this computer counts once it has backed up (no trailer yet)');
     seam();
-    cfg.setSetupGoals([]);
-    const none = (await overview()).body;
-    ok(none.counted === 1 && none.sections.filter((s) => s.place === 'main').map((s) => s.id).join() === 'get-started', 'no goal chosen: only Get started counts', none.sections.map((s) => s.id + ':' + s.place));
-    ok(none.sections.filter((s) => !s.counted).every((s) => s.state !== 'needs-you' && s.state !== 'checking'), '★ an unchosen section is never To do (it sits under More)', none.sections.map((s) => s.id + ':' + s.state));
-    cfg.setSetupGoals(['team', 'agents-brain']);
-    const g = (await overview()).body;
-    ok(g.goals.source === 'chosen' && g.sections.filter((s) => s.place === 'main').map((s) => s.id).join() === 'get-started,team,agents-brain', 'chosen goals decide the main list, in rail order', g.sections.map((s) => s.id + ':' + s.place));
-    cfg.setSetupGoals(null);
+    ok(OV.placeSections(two.sections.map((x) => ({ ...x })), { backupCount: 0 }).filter((x) => x.counted).map((x) => x.id).join() === OV.COUNTED.join(), 'counted for everybody: Get started, Your brain, Connect, Agents\' brain; a Shared Brain is a choice');
+    ok(two.sections.filter((x) => !x.counted).every((x) => x.state !== 'needs-you' && x.state !== 'checking'), '★ a section that is not counted never needs the person');
   }
 
   // ─────────────────────────────────────────────────────────────────────

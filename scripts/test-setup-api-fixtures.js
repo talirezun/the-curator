@@ -180,16 +180,14 @@ try {
     ok(mini.counted === fx('overview-macmini.json').counted && mini.sections.map((s) => s.id + ':' + s.place).join() === fx('overview-macmini.json').sections.map((s) => s.id + ':' + s.place).join(), '…and the same sections, in the same places, with the same count', [mini.counted, mini.sections.map((s) => s.id + ':' + s.place)]);
     seam({ computer: { name: 'MacBook Pro', named: true, platform: 'darwin' } });
     check('overview-macbook', fx('overview-macbook.json'), (await get('/overview')).body);
-    cfg.setSetupGoals(['your-brain', 'team', 'connect', 'agents-brain']);
     seam({ projectUse: Object.fromEntries(PROJECTS.map(([d, p]) => [`${d}/${p}`, true])) });
     const pro = (await get('/overview')).body;
-    check('overview-pro (team chosen, 10 in use: 8 rows + "more in use")', fx('overview-pro.json'), pro);
+    check('overview-pro (10 in use: 8 rows + "more in use")', fx('overview-pro.json'), pro);
     ok(pro.sections.find((s) => s.id === 'agents-brain').actions.some((a) => a.id === 'more-in-use'), '…with the "and N more in use" action');
     seam();
     const team = (await get('/overview?agentsOnly=1')).body;
     check('overview-team (a Shared Brain whose token was refused)', fx('overview-team.json'), team);
-    ok(team.next && team.next.section === 'team' && team.next.item === 'sharedbrain:harbor-team', '…next is the Shared Brain (as the fixture)', team.next);
-    cfg.setSetupGoals(null);
+    ok(team.sections.find((x) => x.id === 'team').tokenRefused === true && team.sections.find((x) => x.id === 'team').counted === false, '…its token is said, and a Shared Brain is never counted for itself');
     cfg.__setDomainsDirOverride(EMPTY);
     seam({ machineRows: [], usage: { used: {}, started: {} }, backup: { configured: false }, computer: { name: 'This Mac', named: false, platform: 'darwin' }, needs: { ok: true, computing: false, projects: [] }, sharedBrains: [] });
     const first = (await get('/overview')).body;
