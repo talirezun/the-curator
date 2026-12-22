@@ -173,7 +173,7 @@ async function connect(st, api, mode, { overwrite = false } = {}) {
     api.render(); api.focus(st.decision ? 'su-bk-decide-t' : 'su-bk-go'); return false;
   }
   api.clear(TOKEN_ID); forget(st);
-  st.decision = null; st.typed = null; st.aside = null; asideKept = null; st.partial = j.partial === true; st.notSent = j.sent === false;
+  st.decision = null; st.typed = null; st.aside = null; asideKept = null; st.partial = j.partial === true; st.notSent = j.sent === false; st.settled = typeof j.settled === 'string' ? j.settled : '';
   api.changed({ section: 'backup', item: 'backup', flow: 'backup-connect' });
   return true;
 }
@@ -240,8 +240,9 @@ export async function backupPress(a, el, st, api, fixedMode) {
 }
 /** What is said once it is connected. */
 // v4.21.0 (WP8 W2): a merge connect whose first backup GitHub did not take is connected, never "backed up".
+/** `st.settled`: the server's sentence when copies of files both sides had were kept. */
 export const connectedWords = (st) => (st.notSent ? 'Connected, but the first backup did not reach GitHub. Open Backup and press Back up now.'
-  : st.partial ? 'Connected to your backup on GitHub, but not everything could be backed up: Backup shows what.' : 'Connected to your backup on GitHub.');
+  : st.partial ? 'Connected to your backup on GitHub, but not everything could be backed up: Backup shows what.' : 'Connected to your backup on GitHub.') + (st.settled ? ' ' + st.settled : '');
 
 export const flow = {
   id: 'backup-connect',

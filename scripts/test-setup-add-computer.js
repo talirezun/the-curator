@@ -59,11 +59,12 @@ section('§2 step 1');
     ok(!/Keep your computers in step|fast lane|kept in step/i.test(h), (pro ? 'Pro' : 'Simple') + ': NO fast-lane card (a later step)');
   }
   ok(/This only downloads your knowledge folder: nothing on GitHub changes\./.test(AC.html(AC.init(T), { pro: false, overview: FIRST })), 'P13: the step says that it only downloads (proved in test-sync-connect-safety 12b)');
-  const { api, log } = fakeApi(MINI, { '/api/sync/preflight': { ok: true, overwriteCount: 0 }, '/api/sync/setup': { success: true }, '/api/setup/connect/travel': fx('travel-two-computers') },
+  const { api, log } = fakeApi(MINI, { '/api/sync/preflight': { ok: true, overwriteCount: 0 }, '/api/sync/setup': { success: true, settled: 'This computer’s “a.pdf” is kept beside GitHub’s.' }, '/api/setup/connect/travel': fx('travel-two-computers') },
     { 'su-bk-repo': 'https://github.com/you/brain', 'su-bk-token': 'ghp_' + 'y'.repeat(36) });
   await AC.press('bk-connect', el({}), st, api);
   const setup = log.req.find((r) => r.u === '/api/sync/setup');
   ok(setup && setup.b.mode === 'pull' && setup.b.confirmOverwrite === false, 'connect sends mode "pull" and never confirms an overwrite', setup && setup.b);
+  ok(/Connected to your backup on GitHub[^]*“a\.pdf” is kept beside/.test(AC.html(st, { pro: false, overview: { ...MINI, sections: MINI.sections.map((s) => (s.id === 'backup' ? { ...s, state: 'ready' } : s)) } })), 'copies the connect kept are said under it');
   ok(!JSON.stringify(st).includes('ghp_'), 'the token is not kept');
   ok(st.travel && st.travel.ok, 'then How it travels is read (GET /travel)');
   const h = AC.html(st, { pro: false, overview: MINI });

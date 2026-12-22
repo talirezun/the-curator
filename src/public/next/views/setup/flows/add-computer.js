@@ -122,7 +122,7 @@ export const flow = {
       // v4.18.0 (05b): after the press, the outcome and its Undo replace the card.
       const said = st.laneDecision === 'on' ? outcomeHtml('ready', LANE_CARD.done) + '<p class="su-acts">' + button({ kind: 'quiet', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-lane-undo', attrs: { 'data-su-act': 'lane-undo' } }) + '</p>'
         : st.laneDecision === 'undone' ? '<p class="su-line" data-never-pro>' + esc(LANE_CARD.off) + '</p>' : '';
-      return rail + drawerGroup({ label: 'Backup', route: 'done', rows: [{ kind: 'ready', title: 'Connected to your backup on GitHub', sub: '' }] }) +
+      return rail + drawerGroup({ label: 'Backup', route: 'done', rows: [{ kind: 'ready', title: 'Connected to your backup on GitHub', sub: st.settled || '' }] }) +
         (asked ? laneCardHtml(st, pro) : said) + (st.laneDecision === 'undone' && st.laneError ? refusalHtml(st.laneError, pro) : '') +
         (st.travel && st.travel.ok !== false ? travelHtml(st.travel, { pro }) : '') +
         // While the card is asked it holds the screen's one primary; its answer comes first (picture 05a).
