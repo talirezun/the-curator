@@ -73,10 +73,6 @@
 .wk-save.is-other .kit-ho-mono { background: var(--text); border-color: var(--text); color: var(--surface); }
 .wk-only { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }
 
-/* ── Home's needs, in a narrow column ─────────────────────────────────── */
-.wk-side .hm-need { flex-wrap: wrap; }
-.wk-side .hm-need-fix { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
-
 /* A narrow page: what needs you comes first, as on every Home. */
 @container work (max-width: 819px) {
   .wk-cols { grid-template-columns: minmax(0, 1fr); }
