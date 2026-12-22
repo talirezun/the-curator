@@ -793,12 +793,25 @@ export function describeSyncError(err, opts = {}) {
       out = { error: u.error, code: u.code };
     }
   }
+  if (opts.context === 'connect' && out.code === 'sync-push-refused') out.error = out.error.replace('press Try again', 'connect again');
   if (opts.context === 'connect' && out.code === 'sync-token-rejected') out.error = CONNECT_TOKEN_REJECTED_MESSAGE;
   if (opts.context === 'elsewhere' && out.code === 'sync-token-rejected') out.error = TOKEN_REJECTED_ELSEWHERE_MESSAGE;
   if (opts.context === 'disconnect' && out.code === 'sync-failed') out.error = DISCONNECT_FAILED_MESSAGE;
   const detail = raw ? sanitizeErrorDetail(raw) : '';
   if (detail) out.detail = detail;
   return out;
+}
+
+/** Why GitHub refused a push, from what it printed (lower case), and what helps. The page shows Try again beside it. */
+function pushRefusedMessage(msg) {
+  const say = (why, next) => `GitHub refused to take this backup. ${why} ${next}`;
+  const there = 'Change that on GitHub, then press Try again.';
+  if (/push protection|cannot contain secrets/.test(msg)) return say('It found something that looks like a key or password in it.', 'The technical detail says where; Backup sends nothing until that is settled on GitHub.');
+  if (/gh001|file size limit|large files detected/.test(msg)) return say('A file in it is larger than GitHub takes.', 'The technical detail names it.');
+  if (/workflow` scope|workflow scope/.test(msg)) return say('This GitHub token may not change the repository’s workflow files.', 'Give it that right on GitHub, then press Try again.');
+  if (/gh006|gh013|protected branch|rule violations/.test(msg)) return say('A rule of this repository does not allow it.', there);
+  if (/hook declined/.test(msg)) return say('A check in this repository does not allow it.', there);
+  return say('The technical detail says what it answered.', 'You can press Try again.');
 }
 
 /** The plain sentence for a failure; null for "nothing to commit" (not an error). */
@@ -903,6 +916,10 @@ function classifySyncError(err) {
     return { error: gitMissingMessage(_gitMissingContext || { platform: process.platform, isBundle: isBundleInstall() }),
              code: 'sync-git-missing' };
   }
+  // GITHUB ITSELF REFUSED THE PUSH ("[remote rejected]": a rule of the repository, a check, a file it does not take). It
+  // is not behind: bringing changes in would not help. Above the branches below, because the lines a rule or a check
+  // prints with it are free text ("not found", "rejected") and would be read as one of them.
+  if (msg.includes('[remote rejected]')) return { error: pushRefusedMessage(msg), code: 'sync-push-refused' };
   // THE ACCESS TOKEN WAS REFUSED (2026-11-19). A token GitHub no longer
   // accepts (expired, revoked, deleted) is answered 401, and git then asks for
   // a password. Measured with git 2.48.1, against a local server answering 401
@@ -4573,7 +4590,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
       // "Advanced"; there is a Push/Pull toggle. Naming a control that is
       // not on the screen is what left the user reaching for the only other
       // thing that was.
-      if (/non-fast-forward|\brejected\b|fetch first/i.test(err.message)) {
+      if (!/\[remote rejected\]/i.test(err.message) && /non-fast-forward|\brejected\b|fetch first/i.test(err.message)) {
         throw refusal(
           'remote-not-empty',
           'That repository already has a wiki in it, so sending this folder on top of it was ' +

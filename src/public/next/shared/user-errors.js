@@ -228,7 +228,7 @@ export function surfaceMessage(klass, ctx) {
 // ('SHARED_BRAIN_AUTH'), a view-branching code ('manifest-newer', 'shape').
 // The sync codes are sync.js's (error-contract.md, the Sync amendment).
 export const SYNC_CODES = Object.freeze([
-  'sync-token-rejected', 'sync-token-no-access', 'sync-repo-not-found', 'sync-offline', 'sync-remote-ahead',
+  'sync-token-rejected', 'sync-token-no-access', 'sync-repo-not-found', 'sync-offline', 'sync-remote-ahead', 'sync-push-refused',
   'sync-merge-conflict', 'sync-busy-retry', 'sync-held-back-collision', 'sync-nested-repo', 'sync-git-missing',
   'sync-failed', 'sync-token-missing', 'sync-token-invalid', 'sync-new-token-rejected', 'sync-new-token-no-access',
   'sync-token-check-offline', 'sync-token-check-failed', 'sync-token-save-failed', 'sync-config-unreadable',

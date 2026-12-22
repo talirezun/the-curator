@@ -258,7 +258,7 @@ export async function runAutoBackupOnce() {
       let d = { deletion: false, code: null };
       try { d = await deps.describe(err); } catch { /* unknown */ }
       if (d.deletion) return await record('needs-you-deletions');
-      if (d.code === 'sync-remote-ahead') return await record('waiting-for-back-up-now');
+      if (d.code === 'sync-remote-ahead' || d.code === 'sync-push-refused') return await record('waiting-for-back-up-now');
       if (d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now', err && err.message, 'person');
       if (TOKEN_CODES.has(d.code)) return await record('failed-token');
       return await record('failed');
