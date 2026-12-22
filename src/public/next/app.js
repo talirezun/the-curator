@@ -3454,7 +3454,7 @@ let _pendingChatScopeRequest = null; // null = nothing pending; else { slug, fir
  * consumer could act on it, which is the contract package L needs.
  *
  * @param {string} slug a domain slug; anything falsy produces firstRun: true
- * @param {{project?: string, scope?: string}} [opts] optional, advisory
+ * @param {{project?: string, scope?: string, ask?: string, conversation?: string}} [opts] optional, advisory
  * @returns {void}
  */
 export function requestChatScope(slug, opts) {
@@ -3472,6 +3472,10 @@ export function requestChatScope(slug, opts) {
       const scope = (typeof o.scope === 'string' && o.scope.trim()) ? o.scope.trim() : null;
       req.scope = scope;
     }
+    // v4.23.0 (Home): a question to ask there at once, in a NEW conversation; or the one conversation
+    // to open. Present only when named, like `scope`.
+    if (typeof o.ask === 'string' && o.ask.trim()) req.ask = o.ask.trim();
+    else if (typeof o.conversation === 'string' && o.conversation) req.conversation = o.conversation;
   }
   _pendingChatScopeRequest = req;
 }
