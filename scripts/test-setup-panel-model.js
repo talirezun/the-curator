@@ -376,8 +376,6 @@ section('§13 Agents\' brain: "Update available" is an optional update, never �
 const W = await import('../src/public/next/shared/words.js');
 const PRO = await import('../src/public/next/shared/pro.js');
 const BR = await import('../src/public/next/shared/brains.js');
-const { homePageHtml } = await import('../src/public/next/views/home/page.js');
-const HMM = await import('../src/public/next/views/home/model.js');
 
 section('§14 UX1-1 the API key: whose, who bills, where to get one (Simple and Pro)');
 {
@@ -416,13 +414,7 @@ section('§16 UX1-3 "Pro" is a free view, from one wording source');
   ok(W.PRO_VIEW_TIP === 'Pro view: more detail and controls. Free.' && PRO.PRO_TOOLTIP === W.PRO_VIEW_TIP && BR.RAIL_CONTROLS.pro.tip === W.PRO_VIEW_TIP, 'the tile\'s tooltip, pro.js and the rail words are ONE sentence');
   const sw = PRO.proSwitchHtml({ id: 'x' });
   ok(sw.includes('aria-description="' + W.PRO_VIEW_TIP + '"') && sw.includes('title="' + W.PRO_VIEW_TIP + '"'), 'the switch carries it as its accessible description AND its tooltip', sw);
-  const simple = homePageHtml({ pro: false, needs: [], cards: HMM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
-  const pro = homePageHtml({ pro: true, needs: [], cards: HMM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
-  const st = visible(simple);
-  ok(st.includes('More detail in Pro view (free) Turn on') && !/More in Pro/.test(st) && !/Turn on Pro\b/.test(st), 'Home (Simple): "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', (st.match(/.{0,60}Pro view.{0,40}/) || [''])[0]);
-  ok(/data-hm-act="pro-on"[^>]*aria-label="Turn on Pro view"/.test(simple), '…its press names what it turns on for a screen reader');
-  ok(!/Pro view \(free\)/.test(visible(pro)), 'Home (Pro): the line is gone (Pro is on)');
-  ok(!/upgrade|unlock|Pro feature|paid/i.test(st + W.PRO_VIEW_TIP), 'never "upgrade", "unlock", "Pro feature" or "paid"');
+  ok(!/upgrade|unlock|Pro feature|paid/i.test(W.PRO_VIEW_TIP), 'never "upgrade", "unlock", "Pro feature" or "paid"');
 }
 
 section('§17 UX1-4 the Claude app\'s skills: where they come from and where they go, in Simple');

@@ -142,9 +142,9 @@ section('§6 M5/M6 — Home’s needs from the server’s summary, in use from t
   const needs = HM.homeNeeds({ projects: [m], now, presence: null, domains: [], team: null, sync: null });
   const row = needs.find((n) => n.brain === 'agents');
   ok('Home draws it as a Needs you row with the server’s snooze key', row && /Instructions old/.test(row.title) && row.snoozeKey === 'agents:projects/exhibit-site:antigravity:instructions-old', JSON.stringify(row));
-  ok('the project card says "Nothing needs you" never a false "No harness resumes" when it has none', (() => {
-    const cards = HM.homeCards({ projects: [HM.mergeNeedsSummary(base, { ...entry, needs: [] })], now, domains: [], team: null, sync: null });
-    return cards.agents.rows[0] && /Nothing needs you/.test(cards.agents.rows[0].word);
+  ok('a project the server checked and found clear counts as checked, and is no need', (() => {
+    const o = { projects: [HM.mergeNeedsSummary(base, { ...entry, needs: [] })], now };
+    return HM.uncheckedSources(o).agents === 0 && HM.homeNeeds(o).length === 0;
   })());
   // M6: use per project.
   const presence = { projects: [{ domain: 'projects', project: 'exhibit-site', inUseNow: false, lastUsedAt: new Date(now - 3 * 36e5).toISOString(),

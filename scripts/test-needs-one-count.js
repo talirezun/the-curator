@@ -72,16 +72,10 @@ ok(needs5[0].title === '5 projects have no folder on ' + HERE, 'it says what and
 ok(needs5[0].fix.kind === 'door' && needs5[0].fix.target.length === 5 && needs5[0].fix.label === 'Fix in Setup' && needs5[0].fix.door.section === 'agents-brain', 'one action: Fix in Setup (Setup › Agents’ brain lists each project)');
 const needs1 = HM.homeNeeds({ now: NOW, projects: [five[0]] });
 ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind === 'door' && needs1[0].fix.door.flow === 'folder' && !needs1[0].count, 'one project keeps its own row, its door at that project’s folder');
-// v4.20.0: Home's project card wears Setup's mark with the page's own need in it (left.js faceOf), as the sidebar and the tree do.
-{
-  const at = (page, o = {}) => HM.homeCards({ now: NOW, projects: five, left: { known: true, items: [], projects: five.map((p) => ({ key: 'project:' + p.domain + '/' + p.project, word: 'Ready', markKind: 'ready', counted: false, ...(page ? { page } : {}), ...o })) } }).agents.rows[0];
-  ok(at('sync-incoming').kind === 'needs-you' && at('sync-incoming').word === 'Needs you' && !at('sync-incoming').door, '★ newer handoffs wait: Home’s card is never green, and no door into Setup, which has no step for it', at('sync-incoming'));
-  ok(at(null).kind === 'ready' && at(null).word === 'Ready', '…without such a need: Ready', at(null));
-}
-const html = PG.homePageHtml({ pro: false, needs: needs5, cards: HM.homeCards({ now: NOW, projects: five }), sentence: HM.homeSentence({ needsCount: HM.needsCount(needs5) }), snoozed: null, loading: false });
+const html = PG.homePageHtml({ levels: HM.homeLevels(needs5, null) });
 ok((html.match(/<button(?![^>]*class="kit-mk-door[ "])[^>]*data-setup-door=/g) || []).length === 1 && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5 and ONE door');
 
-console.log('\n§3 ONE count: header, badge, rail, Agents’ brain card and sidebar ◆ marks from one world');
+console.log('\n§3 ONE count: header, badge, rail, and sidebar ◆ marks from one world');
 {
   // 3 idle (no ◆), 4 in use with a folder need, and one Your-brain Health row beside them.
   const world = [
@@ -91,19 +85,18 @@ console.log('\n§3 ONE count: header, badge, rail, Agents’ brain card and side
   const domains = [{ slug: 'notes', displayName: 'Notes', pageCount: 10, health: { scannedAt: iso(3600e3), choices: 1, free: 0, stale: false } }];
   const all = { now: NOW, projects: world, domains };
   const needs = HM.homeNeeds(all);
-  const header = HM.homeSentence({ needsCount: HM.needsCount(needs) });
-  const page = PG.homePageHtml({ pro: false, needs, cards: HM.homeCards(all), sentence: header, snoozed: null, loading: false });
-  const badge = (page.match(/Needs you <span class="kit-count[^>]*>(?:<span[^>]*><\/span>)?(\d+)/) || [])[1];
+  const lv = HM.homeLevels(needs, null);
+  const page = PG.homePageHtml({ levels: lv });
+  const badge = (page.match(/Needs you <span class="hm-lvl-count"[^>]*>(?:<svg.*?<\/svg>)?(\d+)/) || [])[1];
   // The sidebar's mark is needsItems over each project's own reading (memory.js prjSidebarMark).
   const readings = { a1: noFolder(true), a2: noFolder(true), a3: noFolder(true), a4: noFolder(true), i1: noFolder(false), i2: noFolder(false), i3: noFolder(false) };
   const sidebar = Object.values(readings).reduce((n, d) => n + M.needsItems(d, { pro: false, machineWord: 'computer' }).length, 0);
   const cardSum = world.reduce((n, p) => n + HM.projectNeedRows(p, null).length, 0);
   const rail = HM.needsCount(HM.applySnooze(needs, { now: NOW }).active);
   ok(needs.length === 2 && needs.filter((n) => n.needId === 'folders').length === 1, 'the world: ONE grouped folder row + the Health row', needs.map((n) => n.title));
-  ok(HM.needsCount(needs) === 5 && /5 things need you/.test(header), 'header: 5 things need you', header);
-  ok(badge === '5', 'the Needs-you badge says 5', badge);
-  ok(rail === 5, 'the rail’s Home mark says 5', rail);
-  ok(sidebar === 4 && cardSum === 4 && sidebar + needs.filter((n) => n.brain === 'you').length === 5, 'the sidebar’s ◆ marks and the Agents’ brain card both say 4 (+ 1 Health = 5)', [sidebar, cardSum]);
+  ok(HM.needsCount(needs) === 5 && rail === 5, 'five things: four projects and one domain', rail);
+  ok(badge === '4' && lv.badge === 4 && lv.grey.length === 1, 'the Needs-you badge and the rail say 4; the Health choice stands under When you have time', [badge, lv.badge]);
+  ok(sidebar === 4 && cardSum === 4 && sidebar + needs.filter((n) => n.brain === 'you').length === 5, 'the sidebar’s ◆ marks and Home’s rows both say 4 (+ 1 Health = 5)', [sidebar, cardSum]);
   ok(['i1', 'i2', 'i3'].every((n) => M.needsItems(readings[n], { pro: false, machineWord: 'computer' }).length === 0), 'idle projects: no ◆ on the sidebar');
 }
 

@@ -152,10 +152,8 @@ export const TASK_STATES = Object.freeze(['To do', 'In progress', 'In review', '
 // A newcomer read the rail's PRO tile and Home's "More in Pro · Turn on Pro"
 // as a paid upgrade. ONE source for the words that say what it is: the rail
 // tile's tooltip AND accessible description (shared/pro.js PRO_TOOLTIP reads
-// this), and Home's quiet line.
+// this).
 export const PRO_VIEW_TIP = 'Pro view: more detail and controls. Free.';
-export const PRO_VIEW_HINT = 'More detail in Pro view (free)';
-export const PRO_VIEW_TURN_ON = 'Turn on';
 
 // ── First-use glosses in Setup (v4.15.1, cold gate item 6) ────────────────
 // One short line each, from docs/glossary.md's "What it means" column, shown
@@ -531,16 +529,12 @@ export const HOME_WORDS = Object.freeze({
   door: 'Keep computers in step…',
   nodeWaiting: 'on · waiting for your other computers',
   nodeOk: KEPT_IN_STEP_CHECKED,
-  teamBoxTitle: (brain) => brainRow(brain),
-  teamBoxDetail: 'your team’s tasks come and go here',
-  teamBoxChecked: (age) => 'checked ' + (age || 'earlier'),
   needsProject: (project) => projectRow(project),
   waitsForMerge: (task) => task + ' waits for your merge',
   newerSavedTitle: (n) => n + (n === 1 ? ' computer' : ' computers') + ' saved newer handoffs',
   newerSavedDetail: (projects) => projectsRow(projects) + ' · Back up now brings them here',
   usedBy: (project) => 'used by your ' + projectPlain(project),
   foundJoin: (owner, project) => cleanName(owner) + ' works on the ' + projectQ(project) + ' with this team · Join…',
-  unnamedHint: OPEN_TO_NAME_IT,
 });
 
 // ── 12, 12b, 12c · Ready to start and Can continue ───────────────────────
@@ -678,7 +672,6 @@ export function namedSentences(n = {}) {
     ['noAccess.message', TEAM_NO_ACCESS.message(p, 'ben-demo')],
     ['leave.staysInTitle', TEAM_LEAVE.staysInTitle(b)],
     ['remove.stillReadBody', TEAM_REMOVE.stillReadBody('Cara', b)],
-    ['home.teamBoxTitle', HOME_WORDS.teamBoxTitle(b)],
     ['home.needsProject', HOME_WORDS.needsProject(p)],
     ['home.newerSavedDetail', HOME_WORDS.newerSavedDetail([p])],
     ['home.usedBy', HOME_WORDS.usedBy(p)],
@@ -955,17 +948,6 @@ export const HOME_U3 = Object.freeze({
   peopleWork: (n, names) => n + ' people work on ' + HOME_U3.onProjects(names),
   /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
   usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
-  nodeStopped: 'not kept in step right now',
-  /** Home's first sentence (v4.19.0, picture 01): where the agents are. Counts only; never "working". */
-  where: Object.freeze({
-    unknown: 'Where your agents are is not known yet',
-    none: 'No agent here yet',
-    notThere: (c) => 'none seen on your other ' + (c === 1 ? 'computer' : 'computers'),
-    there: (n, c) => n + ' on your other ' + (c === 1 ? 'computer' : 'computers'),
-    here: (n, k) => (k === 1 ? 'One agent' : n + ' agents') + ' here',
-    noHere: 'No agent here',
-    people: (n) => 'and ' + n + ' other ' + (n === 1 || n === 'one' ? 'person' : 'people') + ' on your Team projects',
-  }),
   newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
 });
 /** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */

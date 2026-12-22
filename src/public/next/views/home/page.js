@@ -92,7 +92,7 @@ const LEVEL_STATE = Object.freeze({ red: 'error', amber: 'needs-you', grey: 'upd
 function levelRowHtml(it, lv, o) {
   const asker = it.ask ? askerOf(it, o.presence) : null;
   const tile = asker ? '<span class="hm-mono" aria-hidden="true">' + esc(asker.mono) + '</span>' : '<span class="hm-need-ic" aria-hidden="true">' + icon(needIcon(it), { size: 16 }) + '</span>';
-  return '<li class="hm-need' + (it.ask ? ' is-question' : '') + '" data-state="' + LEVEL_STATE[lv] + '" data-level="' + lv + '" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' +
+  return '<li class="hm-need' + (it.ask ? ' is-question' : '') + '" data-state="' + (it.quiet ? 'off' : LEVEL_STATE[lv]) + '" data-level="' + lv + '" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' +
     (it.setup ? ' data-opens-setup="1"' : '') + (it.snoozable ? ' data-snoozable="1"' : '') + '>' + tile +
     '<span class="hm-need-text">' + (it.ask ? questionHtml(it, asker) : '<span class="hm-need-title">' + esc(it.title) + '</span>' +
       (it.detail ? '<span class="hm-need-detail">' + esc(it.detail) + '</span>' : '')) + '</span>' +
@@ -107,7 +107,9 @@ export function levelsHtml(levels, only = ['red', 'amber', 'grey'], o = {}) {
   return only.map((k) => {
     const rows = rowsOf(k);
     if (!rows.length) return '';
-    const cnt = '<span class="hm-lvl-count" data-level="' + k + '">' + markerShape(LEVEL_STATE[k], 10) + fmtCount(k === 'grey' ? rows.length : needsCount(rows)) + '</span>';
+    // M8: a quiet row ("Not yet") is said, never counted.
+    const n = k === 'grey' ? rows.length : needsCount(rows);
+    const cnt = n ? '<span class="hm-lvl-count" data-level="' + k + '">' + markerShape(LEVEL_STATE[k], 10) + fmtCount(n) + '</span>' : '';
     return '<section class="hm-needs hm-lvl hm-lvl-' + k + '" data-level="' + k + '" data-state="' + LEVEL_STATE[k] + '" aria-label="' + esc(LEVEL_TITLES[k]) + '">' +
       '<h2 class="hm-sec-head">' + esc(LEVEL_TITLES[k]) + ' ' + cnt + '</h2>' +
       '<ul class="hm-needs-list">' + rows.map((it) => levelRowHtml(it, k, { ...o, first })).join('') + '</ul></section>';

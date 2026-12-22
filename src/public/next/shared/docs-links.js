@@ -212,7 +212,6 @@ export const DOCS_LINKS = {
   'backup.originals': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
   'backup.time-machine': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
   'computers.name': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
-  'home.presence': { file: 'user-guide.md', anchor: 'what-travels-between-your-computers-and-how' },
   'home.other-computer': { file: 'user-guide.md', anchor: 'what-travels-between-your-computers-and-how' },
   'projects.set-up-later': { file: 'user-guide.md', anchor: '5b-connect-an-agent-harness-what-it-needs-and-what-you-do' },
 };
