@@ -197,14 +197,6 @@ section('§1 the harness rows — the closed status vocabulary');
   ok(pAg && pAg.actions.length >= 1, '...while in Pro the notice still carries the fix', JSON.stringify(pAg && pAg.actions));
   ok(M.shortReason({ kind: 'block-outdated' }) === 'Its instructions are out of date, so it may skip saving' && M.shortReason({ kind: 'nope' }) === '',
     'the short reasons are by kind; an unknown kind falls back to the notice\'s first sentence');
-  // Review item 2: the repository prompt is a kit notice, worded as optional.
-  const rn = M.repoNotice({ project: 'p', repo: null }, [], 'AGENTS.md and CLAUDE.md', 'Mac');
-  ok(rn && rn.tone === 'info' && rn.title === 'If this project has a folder on this Mac, set it.' && rn.title.split(/\s+/).length <= 12
-    && /A project without code can skip this\./.test(rn.line) && rn.actions[0].label === 'Set the folder' && rn.actions[0].attrs['data-setup-act'] === 'choose-repo',
-    'the repository prompt is an info notice, optional for a project without code, with Set the folder', JSON.stringify(rn));
-  const rn1 = M.repoNotice({ project: 'p', repo: null }, [{ display: '~/code/p', path: '/u/code/p' }], 'AGENTS.md', 'Mac');
-  ok(rn1.actions[0].attrs['data-setup-act'] === 'use-repo' && rn1.actions[0].attrs['data-path'] === '/u/code/p' && rn1.line.includes('~/code/p'), 'one folder found: Use this folder, by its path');
-  ok(M.repoNotice({ repo: { path: '/x' } }, [], '', 'Mac') === null, 'a folder already set: no prompt');
   ok(rows.every((r) => r.targetId === 'mem-setup-tool-' + r.id), 'each row\'s open target carries the id its reader returns focus to');
   // The count a row says is the guide's (guideTally), never a second count.
   const codexModel = S.harnessRowModel(demo().tools[2], demo());
@@ -333,7 +325,6 @@ const agentsModel = (pro, view, data0) => {
     skills: M.skillsFolders(data),
     notices: rest.map((n) => ({ ...n, tone: 'info' })), unsynced: 2,
     checkedWords: 'checked just now',
-    travel: M.NOT_TRAVEL_NOTICE,
   };
 };
 /** What they read's needs-you items, from the REAL prjKitNeeds (memory.js). */
@@ -484,7 +475,6 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
     'the panel: one row per agent harness, one column per computer, never a raw host part', slots.length);
   // Below 640 px the column heads go, so every cell names its computer.
   ok(slots.every((x) => x[2]) && /@container \(max-width: 640px\) \{[^@]*\.prj-grid-head \{ display: none; \}/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8')), '★ in a narrow panel every cell names its computer (the heads are gone)');
-  ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
   ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Back up now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
 }

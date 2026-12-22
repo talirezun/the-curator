@@ -48,6 +48,7 @@ const section = (t) => console.log('\n' + t);
  * matches nothing fails §4, so the list can only shrink or be justified.
  */
 export const ALLOW = [
+  { word: 'memory', in: /of their memory/, file: /^views\/memory\.js$/, why: 'an agent’s own context window in plain words, as on the owner’s approved picture 3 (v4.23.0): "How much they read: 2% of their memory"' },
   // — "token" ———————————————————————————————————————————————————————————
   { word: 'token', in: /(GitHub|fine-grained|Fine-grained|classic|Classic|GitHub read-only|read-only) token/, why: 'GitHub’s own credential, always named as GitHub’s (glossary D8)' },
   { word: 'token', in: /Generate token/, why: 'the label of a GitHub button the user is told to press' },
@@ -88,7 +89,6 @@ export const ALLOW = [
   // — "Sync" is a name in ONE place we do not control ——————————————————
   // (none)
   // — the agent-facing text a screen shows verbatim ———————————————————
-  { word: 'standing brief', in: /standing brief ## Goal|— standing brief/, why: 'the agent-facing brief file template the app writes (read-wire.js BRIEF_TEMPLATE)' },
   { word: 'ingests', in: /activityBars: a unit is required/, file: /shared\/viz\.js$/, why: 'a developer error message (unit examples), never drawn' },
   { word: 'Resuming', in: /Resuming…/, file: /views\/health-compare\.js$/, why: 'a paused Compare all JOB resuming (never an agent harness continuing from a handoff)' },
   // — Time Machine is a macOS product ————————————————————————————————

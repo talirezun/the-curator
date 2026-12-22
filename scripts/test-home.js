@@ -715,14 +715,14 @@ section('§16b fix round 2 (re-audit R2) — a project that is NOT open drops a 
   // v4.17.0: the row's mark is shared/project-mark.js's answer (prjMarkOf); lifted with its helpers.
   const PM = await import('../src/public/next/shared/project-mark.js');
   const DRS = await import('../src/public/next/views/projects/doors.js');
-  const src = ['prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(SRC, n)).join('\n');
+  const src = 'const prjRowState = () => null;\n' + ['prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(SRC, n)).join('\n');
   const mark = (snoozedTool) => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker',
     'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'prjSnoozes',
-    src + '\nreturn prjSidebarMark;')(
+    src + '\nreturn prjMarkOf;')(
     (d, p) => d + '/' + p, { setup: null, activeDomain: 'projects', activeProject: 'other', projectRead: {} }, new Map([['projects/exhibit-site', { tools: [] }]]), new Map([['projects/exhibit-site', new Date().toISOString()]]),
     () => items, () => 'Mac', (it) => (it.tool === snoozedTool ? '2026-12-09T00:00:00Z' : null), () => [],
     (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Instructions old' }), null, null)({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
-  ok(mark(null) === '<count 2>' && mark('opencode') === '<count 1>', '★ R2: the not-open project’s ◆ leaves out the need snoozed on Home (2 → 1)', mark(null) + ' / ' + mark('opencode'));
+  ok(mark(null).count === 2 && mark('opencode').count === 1, '★ R2: the not-open project’s ◆ leaves out the need snoozed on Home (2 → 1)', mark(null).count + ' / ' + mark('opencode').count);
 }
 
 section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Backup page itself');

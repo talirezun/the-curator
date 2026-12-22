@@ -25,7 +25,7 @@
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
 import {
-  HANDOFFS_WEEK, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD,
+  OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD,
   CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER, SKILLS_WORDS, SKILLS_PART_WORDS,
 } from '../../shared/words.js';
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
@@ -255,30 +255,6 @@ export function shortReason(f) {
   return '';
 }
 
-/**
- * THE REPOSITORY PROMPT, as a kit notice (review item 2): OPTIONAL — a
- * student's project has no code. `cands` is setup-step.js repoCandidatesOf,
- * `files` its repoCheckedFiles, `machine` "Mac" / "PC" / "computer". Null
- * when the folder is set.
- */
-export function repoNotice(data, cands, files, machine) {
-  if (!data || data.repo) return null;
-  const word = machine || 'computer';
-  const c = Array.isArray(cands) ? cands : [];
-  const line = 'Then Check again can read ' + (files || 'its instruction files') + ' there. A project without code can skip this.';
-  const title = 'If this project has a folder on this ' + word + ', set it.';
-  if (c.length === 1) {
-    return { tone: 'info', title, line: 'Found: ' + c[0].display + '. ' + line,
-      actions: [{ label: 'Use this folder', attrs: { 'data-setup-act': 'use-repo', 'data-path': c[0].path }, primary: true },
-        { label: 'Choose another folder', attrs: { 'data-setup-act': 'choose-repo' } }] };
-  }
-  if (c.length > 1) {
-    return { tone: 'info', title, line: fmtCount(c.length) + ' folders look like it. ' + line,
-      actions: [{ label: 'Choose a folder', attrs: { 'data-setup-act': 'choose-repo' } }] };
-  }
-  return { tone: 'info', title, line, actions: [{ label: 'Set the folder', attrs: { 'data-setup-act': 'choose-repo' } }] };
-}
-
 /** Every harness on the project's list, as rows. Empty array when none. */
 export function harnessRows(data, o = {}) {
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
@@ -464,11 +440,6 @@ export function fixSpec(fx, t, repo, simple) {
   }
 }
 
-/** How many harnesses want something from the owner (the header's sentence). */
-export function harnessesNeedingYou(rows) {
-  return (Array.isArray(rows) ? rows : []).filter((r) => r && r.kind !== 'ready');
-}
-
 /** The names a payload uses for THIS computer (its install names). */
 export function thisComputerNames(data) {
   const names = new Set();
@@ -565,16 +536,6 @@ export function continuePrompt(domain, project) {
 }
 
 // ── the Now tab ───────────────────────────────────────────────────────────
-
-/**
- * Split a handoff document into its title and body, by the store's own
- * preamble rule (memory.js splitHandoffPreamble is passed in so the two can
- * never disagree).
- */
-export function handoffParts(text, split) {
-  const s = typeof split === 'function' ? split(String(text || '')) : { headline: '', body: String(text || '') };
-  return { title: s.headline || '', body: s.body || '' };
-}
 
 /**
  * THE NOW TAB'S WARNINGS, as kit notice specs. Every warning today's Memory
@@ -773,41 +734,6 @@ export function journalNotes(rejections, kind = null) {
   return label + notes.join(' · ');
 }
 
-/** The handoff card's footer facts: harness · computer · age (plain). */
-export function handoffFooter(o) {
-  const x = o || {};
-  return [x.harness, x.computer, x.age].filter(isStr).join(' · ');
-}
-
-/**
- * "Earlier notes": the next few saved copies after the one on the card,
- * newest first. `order` is memory.js's workStreamOrder (passed in).
- */
-export function earlierNotes(scopes, shown, o = {}) {
-  const list = (Array.isArray(scopes) ? scopes : []).filter(Boolean)
-    .filter((s) => !(shown && s.scope === shown.scope && (s.machine || null) === (shown.machine || null)));
-  const secs = o.secondsOf || saveSeconds;
-  list.sort((a, b) => {
-    const x = secs(a); const y = secs(b);
-    if (x === null && y === null) return 0;
-    if (x === null) return 1;
-    if (y === null) return -1;
-    return x - y;
-  });
-  const limit = Number.isInteger(o.limit) ? o.limit : 4;
-  return list.slice(0, limit).map((s) => {
-    const sec = secs(s);
-    return {
-      scope: s.scope,
-      machine: s.machine || null,
-      title: (isStr(s.headline) && s.headline) || s.scope,
-      meta: [(isStr(s.harnessLabel) && s.harnessLabel) || (isStr(s.harness) && s.harness) || null,
-        typeof o.machineName === 'function' && isStr(s.machine) ? o.machineName(s.machine) : (s.machine || null),
-        sec === null ? null : fmtAge(Date.now() - sec * 1000)].filter(Boolean).join(' · '),
-    };
-  });
-}
-
 /**
  * THE CONNECT CHECKLIST (until the first save) — the ONLY numbering on the
  * page. Four steps; a step is done from real readings only.
@@ -857,24 +783,6 @@ export function routeNoteNotices(notes) {
 }
 
 // ── the History tab (Pro) ─────────────────────────────────────────────────
-
-/**
- * The agent connections summary in plain words (History's figure row).
- * ABSENT IS NOT ZERO: with no usage log on this computer the count is not
- * "0 agent connections" (a reading) but "not logged" (no reading), the
- * route's own `logPresent` arm.
- */
-export function connectionsSummary(capture) {
-  const c = capture && capture.data ? capture.data : capture;
-  if (c && c.logPresent === false) return 'not logged — there is no usage log on this computer yet';
-  const t = c && c.totals;
-  if (!t || !Number.isInteger(t.sessions)) return null;
-  const parts = [plural(t.sessions, 'agent connection')];
-  if (Number.isInteger(t.read)) parts.push(fmtCount(t.read) + ' read this project at the start');
-  if (Number.isInteger(t.saved)) parts.push(fmtCount(t.saved) + ' saved before stopping');
-  if (Number.isInteger(t.readNoSave) && t.readNoSave > 0) parts.push(fmtCount(t.readNoSave) + ' read and did not save');
-  return parts.join(' · ');
-}
 
 /**
  * SAVES ARRIVED, NO CONNECTION WAS LOGGED (the route's `noSessionsButSaves`):
@@ -971,34 +879,7 @@ export function agentMatrix(data, o = {}) {
   return rows;
 }
 
-/** The table's two views: every computer, or this computer only. */
-export const AGENT_VIEWS = Object.freeze(['all', 'here']);
-export function agentMatrixView(rows, view) {
-  return view === 'here' ? (Array.isArray(rows) ? rows : []).filter((r) => r && r.here) : (Array.isArray(rows) ? rows : []);
-}
-
 // ── the Computers tab (Pro) ───────────────────────────────────────────────
-
-/** Computers and installs, plainly. */
-export function computerRows(data) {
-  return physicalOf(data).map((g, i) => ({
-    id: 'c' + i,
-    index: i,
-    name: g.name + (g.thisComputer ? ' (this computer)' : ''),
-    installs: g.installs.map((x) => x.display + (x.kind ? ' · ' + (x.kind === 'app' ? 'app' : 'from source') : '')).join(', '),
-    harnesses: g.tools.join(', '),
-    curator: g.curator || '',
-    lastSave: g.at,
-    waiting: g.waiting,
-  }));
-}
-
-/** The three travel routes, said once (Computers tab). */
-export const TRAVEL_ROUTES = Object.freeze([
-  { what: 'Handoffs, the brief, documents and the wiki', how: 'Back up now' },
-  { what: 'The instruction file and .curator-project', how: 'your project’s git' },
-  { what: 'The agent connection, skills and hooks', how: 'set up on each computer' },
-]);
 
 // ── Pro's tile strip ──────────────────────────────────────────────────────
 
@@ -1401,13 +1282,6 @@ export function instructionsCard(data, o = {}) {
   };
 }
 
-/** "What does not travel" — one notice, both modes (proposal §4). */
-export const NOT_TRAVEL_NOTICE = Object.freeze({
-  tone: 'info',
-  title: 'What does not travel between your computers.',
-  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your handoffs follow by themselves (git pull, Back up now).',
-});
-
 /**
  * PER COMPUTER, PER AGENT (Pro's Computers grid; Simple says the other
  * computer in the reader): what is done here, what a save proves there, and
@@ -1776,24 +1650,6 @@ export function harnessListRows(data, o = {}) {
   });
 }
 
-/** The project's instructions as ONE row (the v4.9.0 card's summary): its
- *  files and route, Copy the instructions on the row, the files in its drawer. */
-export function instructionsRow(data, o = {}) {
-  const ic = instructionsCard(data, o);
-  if (!ic) return null;
-  const files = (ic.rows || []).map((r) => r.name).filter(isStr);
-  const needs = (ic.rows || []).some((r) => r.kind === 'needs-you');
-  return {
-    id: 'instructions',
-    title: 'This project’s instructions',
-    meta: (files.length ? files.join(' · ') + ' · ' : '') + 'carried by the project’s git',
-    kind: needs ? 'needs-you' : (ic.rows || []).length && (ic.rows || []).every((r) => r.kind === 'ready') ? 'ready' : 'unknown',
-    action: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } },
-    targetId: 'prj-agents-instructions',
-    card: ic,
-  };
-}
-
 
 /** How old a KEPT setup reading may be and still be drawn as a state (fix
  *  round A, audit M6): older, it says "Open to check" and raises no ◆. */
@@ -2098,32 +1954,6 @@ export function noteWhoWhenWhere(newest, o = {}) {
   return { who, age, where };
 }
 
-/**
- * THE NOTE'S SECTIONS (Now, P6-V11): the readable note in two columns —
- * "Where things stand" on the left, "Next steps" and "Open questions" on the
- * right — and every other part folded as "N more parts". Split on the
- * store's own `## ` headings; a note without them is one column. Pure.
- */
-export const NOTE_MAIN = Object.freeze(['where things stand']);
-export const NOTE_SIDE = Object.freeze(['next steps', 'open questions', 'open question']);
-export function noteSections(markdown) {
-  const text = String(markdown || '');
-  const parts = [];
-  let lead = '';
-  let cur = null;
-  for (const line of text.split('\n')) {
-    const m = /^##\s+(.+?)\s*$/.exec(line);
-    if (m) { cur = { heading: m[1], body: '' }; parts.push(cur); continue; }
-    if (cur) cur.body += line + '\n'; else lead += line + '\n';
-  }
-  const key = (p) => p.heading.toLowerCase().replace(/[^a-z ]+/g, '').trim();
-  const main = parts.filter((p) => NOTE_MAIN.includes(key(p)));
-  const side = parts.filter((p) => NOTE_SIDE.includes(key(p)));
-  const more = parts.filter((p) => !main.includes(p) && !side.includes(p));
-  if (!main.length && !side.length) return { lead: '', main: [{ heading: '', body: text }], side: [], more: [] };
-  return { lead: lead.trim(), main, side, more };
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // ROUND 3 (P7, owner-approved 2026-12-02): Next session · Agent harnesses ·
 // What they read. The words and states below are decided ONCE here; page.js
@@ -2316,15 +2146,6 @@ export const STEP_COLUMNS = Object.freeze([
 ]);
 
 /**
- * v4.21.0 (owner H4, design B): the TABLE shows only what belongs to a harness —
- * its connection and its last read or save here (other computers join as columns).
- * Its skills folder and its instruction file are said ONCE, on their own rows under
- * "Instructions and skills" (agentsPanel), never again in a column per harness.
- * The drawer keeps all four checks (STEP_COLUMNS).
- */
-export const TABLE_COLUMNS = Object.freeze(STEP_COLUMNS.filter((c) => c.id === 'connected' || c.id === 'saved'));
-
-/**
  * v4.21.0 (owner H4): an instruction file's state as a MARKER — the same words as a
  * skills folder ("Up to date" for a fact that holds), never "current". The table's
  * file words (fileWord) stay for Setup and the drawer. Pure.
@@ -2472,21 +2293,6 @@ export function surfacesOf(t, found) {
  * "Setup can't be seen from here") and a COLUMN in Pro (each harness's last
  * save there: "2 days", "never saved there"). The same facts in both modes.
  */
-/**
- * v4.21.0 (owner picture 23): the row's sub line keeps its facts (where it
- * saved, what it gets) but never repeats the state the row's outcome already
- * says: a part that holds the outcome's word, or, for a harness named only in
- * the Claude app's file, the sentence about that other connection. Pure.
- */
-export function oneStatusSentence(meta, row, t) {
-  const endWord = String((row && row.end && row.end.word) || '').trim().toLowerCase();
-  const keep = (x) => {
-    const l = x.toLowerCase();
-    if (endWord && l.includes(endWord)) return false;
-    return !(isAppOnly(t) && /claude app/.test(l) && /connect/.test(l));
-  };
-  return String(meta || '').split(' — ').map((seg) => seg.split(' · ').map((x) => x.trim()).filter((x) => x && keep(x)).join(' · ')).filter(Boolean).join(' — ');
-}
 
 /**
  * THE PROJECT'S INSTRUCTION FILES as chips and as the instructions drawer's
@@ -3057,9 +2863,6 @@ export function dayLabel(at) {
 export const HANDOFF_RANGES = Object.freeze([
   { days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 'all', label: 'All' },
 ]);
-export function rangeLabel(days) {
-  return days === 'all' ? 'Handoffs · all' : days === 7 || !days ? HANDOFFS_WEEK : 'Handoffs · last ' + days + ' days';
-}
 
 /**
  * ONE NAME PER SAVE (v4.19.1, F38): the server's `label`, the same on every

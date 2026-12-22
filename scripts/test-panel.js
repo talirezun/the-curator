@@ -224,7 +224,7 @@ section('§7 one picture, text as text');
   const evil = teamAnswer(); const x = '<img src=x onerror=alert(1)>';
   for (const t of evil.tasks) { t.title = x + t.title; t.reportNote = x; if (t.person) t.person = { ...t.person, name: x }; } evil.team.people.forEach((q) => { if (!q.here) q.name = x + q.name; }); evil.spec.goal = x + '**a**';
   ok(['', 'merged', 'blocked'].every((col) => !dom(draw(evil, { pro: true, held: { col } })).querySelector('img')), '★ another person’s text is never markup');
-  ok(six.team.people.some((q) => /“Works in titles, long texts next”/.test(words(draw(six, { held: { person: 'p' + q.id } })) + words(draw(six, { held: { person: q.id } })) + words(draw(six, { held: { person: 'p' + q.ghId } })))), 'another person’s sentence stands in quotation marks');
+  ok(/“Works in titles, long texts next”/.test(words(draw(six, { held: { find: '24' } }))), 'another person’s sentence stands in quotation marks');
   const g = PN.plainGoal('## Goal\n**40,000** tickets, `/t/<id>` and *fast* [docs](http://x) with __care__ and one ` left');
   ok(!/[*#`]|__|\]\(/.test(g) && /40,000 tickets/.test(g) && /docs with care/.test(g), '★ F42: no raw Markdown marks in the goal', g);
   const goal = words(dom(draw(soloAnswer('day'))).querySelector('#prj-goal'));

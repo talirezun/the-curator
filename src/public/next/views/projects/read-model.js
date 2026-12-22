@@ -227,8 +227,8 @@ export function tilesModel(o) {
   const tiles = [
     { id: 'brief', icon: 'markdown', title: ROW_TITLES.brief, line: read.brief && read.brief.present ? 'your instructions' : 'not written yet' },
     ...(plan ? [{ id: 'plan', icon: 'project', title: ROW_TITLES.plan, line: plan.version === null ? 'not written yet' : plan.tasks === null ? 'could not be read' : plural(plan.tasks, 'task') }] : []),
-    { id: 'documents', icon: 'page', title: f.manifestError ? 'Documents' : docs.length ? plural(docs.length, 'document') : 'No documents',
-      line: f.manifestError ? 'the list could not be read' : docs.length ? namesOf(docs.map((d) => (isStr(d.title) ? d.title : d.slug))) + (always ? ' · ' + fmtCount(always) + ' always read' : '') : 'nothing added yet' },
+    { id: 'documents', icon: 'page', title: f.manifestError ? 'Document list' : docs.length ? plural(docs.length, 'document') : 'No documents',
+      line: f.manifestError ? 'it could not be read' : docs.length ? namesOf(docs.map((d) => (isStr(d.title) ? d.title : d.slug))) + (always ? ' · ' + fmtCount(always) + ' always read' : '') : 'nothing added yet' },
     { id: 'brains', icon: 'domain', title: plural(brains.length, 'domain'), line: namesOf(brains.map((b) => b.name)) },
     ...(readonly ? [] : [{ id: 'add', icon: 'plus', title: 'Add', line: 'a document or a brain' }]),
   ];

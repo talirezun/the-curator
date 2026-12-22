@@ -901,10 +901,10 @@ console.log('\n§10  THE ROLE -> TOKEN STANDARD');
     '.tx-status-title', '.dm-lc-title', '.dm-confirm-title', '.settings-shelf-title',
     '.model-lane-title', '.build-list-title', '.build-change-title',
     '.sb-admin-row-title', '.sb-outcome-headline', '.ing-change-title',
-    '.chat-compile-change-title', '.mem-doc-empty-title',
+    '.chat-compile-change-title',
   ];
   // The page-subtitle rung: the line that qualifies the <h1> it sits under.
-  const PAGE_SUBTITLE = ['.mem-project-name', '.mem-project-domain', '.mem-project-sep'];
+  const PAGE_SUBTITLE = [];
   // The sidebar list row's own name. `.dm-row-name` moved to the kit's own
   // `.cur-sb-name` (v3.65.0): the row rule itself now lives in
   // shared/sidebar.css, with `dm-row-name` riding only as an alias TOKEN on

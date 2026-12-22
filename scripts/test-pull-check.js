@@ -246,12 +246,14 @@ section('§6 the screen');
 {
   const now = Date.parse('2026-12-16T11:20:00Z');
   const words = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const draw = async (p, pro) => words(T.tasksPanel(T.tasksModel(await OV.tasksPayload(D, p), { now, pro, domain: D, project: p }), { pro }));
-  for (const pro of [false, true]) {
-    const who = pro ? 'Pro' : 'Simple';
-    const w = await draw('token', pro);
+  // v4.23.0: Needs you is drawn by the page, over the board.
+  const PG = await import('../src/public/next/views/projects/page.js');
+  const draw = async (p) => words(PG.projectPage({ title: p, domain: D, project: p, sentence: 's', menuHtml: '', red: [], needs: [], last: null, foot: {}, panel: {}, tasks: T.tasksModel(await OV.tasksPayload(D, p), { now, domain: D, project: p }) }));
+  {
+    const who = 'the page';
+    const w = await draw('token');
     ok(/(Copy “continue” prompt for Claude: it notes the merge in the plan and gives out what comes next|for Claude: it closes this plan and asks what comes next)/.test(w) && /(Merged on GitHub|last merge) \S.* at \d\d:\d\d/.test(w) && !/You merge|you merge/.test(w), who + ': merged, with its clock time, and the one calm line', w);
-    const s = await draw('states', pro);
+    const s = await draw('states');
     ok(/It was closed on GitHub without a merge\. Tell Claude what should happen next\./.test(s), who + ': closed without a merge is said plainly', s);
     ok(/The Curator cannot see this repository, so tell Claude when you have merged\. Copy the text for Claude/.test(s), who + ': no access is said, with one text to copy', s);
     ok(![w, s].some((x) => /\blive\b|published/i.test(x)), who + ': never "live" or "published"');

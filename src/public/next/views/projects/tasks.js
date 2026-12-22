@@ -450,6 +450,3 @@ export function taskDrawerParts(m, id, o = {}) {
   else if (t.pr && /^https?:\/\//i.test(str(t.pr.url))) end.push({ kind: 'secondary', label: 'Open ' + t.pr.label, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': t.id, 'data-href': t.pr.url } });
   return { kicker: 'task', title: t.id + ' ' + t.title, marker: { kind: t.mark.kind, word: t.mark.word }, line, body, footer: { end }, orchestrator: m.orchestrator ? m.orchestrator.name : '' };
 }
-
-/** The Orchestrator tag (one neutral tag, only where agents are drawn). */
-export function orchestratorTag() { return tag({ label: ORCHESTRATOR }); }

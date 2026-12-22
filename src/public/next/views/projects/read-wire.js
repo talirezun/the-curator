@@ -58,7 +58,7 @@ import {
 
 const enc = encodeURIComponent;
 const FOCUS_MIN_MS = 2000;
-const BRIEF_TEMPLATE = (project) => '# ' + project + ' — standing brief\n\n## Goal\n\n## How to work here\n\n## Firm decisions\n\n## Read before you…\n';
+const BRIEF_TEMPLATE = (project) => '# ' + project + '\n\n## Brief\n\n## How I want you to work here\n\n## Read before you…\n\n## Firm decisions — do not re-litigate\n';
 
 /** JSON fetch that never throws: { ok, status, data, error }. */
 async function getJson(url, init) {

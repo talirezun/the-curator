@@ -113,7 +113,7 @@ function glue(data, read, o = {}) {
     // v4.17.0 (package P1): the doors into Setup and the ONE project mark.
     ...DRS, projectMark: PMK.projectMark, prjHereName: () => null, prjComputerNames: () => null, prjRouteFacts: () => null,
     routeOf: () => null, routeMarkHtml: () => '',
-    connectionNotice: () => null, ageWordsFor: () => '', setupToolPickerCfg: () => ({}), customField: () => '', repoNotice: () => null, repoCandidatesOf: () => [], repoCheckedFiles: () => '', simpleRepo: () => '',
+    connectionNotice: () => null, ageWordsFor: () => '', setupToolPickerCfg: () => ({}), customField: () => '', repoCandidatesOf: () => [], repoCheckedFiles: () => '', simpleRepo: () => '',
   };
   const api = liftMem(NAMES, env);
   return { api, calls, env, state };

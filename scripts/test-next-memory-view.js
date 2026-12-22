@@ -1538,7 +1538,7 @@ const GONE_OK = Object.freeze({
   renderLayerStrip: 'the six-tile overview strip; Pro\'s tiles are projectTiles (test-next-overview-kit)',
   projectHeadline: 'the old page header; the object page\'s status sentence (test-projects-page §2)',
   renderWorkStreamsFold: 'the Handoffs fold; Earlier notes + History',
-  captureFacts: 'the capture row\'s facts; connectionsSummary (test-projects-page)',
+  captureFacts: 'the capture row\'s facts',
   renderCaptureMeter: 'the capture meter; History\'s figure row',
   renderStaleNotice: 'the stale notice; nowNotices staleWrite (test-projects-page §16)',
   renderUnlistedNote: 'the unlisted note; nowNotices unlisted (test-projects-page §3)',
