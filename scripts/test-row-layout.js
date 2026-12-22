@@ -59,11 +59,14 @@ function decls(text, sel, scope = null) {
 console.log('\n§1 Setup\'s tree row: a long name beside a long state');
 const setup = css('src/public/next/views/setup/setup.css');
 const name = decls(setup, '.su-tn > b') || {};
-const state = decls(setup, '.su-tn > em') || {};
+const state = decls(setup, '.su-tn-st > em') || {};
 const row = decls(setup, '.su-tn:not(.su-ly-h)') || {};
 ok(name['overflow-wrap'] !== 'anywhere', 'the name breaks between words, never anywhere (break-word: a letter only when one word is wider than the row)', name);
 ok(row['flex-wrap'] === 'wrap', 'the row wraps: when name and state do not fit on one line, the state takes the next line', row);
 ok(state.flex && state.flex !== 'none' && /^0 1 /.test(state.flex) && state['min-width'] === '0', 'the state may shrink and wrap (never `flex: none` beside a name with no width)', state);
+const both = decls(setup, '.su-tn-st') || {};
+const treeSrc = readFileSync(new URL('../src/public/next/views/setup/tree.js', import.meta.url), 'utf8');
+ok(both.display === 'flex' && !both['flex-wrap'] && both['margin-left'] === 'auto' && /su-tn-st">' \+ readyHtml\(r\) \+ wordHtml\(r\) \+ markHtml\(r\)/.test(treeSrc), 'the state and its mark are one thing that never wraps apart: no mark alone on a line', both);
 ok(/calc\(100% - 16px/.test(name['max-width'] || ''), 'the name stays beside its mark (it never drops under it on its own line)', name);
 
 console.log('\n§2 "Who can continue on this computer": the state never spills over the name');

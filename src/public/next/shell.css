@@ -1098,6 +1098,8 @@ body.setup-docked .main { padding-right: var(--setup-dock-w); }
    drawn and the panel is the normal one. */
 body.setup-docked.setup-wide { --setup-dock-w: calc(100vw - var(--app-rail-w)); }
 :root body.setup-docked.setup-wide .main { padding-right: 0; }
+/* A message above the page waits behind the wide panel with it: no Tab stop (the page itself is inert, setup/wire.js). */
+body.setup-docked.setup-wide .main > :not(#view-root):not(#reader-root) { visibility: hidden; }
 @media (max-width: 799px) {
   #setup-dock [data-su-wide-toggle] { display: none; }
 }

@@ -307,13 +307,15 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-tn[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); font-weight: var(--weight-semibold); }
 .su-tn[aria-selected="true"]:focus-visible { box-shadow: inset var(--ring-focus); }
 /* v4.21.0 (owner picture): a long name wraps only between words, and when name and state do not fit on one line the
-   state takes the next line, on the right where it always stands. */
+   state takes the next line, on the right where it always stands: its words and its mark are one thing, so the mark
+   is never alone on a line. */
 .su-tn:not(.su-ly-h) { flex-wrap: wrap; row-gap: 2px; }
 .su-tn > b { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 16px - var(--space-4)); font-weight: inherit; overflow-wrap: break-word; }
 .su-tn > b > svg { margin-left: 6px; vertical-align: -2px; color: var(--text-3); }
-.su-tn > em { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow-wrap: break-word; color: var(--text); font: var(--type-body-sm); text-align: right; }
-.su-tn > em:has(+ .kit-mk-update, + .kit-mk-waiting, + .kit-mk-unknown) { color: var(--text-2); }
-.su-tn > svg { flex: none; }
+.su-tn-st { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.su-tn-st > em { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--text); font: var(--type-body-sm); text-align: right; }
+.su-tn-st > em:has(+ .kit-mk-update, + .kit-mk-waiting, + .kit-mk-unknown) { color: var(--text-2); }
+.su-tn > svg, .su-tn-st > svg { flex: none; }
 .su-tn.is-dim > b { color: var(--text-2); }
 .su-tn.is-add > b { color: var(--accent-text); }
 .su-tn > .kit-row-chev, .su-ly-fold svg { color: var(--text-faint); }
@@ -345,10 +347,9 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-body > .su-tree { gap: var(--space-6); }
 .su-body > .su-tree .su-tn:not(.su-ly-h) { min-height: 38px; }
 .su-body > .su-tree .su-tn-menu { top: 6px; }
-.su-panel:not(.su-w) .su-body > .su-nextcard:first-of-type, .su-body > .su-empty { margin-bottom: var(--space-5); }
+.su-panel:not(.su-w) .su-body > .su-nextcard:first-of-type { margin-bottom: var(--space-5); }
 .su-door { padding: var(--space-4) var(--space-6); min-height: 40px; }
 #su-li-left { margin-bottom: var(--space-10); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-.su-body > .su-empty + .su-tree { margin-top: var(--space-8); }
 #su-li-recent { margin-top: var(--space-6); color: var(--text-2); }
 .su-door > b { font-weight: var(--weight-regular); }
 .su-empty { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-10); font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); }

@@ -490,7 +490,7 @@ export async function backupFacts() {
   if (seamed !== undefined) {
     const b = seamed || {};
     const computers = Array.isArray(b.computers) ? b.computers : [];
-    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, tokenRefusedAt: b.tokenRefusedAt || null, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
+    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, tokenRefusedAt: b.tokenRefusedAt || null, overdue: b.overdue === true, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
   }
   try {
     const sync = await import('../brain/sync.js');
@@ -505,6 +505,8 @@ export async function backupFacts() {
       configured: true, lastBackupAt: st && typeof st.lastSync === 'string' ? st.lastSync : null,
       autoBackup: getAutoBackup(), repoUrl: st && typeof st.repoUrl === 'string' ? st.repoUrl : null,
       tokenRefused: needs.some((n) => n && n.id === 'token-refused'), tokenRefusedAt: job && job.state === 'failed' ? job.finishedAt || null : null, computers: seen.computers, count: seen.count,
+      // The Backup page asks for a Back up now: old changes, a failed run, one that stopped part-way (backup-needs.js).
+      overdue: needs.some((n) => n && ['stale-changes', 'last-run-failed', 'merge-stopped'].includes(n.id)),
     };
   } catch { return { configured: false, lastBackupAt: null, autoBackup: false, repoUrl: null, tokenRefused: false, computers: [], count: 0 }; }
 }
@@ -973,7 +975,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   });
 
   // The computers' drawing (v4.22.0): what Backup knows, with this reading; nothing more is asked for it.
-  sBackup.items[0].facts = { repo: repoName(bk.repoUrl), lastBackupAt: bk.lastBackupAt || null, auto: bk.autoBackup === true, computers: computersFact(bk) };
+  sBackup.items[0].facts = { repo: repoName(bk.repoUrl), lastBackupAt: bk.lastBackupAt || null, auto: bk.autoBackup === true, ...(bk.overdue ? { overdue: true } : {}), computers: computersFact(bk) };
 
   // Messaging (optional): never counted.
   const al = await agentLinkSeen(rows);

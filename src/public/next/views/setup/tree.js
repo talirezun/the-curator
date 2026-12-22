@@ -161,7 +161,7 @@ function rowHtml(r, tab, kids, x) {
   const inner = r.key === 'left' ? '<span class="su-ly-ic is-mark">' + markHtml(r) + '</span><b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '')
     : r.group ? tile + '<b>' + esc(r.title) + '</b><small>' + esc(r.word) + '</small><span class="su-ly-fold">' + ROW_CHEVRON + '</span>'
       : r.look ? tile + '<span class="su-ly-t"><span><b>' + esc(r.title) + '</b>' + readyHtml(r) + markHtml(r) + '</span><span><small>' + esc(r.sub || '') + '</small>' + wordHtml(r) + '</span></span>'
-        : '<b>' + esc(r.title) + (r.glyph ? icon(r.glyph, { size: 14 }) : '') + '</b>' + readyHtml(r) + wordHtml(r) + markHtml(r) + (r.fold && !r.open ? ROW_CHEVRON : '');
+        : '<b>' + esc(r.title) + (r.glyph ? icon(r.glyph, { size: 14 }) : '') + '</b>' + (r.word || r.markKind ? '<span class="su-tn-st">' + readyHtml(r) + wordHtml(r) + markHtml(r) + '</span>' : '') + (r.fold && !r.open ? ROW_CHEVRON : '');
   const top = r.level === 1;
   const act = r.group ? 'tree-fold' : r.fold ? 'tree-away' : 'branch';
   const find = r.group === 'projects' && r.open && x.findHtml ? x.findHtml : '';

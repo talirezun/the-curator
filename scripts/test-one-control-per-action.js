@@ -352,7 +352,7 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
     for (const pro of [false, true]) {
       const next = LF.nextCard(m, { seen: [] });
       screen('Setup L1 · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.levelOneHtml({ done: [{ id: 'd1', text: 'OpenCode connected', kind: 'ready', runIds: ['20261213T101010Z-abcdef'] }], recent: true,
-        card: next ? LV.cardHtml(next, { id: 'su-card' }) : WD.nothingHtml(), rest: LF.restWords(m, next), tree: TR.treeHtml(m, { row: 'left', kid: null }, { left: false }) }) + '</div>', pro);
+        card: next ? LV.cardHtml(next, { id: 'su-card' }) : '', rest: LF.restWords(m, next), tree: TR.treeHtml(m, { row: 'left', kid: null }, { left: false }) }) + '</div>', pro);
       screen('Setup wide · ' + name + ' · What is left · ' + (pro ? 'Pro' : 'Simple'), WD.widePanelHtml(m, { pro, tree: TR.treeHtml(m, { row: 'left', kid: null }, {}), title: 'What is left', hideTitle: true, row: 'left', door: '', done: [], bodyHtml: WD.leftHtml(m, { pro, done: [], runs: [{ runId: '20261213T101010Z-abcdef', kind: 'apply', items: [{ outcome: 'written', words: { simple: 'CLAUDE.md written' } }] }] }) }), pro);
       for (const line of m.projects.concat(m.agents)) {
         const item = m.items.find((i) => i.key === line.key) || null;

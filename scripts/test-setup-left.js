@@ -138,7 +138,7 @@ ok(HM.homeSentence({ red: lv.red, needsCount: 3 }).startsWith('OpenCode can’t 
 section('§5 the markup');
 const T = await import('../src/public/next/views/setup/tree.js');
 const WI = await import('../src/public/next/views/setup/wide.js');
-const one = (mm) => { const c = L.nextCard(mm); return V.levelHead(mm, { checking: false }) + V.levelOneHtml({ done: [], card: c ? V.cardHtml(c, { id: 'su-card' }) : WI.nothingHtml(), rest: L.restWords(mm, c), tree: T.treeHtml(mm, { row: 'left', kid: null }, { left: false }), recent: true }); };
+const one = (mm) => { const c = L.nextCard(mm); return V.levelHead(mm, { checking: false }) + V.levelOneHtml({ done: [], card: c ? V.cardHtml(c, { id: 'su-card' }) : '', rest: L.restWords(mm, c), tree: T.treeHtml(mm, { row: 'left', kid: null }, { left: false }), recent: true }); };
 const html = one(m);
 ok((html.match(/btn-primary/g) || []).length === 1, 'level 1 has ONE primary (the next card\'s verb)');
 ok(/Connect…/.test(html) && !/Fix it\b|Try again|Fix all in/.test(html), 'the card\'s first press is "Connect…" (kit asks); no "Fix it" / "Try again" / "Fix all in"');
@@ -351,6 +351,33 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   ok(card === said + '.' && !/still work/.test(card), '…and its card never says “its agents still work”', card);
   const fine = L.leftModel(ov({}), { plan });
   ok(fine.amber === 0 && fine.grey === 1 && fine.projects[0].word === 'Update available', 'control: an old section that still works stays grey', fine.items);
+}
+
+section('§ one word for how an agent stands: the tree, its page, What is left (release review of v4.22.0)');
+{
+  const { drillModel } = await import('../src/public/next/views/setup/items.js');
+  const row = (id, state, simple, act) => ({ id, state, words: { simple, pro: simple }, route: null, act: act ? { words: { simple: act, pro: act }, target: { section: 'connect', item: 'harness:codex', flow: act === 'Connect Codex' ? 'harness' : 'skills', args: { harness: 'codex' } } } : null });
+  // What the server says of an agent without an entry of its own (setup-overview.js harnessItem).
+  const dm = () => drillModel({ ok: true, id: 'harness:codex', kind: 'harness', title: { simple: 'Codex', pro: 'Codex' }, actions: [],
+    rows: [row('mcp', 'needs-you', 'Codex is not connected', 'Connect Codex'), row('skills', 'needs-you', 'No skills', 'Add the skills…'), row('last-call', 'ready', '1 min ago')] }, { pro: false });
+  const at = (extra) => { const o = { ok: true, v: 2, sections: [{ id: 'connect', items: [{ id: 'harness:codex', kind: 'harness', title: { simple: 'Codex', pro: 'codex' }, summary: { simple: 'x', pro: 'x' }, ...extra }] }, { id: 'agents-brain', items: [] }] };
+    const mm = L.leftModel(o, {}); const line = mm.agents.find((a) => a.harness === 'codex'); const item = mm.items.find((i) => i.key === 'harness:codex') || null; return { mm, line, item, parts: WI.agentParts(dm(), item, line), html: WI.agentHtml(line, item, { dm: dm() }) }; };
+  for (const [name, extra] of [['it still calls, no entry found', { state: 'waiting', entry: 'not-found', skills: 'missing' }], ['only in the Claude app’s file', { state: 'off', entry: 'app-only', skills: 'missing' }], ['removed here', { state: 'off', removed: true }], ['found, never connected', { state: 'off', skills: 'missing' }]]) {
+    const x = at(extra); const p = x.parts.find((r) => r.act !== undefined && /Connect/.test(r.title) || r.sub === x.line.word) || {};
+    ok(p.sub === x.line.word && p.kind === x.line.markKind, '★ ' + name + ': the page says the tree’s word (' + x.line.word + ')', { parts: x.parts, line: [x.line.word, x.line.markKind] });
+    ok(x.mm.count === 0 && !x.parts.some((r) => r.kind === 'needs-you'), '…and no ◆ for what Setup does not count', x.parts);
+  }
+  ok(!/Connect Codex/.test(at({ state: 'waiting', entry: 'not-found' }).html), 'connected without an entry: nothing offers to connect it');
+  const lost = at({ state: 'needs-you', lost: true });
+  ok(lost.mm.count === 1 && lost.parts.filter((r) => r.kind === 'needs-you').length === 1, 'CONTROL: one that lost its connection is counted, with one ◆ on its page', lost.parts);
+}
+
+section('§ nothing left is said once');
+{
+  const none = L.leftModel({ ok: true, v: 2, sections: [{ id: 'connect', items: [] }, { id: 'agents-brain', items: [] }] }, {});
+  const h = one(none).replace(/<[^>]+>/g, ' ');
+  ok(none.count === 0 && (h.match(/nothing (?:is )?left/gi) || []).length === 1, 'the narrow first page: in its title only', h.slice(0, 300));
+  ok(/Nothing is left on this computer/.test(WI.leftHtml(none, { done: [], runs: [] })), 'CONTROL: What is left, whose title does not say it, still does');
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-left: ' + passed + ' passed, ' + failed + ' failed');

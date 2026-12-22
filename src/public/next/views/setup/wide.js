@@ -14,7 +14,7 @@
 // and outcome is drawn in both layouts (data-never-pro).
 
 import { button } from '../../shared/button.js';
-import { markerShape } from '../../shared/status.js';
+import { markerShape, ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
 import { BRAINS, railFooter } from '../../shared/brains.js';
 import { liveLine } from './page.js';
 import { nextCard, filesSentence, itemName, pageNeedWords } from './left.js';
@@ -87,14 +87,21 @@ export function projectParts(dm, line, item, pro) {
   return out;
 }
 
-/** An agent harness's parts on this computer: connection, skills, its last call, Setup's changes there. Pure. */
-export function agentParts(dm, item) {
+/**
+ * An agent harness's parts on this computer: connection, skills, its last call, Setup's changes there. Pure.
+ * How it stands is ONE answer, the tree's (left.js: `line`, and `item` when Setup counts something): a part that is not
+ * fine never says another word for it, and ◆ stands only at what is counted. One that still calls with no entry found is
+ * connected and needs nothing, so nothing is offered to connect it.
+ */
+export function agentParts(dm, item, line) {
   const rows = dm && Array.isArray(dm.rows) ? dm.rows : [];
   // The next step below does what these two offer; a second button for it would be two controls for one action.
   const taken = item ? ['mcp', 'skills'] : [];
   return rows.filter((r) => r.id !== 'last-save' && !(r.id === 'runs' && r.kind !== 'ready'))
-    // An agent nobody connected yet is no need (left.js): its one quiet word, as in the tree.
-    .map((r) => (r.id === 'mcp' && item && item.group === 'connect' && item.level === 'grey' ? Object.assign({}, r, { kind: item.markKind, sub: item.word }) : r))
+    .map((r) => (r.id !== 'mcp' || r.kind === 'ready' ? r
+      : item && item.group === 'connect' && item.level === 'grey' ? Object.assign({}, r, { kind: item.markKind, sub: item.word })
+        : !item && line ? Object.assign({}, r, { kind: line.markKind, sub: line.word }, line.word === ENTRY_NOT_FOUND_WORD ? { act: null } : {}) : r))
+    .map((r) => (r.kind !== 'needs-you' || (item && item.level !== 'grey' && (r.id === 'mcp') === (item.group === 'connect')) ? r : Object.assign({}, r, { kind: 'update' })))
     .map((r) => ({ kind: r.kind || 'info', title: r.id === 'skills' ? STEP_TITLE.skills : r.title, sub: r.sub || '', act: r.act && r.act.target && taken.indexOf(r.id) === -1 ? actOf('su-row-' + idOf(r.id), r.act.words, r.act.target, 'secondary') : null }));
 }
 
@@ -125,7 +132,7 @@ export function projectHtml(line, item, x) {
 
 export function agentHtml(line, item, x) {
   if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os }) + hideButtonHtml(line);
-  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item));
+  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item, line));
   const has = x.agent || {};
   // v4.22.0 (C1 F1, F4): what the person does next until it first asks; an old entry of ours in another file of its settings.
   const tryIt = !item && line.markKind === 'waiting' && has.tryIt ? '<p class="su-card-s" data-never-pro>' + esc(has.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>' : '';
@@ -147,8 +154,8 @@ function restHtml(items) {
 }
 
 export const LATER = 'When you have time';
-export const NOTHING_LEFT = 'Nothing is left on this computer.';
-export const nothingHtml = () => '<p class="su-empty" data-never-pro>' + markerShape('ready', 16) + '<span>' + NOTHING_LEFT + '</span></p>';
+const NOTHING_LEFT = 'Nothing is left on this computer.';
+const nothingHtml = () => '<p class="su-empty" data-never-pro>' + markerShape('ready', 16) + '<span>' + NOTHING_LEFT + '</span></p>';
 
 /**
  * What is left: the first thing that needs the person, the others, what can wait, Fix everything, and what Setup
