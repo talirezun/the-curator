@@ -12,7 +12,8 @@ const WHERE = 'The code is in The Curator on your computer: Setup › Connect yo
 
 export const PROBLEM_WORDS = {
   wrong: (left) => `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.`,
-  locked: () => 'Too many wrong codes, so sign-in is locked for 15 minutes. Then show a new code in The Curator and type it here.',
+  burnt: () => 'Too many wrong codes. Show a new code in The Curator.',
+  closed: () => 'Too many sign-ins were started today. Show a new code in The Curator, then start again from Claude or ChatGPT.',
   expired: () => 'This code has ended: a code lasts 10 minutes. Show a new one in The Curator and type it here.',
   'no-code': () => 'No pairing code is waiting. Show one in The Curator, then type it here.',
 };

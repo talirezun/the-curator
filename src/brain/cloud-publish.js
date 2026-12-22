@@ -381,7 +381,7 @@ async function publishNow({ domains, address }) {
 /**
  * v4.21.0: publish when the index is BEHIND what is ticked here, although Backup had nothing new to
  * send: none was published from this computer yet (just set up), or it holds other domains than the
- * ticked ones (the person changed them). Called only by a press (Back up now, the set-up press, Save
+ * ticked ones (the person changed them), or the last publish failed (offline, for example). Called only by a press (Back up now, the set-up press, Save
  * domains), never by a timer or by automatic Backup. Files only when nothing is behind: no git child.
  * → null (not set up, or nothing behind) | publishAfterBackup()'s answer. Never throws.
  */
@@ -421,6 +421,8 @@ export async function publishAfterBackup() {
     return { ok: true, pushed: r.pushed, asOf: r.asOf, files: r.files };
   } catch (err) {
     const code = err instanceof PublishError && REASONS[err.code] ? err.code : 'build-failed';
+    // Remember that GitHub lacks this backup's index, so the next press sends it even when Backup has nothing new.
+    try { const cc = await import('./cloud-config.js'); const was = cc.readPublished(); if (was) cc.recordPublished({ ...was, domains: null }); } catch { /* the next backup sends it */ }
     return { ok: false, code, line: `${NOT_UPDATED}: ${REASONS[code]}` };
   }
 }

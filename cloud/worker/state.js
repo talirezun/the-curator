@@ -6,16 +6,24 @@
  *   curator:cfg    { epoch, timeZone, token: {iv, data} | absent, tokenSetAt }
  *   curator:asked  { at }   the time of the last question, nothing else
  *
- *   PairingGate    'pair': { salt, hash, issuedAt, expiresAt, tries, lockedUntil }
+ *   PairingGate    'pair': { salt, hash, issuedAt, expiresAt, tries } (a burnt code keeps only expiresAt and tries)
+ *                  'opens': { day, n }   sign-ins started today, by anyone
  *
  * THE PAIRING CODE. Eight digits, issued by the desktop through the admin
  * channel, valid 10 minutes, used once. Only its salted SHA-256 is stored and
- * it is compared in constant time. Five wrong tries burn the code and lock the
- * sign-in page for 15 minutes; a new code from the desktop (the owner, holding
- * the admin secret) lifts the lock, because the burnt code can no longer be
- * guessed. The tries are counted in one Durable Object that takes one call at
+ * it is compared in constant time. Five wrong tries burn the code; nothing is
+ * locked, because a burnt code can no longer be guessed and only the owner, who
+ * holds the admin secret, can make a new one (v4.22.0: the 15-minute lock went).
+ * The tries are counted in one Durable Object that takes one call at
  * a time, so guesses sent at the same moment are counted exactly: five, never
  * more (test-cloud-worker: 500 parallel guesses).
+ *
+ * SIGN-INS STARTED (v4.22.0). /register and the sign-in page are open to anyone
+ * who knows the address, and each costs KV writes; the free plan has 1,000 a day
+ * and an app's hourly refresh needs one. So the object counts them, per UTC day
+ * (KV's own day), and above MAX_OPENS_A_DAY index.js answers 429 before the
+ * sign-in library writes. A new pairing code starts the count again: only the
+ * owner can ask for one, so retries never lock the owner out.
  *
  * THE GITHUB TOKEN. The deploy may set it as the Worker secret GITHUB_TOKEN;
  * a replacement sent later through the admin channel is kept here, encrypted
@@ -31,8 +39,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { eightDigits, randomHex, sha256Hex, sameSecret } from './util.js';
 
 export const PAIR_TTL_MS = 10 * 60 * 1000;
-export const LOCK_MS = 15 * 60 * 1000;
 export const MAX_TRIES = 5;
+export const MAX_OPENS_A_DAY = 30;
 const ASKED_EVERY_MS = 10 * 60 * 1000;
 
 const K_CFG = 'curator:cfg';
@@ -93,20 +101,24 @@ export async function githubToken(env, cfg) {
 // `tries: 0` before the first write lands, and 499 of 500 parallel guesses were
 // all tested. The object takes its calls ONE AT A TIME (its own queue: a call
 // waits for the one before it, across every await, also crypto's), so the
-// count and the lock are exact: at most five wrong guesses per code, anywhere.
+// count is exact: at most five wrong guesses per code, anywhere.
 
 /** The record kept in the object's storage under 'pair'. Pure helpers below work on it. */
 async function issueRecord(now) {
   const code = eightDigits();
   const salt = randomHex(16);
-  return { code, rec: { salt, hash: await sha256Hex(`${salt}:${code}`), issuedAt: now, expiresAt: now + PAIR_TTL_MS, tries: 0, lockedUntil: 0 } };
+  return { code, rec: { salt, hash: await sha256Hex(`${salt}:${code}`), issuedAt: now, expiresAt: now + PAIR_TTL_MS, tries: 0 } };
 }
 function stateOf(rec, now) {
-  if (!rec) return { active: false, locked: false };
-  if (rec.lockedUntil && now < rec.lockedUntil) return { active: false, locked: true, lockedUntil: new Date(rec.lockedUntil).toISOString() };
-  if (!rec.hash || now >= rec.expiresAt) return { active: false, locked: false, expired: !!rec.hash };
-  return { active: true, locked: false, expiresAt: new Date(rec.expiresAt).toISOString(), triesLeft: MAX_TRIES - (rec.tries || 0) };
+  if (!rec) return { active: false };
+  // Burnt: five wrong tries. Said until the code would have ended (a version-4 record has no expiresAt).
+  if (!rec.hash) return { active: false, burnt: now < rec.expiresAt };
+  if (now >= rec.expiresAt) return { active: false, expired: true };
+  return { active: true, expiresAt: new Date(rec.expiresAt).toISOString(), triesLeft: MAX_TRIES - (rec.tries || 0) };
 }
+
+const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
+const opensToday = (rec, now) => (rec && rec.day === dayOf(now) ? rec.n : 0);
 
 /**
  * The Durable Object (binding PAIRING, class PairingGate; cloud-deploy.js
@@ -127,19 +139,30 @@ export class PairingGate extends DurableObject {
     return this.serial(async () => {
       const { code, rec } = await issueRecord(now);
       await this.ctx.storage.put('pair', rec);
+      await this.ctx.storage.delete('opens');
       return { code, expiresAt: new Date(rec.expiresAt).toISOString() };
     });
   }
   state(now = Date.now()) {
-    return this.serial(async () => stateOf(await this.ctx.storage.get('pair'), now));
+    return this.serial(async () => ({
+      ...stateOf(await this.ctx.storage.get('pair'), now),
+      signInsClosed: opensToday(await this.ctx.storage.get('opens'), now) >= MAX_OPENS_A_DAY,
+    }));
+  }
+  /** Someone starts a sign-in: true, or false when today's number is used up (then nothing is written). */
+  open(now = Date.now()) {
+    return this.serial(async () => {
+      const n = opensToday(await this.ctx.storage.get('opens'), now);
+      if (n >= MAX_OPENS_A_DAY) return false;
+      await this.ctx.storage.put('opens', { day: dayOf(now), n: n + 1 });
+      return true;
+    });
   }
   check(typed, now = Date.now()) {
     return this.serial(async () => {
       const rec = await this.ctx.storage.get('pair');
-      if (!rec) return { ok: false, reason: 'no-code' };
-      if (rec.lockedUntil && now < rec.lockedUntil) return { ok: false, reason: 'locked' };
-      if (!rec.hash) return { ok: false, reason: 'no-code' };
-      if (now >= rec.expiresAt) return { ok: false, reason: 'expired' };
+      const st = stateOf(rec, now);
+      if (!st.active) return { ok: false, reason: st.burnt ? 'burnt' : st.expired ? 'expired' : 'no-code' };
       const clean = typeof typed === 'string' ? typed.replace(/[\s-]/g, '') : '';
       const good = /^\d{8}$/.test(clean) && await sameSecret(await sha256Hex(`${rec.salt}:${clean}`), rec.hash);
       if (good) {
@@ -148,9 +171,9 @@ export class PairingGate extends DurableObject {
       }
       const tries = (rec.tries || 0) + 1;
       if (tries >= MAX_TRIES) {
-        // Burn the code and lock: the page refuses every code for 15 minutes.
-        await this.ctx.storage.put('pair', { lockedUntil: now + LOCK_MS, tries });
-        return { ok: false, reason: 'locked' };
+        // Burn the code: without its hash nothing can match it any more.
+        await this.ctx.storage.put('pair', { expiresAt: rec.expiresAt, tries });
+        return { ok: false, reason: 'burnt' };
       }
       await this.ctx.storage.put('pair', { ...rec, tries });
       return { ok: false, reason: 'wrong', triesLeft: MAX_TRIES - tries };
@@ -170,9 +193,12 @@ export async function pairingState(env, now = Date.now()) { return gate(env).sta
 
 /**
  * Check a typed code. Returns { ok: true } once (the code is then used up), or
- * { ok: false, reason: 'no-code' | 'expired' | 'locked' | 'wrong', triesLeft? }.
+ * { ok: false, reason: 'no-code' | 'expired' | 'burnt' | 'wrong', triesLeft? }.
  */
 export async function checkPairingCode(env, typed, now = Date.now()) { return gate(env).check(String(typed), now); }
+
+/** Count one started sign-in; false: today's number is used up. */
+export async function openSignIn(env, now = Date.now()) { return gate(env).open(now); }
 
 /** Forget the code (sign out every app). */
 export async function dropPairingCode(env) { await gate(env).drop(); }

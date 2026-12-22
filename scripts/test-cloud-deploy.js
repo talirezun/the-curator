@@ -384,6 +384,17 @@ section('§4  update in place');
   ok(st.updateAvailable === false, 'after an update: no update available');
   CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: '0' });
   ok(CD.cloudStatus().updateAvailable === true, 'an older deployed version → Update available');
+  // A server from v4.21 (version 4) with this app: offered the update, and everything else works meanwhile.
+  worker.version = '4';
+  const v4 = await CD.serverStatus();
+  ok(v4.ok && v4.updateAvailable === true && v4.signInsClosed === false && v4.asOf, 'a version-4 server with this app: it answers, Update available, nothing said about closed sign-ins', v4);
+  ok((await CD.issuePairingCode({ timeZone: 'Europe/Ljubljana' })).ok && (await CD.signOutAll()).ok && (await CD.sendReadToken()).ok, 'its pairing code, sign-out and GitHub token work before the update');
+  // A newer server (another computer updated it) with this older app: never offered as an "update".
+  const newer = String(Number(CD.WORKER_CONTRACT.version) + 1);
+  worker.version = newer;
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: newer });
+  ok((await CD.serverStatus()).updateAvailable === false && CD.cloudStatus().updateAvailable === false, '★ a server newer than this app: no Update offered (it would put the older one back)');
+  worker.version = CD.WORKER_CONTRACT.version;
   reset();
   ok((await CD.update({ cfToken: CF_TOKEN })).code === 'not-set-up', 'update before a deploy → not-set-up');
 }

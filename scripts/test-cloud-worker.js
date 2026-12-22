@@ -10,9 +10,9 @@
  *   2. discovery: 401 + WWW-Authenticate with resource_metadata; protected-resource
  *      metadata (resource = the address, resource_name "My Curator"); AS metadata
  *      (PKCE S256, DCR, CIMD, offline_access)
- *   3. sign-in: the pairing code; wrong codes (5 → locked 15 min, also 500 sent at
+ *   3. sign-in: the pairing code; wrong codes (5 → the code is burnt, also 500 sent at
  *      once: the Durable Object counts them one at a time), expiry (10 min),
- *      used once, no code, Cancel, a new code lifts the lock, no handle / no cookie
+ *      used once, no code, Cancel, a new code works at once, no handle / no cookie
  *   4. the admin channel: secret required (wrong, missing, short), pairing-code,
  *      status ("as of backup"), github-token (shape, must read), sign-out-all (old
  *      tokens refused at once)
@@ -189,15 +189,12 @@ Date.now = () => realNow() + shift;
     ok(s.status === 401 && s.html.includes(`${5 - i} ${5 - i === 1 ? 'try' : 'tries'} left`), `wrong code ${i}: refused, ${5 - i} left`);
   }
   s = await H.submitCode(worker, env, p, wrong);
-  ok(s.status === 403 && s.html.includes('locked for 15 minutes'), 'the 5th wrong code locks sign-in');
+  ok(s.status === 403 && s.html.includes('Too many wrong codes. Show a new code in The Curator.') && !/locked|15 minutes/.test(s.html), 'the 5th wrong code burns it, and the page says to show a new one');
   s = await H.submitCode(worker, env, p, pc.code);
-  ok(s.status === 403 && s.html.includes('locked'), 'while locked, even the right (burnt) code is refused');
-  shift += 14 * 60 * 1000;
-  s = await H.submitCode(worker, env, p, pc.code);
-  ok(s.status === 403, 'still locked after 14 minutes');
-  shift += 2 * 60 * 1000;
-  s = await H.submitCode(worker, env, p, pc.code);
-  ok(s.status === 403 && s.html.includes('No pairing code is waiting'), 'after 15 minutes the lock ends, and the burnt code stays burnt');
+  ok(s.status === 403 && s.html.includes('Too many wrong codes'), 'the right (burnt) code is refused');
+  const { json: pcn } = await H.admin(worker, env, '/admin/pairing-code', {});
+  const np = await H.openSignIn(worker, env, client);
+  ok(np.status === 200 && !np.html.includes('class="problem"') && (await H.submitCode(worker, env, np, pcn.code)).status === 302, 'a new code works at once: nothing is locked');
 
   // expiry
   const { json: pc2 } = await H.admin(worker, env, '/admin/pairing-code', {});
@@ -206,14 +203,14 @@ Date.now = () => realNow() + shift;
   s = await H.submitCode(worker, env, p, pc2.code);
   ok(s.status === 403 && s.html.includes('a code lasts 10 minutes'), 'a code older than 10 minutes is refused');
 
-  // a new code lifts a lock
+  // a new code after a burnt one, typed with a space
   const { json: pc3 } = await H.admin(worker, env, '/admin/pairing-code', {});
   for (let i = 0; i < 5; i++) await H.submitCode(worker, env, p, pc3.code === '22222222' ? '33333333' : '22222222');
   const { json: pc4 } = await H.admin(worker, env, '/admin/pairing-code', {});
   p = await H.openSignIn(worker, env, client);
   s = await H.submitCode(worker, env, p, pc4.code.slice(0, 4) + ' ' + pc4.code.slice(4));
   ok(s.status === 302 && s.location.startsWith('https://claude.ai/api/mcp/auth_callback?') && /[?&]code=/.test(s.location) && s.location.includes('state=st8'),
-    'a new code from the desktop lifts the lock; the right code (with a space) signs in and returns to Claude', `${s.status} ${s.location}`);
+    'after a burnt code a new one (typed with a space) signs in and returns to Claude', `${s.status} ${s.location}`);
   const t = await H.exchange(worker, env, client, s.location, p.verifier);
   ok(t.status === 200 && t.json.access_token && t.json.refresh_token, 'the code exchange (PKCE) gives an access token and a refresh token');
   const p2 = await H.openSignIn(worker, env, client);
@@ -221,20 +218,19 @@ Date.now = () => realNow() + shift;
   ok(s.status === 403, 'a code is used once');
 
   // AUDIT421 I1: guesses sent at the same moment. KV read-then-write let 499 of 500 be tested and the
-  // last (right) one sign in; the Durable Object counts them one at a time: four wrong, then locked.
+  // last (right) one sign in; the Durable Object counts them one at a time: four wrong, then burnt.
   {
     const N = 500;
     const { json: pcx } = await H.admin(worker, env, '/admin/pairing-code', {});
-    const pages = [];
-    for (let i = 0; i < N; i++) pages.push(await H.openSignIn(worker, env, client));
+    const page1 = await H.openSignIn(worker, env, client);
     const guess = (i) => String((Number(pcx.code) + 1 + i) % 100000000).padStart(8, '0');
-    const sent = await Promise.all(pages.map((pg, i) => H.submitCode(worker, env, pg, i === N - 1 ? pcx.code : guess(i))));
+    const sent = await Promise.all(Array.from({ length: N }, (_, i) => H.submitCode(worker, env, page1, i === N - 1 ? pcx.code : guess(i))));
     const by = sent.reduce((a, r) => { a[r.status] = (a[r.status] || 0) + 1; return a; }, {});
     const tested = sent.filter((r) => r.status === 401).length + sent.filter((r) => r.status === 302).length;
-    ok(!by[302] && by[401] === 4 && by[403] === N - 4, `${N} guesses at the same moment, the right one last: none signs in, four are tested, the rest find the page locked`, JSON.stringify(by));
+    ok(!by[302] && by[401] === 4 && by[403] === N - 4, `${N} guesses at the same moment, the right one last: none signs in, four are tested, the rest find the code burnt`, JSON.stringify(by));
     ok(tested <= 5, 'no more than five codes are ever compared per pairing code', String(tested));
     const st = await H.admin(worker, env, '/admin/status');
-    ok(st.json.pairing.locked === true && st.json.pairing.active === false, 'and the page is locked afterwards', st.json.pairing);
+    ok(st.json.pairing.burnt === true && st.json.pairing.active === false, 'and the code is burnt afterwards', st.json.pairing);
   }
 
   // Cancel, and a form without its browser cookie
@@ -263,11 +259,11 @@ let session;
   ok((await H.admin(worker, short, '/admin/status', undefined, 'short')).status === 401, 'a server whose admin secret is under 32 characters refuses every admin call');
   const st = await H.admin(worker, env, '/admin/status');
   ok(st.status === 200 && st.json.version === WORKER_CONTRACT.version && st.json.asOf === '2026-12-20T09:42:00.000Z'
-    && st.json.asOfWords === 'as of backup 09:42 on 20 Dec 2026 (UTC)' && 'lastAskedAt' in st.json, 'status: version, the backup time and its words, last question', JSON.stringify(st.json));
+    && st.json.asOfWords.startsWith('as of backup 09:42 on 20 Dec 2026 (UTC)') && 'lastAskedAt' in st.json, 'status: version, the backup time and its words, last question', JSON.stringify(st.json));
   ok(!JSON.stringify(st.json).includes(H.TOKEN) && !JSON.stringify(st.json).includes(H.ADMIN), 'status shows no secret');
   await H.admin(worker, env, '/admin/pairing-code', { timeZone: 'Europe/Ljubljana' });
   const st2 = await H.admin(worker, env, '/admin/status');
-  ok(st2.json.asOfWords === 'as of backup 10:42 on 20 Dec 2026', 'a time zone sent with a pairing-code request sets the words ("as of backup HH:MM")', st2.json.asOfWords);
+  ok(st2.json.asOfWords.startsWith('as of backup 10:42 on 20 Dec 2026') && !st2.json.asOfWords.includes('UTC'), 'a time zone sent with a pairing-code request sets the words ("as of backup HH:MM")', st2.json.asOfWords);
 
   session = await H.signIn(worker, env);
   const r = await H.tool(worker, env, session.access_token, 'list_domains');
@@ -605,7 +601,7 @@ section('10. CPU guard');
   ok(most <= BUDGET, `a cross-domain search parses at most ${(most / 1024).toFixed(0)} KB of index (budget ${BUDGET / 1024} KB; worst "${worst}")`);
   ok(![...kinds].some((k) => k === 'slugs.json' || /^c\//.test(k)), 'a search reads no slugs.json and no body chunk (only shards, pos.json, slug files, cards)', [...kinds].join(' '));
   ok(made === 0, `no Intl.DateTimeFormat is made for the footer when the backup carries its words (${made} made)`);
-  ok(footers.size === 1 && [...footers][0].includes(`read only, ${idx.manifest.asOfWords.byZone[zone]}:`) && !/UTC/.test([...footers][0]), 'the footer says the backup time in the person\'s zone', [...footers].join(' | '));
+  ok(footers.size === 1 && [...footers][0].includes(`read only, ${idx.manifest.asOfWords.byZone[zone]}`) && !/UTC/.test([...footers][0]), 'the footer says the backup time in the person\'s zone', [...footers].join(' | '));
   const { asOfWords } = await import('../cloud/worker/util.js');
   ok(asOfWords(asOf, zone) === idx.manifest.asOfWords.byZone[zone] && asOfWords(asOf, null) === idx.manifest.asOfWords.byZone.UTC,
     'the words in the manifest are the Worker\'s own words for that zone and for UTC');
@@ -627,6 +623,89 @@ section('10. CPU guard');
   ok(ny.footer.includes('as of backup 02:15 on 3 Nov 2026'), 'another zone: the words are made with Intl', ny.footer);
   gh.files = built.files; gh.oid = 'a'.repeat(40);
   worker.__test.forgetBranch();
+}
+
+// ── strangers cannot stop the signed-in apps (v4.22.0, audit B1) ─────────────
+section('strangers and the free plan\'s 1,000 KV writes a day');
+{
+  const env2 = H.makeEnv();
+  const mine = await H.signIn(worker, env2);
+  // A KV that refuses the 1,001st write of the day, as Cloudflare's free plan does.
+  const put = env2.OAUTH_KV.put.bind(env2.OAUTH_KV);
+  let writes = 0;
+  env2.OAUTH_KV.put = async (...a) => { if (++writes > 1000) throw new Error('KV put failed: 429 Too Many Requests'); return put(...a); };
+  // The stranger's own client description, at any address of theirs.
+  const ghFetch = globalThis.fetch;
+  globalThis.fetch = async (u, i) => {
+    const url = typeof u === 'string' ? u : u.url;
+    if (!url.startsWith('https://stranger.example/')) return ghFetch(u, i);
+    return Response.json({ client_id: url, client_name: 'X', redirect_uris: ['https://stranger.example/cb'], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] });
+  };
+  const post = (body) => H.request(worker, env2, '/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
+  const refreshMine = async () => {
+    const r = await post({ grant_type: 'refresh_token', refresh_token: mine.refresh_token, client_id: mine.client.clientId });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 200) mine.refresh_token = j.refresh_token || mine.refresh_token;
+    return r.status;
+  };
+  const doors = {
+    register: () => H.request(worker, env2, '/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'X', redirect_uris: ['https://stranger.example/cb'], token_endpoint_auth_method: 'none' }) }),
+    authorize: (i) => H.request(worker, env2, `/authorize?${new URLSearchParams({ response_type: 'code', client_id: `https://stranger.example/a${i}`, redirect_uri: 'https://stranger.example/cb', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', state: 's', resource: `${H.ORIGIN}/mcp` })}`),
+    'token (a made-up refresh token)': (i) => post({ grant_type: 'refresh_token', refresh_token: 'owner:nobody:x', client_id: `https://stranger.example/t${i}` }),
+    'token (no token at all)': (i) => post({ grant_type: 'client_credentials', client_id: `https://stranger.example/n${i}` }),
+    revoke: (i) => post({ token: 'owner:nobody:x', client_id: `https://stranger.example/r${i}` }),
+  };
+  for (const [name, knock] of Object.entries(doors)) {
+    writes = 0;
+    const seen = {};
+    let last = null;
+    for (let i = 0; i < 1100; i++) { try { last = await knock(i); seen[last.status] = (seen[last.status] || 0) + 1; } catch { seen.threw = (seen.threw || 0) + 1; } }
+    const used = writes;
+    const after = await refreshMine().catch(() => 'threw');
+    ok(used <= 60 && after === 200, `★ 1,100 strangers at ${name}: ${used} KV writes, and a signed-in app still refreshes`, JSON.stringify({ used, after, seen }));
+    // The owner's code came after their /register, so one of the 30 (their sign-in page) is used.
+    if (name === 'register') ok(last && last.status === 429 && Number(last.headers.get('retry-after')) > 0 && seen[201] === 29, 'above 30 a day: 429 with Retry-After', JSON.stringify(seen));
+    if (name === 'authorize') {
+      const text = last ? await last.text() : '';
+      ok(last && last.status === 429 && text.includes('Show a new code in The Curator, then start again') && !/<script/i.test(text), 'the page says what the owner does');
+    }
+    if (name === 'revoke') ok(last && last.status === 200, 'revoking an unknown token is still a success');
+  }
+  globalThis.fetch = ghFetch;
+  const st = await H.admin(worker, env2, '/admin/status');
+  ok(st.json.pairing.signInsClosed === true, 'the status says that new sign-ins are closed');
+  // The owner is never locked out: a new code opens them again.
+  writes = 0;
+  await H.admin(worker, env2, '/admin/pairing-code', {});
+  let fine = 0;
+  for (let i = 0; i < 40; i++) { try { await H.signIn(worker, env2); fine++; } catch { /* counted */ } }
+  ok(fine === 40, '★ the owner signs in with a new code, and 40 times in a row', String(fine));
+  // Retries before any code: Claude and ChatGPT, six full tries each (register + page).
+  const env3 = H.makeEnv();
+  let tries = 0;
+  for (let i = 0; i < 12; i++) { const c = await H.registerClient(worker, env3).catch(() => null); if (c && (await H.openSignIn(worker, env3, c)).status === 200) tries++; }
+  ok(tries === 12, 'Claude and ChatGPT tried six times each without a code: every try reaches the page', String(tries));
+  // The next UTC day starts at zero.
+  for (let i = 0; i < 40; i++) await H.registerClient(worker, env3).catch(() => null);
+  ok((await H.registerClient(worker, env3).catch(() => null)) === null, 'then the day is used up');
+  const was = Date.now;
+  Date.now = () => was() + 24 * 3600 * 1000;
+  ok(!!(await H.registerClient(worker, env3).catch(() => null)), 'the next day new sign-ins are open again without a code');
+  Date.now = was;
+  // What a version-4 server left in the Durable Object (its 15-minute lock) is never a lock again.
+  const env4 = H.makeEnv();
+  await H.admin(worker, env4, '/admin/pairing-code', {});
+  const inst = [...env4.PAIRING.instances.values()][0];
+  await inst.ctx.storage.put('pair', { lockedUntil: Date.now() + 9e5, tries: 5 });
+  const c4 = await H.registerClient(worker, env4);
+  ok((await H.openSignIn(worker, env4, c4)).html.includes('No pairing code is waiting'), 'a lock left by the version-4 server is ignored after the update');
+}
+{
+  const { ageWords = () => null } = await import('../cloud/worker/util.js');
+  const now = Date.parse('2026-12-22T12:00:00Z');
+  const at = (ms) => ageWords(new Date(now - ms).toISOString(), now);
+  ok([at(5e3), at(6e4), at(59 * 6e4), at(36e5), at(23 * 36e5), at(24 * 36e5), at(49 * 36e5)].join('|') === 'just now|1 minute ago|59 minutes ago|1 hour ago|23 hours ago|1 day ago|2 days ago'
+    && at(-6e5) === '' && ageWords(null, now) === '' && ageWords('x', now) === '', 'the age of the copy in words');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

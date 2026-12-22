@@ -284,6 +284,26 @@ const screens = [];
   ok(/Step 4 of 5/.test(screens[3][1]) && screens[3][1].includes('Add to an app'), 'rail step 4 is "Add to an app"');
   ok(screens[6][1].includes('4821 7730') && /su-ph-code\b/.test(screens[6][1]), 'the pairing code, large');
   ok(screens[2][1].includes('Continue to summary') && screens[2][1].includes('Create Token') && screens[2][1].includes('Sign up free'), 'Cloudflare: what you do in its own words, and the sign-up link');
+  {
+    // C1 §3 point 3: a new account has no workers.dev address; said, with its button, before the token is asked for.
+    const s3 = screens[2][1]; const up = screens.find((x) => x[0] === 'update')[1];
+    const at = s3.indexOf('id="su-ph-workers"');
+    ok(at > 0 && at < s3.indexOf('id="su-ph-cf-create"') && s3.includes('choose your workers.dev name') && at > s3.indexOf('id="su-ph-signup"'), '★ Cloudflare: sign up, then the workers.dev name, both before the token');
+    ok(!up.includes('su-ph-workers') && !up.includes('su-ph-signup'), 'Update asks for neither: the account and its address exist');
+    const opened = []; await PF.flow.press('ph-open', { getAttribute: () => 'workers' }, PF.flow.init(), { external: (u) => opened.push(u) });
+    ok(opened.length === 1 && opened[0] === CD.CF_WORKERS_LINK, 'the button opens Workers & Pages', opened);
+  }
+  {
+    // Version 5: too many sign-ins were started today. Said where the person looks; an older server says nothing.
+    const cl = PF.flow.init(); cl.status = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', domains: ['work'] };
+    cl.check = { ok: true, version: '5', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null, signInsClosed: true };
+    const h = PF.flow.html(cl, { pro: false });
+    ok(h.includes('Too many sign-ins were started today') && /Too many sign-ins[^]*id="su-ph-pair"/.test(h) && screenFaults('<div class="su-flow">' + h + '</div>', { pro: false }).length === 0, '★ sign-ins closed for today: the row says so, above Show a code, which opens them');
+    cl.code = { ok: true, code: '48217730', expiresAt: '2026-12-20T10:00:00Z', for: '' };
+    ok(!PF.flow.html(cl, { pro: false }).includes('Too many sign-ins'), 'a new code opened them: the line is gone');
+    cl.code = null; delete cl.check.signInsClosed;
+    ok(!PF.flow.html(cl, { pro: false }).includes('Too many sign-ins'), 'a version-4 server: no such line');
+  }
   ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
   ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('from Claude and from ChatGPT') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
   ok(screens[10][1].includes('when you press <b>Remove Claude &amp; ChatGPT</b>') && !screens[10][1].includes('su-ph-keep') && screens[10][1].includes(H(PF.PHONE_WORDS.removeWhy)), 'Remove: the hint names Remove’s own verb, says why once, and offers no "Keep it" beside Back (W18, W19)');
