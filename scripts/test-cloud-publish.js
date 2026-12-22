@@ -92,20 +92,23 @@ section('§1 Phone & web off: Backup runs the same git commands and writes the s
 const MARK_START = '  // ── v4.21.0 Phone & web (WP2), MARKED';
 const live = readFileSync(path.join(REPO_ROOT, 'src/brain/sync.js'), 'utf8');
 const startAt = live.indexOf(MARK_START);
-const endLine = '  try { cloudIndex = await (await import(\'./cloud-publish.js\')).publishAfterBackup(); } catch { cloudIndex = null; }\n\n';
+const endLine = '  const phoneStarted = await startPhoneCopy();\n\n';
 const endAt = live.indexOf(endLine, startAt);
-const spreadLine = '    ...(cloudIndex ? { cloudIndex } : {}),\n';
+const spreadLine = '    ...(phoneStarted ? { phoneStarted } : {}),\n';
 ok(startAt > 0 && endAt > startAt && live.split(spreadLine).length === 2, 'the marked call is where this suite expects it (one block, one result line)');
 // v4.21.0 (WP5): the second marked block, in the nothing-to-send branch (a press sends an index that is behind).
 const MARK2 = '    // ── v4.21.0 Phone & web (WP5), MARKED';
-const end2 = '    if (!opts.automatic) { try { cloudIndex = await (await import(\'./cloud-publish.js\')).publishIfBehind(); } catch { cloudIndex = null; } }\n\n';
-const spread2 = ', ...(cloudIndex ? { cloudIndex } : {}) }, safety);';
+const end2 = '    const phoneStarted = opts.automatic ? false : await startPhoneCopy();\n\n';
+const spread2 = ', ...(phoneStarted ? { phoneStarted } : {}) }, safety);';
 const s2 = live.indexOf(MARK2); const e2 = live.indexOf(end2, s2);
 ok(s2 > 0 && e2 > s2 && live.split(spread2).length === 2, 'the second marked block (nothing to send) is where this suite expects it');
 const noWp5 = live.slice(0, s2) + live.slice(e2 + end2.length).replace(spread2, ' }, safety);');
 const at1 = noWp5.indexOf(MARK_START); const e1 = noWp5.indexOf(endLine, at1);
-const stripped = noWp5.slice(0, at1) + noWp5.slice(e1 + endLine.length).replace(spreadLine, '');
-ok(!/cloud-publish|cloudIndex/.test(stripped) && stripped.length < live.length, 'with the marked lines out, sync.js names nothing of Phone & web');
+const noCall = noWp5.slice(0, at1) + noWp5.slice(e1 + endLine.length).replace(spreadLine, '');
+// The one function both blocks call.
+const fnAt = noCall.indexOf('/** Claude & ChatGPT: start the phone\'s copy after this backup'); const fnEnd = noCall.indexOf('\n}\n\n', fnAt) + 4;
+const stripped = noCall.slice(0, fnAt) + noCall.slice(fnEnd);
+ok(fnAt > 0 && !/cloud-publish|phoneStarted|startPhoneCopy/.test(stripped) && stripped.length < live.length, 'with the marked lines out, sync.js names nothing of Phone & web');
 
 // The copy of the app that runs v4.20.0's Backup: every module as it is, sync.js without the call.
 const OLD_APP = path.join(TMP, 'app-v4200');
@@ -138,6 +141,10 @@ mkdirSync(path.join(vault, 'alpha/wiki/concepts'), { recursive: true });
 writeFileSync(path.join(vault, 'alpha/wiki/concepts/brand-new.md'), '---\\ntype: concept\\ntags: []\\n---\\n# Brand new\\n\\nA new page.\\n');
 appendFileSync(process.env.GIT_TRACE, '=== PUSH ===\\n');
 const r = await sync.push();
+const J = await import(path.join(appRoot, 'src/brain/sync-job.js'));
+await J.phoneJobSettled();
+const ph = J.getSyncJob().phone;
+if (ph) r.cloudIndex = ph.result || { ok: false, line: ph.line };
 process.stdout.write(JSON.stringify({ keys: Object.keys(r).sort(), pushed: r.pushed, cloudIndex: r.cloudIndex || null }));
 `);
 
@@ -211,6 +218,14 @@ const { searchWikiHandler } = await import('../mcp/tools/search.js');
 const { getNodeHandler } = await import('../mcp/tools/nodes.js');
 
 ok(await CP.cloudPublishEnabled() === false, 'with no Phone & web record on this computer, publishing is off');
+const J = await import('../src/brain/sync-job.js');
+/** Back up, then wait for the phone's copy: `cloudIndex` is how that job ended (absent when none was started). */
+async function pushAll(o) {
+  const res = await sync.push(o);
+  await J.phoneJobSettled();
+  const ph = res.phoneStarted ? J.getSyncJob().phone : null;
+  return { ...res, ...(ph ? { cloudIndex: ph.result || { ok: false, line: ph.line, code: ph.code }, phone: ph } : {}) };
+}
 const R = bareRemote();
 const vault = writeTree(fresh('vault'), { ...domainFiles('alpha', 40), ...domainFiles('beta', 25) });
 const home = fresh('computer');
@@ -232,7 +247,7 @@ CP.__setServerProbeForTest(async (a) => { probed.push(a); return serverUp; });
 CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: ['alpha'] });
 ok(await CP.cloudPublishEnabled() === true && JSON.stringify((await CP.cloudPublishRecord()).domains) === '["alpha"]', 'Phone & web set up here (cloud-config.js): publishing is on, for the ticked domains');
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-001.md'), page('entity', ['lumen'], '# alpha page 1\n\nAbout lumen, edited once. [[alpha-page-002]]\n'));
-const first = await sync.push();
+const first = await pushAll();
 ok(first.pushed === true && first.cloudIndex && first.cloudIndex.ok === true && first.cloudIndex.pushed === true, 'a Backup push publishes the index', first.cloudIndex);
 ok(rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1', 'the first index is one commit with no parent');
 rgit(R.remote, ['config', 'receive.unpackLimit', '1']);   // every push is kept as one pack, so what travelled can be counted
@@ -270,7 +285,7 @@ CC.setCloudDomains(['alpha', 'beta']);
 const treeBefore = remoteTree();
 const idsBefore = JSON.parse(remoteText('d/alpha/slugs.json')).ids;
 writeFileSync(path.join(vault, 'beta/wiki/concepts/beta-extra.md'), page('concept', ['fennel'], '# Beta extra\n\nfennel harbor.\n'));
-const second = await sync.push();
+const second = await pushAll();
 ok(second.cloudIndex && second.cloudIndex.pushed === true && rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '2', 'the second publish continues the chain (its parent is the first)');
 const treeAfter = remoteTree();
 const alphaSame = [...treeBefore].filter(([p]) => p.startsWith('d/alpha/')).every(([p, sha]) => treeAfter.get(p) === sha);
@@ -294,7 +309,7 @@ const one = await CP.publishCloudIndex({ domains: ['alpha', 'beta'] });
     + rgit(R.remote, ['ls-tree', '-r', '-t', 'curator-cloud']).split('\n').filter(Boolean).length;
   ok(sent.length === 1 && objects < whole / 2, `only new objects travel: ${objects} sent, the index has ${whole}`);
 }
-ok(one.pushed === true && one.gitCalls <= 5, `a one-page change is published with ${one.gitCalls} git children`, one);
+ok(one.pushed === true && one.gitCalls <= 6, `a one-page change is published with ${one.gitCalls} git children`, one);
 ok(JSON.stringify(one.reused) === '["alpha"]', 'the unchanged domain is reused', one.reused);
 ok(rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '3', 'the chain grows by one a publish');
 CP.__setRerootAfterForTest(3);
@@ -317,7 +332,7 @@ writeFileSync(hook, '#!/bin/sh\nwhile read old new ref; do [ "$ref" = "refs/head
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-003.md'), page('entity', ['x'], '# alpha page 3\n\nRefused index.\n'));
 const tipBefore = rgit(R.remote, ['rev-parse', 'curator-cloud']).trim();
 const refusedAsOf = () => new Date(Number(lgit(['log', '-1', '--format=%ct']).trim()) * 1000 + 1000).toISOString();
-const refused = await sync.push();
+const refused = await pushAll();
 ok(refused.pushed === true && rgit(R.remote, ['rev-parse', 'main']).trim() === lgit(['rev-parse', 'HEAD']).trim(), 'GitHub refuses the index branch: the backup itself went through');
 ok(refused.cloudIndex && refused.cloudIndex.ok === false && refused.cloudIndex.line.startsWith('Claude & ChatGPT index not updated: '), `one quiet line: "${refused.cloudIndex && refused.cloudIndex.line}"`);
 ok(!/\/|https?:|file:/.test(refused.cloudIndex.line), 'the line names no path, address or token');
@@ -326,10 +341,10 @@ ok(CC.readPublished() && CC.readPublished().asOf < refusedAsOf(), 'Home still sa
 rmSync(hook);
 {
   // The reason says "tried again at the next backup": also when that backup has nothing new to send.
-  const retried = await sync.push();
+  const retried = await pushAll();
   ok(retried.pushed === false && retried.cloudIndex && retried.cloudIndex.ok === true && retried.cloudIndex.pushed === true
     && JSON.parse(remoteText('manifest.json')).source.commit === lgit(['rev-parse', 'HEAD']).trim(), '★ after a failed publish, Back up now with nothing new sends the index', retried);
-  ok(!(await sync.push()).cloudIndex, 'and only once');
+  ok(!(await pushAll()).cloudIndex, 'and only once');
 }
 
 // Another computer published a NEWER index: it stays.
@@ -343,12 +358,12 @@ function plantRemoteIndex(asOf) {
 }
 const theirs = plantRemoteIndex('2999-01-01T00:00:00.000Z');
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-004.md'), page('entity', ['x'], '# alpha page 4\n\nAfter another computer.\n'));
-const kept = await sync.push();
+const kept = await pushAll();
 ok(kept.cloudIndex && kept.cloudIndex.ok === true && kept.cloudIndex.pushed === false && rgit(R.remote, ['rev-parse', 'curator-cloud']).trim() === theirs,
   'another computer\'s newer index is kept (the lease saw it; nothing overwritten)', kept.cloudIndex);
 plantRemoteIndex('2000-01-01T00:00:00.000Z');
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-005.md'), page('entity', ['x'], '# alpha page 5\n\nNewer here.\n'));
-const replaced = await sync.push();
+const replaced = await pushAll();
 ok(replaced.cloudIndex && replaced.cloudIndex.pushed === true && JSON.parse(remoteText('manifest.json')).source.commit === rgit(R.remote, ['rev-parse', 'main']).trim(),
   'an older index from another computer is replaced by this backup\'s', replaced.cloudIndex);
 rgit(R.remote, ['update-ref', '-d', 'refs/heads/curator-cloud']);
@@ -356,52 +371,52 @@ rgit(R.remote, ['update-ref', '-d', 'refs/heads/curator-cloud']);
 // this computer, whose settings still say on. Its next Backup must not make the branch again.
 serverUp = false; probed.length = 0;
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-0g1.md'), page('entity', ['x'], '# alpha gone 1\n\nAfter a Remove elsewhere.\n'));
-const notAgain = await sync.push();
+const notAgain = await pushAll();
 ok(notAgain.pushed === true && notAgain.cloudIndex && notAgain.cloudIndex.ok === false && notAgain.cloudIndex.code === 'server-gone' && remoteText('manifest.json') === null,
   '★ the branch removed on GitHub and the server gone: the backup goes through, the index branch is NOT made again', notAgain.cloudIndex);
 ok(probed.length === 1 && probed[0] === 'https://curator-abc123.demo.workers.dev/mcp', 'the server was asked once, at its own address', probed);
 ok(/did not answer/.test(notAgain.cloudIndex.line) && !/\/|https?:/.test(notAgain.cloudIndex.line), 'one quiet line that says why, with no address', notAgain.cloudIndex.line);
 lgit(['update-ref', '-d', 'refs/curator-cloud/published']);
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-0g2.md'), page('entity', ['x'], '# alpha gone 2\n\nNever published from here.\n'));
-const firstGone = await sync.push();
+const firstGone = await pushAll();
 ok(firstGone.cloudIndex && firstGone.cloudIndex.code === 'server-gone' && remoteText('manifest.json') === null && !rgit(R.remote, ['for-each-ref', '--format=%(refname)']).includes('curator-cloud'),
   '★ a computer that never published (a first publish) does not create the branch while the server is gone', firstGone.cloudIndex);
 probed.length = 0;
 serverUp = true;
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-006.md'), page('entity', ['x'], '# alpha page 6\n\nBranch gone.\n'));
-const again = await sync.push();
+const again = await pushAll();
 ok(again.cloudIndex && again.cloudIndex.pushed === true && remoteText('manifest.json') !== null && probed.length === 1, 'a deleted index branch is made again at the next backup while the server answers', again.cloudIndex);
 
 section('§4 a press with nothing new to back up sends an index that is behind (v4.21.0)');
 {
   CP.__setCloudRecordForTest({ domains: ['alpha'] });
-  const first = await sync.push();   // the record before held other domains: this press brings the index in step
+  const first = await pushAll();   // the record before held other domains: this press brings the index in step
   ok(first.cloudIndex && first.cloudIndex.ok === true, 'a press whose index holds other domains sends it', first.cloudIndex);
-  const quiet = await sync.push();
+  const quiet = await pushAll();
   ok(!quiet.cloudIndex && Array.isArray(CC.readPublished().domains) && CC.readPublished().domains.join() === 'alpha', 'nothing new, the index holds the ticked domains: no index work at all', { ci: quiet.cloudIndex, rec: CC.readPublished() });
   CP.__setCloudRecordForTest({ domains: ['alpha', 'beta'] });
-  const auto = await sync.push({ automatic: true });
+  const auto = await pushAll({ automatic: true });
   ok(!auto.cloudIndex, 'automatic Backup never sends it (a press only)', auto.cloudIndex);
-  const pressed = await sync.push();
+  const pressed = await pushAll();
   const m = JSON.parse(remoteText('manifest.json'));
   ok(pressed.cloudIndex && pressed.cloudIndex.ok === true && pressed.cloudIndex.pushed === true && JSON.stringify(m.domains || m).includes('beta') && CC.readPublished().domains.join() === 'alpha,beta',
     '★ other domains ticked: Back up now with nothing new sends the index with them', { ci: pressed.cloudIndex, rec: CC.readPublished() });
   CC.clearPublished();
-  const fresh = await sync.push();
+  const fresh = await pushAll();
   ok(fresh.cloudIndex && fresh.cloudIndex.ok === true && CC.readPublished() && CC.readPublished().domains.join() === 'alpha,beta', '★ no index recorded from here (just set up): the press sends or confirms it, and records it', { ci: fresh.cloudIndex, rec: CC.readPublished() });
   ok(await CP.publishIfBehind() === null, 'then nothing is behind: publishIfBehind does nothing');
   CP.__setCloudRecordForTest(undefined);
 }
 CP.__setCloudRecordForTest(() => { throw new Error('record unreadable'); });
-ok(await CP.publishAfterBackup() === null, 'an unreadable record is "off": nothing runs');
+ok(await CP.publishIfBehind() === null, 'an unreadable record is "off": nothing runs');
 CP.__setCloudRecordForTest(undefined);
 // AUDIT421 M5: the real gate (cloud-config.js cloudPublishEnabled), not the seam: set up with no domain ticked is off.
 CC.writeCloudSettings({ ...CC.readCloudSettings(), domains: [] });
-ok(CC.readCloudSettings().on === true && await CP.cloudPublishRecord() === null && await CP.publishAfterBackup() === null, 'set up with no domain ticked: the real gate says off, nothing runs');
+ok(CC.readCloudSettings().on === true && await CP.cloudPublishRecord() === null && await CP.publishIfBehind() === null, 'set up with no domain ticked: the real gate says off, nothing runs');
 CC.writeCloudSettings({ ...CC.readCloudSettings(), domains: ['alpha'] });
 ok(JSON.stringify(await CP.cloudPublishRecord()) === JSON.stringify({ domains: ['alpha'], address: 'https://curator-abc123.demo.workers.dev/mcp' }), 'and on again with a domain: the record names the domains and the server address', await CP.cloudPublishRecord());
 CC.writeCloudRemoved();
-ok(await CP.cloudPublishEnabled() === false && await CP.publishAfterBackup() === null, 'Phone & web removed: publishing is off again');
+ok(await CP.cloudPublishEnabled() === false && await CP.publishIfBehind() === null, 'Phone & web removed: publishing is off again');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

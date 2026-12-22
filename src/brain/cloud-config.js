@@ -234,25 +234,28 @@ export function readPhoneToken() {
 // ── What was published ──────────────────────────────────────────────────
 
 /** cloud-publish.js, after it pushed `curator-cloud`: `asOf` = the backup's time, `commit` = the index commit. */
-export function recordPublished({ asOf, commit = null, computer = null, domains = null } = {}) {
+export function recordPublished({ asOf, commit = null, computer = null, domains = null, source = null } = {}) {
   if (typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf))) throw new Error('recordPublished needs the backup time.');
   const rec = { v: FORMAT, asOf: new Date(Date.parse(asOf)).toISOString(),
     commit: typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit) ? commit : null,
     computer: typeof computer === 'string' ? computer.slice(0, 80) : null,
     // v4.21.0: which domains the index holds, so a press can tell an index that is missing or holds
     // other domains than the ticked ones (cloud-publish.js publishIfBehind). null: not known.
-    domains: Array.isArray(domains) ? domains.filter((d) => typeof d === 'string').slice(0, 500).sort() : null };
+    domains: Array.isArray(domains) ? domains.filter((d) => typeof d === 'string').slice(0, 500).sort() : null,
+    // v4.22.0: the backup commit the index was built from: a press sends it again only when GitHub's notes are newer.
+    source: typeof source === 'string' && /^[0-9a-f]{40,64}$/.test(source) ? source : null };
   mkdirSync(path.dirname(getCloudPublishedPath()), { recursive: true });
   writeFileAtomicSync(getCloudPublishedPath(), JSON.stringify(rec) + '\n', { encoding: 'utf8', mode: 0o600 });
   return rec;
 }
 
-/** → { asOf, commit, computer } | null */
+/** → { asOf, commit, computer, domains, source } | null */
 export function readPublished() {
   const r = readJsonFile(getCloudPublishedPath());
   if (r.state !== 'ok' || r.value.v !== FORMAT || !Number.isFinite(Date.parse(r.value.asOf))) return null;
   return { asOf: r.value.asOf, commit: r.value.commit || null, computer: r.value.computer || null,
-    domains: Array.isArray(r.value.domains) ? r.value.domains.filter((d) => typeof d === 'string') : null };
+    domains: Array.isArray(r.value.domains) ? r.value.domains.filter((d) => typeof d === 'string') : null,
+    source: typeof r.value.source === 'string' ? r.value.source : null };
 }
 
 /** Forget what was published (Remove). Never throws. */

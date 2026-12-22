@@ -4,16 +4,30 @@
  * pairing code in the Durable Object PairingGate (below):
  *
  *   curator:cfg    { epoch, timeZone, token: {iv, data} | absent, tokenSetAt }
- *   curator:asked  { at }   the time of the last question, nothing else
+ *   curator:asked  { at }   the time of the last question, kept by versions 1 to 4; read, never written (v4.22.0)
  *
- *   PairingGate    'pair': { salt, hash, issuedAt, expiresAt, tries } (a burnt code keeps only expiresAt and tries)
+ *   PairingGate    'pair': { salt, hash, issuedAt, expiresAt }
+ *                  'pages': { <hash of a sign-in page's handle>: { at, tries } }
  *                  'opens': { day, n }   sign-ins started today, by anyone
+ *                  'apps': { askedAt, signedOutAt, claude: { signedInAt, askedAt }, chatgpt: { .. } }
+ *
+ * WHICH APP, AND WHEN (v4.22.0). Times only: no question, no answer, nothing
+ * about the person. The app is told by the address its sign-in was handed to
+ * (claude.ai, chatgpt.com), never by a name it gives itself. A sign-in is one
+ * write in the object; a question at most one a minute per app and isolate, and
+ * NO KV write (it was up to 144 a day of KV's 1,000). "Signed in" means the
+ * sign-in was handed over: nobody tells the server when the person removes the
+ * connector in the app. "Sign out every app" clears it. An app signed in before
+ * this version is found by the address its grant in KV carries.
  *
  * THE PAIRING CODE. Eight digits, issued by the desktop through the admin
  * channel, valid 10 minutes, used once. Only its salted SHA-256 is stored and
- * it is compared in constant time. Five wrong tries burn the code; nothing is
- * locked, because a burnt code can no longer be guessed and only the owner, who
- * holds the admin secret, can make a new one (v4.22.0: the 15-minute lock went).
+ * it is compared in constant time. FIVE WRONG TRIES END THE SIGN-IN PAGE THEY WERE
+ * TYPED ON, never the code (v4.22.0): a stranger who knows the address has their
+ * own page, so they cannot use up the owner's code. A page counts only when this
+ * server made it (open() below), and at most MAX_OPENS_A_DAY are made per code,
+ * so a code of 100,000,000 meets at most some 150 guesses. A new code gives every
+ * page its five tries back. Nothing is locked (the 15-minute lock went).
  * The tries are counted in one Durable Object that takes one call at
  * a time, so guesses sent at the same moment are counted exactly: five, never
  * more (test-cloud-worker: 500 parallel guesses).
@@ -41,7 +55,8 @@ import { eightDigits, randomHex, sha256Hex, sameSecret } from './util.js';
 export const PAIR_TTL_MS = 10 * 60 * 1000;
 export const MAX_TRIES = 5;
 export const MAX_OPENS_A_DAY = 30;
-const ASKED_EVERY_MS = 10 * 60 * 1000;
+const PAGE_TTL_MS = 15 * 60 * 1000;   // longer than the library keeps a page's request (10 minutes)
+const ASKED_EVERY_MS = 60 * 1000;
 
 const K_CFG = 'curator:cfg';
 const K_PAIR = 'curator:pair';
@@ -107,14 +122,12 @@ export async function githubToken(env, cfg) {
 async function issueRecord(now) {
   const code = eightDigits();
   const salt = randomHex(16);
-  return { code, rec: { salt, hash: await sha256Hex(`${salt}:${code}`), issuedAt: now, expiresAt: now + PAIR_TTL_MS, tries: 0 } };
+  return { code, rec: { salt, hash: await sha256Hex(`${salt}:${code}`), issuedAt: now, expiresAt: now + PAIR_TTL_MS } };
 }
 function stateOf(rec, now) {
-  if (!rec) return { active: false };
-  // Burnt: five wrong tries. Said until the code would have ended (a version-4 record has no expiresAt).
-  if (!rec.hash) return { active: false, burnt: now < rec.expiresAt };
+  if (!rec || !rec.hash) return { active: false };   // no hash: burnt or locked by an older version
   if (now >= rec.expiresAt) return { active: false, expired: true };
-  return { active: true, expiresAt: new Date(rec.expiresAt).toISOString(), triesLeft: MAX_TRIES - (rec.tries || 0) };
+  return { active: true, expiresAt: new Date(rec.expiresAt).toISOString() };
 }
 
 const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
@@ -140,6 +153,9 @@ export class PairingGate extends DurableObject {
       const { code, rec } = await issueRecord(now);
       await this.ctx.storage.put('pair', rec);
       await this.ctx.storage.delete('opens');
+      const pages = await this.pages(now);
+      for (const p of Object.values(pages)) p.tries = 0;
+      await this.ctx.storage.put('pages', pages);
       return { code, expiresAt: new Date(rec.expiresAt).toISOString() };
     });
   }
@@ -158,29 +174,59 @@ export class PairingGate extends DurableObject {
       return true;
     });
   }
-  check(typed, now = Date.now()) {
+  /** The sign-in pages still open. */
+  async pages(now) {
+    return Object.fromEntries(Object.entries(await this.ctx.storage.get('pages') || {}).filter(([, p]) => now - p.at < PAGE_TTL_MS));
+  }
+  /** This server made a sign-in page. */
+  page(id, now = Date.now()) {
+    return this.serial(async () => {
+      await this.ctx.storage.put('pages', { ...(await this.pages(now)), [id]: { at: now, tries: 0 } });
+      return true;
+    });
+  }
+  check(typed, id, now = Date.now()) {
     return this.serial(async () => {
       const rec = await this.ctx.storage.get('pair');
       const st = stateOf(rec, now);
-      if (!st.active) return { ok: false, reason: st.burnt ? 'burnt' : st.expired ? 'expired' : 'no-code' };
+      if (!st.active) return { ok: false, reason: st.expired ? 'expired' : 'no-code' };
+      const pages = await this.pages(now);
+      const page = Object.hasOwn(pages, id) ? pages[id] : null;
+      if (!page) return { ok: false, reason: 'no-page' };
+      if (page.tries >= MAX_TRIES) return { ok: false, reason: 'burnt' };
       const clean = typeof typed === 'string' ? typed.replace(/[\s-]/g, '') : '';
       const good = /^\d{8}$/.test(clean) && await sameSecret(await sha256Hex(`${rec.salt}:${clean}`), rec.hash);
       if (good) {
         await this.ctx.storage.delete('pair');
         return { ok: true };
       }
-      const tries = (rec.tries || 0) + 1;
-      if (tries >= MAX_TRIES) {
-        // Burn the code: without its hash nothing can match it any more.
-        await this.ctx.storage.put('pair', { expiresAt: rec.expiresAt, tries });
-        return { ok: false, reason: 'burnt' };
-      }
-      await this.ctx.storage.put('pair', { ...rec, tries });
-      return { ok: false, reason: 'wrong', triesLeft: MAX_TRIES - tries };
+      page.tries += 1;
+      await this.ctx.storage.put('pages', pages);
+      return page.tries >= MAX_TRIES ? { ok: false, reason: 'burnt' } : { ok: false, reason: 'wrong', triesLeft: MAX_TRIES - page.tries };
     });
   }
   drop() {
     return this.serial(async () => { await this.ctx.storage.delete('pair'); return true; });
+  }
+  /** Note a time: `what` is 'signedInAt' or 'askedAt'; `app` 'claude' | 'chatgpt' | '' (another app: only the last question). */
+  note(app, what, now = Date.now()) {
+    return this.serial(async () => {
+      const at = new Date(now).toISOString();
+      const rec = await this.ctx.storage.get('apps') || {};
+      if (what === 'askedAt') rec.askedAt = at;
+      if (APPS.includes(app)) rec[app] = what === 'signedInAt' ? { signedInAt: at } : { ...rec[app], askedAt: at };
+      await this.ctx.storage.put('apps', rec);
+      return true;
+    });
+  }
+  apps() { return this.serial(async () => await this.ctx.storage.get('apps') || {}); }
+  /** Every app was signed out: only the time of the last question stays. */
+  signedOut(now = Date.now()) {
+    return this.serial(async () => {
+      const { askedAt } = await this.ctx.storage.get('apps') || {};
+      await this.ctx.storage.put('apps', { ...(askedAt ? { askedAt } : {}), signedOutAt: new Date(now).toISOString() });
+      return true;
+    });
   }
 }
 
@@ -193,9 +239,10 @@ export async function pairingState(env, now = Date.now()) { return gate(env).sta
 
 /**
  * Check a typed code. Returns { ok: true } once (the code is then used up), or
- * { ok: false, reason: 'no-code' | 'expired' | 'burnt' | 'wrong', triesLeft? }.
+ * { ok: false, reason: 'no-code' | 'expired' | 'no-page' | 'burnt' | 'wrong', triesLeft? }. `handle`: the page's own.
  */
-export async function checkPairingCode(env, typed, now = Date.now()) { return gate(env).check(String(typed), now); }
+export async function checkPairingCode(env, typed, handle, now = Date.now()) { return gate(env).check(String(typed), await sha256Hex(`page:${handle}`), now); }
+export async function notePage(env, handle) { await gate(env).page(await sha256Hex(`page:${handle}`)); }
 
 /** Count one started sign-in; false: today's number is used up. */
 export async function openSignIn(env, now = Date.now()) { return gate(env).open(now); }
@@ -203,17 +250,43 @@ export async function openSignIn(env, now = Date.now()) { return gate(env).open(
 /** Forget the code (sign out every app). */
 export async function dropPairingCode(env) { await gate(env).drop(); }
 
-// ── the last question ────────────────────────────────────────────────────────
+// ── which app signed in, and the last question ───────────────────────────────
 
-let askedMemo = 0;
-/** Record the time of a question, at most every 10 minutes per isolate (KV allows 1,000 writes a day). */
-export async function noteAsked(env, now = Date.now()) {
-  if (now - askedMemo < ASKED_EVERY_MS) return;
-  askedMemo = now;
-  await env.OAUTH_KV.put(K_ASKED, JSON.stringify({ at: new Date(now).toISOString() }));
+export const APPS = Object.freeze(['claude', 'chatgpt']);
+const APP_HOSTS = { 'claude.ai': 'claude', 'claude.com': 'claude', 'chatgpt.com': 'chatgpt', 'chat.openai.com': 'chatgpt' };
+/** The app a sign-in is handed to, by its address: 'claude' | 'chatgpt' | '' (another app). Pure. */
+export function appOf(redirectUri) {
+  try { const u = new URL(String(redirectUri)); return u.protocol === 'https:' ? APP_HOSTS[u.hostname] || '' : ''; } catch { return ''; }
 }
-export async function lastAsked(env) {
-  const v = await getJson(env.OAUTH_KV, K_ASKED);
-  return v && typeof v.at === 'string' ? v.at : null;
+
+export async function noteSignedIn(env, app) { await gate(env).note(app, 'signedInAt'); askedMemo.delete(app); }
+export async function forgetApps(env) { await gate(env).signedOut(); askedMemo.clear(); }
+
+const askedMemo = new Map();
+/** Record the time of a question, at most once a minute per app and isolate. No KV write. */
+export async function noteAsked(env, app = '', now = Date.now()) {
+  if (now - (askedMemo.get(app) || 0) < ASKED_EVERY_MS) return;
+  askedMemo.set(app, now);
+  await gate(env).note(app, 'askedAt', now);
 }
-export function __resetAskedMemo() { askedMemo = 0; }
+/**
+ * → { lastAskedAt, apps: { claude: { signedInAt, askedAt } | null, chatgpt: … } }.
+ * `listGrants`: the library's list, read only for an app the object does not know (signed in before version 5).
+ */
+export async function appsState(env, listGrants) {
+  const rec = await gate(env).apps();
+  const apps = {};
+  for (const a of APPS) apps[a] = rec[a] && rec[a].signedInAt ? { signedInAt: rec[a].signedInAt, askedAt: rec[a].askedAt || null } : null;
+  if (APPS.some((a) => !apps[a])) {
+    const since = rec.signedOutAt ? Date.parse(rec.signedOutAt) : 0;
+    for (const g of (await listGrants()).items) {
+      const a = appOf(g.redirectUri);
+      const at = Number(g.createdAt) * 1000;
+      if (!a || (rec[a] && rec[a].signedInAt) || !(at > since)) continue;
+      if (!apps[a] || Date.parse(apps[a].signedInAt) < at) apps[a] = { signedInAt: new Date(at).toISOString(), askedAt: rec[a] ? rec[a].askedAt || null : null };
+    }
+  }
+  const old = rec.askedAt ? null : await getJson(env.OAUTH_KV, K_ASKED);
+  return { lastAskedAt: rec.askedAt || (old && typeof old.at === 'string' ? old.at : null), apps };
+}
+export function __resetAskedMemo() { askedMemo.clear(); }

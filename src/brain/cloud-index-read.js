@@ -58,6 +58,16 @@ export function hash32(s) {
 
 /** The postings group of a word: its first 4 code units (the whole word when shorter). */
 export function termGroup(word) { return String(word).slice(0, PREFIX_MIN); }
+/**
+ * FIGURES WITHOUT SEPARATORS (v4.22.0, audit F1 P2). A page that writes "1,287" (or 1.287, 1 287) is indexed under
+ * "1287=" too: no page's own word ends so, the entry stands in the shard of "1287", and a search for 1287 finds it as
+ * it finds any longer word, with no more reading. Asked the other way round ("1,287" where the page writes 1287 or
+ * 1.287), rank() asks for the joined digits. The excerpt then shows the figure as the page writes it.
+ */
+const GROUPED = /(?<![\p{L}\d]|\d[.,])\d{1,3}(?:([.,’'\u0020\u00a0\u202f])\d{3})(?:\1\d{3})*(?!\d|[.,]\d)/gu;
+export function figureKeys(text) { return [...new Set((String(text).match(GROUPED) || []).map((m) => m.replace(/\D/g, '')))].map((d) => d + '='); }
+/** "€1,287" → "1287"; null when the term is no grouped figure. */
+const joinedFigure = (term) => (/^[$€£]?\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(term) ? term.replace(/\D/g, '') : null);
 /** Which term shard holds a word (all words sharing their first 4 letters share a shard). */
 export function termShard(word, shards) { return hash32(termGroup(word)) % shards; }
 /** Which term shard holds an exact-name key. */
@@ -174,6 +184,8 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     const add = (w) => { out.push(paths.shard(dom.slug, termShard(w, dom.shards))); };
     for (const term of terms(query)) {
       add(term);
+      const joined = joinedFigure(term);
+      if (joined) add(joined);
       if (isCompound(term)) for (const w of words(term)) { add(w); if (w.length >= 5 && w.endsWith('e')) add(w.slice(0, -1)); }
       if (term.length >= 5 && term.endsWith('e')) add(term.slice(0, -1));
     }
@@ -208,7 +220,11 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     if (t.some(isCompound)) {
       const next = [];
       for (const term of t) {
-        if (isCompound(term) && !(held && held.has(term)) && !(await wordEntry(dom, term))) next.push(...words(term));
+        if (isCompound(term) && !(held && held.has(term)) && !(await wordEntry(dom, term))) {
+          const joined = joinedFigure(term);
+          if (joined && ((await wordEntry(dom, joined)) || (await wordEntry(dom, joined + '=')))) next.push(joined);
+          else next.push(...words(term));
+        }
         else next.push(term);
       }
       t = [...new Set(next)];

@@ -89,11 +89,25 @@ router.get('/status', async (req, res) => {
     // status reading the shell already polls (no second fetch).
     let auto = null;
     try { auto = await autoBackupSummary(); } catch { auto = null; }
-    res.json({ ...(await getStatus()), auto });
+    // v4.22.0: and the running backup with its steps, so an automatic one can be shown live, and when a
+    // handoff last travelled by the fast lane (this computer's own files; no git, no request).
+    res.json({ ...(await getStatus()), auto, job: getSyncJob().running, lastHandoff: await lastHandoff() });
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }
 });
+
+/** The fast lane's last handoff: { at, direction: 'in'|'out', from: computer's name|null } or null. Never throws. */
+async function lastHandoff() {
+  try {
+    const st = await (await import('../brain/lane.js')).laneStatus();
+    const t = (v) => Date.parse(v || '') || 0;
+    if (!st.enabled || !(t(st.lastSentAt) || t(st.lastReceivedAt))) return null;
+    if (t(st.lastSentAt) >= t(st.lastReceivedAt)) return { at: st.lastSentAt, direction: 'out', from: null };
+    const newest = [...st.computers].sort((a, b) => t(b.receivedAt) - t(a.receivedAt))[0];
+    return { at: st.lastReceivedAt, direction: 'in', from: (newest && newest.name) || null };
+  } catch { return null; }
+}
 
 // ── v4.13.0 (N-5, CONTRACT §1.7): the opt-in automatic backup ───────────────
 // GET → { ok, enabled, intervalMin, last:{at,outcome}|null, nextAt|null, paused }
@@ -221,7 +235,9 @@ router.get('/overview', async (req, res) => {
         waitingForIt: Number.isInteger(x.waitingForIt) ? x.waitingForIt : null, savesWaiting: Array.isArray(x.savesWaiting) ? x.savesWaiting.length : 0 }));
       thisComputer = { key: c.thisComputer.key, name: c.thisComputer.name, ...o.thisComputer };
     } catch { /* names unknown: keys only */ }
-    res.json({ ok: true, ...o, thisComputer, others });
+    // v4.22.0: the phone's copy, as far as this computer knows it (cloud-publish.js phoneCopyState); null when off.
+    const phone = await (await import('../brain/cloud-publish.js')).phoneCopyState();
+    res.json({ ok: true, ...o, thisComputer, others, phone });
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }
