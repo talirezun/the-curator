@@ -297,8 +297,8 @@ ok(sync.savesWaitingFrom(inc, (seg) => /-bbbb02$/.test(seg)).length === 0, 'H1: 
 ok(sync.savesWaitingFrom([{ domain: 'd', segs: ['claude-code', 'sams-studio-aaaa01', 'current.md'] }], (seg) => /-aaaa01$/.test(seg))[0].project === 'd', 'H1: a domain’s own project (<scope>/<machine>/…) counts too');
 const trB = await sync.readBackupTrailers();
 const forB = await sync.changesWaitingFor(trB.lastBackupSha.bbbb02);
-const forBNames = sh(`git --git-dir="${B.gitDir}" diff --name-only ${trB.lastBackupSha.bbbb02} origin/main`).split('\n').filter(Boolean);
-ok(forB === forBNames.length && forB >= 2 && forBNames.includes('d/state/proj/claude-code/sams-studio-aaaa01/current.md'), 'H2: the changes GitHub holds that B’s last backup does not (A’s two files, and whatever else A sent), counted file by file', forB + ' ' + forBNames.join(','));
+const forBNames = sh(`git --git-dir="${B.gitDir}" diff --name-only ${trB.lastBackupSha.bbbb02} origin/main`).split('\n').filter((p) => p && !p.startsWith('.curator/computers/'));
+ok(forB === forBNames.length && forB >= 2 && forBNames.includes('d/state/proj/claude-code/sams-studio-aaaa01/current.md'), 'H2: the changes GitHub holds that B’s last backup does not (A’s two files, and whatever else A sent), counted file by file (the computers’ own cards are not changes a person sent)', forB + ' ' + forBNames.join(','));
 ok(await sync.changesWaitingFor(trB.lastBackupSha.aaaa01) === 0, 'H2: nothing waits for A (its backup is GitHub’s newest)');
 ok(await sync.changesWaitingFor('not-a-sha') === null, 'H2: an unreadable commit is null (not known), never 0');
 await sync.sync();

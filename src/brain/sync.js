@@ -2963,7 +2963,8 @@ export async function changesWaitingFor(sha, { gitDir } = {}) {
   try {
     const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', sha, origin], { gitDir });
     // Not Claude & ChatGPT's settings: that computer may have sent them itself, outside a backup (sendCloudSettings).
-    value = stdout.split('\0').filter((p) => p && !CLOUD_SETTINGS_RE.test(p)).length;
+    // Nor the computers' own cards (name, last backup): "Sent 3" does not count them either.
+    value = stdout.split('\0').filter((p) => p && !CLOUD_SETTINGS_RE.test(p) && !p.startsWith('.curator/computers/')).length;
   } catch { value = null; }
   if (_waitingForCache.size > 64) _waitingForCache = new Map();
   _waitingForCache.set(key, value);
