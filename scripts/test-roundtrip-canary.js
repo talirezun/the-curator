@@ -256,6 +256,10 @@ section('6. Another agent harness, another computer, the handoff before this one
   for (const h of ['step one', 'step two', 'step three']) await cli(h);
   ok(c1.status === 0 && readFileSync(path.join(cdir, 'previous.md'), 'utf8') === old && readFileSync(path.join(cdir, 'current.md'), 'utf8').includes('step three'),
     '`my-curator save`, three times in a row: the handoff that the session found stays, whole', [c1.stderr, existsSync(path.join(cdir, 'previous.md')) && readFileSync(path.join(cdir, 'previous.md'), 'utf8')]);
+  writeFileSync(path.join(cdir, 'current.md'), readFileSync(path.join(cdir, 'current.md'), 'utf8').replace(/Saved: [^ ]+/, `Saved: ${new Date(Date.now() - 7200000).toISOString()}`));
+  const three = readFileSync(path.join(cdir, 'current.md'), 'utf8');
+  await cli('next session');
+  ok(readFileSync(path.join(cdir, 'previous.md'), 'utf8') === three, 'and two hours later the next session keeps what IT found');
   ok(refused.ok === false && forced.ok === true && prev() === big && /kept once, as previous\.md/.test(forced.notes_meaning), 'a deliberate near-empty replacement keeps the large text, and says where', forced.notes_meaning);
 }
 

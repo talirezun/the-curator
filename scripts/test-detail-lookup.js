@@ -315,13 +315,18 @@ section('§10 the excerpt says something');
   const Q = 'vacation MCP pagination completeness of search results';
   const says = '- The complete search returned 350% more results than the first page.';
   const link = '[[summaries/vacation-mcp-pagination-completeness-of-search-results]]';
-  for (const rel of [`- ${link} — source`, `- ${link} and [[vacation-mcp]]`, `Related: ${link}, [[search-results]]`, `- ${link} (summary)`, `- ${link}`, `- See [the notes](https://x.test/vacation-mcp-pagination-completeness-search-results).`]) {
+  for (const rel of [`- ${link} — source`, `- ${link} and [[vacation-mcp]]`, `Related: ${link}, [[search-results]]`, `- ${link} (summary)`, `- ${link}`, `- Read ${link} for the method and its limits, 2026.`, `- See [the notes](https://x.test/vacation-mcp-pagination-completeness-search-results).`]) {
     const e = L.excerptFor(`# Result Completeness\n\nA concept.\n\n## Search results, pagination\n\n${says}\n\n## Related\n\n${rel}\n`, Q, 280);
     ok(/350% more results/.test(e), `★ the sentence, not the link line "${rel.slice(0, 24)}…${rel.slice(-14)}"`, e);
   }
+  const h = L.excerptFor(`# C\n\n## Vacation MCP: pagination, completeness of search results, 2026\n\nSome words here.\n\n${says}\n`, Q, 280);
+  ok(/350% more results/.test(h), '★ the sentence, not a heading that holds every word of the query', h);
+  const t = L.excerptFor(`# C\n\n- [[a|Vacation MCP pagination completeness of search results, 2026]] (note)\n${says}\n`, Q, 280);
+  ok(/350% more results/.test(t), '★ nor a line of links whose shown text does', t);
   const only = L.excerptFor('# Kiln prices\n\nThe licence went up twice.\n', 'kiln prices', 280);
   ok(/Kiln prices/.test(only) && /The licence went up twice/.test(only), 'only a heading matches: the heading and what stands under it', only);
   ok(/ziga-novak runs/.test(L.excerptFor('# Works\n\nA place.\n\n- [[ziga-novak]] runs the press.\n', 'ziga', 280)), 'only a link holds the word: its line, as before');
+  ok(look([page('concepts/c.md', '# C\n\n- See [[gpt-5.6-launch]] for the method and its limits.\n')], 'What ran on GPT-5.6?').length === 0, '★ a figure in a link\'s file name is not a figure of the sentence');
   const noisy = look([page('concepts/c.md', `# C\n\n- [[gpt-5.6-launch]] — source\n`), page('concepts/d.md', '# D\n\n- We ran it on GPT-5.6 for a week.\n')], 'What ran on GPT-5.6?');
   ok(noisy.length === 1 && /for a week/.test(noisy[0].line), '★ Ask: a link line is not a line that answers', J(noisy));
   ok(look([page('concepts/c.md', '# C\n\n- [[ziga-novak]] runs the kiln in Brno.\n')], 'Who is Žiga?').length === 1, 'a sentence whose subject is a link still is');
