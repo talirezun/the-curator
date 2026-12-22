@@ -1213,7 +1213,7 @@ section('18. Concise single-page retry (v3.0.17) before falling back to a stub')
 
   // The retry must reuse the SAME budget — raising it here would re-create the
   // runaway-burn problem this release is fixing, one page at a time.
-  const retryBlock = src.slice(src.indexOf('retrying with a brevity directive'),
+  const retryBlock = src.slice(src.indexOf('one concise retry before giving up'),
                                src.indexOf('stub created.'));
   ok(retryBlock.includes('MULTI_PHASE_SINGLE_PAGE_TOKENS'),
     'the concise retry reuses the single-page budget rather than raising it');

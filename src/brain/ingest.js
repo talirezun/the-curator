@@ -3508,9 +3508,9 @@ async function writePlannedPages(outline, outlineUsage, schema, today, index, ex
     }
     if (unasked.size) warnings.push(`The AI also sent ${unasked.size} page${unasked.size === 1 ? '' : 's'} nobody asked for (${renderExamples([...unasked])}), which ${unasked.size === 1 ? 'was' : 'were'} left out.`);
     if (spend && spend.stopped) warnings.push(spend.reason());
-    const never = spend && spend.stopped ? 0 : [...notAsked].filter((p) => stubEntries.has(p)).length;
+    const never = only ? 0 : [...notAsked].filter((p) => stubEntries.has(p)).length;
     if (never) {
-      warnings.push(`The AI ${outlineUsage ? 'planned' : 'was asked for'} ${allPages.length} pages, and its replies did not hold all of them. The Curator asked for missing pages one by one, with at most ${LEFT_OUT_MAX_CALLS} extra calls for a source, `
+      warnings.push(`The AI planned ${allPages.length} pages, and its replies did not hold all of them. The Curator asked for missing pages one by one, with at most ${LEFT_OUT_MAX_CALLS} extra calls for a source, `
         + `and wrote a stub for the other ${never}. "Write them" beside this source under Added recently asks for those pages only; another model may do better.`);
     }
     for (const p of only ? [] : stubEntries) {
