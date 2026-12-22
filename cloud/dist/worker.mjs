@@ -7575,7 +7575,7 @@ function spansOf(rows, held, w, cuts) {
 }
 
 /**
- * The rows that may hold one of these words, their own or their cut neighbour's (1 for each),
+ * The rows that may hold one of these words, their own or those of the row a cut figure runs on into (1 for each),
  * or null for "read them all": the text is searched once a word instead of row by row.
  */
 function rowsNear(body, rows, cuts, mine) {
@@ -7588,7 +7588,6 @@ function rowsNear(body, rows, cuts, mine) {
       while (end < i) end += rows[++n].length + 1;
       near[n] = 1;
       if (cuts && n > 0 && cuts[n - 1]) near[n - 1] = 1;
-      if (cuts && cuts[n] === 2) near[n + 1] = 1;
     }
   }
   return near;

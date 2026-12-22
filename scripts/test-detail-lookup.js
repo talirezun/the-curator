@@ -424,6 +424,22 @@ section('§13 a figure or a date cut by the line\'s end (audit F2, finding 5)');
   ok(end.length && end.every((l) => /come to 5 {1,2}300\./.test(l)), 'also when the figure ends its sentence', J(end));
   const three = say('In the report the board wrote that the repair of the old harbour crane\nand of the two smaller ones beside it, everything counted, had come to 5\n300 EUR by the end of that long and rather difficult year for the port.\n', 'How much did the repair of the old harbour crane come to?');
   ok(three.length && !three.some((l) => /come to 5(?! {1,2}300)/.test(l)), '★ a sentence of three lines does not end in half a figure', J(three));
+  // a sentence too long to be shown (over 260 characters): its lines alone must be whole
+  const long = (one, two) => `The board of the port, which had met three times that winter and had heard\nthe makers, the harbour master and both of the inspectors about the matter,\n${one}\n${two}\nand it was agreed that nobody would be told of it before the spring, when the\nnew board was to be chosen by the people of the town and of the islands.\n`;
+  const paid = long('noted with regret that repairing the northern crane had come in the end to 5', '300 EUR without the ropes and the paint, which were never ordered in time');
+  for (const q of ['How much did repairing the northern crane come to?', 'How much was it without the ropes and the paint never ordered?']) {
+    const got = all(`${paid}\nRepairing the northern crane, without the ropes and the paint never ordered: 98 EUR\n`, q).hits.map((h) => h.line);
+    ok(got.some((l) => /to 5 {1,2}300 EUR without/.test(l)) && !got.some((l) => /to 5(?! {1,2}300)|^300 EUR/.test(l)), `★ in a long sentence too: "${q}"`, J(got));
+    ok(got.filter((l) => /300 EUR/.test(l)).length === 1 && got.some((l) => /98 EUR/.test(l)), '  said once, so the page\'s other line keeps its place', J(got));
+  }
+  const ropes = say(paid, 'What of the ropes and the paint, never ordered in time?');
+  ok(ropes.length && ropes.every((l) => /to 5 {1,2}300 EUR without/.test(l)), '★ and for a question that asks for no figure, from the second half', J(ropes));
+  const litres = say(long('noted with regret that the smallest of the three tanks by the quay held only 47', 'litres of brine without the ropes and the paint, never ordered in time'), 'How many litres of brine without ropes?');
+  ok(litres.some((l) => /only 47 litres of brine/.test(l)), '★ the figure stands on the line before the words asked for', J(litres));
+  const four = say('The repair of the old harbour crane that the board had ordered in spring,\nwhich took far longer than the makers of it had promised to the town,\nand which nobody in the town had thought to be needed, had come to 5\n300 EUR by the end of that year.\n', 'How much was the repair of the old harbour crane?');
+  ok(four.length && !four.some((l) => /come to 5(?! {1,2}300)/.test(l)), '★ a sentence of four lines does not end in half a figure', J(four));
+  const starts = Array.from({ length: 40 }, (_, k) => say(`The board of the port noted with regret that the whole of it had come to 5\n300 EUR ${'x'.repeat(k + 1)} ${'and so on '.repeat(6)}for the ropes and tackle of the ferry ${'and more '.repeat(20)}\n`, 'How much for the ropes and tackle of the ferry?')).flat();
+  ok(starts.length >= 40 && starts.every((l) => !/^…300 EUR/.test(l)), '★ a long line is not cut inside the figure', J(starts.filter((l) => /^…300 EUR/.test(l)).slice(0, 2)));
   // not glued: what only looks like it
   ok(say('The number of the gate at the end of the long yard of the old hall is 5\n\n300 people live beside the yard of the old hall.\n', 'How many people live beside the yard of the old hall?').every((l) => !/5 {1,2}300/.test(l)), '★ a new paragraph is not the rest of a figure');
   ok(say('The gates of the old hall, all of them, counted from the river side: 5\n12. The yard of the old hall has 300 people.\n', 'How many people has the yard of the old hall?').every((l) => !/5 {1,2}12/.test(l)), 'nor is a numbered item');
