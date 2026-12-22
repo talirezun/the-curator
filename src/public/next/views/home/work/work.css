@@ -1,0 +1,107 @@
+/* views/home/work/work.css — PRO'S HOME (v4.23.0, owner's pictures 4 and 5).
+   LAYOUT, plus the one drawing that is this page's own: the boxes. Buttons,
+   tabs, rows and notices are the kit's; the needs at the side are Home's. */
+
+.wk-page { container-type: inline-size; container-name: work; min-width: 0; }
+.wk-page .kit-op-status { font-size: var(--text-md); }
+.wk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: var(--space-10); align-items: start; margin-top: var(--space-8); }
+.wk-main, .wk-side { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+
+.wk-bar, .wk-picks { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+.wk-bar { justify-content: space-between; }
+
+.wk-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; }
+.wk-empty { margin: 0; padding: var(--space-8); color: var(--text-2); }
+.wk-more { margin: 0; padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border-subtle); }
+
+/* ── The boxes: name · boxes · what one can do ───────────────────────── */
+.wk-grid { --wk-name: 10.5rem; --wk-end: 10.5rem; --wk-gap: 6px; }
+.wk-heads, .wk-project { display: grid; grid-template-columns: var(--wk-name) minmax(0, 1fr) var(--wk-end); align-items: center; }
+.wk-heads .kit-tabs, .wk-boxes { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--wk-gap); min-width: 0; }
+.wk-grid[data-range="month"] { --wk-gap: 2px; }
+.wk-grid[data-range="day"] { --wk-gap: 2px; }
+.wk-heads .kit-tabs { border-bottom: 0; overflow: visible; }
+.wk-heads .kit-tab { justify-content: center; gap: 0; padding: var(--space-4) 0; font-size: var(--text-sm); font-variant-numeric: var(--numeric-tabular); white-space: nowrap; }
+.wk-heads .kit-tab[aria-selected="true"] { font-weight: var(--weight-semibold); }
+.wk-heads .kit-tab::after { content: none; }
+.wk-grid[data-range="month"] .kit-tab { font-size: var(--text-2xs); letter-spacing: 0; }
+.wk-grid[data-range="day"] .wk-heads { grid-template-columns: var(--wk-name) repeat(24, minmax(0, 1fr)) var(--wk-end); column-gap: 0; padding: var(--space-4) 0; }
+.wk-grid[data-range="day"] .wk-heads span { font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; }
+.wk-grid[data-range="day"] .wk-heads span:first-child { grid-column: 2; }
+
+.wk-projects, .wk-saves { list-style: none; margin: 0; padding: 0; }
+.wk-project { border-top: 1px solid var(--border-subtle); padding: var(--space-4) 0; min-height: 3.5rem; }
+.wk-name { padding: 0 var(--space-6) 0 var(--space-7); min-width: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-3); }
+.wk-name strong { display: block; font-size: var(--text-base); font-weight: var(--weight-semibold); color: var(--text); overflow-wrap: anywhere; }
+.wk-name span { display: block; }
+.wk-box { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; height: 30px; padding: 3px; border-radius: var(--radius-sm); background: var(--surface-inset); }
+.wk-grid[data-range="month"] .wk-box, .wk-grid[data-range="day"] .wk-box { padding: 2px; }
+.wk-box[data-wk-day] { cursor: pointer; }
+.wk-box[data-wk-day]:hover { background: var(--surface-active); }
+.wk-box.is-on { box-shadow: 0 0 0 2px var(--accent); }
+.wk-box i, .wk-swatch i { border-radius: 2px; }
+/* The shade says how many, the dark mark who: whole when another hand made them all, the lower half when some. */
+.wk-v1 { --wk-shade: 30%; }
+.wk-v2 { --wk-shade: 52%; }
+.wk-v3 { --wk-shade: 76%; }
+.wk-v4 { --wk-shade: 100%; }
+.wk-v1, .wk-v2, .wk-v3, .wk-v4 { background: color-mix(in srgb, var(--brain-agents) var(--wk-shade), var(--surface-inset)); }
+.wk-v1.is-part, .wk-v2.is-part, .wk-v3.is-part, .wk-v4.is-part { background: linear-gradient(to top, var(--text) 50%, color-mix(in srgb, var(--brain-agents) var(--wk-shade), var(--surface-inset)) 50%); }
+.wk-v1.is-all, .wk-v2.is-all, .wk-v3.is-all, .wk-v4.is-all { background: var(--text); }
+
+.wk-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: 0 var(--space-4); min-width: 0; }
+.wk-using { display: inline-flex; align-items: center; gap: var(--space-3); margin-right: auto; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
+
+.wk-key { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-10); margin: 0; padding: var(--space-5) var(--space-7); border-top: 1px solid var(--border-subtle); font-size: var(--text-sm); color: var(--text-3); }
+.wk-key-item { display: inline-flex; align-items: center; gap: var(--space-3); }
+.wk-swatch { display: inline-flex; gap: 2px; }
+.wk-swatch i { width: 9px; height: 16px; }
+.wk-others { margin: 0; padding: 0 var(--space-7) var(--space-5); font-size: var(--text-sm); color: var(--text-3); }
+
+/* ── The headlines of one day ─────────────────────────────────────────── */
+.wk-list-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-7); border-bottom: 1px solid var(--border); }
+.wk-list-head h2 { margin: 0 var(--space-3) 0 0; font: var(--weight-semibold) var(--text-base)/var(--leading-snug) var(--font-sans); color: var(--text); }
+.wk-list-head h2:focus { outline: none; }
+.wk-n { margin-left: auto; font-size: var(--text-sm); color: var(--text-3); }
+.wk-save { display: grid; grid-template-columns: 3.25rem 2.5rem minmax(0, 1fr); align-items: center; padding: 0 0 0 var(--space-7); border-top: 1px solid var(--border-subtle); }
+.wk-save:first-child { border-top: 0; }
+.wk-save time { font: var(--weight-regular) var(--text-sm)/1 var(--font-mono); color: var(--text-2); }
+.wk-save .kit-row { padding: var(--space-4) var(--space-7) var(--space-4) 0; border-top: 0; }
+.wk-save .kit-row-text { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); align-items: baseline; gap: var(--space-6); }
+.wk-save .kit-row-meta { order: -1; color: var(--text-2); }
+.wk-save .kit-row-title { font-size: var(--text-md); }
+.wk-save.is-other .kit-ho-mono { background: var(--text); border-color: var(--text); color: var(--surface); }
+.wk-only { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }
+
+/* ── Home's needs, in a narrow column ─────────────────────────────────── */
+.wk-side .hm-need { flex-wrap: wrap; }
+.wk-side .hm-need-fix { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
+
+/* A narrow page: what needs you comes first, as on every Home. */
+@container work (max-width: 819px) {
+  .wk-cols { grid-template-columns: minmax(0, 1fr); }
+  .wk-side { order: -1; }
+}
+@container work (max-width: 599px) {
+  .wk-heads, .wk-project { grid-template-columns: minmax(0, 1fr) auto; }
+  .wk-heads { padding: 0 var(--space-4); }
+  .wk-heads .kit-tabs, .wk-boxes { grid-column: 1 / -1; }
+  .wk-grid { --wk-gap: 3px; }
+  .wk-project { padding: var(--space-5) var(--space-4); row-gap: var(--space-4); }
+  .wk-name { padding: 0; }
+  .wk-boxes { order: 1; }
+  .wk-end { padding: 0; }
+  .wk-box { padding: 2px; }
+  .wk-grid[data-range="day"] .wk-heads { grid-template-columns: repeat(24, minmax(0, 1fr)); padding: var(--space-4); }
+  .wk-grid[data-range="day"] .wk-heads span:first-child { grid-column: 1; }
+  /* Thirty figures do not fit: every seventh day and the chosen day keep theirs, the boxes and ‹ › reach every day. */
+  .wk-grid[data-range="month"] .kit-tab-label { visibility: hidden; }
+  .wk-grid[data-range="month"] .kit-tab:nth-child(7n + 1) .kit-tab-label { visibility: visible; }
+  .wk-grid[data-range="month"] .kit-tab[aria-selected="true"] .kit-tab-label { visibility: visible; }
+  .wk-save { grid-template-columns: 3rem 2.25rem minmax(0, 1fr); padding-left: var(--space-5); align-items: start; }
+  .wk-save time { padding-top: var(--space-6); }
+  .wk-who { padding-top: var(--space-4); }
+  .wk-save .kit-row { flex-wrap: nowrap; padding-right: var(--space-5); }
+  .wk-save .kit-row-text { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .wk-save .kit-row-meta { order: 0; color: var(--text-3); }
+}

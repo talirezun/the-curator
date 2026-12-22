@@ -896,6 +896,19 @@ const E = {
     guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
+  // v4.23.0: Pro's Home (views/home/work).
+  'home.work': {
+    label: 'About this page',
+    title: 'What your agents did',
+    lead: 'Every save of your agents. Dark means another agent or computer; an agent that never saves is not seen.',
+    points: [
+      { icon: 'agent', text: 'Dark: not the one that saves this project most.' },
+      { icon: 'computer', text: 'Another computer\u2019s saves arrive with its backup.' },
+      { icon: 'page', text: 'Only the newest two handoffs of each agent keep their full text.' },
+    ],
+    guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
+  },
+
   // v4.15.1 (U2): the Agents' brain card's own ⓘ — it was "About Home".
   'home.agents-brain': {
     label: 'About Agents\u2019 brain',
