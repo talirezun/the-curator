@@ -159,6 +159,8 @@ export function cardText(it) {
   if (it.stops) return (it.detail || 'An old Curator section can stop an agent from working here').replace(/[.]?$/, '.');
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
   if (it.adds) {
+    // v4.22.0 (C1 F5): the instruction files are fine; what is missing is the line that says which project the folder is.
+    if (!it.need && Array.isArray(it.files) && it.files.length && it.files.every((f) => f && f.state === 'current')) return 'This folder isn’t marked as this project yet, so an agent opened in it can’t tell which project it is.';
     // v4.18.0 (P3): the real need first — the file that would change and why.
     if (typeof it.need === 'string' && it.need) { const rest = filesSentence((it.files || []).slice(1).filter((f) => f && f.state !== 'current')); return (it.need + '.' + (rest ? ' ' + rest + '.' : '')).trim(); }
     // True per file (v4.17.1): only the files that lack a section are said to lack one.
@@ -325,21 +327,27 @@ export function itemPageHtml(line, item, e) {
   const need = x.need ? needCardHtml(x.need, { flowHtml: open || x.open === x.need.key ? x.flowHtml : undefined, flow: x.flow }) : '';
   // Its changes to commit or push stand under a need, and wait while a pressed one is open (F63).
   const commit = x.commit && !(x.need && !x.need.done) ? x.commit : null;
+  const untried = line.kind === 'agent' && !item && line.markKind === 'ready' && !!(x.agent && x.agent.tryIt);
+  // Another settings file of this agent's with an old entry of ours (Antigravity has three): said, and what to do.
+  const strays = line.kind === 'agent' && x.agent && Array.isArray(x.agent.strays) && x.agent.strays.length ? x.agent.strays.map((t) => '<p class="su-card-s" data-never-pro>' + esc(t) + '</p>').join('') +
+    '<div class="su-card-acts">' + copyButton({ id: 'su-entry-copy', label: 'Copy the entry', attrs: { 'data-su-act': 'copy-entry', 'data-su-value': line.harness || '' } }) + '</div>' : '';
   let calm = '';
   if (!item) {
     if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
     else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
     // An open step is something to do, whatever the overview says: "Nothing is left" never stands beside it.
     else if (open && x.flowHtml !== undefined) calm = '';
+    // v4.22.0 (C1 F4): connected, and it has not asked The Curator anything since: the one thing left is the person's.
+    else if (untried) calm = '<p class="su-card-s">' + esc(x.agent.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>';
     else calm = '<p class="su-card-s">' + esc(line.page ? pageNeedWords(line.page) + '. Its page has the way forward; nothing is left to set up here.' : 'Nothing is left to set up for ' + line.title + ' on this computer.') + '</p>' +
       (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
   }
   const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
-    '<p class="su-card-k">' + marker(faceOf(line).markKind, { word: faceOf(line).word }) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
+    '<p class="su-card-k">' + (untried ? marker('waiting', { word: 'Waiting' }) : marker(faceOf(line).markKind, { word: faceOf(line).word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm + strays +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
       : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
         : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
-    '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn });
+    '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn }) + strays;
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
     '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
   // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
