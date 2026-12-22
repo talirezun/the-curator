@@ -17,9 +17,7 @@ export const searchWikiDefinition = {
     'a rare word counts for more than a common one, ' +
     'repeats count less each time, and a page whose slug or title is the query ' +
     'ranks first. Each result\'s excerpt is the page\'s own line that best answers the ' +
-    'query (1,000 finds 1.000, 12% finds 12 percent, 2026-11-08 finds 8 November 2026). ' +
-    'When the query names a figure, date, name or version, `exact_lines` gives the lines that ' +
-    'hold it anywhere in the domain, best first, word for word; `more_exact_lines` says how many more exist at least.',
+    'query (1,000 finds 1.000, 12% finds 12 percent, 2026-11-08 finds 8 November 2026).',
   inputSchema: {
     type: 'object',
     properties: {
@@ -52,7 +50,8 @@ export async function searchWikiHandler({ query, domain, max_results = 10 }, sto
     excerpt: excerptFor(node.body, query, EXCERPT_MAX),
   }));
   // A query that asks for a detail also gets the lines that hold it, from every
-  // page and the sources' kept texts, in the order Ask reads them (absent when none).
+  // page and the sources' kept texts, in the order Ask reads them (absent when none). The phone's search has the excerpts only:
+  // this reads every page, which a free Worker cannot, so the shared description does not promise it.
   const exact = await exactLines(domain, query, graph.nodes.values());
 
   return {
@@ -62,6 +61,8 @@ export async function searchWikiHandler({ query, domain, max_results = 10 }, sto
     returned: top.length,
     results: top,
     ...(exact.lines.length ? { exact_lines: exact.lines, ...(exact.more ? { more_exact_lines: exact.more } : {}) } : {}),
+    // the query's figures, dates and names that no page and no kept text holds, in any written form
+    ...(exact.absent.length ? { on_no_page: exact.absent } : {}),
   };
 }
 

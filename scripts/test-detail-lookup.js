@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+/**
+ * test-detail-lookup.js — v4.22.0, "Exact": the ONE look-up of a detail as text
+ * (src/public/next/shared/detail-lookup.js) and everything that reads it.
+ *
+ *   §1 WRITTEN FORMS: 1,000 / 1.000 / 1 000 / 1000 / 1k, 12% / 12 percent, ISO and
+ *      written dates (English, Slovenian, German), versions, names with a version,
+ *      accents, plurals; and what must NOT match.
+ *   §2 AS WRITTEN: the line returned is the page's own text; a cut never splits a number.
+ *   §3 THE GATE: a question that asks for no detail finds nothing.
+ *   §4 THE REACH TABLE (audit A2 §2B on synthetic data), a ratchet, beside the retired
+ *      first-word excerpt as a control; and A BIG BRAIN (3,500 pages): no false line, the
+ *      fullest lines first, capped, and how many more exist.
+ *   §5 THE PROMPTS: with no line found, every call of 50 questions is byte-identical to
+ *      v4.21.1 (shas computed on f063fa95); with a line, the pages stay, the planner
+ *      and the answer read the line, and 60,000 characters hold.
+ *   §6 KEPT TEXT: named by its summary, "from the original"; get_raw_source falls back.
+ *   §7 THE READER: the claim behind a number, and the block of a page that states it.
+ *   §8 EVERY DETAIL OF A TEXT, and those that stand on none of its pages.
+ *
+ * The REAL router with the provider SDK faked. No network, no spend, synthetic data.
+ */
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { startHarness, parsePrompt } from './test-helpers/pinned-harness.mjs';
+import { rand } from './test-helpers/pinned-world.mjs';
+
+const H = await startHarness();
+const L = await import('../src/brain/detail-lookup.js');
+const chat = await import('../src/brain/chat.js');
+const { PLANNER_SYSTEM } = await import('../src/brain/chat-plan.js');
+const { TEXT_MATCH_HEADER } = await import('../src/brain/chat-cards.js');
+const { createStorageAdapter } = await import('../mcp/storage/local.js');
+const { searchWikiHandler } = await import('../mcp/tools/search.js');
+const { getRawSourceHandler } = await import('../mcp/tools/raw-source.js');
+const { claimAt, claimForSource } = await import('../src/public/next/shared/reader-line.js');
+
+let pass = 0, fail = 0;
+function ok(c, name, detail) {
+  if (c) { pass++; return; }
+  fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(detail).slice(0, 700) : ''}`);
+}
+const section = (s) => console.log(`\n${s}`);
+const J = JSON.stringify;
+const sha = (t) => createHash('sha256').update(t).digest('hex');
+const page = (p, content) => ({ path: p, content });
+const look = (pages, q, o) => L.lookUp(pages, q, o).hits;
+/** The line found for `q` on a page that says `line`, or null. */
+const find = (q, line) => { const r = look([page('summaries/x.md', `# Kiln\n\n- ${line}\n`)], q); return r.length ? r[0].line : null; };
+
+// ── §1 ───────────────────────────────────────────────────────────────────
+section('§1 written forms');
+for (const [q, line] of [
+  ['1000', 'costs 1,000 agents'], ['1000', '1.000 agentov'], ['1000', '1 000 people'], ['1000', '1\u00a0000 people'], ['1000', "1'000 people"],
+  ['1000', 'about 1k'], ['1,000', '1000 in all'], ['1.000', '1,000 users'], ['1 000', '1.000 users'], ['1200000', '1.2 million'], ['1.2 million', '1,200,000'],
+  ['$5,000', '5.000 EUR'], ['1,234.56', '1.234,56 EUR'], ['3.5', '3,5 let'], ['650', 'about 650¹ people'],
+  ['12 percent', 'rose 12%'], ['12%', 'rose 12 percent'], ['12%', '12 odstotkov'], ['12%', '12 %'],
+  ['8 November 2026', 'on 2026-11-08'], ['2026-11-08', 'on 8 November 2026'], ['2026-11-08', 'November 8th, 2026'], ['2026-11-08', '8. novembra 2026'],
+  ['2026-11-08', '8. 11. 2026'], ['8 March 2026', '8. März 2026'], ['November 2026', 'on 2026-11-08'], ['8 November', 'on 2026-11-08'],
+  ['v3.98.2', 'release 3.98.2'], ['3.98.2', 'release v3.98.2'], ['gpt-5.6', 'ran on GPT 5.6'], ['GPT 5.6', 'ran on gpt-5.6-sol'], ['5.6', 'ran on gpt-5.6'],
+  ['Who is Žiga?', 'Ziga runs the kiln'], ['the "glass notes" series', 'The Glass Notes series'],
+  ['How many agents and kilns?', '1 agent beside 3 kiln posts'], ['How many stories per kiln?', 'one story, 4 kilns'],
+]) ok(find(q, line) !== null, `"${q}" finds "${line}"`);
+for (const [q, line] of [
+  ['1000', 'costs 10000'], ['1000', 'costs 21,000'], ['1000', 'weighs 1.000 kg'], ['3.1', 'runs on 3.10'], ['12%', '12 agents'], ['2026-11-08', 'on 2026-11-09'],
+  ['8 November 2026', 'on 8 November 2025'], ['gpt-5.6', 'ran on gpt-5.61'], ['3.98.2', 'release 3.98.21'], ['12500', '12 | 500'], ['12500', '12  500'], ['6501', '650¹'],
+]) ok(find(q, line) === null, `"${q}" does not find "${line}"`, find(q, line));
+
+// ── §2 ───────────────────────────────────────────────────────────────────
+section('§2 as written');
+ok(find('1000', 'Costs 1.000 and no unit') === 'Costs 1.000 and no unit', '★ an ambiguous figure is shown exactly as the page writes it');
+{
+  const long = `${'glass '.repeat(80)}the total was 1 000 000 crowns in 2024 ${'and more '.repeat(60)}`;
+  let bad = null;
+  for (let max = 60; max < 280; max++) { const e = L.excerptFor(`# T\n\n${long}`, '1000000', max); if (!e.includes('1 000 000') || e.length > max) { bad = bad || `${max}: ${e}`; } }
+  ok(bad === null, '★ at every length the cut keeps the number whole and the length', bad);
+  const t = look([page('entities/plans.md', '# Plans\n\n| Plan | Price a month, 2026 |\n|---|---|\n| Team | $25 |\n| Solo | $9 |\n')], 'What is the price of the Team plan?')[0];
+  ok(t && /Price a month, 2026/.test(t.line) && /\| Team \| \$25 \|/.test(t.line), '★ a table row comes with its header, where the unit and the period are', J(t));
+  const s = look([page('entities/p.md', '# P\n\n## Pricing, 2025\n\n- The Team plan costs $25.\n')], 'How much does the Team plan cost?')[0];
+  ok(s && s.section === 'Pricing, 2025', 'a line names the heading it stands under', J(s));
+}
+
+// ── §3 ───────────────────────────────────────────────────────────────────
+section('§3 the gate');
+{
+  const pages = [];
+  for (let i = 0; i < 80; i++) pages.push(page(`concepts/c-${i}.md`, `---\ncreated: 2026-11-0${1 + (i % 9)}\n---\n# Concept ${i}\n\nGlass and brine meet the kiln ${i} times in the cellar.\n`));
+  for (const q of ['What do I keep coming back to?', 'Tell me about glass and brine', 'Compare the kiln with the cellar', 'Summarise the main themes', 'What is glass?', '', 'the of and']) {
+    ok(look(pages, q).length === 0, `no detail asked for → nothing: "${q}"`, J(look(pages, q).slice(0, 2)));
+  }
+  ok(look(pages, 'What changed on 2026-11-05?').length === 0, '★ the day a page entered the wiki (frontmatter) is not a detail of its source');
+  ok(look([page('summaries/a.md', '---\npublished: 2026-11-05\n---\n# A\n\nText.\n')], 'What was published on 5 November 2026?').length === 1, 'a source\'s own date in the frontmatter is');
+}
+
+// ── §4 the reach table ───────────────────────────────────────────────────
+section('§4 the reach table (synthetic)');
+{
+  const r = rand(77);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const N1 = ['Arven', 'Bresk', 'Colta', 'Dunmar', 'Elvik', 'Fossa', 'Garnet', 'Hollin', 'Istra', 'Jorvik', 'Kestrel', 'Lomond', 'Marrow', 'Nevin', 'Orsa', 'Pellin', 'Quill', 'Rovan', 'Selka', 'Torvald'];
+  const N2 = ['Foundry', 'Harbour', 'Orchard', 'Studio', 'Brewery', 'Archive', 'Institute', 'Workshop', 'Library', 'Mill', 'Station', 'Garden', 'Press', 'Quarry', 'Bakery'];
+  const what = ['annual rent', 'opening budget', 'furnace capacity', 'visitor count', 'water usage', 'staff headcount', 'membership fee', 'repair estimate', 'storage volume', 'grant amount'];
+  const forms = [() => `${1 + Math.floor(r() * 9)},${100 + Math.floor(r() * 899)}`, () => `${(2 + r() * 90).toFixed(1)}%`, () => `${1 + Math.floor(r() * 28)} November ${2019 + Math.floor(r() * 7)}`, () => `v${Math.floor(r() * 9)}.${Math.floor(r() * 30)}.${1 + Math.floor(r() * 30)}`];
+  const filler = (k) => Array.from({ length: k }, () => `The ${pick(N2).toLowerCase()} team kept ${pick(['careful', 'short', 'weekly', 'honest'])} notes about ${pick(['glass', 'timber', 'grain', 'paper'])} and ${pick(['suppliers', 'visitors', 'weather', 'repairs'])}.`).join(' ');
+  const pages = []; const asks = [];
+  for (const a of N1) for (const b of N2) {
+    const slug = `${a}-${b}`.toLowerCase();
+    const w = pick(what); const v = pick(forms)();
+    const line = `- The ${w} was recorded as ${v} after the ${pick(['spring', 'autumn', 'winter'])} review.`;
+    pages.push(page(`${pick(['entities', 'concepts', 'summaries'])}/${slug}.md`, `---\ntype: note\ncreated: 2026-11-08\n---\n# ${a} ${b}\n\n${filler(12)}\n\n## Notes\n\n- ${filler(1)}\n${line}\n- ${filler(1)}\n`));
+    asks.push({ v, named: `What was the ${w} of ${a} ${b}?`, plural: `What were the ${w}s of ${a} ${b}?`, value: `Which place recorded ${v}?`, path: pages[pages.length - 1].path });
+  }
+  const oldExcerpt = (body, q) => { const t = q.toLowerCase().split(/\s+/).filter(Boolean); const i = body.toLowerCase().indexOf(t[0]); return (i >= 0 ? body.slice(Math.max(0, i - 80), i + 200) : body.slice(0, 200)).replace(/\s+/g, ' ').trim(); };
+  const bodyOf = new Map(pages.map((p) => [p.path, p.content.replace(/^---[\s\S]*?\n---\n/, '')]));
+  const rate = (f) => Math.round(1000 * asks.filter(f).length / asks.length) / 10;
+  const table = {};
+  for (const k of ['named', 'plural', 'value']) {
+    const hits = new Map(asks.map((a) => [a, look(pages, a[k])]));
+    table[k] = {
+      page: rate((a) => hits.get(a).some((h) => h.path === a.path)),
+      line: rate((a) => hits.get(a).some((h) => h.path === a.path && h.line.includes(a.v))),
+      excerpt: rate((a) => L.excerptFor(bodyOf.get(a.path), a[k], 280).includes(a.v)),
+      firstWord: rate((a) => oldExcerpt(bodyOf.get(a.path), a[k]).includes(a.v)),
+    };
+  }
+  for (const [k, v] of Object.entries(table)) console.log(`  ${k}: ${J(v)}`);
+  // THE RATCHET: these only go up.
+  const FLOOR = { named: { line: 99, excerpt: 99 }, plural: { line: 99, excerpt: 99 }, value: { line: 99, excerpt: 99 } };
+  for (const [k, f] of Object.entries(FLOOR)) for (const [m, v] of Object.entries(f)) ok(table[k][m] >= v, `★ reach, ${k}: ${m} ≥ ${v}%`, table[k][m]);
+  ok(table.named.firstWord < 20, 'CONTROL: the retired first-word excerpt showed the detail for under 20%', table.named.firstWord);
+}
+{
+  const r = rand(7);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const nouns = ['revenue', 'churn', 'latency', 'rainfall', 'traffic', 'inventory', 'tuition', 'copper', 'lithium', 'coffee'];
+  const pages = [];
+  for (let i = 0; i < 3500; i++) {
+    const rows = Array.from({ length: 12 }, () => (r() < 0.5 ? `- ${pick(['Arven', 'Bresk', 'Colta', 'Elvik'])} ${pick(['Labs', 'Group', 'Works'])} ${pick(nouns)} ${pick(['grew', 'fell', 'reached'])} ${pick(['10%', '20%', '5%', '47%'])} in ${pick([2023, 2024, 2025])}.` : 'The team argued for patience, agents and a careful plan.'));
+    pages.push(page(`summaries/a-${i}.md`, `# Article ${i} on ${pick(nouns)}\n\n${rows.join('\n')}\n`));
+  }
+  pages[1700].content += '- Quellmar Foundry coffee grew 10% in 2025.\n';
+  const one = L.lookUp(pages, 'How much did coffee grow at Quellmar Foundry in 2025?');
+  ok(one.hits.length === 1 && /Quellmar Foundry coffee grew 10%/.test(one.hits[0].line), '★ 3,500 pages: one line answers, one line comes', J(one));
+  for (const [q, truth] of [['What grew 10% in 2025?', /grew 10% in 2025/], ['which coffee figures grew 10% in 2025', /coffee grew 10% in 2025/], ['Which companies saw lithium reach 47% in 2024?', /lithium reached 47% in 2024/]]) {
+    const x = L.lookUp(pages, q, { max: 12 });
+    ok(x.hits.length === 12 && x.hits.every((h) => truth.test(h.line)) && x.more > 0, `★ common words and figures: 12 true lines, 0 false, and more said to exist: "${q}"`, J([x.more, x.hits.map((h) => h.line)]));
+  }
+  for (const q of ['What happened in 2025?', 'Where is 10% mentioned?', 'How many people agree with the plan in 2025?', 'What was the coffee price in Zanzibar in 2025?', 'Tell me about agents and patience']) {
+    const x = L.lookUp(pages, q, { max: 12 });
+    ok(J(x.absent) === J(q.includes('Zanzibar') ? ['Zanzibar'] : []), `what stands on no page is named, and only that: "${q}"`, J(x.absent));
+    ok(x.hits.length === 0, `★ too common, or not here: no line at all: "${q}"`, J(x.hits.slice(0, 2)));
+  }
+}
+
+// ── §5 the prompts ───────────────────────────────────────────────────────
+section('§5 the prompts');
+const isPlan = (c) => c.system === PLANNER_SYSTEM;
+const planner = (c) => (isPlan(c) ? J({ open: [...c.prompt.matchAll(/^\[(\d+)\] S/gm)].slice(0, 6).map((m) => ({ id: Number(m[1]), why: 'x' })), by: 'relevance' }) : 'An answer.');
+const GENERAL = ['What is koji?', 'Tell me about brine and miso', 'what do i keep coming back to?', 'Which ideas connect the cellar to the barrel?', 'Summarise the main themes', 'What did I say was coming next that has not happened yet?', 'How do starters differ from cultures?', 'Compare koji with miso', 'What should I read first?', 'Which topics overlap?', 'give me an overview of fermentation', 'why does the mash matter?', 'list everything about brine', 'What are the latest articles?', 'My latest five articles', 'what did I write in November 2026?', 'Is wild fermentation risky?', 'explain temperature control', 'Where do my notes disagree?', 'what is missing from my notes?', 'who writes about salt?', 'What do these notes say about time?', 'recommend a starter', 'should I use a barrel or a crock?', 'how does culture change flavour?'];
+{
+  // computed on f063fa95 (v4.21.1) by this loop; the day of the run is taken out
+  const PIN = { zzbig: '8ad5186cd855eedcba512b106572b8cbcad7efcbbdcc494c5497c8941e49163a', fermentation: '3ee6d35a05dca1cf9953dd8fa875dfef7b1d21e0aebec28bc6996fde838cdb93' };
+  H.answer = planner;
+  for (const d of Object.keys(PIN)) {
+    let all = '';
+    for (const q of GENERAL) {
+      H.calls.length = 0;
+      await H.sse(d, { message: q });
+      for (const c of H.calls) all += `${q}\n${c.system}\n${c.prompt.replace(/Today's date: \d{4}-\d\d-\d\d/g, "Today's date: D")}\n`;
+    }
+    ok(sha(all) === PIN[d], `★ ${d}: 25 questions that ask for no detail, every call byte-identical to v4.21.1`, sha(all));
+  }
+}
+{
+  // a planned domain whose detail no card shows, on a page the planner does not choose
+  const D = 'lookworld';
+  const W = path.join(H.DOM, D, 'wiki');
+  for (const f of ['entities', 'concepts', 'summaries']) mkdirSync(path.join(W, f), { recursive: true });
+  writeFileSync(path.join(H.DOM, D, 'CLAUDE.md'), '# Domain: Look World\n');
+  writeFileSync(path.join(W, 'index.md'), '# Index\n');
+  writeFileSync(path.join(W, 'log.md'), '# Log\n');
+  const para = (i) => `Note ${i} speaks of glass, sand and heat in plain words. `.repeat(60);
+  for (let i = 0; i < 60; i++) writeFileSync(path.join(W, 'summaries', `note-${String(i).padStart(2, '0')}.md`), `# Note ${i}\n\n${para(i)}\n`);
+  writeFileSync(path.join(W, 'entities', 'odrin-works.md'), `# Odrin Works\n\n${para(99)}\n\n## Costs, 2025\n\n- The furnace licence cost 1.250 EUR a year.\n`);
+  const Q = 'How much did the furnace licence cost at Odrin Works?';
+  H.answer = (c) => (isPlan(c) ? planner(c) : 'It cost 1.250 EUR a year [source: entities/odrin-works.md].');
+  H.calls.length = 0;
+  const s = await H.sse(D, { message: Q });
+  const plan = H.calls.find(isPlan); const ans = H.calls.find((c) => !isPlan(c));
+  ok(plan && plan.prompt.includes(TEXT_MATCH_HEADER) && /E · Odrin Works · "The furnace licence cost 1\.250 EUR a year\."/.test(plan.prompt), '★ the planner sees the line itself beside the card', plan && plan.prompt.slice(plan.prompt.indexOf(TEXT_MATCH_HEADER), plan.prompt.indexOf(TEXT_MATCH_HEADER) + 300));
+  ok(ans.prompt.includes(chat.DETAIL_HEADER) && ans.prompt.includes('- "The furnace licence cost 1.250 EUR a year." (under "Costs, 2025") [source: entities/odrin-works.md]') && ans.prompt.includes(chat.DETAIL_RULE), '★ the answer reads the line, its heading and its page, though the planner did not open it');
+  const done = s.frames.find((f) => f.type === 'done') || {};
+  const files = parsePrompt(ans.prompt).files;
+  ok(!files.includes('entities/odrin-works.md') && done.readPaths.includes('entities/odrin-works.md') && done.read.pages === files.length + 1 && done.read.digests >= 1, 'a page read by its line alone is counted as read, in part', J(done.read));
+  ok(J(done.citedPages) === '["entities/odrin-works.md"]' && s.frames.find((f) => f.type === 'read').pages.includes('entities/odrin-works.md'), '★ the Map: it is in the read frame and a quoted page (lit and numbered like the others)', J([done.citedPages]));
+  ok(done.read.pageChars <= 60000, '★ the 60,000 characters hold with the lines in them', done.read.pageChars);
+  // the planner fails: the keyword fallback carries the lines too
+  H.answer = (c) => (isPlan(c) ? 'no json here' : 'x'); H.calls.length = 0;
+  const f = await H.sse(D, { message: Q });
+  const fa = H.calls[H.calls.length - 1];
+  const fd = f.frames.find((x) => x.type === 'done') || {};
+  ok(fd.read && fd.read.plan.how === 'fallback' && fa.prompt.includes('1.250 EUR a year') && fa.prompt.includes(chat.DETAIL_RULE) && fd.read.pageChars <= 60000, '★ the keyword fallback hands over the line as well', J(fd.read));
+  // a selection ask reads the selection only
+  H.answer = 'x'; H.calls.length = 0;
+  await H.sse(D, { message: Q, pinned: { pages: ['summaries/note-01.md'], origin: 'map-lasso' } });
+  ok(H.calls.length === 1 && !H.calls[0].prompt.includes('odrin-works') && !H.calls[0].prompt.includes(chat.DETAIL_HEADER), 'a selection ask is not looked up: nothing from outside the selection');
+  // a small wiki, read whole
+  const SD = 'smallworld';
+  const SW = path.join(H.DOM, SD, 'wiki');
+  mkdirSync(path.join(SW, 'entities'), { recursive: true });
+  writeFileSync(path.join(H.DOM, SD, 'CLAUDE.md'), '# Domain: Small\n');
+  writeFileSync(path.join(SW, 'entities', 'odrin-works.md'), '# Odrin Works\n\n- The furnace licence cost 1.250 EUR a year.\n');
+  H.calls.length = 0;
+  await H.sse(SD, { message: Q });
+  ok(H.calls.length === 1 && H.calls[0].prompt.includes(chat.DETAIL_HEADER), 'a small wiki, read whole in one call, gets the lines too');
+
+  // ── §6 kept text ───────────────────────────────────────────────────────
+  section('§6 kept text');
+  const KEPT = { 'note-03': 'The visit was long. The inspector measured 417 cracks in kiln seven on 3 May 2024. Nobody else counted.' };
+  let reads = 0;
+  L.__setKeptSource({
+    listKeptTexts: async (d) => (d === D ? [{ name: 'note-03', summaryPath: 'summaries/note-03.md', bytes: 100, truncated: false, stamp: 'a' }] : []),
+    readKeptText: async (d, n) => { reads++; return KEPT[n] || null; },
+  });
+  H.answer = (c) => (isPlan(c) ? planner(c) : 'It was 417 [source: summaries/note-03.md].'); H.calls.length = 0;
+  const KQ = 'How many cracks did the inspector measure in kiln seven?';
+  const ks = await H.sse(D, { message: KQ });
+  const kp = H.calls.find(isPlan).prompt; const ka = H.calls.find((c) => !isPlan(c)).prompt;
+  ok(/S · Note 3 · its original says "[^"]*417 cracks/.test(kp), '★ the planner sees a line only the original has, on its summary\'s card', kp.slice(kp.indexOf(TEXT_MATCH_HEADER), kp.indexOf(TEXT_MATCH_HEADER) + 300));
+  ok(/- From the original: "[^"]*417 cracks in kiln seven on 3 May 2024[^"]*"[^\n]*\[source: summaries\/note-03\.md\]/.test(ka), '★ the answer reads it as "From the original", cited to the summary');
+  ok(J(ks.frames.find((x) => x.type === 'done').citedPages) === '["summaries/note-03.md"]', '★ the Map: a line of the original lights its summary page');
+  const st = createStorageAdapter({ domainsPath: H.DOM });
+  const sr = await searchWikiHandler({ query: KQ, domain: D }, st);
+  ok(sr.exact_lines && sr.exact_lines[0].path === 'summaries/note-03.md' && sr.exact_lines[0].from_the_original === true && /417/.test(sr.exact_lines[0].line), '★ search_wiki gives the line, its summary, and that it is from the original', J(sr.exact_lines));
+  const pr = await searchWikiHandler({ query: Q, domain: D }, st);
+  ok(pr.exact_lines[0].path === 'entities/odrin-works.md' && pr.exact_lines[0].line === 'The furnace licence cost 1.250 EUR a year.' && !pr.exact_lines[0].from_the_original, 'and a page\'s own line, first, as Ask reads it', J(pr.exact_lines));
+  ok(!('exact_lines' in await searchWikiHandler({ query: 'glass', domain: D }, st)), 'no such line → the answer has no such key');
+  ok(reads === 1, 'an unchanged kept text is read from disk once', reads);
+  const raw = await getRawSourceHandler({ slug: 'note-03', domain: D }, st);
+  ok(raw.ok && raw.from === 'kept-text' && raw.text === KEPT['note-03'] && raw.truncated === false && !raw.truncation_notice, '★ get_raw_source answers from the kept text when the file is not here, and says what it is', J(raw));
+  const cut = await getRawSourceHandler({ slug: 'note-03', domain: D, max_chars: 10 }, st);
+  ok(cut.text.length === 10 && /FIRST 10 of/.test(cut.truncation_notice), 'cut to max_chars, and said');
+  const none = await getRawSourceHandler({ slug: 'note-04', domain: D }, st);
+  ok(none.ok && none.found === false && !none.from, 'no kept text → the record, as before', J(none));
+  L.__setKeptSource({ listKeptTexts: async () => { throw new Error('zz'); }, readKeptText: async () => null });
+  ok((await searchWikiHandler({ query: KQ, domain: D }, st)).results !== undefined, 'a kept store that cannot be read never breaks a search');
+  L.__setKeptSource(null);
+}
+
+// ── §7 the reader ────────────────────────────────────────────────────────
+section('§7 the claim, and the block that states it');
+{
+  const blocks = ['Odrin Works', 'It opened in 2019.', 'The furnace licence cost 1.250 EUR a year.', 'The kiln licence cost 900 EUR.', 'It has 5 doors.'];
+  ok(L.blockFor('The furnace licence was €1,250 a year', blocks) === 2, '★ the claim\'s own figure, in another written form');
+  ok(L.blockFor('Odrin Works opened in 2019', blocks) === 1, 'a year with the claim\'s words');
+  ok(L.blockFor('Odrin Works values careful craft', blocks) === -1, '★ a claim with no figure points at nothing');
+  ok(L.blockFor('The licence cost 7,777 EUR', blocks) === -1, '★ a figure the page does not hold points at nothing');
+  ok(L.blockFor('They employ 5 potters', blocks) === -1, 'a bare small number alone points at nothing');
+  ok(L.blockFor('', blocks) === -1 && L.blockFor('cost 900', []) === -1, 'nothing to go by');
+  // the claim behind a number: a small DOM (text nodes and elements), as the renderer writes an answer
+  const el = (tag, kids, attr = {}) => { const n = { nodeType: 1, tagName: tag.toUpperCase(), childNodes: kids, hasAttribute: (a) => a in attr, getAttribute: (a) => attr[a] ?? null }; for (const k of kids) k.parent = n; n.closest = () => { let x = n; while (x && !/^(?:LI|P|TR)$/.test(x.tagName)) x = x.parent; return x || null; }; return n; };
+  const t = (v) => ({ nodeType: 3, nodeValue: v });
+  const cite = (n) => el('button', [], { 'data-cite-n': String(n) });
+  const [a, b, c] = [cite(1), cite(2), cite(3)];
+  el('p', [t('It opened in '), el('strong', [t('2019')]), t(' '), a, t('. The licence cost 1,250 '), b, c, t('.')]);
+  ok(claimAt(a) === 'It opened in 2019', 'the words before the first number', claimAt(a));
+  ok(claimAt(b) === '. The licence cost 1,250' && claimAt(c) === claimAt(b), '★ back to the number before it; numbers side by side share their claim', J([claimAt(b), claimAt(c)]));
+  ok(claimAt(null) === '' && claimForSource(null, 1) === '', 'nothing pressed → nothing');
+}
+
+// ── §8 every detail of a text ────────────────────────────────────────────
+section('§8 every detail of a text');
+{
+  const text = 'Report by Jane Čopič on 8 November 2026.\n12 | 500 crowns, 650¹ units\n12   500 and 1.000 at Orsa Mill, ran on GPT-5.6 v3.98.2, 12,5 % up.\nThe end.';
+  const d = L.extractDetails(text);
+  ok(J(d.map((x) => [x.kind[0], x.raw])) === J([['n', 'Jane Čopič'], ['d', '8 November 2026'], ['f', '12'], ['f', '500'], ['f', '650'], ['f', '12'], ['f', '500'], ['f', '1.000'], ['n', 'Orsa Mill'], ['i', 'GPT-5.6'], ['f', 'v3.98.2'], ['f', '12,5 %']]), '★ dates, figures, names and identifiers, as written, in order', J(d.map((x) => [x.kind[0], x.raw])));
+  ok(d.every((x) => text.slice(x.index, x.index + x.raw.length) === x.raw && x.line.includes(x.raw)), 'each at its place, on its line');
+  ok(J(d.find((x) => x.raw === '1.000').keys) === '["1000","1.000"]', 'an ambiguous figure keeps both readings');
+  ok(J(L.detailsMissingFrom(text, ['Jane Copic, 2026-11-08; 500; 12; 650; gpt 5.6']).map((x) => x.raw)) === J(['1.000', 'Orsa Mill', 'v3.98.2', '12,5 %']), '★ those that stand on none of the pages, whatever their written form', J(L.detailsMissingFrom(text, ['Jane Copic, 2026-11-08; 500; 12; 650; gpt 5.6']).map((x) => x.raw)));
+  const code = 'Set `search-api` and MAX_RETRIES, post to `/webhooks/orders` with auth.token_ttl, a well-known way, `30`.';
+  ok(J(L.extractDetails(code).filter((x) => x.kind === 'identifier').map((x) => x.raw).sort()) === J(['/webhooks/orders', 'MAX_RETRIES', 'auth.token_ttl', 'search-api']), 'identifiers without a digit: in backticks or with an underscore, never a plain hyphenated word', J(L.extractDetails(code)));
+  ok(J(L.detailsMissingFrom(code, ['`search-api`, max_retries = 30, /webhooks/orders']).filter((x) => x.kind === 'identifier').map((x) => x.raw)) === '["auth.token_ttl"]', 'and looked for whole');
+  ok(L.extractDetails('').length === 0 && L.detailsMissingFrom('', []).length === 0, 'an empty text has none');
+}
+
+await H.close();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

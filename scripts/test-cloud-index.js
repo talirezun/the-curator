@@ -181,13 +181,16 @@ const QUERIES = [
   'nested', 'zzzznothing', '!!!', 'gpt-9.9', '$99,999', 'encryption authentication pricing', 'Encryption, authentication!',
   ...VOCAB.slice(0, 12), VOCAB[3].slice(0, 4), VOCAB[200], `${VOCAB[1]} ${VOCAB[5]} ${VOCAB[9]}`, 'gen 12', 'b',
 ];
-let searchBad = 0, crossBad = 0, firstBad = '';
+// v4.22.0: `exact_lines` and `on_no_page` (every page read for the query's own detail) are the computer's
+// only: a free Worker has 10 ms. They are the named difference; every other key is compared, the excerpts included.
+let searchBad = 0, crossBad = 0, firstBad = '', exactSeen = 0;
 const touchedCounts = [];
 for (const d of ['alpha', 'beta']) {
   for (const q of QUERIES) {
     for (const max of [10, 3, 1000]) {
       invalidateGraph();
-      const a = await searchWikiHandler({ query: q, domain: d, max_results: max }, local);
+      const { exact_lines: exact, more_exact_lines: more, on_no_page: absent, ...a } = await searchWikiHandler({ query: q, domain: d, max_results: max }, local);
+      if (exact || absent || more) exactSeen++;
       const r1 = readerOf(built.files);
       const b = await r1.searchWiki({ query: q, domain: d, max_results: max });
       if (max === 10) touchedCounts.push(r1.touched.size);
@@ -195,6 +198,7 @@ for (const d of ['alpha', 'beta']) {
     }
   }
 }
+ok(exactSeen > 0, 'CONTROL: some of these queries do bring exact lines on the computer', exactSeen);
 ok(searchBad === 0, `search_wiki equals the local tool on ${QUERIES.length * 6} calls`, `${searchBad} differ; first ${firstBad}`);
 for (const q of QUERIES) {
   for (const max of [5, 2]) {

@@ -152,7 +152,15 @@ async function compare(name, args, localResult) {
   if (cold.text !== want || warm.text !== want) { bad++; p.bad++; first ||= `${name} ${JSON.stringify(args)}: ${firstDiff(want, cold.text)}`; }
   perTool.set(name, p);
 }
-const run = async (name, args) => { invalidateGraph(); return handler(name)(args, local); };
+// v4.22.0: what search_wiki has on the computer only: `exact_lines` and `on_no_page` read every page of the
+// domain, which a free Worker's 10 ms cannot. Its excerpts are the same and are compared.
+const run = async (name, args) => {
+  invalidateGraph();
+  const r = await handler(name)(args, local);
+  if (name !== 'search_wiki' || !r || typeof r !== 'object') return r;
+  const { exact_lines: _lines, more_exact_lines: _more, on_no_page: _absent, ...rest } = r;
+  return rest;
+};
 
 section('1. every read tool, over MCP, equals the local dispatcher');
 await compare('list_domains', {}, (({ count, domains }) => ({ count, domains }))(await run('list_domains', {})));

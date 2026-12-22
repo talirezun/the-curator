@@ -90,9 +90,9 @@ export function summaryPathFromSlug(input) {
 async function keptAnswer(domain, summaryPath, cap) {
   const { keptTextOf } = await import('../../src/brain/detail-lookup.js');
   const kept = await keptTextOf(domain, summaryPath);
-  if (!kept) return null;
-  const text = kept.text.slice(0, cap);
-  const cut = text.length < kept.text.length;
+  if (kept === null) return null;
+  const text = kept.slice(0, cap);
+  const cut = text.length < kept.length;
   return {
     ok: true,
     found: true,
@@ -100,14 +100,12 @@ async function keptAnswer(domain, summaryPath, cap) {
     summary: summaryPath,
     from: 'kept-text',
     message: 'The original file could not be read on this computer. This is the text The Curator kept from it when it was added.',
-    truncated: cut || kept.truncated,
-    total_chars: kept.text.length,
+    truncated: cut,
+    total_chars: kept.length,
     returned_chars: text.length,
-    ...(cut || kept.truncated ? {
-      truncation_notice: (cut
-        ? `This is the FIRST ${text.length} of ${kept.text.length} characters that were kept. `
-        : 'Only the first part of the source was kept. ')
-        + 'Do not treat it as the complete source; if what you need is not here, say so rather than assuming the document does not contain it.',
+    ...(cut ? {
+      truncation_notice: `This is the FIRST ${text.length} of ${kept.length} characters of the kept text. Do not treat it as the complete source; if what `
+        + 'you need is not here, say so rather than assuming the document does not contain it.',
     } : {}),
     text,
   };

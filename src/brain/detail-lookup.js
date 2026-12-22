@@ -17,7 +17,9 @@ import { registerIdleCache } from './idle-caches.js';
 export { foldText, questionTerms, lookUp, excerptFor, blockFor, extractDetails, detailsMissingFrom, LOOK_LINE_MAX } from '../public/next/shared/detail-lookup.js';
 
 // The kept texts already read, by domain and name, until their stamp changes;
-// released with the app's other wiki-sized caches when nobody asks.
+// released with the app's other wiki-sized caches when nobody asks. A text beyond
+// KEPT_CACHE_CHARS in all is read each time instead of held (one text can be 20 MB).
+const KEPT_CACHE_CHARS = 40_000_000;
 let source = sourceText;
 /** Test seam: another { listKeptTexts, readKeptText }; null puts the real one back. */
 export function __setKeptSource(x) { source = x || sourceText; KEPT.clear(); }
@@ -26,7 +28,7 @@ const touch = registerIdleCache('kept-texts', { size: () => KEPT.size, clear: ()
 
 /**
  * A domain's kept texts as pages of the look-up: [{ path: summaryPath, content,
- * lower, original: true, truncated }]. Never throws: a kept text that cannot be
+ * lower, original: true }], a source kept twice (it changed) twice, newest first. Never throws: a kept text that cannot be
  * read is left out (the summary still answers).
  */
 export async function keptPages(domain) {
@@ -46,9 +48,11 @@ export async function keptPages(domain) {
       try { content = await source.readKeptText(domain, k.name); } catch { content = null; }
       if (typeof content !== 'string') { KEPT.delete(key); continue; }
       had = { stamp: k.stamp, content, lower: foldText(content) };
-      KEPT.set(key, had);
+      let held = content.length;
+      for (const x of KEPT.values()) held += x.content.length;
+      if (held <= KEPT_CACHE_CHARS) KEPT.set(key, had);
     }
-    out.push({ path: k.summaryPath, content: had.content, lower: had.lower, original: true, truncated: k.truncated === true });
+    out.push({ path: k.summaryPath, content: had.content, lower: had.lower, original: true });
   }
   for (const key of KEPT.keys()) if (key.startsWith(`${domain}\n`) && !live.has(key)) KEPT.delete(key);
   return out;
@@ -59,7 +63,7 @@ const FOLDED = new WeakMap();   // a graph node → its folded text; gone with t
 /**
  * What search_wiki adds for a query that asks for a detail: the same lines, in
  * the same order, as Ask hands its answer, over EVERY page and the kept text of the
- * sources: { lines: [{ path, line, from_the_original? }], more }. `nodes`: the graph's.
+ * sources: { lines: [{ path, line, from_the_original? }], more, absent }. `nodes`: the graph's.
  */
 export async function exactLines(domain, query, nodes) {
   const pages = [];
@@ -67,11 +71,11 @@ export async function exactLines(domain, query, nodes) {
     if (!FOLDED.has(n)) FOLDED.set(n, foldText(n.body));
     pages.push({ path: n.path, content: n.body, lower: FOLDED.get(n) });
   }
-  const { hits, more } = lookUp([...pages, ...await keptPages(domain)], query, { max: EXACT_LINES_MAX, perPage: 1 });
-  return { lines: hits.map((h) => ({ path: h.path, line: h.line, ...(h.original ? { from_the_original: true } : {}) })), more };
+  const { hits, more, absent } = lookUp([...pages, ...await keptPages(domain)], query, { max: EXACT_LINES_MAX, perPage: 1 });
+  return { lines: hits.map((h) => ({ path: h.path, line: h.line, ...(h.original ? { from_the_original: true } : {}) })), more, absent };
 }
 
-/** The kept text of one summary: { text, truncated } | null. */
+/** The newest kept text of one summary, or null. */
 export async function keptTextOf(domain, summaryPath) {
   let list = [];
   try { list = await source.listKeptTexts(domain); } catch { return null; }
@@ -79,5 +83,5 @@ export async function keptTextOf(domain, summaryPath) {
   if (!k) return null;
   let text = null;
   try { text = await source.readKeptText(domain, k.name); } catch { text = null; }
-  return typeof text === 'string' ? { text, truncated: k.truncated === true } : null;
+  return typeof text === 'string' ? text : null;
 }
