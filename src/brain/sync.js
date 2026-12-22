@@ -8,7 +8,7 @@ import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { recordKind, mergeRecordFile } from './sync-records.js';
 import { clearStaleLock, isFileLocked } from './write-registry.js';
-import { runSyncJob, SyncBusyError, getSyncJob } from './sync-job.js';
+import { runSyncJob, SyncBusyError, getSyncJob, noteStep } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
 import { runLimited, subcommandOf, callSite, memo, noteWrite } from './git-limit.js';
@@ -5051,6 +5051,7 @@ export async function push(opts = {}) {
   return runHealed(opts, pushCore);
 }
 async function pushCore(opts = {}) {
+  noteStep('look');
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
@@ -5059,7 +5060,9 @@ async function pushCore(opts = {}) {
   // The remote commit the deletion guard assesses (audit M1), fetched before
   // anything here is touched: a fetch that fails (offline, no remembered
   // copy) then leaves the index and the folder exactly as they were.
+  if (opts[ASSESSED_REMOTE] === undefined) noteStep('ask');
   const fetched = opts[ASSESSED_REMOTE] !== undefined ? opts[ASSESSED_REMOTE] : await remoteCommitForPush();
+  noteStep('look');
   const remoteHasNoMain = fetched === NO_REMOTE_MAIN;
   const remote = remoteHasNoMain ? null : fetched;
   // Self-heal: existing installs configured before a DOMAINS_GITIGNORE_RULES
@@ -5249,11 +5252,10 @@ async function pushCore(opts = {}) {
     // synced one from here on (the legacy check used to record it itself).
     await recordSyncFolder();
     // ── v4.21.0 Phone & web (WP5), MARKED: nothing new to back up, but a PRESS still sends the index
-    // when it is behind (never published from here yet, or other domains ticked). Automatic Backup never does.
-    let cloudIndex = null;
-    if (!opts.automatic) { try { cloudIndex = await (await import('./cloud-publish.js')).publishIfBehind(); } catch { cloudIndex = null; } }
+    // when it is behind this backup or holds other domains than the ticked ones. Automatic Backup never does.
+    const phoneStarted = opts.automatic ? false : await startPhoneCopy();
 
-    const done = await finishWithBackup({ pushed: false, filesChanged: 0, commitsAhead: 0, ...(cloudIndex ? { cloudIndex } : {}) }, safety);
+    const done = await finishWithBackup({ pushed: false, filesChanged: 0, commitsAhead: 0, ...(phoneStarted ? { phoneStarted } : {}) }, safety);
     return {
       ...done,
       message: done.partial
@@ -5262,6 +5264,7 @@ async function pushCore(opts = {}) {
     };
   }
 
+  noteStep('send', { n: filesToPush });
   await git(['push', '-u', 'origin', 'main'], { timeout: 120000 });
 
   // origin/main just moved — a cached "waiting to pull" answer is now stale.
@@ -5272,13 +5275,12 @@ async function pushCore(opts = {}) {
 
   // ── v4.21.0 Phone & web (WP2), MARKED: the cloud index follows the push.
   // Only when Phone & web is set up on this computer; off, it starts no git
-  // child and writes nothing (test-cloud-publish §1). Never fails a backup: a
-  // failure is one quiet line in the result (cloudIndex.line).
-  let cloudIndex = null;
-  try { cloudIndex = await (await import('./cloud-publish.js')).publishAfterBackup(); } catch { cloudIndex = null; }
+  // child and writes nothing (test-cloud-publish §1). A job of its own, beside
+  // the backup (sync-job.js `phone`): the backup is finished here and says so.
+  const phoneStarted = await startPhoneCopy();
 
   return finishWithBackup({
-    ...(cloudIndex ? { cloudIndex } : {}),
+    ...(phoneStarted ? { phoneStarted } : {}),
     pushed: true,
     filesChanged: filesToPush,
     commitsAhead: aheadCount,
@@ -5286,6 +5288,11 @@ async function pushCore(opts = {}) {
     // Back-compat: `changesCount` was the field the UI used before v2.3.7
     changesCount: filesToPush,
   }, safety);
+}
+
+/** Claude & ChatGPT: start the phone's copy after this backup, not awaited. → started? Never throws. */
+async function startPhoneCopy() {
+  try { return await (await import('./cloud-publish.js')).startAfterBackup(); } catch { return false; }
 }
 
 /**
@@ -5377,6 +5384,7 @@ export async function pull(opts = {}) {
   return r;
 }
 async function pullCore(opts = {}) {
+  noteStep('look');
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
@@ -5457,7 +5465,9 @@ async function pullCore(opts = {}) {
   let filePreview = [];
   // From FETCH_HEAD, never `refs/remotes/origin/main` (audit M1): see
   // fetchRemoteMainCommit().
+  noteStep('ask');
   const target = await fetchRemoteMainCommit(120000);
+  noteStep('look');
   try {
     const incoming = await countIncoming(target);
     commitsPulled = incoming.commits;
@@ -5542,6 +5552,8 @@ async function pullCore(opts = {}) {
   // stranded a renamed domain's incoming work in the old folder). The one
   // guess that is wrong for this app, a deleted project's file paired with a
   // new project's file (N6), is put back by the settle step.
+  const comesIn = commitsPulled > 0 || !incomingCounted;
+  if (comesIn) noteStep('in', incomingCounted ? { n: filesPulled } : {});
   const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', commitMessage(MERGE_SUBJECT), target];
   const { value: pullOut, kept: keptHere } = await mergeKeepingUntracked(trees, target, async () => { try {
     return (await git(mergeArgs, { timeout: 120000 })).stdout;
@@ -5562,6 +5574,7 @@ async function pullCore(opts = {}) {
   // The settle step: records of both computers, the later handoff, this
   // computer's text kept beside a file both changed. Before any later commit,
   // while HEAD is the merge.
+  if (comesIn) noteStep('join');
   const settled = await settleMerge(preMergeHead);
   const recordsMerged = settled.records;
   const settledAll = [settledBefore, settledStopped, settled].filter(Boolean);

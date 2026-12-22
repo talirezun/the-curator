@@ -621,16 +621,14 @@ textarea {
    --app-sidebar-w columns and .reader-scrim's own left offset do
    not move, since a shadow — inset or not — takes part in no layout.
 
-   ── THE BLUR IS DECLARED AND DOES NOTHING HERE, STATED RATHER THAN HIDDEN
+   ── NO BLUR ON THE RAIL (v4.22.0, the owner's test T12) ─────────────────
    These are grid COLUMNS with nothing behind them but the body's own canvas,
-   so `backdrop-filter` has nothing to sample. What produces the plane is the
-   alpha composite plus the edge. The filter is declared because it costs
-   nothing over a flat backdrop and is correct the day this chrome genuinely
-   overlaps content — which the menu and the sheet already do. */
+   so `backdrop-filter` had nothing to sample: the plane is the alpha composite
+   plus the edge. It was declared because it "costs nothing", and it did not:
+   while the Backup icon turned, the whole rail was blurred again in every
+   frame (measured: 11-17 % of a core in the GPU process, 1-2 % without). */
 .rail {
   background: var(--mat-sidebar);
-  -webkit-backdrop-filter: blur(var(--mat-blur)) saturate(var(--mat-sat));
-  backdrop-filter: blur(var(--mat-blur)) saturate(var(--mat-sat));
   box-shadow: inset -1px 0 0 var(--mat-edge-lo), inset -2px 0 0 var(--mat-edge-hi);
   /* Chrome, not content — see the note on .btn. */
   user-select: none;
@@ -3089,8 +3087,6 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
     padding: 0 var(--space-4);
     gap: var(--space-3);
     background: var(--mat-sidebar);
-    -webkit-backdrop-filter: blur(var(--mat-blur)) saturate(var(--mat-sat));
-    backdrop-filter: blur(var(--mat-blur)) saturate(var(--mat-sat));
     box-shadow: inset 0 -1px 0 var(--mat-edge-lo), inset 0 -2px 0 var(--mat-edge-hi);
     min-width: 0;
   }

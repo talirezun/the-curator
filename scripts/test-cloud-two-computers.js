@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+/**
+ * test-cloud-two-computers.js — OFFLINE. v4.22.0, the owner's test T9: Claude &
+ * ChatGPT was set up on one computer; the backup of a second one reached
+ * GitHub, but the phone's copy stayed a day old, because the second computer
+ * did not know the server until the first had backed up again.
+ *
+ * Two computers (each its own process, user data, knowledge folder and git
+ * folder) and one GitHub (a local bare repository, real git). Nothing is run
+ * on A between its press and B's backup.
+ *
+ *   A sets up → B backs up → the phone's copy holds B's page
+ *   A changes the domains → B backs up → the copy holds the new ones
+ *   A removes the server → B backs up → no copy is made again
+ *   what the press sends: one file, no page, no change that waits, no "backup" time
+ *   GitHub not reachable: said, with what to press
+ *
+ * CURATOR_OLD_APP=<folder of an older checkout>: computer B runs that version.
+ */
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const { removeOnExit } = createRequire(import.meta.url)('./test-helpers/own-temp.cjs');
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TMP = removeOnExit(mkdtempSync(path.join(tmpdir(), 'curator-cloud-two-')));
+let passed = 0; let failed = 0;
+const ok = (c, m, x) => { if (c) { passed++; console.log(`  ✓ ${m}`); } else { failed++; console.log(`  ✗ ${m}${x !== undefined ? ' — ' + JSON.stringify(x).slice(0, 700) : ''}`); } };
+const section = (t) => console.log(`\n${t}\n`);
+
+const remote = path.join(TMP, 'github.git');
+execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
+const rgit = (...a) => { try { return execFileSync('git', [`--git-dir=${remote}`, ...a], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
+
+const STEP = path.join(TMP, 'step.mjs');
+writeFileSync(STEP, `
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const [root, home, vault, json] = process.argv.slice(2);
+const load = (f) => import(pathToFileURL(path.join(root, f)).href);
+const sync = await load('src/brain/sync.js');
+const CC = await load('src/brain/cloud-config.js');
+const CP = await load('src/brain/cloud-publish.js');
+(await load('src/brain/config.js')).__setDomainsDirOverride(vault);
+sync.__setSyncTestOverrides({ gitDir: path.join(home, '.knowledge-git'), configFile: path.join(home, '.sync-config.json') });
+const o = JSON.parse(json);
+CP.__setServerProbeForTest(async () => o.serverUp !== false);
+const out = {};
+try {
+  if (o.connect) out.connect = await sync.setup(o.connect, 't', o.mode);
+  if (o.setUp) CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: o.setUp });
+  if (o.domains) CC.setCloudDomains(o.domains);
+  if (o.remove) { CC.writeCloudRemoved(); CC.clearPublished(); }
+  if (o.press) out.press = await CP.sendAfterPress();
+  if (o.backup) { const J = await load('src/brain/sync-job.js'); const r = await sync.sync(); if (J.phoneJobSettled) await J.phoneJobSettled(); const ph = J.getSyncJob().phone; out.backup = { pushed: r.pushResult.pushed, cloudIndex: r.pushResult.cloudIndex || (ph ? ph.result || { ok: false, line: ph.line, code: ph.code } : null) }; }
+  if (o.status) out.status = await sync.getStatus();
+  out.settings = CC.readCloudSettings();
+} catch (err) { out.error = String(err && err.message || err); }
+console.log('\\u0001' + JSON.stringify(out));
+process.exit(0);
+`);
+function computer(name, app = APP) {
+  const c = { name, app, home: path.join(TMP, name), vault: path.join(TMP, name, 'brain') };
+  for (const d of ['ud', 'home', 'brain']) mkdirSync(path.join(c.home, d), { recursive: true });
+  c.run = (o) => {
+    const env = { ...process.env, CURATOR_TEST_USER_DATA_DIR: path.join(c.home, 'ud'), CURATOR_TEST_DOMAINS_DIR: c.vault, HOME: path.join(c.home, 'home'), USERPROFILE: path.join(c.home, 'home'), CURATOR_NO_OPEN: '1', DOTENV_CONFIG_PATH: path.join(c.home, 'none') };
+    delete env.DOMAINS_PATH;
+    const r = spawnSync(process.execPath, [STEP, app, c.home, c.vault, JSON.stringify(o)], { env, encoding: 'utf8', timeout: 110000 });
+    const line = String(r.stdout).split('\n').find((l) => l.startsWith('\u0001'));
+    return line ? JSON.parse(line.slice(1)) : { error: `no answer: ${r.stderr}` };
+  };
+  c.git = (...a) => execFileSync('git', [`--git-dir=${path.join(c.home, '.knowledge-git')}`, `--work-tree=${c.vault}`, ...a]).toString();
+  c.page = (domain, slug, text) => { const f = path.join(c.vault, domain, 'wiki/entities', slug + '.md'); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, `---\ntype: entity\ntags: []\n---\n# ${slug}\n\n${text}\n`); };
+  return c;
+}
+const copyOf = () => { const m = rgit('show', 'curator-cloud:manifest.json'); return m ? JSON.parse(m) : null; };
+const inCopy = (slug) => (rgit('grep', '-l', '-F', `"${slug}"`, 'curator-cloud') || '') !== '';
+const mainFiles = () => (rgit('ls-tree', '-r', '--name-only', 'main') || '').split('\n').filter(Boolean);
+
+const OLD = process.env.CURATOR_OLD_APP || null;
+const A = computer('A');
+const B = computer('B', OLD || APP);
+section(`two computers, one GitHub${OLD ? ' (B runs an older version)' : ''}`);
+for (const d of ['alpha', 'beta']) { mkdirSync(path.join(A.vault, d, 'wiki'), { recursive: true }); writeFileSync(path.join(A.vault, d, 'CLAUDE.md'), `# ${d}\n`); }
+A.page('alpha', 'first-page', 'About the lighthouse.');
+A.page('beta', 'beta-page', 'About the harbour.');
+const URL_ = pathToFileURL(remote).href;
+let r = A.run({ connect: URL_, mode: 'push' });
+ok(!r.error, 'A is connected to GitHub and has sent its brain', r.error);
+A.run({ backup: true });
+r = B.run({ connect: URL_, mode: 'pull' });
+ok(!r.error && existsSync(path.join(B.vault, 'alpha/wiki/entities/first-page.md')), 'B has A’s brain from GitHub', r.error);
+B.run({ backup: true });
+A.run({ backup: true });
+ok(B.run({}).settings === null, '(control) B knows no server');
+
+section('A sets Claude & ChatGPT up; B backs up, nothing in between');
+A.page('alpha', 'not-backed-up', 'Written on A, waiting for a backup.');
+const before = { main: rgit('rev-parse', 'main').trim(), time: rgit('log', '-1', '--format=%ct', 'main').trim() };
+r = A.run({ setUp: ['alpha'], press: true, status: true });
+ok(!r.error && r.press && r.press.ok === true, 'the press sends the settings and the copy', r);
+const sent = rgit('diff', '--name-status', before.main, 'main').trim().split('\n');
+ok(sent.length === 1 && /^A\t\.curator\/cloud\/[0-9a-f]+\.json$/.test(sent[0]), '★ GitHub’s main gained that one file: no page, no change that waits for a backup', sent);
+ok(!/token|secret/i.test(rgit('show', `main:${sent[0].slice(2)}`)), 'and the file holds no token and no key');
+ok(rgit('log', '-1', '--format=%ct', 'main').trim() === before.time && copyOf().asOf === new Date(before.time * 1000).toISOString(), 'it is no backup: "as of backup" stays the time of the last one', copyOf().asOf);
+ok(A.git('rev-parse', 'HEAD').trim() === rgit('rev-parse', 'main').trim(), 'A stands at GitHub’s main: it has nothing to fetch');
+ok(/not-backed-up/.test(A.git('status', '--porcelain', '-uall')) && !/\.curator\/cloud/.test(A.git('status', '--porcelain', '-uall')), 'A’s own waiting page still waits; the settings do not', A.git('status', '--porcelain', '-uall'));
+ok(A.git('for-each-ref', 'refs/curator-cloud').trim().split('\n').every((l) => !/\/(main|settings)$/.test(l)), 'no working reference is left behind');
+B.page('alpha', 'from-b', 'The otter count on B was 1,287.');
+r = B.run({ backup: true });
+ok(!r.error && r.backup.cloudIndex && r.backup.cloudIndex.ok === true && inCopy('from-b'), '★ B backs up: the phone’s copy holds B’s page', r);
+
+section('A changes the domains; B backs up');
+r = A.run({ domains: ['alpha', 'beta'], press: true });
+ok(!r.error && r.press && r.press.ok, 'saved and sent from A', r);
+B.page('beta', 'beta-from-b', 'A second one.');
+r = B.run({ backup: true });
+ok(!r.error && inCopy('beta-from-b') && JSON.stringify(copyOf().list_domains.domains) === '["alpha","beta"]', '★ B’s backup sends the domains A ticked, with B’s new page', { r, d: copyOf() && copyOf().list_domains });
+
+section('both change something at the same moment');
+B.page('alpha', 'b-again', 'Again.');
+B.run({ backup: true });   // main moved on; A has not looked since
+r = A.run({ domains: ['beta'], press: true });
+ok(!r.error && r.press && r.press.ok && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'beta' && mainFiles().includes('alpha/wiki/entities/b-again.md'), 'A is behind: its settings still arrive, on top of B’s pages', r);
+r = A.run({ backup: true });
+ok(!r.error && existsSync(path.join(A.vault, 'alpha/wiki/entities/b-again.md')) && mainFiles().includes('alpha/wiki/entities/not-backed-up.md'), 'A’s next backup takes B’s pages and sends its own', r);
+
+section('GitHub cannot be reached');
+renameSync(remote, remote + '-away');
+r = A.run({ domains: ['alpha'], press: true });
+ok(r.press && r.press.ok === false && /Press Back up now to send it\.$/.test(r.press.line) && !r.press.line.includes(TMP), 'it is said, with what to press, and no path', r.press);
+renameSync(remote + '-away', remote);
+r = A.run({ backup: true });
+ok(!r.error && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'alpha', 'Back up now sends it', r);
+
+section('A removes the server; B backs up');
+rgit('update-ref', '-d', 'refs/heads/curator-cloud');
+r = A.run({ remove: true, press: true, serverUp: false });
+ok(!r.error && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).on === false, 'the removal is on GitHub at once', r);
+B.page('alpha', 'after-removal', 'Late.');
+r = B.run({ backup: true, serverUp: false });
+ok(!r.error && r.backup.pushed === true && r.backup.cloudIndex === null && rgit('rev-parse', '--verify', 'curator-cloud') === null && r.settings.on === false, '★ B’s backup makes no copy again, and B knows the server is gone', r);
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -137,7 +137,7 @@ import { getDomainsDir } from './config.js';
 import { asOfWords, AS_OF_WORDS_RE } from '../../cloud/worker/util.js';
 import { parseReadonlyFlag } from './files.js';
 import {
-  CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey,
+  CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey, figureKeys,
 } from './cloud-index-read.js';
 
 export { CLOUD_INDEX_FORMAT };
@@ -252,7 +252,9 @@ export function stableCount(need, prev, max) {
 function wikiHashOf(domain, files, version) {
   const h = createHash('sha256');
   h.update(`cloud-index ${CLOUD_INDEX_FORMAT} ${version || ''} ${domain}\n`);
-  for (const f of files) { h.update(f.path); h.update('\u0000'); h.update(f.content); h.update('\u0000'); }
+  // By path, not in the folder listing's order: another computer lists the same pages in another order,
+  // and its index of them is reused (v4.22.0).
+  for (const f of [...files].sort((a, b) => byCodeUnits(a.path, b.path))) { h.update(f.path); h.update('\u0000'); h.update(f.content); h.update('\u0000'); }
   return h.digest('hex');
 }
 
@@ -285,6 +287,7 @@ async function buildDomain(domain, storage, out, prev = null) {
       const tf = new Map();
       for (const w of tokens(String(node.slug ?? '') + '\n' + String(node.body ?? ''))) tf.set(w, (tf.get(w) || 0) + 1);
       for (const [w, c] of tf) entry(w).p.push(j, c);
+      for (const k of figureKeys(node.body ?? '')) if (!tf.has(k.slice(0, -1))) entry(k).p.push(j, 1);
       for (const w of new Set(tokens(node.slug))) entry(w).s.push(j);
       for (const w of new Set((node.tags || []).flatMap((t) => tokens(t)))) entry(w).g.push(j);
       const keys = new Set([nameKey(words(node.slug))]);
@@ -423,12 +426,12 @@ function ageTo(iso, asOfMs, was) {
   return Math.max(0, Math.round((asOfMs - t) / 1000));
 }
 /** The newest time in the project answers: `asOf` when none is given. */
-function newestTime(values) {
+function newestTime(values, keys = ['lastWriteAt', 'writtenAt', 'updatedAt', 'briefUpdatedAt']) {
   let best = NaN;
   const walk = (v) => {
     if (Array.isArray(v)) { v.forEach(walk); return; }
     if (!v || typeof v !== 'object') return;
-    for (const k of ['lastWriteAt', 'writtenAt', 'updatedAt', 'briefUpdatedAt']) {
+    for (const k of keys) {
       const t = own(v, k) ? Date.parse(v[k] || '') : NaN;
       if (Number.isFinite(t) && !(t <= best)) best = t;
     }
@@ -527,10 +530,11 @@ function previousIds(prevFiles, d, was) {
  * @param {string[]} [o.timeZones] zones (besides UTC) whose "as of backup" words
  *                               the manifest carries (`asOfWords`): the Worker
  *                               then needs no Intl, ~9 ms of CPU in a fresh isolate
+ * @param {(n: number, of: number) => void} [o.onDomain] told after each domain: n of all are done
  * @returns {Promise<{files: Map<string,string>, manifest: object, leftOut: object[],
  *   problems: object[], reused: string[]}>}
  */
-export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [] } = {}) {
+export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [], onDomain = null } = {}) {
   const root = getDomainsDir();
   const base = createStorageAdapter({ domainsPath: root });
   if (path.resolve(base.getBase()) !== path.resolve(root)) {
@@ -553,6 +557,8 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
   const files = new Map();
   const doms = [];
   const reused = [];
+  let done = 0;
+  const domainDone = () => { done++; if (onDomain) onDomain(done, ticked.length); };
   for (const d of ticked) {
     const wikiHash = wikiHashOf(d, await storage.listWikiFiles(d), version);
     const was = prevManifest ? prevManifest.domains.find((x) => x && x.slug === d) : null;
@@ -562,10 +568,12 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
       for (const [p, t] of prevFiles) if (p.startsWith(prefix)) files.set(p, t);
       doms.push(before);
       reused.push(d);
+      domainDone();
       continue;
     }
     const info = await buildDomain(d, storage, files, was ? previousIds(prevFiles, d, was) : null);
     doms.push({ ...info, wikiHash });
+    domainDone();
   }
 
   const problems = [];
@@ -580,26 +588,33 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
 
   const asOfIso = Number.isFinite(asOfMs) ? new Date(asOfMs).toISOString() : null;
   // The Worker's own words for this backup, by zone (cloud/worker/util.js asOfWords).
-  const zoneWords = {};
-  if (asOfIso) {
+  const wordsByZone = (iso) => {
+    const byZone = {};
     for (const z of [...new Set(['UTC', ...(Array.isArray(timeZones) ? timeZones : [])])].sort(byCodeUnits)) {
       if (typeof z !== 'string' || !z || z.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(z)) continue;
       let ok = true;
       try { new Intl.DateTimeFormat('en-GB', { timeZone: z }); } catch { ok = false; }
       // Only words of the one shape the Worker accepts (audit N-M1).
-      if (ok) { const w = asOfWords(asOfIso, z); if (AS_OF_WORDS_RE.test(w)) zoneWords[z] = w; }
+      if (ok) { const w = asOfWords(iso, z); if (AS_OF_WORDS_RE.test(w)) byZone[z] = w; }
     }
-  }
+    return byZone;
+  };
+  // A handoff can be newer than the backup: it came here by "kept in step" and the pages did not (owner's test T7).
+  // Said only then, per project, so an answer never gives two ages as one.
+  const newer = (i) => {
+    const t = newestTime(Object.values(i.state), ['writtenAt']);
+    return asOfIso && t > asOfMs ? { handoff: { asOf: new Date(t).toISOString(), byZone: wordsByZone(new Date(t).toISOString()) } } : {};
+  };
   const manifest = {
     format: CLOUD_INDEX_FORMAT,
     curator: version,
     asOf: asOfIso,
-    ...(asOfIso ? { asOfWords: { asOf: asOfIso, byZone: zoneWords } } : {}),
+    ...(asOfIso ? { asOfWords: { asOf: asOfIso, byZone: wordsByZone(asOfIso) } } : {}),
     ...(source && typeof source.commit === 'string'
       ? { source: { commit: source.commit, computer: typeof source.computer === 'string' ? source.computer : null } } : {}),
     list_domains: { count: ticked.length, domains: [...ticked] },
     domains: doms,
-    projects: items.map((i) => ({ domain: i.domain, project: i.project, scopes: i.scopes })),
+    projects: items.map((i) => ({ domain: i.domain, project: i.project, scopes: i.scopes, ...newer(i) })),
     limits: { chunkTargetBytes: CHUNK_TARGET_BYTES, shardTargetBytes: SHARD_TARGET_BYTES },
   };
   files.set(paths.manifest(), JSON.stringify(manifest));
