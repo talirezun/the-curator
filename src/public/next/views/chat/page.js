@@ -268,7 +268,7 @@ export function mapHeadHtml(o) {
   const connect = x.view === 'connect';
   const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier, view: x.view, fullScreen: x.full && x.fullScreen ? x.fullScreen : null });
   const line = (typeof x.selHeadline === 'string' && x.selHeadline && !x.streaming) ? x.selHeadline
-    : mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast });
+    : mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast, answers: x.answers });
   const where = (x.hasAnswer || x.streaming) && x.domainName
     ? '<span class="chp-map-in"><span aria-hidden="true">·</span> in ' +
       (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
@@ -292,7 +292,9 @@ export function mapHeadHtml(o) {
   const tier = tierLineShown(x.mode, x.tier)
     ? '<p class="chp-map-tier" data-never-pro>' + markerShape('off', 14) + '<span>' + escapeHtml(MAP_WORDS.tierLine) + '</span>' +
         '<button type="button" class="chp-map-info" id="chat-map-tier-info" aria-expanded="' + (x.tipOpen ? 'true' : 'false') + '"' +
-        ' aria-controls="chat-map-tier-panel" aria-label="' + escapeHtml(MAP_WORDS.tierInfo) + '">' + icon('info', { size: 14 }) + '</button></p>' +
+        ' aria-controls="chat-map-tier-panel" aria-label="' + escapeHtml(MAP_WORDS.tierInfo) + '">' + icon('info', { size: 14 }) + '</button>' +
+        // v4.22.0 (P16): the way back stands on the line itself, never only in Settings.
+        (x.mode === 'auto' && x.tierReason !== 'no-webgl' ? button({ kind: 'secondary', size: 'sm', label: MAP_WORDS.fullMap, id: 'chat-map-full-tier' }) : '') + '</p>' +
       '<div class="chp-map-tip" id="chat-map-tier-panel" role="note"' + (x.tipOpen ? '' : ' hidden') + '>' +
         '<p class="chp-map-tip-title">' + escapeHtml(ex.title) + '</p>' +
         '<p>' + escapeHtml(ex.body[0]) + '</p>' +
@@ -330,7 +332,7 @@ export function mapHeadHtml(o) {
         '</div>' +
         '<div class="chp-map-acts">' +
           (connect ? '' : textBtn('chat-map-connect', MAP_WORDS.connect, MAP_WORDS.connectTip)) +
-          textBtn('chat-map-clear', MAP_WORDS.clearMap, MAP_WORDS.clearTip) +
+          (x.nothingShown === true ? '' : textBtn('chat-map-clear', MAP_WORDS.clearMap, MAP_WORDS.clearTip)) +
           '<span class="chp-map-sep" aria-hidden="true"></span>' +
           (x.full ? leave : fullIcon) +
           (x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, attrs: { 'data-map-close': '' } }).replace('<button ', '<button id="chat-map-close" ')) +

@@ -90,8 +90,8 @@ function targetOf(it) {
 
 /** Home's red and amber rows over the facts. Pure. */
 export function needsOf(f) {
-  // Home lists the projects by their newest save.
-  const entries = (f.summary.projects || []).slice().sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
+  // Home lists the projects by their newest save (when the agent saved, never when the file arrived).
+  const entries = (f.summary.projects || []).slice().sort((a, b) => (Date.parse(b.savedAt || '') || 0) - (Date.parse(a.savedAt || '') || 0));
   const projects = entries.map((e) => HM.mergeNeedsSummary({ domain: e.domain, project: e.slug, needs: null, needRows: null, resumes: null, keptAt: null, savedAnywhere: undefined }, e));
   const hereName = f.presence && f.presence.thisComputer ? f.presence.thisComputer.name : '';
   const list = HM.homeNeeds({

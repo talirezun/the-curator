@@ -41,6 +41,7 @@ export const BUTTONS = Object.freeze({
   close: 'Close the map',
   tierInfo: 'Why the map is lighter here',
   openSettings: 'Open Settings',
+  fullMap: 'Draw the full map',
   open: 'Open',
 });
 
@@ -50,6 +51,8 @@ export const SHOW_ON_MAP = 'Show on the map';
 export const MORE_SOON = 'more as the answer quotes them';
 export const PANEL_TITLE = 'The answer’s pages';
 export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
+/** v4.22.0 (P17): the conversation has answers and none is on the map. */
+export const CLEARED_PROMPT = 'Map cleared · pick an answer to show it';
 export const LOAD_FAILED = 'The map could not load on this computer';
 export const LOAD_FAILED_LINE = 'Your answers and their cited pages are not affected.';
 // ALSO_READ ('Also read') retired by the Ask redesign (Amendment 6): the pages
@@ -567,13 +570,13 @@ export function tierLine(o) {
 }
 
 /** What happens next, per reason — true for each:
- *  only a MEASURED step down is remembered on this computer (battery and a
- *  software renderer are read again each time the map opens). */
+ *  only a MEASURED step down is remembered on this computer, for a day (battery
+ *  and a software renderer are read again each time the map opens). */
 export function tierAfter(reason) {
   if (reason === 'battery') return 'Plugged in, Auto draws the moving map again the next time the map opens.';
-  if (reason === 'software') return 'Auto reads this each time the map opens. Choose Full in Settings to draw the moving map anyway.';
+  if (reason === 'software') return 'Auto reads this each time the map opens. Draw the full map draws it anyway, and keeps it.';
   if (reason === 'no-webgl') return 'This browser has no 3D drawing, so every setting shows this drawing.';
-  return 'Auto keeps the lighter level it measured on this computer. Choose Full in Settings to try the moving map again.';
+  return 'Auto tries one level higher again after a day. Draw the full map does it now, and keeps it.';
 }
 
 /** What the tier line's ⓘ opens (c5). tier: 'light' | 'still'; reason: tiers.js REASONS key. */
@@ -699,7 +702,7 @@ export function allScreenWords() {
     for (const tier of ['light', 'still']) { const e = tierExplain({ tier, reason }); out.push(e.title, ...e.body, e.action); }
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
-  out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE,
+  out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, CLEARED_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE,
     linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), titleOnlyAside(1), titleOnlyAside(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
     ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),

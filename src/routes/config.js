@@ -765,7 +765,7 @@ router.post('/setup-dock', (req, res) => {
 //        a damaged or missing settings file reads as the defaults
 //        {"mode":"auto","mapOpen":false,"tier":null,"layers":null}.
 //   POST /api/config/constellation, body a NON-EMPTY subset of
-//        {"mode":"auto"|"full"|"light"|"off", "mapOpen":bool, "tier":"full"|"light"|"still"|null,
+//        {"mode":"auto"|"full"|"light"|"off", "mapOpen":bool, "tier":{"level":"light"|"still","at":ISO}|null (a mode alone clears it),
 //         "layers": LayersState|null}  (CN-25: config.js validateLayersState; unknown
 //        layer keys dropped, a missing or mistyped one refused; Amendment 7's four
 //        page-type keys summaries/entities/concepts/others are OPTIONAL booleans,
@@ -786,7 +786,7 @@ router.get('/constellation', (_req, res) => {
 router.post('/constellation', (req, res) => {
   if (!validateConstellationPatch(req.body)) {
     return res.status(400).json({ code: 'invalid-constellation-setting',
-      error: 'Send one or more of mode (auto, full, light, off), mapOpen (true or false), tier (full, light, still or null) and layers (the layers that are on, or null).' });
+      error: 'Send one or more of mode (auto, full, light, off), mapOpen (true or false), tier (the measured level and when, or null) and layers (the layers that are on, or null).' });
   }
   try {
     const r = setConstellationSettings(req.body);

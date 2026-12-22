@@ -180,6 +180,18 @@ ok(level() === '2' && crumb() === 'Connect your AI agent', 'control: the connect
 doc.getElementById('su-level-back').press(); await tick();
 ok(level() === '1' && !!doc.getElementById('su-li-harness-codex'), '★ Back from connecting an agent goes to the first level, where the agents are; never to the same list on a page between', text(dock()).slice(0, 200));
 
+// v4.22.0 (B2 F1): Claude & ChatGPT's row opens its flow at once; its Back asked the server for an item called "phone" and drew "That request was not understood".
+for (const from of ['the first level', 'a door', 'the connect flow']) {
+  await fresh();
+  const items = []; const f0 = globalThis.fetch; globalThis.fetch = async (u, o) => { if (String(u).includes('/connect/item')) items.push(String(u)); return f0(u, o); };
+  if (from === 'the connect flow') await open({ section: 'connect', flow: 'connect' }); else if (from === 'the first level') await open({ section: 'agents-brain' });
+  await open({ section: 'connect', item: 'phone', flow: 'phone' });
+  ok(level() === '2' && crumb() === 'Claude & ChatGPT', 'control: Claude & ChatGPT is open, from ' + from, crumb());
+  doc.getElementById('su-level-back').press(); await tick();
+  ok(level() === '1' && !!doc.getElementById('su-li-harness-codex') && !items.some((u) => /id=phone/.test(u)), '★ Back from Claude & ChatGPT (opened from ' + from + ') is the first level; the server is never asked for an item of that name', [level(), items, text(dock()).slice(0, 200)]);
+  globalThis.fetch = f0;
+}
+
 section('§3 work in progress holds the panel');
 const typed = (v) => { const f = doc.getElementById('su-folder-path'); f.value = v; f.fire('input'); };
 await fresh(); await projectPage('tide-tables', 'folder');

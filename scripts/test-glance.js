@@ -85,7 +85,6 @@ const drawnNodes = (page) => page.split('<article class="hm-pc-node"').slice(1).
 async function home() {
   const [presence, needs, snooze, summary, memory, ov, plan] = [await get('/api/presence'), await get('/api/needs'), await get('/api/needs/snooze'), await get('/api/memory/projects/needs-summary'), await get('/api/memory'), await get('/api/setup/connect/overview'),
     (await call('POST', '/api/setup/instructions-all/plan', {})).body];
-  memory.projects.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));   // readHome
   const projects = memory.projects.map((p) => HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt, needs: null, needRows: null, resumes: false, keptAt: null, inUse: undefined, savedAnywhere: p.scopeCount > 0 }, summary.projects.find((e) => e.domain === p.domain && e.slug === p.project)));
   const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows });
   const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active;
@@ -124,6 +123,14 @@ await on(ana, async () => {
   const put = await call('PUT', '/api/needs/snooze', { key, fingerprint: RULE.fingerprintOf({ key, word: 'Instructions old' }) });
   ok(was === 1 && put.body.ok && await bare() === 0, '“Not now” in Home: gone from the widget too', { was, put: put.body });
 });
+
+section('§1a the order is by the save, not by the arrival (v4.22.0)');
+{
+  const need = (n) => ({ domain: 'code', slug: n, inUse: true, checkedAt: new Date().toISOString(), needs: [{ needId: 'fix:0', key: 'agents:code/' + n + ':0', snoozeKey: null, title: n + ' needs a look', tool: null, reason: null, kind: 'x', use: '' }] });
+  const f = { now: Date.now(), summary: { projects: [{ ...need('saved-long-ago'), savedAt: '2026-12-01T10:00:00.000Z', lastWriteAt: '2026-12-20T10:00:00.000Z' }, { ...need('saved-last'), savedAt: '2026-12-10T10:00:00.000Z', lastWriteAt: '2026-12-10T10:00:00.000Z' }] }, presence: null, rows: [], snoozes: [], overview: null, plan: null, team: { enabled: false, connections: [] }, sync: null, settled: new Set() };
+  const t = G.needsOf(f).map((x) => x.title);
+  ok(t.length === 2 && /saved-last/.test(t[0]), '★ the widget lists the project saved last first', t);
+}
 
 section('§1b the owner\'s P14 and a name that is a name (v4.19.0)');
 await on(ana, async () => {

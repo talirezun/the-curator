@@ -39,15 +39,18 @@ export function capFor(inUseCount, maxProjects = MAX_PROJECTS) {
   return Math.max(maxProjects, n);
 }
 
+/** When the project was saved, on the agent's clock; the file's time (when it reached this disk) only without one. Pure. */
+const savedAtOf = (r) => (Number.isFinite(Date.parse(r.writtenAt || '')) ? r.writtenAt : r.lastWriteAt || null);
+
 /**
  * The order a run checks projects in: in use here first, then the newest
- * save (`lastWriteAt`), then the store's own order. Pure; `inUse` is a Set of
+ * save (the agent's own time), then the store's own order. Pure; `inUse` is a Set of
  * `domain/project` keys.
  */
 export function orderForRun(rows, inUse) {
   const set = inUse instanceof Set ? inUse : new Set();
   return (Array.isArray(rows) ? rows : []).map((r, i) => ({ r, i, u: set.has(`${r.domain}/${r.project}`) ? 1 : 0 }))
-    .sort((a, b) => (b.u - a.u) || String(b.r.lastWriteAt || '').localeCompare(String(a.r.lastWriteAt || '')) || (a.i - b.i))
+    .sort((a, b) => (b.u - a.u) || ((Date.parse(savedAtOf(b.r) || '') || 0) - (Date.parse(savedAtOf(a.r) || '') || 0)) || (a.i - b.i))
     .map((x) => x.r);
 }
 
@@ -94,7 +97,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
       const key = `${r.domain}/${r.project}`;
       if ((forgotten.get(key) || -Infinity) >= startedAt) continue;
       const entry = await checkOne(r.domain, r.project, inUse.has(key), ctx, reads);
-      if (entry) next.set(key, { ...entry, lastWriteAt: r.lastWriteAt || null });
+      if (entry) next.set(key, { ...entry, savedAt: savedAtOf(r) });
       else if (kept.has(key)) next.set(key, { ...kept.get(key), inUse: inUse.has(key) });   // a failed check keeps the last answer
     }
     // A refresh that landed while this run was going is newer than anything it read.
@@ -142,7 +145,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     if (!entry) return null;
     entry.refreshedAt = now();
     forgotten.delete(key);   // the name is a project again (renamed back, made anew)
-    entry.lastWriteAt = kept.has(key) ? kept.get(key).lastWriteAt || null : null;
+    entry.savedAt = kept.has(key) ? kept.get(key).savedAt || null : null;
     kept.set(key, entry);
     return entry;
   }
@@ -171,21 +174,21 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   function read() { return answer(poke()); }
   /** The same answer without starting a check: for a reading that may not write or wait (the widget, brain/glance.js). */
   function peek() {
-    const at = new Map([...kept.values()].map((e) => [`${e.domain}/${e.slug}`, e.lastWriteAt || null]));
+    const at = new Map([...kept.values()].map((e) => [`${e.domain}/${e.slug}`, e.savedAt || null]));
     const a = answer(!!(running || waiting));
-    return { ...a, known: kept.size > 0 || lastRunAt !== -Infinity, projects: a.projects.map((e) => ({ ...e, lastWriteAt: at.get(`${e.domain}/${e.slug}`) })) };
+    return { ...a, known: kept.size > 0 || lastRunAt !== -Infinity, projects: a.projects.map((e) => ({ ...e, savedAt: at.get(`${e.domain}/${e.slug}`) })) };
   }
   function answer(computing) {
     // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`); `refreshedAt` stays inside.
     return { ok: true, computing, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
-      projects: [...kept.values()].map(({ refreshedAt, lastWriteAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
+      projects: [...kept.values()].map(({ refreshedAt, savedAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
   }
 
   /** The kept entry of one project (no run started), or null. */
   function entryOf(domain, project) {
     const e = kept.get(`${domain}/${project}`);
     if (!e) return null;
-    const { refreshedAt, lastWriteAt, ...rest } = e;   // eslint-disable-line no-unused-vars
+    const { refreshedAt, savedAt, ...rest } = e;   // eslint-disable-line no-unused-vars
     return fresh({ ...rest, inUse: rest.inUse === true });
   }
 

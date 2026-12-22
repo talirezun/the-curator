@@ -47,6 +47,11 @@ section('§1 — the order and the cap (pure + one run)');
   const inUse = new Set(['d/p00', 'd/p01', 'd/p02']);
   const ord = NS.orderForRun(rows, inUse).map((r) => r.project);
   ok(ord.slice(0, 3).join() === 'p02,p01,p00' && ord[3] === 'p19', '★ in use here first (newest save among them first), then newest save', ord.slice(0, 5));
+  // v4.22.0 (B2 F2): p-old arrived last (a Backup), p-new was SAVED last.
+  const two = [{ domain: 'd', project: 'p-old', writtenAt: '2026-12-01T10:00:00.000Z', lastWriteAt: '2026-12-20T10:00:00.000Z' }, { domain: 'd', project: 'p-new', writtenAt: '2026-12-10T10:00:00.000Z', lastWriteAt: '2026-12-10T10:00:00.000Z' }];
+  ok(NS.orderForRun(two, new Set()).map((r) => r.project).join() === 'p-new,p-old', '★ newest SAVE first, never the file that arrived last');
+  { const n2 = NS.createNeedsSummary({ listProjects: async () => two, compute: async () => [] }); n2.read(); await n2.whenIdle();
+    ok(n2.peek().projects.find((e) => e.slug === 'p-old').savedAt === two[0].writtenAt && !('savedAt' in n2.read().projects[0]), 'the widget’s reading carries the save’s own time; the route’s answer is unchanged', n2.peek().projects); }
   ok(NS.capFor(3) === 12 && NS.capFor(15) === 15 && NS.capFor(0) === 12, 'cap = max(12, in use)');
   const checked = [];
   const ns = NS.createNeedsSummary({

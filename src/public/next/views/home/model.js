@@ -120,6 +120,15 @@ export function mergeNeedsSummary(p, entry) {
     ...(typeof entry.knowledgeOnly === 'boolean' ? { knowledgeOnly: entry.knowledgeOnly } : {}) };
 }
 
+/**
+ * v4.22.0 (B2 F2): WHEN A PROJECT WAS SAVED: the agent's own time (`writtenAt`). `lastWriteAt` is when the file reached
+ * this disk, so after a Backup every handoff it brought read "saved just now"; it is used only when a save carries no time. PURE.
+ */
+export function savedAtOf(p) {
+  if (!p) return null;
+  return Number.isFinite(Date.parse(p.writtenAt || '')) ? p.writtenAt : (p.lastWriteAt || null);
+}
+
 /** "in use on this computer now" / "used 3 h ago on this computer" from THIS project's own use (presence.projects). PURE. */
 export function useOfProject(presence, domain, project, tool, now = Date.now()) {
   const list = presence && Array.isArray(presence.projects) ? presence.projects : [];
@@ -640,7 +649,8 @@ export function homeCards(o = {}) {
     const snoozedHere = [...snz].filter((k) => k.startsWith(pre)).length;
     const needs = all === null ? null : Math.max(0, all - snoozedHere);
     const r = projectReading(p, now);
-    const saved = p.lastWriteAt ? withAge('saved', fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
+    const at = savedAtOf(p);
+    const saved = at ? withAge('saved', fmtAge(at, now) || '') : 'no save yet';
     // A kept reading says its age; past a day it is neutral "Open to check" —
     // never a ◆ and never "Resumes" from an old check (audit M6).
     const old = r.state === 'old';

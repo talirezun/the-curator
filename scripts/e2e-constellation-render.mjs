@@ -122,7 +122,7 @@ ${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.c
 import { mountStage } from '/next/shared/constellation/stage.js';
 const q = new URLSearchParams(location.search);
 window.__events = [];
-if (q.get('burn')) { const ms = +q.get('burn'); const b = () => { if (window.__stage && window.__stage.tier === 'still') return; const t = performance.now(); while (performance.now() - t < ms) { /* a slow computer */ } requestAnimationFrame(b); }; requestAnimationFrame(b); }
+if (q.get('burn')) { const ms = +q.get('burn'); const until = q.get('burnFor') ? performance.now() + +q.get('burnFor') : Infinity; const b = () => { if ((window.__stage && window.__stage.tier === 'still') || performance.now() > until) return; const t = performance.now(); while (performance.now() - t < ms) { /* a slow computer */ } requestAnimationFrame(b); }; requestAnimationFrame(b); }
 window.__t0 = performance.now();
 window.__stage = await mountStage(document.getElementById('host'), {
   mode: q.get('mode') || 'auto', rememberedTier: q.get('tier') || null,
@@ -938,12 +938,95 @@ async function lightStage(conn) {
   await lp.close();
 }
 
-const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 let browser = null; let conn = null; let swBrowser = null;
+/** 3 · the ladder (T6, P16) on a software renderer. `--only ladder` runs it alone. */
+async function ladder() {
+  // ═══ 3 · the ladder on SwiftShader (T6) ═══════════════════════════════
+  console.log('\n3 · the ladder on a software renderer (SwiftShader)');
+  swBrowser = await launchBrowser({ extraArgs: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const swConn = await CdpConnection.connect(swBrowser.wsUrl);
+  // 3a · SwiftShader as it is on this computer: the renderer string alone → Light
+  const sp = await openStagePage(swConn);
+  const S = helpers(sp);
+  await S.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  const first = await sp.evaluate(() => window.__events.find((e) => e[0] === 'tier'));
+  const sw = await sp.evaluate(() => window.__stage.debug());
+  measured.swRenderer = sw.renderer; measured.swFirstTier = first && first[1]; measured.swFirstTierMs = first && first[4];
+  step('the software renderer is reported (' + sw.renderer + ')', /swiftshader/i.test(sw.renderer), sw.renderer);
+  step('T6: a software renderer → Light at once (' + (first && first[4]) + ' ms after mount), said to the host in plain words', first && first[1] === 'light' && first[4] < 5000 && /software/.test(first[2]) && first[3].remember === false, first);
+  // measured to its end: good at once, or three slow moments (a busy computer draws SwiftShader at 2 frames a second)
+  await S.until('the measuring to end', () => { const s = window.__stage; const p = s && s.debug().probe; return s && (s.tier === 'still' || (p && p.slow === 0)); }, undefined, 90000);
+  await S.asleep();
+  measured.swProbe = (await sp.evaluate(() => window.__stage.debug())).probe;
+  measured.swTierAfterProbe = await sp.evaluate(() => window.__stage.tier);
+  step('the probe after the settled view keeps Light when SwiftShader keeps up here (p90 ' + (measured.swProbe && Math.round(measured.swProbe.p90)) + ' ms), never up to Full', measured.swTierAfterProbe === (measured.swProbe && measured.swProbe.p90 > 40 ? 'still' : 'light'), measured);
+  await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
+  await S.asleep();
+  const swl = await S.screenWords();
+  step('T6: the grey line "Running lighter on this computer" is on screen in Light', /Running lighter on this computer/.test(swl), swl.slice(0, 300));
+  const swIdleL = await S.rafIn(3000);
+  measured.swIdleLight = swIdleL;
+  step('T5: Light on SwiftShader draws no frames when idle', swIdleL === 0, swIdleL);
+  await S.shot('cn-B-6a-light-swiftshader');
+  await sp.close();
+  // 3b · a computer whose frames take 50 ms. MEASURED: SwiftShader on this Mac draws
+  // Light at 60 fps (p90 16.7 ms, even at 40,000 pages on 2560 x 1440), so the
+  // slow computer is emulated by a busy page (?burn=50: 50 ms of work in every
+  // frame until the map draws still) and the REAL probe decides.
+  const tp2 = await openStagePage(swConn, { query: '?burn=50' });
+  const T = helpers(tp2);
+  // v4.22.0 (P16): one slow moment (9 s of slow frames once the map stands, then none) lowers nothing.
+  if (!browser) { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); }
+  const mo = await openStagePage(conn, { query: '?burn=90&burnFor=13000' });
+  const M = helpers(mo);
+  const began = await M.until('the first level', () => window.__stage && window.__stage.tier);
+  await M.until('the slow moment to be measured', () => { const p = window.__stage && window.__stage.debug().probe; return p && p.slow === 1; }, undefined, 30000);
+  await M.until('a good moment after it', () => { const p = window.__stage.debug().probe; return p && p.slow === 0 && p.p90 <= 40; }, undefined, 30000);
+  step('★ P16: one slow moment is measured, asked again 10 s later and forgotten: the map stays where it was', (await mo.evaluate(() => window.__events.filter((e) => e[0] === 'tier').map((e) => e[1]).join())) === began, await mo.evaluate(() => window.__stage.debug().probe));
+  await mo.close();
+  let stillMs = null;
+  try {
+    await T.until('the still drawing', () => window.__stage && window.__stage.tier === 'still', undefined, 60000);
+    stillMs = await tp2.evaluate(() => { const e = window.__events.find((x) => x[0] === 'tier' && x[1] === 'still'); return e ? e[4] : null; });
+  } catch { /* reported below */ }
+  const tdbg = await tp2.evaluate(() => window.__stage.debug());
+  measured.slowStillMs = stillMs; measured.slowProbe = tdbg.probe;
+  step('T6: on a computer whose frames take 50 ms the ladder reaches the still drawing, only after three slow moments 10 s apart (' + stillMs + ' ms; probe p90 ' + (tdbg.probe && Math.round(tdbg.probe.p90)) + ' ms)', tdbg.tier === 'still' && stillMs !== null && stillMs > 20000 && stillMs < 45000, { tier: tdbg.tier, stillMs, probe: tdbg.probe });
+  const tierEv = await tp2.evaluate(() => window.__events.filter((e) => e[0] === 'tier'));
+  step('onTierChange: Light then the still drawing, the measured step remembered', tierEv.length >= 2 && tierEv[0][1] === 'light' && tierEv.some((e) => e[1] === 'still' && typeof e[2] === 'string' && e[2].length > 5 && e[3].remember === true), tierEv);
+  await tp2.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
+  await T.asleep();
+  const sww = await T.screenWords();
+  step('T6: the grey line is on screen in the still drawing', /Running lighter on this computer/.test(sww), sww.slice(0, 300));
+  step('T6b: the kicker says "Light · still drawing"', /Light · still drawing/i.test(await tp2.evaluate(() => document.querySelector('.cst-kicker').textContent)));
+  step('T6b: no forbidden word in the still drawing', !FORBIDDEN.test(sww), sww.match(FORBIDDEN));
+  const sb = await badgeRects(tp2);
+  step('the still drawing keeps the 8 numbers as buttons and the dashed ring on 5', sb.length === 8 && sb.find((b) => b.n === 5).unlinked, sb);
+  const stillFaults = await tp2.evaluate(async () => {
+    const L = await import('/next/shared/constellation/labels.js');
+    const g = window.__stage.debug().geometry; if (!g) return ['no geometry'];
+    return L.placementFaults({ items: g.items, landmarks: g.landmarks }, g.lines, []);
+  });
+  step('T7: no title over a line, a badge or another title in the still drawing', stillFaults.length === 0, stillFaults);
+  const swIdle = await T.rafIn(3000);
+  measured.stillIdle = swIdle;
+  step('T5: the still drawing draws no frames when idle', swIdle === 0, swIdle);
+  const T2 = helpers(tp2);
+  await T2.pressAt('[data-cst-act="tierinfo"]');
+  const pop = await tp2.evaluate(() => { const p = document.querySelector('.cst-pop'); return p && !p.hidden ? p.innerText : null; });
+  step('the ⓘ opens the explanation with Open Settings (c5)', !!pop && /Open Settings/.test(pop) && /not affected/.test(pop), pop);
+  await T.shot('cn-B-6-light-still-tier-line');
+  await T2.pressAt('[data-cst-act="settings"]');
+  step('Open Settings goes to the host (onOpenSettings)', await tp2.evaluate(() => window.__events.some((e) => e[0] === 'settings')));
+  await tp2.close();
+}
+
+const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 try {
   if (ONLY === 'layers') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await layersRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   if (ONLY === 'links') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await linksAll(conn); throw Object.assign(new Error('only'), { only: true }); }
   if (ONLY === 'light') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await lightStage(conn); throw Object.assign(new Error('only'), { only: true }); }
+  if (ONLY === 'ladder') { await ladder(); throw Object.assign(new Error('only'), { only: true }); }
   if (ONLY === 'faint') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await faintRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   // ═══ 1 · the GPU browser: render on demand, the answer, presses ═══════
   console.log('\n1 · render on demand and the answer (this computer\'s GPU)');
@@ -1400,73 +1483,7 @@ try {
   await R.shot('cn-B-5-reduced-settled');
   await rp.close();
 
-  // ═══ 3 · the ladder on SwiftShader (T6) ═══════════════════════════════
-  console.log('\n3 · the ladder on a software renderer (SwiftShader)');
-  swBrowser = await launchBrowser({ extraArgs: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const swConn = await CdpConnection.connect(swBrowser.wsUrl);
-  // 3a · SwiftShader as it is on this computer: the renderer string alone → Light
-  const sp = await openStagePage(swConn);
-  const S = helpers(sp);
-  await S.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
-  const first = await sp.evaluate(() => window.__events.find((e) => e[0] === 'tier'));
-  const sw = await sp.evaluate(() => window.__stage.debug());
-  measured.swRenderer = sw.renderer; measured.swFirstTier = first && first[1]; measured.swFirstTierMs = first && first[4];
-  step('the software renderer is reported (' + sw.renderer + ')', /swiftshader/i.test(sw.renderer), sw.renderer);
-  step('T6: a software renderer → Light at once (' + (first && first[4]) + ' ms after mount), said to the host in plain words', first && first[1] === 'light' && first[4] < 5000 && /software/.test(first[2]) && first[3].remember === false, first);
-  await S.asleep();
-  measured.swProbe = (await sp.evaluate(() => window.__stage.debug())).probe;
-  measured.swTierAfterProbe = await sp.evaluate(() => window.__stage.tier);
-  step('the probe after the settled view keeps Light when SwiftShader keeps up here (p90 ' + (measured.swProbe && Math.round(measured.swProbe.p90)) + ' ms), never up to Full', measured.swTierAfterProbe === (measured.swProbe && measured.swProbe.p90 > 40 ? 'still' : 'light'), measured);
-  await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
-  await S.asleep();
-  const swl = await S.screenWords();
-  step('T6: the grey line "Running lighter on this computer" is on screen in Light', /Running lighter on this computer/.test(swl), swl.slice(0, 300));
-  const swIdleL = await S.rafIn(3000);
-  measured.swIdleLight = swIdleL;
-  step('T5: Light on SwiftShader draws no frames when idle', swIdleL === 0, swIdleL);
-  await S.shot('cn-B-6a-light-swiftshader');
-  await sp.close();
-  // 3b · a computer whose frames take 50 ms. MEASURED: SwiftShader on this Mac draws
-  // Light at 60 fps (p90 16.7 ms, even at 40,000 pages on 2560 x 1440), so the
-  // slow computer is emulated by a busy page (?burn=50: 50 ms of work in every
-  // frame until the map draws still) and the REAL probe decides.
-  const tp2 = await openStagePage(swConn, { query: '?burn=50' });
-  const T = helpers(tp2);
-  let stillMs = null;
-  try {
-    await T.until('the still drawing', () => window.__stage && window.__stage.tier === 'still', undefined, 40000);
-    stillMs = await tp2.evaluate(() => { const e = window.__events.find((x) => x[0] === 'tier' && x[1] === 'still'); return e ? e[4] : null; });
-  } catch { /* reported below */ }
-  const tdbg = await tp2.evaluate(() => window.__stage.debug());
-  measured.slowStillMs = stillMs; measured.slowProbe = tdbg.probe;
-  step('T6: on a computer whose frames take 50 ms the ladder reaches the still drawing in < 5 s after the map opens (' + stillMs + ' ms; probe p90 ' + (tdbg.probe && Math.round(tdbg.probe.p90)) + ' ms)', tdbg.tier === 'still' && stillMs !== null && stillMs < 5000, { tier: tdbg.tier, stillMs, probe: tdbg.probe });
-  const tierEv = await tp2.evaluate(() => window.__events.filter((e) => e[0] === 'tier'));
-  step('onTierChange: Light then the still drawing, the measured step remembered', tierEv.length >= 2 && tierEv[0][1] === 'light' && tierEv.some((e) => e[1] === 'still' && typeof e[2] === 'string' && e[2].length > 5 && e[3].remember === true), tierEv);
-  await tp2.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
-  await T.asleep();
-  const sww = await T.screenWords();
-  step('T6: the grey line is on screen in the still drawing', /Running lighter on this computer/.test(sww), sww.slice(0, 300));
-  step('T6b: the kicker says "Light · still drawing"', /Light · still drawing/i.test(await tp2.evaluate(() => document.querySelector('.cst-kicker').textContent)));
-  step('T6b: no forbidden word in the still drawing', !FORBIDDEN.test(sww), sww.match(FORBIDDEN));
-  const sb = await badgeRects(tp2);
-  step('the still drawing keeps the 8 numbers as buttons and the dashed ring on 5', sb.length === 8 && sb.find((b) => b.n === 5).unlinked, sb);
-  const stillFaults = await tp2.evaluate(async () => {
-    const L = await import('/next/shared/constellation/labels.js');
-    const g = window.__stage.debug().geometry; if (!g) return ['no geometry'];
-    return L.placementFaults({ items: g.items, landmarks: g.landmarks }, g.lines, []);
-  });
-  step('T7: no title over a line, a badge or another title in the still drawing', stillFaults.length === 0, stillFaults);
-  const swIdle = await T.rafIn(3000);
-  measured.stillIdle = swIdle;
-  step('T5: the still drawing draws no frames when idle', swIdle === 0, swIdle);
-  const T2 = helpers(tp2);
-  await T2.pressAt('[data-cst-act="tierinfo"]');
-  const pop = await tp2.evaluate(() => { const p = document.querySelector('.cst-pop'); return p && !p.hidden ? p.innerText : null; });
-  step('the ⓘ opens the explanation with Open Settings (c5)', !!pop && /Open Settings/.test(pop) && /not affected/.test(pop), pop);
-  await T.shot('cn-B-6-light-still-tier-line');
-  await T2.pressAt('[data-cst-act="settings"]');
-  step('Open Settings goes to the host (onOpenSettings)', await tp2.evaluate(() => window.__events.some((e) => e[0] === 'settings')));
-  await tp2.close();
+  await ladder();
 } catch (e) {
   if (!(e && e.only)) step('the run finished without an exception', false, e && e.stack ? e.stack : String(e));
 } finally {
