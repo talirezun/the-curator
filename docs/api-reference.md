@@ -395,7 +395,7 @@ Add a file into a domain. Sends a `multipart/form-data` request.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `domain` | string | Yes | Domain slug (must match a directory under `domains/`) |
-| `file` | file | Yes | File to add (`.txt`, `.md`, `.pdf`; max 50MB) |
+| `file` | file | Yes | File to add (`.txt`, `.md`, `.pdf`, `.csv`; max 50MB) |
 | `overwrite` | string | No | `"true"` to go ahead after a `409` below |
 
 **`409`, before anything is spent.** Without `overwrite`, a file whose name is already in `raw/`, or whose bytes were already added here under any name, answers `{duplicate: true, filename, message, plan}`. `plan` says what a press can change: `sameContent` (boolean); `kind`, `null` for a changed file, otherwise `nothing` (the current model read these bytes and no gap remains), `gaps` (one more reading to fill `gaps`, an array of plain phrases), `other-model` (a real reading, adding only what is new) or `unknown` (the model cannot be told); `previous` (`filename`, `ingestedAt`, `model`, `summaryPath`); `model`, `modelLabel`, `previousModelLabel`. With `overwrite`, `kind: nothing` makes no AI call: the stream's `done` event carries `tokenUsage.calls: 0`, no pages, and a notice in `warnings`.
@@ -432,7 +432,7 @@ curl -X POST http://localhost:3333/api/ingest \
 | `500` | LLM provider error; PDF parsing failure; filesystem write error |
 
 ```json
-{ "error": "Unsupported file type: .docx. Allowed: .txt, .md, .pdf" }
+{ "error": "The Curator cannot read this file. Save it as PDF, then add the PDF." }
 ```
 
 **SSE error frame — `MODEL_GONE` (pre-spend refusal)**
@@ -744,7 +744,7 @@ Free. Reads no file bytes — `files` is metadata only (`{name, size}`). Runs th
     "count": 1,
     "totalBytes": 812345,
     "accepted": ["report.pdf"],
-    "rejected": [{ "name": "notes.docx", "reason": "Unsupported file type: .docx — The Curator can ingest .txt, .md and .pdf files." }]
+    "rejected": [{ "name": "notes.docx", "reason": "The Curator cannot read this file. Save it as PDF, then add the PDF." }]
   },
   "estimate": {
     "inputTokensLow": 180000, "inputTokensHigh": 180000,
@@ -790,7 +790,7 @@ Creates a batch job from a `multipart/form-data` upload. Files are staged into t
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `domain` | string | Yes | Domain slug. |
-| `files` | file[] | Yes | 1–100 files, `.txt`/`.md`/`.pdf`, 50MB each, 2GB total per batch. |
+| `files` | file[] | Yes | 1–100 files, `.txt`/`.md`/`.pdf`/`.csv`, 50MB each, 2GB total per batch. |
 | `overwrite` | `'true'`/`'false'` | No | Re-add files already present in `raw/` instead of skipping them. Default `false`. |
 | `budgetUsd` | number | No | Optional spend cap for the whole batch. Default no cap. |
 
@@ -2081,6 +2081,15 @@ read.
 | `500` | Filesystem read error |
 
 ---
+
+`sourceTexts` (v4.22.0) is `{ keep, remove }` or `null` on a read-only domain: how many sources have no full text kept, and how many kept texts have no summary any more.
+
+## Full text of sources (`/api/source-texts`)
+
+**New in v4.22.0.** Keeps the full text of sources added before (`src/brain/source-text.js`). No AI, no cost.
+
+- **`GET /api/source-texts/preview?domain=<slug>`** → `{ ok, domain, items: [{ path, source, bytes }], skipped: [{ path, source, reason }], gone: [{ name, path }], bytes, basis }`. `reason` is `not-on-this-computer`, `no-text` or `too-large` (over 20 MB). It reads every original on this computer.
+- **`POST /api/source-texts/keep`** `{ domain, basis, skip? }` → `{ ok, kept, removed, undo }`. One change of Wiki health, undone as a whole. Refusals as for published dates (`basis-stale` among them); a `shared-*` or read-only domain is refused.
 
 ## POST /api/health/:domain/fix
 
@@ -3420,7 +3429,7 @@ Endpoints marked **SSE** stream `text/event-stream` progress events (`{type, mes
 | Path | Description |
 |---|---|
 | `GET /api/sharedbrain/list` | `{enabled, connections: [...]}` with tokens masked. v4.19.0: with the flag off it answers `200 {enabled: false, connections: []}`, because Home reads it on every load. v3.43.0+: each connection also carries an explicit boolean `has_admin_token` — true exactly for the connections `/admin-token/rotate` will not refuse with `no_admin_token`. It exists because `admin_token` is MASKED in this listing, and a client deciding whether to offer the admin affordances must not have to reason about how a credential happens to be redacted. v3.0.4+: each connection carries an additive `pending_pages` count — pages changed since `last_push_at` (∪ `pending_retry`, minus `permanent_skip`) across its contributing domains; cheap mtime scan only. Read-only connections always report 0. `pending_pages` and `pending_retry_pages` are each `null` (not `0`) when they could not be counted (an unreadable watermark or a domain scan that threw) — a client should read that as "unknown", never as "nothing pending". `pending_retry_pages` (**new in v3.72.1**, additive) is how many of `pending_pages` are automatic retries of a page that failed a previous push and still exists locally. It is read by the Shared Brain panel; the shell's Backup badge deliberately does NOT fold it in (`src/public/next/app.js`), and the navbar that once carried it went with the old shell in v3.41.0. `last_contribution_at` (**new in v3.72.1**) is set only once a push has actually sent a contribution — a push that finds nothing to send never moves it; a connection whose only recorded time predates v3.72.1 shows that older watermark instead, labelled as such by the client. **2026-12-02 (Team's brain):** the connections are counted in parallel, and each carries an additive `estimate` — the same local object `GET /api/sharedbrain/estimate?pages=<its pending_pages>` returns (model, `push` range, `resolve` per-difference price; no network, no LLM), or `null` when it could not be made.  |
-| `GET /api/sharedbrain/estimate?pages=N` | **New in v4.7.0** (P5-D9), read-only and local: no network, no LLM call. `pages` is one whole number from 0 to 100,000 (the pending count the client already shows; absent means 0). Returns `{needsKey, model, modelLabel, free, costNote, push: {pages, perPageLow, perPageHigh, usdLow, usdHigh} \| null, resolve: {usd} \| null, assumption: {pushPage, resolveCall}}`. Each pushed page is one delta call priced through `priceUsageUsd` with `calls: 1` (tier-aware) at the stated low and high usage (`src/brain/sharedbrain-estimate.js`); `resolve` is ONE combine conflict call (the number of such calls is unknown before a run, so no run total is offered). `push`/`resolve` are `null`, never `$0`, when the model's price is not published. 400 for any other `pages` — a sign, a fraction, an exponent, a repeated `pages`, `pages[]`, or a count above 100,000 (v4.7.0 fix round: never priced as something else); behind the feature-flag gate like every Shared Brain route. |
+| `GET /api/sharedbrain/estimate?pages=N` | **New in v4.7.0** (P5-D9), read-only and local: no network, no LLM call. `pages` is one whole number from 0 to 100,000 (the pending count the client already shows; absent means 0). Returns `{needsKey, model, modelLabel, free, costNote, push: {pages, perPageLow, perPageHigh, usdLow, usdHigh} \| null, assumption: {pushPage}}`. Each pushed page is one delta call priced through `priceUsageUsd` with `calls: 1` (tier-aware) at the stated low and high usage (`src/brain/sharedbrain-estimate.js`); Combine asks no model (v4.22.0), so it has no price. `push` is `null`, never `$0`, when the model's price is not published. 400 for any other `pages` — a sign, a fraction, an exponent, a repeated `pages`, `pages[]`, or a count above 100,000 (v4.7.0 fix round: never priced as something else); behind the feature-flag gate like every Shared Brain route. |
 | `POST /api/sharedbrain/save` | Body: `{connection: {...}}`. Validated server-side. UUIDs assigned if missing. Rejects with 400 if `github_pat` looks like a masked display value (defense against round-trip overwrites). v3.0.4+: optional boolean `read_only` field (defaults `false`) — set by the wizard when the PAT verdict is valid-but-no-write-access; read-only connections may have zero `local_domains`. v3.0.5+: optional `admin_token` (single-line string 16-200 chars or null; masked-ellipsis values refused) and `data_handling_terms` (`contributor_retains` \| `organisational`, persisted for invite re-display). **v4.1.2 (audit B3), on an EXISTING id:** `fellow_id` is kept (a different one → 400 `sharedbrain-fellow-id-fixed`); an update that omits `admin_token` keeps the stored one; adding one to a connection that has none → 403 `no_admin_token` (an admin code is set only when a connection is created); a different one → 403 `admin_token_mismatch` (rotate changes it). The admin code is a check on this computer only; what a person can change on GitHub is decided by their own GitHub token's permissions. **v4.1.2 (B4):** a `label`/brain name must be a single line of at most 200 characters. |
 | `DELETE /api/sharedbrain/:id` | Removes the connection from this computer. The remote shared repo is unaffected. **v4.1.2 (B8):** `409` (the write-conflict body) while THIS connection's push, pull, combine, revoke or token replace runs; an unrelated add does not block it. |
 | `POST /api/sharedbrain/:id/unskip` | v3.0.4+. Body: `{pages?: string[]}` — clears the listed pages from `permanent_skip` (omit `pages` to clear all) and resets their `pending_retry` strike counters, so they're re-attempted on the next push. Paths not actually skipped are ignored. Returns `{ok, unskipped, permanent_skip}`. Local config change only; not SSE. |
@@ -3497,11 +3506,14 @@ been measured against GitHub.
 
 ### Push, pull, synthesize, revoke (SSE)
 
+A push whose limits cut something from a fact or a list says so (v4.22.0): the result carries `cut: [string]`, one line per page, and the summary names the first three.
+
+
 | Path | Description |
 |---|---|
 | `POST /api/sharedbrain/:id/push` | Body: `{local_domain?: string}`. With `local_domain` set, pushes just that domain; without it, pushes **every** domain in `connection.local_domains` sequentially (v3.0.2+ — previously only `local_domains[0]`). For each domain: finds pages changed since `last_push_at`, runs local-LLM Delta combine, uploads contribution payloads. Per-domain `ok:false` results are emitted as `error` events; a final `done` event carries an aggregate `message` + `results[]`. v3.0.4+: returns **400** for `read_only: true` connections, before GitHub is asked (no `code`). Since v3.99.2 its sentence gives the step that works: a token with Contents: Read and write, then **Open Shared Brain** and **Leave this Shared Brain** on the brain's card (the domain page's read-only copy strip has no Leave), then join again with the same invite, as a new member (new `fellow_id`); and it says a new token can't change read-only. It used to say "re-run the Join wizard", which `/save` refuses while connected (`connectionClash`); `read_only` is fixed at join and `/:id/token` keeps it. GitHub rate-limit pressure is emitted as a `warn` event in the stream. SSE. |
 | `POST /api/sharedbrain/:id/pull` | Pulls the synthesised shared wiki into the local `domains/shared-<slug>/` read-only copy via the existing `writePage` pipeline. Registers in the write-registry and takes the read-only copy domain's `.write-lock` (v3.0.2+), so update/restart/sync/ingest return 409 while it runs. v3.0.3+: replace semantics — the union merge is bypassed for read-only copies and pages deleted from the shared wiki are pruned locally (result gains a `pruned` count; pruning is skipped when any page failed to process, to be safe). v3.0.4+: also reads `state.last-synthesis` and returns/persists `last_synthesis_at` (shown on the connection card), and surfaces rate-limit `warn` events. SSE. |
-| `POST /api/sharedbrain/:id/synthesize` | Runs the combine pipeline locally (admin operation). Aggregates contributions since the last combine, applies merge rules 1-5 from the design doc, writes synthesised pages back to shared storage. A malformed contribution now degrades to a per-page warning (`pages_failed` in the result) instead of aborting the run (v3.0.2+). v3.0.4+: returns **400** for `read_only: true` connections (since v3.99.2 with the same way to contribute as the push refusal); the result gains an additive `conflict_pages: string[]` naming pages with unresolved-contradiction markers this run. Registers in the write-registry. SSE. |
+| `POST /api/sharedbrain/:id/synthesize` | Runs the combine pipeline locally (admin operation). Aggregates contributions since the last combine, applies merge rules 1-5 from the design doc (no model since v4.22.0; two facts that disagree are both shown with who sent each and when; the result counts `conflicts` and `facts_cut`), writes synthesised pages back to shared storage. A malformed contribution now degrades to a per-page warning (`pages_failed` in the result) instead of aborting the run (v3.0.2+). v3.0.4+: returns **400** for `read_only: true` connections (since v3.99.2 with the same way to contribute as the push refusal); the result gains an additive `conflict_pages: string[]` naming pages with unresolved-contradiction markers this run. Registers in the write-registry. SSE. |
 | `POST /api/sharedbrain/:id/revoke` | Admin-only — GDPR Article 17. Body: `{admin_token, fellow_id, confirmation: "REVOKE-<fellow_id>"}`. Deletes the fellow's contributions + digest, scrubs Provenance-tainted shared pages (exact-token matching, v3.0.3), re-runs combine from scratch, appends to `state/revocations.jsonl`. v3.0.3+: writes a `state/revocation-in-progress` marker (ordinary combine refuses while it's active) and returns `ok:false, partial:true` with recovery guidance if the rebuild combine fails — re-running the revoke is idempotent and completes it. Admin-token comparison is constant-time. v3.0.5+: driven by the connection card's **Revoke a member…** panel (member picker + typed confirmation); the API contract is unchanged. SSE. |
 
 ### Invite-token utilities (no credentials)
@@ -4121,7 +4133,8 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 **`GET /api/memory/:domain/:project/tasks`** — read-only.
 
-- On: `{ ok, on: true, orchestration: { orchestrator: {agent, name, here}, agents: [{agent, name, harness, computer, here, role, lab, presence, lastSaved}], version, source, notice?, warnings }, spec: { present, version, saved, by, route: {route, via, from, at}, title, goal, decisions, warnings: [{line, text, reason}], sha256, newer? }, tasks: [{ id, title, state, needsYou, by, byAgent, pr: {label, url}|null, review, reviewAgent, needs, after, note, merge, since, source, givenBackBy?, reportNote?, reviewed?: {result: approved|changes-requested, agent, by, at, outdated, commit?, note?}, otherReports, handoff: {saved, headline, agent, name, route}|null }], counts: {todo, in-progress, in-review, merged, blocked, canceled}, needsYou: [ids] }`.
+- On: `{ ok, on: true, orchestration: { orchestrator: {agent, name, here}, agents: [{agent, name, harness, computer, here, role, lab, presence, lastSaved}], version, source, notice?, warnings }, spec: { present, version, saved, by, route: {route, via, from, at}, title, goal, decisions, warnings: [{line, text, reason}], sha256, newer? }, tasks: [{ id, title, state, needsYou, by, byAgent, pr: {label, url}|null, review, reviewAgent, needs, after, note, merge, since, source, givenBackBy?, reportNote?, reviewed?: {result: approved|changes-requested, agent, by, at, outdated, commit?, note?}, otherReports, handoff: {saved, headline, agent, name, route}|null }], counts: {todo, in-progress, in-review, merged, blocked, canceled, done}, needsYou: [ids] }`.
+- **Done (v4.22.0).** A task whose assignee reported `done` carries `done: true` (absent when false). Its `state` is `done` with no pull request and no review asked, or once the named reviewer approved; otherwise `in-review` (`needsYou: 'merge'` only with `merge: you` and an unmerged pull request). `saves[].tasks[].state`, live events and `presence.task` may also say `done`.
 - Off: `{ ok, on: false, eligible, agents, version }` (`eligible`: 2 or more agents; `version` is the record's, 0 when never set — Setup sends it back as `expect`). A task's `handoff.agent` (`<scope>/<machine>`) and `saved` open its full text through `GET /api/memory/:domain/:project/handoff?stream=<scope>&computer=<machine>&at=<saved>`. An unreadable `project.json` adds `error: 'meta-unreadable'` and a `notice`: orchestration reads off, a role is never guessed.
 - A task's `state` is decided by one rule (`taskBoard`, `src/brain/spec.js`): the Spec is the base; Merged and Canceled come only from it; otherwise the assignee's newest report newer than the Spec wins (`released` reads To do, `givenBackBy`); another agent's report never moves a task (`otherReports`, for Pro); Blocked and In review with `merge: you` set `needsYou` (`blocked` / `merge`); a task waiting on another is To do with `after`.
 - `reviewed` (v4.20.0) is there only when the agent the plan names as reviewer **reported** a result (`save_working_state` `tasks: [{id, review, of, commit?}]`); without it the review was only asked for. `outdated: true`: it does not cover what is there now (the assignee reported after the report the reviewer read, or after the review when it named none, the pull request changed, or the task went back to work; never on a merged, canceled or given-back task). It never moves the task. In a Team project another person's result has the same form with `from` (`{person, name, agent, computer, asOf}`), `by` is that person's name and there is no `note`.
@@ -5663,8 +5676,8 @@ content — recorded data, framed the same way `current.text` is, never instruct
 neutralised on the way out). Without `?previous=1`, `previous` carries the summary table above only
 — no `text`.
 
-There is at most **one** kept copy per `(scope, machine)` folder: the next cross-tool replacement
-overwrites it, so `previous` always reflects the most recently displaced handoff, never a history of
+There is at most **one** kept copy per `(scope, machine)` folder. Since v4.22.0 every overwrite makes it,
+save for a session's own later saves (spec §6b); the next copy overwrites it, so `previous` always reflects the most recently displaced handoff, never a history of
 every one.
 
 `machineIsThisMachine` is identity; `machineIsThisHost` is a *separate* fact, because a folder can
@@ -6311,6 +6324,17 @@ an integrator against the store (or against that tool) would otherwise have to i
   grown by v3.61.0 and v3.62.0 — on every response, scope-less or scoped, disclosed
   the same way every other field on this response already is (`test-working-state-disclosure.js`
   extended for it, never exempted).
+- **New in v4.22.0 (`save_working_state` `tasks`, the readers, wiki tools).** A task report may say
+  `state: done` (stored as `in-review` with `done: true`; spec §7d). `get_working_state` and
+  `get_project_context` gain `newerElsewhere: {scope, machine, harness, writtenAt}`, only when a
+  scope was named and a later save exists elsewhere. A document over one reply arrives as `part` /
+  `parts`, and the texts joined are the document. Task notes arrive up to 400 characters. For the
+  orchestrator, `orchestration.agents[].tasks[]` carries `done`, `pr` and `note` as reported.
+  `search_wiki` adds, on the computer only, `exact_lines` / `more_exact_lines` and `on_no_page`;
+  its `excerpt` is the line that answers the query. `compile_to_wiki` takes `source_text` and
+  replies `source_check: {details, on_pages, missing, missing_lines, more_lines?, note?}` (the first
+  400,000 characters are compared); on commit the text is kept beside the summary. `get_raw_source`
+  answers `from: "kept-text"` when the original is not on this computer.
 - **New in v3.65.0: `get_working_state` also forwards `knowledgeDomains` /
   `knowledgeDomainsDefaulted`** (and `knowledgeDomainsError` when `project.json` is unreadable), in
   the store's own spelling, exactly as `get_project_context` does — one fact, one spelling, across
@@ -7022,11 +7046,11 @@ never hold a token or Cloudflare's own text.
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
+| `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, appOlder (the server is newer than this copy: its pairing and update are refused `app-older`), adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
 | `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address and checks it. `{ ok, address, steps }`. The Cloudflare token is used for this call and not kept |
 | `POST /update` | `{ token }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent |
 | `POST /remove` | `{ token }` | Deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, then forgets locally. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
-| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, … }`. Called when the person opens the row; there is no timer |
+| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
 | `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
 | `POST /sign-out-all` | `{}` | `{ ok, signedOut }`: every grant revoked |
 | `POST /read-token` | `{}` | Sends the Claude & ChatGPT token saved in GitHub access to the server |

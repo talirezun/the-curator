@@ -70,7 +70,8 @@ cloud/               — Phone & web's server (a Cloudflare Worker, v4.21.0): wo
 skills/              — the Claude skills (my-curator, curator-continuity) + build.mjs
 scripts/             — test suites (run-tests.js is the manifest), release.js, repair scripts
 domains/<domain>/    — user data: CLAUDE.md (domain schema) · raw/ (gitignored) ·
-                       wiki/{entities,concepts,summaries,index.md,log.md} · state/ (working
+                       wiki/{entities,concepts,summaries,index.md,log.md} · sources/ (full
+                       text of each source, SYNCED) · state/ (working
                        state, SYNCED) · conversations/
 docs/                — user docs; docs/spec/working-state-v1.md is the PUBLIC on-disk format;
                        docs/dev/ is this guide's moved full text
@@ -83,6 +84,7 @@ llm-docs/            — self-contained markdown written for language models (th
 
 ### Product shape and UI → [decisions-app.md#product-shape-and-ui](docs/dev/decisions-app.md#product-shape-and-ui)
 - No vector DB / embeddings: chat retrieval is query-driven in `chat.js` within fixed budgets (60 KB content, 12 KB catalogue, 50 pages).
+- ONE look-up of a figure, date or name as text (`shared/detail-lookup.js`, v4.22.0) serves Ask, the MCP, the phone and the reader; it never rewrites a figure. Ask and ingest rank with `chat-tokens.js`, never Team's brain's tokenizer. → [full](docs/dev/decisions-knowledge.md#chat-and-compile)
 - No React/Vue, no build step. The rail is Home · Your brain · Team's brain · Agents' brain, then Backup · Pro · Settings; names ONLY from `shared/brains.js`; Ask and Add are tabs/buttons, not rail views. → [full](docs/dev/decisions-app.md#product-shape-and-ui)
 - The six design rules bind every view (`renderOverview`, one heading rule, step-body rule, `renderMonitor`, `identitySlotClass`/`domainIdentityClass`, `renderDepthCell`), plus the shared kit (`shared/format.js`, `status.js`, `notice.js`, `row.js`, `tabs.js`, `table.js`, `cur-fold`, `object-page.js`, `verbs.js`). → [full](docs/dev/decisions-app.md#product-shape-and-ui)
 - A warning, a cost or an outcome never sits behind a chevron (v3.16.1).
@@ -133,7 +135,7 @@ llm-docs/            — self-contained markdown written for language models (th
 ### Wiki write pipeline and Health → [decisions-knowledge.md#wiki-write-pipeline-and-health](docs/dev/decisions-knowledge.md#wiki-write-pipeline-and-health)
 - A wiki page has ONE spelling, `folder/slug.md`, on every system: `relPathOf` in `page-path.js`, never a bare `path.relative` for a path that is compared, kept or shown (`test-page-path.js`). → [full](docs/dev/decisions-knowledge.md)
 - Ingest, compile and the MCP's `compile_to_wiki` share ONE page-composition path, `writePage`; `health.js` is a SECOND, independently guarded write surface (`resolveInsideWiki`).
-- `writePage()` returns change records; `syncSummaryEntities` and `deduplicateBulletSections` are idempotent and always safe; `normalizePath` special-cases `index.md` and `log.md`.
+- `writePage()` returns change records; `syncSummaryEntities` and `dedupBulletsKeepingText` are idempotent and always safe; `writePage` refuses `index.md`, `log.md`, `CLAUDE.md` without `appFile: true`.
 - Compile is deterministic and idempotent by slug, and never regenerates `index.md` through the LLM.
 - Every write path (ingest, compile, `compile_to_wiki`) calls `ensurePagesInIndex` for EVERY page it touched that `index.md` lacks; only Health's previewed, deterministic **Rebuild index** (`indexDrift`) repairs the rest. → [full](docs/dev/decisions-knowledge.md#wiki-write-pipeline-and-health)
 - AI Health is READ-ONLY; the semantic-duplicate scan is opt-in, cost-gated and capped; a merge that DELETES requires a preview first.
@@ -149,6 +151,7 @@ llm-docs/            — self-contained markdown written for language models (th
 - A summary lists entities under "Entities Mentioned" and concepts under "Concepts Introduced or Referenced" — the page's FOLDER decides; Health's `summaryLinkSections` fix is guarded by `summaryTidyGuard` (never writes unless link targets and all other lines are unchanged). → [full](docs/dev/decisions-knowledge.md#wiki-write-pipeline-and-health)
 
 ### Ingest → [decisions-knowledge.md#ingest](docs/dev/decisions-knowledge.md#ingest)
+- One PDF reader (`pdf-text.js`); the text is read before `raw/` is written, and kept whole in `<domain>/sources/` (synced, not a page). A planned page no reply held is asked for alone, then a marked stub. → [full](docs/dev/decisions-knowledge.md#ingest)
 - The batch prompt's stable prefix must be byte-identical across batches, or caching silently costs more.
 - An ingest checks it can write BEFORE its first paid call (`assertIngestCanWrite`) and never throws a paid result away after it; text sources are decoded by `decodeTextBuffer`, `raw/` keeps the original bytes. → [full](docs/dev/decisions-knowledge.md#ingest)
 - An ingest fold redirects only a spelling variant (`isSpellingVariant`) and goes through the same no-lost-line guarantee; Jaccard folding is retired.
@@ -169,7 +172,7 @@ llm-docs/            — self-contained markdown written for language models (th
 - Conversation IDs are UUIDs validated at the route. Conversations are gitignored in the app repo but synced with the wiki — by design.
 
 ### Sync and Shared Brain → [decisions-knowledge.md#sync-and-shared-brain](docs/dev/decisions-knowledge.md#sync-and-shared-brain)
-- Synthesis treats contribution payloads as a trust boundary; identity comes from the storage path; `shared-*` mirrors are read-only everywhere.
+- Combine asks no model: two facts that disagree are both shown with who sent each (v4.22.0). Synthesis treats contribution payloads as a trust boundary; identity comes from the storage path; `shared-*` mirrors are read-only everywhere.
 - The admin token is shown ONCE; GitHub APIs are eventually consistent — never read-after-write on a correctness path; a truncated tree THROWS.
 - A prior version is content or `null`, never `''`; pages that never reached the collective are never diffed.
 - `push()`, `pull()` and `setup()` all guard their commit.
