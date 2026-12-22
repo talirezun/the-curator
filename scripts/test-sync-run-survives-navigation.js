@@ -379,7 +379,32 @@ section('§2b The steps of a run are read only while a run goes AND a page watch
     r.onSyncSteps(() => {});
     const p = r.startSyncRun('sync'); void p;
     await env.timers[0].fn();
-    ok(looks() === 0 && env.timers.length === 2, '2za: a hidden window: no look, only the timer', looks());
+    ok(looks() === 0 && env.timers.length === 1, '2za: a hidden window: no look and no timer', { looks: looks(), timers: env.timers.length });
+    env.hidden = () => false; r.wake();
+    ok(env.timers.length === 2, '2zb: shown again: the look that waited is set');
+    await env.timers[1].fn();
+    ok(looks() === 1, '2zc: and made');
+  }
+  {
+    // The deletion question is on the page before the badges are read again; any other end still waits for them.
+    const { d, r } = rig(jobOf({}));
+    let badges = 0; const slow = deferred();
+    r.configureSyncRun({ beforeSettle: () => { badges++; return slow.promise; } });
+    const p = r.startSyncRun('sync');
+    d.resolve(jsonRes(409, { error: 'This backup would delete 34 pages.', code: 'sync-deletions-need-confirm', details: { count: 34, confirmToken: 't' } }));
+    const o = await Promise.race([p, sleep(200).then(() => null)]);
+    ok(o && o.details.count === 34 && r.currentSyncRun() === null && badges === 1, '2zd: a question does not wait for the badges, which are read all the same', { o: !!o, badges });
+    slow.resolve();
+  }
+  {
+    // The app was restarted in the middle of a run this page only follows.
+    const { env, d, box, r } = rig(jobOf({}));
+    const p = r.startSyncRun('sync'); d.resolve(jsonRes(200, { pushResult: { pushed: true, filesChanged: 3 } })); await p;
+    const was = r.lastSyncOutcome();
+    r.adoptServerSyncJob({ running }); box.job = jobOf({});
+    await env.timers[env.timers.length - 1].fn();
+    const o = r.lastSyncOutcome();
+    ok(r.currentSyncRun() === null && o !== was && o.ok === null && o.seen === true && !o.steps.length, '2ze: an end nobody knows is not told as the outcome before it', o);
   }
 }
 
@@ -407,16 +432,22 @@ section('§3  The Sync view — a returning mount shows the run, never an idle p
 
   // onAction: two clicks never start two runs, even across mounts.
   const onAction = extractFunction(viewSrc, 'onAction', 'views/sync.js');
-  const mk = (running) => {
+  const mk = (running, st = { acting: null }, live = 'null') => {
     const log = [];
     const fn = new Function('state', 'render', 'currentSyncRun', 'startSyncRun',
-      `const live = null; const document = {}; const safeActive = () => null; const focusFirst = () => {};\n${onAction}\nreturn onAction;`)(
-      { acting: null }, () => log.push('render'), () => (running ? { kind: 'sync' } : null),
+      `const live = ${live}; const document = {}; const safeActive = () => null; const focusFirst = () => {};\n${onAction}\nreturn onAction;`)(
+      st, () => log.push('render'), () => (running ? { kind: 'sync' } : null),
       async (k) => { log.push('start:' + k); });
     return { fn, log };
   };
   const busy = mk(true);
   await busy.fn('push', 1);
+  const last = mk(false, { acting: null }, '{ done: Promise.resolve() }');
+  await last.fn('sync', 1);
+  ok(last.log.length === 0, '3f0: nor while the last steps of the run before are still being shown', last.log);
+  const acting = mk(false, { acting: 'sync' });
+  await acting.fn('sync', 1);
+  ok(acting.log.length === 0, '3f1: nor while the page itself says "Backing up…"', acting.log);
   ok(busy.log.length === 0, '3f: onAction does nothing while a run is going (no second start, no repaint)', busy.log);
   const idle = mk(false);
   await idle.fn('push', 1);

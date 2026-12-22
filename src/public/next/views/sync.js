@@ -588,10 +588,11 @@ function onSteps(token) {
   if (currentSyncRun() && !live.done) {
     showSteps(s.ended ? s.ended.steps : s.steps, token);
     if (s.ended) {
-      const mine = live;
+      const mine = live; const { pacer } = mine;
       // The outcome is said when its last step was shown, before the badges are read again.
       mine.done = (mine.pacer ? mine.pacer.done() : Promise.resolve()).then(() => {
-        if (live !== mine || !isCurrentMount(token)) return;
+        // Already settled: onSyncRunChanged, which waited for this too, shows it whole.
+        if (live !== mine || mine.pacer !== pacer || !currentSyncRun() || !isCurrentMount(token)) return;
         mine.frame = null;
         if (!s.ended.auto) { state.outcome = s.ended; state.settling = true; }
         patchPage(token);
@@ -733,13 +734,13 @@ function onSyncRunChanged(mountToken) {
   // The last steps are still being shown: the outcome waits for them (at most a few seconds), never the reverse.
   if (!currentSyncRun() && live && live.done) {
     const { done } = live;
-    done.then(() => { if (live) { live.done = null; if (!currentSyncRun()) onSyncRunChanged(mountToken); } });
+    done.then(() => { if (live && live.done === done) { live.done = null; if (!currentSyncRun()) onSyncRunChanged(mountToken); } });
     return;
   }
   const wasActing = state.acting;
   const run = currentSyncRun();
   if (live) {
-    if (run) { live.pacer = null; live.done = null; live.frame = null; live.said = []; live.auto = syncSteps().auto; showSteps(syncSteps().steps, mountToken); }
+    if (run) { if (live.pacer) live.pacer.stop(); live.pacer = null; live.done = null; live.frame = null; live.said = []; live.auto = syncSteps().auto; showSteps(syncSteps().steps, mountToken); }
     else { live.pressed = false; live.pacer = null; live.frame = null; }
   }
   seedFromSyncRun(state, run, lastSyncOutcome());
@@ -1931,7 +1932,8 @@ async function onAction(kind, token, opts) {
   // view, is still running in the shell; this click must not start a second
   // one beside it (that second run used to die with "Another sync check was
   // running at the same time" — what the owner read as "cancelled").
-  if (currentSyncRun()) return;
+  // Nor while the last steps of the run before are still being shown: the button reads "Backing up…" until then.
+  if (currentSyncRun() || state.acting || (live && live.done)) return;
   if (live) live.pressed = true;
   state.outcome = null;
   state.note = null;

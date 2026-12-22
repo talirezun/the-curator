@@ -140,7 +140,9 @@ export function createSyncRunner(env) {
     if (next && !next.steps && job && job.steps) next.steps = job.steps;
     ended = next;
     tellSteps();
-    try { if (hooks.beforeSettle && !(next && next.auto)) await hooks.beforeSettle(); } catch { /* never blocks the settle */ }
+    // A run that stopped on the deletion question asks it at once: the badges are read beside it, not before it.
+    const asks = !!(next && next.ok === false && next.details && isSyncDeletionCode(next.code));
+    try { if (hooks.beforeSettle && !(next && next.auto)) { const b = hooks.beforeSettle(); if (asks) Promise.resolve(b).catch(() => {}); else await b; } } catch { /* never blocks the settle */ }
     ended = null;
     job = null;
     outcome = next;
@@ -156,11 +158,11 @@ export function createSyncRunner(env) {
 
   /** A look for the steps alone: a run started here (its request brings the outcome), or the phone's copy. */
   async function lookAtSteps() {
+    // Nobody looks: no timer either. wake() goes on when the window is shown again.
+    if (env.hidden && env.hidden()) return;
     polls++;
-    if (!(env.hidden && env.hidden())) {
-      noteJob(await readJob());
-      tellSteps();
-    }
+    noteJob(await readJob());
+    tellSteps();
     if (watchers.size && lost < LOST_AFTER && goesOn()) schedulePoll();
   }
 
@@ -173,7 +175,7 @@ export function createSyncRunner(env) {
     noteJob(payload);
     if (!payload || payload.running) {
       tellSteps();
-      if (polls >= SYNC_JOB_POLL_MAX) { await settle(outcome); return; }
+      if (polls >= SYNC_JOB_POLL_MAX) { await settle(unknownEnd()); return; }
       schedulePoll();
       return;
     }
@@ -185,10 +187,13 @@ export function createSyncRunner(env) {
         ? { kind: last.kind, ok: true, message: describe(last.kind, last.result), result: last.result, steps: last.steps, error: null, at: last.finishedAt, seen: false }
         : failedFromJob(last));
     } else {
-      await settle(outcome);
+      await settle(unknownEnd());
     }
     if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
   }
+
+  /** A followed run whose end nobody knows (the app was restarted): nothing is claimed, least of all the outcome before it. */
+  const unknownEnd = () => ({ kind: run.kind, ok: null, message: null, error: null, steps: [], at: new Date().toISOString(), seen: true });
 
   function failedFromJob(last) {
     const o = { kind: last.kind, ok: false, message: null, error: last.error || 'The backup did not complete.',
@@ -221,6 +226,8 @@ export function createSyncRunner(env) {
       if (goesOn()) schedulePoll();
       return () => watchers.delete(fn);
     },
+    /** The window is shown again: the look that waited is made. */
+    wake() { if (watchers.size && goesOn()) schedulePoll(); },
     onSyncRunChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     configureSyncRun(h) { hooks = { ...hooks, ...(h || {}) }; },
 
@@ -324,6 +331,8 @@ const runner = createSyncRunner({
   clearTimeout: (...a) => clearTimeout(...a),
   hidden: () => typeof document !== 'undefined' && document.hidden === true,
 });
+
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) runner.wake(); });
 
 export const currentSyncRun = runner.currentSyncRun;
 export const lastSyncOutcome = runner.lastSyncOutcome;

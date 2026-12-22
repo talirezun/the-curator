@@ -294,7 +294,7 @@ section('§C v4.5.1\'s kept read, intact');
   const live = V.fresh();
   Object.assign(live, { status: STATUS, remote: REMOTE, pending: PENDING, identity: {}, domains: [], actionMessage: 'x', deletionAsk: { a: 1 }, disconnectConfirmOpen: true });
   const snap = V.snapshotSyncReadings(live, 5);
-  ok(JSON.stringify(Object.keys(snap).sort()) === JSON.stringify(['backup', 'computers', 'domains', 'identity', 'originals', 'overview', 'pending', 'readAt', 'remote', 'sb', 'status', 'statusError', 'statusErrorCode', 'statusErrorDetail']),
+  ok(JSON.stringify(Object.keys(snap).sort()) === JSON.stringify(['backup', 'computers', 'domains', 'identity', 'originals', 'overview', 'overviewAt', 'pending', 'readAt', 'remote', 'sb', 'status', 'statusError', 'statusErrorCode', 'statusErrorDetail']),
     'the kept read is READINGS only: never a form, a token, a question, a decision or an outcome', Object.keys(snap).join());
   const fresh = V.fresh();
   ok(fresh.actionMessage === null && fresh.deletionAsk === null && !('tokenForm' in fresh) && !('setupForm' in fresh) && fresh.disconnectConfirmOpen === false && fresh.remote === null && fresh.pending === null && fresh.tab === 'now',
