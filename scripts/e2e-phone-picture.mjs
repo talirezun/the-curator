@@ -57,7 +57,7 @@ function stub() {
 }
 /** What moves in the picture, and how it fits. Runs in the page. */
 function motion() {
-  const el = document.querySelector('.kit-live');
+  const el = document.querySelector('.kl-live');
   if (!el) return null;
   const an = document.getAnimations().filter((a) => a.effect && a.effect.target && el.contains(a.effect.target));
   const loops = an.filter((a) => a.effect.getTiming().iterations === Infinity);
@@ -161,7 +161,7 @@ try {
     await line('Claude asked, and your server answered'); await until('rest', () => !document.querySelector('.kl-run'));
     const c1 = await X(() => window.__x.checks); await delay(2100); await X(() => window.dispatchEvent(new Event('focus'))); await delay(400);
     step('the first question is shown; after it, coming back asks nothing more', await X((n) => window.__x.checks === n, c1), c1);
-    await press('su-ph-done'); await until('the end', () => !document.querySelector('.kit-live'));
+    await press('su-ph-done'); await until('the end', () => !document.querySelector('.kl-live'));
 
     // Refused, in the middle.
     await toStep3(theme, big); await press('su-ph-deploy'); await report(2, 'doing'); await line('Making room');
@@ -171,7 +171,7 @@ try {
     const seen = await X(() => { const r = document.getElementById('su-ph-again').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; });
     step('refused: it stands at its place, the reason and one button in sight', m.all === 0 && seen && /missing a permission/.test(m.line) && /Nothing was left/.test(m.more) && m.focus === 'su-ph-again' && fits(m), m); await shot(pic + '-3-refused');
     await key('Enter');
-    step('keyboard: Enter opens the form again, the token gone', await X(() => !document.querySelector('.kit-live') && document.getElementById('su-ph-cf-token').value === '' && document.activeElement.id === 'su-ph-cf-create'), await X(() => document.activeElement.id));
+    step('keyboard: Enter opens the form again, the token gone', await X(() => !document.querySelector('.kl-live') && document.getElementById('su-ph-cf-token').value === '' && document.activeElement.id === 'su-ph-cf-create'), await X(() => document.activeElement.id));
   }
 } catch (err) { step('the run finished', false, String(err && err.stack || err)); } finally {
   if (conn) { try { await conn.close(); } catch { /* */ } }

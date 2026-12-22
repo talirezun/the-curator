@@ -176,8 +176,6 @@ section('§6 the alerts\' parts and the menu');
   ok(/<p class="kit-notice-title">GitHub refused the token\.<\/p><p class="kit-notice-line">The token for x was rejected\.<\/p>/.test(e), 'the first sentence is the title, nothing dropped');
   ok(/Technical detail \(for support\): <code>remote: Invalid token \(code: sync-token-rejected\)<\/code>/.test(e), 'the support line, in full');
   ok(protectedTexts(e).length > 0, 'the pro-guard sees it as protected');
-  const o = P.outcomeNotice('Sync complete — updated 3 files from GitHub.');
-  ok(/role="status"/.test(o) && /data-never-pro/.test(o) && /id="sync-outcome"/.test(o), 'an outcome: role=status, never-pro');
   ok(/kit-notice-attention/.test(P.attentionNotice('Waiting on another write', 'An ingest is running.')), 'a warning: the attention tone');
   ok(M.splitFirstSentence('One. Two three.').title === 'One.' && M.splitFirstSentence('No stop').line === '', 'splitFirstSentence');
   ok(M.supportLine('d', 'c') === 'd (code: c)' && M.supportLine('', 'c') === 'code: c' && M.supportLine('', '') === '', 'supportLine');
@@ -194,7 +192,7 @@ section('§7 the kit guard');
   const bad = [...classes].filter((c) => /(row|chip|pill|badge|note|notice|table|fold|status|tab)(s)?(-|$)/.test(c.replace(/^syn-/, '')));
   ok(classes.size > 5 && bad.length === 0, 'no `syn-` class names a row, chip, note, table, tab or fold', [...classes].join(' ') + ' | bad: ' + bad.join(' '));
   const imports = [...pageSrc.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  ok(imports.every((p) => /^\.\.\/\.\.\/shared\/(object-page|tabs|row|status|notice|table|overview|explainer|format|bands|button|icons|drawer)\.js$/.test(p) || p === './model.js' || p === '../projects/doors.js'), 'page.js imports only kit parts and its model', imports.join(' '));
+  ok(imports.every((p) => /^\.\.\/\.\.\/shared\/(object-page|tabs|row|status|notice|table|overview|explainer|format|bands|button|icons|drawer|live-steps|sync-deletion-card|verbs)\.js$/.test(p) || p === './model.js' || p === '../projects/doors.js'), 'page.js imports only kit parts and its model', imports.join(' '));
   ok(!/document\.|window\./.test(pageSrc.replace(/\/\/.*$/gm, '')) && !/document\.|window\./.test(readFileSync(join(ROOT, 'src/public/next/views/sync/model.js'), 'utf8').replace(/\/\/.*$/gm, '')), 'model.js and page.js are DOM-free');
 }
 

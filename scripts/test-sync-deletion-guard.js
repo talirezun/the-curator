@@ -480,16 +480,17 @@ section('§6 the words');
     const sd = D.summarizeDeletions(dir, entries, before, new Set());
     eq(C.deletionHeadline(sd), D.deletionHeadline(sd), `card and server say the same sentence (${dir})`);
   }
-  const card = C.deletionCardHtml({ ...s, stale: true });
+  const { line } = await import('../src/public/next/shared/live-steps.js');
+  const card = line({ id: 'syn-line', state: 'ask', ...C.deletionAsk({ ...s, stale: true }), html: C.deletionButtonsHtml(s) });
   ok(card.includes('id="btn-deletions-cancel"') && card.includes('>Cancel<') && card.includes('id="btn-deletions-show"') && card.includes('>Show the pages<')
     && /class="btn btn-danger" id="btn-deletions-confirm"[^>]*>Delete them</.test(card), 'Cancel · Show the pages · Delete them (danger style)');
-  ok(card.includes('If you didn’t delete these on purpose, press Cancel. Nothing is changed.') && card.includes('this is a new question'),
+  ok(card.includes('If you didn’t delete them on purpose, press Cancel. Nothing is changed.') && card.includes('this is a new question'),
     'the owner’s wording, and a stale question says it is a new one');
   ok(!/chevron|<details|aria-expanded/.test(card), 'nothing on the card is behind a chevron');
   ok(proGuardFaults(card).length === 0, 'Pro guard rule 1: the card carries no Pro marking');
   const wrapped = '<div' + P.proAttr() + '>' + card + '</div>';
   ok(proGuardFaults(wrapped).length > 0, 'MUTATION CONTROL: the same card put behind Pro is flagged (it is protected by meaning: role=alert, data-never-pro, a confirm control)');
-  ok(protectedTexts(card).some((t) => /would delete 41 pages/.test(t)), 'its sentence is one of the protected texts the parity rule checks');
+  ok(protectedTexts(card).some((t) => /Delete 41 pages from GitHub\?/.test(t)), 'its sentence is one of the protected texts the parity rule checks');
   const list = C.deletionListHtml({ ...s, paths: ['a/<b>.md'], count: 3 });
   ok(list.includes('&lt;b&gt;') && !list.includes('<b>.md') && list.includes('and 2 more'), 'the reader list escapes every name and says how many are not listed');
 }

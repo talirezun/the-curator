@@ -38,6 +38,9 @@ import { needsBand, primaryCount } from '../../shared/bands.js';
 import { button, infoTip, linkButton } from '../../shared/button.js';
 import { setupDoor } from '../projects/doors.js';
 import { icon } from '../../shared/icons.js';
+import { liveSteps, place, route, share } from '../../shared/live-steps.js';
+import { deletionButtonsHtml } from '../../shared/sync-deletion-card.js';
+import { RENAME } from '../../shared/verbs.js';
 import { drawerSection, drawerGroup, drawerFacts, drawerNote } from '../../shared/drawer.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
@@ -116,12 +119,6 @@ export function statusReadNotice(message, detail, code, retrying) {
     detail: sup,
     actions: [{ label: retrying ? 'Reading…' : 'Try again', primary: true, attrs: { 'data-syn-act': 'status-retry', ...(retrying ? { 'aria-disabled': 'true' } : {}) } }],
   }) + '</div>';
-}
-
-/** An outcome: what happened, in words. */
-export function outcomeNotice(message) {
-  const { title, line } = splitFirstSentence(message);
-  return '<div class="syn-alert" id="sync-outcome" data-never-pro>' + notice({ tone: 'info', title, line }) + '</div>';
 }
 
 /** A warning that asks nothing (the split install, the wait on another write). */
@@ -297,10 +294,8 @@ export function notConnectedHtml() {
 //  v4.12.0 — THE BACKUP PAGE (pictures b1 b2 b3 b4 b5 p3)
 // ═══════════════════════════════════════════════════════════════════════════
 // Drawn from the kit: object page, needs band (shared/bands.js), rows,
-// markers' shapes (shared/status.js), buttons, drawer parts. The GLANCE (this
-// computer ⇄ GitHub ⇄ other computers) has no kit part yet (shared/viz.js's
-// flowDiagram names brains and takes only its own verbs), so it is drawn here
-// as LAYOUT (`syn-gl-*`) around kit markers — reported to the orchestrator.
+// markers' shapes (shared/status.js), buttons, drawer parts, and the picture
+// from shared/live-steps.js; `syn-map`, `syn-out…` only lay it out.
 
 /**
  * A state mark with this page's words. A fixed word is drawn by the kit's
@@ -316,44 +311,73 @@ export function stateMark(kind, word) {
     '<span class="kit-mk-word">' + esc(word) + '</span></span>';
 }
 
-/** Back up now, in its place (model.backUpNowPlace); '' when a need's row holds it. */
+/**
+ * Back up now, in its place (live.js `header`); '' when the picture's line or a need's row holds it. While the backup
+ * runs it keeps its place and the focus (aria-disabled; onAction refuses a second start by itself).
+ */
 export function backUpNowButton(place, acting, disabled) {
   if (place === 'none') return '';
   const label = acting === 'sync' ? 'Backing up…' : 'Back up now';
-  return '<button type="button" class="btn ' + (place === 'primary' ? 'btn-primary' : 'btn-secondary') + '" id="btn-sync-now" data-syn-place="' + esc(place) + '"' + (disabled ? ' disabled' : '') + '>'
+  return '<button type="button" class="btn ' + (place === 'primary' ? 'btn-primary' : 'btn-secondary') + '" id="btn-sync-now" data-syn-place="' + esc(place) + '"' + (acting ? ' aria-disabled="true"' : disabled ? ' disabled' : '') + '>'
     + '<span class="sync-now-icon' + (acting === 'sync' ? ' is-spinning' : '') + '">' + icon('sync', { size: 14 }) + '</span> ' + esc(label) + '</button>';
 }
 
-/** The glance picture (b1/b2): this computer ⇄ GitHub ⇄ each other computer. */
-export function glanceHtml(g, figMark) {
-  // `figMark`: the held "checking…" mark (views/sync.js checkingFigureHtml)
-  // after each count of this computer's edge, while a kept read refreshes.
-  const fm = typeof figMark === 'string' ? figMark : '';
-  const node = (nd, kind) => '<div class="syn-gl-node" data-gl-node="' + esc(nd.id) + '"' + (kind === 'this' ? ' data-gl-this' : '') + '>'
-    + '<p class="syn-gl-name">' + icon(kind === 'github' ? 'git' : 'computer', { size: 15 }) + '<span class="syn-gl-title">' + esc(nd.name) + '</span>'
-    + (nd.tag ? '<span class="syn-gl-tag">' + esc(nd.tag) + '</span>' : '') + '</p>'
-    + (kind === 'github' ? '<p class="syn-gl-repo"><code>' + esc(nd.repo) + '</code></p>' : '<p class="syn-gl-mark">' + stateMark(nd.mark.kind, nd.mark.word) + '</p>')
-    + (nd.sub ? '<p class="syn-gl-sub">' + esc(nd.sub) + '</p>' : '')
-    // H1: another computer's newer saves on GitHub, not here yet.
-    + (nd.saves ? '<p class="syn-gl-sub syn-gl-saves" data-gl-saves>' + markerShape('waiting') + ' ' + esc(nd.saves) + '</p>' : '') + '</div>';
-  const edge = (top, bottom, tone, id, mk) => '<div class="syn-gl-edge" data-gl-edge="' + esc(id) + '" data-tone="' + esc(tone) + '">'
-    + (top ? '<span class="syn-gl-label">' + esc(top) + (mk || '') + '</span>' : '<span class="syn-gl-label syn-gl-label-none" aria-hidden="true"></span>') + '<span class="syn-gl-line" aria-hidden="true"></span>'
-    + '<span class="syn-gl-label">' + esc(bottom) + (mk || '') + '</span></div>';
-  let out = node(g.thisNode, 'this') + edge(g.edge.up, g.edge.down, g.edge.tone, 'this-github', fm) + node(g.github, 'github');
-  for (const o of g.others) out += edge(o.edge.top, o.edge.bottom, o.edge.tone, 'github-' + o.id) + node(o, 'other');
-  return '<section class="syn-gl" data-syn-glance data-others="' + g.others.length + '" aria-label="This computer, GitHub and your other computers"><div class="syn-gl-in"' + (g.others.length > 1 ? ' data-many' : '') + '>' + out + '</div></section>';
+/** The picture's id, and the id its first line takes the focus by (a question, a failure). */
+export const LIVE_ID = 'syn-live';
+export const LINE_ID = 'syn-line';
+
+/** What stands under a line's words: the support line, the quiet seconds, its button(s). */
+function underLine(l, m, first) {
+  const b = l.ask ? deletionButtonsHtml(m.askDetails, { disabled: m.disabled })
+    : l.fix ? fixButton(l.fix, { primary: true, disabled: m.disabled, holds: l.fix.fix.act === 'back-up-now' })
+      : !l.button ? ''
+        : l.button.door ? button({ kind: 'primary', label: l.button.label, attrs: { 'data-setup-door': JSON.stringify(l.button.door) } })
+          : button({ kind: first ? 'primary' : 'secondary', label: l.button.label, disabled: !!m.disabled, id: l.button.act === 'try-again' ? 'btn-sync-again' : 'btn-sync-now',
+            attrs: l.button.act === 'try-again' ? { 'data-syn-act': 'try-again' } : {} });
+  return (l.quiet ? '<p class="syn-wait">' + esc(l.quiet) + '</p>' : '')
+    + (l.support ? '<p class="syn-support">Technical detail (for support): <code>' + esc(l.support) + '</code></p>' : '')
+    + (first && m.checking ? m.checking : '') + b;
 }
 
-/** The needs band (only from `needs`): the first fix is the view's one primary. */
+/**
+ * THE LIVE PICTURE (v4.22.0): this computer, GitHub, then the other computers and the phone; one line under it.
+ * `p` = live.js livePicture(); o = { rename, disabled, askDetails, checking (the held "checking…" mark), figMark (the same, on a count) }.
+ */
+export function pictureHtml(p, o = {}) {
+  const main = p.main;
+  const num = (cls, w, opens) => (w ? '<span class="syn-num is-' + cls + '">' + (opens ? linkButton({ label: w, id: 'syn-open-changes', attrs: { 'data-syn-act': 'open-changes', 'aria-haspopup': 'dialog' } }) : esc(w)) + (o.figMark || '') + '</span>' : '');
+  const out = (x) => '<li class="syn-out' + (x.tone ? ' is-' + x.tone : '') + (x.on ? ' is-on' : '') + '" data-out="' + esc(x.id) + '">' + icon(x.phone ? 'phone' : 'computer', { size: 26 })
+    + '<div><b>' + esc(x.name) + '</b><small>' + esc(x.when) + '</small></div>'
+    + '<p class="syn-out-state' + (x.strong ? ' is-strong' : '') + '">' + (x.mark ? markerShape({ done: 'ready', failed: 'error', still: 'waiting', off: 'off' }[x.mark], 12) : '') + '<span>' + esc(x.state) + '</span></p>'
+    + (x.saves ? '<small class="syn-out-more" data-gl-saves>' + esc(x.saves) + '</small>' : '') + (x.share ? share(x.share) : '') + '</li>';
+  const stage = place({ icon: 'computer', name: p.me.name, tag: 'this computer', sub: p.me.sub, mark: p.me.mark, state: p.me.state,
+    html: o.rename ? linkButton({ label: RENAME, id: 'syn-cn-rename', attrs: { 'data-syn-act': 'rename', 'aria-label': RENAME + ' this computer: ' + p.me.name } }) : '' })
+    + '<div class="syn-main">' + route({ id: 'syn-route', dir: 'hv', state: main.state, mark: main.mark, run: main.run }) + num('up', main.up, main.upOpens) + num('down', main.down) + '</div>'
+    + place({ icon: 'git', name: 'GitHub', sub: p.github.sub, state: p.github.state })
+    + (p.outs.length ? '<ul class="syn-outs" aria-label="Your other computers and your phone">' + p.outs.map(out).join('') + '</ul>' : '');
+  return liveSteps({
+    id: LIVE_ID, label: 'Backup: this computer, GitHub, your other computers and your phone', cls: 'syn-map' + (p.outs.length ? '' : ' is-two'), stage,
+    attrs: ' data-syn-glance data-others="' + p.outs.filter((x) => !x.phone).length + '"',
+    line: p.lines.map((l, i) => ({ id: i ? LINE_ID + '-' + i : LINE_ID, state: l.state, words: l.words, more: l.more, html: underLine(l, o, i === 0 || !p.lines[0].button) })),
+    steps: p.steps.length ? p.steps : null,
+  });
+}
+
+/** A need's ONE fix. `holds`: it is the page's Back up now (#btn-sync-now). */
+function fixButton(it, { primary, disabled, holds }) {
+  return button({ kind: primary ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, disabled: !!disabled && !it.fix.door,
+    id: holds ? 'btn-sync-now' : undefined,
+    attrs: it.fix.door ? { 'data-setup-door': JSON.stringify(it.fix.door), 'data-need': it.id } : { 'data-syn-act': 'need-' + it.fix.act, 'data-need': it.id } });
+}
+
+/** The needs the picture's line does not say (only from `needs`): the first fix is the primary when nothing above holds it. */
 export function backupNeedsHtml(items, disabled, stepDown) {
   if (!items || !items.length) return '';
   const firstBackUp = items.findIndex((it) => it.fix.act === 'back-up-now');
   return '<div class="syn-needs">' + needsBand({
     items: items.map((it, i) => ({
       icon: it.icon, reason: it.reason, detail: it.detail,
-      fix: button({ kind: i === 0 && !stepDown ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, disabled: !!disabled && !it.fix.door,
-        id: i === firstBackUp ? 'btn-sync-now' : undefined,
-        attrs: it.fix.door ? { 'data-setup-door': JSON.stringify(it.fix.door), 'data-need': it.id } : { 'data-syn-act': 'need-' + it.fix.act, 'data-need': it.id } }),
+      fix: fixButton(it, { primary: i === 0 && !stepDown, disabled, holds: i === firstBackUp }),
     })),
   }) + '</div>';
 }
@@ -375,26 +399,22 @@ export function backupQuietLine(pro) {
 }
 
 /**
- * The whole connected page (b1/b2 Simple; b3 Pro).
- *   m = { pro, headline:{lead,rest}, statusMark, thisLineHtml, backUpHtml, menuHtml,
- *         alertsHtml, glanceHtml, needsHtml, rowsHtml, tabsHtml, panelsHtml }
- * Simple: header → glance → needs → rows → quiet line; no tabs.
- * Pro: header → tabs → the panels (Now holds glance → needs → rows).
- * ONE primary per view: a need's fix wins it (shared/bands.js's rule) — THROWS.
+ * The whole connected page.
+ *   m = { pro, backUpHtml, menuHtml, pictureHtml, alertsHtml, needsHtml, rowsHtml, tabsHtml, panelsHtml }
+ * The picture and its line (every outcome and question) stand above the tabs in both modes, so no tab hides one.
+ * Simple: header → picture → needs → rows. Pro: header → picture → needs → tabs → the panels (Now holds the rows).
+ * ONE primary per view — THROWS.
  */
 export function backupPage(m) {
   const info = explainerMark('sync-page-info', 'backup.page');
-  const rest = m.headline.rest ? '<span class="syn-head-rest"> ' + esc(m.headline.rest) + '</span>' : '';
   const html = '<div class="syn-head syn-head-v412" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
     kicker: 'Backup',
     title: 'Backup and your computers',
     titleInfo: info.btn,
-    statusSentence: m.headline.lead,
-    statusMark: rest + (m.statusMark || ''),
     primaryAction: m.backUpHtml || '',
     moreMenu: m.menuHtml || '',
-    strip: (m.thisLineHtml || '') + (m.pro ? '' : (m.glanceHtml || '')),
-    needs: m.pro ? '' : (m.needsHtml || ''),
+    strip: m.pictureHtml || '',
+    needs: m.needsHtml || '',
     tabs: m.pro ? m.tabsHtml : '',
   }) + info.panel + '</div>'
     + (m.alertsHtml || '')
@@ -402,13 +422,12 @@ export function backupPage(m) {
     + backupQuietLine(m.pro);
   const p = primaryCount(html);
   if (p > 1) throw new Error('backupPage: one primary per view (got ' + p + ')');
-  if (m.needsHtml && primaryCount(m.backUpHtml || '') > 0) throw new Error('backupPage: the needs-you fix wins the primary');
   return html;
 }
 
-/** Pro's Now panel: the glance → the needs → the rows. */
+/** Pro's Now panel: the rows (the picture and the needs stand above the tabs). */
 export function backupNowPanel(m) {
-  return '<section class="syn-panel"' + panelAttrs('now', m.active) + '>' + (m.glanceHtml || '') + (m.needsHtml || '') + (m.rowsHtml || '') + '</section>';
+  return '<section class="syn-panel"' + panelAttrs('now', m.active) + '>' + (m.rowsHtml || '') + '</section>';
 }
 
 /** The original-files drawer's body (b4). `d` = model.originalsDrawerModel; `garbledHtml` from views/sync/garbled.js. */
@@ -467,7 +486,7 @@ export function connectionDrawerBody(facts, busy, revealWord, auto, token) {
 
 /** The changes drawer's body (Simple): what Back up now sends, by domain. */
 export function changesDrawerBody(f) {
-  const rows = f.pendingDomains.map((d) => ({ kind: 'needs-you', title: domainShown(d), sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
+  const rows = f.pendingDomains.map((d) => ({ kind: 'waiting', title: domainShown(d), sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
   return (rows.length ? drawerGroup({ label: 'To send · by domain', rows }) : '')
     + (f.incoming > 0 ? drawerNote(fmtCount(f.incoming) + (f.incoming === 1 ? ' change waits' : ' changes wait') + ' on GitHub to come here; Back up now also brings them in.') : '')
     + drawerNote('More in Pro: the list of files, Send only and Get only.');

@@ -1,0 +1,297 @@
+// views/sync/live.js — BACKUP, LIVE (v4.22.0, the owner's T11: "so we know what is happening, that something is not
+// stuck somewhere"). Facts, the server's steps and an outcome in, ONE plain picture out; views/sync/page.js draws it
+// with shared/live-steps.js. PURE and DOM-free.
+//
+//   · A thing moves only while the server says its step runs (GET /api/sync/job). No step known: words, no movement.
+//   · A line to another computer never moves: it fetches by itself and we cannot see it. So "up to 41 waiting": a
+//     computer that only fetched leaves no trace.
+//   · The phone's copy is its own job AFTER the backup: "backed up" is said first, and stays true when the copy fails.
+//   · One line says where the backup stands. When it carries the button, the header carries none.
+
+import { fmtCount } from '../../shared/format.js';
+import { ageOf, incomingFromWords, heldBackWords, splitFirstSentence, supportLine, needItems, needsHoldBackUp, stateOfOthers, TOKEN_DOOR } from './model.js';
+import { FIX_IN_SETUP } from '../projects/doors.js';
+import { deletionAsk } from '../../shared/sync-deletion-card.js';
+
+const changes = (n) => fmtCount(n) + (n === 1 ? ' change' : ' changes');
+const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
+const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
+
+/** A step's sentence is slow after this long. */
+export const SLOW_MS = 8000;
+/** The steps in which something travels between here and GitHub. */
+export const TRIPS = Object.freeze(['ask', 'in', 'send']);
+// `count` is the server's second `look`: after what came in is joined, the push half looks for changes again.
+const ORDER = Object.freeze(['look', 'ask', 'in', 'join', 'count', 'send']);
+const TITLES = Object.freeze({ look: 'Look for changes here', ask: 'Ask GitHub', in: 'Bring in changes', join: 'Join them with yours', count: 'Look for changes here again', send: 'Send changes', phone: 'Prepare the phone’s copy', 'phone-send': 'Send the phone’s copy' });
+
+/**
+ * The server's steps as the picture counts them: every step of ORDER once, 'waiting' until it began. A step that is
+ * done carries `quick`: shown between two readings, it makes its one journey instead of a loop.
+ */
+export function viewSteps(steps) {
+  const list = Array.isArray(steps) ? steps.filter((s) => s && typeof s.id === 'string') : [];
+  const by = Object.fromEntries(list.map((s) => [s.id, s]));
+  const after = (a, b) => !!(a && b && Date.parse(a.startedAt) > Date.parse(b.startedAt));
+  // The second look: it began after the join (or, with nothing to bring in, after GitHub was asked).
+  const again = by.look && (after(by.look, by.join) || (by.ask && by.ask.state !== 'doing' && after(by.look, by.ask)));
+  return ORDER.map((id) => {
+    const s = id === 'count' ? (again ? by.look : null) : by[id];
+    if (!s) return { id, state: 'waiting' };
+    if (id === 'look' && again) return { id, state: 'done', quick: true };
+    return { id, state: s.state, quick: s.state !== 'doing', ...(isNum(s.n) ? { n: s.n } : {}), startedAt: s.startedAt };
+  });
+}
+
+const WORDS = {
+  look: () => 'Looking for changes here…',
+  ask: () => 'Asking GitHub what is new…',
+  in: (s) => (isNum(s.n) ? 'Bringing in ' + changes(s.n) + '…' : 'Bringing in changes…'),
+  join: () => 'Joining them with yours…',
+  count: () => 'Looking for changes here…',
+  send: (s) => (isNum(s.n) ? 'Sending ' + changes(s.n) + ' to GitHub…' : 'Sending changes to GitHub…'),
+};
+const SLOW = {
+  look: ['Still looking for changes here', 'Started'],
+  ask: ['GitHub is slow to answer', 'Asked'],
+  in: ['Bringing in the changes takes a while', 'Started'],
+  join: ['Still joining the changes with yours', 'Started'],
+  count: ['Still looking for changes here', 'Started'],
+  send: ['Sending to GitHub takes a while', 'Started'],
+};
+const SAFE = 'Your changes are safe on this computer; you can leave this page.';
+export function agoWords(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 90) return plural(s, 'second', 'seconds') + ' ago';
+  return plural(Math.round(s / 60), 'minute', 'minutes') + ' ago';
+}
+const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** The step a frame is at: the one that goes, else the last that ended. */
+function nowIn(frame) {
+  const f = frame || [];
+  return f.find((s) => s.state === 'doing') || [...f].reverse().find((s) => s.state !== 'waiting') || null;
+}
+
+/** The line while a run goes. */
+export function runLine(frame, { auto = false, now = Date.now() } = {}) {
+  const s = nowIn(frame);
+  if (!s) return { state: 'doing', words: auto ? 'Automatic backup…' : 'Backing up…' };
+  const t = Date.parse(s.startedAt);
+  const ms = s.state === 'doing' && !s.quick && Number.isFinite(t) ? now - t : 0;
+  // The counted seconds stand beside the sentence, not in it: a screen reader hears the sentence once.
+  if (ms >= SLOW_MS) return { state: 'doing', words: SLOW[s.id][0], more: SAFE, quiet: SLOW[s.id][1] + ' ' + agoWords(ms) + '.' };
+  const w = WORDS[s.id](s);
+  return { state: 'doing', words: auto ? 'Automatic backup: ' + lower(w) : w };
+}
+
+/** "just now" · "10:35 today" · "yesterday 13:00" · "5 Dec 13:00": when a copy was made, said exactly. */
+export function whenWords(iso, now) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  if (Math.abs(now - t) < 120000) return 'just now';
+  const d = new Date(t);
+  const clock = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const day = (ms) => new Date(ms).toDateString();
+  if (d.toDateString() === day(now)) return clock + ' today';
+  if (d.toDateString() === day(now - 86400000)) return 'yesterday ' + clock;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) }) + ' ' + clock;
+}
+
+/** Claude & ChatGPT's box: what stands (`p`, /overview) and the copy being made (`job`). null when it is not on. */
+export function phoneBox(p, job, now) {
+  const goes = job && job.state === 'doing' ? job : null;
+  if (!p && !goes) return null;
+  const x = p || { state: 'none' };
+  const out = { id: 'phone', phone: true, name: 'Claude & ChatGPT', when: x.asOf ? 'as of ' + whenWords(x.asOf, now) : 'no copy from here yet' };
+  const st = goes && (goes.steps || []).filter((s) => s && s.state === 'doing').pop();
+  if (st && st.id === 'phone' && isNum(st.of) && st.of > 0) {
+    const n = Math.min(isNum(st.n) ? st.n : 0, st.of);
+    return { ...out, on: true, strong: true, tone: 'wait', state: Math.min(n + 1, st.of) + ' of ' + plural(st.of, 'domain', 'domains'), share: { n, of: st.of, doing: true } };
+  }
+  if (goes) return { ...out, on: true, strong: true, tone: 'wait', state: 'being refreshed' };
+  if ((job && job.state === 'failed') || (!job && x.line)) return { ...out, strong: true, tone: 'bad', mark: 'failed', state: 'not refreshed' };
+  if (job && job.state === 'done' && job.result && job.result.asOf) return { ...out, when: 'as of ' + whenWords(job.result.asOf, now), tone: 'lit', mark: 'done', state: 'same as GitHub' };
+  if (x.state === 'same') return { ...out, tone: 'lit', mark: 'done', state: 'same as GitHub' };
+  if (x.state === 'older') return { ...out, strong: true, tone: 'wait', mark: 'still', state: 'older than GitHub' };
+  if (x.state === 'none' || !x.asOf) return { ...out, strong: true, tone: 'wait', mark: 'off', state: 'not made here yet' };
+  // Another computer may have refreshed it since: only what is known here is said.
+  return { ...out, tone: 'dim', state: 'last sent from here' };
+}
+
+/** What the phone's copy is doing now, in words; '' when nothing goes. */
+function phoneNow(p, job) {
+  if (!job || job.state !== 'doing') return '';
+  const st = (job.steps || []).filter((s) => s && s.state === 'doing').pop();
+  if (st && st.id === 'phone-send') return 'Now sending your phone’s copy to GitHub.';
+  const share = st && isNum(st.of) && st.of > 0 ? ': domain ' + Math.min((isNum(st.n) ? st.n : 0) + 1, st.of) + ' of ' + st.of : '';
+  return 'Now preparing the copy your phone reads' + share + '.' + (!p || p.state === 'none' ? ' The first time takes a few minutes. You can leave this page.' : '');
+}
+
+/** The phone's own line, when its copy failed: the red mark stands here, never at "backed up". */
+function phoneFailed(p, job, now) {
+  const why = job ? (job.state === 'failed' ? job.line || 'The copy could not be made.' : '') : p && p.line;
+  if (!why) return null;
+  return { state: 'failed', words: p && p.asOf ? 'Your phone still reads the copy as of ' + whenWords(p.asOf, now) : 'Your phone has no copy yet', more: why };
+}
+
+const TOKEN_CODES = Object.freeze(['sync-token-rejected', 'sync-token-no-access']);
+const runFix = (it) => it.fix && it.fix.act === 'back-up-now';
+const fold = (list) => list.map((it) => it.reason + (it.id === 'merge-stopped' ? ': ' + it.detail : '')).map((t) => t.replace(/\.?$/, '.')).join(' ');
+const join = (...p) => p.filter(Boolean).join(' ');
+
+/** The line at rest: the first need, else where the knowledge stands. → { line, used (needs it speaks for) } */
+function restLine(f, needs, auto) {
+  const held = f.heldBack ? heldBackWords(f.heldBack).replace(/\.?$/, '.') : '';
+  const from = incomingFromWords(f);
+  const wait = f.incoming > 0 ? changes(f.incoming) + (from ? ' from ' + from : '') + (f.incoming === 1 ? ' waits' : ' wait') + ' on GitHub.' : '';
+  if (needs.length) {
+    const it = needs[0];
+    // One button on the screen for one action: the other needs Back up now fixes are said in the same line.
+    const same = runFix(it) ? needs.slice(1).filter(runFix) : [];
+    const failed = it.id === 'last-run-failed';
+    return { line: { state: failed ? 'failed' : 'ask', words: it.reason, more: join(it.detail.replace(/^./, (c) => c.toUpperCase()).replace(/\.?$/, '.'), fold(same)), fix: it }, used: [it, ...same] };
+  }
+  const say = (state, words, more) => ({ line: { state, words, more: more || '' }, used: [] });
+  if (f.pending === null) return say('unknown', 'The changes here could not be counted', wait);
+  if (f.pending > 0) return say('still', changes(f.pending) + (f.pending === 1 ? ' here is' : ' here are') + ' not backed up', join(wait || (auto && auto.enabled && !auto.paused ? 'Automatic backup sends them within 15 min.' : ''), held));
+  if (!f.lastBackupAt) return say('off', 'Not backed up yet', 'Back up now sends this computer’s knowledge to GitHub.');
+  if (f.needsUnknown) return say('unknown', 'Can’t check the backup now');
+  if (f.heldBack) return say('still', plural(f.heldBack, 'file is', 'files are') + ' not backed up', join(f.heldBack === 1 ? 'It looks like a key or password, so it is never sent.' : 'They look like keys or passwords, so they are never sent.', wait));
+  if (f.wikiBackedUp === false) return say('still', 'Not everything is backed up', wait);
+  // Only a MEASURED zero of originals may say everything (C-11); otherwise their row says what is only here.
+  const none = f.phone && f.phone.state === 'none' ? 'The copy your phone reads was not made on this computer yet. Back up now makes it.' : '';
+  return say('done', f.originals && f.originals.count === 0 ? 'Everything is backed up' : 'Your knowledge is backed up', wait || none);
+}
+
+/** What a finished run did, in words. `extras`: what else must be said (folders removed, kept copies, a gap). */
+export function doneLine(o, { now = Date.now(), extras = '', gap = '' } = {}) {
+  if (!o.result && o.message) { const t = splitFirstSentence(o.message); return { state: 'done', words: t.title, more: t.line }; }
+  const r = o.result || {};
+  const pull = o.kind === 'pull' ? r : r.pullResult || {};
+  const push = o.kind === 'push' ? r : r.pushResult || {};
+  const nIn = isNum(pull.filesChanged) ? pull.filesChanged : 0;
+  const nOut = push.pushed && isNum(push.filesChanged) ? push.filesChanged : 0;
+  const age = ageOf(o.at, now) || 'just now';
+  if (o.kind === 'pull') {
+    return { state: gap ? 'ask' : 'done', words: nIn ? 'Brought in ' + changes(nIn) : 'Nothing new on GitHub', more: join(age.replace(/^./, (c) => c.toUpperCase()) + '.', gap, extras) };
+  }
+  const did = [nOut ? 'sent ' + fmtCount(nOut) : '', nIn ? 'brought in ' + fmtCount(nIn) : ''].filter(Boolean).join(', ');
+  return { state: gap ? 'ask' : 'done', words: gap ? 'Backed up, with a gap' : 'Your knowledge is backed up',
+    more: join(did ? did.charAt(0).toUpperCase() + did.slice(1) + ', ' + age + '.' : 'Nothing new to send.', gap, extras) };
+}
+
+/** What a failed run left: what did arrive, and what is still only here. */
+export function failedLine(o, f, needs, { catalogue = () => true } = {}) {
+  const { title, line } = splitFirstSentence(o.error || 'The backup did not finish.');
+  const steps = Object.fromEntries(viewSteps(o.steps).map((s) => [s.id, s]));
+  // In only counts when it was joined: a run stopped before that put everything back.
+  const came = steps.in && isNum(steps.in.n) && steps.join && steps.join.state === 'done' ? changes(steps.in.n) + ' came in.' : '';
+  const left = f.pending > 0 && o.kind !== 'pull' && !/still (?:only )?on this computer/i.test(o.error || '')
+    ? 'Your ' + changes(f.pending) + (f.pending === 1 ? ' is' : ' are') + ' still only on this computer.' : '';
+  const stale = needs.find((n) => n.id === 'stale-changes');
+  const token = TOKEN_CODES.includes(o.code);
+  return { state: 'failed', words: title.replace(/\.$/, ''), more: join(line, came, left, stale ? stale.reason.replace(/^.*· t/, 'T').replace(/\.?$/, '.') : '', fold(needs.filter((n) => n.id === 'merge-stopped'))),
+    support: supportLine(o.detail, catalogue(o.code) ? o.code : ''),
+    button: token ? { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } : { act: 'try-again', label: 'Try again' } };
+}
+
+/**
+ * THE PICTURE. m = { f (backupFacts), now, pro, auto (autoBackupModel),
+ *   frame: the paced steps while a run goes, else null · acting: kind | null · runAuto,
+ *   outcome: { kind, ok, result, error, … } | null, extras, gap, ask: the deletion guard's details | null,
+ *   settling: the counts are older than the outcome,
+ *   note: { words, more, state } | null (Cancel; what arrived by itself), once: { how, icon, n } | null, phoneJob }
+ * → { me, main, github, outs, lines, steps, band, header }
+ */
+export function livePicture(m) {
+  const { now } = m;
+  let { f } = m;
+  let needs = needItems(f);
+  // The run has its answer and the counts are not read again yet: they say what they were before it.
+  if (m.settling && m.outcome && m.outcome.ok) {
+    f = { ...f, incoming: 0, ...(m.outcome.kind === 'pull' ? {} : { pending: 0 }) };
+    needs = needs.filter((n) => !runFix(n));
+  }
+  const going = !!(m.frame || m.acting);
+  const o = !going && m.outcome ? m.outcome : null;
+  const failed = o && o.ok === false && !m.ask ? o : null;
+  const frame = m.frame || (o && o.steps ? viewSteps(o.steps) : null);
+  const last = going ? nowIn(m.frame) : null;
+  const step = last && last.state === 'doing' ? last : null;
+  const phoneRuns = !!(m.phoneJob && m.phoneJob.state === 'doing');
+  const phoneSends = phoneRuns && (m.phoneJob.steps || []).some((s) => s && s.id === 'phone-send' && s.state === 'doing');
+
+  // ── the line(s) ──
+  let line; let used = []; let bandNeeds;
+  if (going) { line = runLine(m.frame, { auto: m.runAuto, now }); bandNeeds = needs.filter((n) => !runFix(n)); }
+  else if (m.ask) { line = { ...deletionAsk(m.ask), state: 'ask', ask: true }; bandNeeds = needs.filter((n) => !runFix(n)); }
+  else if (failed) { line = failedLine(failed, f, needs, m); bandNeeds = needs.filter((n) => !runFix(n) && !(line.button.door && n.id === 'token-refused')); }
+  else if (m.note) { line = { ...m.note }; bandNeeds = needs; }
+  // "Backed up" stands until something here changes; what the run had to say beside it stays.
+  else if (o && o.ok && (o.kind === 'pull' || !(f.pending > 0))) { line = doneLine(o, m); bandNeeds = needs; }
+  else {
+    ({ line, used } = restLine(f, needs, m.auto));
+    bandNeeds = needs.filter((n) => !used.includes(n));
+    if (o && o.ok) line.more = join(line.more, m.gap, m.extras);
+  }
+  const lines = [line];
+  if (!going && !m.ask && !failed) {
+    const p = phoneNow(f.phone, m.phoneJob);
+    if (p) line.more = line.state === 'done' ? join(p, m.gap, m.extras) : join(line.more, p);
+    const bad = phoneFailed(f.phone, m.phoneJob, now);
+    if (bad) { if (!line.fix && !needsHoldBackUp(bandNeeds)) bad.button = { act: 'back-up-now', label: 'Back up now' }; lines.push(bad); }
+  }
+
+  // ── this computer ──
+  const stale = needs.some((n) => n.id === 'stale-changes');
+  const age = ageOf(f.lastBackupAt, now);
+  const lastWords = age ? 'Last backup' + (age === 'time not known' ? ' · ' : ' ') + age : 'Not backed up yet';
+  const me = { name: f.thisName || 'This computer' };
+  if (!going && o && o.ok && o.kind !== 'pull' && !needs.length && !(f.pending > 0)) Object.assign(me, { mark: 'done', sub: 'Backed up ' + (ageOf(o.at, now) || 'just now') });
+  else if (failed && f.pending > 0) Object.assign(me, { mark: 'still', sub: changes(f.pending) + ' not backed up' });
+  else if (f.pending === null) Object.assign(me, { mark: 'unknown', sub: 'Changes not counted' });
+  else if (!f.lastBackupAt) Object.assign(me, { mark: 'off', sub: lastWords });
+  else if (f.pending > 0) Object.assign(me, { mark: stale ? 'ask' : 'still', sub: lastWords });
+  else if (needs.length || f.heldBack) Object.assign(me, { mark: 'still', sub: lastWords });
+  else if (f.needsUnknown) Object.assign(me, { mark: 'unknown', sub: lastWords });
+  else Object.assign(me, { mark: 'done', sub: 'Backed up' + (age === 'time not known' ? ' · ' : ' ') + age });
+  const stop = failed || m.ask ? (frame || []).find((s) => s.state === 'failed') : null;
+  const atHome = failed && stop && !TRIPS.includes(stop.id);
+  if (step && !TRIPS.includes(step.id)) me.state = 'busy';
+  if (atHome) me.state = 'bad';
+
+  // ── this computer ⇄ GitHub ──
+  const main = { state: '', up: '', down: '' };
+  if (step && TRIPS.includes(step.id)) {
+    const back = step.id === 'in';
+    main.run = { icon: step.id === 'ask' ? 'ask' : 'page', label: isNum(step.n) ? fmtCount(step.n) : '', how: step.quick ? (back ? 'back' : 'there') : back ? 'coming' : 'going' };
+  } else if (!going) {
+    const up = f.pending; const down = f.incoming;
+    main.state = m.ask ? 'need' : failed ? (atHome ? 'wait' : 'bad') : up === null ? 'dim' : stale ? 'need' : up > 0 || down > 0 || !f.lastBackupAt ? 'wait' : 'lit';
+    if (m.ask) main.mark = 'ask';
+    else if (failed && !atHome) main.mark = 'failed';
+    else {
+      main.up = up === null ? 'not counted' : up > 0 ? fmtCount(up) + ' to send' : '';
+      main.upOpens = up > 0;
+      main.down = down === null ? 'GitHub not checked' : down > 0 ? fmtCount(down) + ' to bring in' : '';
+    }
+    if (phoneSends) { main.run = { icon: 'phone', how: 'going' }; main.up = ''; main.down = ''; }
+    else if (m.once) { main.run = m.once; main.up = ''; main.down = ''; }
+  }
+
+  const github = { sub: [f.remoteDomains !== null ? plural(f.remoteDomains, 'domain', 'domains') : '', m.pro && f.remoteFiles !== null ? plural(f.remoteFiles, 'file', 'files') : ''].filter(Boolean).join(' · '),
+    state: step && (step.id === 'ask' || step.id === 'send') ? 'on' : '' };
+
+  const phone = phoneBox(f.phone, going ? null : m.phoneJob, now);
+  const outs = stateOfOthers(f, now).concat(phone ? [phone] : []);
+
+  const said = (frame || []).filter((s) => s.state !== 'waiting').map((s) => ({ words: TITLES[s.id] + (isNum(s.n) ? ' (' + fmtCount(s.n) + ')' : ''), state: s.state }));
+  const pSteps = !going && m.phoneJob && Array.isArray(m.phoneJob.steps) ? m.phoneJob.steps.filter((s) => s && TITLES[s.id]).map((s) => ({ words: TITLES[s.id], state: s.state })) : [];
+
+  // One place for the press: the line, the band, or the header.
+  const held = lines.some((l) => l.ask || (l.button && l.button.act !== 'setup') || (l.fix && runFix(l.fix))) || needsHoldBackUp(bandNeeds);
+  const asks = lines.some((l) => l.ask || l.button || l.fix) || bandNeeds.length > 0;
+  return { me, main, github, outs, lines, steps: said.concat(pSteps), band: bandNeeds,
+    header: held && !going ? 'none' : !going && !asks && f.primary === 'back-up-now' ? 'primary' : 'secondary' };
+}
