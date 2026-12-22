@@ -820,7 +820,7 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 
 - **Outcomes and Undo.** Each thing done while Setup is open is one line with its own **Undo**. After you close Setup, **Recent changes** (at the foot of the narrow panel, and on **What is left** in the wide one) lists every change Setup made on this computer in the last 30 days, each with **Undo**.
 - **Remove from this computer** (v4.18.0): one red outline button on an agent harness's own item, the reverse of Connect, with a preview and Undo for 30 days; see [§5b](#remove-from-this-computer-v4180).
-- **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, a backup need), **When you have time** (grey — Update available, Not connected, changes to commit, Health reviews titled *Your brain · ‹domain›*). One row per project or agent. The rail's Home badge counts red + amber, red when an agent can't work. While a required part of Setup is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup**.
+- **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, changes to commit or push, a backup need), **When you have time** (grey — Update available, Not connected, Health reviews titled *Your brain · ‹domain›*). One row per project or agent. The rail's Home badge counts red + amber, red when an agent can't work. While a required part of Setup is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup**.
 - **Home waits for Setup's first reading.** Right after launch, Home's rows that open Setup appear once Setup has read this computer, so a row never shows and then changes or disappears.
 - **A drawer closes before Setup opens.** A **Fix in Setup** door inside a page's drawer closes the drawer first, so Setup is never opened behind it.
 - **Connected · entry not found.** An agent harness that called The Curator from this computer in the last 3 days, or whose connection is open now, but whose settings entry The Curator cannot find, reads **Connected · entry not found**: it is working, so it is not counted and Setup offers no second Connect. Once it has made no call for 3 days and its connection is closed, it **Needs you**: Setup lists **<Agent> lost its connection**, and **Reconnect** opens its Connect step. The project page says the same (**Lost its connection**, with **Fix in Setup** opening that same Connect step), and an older save from this computer no longer counts as proof that it is connected.
@@ -2033,8 +2033,8 @@ Below are up to three lists. Each row has one button:
 | List | What is in it |
 |---|---|
 | **An agent can't work** (red) | Connecting an agent failed |
-| **Needs you** (amber) | What only you can do: a step in Setup, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
-| **When you have time** (grey) | Updates that are available, things to commit, choices in Health |
+| **Needs you** (amber) | What only you can do: a step in Setup, changes to commit or push, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
+| **When you have time** (grey) | Updates that are available, choices in Health |
 
 - The number on **Home** in the rail counts the red and amber rows.
 - **Not now · back in 3 days** puts an optional row aside (Health choices, old instructions), on this computer. A backup, a failure, anything that costs money and a save under another name cannot be put aside. It stays visible as *1 snoozed*, with **Show**, and comes back early if it changes.

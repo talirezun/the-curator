@@ -182,7 +182,7 @@ const afterRun = { ok: true, projects: macPlan().projects.map((p) => ({ ...p, fi
 const ovC = withFacts(ov, { 'cedar-notes': ['CLAUDE.md'], lantern: ['CLAUDE.md', 'AGENTS.md'] });
 const withCommit = L.leftModel(ovC, { plan: afterRun, settled: new Set() });
 const ci = withCommit.items.find((i) => i.kind === 'commit');
-ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lantern have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lantern have changes to commit", grey (never one per file)');
+ok(ci && ci.level === 'amber' && ci.title === 'cedar-notes and lantern have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lantern have changes to commit", amber: it needs the person (never one per file)');
 ok(withCommit.projects.find((l) => l.title === 'lantern').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
 ok(ci && /- cedar-notes: CLAUDE\.md\n- lantern: CLAUDE\.md and AGENTS\.md\n/.test(ci.prompt) && /git commit -m "[^"]+" -- <files>/.test(ci.prompt), 'its request names each folder\'s files, from the facts', ci && ci.prompt);
 // v4.21.0 (F1, the owner's case): a project that left the overview (deleted, in the Trash) gives no row; a browser note is never read.
@@ -192,13 +192,13 @@ const gone = (o, names) => { const c = JSON.parse(JSON.stringify(o)); const sec 
 const oneGone = L.leftModel(gone(ovC, ['lantern']), { plan: afterRun, settled: new Set() });
 ok((oneGone.items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes has changes to commit', 'a deleted project is never named in "has changes to commit"', oneGone.items.map((i) => i.title));
 const allGone = L.leftModel(gone(ovC, ['lantern', 'cedar-notes']), { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lantern', folder: 'lantern', files: ['CLAUDE.md'] }], prompt: 'a kept note' } });
-ok(!allGone.items.some((i) => i.kind === 'commit') && !HM.homeLevels([], allGone).grey.some((r) => /changes to commit/.test(r.title)), 'no project with facts: no row on Setup or Home, whatever a kept note says');
+ok(!allGone.items.some((i) => i.kind === 'commit') && ![...HM.homeLevels([], allGone).amber, ...HM.homeLevels([], allGone).grey].some((r) => /changes to commit/.test(r.title)), 'no project with facts: no row on Setup or Home, whatever a kept note says');
 ok(!L.leftModel(ov, { plan: afterRun, settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'lantern', folder: 'lantern', files: ['CLAUDE.md'] }], prompt: 'a kept note' } }).items.some((i) => i.kind === 'commit'), 'git says committed (no facts): no row, whatever a kept note says');
 const renamedOv = JSON.parse(JSON.stringify(ovC)); projectsOf(renamedOv).find((i) => String(i.id).endsWith('/lantern')).title = 'Lumina site';
 ok((L.leftModel(renamedOv, { plan: afterRun, settled: new Set() }).items.find((i) => i.kind === 'commit') || {}).title === 'cedar-notes and Lumina site have changes to commit', 'the row names a project as its own line does (its live title)');
 const noFolder = JSON.parse(JSON.stringify(ovC)); for (const it of projectsOf(noFolder)) it.folderSet = false;
 ok(!L.leftModel(noFolder, { plan: afterRun, settled: new Set() }).items.some((i) => i.kind === 'commit'), 'a project with no folder here has no row (a new project of an old name)');
-const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: 'grey', word: ci.word, markKind: ci.markKind, verb: 'Copy' }, { id: 'c' });
+const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: ci.level, word: ci.word, markKind: ci.markKind, verb: 'Copy' }, { id: 'c' });
 ok(/Copy the request for my agent/.test(ch) && !/btn-primary/.test(ch), 'its card\'s press is "Copy the request for my agent" (secondary + copy, per the verb map)');
 ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skills old', tool: 'codex' }, { title: 'Codex · Instructions old', tool: 'codex' }] }, { inUse: false })) === JSON.stringify([{ cls: 'instructions-old', tool: 'codex', reason: null }]),
   'the overview\'s counted needs: no this-computer class for an idle project, never "Skills old" (A9)');
@@ -215,10 +215,10 @@ ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skil
   ok(all.length === 1 && all[0].title === 'cedar-notes and lantern have changes to commit or push' && all[0].word === 'Not committed yet', 'What is left: still ONE shared request for both', all.map((i) => i.title));
   const none = L.leftModel(ov, at);
   const ci2 = (x) => x.items.find((i) => i.kind === 'commit');
-  ok(ci2(m) && ci2(m).level === 'grey' && m.needs.includes(ci2(m)) && m.count === none.count + 1 && HM.homeLevels([], m).setupRows === m.count && L.railLeft(m).left === m.count && L.leftTitle(m) === 'Setup · ' + m.count + ' left', '★ it counts ONCE (one request does all), the same on the head, the rail and Home', [m.count, none.count]);
+  ok(ci2(m) && ci2(m).level === 'amber' && m.needs.includes(ci2(m)) && m.count === none.count + 1 && HM.homeLevels([], m).setupRows === m.count && L.railLeft(m).left === m.count && L.leftTitle(m) === 'Setup · ' + m.count + ' left', '★ it counts ONCE (one request does all), the same on the head, the rail and Home', [m.count, none.count]);
   const own = L.commitOf(m, 'project:projects/lantern');
   ok(own.title === 'lantern has commits to push' && /- lantern: AGENTS\.md\n/.test(own.prompt) && !/cedar-notes/.test(own.prompt) && L.commitOf(m, 'project:projects/river-gate') === null, '★ P1: one project’s request names that project only', own.title);
-  const doorsOf = (x) => HM.homeLevels([], x).grey.filter((r) => /to commit|to push/.test(r.title)).map((r) => r.fix.door);
+  const doorsOf = (x) => HM.homeLevels([], x).amber.filter((r) => /to commit|to push/.test(r.title)).map((r) => r.fix.door);
   ok(JSON.stringify(doorsOf(m)) === JSON.stringify([{ section: 'agents-brain', left: 'commit' }]), 'Home, two projects: one row, to the shared card', doorsOf(m));
   const single = L.leftModel(facts(ov, { lantern: { files: ['AGENTS.md'], push: ['AGENTS.md'] } }), at);
   ok(JSON.stringify(doorsOf(single)) === JSON.stringify([D2.projectTarget('projects', 'lantern')]), '★ P1: Home, one project: its own page', doorsOf(single));
@@ -234,9 +234,15 @@ ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skil
 section('§7 one order inside a level (01b): projects, then agents, then the commit row');
 const withC = L.leftModel(withFacts(ov, { 'cedar-notes': ['CLAUDE.md'] }), { plan: macPlan(), settled: new Set() });
 const greyKinds = withC.items.filter((i) => i.level === 'grey').map((i) => i.kind);
-ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: cedar-notes, lantern, river-gate, Codex, then the commit row', greyKinds);
+ok(greyKinds.join(',') === 'project,project,project,agent', 'grey: cedar-notes, lantern, river-gate, then Codex', greyKinds);
+ok(withC.needs.map((i) => i.kind).join(',') === 'agent,project,project,commit', 'what needs you: OpenCode (red), the two team projects, then the commit row', withC.needs.map((i) => i.kind));
 const lvC = HM.homeLevels([], withC);
-ok(lvC.grey.map((r) => r.key.split(':')[1]).join(',') === 'project,project,project,harness,commit', 'Home\'s grey rows follow the same order', lvC.grey.map((r) => r.key));
+ok(lvC.grey.map((r) => r.key.split(':')[1]).join(',') === 'project,project,project,harness' && lvC.amber.map((r) => r.key.split(':')[1]).join(',') === 'project,project,commit', 'Home\'s rows follow the same order', [lvC.amber.map((r) => r.key), lvC.grey.map((r) => r.key)]);
+// v4.22.0: one thing, one figure. What Setup counts as left is what Home's badge counts: never "1 left" in Setup over a row Home lists under "When you have time".
+for (const [name, x] of [['as it is', m], ['settled', settled], ['two to commit', withCommit], ['one more to commit', withC]]) {
+  const h = HM.homeLevels([], x);
+  ok(h.badge === x.count && h.setupRows === x.count && h.red.concat(h.amber).map((r) => r.key).sort().join() === x.needs.map((i) => 'left:' + i.key).sort().join(), '★ Setup\'s "' + x.count + ' left" = Home\'s badge = Home\'s red and amber rows, thing by thing (' + name + ')', [x.count, h.badge, h.red.concat(h.amber).map((r) => r.key)]);
+}
 
 section('§8 picture 08: an agent that did not confirm the connection');
 const ov8 = macOverview();

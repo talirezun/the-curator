@@ -1254,7 +1254,8 @@ export function leftRow(item) {
  * Home's rows in three levels. `active` = applySnooze(homeNeeds(…)).active;
  * `left` = views/setup/left.js leftModel(…). → { red, amber, grey, badge, tone, setupRows }
  * `badge` (the rail's Home figure) counts red + amber; `tone` is 'error' when
- * an agent can't work. `setupRows` = the rows that open Setup (= left.count). PURE.
+ * an agent can't work. `setupRows` = the red and amber rows that open Setup, counted
+ * as listed; it must equal left.count (test-setup-left.js). PURE.
  */
 export function homeLevels(active, left) {
   const out = { red: [], amber: [], grey: [] };
@@ -1272,5 +1273,5 @@ export function homeLevels(active, left) {
   const rank = (x) => (x.question ? 0 : x.setup ? 1 : 2);
   for (const k of ['amber', 'grey']) out[k].sort((a, b) => rank(a) - rank(b));
   const badge = needsCount(out.red) + needsCount(out.amber);
-  return { ...out, badge, tone: out.red.length ? 'error' : badge ? 'needs-you' : null, setupRows: L ? L.count : 0 };
+  return { ...out, badge, tone: out.red.length ? 'error' : badge ? 'needs-you' : null, setupRows: out.red.concat(out.amber).filter((r) => r.setup).length };
 }
