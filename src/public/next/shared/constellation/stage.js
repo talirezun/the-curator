@@ -20,7 +20,7 @@
  *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · fitAnswer({force}) · openTip() · destroy()
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
- *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
+ *   stage.tier ('full'|'soft'|'light'|'still'|null) · stage.tierReason (plain words)
  *   MOVING AROUND (CN-23): drag turns, right-drag or Shift-drag moves, the
  *   wheel or a pinch zooms toward the cursor (damped), a double-click on a
  *   dot flies to it, on empty space (or Esc) steps back; titles appear as
@@ -80,7 +80,7 @@
  */
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
-import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, REASONS, targetTier } from './tiers.js';
+import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, TIERS, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, FEW, fewGain, fewShare, fewLift, roomAllowance, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
@@ -233,14 +233,6 @@ async function getJson(fetchFn, url, etag) {
   } catch { return { status: 0, data: null }; }
 }
 
-async function batteryState() {
-  try {
-    if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') return null;
-    const b = await Promise.race([navigator.getBattery(), new Promise((r) => setTimeout(() => r(null), 300))]);
-    return b ? b.charging === false : null;
-  } catch { return null; }
-}
-
 /** The mounted stage. */
 /** The maps that may take the page's tool keys (newest last); one answers. */
 const LIVE_STAGES = [];
@@ -259,7 +251,7 @@ export async function mountStage(el, o) {
   if (!el || typeof el.appendChild !== 'function') throw new Error('mountStage: an element is required');
   const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (u, i) => fetch(u, i);
   let setting = ['auto', 'full', 'light', 'off'].includes(opts.mode) ? opts.mode : 'auto';
-  let remembered = ['full', 'light', 'still'].includes(opts.rememberedTier) ? opts.rememberedTier : null;
+  let remembered = TIERS.includes(opts.rememberedTier) ? opts.rememberedTier : null;
 
   // ── DOM ────────────────────────────────────────────────────────────────
   const root = document.createElement('section');
@@ -775,7 +767,10 @@ export async function mountStage(el, o) {
       return { webgl: true, renderer: String(s || '') };
     } catch { return { webgl: false, renderer: '' }; }
   }
-  const env = { webgl: true, renderer: '', onBattery: null };
+  const env = { webgl: true, renderer: '' };
+  /** This computer's level by the one rule (tiers.js), with what is known of it. */
+  const choose = (x) => chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, sharp: (window.devicePixelRatio || 1) > 1, ...x });
+  const isFull = () => tier === 'full' || tier === 'soft'; // soft: the full map, less sharp
   function applyTier(next, why, info) {
     const prevTier = tier;
     tier = next.tier; tierKey = next.reason; tierReason = next.words || ''; lighter = !!next.lighter;
@@ -1066,13 +1061,13 @@ export async function mountStage(el, o) {
     const gain = off ? 1 : fewGain(D.N); const U = G.U;
     U.uFew.value = gain;
     U.uFewLink.value = fewLift(gain, 0.13 * U.uRest.value, FEW.linkRest);
-    U.uFewAll.value = fewLift(gain, G.lightStage ? LIGHT_STAGE_ALL : tier === 'full' ? LINKS_ALL.full : LINKS_ALL.light, FEW.linkAll);
+    U.uFewAll.value = fewLift(gain, G.lightStage ? LIGHT_STAGE_ALL : isFull() ? LINKS_ALL.full : LINKS_ALL.light, FEW.linkAll);
     U.uFewR.value = Math.max(1, Math.min(G.renderer.getPixelRatio(), gain));
   }
   function configureScene() {
     if (!G) return;
     // the light stage: no bloom and no stars — it renders directly, as Light does (LM-4)
-    const full = tier === 'full' && !G.lightStage;
+    const full = isFull() && !G.lightStage;
     // Full draws through the composer, which encodes the space's colour once
     // more on the way out (#0B0E1C read as #3A425E). The pages and links keep
     // the renderer's sRGB output — their brightness is the network you see at
@@ -1615,7 +1610,7 @@ export async function mountStage(el, o) {
   // ── the frame ──────────────────────────────────────────────────────────
   function onFrame(t, dt) {
     if (destroyed) return false;
-    measureFrame(dt);
+    if (measureFrame(dt)) return true;
     if (!G || tier === 'still') { placeOverlay(); return probeTick(); }
     const now = performance.now();
     G.U.uTime.value = now / 1000;
@@ -1652,7 +1647,7 @@ export async function mountStage(el, o) {
     const eps = 1e-5 * Math.max(1, P.distanceTo(Tg));
     const camMoved = Math.abs(P.x - was[0]) + Math.abs(P.y - was[1]) + Math.abs(P.z - was[2]) + Math.abs(Tg.x - was[3]) + Math.abs(Tg.y - was[4]) + Math.abs(Tg.z - was[5]) > eps;
     timing.lastCam = [P.x, P.y, P.z, Tg.x, Tg.y, Tg.z];
-    if (tier === 'full' && !G.lightStage) G.composer.render(); else G.renderer.render(G.scene, G.camera);
+    if (isFull() && !G.lightStage) G.composer.render(); else G.renderer.render(G.scene, G.camera);
     placeOverlay();
     updateWhere();
     const busy = moving || camMoved || now < timing.flareUntil || now < timing.traceUntil;
@@ -1672,16 +1667,23 @@ export async function mountStage(el, o) {
     if (typeof opts.busy === 'function' && opts.busy() === true) return false;
     return timing.stoodAt !== null && performance.now() - timing.stoodAt >= WARM_MS;
   }
+  /** → true: this frame draws nothing (is the computer only busy? tiers.js). What was moving goes on where it stopped. */
   function measureFrame(dt) {
-    if (G && timing.stoodAt === null) timing.stoodAt = performance.now();
-    const w = pace.frame(dt, performance.now(), counts());
-    if (!w) return;
-    lastProbe = { p90: w.p90, slow: w.slow };
+    const now = performance.now();
+    if (G && timing.stoodAt === null) timing.stoodAt = now;
+    const held = pace.asking;
+    if (held) { for (const f of [timing.flight, timing.fade, timing.focus]) if (f) f.t0 += dt; if (timing.turnUntil > now) timing.turnUntil += dt; }
+    const w = held ? pace.blank(dt, now, counts()) : pace.frame(dt, now, counts());
+    if (w) decide(w);
+    return held || pace.asking;
+  }
+  function decide(w) {
+    lastProbe = { p90: w.p90, slow: w.slow, busy: !!w.busy };
     if (timing.probe) { timing.probe = null; probeState = 'done'; }
     if (w.down) {
-      const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered, slow: true, current: tier, currentReason: tierKey });
+      const next = choose({ remembered, slow: true, current: tier, currentReason: tierKey });
       if (next.tier !== tier) { applyTier(next, 'slow, p90 ' + Math.round(w.p90) + ' ms'); probeLater(); }
-    } else if (w.slow > 0) probeLater(SLOW_APART_MS); // a slow moment is asked again later, never believed at once
+    } else if (w.slow > 0 && !w.busy) probeLater(SLOW_APART_MS); // a slow moment is asked again later, never believed at once
   }
   const pace = createPace();
   let lastProbe = null;
@@ -3097,7 +3099,7 @@ export async function mountStage(el, o) {
   function setMode(mode) {
     if (!['auto', 'full', 'light', 'off'].includes(mode)) return;
     setting = mode; remembered = null; pace.reset(); // the person's choice starts from the top
-    const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered: null });
+    const next = choose({ remembered: null });
     if (next.tier === null) { driver.sleep(); }
     applyTier(next, 'setting');
     if (next.tier !== null) probeLater();
@@ -3330,8 +3332,7 @@ export async function mountStage(el, o) {
     }, ms || WARM_MS + 100);
   }
   const ri = rendererInfo(); env.webgl = ri.webgl; env.renderer = ri.renderer;
-  env.onBattery = await batteryState();
-  applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
+  applyTier(choose({ remembered }), 'start');
   const stage = {
     showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, retry, refreshCard, openTip,
     // CN-24 · CN-25 (Amendment 5 §3.7)
