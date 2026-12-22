@@ -6,13 +6,13 @@
  * (scripts/fixtures/backup-v412/readings.json).
  *
  *   §1 the headline rule — never "Everything is backed up" while originals
- *      are only here (and a DUMB cross-check: grep the rendered Simple AND Pro
+ *      are only here (and a DUMB cross-check: grep the rendered
  *      page for the sentence, with a control that shows the grep can see it)
  *   §2 ONE primary, by state (safe · pending · a Back up now need · a token need)
  *   §3 the needs band only from `needs`; NOT_NEEDS states draw no ◆
  *   §4 the rows: Changes only when there are changes; the originals row ○
- *   §5 Pro's tabs only when they hold something
- *   §6 never-hide: pageParityFaults Simple vs Pro
+ *   §5 the changes panel behind "N to send": Send only, Get only, domains, files
+ *   §6 one version: no tabs, no "More in Pro"
  *   §7 every figure says what it counts
  *   §8 the drawers: Time Machine only when known, Show in Finder only when
  *      revealable, Copy the list, the connection drawer's facts
@@ -22,7 +22,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { pageParityFaults } from './test-helpers/pro-guard.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FX = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/backup-v412/readings.json'), 'utf8'));
@@ -31,7 +30,6 @@ const SP = await import('../src/public/next/views/sync/page.js');
 const { livePicture, viewSteps, phoneBox, whenWords } = await import('../src/public/next/views/sync/live.js');
 const GB = await import('../src/public/next/views/sync/garbled.js');
 const { primaryCount } = await import('../src/public/next/shared/bands.js');
-const { tabs } = await import('../src/public/next/shared/tabs.js');
 
 let passed = 0;
 const failures = [];
@@ -44,24 +42,14 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const text = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 /** Render the connected page as views/sync.js renderConfigured composes it. */
-function render({ status, overview, originals, computers, remote = null, pro = false, tab = 'now', live = {} }) {
+function render({ status, overview, originals, computers, remote = null, live = {} }) {
   const f = SM.backupFacts({ status, remote, overview, originals, computers });
-  const needs = SM.needItems(f);
-  const p = livePicture({ f, now: NOW, pro, ...live });
-  const items = SM.backupTabItems(f);
+  const p = livePicture({ f, now: NOW, ...live });
   const picture = SP.pictureHtml(p, { rename: true, askDetails: live.ask });
   const needsHtml = SP.backupNeedsHtml(p.band, false, p.header === 'primary' || primaryCount(picture) > 0);
-  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, NOW, { pro }));
-  const panels = pro
-    ? SP.backupNowPanel({ active: tab === 'now', rowsHtml })
-      + SP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false })
-    : '';
-  const html = SP.backupPage({
-    pro, backUpHtml: SP.backUpNowButton(p.header, null, false), alertsHtml: '', pictureHtml: picture, needsHtml, rowsHtml,
-    tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
-    panelsHtml: panels,
-  });
-  return { html, f, p, needs, place: p.header, items, needsHtml, rowsHtml, picture, line: p.lines[0], said: p.lines[0].words + (p.lines[0].more ? ' · ' + p.lines[0].more : '') };
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, NOW, {}));
+  const html = SP.backupPage({ backUpHtml: SP.backUpNowButton(p.header, null, false), alertsHtml: '', pictureHtml: picture, needsHtml, rowsHtml });
+  return { html, f, p, needs: SM.needItems(f), place: p.header, needsHtml, rowsHtml, picture, line: p.lines[0], said: p.lines[0].words + (p.lines[0].more ? ' · ' + p.lines[0].more : '') };
 }
 const SAFE = () => ({ status: clone(FX.statusSafe), overview: clone(FX.overviewSafe), originals: clone(FX.originals), computers: clone(FX.computers) });
 const NEEDY = () => ({ status: clone(FX.statusNeeds), overview: clone(FX.overviewNeeds), originals: clone(FX.originals), computers: clone(FX.computers) });
@@ -90,7 +78,7 @@ section('§1 the line at rest: where the knowledge stands (C-11)');
     const w2 = SAFE(); w2.overview.thisComputer.pending = 0; w2.overview.needs = []; w2.overview.headline.wikiBackedUp = false;
     ok(render(w2).line.words === 'Not everything is backed up', 'the server’s wikiBackedUp false wins over a pending of 0');
   }
-  for (const pro of [false, true]) ok(!/Everything is backed up/.test(text(render({ ...SAFE(), pro }).html)), (pro ? 'Pro' : 'Simple') + ': the rendered page never says "Everything is backed up" with 97 originals here');
+  ok(!/Everything is backed up/.test(text(render(SAFE()).html)), 'the rendered page never says "Everything is backed up" with 97 originals here');
   ok(/Everything is backed up/.test(text(render(zero).html)), 'control: the grep sees the sentence when originals are a measured zero');
 }
 
@@ -115,7 +103,7 @@ section('§2 ONE primary and ONE place for Back up now (C-11 · P7-10)');
   const w = render(two);
   ok(w.line.state === 'failed' && /The last backup failed/.test(w.line.words) && /14 changes not backed up · the oldest is 4 days old\./.test(w.line.more) && /A key or password is in the backup/.test(text(w.needsHtml)), 'two needs with one press: both in the line; a need with another fix stays in the band', w.said); one(w, 'two needs');
   let threw = false;
-  try { SP.backupPage({ pro: false, backUpHtml: SP.backUpNowButton('primary'), pictureHtml: t.picture, rowsHtml: '' }); } catch { threw = true; }
+  try { SP.backupPage({ backUpHtml: SP.backUpNowButton('primary'), pictureHtml: t.picture, rowsHtml: '' }); } catch { threw = true; }
   ok(threw, 'a second primary beside the line’s THROWS');
   ok(/Backing up…/.test(SP.backUpNowButton('secondary', 'sync', true)) && /is-spinning/.test(SP.backUpNowButton('secondary', 'sync', true)) && /aria-disabled="true"/.test(SP.backUpNowButton('secondary', 'sync', true)), 'while it runs: "Backing up…", the icon spins, and it keeps the focus (aria-disabled)');
 }
@@ -165,8 +153,6 @@ section('§4 the rows (b1 · b2)');
   const ids = (h) => [...h.matchAll(/data-kit-row="([a-z]+)"/g)].map((m) => m[1]);
   ok(JSON.stringify(ids(s.rowsHtml)) === '["originals","connection"]', 'safe: no Changes row at 0; originals, then Connection', ids(s.rowsHtml).join(','));
   ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["originals","connection"]' && /data-syn-act="open-changes"[^>]*>14 to send</.test(render(NEEDY()).picture), 'with changes: the picture’s "14 to send" opens them; no row says it again');
-  const n = text(SP.changesDrawerBody(render(NEEDY()).f));
-  ok(/Early Computing(?: : Waiting)? 9 changes to send/.test(n) && !/Needs you/.test(n) && !/early-computing/.test(n), 'the changes drawer says them by domain, by display NAME (D4)', n);
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
   ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
   // H9 (fix round 2): a plain verdict on the row, and ONE at the drawer's top.
@@ -174,36 +160,34 @@ section('§4 the rows (b1 · b2)');
   const od = SM.originalsDrawerModel(FX.originals, { thisName: 'Mac mini' });
   ok(od && od.verdict === 'Only on Mac mini — a lost disk loses them.', 'H9: the drawer opens on one verdict', od && od.verdict);
   ok(/syn-dr-counts/.test(SP.originalsDrawerBody(od, '')) && !/garbled/i.test(SP.originalsDrawerBody(od, '')), 'H9: the drawer body says the counts and offers no garbled-names fix (it is Health’s)');
-  // H4 (fix round 2): Simple names no path — "your knowledge folder"; Pro says it.
-  ok(/Connection you\/my-brain/.test(text(s.rowsHtml)) && /GitHub token works/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, GitHub token works — no path (H4), no branch (G4)', text(s.rowsHtml));
-  ok(/this folder: ~\/Curator\/domains/.test(text(SP.backupRowsHtml(SM.backupRows(s.f, NOW, { pro: true })))), 'the Connection row (Pro) says the folder’s path (H4)');
-  const cf = SM.connectionFacts(s.f, { pro: false }).find((x) => x.k === 'This folder');
-  ok(cf && /^your knowledge folder/.test(cf.v) && !/not recorded|~\//.test(cf.v), 'the connection drawer (Simple): "This folder: your knowledge folder", never a path or "not recorded yet" (H4)', cf && cf.v);
-  const cb = SP.connectionDrawerBody(SM.connectionFacts(s.f, { pro: false }), false, 'Show in Finder');
+  // v4.23.0: the branch and the folder's path are the connection panel's, not the row's.
+  ok(/Connection you\/my-brain/.test(text(s.rowsHtml)) && /GitHub token works/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row: repo, GitHub token works — no path, no branch', text(s.rowsHtml));
+  const cf = SM.connectionFacts(s.f).find((x) => x.k === 'This folder');
+  ok(cf && /~\/Curator\/domains/.test(cf.v) && /can’t change while connected/.test(cf.v), 'the connection drawer says the folder’s path', cf && cf.v);
+  const cb = SP.connectionDrawerBody(SM.connectionFacts(s.f), false, 'Show in Finder');
   ok(/data-syn-act="reveal-folder"/.test(cb) && /Show in Finder/.test(cb), 'the connection drawer opens the folder with Show in Finder (H4)');
   ok(!/Everything here is on GitHub|Up · this computer|Down · GitHub/.test(s.html), 'the retired Up/Down rows are gone (no prose blocks)');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-section('§5 Pro tabs only when they hold something');
+section('§5 the changes panel: what only Pro had, for everyone');
 {
-  const s = render({ ...SAFE(), pro: true });
-  ok(JSON.stringify(s.items.map((i) => i.id)) === '["now","connection"]', 'safe: Now · Connection (no Changes tab with nothing to move)');
-  const n = render({ ...NEEDY(), pro: true });
-  ok(n.items.some((i) => i.id === 'changes' && i.label === 'Changes ↑14 ↓3'), 'with changes: "Changes ↑14 ↓3"');
-  ok(!/role="tablist"/.test(render(SAFE()).html), 'Simple has NO tabs');
-  ok(/role="tablist"/.test(n.html), 'Pro draws the tab strip');
+  const n = render(NEEDY());
+  const body = SP.changesDrawerBody({ runButtonsHtml: '<button id="btn-sync-push">Send only</button><button id="btn-sync-pull">Get only</button>',
+    domainRows: SM.byDomainRows({ domains: ['early-computing'], pending: { up: { byDomain: { 'early-computing': 9 } } }, remote: null }), dotOf: () => '', filesError: null, dir: 'up', filesHtml: '' });
+  ok(/Send only/.test(text(body)) && /Get only/.test(text(body)) && /By domain/.test(text(body)) && /syn-files-filter/.test(body), 'Send only, Get only, By domain and the file filter', text(body));
+  ok(/data-syn-act="open-changes"/.test(n.picture), 'and the picture’s "14 to send" is the press that opens it');
+  const incoming = SAFE(); incoming.overview.remote.incoming = 3; incoming.status = { ...incoming.status, changesCount: 0 };
+  ok(/data-syn-act="open-changes"[^>]*>3 to bring in</.test(render(incoming).picture), 'with nothing to send, "3 to bring in" opens it', render(incoming).picture.slice(0, 600));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-section('§6 never-hide: Simple vs Pro (pageParityFaults)');
+section('§6 one version');
 {
   for (const [name, mk] of [['safe', SAFE], ['needs', NEEDY]]) {
-    const faults = pageParityFaults({ simpleTabs: { page: render({ ...mk(), pro: false }).html }, proTabs: { now: render({ ...mk(), pro: true }).html } });
-    ok(faults.length === 0, name + ': every warning, outcome and cost in Pro is in Simple', faults.join(' | '));
+    const r = render(mk());
+    ok(!/role="tablist"/.test(r.html) && !/More in Pro|Turn on Pro/.test(text(r.html)), name + ': no tabs and no "More in Pro"');
   }
-  const n = render({ ...NEEDY(), pro: true, tab: 'connection' });
-  ok(n.html.indexOf('14 changes not backed up') < n.html.indexOf('role="tablist"') && n.html.indexOf('14 changes not backed up') > 0, 'Pro: the picture and its need stand above the tabs, so no tab hides them');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -217,8 +201,8 @@ section('§7 every figure says what it counts');
   }
   ok(/14 to send/.test(text(render(NEEDY()).picture)) && /3 to bring in/.test(text(render(NEEDY()).picture)) && !/to send|to bring in/.test(text(render(SAFE()).picture)), 'the line says "to send" / "to bring in", and nothing at 0');
   const g = text(render(SAFE()).picture);
-  ok(/GitHub 8 domains/.test(g) && !/6,214 files/.test(g), 'H6: GitHub (Simple) says "8 domains" — no file count beside the changes', g.slice(0, 300));
-  ok(/8 domains · 6,214 files/.test(text(render({ ...SAFE(), pro: true }).picture)), 'H6: Pro keeps GitHub\'s file count');
+  ok(/GitHub 8 domains/.test(g) && !/6,214 files/.test(g), 'H6: GitHub says "8 domains" — no file count beside the changes', g.slice(0, 300));
+  ok(SM.connectionFacts(render(SAFE()).f).some((x) => x.k === 'On GitHub' && x.v === '6,214 files'), 'H6: the file count is the connection panel’s');
   ok(/Backed up 12 min ago/.test(g) && /Backed up 20 min ago/.test(g), 'both computers "Backed up …"');
   ok(/· private$/.test(SM.connectionFacts(render(SAFE()).f)[0].v), 'that the repository is private is said in the Connection drawer');
   const unk = SAFE(); unk.overview.others[0].lastBackupKnown = false;
@@ -246,8 +230,7 @@ section('§8 the drawers (b4 · b5)');
   ok(/GitHub refuses a file over 100 MB/.test(text(body)), 'why they are left out is said');
   const f = render(SAFE()).f;
   const facts = SM.connectionFacts(f);
-  ok(facts.map((x) => x.k).join(',') === 'Repository,This folder,Your computers' && /Mac mini · MacBook Pro/.test(facts[2].v), 'b5 facts (Simple): Repository · This folder · Your computers — no branch (G4)');
-  ok(SM.connectionFacts(f, { pro: true }).map((x) => x.k).join(',') === 'Repository,Branch,This folder,Your computers', 'b5 facts (Pro) add the Branch');
+  ok(facts.map((x) => x.k).join(',') === 'Repository,Branch,This folder,On GitHub,Your computers' && /Mac mini · MacBook Pro/.test(facts[4].v), 'b5 facts: Repository · Branch · This folder · On GitHub · Your computers', facts.map((x) => x.k).join(','));
   const soon = new Date(Date.now() + 243 * 864e5).toISOString();
   const cb = SP.connectionDrawerBody(facts, false, '', null, SM.tokenFact({ token: 'works', tokenEndsAt: soon }));
   ok(/works · 8 months left · on this computer only/.test(text(cb)) && !/does not (tell|say)/.test(text(cb)), 'the token\'s one line: that it works and how long, never "GitHub does not tell"', text(cb));
@@ -425,12 +408,12 @@ section('§12 a paused automatic backup says WHY on the page, in Simple (audit A
 {
   const WHY = 'Nothing was backed up: 1 file still holds the clash marks a merge done by hand leaves (lines starting <<<<<<<, ======= and >>>>>>>): d/wiki/l3.md. Open it, keep the right text, remove those marker lines, then press Back up now.';
   const m = SM.autoBackupModel({ enabled: true, paused: 'waiting-for-back-up-now', pausedWhy: WHY, last: { at: FX.now, outcome: 'waiting-for-back-up-now' } }, NOW);
-  for (const pro of [false, true]) {
+  {
     const s = render(SAFE());
-    const rows = SM.backupRows(s.f, NOW, { pro, auto: m });
+    const rows = SM.backupRows(s.f, NOW, { auto: m });
     const html = SP.backupRowsHtml(rows);
-    ok(text(html).includes('Automatic backup paused — ' + WHY) && /d\/wiki\/l3\.md/.test(text(html)), '★ ' + (pro ? 'Pro' : 'Simple') + ': the Automatic backup row says the refusal’s own sentence, with the file', text(html).slice(0, 300));
-    ok(/kit-row-wrap-meta/.test(html), '★ ' + (pro ? 'Pro' : 'Simple') + ': …and its meta line wraps in full (never ellipsised)');
+    ok(text(html).includes('Automatic backup paused — ' + WHY) && /d\/wiki\/l3\.md/.test(text(html)), '★ the Automatic backup row says the refusal’s own sentence, with the file', text(html).slice(0, 300));
+    ok(/kit-row-wrap-meta/.test(html), '★ …and its meta line wraps in full (never ellipsised)');
   }
   ok(text(SP.autoBackupGroupHtml({ ...m, title: SM.AUTO_BACKUP_WORDS.title }, false)).includes(WHY), '★ …and the switch’s drawer says it too');
   const plain = SM.autoBackupModel({ enabled: true, paused: 'needs-you-deletions', last: null }, NOW);

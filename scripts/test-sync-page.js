@@ -2,16 +2,16 @@
 /**
  * test-sync-page.js — OFFLINE. The Sync page's model and markup
  * (views/sync/{model,page}.js, phase 5, CONTRACT-sync-v480), in plain Node,
- * in both modes.
+ * one version for everyone.
  *
  *   §1 the ONE status sentence, from real-shaped readings — including every
  *      count that could not be taken (said, never drawn as 0).
  *   §2 the Up, Down and Shared Brain rows: words and chips (closed vocabulary).
- *   §3 Pro's figure strip, By domain and Files models (filter, window, cap).
- *   §4 the header in both modes: Simple has no strip and no tabs; Pro has
- *      Now · Changes · Connection; the checking mark sits INSIDE the sentence.
- *   §5 the panels: Now's quiet lines (the no-undo line in both modes, "More in
- *      Pro" in Simple only); Changes; Connection's rows and the token fact.
+ *   §3 By domain and Files models (filter, window, cap).
+ *   §4 the header: no strip, no tabs (v4.23.0: one version); the checking mark
+ *      sits INSIDE the sentence.
+ *   §5 the panels: the changes drawer (Send only, Get only, By domain, Files) and
+ *      the connection drawer (repository, branch, folder, token).
  *   §6 the alerts' parts: an error in full (title, rest, support line), an
  *      outcome, a warning; the "···" options, disabled while busy.
  *   §7 the kit guard: page.js and the sync.css layout block draw no `syn-`
@@ -79,12 +79,8 @@ section('§2 the rows');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§3 Pro\'s models');
+section('§3 the changes panel\'s models');
 {
-  const tiles = M.syncTiles({ status, remote, domains: ['articles', 'work', 'lectures', 'business'] }, NOW);
-  ok(tiles.map((t) => t.label).join(' · ') === 'Not on GitHub · In commits · Not here yet · Last backed up · Domains', 'five tiles, the mockup\'s order');
-  ok(tiles[0].value === '22' && tiles[1].value === '4' && tiles[2].value === '3' && tiles[3].value === '2 hr ago' && tiles[4].value === '4', 'their figures', JSON.stringify(tiles));
-  ok(M.syncTiles({ status: { ...status, changesCount: null }, remote: null, domains: [] }, NOW).slice(0, 3).every((t) => t.value === 'unknown'), 'an unknown figure is "unknown", never 0');
   const pending = {
     up: { total: 3, byDomain: { articles: 2, lectures: 1 }, files: [
       { path: 'articles/wiki/concepts/retry-storm.md', change: 'changed', domain: 'articles' },
@@ -112,60 +108,45 @@ section('§3 Pro\'s models');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§4 the header, both modes');
+section('§4 the header');
 {
-  const base = { sentence: M.statusSentence({ status, remote }, NOW), statusMark: '<span class="sync-checking"> — checking…</span>', primaryHtml: '<button id="btn-sync-now">Back up now</button>', menuHtml: '<button id="sync-more">···</button>', tiles: M.syncTiles({ status, remote, domains: ['a'] }, NOW), tab: 'changes', connected: true };
-  const simple = P.syncHeader({ ...base, pro: false });
-  const pro = P.syncHeader({ ...base, pro: true });
+  const h = P.syncHeader({ sentence: M.statusSentence({ status, remote }, NOW), statusMark: '<span class="sync-checking"> — checking…</span>', primaryHtml: '<button id="btn-sync-now">Back up now</button>', menuHtml: '<button id="sync-more">···</button>', connected: true });
   // 2026-12-02 (B-25): the place reads Backup on screen; the view id stays sync.
-  ok(/<p class="kit-op-kicker"><span>Backup<\/span><\/p><h1 class="kit-op-title">Backup and your computers<\/h1>/.test(simple), 'kicker Backup, title "Backup and your computers" (the object page)');
-  ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*not here yet\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(simple), 'the checking mark sits INSIDE the status paragraph, after the counts it qualifies');
-  ok(!/role="tablist"/.test(simple) && !/cur-ov/.test(simple), 'Simple: no tab strip, no figure strip');
-  ok(/data-kit-tabs="synt"/.test(pro) && /cur-ov/.test(pro), 'Pro: the tab strip and the figure strip');
-  ok(/aria-selected="true"[^>]*data-kit-tab="changes"/.test(pro), 'Pro: the remembered tab is the selected one');
-  ok([...pro.matchAll(/data-kit-tab="([a-z]+)"/g)].map((m) => m[1]).join() === 'now,changes,connection', 'Now · Changes · Connection');
-  ok(/id="btn-sync-now"/.test(simple) && /id="sync-more"/.test(simple) && /sync-page-info/.test(simple), 'Back up now, "···" and the page ⓘ in both');
-  const notConnected = P.syncHeader({ pro: true, sentence: M.NOT_CONNECTED_SENTENCE, connected: false });
-  ok(!/role="tablist"/.test(notConnected) && !/cur-ov/.test(notConnected), 'not connected: no tabs and no strip in either mode');
+  ok(/<p class="kit-op-kicker"><span>Backup<\/span><\/p><h1 class="kit-op-title">Backup and your computers<\/h1>/.test(h), 'kicker Backup, title "Backup and your computers" (the object page)');
+  ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*not here yet\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(h), 'the checking mark sits INSIDE the status paragraph, after the counts it qualifies');
+  ok(!/role="tablist"/.test(h) && !/cur-ov/.test(h), 'no tab strip, no figure strip');
+  ok(/id="btn-sync-now"/.test(h) && /id="sync-more"/.test(h) && /sync-page-info/.test(h), 'Back up now, "···" and the page ⓘ');
+  const page = P.backupPage({ backUpHtml: '', pictureHtml: '', alertsHtml: '', needsHtml: '', rowsHtml: '<div data-syn-list></div>' });
+  ok(!/More in Pro|Turn on Pro/.test(words(page)), 'no "More in Pro" line anywhere on the page');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§5 the panels');
 {
-  const rows = [M.upRow(status), M.downRow(remote, false, NOW), { ...M.sharedBrainRow(['x']), action: { label: 'Open', attrs: { 'data-syn-act': 'open-shared' } } }];
-  const sNow = P.nowPanel({ active: true, rows });
-  const sFoot = P.footChild({ pro: false, backupHtml: '<div class="sync-backup">B</div>' });
-  const pFoot = P.footChild({ pro: true, backupHtml: '<div class="sync-backup">B</div>' });
-  const sw = words(sNow);
-  const fw = words(sFoot);
-  ok(/Up · this computer → GitHub/.test(sw) && /Down · GitHub → this computer/.test(sw) && /Shared Brain/.test(sw), 'Now: the three rows');
-  ok(/22 to send/.test(sw) && /3 to bring in/.test(sw), 'their chips');
-  ok(/class="sync-backup"/.test(sFoot) && /class="sync-backup"/.test(pFoot), 'the foot holds the backup report in BOTH modes (under every tab)');
-  ok(fw.includes(M.SYNC_UNDO_NOTE) && words(pFoot).includes(M.SYNC_UNDO_NOTE), 'the no-undo line in BOTH modes, never-pro');
-  ok(/data-never-pro>The Curator has no revert control/.test(pFoot), '...marked data-never-pro');
-  ok(fw.includes(M.MENU_NOTE), 'where Disconnect lives');
-  ok(fw.includes('More in Pro: Send only and Get only, changes by domain, the list of files. Turn on Pro ›'), 'Simple: the one quiet "More in Pro" line, with Turn on Pro');
-  ok(!/More in Pro/.test(words(pFoot)), 'Pro: no "More in Pro"');
-  ok(/data-syn-act="open-shared"/.test(sNow) && /data-syn-act="pro-on"/.test(sFoot), 'Open (Shared Brain) and Turn on Pro are page actions');
-  ok(/ hidden>/.test(P.nowPanel({ pro: true, active: false, rows })), 'a panel that is not the tab is hidden, never removed');
-  const ch = P.changesPanel({ active: true, runButtonsHtml: '<button id="btn-sync-push">Send only</button><button id="btn-sync-pull">Get updates only</button>', domainRows: [{ domain: 'articles', up: 2, down: null }], dotOf: () => 'cur-sb-dot-2', filter: 'x"y', dir: 'down', upTotal: 3, downTotal: 2, filesHtml: '<p>F</p>' });
-  ok(/id="btn-sync-push"/.test(ch) && /id="btn-sync-pull"/.test(ch), 'Changes: Send only and Get updates only');
+  const ch = P.changesDrawerBody({ runButtonsHtml: '<button id="btn-sync-push">Send only</button><button id="btn-sync-pull">Get only</button>', domainRows: [{ domain: 'articles', up: 2, down: null }], dotOf: () => 'cur-sb-dot-2', filter: 'x"y', dir: 'down', upTotal: 3, downTotal: 2, filesHtml: '<p>F</p>', filesError: null });
+  ok(/id="btn-sync-push"/.test(ch) && /id="btn-sync-pull"/.test(ch), 'the changes panel: Send only and Get only, for everyone');
   ok(/data-kit-table="syn-domains"/.test(ch) && /cur-sb-dot-2/.test(ch) && />unknown</.test(ch), 'By domain: the kit table, the identity dot, an unknown Down said as such');
   ok(/value="x&quot;y"/.test(ch), 'the filter value is escaped');
   ok(/aria-checked="true"[^>]*data-kit-seg="down">Down 2</.test(ch) && /data-kit-seg="up">Up 3</.test(ch), 'Up / Down segmented, with the counts, Down selected');
+  const bad = P.changesDrawerBody({ filesError: 'The Curator could not list the files.', domainRows: [], dir: 'up' });
+  ok(/could not be read/.test(words(bad)) && /data-syn-act="pending-retry"/.test(bad), 'a list that could not be read says so, with Try again');
   const files = P.filesRegion({ rows: [{ path: '<script>.md', change: 'new', domain: 'a' }], more: 2, listed: 3 }, 'Showing 1 of 3', null, 'ready');
   ok(/&lt;script&gt;\.md/.test(files) && !/<script>/.test(files), 'a file path is escaped');
   ok(/id="syn-files-all"/.test(files), 'Show all when more are listed');
   ok(/aria-busy="true"/.test(P.filesRegion(null, '', null, 'loading')), 'reading: said, busy');
-  const conn = P.connectionPanel({ active: true, repo: 'github.com/you/k', token: M.tokenFact({ token: 'works', tokenEndsAt: new Date(Date.now() + 243 * 864e5).toISOString() }), folder: '~/Knowledge', busy: false });
-  const cw = words(conn);
-  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Open GitHub access/.test(cw) && !/Replace/.test(cw), 'Connection: the repository, and one door to its token');
-  ok(/Folder this backup is bound to ~\/Knowledge · the folder cannot change while connected/.test(cw), 'the bound folder, ~-relative');
-  ok(/GitHub token works · 8 months left · on this computer only/.test(cw), 'the token fact: it works, how long, and where it is', cw);
-  ok(/Disconnect this repository/.test(cw) && /data-syn-act="disconnect-open"[^>]*>|<button[^>]*data-kit-btn="destructive"[^>]*data-syn-act="disconnect-open"/.test(conn)
-    && /<button[^>]*data-kit-btn="destructive"[^>]*>.*?Disconnect…/.test(conn), 'Disconnect… — the kit destructive outline that opens its confirm (SIMPLIFY #24)');
-  ok(/Not recorded yet/.test(words(P.connectionPanel({ active: true, repo: 'r', folder: null }))), 'no folder recorded: said, not guessed');
-  ok((P.connectionPanel({ active: true, repo: 'r', folder: 'f', busy: true }).match(/aria-disabled="true"/g) || []).length === 1, 'busy: Disconnect is aria-disabled; the door to the token is not');
+
+  const facts = M.connectionFacts({ repo: 'you/k', branch: 'main', folder: '~/Knowledge', remotePrivate: true, remoteFiles: 312, thisName: 'Mac mini', others: [] });
+  const k = Object.fromEntries(facts.map((f) => [f.k, f.v]));
+  ok(k.Repository === 'github.com/you/k · private' && k.Branch === 'main', 'the connection panel: repository and branch', JSON.stringify(k));
+  ok(k['This folder'] === '~/Knowledge · can’t change while connected', 'the bound folder, for everyone', k['This folder']);
+  ok(k['On GitHub'] === '312 files', 'the number of files on GitHub', k['On GitHub']);
+  ok(/not recorded yet/.test(M.connectionFacts({ repo: 'r', branch: 'main', folder: null, remoteFiles: null, thisName: '', others: [] }).map((f) => f.v).join()), 'no folder recorded: said, not guessed');
+  const body = P.connectionDrawerBody(facts, false, 'Show in Finder', null, M.tokenFact({ token: 'works', tokenEndsAt: new Date(Date.now() + 243 * 864e5).toISOString() }));
+  const bw = words(body);
+  ok(/Open GitHub access/.test(bw) && !/Replace/.test(bw), 'one door to the token, no second Replace');
+  ok(/works · 8 months left · on this computer only/.test(bw), 'the token fact: it works, how long, and where it is', bw);
+  ok(/The Curator can’t undo a backup\./.test(bw), 'the no-undo note is in the panel');
+  ok(!/More in Pro/.test(bw), 'no "More in Pro"');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
