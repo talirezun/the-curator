@@ -363,6 +363,24 @@ section('§8 merge leftover e — a Now card read after the last write never say
     'the Now tab\'s notices ask it, and the newest read records when it started');
 }
 
+section('§9 v4.23.0 (picture 2) — an agent that can’t work: Setup’s own red line, once, on the page and in its sentence');
+{
+  const HMM = await import('../src/public/next/views/home/model.js');
+  const RED = { key: 'harness:claude-code', kind: 'agent', level: 'red', title: 'Claude Code', detail: 'It failed to connect on this computer' };
+  const at = (items, o = {}) => { const g = glue(payload('ready'), READ); Object.assign(g.env, { setupLeftNow: () => ({ known: true, items, projects: [] }), leftRow: HMM.leftRow, FIX_IN_SETUP: 'Fix in Setup',
+    prjTasksResp: () => (o.tasks ? {} : null), tasksSentence: () => 'Orchestrated: one agent plans, 2 build.', tasksStore: { get: () => null }, prjTasksModel: () => ({ on: false }), prjPanelInput: () => ({}) }); return g; };
+  const g = at([RED, { ...RED, key: 'harness:nobody-here' }, { ...RED, key: 'section:x', kind: 'section' }]);
+  g.api.renderProjectsPage();
+  const m = g.calls.page;
+  ok(m.red.length === 1 && m.red[0].tool === 'claude-code' && m.red[0].reason === 'Claude Code' && m.red[0].detail === RED.detail && JSON.parse(m.red[0].fix.attrs['data-setup-door']).item === 'harness:claude-code',
+    'only an agent of this project, in Setup’s words, with the door to it', JSON.stringify(m.red));
+  ok(!m.needs.some((n) => n.tool === 'claude-code' && n.cls === 'connect'), '…and it is not an amber need too');
+  const t = at([RED], { tasks: true }); t.api.renderProjectsPage();
+  ok(t.calls.page.sentence === 'Orchestrated: one agent plans, 2 build. One can’t work.', 'the sentence says that one can’t work', t.calls.page.sentence);
+  const c = at([], { tasks: true }); c.api.renderProjectsPage();
+  ok(c.calls.page.red.length === 0 && c.calls.page.sentence === 'Orchestrated: one agent plans, 2 build.', 'CONTROL: with none, neither');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

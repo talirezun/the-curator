@@ -3422,6 +3422,7 @@ function renderProjectsPage() {
       m.tasks = prjTasksModel(tr);
       m.panel = { ...prjPanelInput(tr, m.tasks), cantWork: new Set(m.red.map((x) => x.tool)) };
       m.tasksError = e && e.error ? e.error : null;
+      if (m.red.length && m.sentence) m.sentence += ' ' + (m.red.length === 1 ? 'One' : fmtCount(m.red.length)) + ' can’t work.';
     }
   }
   return projectPage(m);
