@@ -94,7 +94,7 @@ section('§1 P7-4 — every to-fix kind has its reason word (the effect, from th
   ok(M.REASON_OF_KIND['wrong-scope'] === 'Saves under another name' && NEEDS_REASONS.includes('Saves under another name') && !NEEDS_REASONS.includes('Saves to the wrong place'),
     'V-7: wrong-scope → "Saves under another name"; "Saves to the wrong place" is off the closed list');
   {
-    const src = ['src/public/next/views/projects/model.js', 'src/public/next/views/projects/page.js', 'src/public/next/shared/status.js', 'src/public/next/shared/explainers.js', 'docs/user-guide.md', 'llm-docs/curator-user-guide.md', 'llm-docs/curator-agent-memory.md']
+    const src = ['src/public/next/views/projects/model.js', 'src/public/next/views/projects/page.js', 'src/public/next/shared/status.js', 'src/public/next/shared/explainers.js', 'docs/user-guide.md', 'docs/user-guide-reference.md', 'docs/user-guide-whats-new.md', 'docs/user-guide-phone.md', 'llm-docs/curator-user-guide.md', 'llm-docs/curator-agent-memory.md']
       .filter((f) => /wrong place/i.test(readFileSync(path.join(ROOT, f), 'utf8').replace(/was "Saves to the wrong\s*\n?\s*\*?\s*place"/g, '')));
     ok(src.length === 0, 'V-7: "wrong place" is said nowhere on screen or in the docs (rename notes aside)', src.join(', '));
   }

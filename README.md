@@ -69,8 +69,8 @@ flowchart LR
 - **Add a source and watch the wiki grow.** An AI reads it once and writes a summary plus entity and concept pages, typically 18–20, all linked; the wiki gets better with every source ([add a source](docs/user-guide.md#8-add-a-source)).
 - **Ask it anything**, in plain language, with answers that cite the pages they came from, and keep a good answer as new pages with **Save to wiki** ([Ask](docs/user-guide.md#9-ask-your-brain)).
 - **See the answer on the Map** *(the Constellation release, v4.14.0)*: a 3D map beside Ask lights the pages each answer read and quoted, numbered, so you see how they connect; select pages on the map and ask about them ([the Map](docs/user-guide.md#the-map-beside-ask-map)).
-- **Keep the numbers**: a source full of figures, prices or specs gets a Key Facts section with each figure as written and its period, so a brain holds how a company or product evolved over years ([what add keeps](docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail)). **Health** finds broken links and duplicate pages, and every fix it writes can be undone for 30 days ([Health](docs/user-guide.md#17-wiki-health)).
-- **Read your brain from your phone** *(v4.21.0)*: Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com search and read your pages and your projects, through a small read-only server on your own free Cloudflare account that reads your last backup. Nothing is hosted by us; about 10 minutes to set up ([Claude & ChatGPT, step by step](docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt)).
+- **Keep the numbers**: a source full of figures, prices or specs gets a Key Facts section with each figure as written and its period, so a brain holds how a company or product evolved over years ([what add keeps](docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail)). **Health** finds broken links and duplicate pages, and every fix it writes can be undone for 30 days ([Health](docs/user-guide-reference.md#17-wiki-health)).
+- **Read your brain from your phone** *(v4.21.0)*: Claude and ChatGPT on your phone, on claude.ai and on chatgpt.com search and read your pages and your projects, through a small read-only server on your own free Cloudflare account that reads your last backup. Nothing is hosted by us; about 10 minutes to set up ([Claude & ChatGPT, step by step](docs/user-guide-phone.md#15c-your-brain-on-your-phone-claude--chatgpt)).
 
 **Team's brain**
 
@@ -86,7 +86,7 @@ flowchart LR
 - **Keep two or three computers in step**: handoffs and tasks arrive in about 2 minutes, everything else with Backup.
 - **Connect an agent harness in one press** from Setup, with a preview and Undo ([details](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). An optional icon in the menu bar or tray shows what needs you ([icon](docs/user-guide.md#6b-the-menu-bar-icon-mac-app)).
 
-**New in v4.21.0: [what changed](docs/user-guide.md#5d-step-by-step-what-is-new-in-v4210)** (your brain on your phone, Home's map, the Agent harnesses tab, Settings). **New in v4.20.0, step by step: [the onboarding chapter](docs/user-guide.md#5c-step-by-step-what-is-new-in-v4200)**. **Start here: [One project, several AI agents](docs/multi-harness-guide.md)**: a quick start, one computer, several computers, several people, words to copy, and what to do when something is wrong.
+**New in v4.21.0: [what changed](docs/user-guide-whats-new.md#5d-step-by-step-what-is-new-in-v4210)** (your brain on your phone, Home's map, the Agent harnesses tab, Settings). **New in v4.20.0, step by step: [the onboarding chapter](docs/user-guide-whats-new.md#5c-step-by-step-what-is-new-in-v4200)**. **Start here: [One project, several AI agents](docs/multi-harness-guide.md)**: a quick start, one computer, several computers, several people, words to copy, and what to do when something is wrong.
 
 > **Honest boundary.** Nothing forces an agent to save. Measured: Claude Code saved in **0 of 4** headless runs with the skill alone;
 > the short section **Copy agent instructions** gives you (Setup also writes it for you), in the instruction file your agent harness loads
@@ -117,7 +117,7 @@ After that the app updates itself.
 The Curator is free and open source. You pay only the AI provider you connect, and only when the app itself calls a
 model: adding a source (nearly all of it) and Ask (cents). Agents working over the MCP server, Backup, the fast lane and
 Health's structural scan cost nothing. Google Gemini has a free tier to try it. Prices and the per-model measurements:
-[cost](docs/user-guide.md#19-api-keys-cost--free-tier) · [choosing a model](docs/user-guide.md#16b-choosing-your-ai-model).
+[cost](docs/user-guide.md#19-api-keys-cost--free-tier) · [choosing a model](docs/user-guide-reference.md#16b-choosing-your-ai-model).
 
 ## Documentation
 
