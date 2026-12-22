@@ -22,7 +22,7 @@ import { renderMarkdown } from '../../shared/markdown.js';
 import { mdEditorHtml } from '../../shared/md-editor.js';
 import { renderListboxHtml } from '../../shared/listbox.js';
 import { fmtCount } from '../../shared/format.js';
-import { CHANGE_WINDOW, START_WORDS, START_HINTS, FIT_TO_BUDGET, ASK_AGENT_DRAFT, ADD_A_DOCUMENT, ADD_A_BRAIN, BRIEF_LIMIT_BYTES } from './read-model.js';
+import { CHANGE_WINDOW, START_WORDS, START_HINTS, FIT_TO_BUDGET, ASK_AGENT_DRAFT, BRIEF_LIMIT_BYTES } from './read-model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (

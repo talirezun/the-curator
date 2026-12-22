@@ -1199,7 +1199,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     } else ok(!/kit-home-needs/.test(html), m + ': the needs-you rows are not repeated in this panel (one home, P7-3)');
     const amber = (html.match(/kit-mk-needs-you|kit-count-need|kit-home-needs|kit-viz-need/g) || []).length;
     const anyNeedKind = data.tools.some((t) => SS.agentKind(t, data) === 'needs-you');
-    ok(isCalm && !anyNeedKind ? amber === 0 : amber > 0, m + ': amber ' + (isCalm ? 'nowhere (nothing needs you)' : 'where a needs-you item / kind is'), amber);
+    ok(tab === 'kit' || (isCalm && !anyNeedKind) ? amber === 0 : amber > 0, m + ': amber ' + (tab === 'kit' ? 'nowhere (its needs stand under Needs you)' : isCalm ? 'nowhere (nothing needs you)' : 'where a needs-you item / kind is'), amber);
     // R-e (audit p7, restored): outside the needs-you home, a marker, a count,
     // a steps cell and a handoff line (each a needs-you STATE), nothing is amber.
     if (!isCalm) {

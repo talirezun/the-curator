@@ -369,9 +369,10 @@ function buildersOf(p) {
     .sort((x, y) => x.name.localeCompare(y.name) || String(x.a.agent).localeCompare(String(y.a.agent)));
 }
 
-/** The one line a builder's box needs beside its state: a review, a merge. What the agent said is in the task's panel. */
+/** The one line a builder's box needs beside its state: a review, a merge, the result of a finished task. What else the agent said is in the task's panel. */
 function deskLine(t, p) {
   if (t.state === 'merged') return pullWords(t, p.now);
+  if (t.state === 'done') return str(t.reportNote);
   if (t.state !== 'in-review') return '';
   const waits = finishedWaits(t, reviewerOf(t, null));
   if (waits && !(t.reviewed && !t.reviewed.outdated)) return waits + '.';

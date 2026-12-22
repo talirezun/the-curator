@@ -34,7 +34,6 @@ import { wireRows } from '../../shared/row.js';
 import { wireTable } from '../../shared/table.js';
 import { mountListbox, renderListboxHtml, closeAllListboxes } from '../../shared/listbox.js';
 import { mountMdEditor } from '../../shared/md-editor.js';
-import { renderMarkdown } from '../../shared/markdown.js';
 import { composeDraftingAsk } from '../../shared/agent-instructions.js';
 import {
   doorsFor, freshAddPanel, renderAddPanel, listUrl, buildAddCommit, readCommitResponse, outcomeToast,

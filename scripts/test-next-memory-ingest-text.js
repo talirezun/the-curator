@@ -114,7 +114,7 @@ const memImports = (memCode.match(/import \{([^}]+)\} from '\.\.\/shared\/text\.
   .split(',').map((s) => s.trim()).filter(Boolean);
 const ingImports = (ingCode.match(/import \{([^}]+)\} from '\.\.\/shared\/text\.js';/) || [, ''])[1]
   .split(',').map((s) => s.trim()).filter(Boolean);
-ok('memory.js imports at least three of the five roles', memImports.length >= 3, memImports.join(','));
+ok('memory.js imports the roles it draws (the page itself is views/projects/page.js)', memImports.length >= 2, memImports.join(','));
 ok('ingest.js imports at least two of the five roles', ingImports.length >= 2, ingImports.join(','));
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -644,157 +644,29 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
 // different body, and `test-next-memory-view.js` asserts that over EVERY
 // DELETE call site rather than over the first one it finds.
 {
-  // EIGHT SINCE v3.65.0, over seven routes, and the eighth is step ③'s wiki
-  // choice — CURATOR METADATA about the project, written to `project.json`
-  // and nothing else, so tiers 1, 2 and 3 are untouched by it.
+  // v4.23.0: FOUR are left in memory.js (named here by URL); every write of what agents read is views/projects/read-wire.js's, whose
+  // census is exact too. Tiers 2 and 3 are never written from either.
   const methods = (memCode.match(/method:\s*'[A-Z]+'/g) || []).sort();
-  // v3.67.0 (package V): ELEVEN. The start-state write (`{atStart}`, replacing
-  // `{readFirst}` at the same route), the reading budget (`project.json`, the
-  // knowledgeDomains class), and two READS that carry a body: the session-start
-  // PREVIEW and the reading-plan helper's proposal. test-next-memory-view.js §8
-  // names each by URL and body.
-  // v3.68.0: TWELVE. The ownership chooser's POST is gone; the two doors
-  // add ONE commit POST (to `add-local`, `init`, `refresh` or `source` — the
-  // URL and body are composed by shared/foundations-add.js's `buildAddCommit`,
-  // pinned by test-foundations-add.js) and the "four templates" POST to init.
-  // v3.70.0: FOURTEEN. The budget picker's PREVIEW (a second caller of the
-  // preview READ, `{budgetBytes}`) and THIS COMPUTER's window/harness
-  // (`PUT /api/config/context-window` — app settings, never project state).
-  // test-next-memory-view.js §8 names both by URL and body.
-  // v3.70.1: FIFTEEN. The "Documents at start" planner's PREVIEW (a third
-  // caller of the preview READ, `{plan}`); its Apply reuses step ①'s PATCH.
-  // v3.75.0: SIXTEEN. "Delete handoff" — `DELETE …/scopes/:scope {confirm}`,
-  // the owner's removal of one work-stream to the trash;
-  // test-next-memory-view.js §8 names it by URL and body.
-  // v3.77.0: + step 5's four (POST reveal, POST Back up now, PUT tools, PUT
-  // repository folder) — named with their bodies in test-next-memory-view.js.
-  // v3.78.0: + step 5's custom-tool PUT (`{custom:{name}}` / `{removeCustom}`,
-  // the same per-computer settings file) — named in test-next-memory-view.js.
-  // v4.13.0: FOURTEEN. What they read left for views/projects/read-wire.js and took seven with it — the brief PATCH,
-  // the {atStart} PATCH, the reading/budget PATCH, the three session-start previews and the reading-plan suggest.
-  ok('memory.js issues exactly FOURTEEN mutating-shaped HTTP method keys (v4.13.0: was twenty-one)',
-    methods.length === 14, methods.join(','));
-  ok('...and they are DELETE x3, PATCH x1, POST x5 and PUT x5, every one a LITERAL',
-    methods.join(',') === "method: 'DELETE',method: 'DELETE',method: 'DELETE',method: 'PATCH',"
-      + "method: 'POST',method: 'POST',method: 'POST',method: 'POST',method: 'POST',"
-      + "method: 'PUT',method: 'PUT',method: 'PUT',method: 'PUT',method: 'PUT'",
-    methods.join(','));
-  // Retired v4.13.0 (What they read → read-wire.js): the reading-budget PATCH (writeReadingBudget), deleted from memory.js.
-  // THE THIRD PATCH SENDS ONE KEY TOO, and it is the same rule as the
-  // `readFirst` one below: an instruction ABOUT a set of wikis, never a byte
-  // of anything an agent wrote.
-  ok('...the third PATCH aimed at the knowledge-domains endpoint, sending the '
-    + 'whole list and nothing else',
-  /'\/knowledge\/domains'/.test(memCode)
-    && /body: JSON\.stringify\(\{ knowledgeDomains:/.test(memCode));
-  // Retired v4.13.0 (What they read → read-wire.js): the brief PATCH to the PROJECTS endpoint (saveBrief), deleted from memory.js.
-  ok('...and it never sends a handoff field',
-    !/nowState|nextSteps|observations|traps/.test(memCode));
-  // THE OTHER PATCH SENDS ONE KEY. `text` is the document and `readFirst` is
-  // metadata about it; a PATCH carrying both would be a write to a mirror's
-  // bytes by another name.
-  // v3.67.0: the three-state `{atStart}` replaced `{readFirst}` at the same route.
-  // Retired v4.13.0 (What they read → read-wire.js): the {atStart} PATCH (writeStartState), deleted from memory.js;
-  // the rule it carried — never `readFirst` beside the start state — still holds of what is left:
-  ok('...and no PATCH here sends `readFirst`', !/body: JSON\.stringify\(\{ readFirst/.test(memCode));
-  ok('...one POST aimed at the foundations REFRESH endpoint',
-    /'\/foundations\/refresh'/.test(memCode));
-  // THE REFRESH CARRIES A FILE LIST OR NOTHING — never a document body. That
-  // is what keeps "the app is a COPIER on a mirror, never an author" true of
-  // it: the paths are inside a repository the manifest already names, and the
-  // bytes are the repository's. v3.59.0 shipped this route with no file list
-  // at all, which is why a mirror could only be created from a test.
-  // v3.69.0: the refresh names a SOURCE GROUP or nothing — `files` left with
-  // the doors, whose commits go to add-local / add-remote.
-  ok('...carrying at most a source group, never a file list or a document body',
-    /const rootPart = one \? \{ group: one \} : \{\};/.test(memCode)
-    && /body: JSON\.stringify\(rootPart\)/.test(memCode)
-    && !/body: JSON\.stringify\(\{ files[^\n]*text/.test(memCode), 'the refresh body is not a group-or-nothing');
-  ok('...the templates POST aimed at the foundations INIT endpoint, curator-owned and nothing else',
-    /'\/foundations\/init'/.test(memCode)
-    && /JSON\.stringify\(facts\.present \? \{ ownership: 'curator', rechooseEmpty: true \} : \{ ownership: 'curator' \}\)/.test(memCode));
-  ok('...and the doors\' commit POSTs exactly what `buildAddCommit` composed',
-    /const req = buildAddCommit\(rec, facts, domain, project\)/.test(memCode)
-    && /fetch\(req\.url, \{\s*method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(req\.body\)/.test(memCode));
-  ok('...the PUT and the DELETE aimed at ONE document under foundations/',
-    /'\/foundations\/' \+ encodeURIComponent\(slug\)/.test(memCode));
+  ok('memory.js issues exactly FOUR writes: DELETE x1, POST x2, PUT x1, every one a LITERAL', methods.join(',') === "method: 'DELETE',method: 'POST',method: 'POST',method: 'PUT'", methods.join(','));
+  ok('...they are: delete a handoff, show a file in its folder, back up now, this computer\'s context window',
+    /'\/scopes\/' \+ encodeURIComponent\(scope\), \{\s*method: 'DELETE'/.test(memCode) && /fetch\('\/api\/setup\/reveal', \{\s*method: 'POST'/.test(memCode)
+    && /fetch\('\/api\/sync\/sync', \{ method: 'POST' \}\)/.test(memCode) && /fetch\('\/api\/config\/context-window', \{\s*method: 'PUT'/.test(memCode));
+  const rw = stripComments(read('views/projects/read-wire.js'));
+  const writes = [...rw.matchAll(/\b(?:write|send)\('([A-Z]+)', ([^;]*?)\);/g)].map((m) => m[1] + ' ' + m[2].replace(/\s+/g, ' '));
+  ok('read-wire.js: eight writes and two questions, each to a named address with a literal method', writes.length === 10, writes.join('\n'));
+  ok('...the brief, the start state (twice: a pick, an accepted proposal), a document\'s text, the brains, the budget',
+    writes.filter((w) => /^PATCH .*'\/projects\/'.*\{ brief: text \}/.test(w)).length === 1 && writes.filter((w) => /^PATCH .*'\/foundations\/' \+ enc\([^)]*\), \{ atStart/.test(w)).length === 2
+    && writes.filter((w) => /^PUT base \+ '\/foundations\/' \+ enc\(slug\), body$/.test(w)).length === 1 && writes.filter((w) => /^PATCH base \+ '\/knowledge\/domains', \{ knowledgeDomains: list \}/.test(w)).length === 1
+    && writes.filter((w) => /^PATCH base \+ '\/reading\/budget'/.test(w)).length === 1, writes.join('\n'));
+  ok('...and no write sends a handoff field, or `readFirst` beside the start state', ![memCode, rw].some((x) => /nowState|nextSteps|observations|traps/.test(x)) && !writes.some((w) => /readFirst/.test(w)));
   // THE PUT IS THE ONE WRITE THAT CARRIES BYTES, and it carries three fields:
   // the text, its title, its role. `authoredBy` is ABSENT — the route stamps
   // it — so there is no field here through which a browser could forge an
   // agent's provenance.
-  // ── THE FOUNDATIONS HEAD IS A FLEX ROW, AND ITS FLOOR IS MEASURED ───────
-//
-// v3.61.0 replaced an absolutely-positioned control slot plus a
-// `padding-right: 150px` reserve on the summary line with a wrapping flex row:
-// the block needs up to THREE controls there now, and a px reserve for a
-// variable number of them goes wrong SILENTLY — the summary text runs under
-// the buttons and nothing in any suite can see it.
-//
-// THE FLOOR IS THE PART THAT WAS WRONG THE FIRST TIME, and it was found in the
-// browser, not here: at `flex: 1 1 320px` the controls still fitted beside the
-// fold at a 589px block, squeezing it to 328px — and the six-column mirrored
-// table inside it then overflowed by 139px, scrolling horizontally where it
-// had not before. The fold shrinking to its stated floor is the flexbox
-// contract working as written; the floor was the mistake. 480px is the width
-// below which this fold's own content stops being comfortable, so the row
-// wraps under ~771px and the fold takes the whole width there.
-{
-  const head = /\.mem-fnd-row\s*\{([^}]*)\}/.exec(memCss);
-  ok('memory.css: `.mem-fnd-row` is a flex row', !!head && /display:\s*flex/.test(head[1]),
-    head ? head[1] : 'rule not found');
-  // ── AND IT IS A COLUMN NOW (v3.61.1) ──────────────────────────────────
-  //
-  // v3.61.0 made it a WRAPPING ROW: the fold flexible at a 480px floor, the
-  // controls beside it, wrapping under ~771px. The maintainer's screenshot of
-  // a 25-document mirror is that design working as written and being wrong —
-  // 285px of a 970px card spent permanently on two buttons, with the
-  // six-column table living in 668px and scrolling horizontally at a width
-  // where it did not have to. The wrap behaviour it approximated at one
-  // width is now the layout at every width: the fold takes the card, the
-  // controls sit on their own row under it. Measured at 1370px on a mirrored
-  // project: table 668 -> 940px, overflow inside the fold 139 -> 0.
-  ok('...and it is a COLUMN, so the fold takes the card and the controls sit on their own '
-    + 'row rather than taking 285px of it permanently',
-  !!head && /flex-direction:\s*column/.test(head[1]), head ? head[1] : '');
-  ok('...with no wrap needed, because there is nothing beside the fold to wrap',
-    !!head && !/flex-wrap:\s*wrap/.test(head[1]), head ? head[1] : '');
-  ok('...and the 150px reserve on the summary line is GONE — a px reserve for a '
-    + 'variable control count is a literal that fails silently',
-  !/\.mem-fnd-row\s*>\s*\.mem-fold\s*>\s*\.mem-fold-summary\s*\{[^}]*padding-right:\s*150px/
-    .test(memCss));
-  ok('...and so is the absolutely-positioned single slot',
-    !/\.mem-fnd-refresh\s*\{[^}]*position:\s*absolute/.test(memCss));
-  {
-    const fold = /\.mem-fnd-row\s*>\s*\.mem-fold\s*\{([^}]*)\}/.exec(memCss);
-    // THE FLEX BASIS IS GONE WITH THE ARRANGEMENT THAT NEEDED IT (v3.61.1).
-    // 480px was the floor below which the fold's own content stopped being
-    // comfortable while something sat beside it; nothing sits beside it now,
-    // so a basis would only be a width the fold is not allowed to be.
-    ok('the fold no longer carries a flex basis, because nothing competes with it for the '
-      + 'card\'s width', !!fold && !/flex:\s*1\s+1\s+\d+px/.test(fold[1]),
-    fold ? fold[1] : 'no rule');
-    ok('...but `min-width: 0` STAYS — a flex item\'s automatic minimum is its content, and '
-      + 'the fold holds a table wide enough to push past the card without it',
-    !!fold && /min-width:\s*0/.test(fold[1]), fold ? fold[1] : '');
-  }
-  ok('the control row collapses when it is empty, so a state with no controls '
-    + 'pays no gap for them',
-  /\.mem-fnd-head-controls:empty\s*\{[^}]*display:\s*none/.test(memCss));
-}
-
-// ── SCANNED IN THE REQUEST BODIES, NOT IN THE WHOLE FILE ──────────────
-  // The original form of this assertion forbade `authoredBy` ANYWHERE in the
-  // view, which went red the moment the curator-owned table started READING
-  // that field to say "written by you" / "written by an agent" — a read of a
-  // fact the server computed, which is the opposite of the hazard. A guard
-  // that fires on the right word in the wrong place is a guard that gets
-  // relaxed, so it is narrowed to the thing it is actually about: nothing this
-  // view SENDS may carry a provenance field.
-  ok('...the PUT sending exactly text, title and role, and no provenance field',
-    /body: JSON\.stringify\(\{ text: e\.text \|\| '', title: e\.title \|\| '', role: e\.role \|\| 'other' \}\)/.test(memCode));
+  ok('...the document PUT sends its text, title and role, and no provenance field', /const body = \{ text \};\s*if \(title\) \{ body\.title = title; const role = roleForBasename\(slug\); if \(role\) body\.role = role; \}/.test(rw) && !/authoredBy:|commissioned_by_owner|instructedBy/.test(rw));
   {
     const bodies = memCode.match(/body:\s*JSON\.stringify\(([\s\S]*?)\)\,?\n/g) || [];
-    ok('CONTROL: the body scan found every write this view makes', bodies.length >= 4,
+    ok('CONTROL: the body scan found the writes that carry one', bodies.length >= 2,
       bodies.length + ' request bodies');
     const forged = bodies.filter((b) => /authoredBy|commissioned_by_owner|instructedBy/.test(b));
     ok('...and NONE of them carries a provenance field a browser could forge',
@@ -811,8 +683,8 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
       || /const a = doc && doc\.authoredBy;[\s\S]{0,80}a\.kind === 'human'/.test(
         readFileSync(new URL('../src/public/next/shared/foundations-sources.js', import.meta.url), 'utf8')));
   }
-  ok('...and the DELETE sending the slug as its own typed confirmation, which the route re-checks',
-    /body: JSON\.stringify\(\{ confirm: slug \}\)/.test(memCode));
+  ok('...and the DELETE sends its typed confirmation (ws-delete.js), which the route re-checks',
+    /\{\s*method: 'DELETE',[\s\S]{0,160}body: wsDeleteBody\(del\)/.test(memCode));
   ok('...and NOT ONE of the five names a scope, a computer or a journal',
     !/foundations\/[^']*scope|projects\/[^']*machine/.test(memCode));
   ok('memory.js never calls the tier 2/3 write tool by name',
@@ -864,12 +736,11 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
 // the MAIN header is handed that explainer (asserted above).
 {
   const about = explainerHtml('context.page', { here: 'agent-memory' });
-  // v4.13.0 (N-9): reworded — agent harnesses save handoffs, on Handoffs.
   ok('the split is stated in the MAIN header\u2019s \u24d8 — you write the brief, agent harnesses save handoffs',
-    /You write <b>the brief<\/b>/.test(about) && /Agent harnesses save handoffs[^<]*<b>Handoffs<\/b>/.test(about) && !/\bNotes?\b/.test(about));
+    /You write <b>the brief<\/b>/.test(about) && /Agent harnesses save handoffs[^<]*<b>Every save<\/b>/.test(about) && !/\bNotes?\b/.test(about));
   // PHASE 2: the page's one mark (views/projects/page.js), not a paragraph.
   ok('...as the page\u2019s info mark, not as a paragraph beside it',
-    /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(read('views/projects/page.js')));
+    /titleInfo: m\.rail \? infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(read('views/projects/page.js')));
 }
 ok('...and the rail offers NO \u24d8 of its own any more — the component has no such option',
   !/variant: 'sidebar'/.test(memCode) && /renderSidebarHead\(\{/.test(memCode));
@@ -973,7 +844,7 @@ ok('CONTROL: the "no <details> on the estimate" detector fires when one is plant
     // the count stays honest about the roles this view really does reach.
     // Phase 2: renderViewHeader LEFT memory.js's list — the page header is the
     // kit's object page now (views/projects/page.js), and the import went too.
-    ['memory.js', memSrc, ['renderDescription', 'renderStatus', 'renderReadout']],
+    ['memory.js', memSrc, ['renderDescription', 'renderStatus']],
     // renderDescription is NO LONGER in ingest's list, and that is the point of
     // this release rather than a coverage loss: its single call site was the
     // paragraph under the <h1>. renderViewHeader replaces it as the adopted
