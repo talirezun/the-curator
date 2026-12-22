@@ -4205,7 +4205,7 @@ It offers two ways out:
 Working with AI agents too? Follow [Set up the second computer](multi-harness-guide.md#set-up-the-second-computer): Backup does not carry everything they need. For the knowledge folder alone:
 
 1. [Install The Curator](#3-installation)
-2. Open **Setup**, answer **Yes, add this computer**, and enter the **same repository** and a GitHub token
+2. Open **Setup** › **GitHub and your computers**, press **Get it from GitHub…**, and enter the **same repository** and a GitHub token
 3. Click **Connect Backup**
 
 Your wiki pages and conversations arrive from GitHub. You don't need to create a domain first.
