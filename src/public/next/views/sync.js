@@ -189,7 +189,7 @@ function freshState() {
     // v4.12.0's server, or not connected): the page then falls back to
     // /status and /remote-status (model.backupFacts).
     overview: null,
-    overviewAt: 0, overviewAsked: 0, // when the reading on screen, and the newest one, was asked for
+    overviewAt: 0, // when it was asked for
     originals: null,
     computers: null,
     // The open drawer: 'originals' | 'connection' | 'changes' | 'report' | null.
@@ -571,20 +571,11 @@ function showSteps(steps, token) {
 }
 /** Did a reading asked for at `at` begin before this copy ended? Both times are this computer's. */
 const beforeItsEnd = (at, p) => !!(p && p.finishedAt) && !(at > Date.parse(p.finishedAt));
-/**
- * The phone's copy has ended: from then on /overview says what stands (it knows of later backups), so it is read once
- * after that end, however the end was heard of: followed, a copy faster than one look, or a page opened in the middle.
- */
-function readPhoneEnd(token) {
-  const p = syncSteps().phone;
-  if (p && p.state !== 'doing' && beforeItsEnd(state.overviewAsked, p)) loadOverview(token).then(() => { if (isCurrentMount(token)) { keepLastRead(); patchPage(token); } });
-}
 /** A reading of the steps: the run's, its end, or the phone's copy. */
 function onSteps(token) {
   if (!live || !isCurrentMount(token)) return;
   const s = syncSteps();
   live.auto = s.auto || live.auto;
-  readPhoneEnd(token);
   if (currentSyncRun() && !live.done) {
     showSteps(s.ended ? s.ended.steps : s.steps, token);
     if (s.ended) {
@@ -622,7 +613,9 @@ function hearStatus(d, token) {
   const now = { auto: auto.lastAt || null, handoff: (d.lastHandoff && d.lastHandoff.at) || null };
   const was = live.heard;
   live.heard = now;
-  if (d.phone && !currentSyncRun()) { adoptServerSyncJob({ phone: d.phone }); readPhoneEnd(token); }
+  // The phone's copy after an automatic backup too short to be seen going.
+  const p = syncSteps().phone;
+  if (d.phone && !currentSyncRun() && !(p && p.id === d.phone.id && p.state === d.phone.state)) { adoptServerSyncJob({ phone: d.phone }); patchPage(token); }
   if (d.job && !currentSyncRun()) { adoptServerSyncJob({ running: d.job }); return; }
   if (!was || currentSyncRun()) return;
   // One this page followed is said by sayAutoRun, with its number.
@@ -760,7 +753,8 @@ function onSyncRunChanged(mountToken) {
     const id = state.focusAfterRun;
     state.focusAfterRun = null;
     let lost = false;
-    try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
+    // (On #btn-sync-now it was only parked while the pressed one was off.)
+    try { const a = document.activeElement; lost = !a || a === document.body || (a.id === 'btn-sync-now' && id !== 'btn-sync-now'); } catch { lost = false; }
     if (lost) focusFirst([id, 'btn-sync-now', 'btn-sync-again', SP.LINE_ID]);
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
@@ -1043,7 +1037,6 @@ async function loadJob(token) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     adoptServerSyncJob(data);
-    readPhoneEnd(token);
   } catch { /* no job information — the page shows what it knows */ }
 }
 
@@ -1075,9 +1068,9 @@ async function readJsonOrNull(url) {
   } catch { return null; }
 }
 async function loadOverview(token) {
-  const at = state.overviewAsked = Date.now();
+  const at = Date.now();
   const d = await readJsonOrNull('/api/sync/overview');
-  if (isCurrentMount(token) && at >= state.overviewAt) { state.overview = d; state.overviewAt = at; readPhoneEnd(token); }
+  if (isCurrentMount(token) && at >= state.overviewAt) { state.overview = d; state.overviewAt = at; }
 }
 async function loadOriginals(token) {
   const d = await readJsonOrNull('/api/sync/originals');
@@ -1441,7 +1434,11 @@ function renderConfigured(s) {
   }) + '</div>';
 }
 
-/** The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after it. */
+/**
+ * The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after that end
+ * (from then on /overview says what stands: it knows of later backups). However the end was heard of: followed, a copy
+ * faster than one look, or a page opened in the middle.
+ */
 function phoneJobShown() {
   const p = syncSteps().phone;
   return p && p.state === 'done' && !beforeItsEnd(state.overviewAt, p) ? null : p;
