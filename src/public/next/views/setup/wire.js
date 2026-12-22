@@ -42,6 +42,7 @@ import { startHtml, githubHtml, teamHtml, connectHtml, noProjectsHtml } from './
 import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { projectMenu } from '../../shared/project-actions.js';
+import { openComputerNameDrawer } from '../../shared/computer-name.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
 import { labelOfHarness, leftModel, nextCard, railLeft, restWords, commitOf, commitWaits, LAYER_TITLES } from './left.js';
 import { levelHead, levelOneHtml, recentRowsHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
@@ -1734,6 +1735,10 @@ function onPress(e) {
       return;
     }
     case 'retry': refreshSetup().catch(() => {}); return;
+    case 'rename-computer': {
+      openComputerNameDrawer({ returnFocusTo: el.id, token: currentMountToken(), onSaved: () => { refreshSetup().catch(() => {}); } });
+      return;
+    }
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }
     case 'agents-only':
