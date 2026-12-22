@@ -344,7 +344,7 @@ console.log('§names (S2, owner 2026-12-22): a domain\'s name under its cloud, n
     ok(awake === 0, '★ 6,000 standing maps: every one comes to rest', { awake, first });
     ok(moved === 0, 'and shows what its first picture showed', moved);
     const sl = nameSlide(); const b = { id: 'b', x: 300, low: 304, high: 200, w: 100, h: 34 };
-    sl.place([b], { width: W, height: H }, 0); sl.place([{ ...b, id: 'a', low: 300 }, b], { width: W, height: H }, 16);
+    sl.place([b], { width: W, height: H }, 0); sl.place([{ ...b, id: 'a', x: 208, low: 300 }, b], { width: W, height: H }, 16);
     const was = sl.sliding; sl.rest();
     ok(was === true && sl.sliding === false, 'and a Map that shows its still view asks for no frame of the names');
   }
