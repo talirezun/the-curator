@@ -36,7 +36,7 @@ export const MAP_GOES = Object.freeze({
   folder: 'Settings › Knowledge folder',
   you: 'Your brain',
   agents: 'Agents’ brain',
-  connect: 'Setup › Connect your AI agent',
+  connect: 'Setup',
   backup: 'Backup',
   backupSetup: 'Setup › Backup',
   backupFirst: 'Setup › Backup',
@@ -45,7 +45,7 @@ export const MAP_GOES = Object.freeze({
   team: 'Team’s brain',
   teamSetup: 'Setup › Team',
   people: 'Who is working where',
-  phone: 'Setup › Connect your AI agent › Claude & ChatGPT',
+  phone: 'Setup › Claude & ChatGPT',
 });
 
 /** Setup targets (shared with the rest of the app's doors). */
@@ -191,7 +191,7 @@ export function mapModel(o = {}) {
     mark: cloud ? mark('ready', 'Connected') : OFF,
     // Without Backup the flow says so itself and leads there.
     door: { setup: MAP_SETUP.phone }, goes: MAP_GOES.phone,
-    cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator in your cloud (your own Cloudflare server), from the Backup copy, never this computer. They read only.'
+    cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator Cloud MCP (your own server on Cloudflare), from the Backup copy, never this computer. They read only.'
       : 'Claude and ChatGPT on your phone and the web can read your brain from your own free Cloudflare server, as of your last backup. They read only.' + (backupOn ? '' : ' Set up Backup first.') });
   edges.push({ id: 'backup-cloud', from: 'backup', to: 'cloud', state: cloud ? 'on' : 'off', at: 0.85 });
 

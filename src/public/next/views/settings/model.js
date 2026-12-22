@@ -13,7 +13,7 @@
 // with NO sidebar: there is one object, so the tabs are the navigation.
 // v4.17.0 (owner A8, "pages show, Setup does"): Settings keeps PREFERENCES
 // only. The Agents tab left (connecting an agent harness or a chat app is
-// Setup › Connect your AI agent), and so did "Show Setup" (the rail's Setup
+// Setup), and so did "Show Setup" (the rail's Setup
 // entry is always one press away). A door still asking for `mcp` / `agents`
 // lands on General and opens Setup › Connect (`setup` below).
 //
@@ -69,7 +69,7 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   storage: Object.freeze({ tab: 'storage', anchor: null }),
   folder: Object.freeze({ tab: 'storage', anchor: null }),
   'github-token': Object.freeze({ tab: 'storage', anchor: null, setup: 'github' }),
-  // v4.17.0: the Agents tab is Setup › Connect your AI agent now.
+  // v4.17.0: the Agents tab is Setup now.
   mcp: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   agents: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   // Constellation (CN-10): the map's ⓘ "Open Settings" lands on its section.

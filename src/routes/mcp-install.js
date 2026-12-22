@@ -870,14 +870,14 @@ export async function checkEntryHandler(req, res) {
 
 /**
  * v4.17.0 (contract §3.9, §4.1): Settings › Agents' installer is RETIRED —
- * Setup › Connect your AI agent is the one place that connects a harness
+ * Setup is the one place that connects a harness
  * (owner A8: "pages show, Setup does"). `/plan` and `/apply` answer 410
  * `retired` with words in both layouts, whatever the body; nothing is read
  * or written. `/status` and `/check-entry` (the install gate) are unchanged.
  */
 export const RETIRED_WORDS = Object.freeze({
-  simple: 'This moved to Setup › Connect your AI agent.',
-  pro: 'POST /api/mcp/install/plan and /apply are retired (410 retired); Setup › Connect your AI agent (POST /api/setup/connect/plan, /apply) is the one installer.',
+  simple: 'This moved to Setup.',
+  pro: 'POST /api/mcp/install/plan and /apply are retired (410 retired); Setup (POST /api/setup/connect/plan, /apply) is the one installer.',
 });
 export function retiredHandler(_req, res) {
   res.status(410).json({ ok: false, reason: 'retired', words: { ...RETIRED_WORDS }, error: RETIRED_WORDS.simple });

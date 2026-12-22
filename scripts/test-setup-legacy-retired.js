@@ -5,7 +5,7 @@
  * Connect your AI agent is the ONE installer (owner A8).
  *
  *   §1 POST /api/mcp/install/plan and /apply answer 410 `retired` with words
- *      in both layouts ("This moved to Setup › Connect your AI agent."),
+ *      in both layouts ("This moved to Setup."),
  *      whatever the body and with or without Origin — nothing read, nothing
  *      written, no token issued
  *   §2 GET /status and POST /check-entry (the install gate) are unchanged:
@@ -56,7 +56,7 @@ try {
       ['apply, garbage', '/api/mcp/install/apply', { file: '/etc/passwd' }, null],
     ]) {
       const r = await call('POST', u, body, origin);
-      ok(`${label} → 410 retired, both layouts, no token`, r.status === 410 && r.body.reason === 'retired' && r.body.words.simple === 'This moved to Setup › Connect your AI agent.' && /retired/.test(r.body.words.pro) && !r.body.token, JSON.stringify(r));
+      ok(`${label} → 410 retired, both layouts, no token`, r.status === 410 && r.body.reason === 'retired' && r.body.words.simple === 'This moved to Setup.' && /retired/.test(r.body.words.pro) && !r.body.token, JSON.stringify(r));
     }
     eq('nothing was read into a plan or written: Cursor\'s folder byte-identical', tree(), before);
   }

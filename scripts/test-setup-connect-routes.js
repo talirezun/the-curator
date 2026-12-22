@@ -330,7 +330,7 @@ try {
     const lcall = async (u, b) => { const r = await fetch(`${ORIGIN}${u}`, { method: 'POST', headers: { 'content-type': 'application/json', Origin: ORIGIN }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; };
     const before = existsSync(CURSOR) ? readFileSync(CURSOR, 'utf8') : null;
     const lp = await lcall('/api/mcp/install/plan', { action: 'install', ids: ['cursor'] });
-    ok('the legacy plan answers 410 retired, with words', lp.status === 410 && lp.body.reason === 'retired' && /Setup › Connect your AI agent/.test(lp.body.words.simple), lp.body);
+    ok('the legacy plan answers 410 retired, with words', lp.status === 410 && lp.body.reason === 'retired' && /moved to Setup/.test(lp.body.words.simple), lp.body);
     const la = await lcall('/api/mcp/install/apply', { token: 'a'.repeat(43) });
     ok('the legacy apply answers 410 retired', la.status === 410 && la.body.reason === 'retired');
     ok('nothing written', (existsSync(CURSOR) ? readFileSync(CURSOR, 'utf8') : null) === before);
