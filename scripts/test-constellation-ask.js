@@ -798,7 +798,7 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
     const head = words(w1.doc.getElementById('chat-thread').innerHTML);
     ok(/4 pages read, 3 quoted so far \(1 from its title only\)/.test(midBand) && /4 pages read, 3 quoted \(1 from its title only\)/.test(endBand),
       '★ R1: the same count mid-answer and settled — 4 read (the server\'s), never 5 — and the title-only page said', midBand + ' | ' + endBand);
-    ok(/Cited pages · 3 quoted \(1 from its title only\)/.test(head), '★ R1: Sources say the same (the read count is the read row\'s)', head.slice(0, 160));
+    ok(w1.doc.getElementById('chat-thread').querySelectorAll('[data-src-row]').length === 3, '★ R1: under the answer the same 3 pages, one chip each (the title-only one is said in "What it read": test-ask-answer.js)', head.slice(0, 160));
     w1.ctl.destroy();
   }
   ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Cited pages · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');

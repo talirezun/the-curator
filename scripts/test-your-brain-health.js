@@ -360,7 +360,7 @@ section('§5 one version over the REAL Health render; the quiet checks in one li
   ok(/8 checks, 7 clear/.test(words(oh)), '★ one check open: "8 checks, 7 clear"', words(oh).slice(0, 200));
   const tip = (/data-explainer="domains\.health-checks"[\s\S]*?<span class="kit-tip-detail">([^<]*)</.exec(oh) || [])[1] || '';
   ok(/^Clear now: /.test(tip) && /broken links/.test(tip) && /the page list/.test(tip) && !/pages nothing links to/.test(tip) && tip.split(', ').length === 7, '★ …its ⓘ names the seven, and not the open one', tip);
-  ok(!/nothing open|>Clear</.test(oh), 'no row for a check with nothing open');
+  ok(!/nothing open|\bClear\b(?! now)/.test(words(oh.replace(/<span class="kit-tip-(?:lead|detail)"[\s\S]*?<\/span>/g, ''))), 'no row for a check with nothing open (the ⓘ apart)');
   ok(MODEL.checksLine([{ key: 'brokenLinksOpen' }]).line === '8 checks, 7 clear' && !MODEL.checksLine([{ key: 'brokenLinksOpen' }]).clear.includes('broken links'), 'a choice among broken links is the broken-links check');
   ok(MODEL.checksLine(MODEL.HEALTH_CHECKS.map((key) => ({ key }))).line === '8 checks, none clear', 'none clear is said');
   ok(!/clear/i.test(RENDER({ report: cleanReport() }).html.slice(RENDER({ report: cleanReport() }).html.indexOf('Possible duplicates')).slice(0, 400)), 'an uncompared wiki never calls its duplicates clear');

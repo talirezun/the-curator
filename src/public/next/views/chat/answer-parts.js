@@ -197,7 +197,7 @@ export function readDrawerBodyHtml(model, o) {
   let html = '';
   // HOW THE PAGES WERE CHOSEN (plan, then read): first, because it is what the
   // other sections are the result of. The counts are the record's own; a
-  // fallback's reason and a chosen page that was not sent are outcomes — the
+  // fallback's reason and a chosen page that was not sent are outcomes,
   // never behind a control.
   const hc = model.howChosen;
   if (hc) {

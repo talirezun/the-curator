@@ -134,7 +134,7 @@ const pagesModel = (table, extra) => ({
   ok(/class="kit-row/.test(s) && !/kit-table/.test(s), 'Rows: kit rows, no table');
   ok(/kit-table/.test(p) && !/class="kit-row /.test(p), 'Table: a kit table');
   ok(/<input type="search"[^>]*id="dm-browse-filter"/.test(s) && /id="dm-browse-filter"/.test(p), 'both views draw the search field');
-  ok([s, p].every((h) => /data-kit-segmented="dm-view"[\s\S]*data-kit-seg="rows"[\s\S]*data-kit-seg="table"/.test(h)) && /data-kit-seg="rows"[^>]*aria-checked="true"/.test(s) && /data-kit-seg="table"[^>]*aria-checked="true"/.test(p),
+  ok([s, p].every((h) => /data-kit-segmented="dm-view"[\s\S]*data-kit-seg="rows"[\s\S]*data-kit-seg="table"/.test(h)) && /aria-checked="true"[^>]*data-kit-seg="rows"/.test(s) && /aria-checked="true"[^>]*data-kit-seg="table"/.test(p),
     '★ Rows or Table: a choice on the page, for everyone');
   // The picture: in both views, above the list.
   for (const [mode, h] of [['Rows', s], ['Table', p]]) {

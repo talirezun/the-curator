@@ -316,8 +316,9 @@ section('§6 — ADOPTION: the one sidebar row, the one row action, the one iden
   ok(/getElementById\('chat-thread'\)\?\.addEventListener\('click', onThreadCitationClick\)/.test(chatCode),
     '…bound once per thread element (renderMain creates it; renderThreadOnly only replaces its contents)');
   // v4.5.0: the head's dot comes from chatHeadModel (chatHeadMetaHtml is gone — scripts/test-helpers/chat-gone.js).
-  ok(/identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'chatHeadModel')) && /identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'domainPickerCfg')),
-    'the header\'s domain dot and the domain pill\'s options use the one identity mapping too');
+  // v4.23.0: the head has no domain name or dot (the composer's domain button says it).
+  ok(!/identitySlot/.test(extractFunction(chatCode, 'chatHeadModel')) && /identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'domainPickerCfg')),
+    'the domain button\'s options use the one identity mapping, and the head draws no second dot');
   ok(read('index.html').includes('<link rel="stylesheet" href="/next/views/chat-list.css">'), 'the pane\'s stylesheet is linked');
 }
 

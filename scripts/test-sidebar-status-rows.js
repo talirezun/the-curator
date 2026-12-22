@@ -1184,7 +1184,7 @@ function domainLastEventText(d) {
     ok(/id="dm-kb-choose-btn"/.test(refApi.run(st())) && !/id="dm-kb-choose-btn"/.test(nowApi.run(st())),
       'CONTROL — the sixth normalisation strips a button the reference really drew and the v4.17.0 sidebar really does not');
     const nowRows = stripRoundA(stripHealth(nowApi.run(st())));
-    const refRows = stripKbRoute(stripRoundA(refApi.run(st())));
+    const refRows = stripEvent(stripKbRoute(stripRoundA(refApi.run(st()))));
     const classesOf = (h) => [...h.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
     const refCls = classesOf(refRows);
     const nowCls = classesOf(nowRows);

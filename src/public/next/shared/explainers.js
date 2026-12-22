@@ -1184,6 +1184,8 @@ export const SCREEN_WORDS = [
   'Skills', 'Connection test', 'Tool activity', 'Test connection', 'Default domain for writes',
   // v4.13.0 — Agents' brain: the Handoffs tab and What they read's rows and link.
   'Handoffs', 'Latest handoff', 'Change window or budget…',
+  // v4.23.0: Ask's one options button, and the two forms of the pages list.
+  'Options', 'Rows', 'Table',
 ];
 
 // Frozen DEEPLY: a caller that could assign into this map would be a second,
