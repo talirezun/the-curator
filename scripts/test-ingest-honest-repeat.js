@@ -234,7 +234,7 @@ const seed = async (model = 'model-a') => {
 {
   // A gap: the same model may fill it, and may do nothing else.
   const dom = await seed('model-a');
-  dom.write('concepts/stubbed.md', '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "same.md" again to fix this.\n');
+  dom.write('concepts/stubbed.md', '---\ntype: concept\ntags: [type/concept]\n---\n# stubbed\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "same.md" again to fix this.\n');
   dom.write('summaries/same.md', `${dom.read('summaries/same.md').trimEnd()}\n\n## Concepts Introduced or Referenced\n- [[stubbed]]\n`);
   const before = dom.read('concepts/orchards.md');
   const llm = reply('same', [...secondPages, { path: 'concepts/stubbed.md', content: '# Real\n\nReal words at last.\n' }], 'model-a');

@@ -246,7 +246,7 @@ router.post('/', upload.single('file'), async (req, res) => {
       const offer = await unwrittenOffer(domain, req.body.unwritten);
       if (!offer) return res.status(409).json({ error: 'Every page of this source is written. Nothing was sent to the AI.' });
       const raw = offer.filename ? await resolveRawSource(domain, offer.filename) : null;
-      if (!raw || !raw.ok) return res.status(409).json({ error: `The original${offer.source ? ` "${offer.source}"` : ''} is not on this computer. Add the file again to write these pages.` });
+      if (!raw || !raw.ok) return res.status(409).json({ error: `The original${offer.source ? ` "${offer.source}"` : ''} ${offer.otherVersion ? 'on this computer is another version' : 'is not on this computer'}. Add the file again to write these pages.` });
       source = { path: raw.absPath, name: raw.filename };
     }
     if (!source) return res.status(400).json({ error: 'file is required' });
@@ -392,7 +392,7 @@ router.post('/', upload.single('file'), async (req, res) => {
         source.name,
         overwrite === 'true' || onlyUnwritten,
         emit,  // onProgress callback → emits {type, pct, message} events
-        onlyUnwritten ? { onlyUnwritten: req.body.unwritten } : {}
+        onlyUnwritten ? { onlyUnwritten: req.body.unwritten, shownUsd: Number(req.body.shownUsd) } : {}
       );
 
       emit(ingestDoneEvent(result, overwrite));
@@ -470,6 +470,8 @@ router.get('/recent', async (req, res) => {
     let jobs = [];
     try { jobs = (await listJobs()).filter((j) => j && j.domain === domain).map(toWire); } catch { jobs = []; }
     const recent = await recentIngests(domain, { activity, jobs });
+    // A read-only copy of a Shared Brain is written by its updates alone: no press there.
+    if (await isDomainReadonly(domain)) for (const row of recent) delete row.unwritten;
     // The estimate becomes its price and its run line, as the Add button has them.
     for (const row of recent) {
       if (!row.unwritten) continue;

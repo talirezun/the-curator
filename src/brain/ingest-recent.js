@@ -202,18 +202,21 @@ export function composeRecent(entries, activity, jobs, domain, limit = RECENT_MA
  * now, so it goes down as they are written, by whatever way.
  *
  * `filename` is null when the original is not on this computer (raw/ is not backed up), or
- * when the copy here is not the version last added: then there is nothing here to read.
+ * when the copy here is not the version last added (`otherVersion`). `lastTry` says how the
+ * last press went: { written, stopped }.
  * @returns {Promise<{summaryPath:string, pages:string[], source:string|null, filename:string|null,
- *   priced:object|null}|null>}  `priced` is the batch estimate's own answer
+ *   otherVersion:boolean, lastTry:object|null, priced:object|null}|null>}  `priced` is the batch estimate's own answer
  */
 export async function unwrittenOffer(domain, summaryPath) {
   const pages = await unwrittenPages(domain, summaryPath);
   if (!pages.length) return null;
-  const out = { summaryPath, pages: pages.map((p) => p.path).slice(0, MAX_PAGES), count: pages.length, source: null, filename: null, priced: null };
+  const out = { summaryPath, pages: pages.map((p) => p.path).slice(0, MAX_PAGES), count: pages.length, source: null, filename: null, otherVersion: false, lastTry: null, priced: null };
   const last = (await readManifest(domain)).filter((r) => r.summaryPath === summaryPath && r.completed !== false && !r.keptText).pop();
   out.source = last ? last.filename : null;
+  out.lastTry = last && last.fill ? last.fill : null;
   const raw = last ? await resolveRawSource(domain, last.filename) : null;
-  if (!raw || !raw.ok || await isReplacedOriginal(domain, summaryPath, raw)) return out;
+  if (!raw || !raw.ok) return out;
+  if (await isReplacedOriginal(domain, summaryPath, raw)) return { ...out, otherVersion: true };
   out.filename = raw.filename;
   out.priced = await estimateIngestQueueCost(domain, [{ name: raw.filename, size: await textSize(domain, summaryPath, raw.bytes) }], { onlyUnwritten: pages.length });
   return out;

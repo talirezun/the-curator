@@ -3716,7 +3716,12 @@ async function runIngest(token, overwrite, writeLeft = null) {
 
   const formData = new FormData();
   formData.append('domain', domain);
-  if (writeLeft) formData.append('unwritten', writeLeft); else formData.append('file', file);
+  if (writeLeft) {
+    formData.append('unwritten', writeLeft);
+    // The price on the pressed button: the run stops at 120% of it.
+    const shown = (recentRows() || []).find((r) => r.unwritten && r.unwritten.summaryPath === writeLeft);
+    if (shown && Number.isFinite(shown.unwritten.usdHigh)) formData.append('shownUsd', String(shown.unwritten.usdHigh));
+  } else formData.append('file', file);
   if (overwrite) formData.append('overwrite', 'true');
 
   try {
@@ -5913,7 +5918,7 @@ function writeLeftParts(r) {
   if (!n || u.filename === undefined) return { control: '', why: '' };   // the list is not read yet
   const label = n === 1 ? 'Write it' : 'Write them';
   const file = u.source ? '“' + u.source + '”' : 'the source';
-  if (!u.filename) return { control: '', why: 'the original is not on this computer: add ' + file + ' again to write ' + (n === 1 ? 'it' : 'them') };
+  if (!u.filename) return { control: '', why: (u.otherVersion ? 'the original here is another version' : 'the original is not on this computer') + ': add ' + file + ' again to write ' + (n === 1 ? 'it' : 'them') };
   const ro = u.runsOn || {};
   if (ro.needsKey === true) return { control: '', why: 'writing ' + (n === 1 ? 'it' : 'them') + ' needs an API key' };
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -5922,7 +5927,8 @@ function writeLeftParts(r) {
   return {
     control: button({ kind: 'secondary', size: 'sm', label, paid, disabled: !!busy,
       attrs: { 'data-ing-write-left': u.summaryPath, 'aria-label': (n === 1 ? 'Write the page' : 'Write the ' + n + ' pages') + ' not written from ' + (r.title || 'this source') + (paid ? ', ' + costText(paid) : '') } }),
-    why: paid ? '' : ro.free === true ? 'the AI model is free' : 'price not published',
+    why: [paid ? '' : ro.free === true ? 'the AI model is free' : 'price not published',
+      !u.lastTry ? '' : u.lastTry.stopped ? 'the last try stopped at its spending limit' : u.lastTry.written === 0 ? 'the last try wrote none: another AI model may do better' : ''].filter(Boolean).join(' · '),
   };
 }
 

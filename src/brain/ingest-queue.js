@@ -207,7 +207,7 @@ import {
 } from './ingest.js';
 import { hashRawSource } from './raw-store.js';
 import { EXISTING_FACTS_MAX_CHARS, EXISTING_FACTS_MAX_PAGES } from './existing-facts.js';
-import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall } from './llm.js';
+import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall, cacheRatesFor } from './llm.js';
 import { scanWiki } from './health.js';
 
 const { buildPrompt, buildOutlinePrompt, buildBatchPromptParts, TEXT_CAP } = ingestTesting;
@@ -888,6 +888,38 @@ function onePageOutputTokens(model) {
   const claude = typeof model === 'string' && model.startsWith('claude-');
   if (claude) return thinkingTokensPerCall(model) > 0 ? batch : Math.ceil(batch / ingestTesting.BATCH_SIZE);
   return Math.ceil(AVG_OUTPUT_TOKENS_PER_CALL / ingestTesting.BATCH_SIZE) + (batch - AVG_OUTPUT_TOKENS_PER_CALL);
+}
+
+/** A run that writes the pages left over stops at this share of the upper price shown, as Compare all does. */
+export const FILL_SPEND_MARGIN = 1.2;
+
+/**
+ * Keeps a run inside `FILL_SPEND_MARGIN` of the price a person saw. What a call will cost is
+ * not known before it answers, but the longest reply it may give is: `room` lowers that
+ * until even a reply that uses all of it stays inside. It answers 0, and the run asks
+ * nothing more, when what is left would not hold a reply of the planned size.
+ * @returns {{room: Function, reason: Function, stopped: boolean}|null} null: no price to hold
+ */
+export function spendLimit({ model, shownUsd, spentUsd }) {
+  if (!(shownUsd > 0) || !getModelPrice(model)) return null;
+  const stopAt = shownUsd * FILL_SPEND_MARGIN;
+  const usd = (n) => `$${n.toFixed(4)}`;
+  const limit = {
+    stopped: false,
+    room(promptChars, maxTokens, pages) {
+      const spent = spentUsd();
+      const rates = estimateCallRates(model, promptChars, CHARS_PER_TOKEN) || getModelPrice(model);
+      // A tenth more than the estimate's own count, and the dear rate of a first cache write.
+      const input = (promptChars / CHARS_PER_TOKEN) * tokenizerFactorOf(model) * 1.1 * (rates.input / 1e6) * (/^claude-/.test(model) ? cacheRatesFor(model).write : 1);
+      const reply = Number.isFinite(spent) ? Math.floor(((stopAt - spent - input) * 1e6) / rates.output) : 0;
+      const planned = pages > 1 ? outputTokensPerCall(model, 'multi-phase') : onePageOutputTokens(model);
+      if (reply >= Math.min(planned, maxTokens)) return Math.min(reply, maxTokens);
+      limit.stopped = true;
+      return 0;
+    },
+    reason: () => `Stopped at the limit: ${usd(spentUsd() || 0)} was spent, and one more call could have passed ${usd(stopAt)}, 120% of the ${usd(shownUsd)} shown. What was written is kept.`,
+  };
+  return limit;
 }
 
 /**

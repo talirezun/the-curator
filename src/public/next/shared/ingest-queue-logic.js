@@ -405,7 +405,7 @@ export function duplicateCopy(plan) {
   if (p && p.sameContent) {
     const gaps = Array.isArray(p.gaps) && p.gaps.length ? p.gaps.join(', ') : 'whatever is still missing';
     // The pages an earlier reading could not write are asked for by name, and nothing else.
-    const n = Array.isArray(p.fill) ? p.fill.filter((x) => !x.layout).length : 0;
+    const n = Array.isArray(p.fill) ? p.fill.length : 0;
     if (n) {
       return {
         sentence: n + (n === 1 ? ' page' : ' pages') + ' of it could not be written before. Only ' + (n === 1 ? 'that page is' : 'those pages are') +

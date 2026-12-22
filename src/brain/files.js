@@ -1429,6 +1429,73 @@ function dedupBulletsKeepingText(content, { fresh = false } = {}) {
 // A page The Curator wrote because the AI failed: "Re-ingest to fix" must fix it,
 // so a stub is the one existing page the incoming text replaces.
 const STUB_MARK_RE = /^> ⚠ \*\*Stub (page|summary)\b/m;
+/** The lines The Curator writes in a stub's banner, every version of them. `> Planned:` is v4.22.0's. */
+const STUB_BANNER_RE = /^> (?:⚠ \*\*Stub (?:page|summary) — [^*]*\*\*|(?:The planned page summary is below\. )?(?:Add|Re-ingest) ".*" (?:again )?to fix(?: this)?[.,]|or delete this file and .* if you want the slug recomputed\.|Planned: .*)$/;
+const STUB_OWN_LINE_RE = /^(?:Source: .*|Date Ingested: .*|Tags: stub, type\/\w+|\(no summary captured\))$/;
+const plainWords = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * Is this text NOTHING BUT a stub: our frontmatter, title, banner, and the links the app
+ * adds itself? null when it holds anything else, such as a line a person or an agent typed
+ * under the banner, or a banner that ended up in a page with text (v4.21.1 and before merged
+ * it into existing pages). `line` is a plain line under the banner: before v4.22.0 the
+ * plan's line stood there, where nothing tells it from a person's (isUnwrittenPage does).
+ */
+export function stubShape(text, slug = null) {
+  let body = String(text ?? '').replace(/\r\n/g, '\n');
+  if (!STUB_MARK_RE.test(body)) return null;
+  const fm = /^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(body);
+  if (fm) {
+    for (const l of fm[1].split('\n')) {
+      const tags = /^tags: \[(.*)\]$/.exec(l);
+      if (tags ? !tags[1].split(',').every((t) => /^(?:stub|type\/\w+)$/.test(t.trim())) : !/^(?:type|created|updated|source|published): /.test(l)) return null;
+    }
+    body = body.slice(fm[0].length);
+  }
+  const out = { planned: '', line: '' };
+  let section = null; let banner = false; let title = false;
+  for (const raw of body.split('\n')) {
+    const l = raw.trimEnd();
+    if (!l.trim()) continue;
+    const h = /^## (Related|Entities Mentioned|Concepts Introduced or Referenced)$/.exec(l);
+    if (h) { section = h[1]; continue; }
+    if (section) {
+      if (!(section === 'Related' ? /^- \[\[summaries\/[^\]]+\]\](?: — .*)?$/ : /^- \[\[[^\]]+\]\]$/).test(l)) return null;
+    } else if (/^# /.test(l) && !title && !banner) {
+      if (slug !== null && plainWords(l) !== plainWords(slug)) return null;
+      title = true;
+    } else if (STUB_BANNER_RE.test(l)) {
+      banner = true;
+      if (l.startsWith('> Planned: ')) out.planned = l.slice(11).trim();
+    } else if (!STUB_OWN_LINE_RE.test(l)) {
+      if (out.line || out.planned || !banner) return null;
+      out.line = l.trim();
+    }
+  }
+  return banner ? out : null;
+}
+
+/**
+ * THE one test for "this page is not written yet": what writePage replaces, what a source's
+ * row counts and what its press asks for. Everything else is a page with text and never
+ * loses a line. An older stub's plain line must be the one the plan gave the page, which
+ * index.md still holds; any other line is somebody's text.
+ * @returns {Promise<{planned: string}|null>}
+ */
+export async function isUnwrittenPage(domain, relPath, text) {
+  const slug = path.basename(relPath, '.md');
+  const shape = stubShape(text, slug);
+  if (!shape) return null;
+  if (!shape.line) return { planned: shape.planned === '(no summary captured)' ? '' : shape.planned };
+  const { parseIndex } = await import('./wiki-index.js');
+  const mine = plainWords(shape.line);
+  const known = (parseIndex(await readIndex(domain)).rows || []).some((r) => {
+    if (String(r.target || '').split('/').pop().toLowerCase() !== slug.toLowerCase()) return false;
+    const said = plainWords(r.description);
+    return said !== '' && (said === mine || (said.length >= 40 && mine.startsWith(said)));
+  });
+  return known ? { planned: shape.line } : null;
+}
 
 /**
  * The deterministic link tidy for one domain as it is on disk right now.
@@ -1560,11 +1627,6 @@ export async function tidyWrittenLinks(domain, relPaths) {
   return changed;
 }
 
-/** Was this page written by The Curator because the AI failed? */
-export function isStubPage(text) {
-  return STUB_MARK_RE.test(String(text ?? ''));
-}
-
 /**
  * Give a summary the parts of its layout it lacks, without touching a line it has.
  *
@@ -1584,7 +1646,7 @@ export async function repairSummaryLayout(domain, relPath, { title, source, inco
   const full = path.join(wikiPath(domain), relPath);
   let before;
   try { before = await readFile(full, 'utf8'); } catch { return []; }
-  if (STUB_MARK_RE.test(before)) return [];
+  if (stubShape(before)) return [];
   const eol = /\r\n/.test(before) ? '\r\n' : '\n';
   const fm = before.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/);
   let head = fm ? fm[0] : '';
@@ -1621,6 +1683,9 @@ function linkNameKey(name) {
   return String(name).trim().toLowerCase().replace(/[\s_-]+/g, '');
 }
 
+/** Said when the AI wrote nothing for a page that already has text. ingest.js counts and folds these. */
+export const nothingNewWarning = (page) => `Page "${page}" already has text, and the AI wrote nothing for it from this source, so it was left as it is.`;
+
 export async function writePage(domain, relativePath, content, opts = {}) {
   // opts.repeatSource: this same source was ingested into this domain before: the
   // existing page takes no new wording, and opts.onLeftOut(count) hears what went.
@@ -1631,6 +1696,8 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   // opts.foldedFrom: the slug the model proposed, when ingest's spelling guard
   // already moved this page onto an existing one (see redirectSemanticDuplicates).
   // writePage's own redirects below set the same fold on themselves.
+  // opts.onlyUnwritten: write this exact page and only if it is there and still a stub
+  // (the person asked for the pages the AI had not written). No redirect, no backlinks.
   //
   // opts.onWarn (v3.0.16): optional callback(message) so a REFUSED or
   // auto-corrected page becomes visible to the user instead of dying in a
@@ -1784,7 +1851,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   //    canonical" (the result panel's Auto-fixed bucket) and is aggregated by
   //    ingest.js's AGGREGATABLE_WARNINGS ('variant-redirect', 'cross-folder').
   const requestedPath = canonPath;
-  if (canonPath.startsWith('entities/')) {
+  if (canonPath.startsWith('entities/') && !opts.onlyUnwritten) {
     const entitiesDir = path.join(wikiPath(domain), 'entities');
     let filename = canonPath.slice('entities/'.length);
 
@@ -1815,7 +1882,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   // 3b. Cross-folder dedup — prevent concepts/google.md when entities/google.md
   //     already exists (or vice versa). The LLM sometimes misclassifies entities
   //     as concepts; first-write wins so the existing file's folder is canonical.
-  if (canonPath.startsWith('entities/') || canonPath.startsWith('concepts/')) {
+  if (!opts.onlyUnwritten && (canonPath.startsWith('entities/') || canonPath.startsWith('concepts/'))) {
     const folder = canonPath.split('/')[0];
     const filename = path.basename(canonPath);
     const siblingFolder = folder === 'entities' ? 'concepts' : 'entities';
@@ -1892,7 +1959,18 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   const skipMerge = canonPath === 'index.md' || canonPath === 'log.md';
   const rewriteLinks = skipMerge ? (t) => t : await linkRewriterFor(domain);
   const onExisting = !skipMerge && existedBefore && !opts.replace && existingContent.trim() !== '';
-  const isStub = onExisting && STUB_MARK_RE.test(existingContent);
+  const isStub = onExisting && (await isUnwrittenPage(domain, canonPath, existingContent)) !== null;
+  if (opts.onlyUnwritten && !isStub) {
+    warn(`Page "${canonPath}" was ${existedBefore ? 'written' : 'deleted'} meanwhile, so it was left as it is.`);
+    return null;
+  }
+  // A stub is never written onto a page that is there: it would put "the AI failed to write
+  // this" into somebody's text, and that text would then pass for a stub.
+  if (onExisting && stubShape(processed)) {
+    if (!isStub) warn(nothingNewWarning(canonPath));
+    const bytes = Buffer.byteLength(existingContent, 'utf8');
+    return { canonPath, status: 'unchanged', bytesBefore: bytes, bytesAfter: bytes, sectionsChanged: [], bulletsAdded: 0 };
+  }
   const isFold = onExisting && !isStub && Boolean(foldLabel);
   const isReuse = onExisting && !isStub && !foldLabel;
   const guarded = isFold || isReuse;
@@ -1917,6 +1995,10 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   } else if (onExisting) {
     try {
       final = mergeWikiPage(existingContent, processed);
+      // The stub's links to its summaries, word for word: the merge keeps one line a link.
+      for (const l of existingContent.split(/\r?\n/).filter((x) => isStub && /^- \[\[summaries\//.test(x))) {
+        if (!final.split('\n').includes(l.trimEnd())) final = final.replace(/^## Related[ \t]*\n+/m, (m) => `${m}${l.trimEnd()}\n`);
+      }
     } catch {
       // If merge fails, fall back to plain write — better than crashing
     }
@@ -1985,7 +2067,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   // 6. For summary pages, inject [[summaries/slug]] backlinks into every
   //    entity listed under "Entities Mentioned" — builds the full bidirectional
   //    graph automatically so Obsidian shows all connections.
-  if (canonPath.startsWith('summaries/')) {
+  if (canonPath.startsWith('summaries/') && !opts.onlyUnwritten) {
     const summarySlug = path.basename(canonPath, '.md');
     await injectSummaryBacklinks(summarySlug, final, wikiPath(domain));
   }

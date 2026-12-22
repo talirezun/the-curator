@@ -594,6 +594,11 @@ section('§10 v4.22.0: pages the AI did not write are said on the source\'s row,
   const say = (over, u) => { const v = loadView(); v.setState({ recent: [source(over, u)] }); const r = rowIn(v); return { text: textOf(r), press: pressIn(r) }; };
   const away = say({}, { filename: null, usdLow: null, usdHigh: null, runsOn: null });
   ok(!away.press && /not on this computer: add “harbour\.md” again/.test(away.text), '§10 the original is not here: no press, and what to do is said: ' + away.text);
+  const other = say({}, { filename: null, otherVersion: true, usdLow: null, usdHigh: null, runsOn: null });
+  ok(!other.press && /the original here is another version: add “harbour\.md” again/.test(other.text), '§10 another version is here: said as that');
+  const stopped = say({}, { lastTry: { written: 4, stopped: true } });
+  ok(stopped.press && /the last try stopped at its spending limit/.test(stopped.text), '§10 a try that stopped at its limit is said beside the press');
+  ok(/the last try wrote none: another AI model may do better/.test(say({}, { lastTry: { written: 0, stopped: false } }).text), '§10 a try that wrote nothing is said too');
   const noKey = say({}, { usdLow: null, usdHigh: null, runsOn: { needsKey: true } });
   ok(!noKey.press && /needs an API key/.test(noKey.text), '§10 no key: no press, and it is said');
   const free = say({}, { usdLow: null, usdHigh: null, runsOn: { ...RUNS_ON, free: true } });
@@ -625,7 +630,7 @@ section('§10 v4.22.0: pages the AI did not write are said on the source\'s row,
   v.host.listeners.click[0]({ target });
   v.host.listeners.click[0]({ target });
   await settle();
-  eq(JSON.stringify(sent), JSON.stringify({ domain: 'addtab', unwritten: 'summaries/harbour.md' }), '§10 the press names the source, sends no file');
+  eq(JSON.stringify(sent), JSON.stringify({ domain: 'addtab', unwritten: 'summaries/harbour.md', shownUsd: '0.05' }), '§10 the press names the source and the price shown, sends no file');
   eq(v.calls.fetch.filter((c) => c.url === '/api/ingest').length, 1, '§10 …once, however often it is pressed');
   const busy = rowIn(v);
   ok(findAll(busy, (n) => n.attrs && n.attrs.id === 'ing-add-progress').length === 1 && !pressIn(busy), '§10 …and the row shows the progress in place of the press');
