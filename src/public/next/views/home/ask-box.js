@@ -26,11 +26,10 @@ export function keyedProviders(keys) {
   return PROVIDERS.filter(([, flag]) => !!obj(keys)[flag]).map(([id]) => id);
 }
 
-/** The catalogue row of a model id; a named provider is exclusive. */
-function rowOf(keys, id, provider) {
+/** The catalogue row of a model id, among the providers with a key (no id stands under two of them). */
+function rowOf(keys, id) {
   if (!word(id)) return null;
   for (const p of keyedProviders(keys)) {
-    if (provider && p !== provider) continue;
     const list = own(obj(keys).offerable, p);
     const entry = (Array.isArray(list) ? list : []).find((e) => e && e.id === id && (e.provider === p || e.provider === undefined));
     if (entry) return { provider: p, entry };
@@ -45,8 +44,8 @@ export function nextModel(keys, saved = {}) {
   if (picked) return { id: picked.entry.id, row: picked };
   const build = k.build && typeof k.build === 'object' ? k.build : obj(k.buildModel);
   const p = keyedProviders(k).includes(saved.provider) && word(own(k.models, saved.provider)) ? saved.provider : null;
-  if (p && p !== word(build.provider)) return { id: k.models[p], row: rowOf(k, k.models[p], p) };
-  return { id: word(build.model), row: rowOf(k, build.model, word(build.provider)) };
+  if (p && p !== word(build.provider)) return { id: k.models[p], row: rowOf(k, k.models[p]) };
+  return { id: word(build.model), row: rowOf(k, build.model) };
 }
 
 /**
@@ -58,7 +57,7 @@ export function askButton(keys, saved, domain) {
   const price = (row) => (usage) => answerCostUsd(row.entry, row.provider, usage);
   let range = null;
   if (next.row) {
-    const planner = rowOf(keys, obj(own(obj(keys).planning, next.row.provider)).model, next.row.provider);
+    const planner = rowOf(keys, obj(own(obj(keys).planning, next.row.provider)).model);
     range = typicalAnswerRange(next.row.entry, price(next.row), { planned: !!domain && domain.planned === true, provider: next.row.provider,
       ...(planner ? { planEntry: planner.entry, planPrice: price(planner) } : {}) });
   }
