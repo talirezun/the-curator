@@ -10,7 +10,7 @@
 //        src/public/next (app.js boot, views/home.js readHome, views/setup/wire.js readOverviewOnce).
 //        There is no browser: what the page itself costs is not in any figure here.
 //   delta(a, b) → what happened between two samples.
-import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -109,12 +109,22 @@ export async function openHome(s, { pollMs = 4000, maxPolls = 15 } = {}) {
 }
 
 /** The timers of an open, visible window: [every ms, what it asks]. */
+/** Read from the view itself, so the gate asks as often as the app does. */
+const PRESENCE_EVERY_MS = Number(/export const PRESENCE_EVERY_MS = ([0-9_]+);/.exec(readFileSync(path.join(RW.REPO, 'src/public/next/views/home.js'), 'utf8'))[1].replace(/_/g, ''));
 export const HOME_POLLS = [
-  [30_000, (s) => s.get('/api/presence')],                    // views/home.js PRESENCE_EVERY_MS
+  [PRESENCE_EVERY_MS, (s) => s.get('/api/presence')],
   [60_000, (s) => s.get('/api/sync/status')],                 // app.js SYNC_BADGE_REFRESH_MS
   [600_000, (s) => s.get('/api/sync/remote-status')],         // app.js SYNC_REMOTE_REFRESH_MS
 ];
 export const SETUP_POLLS = [...HOME_POLLS, [60_000, readOverview]];   // setup/model.js OVERVIEW_POLL_SLOW_MS: nothing changes while idle
+
+/** This computer's fast lane switch, as Settings would set it (read at every tick). */
+export function setLane(world, on) {
+  const file = path.join(world.userData, '.curator-config.json');
+  const cfg = JSON.parse(readFileSync(file, 'utf8'));
+  if (on) cfg.laneOn = true; else delete cfg.laneOn;
+  writeFileSync(file, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
+}
 
 /** Files and bytes under a folder (links not followed). */
 export function folderSize(dir) {
@@ -141,7 +151,7 @@ export function delta(a, b) {
   const writes = (b.writes || []).map((r) => ({ path: path.basename(r.path), site: r.site, bytes: r.bytes - (before.get(wk(r)) || 0) })).filter((r) => r.bytes > 0).sort((x, y) => y.bytes - x.bytes);
   const children = diff(a.children, b.children);
   return {
-    ms: b.at - a.at, cpuMs: b.cpuMs - a.cpuMs, rss: b.rss, rssGrowth: b.rss - a.rss,
+    ms: b.at - a.at, listings: (b.listings || 0) - (a.listings || 0), cpuMs: b.cpuMs - a.cpuMs, rss: b.rss, rssGrowth: b.rss - a.rss,
     bytes: sum(writes, (r) => r.bytes), writes,
     git: sum(children.filter(([k]) => k.startsWith('git')), ([, n]) => n), otherChildren: children.filter(([k]) => !k.startsWith('git')),
     children, where: diff(a.where, b.where),

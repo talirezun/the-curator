@@ -330,6 +330,11 @@ export function createUpdateEngine(deps = {}) {
     }
 
     const { asset } = release;
+    // REQUIRED (v4.22.0), as on Windows: this app is not signed by Apple, so GitHub's SHA-256 is the only
+    // proof that the download is the file that was published. Without it nothing is downloaded or installed.
+    if (!asset.digest || asset.digest.algorithm !== 'sha256') {
+      return updateFailure('digest-missing', 'GitHub published no sha256 for the asset');
+    }
     const dmgPath = path.join(workDir, `${release.tagName}-${asset.name}`);
 
     // ── 2. Download, with a real byte count. ────────────────────────────────
@@ -343,11 +348,9 @@ export function createUpdateEngine(deps = {}) {
       await rmrf(dmgPath);
       return updateFailure('size-mismatch', `${dl.bytes} != ${asset.size}`);
     }
-    if (asset.digest) {
-      if (dl.digest !== asset.digest.hex) {
-        await rmrf(dmgPath);
-        return updateFailure('digest-mismatch', `${asset.digest.algorithm} mismatch`);
-      }
+    if (dl.digest !== asset.digest.hex) {
+      await rmrf(dmgPath);
+      return updateFailure('digest-mismatch', `${asset.digest.algorithm} mismatch`);
     }
 
     // ── 4. Stage: mount, copy the app out, prove it. ────────────────────────
@@ -367,7 +370,7 @@ export function createUpdateEngine(deps = {}) {
       prerelease: release.prerelease === true,
       assetName: asset.name,
       bytes: asset.size,
-      verifiedDigest: asset.digest ? `${asset.digest.algorithm}:${asset.digest.hex}` : null,
+      verifiedDigest: `${asset.digest.algorithm}:${asset.digest.hex}`,
       stagedPath: staged.stagedPath,
       stageDir,
       targetPath: target.bundlePath,
@@ -383,9 +386,7 @@ export function createUpdateEngine(deps = {}) {
       prerelease: prepared.prerelease,
       assetName: prepared.assetName,
       bytes: prepared.bytes,
-      // Honest about the strength of what was checked. `null` when GitHub
-      // published no digest for this asset, which is a DIFFERENT statement
-      // from "we checked and it matched" and must never render as one.
+      // What was checked: the download matched this digest (a release without one is refused above).
       verifiedDigest: prepared.verifiedDigest,
       verifiedLength: true,
       warning: target.warning,

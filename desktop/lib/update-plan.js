@@ -138,6 +138,7 @@ export const UPDATE_FAILURES = Object.freeze({
 
   // ── verifying ──
   'size-mismatch': 'The downloaded file is not the size the release says it should be, so it was discarded rather than installed.',
+  'digest-missing': 'GitHub did not publish a checksum for this download, so it was not installed. Download it from the releases page instead.',
   'digest-mismatch': 'The downloaded file does not match the checksum GitHub publishes for it, so it was discarded rather than installed.',
   'staged-version-mismatch': 'The prepared update does not report the version it was supposed to be, so it was discarded rather than installed.',
   'staged-incomplete': 'The prepared update is missing part of the application, so it was discarded rather than installed.',
@@ -283,9 +284,8 @@ export function updateFailure(reason, detail = null, extra = null) {
  * GitHub added `digest` to the release-asset payload and it is populated on
  * this repo's real releases — MEASURED against the live API, both DMGs of
  * v3.31.0 and v3.32.0, all four carrying `sha256:` and 64 hex characters. It
- * is nevertheless parsed defensively and allowed to be ABSENT, because an
- * older release predates the field and a missing digest must degrade to
- * "length-only verification, and say so", never to a crash.
+ * is nevertheless parsed defensively: an absent or unknown one is null here,
+ * never a crash, and both installers then refuse to install (v4.22.0).
  *
  * The algorithm is allow-listed rather than passed through to `createHash`:
  * `createHash` accepts whatever OpenSSL knows, which includes `md5`, and a
