@@ -57,7 +57,7 @@ const TONES = ['success', 'neutral', 'attention'];
 
 /**
  * @param {{document: Document, setTimeout: Function, clearTimeout: Function,
- *          now: () => number}} env
+ *          now: () => number, MutationObserver?: Function}} env
  */
 export function createToaster(env) {
   const doc = env.document;
@@ -101,6 +101,33 @@ export function createToaster(env) {
     arm(rec, Math.max(left, TOAST_RESUME_FLOOR_MS));
   }
 
+  /* A DRAWER'S BUTTONS ARE IN THE SAME CORNER (toast.css). Said here as a class
+     and not as a `body:has()` rule, which made Chrome style the whole page again
+     for every element added anywhere (v4.22.0). The reader is watched only while
+     a message is up: nothing runs, and nothing is watched, at rest. */
+  let watch = null;
+  const readerRoot = () => (doc.getElementById ? doc.getElementById('reader-root') : null);
+  function place() {
+    if (!region) return;
+    const root = readerRoot();
+    const has = (sel) => !!(root && root.querySelector && root.querySelector(sel));
+    const over = has('.reader-scrim.open [data-kit-drawer] > footer');
+    const cls = 'cur-toast-region' + (over ? ' is-over-drawer' : '') + (over && has('.md-ed') ? ' has-editor' : '');
+    if (region.className !== cls) region.className = cls;
+  }
+  function follow() {
+    if (!live.size) {
+      if (watch) { watch.disconnect(); watch = null; }
+      return;
+    }
+    const root = readerRoot();
+    if (!watch && root && env.MutationObserver) {
+      watch = new env.MutationObserver(place);
+      watch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
+    place();
+  }
+
   function removeEl(rec) {
     const el = rec.el;
     if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -112,6 +139,7 @@ export function createToaster(env) {
     disarm(rec);
     live.delete(key);
     removeEl(rec);
+    follow();
     return true;
   }
 
@@ -179,6 +207,7 @@ export function createToaster(env) {
 
     live.set(key, rec);
     ensureRegion().appendChild(el);
+    follow();
     arm(rec, duration);
     return key;
   }
@@ -203,6 +232,7 @@ function browserToaster() {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     now: () => Date.now(),
+    MutationObserver: typeof MutationObserver === 'function' ? MutationObserver : null,
   });
   return defaultToaster;
 }
