@@ -55,18 +55,18 @@ export const DOCS_LINKS = {
   // Both resolve byte-for-byte to the strings app.js and mcp-wizard.js used
   // to hard-code; scripts/test-docs-links.js pins that, so this migration
   // cannot have moved a live link by accident.
-  'app.two-installs': { file: 'user-guide.md', anchor: 'two-installs-one-knowledge-folder' },
+  'app.two-installs': { file: 'user-guide-reference.md', anchor: 'two-installs-one-knowledge-folder' },
   // v4.21.0 Phone & web: the two pages the person fills in, each with its own step in the guide.
-  'setup.phone-github': { file: 'user-guide.md', anchor: 'step-2-a-github-token-that-can-only-read' },
-  'setup.phone-cloudflare': { file: 'user-guide.md', anchor: 'step-3-your-free-cloudflare-account' },
+  'setup.phone-github': { file: 'user-guide-phone.md', anchor: 'step-2-a-github-token-that-can-only-read' },
+  'setup.phone-cloudflare': { file: 'user-guide-phone.md', anchor: 'step-3-your-free-cloudflare-account' },
   'settings.mcp-bridge': { file: 'mcp-user-guide.md', anchor: null },
 
   // ── Settings ───────────────────────────────────────────────────────────
-  'settings.software-update': { file: 'user-guide.md', anchor: 'version-and-updates' },
+  'settings.software-update': { file: 'user-guide-reference.md', anchor: 'version-and-updates' },
   // Text size and the setup guide are two bullets of one section — the
   // section IS "Appearance and the setup guide", and splitting them across
   // two anchors would mean inventing a heading the docs do not have.
-  'settings.text-size': { file: 'user-guide.md', anchor: 'appearance' },
+  'settings.text-size': { file: 'user-guide-reference.md', anchor: 'appearance' },
   // §6b rather than the General section's own bullet: the bullet says what
   // the control does, §6b is where the three ways a new menu bar icon can
   // silently fail to appear are written down, and that is what someone
@@ -74,14 +74,14 @@ export const DOCS_LINKS = {
   'settings.map': { file: 'user-guide.md', anchor: 'how-much-the-map-draws-on-this-computer' },
   'settings.menu-bar': { file: 'user-guide.md', anchor: '6b-the-menu-bar-icon-mac-app' },
   'settings.system-check': { file: 'system-check.md', anchor: null },
-  'settings.mcp-default-domain': { file: 'user-guide.md', anchor: 'default-domain-for-writes' },
+  'settings.mcp-default-domain': { file: 'user-guide-reference.md', anchor: 'default-domain-for-writes' },
   // The caps are the part a user hits and cannot argue with (20,000 pages,
   // the candidate-pair cap, the token ceiling), so the limits anchor points
   // at the numbers rather than at the feature overview.
   'settings.health-limits': { file: 'ai-health.md', anchor: 'scale-caps-baked-into-the-code' },
-  'settings.knowledge-base': { file: 'user-guide.md', anchor: 'knowledge-folder--where-your-domains-live' },
+  'settings.knowledge-base': { file: 'user-guide-reference.md', anchor: 'knowledge-folder--where-your-domains-live' },
   // v3.76.0 — Settings › Trash: restore or delete forever.
-  'settings.trash': { file: 'user-guide.md', anchor: 'trash' },
+  'settings.trash': { file: 'user-guide-reference.md', anchor: 'trash' },
   // THE TOOL MAP. The guide's MCP section rather than a section of its own,
   // because the first thing a reader of the map wants is the PRIVACY claim,
   // and that claim only means anything beside the description of the bridge
@@ -170,7 +170,7 @@ export const DOCS_LINKS = {
   'app.first-run': { file: 'user-guide.md', anchor: '5-first-run--the-setup-panel' },
   'domains.page': { file: 'user-guide.md', anchor: '10-manage-your-domains' },
   'domains.pages': { file: 'user-guide.md', anchor: 'the-pages-tab--wiki--foundations--all' },
-  'domains.health': { file: 'user-guide.md', anchor: '17-wiki-health' },
+  'domains.health': { file: 'user-guide-reference.md', anchor: '17-wiki-health' },
   'chat.page': { file: 'user-guide.md', anchor: '9-ask-your-brain' },
   'shared.page': { file: 'user-guide.md', anchor: '15b-shared-brain' },
 
@@ -185,24 +185,24 @@ export const DOCS_LINKS = {
   'ingest.page': { file: 'user-guide.md', anchor: '8-add-a-source' },
   'domains.projects': { file: 'user-guide.md', anchor: 'projects-inside-a-domain' },
   'settings.api-key': { file: 'user-guide.md', anchor: '4-get-your-api-key-gemini-claude-or-openrouter' },
-  'settings.connect': { file: 'user-guide.md', anchor: 'providers--your-keys' },
-  'settings.build': { file: 'user-guide.md', anchor: 'your-ai-model' },
+  'settings.connect': { file: 'user-guide-reference.md', anchor: 'providers--your-keys' },
+  'settings.build': { file: 'user-guide-reference.md', anchor: 'your-ai-model' },
   'settings.chat': { file: 'user-guide.md', anchor: 'the-composer--length-and-model-selectors' },
-  'settings.all-models': { file: 'user-guide.md', anchor: 'all-models-pro' },
-  'settings.measured': { file: 'user-guide.md', anchor: 'what-a-model-row-tells-you' },
-  'settings.fetched-models': { file: 'user-guide.md', anchor: 'test-a-model-on-your-own-wiki' },
+  'settings.all-models': { file: 'user-guide-reference.md', anchor: 'all-models-pro' },
+  'settings.measured': { file: 'user-guide-reference.md', anchor: 'what-a-model-row-tells-you' },
+  'settings.fetched-models': { file: 'user-guide-reference.md', anchor: 'test-a-model-on-your-own-wiki' },
   // v3.71.1 docs retitles: the three sections the report named now have
   // clean headings, so their cards point at them directly.
   'chat.project': { file: 'user-guide.md', anchor: 'pin-a-project-and-the-answer-reads-its-context-too' },
   // A repo (git) install's way back: the user guide's new section.
-  'settings.update-recovery': { file: 'user-guide.md', anchor: 'going-back-to-an-earlier-version' },
+  'settings.update-recovery': { file: 'user-guide-reference.md', anchor: 'going-back-to-an-earlier-version' },
   // The packaged install's way back is written in the Mac app guide only.
   'settings.update-recovery-installer': { file: 'mac-app.md', anchor: 'going-back-to-an-earlier-version' },
   // `settings.system-check` above is the whole system-check.md; an explainer
   // card needs a named section, and the user guide has one.
-  'settings.system-check-guide': { file: 'user-guide.md', anchor: 'system-check' },
+  'settings.system-check-guide': { file: 'user-guide-reference.md', anchor: 'system-check' },
   'settings.mcp': { file: 'user-guide.md', anchor: '13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp' },
-  'settings.health': { file: 'user-guide.md', anchor: 'spending-limits-pro' },
+  'settings.health': { file: 'user-guide-reference.md', anchor: 'spending-limits-pro' },
   'shared.getting-started': { file: 'user-guide.md', anchor: 'setup' },
   'shared.security': { file: 'user-guide.md', anchor: 'the-two-primitives-security-model-read-this-before-you-start' },
   'shared.attribution': { file: 'shared-brain-user-guide.md', anchor: 'step-4--domains--display-name--attribution' },

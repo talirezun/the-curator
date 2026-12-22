@@ -120,8 +120,8 @@ section('§5  docsUrl');
 ok(docsUrl('settings.mcp-bridge') === 'https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md',
   'a null anchor emits no trailing "#"');
 ok(docsUrl('app.two-installs') ===
-   'https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#two-installs-one-knowledge-folder',
-  'MIGRATION PIN: app.js\'s INSTANCE_DOCS_URL resolves byte-for-byte to the literal it replaced');
+   'https://github.com/talirezun/the-curator/blob/main/docs/user-guide-reference.md#two-installs-one-knowledge-folder',
+  'PIN: app.js\'s INSTANCE_DOCS_URL lands on "Two installs", which v4.22.0 moved to the reference page');
 ok(docsUrl('settings.mcp-bridge') === 'https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md',
   'the settings.mcp-bridge key still resolves to the MCP guide (its one reader, the MCP wizard, was retired in v3.85.0)');
 {

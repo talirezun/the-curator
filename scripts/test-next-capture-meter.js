@@ -384,7 +384,7 @@ section('§9 — THE BRIDGE PAGE\'S PRIVACY SENTENCE IS A CONTRACT');
   // gone (connecting is Setup's), so the app states no byte figure at all.
   ok(!/\d+\s*bytes/.test(settingsSrc.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/MAX_LINE_BYTES/g, '')),
     'the Settings view states no byte figure (outside comments) — the number lives in the docs, pinned below');
-  const ugSrc = readFileSync(path.join(ROOT, 'docs/user-guide.md'), 'utf8');
+  const ugSrc = readFileSync(path.join(ROOT, 'docs/user-guide-reference.md'), 'utf8');
   const ugTm = ugSrc.slice(ugSrc.indexOf('### The tool map — what your agents used'));
   ok(ugTm.length > 200 && /\(mcp-user-guide\.md\)/.test(ugTm.slice(0, 1200)),
     'the user guide\'s tool-map section sends the reader to mcp-user-guide.md for the file\'s details');
