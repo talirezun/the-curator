@@ -37,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import {
   USER_MESSAGES, SURFACE_MESSAGES, CATALOGUE_CODES,
 } from '../src/public/next/shared/user-errors.js';
-import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, MERGE_NOT_PUT_BACK } from '../src/brain/sync.js';
+import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, keepFailedMessage, MERGE_NOT_PUT_BACK } from '../src/brain/sync.js';
 import { SHAREDBRAIN_TOKEN_MESSAGES } from '../src/brain/sharedbrain-token.js';
 import { deletionGuardMessage } from '../src/brain/sync-deletions.js';
 import { FOLDER_ACCESS_MESSAGES } from '../src/brain/folder-access.js';
@@ -119,6 +119,7 @@ const SETTLE_SENTENCES = {
   'sync-rename-clash': () => [{ label: '', text: renameClashMessage({ from: '[project]', there: '[name on the other computer]', here: '[name on this computer]' }) }],
   'sync-merge-refused': () => [
     { label: '', text: mergeRefusedMessage(['[file name]']) },
+    { label: 'When this computer’s copy of a file cannot be kept', text: keepFailedMessage('[file name]') },
     { label: 'When a stopped backup cannot be put back', text: MERGE_NOT_PUT_BACK },
   ],
 };
@@ -249,8 +250,8 @@ export const ENTRIES = {
     means: 'A project got a different new name on each computer. Nothing changed.',
     todo: 'Give it the other computer’s name here, then Back up now.' },
   'sync-merge-refused': { section: 'sync',
-    means: 'A path changed on both computers in a way Backup cannot combine. Nothing was sent.',
-    todo: 'Rename or move it here, then Back up now. If it was not put back, ask for help first.' },
+    means: 'A file Backup cannot combine, or cannot keep a copy of, stopped it. Nothing was sent.',
+    todo: 'Do what the sentence says (rename, move, or free space), then Back up now. If it was not put back, ask for help first.' },
   'sync-failed': { section: 'sync',
     means: 'Backup stopped for a reason The Curator does not recognise. Part of the run (for example changes already brought in) may have finished.',
     todo: 'Try again in a minute. If it repeats, send the Technical detail line to support.' },

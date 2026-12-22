@@ -24,7 +24,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-deletions-need-confirm | This backup would delete over 5 files, a whole domain or over 10% from GitHub. Nothing was changed. | On the Backup page: Show the pages, then Cancel or Delete them. |
 | sync-pull-deletions-need-confirm | Getting GitHub’s copy would delete that many pages here. Nothing was changed. | Cancel keeps them. To send this computer’s folder again: Disconnect, connect with Merge. |
 | sync-rename-clash | A project got a different new name on each computer. Nothing changed. | Give it the other computer’s name here, then Back up now. |
-| sync-merge-refused | A path changed on both computers in a way Backup cannot combine. Nothing was sent. | Rename or move it here, then Back up now. If it was not put back, ask for help first. |
+| sync-merge-refused | A file Backup cannot combine, or cannot keep a copy of, stopped it. Nothing was sent. | Do what the sentence says (rename, move, or free space), then Back up now. If it was not put back, ask for help first. |
 | sync-failed | Backup stopped for a reason The Curator does not recognise. Part of the run (for example changes already brought in) may have finished. | Try again in a minute. If it repeats, send the Technical detail line to support. |
 | git-other | A git step The Curator runs failed in a way it does not recognise. | Try again. If it fails the same way, send the Technical detail line to support. |
 
