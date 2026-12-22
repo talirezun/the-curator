@@ -28,8 +28,8 @@ tools are missing, tell the user to open The Curator: Setup › Connect your AI 
 
 ## Model tiers for delegated work
 
-- **Fable 5.2** (`claude-fable-5-2`, Agent tool `model: "fable"`): truly complex audits — independent reviews, security and data-safety audits, proven repros. Replaces Fable 5.1 from 2026-11-14.
-- **Newest Opus** (Opus 5.5, `model: "opus"`): complex builds and read-only design passes. **Sonnet**: mechanical work.
+- **Fable 5.2** (`claude-fable-5-2`, Agent tool `model: "fable"`): truly complex audits — independent reviews, security and data-safety audits, proven repros.
+- **Opus 5.6** (`claude-opus-5-6`, `model: "opus"`): complex builds and read-only design passes. **Sonnet 5.6** (`claude-sonnet-5-6`, `model: "sonnet"`): mechanical work and builds already specified in depth.
 
 ## Where the rest lives — open by name, on demand
 
