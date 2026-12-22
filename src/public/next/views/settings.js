@@ -144,7 +144,7 @@ import {
   navigate,
 } from '../app.js';
 import { notice as kitNotice } from '../shared/notice.js';
-import { button as kitButton, linkButton } from '../shared/button.js';
+import { button as kitButton } from '../shared/button.js';
 import { row as kitRow } from '../shared/row.js';
 // ── SETTINGS › TRASH (v3.76.0) ────────────────────────────────────────────
 // The words, the one typed-confirmation predicate and the outcome sentences,
