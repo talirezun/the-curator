@@ -1098,8 +1098,9 @@ body.setup-docked .main { padding-right: var(--setup-dock-w); }
    drawn and the panel is the normal one. */
 body.setup-docked.setup-wide { --setup-dock-w: calc(100vw - var(--app-rail-w)); }
 :root body.setup-docked.setup-wide .main { padding-right: 0; }
-/* A message above the page waits behind the wide panel with it: no Tab stop (the page itself is inert, setup/wire.js). */
-body.setup-docked.setup-wide .main > :not(#view-root):not(#reader-root) { visibility: hidden; }
+/* A message above the page (.above-page) waits behind the wide panel with it: no Tab stop (the page itself is inert,
+   setup/wire.js). Named by its own class, never through .main (test-next-view-enter-motion). */
+body.setup-docked.setup-wide .above-page { visibility: hidden; }
 /* "Your AI model was updated" (shared/model-retirement.js): Dismiss at the right; on a phone beside the title only, so the
    text has the whole width and the page below begins sooner. */
 .mr-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: start; padding: var(--space-6) var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--info-tint); font: var(--type-body-sm); color: var(--text-2); }

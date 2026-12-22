@@ -929,9 +929,8 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
   const shared = VIEWS['shared.js'];
   // RETIRED BY NAME (the Setup release): the two G1 pins on
   // views/onboarding.js's framing ⓘ ('obp-frame-info' → 'onboarding.frame').
-  // The file was deleted; the Setup panel (pictures s1–s6) carries no framing
-  // ⓘ — its head is the ring and "Setup · N of M ready". The explainer entry
-  // itself stays in shared/explainers.js (Settings and the guide still name it).
+  // The file was deleted; Setup's head carries no framing ⓘ, and since v4.22.0
+  // its explainer entry is gone too.
 
   ok('G2 (chat.js): already proved above — CHAT_INFO = explainerHtml(\'chat.page\')', true);
 
@@ -961,7 +960,7 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
   // EXECUTED, not just matched: run the real kit against every key these
   // eight marks claim, and prove none of them throws (an unknown key throws
   // by contract — see shared/explainer.js) and each renders non-empty HTML.
-  for (const key of ['onboarding.frame', 'chat.page', 'domains.page', 'domains.page-mirror',
+  for (const key of ['chat.page', 'domains.page', 'domains.page-mirror',
     'domains.pages', 'domains.health', 'settings.general', 'shared.page']) {
     let html = null, threw = null;
     try { html = explainerHtml(key); } catch (e) { threw = e; }

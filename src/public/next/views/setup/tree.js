@@ -149,7 +149,8 @@ export function tabRow(rows, focus) {
 }
 
 /** A row's state: its word (a ready one says nothing, an empty ring only to a screen reader) and its mark. */
-const wordHtml = (r) => (!r.word || r.markKind === 'ready' ? '' : r.markKind === 'off' ? '<span class="visually-hidden">' + esc(r.word) + '</span>' : '<em>' + esc(r.word) + '</em>');
+const QUIET_KINDS = ['update', 'waiting', 'unknown'];   // their word is grey, not the row's ink
+const wordHtml = (r) => (!r.word || r.markKind === 'ready' ? '' : r.markKind === 'off' ? '<span class="visually-hidden">' + esc(r.word) + '</span>' : (QUIET_KINDS.indexOf(r.markKind) !== -1 ? '<em class="is-quiet">' : '<em>') + esc(r.word) + '</em>');
 const markHtml = (r) => (r.markKind ? markerShape(r.markKind, 16) : '');
 const readyHtml = (r) => (r.markKind === 'ready' ? '<span class="visually-hidden">' + esc(r.word || 'Ready') + '</span>' : '');
 

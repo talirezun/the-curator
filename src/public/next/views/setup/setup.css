@@ -314,11 +314,11 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-tn > b > svg { margin-left: 6px; vertical-align: -2px; color: var(--text-3); }
 .su-tn-st { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .su-tn-st > em { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--text); font: var(--type-body-sm); text-align: right; }
-.su-tn-st > em:has(+ .kit-mk-update, + .kit-mk-waiting, + .kit-mk-unknown) { color: var(--text-2); }
+.su-tn-st > em.is-quiet { color: var(--text-2); }
 .su-tn > svg, .su-tn-st > svg { flex: none; }
 .su-tn.is-dim > b { color: var(--text-2); }
 .su-tn.is-add > b { color: var(--accent-text); }
-.su-tn > .kit-row-chev, .su-ly-fold svg { color: var(--text-faint); }
+.su-tn > svg, .su-ly-fold svg { color: var(--text-faint); }   /* the row's own chevron is its one direct glyph */
 .su-ly-h { gap: var(--space-6); min-height: 52px; padding: var(--space-4) var(--space-6); }
 .su-ly-h > b, .su-ly-t b { font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); }
 .su-ly-h > small { flex: none; color: var(--text-2); font: var(--type-body-sm); }

@@ -242,19 +242,6 @@ const E = {
   },
 
   // ── Framing tops and the gaps (P4 adopts these) ─────────────────────────
-  'onboarding.frame': {
-    label: 'How The Curator fits together',
-    title: 'How it fits together',
-    lead: 'Turn what you read into a wiki, share it with your team, and give it to your agents.',
-    visual: { type: 'frame' },
-    points: [
-      { icon: 'file', text: 'Start with one door; the other works whenever you want it.' },
-      { icon: 'folder', text: 'Everything is plain files in one folder on this computer.' },
-      { icon: 'agent', text: 'Agents need no API key here — adding a source and Ask do.' },
-    ],
-    guide: { key: 'app.what-is-this', heading: 'What is this app?' },
-  },
-
   'domains.page': {
     label: 'About Domains',
     title: 'Domains',

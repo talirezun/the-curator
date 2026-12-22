@@ -246,7 +246,7 @@ ok(VISUAL_TYPES.join(' ') === 'frame flow meter table steps', 'exactly five visu
   ok(/<div class="xp-m-labels" aria-hidden="true">/.test(h), '…the printed labels are hidden from the screen reader, which has the label');
 }
 {
-  const h = explainerHtml('onboarding.frame');
+  const h = explainerHtml('context.page');
   const items = h.match(/<li class="xp-node[^"]*"/g) || [];
   ok(/<ol class="xp-nodes" aria-label="How The Curator fits together">/.test(h) && items.length === 3, 'frame: an <ol> of exactly three nodes');
   const order = ['Your brain', 'Team’s brain', 'Agents’ brain'].map((n) => h.indexOf('>' + n + '<'));
@@ -259,12 +259,10 @@ section('§5  "YOU ARE HERE"');
 {
   const count = (h) => (h.match(/you are here/g) || []).length;
   const hereOf = (h) => ((h.match(/<li class="xp-node is-here" aria-current="true">[\s\S]*?class="xp-node-name">([^<]+)</) || [])[1]);
-  ok(count(explainerHtml('onboarding.frame')) === 0, 'no marker where the entry names none (onboarding)');
   ok(hereOf(explainerHtml('context.page')) === 'Agents’ brain' && count(explainerHtml('context.page')) === 1, 'the entry\'s own `here` is the default: Context marks Agents’ brain, once');
   ok(hereOf(explainerHtml('domains.page')) === 'Your brain', 'Domains marks Your brain');
   ok(hereOf(explainerHtml('shared.page')) === 'Team’s brain', 'Shared Brain marks Team’s brain');
   ok(hereOf(explainerHtml('domains.page', { here: 'shared-brain' })) === 'Team’s brain', 'opts.here overrides the entry (a mirror domain page)');
-  ok(hereOf(explainerHtml('onboarding.frame', { here: 'agent-memory' })) === 'Agents’ brain', '…and can add a marker where the entry has none');
   ok(hereOf(explainerHtml('domains.page', { here: 'nowhere' })) === 'Your brain', 'an unknown `here` is ignored, never rendered');
   ok(/<span class="xp-here">you are here<\/span>/.test(explainerHtml('context.page')), '"you are here" is real text, not colour alone');
   ok(FRAME_NODES.join(',') === 'second-brain,shared-brain,agent-memory', 'FRAME_NODES exposes the three ids');

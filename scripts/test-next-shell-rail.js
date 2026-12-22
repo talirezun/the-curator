@@ -1089,7 +1089,9 @@ ok(!/grid-template-columns:\s*60px/.test(shellCss),
 {
   const media = (/export const PHONE_MEDIA = '\(max-width: (\d+)px\)';/.exec(appJs) || [])[1];
   ok(!!media, 'app.js exports PHONE_MEDIA');
-  const at = shellCss.indexOf('@media (max-width: ' + media + 'px)');
+  // The band is the query at that width that opens with :root (it takes the rail's
+  // column); other rules may use the same width (the .mr-box message, v4.22.0).
+  const at = shellCss.search(new RegExp('@media \\(max-width: ' + media + 'px\\)\\s*\\{\\s*:root\\s*\\{'));
   ok(at > 0, 'shell.css has the phone band PHONE_MEDIA names (' + media + ' px)');
   const band = at > 0 ? shellCss.slice(at, at + 6000) : '';
   ok(/--app-rail-w:\s*0px/.test(band), 'the phone band gives the rail no column (--app-rail-w: 0px)');
