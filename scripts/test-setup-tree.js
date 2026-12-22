@@ -105,7 +105,7 @@ globalThis.fetch = async (url, o = {}) => {
     return answer({ ok: true, ...b });
   }
   if (u === '/api/setup/connect/runs') return answer({ ok: true, runs: world.runs });
-  if (u === '/api/setup/instructions-all/plan') { world.plans++; const p = JSON.parse(JSON.stringify(world.plan)); for (const x of p.projects) for (const f of x.files) f.diff = { after: world.text }; return answer({ token: 't' + world.plans, ...p }); }
+  if (u === '/api/setup/instructions-all/plan') { world.plans++; world.choices = JSON.parse(o.body || '{}').choices || null; const p = JSON.parse(JSON.stringify(world.plan)); for (const x of p.projects) for (const f of x.files) f.diff = { after: world.text }; return answer({ token: 't' + world.plans, ...p }); }
   if (u === '/api/setup/instructions-all/apply') { world.applied = JSON.parse(o.body).token; world.plan = planOf(['harbor-docs']); return answer({ ok: true, runId: '20261216T100000Z-abcdef' }); }
   if (u === '/api/setup/connect/instructions/scan') return answer({ ok: true, repo: { known: true }, harnessesHere: ['codex'], files: [{ name: 'CLAUDE.md', present: false }, { name: 'AGENTS.md', present: false }], recommendation: { rule: 'create', write: [], create: ['AGENTS.md'], warn: null } });
   if (u === '/api/setup/connect/instructions/plan') { world.plans++; return answer({ ...PLAN, token: 'i' + world.plans }); }
@@ -379,8 +379,10 @@ for (const w of [true, false]) {
   await press($('su-card-go')); await tick(40); ok(!!$('su-ia-go') && (w ? on() === T.rowId('left') : !!dock().querySelector('[data-su-level="1"]')), '…its change opens in the same card');
   // Two that need the person share one card ('instructions:all'): it too opens where it stands, never as a step of its own.
   const two = overviewOf(); for (const n of ['exhibit-site', 'alpha-notes']) Object.assign(two.sections[3].items.find((i) => i.id === P(n)), { needs: [{ cls: 'instructions-old' }], stops: true, stopsWords: W('An old section stops it') });
-  await fresh({ wide: w, ov: two, plan: planOf(['exhibit-site', 'alpha-notes']) }); await press($('su-card-go')); await tick(40);
+  const team = planOf(['exhibit-site', 'alpha-notes', 'harbor-docs']); for (const p of team.projects.slice(0, 2)) Object.assign(p.files[0], { left: true, writes: false });
+  await fresh({ wide: w, ov: two, plan: team }); await press($('su-card-go')); await tick(40);
   ok(!!$('su-ia-go') && !!$('su-ia-go').closest('#su-card'), '★ …and so does one card for two projects', text(dock()).slice(0, 300));
+  ok(/exhibit-site/.test(text($('su-card'))) && /alpha-notes/.test(text($('su-card'))) && !/harbor-docs/.test(text($('su-card'))) && world.choices && world.choices['early-computing/harbor-docs/CLAUDE.md'] === 'keep' && $('su-card').querySelectorAll('.su-pick').length === 2, '★ …and it changes only the two it names: another project’s update is kept out of the plan', [world.choices, text($('su-card')).slice(0, 400)]);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -474,6 +474,7 @@ function typedField() {
   const d = dock();
   if (!f || !d || (typeof f.mod.idle === 'function' && f.mod.idle(f.st) === true)) return null;
   return Array.from(d.querySelectorAll('.su-flow input[id], .su-flow textarea[id]')).find((el) => {
+    if (el.closest('[hidden]')) return false;   // v4.22.0: folded away while its press runs (flows/phone.js step 3)
     const type = String(el.type || el.getAttribute('type') || '').toLowerCase();
     if (type === 'checkbox' || type === 'radio' || type === 'hidden') return false;
     // `first`: what it held before the person wrote in it (a step may draw their words back after a refusal).
@@ -1272,7 +1273,11 @@ function goBack() {
 /** The flow a card runs, from its item (or a calm line's own step). */
 function cardTarget(key) {
   const m = setupLeftNow();
-  if (key === 'instructions:all') return { section: 'agents-brain', item: null, flow: 'instructions-all', step: 1, args: {} };
+  if (key === 'instructions:all') {
+    // v4.22.0: exactly the projects the card names; an optional update of another one is not carried along.
+    const card = nextCard(m, { seen: S.seen ? [S.seen] : [] });
+    return { section: 'agents-brain', item: null, flow: 'instructions-all', step: 1, args: card && card.key === key ? { only: card.items.map((i) => i.domain + '/' + i.project) } : {} };
+  }
   // v4.18.0 (P8b): "Remove from this computer…" on an agent's item opens its preview in the same card.
   if (/^remove:/.test(key)) {
     const line = m.agents.find((l) => l.key === 'harness:' + key.slice(7));
