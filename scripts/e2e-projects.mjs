@@ -67,7 +67,7 @@ await save(P, 'antigravity', 'Antigravity', 'Read the plan');
 await save(P, 'codex', 'Codex', 'Read the plan');
 await save(P, 'claude-code', 'Claude Code', 'Before the plan');
 await WS.setOrchestration(D, P, { on: true, orchestrator: `claude-code/${MACHINE}`, excluded: [], expect: 0 });
-const PLAN = (goal) => `# Spec: Exhibit site\n\n## Goal\n\n${goal}\n\n## Decisions\n\n- One page.\n\n## Tasks\n\n- [ ] T-001 Offline test on the kiosk · by: antigravity/${MACHINE}\n- [ ] T-002 Captions for the eleven machines · by: codex/${MACHINE}\n- [ ] T-003 Large type for the wall panel · by: antigravity/${MACHINE}\n- [ ] T-004 Opening hours page · by: codex/${MACHINE}\n- [x] T-005 Site map · by: codex/${MACHINE}\n`;
+const PLAN = (goal) => `# Spec: Exhibit site\n\n## Goal\n\n${goal}\n\n## Decisions\n\n- One page.\n\n## Tasks\n\n- [ ] T-001 Offline test on the kiosk | status: todo | by: antigravity/${MACHINE}\n- [ ] T-002 Captions for the eleven machines | status: todo | by: codex/${MACHINE}\n- [ ] T-003 Large type for the wall panel | status: todo | by: antigravity/${MACHINE}\n- [ ] T-004 Opening hours page | status: todo | by: codex/${MACHINE}\n- [x] T-005 Site map | status: merged | by: codex/${MACHINE}\n`;
 const GOAL = 'The exhibit site runs on the kiosk without the internet for the opening week.';
 const s1 = await WS.saveSpec(D, P, { scope: 'claude-code', harness: 'Claude Code', baseVersion: 0, text: PLAN('A first goal.') });
 await delay(1100);

@@ -22,7 +22,7 @@
 // A check that has not answered yet is `working`; one that failed with no
 // earlier reading is `unknown`.
 
-import { fmtAgeSkew as fmtAge, fmtCount, fmtSize, clockAheadNote } from '../../shared/format.js';
+import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
 import {
   HANDOFFS_WEEK, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD,
@@ -40,11 +40,11 @@ import { doorFix, harnessConnectTarget, stateFix } from './doors.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, fixListOf, guideStepReason,
   nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords, otherComputersOf,
-  ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf, repoCandidatesOf,
-  connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason, skillsUpdateOf,
-  skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence, skillsVersionWords,
-  SKILLS_UPDATE_WORD, SKILLS_NEWER_LINE, firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere,
-  NOT_USED_HERE_WORD, projectProof, proofTimes,
+  hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
+  repoCandidatesOf, connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
+  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence,
+  skillsVersionWords, SKILLS_UPDATE_WORD, SKILLS_NEWER_LINE, firstSaveOnlyNeverUsed, notOnProject, notHereYet,
+  quietHere, NOT_USED_HERE_WORD, projectProof, proofTimes,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -254,6 +254,30 @@ export function shortReason(f) {
   if (k === 'block-cap') return 'Its instruction file is too long to be read in full';
   if (k === 'wrong-scope') return 'It saved under another name';
   return '';
+}
+
+/**
+ * THE REPOSITORY PROMPT, as a kit notice (review item 2): OPTIONAL — a
+ * student's project has no code. `cands` is setup-step.js repoCandidatesOf,
+ * `files` its repoCheckedFiles, `machine` "Mac" / "PC" / "computer". Null
+ * when the folder is set.
+ */
+export function repoNotice(data, cands, files, machine) {
+  if (!data || data.repo) return null;
+  const word = machine || 'computer';
+  const c = Array.isArray(cands) ? cands : [];
+  const line = 'Then Check again can read ' + (files || 'its instruction files') + ' there. A project without code can skip this.';
+  const title = 'If this project has a folder on this ' + word + ', set it.';
+  if (c.length === 1) {
+    return { tone: 'info', title, line: 'Found: ' + c[0].display + '. ' + line,
+      actions: [{ label: 'Use this folder', attrs: { 'data-setup-act': 'use-repo', 'data-path': c[0].path }, primary: true },
+        { label: 'Choose another folder', attrs: { 'data-setup-act': 'choose-repo' } }] };
+  }
+  if (c.length > 1) {
+    return { tone: 'info', title, line: fmtCount(c.length) + ' folders look like it. ' + line,
+      actions: [{ label: 'Choose a folder', attrs: { 'data-setup-act': 'choose-repo' } }] };
+  }
+  return { tone: 'info', title, line, actions: [{ label: 'Set the folder', attrs: { 'data-setup-act': 'choose-repo' } }] };
 }
 
 /** Every harness on the project's list, as rows. Empty array when none. */
@@ -544,6 +568,16 @@ export function continuePrompt(domain, project) {
 // ── the Now tab ───────────────────────────────────────────────────────────
 
 /**
+ * Split a handoff document into its title and body, by the store's own
+ * preamble rule (memory.js splitHandoffPreamble is passed in so the two can
+ * never disagree).
+ */
+export function handoffParts(text, split) {
+  const s = typeof split === 'function' ? split(String(text || '')) : { headline: '', body: String(text || '') };
+  return { title: s.headline || '', body: s.body || '' };
+}
+
+/**
  * THE NOW TAB'S WARNINGS, as kit notice specs. Every warning today's Memory
  * step and handoff reader showed is here, in both modes (D1 never-hide).
  *
@@ -740,6 +774,41 @@ export function journalNotes(rejections, kind = null) {
   return label + notes.join(' · ');
 }
 
+/** The handoff card's footer facts: harness · computer · age (plain). */
+export function handoffFooter(o) {
+  const x = o || {};
+  return [x.harness, x.computer, x.age].filter(isStr).join(' · ');
+}
+
+/**
+ * "Earlier notes": the next few saved copies after the one on the card,
+ * newest first. `order` is memory.js's workStreamOrder (passed in).
+ */
+export function earlierNotes(scopes, shown, o = {}) {
+  const list = (Array.isArray(scopes) ? scopes : []).filter(Boolean)
+    .filter((s) => !(shown && s.scope === shown.scope && (s.machine || null) === (shown.machine || null)));
+  const secs = o.secondsOf || saveSeconds;
+  list.sort((a, b) => {
+    const x = secs(a); const y = secs(b);
+    if (x === null && y === null) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x - y;
+  });
+  const limit = Number.isInteger(o.limit) ? o.limit : 4;
+  return list.slice(0, limit).map((s) => {
+    const sec = secs(s);
+    return {
+      scope: s.scope,
+      machine: s.machine || null,
+      title: (isStr(s.headline) && s.headline) || s.scope,
+      meta: [(isStr(s.harnessLabel) && s.harnessLabel) || (isStr(s.harness) && s.harness) || null,
+        typeof o.machineName === 'function' && isStr(s.machine) ? o.machineName(s.machine) : (s.machine || null),
+        sec === null ? null : fmtAge(Date.now() - sec * 1000)].filter(Boolean).join(' · '),
+    };
+  });
+}
+
 /**
  * THE CONNECT CHECKLIST (until the first save) — the ONLY numbering on the
  * page. Four steps; a step is done from real readings only.
@@ -791,6 +860,24 @@ export function routeNoteNotices(notes) {
 // ── the History tab (Pro) ─────────────────────────────────────────────────
 
 /**
+ * The agent connections summary in plain words (History's figure row).
+ * ABSENT IS NOT ZERO: with no usage log on this computer the count is not
+ * "0 agent connections" (a reading) but "not logged" (no reading), the
+ * route's own `logPresent` arm.
+ */
+export function connectionsSummary(capture) {
+  const c = capture && capture.data ? capture.data : capture;
+  if (c && c.logPresent === false) return 'not logged — there is no usage log on this computer yet';
+  const t = c && c.totals;
+  if (!t || !Number.isInteger(t.sessions)) return null;
+  const parts = [plural(t.sessions, 'agent connection')];
+  if (Number.isInteger(t.read)) parts.push(fmtCount(t.read) + ' read this project at the start');
+  if (Number.isInteger(t.saved)) parts.push(fmtCount(t.saved) + ' saved before stopping');
+  if (Number.isInteger(t.readNoSave) && t.readNoSave > 0) parts.push(fmtCount(t.readNoSave) + ' read and did not save');
+  return parts.join(' · ');
+}
+
+/**
  * SAVES ARRIVED, NO CONNECTION WAS LOGGED (the route's `noSessionsButSaves`):
  * a kit notice for the Agents tab, both modes. The route only says it when a
  * log exists AND a save in the window cannot be accounted for, so it never
@@ -818,11 +905,147 @@ export function partWord(cell) {
   return PART_WORDS[cell.state] || (isStr(cell.word) ? cell.word : 'unknown');
 }
 
+/**
+ * THE PRO TABLE (Agents setup, decision 4): one row per agent per computer,
+ * a COMPUTER ON EVERY ROW, and a Reason column. The checks (connected,
+ * skills, instructions, hooks) are read on THIS computer only. On another
+ * computer the app cannot read the files (B2 deferred, decision 7): a cell
+ * says what a save there PROVES — "worked ‹age› (its last save)" for the
+ * connection, and for the instructions only when the save went under the
+ * agent's own name — and "unknown" for the rest; never "done". The v4.3.0
+ * "Per harness" view is RETIRED: it put another computer's newest save
+ * beside this computer's checks (the owner read it as this Mac having saved).
+ * `savesByTool` (the capture route's 7-day counts) is per harness.
+ */
+export function agentMatrix(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const word = o.machineWord || 'computer';
+  const saves7 = new Map();
+  for (const s of ((o.savesByTool && o.savesByTool.tools) || [])) if (s && isStr(s.id)) saves7.set(s.id, s.events);
+  const rows = [];
+  for (const t of tools) {
+    const parts = toolParts(t);
+    const h = harnessRow(t, data, o);
+    // THIS computer's own newest save (v4.6.0 final round 2, ownSaveHereAt):
+    // `t.saved` is the newest save ANYWHERE.
+    const savedHere = ownSaveHereAt(t, data);
+    rows.push({
+      id: 'tool:' + t.id + ':here',
+      tool: t.id,
+      harness: labelOf(t),
+      computer: o.hereName || 'this ' + word,
+      kind: h.kind,
+      reason: h.kind === 'ready' ? '—' : agentReason(t, data, o),
+      connected: partWord(parts.mcp),
+      skills: partWord(parts.skills),
+      instructions: partWord(parts.block),
+      hooks: hooksWord(t),
+      lastSave: savedHere,
+      saves7: Number.isInteger(saves7.get(t.id)) ? saves7.get(t.id) : null,
+      removable: h.removable,
+      // Set it up for me, from Pro's table too (audit minor 8).
+      connectable: !(parts.mcp.state === 'ok') && parts.mcp.state !== 'cant-check',
+      here: true,
+    });
+    const groups = physicalOf(data);
+    for (const c of otherComputersOf(t, data)) {
+      const gi = groups.findIndex((g) => !g.thisComputer && g.name === c.name);
+      const worked = withAge('worked', fmtAge(c.at)) + ' (its last save)';
+      rows.push({
+        id: 'tool:' + t.id + ':c' + gi,
+        tool: t.id,
+        harness: labelOf(t),
+        computer: c.name,
+        kind: 'unknown',
+        reason: !c.own && c.scope ? 'Its last save there went under “' + c.scope + '”' : 'Can’t read another computer’s files',
+        connected: worked,
+        skills: 'unknown',
+        instructions: c.own ? worked : 'unknown',
+        hooks: 'unknown',
+        lastSave: c.at,
+        saves7: null,
+        removable: false,
+        here: false,
+      });
+    }
+  }
+  return rows;
+}
+
+/** The table's two views: every computer, or this computer only. */
+export const AGENT_VIEWS = Object.freeze(['all', 'here']);
+export function agentMatrixView(rows, view) {
+  return view === 'here' ? (Array.isArray(rows) ? rows : []).filter((r) => r && r.here) : (Array.isArray(rows) ? rows : []);
+}
+
 // ── the Computers tab (Pro) ───────────────────────────────────────────────
+
+/** Computers and installs, plainly. */
+export function computerRows(data) {
+  return physicalOf(data).map((g, i) => ({
+    id: 'c' + i,
+    index: i,
+    name: g.name + (g.thisComputer ? ' (this computer)' : ''),
+    installs: g.installs.map((x) => x.display + (x.kind ? ' · ' + (x.kind === 'app' ? 'app' : 'from source') : '')).join(', '),
+    harnesses: g.tools.join(', '),
+    curator: g.curator || '',
+    lastSave: g.at,
+    waiting: g.waiting,
+  }));
+}
+
+/** The three travel routes, said once (Computers tab). */
+export const TRAVEL_ROUTES = Object.freeze([
+  { what: 'Handoffs, the brief, documents and the wiki', how: 'Back up now' },
+  { what: 'The instruction file and .curator-project', how: 'your project’s git' },
+  { what: 'The agent connection, skills and hooks', how: 'set up on each computer' },
+]);
 
 // ── Pro's tile strip ──────────────────────────────────────────────────────
 
+/**
+ * THE SIX TILES (Pro), as shared/overview.js cards. Pure: the view gathers
+ * the facts, this decides the words, so scripts/test-next-overview-kit.js
+ * renders the same cards through the real `renderOverview`.
+ *
+ *   f = { lastSave: {age, who, computer}|null, agents: {count, needYou}|null,
+ *         saves7: n|null, documents: {count, readFirst, manifestError?, manifestNewer?}, knowledge: {pages|null,
+ *         domains}, kit: {tokens, share}|null }
+ *
+ * A figure not yet read is '…' (it is coming); one that cannot be had is '—'
+ * (no usage log) — never 0, which would be a reading.
+ */
+export function projectTiles(f) {
+  const x = f || {};
+  const ls = x.lastSave;
+  const ag = x.agents;
+  const docs = x.documents || { count: 0, readFirst: 0 };
+  const kn = x.knowledge || { pages: null, domains: 0 };
+  const nd = Number.isInteger(kn.domains) ? kn.domains : 0;
+  return [
+    { label: 'Last save', value: ls && isStr(ls.age) ? ls.age : 'none yet',
+      sub: ls ? [ls.who, ls.computer].filter(isStr).join(' · ') || undefined : undefined },
+    { label: 'Agents', value: ag ? fmtCount(ag.count) : '…',
+      sub: ag ? (ag.needYou ? fmtCount(ag.needYou) + (ag.needYou === 1 ? ' needs you' : ' need you') : 'none need you') : undefined },
+    { label: 'Saves', value: x.saves7 === 'not-logged' ? 'not logged' : x.saves7 === 'unreadable' ? 'could not be read' : Number.isInteger(x.saves7) ? fmtCount(x.saves7) : '…', sub: 'last 7 days' },
+    docs.manifestError
+      ? { label: 'Foundations', value: docs.manifestNewer ? 'newer version' : 'manifest unreadable', sub: docs.manifestNewer ? 'update The Curator' : undefined }
+      : { label: 'Foundations', value: fmtCount(docs.count || 0), sub: fmtCount(docs.readFirst || 0) + ' always read' },
+    { label: 'Knowledge', value: Number.isInteger(kn.pages) ? fmtPages(kn.pages) : '…', sub: nd === 1 ? '1 domain' : fmtCount(nd) + ' domains' },
+    { label: 'What they read', value: x.kit && Number.isFinite(x.kit.tokens) ? fmtTokens(x.kit.tokens) + ' tokens' : '…',
+      sub: x.kit && isStr(x.kit.share) ? x.kit.share : undefined },
+  ];
+}
+
 // ── the sidebar ───────────────────────────────────────────────────────────
+
+/** A sidebar row's meta: "<harness> · <age>", Pro adds the work-stream count. */
+export function sidebarFigure(p, ageWords, pro) {
+  const harness = (p && isStr(p.harnessLabel) && p.harnessLabel) || (p && isStr(p.harness) && p.harness) || '';
+  const n = p && Number.isInteger(p.distinctScopeCount) ? p.distinctScopeCount
+    : (p && Number.isInteger(p.scopeCount) ? p.scopeCount : null);
+  return [harness || null, pro && n !== null ? plural(n, 'work-stream') : null].filter(Boolean).join(' · ');
+}
 
 /** Sizes on this page, one formatter (kit rule). */
 export const size = (b) => (Number.isFinite(b) && b >= 0 ? fmtSize(b) : '—');
@@ -1179,6 +1402,55 @@ export function instructionsCard(data, o = {}) {
   };
 }
 
+/** "What does not travel" — one notice, both modes (proposal §4). */
+export const NOT_TRAVEL_NOTICE = Object.freeze({
+  tone: 'info',
+  title: 'What does not travel between your computers.',
+  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your handoffs follow by themselves (git pull, Back up now).',
+});
+
+/**
+ * PER COMPUTER, PER AGENT (Pro's Computers grid; Simple says the other
+ * computer in the reader): what is done here, what a save proves there, and
+ * what travels. Nothing about another computer is read from its files — The
+ * Curator cannot (B2 deferred, decision 7): only what a save proves.
+ */
+export function agentByComputer(t, data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const parts = toolParts(t);
+  const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  const proof = proofTimes(t, data);
+  const others = otherComputersOf(t, data);
+  const here = {
+    connection: partWord(parts.mcp),
+    skills: partWord(parts.skills),
+    instructions: partWord(parts.block),
+    saved: proof.at ? (proof.by === 'read' ? 'read ' : 'saved ') + fmtAge(proof.at) : 'not yet',
+    folder: repo ? (repo.display || repo.path) : 'not set',
+  };
+  const cols = others.map((c) => ({
+    name: c.name,
+    connection: withAge('worked', fmtAge(c.at)) + ' (its last save)',
+    skills: 'unknown',
+    instructions: c.own ? withAge('worked', fmtAge(c.at)) + ' (its last save)' : 'unknown',
+    saved: fmtAge(c.at) + (c.own ? '' : ' under “' + (c.scope || 'another name') + '”'),
+    folder: 'unknown',
+  }));
+  return {
+    tool: t.id,
+    label: labelOf(t),
+    hereName: 'this ' + word,
+    rows: [
+      { key: 'connection', what: 'Connection', here: here.connection, others: cols.map((c) => c.connection), travels: 'no — set up on each' },
+      { key: 'skills', what: 'Skills', here: here.skills, others: cols.map((c) => c.skills), travels: 'no — set up on each' },
+      { key: 'instructions', what: 'Instructions', here: here.instructions, others: cols.map((c) => c.instructions), travels: 'yes — git pull' },
+      { key: 'saved', what: 'Last read or save', here: here.saved, others: cols.map((c) => c.saved), travels: 'the handoff — Back up now' },
+      { key: 'folder', what: 'Project folder', here: here.folder, others: cols.map((c) => c.folder), travels: 'no — set on each' },
+    ],
+    computers: cols.map((c) => c.name),
+  };
+}
+
 /**
  * ANOTHER COPY OF THIS PROJECT ON THIS COMPUTER (decision 8, B3): one notice
  * per copy, BOTH modes, on the Agents tab (the folder sheet says the same) —
@@ -1228,6 +1500,125 @@ export function monogram(id, label) {
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
   const w = words[0] || 'AH';
   return w.slice(0, 2).toUpperCase();
+}
+
+const DAY = 86400000;
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * THE RELAY'S DATA (capture route `relay`: every save in the window, journal
+ * tails). `o` = { machineName(raw) → display, isHere(raw) → bool, machineWord, now }.
+ *
+ *   lanes    one per COMPUTER, by display name (two spellings of one
+ *            computer share a name, so they share a lane); this computer first.
+ *   saves    every save; a save under ANOTHER name (`wrongScope`, judged by
+ *            the server per save with the Saved check's rule) is drawn off the
+ *            line with an amber ◆ — EXCEPT the newest save of all: the next
+ *            session opens the newest note whatever its name, so
+ *            drawing it outside the chain would be false (its needs-you row
+ *            still says it went under another name).
+ *   partial  a journal read only from its tail, or the cap: "at least".
+ * Returns null when there is no save to draw.
+ */
+export function relayModel(relay, o = {}) {
+  const r = relay && Array.isArray(relay.saves) ? relay : null;
+  if (!r || !r.saves.length) return null;
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const nameOf = typeof o.machineName === 'function' ? o.machineName : (x) => x;
+  const here = typeof o.isHere === 'function' ? o.isHere : () => false;
+  const word = o.machineWord || 'computer';
+  const list = r.saves.filter((s) => s && isStr(s.machine) && Number.isFinite(Date.parse(s.at)))
+    .map((s) => ({ ...s, ms: Date.parse(s.at) }))
+    .sort((a, b) => b.ms - a.ms);
+  if (!list.length) return null;
+  const laneId = (s) => (here(s.machine) ? 'here' : 'm:' + String(nameOf(s.machine) || s.machine));
+  const lanes = [];
+  const seen = new Set();
+  const hereLane = list.some((s) => here(s.machine));
+  // v4.12.0 (n2): lanes named by the computer's friendly name — "Mac mini"
+  // over "this computer" — when GET /api/computers answered (`o.hereName`).
+  if (hereLane) { lanes.push(isStr(o.hereName) ? { id: 'here', name: o.hereName, sub: 'this computer' } : { id: 'here', name: 'This ' + word }); seen.add('here'); }
+  for (const s of list) {
+    const id = laneId(s);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    lanes.push({ id, name: String(nameOf(s.machine) || s.machine) });
+  }
+  // Fix round 2 (H1): another computer with a newer save on GitHub, not here
+  // yet, says so under its lane's name ("1 newer save waiting"); one with no
+  // save in the window gets its lane for it. `o.waiting` = [{name, count}].
+  for (const w of Array.isArray(o.waiting) ? o.waiting : []) {
+    if (!w || !isStr(w.name) || !(w.count > 0)) continue;
+    const sub = w.count === 1 ? '1 newer handoff waiting' : fmtCount(w.count) + ' newer handoffs waiting';
+    const ln = lanes.find((l) => l.id === 'm:' + w.name);
+    if (ln) { ln.sub = sub; ln.waiting = w.count; } else lanes.push({ id: 'm:' + w.name, name: w.name, sub, waiting: w.count });
+  }
+  const newest = list[0];
+  // Amber is needs-you ONLY (P6-V6): a save under another name is drawn off
+  // the line only while it is still that harness's NEWEST save (the Saved
+  // check's own judgement, the one the needs-you band says). An older one,
+  // since followed by a save under its own name, needs nothing: it sits on
+  // the line like any other save.
+  const newestOfTool = new Map();
+  for (const s of list) if (isStr(s.tool) && !newestOfTool.has(s.tool)) newestOfTool.set(s.tool, s);
+  const saves = list.slice().reverse().map((s) => {
+    const name = isStr(s.label) ? s.label : (isStr(s.tool) ? s.tool : 'An agent harness');
+    const outside = s.wrongScope === true && s !== newest && newestOfTool.get(s.tool) === s;
+    return {
+      lane: laneId(s),
+      at: s.ms,
+      harness: monogram(s.tool, name),
+      harnessName: name,
+      ...(outside ? { outside: true, note: 'handoffs of “' + s.scope + '”' } : {}),
+    };
+  });
+  const since = Date.parse(r.since);
+  const oldest = list[list.length - 1].ms;
+  const from = Math.min(Number.isFinite(since) ? since : oldest, oldest);
+  // Two notes under saves close in time would print over each other: the
+  // note is kept on the first of a crowd (every outside save still carries
+  // its amber mark, and the text alternative names each one).
+  let lastNoted = -Infinity;
+  const span = Math.max(1, now - from);
+  for (const s of saves) {
+    if (!s.outside) continue;
+    if ((s.at - lastNoted) / span < 0.16) delete s.note;
+    else lastNoted = s.at;
+  }
+  const days = Number.isInteger(r.windowDays) ? r.windowDays : 7;
+  const inWindow = Number.isFinite(since) && oldest >= since;
+  const ticks = [];
+  if (inWindow || now - from <= (days + 1) * DAY) {
+    // Inside the window: a weekday mark per day.
+    const d0 = new Date(from);
+    let t = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1).getTime();
+    while (t < now - DAY / 4 && ticks.length < 8) {
+      ticks.push({ at: t, label: WEEKDAY[new Date(t).getDay()] });
+      t += DAY;
+    }
+  } else {
+    // m1 (audit 2026-12-01): an idle project's newest save is older than the
+    // window, so the line spans weeks — weekday names one day apart printed
+    // over each other, and named days weeks ago wrongly. Only the save's own
+    // date is marked (and "now").
+    const d = new Date(from);
+    ticks.push({ at: from, label: d.getDate() + ' ' + MONTH[d.getMonth()] });
+  }
+  ticks.push({ at: now, label: 'now' });
+  return {
+    label: inWindow ? 'The relay · last ' + days + ' days' : 'The relay · the newest save',
+    lanes,
+    saves,
+    from,
+    now,
+    ticks,
+    next: { label: 'next agent' },
+    partial: r.partial === true,
+    newest: { harness: isStr(newest.label) ? newest.label : (newest.tool || 'An agent harness'), at: newest.at,
+      machine: newest.machine, here: here(newest.machine), wrongScope: newest.wrongScope === true, scope: newest.scope },
+    outside: saves.filter((s) => s.outside).length,
+  };
 }
 
 /** A harness's kind → the word its marker says on this page. */
@@ -1300,6 +1691,110 @@ export function hereCell(t, data) {
   if (quietHere(t, data)) for (const k of Object.keys(cell)) if (cell[k] === 'needs-you') cell[k] = 'off';
   return cell;
 }
+
+/**
+ * THE READINESS GRID'S DATA (P6-V12). THIS computer: the four pips read
+ * here. ANOTHER computer: only what a save from there PROVES (the part's
+ * truth rule): a save there → connected; under the harness's own name →
+ * knows this project and saved (the proof); under another name → that save
+ * needs you; skills are never known there; no save there → no cell ("—").
+ * Returns null before the setup check answers or with no harness.
+ */
+export function gridModel(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  if (!tools.length) return null;
+  const word = o.machineWord || 'computer';
+  const groups = physicalOf(data);
+  const computers = [{ id: 'here', name: 'This ' + word, here: true }];
+  const others = groups.filter((g) => !g.thisComputer);
+  others.forEach((g, i) => computers.push({ id: 'c' + i, name: g.name, here: false }));
+  const cells = {};
+  for (const t of tools) {
+    cells[t.id] = { here: hereCell(t, data) };
+    const oc = otherComputersOf(t, data);
+    others.forEach((g, i) => {
+      const c = oc.find((x) => x.name === g.name);
+      cells[t.id]['c' + i] = c
+        // A save there under another name is that computer's matter (F6):
+        // neutral "Saved ‹age› under “main”", never amber (R5, re-audit).
+        ? (c.own ? { connected: 'done', skills: 'unknown', project: 'done', saved: 'done', at: c.at }
+          : { connected: 'done', skills: 'unknown', project: 'unknown', saved: 'off', under: c.scope || '', at: c.at })
+        : null;
+    });
+  }
+  return {
+    label: 'Can continue · agent harness × computer',
+    computers,
+    harnesses: tools.map((t) => ({ id: t.id, name: labelOf(t) })),
+    cells,
+  };
+}
+
+/**
+ * ONE ROW PER AGENT HARNESS (the Agent harnesses tab): reason first (the
+ * same agentReason as the drawer's checklist), then where it saved; one
+ * marker; at most ONE button — "Set it up for me…" for a harness not yet
+ * connected here (its fix is not in the needs-you band, which holds only
+ * what needs you); a harness that needs you carries none, because its fix
+ * is the band's (a fix appears once). The chevron opens its drawer.
+ */
+export function harnessListRows(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const word = o.machineWord || 'computer';
+  return tools.map((t) => {
+    const h = harnessRow(t, data, o);
+    const proof = proofTimes(t, data);
+    const where = [];
+    if (proof.at) where.push((o.hereName || 'this ' + word) + ' · ' + (proof.by === 'read' ? READY_WORDS.readShort : READY_WORDS.savedAgo)(fmtAge(proof.at)));
+    const reason = h.kind === 'ready' ? '' : agentReason(t, data, o);
+    // m3 (audit 2026-12-01): a reason that already says where and when it
+    // last saved ("— it last saved 2 months ago on travel-air") is not
+    // followed by the same save again (v4.9.0's harnessRow rule, `said`).
+    const said = / — it last saved /.test(reason);
+    for (const c of otherComputersOf(t, data)) {
+      if (said && reason.includes(' on ' + c.name)) continue;
+      where.push(c.name + ' · ' + withAge('saved', fmtAge(c.at)) + (c.own ? '' : ' under “' + c.scope + '”'));
+    }
+    const parts = toolParts(t);
+    // Audit A3 (T1): the row's kind and word are harnessState's — ONE word per
+    // harness — and a connection proven here is never offered a set-up.
+    const st = harnessState(t, data, o);
+    const connectable = h.kind === 'off' && st.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
+    return {
+      id: 'harness:' + t.id,
+      tool: t.id,
+      title: h.label,
+      meta: [reason, where.join(' · ')].filter(Boolean).join(' — ') || (h.kind === 'ready' ? 'Ready on this ' + word : ''),
+      kind: st.kind === 'unknown' ? 'unknown' : h.kind,
+      word: st.kind === 'unknown' || st.start === true ? st.word : kindWord(h.kind, h.connected),
+      reason,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
+      targetId: 'mem-setup-tool-' + t.id,
+      removable: h.removable,
+    };
+  });
+}
+
+/** The project's instructions as ONE row (the v4.9.0 card's summary): its
+ *  files and route, Copy the instructions on the row, the files in its drawer. */
+export function instructionsRow(data, o = {}) {
+  const ic = instructionsCard(data, o);
+  if (!ic) return null;
+  const files = (ic.rows || []).map((r) => r.name).filter(isStr);
+  const needs = (ic.rows || []).some((r) => r.kind === 'needs-you');
+  return {
+    id: 'instructions',
+    title: 'This project’s instructions',
+    meta: (files.length ? files.join(' · ') + ' · ' : '') + 'carried by the project’s git',
+    kind: needs ? 'needs-you' : (ic.rows || []).length && (ic.rows || []).every((r) => r.kind === 'ready') ? 'ready' : 'unknown',
+    action: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } },
+    targetId: 'prj-agents-instructions',
+    card: ic,
+  };
+}
+
 
 /** How old a KEPT setup reading may be and still be drawn as a state (fix
  *  round A, audit M6): older, it says "Open to check" and raises no ◆. */

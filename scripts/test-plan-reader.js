@@ -108,15 +108,15 @@ section('§5 the reader');
 {
   const base = { ok: true, on: true, present: true, whole: true, version: 3, saved: '2026-12-21T08:00:00Z', by: 'Claude Code · MacBook Pro', from: null, text: 'TEXT' };
   const now = Date.parse('2026-12-21T10:00:00Z');
-  const simple = PV.planReader(base, { now, md: (x) => x }); const pro = PV.planReader(base, { now, pro: true, md: (x) => x });
-  ok(simple.title === 'The plan · version 3' && simple.line === 'Written by Claude Code, saved 2 hr ago. Only the agent that plans changes it.' && simple.kicker === 'plan' && pro.kicker === 'SPEC.md' && pro.body === simple.body, 'version, writer and time are in the head; one text for Simple and Pro', simple);
+  const simple = PV.planReader(base, { now, md: (x) => x });
+  ok(simple.title === 'The plan · version 3' && simple.line === 'Written by Claude Code, saved 2 hr ago. Only the agent that plans changes it.' && simple.kicker === 'plan · SPEC.md', 'one reader: the version, who wrote it and when', simple);
   ok(!/<button|<input|<textarea|contenteditable/.test(simple.body) && !simple.footer, 'nothing to edit');
   const evil = '<img src=x onerror=alert(1)>';
   const e = PV.planReader({ ...base, by: evil, from: { name: evil, agent: evil, asOf: null }, whole: false, text: evil }, { now });
   ok(!/<img/.test(e.body), 'text and names are escaped', e.body);
   ok(/aria-busy/.test(PV.planReader(null).body) && /could not be read/.test(PV.planReader({ ok: false }).body) && /No agent plans/.test(PV.planReader({ ok: true, on: false }).body), 'reading, failed and off each say so');
-  const wire = readFileSync(path.join(ROOT, 'src/public/next/views/projects/read-wire.js'), 'utf8'); const mem = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  ok([wire, mem].every((s) => /planReader\([^\n]*md: renderMarkdown/.test(s)), 'both pages open the one reader, through shared/markdown.js');
+  const mem = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8'); const wire = readFileSync(path.join(ROOT, 'src/public/next/views/projects/read-wire.js'), 'utf8');
+  ok(/planReader\([^\n]*md: renderMarkdown/.test(mem) && !/planReader/.test(wire) && /openPlan/.test(wire), 'one reader, opened by the page, through shared/markdown.js; the tile asks the page for it');
 }
 
 section('§4 a Team project');

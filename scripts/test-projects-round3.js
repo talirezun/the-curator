@@ -139,109 +139,6 @@ section('§2 "Can continue" from ONE place: pick = steps table = harnessRow, eve
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§3 P7-7 — the steps table: another computer is a row in Simple and a column in Pro');
-{
-  const d = JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8'));
-  const simple = M.stepsTableModel(d, { ...MW, pro: false });
-  const pro = M.stepsTableModel(d, { ...MW, pro: true });
-  // v4.21.0 (owner H4): two columns, Connected and Last read or save (skills and the file are rows of their own).
-  ok(simple.computers.length === 1 && simple.columns.map((c) => c.id).join() === 'connected,saved', 'Simple: two check columns, the other computer as a row', simple.columns.length);
-  // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: the other computer
-  // is a fifth column, named' — the grid above says each computer, once.
-  ok(pro.columns.map((c) => c.id).join() === 'connected,saved' && simple.computers.length === pro.computers.length, 'N-7: Pro has the same two check columns — no column per other computer', pro.columns.map((c) => c.label).join(' · '));
-  const sHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, files: [], notices: [] });
-  const pHtml = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, files: [], notices: [] });
-  // RETIRED BY NAME (v4.12.0, a1 — another computer is a COLUMN of the grid in
-  // both modes, and says only what its saves prove, "setup not known here"):
-  // 'Simple names the other computer in its own row', 'Simple: its set-up
-  // "can’t be seen from here", with the static glyph'.
-  const g = M.harnessGrid(d, { ...MW, pro: false });
-  const sGrid = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, grid: g, files: [], notices: [] });
-  ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /no save from there yet|Can continue/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
-    'Simple (a1): the other computer is a column of the grid, each cell what a save there proves (v4.19.0)');
-  // v4.17.0 (SIMPLIFY #4): Pro draws the table INSTEAD of the grid, and the grid's other-computer column joins the table.
-  const pGrid = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, grid: M.harnessGrid(d, { ...MW, pro: true }), files: [], notices: [] });
-  ok(!/Other computers/.test(text(pGrid)) && !/data-harness="/.test(pGrid) && new RegExp('<th scope="col"[^>]*>' + g.computers[1].name).test(pGrid), 'Pro names it as a column of the table (no grid, not a second row)');
-  const unseen = marker('unknown', { word: UNSEEN_WORD });
-  ok(/kit-mk-unseen/.test(unseen) && !/stroke-dasharray/.test(unseen) && !/kit-mk-spin/.test(unseen), 'the can’t-be-seen glyph is static: no dashed ring, no turning arc');
-  ok(/stroke-dasharray/.test(marker('unknown')), 'control: plain Unknown keeps its dashed ring');
-  const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: '<b>x</b>', sub: 'Runs in "a"', openId: 'harness:x', cells: { connected: { kind: 'ready' } }, end: { kind: 'ready', word: 'Can continue' } }] });
-  ok(/<th scope="col"[^>]*>Connected<small>its settings file<\/small>/.test(h) && /<th scope="row"/.test(h), 'a real table: the columns head the checks, the harness heads its row');
-  ok(!/<b>x<\/b>/.test(h) && /&lt;b&gt;x&lt;\/b&gt;/.test(h), 'the name is escaped');
-  throws(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] }), 'an unknown state THROWS');
-  ok(/data-label="Last read or save"/.test(stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'off', text: 'not yet' } }, end: { kind: 'off' } }] })), 'at phone width each cell carries its column’s name (the legend survives the stack)');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primary by state');
-{
-  throws(() => tabbedPage({ brain: 'agents', place: 'Projects', title: 'x', sentence: 's', glance: '<figure data-viz="relay"></figure>' }), 'a glance band above the tabs THROWS (P7-5)');
-  throws(() => tabbedPage({ brain: 'agents', place: 'Projects', title: 'x', sentence: 's', needs: '<section></section>' }), 'a page-level needs band THROWS (P7-3)');
-  throws(() => tabbedPage({ brain: 'agents', place: 'Projects', title: 'x', sentence: 's', actions: button({ kind: 'primary', label: 'Go' }) }), 'a primary in the header THROWS (P7-10)');
-  throws(() => needsHome({ items: [{ reason: 'r', fix: button({ kind: 'primary', label: 'a' }) + button({ kind: 'secondary', label: 'b' }) }] }), 'a needs-you row with two fixes THROWS');
-  throws(() => needsHome({ items: [{ reason: 'r', fix: '' }] }), 'a needs-you row with no fix THROWS');
-  const busy = JSON.parse(readFileSync(path.join(FX, 'saved-here-other-name.json'), 'utf8'));
-  const needs = M.needsItems(busy, { machineWord: 'Mac' }).map((it) => ({ ...it, opens: it.tool ? { id: 'harness:' + it.tool } : null }));
-  ok(needs.length >= 2, 'control: a real payload with needs-you items', needs.length);
-  const note = { by: 'Codex · this Mac · 12 min ago', mono: 'CX', title: 'Offline queue merged', line: 'The field app…', counts: ['3 next steps'], size: '2.1 KB' };
-  const picks = M.harnessPicks(busy, MW);
-  const page = (pro, tab, withNeeds) => {
-    const model = { pro, hasSave: true, needs: withNeeds ? needs : [], primary: M.primaryByState({ hasSave: true, needs: withNeeds ? needs.length : 0 }),
-      note, picks, picksLabel: 'Picks it up on this Mac', others: [], history: { line: '9 saves in 7 days' }, notices: [] };
-    const panel = tab === 'now' ? P.nowPanel(model)
-      : tab === 'agents' ? P.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(busy, { ...MW, pro }), grid: M.harnessGrid(busy, { ...MW, pro }), files: M.instructionFiles(busy), filesNeed: M.instructionFiles(busy).some((f) => f.kind === 'needs-you'), notices: [] })
-        // Retired v4.13.0 (What they read → read-wire.js): P.kitPanel + M.readBarModel; the kit tab is P4's whatTheyReadHtml.
-        : kitTab(pro);
-    return P.renderProjectsPage({ pro, tab, title: 'tidepool', sentence: 'Claude Code resumes from Codex’s note, 12 min ago.', needs: withNeeds ? needs.length : 0,
-      counts: { harnesses: busy.tools.length }, panelHtml: P.stepDownPrimaries(panel, 1), quietPath: 'work/state/tidepool/' });
-  };
-  for (const pro of [false, true]) {
-    const mode = pro ? 'Pro' : 'Simple';
-    const nowN = page(pro, 'now', true);
-    const nowCalm = page(pro, 'now', false);
-    ok(!/kit-band-glance|kit-band-needs"/.test(nowN), mode + ': no page-level glance or needs band');
-    const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(nowN) || [''])[0];
-    ok(home && nowN.indexOf('kit-home-needs') > nowN.indexOf('data-kit-tabs="prj"'), mode + ': the needs-you home sits UNDER the tab strip, in Next session');
-    // v4.17.0 (A8): RETIRED BY NAME 'ONE primary, and it is the first fix' — every fix is a secondary door or run.
-    ok(primaryCount(nowN) === 0 && primaryCount(home) === 0, mode + ' Handoffs (needs): no primary — the fixes are secondary');
-    ok(primaryCount(nowCalm) === 1 && /id="prj-copy-continue"[^>]*>|class="btn btn-primary[^"]*"[^>]*id="prj-copy-continue"/.test(nowCalm) && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(nowCalm), mode + ' Next session (nothing needs you): Copy “continue” prompt is the ONE primary');
-    ok(!/btn-primary[^"]*"\s+id="prj-connect"/.test(nowN + nowCalm), mode + ': Connect an agent harness is never the primary');
-    for (const tab of ['agents', 'kit']) {
-      const h = page(pro, tab, true);
-      ok(!/kit-home-needs/.test(h), mode + ' ' + tab + ': the needs-you items are NOT repeated here (one home)');
-      ok(primaryCount(h) <= 1, mode + ' ' + tab + ': at most one primary', primaryCount(h));
-      ok(/data-state="needs-you"/.test(h.slice(0, h.indexOf('data-kit-tabs="prj"') + 3000)), mode + ' ' + tab + ': the needs count stays visible as STATE in the header line and on the tab');
-    }
-    const ag = page(pro, 'agents', true);
-    // v4.12.0 (a1, C-14): Simple's tab is the grid and its link — the fix
-    // lives once, in Next session; Pro keeps the files line and its primary.
-    // v4.17.0 (A8): RETIRED BY NAME 'an old instruction file makes Copy the instructions the one primary' and
-    // 'the ◆ sends you to Next session' — the files line carries ONE door into Setup, never a copy press.
-    ok(primaryCount(ag) === 0 && !/id="prj-copy-instructions"|data-prj-act="needs-home"/.test(ag), mode + ' Agent harnesses: no primary, no copy press, no link to another tab');
-  }
-  // Never-hide: Pro draws nothing that Simple hides (warnings, refusals, outcomes).
-  const tabsOf = (pro) => ({ now: page(pro, 'now', true), agents: page(pro, 'agents', true), kit: page(pro, 'kit', true) });
-  const faults = pageParityFaults({ simpleTabs: tabsOf(false), proTabs: tabsOf(true) });
-  ok(faults.length === 0, 'Simple and Pro: two layouts, one data model (pageParityFaults over the real render)', faults.join(' | '));
-  // The tab names follow the questions; the ids are unchanged.
-  ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Handoffs · Agent harnesses · What they read', 'tabs: Handoffs · Agent harnesses · What they read (ids now · agents · kit; v4.13.0 N-9, was Next session)');
-  // Before a first save: the rail, the pending step's button is the primary.
-  const first = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Connect an agent harness', state: 'done' }, { label: 'Give it this project’s instructions', state: 'now' }, { label: 'Let it save once', state: 'todo' }], actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: {} }] } });
-  ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No handoff yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the handoff’s slot');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§5 P7-9 — the read bar says only what the reading budget caps');
-{
-  // Retired v4.13.0 (What they read → read-wire.js): M.readBarModel and P.readBar (words vs tokens, the budget said only of the documents, "<1%"),
-  // deleted with the old read bar; P4's picture is pinned by test-what-they-read §1 (to scale, Simple words / Pro tokens, "does not fit").
-  const src = readFileSync(path.join(ROOT, 'src/brain/working-state.js'), 'utf8');
-  ok(/`readingBudgetBytes` in `project\.json`: how much document TEXT an agent is/.test(src), 'control: the store still defines the budget as document text (re-check this suite if it changes)');
-  // Retired v4.13.0 (What they read → read-wire.js): P.kitPanel's four rows, its budget select and its empty-documents word; P4 has three rows,
-  // no Reading budget row, the budget pickers inside the budget drawer (test-what-they-read §2 and §6).
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; the message');
 {
   const diff = { added: Array.from({ length: 10 }, (_, i) => ({ text: '<img src=x onerror=alert(' + i + ')>', after: 'the end' })), missing: [{ text: 'domain "work"', after: '' }], truncated: true, addedRuns: 14, omittedRuns: 4, omittedWords: 30, missingRuns: 1, changed: [{ from: "save_working_state", to: "**save_working_state**" }], changedWords: 3 };
@@ -363,25 +260,6 @@ section('§8 S3 — the last-known reading: content-free, 0600, its own pair, ne
   writeFileSync(file, '{ not json');
   ok(await R.lastSetupReading('work', 'tidepool') === null, 'an unreadable file is no reading (never a throw)');
   paths.__setUserDataDirOverride(null);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§9 P7-1 — the latest note as a compact card');
-{
-  const md = '## Where things stand\nThe field app keeps survey points offline and sends them when the signal returns.\n\n## Next steps\n1. Cap retries.\n2. Show waiting.\n3. Test.\n\n## Open question\n- Keep a photo?\n\n## Firm decisions\n- Points first.\n\n## Traps\n- Emulator.\n';
-  const c = M.noteCardModel(md);
-  ok(/^The field app keeps/.test(c.line) && !/\n/.test(c.line), 'ONE line of "Where things stand"');
-  ok(c.counts.join(' · ') === '3 next steps · 1 open question · 2 more parts', 'counts as tags', c.counts.join(' · '));
-  ok(c.parts.length === 5, 'every part goes to the drawer', c.parts.length);
-  ok(/· Next: Cap retries\.$/.test(c.line), 'G9: the card says the first next step itself', c.line);
-  const g9 = M.noteCardModel('## Where things stand\nThe gallery map is checked. The next step is in the list below.\n\n## Next steps\n- Print the labels.\n');
-  ok(!/below/.test(g9.line) && /^The gallery map is checked\. · Next: Print the labels\.$/.test(g9.line), 'G9: a sentence pointing "below" is dropped (no list on the card)', g9.line);
-  const h = handoff({ note: { by: 'Codex · this Mac', mono: 'CX', title: '<script>x</script>', line: c.line, counts: c.counts, openId: 'note:latest' }, picks: [{ id: 'a', mono: 'CC', name: 'Claude Code', kind: 'ready', word: 'Can continue', openId: 'harness:a' }] });
-  ok(!/<script>x/.test(h) && /data-kit-row-open="note:latest"/.test(h), 'the card opens the note drawer; its text is escaped');
-  ok(/kit-ho-line is-done/.test(h) && !/kit-viz-need/.test(h), 'a harness that resumes: a solid teal line, no amber');
-  const n = handoff({ note: { by: 'x', title: 't' }, picks: [{ id: 'a', mono: 'AG', name: 'Antigravity', kind: 'needs-you', word: 'Saves under another name' }] });
-  ok(/kit-ho-line is-need kit-viz-need/.test(n) && /Saves under another name/.test(text(n)), 'a harness that needs you: a dashed amber line and its reason word');
-  throws(() => handoff({ note: { title: 't' }, picks: [{ name: 'x', kind: 'good' }] }), 'an unknown pick state THROWS');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -644,19 +522,6 @@ section('§13 fix round B — gate #4: the wrong-place row offers Copy the fix m
   ok(elsF && M.wrongPlaceAction(elsF, (els.tools || []).find((x) => x.id === elsF.tool)) === null, 'another computer\'s save under another name is that computer\'s matter: no fix message here');
   const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeProjectSection\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
-}
-
-section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a line that repeats the title is not drawn');
-{
-  ok(P.noteCardLine('BODY Gallery map checked against the floor plan', 'Gallery map checked against the floor plan') === '', 'the gate\'s case: "BODY ‹title›" draws no line');
-  ok(P.noteCardLine('Body: the API is wired; tests next', 'Checkout flow') === 'the API is wired; tests next', 'a "Body:" label is stripped, the rest is kept');
-  ok(P.noteCardLine('Checkout flow.', 'Checkout flow') === '', 'a line that only repeats the title is not drawn');
-  ok(P.noteCardLine('Somebody checked the floor plan', 'X') === 'Somebody checked the floor plan' && P.noteCardLine('Note that the API is wired', 'X') === 'Note that the API is wired' && P.noteCardLine('Body of work is done', 'X') === 'Body of work is done', 'CONTROL: ordinary words that start like a label are kept');
-  const c = M.noteCardModel('## Where things stand\n\nBODY Gallery map checked against the floor plan\n');
-  ok(!/^BODY/i.test(c.line), 'noteCardModel never leads with the label', c.line);
-  const html = P.nowPanel({ hasSave: true, needs: [], primary: 'continue', note: { by: 'Antigravity · this Mac · 1 min ago', mono: 'AG', title: 'Gallery map checked against the floor plan', line: 'BODY Gallery map checked against the floor plan', counts: [] }, picks: [] });
-  const tx = text(html);
-  ok(!/\bBODY\b/.test(tx) && tx.split('Gallery map checked against the floor plan').length === 2, 'the card says the title ONCE and never "BODY"', tx.slice(0, 300));
 }
 
 section('§15 fix round B — gate #3: What changed is a LINE summary in Simple; the header counts states truthfully');
