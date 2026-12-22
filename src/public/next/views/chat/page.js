@@ -175,7 +175,7 @@ export function mapButtonHtml(o) {
  * line when the map draws lighter than the setting chose (CN-17: the
  * off/unknown ○, never amber) with its ⓘ, and the buttons — Keep ▾ (CN-26,
  * its menu under it), Connect two notes, Clear the map, Full screen (or Leave
- * full screen · Esc), Close. Pro's chips moved into the stage's Layers panel
+ * full screen · Esc), Close. The old chips moved into the stage's Layers panel
  * (CN-25.1). In Connect the switch "The answer's pages · Connect two notes"
  * and the two page pickers (the kit's listbox, `pickersHtml`) take the head
  * line's place (c4).
@@ -198,7 +198,7 @@ export function mapHeadHtml(o) {
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
     : '';
   // CN-24/CN-25: the selection's size and a non-default Layers view are said
-  // in the head line in BOTH modes (Pro's chips moved into Layers, drawn by
+  // in the head line always (the old chips moved into Layers, drawn by
   // the stage, shown in both modes)
   // a selection answer's own head already opens with "N selected" (selHeadline):
   // the same words are not said twice on one band (integration, s3)

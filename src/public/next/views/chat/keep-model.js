@@ -89,7 +89,7 @@ export function priceOfEstimate(est) {
  * "If Gemini "m" is unavailable, The Curator may fall back to Gemini "f",
  * priced $0.75 / $3.75 per 1M input / output tokens." A run that walks the
  * fallback chain bills a DIFFERENT, possibly dearer model, so the priced item
- * says it before the press (a cost is never hidden, never Pro-only). '' when
+ * says it before the press (a cost is never hidden). '' when
  * the estimate names no rung (no chain, a server from before v3.72.0) or has
  * no provider to run on.
  */

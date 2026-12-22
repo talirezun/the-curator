@@ -34,7 +34,7 @@
 // computer", and ONE paid follow-up "Ask about this link · ≈ $x" — an ordinary
 // Ask through the composer (deps.askText), priced on the button with the
 // composer's own typical-answer estimate (deps.priceRange); no new money path.
-// Pro's chips moved into the stage's Layers panel (CN-25, both modes); Ask
+// The old chips moved into the stage's Layers panel (CN-25); Ask
 // keeps the layers on this computer (POST /api/config/constellation `layers`)
 // and says a view that is not the Research view in the head line.
 //
@@ -448,7 +448,7 @@ export function createMapController(deps) {
 
   // ── KEEP YOUR RESEARCH (CN-26) ───────────────────────────────────────────
   const keep = { pending: null };
-  const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: Pro, "on the map now")
+  const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: "on the map now")
   let keepSeq = 0;
   const mirrorNow = () => { const r = domainRow(domainNow()); return !!(r && r.readonly === true); };
   const viewsNow = () => { const v = state.conversationViews; return v && v.id === state.activeConversationId && Array.isArray(v.views) ? v.views : []; };
@@ -856,7 +856,7 @@ export function createMapController(deps) {
     else call('read', refs(domain, pages));
   }
 
-  // ── the layout: "not linked to the others" and Pro's link counts ─────────
+  // ── the layout: "not linked to the others"  ─────────
   // A domain with no layout yet (202) is ARRANGING: the band says so (audit
   // F2) and the layout is asked for again every LAYOUT_RETRY_MS while the map
   // is open; the moment it is there the stage reads it again (stage.refresh)
@@ -1218,7 +1218,7 @@ export function createMapController(deps) {
     const c = (state.conversations || []).find((x) => x && x.id === state.activeConversationId);
     return c && c.title ? String(c.title) : '';
   }
-  /** The quoted pages of the answers BEFORE answer `idx` in this chat (Pro's "Earlier in this chat"). */
+  /** The quoted pages of the answers BEFORE answer `idx` in this chat (the "Earlier in this chat" layer). */
   function earlierRefs(idx) {
     const out = []; let answers = 0;
     const end = Number.isInteger(idx) ? idx : (state.thread || []).length;

@@ -3,7 +3,7 @@
 // drawerContent, opened through app.js openReader): three labelled bars
 // (pages read · titles listed · conversation so far, each saying the limit it
 // hit), the pages left out for space when recorded, the pages read but not
-// quoted one row each ("Show all N"), and the cost (Pro adds tokens and the
+// quoted one row each ("Show all N"), and the cost (with the tokens and the
 // rates priced when answered).
 //
 // ── THE INTERFACE (frozen in H's first commit; G calls it) ───────────────────

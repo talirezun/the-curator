@@ -102,7 +102,7 @@ export function planNoticeHtml(message) {
  * RECOMMENDED_ASK_MODELS) — "For the most accurate answers, choose ‹model› for
  * Ask" — and carries one press that opens the model picker
  * (`data-light-pick`). With no recommendation it says LIGHT_LINE, with the same
- * press. The model is chosen in Ask's composer picker (Settings has none), so
+ * press. The model is chosen in Ask's Options (Settings has none), so
  * the words never send the person to Settings (pre-release, 2026-12-08). Never under
  * a stronger model, a failed answer, or an answer with no model. ''.
  */
