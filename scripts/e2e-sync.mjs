@@ -505,6 +505,8 @@ try {
   step('...the outcome says so, focus on Back up now', await page.evaluate(() => /Cancelled\s*Nothing was changed/.test(document.getElementById('syn-line').textContent)) && (await active()).id === 'btn-sync-now');
   await setPro(true);
   await press('#synt-tab-now');
+  // The reload forgot the answer, so the last run's question is asked again; the line holds no Back up now beside it (v4.22.0).
+  if (await page.evaluate(() => !!document.getElementById('btn-deletions-cancel'))) { await press('#btn-deletions-cancel'); await delay(300); }
   await press('#btn-sync-now');
   await until('the deletion question (Pro)', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
   await delay(300);

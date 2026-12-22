@@ -1163,6 +1163,9 @@ async function refreshExtras(token, pressed) {
   await loadRemote(token);
   if (!isCurrentMount(token)) return;
   state.remoteLoading = false;
+  // /overview was read before this check: what waits, here and for the others, is read again, or it would say "not checked".
+  const known = state.overview && state.overview.remote;
+  if (known && state.remote && state.remote.remoteChecked && known.incoming !== state.remote.behindFiles) await loadOverview(token);
   if (state.remote && state.remote.remoteChecked && state.remote.behindFiles !== before) await loadPending(token);
   paint();
 }
