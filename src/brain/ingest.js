@@ -38,6 +38,7 @@ import { recordRecentNewPages, createdPageKeys } from './recent-new-pages.js';
 // import cycle here.
 import { appendManifestRecord, findCompletedIngest, hashRawSource, readManifest } from './raw-store.js';
 import { decodeTextBuffer, notUtf8Notice, strayBytesNotice } from './text-decode.js';
+import { readPdf, unreadPagesNotice } from './pdf-text.js';
 import { assertIngestCanWrite } from './ingest-preflight.js';
 import { existingFactsFor, renderExistingFactsBlock, renderExistingFactsOutlineNote } from './existing-facts.js';
 import {
@@ -161,6 +162,18 @@ export const REPEAT_READ_BY_OTHER_MODEL = true;
  */
 export const KEY_FACTS_VERSION = 1;
 
+/**
+ * The same marker for a PDF: 2 since v4.22.0, when the PDF reader began to keep the
+ * figures of a table apart (pdf-text.js). Before that "Team | 12 | 500" reached the model
+ * as "Team12500", so a PDF with such a line, read earlier, earns the one fresh reading
+ * 'key-facts' gives: the bytes are the same, but what the model is shown is not.
+ */
+const PDF_KEY_FACTS_VERSION = 2;
+const isPdfName = (name) => /\.pdf$/i.test(String(name));
+export const keyFactsVersionFor = (name) => (isPdfName(name) ? PDF_KEY_FACTS_VERSION : KEY_FACTS_VERSION);
+/** A line where the reader put a cell mark beside a figure. */
+const FIGURES_WERE_JOINED_RE = /[\d%)] \| |\| [-–−+(€$£]{0,3}\d/;
+
 
 /**
  * The text the gate reads from bytes in hand (an upload, a staged queue file), whatever
@@ -169,10 +182,7 @@ export const KEY_FACTS_VERSION = 1;
 export async function sourceTextForGate(filePath, originalName) {
   try {
     const name = String(originalName || filePath);
-    if (/\.pdf$/i.test(name)) {
-      const pdfParse = (await import('pdf-parse/lib/pdf-parse.js')).default;
-      return String((await pdfParse(await readFile(filePath))).text || '').slice(0, 80_000);
-    }
+    if (isPdfName(name)) return (await readPdf(await readFile(filePath))).text.slice(0, 80_000);
     // The same decode as extractText, so the gate reads what the model will read.
     return decodeTextBuffer(await readFile(filePath)).text.slice(0, 80_000);
   } catch { return null; }
@@ -210,7 +220,10 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
   // the page itself arrives, so a lost marker does not buy a second reading.
   let summaryHasKeyFacts = false;
   try { summaryHasKeyFacts = /^##[ \t]+Key Facts[ \t]*$/m.test(await readFile(path.join(wikiDir, latest.summaryPath), 'utf8')); } catch { summaryHasKeyFacts = false; }
-  if (!summaryHasKeyFacts && !((Number(latest.keyFacts) || 0) >= KEY_FACTS_VERSION)) {
+  const marker = Number(latest.keyFacts) || 0;
+  const hadKeyFacts = summaryHasKeyFacts || marker >= KEY_FACTS_VERSION;
+  const oldPdfReader = isPdfName(latest.filename) && marker < PDF_KEY_FACTS_VERSION;
+  if (!hadKeyFacts || oldPdfReader) {
     // The gate reads the BYTES IN HAND when the caller has them (`opts.sourceText`: the
     // upload in the 409 plan, the file in ingestFile), so the plan and the run decide on
     // the same text. raw/ is not synced, so on a second computer it is often empty, and
@@ -231,9 +244,11 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
       text = same ? await rawSourceText(domain, latest.filename) : null;
       known = typeof text === 'string';
     }
-    if (known && sourceHasHardData(text)) {
+    if (known && sourceHasHardData(text) && (!hadKeyFacts || FIGURES_WERE_JOINED_RE.test(text))) {
       out.kind = 'key-facts';
-      out.reason = 'This source holds figures that earlier versions did not keep; reading it again keeps them.';
+      out.reason = hadKeyFacts
+        ? 'This PDF holds tables whose figures ran together when earlier versions read it; reading it again keeps them apart.'
+        : 'This source holds figures that earlier versions did not keep; reading it again keeps them.';
       return out;
     }
     if (known) out.gateCheckedFalse = true;   // ingestFile records it: the next estimate is exact
@@ -650,14 +665,13 @@ export async function extractText(filePath) {
  * `{ text, encoding, converted, label, notUtf8?, strayBytes? }`. Every text file
  * reads exactly as the old `readFile(p, 'utf8')` did, except UTF-16 with a BOM;
  * a file that is not UTF-8 is flagged, never converted by guess. A PDF is never
- * flagged.
+ * flagged; it carries `pdf` instead, the reader's answer with the pages it could
+ * not read (pdf-text.js).
  */
 export async function extractTextWithEncoding(filePath) {
-  if (/\.pdf$/i.test(String(filePath))) {   // `.PDF` too, as sourceTextForGate tests it
-    const pdfParse = (await import('pdf-parse/lib/pdf-parse.js')).default;
-    const buffer = await readFile(filePath);
-    const data = await pdfParse(buffer);
-    return { text: data.text, encoding: 'pdf', converted: false, label: 'PDF' };
+  if (isPdfName(filePath)) {   // `.PDF` too, as sourceTextForGate tests it
+    const pdf = await readPdf(await readFile(filePath));
+    return { text: pdf.text, encoding: 'pdf', converted: false, label: 'PDF', pdf };
   }
   return decodeTextBuffer(await readFile(filePath));
 }
@@ -676,7 +690,7 @@ export async function extractTextWithEncoding(filePath) {
  * Both refusals in `ingestFile` used to give PDF/OCR advice UNCONDITIONALLY,
  * so a user whose empty `.md` was refused was told "this usually means the PDF
  * is image-only … run ocrmypdf". The Curator ingests .txt, .md and .pdf
- * (`src/routes/ingest.js` fileFilter), and only .pdf goes through pdf-parse —
+ * (`src/routes/ingest.js` fileFilter), and only .pdf goes through the PDF reader (pdf-text.js) —
  * for the other two `extractText` decodes the bytes as text (text-decode.js), so there is no
  * OCR path and none of that advice can ever apply.
  *
@@ -3627,7 +3641,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       await appendManifestRecord(domain, {
         filename: repeatPlan.previous.filename, sha256: sourceHash, bytes: buffer.length, summaryPath: summaryRel,
         ingestedAt: new Date().toISOString(), completed: true, model: repeatPlan.previous.model || plannedModel || undefined,
-        keyFacts: KEY_FACTS_VERSION, noCall: true,
+        keyFacts: keyFactsVersionFor(originalName), noCall: true,
       });
     }
     progress(100, 'Nothing to do');
@@ -3653,10 +3667,10 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
 
   // v3.0.1-beta.8: extract text inside a try/catch so a corrupt / encrypted /
   // image-only PDF doesn't (a) crash the pipeline with an unhandled
-  // pdf-parse error and (b) leave the raw file lingering — which would then
+  // PDF reader error and (b) leave the raw file lingering — which would then
   // 409-block the user when they try to re-upload the file after fixing it.
   //
-  // ALSO guards against silent garbage ingest: if pdf-parse returns 0 or
+  // ALSO guards against silent garbage ingest: if the reader returns 0 or
   // near-0 characters (image-only PDF, encrypted PDF that "extracts" empty
   // text), the LLM would otherwise see an empty document and hallucinate
   // wiki pages from the filename alone. Refuse early with an actionable
@@ -3668,10 +3682,13 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     const extracted = await extractTextWithEncoding(destPath);
     fullText = extracted.text;
     const note = extracted.notUtf8 ? notUtf8Notice(originalName)
-      : extracted.strayBytes ? strayBytesNotice(originalName, extracted.strayBytes) : null;
+      : extracted.strayBytes ? strayBytesNotice(originalName, extracted.strayBytes)
+        : extracted.pdf ? unreadPagesNotice(originalName, extracted.pdf) : null;
     if (note) {
       console.warn(`[ingest] ${note}`);
       warnings.push(note);
+      // Pages nobody read are said before the first paid call, while Cancel still saves it.
+      if (extracted.pdf) progress(9, note);
     }
   } catch (err) {
     // Best-effort cleanup of the raw file so the user can retry without
@@ -4338,7 +4355,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     completed: true,
     model: usage.totals.model || plannedModel,
     gaps: warnings.filter((w) => FELL_SHORT_RE.test(w)).length,
-    keyFacts: KEY_FACTS_VERSION,   // one Key Facts reading, whatever it wrote (owner)
+    keyFacts: keyFactsVersionFor(originalName),   // one Key Facts reading, whatever it wrote (owner)
   });
 
   // v3.0.16: real token spend for this ingest. stderr, never stdout — this
