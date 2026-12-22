@@ -171,7 +171,7 @@ export function quietRows(o) {
     '</li>';
   return '<ul class="yh-quiet" aria-label="Record">' +
     (o.changes === null ? '' : row('changes', 'undo', 'Recent changes', o.changes, 'undo for 30 days')) +
-    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + publishedRow(o.published, o.publishedOutcome) + '</ul>';
+    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + publishedRow(o.published, o.publishedOutcome) + sourceTextsRow(o.sourceTexts, o.sourceTextsOutcome) + '</ul>';
 }
 
 /**
@@ -225,6 +225,32 @@ export function publishedRow(n, outcome) {
     '<button type="button" class="yh-quiet-btn" id="yh-open-published" data-health-open="changes">' + icon('clock', { size: 15 }) +
       '<span class="yh-quiet-label" role="status">' + escapeHtml('Added ' + added + (added === 1 ? ' publication date' : ' publication dates')) + '</span>' +
       '<span class="yh-quiet-note">undo in Recent changes</span>' + CHEV + '</button>' +
+    '<div class="yh-after"></div>' +
+  '</li>';
+}
+
+/**
+ * v4.22.0: ONE quiet row when sources were added before their full text was kept —
+ * "134 sources have no full text kept · Keep… · free" — or when a kept text's summary
+ * is gone. The shape of publishedRow; a press opens views/domain/source-texts.js (the
+ * list, the size, where it goes, one primary). `x` is GET /api/health/:domain
+ * `sourceTexts` ({ keep, remove }); null on a read-only domain. After a press the row
+ * keeps the outcome, and its press opens Recent changes, where the undo is.
+ */
+export function sourceTextsRow(x, outcome) {
+  const keep = x && Number.isInteger(x.keep) ? x.keep : 0;
+  const remove = x && Number.isInteger(x.remove) ? x.remove : 0;
+  const done = outcome && (outcome.kept > 0 || outcome.removed > 0);
+  if (keep <= 0 && remove <= 0 && !done) return '';
+  const offer = keep > 0 || remove > 0;
+  const label = keep > 0 ? keep + (keep === 1 ? ' source has no full text kept' : ' sources have no full text kept')
+    : remove > 0 ? remove + (remove === 1 ? ' kept text has no summary any more' : ' kept texts have no summary any more')
+      : outcome.kept > 0 ? 'Kept the full text of ' + outcome.kept + (outcome.kept === 1 ? ' source' : ' sources')
+        : 'Removed ' + outcome.removed + (outcome.removed === 1 ? ' kept text' : ' kept texts');
+  return '<li class="yh-quiet-row" data-row-key="quiet:source-texts"' + (offer ? '' : ' data-never-pro') + '>' +
+    '<button type="button" class="yh-quiet-btn" id="yh-open-source-texts" ' + (offer ? 'data-yh-source-texts="' + (keep || remove) + '"' : 'data-health-open="changes"') + '>' + icon('source', { size: 15 }) +
+      '<span class="yh-quiet-label"' + (offer ? '' : ' role="status"') + '>' + escapeHtml(label) + '</span>' +
+      '<span class="yh-quiet-note">' + (keep > 0 ? 'Keep… · free' : remove > 0 ? 'Remove… · free' : 'undo in Recent changes') + '</span>' + CHEV + '</button>' +
     '<div class="yh-after"></div>' +
   '</li>';
 }

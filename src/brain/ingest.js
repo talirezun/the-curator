@@ -39,6 +39,7 @@ import { appendManifestRecord, findCompletedIngest, hashRawSource, readManifest 
 import { decodeTextBuffer, notUtf8Notice, strayBytesNotice, whyNotText } from './text-decode.js';
 import { readPdf, unreadPagesNotice } from './pdf-text.js';
 import { composeMergedPage } from './page-merge.js';
+import { keepSourceText } from './source-text.js';
 import { assertIngestCanWrite } from './ingest-preflight.js';
 import { existingFactsFor, renderExistingFactsBlock, renderExistingFactsOutlineNote } from './existing-facts.js';
 import {
@@ -3751,6 +3752,12 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   if (!plannedModel && !(opts && typeof opts.llm === 'function')) {
     try { const i = getProviderInfo(); plannedModel = answeringModel(i.provider, i.model); } catch { plannedModel = null; }
   }
+  // The WHOLE text, past what the model reads, stays beside the summary (source-text.js).
+  // A failure costs the person nothing they had: it is said, and the pages stand.
+  const keepText = async (summary) => {
+    try { await keepSourceText(domain, { summaryPath: summary, text: fullText }); return []; }
+    catch (err) { return [`The full text of "${originalName}" was not kept: ${String((err && err.message) || err).slice(0, 200)}. Its pages were saved.`]; }
+  };
   const repeatPlan = await planRepeatIngest(domain, sourceHash, plannedModel, { sourceText: () => fullText.slice(0, 80_000) });
   // See planRepeatIngest: only another model's reading may bring in new wording.
   const repeatSource = repeatPlan.sameContent && repeatPlan.kind !== 'other-model' && repeatPlan.kind !== 'key-facts';
@@ -3764,6 +3771,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     const notice = fixed.length
       ? `This source's content has not changed and this model has already read it, so no AI call was made. The summary gained its missing ${fixed.join(' and ')}, at no cost.`
       : `This source's content has not changed and this model has already read it, so no AI call was made and nothing was charged. Pick another model to read it again.`;
+    const notKept = await keepText(summaryRel);
     if (fixed.length) await appendLog(domain, `## [${localDateStamp()}] repair | ${originalName}\nThe summary gained its missing ${fixed.join(' and ')}. No AI call.\n`);
     // The gate was read on these bytes and said no: record it, so a batch estimate without
     // the bytes stops pricing "one more reading (at most)" for this source (no call made).
@@ -3779,7 +3787,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       title: originalName,
       pagesWritten: fixed.length ? [summaryRel] : [],
       changes: [],
-      warnings: [notice],
+      warnings: [notice, ...notKept],
       truncated: false,
       tokenUsage: { calls: 0, inputTokens: 0, outputTokens: 0, cachedReadTokens: 0, cacheWriteTokens: 0, provider: null, model: null },
       newPagesToCompare: null,
@@ -4376,6 +4384,9 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     // Non-fatal — broken-link audit is informational only.
     console.warn(`[ingest] Broken-link audit failed (non-fatal): ${auditErr.message}`);
   }
+
+  const writtenSummary = canonicalPaths.find((p) => p.startsWith('summaries/'));
+  if (writtenSummary) warnings.push(...await keepText(writtenSummary));
 
   // v3.0.17: collapse repeated same-class warnings BEFORE any consumer sees the
   // array. This is the single chokepoint — the log entry below and the returned

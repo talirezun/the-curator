@@ -74,6 +74,7 @@ import { holdLeavingRows, startRowMotion, releaseHeldRows, createScrollFloor } f
 import * as shell from '../app.js';
 import { openGarbledDrawer } from './sync/garbled.js';
 import { openPublishedDrawer } from './domain/published-dates.js';
+import { openSourceTextsDrawer } from './domain/source-texts.js';
 
 // ── THE HANDOFF INTO PROJECT CONTEXT (P1-10) ─────────────────────────────
 //
@@ -557,6 +558,7 @@ const state = {
   // F4 B (2026-12-08): the last "Add publication dates" outcome, { slug, added },
   // kept on its quiet row (never Pro-only) until the count comes back.
   publishedDone: null,
+  sourceTextsDone: null,   // { slug, kept, removed } after a "Keep the full text" press here
   estimates: {},          // 'brokenLinks' | 'orphans' | 'semanticDupes' -> result object | 'loading' | 'error'
 
   expandedGroups: new Set(),   // category keys (+ 'dismissed') currently expanded
@@ -7128,6 +7130,8 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     // F4 B (2026-12-08): the quiet "Add publication dates" row (never on a
     // mirror), and its outcome after a fill ran here.
     published: readonly ? null : report.statedPublicationDates,
+    sourceTexts: readonly ? null : report.sourceTexts,
+    sourceTextsOutcome: readonly || !domain || !state.sourceTextsDone || state.sourceTextsDone.slug !== domain.slug ? null : state.sourceTextsDone,
     publishedOutcome: readonly || !domain || !state.publishedDone || state.publishedDone.slug !== domain.slug ? null : state.publishedDone,
     after: { changes: renderAnchorHere('quiet:changes', crossMountBusy), left: renderAnchorHere('quiet:left', crossMountBusy) },
   }));
@@ -8610,6 +8614,19 @@ function onHealthClick(e) {
       returnFocusTo: 'yh-open-published', openReader, isCurrentReader,
       onDone: (outcome) => {
         state.publishedDone = outcome && outcome.added > 0 ? { slug, added: outcome.added } : null;
+        if (isCurrentMount(token)) loadHealth(slug, token, { silent: true, keepSemanticScan: true }).catch(reportAsyncActionFailure);
+      },
+    });
+    return;
+  }
+  // v4.22.0: the quiet "no full text kept" row opens its drawer the same way.
+  if (btn.hasAttribute('data-yh-source-texts')) {
+    const token = myMountToken;
+    const slug = domain.slug;
+    openSourceTextsDrawer({
+      token, domain: slug, returnFocusTo: 'yh-open-source-texts', openReader, isCurrentReader,
+      onDone: (outcome) => {
+        state.sourceTextsDone = { slug, kept: outcome.kept, removed: outcome.removed };
         if (isCurrentMount(token)) loadHealth(slug, token, { silent: true, keepSemanticScan: true }).catch(reportAsyncActionFailure);
       },
     });

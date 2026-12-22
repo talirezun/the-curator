@@ -1002,7 +1002,7 @@ const E = {
   'backup.originals': {
     label: 'About the original files',
     title: 'Original files',
-    lead: 'The files you added are kept only on this computer. Your pages are what travel.',
+    lead: 'The files you added are kept only on this computer. Your pages, and the full text kept from each file, are what travel.',
     points: [
       { icon: 'folder', text: 'Each domain keeps them in its own originals folder.' },
       { icon: 'file', text: '**Copy the list** to keep a record of them elsewhere.' },

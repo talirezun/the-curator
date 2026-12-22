@@ -5753,6 +5753,7 @@ function addDropHtml() {
       '<span class="ing-add-drop-text">' +
         '<span class="ing-drop-headline"><span class="ing-drop-idle">Drop sources here</span><span class="ing-drop-hot">Release to add</span></span>' +
         '<span class="ing-add-drop-sub">' + SOURCE_TYPES_LINE + ' · add several at once</span>' +
+        '<span class="ing-add-drop-sub">The full text is kept beside the pages and goes to your GitHub with Backup.</span>' +
       '</span>' +
       button({ kind: 'secondary', label: 'Choose files…', id: 'ing-add-choose', disabled }) +
       '<input type="file" id="ing-file-input" accept="' + SOURCE_ACCEPT + '" multiple hidden' + (disabled ? ' disabled' : '') + ' aria-label="Choose sources to add" />' +

@@ -55,7 +55,7 @@ console.log('\n§1 The dry run and the save name what is missing');
   ok(wet.ok, 'details missing never refuse a save');
   eq(wet.source_check, dry.source_check, 'the save says the same');
   eq(wet.summary_path, dry.summary_path, 'under the same name: the text is not part of the slug');
-  ok(!readFileSync(path.join(DOMAINS, d, 'wiki', wet.summary_path), 'utf8').includes('9310'), 'the text itself is not written');
+  ok(!readFileSync(path.join(DOMAINS, d, 'wiki', wet.summary_path), 'utf8').includes('9310'), 'the page is the agent’s: the text is not put on it');
   const all = await save(d, { title: 'All', summary_content: `${SUM}- Lite €2,490\n- port 9310, \`search-api-v2\`\n`, source_text: SOURCE });
   eq([all.source_check.missing, all.source_check.missing_lines], [0, []], 'with every detail on a page nothing is missing');
   ok(!/source_text/.test(all.report), 'and the report is silent');

@@ -35,6 +35,7 @@ import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 import { acquireFileLock, isFileLocked } from '../../src/brain/write-registry.js';
 import { invalidateGraph } from '../graph.js';
 import { checkAgainstSource } from '../../src/brain/source-check.js';
+import { keepSourceText } from '../../src/brain/source-text.js';
 import { ensurePagesInIndex, deriveDescription, cellSafe } from '../../src/brain/wiki-index.js';
 
 // Hard caps — defense against runaway LLM output. Generous enough to never
@@ -59,7 +60,7 @@ export const compileToWikiDefinition = {
     "A list item, and any text in a section the page does not have, is added unless the page already has it word for word. In Related, Entities Mentioned and Concepts Introduced or Referenced a link is added once per target. " +
     "Prose in a section you repeat (Definition, Summary, Why It Matters, Overview, …) goes directly below the existing text ONLY if at least half its content words are new to the page or it holds a new number. What is left out is named in `warnings`. To correct existing prose, tell the user to edit the file. " +
     "HARD DATA: when the content carries prices, budgets, dates, thresholds, results, measurements or technical specifics (endpoints, ports, config defaults, versions, decisions with reasons), put it in a `## Key Facts` section on the summary right after Key Takeaways: one bullet per fact (max 40, no nesting), each figure exactly as stated with unit or currency, what it is, its condition and its period or version, identifiers in backticks; keep page-specific figures on the entity/concept page; never invent or round a figure. " +
-    "SOURCE CHECK: when the pages come from a text (a document, an email, notes, results), also pass that text word for word as `source_text`, in the dry run too. `source_check` in the reply then lists the source's lines whose figures, dates or identifiers stand on none of your pages: add what matters, then commit. " +
+    "SOURCE CHECK: when the pages come from a text (a document, an email, notes, results), also pass that text word for word as `source_text`, in the dry run too. `source_check` in the reply then lists the source's lines whose figures, dates or identifiers stand on none of your pages: add what matters, then commit. The text is kept beside the summary, so a detail on no page can still be found, and goes to the user's GitHub with Backup: never pass a password or key in it. " +
     "So when updating an existing page, call get_node first and send only what is new: a reworded list item is added beside the old one. " +
     "Returns the list of created and updated pages with byte counts so you can show the user what changed. " +
     "Refuses with a clear message if the EXACT same title + content was already saved to the wiki today (the slug is a hash of title+content+date — same inputs map to the same file). Two compiles with the same title but different content on the same day produce different files; an unchanged re-compile is refused. " +
@@ -103,7 +104,7 @@ export const compileToWikiDefinition = {
       },
       source_text: {
         type: 'string',
-        description: "Optional. The text, notes or figures the pages were made from, word for word. It is compared with your pages and is not written to the wiki; the reply's `source_check` names the figures, dates and identifiers that are on none of them.",
+        description: "Optional. The text, notes or figures the pages were made from, word for word. It is compared with your pages (the reply's `source_check` names the figures, dates and identifiers that are on none of them) and kept beside the summary; a dry run keeps nothing. No passwords or keys.",
       },
       dry_run: {
         type: 'boolean',
@@ -386,9 +387,7 @@ export async function compileToWikiHandler(args, storage) {
   const { title, summary_content, additional_pages } = args || {};
   const dry_run = !!args?.dry_run;
   // What the pages were made from. Never a reason to refuse, and without it the reply is
-  // what it always was. Not part of the slug's hash: it is compared, not saved. (Keeping
-  // it beside the page, like the app's own sources, would be one call where the pages
-  // are written, with `summaryRecord.canonPath`.)
+  // what it always was. Not part of the slug's hash.
   const sourceText = typeof args?.source_text === 'string' && args.source_text.trim() ? args.source_text : null;
   const sourceCheck = async (paths, composed = []) => {
     if (!sourceText) return {};
@@ -689,6 +688,11 @@ export async function compileToWikiHandler(args, storage) {
         ? ` ${allBroken.length} broken link${allBroken.length === 1 ? '' : 's'} stripped (rendered as plain text). See \`links.broken\` for what was dropped.`
         : ` ⚠️ ${allBroken.length} broken link${allBroken.length === 1 ? '' : 's'} written as-is. See \`links.broken\` — consider adding those pages to additional_pages on a follow-up call, or use broken_link_policy='strip' / 'refuse'.`;
 
+  // The text itself is kept beside the summary, as an added file's is (source-text.js).
+  if (sourceText) {
+    try { await keepSourceText(domain, { summaryPath: summaryRecord.canonPath, text: sourceText }); }
+    catch (err) { writeWarnings.push(`The source text was not kept: ${String((err && err.message) || err).slice(0, 200)}. The pages were saved.`); }
+  }
   // Read back off disk: a line the merge left out is not on the page.
   const checked = await sourceCheck(canonicalPaths);
 
