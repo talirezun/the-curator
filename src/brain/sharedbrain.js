@@ -662,6 +662,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
 
   // ── 4. Generate DeltaSummaries ──────────────────────────────────────────
   const deltas = [];
+  const cut = [];
   const newPendingRetry = {};
   const newPermanentSkip = new Set(permanentSkip);
   let skippedCount = 0;
@@ -759,6 +760,8 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
 
     if (result.ok) {
       deltas.push(result.delta);
+      // v4.22.0: what a limit cut from this page's facts, said to the sender.
+      for (const n of result.notes || []) { cut.push(`${pagePath}: ${n}`); onProgress('warn', `${pagePath}: ${n}.`); }
       // Don't re-queue this page — it succeeded.
     } else if (isTransientLlmError(result.error)) {
       // v3.0.2: a provider outage / rate limit is NOT the page's
@@ -863,7 +866,8 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
   const summary = deltas.length === 0
     ? `Push complete: 0 sent, ${skippedCount} skipped.`
     : `Sent ${deltas.length} page${deltas.length !== 1 ? 's' : ''}.` +
-      (skippedCount > 0 ? ` ${skippedCount} will retry next time.` : '');
+      (skippedCount > 0 ? ` ${skippedCount} will retry next time.` : '') +
+      (cut.length > 0 ? ` Not everything was sent: ${cut.slice(0, 3).join('; ')}${cut.length > 3 ? `; and ${cut.length - 3} more` : ''}.` : '');
 
   onProgress('done', summary, { pushed: deltas.length, skipped: skippedCount });
 
@@ -882,6 +886,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
     ),
     domain: domainSlug,
     submission_id: pushedSubmissionId,
+    ...(cut.length ? { cut } : {}),
   };
 }
 

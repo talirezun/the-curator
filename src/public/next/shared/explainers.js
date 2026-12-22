@@ -860,7 +860,8 @@ const E = {
   'team.combine': {
     label: 'About Combine',
     title: 'Combine',
-    lead: 'Combine merges what people sent into the shared wiki. The AI is asked only where two people disagree.',
+    lead: 'Combine merges what people sent into the shared wiki. It is free: no AI is asked.',
+    points: [{ icon: 'layers', text: 'Where two people disagree, the page shows both, with who said each.' }],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
   // v4.11.2 (gate F3, owner 2026-12-03): what Pages sent and Share count.

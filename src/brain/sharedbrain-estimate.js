@@ -1,5 +1,5 @@
 // src/brain/sharedbrain-estimate.js — a TYPICAL price for a Shared Brain Push
-// and for one synthesis conflict call (v4.7.0, owner decision P5-D9).
+// (v4.7.0, owner decision P5-D9).
 //
 // READ-ONLY and LOCAL: no network, no LLM call, no file write. It resolves the
 // model the next push would run on (ai-run.js describeRun, the same resolution
@@ -29,23 +29,15 @@
 // The demo's pages are short. A real wiki's pages are often several KB, so the
 // HIGH end is an ASSUMPTION, not a measurement: an UPDATED page of about 8 KB
 // (prior + current ≈ 16 KB ≈ 4,600 tokens) plus the instruction block. The
-// output is the delta JSON (title, facts, links; every string capped at 500
-// characters): assumed 200 tokens for a short page, 900 for a long one. It was
+// output is the delta JSON (title, facts, links): assumed 200 tokens for a short page, 900 for a long one. It was
 // NOT measured (no paid call was made), and on a thinking model it is a FLOOR
 // (hidden reasoning bills as output).
 //
 //   low   ≈ the demo's median new page:   500 in / 200 out
 //   high  ≈ an updated 8 KB page:       5,000 in / 900 out
 //
-// ── WHAT SYNTHESIS COSTS ────────────────────────────────────────────────────
-// Synthesis calls the model ONLY for a pair of facts two members state
-// differently (sharedbrain-synthesis.js resolveContradiction). How many such
-// pairs a run meets is unknown until it runs — it depends on contributions this
-// computer has not read — so no honest TOTAL exists before the run. What is
-// honest is the price of ONE such call: two facts (each ≤ 500 characters) and
-// a fixed instruction, about 400 tokens in, and a short JSON answer, assumed
-// 150 out. The screen says "about $x for each pair of facts it has to settle",
-// never a run total.
+// ── COMBINE COSTS NOTHING (v4.22.0) ─────────────────────────────────────────
+// It asks no model: two facts that disagree are both kept, with who said each.
 
 import { describeRun } from './ai-run.js';
 import { priceUsageUsd, isFreeModel } from './llm.js';
@@ -54,7 +46,6 @@ export const SB_PUSH_PAGE_RANGE = Object.freeze({
   low: Object.freeze({ inputTokens: 500, outputTokens: 200 }),
   high: Object.freeze({ inputTokens: 5000, outputTokens: 900 }),
 });
-export const SB_RESOLVE_CALL = Object.freeze({ inputTokens: 400, outputTokens: 150 });
 
 /** The largest page count priced (a guard on the query, not a product limit). */
 export const SB_ESTIMATE_MAX_PAGES = 100000;
@@ -74,8 +65,7 @@ function oneCall(model, u) {
  *   needsKey: boolean, model?: string, modelLabel?: string, free?: boolean,
  *   costNote?: 'free'|'priced'|'price-not-published',
  *   push: null | {pages, usdLow, usdHigh, perPageLow, perPageHigh},
- *   resolve: null | {usd},
- *   assumption: {pushPage, resolveCall}
+ *   assumption: {pushPage}
  * }}
  */
 export function estimateSharedBrain(a, deps) {
@@ -86,9 +76,8 @@ export function estimateSharedBrain(a, deps) {
   const run = describe({ job: 'shared-brain' }) || {};
   const out = {
     needsKey: run.needsKey === true,
-    assumption: { pushPage: SB_PUSH_PAGE_RANGE, resolveCall: SB_RESOLVE_CALL },
+    assumption: { pushPage: SB_PUSH_PAGE_RANGE },
     push: null,
-    resolve: null,
   };
   if (out.needsKey) return out;
   out.model = run.model;
@@ -97,7 +86,6 @@ export function estimateSharedBrain(a, deps) {
   out.costNote = out.free ? 'free' : (run.costNote || 'price-not-published');
   if (out.free) {
     out.push = { pages, usdLow: 0, usdHigh: 0, perPageLow: 0, perPageHigh: 0 };
-    out.resolve = { usd: 0 };
     return out;
   }
   const price = typeof d.price === 'function' ? d.price : oneCall;
@@ -115,7 +103,5 @@ export function estimateSharedBrain(a, deps) {
   } else {
     out.costNote = 'price-not-published';
   }
-  const r = price(run.model, SB_RESOLVE_CALL);
-  if (r !== null) out.resolve = { usd: round6(r) };
   return out;
 }
