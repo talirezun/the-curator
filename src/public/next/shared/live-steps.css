@@ -1,6 +1,6 @@
 /* shared/live-steps.js: places, routes, layers (v4.22.0). Everything is still unless its own step runs; every loop ends in
    var(--loop), which stands while the window is hidden (tokens/motion.css). Transform and opacity only. */
-.kit-live { container-type: inline-size; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
+.kit-live { container-type: inline-size; margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
 .kl-stage { --pc: 104px; --gap: 56px; display: grid; grid-template-columns: var(--pc) var(--gap) minmax(0, 1fr); grid-template-rows: auto 34px auto; align-items: stretch; }
 .kl-hub { display: grid; grid-template-columns: minmax(0, 1fr) 34px 92px 34px minmax(0, 1fr); align-items: stretch; }
 @container (max-width: 320px) { .kl-stage { --pc: 98px; --gap: 44px; } .kl-hub { grid-template-columns: minmax(0, 1fr) 22px 88px 22px minmax(0, 1fr); } }
@@ -104,12 +104,15 @@
 @keyframes kl-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 
 .kl-line { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; min-height: 42px; margin: 14px 0 0; outline: none; }
-.kl-line .kit-mk { margin-top: 2px; }
+.kl-line .kit-mk { align-self: start; margin-top: 2px; }
 .kl-words { margin: 0; }
 .kl-words b { display: block; font: 600 var(--text-base)/1.4 var(--font-sans); color: var(--text); }
 .kl-under { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: var(--type-body-sm); color: var(--text-2); }
 .kl-under p { flex: 1 0 100%; margin: 0; }
 .kl-words span { font: var(--type-body-sm); color: var(--text-2); }
+
+/* One quiet line under the picture. */
+.kl-note { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--type-body-sm); color: var(--text-2); }
 
 /* Reduced motion: the same states, and what travels stands half way. */
 @media (prefers-reduced-motion: reduce) {

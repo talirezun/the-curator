@@ -231,7 +231,7 @@ let deployed;
   const out = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work', 'home'], onStep: (s) => seen.push(s.map((x) => x.state).join('')) });
   deployed = out;
   ok(out.ok === true, 'deploy succeeds', out);
-  ok(out.steps.map((s) => s.id).join() === 'token,account,storage,upload,secrets,address,check' && out.steps.every((s) => s.state === 'done'), 'seven steps, each done', out.steps);
+  ok(out.steps.map((s) => s.id).join() === 'token,account,storage,upload,secrets,address,check,index' && out.steps.every((s) => s.state === 'done'), 'eight steps, each done', out.steps);
   ok(seen.length >= 14, 'every step is reported as it starts and ends', seen.length);
   ok(/^https:\/\/curator-[a-f0-9]{6}\.ana\.workers\.dev\/mcp$/.test(out.address), 'the address', out.address);
   const name = out.worker;

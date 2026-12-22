@@ -372,7 +372,7 @@
   .syn-out:only-child::after { display: none; }
   .syn-map:not(.is-two) > .kl-place:last-of-type::after { content: ""; position: absolute; left: 100%; top: 50%; width: 43px; border-top: 2px solid var(--border-strong); }
 }
-@container (min-width: 720px) { .kit-live .kl-line { margin-top: 16px; } }
+.syn-head .kit-live { margin-bottom: 0; }
 /* Under the line's words: the support line, the counted seconds, the button. */
 .syn-support, .syn-wait { overflow-wrap: anywhere; }
 .syn-wait { font-variant-numeric: tabular-nums; }

@@ -19,9 +19,12 @@
  *            admin secret (kept here, 0600)
  *   address  the worker on workers.dev
  *   check    /mcp answers 401 with WWW-Authenticate (alive and signed-in only),
- *            and /admin/status names the version just uploaded
+ *            and /admin/status names the version just uploaded (each asking is
+ *            said: `tries`, and `asking` while the question is out)
+ *   index    the copy your phone reads goes to GitHub (`sendIndex`, the route's)
  * A failure before `check` takes away what this run created, with the same
- * token, and writes no settings: the account is left as it was found.
+ * token, and writes no settings: the account is left as it was found, and the
+ * refusal says so (`clean: true`) only when Cloudflare confirmed it.
  *
  * Update: the same upload with `keep_bindings: ["secret_text"]` (the secrets
  * stay; no GitHub token is sent). A computer without the admin secret makes a
@@ -112,7 +115,7 @@ export const CF_WORDS = Object.freeze({
   'cf-shape': ['That doesn’t look like a Cloudflare token.', 'Copy the whole token from Cloudflare’s page (the line under “Copy”) and paste it again.'],
   'cf-token-refused': ['Cloudflare did not accept this token.', 'Create a new token with “Create the Cloudflare token”, copy all of it, and paste it here.'],
   'cf-token-inactive': ['This Cloudflare token is switched off or has ended.', 'Create a new token with “Create the Cloudflare token” and paste it here.'],
-  'cf-permission': ['This Cloudflare token is missing a permission The Curator needs.', 'Create the token again with “Create the Cloudflare token”: the link fills in Workers Scripts, Workers KV Storage and Account Settings for you.'],
+  'cf-permission': ['This Cloudflare token is missing a permission.', 'Create the token again: the link fills in all three permissions for you.'],
   'cf-no-account': ['This token reaches no Cloudflare account.', 'When you create the token, leave “Account Resources” on “All accounts”, then paste the new token.'],
   'cf-choose-account': ['This token reaches more than one Cloudflare account.', 'Choose the account your server should live on, then press again.'],
   'cf-other-account': ['This token is for another Cloudflare account than the one your server is on.', 'Sign in to the Cloudflare account that has your server, create the token there, and paste it.'],
@@ -222,13 +225,13 @@ export function cfFailure(r) {
 }
 
 const STEPS = Object.freeze({
-  deploy: ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check'],
+  deploy: ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check', 'index'],
   update: ['token', 'account', 'upload', 'secrets', 'check'],
   remove: ['token', 'account', 'server', 'storage', 'branch', 'local'],
 });
 export const STEP_WORDS = Object.freeze({
   token: 'Checking the Cloudflare token', account: 'Finding your account and workers.dev address', storage: 'Creating the sign-in storage',
-  upload: 'Sending your server', secrets: 'Giving it its keys', address: 'Opening its address', check: 'Checking that it answers',
+  upload: 'Sending your server', secrets: 'Giving it its keys', address: 'Opening its address', check: 'Checking that it answers', index: 'Sending the copy your phone reads to GitHub',
   server: 'Deleting your server', branch: 'Deleting the index on GitHub', local: 'Forgetting it on this computer',
 });
 
@@ -303,11 +306,12 @@ function uploadForm({ bundle, kvId, repo, migrateFrom, keepSecrets }) {
 const originOf = (s) => (s && s.address ? s.address.replace(/\/mcp$/, '') : null);
 
 /** Does the server answer as it should? → { ok } | refusal ('not-answering' | 'wrong-version') */
-async function check(settings, secret, { tries = dep('checkTries') || 8, waitMs = 5000 } = {}) {
+async function check(settings, secret, st, { tries = dep('checkTries') || 8, waitMs = 5000 } = {}) {
   const origin = originOf(settings);
   let last = 'not-answering';
   for (let i = 0; i < tries; i++) {
-    if (i) await sleep(waitMs);
+    if (i) { st.set('check', 'doing', { asking: false }); await sleep(waitMs); }
+    st.set('check', 'doing', { tries: i + 1, asking: true });
     let mcp = null;
     try {
       mcp = await fetchNow(origin + '/mcp', {
@@ -318,10 +322,10 @@ async function check(settings, secret, { tries = dep('checkTries') || 8, waitMs 
     } catch { mcp = null; }
     // Without a sign-in it must refuse, and say where to sign in.
     if (!mcp || mcp.status !== 401 || !/^Bearer\b/i.test(String(mcp.headers.get('www-authenticate') || ''))) continue;
-    const st = await admin(settings, secret, 'status', null, 'GET');
-    if (!st.ok) continue;
-    if (String(st.body.version) !== WORKER_CONTRACT.version) { last = 'wrong-version'; continue; }
-    return { ok: true, version: String(st.body.version) };
+    const a = await admin(settings, secret, 'status', null, 'GET');
+    if (!a.ok) continue;
+    if (String(a.body.version) !== WORKER_CONTRACT.version) { last = 'wrong-version'; continue; }
+    return { ok: true, version: String(a.body.version) };
   }
   return refusal(last);
 }
@@ -346,6 +350,8 @@ async function admin(settings, secret, action, json, method = 'POST') {
 // ── One at a time ───────────────────────────────────────────────────────
 
 let _running = null;
+/** How the last deploy ended, for a page that was closed meanwhile: its answer, never a token. In memory only. */
+let _last = null;
 /** What is running now, for the progress line: { kind, steps } | null. Never a token. */
 export function runningJob() { return _running ? { kind: _running.kind, steps: _running.st.view() } : null; }
 async function oneAtATime(kind, onStep, fn) {
@@ -353,15 +359,16 @@ async function oneAtATime(kind, onStep, fn) {
   if (cloudConfigUnreadable()) return refusal('config_unreadable');
   const st = stepper(kind, onStep);
   _running = { kind, st };
+  const end = (out) => { if (kind === 'deploy') _last = out; return out; };
   try {
     const out = await fn(st);
     const failed = st.steps.find((s) => s.state === 'doing');
     if (failed && !out.ok) st.set(failed.id, 'failed');
-    return { ...out, steps: st.view() };
+    return end({ ...out, steps: st.view() });
   } catch (err) {
     const doing = st.steps.find((s) => s.state === 'doing');
     if (doing) st.set(doing.id, 'failed');
-    return { ...refusal(err && err.code === 'config_unreadable' ? 'config_unreadable' : 'failed'), steps: st.view() };
+    return end({ ...refusal(err && err.code === 'config_unreadable' ? 'config_unreadable' : 'failed'), steps: st.view() });
   } finally { _running = null; }
 }
 
@@ -370,9 +377,11 @@ async function oneAtATime(kind, onStep, fn) {
 /**
  * Create the server. `cfToken` is used for this call only.
  * `domains`: the ticked domains. `accountId`: when the token reaches several.
- * → { ok: true, address, worker, version, steps } | refusal (+ steps, + left: what could not be taken away)
+ * `sendIndex`: () => null (nothing to send) | { ok, line? }, the last step; the server stands also when it fails.
+ * → { ok: true, address, worker, version, cloudIndex, steps }
+ *   | refusal (+ steps; + clean: true, nothing was left on the account; + left: what could not be taken away)
  */
-export function deploy({ cfToken, domains, accountId = null, onStep = null } = {}) {
+export function deploy({ cfToken, domains, accountId = null, onStep = null, sendIndex = null } = {}) {
   return oneAtATime('deploy', onStep, async (st) => {
     if (!cfTokenShape(cfToken)) return refusal('cf-shape');
     const token = cfToken.trim();
@@ -388,7 +397,7 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null } = {
     if (!bundle || !bundle.length) return refusal('no-bundle');
 
     const where = await reach(token, accountId, st);
-    if (!where.ok) return where;
+    if (!where.ok) return { ...where, clean: true };
     const worker = 'curator-' + randomBytes(3).toString('hex');
     const made = { kvId: null, script: false };
     const undo = async () => {
@@ -398,18 +407,19 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null } = {
       if (made.secret) clearAdminSecret();
       return left;
     };
-    const fail = async (code) => { const left = await undo(); return refusal(code, left.length ? { left } : {}); };
+    // `r`: the answer that failed. Without one, or with a fault on Cloudflare's side, the step may still have landed: then "clean" is not said.
+    const fail = async (r, unsure = false) => { const left = await undo(); return refusal(cfFailure(r), left.length ? { left, worker } : unsure ? {} : { clean: true }); };
 
     st.set('storage', 'doing');
     const kv = await cf(token, 'POST', `/accounts/${where.accountId}/storage/kv/namespaces`, { json: { title: `${worker}-signin` } });
-    if (!succeeded(kv) || !kv.body.result || !/^[a-f0-9]{32}$/.test(String(kv.body.result.id))) return fail(cfFailure(kv));
+    if (!succeeded(kv) || !kv.body.result || !/^[a-f0-9]{32}$/.test(String(kv.body.result.id))) return fail(kv, kv.status === 0 || kv.status >= 500 || succeeded(kv));
     made.kvId = kv.body.result.id;
     st.set('storage', 'done');
 
     st.set('upload', 'doing');
     const up = await cf(token, 'PUT', `/accounts/${where.accountId}/workers/scripts/${worker}`, { form: uploadForm({ bundle, kvId: made.kvId, repo, migrateFrom: null, keepSecrets: false }) });
     made.script = up.status !== 0;   // an upload without an answer may still have landed: try to take it away
-    if (!succeeded(up)) return fail(cfFailure(up));
+    if (!succeeded(up)) return fail(up);
     st.set('upload', 'done');
 
     st.set('secrets', 'doing');
@@ -417,13 +427,13 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null } = {
     made.secret = true;
     for (const [name, text] of [[WORKER_CONTRACT.secrets.githubToken, gh.token], [WORKER_CONTRACT.secrets.admin, secret]]) {
       const r = await cf(token, 'PUT', `/accounts/${where.accountId}/workers/scripts/${worker}/secrets`, { json: { name, text, type: 'secret_text' } });
-      if (!succeeded(r)) return fail(cfFailure(r));
+      if (!succeeded(r)) return fail(r);
     }
     st.set('secrets', 'done');
 
     st.set('address', 'doing');
     const sub = await cf(token, 'POST', `/accounts/${where.accountId}/workers/scripts/${worker}/subdomain`, { json: { enabled: true, previews_enabled: false } });
-    if (!succeeded(sub)) return fail(cfFailure(sub));
+    if (!succeeded(sub)) return fail(sub);
     st.set('address', 'done');
 
     // From here the server exists and works: keep it, and say so.
@@ -432,10 +442,14 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null } = {
       deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(),
     });
     st.set('check', 'doing');
-    const c = await check(own, secret);
-    if (!c.ok) return { ...c, address: own.address, worker };
-    st.set('check', 'done');
-    return { ok: true, address: own.address, worker, version: c.version };
+    const c = await check(own, secret, st);
+    if (!c.ok) return { ...c, fix: CF_WORDS['not-answering'][1], address: own.address, worker };
+    st.set('check', 'done', { asking: false });
+
+    st.set('index', 'doing');
+    const cloudIndex = sendIndex ? await sendIndex() : null;
+    st.set('index', cloudIndex && cloudIndex.ok === false ? 'failed' : 'done');
+    return { ok: true, address: own.address, worker, version: c.version, cloudIndex };
   });
 }
 
@@ -475,7 +489,7 @@ export function update({ cfToken, onStep = null } = {}) {
     st.set('secrets', 'done');
     const own = writeCloudSettings({ ...s, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: installId() });
     st.set('check', 'doing');
-    const c = await check(own, mine.secret);
+    const c = await check(own, mine.secret, st);
     if (!c.ok) return c;
     st.set('check', 'done');
     // AUDIT421 M3: a GitHub token sent earlier through the admin channel was sealed under the OLD admin
@@ -628,16 +642,23 @@ export async function signOutAll() {
   return r.ok ? { ok: true, signedOut: Number.isSafeInteger(r.body.signedOut) ? r.body.signedOut : null } : r;
 }
 
-/** Ask the server how it is (a person opened the row). → { ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed } | refusal */
+/**
+ * Ask the server how it is (a person opened the row).
+ * → { ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed, codeActive, apps } | refusal
+ * `apps`: { claude: { signedInAt, askedAt } | null, chatgpt: … }, or null: an older server cannot say it.
+ */
 export async function serverStatus() {
   const r = await adminHere('status', null, 'GET');
   if (!r.ok) return r;
   const b = r.body;
   const iso = (x) => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
+  const app = (x) => (x && iso(x.signedInAt) ? { signedInAt: x.signedInAt, askedAt: iso(x.askedAt) } : null);
   return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
     updateAvailable: typeof b.version === 'string' && serverIsOlder(b.version),
     // Version 5 and newer say it; an older server does not know the word.
-    signInsClosed: !!(b.pairing && b.pairing.signInsClosed === true) };
+    signInsClosed: !!(b.pairing && b.pairing.signInsClosed === true),
+    codeActive: b.pairing && typeof b.pairing.active === 'boolean' ? b.pairing.active : null,
+    apps: b.apps && typeof b.apps === 'object' ? { claude: app(b.apps.claude), chatgpt: app(b.apps.chatgpt) } : null };
 }
 
 /** GitHub access saved a new Phone & web token: send it to the server (no Cloudflare token needed). → { ok } | refusal */
@@ -653,7 +674,8 @@ export function cloudStatus() {
   const s = readCloudSettings();
   if (!s || !s.on) {
     const left = readRemoveLeft();
-    return { setUp: false, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
+    // v4.22.0: a first set-up is not "set up" until its server stands, and its steps are read here all the same.
+    return { setUp: false, running: runningJob(), last: _last, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
       // AUDIT421 I2: Remove deleted the server but not the index branch; the row says so and offers to finish.
       ...(left ? { removeLeft: left, removeLeftWords: CF_WORDS['remove-branch-left'][0] } : {}) };
   }
@@ -662,7 +684,7 @@ export function cloudStatus() {
     setUp: true, address: s.address, worker: s.worker, domains: s.domains, deployedAt: s.deployedAt, deployedVersion: s.deployedVersion,
     updateAvailable: serverIsOlder(s.deployedVersion), appOlder: appIsOlder(s.deployedVersion), adminHere: !!mine, setUpOn: s.adminOn,
     tokenLink: CF_TOKEN_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
-    running: runningJob(),
+    running: runningJob(), last: _last,
   };
 }
 
