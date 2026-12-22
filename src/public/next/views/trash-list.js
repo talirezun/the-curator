@@ -175,9 +175,6 @@ export function trashRowHtml(e, opts = {}) {
   const age = Number.isFinite(t) ? formatAge(Math.max(0, Math.round((nowMs - t) / 1000))) : null;
   const stamp = utcStamp(e.deletedAt);
   const when = age ? 'deleted ' + age + (stamp ? ' (' + stamp + ')' : '') : (stamp ? 'deleted ' + stamp : 'deletion time unknown');
-  // The folder an item goes back to (`domains/alpha/state/…/`) is Pro's
-  // precise text; Simple names the place by its owner in the title already.
-  const where = e.restoreTo && opts.pro === true ? 'from ' + e.restoreTo : null;
   const contains = trashContainsText(e);
 
   const plan = trashRestorePlan(e);
@@ -200,7 +197,7 @@ export function trashRowHtml(e, opts = {}) {
         '<div class="trash-row-main">' +
           '<div class="trash-row-title"><span class="trash-kind">' + escapeHtml(TRASH_NOUN[e.kind] || e.kind) + '</span> ' +
             titleHtml(e) + '</div>' +
-          '<div class="trash-row-meta">' + escapeHtml([when, where].filter(Boolean).join(' · ')) + '</div>' +
+          '<div class="trash-row-meta">' + escapeHtml(when) + '</div>' +
           (contains ? '<div class="trash-row-meta">' + escapeHtml(contains) + '</div>' : '') +
         '</div>' +
         '<div class="trash-row-acts">' +
@@ -247,10 +244,17 @@ export function trashSectionHtml(ts, opts = {}) {
       entries.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
     '</ul>' +
     syncLine +
-    (t.data.trashDir && opts.pro === true
-      // A reading, not a note: `trash-folder` (the never-hide guard reads any
-      // `*-note` as a warning). Pro's precise text.
-      ? '<div class="trash-folder">Folder: <code class="mono">' + escapeHtml(t.data.trashDir) + '</code></div>' : '');
+    folderPathsHtml(t.data.trashDir, entries);
+}
+
+/** Where the trash is and where each item goes back to: precise text, in a fold. */
+function folderPathsHtml(trashDir, entries) {
+  const back = entries.filter((e) => e.restoreTo);
+  if (!trashDir && !back.length) return '';
+  return '<details class="cur-fold trash-folder"><summary class="cur-fold-summary">Folder paths</summary><div class="cur-fold-body">' +
+    (trashDir ? '<div>Trash: <code class="mono">' + escapeHtml(trashDir) + '</code></div>' : '') +
+    back.map((e) => '<div>' + escapeHtml((e.name || e.id) + ' → ') + '<code class="mono">' + escapeHtml(e.restoreTo) + '</code></div>').join('') +
+    '</div></details>'
 }
 
 /** The outcome sentence after a restore, from the SERVER's answer. */
