@@ -2626,6 +2626,8 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     ok(leak.text === null && !/SECRET-OLD-TEXT/.test(P.saveDrawerBody(leak)), 'N-11: an older save never shows text, even if a reply carried some');
     const keep = M.saveDrawerModel({ at: iso(3600e3), stream: 's', machine: 'mac-a', kept: 'full', headline: 'H' }, null, { ok: true, kept: 'full', text: 'KEPT-TEXT' }, {});
     ok(keep.text === 'KEPT-TEXT', 'CONTROL: the latest handoff\'s text is shown');
+    const before = M.saveDrawerModel({ at: iso(7200e3), stream: 's', machine: 'mac-a', kept: 'full', headline: 'H' }, null, { ok: true, kept: 'full', previous: true, text: 'BEFORE-TEXT' }, {});
+    ok(before.keptWord === 'The handoff before the latest · kept in full' && before.text === 'BEFORE-TEXT' && !/Latest handoff/.test(P.saveDrawerBody(before)), '★ v4.22.0: the copy before the latest shows its text and is never called the latest', before.keptWord);
   }
 
   // ── 5. Older handoffs: by agent harness; old names in Pro only
