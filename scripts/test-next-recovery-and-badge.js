@@ -100,7 +100,7 @@ function assertStrippedSane(stripped, label, mustContain) {
 const appCode = assertStrippedSane(stripComments(appJs), 'next/app.js', [
   'function renderRail() {',
   'function boot() {',
-  'export async function refreshSyncBadge()',
+  'export async function refreshSyncBadge(',
 ]);
 const indexCode = assertStrippedSane(stripComments(nextIndex), 'next/index.html', [
   'function showFatalPanel(detail)',

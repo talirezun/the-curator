@@ -200,6 +200,17 @@ const lgit = (...a) => run([`--git-dir=${path.join(TMP, '.knowledge-git')}`, ...
   ok(planted === 2 && r.pushed === true && copyOf().source.commit === head(), 'a copy sent in between is seen by the lease, and built upon', { planted, r });
 }
 
+{
+  // The other computer's clock runs ahead: its copy looks newer, but this computer holds its backup and more.
+  const before = head();
+  const m = { ...copyOf(), asOf: '2999-01-01T00:00:00.000Z', source: { commit: before, computer: 'Ahead' } };
+  const w = path.join(TMP, 'ahead'); mkdirSync(w); run(['init', '-q', w]); writeFileSync(path.join(w, 'manifest.json'), JSON.stringify(m));
+  run(['add', '-A'], w); run(['-c', 'user.name=o', '-c', 'user.email=o@o', 'commit', '-q', '-m', 'ahead'], w); run(['push', '-q', '--force', url, 'HEAD:refs/heads/curator-cloud'], w);
+  page('beta', 13, 'thirteenth');
+  await press(); await J.phoneJobSettled();
+  ok(J.getSyncJob().phone.result.pushed === true && copyOf().source.commit === head(), '★ a computer whose clock runs ahead does not freeze the phone\'s copy', J.getSyncJob().phone);
+}
+
 section('§6 what this computer says about the copy');
 {
   await press(); await J.phoneJobSettled();
