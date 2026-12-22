@@ -148,7 +148,7 @@ section('§5 Two computers');
       await on(first, () => sync.sync()); const met = await on(second, () => sync.sync()); await on(first, () => sync.sync());
       const label = `${first === A ? 'A' : 'B'} backs up first, ${loser === first ? 'and replaced it first' : 'and replaced it last'}`;
       eq([names(A).length, names(A)], [1, names(B)], `${label}: one and the same text on both`);
-      ok(/^Both computers added a new version of the source “boats”: the full text of the one added last is kept\. The other stays in your backup’s history on GitHub\./.test(met.pullResult.settled || ''), '  the press that met both says so', met.pullResult.settled);
+      ok(/^Both computers added a new version of the source “boats”: the full text of the one added last is kept\. The other stays in your backup’s history on GitHub\./.test(met.pullResult.settled || '') && !/renamed on both/.test(met.pullResult.settled), '  the press that met both says so', met.pullResult.settled);
       const lost = execFileSync('git', ['--git-dir', remote, 'log', '-p', '--all', '-S', `CANARY-${older}${tag}`, '--format=%h', '--', 'd/sources']).toString(); ok(lost.includes(`CANARY-${older}${tag}`), '  and the other text is in GitHub’s history');
       for (const c of [A, B]) { const x = await answer(c); ok(x.raw.text.includes(`CANARY-${newer}${tag}`) && !JSON.stringify(x.raw).includes(`${older}${tag}`) && createHash('sha256').update(await on(c, () => kept.readKeptText('d', x.list[0].name))).digest('hex').startsWith(x.list[0].stamp), `  ${c === A ? 'A' : 'B'} reads the one added last, word for word`, x.raw.message); }
     }
@@ -169,14 +169,20 @@ section('§5 Two computers');
     for (const c of [first, second]) { const all = kin(c).map((x) => read(c, x)); ok(['ALPHA decided 500', 'BRAVO decided 900'].every((t) => all.some((x) => x.includes(`${t} EUR (${who})`))), `★ ${who} backs up first: ${c === A ? 'A' : 'B'} has both texts of the person’s own file`, kin(c)); }
     ok(/meeting\.20261217\.txt” was changed on both computers/.test(r.pullResult.settled || ''), '  and the backup says so', r.pullResult.settled);
   }
+  // The person gives it another date on each computer: git stops at that, both names stay, and it is said.
+  const plan = 'The plan for the week.\n'.repeat(9); writeFileSync(path.join(A.domains, 'd/sources/plan.20261217.txt'), plan); await on(A, () => sync.sync()); await on(B, () => sync.sync());
+  for (const [c, day] of [[A, '18'], [B, '19']]) { rmSync(path.join(c.domains, 'd/sources/plan.20261217.txt')); writeFileSync(path.join(c.domains, `d/sources/plan.202612${day}.txt`), plan); }
+  await on(A, () => sync.sync()); const twice = await on(B, () => sync.sync()); await on(A, () => sync.sync());
+  for (const c of [A, B]) eq(names(c).filter((x) => x.startsWith('plan.')), ['plan.20261218.txt', 'plan.20261219.txt'], `${c === A ? 'A' : 'B'} has both names`);
+  ok(/“plan\.20261217\.txt” was renamed on both computers/.test(twice.pullResult.settled || ''), 'and the backup says so', twice.pullResult.settled);
   eq(await on(A, () => kept.countKeepable('d')), { keep: 0, remove: 0 }, '★ Wiki health does not offer to remove it');
   // A source whose summary has the same name: its own text comes and goes beside the person's file.
-  const own = read(A, 'meeting.20261217.txt');
-  await on(A, () => add('d', 'meeting.md', 'The first text of the meeting: it was attended by 41 people in all, and nobody left early that day because there was much to say.\n')); await on(A, () => add('d', 'meeting.md', 'The second text of the meeting: it was attended by 42 people in all, and nobody left early that day because there was much to say.\n', true));
+  const own = read(A, 'meeting.20261217.txt'); const M = (people) => `At the meeting there were ${people} people, and nobody left early.\n`.repeat(6);
+  await on(A, () => add('d', 'meeting.md', M(41))); await on(A, () => add('d', 'meeting.md', M(42), true));
   ok(kin(A).includes('meeting.20261217.txt') && read(A, 'meeting.20261217.txt') === own, '★ a source of that name, added and changed, does not remove it', kin(A));
-  eq((await on(A, () => kept.listKeptTexts('d'))).filter((k) => k.summaryPath === 'summaries/meeting.md').map((k) => k.stamp), [stampOf('The second text of the meeting: it was attended by 42 people in all, and nobody left early that day because there was much to say.\n')], 'and it is never read as that source’s original');
+  eq((await on(A, () => kept.listKeptTexts('d'))).filter((k) => k.summaryPath === 'summaries/meeting.md').map((k) => k.stamp), [stampOf(M(42))], 'and it is never read as that source’s original');
   // Windows, a repository from before v4.1.2: git writes other line endings than the name was made from.
-  writeFileSync(path.join(A.domains, 'd/sources', kin(A).find((x) => x.includes(stampOf('The second text of the meeting: it was attended by 42 people in all, and nobody left early that day because there was much to say.\n')))), 'The second text of the meeting: it was attended by 42 people in all, and nobody left early that day because there was much to say.\r\n');
+  writeFileSync(path.join(A.domains, 'd/sources', kin(A).find((x) => x.includes(stampOf(M(42))))), M(42).replace(/\n/g, '\r\n'));
   eq((await on(A, () => kept.listKeptTexts('d'))).filter((k) => k.summaryPath === 'summaries/meeting.md').length, 1, 'other line endings: still the kept text');
 
   __setDomainsDirOverride(DOMAINS); sync.__setSyncTestOverrides({});

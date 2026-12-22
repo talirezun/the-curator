@@ -56,6 +56,7 @@ try {
   if (o.remove) { CC.writeCloudRemoved(); CC.clearPublished(); }
   if (o.press) out.press = await CP.sendAfterPress();
   if (o.backup) { const J = await load('src/brain/sync-job.js'); const r = await sync.sync(); if (J.phoneJobSettled) await J.phoneJobSettled(); const ph = J.getSyncJob().phone; out.backup = { settled: r.pullResult.settled, pushed: r.pushResult.pushed, cloudIndex: r.pushResult.cloudIndex || (ph ? ph.result || { ok: false, line: ph.line, code: ph.code } : null) }; }
+  if (o.waiting) { await sync.pull(); out.waiting = await sync.changesWaitingFor((await sync.readBackupTrailers()).lastBackupSha[o.waiting]); }
   if (o.status) out.status = await sync.getStatus();
   out.settings = CC.readCloudSettings();
 } catch (err) { out.error = String(err && err.message || err); }
@@ -100,6 +101,8 @@ ok(B.run({}).settings === null, '(control) B knows no server');
 section('A sets Claude & ChatGPT up; B backs up, nothing in between');
 A.page('alpha', 'not-backed-up', 'Written on A, waiting for a backup.');
 const before = { main: rgit('rev-parse', 'main').trim(), time: rgit('log', '-1', '--format=%ct', 'main').trim() };
+const waitsForA = () => { const id = readFileSync(path.join(A.home, 'ud', '.curator-install-id'), 'utf8').trim(); return B.run({ waiting: id }).waiting; };
+const waited = waitsForA();
 r = A.run({ setUp: ['alpha'], press: true, status: true });
 ok(!r.error && r.press && r.press.ok === true, 'the press sends the settings and the copy', r);
 const sent = rgit('diff', '--name-status', before.main, 'main').trim().split('\n');
@@ -109,6 +112,7 @@ ok(rgit('log', '-1', '--format=%ct', 'main').trim() === before.time && copyOf().
 ok(A.git('rev-parse', 'HEAD').trim() === rgit('rev-parse', 'main').trim(), 'A stands at GitHub’s main: it has nothing to fetch');
 ok(/not-backed-up/.test(A.git('status', '--porcelain', '-uall')) && !/\.curator\/cloud/.test(A.git('status', '--porcelain', '-uall')), 'A’s own waiting page still waits; the settings do not', A.git('status', '--porcelain', '-uall'));
 ok(A.git('for-each-ref', 'refs/curator-cloud').trim().split('\n').every((l) => !/\/(main|settings)$/.test(l)), 'no working reference is left behind');
+ok(Number.isInteger(waited) && waitsForA() === waited, 'B counts what was sent since A’s last backup as before: the settings are no backup and nothing A waits for', { waited, now: waitsForA() });
 B.page('alpha', 'from-b', 'The otter count on B was 1,287.');
 r = B.run({ backup: true });
 ok(!r.error && r.backup.cloudIndex && r.backup.cloudIndex.ok === true && inCopy('from-b'), '★ B backs up: the phone’s copy holds B’s page', r);
@@ -123,8 +127,10 @@ ok(!r.error && inCopy('beta-from-b') && JSON.stringify(copyOf().list_domains.dom
 section('both change something at the same moment');
 B.page('alpha', 'b-again', 'Again.');
 B.run({ backup: true });   // main moved on; A has not looked since
+const waits = waitsForA();
 r = A.run({ domains: ['beta'], press: true });
 ok(!r.error && r.press && r.press.ok && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'beta' && mainFiles().includes('alpha/wiki/entities/b-again.md'), 'A is behind: its settings still arrive, on top of B’s pages', r);
+ok(waits > 0 && waitsForA() === waits, '★ and B still sees that A has not had its pages', { waits, now: waitsForA() });
 r = A.run({ backup: true });
 ok(!r.error && existsSync(path.join(A.vault, 'alpha/wiki/entities/b-again.md')) && mainFiles().includes('alpha/wiki/entities/not-backed-up.md'), 'A’s next backup takes B’s pages and sends its own', r);
 

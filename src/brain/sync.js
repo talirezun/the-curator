@@ -2937,7 +2937,8 @@ export async function changesWaitingFor(sha, { gitDir } = {}) {
   let value = null;
   try {
     const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', sha, origin], { gitDir });
-    value = stdout.split('\0').filter(Boolean).length;
+    // Not Claude & ChatGPT's settings: that computer may have sent them itself, outside a backup (cloud-publish.js).
+    value = stdout.split('\0').filter((p) => p && !CLOUD_SETTINGS_RE.test(p)).length;
   } catch { value = null; }
   if (_waitingForCache.size > 64) _waitingForCache = new Map();
   _waitingForCache.set(key, value);
