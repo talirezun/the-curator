@@ -46,7 +46,7 @@ const SP = await import('../src/public/next/views/sync/page.js');
 const { activeTab, tabs } = await import('../src/public/next/shared/tabs.js');
 const { thisComputerLine } = await import('../src/public/next/shared/computer-name.js');
 const { domainIdentityClass } = await import('../src/public/next/shared/sidebar.js');
-const { deletionCardHtml } = await import('../src/public/next/shared/sync-deletion-card.js');
+const { livePicture } = await import('../src/public/next/views/sync/live.js');
 const { backupReportHtml, backupWarningsHtml, connectReviewHtml } = await import('../src/public/next/views/sync-backup.js');
 const { isCatalogueCode } = await import('../src/public/next/shared/user-errors.js');
 
@@ -78,14 +78,14 @@ function extractConst(name) {
   return m[0].trim().replace(/^export\s+/, '');
 }
 
-const LIFT = ['freshState', 'renderConfigured', 'renderDisconnect', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'syncNowButtonHtml',
+const LIFT = ['freshState', 'renderConfigured', 'renderDisconnect', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'liveFrame', 'noteAge', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'patchPage', 'hearStatus',
   'runButtonsHtml', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
   'renderUnconfigured', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
   'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead',
   // Sync fix round: the figure marks, the failed status read and focus. (Connecting and its
   // decisions are Setup's since v4.20.0: test-setup-backup-connect.js.)
   'checkingFigureHtml', 'statusReadFailedHtml', 'loadStatus', 'applyStatusReading', 'focusFirst', 'safeActive'];
-const CONSTS = ['SPLIT_TITLE', 'SM_BACK_UP_NOW', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
+const CONSTS = ['SPLIT_TITLE', 'PRUNED_NAMES_SHOWN', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
 
 function build(env) {
   const body = `
@@ -100,6 +100,7 @@ function build(env) {
     const renderListboxHtml = (cfg) => '<span class="lb"><button type="button" class="lb-btn" id="' + cfg.id + '" data-lb-trigger="' + cfg.id + '">' + cfg.triggerText + '</button>'
       + '<span data-stub-options="' + cfg.options.map((o) => o.value + (o.disabled ? ':off' : '')).join(',') + '"></span></span>';
     const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];
+    let live = null; const syncSteps = () => ({ steps: [], phone: null, ended: null });
     let lastRead = null;
     let state = null;
     const renders = [];
@@ -114,7 +115,7 @@ function build(env) {
     let listboxOpen = false;
     const isListboxOpen = () => listboxOpen;
     const focused = [];
-    const doc = { activeElement: null, body: { tagName: 'BODY' }, getElementById: (id) => ({ id, focus() { focused.push(id); }, value: '' }), contains: () => true };
+    const doc = { querySelector: () => null, activeElement: null, body: { tagName: 'BODY' }, getElementById: (id) => ({ id, focus() { focused.push(id); }, value: '' }), contains: () => true };
     const document = doc;
     const timers = [];
     const setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
@@ -144,9 +145,9 @@ function build(env) {
     };
   `;
   // v4.12.0: the Backup page's parts renderConfigured now draws with.
-  return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
+  return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'livePicture', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
     'backupWarningsHtml', 'thisComputerLine', 'tabs', body)(
-    SM, SP, activeTab, domainIdentityClass, deletionCardHtml, backupReportHtml, connectReviewHtml, isCatalogueCode,
+    SM, SP, activeTab, domainIdentityClass, livePicture, backupReportHtml, connectReviewHtml, isCatalogueCode,
     backupWarningsHtml, thisComputerLine, tabs);
 }
 
@@ -176,14 +177,14 @@ section('§A never-hide over the REAL render, both modes, every tab');
 // ═══════════════════════════════════════════════════════════════════════════
 const DELETE_OUT = { count: 7, pages: 7, direction: 'out', byDomain: [{ domain: 'articles', count: 5 }, { domain: 'work', count: 2 }], sample: ['articles/wiki/a.md'], confirmToken: 'tok-1' };
 const FIXTURES = [
-  ['the deletion question (out)', (st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; }, /would delete 7 pages from your GitHub backup \(articles 5 · work 2\)/],
-  ['the deletion question (in)', (st) => { st.deletionAsk = { kind: 'pull', details: { ...DELETE_OUT, direction: 'in' }, confirmed: [], outcome: {} }; }, /would delete 7 pages on this computer/],
+  ['the deletion question (out)', (st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; }, /Delete 7 pages from GitHub\? They are gone on this computer \(articles 5 · work 2\)\. If you didn’t delete them on purpose, press Cancel\. Nothing is changed\./],
+  ['the deletion question (in)', (st) => { st.deletionAsk = { kind: 'pull', details: { ...DELETE_OUT, direction: 'in' }, confirmed: [], outcome: {} }; }, /Delete 7 pages on this computer\?/],
   ['a run error with its technical detail and catalogue code', (st) => { st.actionError = 'GitHub has changes this computer does not have. Press Back up now to bring them in first.'; st.actionErrorDetail = 'rejected: fetch first'; st.actionErrorCode = 'sync-remote-ahead'; }, /GitHub has changes this computer does not have\..*Technical detail \(for support\): rejected: fetch first \(code: sync-remote-ahead\)/],
   ['a status read error with its detail', (st) => { st.statusError = 'Sync could not read the repository. Check the folder.'; st.statusErrorDetail = 'fatal: not a git repository'; }, /Sync could not read the repository\..*fatal: not a git repository/],
   ['a token error: the sentence in full, and no field beside it (Setup › GitHub access replaces it)', (st) => { st.actionError = 'GitHub refused the token.'; st.actionErrorCode = 'sync-token-rejected'; }, /GitHub refused the token\./],
   ['two backup histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two backup histories over one folder.*open Connection and choose Disconnect/],
   ['waiting on another write', (st, v) => { v.setBusy(true); }, /Waiting on another write.*A write \(ingest\) is running for domain "articles"/],
-  ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Updated 3 files from GitHub, removed 1 folder deleted on another computer (old), kept 1 folder that still holds local files (notes).'; }, /Updated 3 files from GitHub, removed 1 folder deleted on another computer \(old\), kept 1 folder/],
+  ['the run outcome, pruned and kept', (st) => { st.status.changesCount = 0; st.outcome = { kind: 'sync', ok: true, at: new Date().toISOString(), result: { pullResult: { filesChanged: 3, pruned: ['old'], prunedKept: ['notes'], settled: 'Both computers changed 1 file; both versions are kept.' }, pushResult: { pushed: false, warning: 'A folder was not backed up: vault.' } } }; }, /Backed up, with a gap Brought in 3, just now\. A folder was not backed up: vault\. Removed 1 folder deleted on another computer \(old\)\. Kept 1 folder that still holds local files \(notes\)\. Both computers changed 1 file; both versions are kept\./],
   ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up/],
   // v4.12.0: the report's WARNING stays on the page (never-hide); its lists
   // (secrets left out, raw sources) moved into the drawers (C-11).
@@ -208,10 +209,10 @@ for (const [name, setup, re] of FIXTURES) {
 }
 {
   // The alerts are a sibling of the panels, never inside one.
-  const html = columnFor((st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; st.actionMessage = 'x.'; }, true, 'connection');
-  const alertsAt = html.indexOf('data-syn-alerts');
+  const html = columnFor((st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; }, true, 'connection');
+  const alertsAt = html.indexOf('id="syn-live"');
   const firstPanel = html.indexOf('<section class="syn-panel"');
-  ok(alertsAt > 0 && alertsAt < firstPanel && html.slice(alertsAt, firstPanel).includes('btn-deletions-confirm'), 'the deletion question sits in the alerts, before every panel');
+  ok(alertsAt > 0 && alertsAt < firstPanel && html.slice(alertsAt, firstPanel).includes('btn-deletions-confirm'), 'the deletion question sits in the picture’s line, before every panel');
 }
 {
   // e2e-navigation G4 at 375 px: a return to a page last read as NOT connected
@@ -285,7 +286,7 @@ section('§C v4.5.1\'s kept read, intact');
   ok(st2.remote === REMOTE && st2.pending === PENDING && st2.identity.a === 2, 'phase 5\'s readings come back with it');
   V.setPro(false);
   const html = V.renderConfigured(st2.status);
-  ok(/<p class="kit-op-status"><span class="kit-op-status-text">22 changes<\/span><span class="syn-head-rest"> on this computer are not backed up\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(html), 'the seeded page says " — checking…" from its first paint, right after the sentence', html.slice(html.indexOf('kit-op-status'), html.indexOf('kit-op-status') + 300));
+  ok(/<b>22 changes here are not backed up<\/b>[^]*?<span class="sync-checking"> — checking…<\/span>/.test(html), 'the seeded page says " — checking…" from its first paint, under the line that says the count', html.slice(0, 900));
   st2.checkingShown = true;
   ok(/<span class="sync-checking is-shown"> — checking…<\/span>/.test(V.renderConfigured(st2.status)), 'after the hold the mark is drawn shown (a repaint keeps it)');
   st2.revalidating = false;
@@ -363,7 +364,7 @@ section('§D background paints wait; pressed paints never do');
   ok(V.state.pendingState === 'error' && V.state.pendingError === 'git said no', 'a failed list: the error kept for its notice (Try again)');
   V.setFetch(async (u) => (u === '/api/sync/pending' ? { ok: true, status: 200, json: async () => PENDING } : { ok: true, status: 200, json: async () => ({ configured: true, remoteChecked: false, behindFiles: null, remoteError: 'Could not reach GitHub.' }) }));
   await V.refreshExtras(9, true);
-  ok(V.state.remote.behindFiles === null && /↓ not checked/.test(words(V.renderConfigured(STATUS))) && !/↓ 0 to bring in/.test(words(V.renderConfigured(STATUS))), 'a failed check: "↓ not checked", never 0');
+  ok(V.state.remote.behindFiles === null && /GitHub not checked/.test(words(V.renderConfigured(STATUS))) && !/0 to bring in/.test(words(V.renderConfigured(STATUS))), 'a failed check: "GitHub not checked", never 0');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -397,7 +398,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
     ok(!/id="setup-repo-url"/.test(V.renderMain(1)), 'M1 ' + (pro ? 'Pro' : 'Simple') + ': ...even over an earlier not-connected read');
     st.status = { ...STATUS };
     const kept = V.renderMain(1);
-    ok(/id="btn-sync-now"/.test(kept) && /The Backup status could not be read\./.test(words(kept)) && /Connected to github\.com\/you\/knowledge-backup/.test(words(kept)),
+    ok(/id="btn-sync-now"/.test(kept) && /The Backup status could not be read\./.test(words(kept)) && /Connection github\.com\/you\/knowledge-backup/.test(words(kept)),
       'M1 ' + (pro ? 'Pro' : 'Simple') + ': over a kept CONNECTED read, the page stays and the failure is said above it');
   }
   // loadStatus: a 500, an unreadable body, a body with no `configured` — a failed read; the kept status untouched.
@@ -422,7 +423,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
   for (const pro of [false, true]) {
     const html = columnFor((st) => { st.revalidating = true; st.checkingShown = false; }, pro);
     const marks = (html.match(/class="sync-checking sync-checking-figure"/g) || []).length;
-    ok(marks === 2, (pro ? 'Pro' : 'Simple') + ': the glance’s "to send" and "to bring in" carry the held figure mark', marks);
+    ok(marks === 2, (pro ? 'Pro' : 'Simple') + ': the picture’s "to send" and "to bring in" carry the held figure mark', marks);
     const shown = columnFor((st) => { st.revalidating = true; st.checkingShown = true; }, pro);
     ok(/sync-checking sync-checking-figure is-shown">checking…/.test(shown), (pro ? 'Pro' : 'Simple') + ': after the hold the figure marks are drawn shown');
     ok(!/sync-checking/.test(columnFor(null, pro)), (pro ? 'Pro' : 'Simple') + ': a current read carries no mark at all');
@@ -439,7 +440,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
   const held = columnFor((st) => { st.status.heldBack = 2; }, false);
   ok(/2 files look like keys or passwords, so Backup never sends them/.test(words(held)), 'Simple: the glance says what Sync holds back (heldBack)');
   const zero = columnFor((st) => { st.remote = { ...REMOTE, behindFiles: 0 }; }, false);
-  ok(/↓ 0 to bring in/.test(words(zero)), 'a checked zero: "↓ 0 to bring in" (a measured zero, said with what it counts)');
+  ok(!/to bring in|GitHub not checked/.test(words(zero)) && /22 to send/.test(words(zero)), 'a checked zero draws nothing on the line (v4.22.0); what was not checked is said');
 
   // Audit 8 / survivor x12 — a deletion question is re-seeded on a return.
   const back = V.fresh();

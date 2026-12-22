@@ -22,6 +22,10 @@
 .kl-pc { grid-column: 1; grid-row: 1; }
 .kl-gh { grid-column: 1; grid-row: 3; }
 
+.kl-place.is-busy { border-color: var(--accent); }
+.kl-place.is-busy::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent-tint-strong); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
+.kl-place.is-busy > * { position: relative; z-index: 1; }
+
 .kl-cf { grid-column: 3; grid-row: 1 / 4; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); transition: border-color var(--t-state); }
 .kl-cf.is-open { border-style: solid; background: var(--surface); }
 .kl-cf.is-on { border-color: var(--accent); }
@@ -60,20 +64,57 @@
 .is-v > .kl-run.is-going { animation: kl-y 1.3s var(--ease-in-out) infinite var(--loop); }
 .is-h > .kl-run.is-there { animation: kl-x-once 0.8s var(--ease-in-out) both; }
 .is-h > .kl-run.is-back { animation: kl-x-once 0.8s var(--ease-in-out) reverse both; }
+.is-h > .kl-run.is-coming { animation: kl-x 1.5s var(--ease-in-out) reverse infinite var(--loop); }
+.is-v > .kl-run.is-coming { animation: kl-y 1.3s var(--ease-in-out) reverse infinite var(--loop); }
+.is-v > .kl-run.is-there { animation: kl-y-once 0.8s var(--ease-in-out) both; }
+.is-v > .kl-run.is-back { animation: kl-y-once 0.8s var(--ease-in-out) reverse both; }
+
+/* A line that waits, asks or stopped; its mark stands in the middle and never moves. */
+.kl-r.is-wait::before, .kl-r.is-need::before { background: none; border: 0 dashed var(--st-wait); }
+.kl-r.is-need::before { border-color: var(--st-need); }
+.kl-r.is-bad::before { background: var(--st-fail); }
+.kl-r.is-h:is(.is-wait, .is-need)::before { border-top-width: 2px; }
+.kl-r.is-v:is(.is-wait, .is-need)::before { border-left-width: 2px; }
+.kl-stop { position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--surface-sunken); }
+
+/* hv: down when narrow, across when wide (from 720 px of its own box). A runner may carry a number, so it is as wide as its text. */
+.kl-r.is-hv > .kl-run > span { left: 50%; top: 0; display: flex; align-items: center; justify-content: center; gap: 4px; width: max-content; min-width: 28px; height: 28px; padding: 0 6px; box-sizing: border-box; border-radius: 8px; font: 600 var(--text-sm)/1 var(--font-sans); transform: translate(-50%, -50%); }
+.kl-r.is-hv::before { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; }
+.kl-r.is-hv:is(.is-wait, .is-need)::before { border-left-width: 2px; }
+.is-hv > .kl-run.is-going { animation: kl-y 1.6s var(--ease-in-out) infinite var(--loop); }
+.is-hv > .kl-run.is-coming { animation: kl-y 1.6s var(--ease-in-out) reverse infinite var(--loop); }
+.is-hv > .kl-run.is-there { animation: kl-y-once 0.8s var(--ease-in-out) both; }
+.is-hv > .kl-run.is-back { animation: kl-y-once 0.8s var(--ease-in-out) reverse both; }
+@container (min-width: 720px) {
+  .kl-r.is-hv > .kl-run > span { left: 0; top: 50%; }
+  .kl-r.is-hv::before { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 2px; margin: -1px 0 0; }
+  .kl-r.is-hv:is(.is-wait, .is-need)::before { border-left-width: 0; border-top-width: 2px; }
+  .is-hv > .kl-run:is(.is-going, .is-coming) { animation-name: kl-x; }
+  .is-hv > .kl-run:is(.is-there, .is-back) { animation-name: kl-x-once; }
+}
+
+.kl-share { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: 5px 0 0; }
+.kl-share s { height: 4px; border-radius: 2px; background: var(--border-strong); }
+.kl-share s.is-done { background: var(--st-done); }
+.kl-share s.is-doing { background: var(--accent); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
 @keyframes kl-x { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translateX(100%); opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
 @keyframes kl-y { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translateY(100%); opacity: 1; } 100% { transform: translateY(100%); opacity: 0; } }
 @keyframes kl-x-once { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes kl-y-once { from { transform: translateY(0); } to { transform: translateY(100%); } }
 @keyframes kl-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 
 .kl-line { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; min-height: 42px; margin: 14px 0 0; outline: none; }
 .kl-line .kit-mk { margin-top: 2px; }
 .kl-words { margin: 0; }
 .kl-words b { display: block; font: 600 var(--text-base)/1.4 var(--font-sans); color: var(--text); }
+.kl-under { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: var(--type-body-sm); color: var(--text-2); }
+.kl-under p { flex: 1 0 100%; margin: 0; }
 .kl-words span { font: var(--type-body-sm); color: var(--text-2); }
 
 /* Reduced motion: the same states, and what travels stands half way. */
 @media (prefers-reduced-motion: reduce) {
   .kit-live *, .kit-live *::after { animation: none !important; transition: none !important; }
   .is-h > .kl-run { transform: translateX(50%); }
-  .is-v > .kl-run { transform: translateY(50%); }
+  .is-v > .kl-run, .is-hv > .kl-run { transform: translateY(50%); }
+  @container (min-width: 720px) { .is-hv > .kl-run { transform: translateX(50%); } }
 }

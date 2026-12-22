@@ -328,7 +328,7 @@ section('§3  The Sync view — a returning mount shows the run, never an idle p
   const mk = (running) => {
     const log = [];
     const fn = new Function('state', 'render', 'currentSyncRun', 'startSyncRun',
-      `${onAction}\nreturn onAction;`)(
+      `const live = null; const document = {}; const safeActive = () => null; const focusFirst = () => {};\n${onAction}\nreturn onAction;`)(
       { acting: null }, () => log.push('render'), () => (running ? { kind: 'sync' } : null),
       async (k) => { log.push('start:' + k); });
     return { fn, log };

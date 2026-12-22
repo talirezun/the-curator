@@ -28,6 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FX = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/backup-v412/readings.json'), 'utf8'));
 const SM = await import('../src/public/next/views/sync/model.js');
 const SP = await import('../src/public/next/views/sync/page.js');
+const { livePicture, viewSteps, phoneBox, whenWords } = await import('../src/public/next/views/sync/live.js');
 const GB = await import('../src/public/next/views/sync/garbled.js');
 const { primaryCount } = await import('../src/public/next/shared/bands.js');
 const { tabs } = await import('../src/public/next/shared/tabs.js');
@@ -43,89 +44,78 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const text = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 /** Render the connected page as views/sync.js renderConfigured composes it. */
-function render({ status, overview, originals, computers, remote = null, pro = false, tab = 'now' }) {
+function render({ status, overview, originals, computers, remote = null, pro = false, tab = 'now', live = {} }) {
   const f = SM.backupFacts({ status, remote, overview, originals, computers });
   const needs = SM.needItems(f);
-  const place = SM.backUpNowPlace(f, needs);
+  const p = livePicture({ f, now: NOW, pro, ...live });
   const items = SM.backupTabItems(f);
-  const glance = SP.glanceHtml(SM.glanceModel(f, NOW));
-  const needsHtml = SP.backupNeedsHtml(needs, false);
-  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, NOW));
+  const picture = SP.pictureHtml(p, { rename: true, askDetails: live.ask });
+  const needsHtml = SP.backupNeedsHtml(p.band, false, primaryCount(picture) > 0);
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, NOW, { pro }));
   const panels = pro
-    ? SP.backupNowPanel({ active: tab === 'now', glanceHtml: glance, needsHtml, rowsHtml })
+    ? SP.backupNowPanel({ active: tab === 'now', rowsHtml })
       + SP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false })
     : '';
   const html = SP.backupPage({
-    pro, headline: SM.backupHeadline(f), statusMark: '', thisLineHtml: '',
-    backUpHtml: SP.backUpNowButton(place, null, false), alertsHtml: '',
-    glanceHtml: glance, needsHtml, rowsHtml,
+    pro, backUpHtml: SP.backUpNowButton(p.header, null, false), alertsHtml: '', pictureHtml: picture, needsHtml, rowsHtml,
     tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
     panelsHtml: panels,
   });
-  return { html, f, needs, place, items, needsHtml, rowsHtml, glance };
+  return { html, f, p, needs, place: p.header, items, needsHtml, rowsHtml, picture, line: p.lines[0], said: p.lines[0].words + (p.lines[0].more ? ' · ' + p.lines[0].more : '') };
 }
 const SAFE = () => ({ status: clone(FX.statusSafe), overview: clone(FX.overviewSafe), originals: clone(FX.originals), computers: clone(FX.computers) });
 const NEEDY = () => ({ status: clone(FX.statusNeeds), overview: clone(FX.overviewNeeds), originals: clone(FX.originals), computers: clone(FX.computers) });
 
 // ════════════════════════════════════════════════════════════════════════════
-section('§1 the headline rule (C-11)');
+section('§1 the line at rest: where the knowledge stands (C-11)');
 {
   const s = render(SAFE());
-  const h = SM.backupHeadline(s.f);
-  ok(h.lead === 'Your knowledge is backed up.' && h.rest === '97 original files (412 MB) are only on this computer.',
-    'b1: "Your knowledge is backed up. 97 original files (412 MB) are only on this computer."', JSON.stringify(h));
+  ok(s.said === 'Your knowledge is backed up' && s.line.state === 'done' && /97 original files are only on this computer/.test(text(s.rowsHtml)), 'safe: "Your knowledge is backed up" ✓; the row says what is only here', s.said);
   const zero = SAFE(); zero.overview.headline.originals = { count: 0, bytes: 0 };
-  ok(SM.backupHeadline(render(zero).f).lead === 'Everything is backed up.', 'a MEASURED zero of originals may say everything');
+  ok(render(zero).line.words === 'Everything is backed up', 'a MEASURED zero of originals may say everything');
   const unknown = SAFE(); delete unknown.overview.headline.originals; unknown.originals = null;
-  const hu = SM.backupHeadline(render(unknown).f);
-  ok(hu.lead === 'Your knowledge is backed up.' && hu.rest === '', 'originals not counted: the wiki only, never "everything"', JSON.stringify(hu));
-  const one = SAFE(); one.overview.headline.originals = { count: 1, bytes: 2048 };
-  ok(SM.backupHeadline(render(one).f).rest === '1 original file (2 KB) is only on this computer.', 'one original: singular words');
+  ok(render(unknown).said === 'Your knowledge is backed up', 'originals not counted: never "everything"');
   const n = render(NEEDY());
-  ok(SM.backupHeadline(n.f).lead === '14 changes' && /not backed up\.$/.test(SM.backupHeadline(n.f).rest), 'b2: "14 changes on this computer are not backed up."');
+  ok(n.line.state === 'ask' && n.line.words === '14 changes not backed up · the oldest is 4 days old' && /^A lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro\./.test(n.line.more), 'a need is the line: ◆, its reason and its detail', n.said);
   const unread = SAFE(); unread.overview = null; unread.status = { ...unread.status, changesCount: null };
-  ok(SM.backupHeadline(render(unread).f).lead === 'The changes here could not be counted.', 'a count not taken is said, never 0');
-  // Audit F2: with NOTHING pending, every need (and a held-back file) still
-  // keeps "backed up" out of the headline — per need id.
+  ok(render(unread).line.words === 'The changes here could not be counted' && render(unread).line.state === 'unknown', 'a count not taken is said, never 0');
   for (const id of ['stale-changes', 'never-backed-up', 'token-refused', 'last-run-failed', 'merge-stopped', 'secret-in-repo', 'nested-repo', 'some-future-need']) {
     const w = SAFE(); w.overview.thisComputer.pending = 0; w.overview.needs = [{ id, count: 1, days: 4 }]; w.overview.headline.wikiBackedUp = false;
-    const h = SM.backupHeadline(render(w).f);
-    ok(!/backed up\./i.test(h.lead) && !/Everything/.test(h.lead) && h.lead === 'Backup needs you.' && h.rest.length > 0, 'pending 0 + need ' + id + ': never "backed up" (' + h.lead + ' ' + h.rest + ')', JSON.stringify(h));
+    const x = render(w);
+    ok(x.line.state !== 'done' && !/knowledge is backed up|Everything/.test(x.said) && x.p.me.mark !== 'done', 'pending 0 + need ' + id + ': never "backed up" (' + x.said + ')');
   }
   {
     const w = SAFE(); w.overview.thisComputer.pending = 0; w.overview.needs = []; w.status.heldBack = 3; w.overview.headline.wikiBackedUp = false;
-    const h = SM.backupHeadline(render(w).f);
-    ok(h.lead === '3 files are not backed up.' && /never sent/.test(h.rest), 'pending 0 + 3 held back: "3 files are not backed up."', JSON.stringify(h));
+    ok(render(w).line.words === '3 files are not backed up' && /never sent/.test(render(w).line.more) && render(w).p.me.mark !== 'done', 'pending 0 + 3 held back: "3 files are not backed up"');
     const w2 = SAFE(); w2.overview.thisComputer.pending = 0; w2.overview.needs = []; w2.overview.headline.wikiBackedUp = false;
-    ok(SM.backupHeadline(render(w2).f).lead === 'Not everything is backed up.', 'the server’s wikiBackedUp false wins over a pending of 0');
+    ok(render(w2).line.words === 'Not everything is backed up', 'the server’s wikiBackedUp false wins over a pending of 0');
   }
-  // DUMB CROSS-CHECK: the sentence itself, grepped from the rendered pages.
-  for (const pro of [false, true]) {
-    const page = render({ ...SAFE(), pro }).html;
-    ok(!/Everything is backed up/.test(text(page)), (pro ? 'Pro' : 'Simple') + ': the rendered page never says "Everything is backed up" with 97 originals here');
-  }
+  for (const pro of [false, true]) ok(!/Everything is backed up/.test(text(render({ ...SAFE(), pro }).html)), (pro ? 'Pro' : 'Simple') + ': the rendered page never says "Everything is backed up" with 97 originals here');
   ok(/Everything is backed up/.test(text(render(zero).html)), 'control: the grep sees the sentence when originals are a measured zero');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-section('§2 ONE primary, chosen by state (C-11 · P7-10)');
+section('§2 ONE primary and ONE place for Back up now (C-11 · P7-10)');
 {
+  const one = (r, label) => ok((r.html.match(/id="btn-sync-now"/g) || []).length === 1 && primaryCount(r.html) <= 1, label + ': #btn-sync-now once, at most one primary');
   const s = render(SAFE());
-  ok(s.place === 'secondary' && primaryCount(s.html) === 0 && /id="btn-sync-now"/.test(s.html), 'safe: Back up now is drawn SECONDARY, no primary on the page');
-  const pend = SAFE(); pend.overview.thisComputer.pending = 2; pend.overview.thisComputer.pendingDomains = [{ domain: 'reading', count: 2 }]; pend.overview.primary = 'back-up-now';
+  ok(s.place === 'secondary' && primaryCount(s.html) === 0, 'safe: Back up now is drawn SECONDARY, no primary on the page'); one(s, 'safe');
+  const pend = SAFE(); pend.status = { ...pend.status, changesCount: 2 }; pend.overview.thisComputer.pendingDomains = [{ domain: 'reading', count: 2 }]; pend.overview.primary = 'back-up-now';
   const p = render(pend);
-  ok(p.place === 'primary' && primaryCount(p.html) === 1 && /class="btn btn-primary" id="btn-sync-now"/.test(p.html), 'something to send, no need: Back up now is the ONE primary, in the header');
+  ok(p.place === 'primary' && primaryCount(p.html) === 1 && /class="btn btn-primary" id="btn-sync-now"/.test(p.html), 'something to send, no need: Back up now is the ONE primary, in the header'); one(p, 'to send');
   const n = render(NEEDY());
-  ok(n.place === 'none' && primaryCount(n.html) === 1 && primaryCount(n.needsHtml) === 1 && (n.html.match(/id="btn-sync-now"/g) || []).length === 1,
-    'a Back up now need: the need row holds the ONE primary (#btn-sync-now), the header none');
+  ok(n.place === 'none' && primaryCount(n.html) === 1 && primaryCount(n.picture) === 1 && n.needsHtml === '', 'a Back up now need: the line holds the ONE primary, the header none, no band says it twice'); one(n, 'need');
   const tok = NEEDY(); tok.overview.needs = [{ id: 'token-refused', fix: 'replace-token' }, { id: 'stale-changes', days: 4, count: 14, fix: 'back-up-now' }];
   const t = render(tok);
-  ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-setup-door=/.test(t.needsHtml) && t.needsHtml.includes('&quot;row&quot;:&quot;backup&quot;') && /Fix in Setup/.test(t.needsHtml) && (t.html.match(/id="btn-sync-now"/g) || []).length === 1,
-    'a GitHub token need first: Fix in Setup is the primary, at Backup\'s row of GitHub access (v4.20.0); the later Back up now need keeps #btn-sync-now, secondary');
+  ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-setup-door=/.test(t.picture) && t.picture.includes('&quot;row&quot;:&quot;backup&quot;') && /14 changes not backed up/.test(text(t.needsHtml)),
+    'a GitHub token need first: Fix in Setup is the line’s primary; the later Back up now need keeps #btn-sync-now in the band, secondary'); one(t, 'token and stale');
+  const two = NEEDY(); two.overview.needs = [{ id: 'last-run-failed' }, { id: 'stale-changes', days: 4, count: 14 }, { id: 'secret-in-repo' }];
+  const w = render(two);
+  ok(w.line.state === 'failed' && /The last backup failed/.test(w.line.words) && /14 changes not backed up · the oldest is 4 days old\./.test(w.line.more) && /A key or password is in the backup/.test(text(w.needsHtml)), 'two needs with one press: both in the line; a need with another fix stays in the band', w.said); one(w, 'two needs');
   let threw = false;
-  try { SP.backupPage({ pro: false, headline: { lead: 'x', rest: '' }, backUpHtml: SP.backUpNowButton('primary'), needsHtml: n.needsHtml, rowsHtml: '' }); } catch { threw = true; }
-  ok(threw, 'a header primary beside a need THROWS (the needs-you fix wins the primary)');
-  ok(/Backing up…/.test(SP.backUpNowButton('secondary', 'sync', true)) && /is-spinning/.test(SP.backUpNowButton('secondary', 'sync', true)), 'while it runs: "Backing up…", the icon spins (V-4)');
+  try { SP.backupPage({ pro: false, backUpHtml: SP.backUpNowButton('primary'), pictureHtml: n.picture, rowsHtml: '' }); } catch { threw = true; }
+  ok(threw, 'a second primary beside the line’s THROWS');
+  ok(/Backing up…/.test(SP.backUpNowButton('secondary', 'sync', true)) && /is-spinning/.test(SP.backUpNowButton('secondary', 'sync', true)) && /aria-disabled="true"/.test(SP.backUpNowButton('secondary', 'sync', true)), 'while it runs: "Backing up…", the icon spins, and it keeps the focus (aria-disabled)');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -143,43 +133,21 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   const c = render(calm);
   ok(c.needsHtml === '' && !/kit-band-needs/.test(c.html), 'no `needs` → no needs band, however old the pending change looks here (never a guessed need)');
   ok(!/data-state="needs-you"/.test(c.html), 'NOT_NEEDS states (incoming, an old backup elsewhere, originals, fresh pending) draw no ◆ anywhere', (c.html.match(/data-state="needs-you"[^>]*>[^<]{0,60}/g) || []).join(' | '));
-  const g = SM.glanceModel(c.f, NOW);
-  ok(g.others[0].mark.kind === 'off' && /^Backed up 2 weeks ago$/.test(g.others[0].mark.word), 'another computer’s old backup: ○ on its node ("Backed up 2 weeks ago"), not ◆');
-  // RETIRED BY NAME (fix round 2, H3): 'incoming changes: a neutral waiting
-  // edge "↓ 3 not here yet" (D3: short, never cut), not ◆' — the count that
-  // comes HERE is the Mac mini link's "↓ 3 to bring in", said once.
-  ok(g.edge.tone !== 'need' && g.edge.down === '↓ 3 to bring in' && !/not here yet|↓/.test(g.others[0].edge.bottom), 'H3: incoming changes are said once, on this computer’s link ("↓ 3 to bring in"), never again on the other computer’s side', JSON.stringify([g.edge.down, g.others[0].edge]));
-  ok(g.thisNode.mark.kind === 'waiting', 'pending, not stale: the neutral ● waiting mark on this computer');
-  // H2 (fix round 2): after a send, the link to the other computer says what
-  // IT has not received; its own state is neutral (● waiting), never green.
-  const sent = SAFE(); sent.overview.others[0].waitingForIt = 16;
-  const gs = SM.glanceModel(render(sent).f, NOW);
-  // RETIRED BY NAME (fix round 3): 'H2: after a send the GitHub → MacBook Pro
-  // link says "16 waiting for MacBook Pro’s next backup"' — a receive-only
-  // backup makes no commit, so "waiting for" could stay after it had them.
-  ok(gs.others[0].edge.bottom === '16 sent since MacBook Pro’s last backup' && gs.others[0].edge.tone === 'wait' && !/nothing waiting|up to date|waiting for/.test(gs.others[0].edge.top + gs.others[0].edge.bottom),
-    'H2 (fix round 3): after a send the GitHub → MacBook Pro link says what is known, "16 sent since MacBook Pro’s last backup", never "waiting for … next backup" nor "nothing waiting"', JSON.stringify(gs.others[0].edge));
-  ok(gs.others[0].mark.kind === 'waiting' && gs.others[0].sub === 'its own changes: not known here', 'H2: another computer’s state is neutral ● (its own changes are not known here), never a green ✓', gs.others[0].mark.kind);
-  const none = SAFE(); none.overview.others[0].waitingForIt = 0;
-  ok(SM.glanceModel(render(none).f, NOW).others[0].edge.bottom === 'nothing waiting', 'H2: "nothing waiting" only when GitHub holds nothing newer than its backup (0, counted)');
-  const unk = SAFE(); delete unk.overview.others[0].waitingForIt;
-  ok(SM.glanceModel(render(unk).f, NOW).others[0].edge.bottom === 'not known here', 'H2: not counted → "not known here", never "nothing waiting"');
-  // Fix round 3: GitHub not checked (incoming null) → "not checked", even when
-  // a count from a stale local ref says 0 — never "nothing waiting".
-  const unf = SAFE(); unf.overview.others[0].waitingForIt = 0; unf.overview.remote.incoming = null;
-  const gu = SM.glanceModel(render(unf).f, NOW);
-  ok(gu.others[0].edge.bottom === 'not checked' && gu.others[0].edge.tone === 'unknown' && gu.edge.down === '↓ not checked',
-    'fix round 3: GitHub not checked → the other computer’s link says "not checked" (tone unknown), never "nothing waiting" from an unfetched ref', JSON.stringify([gu.edge.down, gu.others[0].edge]));
-  // H1: its newer saves on GitHub, not here yet, said on its node.
+  ok(c.p.outs[0].when === 'Backed up 2 weeks ago' && !c.p.outs[0].mark, 'another computer’s old backup is said on its box, no ◆');
+  ok(c.p.main.down === '3 to bring in' && c.p.main.state === 'wait' && !/3/.test(c.p.outs[0].state), 'H3: incoming changes are said once, on this computer’s line', JSON.stringify(c.p.main));
+  ok(c.p.me.mark === 'still', 'pending, not stale: the neutral ● on this computer');
+  // H2: what GitHub may hold for another computer. "up to": one that only fetched leaves no trace.
+  const outOf = (n, more = {}) => { const w = SAFE(); if (n === undefined) delete w.overview.others[0].waitingForIt; else w.overview.others[0].waitingForIt = n; Object.assign(w.overview.remote, more); return render(w).p.outs[0]; };
+  ok(outOf(16).state === 'up to 16 waiting' && outOf(16).tone === 'wait' && !outOf(16).mark, 'H2: "up to 16 waiting", dashed, never a ✓', JSON.stringify(outOf(16)));
+  ok(outOf(0).state === 'nothing waiting', 'H2: "nothing waiting" only when counted 0');
+  ok(outOf(undefined).state === 'not known here', 'H2: not counted → "not known here"');
+  ok(outOf(0, { incoming: null }).state === 'not checked', 'GitHub not checked → "not checked", never "nothing waiting" from an unfetched ref');
   const sv = SAFE(); sv.overview.others[0].savesWaiting = 1;
-  const svh = SP.glanceHtml(SM.glanceModel(render(sv).f, NOW));
-  ok(/data-gl-saves[^>]*>[^]*1 newer handoff waiting on GitHub · Back up now brings it in/.test(svh), 'H1: the other computer’s node says "1 newer handoff waiting on GitHub · Back up now brings it in"');
+  ok(/data-gl-saves[^>]*>1 newer handoff waiting on GitHub · Back up now brings it in/.test(render(sv).picture), 'H1: the other computer’s box says "1 newer handoff waiting on GitHub · Back up now brings it in"');
   const n = render(NEEDY());
-  ok(/14 changes not backed up · the oldest is 4 days old/.test(text(n.needsHtml)) && /a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro/.test(text(n.needsHtml)),
-    'b2 (D5): "14 changes not backed up · the oldest is 4 days old" · "a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro"', text(n.needsHtml));
-  ok(SM.glanceModel(n.f, NOW).thisNode.mark.kind === 'needs-you' && SM.glanceModel(n.f, NOW).edge.tone === 'need', 'with the stale need: this computer’s mark and its edge are ◆ amber');
+  ok(n.p.me.mark === 'ask' && n.p.main.state === 'need', 'with the stale need: this computer’s mark and its line are ◆ amber');
   const odd = NEEDY(); odd.overview.needs = [{ id: 'something-new' }];
-  ok(/Backup needs you/.test(text(render(odd).needsHtml)), 'a need this page does not know is still SHOWN (never-hide)');
+  ok(/Backup needs you/.test(render(odd).said), 'a need this page does not know is still SHOWN (never-hide)');
   for (const id of ['never-backed-up', 'last-run-failed', 'token-refused', 'merge-stopped', 'secret-in-repo', 'nested-repo']) {
     const x = NEEDY(); x.overview.needs = [{ id, code: 'sync-push-rejected' }];
     const it = SM.needItems(render(x).f)[0];
@@ -193,18 +161,18 @@ section('§4 the rows (b1 · b2)');
   const s = render(SAFE());
   const ids = (h) => [...h.matchAll(/data-kit-row="([a-z]+)"/g)].map((m) => m[1]);
   ok(JSON.stringify(ids(s.rowsHtml)) === '["originals","connection"]', 'safe: no Changes row at 0; originals, then Connection', ids(s.rowsHtml).join(','));
-  ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["changes","originals","connection"]', 'with changes: Changes first');
-  const n = text(render(NEEDY()).rowsHtml);
-  ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2/.test(n) && !/early-computing/.test(n), 'the Changes row says both directions and by domain, by display NAME (D4)', n);
+  ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["originals","connection"]' && /data-syn-act="open-changes"[^>]*>14 to send</.test(render(NEEDY()).picture), 'with changes: the picture’s "14 to send" opens them; no row says it again');
+  const n = text(SP.changesDrawerBody(render(NEEDY()).f));
+  ok(/Early Computing(?: : Waiting)? 9 changes to send/.test(n) && !/Needs you/.test(n) && !/early-computing/.test(n), 'the changes drawer says them by domain, by display NAME (D4)', n);
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
   ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
   // H9 (fix round 2): a plain verdict on the row, and ONE at the drawer's top.
-  ok(new RegExp('only on ' + (s.f.thisName || 'this computer') + ' · a lost disk loses them').test(text(s.rowsHtml)), 'H9: the originals row says where they are and what a lost disk means ("only on ‹this computer› · a lost disk loses them")', text(s.rowsHtml));
+  ok(/412 MB · a lost disk loses them/.test(text(s.rowsHtml)), 'H9: the originals row says how much and what a lost disk means', text(s.rowsHtml));
   const od = SM.originalsDrawerModel(FX.originals, { thisName: 'Mac mini' });
   ok(od && od.verdict === 'Only on Mac mini — a lost disk loses them.', 'H9: the drawer opens on one verdict', od && od.verdict);
   ok(/syn-dr-counts/.test(SP.originalsDrawerBody(od, '')) && !/garbled/i.test(SP.originalsDrawerBody(od, '')), 'H9: the drawer body says the counts and offers no garbled-names fix (it is Health’s)');
   // H4 (fix round 2): Simple names no path — "your knowledge folder"; Pro says it.
-  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /GitHub token works/.test(text(s.rowsHtml)) && /your knowledge folder/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, "your knowledge folder", GitHub token works — no path (H4), no branch (G4)', text(s.rowsHtml));
+  ok(/Connection you\/my-brain/.test(text(s.rowsHtml)) && /GitHub token works/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, GitHub token works — no path (H4), no branch (G4)', text(s.rowsHtml));
   ok(/this folder: ~\/Curator\/domains/.test(text(SP.backupRowsHtml(SM.backupRows(s.f, NOW, { pro: true })))), 'the Connection row (Pro) says the folder’s path (H4)');
   const cf = SM.connectionFacts(s.f, { pro: false }).find((x) => x.k === 'This folder');
   ok(cf && /^your knowledge folder/.test(cf.v) && !/not recorded|~\//.test(cf.v), 'the connection drawer (Simple): "This folder: your knowledge folder", never a path or "not recorded yet" (H4)', cf && cf.v);
@@ -232,7 +200,7 @@ section('§6 never-hide: Simple vs Pro (pageParityFaults)');
     ok(faults.length === 0, name + ': every warning, outcome and cost in Pro is in Simple', faults.join(' | '));
   }
   const n = render({ ...NEEDY(), pro: true, tab: 'connection' });
-  ok(/kit-band-needs/.test(n.html), 'Pro: the needs are drawn (in Now) even while another tab is shown — hidden by the tab, never removed');
+  ok(n.html.indexOf('14 changes not backed up') < n.html.indexOf('role="tablist"') && n.html.indexOf('14 changes not backed up') > 0, 'Pro: the picture and its need stand above the tabs, so no tab hides them');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -240,19 +208,18 @@ section('§7 every figure says what it counts');
 {
   for (const [name, mk] of [['safe', SAFE], ['needs', NEEDY]]) {
     const r = render(mk());
-    const g = text(r.glance);
+    const g = text(r.picture);
     const bare = g.match(/(^|\s)[↑↓]?\s?\d[\d,]*(?=\s*(?:$|·|\|))/g);
-    ok(!bare, name + ': no bare number in the glance', (bare || []).join(','));
-    ok(/to send/.test(g) && /to bring in/.test(g), name + ': the edge says "to send" / "to bring in"');
+    ok(!bare, name + ': no bare number in the picture', (bare || []).join(','));
   }
-  const g = text(render(SAFE()).glance);
-  // H6 (fix round 2): GitHub's FILE count is Pro's (it jumped by more than the
-  // changes sent). RETIRED BY NAME: 'GitHub: "8 domains · 6,214 files · private"'.
-  ok(/8 domains · private/.test(g) && !/6,214 files/.test(g), 'H6: GitHub (Simple) says "8 domains · private" — no file count beside the changes', g.slice(0, 300));
-  ok(/8 domains · 6,214 files · private/.test(text(SP.glanceHtml(SM.glanceModel(render(SAFE()).f, NOW, { pro: true })))), 'H6: Pro keeps GitHub\'s file count');
-  ok(/Backed up 12 min ago/.test(g) && /Backed up 20 min ago/.test(g) && /its own changes: not known here/.test(g), 'b1: both computers "Backed up …", the other "its own changes: not known here"');
+  ok(/14 to send/.test(text(render(NEEDY()).picture)) && /3 to bring in/.test(text(render(NEEDY()).picture)) && !/to send|to bring in/.test(text(render(SAFE()).picture)), 'the line says "to send" / "to bring in", and nothing at 0');
+  const g = text(render(SAFE()).picture);
+  ok(/GitHub 8 domains/.test(g) && !/6,214 files/.test(g), 'H6: GitHub (Simple) says "8 domains" — no file count beside the changes', g.slice(0, 300));
+  ok(/8 domains · 6,214 files/.test(text(render({ ...SAFE(), pro: true }).picture)), 'H6: Pro keeps GitHub\'s file count');
+  ok(/Backed up 12 min ago/.test(g) && /Backed up 20 min ago/.test(g), 'both computers "Backed up …"');
+  ok(/· private$/.test(SM.connectionFacts(render(SAFE()).f)[0].v), 'that the repository is private is said in the Connection drawer');
   const unk = SAFE(); unk.overview.others[0].lastBackupKnown = false;
-  ok(/Last backup not known here/.test(text(render(unk).glance)), 'a computer with no trailer yet: "Last backup not known here", never "never"');
+  ok(/Last backup not known here/.test(text(render(unk).picture)), 'a computer with no trailer yet: "Last backup not known here", never "never"');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -309,15 +276,15 @@ section('§8 the drawers (b4 · b5)');
     w.overview.others[0].lastBackupAt = new Date(NOW + ahead).toISOString();
     w.overview.thisComputer.lastBackupAt = new Date(NOW + ahead).toISOString();
     const r = render(w);
-    const all = text(r.html) + ' ' + JSON.stringify(SM.glanceModel(r.f, NOW));
+    const all = text(r.html) + ' ' + JSON.stringify(r.p);
     ok(!/dated ahead/.test(all) && /Backed up just now/.test(all), 'a backup ' + (ahead / 1000) + ' s ahead reads "Backed up just now", never "dated ahead"', all.slice(0, 300));
   }
   // Fix round 3 (R1 composition): more than a day ahead → "Backed up · time
   // not known" on the other computer's node — never run on.
   const far = SAFE();
   far.overview.others[0].lastBackupAt = new Date(NOW + 30 * 3600e3).toISOString();
-  const gf = SM.glanceModel(render(far).f, NOW);
-  ok(gf.others[0].mark.word === 'Backed up · time not known', 'R1 (fix round 3): a backup a day+ ahead reads "Backed up · time not known", never "Backed up time not known"', gf.others[0].mark.word);
+  const gf = render(far).p.outs[0];
+  ok(gf.when === 'Backed up · time not known', 'R1 (fix round 3): a backup a day+ ahead reads "Backed up · time not known", never "Backed up time not known"', gf.when);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -352,22 +319,56 @@ section('§9b R2: a failed domain that was not put back is never "nothing rename
 section('§9c R6: beside a need the node says "Last backup …" (Home’s wording)');
 {
   const t = SAFE(); t.overview.needs = [{ id: 'token-refused' }];
-  const g = SM.glanceModel(render(t).f, NOW);
-  ok(g.thisNode.mark.kind === 'waiting' && /^Last backup /.test(g.thisNode.mark.word), 'R6: with a need and nothing to send, this computer’s node says "Last backup ‹age›", never a green "Backed up"', JSON.stringify(g.thisNode.mark));
-  ok(SM.glanceModel(render(SAFE()).f, NOW).thisNode.mark.kind === 'ready', 'R6 control: with no need it is "Backed up ‹age›" ✓');
-  // Fix round 3 (R6): the needs could not be read (the server failed closed,
-  // needsUnknown) — like Home: "can’t check now", never a green "Backed up".
+  ok(render(t).p.me.mark === 'still' && /^Last backup /.test(render(t).p.me.sub), 'R6: with a need and nothing to send, this computer says "Last backup ‹age›", never a green "Backed up"');
+  ok(render(SAFE()).p.me.mark === 'done' && /^Backed up /.test(render(SAFE()).p.me.sub), 'R6 control: with no need it is "Backed up ‹age›" ✓');
   const u = SAFE(); u.overview.needs = []; u.overview.needsUnknown = true;
-  const ru = render(u);
-  const gu = SM.glanceModel(ru.f, NOW);
-  ok(gu.thisNode.mark.kind !== 'ready' && /^Last backup /.test(gu.thisNode.mark.word) && gu.thisNode.sub === 'can’t check now',
-    'R6 (fix round 3): needsUnknown → this computer’s node says "Last backup ‹age›" · "can’t check now", never a green "Backed up"', JSON.stringify(gu.thisNode));
-  const hu = SM.backupHeadline(ru.f);
-  ok(hu.lead === 'Can’t check the backup now.' && !/ backed up\./.test(hu.lead + ' ' + hu.rest), 'R6 (fix round 3): needsUnknown → the headline says "Can’t check the backup now.", never "backed up"', JSON.stringify(hu));
-  ok(!/data-state="ready"[^>]*>[^<]*Backed up/.test(ru.html) && /can’t check now/.test(text(ru.html)), 'R6 (fix round 3): the rendered page draws no green "Backed up" and says "can’t check now"');
+  ok(render(u).p.me.mark === 'unknown' && /^Last backup /.test(render(u).p.me.sub) && render(u).line.words === 'Can’t check the backup now' && render(u).line.state === 'unknown', 'R6: needsUnknown → "Last backup ‹age›" and "Can’t check the backup now", never "backed up"', render(u).said);
   const us = SAFE(); us.status.needs = []; us.status.needsCount = null; us.status.needsUnknown = true;
-  const rs = render({ ...us, overview: null });
-  ok(rs.f.needsUnknown === true && SM.backupHeadline(rs.f).lead === 'Can’t check the backup now.', 'R6 (fix round 3): before /overview answers, the status read’s needsUnknown is honoured', JSON.stringify(SM.backupHeadline(rs.f)));
+  ok(render({ ...us, overview: null }).line.words === 'Can’t check the backup now', 'R6: before /overview answers, the status read’s needsUnknown is honoured');
+}
+
+section('§14 the run, from the server’s steps (v4.22.0)');
+{
+  const at = (sec) => new Date(NOW - sec * 1000).toISOString();
+  const S = (id, state, sec, n) => ({ id, state, startedAt: at(sec), ...(n === undefined ? {} : { n }) });
+  const st = (steps) => viewSteps(steps).map((x) => x.id + ':' + x.state).join(' ');
+  ok(st([]) === 'look:waiting ask:waiting in:waiting join:waiting count:waiting send:waiting', 'nothing begun: nothing claimed');
+  ok(st([S('look', 'doing', 1), S('ask', 'done', 5), S('in', 'done', 4, 21), S('join', 'done', 3)]) === 'look:done ask:done in:done join:done count:doing send:waiting', 'the server’s second look stands after the join');
+  ok(st([S('look', 'doing', 1), S('ask', 'done', 5)]) === 'look:done ask:done in:waiting join:waiting count:doing send:waiting', '…and after the question when nothing came in');
+  ok(st([S('look', 'done', 5), S('ask', 'doing', 1)]) === 'look:done ask:doing in:waiting join:waiting count:waiting send:waiting', 'control: one look is one look');
+  const run = (steps, more = {}) => render({ ...NEEDY(), live: { frame: viewSteps(steps), acting: 'sync', ...more } });
+  const inn = run([S('look', 'done', 3), S('ask', 'done', 2), S('in', 'doing', 1, 21)]);
+  ok(inn.p.main.run.how === 'coming' && inn.p.main.run.label === '21' && inn.p.outs.every((o) => !o.on) && inn.line.words === 'Bringing in 21 changes…' && inn.place === 'secondary' && !/to send/.test(text(inn.picture)), 'in: a parcel 21 towards here; the lines to the others stand still');
+  ok(run([], {}).p.main.run === undefined && run([], {}).p.me.state === undefined && run([]).line.words === 'Backing up…', 'no step known: no movement');
+  const slow = run([S('look', 'done', 20), S('ask', 'doing', 14)]);
+  ok(slow.line.words === 'GitHub is slow to answer' && slow.line.quiet === 'Asked 14 seconds ago.' && run([S('ask', 'doing', 7)]).line.words === 'Asking GitHub what is new…', 'after 8 seconds: what it waits for and since when; not before');
+  const failed = (steps, o = {}) => render({ ...NEEDY(), live: { outcome: { kind: 'sync', ok: false, error: 'GitHub could not be reached. Try later.', steps, ...o } } });
+  const f1 = failed([S('look', 'done', 9), S('ask', 'done', 8), S('in', 'done', 7, 21), S('join', 'done', 6), S('send', 'failed', 5, 14)]);
+  ok(f1.line.state === 'failed' && /21 changes came in\. Your 14 changes are still only on this computer\. The oldest is 4 days old\./.test(f1.line.more) && f1.line.button.act === 'try-again' && f1.place === 'none' && f1.needsHtml === '' && primaryCount(f1.html) === 1, 'sending failed: what came in, what is only here, one button', f1.said);
+  ok(!/came in/.test(failed([S('in', 'done', 7, 21), S('join', 'failed', 6)]).said), 'stopped before the join was done: nothing "came in"');
+  const gap = render({ ...SAFE(), live: { outcome: { kind: 'sync', ok: true, at: at(0), result: { pullResult: { filesChanged: 21 }, pushResult: { pushed: true, filesChanged: 1 } } }, gap: 'A folder was not backed up: vault.', extras: 'Kept copies.' } });
+  ok(gap.line.state === 'ask' && gap.said === 'Backed up, with a gap · Sent 1, brought in 21, just now. A folder was not backed up: vault. Kept copies.', 'a gap and kept copies are said with the outcome', gap.said);
+  const later = SAFE(); later.status = { ...later.status, changesCount: 2 };
+  ok(/2 changes here are not backed up/.test(render({ ...later, live: { outcome: { kind: 'sync', ok: true, at: at(600), result: {} }, extras: 'Kept copies.' } }).said) && /Kept copies\./.test(render({ ...later, live: { outcome: { kind: 'sync', ok: true, at: at(600), result: {} }, extras: 'Kept copies.' } }).said), 'something changed since: the old "backed up" goes, what was kept stays said');
+}
+
+section('§15 the phone’s copy (v4.22.0)');
+{
+  const box = (p, job) => phoneBox(p, job, NOW);
+  const day = new Date(NOW - 86400000).toISOString();
+  ok(box(null, null) === null, 'not set up: no box');
+  ok(box({ asOf: day, state: 'same' }).state === 'same as GitHub' && box({ asOf: day, state: 'older' }).state === 'older than GitHub', 'same, older: as the server proves it');
+  const s = box({ asOf: day, state: 'sent-from-here' });
+  ok(s.state === 'last sent from here' && !s.mark && s.tone === 'dim', 'not provable: only what is known here', JSON.stringify(s));
+  const j = (steps, state = 'doing', more = {}) => ({ kind: 'phone', state, steps, ...more });
+  ok(box({ asOf: null, state: 'none' }, j([{ id: 'phone', state: 'doing', n: 2, of: 8 }])).state === '3 of 8 domains', 'being made: "3 of 8 domains"');
+  ok(box({ asOf: day, state: 'older' }, j([{ id: 'phone', state: 'doing', n: 8, of: 8 }])).state === '8 of 8 domains', 'never 9 of 8');
+  const bad = SAFE(); bad.overview.phone = { asOf: day, state: 'older', domains: 8, line: null };
+  const x = render({ ...bad, live: { phoneJob: j([{ id: 'phone-send', state: 'failed' }], 'failed', { line: 'GitHub could not be reached for the last step.' }) } });
+  ok(x.p.lines[0].state === 'done' && x.p.lines[1].state === 'failed' && /GitHub could not be reached for the last step\./.test(x.p.lines[1].more) && x.p.main.state === 'lit' && x.p.outs[1].tone === 'bad' && x.place === 'none' && (x.html.match(/id="btn-sync-now"/g) || []).length === 1, 'only the copy failed: ✓ first, ✕ at the phone’s own line, one button');
+  const st = SAFE(); st.overview.phone = { asOf: day, state: 'older', domains: 8, line: 'GitHub refused it.' };
+  ok(render(st).p.lines.length === 2 && /GitHub refused it\./.test(render(st).p.lines[1].more), 'after a restart the failure is still said (/overview)');
+  ok(/^yesterday \d/.test(whenWords(day, NOW)) && whenWords(new Date(NOW - 5000).toISOString(), NOW) === 'just now', 'when, exactly');
 }
 
 section('§10 another computer’s name is escaped');
@@ -378,7 +379,7 @@ section('§10 another computer’s name is escaped');
   evil.overview.remote.incomingFrom = ['install:a1b2c3']; evil.overview.remote.incoming = 2;
   evil.overview.thisComputer.pending = 1; evil.overview.thisComputer.pendingDomains = [{ domain: 'reading', count: 1 }];
   const r = render(evil);
-  ok(!/<img src=x/.test(r.html) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(r.html), 'the glance, the rows and the needs escape it');
+  ok(!/<img src=x/.test(r.html) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(r.html), 'the picture, the rows and the needs escape it');
   const f = SM.backupFacts({ status: FX.statusSafe, overview: evil.overview });
   ok(!/<img src=x/.test(SP.connectionDrawerBody(SM.connectionFacts(f), false)), 'the connection drawer escapes it');
 }

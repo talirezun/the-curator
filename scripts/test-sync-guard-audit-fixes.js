@@ -364,8 +364,9 @@ section('§5 m3 / m10 — the page: tokens sent, an answered question stays answ
   r3.dismissDeletionQuestion(o3);
   const other = { running: null, last: { ...job.last, id: 8, details: { ...details, confirmToken: 'sdo-' + 'b'.repeat(40) } } };
   eq(r3.adoptServerSyncJob(other), true, 'CONTROL: a different question from another page IS adopted');
-  const card = C.deletionCardHtml(details);
-  ok(/class="sync-decision-title" id="sync-deletion-title" tabindex="-1"/.test(card), 'the card heading can take the focus when it appears');
+  const { line } = await import('../src/public/next/shared/live-steps.js');
+  const card = line({ id: 'syn-line', state: 'ask', ...C.deletionAsk(details) });
+  ok(/id="syn-line" tabindex="-1"/.test(card) && /role="alert"/.test(card), 'the question can take the focus when it appears, and is an alert');
 }
 
 // ── wrap up ────────────────────────────────────────────────────────────────

@@ -17,14 +17,19 @@ import { markerShape } from './status.js';
 
 /** waiting · doing · done · failed: the only states of a step. */
 export const STATES = Object.freeze(['waiting', 'doing', 'done', 'failed']);
-const KIND = Object.freeze({ doing: 'working', done: 'ready', failed: 'error', waiting: 'off' });
+// A mark is a step's state, or a standing one: ask (◆ a person decides) · still (● there, nothing wrong) · unknown · off.
+const KIND = Object.freeze({ doing: 'working', done: 'ready', failed: 'error', waiting: 'off', ask: 'needs-you', still: 'waiting', unknown: 'unknown', off: 'off' });
 const WORDS = Object.freeze({ waiting: 'not yet', doing: 'now', done: 'done', failed: 'failed' });
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cls = (...c) => c.filter(Boolean).join(' ');
 
-/** A place. o: { icon, name, sub?, mark? ('done'|'failed'), at? (its grid place), state? ('dim'|'on'|'bad') } */
+/**
+ * A place. o: { icon, name, sub?, mark? (a KIND), at? (its grid place), state? ('dim'|'on'|'bad'|'busy'), tag?, sub2?, html? }
+ * busy = breathes while work goes on inside it. tag = a small line under the name; sub2 = one more under sub; html = the page's own (trusted) control.
+ */
 export function place(o) {
-  return '<div class="' + cls('kl-place', o.at && 'kl-' + o.at, o.state && 'is-' + o.state) + '">' + icon(o.icon, { size: 26 }) + '<b>' + esc(o.name) + '</b>' + (o.sub ? subLine(o) : '') + '</div>';
+  return '<div class="' + cls('kl-place', o.at && 'kl-' + o.at, o.state && 'is-' + o.state) + '">' + icon(o.icon, { size: 26 }) + '<b>' + esc(o.name) + '</b>' + (o.tag ? '<small>' + esc(o.tag) + '</small>' : '') +
+    (o.sub ? subLine(o) : '') + (o.sub2 ? '<small>' + esc(o.sub2) + '</small>' : '') + (o.html || '') + '</div>';
 }
 const subLine = (o) => '<small>' + (o.mark ? markerShape(KIND[o.mark], 12) : '') + esc(o.sub) + '</small>';
 
@@ -35,13 +40,16 @@ export function placeChoice(o) {
 }
 
 /**
- * A route. o: { id, dir: 'h'|'v', at?, state? ('dim'|'lit'), run?: { icon, how: 'going'|'there'|'back', n? } }
- * going = again and again while the step runs; there / back = once. `n`: a new number is a new journey.
+ * A route. o: { id, dir: 'h'|'v'|'hv' (down when narrow, across when wide), at?, state? ('dim'|'lit'|'wait'|'need'|'bad'),
+ *   mark? (a KIND: a still mark in its middle), run?: { icon?, label?, how: 'going'|'coming'|'there'|'back', n? } }
+ * going / coming = again and again while the step runs; there / back = once. `label`: a number the runner carries.
+ * `n`: a new number is a new journey.
  */
 export function route(o) {
   const r = o.run;
   return '<div class="' + cls('kl-r', 'is-' + o.dir, o.at && 'kl-' + o.at, o.state && 'is-' + o.state) + '">' +
-    (r ? '<div class="kl-run is-' + r.how + '" id="' + esc(o.id + '-' + r.how + '-' + r.icon + '-' + (r.n || 0)) + '"><span>' + icon(r.icon, { size: 16 }) + '</span></div>' : '') + '</div>';
+    (o.mark ? '<i class="kl-stop">' + markerShape(KIND[o.mark], 20) + '</i>' : '') +
+    (r ? '<div class="kl-run is-' + r.how + '" id="' + esc(o.id + '-' + r.how + '-' + (r.icon || 'label') + '-' + (r.n || 0)) + '"><span>' + (r.icon ? icon(r.icon, { size: 16 }) : '') + (r.label ? esc(r.label) : '') + '</span></div>' : '') + '</div>';
 }
 
 /** What is built in a place, from the bottom up. o: { icon, name, at?, state?, layers: [{ icon, name, state }] } */
@@ -51,15 +59,20 @@ export function stack(o) {
       '<i>' + (l.state === 'done' || l.state === 'failed' ? markerShape(KIND[l.state], 14) : '') + '</i></div></div>').join('') + '</div></div>';
 }
 
-/** The one line under the picture: what happens now, in words. o: { id, state, words, more? } */
-export function line(o) {
-  return '<div class="kl-line" id="' + esc(o.id) + '" tabindex="-1"><span class="' + cls('kit-mk', o.state === 'doing' && 'is-running') + '">' + markerShape(KIND[o.state], 16) + '</span>' +
-    '<p class="kl-words" role="' + (o.state === 'failed' ? 'alert' : 'status') + '" data-never-pro><b>' + esc(o.words) + '</b>' + (o.more ? '<span>' + esc(o.more) + '</span>' : '') + '</p></div>';
+/** The parts of a share, n of `of` done, the next one being made. Said in words beside it, so it is not read out. */
+export function share(o) {
+  return '<i class="kl-share" aria-hidden="true">' + Array.from({ length: o.of }, (_, i) => '<s' + (i < o.n ? ' class="is-done"' : i === o.n && o.doing ? ' class="is-doing"' : '') + '></s>').join('') + '</i>';
 }
 
-/** The whole. o: { label, stage (html), hub?, line: line()'s, steps?: [{ words, state }], attrs? } */
+/** The one line under the picture: what happens now, in words. o: { id, state (a KIND), words, more?, html? (trusted: buttons, and what need not be spoken) } */
+export function line(o) {
+  return '<div class="kl-line" id="' + esc(o.id) + '" tabindex="-1"><span class="' + cls('kit-mk', o.state === 'doing' && 'is-running') + '">' + markerShape(KIND[o.state], 16) + '</span>' +
+    '<p class="kl-words" role="' + (o.state === 'failed' || o.state === 'ask' ? 'alert' : 'status') + '" data-never-pro><b>' + esc(o.words) + '</b>' + (o.more ? '<span>' + esc(o.more) + '</span>' : '') + '</p>' + (o.html ? '<div class="kl-under">' + o.html + '</div>' : '') + '</div>';
+}
+
+/** The whole. o: { label, stage (html), hub?, cls? (the page's own stage: its places hold text and controls, so it is read), id?, line: line()'s (or a list of them), steps?: [{ words, state }], attrs? } */
 export function liveSteps(o) {
-  return '<section class="kit-live" aria-label="' + esc(o.label) + '"' + (o.attrs || '') + '><div class="' + (o.hub ? 'kl-hub' : 'kl-stage') + '"' + (o.hub ? '' : ' aria-hidden="true"') + '>' + o.stage + '</div>' + line(o.line) +
+  return '<section class="kit-live"' + (o.id ? ' id="' + esc(o.id) + '"' : '') + ' aria-label="' + esc(o.label) + '"' + (o.attrs || '') + '><div class="' + (o.cls ? esc(o.cls) : o.hub ? 'kl-hub' : 'kl-stage') + '"' + (o.hub || o.cls ? '' : ' aria-hidden="true"') + '>' + o.stage + '</div>' + [].concat(o.line).map(line).join('') +
     (o.steps ? '<ol class="visually-hidden">' + o.steps.map((s) => '<li>' + esc(s.words) + ': ' + WORDS[s.state] + '</li>').join('') + '</ol>' : '') + '</section>';
 }
 
@@ -98,9 +111,11 @@ export const TRIP_MS = 850;
 
 /**
  * Shows what push() is given, picture by picture. done(): when all of it was shown. `wait` for a test.
+ * `start`: the steps already past when the page opened (they are not played again). `trips`: ids of steps that travel;
+ * one that began and ended between two readings is shown for as long as its one journey.
  */
-export function pace({ show, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  let seen = [];
+export function pace({ show, start = [], trips = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  let seen = start;
   let last = Promise.resolve();
   let off = false;
   return {
@@ -110,7 +125,7 @@ export function pace({ show, wait = (ms) => new Promise((r) => setTimeout(r, ms)
           if (off) return;
           seen = f;
           show(f);
-          await wait(f.some((s) => s.answered || s.asking) ? TRIP_MS : GAP_MS);
+          await wait(f.some((s) => s.answered || s.asking || (s.state === 'doing' && trips.includes(s.id))) ? TRIP_MS : GAP_MS);
         }
       });
     },
