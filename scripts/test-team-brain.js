@@ -316,11 +316,18 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(/Ask Lab Notes/.test(A.sw), 'Ask ‹name› in the header (its copy is on this computer)');
   ok(/How Lab Notes moves/.test(A.simple), 'the flow picture (B-17) is drawn, named');
   ok(/kit-viz-flow/.test(A.simple), '…as the kit flow component');
-  ok(/Sends/.test(A.pw) && /data-explainer="team\.sends"/.test(A.pro) && /First sent/.test(A.pw) && /104/.test(A.pw) && !/Times sent/.test(A.pw), 'Pro: the people TABLE: "Sends" with its ⓘ (was Times sent), first sent');
-  ok(/Repository/.test(A.pw) && /Pages that failed to send/.test(A.pw), 'Pro: the connection facts');
-  // v4.11.2 (gate F3, owner): the same words and the same ⓘ in Pro's table as in Simple.
-  ok(/Pages sent/.test(A.pw) && /Share of pages sent/.test(A.pw) && /data-explainer="team\.pages-sent"/.test(A.pro) && /data-explainer="team\.pages-sent"/.test(A.simple)
-    && !/>Pages<\/th>|>Share<\/th>/.test(A.pro), 'F3: "Pages sent" and "Share of pages sent" with their ⓘ, in Pro AND Simple (never bare Pages / Share)');
+  {
+    // v4.23.0: one version. Sends and First sent are the person's drawer; the
+    // connection's facts are the connection drawer's.
+    const d = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB });
+    const pid = TM.peopleRows(PEOPLE_LAB['c-lab'].members, PEOPLE_LAB['c-lab'].self)[1].id;
+    const person = d.box.teamDrawerContent({ kind: 'person', connId: 'c-lab', personId: pid });
+    const conn = d.box.teamDrawerContent({ kind: 'connection', connId: 'c-lab' });
+    ok(person && /Sends/.test(words(person.bodyHtml)) && /First sent/.test(words(person.bodyHtml)) && /data-explainer="team\.sends"/.test(person.bodyHtml) && !/Times sent/.test(words(person.bodyHtml)), 'the person drawer: "Sends" with its ⓘ (never "Times sent"), first sent', person && words(person.bodyHtml));
+    ok(conn && /Repository/.test(words(conn.bodyHtml)) && /Pages that failed to send/.test(words(conn.bodyHtml)) && /Admin code/.test(words(conn.bodyHtml)), 'the connection drawer: repository, failed pages, admin code', conn && words(conn.bodyHtml));
+  }
+  ok(/Pages sent/.test(A.sw) && /Share of pages sent/.test(A.sw) && /data-explainer="team\.pages-sent"/.test(A.simple)
+    && !/>Pages<\/th>|>Share<\/th>/.test(A.simple), 'F3: "Pages sent" and "Share of pages sent" with their ⓘ (never bare Pages / Share)');
 
   const M = both('member page, all sent (t2)', { connections: [STAR], open: 'c-star', people: { 'c-star': { members: [], self: 'f-you2', at: ago(1) } } });
   eq(primaryCount(M.simple), 0, 'a member with nothing to send: NO primary (Get updates is secondary)');
@@ -621,17 +628,17 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
     ok(/data-age-at="[^"]+" data-age-text>just now</.test(h), mode + ': …its age ticks (shared/age-ticker.js)');
     ok(!/not checked/i.test(w), mode + ': never "not checked"');
   }
-  ok(/Repository lab\/lab-notes · main/.test(W.pw) && /href="https:\/\/github\.com\/lab\/lab-notes"/.test(W.pro), 'Pro: Repository by owner/name with its branch (a link to the repository)', W.pw.slice(W.pw.indexOf('Repository'), W.pw.indexOf('Repository') + 80));
-  ok(/Your copy Lab Notes · read-only, on this computer/.test(W.pw) && !/shared-lab-notes/.test(W.pw), 'Pro: Your copy by NAME, never the slug');
   {
-    // The domains not read yet (a first paint): Your copy is the brain's name, never the slug.
-    const v = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, pro: true });
+    const v = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB });
+    const drawer = v.box.teamDrawerContent({ kind: 'connection', connId: 'c-lab' }).bodyHtml;
+    const dw = words(drawer);
+    ok(/Repository lab\/lab-notes · main/.test(dw), 'the connection drawer: Repository by owner/name with its branch', dw);
+    ok(/Your copy Lab Notes · read-only, on this computer/.test(dw) && !/shared-lab-notes/.test(dw), 'Your copy by NAME, never the slug', dw);
     v.box.tb.stats = null;
-    const h = words(v.box.teamMainHtml());
-    ok(/Your copy Lab Notes · read-only, on this computer/.test(h) && !/shared-lab-notes/.test(h), 'Pro, domains not read yet: Your copy by the brain’s name, never the slug', (h.match(/Your copy.{0,60}/) || [''])[0]);
+    const h = words(v.box.teamDrawerContent({ kind: 'connection', connId: 'c-lab' }).bodyHtml);
+    ok(/Your copy Lab Notes · read-only, on this computer/.test(h) && !/shared-lab-notes/.test(h), 'domains not read yet: Your copy by the brain’s name, never the slug', h);
+    ok(!/tb-facts-inrow/.test(W.pro), 'the facts are not repeated on the page');
   }
-  ok(/Pages that failed to send 0/.test(W.pw) && /Admin code kept on this computer/.test(W.pw), 'Pro: failed pages and the admin code, in the same block');
-  ok(/tb-conn-card[^"]*"[^>]*>[\s\S]*This connection[\s\S]*tb-facts-inrow/.test(W.pro) && !/<h2 class="tb-sec-head">This connection/.test(W.pro), 'Pro: the facts sit inside the SAME card, under the row');
   const off = T({ verdict: 'unreachable', checked_at: ago(0.01) });
   ok(/Can’t check now/.test(off.sw) && /Can’t check now/.test(off.pw) && !/GitHub token works/.test(off.sw), 'offline: "○ Can’t check now" (both modes)');
   const rej = T({ verdict: 'rejected', checked_at: ago(0.01) });
@@ -656,7 +663,7 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
     if (out.reduce((x, y) => x + y, 0) !== 100 || out.some((x, i) => Math.abs(x - (vals[i] / vals.reduce((a, b) => a + b, 0)) * 100) >= 1)) bad++;
   }
   eq(bad, 0, 'largestRemainder over 354 page mixes: always 100, each share within 1 point of the exact share');
-  ok(/>(48|47)%</.test(W.pro) && (W.pro.match(/class="tb-share-pct">(\d+)%/g) || []).map((x) => Number(/(\d+)%/.exec(x)[1])).reduce((a, b) => a + b, 0) === 100, 'Pro: the table’s shares add up to 100%');
+  ok([...W.sw.matchAll(/pages? sent · (\d+)%/g)].map((m) => Number(m[1])).reduce((a, b) => a + b, 0) === 100, 'the people rows’ shares add up to 100%', W.sw);
   // The REAL read (loadTeamPeople, lifted): the members reply's `token` is what the page draws.
   {
     const fns = ['loadTeamPeople', 'teamTokenFromReply'].map((n) => extract(SRC, n)).join('\n');
