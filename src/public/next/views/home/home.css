@@ -27,11 +27,11 @@
 .hm-need-ic { flex: none; display: inline-flex; color: var(--text-2); }
 .hm-need-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .hm-need-title { color: var(--text); font: var(--weight-semibold) var(--text-base)/1.4 var(--font-sans); }
-.hm-need-detail { color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); }
+.hm-need-detail, .hm-need-over, .hm-need-over .hm-need-title { color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); }
 .hm-need-fix { flex: none; display: inline-flex; align-items: center; gap: var(--space-3); }
 /* A question stands large, in the agent's own words. */
 .hm-need.is-question { padding-top: var(--space-6); padding-bottom: var(--space-6); }
-.hm-need-q { font-size: var(--text-lg); line-height: 1.35; }
+.hm-need-q { color: var(--text); font: var(--weight-semibold) var(--text-lg)/1.35 var(--font-sans); }
 .hm-mono {
   flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: calc(-1 * var(--space-2));
   border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface);

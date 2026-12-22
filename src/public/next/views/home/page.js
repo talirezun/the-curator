@@ -78,8 +78,8 @@ function needIcon(it) {
 
 /** An agent's question stands large, in its own words; who asks and about which task beside it, as far as known. */
 function questionHtml(it, asker) {
-  return '<span class="hm-need-detail">' + esc(it.title + (asker && asker.title ? ' · ' + asker.title : '')) + '</span>' +
-    '<span class="hm-need-title hm-need-q">“' + esc(it.ask.q) + '”</span>' +
+  return '<span class="hm-need-over"><span class="hm-need-title">' + esc(it.title) + '</span>' + (asker && asker.title ? ' · ' + esc(asker.title) : '') + '</span>' +
+    '<span class="hm-need-q">“' + esc(it.ask.q) + '”</span>' +
     '<span class="hm-need-detail">' + esc([(asker ? asker.label + (asker.where ? ' on ' + asker.where : '') : it.ask.id) + ' asks you', it.ask.also].filter(Boolean).join(' · ')) + '</span>';
 }
 

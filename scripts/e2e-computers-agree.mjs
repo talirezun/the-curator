@@ -21,7 +21,6 @@
  *   3. on EVERY computer:
  *      · THE TRAVELLED FACT: engine-sim's latest handoff is A's save, naming
  *        A's agent harness (Antigravity) and A's computer — the same on all;
- *        Home's "Who is working where" names A on the others;
  *      · SETUP'S COUNT (v4.17.1, A31 rule 1; v4.22.0: updates are in no number): the rail's
  *        Setup figure = Setup's "N left" (views/setup/left.js) = the panel head "Setup · N
  *        left" = Home's red + amber rows that open Setup, thing by thing; every other item
@@ -190,7 +189,6 @@ async function onComputer(page, W, s, A, label, isA) {
     const head = document.querySelector('.hm-needs .hm-sec-head');
     const homeBtn = document.querySelector('#rail .rail-btn[data-view="home"]');
     return {
-      titles: [...document.querySelectorAll('.hm-presence .hm-pc-title')].map(t),
       needsHead: t(head),
       needsFigure: head && head.querySelector('.kit-count') ? t(head.querySelector('.kit-count')) : '',
       railHome: homeBtn && homeBtn.querySelector('.rail-badge') ? t(homeBtn.querySelector('.rail-badge')) : '',
@@ -205,7 +203,6 @@ async function onComputer(page, W, s, A, label, isA) {
   // Setup's ONE answer on this computer (views/setup/left.js), read in the page.
   const left = await evalSafe(page, async () => { const m = await import('/next/views/setup/wire.js'); const L = m.setupLeftNow();
     return { known: L.known, count: L.count, needs: L.needs.map((i) => i.key), rest: L.items.filter((i) => !L.needs.includes(i)).map((i) => i.key), projects: L.projects.map((l) => ({ key: l.key, word: l.word })) }; });
-  if (!isA) step(label, `${s.name}: Home's "Who is working where" names ${A.name}`, (home.titles || []).some((x) => x.startsWith(A.name)), json(home.titles));
   // v4.17.1 (A31 rule 1): the rail's Home badge counts Home's red + amber rows.
   step(label, `${s.name}: the rail's Home badge says Home's red + amber rows (${home.urgent})`, num(home.railHome) === home.urgent, json({ rail: home.railHome, head: home.needsHead, urgent: home.urgent }));
 

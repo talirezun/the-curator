@@ -1283,7 +1283,7 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
 {
   console.log('\n§13 retired words in the sentences of the Agents’ brain and Home source');
   const FILES = ['views/memory.js', 'views/projects/model.js', 'views/projects/page.js', 'views/projects/read-model.js', 'views/projects/read-page.js',
-    'views/projects/read-wire.js', 'views/home/model.js', 'views/home/page.js', 'views/home.js', 'views/setup-step.js', 'views/ws-delete.js'];
+    'views/projects/read-wire.js', 'views/home/model.js', 'views/home/page.js', 'views/home/carry.js', 'views/home/ask-box.js', 'views/home.js', 'views/setup-step.js', 'views/ws-delete.js'];
   const RETIRED = /\b(notes?|sessions?)\b|Next session|Recent sessions|Past sessions|Domains → Projects/;
   // An old component default that page.js rewrites on its way out (not shown).
   const REWRITTEN = new Set(['Open the latest handoff: ']);

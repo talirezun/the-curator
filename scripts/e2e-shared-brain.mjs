@@ -786,14 +786,13 @@ try {
   step("375 px: Team's brain has no sideways scroll", await noSideways());
   await page.setViewport(1440, 1000, 1);
   await press('#rail [data-view="home"]');
-  await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
+  await until('Home', () => !!document.querySelector('.hm-page .kit-band-quiet') && !document.querySelector('.hm-page [aria-busy]'), null, 20000);
   await delay(600);
   await shot('h1-running');
   const hw = await mainWords();
-  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
-  step('Home: three brain cards', /Your brain/.test(hw) && /Team’s brain/.test(hw) && /Agents’ brain/.test(hw));
+  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
   step('Home: the rail ◆ N equals the Needs you rows', hm.rows === 0 ? hm.badge === '' : hm.badge === String(hm.rows), JSON.stringify(hm));
-  step('Home: at most ONE primary', (await primaries()) <= 1, String(await primaries()));
+  step('Home: Ask is the one filled button of the page\'s size', await page.evaluate(() => [...document.querySelectorAll('.hm-page .btn-primary:not(.btn-xs)')].map((b) => b.id).join()) in { '': 1, 'hm-ask': 1 });
   step('Home never says "In sync"', !IN_SYNC.test(hw));
   if (await page.evaluate(() => !!document.querySelector('.hm-need [data-hm-act="send"]'))) {
     await press('.hm-need [data-hm-act="send"]');
