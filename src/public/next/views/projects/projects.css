@@ -91,7 +91,7 @@
 @media (max-width: 1000px) {
   .cur-sb-pair:has(> [data-mem-project]) { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 9px; }
   .cur-sb-pair > [data-mem-project] { grid-column: 1 / -1; grid-row: 1 / -1; }
-  .cur-sb-pair:has(> .prj-more) > [data-mem-project] .cur-sb-name { padding-right: 26px; }
+  .cur-sb-pair:has(> .prj-more) > [data-mem-project] { padding-right: 34px; }
   .cur-sb-pair:has(> .cur-sb-fix) > [data-mem-project] { padding-bottom: calc(var(--hit-min) + var(--space-3)); }
   .cur-sb-pair > .cur-sb-fix { grid-column: 2; grid-row: 1; align-self: end; justify-self: start; z-index: 1; }
   .cur-sb-pair > .prj-more { grid-column: 3; grid-row: 1; align-self: start; justify-self: end; z-index: 1; }

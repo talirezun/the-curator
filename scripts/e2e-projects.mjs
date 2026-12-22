@@ -257,6 +257,7 @@ try {
     const s = await sideways();
     step(w + ' px, ' + t + ': nothing is cut off sideways', s.wide <= 1 && s.out.length === 0, JSON.stringify(s));
     await shot('plan-' + w + '-' + t);
+    if (w === 900) step('900 px, ' + t + ': the open project’s mark stands clear of its ··· menu', await page.evaluate(() => { const r = document.querySelector('#sidebar .cur-sb-pair:has(> .prj-more)'); const m = r && r.querySelector('[data-mem-project] .kit-mk'); const k = r && r.querySelector('.prj-more'); return !!m && !!k && m.getBoundingClientRect().right <= k.getBoundingClientRect().left + 0.5; }));
     if (w === 375) { await scrollTo(700); await shot('plan-375-' + t + '-2'); await scrollTo(-1); await shot('plan-375-' + t + '-3'); }
     if (w !== 1440) { await press('#prj-open-agents'); await opened('Which agent'); await delay(300); const r = await page.evaluate(() => { const b = document.querySelector('#reader-root .kit-drawer-scroll'); return b.scrollWidth - b.clientWidth; }); step(w + ' px, ' + t + ': the agents’ panel fits', r <= 1, r); await shot('panel-agents-' + w + '-' + t); await esc(); }
   }

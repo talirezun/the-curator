@@ -356,7 +356,7 @@ try {
   await until('the projects', () => !!document.querySelector('#sidebar .mem-row[data-mem-project]'), null, 30000);
   await delay(400);
   // v4.21.0 colour table: a word with a fix is the action chip, its meaning in data-said; both are read.
-  const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => { const at = r.closest('.cur-sb-pair') || r; return { p: r.getAttribute('data-mem-project'), word: [...at.querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).concat([...at.querySelectorAll('[data-said]')].map((x) => x.getAttribute('data-said'))).join('|') }; }));
+  const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => { const at = r.closest('.cur-sb-pair') || r; return { p: r.getAttribute('data-mem-project'), word: [...at.querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).filter((x) => !/^ in /.test(x)).concat([...at.querySelectorAll('[data-said]')].map((x) => x.getAttribute('data-said'))).join('|') }; }));
   // v4.19.0 (F18): a need only the project's own page can answer raises its word over Setup's calm one, so exhibit-site's word is
   // compared with its own tab in §6b (an amber count on the tab beside a calm word in the sidebar was the owner's finding).
   const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
@@ -372,11 +372,11 @@ try {
       for (const label of ['Commit', 'Push', 'Set folder']) {
         const row = like.cloneNode(true); for (const x of row.querySelectorAll('.cur-sb-fix, .kit-mk')) x.remove();
         row.querySelector('.cur-sb-name').textContent = 'museum-ticket-search-api'; 
-        const f = row.querySelector('.cur-sb-figure'); if (f) f.textContent = 'Claude Code · 14 handoffs';
         row.querySelector('.cur-sb-row').after(chipOf(label)); like.after(row);
         const b = (s) => { const el = row.querySelector(s); return el ? el.getBoundingClientRect() : null; }; const hit = (p, q) => !!p && !!q && p.width > 1 && q.width > 1 && p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
-        const name = b('.cur-sb-name'); const chip = b('.cur-sb-fix'); const age = null; const more = b('.prj-more');
-        out.push({ label, name: Math.round(name.width), figure: f && b('.cur-sb-figure').width > 1 ? Math.round(b('.cur-sb-figure').width) : null, over: [hit(name, chip), hit(age, chip), hit(more, chip), hit(more, age)].some(Boolean), out: age.right > row.getBoundingClientRect().right + 0.5 });
+        const nb = b('.cur-sb-name'); const pad = parseFloat(getComputedStyle(row.querySelector('.cur-sb-name')).paddingRight) || 0;   // its own room for the ··· menu
+        const name = { left: nb.left, top: nb.top, bottom: nb.bottom, right: nb.right - pad, width: nb.width - pad }; const chip = b('.cur-sb-fix'); const more = b('.prj-more');
+        out.push({ label, name: Math.round(name.width), over: [hit(name, chip), hit(more, chip), hit(name, more)].some(Boolean), out: Math.max(chip.right, more ? more.right : 0) > row.getBoundingClientRect().right + 0.5 });
         row.remove();
       }
       return out;

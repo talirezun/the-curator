@@ -1741,7 +1741,7 @@ function allNeedsItems(data, o = {}) {
       const first = (n.actions || []).find((a) => !(a.attrs && a.attrs['data-setup-act'] === 'tool-open')) || null;
       const fix = first || (t ? { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': t.id } } : null);
       if (!fix) { rest.push(n); return; }
-      push({ id: 'fix:' + i, icon: n.kind === 'wrong-scope' ? 'handoff' : 'harness', reason: n.title, detail: n.line, fix, tool: n.tool || null, tools: n.tool ? [n.tool] : [] });
+      push({ id: 'fix:' + i, icon: n.kind === 'wrong-scope' ? 'handoff' : n.kind === 'sync-incoming' ? 'computer' : 'harness', reason: n.title, detail: n.line, fix, tool: n.tool || null, tools: n.tool ? [n.tool] : [] });
     });
     copyNotices(data, { machineWord: word }).forEach((n, i) => {
       push({ id: 'copy:' + i, icon: 'project', reason: n.title, detail: n.line, fix: n.actions[0], tool: null, tools: [] });
