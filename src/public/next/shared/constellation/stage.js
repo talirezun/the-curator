@@ -177,6 +177,12 @@ const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
  *  restored answer drew at uFade 0 — the rest at full brightness (rest p90 92
  *  vs 27) — and with Links · All the whole stage was white (median 216 of 255,
  *  the answer's dots 1.47× the rest). */
+/** S1 (owner, 2026-12-22; replaces "at the lowest brightness" of 2026-12-08 on the DARK stage): behind an answer the brain
+ *  stays faintly lit. Three dimmings had multiplied to 0.3 % of a link's resting light. Now ONE: `web`, a resting link's
+ *  alpha behind an answer (0.13 at rest; light goes with its square: 12 %), the same share in Full and Light; `dot`, the
+ *  most another page's dot may have. Measured at 60, 3,500 and 20,000 pages: the quoted pages stay ≥ 12× the rest's p90
+ *  and ≥ 4× the median other dot (e2e-constellation-focus asks for 3). Links · All keeps its two floors. */
+const BEHIND = Object.freeze({ dot: 0.22, web: 0.045 });
 const FOCUS_MS = 900;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -924,7 +930,7 @@ export async function mountStage(el, o) {
         // THE ANSWER FOCUS: a page that is not the answer's (not lit, not pinned,
         // not read or sent by its title) is drawn at the ONE lowest brightness, and its layer marks with it
         ' float ans = max(step(0.01, lit), max(' + pinExpr + ', max(on(4.0), tonly))); vFoc = uFocus * (1.0 - ans);' +
-        ' vA = mix(vA, min(vA, ' + FAINT_ALPHA.toFixed(3) + '), vFoc);' +
+        ' vA = mix(vA, min(vA, ' + (LS ? FAINT_ALPHA : BEHIND.dot).toFixed(3) + '), vFoc);' +
         ' gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying float vFew; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
         'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
@@ -993,7 +999,7 @@ export async function mountStage(el, o) {
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
         ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink; gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
-        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a * uFewLink, 1.0) * vG * wf; gl_FragColor = vec4(vC * a, a); }' });
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(mix(0.13 * uRest, 0.045, uFade), ' + BEHIND.web.toFixed(3) + ' * uRest, uFocus); a = min(a * uFewLink, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
