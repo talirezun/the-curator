@@ -3963,7 +3963,7 @@ function renderProjectsPage() {
 let prjDrawerOpen = null;
 
 /** One agent harness's drawer (P7-13, mockup e1). */
-function harnessDrawer(toolId) {
+function harnessDrawer(toolId, w = {}) {
   const s = setupFor();
   const data = s && s.data;
   const t = data && (data.tools || []).find((x) => x && x.id === toolId);
@@ -4000,7 +4000,7 @@ function harnessDrawer(toolId) {
       // v4.17.0 (A8): "I use it" and "Remove from this computer's list" moved
       // into Setup › Connect › the harness; the drawer keeps what only reads.
       // v4.19.0 (12b, 12c): with nothing missing, the one press opens the project in it (the primary until it started once).
-      end: (dm.inPlace ? [{ kind: dm.inPlace.start ? 'primary' : 'secondary', label: 'Open this project in ' + dm.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': toolId } }]
+      end: backBtn(w).concat(dm.inPlace ? [{ kind: dm.inPlace.start ? 'primary' : 'secondary', label: 'Open this project in ' + dm.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': toolId } }]
         : repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,
@@ -4008,7 +4008,7 @@ function harnessDrawer(toolId) {
 }
 
 /** The project's instructions drawer (P7-8 / P7-14, mockup e2). */
-function instructionsDrawer() {
+function instructionsDrawer(w = {}) {
   const s = setupFor();
   const data = s && s.data;
   if (!data) return null;
@@ -4026,7 +4026,7 @@ function instructionsDrawer() {
     line: repo ? instructionsCountLine(files) : noFolder,
     body: instructionsDrawerBody({ files, folder: repo, knownCopies: data.knownCopies, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
     // v4.17.0 (A8): read-only; the state above is the door when a file or the folder needs you (v4.19.1).
-    footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : []) },
+    footer: { end: backBtn(w).concat(repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : []) },
     returnFocusTo: 'prj-agents-instructions',
   });
 }
@@ -4225,15 +4225,15 @@ function saveDrawer(w) {
     body: saveDrawerBody(m),
     footer: {
       start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
-      end: isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
-        : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }],
+      end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
+        : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }]),
     },
     returnFocusTo: 'prj-history-open',
   });
 }
 
 /** v4.13.0 (N-10) — OLDER HANDOFFS, grouped by agent harness. */
-function olderDrawer() {
+function olderDrawer(w = {}) {
   const read = state.projectRead;
   if (!read) return null;
   maybeLoadSaves(myMountToken);
@@ -4245,6 +4245,7 @@ function olderDrawer() {
     infoHtml: kitInfoTip({ id: 'prj-dr-older-info', key: 'context.memory' }),
     line: 'The latest handoff of earlier work, by agent harness',
     body: resp ? olderDrawerBody(older) : '<p class="prj-wait" aria-busy="true">Reading the saves…</p>',
+    footer: { end: backBtn(w) },
     returnFocusTo: 'prj-history-open',
   });
 }
@@ -4260,15 +4261,18 @@ function prjDrawerBack(which, own) {
   return own || null;
 }
 
+/** A panel opened from another one (a harness from the list of them, a save from Every save) leads back to it. */
+const backBtn = (w) => (w && w.from ? [{ kind: 'secondary', label: 'Back', attrs: { 'data-prj-act': 'panel-back' } }] : []);
+
 /** The drawer content for a `which`. */
 function prjDrawerContent(w) {
-  return w.kind === 'harness' ? harnessDrawer(w.key)
+  return w.kind === 'harness' ? harnessDrawer(w.key, w)
     : w.kind === 'agents' ? agentsDrawer()
-    : w.kind === 'instructions' ? instructionsDrawer()
+    : w.kind === 'instructions' ? instructionsDrawer(w)
         : w.kind === 'note' ? noteDrawer(w)
           : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
-              : w.kind === 'older' ? olderDrawer()
+              : w.kind === 'older' ? olderDrawer(w)
                 : w.kind === 'task' ? taskDrawer(w.key, w.whole)
                   : w.kind === 'goal' ? planDrawer() : w.kind === 'spec' ? planTextDrawer()
                   : TEAM_DRAWERS.includes(w.kind) ? teamDrawer(w) : null;
@@ -4292,17 +4296,17 @@ function showPrjDrawer(which, token) {
   const back = prjDrawerBack(which, content.returnFocusTo);
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, whole: which.whole === true, back: back || null, epoch, lastBody: prjDrawerSig(content) };
+  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, whole: which.whole === true, from: which.from || null, back: back || null, epoch, lastBody: prjDrawerSig(content) };
   const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
   if (!root) return;
   bindSetup(root, token);
   wireRows(root, (id) => {
     const s = String(id || '');
     if (s.startsWith('file:')) openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err));
-    else if (s.startsWith('older:')) showPrjDrawer({ kind: 'save', key: s.slice(6), pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
-    else if (s === 'older') showPrjDrawer({ kind: 'older', back: prjDrawerOpen && prjDrawerOpen.back }, token);
-    else if (s.startsWith('harness:')) showPrjDrawer({ kind: 'harness', key: s.slice(8), back: prjDrawerOpen && prjDrawerOpen.back }, token);
-    else if (s.startsWith('instructions:')) showPrjDrawer({ kind: 'instructions', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('older:')) showPrjDrawer({ kind: 'save', key: s.slice(6), pick: 0, from: prjDrawerOpen && prjDrawerOpen.kind === 'older' ? 'older' : null, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s === 'older') showPrjDrawer({ kind: 'older', from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('harness:')) showPrjDrawer({ kind: 'harness', key: s.slice(8), from: 'agents', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('instructions:')) showPrjDrawer({ kind: 'instructions', from: 'agents', back: prjDrawerOpen && prjDrawerOpen.back }, token);
   });
   // v4.20.0: ‹ and › through the tasks of the filter; focus stays on the arrow (its end: on the other one).
   root.querySelectorAll('[data-task-step]').forEach((b) => b.addEventListener('click', () => {
@@ -4327,7 +4331,7 @@ function showPrjDrawer(which, token) {
   root.querySelectorAll('[data-save-pick]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.getAttribute('data-save-pick'));
     if (!prjDrawerOpen || prjDrawerOpen.kind !== 'save' || !Number.isInteger(i)) return;
-    showPrjDrawer({ kind: 'save', key: prjDrawerOpen.key, pick: i, back: prjDrawerOpen.back }, token);
+    showPrjDrawer({ kind: 'save', key: prjDrawerOpen.key, pick: i, from: prjDrawerOpen.from, back: prjDrawerOpen.back }, token);
     const again = document.querySelector('#reader-root [data-save-pick="' + i + '"]');
     if (again) again.focus();
   }));
@@ -4342,6 +4346,7 @@ function showPrjDrawer(which, token) {
       const again = document.getElementById('prj-handoff-whole') || document.getElementById('prj-handoff-parts');
       if (again) again.focus();
     }
+    else if (act === 'panel-back' && prjDrawerOpen && prjDrawerOpen.from) { showPrjDrawer({ kind: prjDrawerOpen.from, from: prjDrawerOpen.from === 'older' ? 'history' : null, back: prjDrawerOpen.back }, token); const t = document.getElementById('kit-drawer-title'); if (t) t.focus({ preventScroll: true }); }
     else if (act === 'plan-read') showPrjDrawer({ kind: 'spec', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'save-latest') showPrjDrawer({ kind: 'note', back: prjDrawerOpen && prjDrawerOpen.back }, token);
@@ -4372,7 +4377,7 @@ function showPrjDrawer(which, token) {
       onSort: () => {},
       onOpen: (rowId) => {
         const s = String(rowId || '');
-        if (s.startsWith('save:')) showPrjDrawer({ kind: 'save', key: s.slice(5), pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+        if (s.startsWith('save:')) showPrjDrawer({ kind: 'save', key: s.slice(5), pick: 0, from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
       },
     });
   }
