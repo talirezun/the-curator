@@ -3043,8 +3043,8 @@ function prjKnowNotices(read) {
   const facts = foundationsFacts(read);
   if (!facts || !facts.orphanFiles || !facts.orphanFiles.length || facts.manifestNewer) return [];
   const n = facts.orphanFiles.length;
-  return [{ tone: 'attention', title: n + ' file' + (n === 1 ? ' is' : 's are') + ' in the documents folder with no manifest entry.',
-    line: facts.orphanFiles.slice(0, 3).join(', ') + ' — the manifest is written last, so a save that was interrupted leaves the document behind rather than an entry pointing at nothing.' }];
+  return [{ tone: 'info', title: n + ' file' + (n === 1 ? ' is' : 's are') + ' in the documents folder, but not in its list.',
+    line: facts.orphanFiles.slice(0, 3).join(', ') + ' — no agent is told of ' + (n === 1 ? 'it' : 'them') + '. A save that was interrupted leaves this behind.' }];
 }
 
 /** The two lines at the foot: which agent can continue here, and how much they read. */
