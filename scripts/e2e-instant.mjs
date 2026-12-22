@@ -112,7 +112,7 @@ try {
 
   /** One first step, watched, then judged against a reload. */
   const measure = async (name, doIt, { view = 'home', noPage = false, limit = LIMIT } = {}) => {
-    if (ONLY && !ONLY.test(name)) { await doIt(); return; }
+    if (ONLY && !ONLY.test(name)) { if (name.startsWith('pressed')) await boot(view); await doIt(); return; }
     await boot(view);
     const before = await page.evaluate(() => { window.__i.log.length = 0; window.__i.reads = 0; return window.__i.read(); });
     await doIt();
