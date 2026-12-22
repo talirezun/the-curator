@@ -9,10 +9,9 @@
 //
 // THE ONE ROW SHAPE (B-5): icon · title + reason line (its own units) · marker ·
 // ONE button · ›. Free repairs first, then Your choices (the approved needs
-// surface, amber), then Not checked yet, then the two quiet rows. In Pro the
-// same rows carry two more cells, Affects and Last repair here (y7), and a
-// check with nothing open affects "nothing open" with a ✓ Clear marker. Never-hide: every warning, cost, confirm and
-// outcome the rows carry is the same in both modes — Pro only ADDS cells.
+// surface, amber), then Not checked yet, then the quiet rows. A check with
+// nothing open has no row: the ring card says "8 checks, 7 clear" and its ⓘ
+// names them.
 //
 // Row nodes keep the attributes the Health press rule and morph key on:
 // `data-group-key` (a press inside it anchors its question there) and
@@ -20,7 +19,7 @@
 
 import { healthRing } from '../../shared/viz.js';
 import { icon } from '../../shared/icons.js';
-import { marker, markerShape } from '../../shared/status.js';
+import { marker } from '../../shared/status.js';
 import { count } from '../../shared/labels.js';
 
 function escapeHtml(s) {
@@ -31,10 +30,6 @@ function escapeHtml(s) {
 const KEY_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const n = (v) => Number(v || 0).toLocaleString('en-US');
 
-/** A check with nothing open, in Pro's Affects cell (y7): the ready shape + "Clear". */
-const CLEAR = '<span class="kit-mk kit-mk-ready" data-state="ready">' + markerShape('ready') + '<span class="kit-mk-word">Clear</span></span>';
-/** Pro's Last repair here with no record on this computer (gate final #2). */
-export const NONE_HERE = '<span class="yh-none">none here</span>';
 const CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
 /** The › that opens a row's drawer: a button carrying data-health-open. */
@@ -46,7 +41,7 @@ export function openButton(key, label) {
 /**
  * THE RING CARD (B-4): the ring, its legend, and on the right when it was
  * looked at and Check again.
- *   o = { tally, legend: [{seg, value, text}], checkedHtml (TRUSTED), proLine?,
+ *   o = { tally, legend: [{seg, value, text}], checkedHtml (TRUSTED), checksHtml? (TRUSTED),
  *         rescanHtml (TRUSTED button), revalidating? }
  */
 export function ringCard(o) {
@@ -58,7 +53,7 @@ export function ringCard(o) {
   return '<div class="yh-ring-card" data-row-key="ring"' + (o.revalidating ? ' aria-busy="true"' : '') + '>' +
     '<div class="yh-ring-fig">' + ring + '</div>' + legend +
     '<div class="yh-ring-side"><span class="yh-checked">' + (o.checkedHtml || '') +
-      (o.proLine ? '<span class="yh-pro-line"> · ' + escapeHtml(o.proLine) + '</span>' : '') + '</span>' +
+      (o.checksHtml ? '<span class="yh-checks"> · ' + o.checksHtml + '</span>' : '') + '</span>' +
       (o.rescanHtml || '') + '</div>' +
   '</div>';
 }
@@ -66,31 +61,20 @@ export function ringCard(o) {
 /**
  * ONE ROW.
  *   o = { key, icon, title, reason?, deletes?, markerHtml?, buttonHtml?, open?: {key,label},
- *         afterHtml?, need?: bool, pro?: { affects, lastHtml } , clear?: bool }
+ *         afterHtml?, need?: bool }
  */
 export function healthRow(o) {
   if (!KEY_RE.test(String(o.key))) throw new Error('health-page: a row key is a plain id (got ' + o.key + ')');
-  // Simple draws a choice on the approved needs surface (amber); Pro draws every
-  // row as a row of one table (y7), the lane's head carrying the ◆.
-  const need = o.need === true && !o.pro;
+  // A choice stands on the approved needs surface (amber).
+  const need = o.need === true;
   const cls = need ? 'kit-home-need yh-row yh-row-need' : 'yh-row';
   const ic = need ? 'kit-home-need-ic yh-ic' : 'yh-ic';
   const reason = (o.reason ? escapeHtml(o.reason) : '') +
     (o.deletes ? '<span class="yh-delete-note">' + (o.reason ? ' · ' : '') + escapeHtml(o.deletes) + '</span>' : '');
-  // Gate final #2 (y7): Affects says what a check affects — a check with
-  // nothing open affects "nothing open", and its ✓ Clear is the row's MARKER
-  // (the state's own place), never a status in the Affects column. Last
-  // repair here with no record says "none here", never a bare dash.
-  const pro = o.pro
-    ? '<span class="yh-cell yh-affects">' + (o.clear ? 'nothing open' : escapeHtml(o.pro.affects || '')) + '</span>' +
-      '<span class="yh-cell yh-last">' + (o.pro.lastHtml || NONE_HERE) + '</span>'
-    : '';
-  if (o.clear && !o.markerHtml) o = { ...o, markerHtml: CLEAR };
-  return '<li class="' + cls + (o.pro ? ' yh-row-pro' : '') + '" data-group-key="' + o.key + '" data-row-key="group:' + o.key + '"' + (need ? ' data-state="needs-you"' : '') + '>' +
+  return '<li class="' + cls + '" data-group-key="' + o.key + '" data-row-key="group:' + o.key + '"' + (need ? ' data-state="needs-you"' : '') + '>' +
     '<span class="' + ic + '">' + icon(o.icon || 'page', { size: 16 }) + '</span>' +
     '<span class="yh-text"><span class="yh-title">' + escapeHtml(o.title) + '</span>' +
       (reason ? '<span class="yh-reason">' + reason + '</span>' : '') + '</span>' +
-    pro +
     '<span class="yh-end">' + (o.markerHtml || '') + (o.buttonHtml || '') + '</span>' +
     (o.open ? openButton(o.open.key, o.open.label) : '<span class="yh-open-gap" aria-hidden="true"></span>') +
     // The slot under the row is ALWAYS drawn (empty, it takes no room: .yh-after:empty).
@@ -101,16 +85,6 @@ export function healthRow(o) {
   '</li>';
 }
 
-/** Pro's column heads (y7), drawn once above the lanes. */
-export function proHead() {
-  return '<div class="yh-pro-head" aria-hidden="true"><span>Check</span><span>Affects</span><span>Last repair here</span></div>';
-}
-
-/** Pro's ONE table (y7): the column heads, then every lane as sub-head + rows. */
-export function proTable(lanesHtml) {
-  return '<div class="yh-table" role="group" aria-label="Checks">' + proHead() + lanesHtml + '</div>';
-}
-
 /**
  * A LANE. kind 'free' | 'choices' | 'unchecked'.
  *   o = { kind, rowsHtml, count, note?, actionHtml?, hereHtml?, endHtml?, asideHtml? }
@@ -119,17 +93,6 @@ export function proTable(lanesHtml) {
  */
 export function lane(o) {
   const kind = o.kind;
-  if (o.pro) {
-    // Pro (y7): a lane is a sub-head row of the one table, then its rows.
-    const waits = kind === 'choices' && o.count > 0;
-    const head = kind === 'choices' ? (waits ? marker('needs-you', { solo: true }) + '<span class="yh-lane-title">Your choices</span>' + count(o.count, { need: true, label: o.count === 1 ? 'choice' : 'choices' }) : '<span class="yh-lane-title">Your choices</span>')
-      : kind === 'free' ? '<span class="yh-lane-title">Free repairs</span>' + count(o.count, { label: o.count === 1 ? 'repair' : 'repairs' })
-      : marker('off', { solo: true, word: 'Not yet' }) + '<span class="yh-lane-title">Not checked yet</span>';
-    return '<section class="yh-lane yh-lane-pro yh-lane-' + kind + '-pro" data-row-key="lane:' + (kind === 'free' ? 'free' : kind === 'choices' ? 'decision' : 'ai') + '"' +
-      (waits ? ' data-state="needs-you"' : '') + ' aria-label="' + (kind === 'free' ? 'Free repairs' : kind === 'choices' ? 'Your choices' : 'Not checked yet') + '">' +
-      '<h3 class="yh-lane-head">' + head + '<span class="yh-lane-end">' + (o.note ? '<span class="yh-lane-note">' + escapeHtml(o.note) + '</span>' : '') + (o.asideHtml || '') + (o.actionHtml || '') + '</span></h3>' +
-      (o.hereHtml || '') + '<ul class="yh-rows">' + o.rowsHtml + '</ul>' + (o.endHtml || '') + '</section>';
-  }
   if (kind === 'choices') {
     return '<section class="kit-home-needs yh-lane yh-lane-choices" data-state="needs-you" data-row-key="lane:decision" aria-label="Your choices">' +
       '<h3 class="kit-home-needs-head yh-lane-head">Your choices ' + count(o.count, { need: true, label: o.count === 1 ? 'choice' : 'choices' }) +
@@ -149,7 +112,7 @@ export function lane(o) {
     '<ul class="yh-rows">' + o.rowsHtml + '</ul>' + (o.endHtml || '') + '</section>';
 }
 
-/** y3: nothing to look at — a head row, "N checks · no AI", and no button.
+/** y3: nothing to look at — a head row and no button (the ring card counts the checks).
  *  It holds NO row (fix round A, gate #7): an unchecked AI offer is its own
  *  card under it ("Not checked yet"), never inside a card that says nothing
  *  is left to look at. A row handed in THROWS. */
@@ -157,7 +120,7 @@ export function nothingCard(o) {
   if (o && o.rowsHtml) throw new Error('health-page: "Nothing to look at" holds no row (the AI offer is its own card)');
   return '<section class="yh-lane yh-lane-clear" data-row-key="lane:clear" aria-label="Nothing to look at">' +
     '<h3 class="yh-lane-head">' + marker('ready', { solo: true, word: 'Done' }) + '<span class="yh-lane-title yh-clear-title">Nothing to look at</span>' +
-      '<span class="yh-lane-note">' + escapeHtml(n(o.checks) + ' checks · no AI') + '</span></h3></section>';
+      '<span class="yh-lane-note">' + 'no AI' + '</span></h3></section>';
 }
 
 /** B-7: the two quiet rows at the end, each opening the drawer. */
@@ -175,7 +138,7 @@ export function quietRows(o) {
 }
 
 /** A quiet row whose press opens a door of its own (the three rows below): one shape.
- *  `outcome`: the row now says what a press did, never only in Pro. */
+ *  `outcome`: the row now says what a press did. */
 function quietDoor({ key, attr, ic, label, note, outcome = false }) {
   return '<li class="yh-quiet-row" data-row-key="quiet:' + key + '"' + (outcome ? ' data-never-pro' : '') + '>' +
     '<button type="button" class="yh-quiet-btn" id="yh-open-' + key + '" ' + attr + '>' + icon(ic, { size: 15 }) +

@@ -158,8 +158,6 @@ import {
 // fixes a defect in how money is displayed. See ../shared/format-usd.js.
 import { formatUsdHonest } from '../shared/format-usd.js';
 // v4.4.0: the hosted Add tab's typical run line says its cost in plain words
-// in Simple and with tokens in Pro, and repaints when the switch flips.
-import { isPro, onProChange } from '../shared/pro.js';
 import { fmtSize, fmtSizeDelta, fmtTokens, fmtTokenFigure } from '../shared/format.js';
 // THE ADD TAB (2026-12-02, "Your brain" B-9): kit v2 parts only — see the
 // block "THE ADD TAB" near the end of this file.
@@ -373,9 +371,6 @@ let phaseStartedAt = null;
 // Unsubscribe function for the write-gate subscription this mount installed
 // (see onWriteGateChange in app.js) — released in teardown.
 let unsubscribeWriteGate = null;
-// The hosted section's Pro subscription (v4.4.0): the typical run line's words
-// differ by mode, so the section repaints on the switch. Null standalone.
-let unsubscribeProSwitch = null;
 
 // ── Server-backed activity: polling + the reattached elapsed clock ───────
 //
@@ -582,9 +577,6 @@ function startIngest(mountToken, ctx) {
   if (hostCtx) stopIngest();
   hostCtx = ctx || null;
   state = freshState();
-  if (hostCtx) {
-    unsubscribeProSwitch = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
-  }
   activityRunningIds = new Set();
   myMountToken = mountToken;
   loadGate = createLoadingGate({
@@ -730,7 +722,6 @@ function stopIngest() {
   // Write-gate subscription cleanup — a torn-down mount must stop
   // reacting to gate changes.
   if (unsubscribeWriteGate) { unsubscribeWriteGate(); unsubscribeWriteGate = null; }
-  if (unsubscribeProSwitch) { unsubscribeProSwitch(); unsubscribeProSwitch = null; }
 
   // The domain picker's menu is a <body> child, so a rail navigation
   // does not remove it with the view. navigate() closes the reader but
@@ -3546,27 +3537,14 @@ function ensureAiRunDoors() {
 /** The size the "typical article" run line is estimated for (20 KB of text). */
 const TYPICAL_ARTICLE_BYTES = 20 * 1024;
 
-/**
- * The typical run line, drawn at paint time so it follows the Pro switch
- * (REVIEW-screen-v440 item 1). The FIGURE is the same in both modes (the
- * audit checked it: an outline plus six batches, each resending the source,
- * over the prose-to-data envelope); only the words differ:
- *   Simple  "Runs on <model> · about $0.04–$0.07 for a typical article"
- *           in the body font — "tokens" is a Pro word;
- *   Pro     the tokens and the cost, and the size the estimate was asked for.
- * The size in the words is the constant the request sends (fmtSize), so the
- * two cannot drift apart.
- */
+/** The typical run line: "Runs on <model> · about $0.04–$0.07 for a typical article". */
 function typicalRunLineHtml() {
   const r = state.typicalRunsOn;
   if (!r) return '';
-  if (typeof isPro === 'function' && isPro()) {
-    return renderRunsOn(r, { id: 'ing-typical-runline', extraLine: 'For a typical article (' + fmtSize(TYPICAL_ARTICLE_BYTES) + ' of text).' });
-  }
   return renderRunsOn(r, { id: 'ing-typical-runline', figuresNote: typicalCostWords(r) });
 }
 
-/** Simple's cost clause for a typical article, in words (no tokens). */
+/** The cost clause for a typical article, in words (no tokens). */
 function typicalCostWords(r) {
   if (r.needsKey === true) return '';
   if (r.free === true) return 'free for a typical article';
@@ -5721,13 +5699,8 @@ function addProgressCell() {
 function stagedRowHtml(r, i, m) {
   const running = state.submitting && state.file === r.file;
   const uploading = state.queueSubmitting;
-  const pro = typeof isPro === 'function' && isPro();
   const meta = [fmtSize(r.bytes) || ''];
   if (r.note) meta.push(r.note);
-  if (pro && r.entry && !r.entry.noCall && Number.isFinite(r.entry.inputTokens)) {
-    const tok = (r.entry.inputTokens || 0) + (r.entry.outputTokens || 0);
-    meta.push(fmtTokens(tok) + ' tokens' + (Number.isFinite(r.entry.calls) ? ' · ' + r.entry.calls + ' AI call' + (r.entry.calls === 1 ? '' : 's') : ''));
-  }
   let status;
   if (running) status = addProgressCell();
   else if (uploading) status = marker('working', { word: 'Saving…' });
@@ -5745,24 +5718,33 @@ function stagedRowHtml(r, i, m) {
   });
 }
 
-/** "AI model: <name> ⓘ" — Pro adds "· Change" and the tokens; never a cost in Pro only. */
-function addModelLineHtml(runsOn, est) {
+const ADD_CHANGE_MODEL = '<span class="ing-add-sep" aria-hidden="true">·</span><button type="button" class="ai-run-door" data-ai-run-door="model">Change</button>';
+
+/** What the staged files' estimate counts: "About 52k tokens in 7 AI calls." ('' when it counts none). */
+function addTokensText(rows) {
+  let tok = 0; let calls = 0;
+  for (const r of rows || []) {
+    const e = r && r.entry;
+    if (!e || e.noCall || !Number.isFinite(e.inputTokens)) continue;
+    tok += (e.inputTokens || 0) + (e.outputTokens || 0);
+    if (Number.isFinite(e.calls)) calls += e.calls;
+  }
+  return tok ? 'About ' + String(fmtTokens(tok)).replace(/^≈\s*/, '') + ' tokens' + (calls ? ' in ' + calls + ' AI call' + (calls === 1 ? '' : 's') : '') + '.' : '';
+}
+
+/** "AI model: <name> ⓘ · Change". The tokens are behind the estimate's ⓘ (addTokensText). */
+function addModelLineHtml(runsOn) {
   if (!runsOn) return '';
   if (runsOn.needsKey === true) return renderRunsOn(runsOn, { id: 'ing-add-runline' });
   const label = runsOn.modelLabel || runsOn.model;
   if (!label) return '';
-  const pro = typeof isPro === 'function' && isPro();
   const parts = [];
   if (runsOn.costNote === 'price-not-published' || runsOn.priceKnown === false) parts.push('price not published: your provider bills at its rate');
-  if (pro && est && est.estimate) {
-    const e = est.estimate;
-    if (Number.isFinite(e.inputTokensHigh)) parts.push(fmtTokens((e.inputTokensHigh || 0) + (e.outputTokensHigh || 0)) + ' tokens');
-  }
   return '<p class="ing-add-model" id="ing-add-runline">' +
     '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + (runsOn.free === true && !/\(free\)\s*$/i.test(String(label)) ? ' (free)' : '') + '</span></span>' +
     infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
     parts.map((t) => '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(t) + '</span>').join('') +
-    (pro ? '<span class="ing-add-sep" aria-hidden="true">·</span><button type="button" class="ai-run-door" data-ai-run-door="model">Change</button>' : '') +
+    ADD_CHANGE_MODEL +
   '</p>';
 }
 
@@ -5824,7 +5806,7 @@ function addStagedHtml(m) {
     notes.push(addNotice('error', 'These files could not be added', String(state.queueSubmitError)));
   }
 
-  // The cost caveat stays visible in both modes (a cost is never behind a
+  // The cost caveat stays visible (a cost is never behind a
   // chevron); the full account of the range is behind its ⓘ.
   const e2 = m.est && m.est.estimate ? m.est.estimate : {};
   const lede = typeof e2.basisLede === 'string' ? e2.basisLede.trim() : '';
@@ -5833,9 +5815,9 @@ function addStagedHtml(m) {
   // basis, the one prose ⓘ this view has (test-explainer-adoption §1).
   // v4.11.1 (gate #13): the server's lede spoke of "the range" beside a
   // single figure. The VISIBLE note is now short and true of any estimate —
-  // never Pro-only, never behind a chevron (data-never-pro) — and the
+  // never behind a chevron (data-never-pro) — and the
   // estimate's own account (its lede and basis) is behind the ⓘ.
-  const account = [lede, basis].filter(Boolean).join('\n\n');
+  const account = [lede, basis, addTokensText(m.accepted)].filter(Boolean).join('\n\n');
   const mark = account
     ? renderInfoMark('ing-estimate-basis', 'How this estimate was worked out', account)
     : { btn: '', panel: '' };
@@ -5872,7 +5854,7 @@ function addStagedHtml(m) {
     (state.writeLeftFailed ? '' : addFailureHtml()) +
     '<div class="ing-add-actions">' +
       '<span class="ing-add-buttons">' + addBtn + clearBtn + '</span>' +
-      addModelLineHtml(m.runsOn, m.est) +
+      addModelLineHtml(m.runsOn) +
     '</div>' +
     ledeHtml +
     options
@@ -6114,7 +6096,7 @@ function addTypicalLineHtml() {
     '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + '</span></span>' +
     infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
     '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(typicalCostWords(r)) + '</span>' +
-    (typeof isPro === 'function' && isPro() ? '<span class="ing-add-sep" aria-hidden="true">·</span><button type="button" class="ai-run-door" data-ai-run-door="model">Change</button>' : '') +
+    ADD_CHANGE_MODEL +
   '</div>';
 }
 
@@ -6141,7 +6123,6 @@ function reportListHtml(paths) {
 
 /** The REPORT of one run, as a drawer payload (P7-13). Pure over the row. */
 function recentReportDrawer(r, returnFocusTo) {
-  const pro = typeof isPro === 'function' && isPro();
   const secs = [];
   const left = new Set(r.unwritten ? r.unwritten.pages : []);
   if (left.size) secs.push(drawerSection({ label: 'Not written · ' + unwrittenCount(r), body: reportListHtml([...left]) }));
@@ -6189,7 +6170,7 @@ function recentReportDrawer(r, returnFocusTo) {
     facts.push({ k: 'Spent', v: 'not recorded on this computer' });
   }
   if (r.source) facts.push({ k: 'Source file', v: r.source });
-  if (pro && r.tokenUsage && typeof r.tokenUsage === 'object') {
+  if (r.tokenUsage && typeof r.tokenUsage === 'object') {
     const u = r.tokenUsage;
     if (Number.isFinite(u.inputTokens) || Number.isFinite(u.outputTokens)) {
       facts.push({ k: 'Tokens', v: fmtTokenFigure(u.inputTokens || 0) + ' in · ' + fmtTokenFigure(u.outputTokens || 0) + ' out' + (Number.isFinite(u.calls) ? ' · ' + u.calls + ' AI call' + (u.calls === 1 ? '' : 's') : '') });

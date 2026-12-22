@@ -9,8 +9,8 @@
 // only the ONE primary "Add N dates" sends POST /api/published-dates/fix with
 // the preview's `basis` (a basis that moved is refused by the server, 409
 // basis-stale, and said here with Check again). The outcome stays on screen in
-// both modes (data-never-pro) with its undo pointer: Wiki health › Recent
-// changes, 30 days, this computer. Pro may also show the basis (data-pro-drawn).
+// (data-never-pro) with its undo pointer: Wiki health › Recent
+// changes, 30 days, this computer.
 //
 // publishedSectionHtml is PURE (scripts/test-published-dates-row.js renders it
 // in Node); createPublishedFlow does the two requests; openPublishedDrawer is
@@ -20,7 +20,6 @@
 import { drawerSection, drawerGroup, drawerContent } from '../../shared/drawer.js';
 import { button } from '../../shared/button.js';
 import { notice } from '../../shared/notice.js';
-import { proDrawnAttr } from '../../shared/pro.js';
 
 const plural = (k, one, many) => k + ' ' + (k === 1 ? one : many);
 
@@ -64,7 +63,7 @@ export function publishedOutcomeWords(res) {
 
 /**
  * The drawer's body. st = { phase: 'loading'|'preview'|'fixing'|'done'|'error',
- *   preview (publishedPreviewModel), outcome, error, stale, pro }
+ *   preview (publishedPreviewModel), outcome, error, stale }
  */
 export function publishedSectionHtml(st) {
   const s = st || {};
@@ -97,7 +96,6 @@ export function publishedSectionHtml(st) {
       + (skipped.length ? drawerGroup({ label: 'Left out · ' + skipped.length, rows: skipped }) : '')
       + '<p class="kit-drawer-lede">Writes one line, published: …, into each listed summary’s front matter and changes nothing else. Free, no AI. '
       + 'Ask then dates these summaries by when they were published, not by when they were added. Undo it for 30 days in Wiki health › Recent changes, on this computer.</p>'
-      + (s.pro && p.basis ? '<p class="kit-drawer-lede"' + proDrawnAttr() + '>Preview ' + p.basis + '</p>' : '')
       + '<p class="syn-gb-acts">'
       + (n > 0
         ? button({ kind: 'primary', size: 'sm', label: s.phase === 'fixing' ? 'Adding…' : ADD_DATES(n), disabled: s.phase === 'fixing', id: 'yh-pd-fix', attrs: { 'data-pd-act': 'fix' } })
@@ -114,9 +112,9 @@ async function readJson(res) {
 }
 
 /** The flow's state and its two requests for ONE domain. onChange() repaints. */
-export function createPublishedFlow({ domain, pro = false, onChange, fetchImpl }) {
+export function createPublishedFlow({ domain, onChange, fetchImpl }) {
   const f = fetchImpl || ((...a) => fetch(...a));
-  const st = { phase: 'loading', preview: null, skip: new Set(), outcome: null, error: null, stale: false, pro: pro === true };
+  const st = { phase: 'loading', preview: null, skip: new Set(), outcome: null, error: null, stale: false };
   const changed = () => { try { onChange(st); } catch { /* the drawer went away */ } };
   async function preview() {
     st.phase = 'loading'; st.error = null; st.stale = false; changed();
@@ -186,14 +184,14 @@ function focusPublished(st) {
 
 /**
  * THE HEALTH DOOR: the drawer for one domain, the preview read on opening.
- *   o = { token, domain, pro, returnFocusTo, openReader, isCurrentReader, onDone(outcome) }
+ *   o = { token, domain, returnFocusTo, openReader, isCurrentReader, onDone(outcome) }
  * openReader / isCurrentReader are app.js's, handed in so this module stays
  * importable in Node.
  */
 export function openPublishedDrawer(o) {
   let epoch = null;
   let told = false;
-  const flow = createPublishedFlow({ domain: o.domain, pro: o.pro === true, onChange: () => paint(true) });
+  const flow = createPublishedFlow({ domain: o.domain, onChange: () => paint(true) });
   function paint(keep) {
     if (epoch !== null && !o.isCurrentReader(epoch)) return;
     epoch = o.openReader(drawerContent({

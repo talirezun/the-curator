@@ -291,47 +291,20 @@ export function healthPrimary(o) {
   return null;
 }
 
-/** Pro's Affects column, with its units: "9 pages", "4 pages · 4 links", "2 pages · 1 pair". */
-export function affectsText(row) {
-  if (!row) return '';
-  const p = pages(row.pages);
-  switch (row.key) {
-    case 'folderPrefixLinks':
-    case 'brokenLinks':
-    case 'brokenLinksOpen': return p + ' · ' + links(row.units);
-    case 'duplicates':
-    case 'spelling':
-    case 'crossFolderDupes': return p + ' · ' + n(row.units) + (row.units === 1 ? ' pair' : ' pairs');
-    case 'hyphenVariants': return p + ' · ' + n(row.units) + (row.units === 1 ? ' group' : ' groups');
-    default: return p;
-  }
-}
-
-/** Which Recent-changes `kind`s are a check's own repairs (Pro's Last time). */
-export const CHANGE_KINDS_OF = Object.freeze({
-  missingBacklinks: ['missingBacklinks', 'fixAllSafe'],
-  folderPrefixLinks: ['folderPrefixLinks', 'fixAllSafe'],
-  summaryLinkSections: ['summaryLinkSections', 'fixAllSafe'],
-  brokenLinks: ['brokenLinks', 'fixAllSafe', 'brokenLinksPlan'],
-  brokenLinksOpen: ['brokenLinksPlan'],
-  indexDrift: ['indexRebuild'],
-  duplicates: ['semanticDupe', 'semanticBatch', 'semanticPair'],
-  spelling: ['semanticBatch'],
-  crossFolderDupes: ['crossFolderDupes', 'fixAllSafe'],
-  hyphenVariants: ['hyphenVariants', 'fixAllSafe'],
-  orphans: ['orphanRescue'],
+/** The checks by name, for "8 checks, 7 clear" (the ⓘ names the clear ones). */
+const CHECK_NAMES = Object.freeze({
+  brokenLinks: 'broken links', orphans: 'pages nothing links to', folderPrefixLinks: 'links written with a folder name',
+  crossFolderDupes: 'the same name in two folders', hyphenVariants: 'nearly the same name', missingBacklinks: 'pages missing a link back',
+  summaryLinkSections: 'summaries with untidy link lists', indexDrift: 'the page list',
 });
 
-/** Pro's Last time for one check: the newest Recent change of its kind on THIS
- *  computer ({ at, verb }) or null ("—"): no record, no claim. */
-export function lastTimeOf(key, changes) {
-  const kinds = CHANGE_KINDS_OF[key] || [];
-  let best = null;
-  for (const c of Array.isArray(changes) ? changes : []) {
-    if (!c || kinds.indexOf(c.kind) === -1 || typeof c.at !== 'string') continue;
-    if (!best || c.at > best.at) best = c;
-  }
-  if (!best) return null;
-  const merge = /^(semantic|crossFolder|hyphen)/.test(best.kind);
-  return { at: best.at, verb: key === 'indexDrift' ? 'rebuilt' : (merge ? 'merged' : 'repaired') };
+/**
+ * What the checks found, in one line: { line: "8 checks, 7 clear", clear: [names] }.
+ * A check is clear when no row on the page is its own. `rows` = the free and
+ * the choice rows shown (a choice among links is the broken-links check's).
+ */
+export function checksLine(rows) {
+  const open = new Set((rows || []).map((r) => (r.key === 'brokenLinksOpen' ? 'brokenLinks' : r.key)));
+  const clear = HEALTH_CHECKS.filter((k) => !open.has(k)).map((k) => CHECK_NAMES[k]);
+  return { line: HEALTH_CHECKS.length + ' checks, ' + (clear.length ? clear.length : 'none') + ' clear', clear };
 }

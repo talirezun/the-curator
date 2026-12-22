@@ -882,10 +882,10 @@ const E = {
     guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
-  'domains.more-pro': {
-    label: 'What Pro adds here',
-    title: 'More in Pro',
-    lead: 'Pro shows every page in a table with its links and size, and this domain’s own files.',
+  'domains.health-checks': {
+    label: 'Which checks are clear',
+    title: 'The checks',
+    lead: 'Every look at this wiki runs these checks, without AI. A check with nothing open is clear.',
     guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 

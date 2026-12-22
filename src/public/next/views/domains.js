@@ -52,8 +52,8 @@ import { createReviewDesk } from './health-review.js';
 import { restoreWalks } from './health-family.js';
 import { createCompareAll } from './health-compare.js';
 // Your brain › Health (B-4 … B-8): what it says (DOM-free) and how it is drawn.
-import { HEALTH_CHECKS, healthTally, ringLegend, freeRows, choiceRows, freeRepairScope, healthPrimary, affectsText, lastTimeOf, pagesOf } from './domain/health-model.js';
-import { ringCard, healthRow, lane, nothingCard, quietRows, proTable, NONE_HERE } from './domain/health-page.js';
+import { healthTally, ringLegend, freeRows, choiceRows, freeRepairScope, healthPrimary, checksLine, pagesOf } from './domain/health-model.js';
+import { ringCard, healthRow, lane, nothingCard, quietRows } from './domain/health-page.js';
 import { marker, markerShape } from '../shared/status.js';
 import { drawerContent, drawerSection, drawerChecks, drawerNote, drawerMarkup } from '../shared/drawer.js';
 import { infoTip, button as kitButton } from '../shared/button.js';
@@ -274,12 +274,12 @@ import { explainerHtml, explainerMark, explainerLabel } from '../shared/explaine
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
 import {
   DOMAIN_TABS_ID, DOMAIN_TAB_IDS, DETAIL_IDS, domainTabItems, resolveDomainTab, domainStateLine, healthMark, goesToModel,
-  filterPages, filterProjectFiles, pageRowModel, sortPagesForList, proPageRow, proProjectFileRow, showingLine, fileRows,
+  filterPages, filterProjectFiles, pageRowModel, sortPagesForList, tablePageRow, tableProjectFileRow, showingLine, fileRows,
   projectRowModel, totalBytes, PAGE_COLUMNS, FILE_COLUMNS, sidebarFigure, otherFilesLine,
   kindCounts, holdsParts, weekBuckets, sourcesLine,
 } from './domain/model.js';
 import {
-  renderDomainHeader, domainMenuOptions, moreInProLine, pagesPanel, projectsPanel, asPanel, panelAttrs, detailAttrs, detailBackRow,
+  renderDomainHeader, domainMenuOptions, pagesPanel, projectsPanel, asPanel, panelAttrs, detailAttrs, detailBackRow,
   lede as tabLede,
   newProjectTarget,
 } from './domain/page.js';
@@ -291,7 +291,6 @@ import { wireRows, row as kitRow } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { whileVisible } from '../shared/while-visible.js';
-import { isPro, onProChange, setPro } from '../shared/pro.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 
 // The icon set this view needs (activity, sparkles, chevron-right,
@@ -321,29 +320,6 @@ import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } fro
 // resolves no background; scripts/test-next-domain-dots.js reads the slots by
 // running identitySlotClass and the rules out of shared/sidebar.css, and
 // asserts the alias paints nothing.
-
-// ── The KNOWLEDGE row's second line: WHAT the last write was ─────────────
-//
-// Returns null when the domain has never been written to, so a fresh domain
-// gets ONE line of meta rather than one plus a blank.
-//
-// THE VERB COMES FROM THE LOG. `lastIngestKind` is 'ingest' | 'compile' |
-// null on the wire (getDomainStats refuses to pass through a word it does
-// not recognise rather than inventing a verb for it), and it is re-narrowed
-// HERE as well, because this view renders the stats rows RAW — it keeps
-// whatever `GET /api/domains/stats` returned, unlike views/ingest.js which
-// re-maps every field through `fetchDomainStats`. A neutral "Last write" is
-// the honest rendering of a kind we do not have; guessing "Ingested" on a
-// domain that is only ever compiled into is the small false statement this
-// whole anatomy exists to stop making.
-function domainLastEventText(d) {
-  if (!d || !d.lastIngestDate) return null;
-  const kind = (d.lastIngestKind === 'ingest' || d.lastIngestKind === 'compile')
-    ? d.lastIngestKind : null;
-  const verb = kind === 'compile' ? 'Saved to wiki' : kind === 'ingest' ? 'Added' : 'Last write';
-  const title = (typeof d.lastIngestTitle === 'string' && d.lastIngestTitle) ? d.lastIngestTitle : null;
-  return title ? (verb + ' · ' + title) : verb;
-}
 
 /**
  * ① Ingest's head reading and the OVERVIEW's SOURCES tile, from ONE place
@@ -556,7 +532,7 @@ const state = {
   // domain switch never shows another domain's bill.
   aiSpent: null,
   // F4 B (2026-12-08): the last "Add publication dates" outcome, { slug, added },
-  // kept on its quiet row (never Pro-only) until the count comes back.
+  // kept on its quiet row until the count comes back.
   publishedDone: null,
   sourceTextsDone: null,   // { slug, kept, removed } after a "Keep the full text" press here
   estimates: {},          // 'brokenLinks' | 'orphans' | 'semanticDupes' -> result object | 'loading' | 'error'
@@ -768,7 +744,7 @@ const state = {
   sbList: null,
   pagesSort: { id: 'page', dir: 'asc' },
   pagesHidden: (() => { try { const v = JSON.parse(localStorage.getItem('curator-domain-columns-v1') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } })(),
-  files: null,            // { slug, loading, error, listing } — the Files tab (Pro)
+  files: null,            // { slug, loading, error, listing } — Pages › Domain files
   filesSort: null,
 };
 
@@ -2566,8 +2542,7 @@ async function loadHealth(slug, token, opts) {
     // A new change since the list was read: an open list reads it again, a shut one forgets it.
     // An open list that a full reading emptied is read again too, or it would say Loading… for ever.
     const changesStale = Array.isArray(state.changeRecords) && Number.isInteger(report.recentChanges) && report.recentChanges !== state.changeRecords.length;
-    // Pro's Last time column (y7) reads the same records, so Pro reads them as the open list does.
-    if (changeRecordsWanted() && (changesStale || state.changeRecords === null)) loadChangeRecords(slug).catch(reportAsyncActionFailure);
+    if (state.expandedGroups.has('changes') && (changesStale || state.changeRecords === null)) loadChangeRecords(slug).catch(reportAsyncActionFailure);
     else if (changesStale) state.changeRecords = null;
     if (state.cache) (state.cache[slug] || (state.cache[slug] = {})).health = report;
     state.healthSummary[slug] = {
@@ -3862,8 +3837,7 @@ function renderSidebar(token) {
   // Reading Date.now() per row lets two rows painted together land on
   // different sides of midnight and disagree about what "today" is.
   const now = Date.now();
-  const pro = isPro();
-  const rows = state.domains.map((d, i) => {
+  const rows = state.domains.map((d) => {
     const readonly = state.readonlySet.has(d.slug);
     const active = d.slug === state.activeSlug;
     const scanningNow = active && state.healthLoading === true;
@@ -3909,9 +3883,6 @@ function renderSidebar(token) {
       // scripts/test-next-title-affordances.js is ONE (the Flip button), and
       // this must not raise it.
       ageExact: d.lastIngestDate || '',
-      // Phase 3: the last-event line and the health mark are Pro's (the page's
-      // own status sentence and Health tab say the count in both modes).
-      event: pro ? (domainLastEventText(d) || '') : '',
       active,
       data: { 'domain-slug': d.slug },
       // ── TWO BADGES WHOSE MEANING WAS HOVER-ONLY ───────────────────
@@ -4107,7 +4078,7 @@ function selectDomain(slug) {
   // to see. Not awaited and not ordered against the two above — each paints
   // itself when it lands.
   loadBrowse(slug, myMountToken).catch(reportAsyncActionFailure);
-  // The Files list (Pro) is read by the paint above when Files is the shown
+  // The Domain files list is read by the paint above when Files is the shown
   // tab (ensureFilesShown), so it is not asked for a second time here.
 }
 
@@ -4237,14 +4208,13 @@ function domainsHeader() {
 // ═══════════════════════════════════════════════════════════════════════════
 //
 // One object page: header (kicker, name, ONE status sentence, Ask this domain,
-// "···"), Pro's figure strip, a tab strip, then the tab panels. The words are
+// "···"), a tab strip, then the tab panels. The words are
 // decided in views/domain/model.js and drawn from the kit in
 // views/domain/page.js; this block gathers this view's state into them.
 //
 // EVERY PANEL IS ALWAYS IN THE COLUMN, the selected one shown and the rest
-// `hidden`. That keeps the column's SHAPE the same on every tab and in both
-// modes, so patchMainAroundHosts never falls back to a full repaint on a tab
-// switch or a Pro toggle, and the two hosted panels (Ingest's drop zone and
+// `hidden`. That keeps the column's SHAPE the same on every tab, so
+// patchMainAroundHosts never falls back to a full repaint on a tab switch, and the two hosted panels (Ingest's drop zone and
 // running batch, Shared Brain's push and shown-once token) are never
 // remounted by either. The Shared Brain host is mounted even when its tab is
 // not drawn: it is how this page learns whether the domain is in one.
@@ -4406,7 +4376,6 @@ function domainHeaderHtml(domain, readonly, items, tab) {
     ? domain.pageCount : (counts.entities + counts.concepts + counts.summaries + (counts.other || 0));
   const now = Date.now();
   return renderDomainHeader({
-    pro: isPro(),
     title: domain.displayName || domain.slug,
     identityDot: identitySlotClass(domain.identitySlot),
     readonly,
@@ -4426,23 +4395,40 @@ function domainHeaderHtml(domain, readonly, items, tab) {
 
 // ── PAGES ─────────────────────────────────────────────────────────────────
 
-/** The rows the Pages tab lists in this mode, filtered and (Pro) sorted. */
+/** Pages as rows or as a table: a choice kept on this computer (`curator-domain-view-v1`).
+ *  v4.23.0: the table was Pro's, so an install that had Pro on at the update starts on
+ *  Table — read ONCE from the switch's own paint mirror, then the choice is this one's. */
+const PAGES_VIEW_KEY = 'curator-domain-view-v1';
+function readPagesView() {
+  try {
+    const kept = localStorage.getItem(PAGES_VIEW_KEY);
+    if (kept === 'rows' || kept === 'table') return kept;
+    const first = localStorage.getItem('curator-next-pro') === 'on' ? 'table' : 'rows';
+    localStorage.setItem(PAGES_VIEW_KEY, first);
+    return first;
+  } catch { return 'rows'; }
+}
+function pagesAsTable() {
+  if (state.pagesView !== 'rows' && state.pagesView !== 'table') state.pagesView = readPagesView();
+  return state.pagesView === 'table';
+}
+
+/** The rows the Pages tab lists, filtered; the table's are sorted by its column. */
 function pagesRowsNow(b) {
-  const pro = isPro();
-  const lens = pro ? (b.lens === 'context' || b.lens === 'all' ? b.lens : 'wiki') : 'wiki';
-  // The kind chip (B-2). 'files' (Pro's Domain files) lists no pages here.
+  const asTable = pagesAsTable();
+  const lens = asTable ? (b.lens === 'context' || b.lens === 'all' ? b.lens : 'wiki') : 'wiki';
+  // The kind chip (B-2). 'files' (Domain files) lists no pages here.
   const type = b.folder && b.folder !== 'memory' && b.folder !== 'files' ? b.folder : 'all';
   const wiki = lens === 'context' ? [] : filterPages(b.entries, b.filter, type);
   const files = lens === 'wiki' ? [] : filterProjectFiles(b.memory || [], b.filter);
-  if (!pro) {
+  const now = Date.now();
+  if (!asTable) {
     // Newest first when the first read carried each page's clock (it does:
     // the stats ride the list, Y-S5), else by title — one collator per sort.
-    const now = Date.now();
     const sorted = sortPagesForList(wiki);
     return { lens, type, all: sorted, rows: sorted.map((e) => pageRowModel(e, now)) };
   }
-  const now = Date.now();
-  const rows = wiki.map((e) => proPageRow(e, now)).concat(files.map((r) => proProjectFileRow(r, now)));
+  const rows = wiki.map((e) => tablePageRow(e, now)).concat(files.map((r) => tableProjectFileRow(r, now)));
   return { lens, type, all: rows, rows: sortRows(rows, PAGE_COLUMNS, state.pagesSort) };
 }
 
@@ -4466,10 +4452,10 @@ function columnsCfg() {
 }
 
 function pagesPanelHtml(active) {
-  const pro = isPro();
   const b = activeBrowse();
-  if (!b || b.loading) return pagesPanel({ pro, state: 'loading', active });
-  if (b.error) return pagesPanel({ pro, state: 'error', error: b.error, active });
+  if (!b || b.loading) return pagesPanel({ state: 'loading', active });
+  if (b.error) return pagesPanel({ state: 'error', error: b.error, active });
+  const asTable = pagesAsTable();
   const r = pagesRowsNow(b);
   const win = browseWindow(b);
   const shown = r.rows.slice(0, win);
@@ -4480,9 +4466,9 @@ function pagesPanelHtml(active) {
   // The picture (B-2): what it holds, from the domain's own counts, and the
   // sources added per week, from the list payload's log.md activity.
   const buckets = weekBuckets(b.activity && Array.isArray(b.activity.ingestDays) ? b.activity.ingestDays : null, now);
-  const bytes = pro && b.hasStats ? totalBytes(b.entries) : null;
+  const bytes = asTable && b.hasStats ? totalBytes(b.entries) : null;
   return pagesPanel({
-    pro, state: 'ready', active,
+    view: asTable ? 'table' : 'rows', state: 'ready', active,
     picture: {
       parts: holdsParts(pc),
       buckets,
@@ -4490,27 +4476,27 @@ function pagesPanelHtml(active) {
       sizeLine: bytes === null ? null : fmtSize(bytes) + ' of pages',
     },
     counts: kindCounts(b.entries),
-    kind: pro && b.folder === 'files' ? 'files' : r.type,
-    files: pro && b.folder === 'files' ? domainFilesModel() : null,
+    kind: b.folder === 'files' ? 'files' : r.type,
+    files: b.folder === 'files' ? domainFilesModel() : null,
     filter: b.filter, type: r.type, lens: r.lens,
     rows: shown,
     shownLine: showingLine(shown.length, r.rows.length),
     more: left > 0 ? fmtCount(Math.min(BROWSE_RENDER_CAP, left)) : null,
     truncated: !!b.truncated,
     otherLine: otherFilesLine(otherCountNow()),
-    sortBy: pro ? state.pagesSort : null,
+    sortBy: asTable ? state.pagesSort : null,
     hiddenColumns: state.pagesHidden || [],
-    columnsMenuHtml: pro ? renderListboxHtml(columnsCfg()) : '',
+    columnsMenuHtml: asTable ? renderListboxHtml(columnsCfg()) : '',
     emptyWords: (b.entries || []).length === 0 && r.lens !== 'context'
       ? 'No pages yet. Add a source and its pages appear here.'
       : (r.lens === 'context' ? 'No project files match that search.' : 'No pages match that search.'),
   });
 }
 
-/** Pro's table needs each page's size, clock and links; Simple never asks. */
+/** The table needs each page's size, clock and links. */
 async function ensureBrowseStats(token) {
   const b = activeBrowse();
-  if (!isPro() || !b || b.loading || b.error || b.hasStats || b.statsLoading || b.statsFailed) return;
+  if (!pagesAsTable() || !b || b.loading || b.error || b.hasStats || b.statsLoading || b.statsFailed) return;
   const slug = b.slug;
   b.statsLoading = true;
   try {
@@ -4552,7 +4538,7 @@ function openPageRow(id) {
   }
 }
 
-// ── FILES (Pro) ───────────────────────────────────────────────────────────
+// ── DOMAIN FILES ───────────────────────────────────────────────────────────
 
 function activeFiles() {
   const f = state.files;
@@ -4596,16 +4582,15 @@ async function loadFiles(slug, token, opts) {
 
 /**
  * M1 (v4.4.0 audit): the Files list loads WHENEVER Files becomes the shown
- * tab, not only on a press — a cold boot with Files remembered, Pro turned on
- * with Files remembered, a domain switch, and the re-read after a write
+ * list, not only on a press — a domain switch, and the re-read after a write
  * (refreshDomainFigures drops the stale list). Called at the end of every
  * domain paint; a list already read (or being read) for this domain is left.
  */
 function ensureFilesShown(token, tab) {
-  // "Your brain" (B-2): the Files tab is Pages' Domain files chip (Pro).
+  // "Your brain" (B-2): the Files tab is Pages' Domain files chip.
   const b = activeBrowse();
   const shown = tab === 'pages' && !domainDetailNow() && !!(b && b.folder === 'files');
-  if (!shown || !isPro() || !state.activeSlug || activeFiles()) return;
+  if (!shown || !state.activeSlug || activeFiles()) return;
   loadFiles(state.activeSlug, token, { paint: false }).catch(reportAsyncActionFailure);
 }
 
@@ -4634,7 +4619,7 @@ function onColumnsPick(token, v) {
  * tab (v4.4.0 re-audit, item 4: a pick followed at once by a tab press).
  */
 function reopenColumns(token, v) {
-  if (!isCurrentMount(token) || !colsListbox || !isPro()) return false;
+  if (!isCurrentMount(token) || !colsListbox || !pagesAsTable()) return false;
   if (domainTabFor(currentItemsForFocus()) !== 'pages') return false;
   const t = colsListbox.trigger;
   if (!t || t.isConnected === false) return false;
@@ -4656,7 +4641,7 @@ function retryFiles(token) {
   focusOffBody(['[data-dm-act="files-retry"]']);
 }
 
-/** Pages › Domain files (Pro; was the Files tab, B-2): the list's model. The
+/** Pages › Domain files (was the Files tab, B-2): the list's model. The
  *  paint that shows it starts the read (ensureFilesShown). */
 function domainFilesModel() {
   const f = activeFiles();
@@ -4737,8 +4722,8 @@ function focusId(id, opts) {
   const el = document.getElementById(id);
   if (!el || typeof el.focus !== 'function') return false;
   try { el.focus({ preventScroll: true }); } catch { el.focus(); }
-  // A control focused off screen is brought into view (minor 1: "Turn on
-  // Pro ›" focused a tab 193 px above the top of the pane).
+  // A control focused off screen is brought into view (minor 1: a tab was
+  // focused 193 px above the top of the pane).
   if (opts && opts.scroll && typeof el.scrollIntoView === 'function') {
     try { el.scrollIntoView({ block: 'nearest' }); } catch { /* old engines */ }
   }
@@ -4778,7 +4763,7 @@ function switchDomainTab(id, opts) {
   closeAllListboxes();
   const token = myMountToken;
   // The Domain files list is read by the paint below (ensureFilesShown), as on
-  // every paint that shows it — a press, a cold boot, the Pro switch.
+  // every paint that shows it — a press, a cold boot.
   if (id === 'pages') ensureBrowseStats(token).catch(reportAsyncActionFailure);
   render(token);
   if (!opts || opts.focus !== false) focusId(DOMAIN_TABS_ID + '-tab-' + id);
@@ -4912,15 +4897,14 @@ function wireDomainPage(domain, readonly, token) {
       b.window = BROWSE_RENDER_CAP;
       render(token);
     });
-    // The kind chips (B-2): All · People & things · Ideas · Sources, and Pro's
-    // Domain files. The pressed chip keeps focus.
+    // The kind chips (B-2) and Domain files. The pressed chip keeps focus.
     pages.addEventListener('click', (e) => {
       const chip = e.target && e.target.closest ? e.target.closest('[data-kit-filter]') : null;
       if (!chip) return;
       const b = activeBrowse();
       if (!b) return;
       const id = chip.getAttribute('data-kit-filter');
-      b.folder = id === 'files' && !isPro() ? 'all' : id;
+      b.folder = id;
       b.window = BROWSE_RENDER_CAP;
       render(token);
       const again = document.querySelector('[data-dm-panel="pages"] [data-kit-filter="' + id + '"]');
@@ -4935,6 +4919,10 @@ function wireDomainPage(domain, readonly, token) {
         if (!state.sectionPrefs || typeof state.sectionPrefs !== 'object') state.sectionPrefs = {};
         state.sectionPrefs.lens = id;
         writeSectionPrefs();
+      } else if (which === 'dm-view') {
+        state.pagesView = id === 'table' ? 'table' : 'rows';
+        try { localStorage.setItem(PAGES_VIEW_KEY, state.pagesView); } catch { /* the app forgets */ }
+        if (state.pagesView === 'table') ensureBrowseStats(token).catch(reportAsyncActionFailure);
       } else {
         b.folder = id;
       }
@@ -4999,17 +4987,6 @@ function wireDomainPage(domain, readonly, token) {
       shell.navigate('memory');
     });
   }
-  const quiet = document.querySelector('.dmp-quiet');
-  if (wireOnce(quiet, '__dmWired')) {
-    quiet.addEventListener('click', (e) => {
-      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="pro-on"]') : null;
-      if (!t) return;
-      setPro(true);
-      // The line leaves with Pro on; focus goes to the shown tab, in view,
-      // never body.
-      focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
-    });
-  }
 }
 
 function renderMain(token) {
@@ -5068,7 +5045,6 @@ function renderMain(token) {
   if (!domain) { setMain(domainsHeader(), token); return; }
 
   const readonly = state.readonlySet.has(domain.slug);
-  const pro = isPro();
   const items = domainPageItems(domain, readonly);
   const tab = domainTabFor(items);
   // B-3: a DETAIL panel (Shared Brain, Projects) shows in place of the tabs.
@@ -5081,7 +5057,7 @@ function renderMain(token) {
   const html =
     renderKnowledgeNotice() +
     domainHeaderHtml(domain, readonly, items, tab) +
-    // UNFOLDED, ALWAYS, in both modes: a data-loss notice about this domain.
+    // UNFOLDED, ALWAYS: a data-loss notice about this domain.
     (readonly ? notice({ tone: 'attention', title: 'Edits here are not kept', line: MIRROR_WARNING }) : '') +
     renderLifecycleCard() +
     (state.lifecycleOutcome ? renderBanner(state.lifecycleOutcome) : '') +
@@ -5101,9 +5077,7 @@ function renderMain(token) {
       : '<section class="dmp-panel"' + panelAttrs('health', on('health')) + '><p class="dmp-wait" aria-busy="true">Checking this wiki…</p></section>') +
     // PROJECTS and SHARED BRAIN are DETAIL panels since "Your brain" (B-3):
     // always in the column, shown only when opened from "Goes to" or "···".
-    projectsPanelHtml(readonly, detail === 'projects') +
-    // Always a child (hidden in Pro), so the column keeps its shape.
-    (pro ? '<div class="dmp-quiet" hidden></div>' : moreInProLine(false));
+    projectsPanelHtml(readonly, detail === 'projects');
 
   setMain(html, token);
   const askBtn = document.getElementById('dm-ask-btn');
@@ -5112,9 +5086,9 @@ function renderMain(token) {
     askBtn.addEventListener('click', () => goToChatScoped(domain.slug));
   }
   wireDomainPage(domain, readonly, token);
-  // Pro's Pages table: the figures ride the first list read (Y-S5); this
+  // The Pages table: its figures ride the first list read (Y-S5); this
   // asks again only for a list from an older server that sent none.
-  if (pro) ensureBrowseStats(token).catch(reportAsyncActionFailure);
+  if (pagesAsTable()) ensureBrowseStats(token).catch(reportAsyncActionFailure);
   ensureFilesShown(token, tab);
   // "Goes to" (B-3): the install's Shared Brain connections, once per mount.
   if (!state.sbList) loadSharedList(token).catch(reportAsyncActionFailure);
@@ -5281,8 +5255,8 @@ async function loadBrowse(slug, token) {
     // read "Memory 0" until something else happened to refresh it.
     // "Your brain" (2026-12-02): the per-page figures (`stats`: links, the
     // clock, a Source's original file) and the sources-added record
-    // (`activity`) ride the SAME read — the Pages rows and picture need them in
-    // both modes, and Pro's table no longer pays a second full read (Y-S5).
+    // (`activity`) ride the SAME read — the Pages rows and picture need them,
+    // and the table no longer pays a second full read (Y-S5).
     const data = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/list?include=memory,stats,activity');
     if (!isCurrentMount(token)) return;
     const b = state.browse;
@@ -6959,32 +6933,7 @@ function healthReviewButton(row, primary, hold, crossMountBusy) {
     (running ? buttonRingHtml() + ' Merging…' : 'Review…') + '</button>';
 }
 
-// Who reads the Recent changes: the open list, and Pro's Last time column (y7),
-// which drew "—" on every row while the list stayed shut (it was never read).
-function changeRecordsWanted() {
-  return state.expandedGroups.has('changes') || isPro();
-}
-
-// Pro's Last time cell: the newest Recent change of that check on THIS computer.
-function lastTimeHtml(key) {
-  const last = lastTimeOf(key, state.changeRecords);
-  if (!last) return NONE_HERE;
-  return escapeHtml(last.verb) + ' <span data-age-at="' + escapeHtml(last.at) + '" data-age-text>' + escapeHtml(relTime(last.at)) + '</span>';
-}
-
-// The checks Pro lists as "Clear" when nothing is open (y7), by lane.
-const PRO_CLEAR_FREE = [
-  ['missingBacklinks', 'Pages missing a link back'], ['folderPrefixLinks', 'Links written with a folder name'],
-  ['summaryLinkSections', 'Summaries with untidy link lists'], ['brokenLinks', 'Broken links with a known target'],
-  ['indexDrift', 'The page list is out of date'],
-];
-const PRO_CLEAR_CHOICE = [
-  ['crossFolderDupes', 'Same name in two folders'],
-  ['hyphenVariants', 'Nearly the same name'], ['orphans', 'Pages nothing links to'], ['brokenLinksOpen', 'Links to pages that don’t exist'],
-];
-
 function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalidating, ageSpan, lookedAt, revealCls, rescan) {
-  const pro = isPro();
   const hold = !!revalidating;
   const inputs = healthChoiceInputs(readonly);
   const tally = healthTally(report, inputs);
@@ -6995,13 +6944,16 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
   const runsOn = state.aiRunsOn || (state.aiAvailable ? null : { job: 'wiki-health', needsKey: true });
 
   // ── The ring card (B-4) ──
+  const nothing = free.length === 0 && choices.length === 0;
+  const checks = checksLine(free.concat(choices));
   const checked = revalidating ? 'checking…' : (lookedAt ? 'checked ' + ageSpan : '');
   const html = [ringCard({
     tally, legend: ringLegend(tally), revalidating,
     checkedHtml: HEALTH_INFO.btn + checked,
-    // Pro adds what the app knows about the run: how many checks. The time a scan
-    // took is not in the report, so it is not claimed (y7 shows "· 0.7 s").
-    proLine: pro ? HEALTH_CHECKS.length + ' checks' : '',
+    // The checks with nothing open are one figure and their names behind its ⓘ
+    // Always drawn: the card keeps its height when a repair closes the last check.
+    checksHtml: escapeHtml(checks.line) + (checks.clear.length
+      ? infoTip({ id: 'yh-checks-info', key: 'domains.health-checks', detail: 'Clear now: ' + checks.clear.join(', ') + '.' }) : ''),
     rescanHtml: rescan,
   }) + HEALTH_INFO.panel];
 
@@ -7009,16 +6961,12 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
   if (crossMountBusy && !state.busyKey) html.push(renderStatus({ state: 'attention', title: 'An earlier fix on this domain is still running. Wait for it to finish before starting another.' }));
   if (readonly) html.push(renderMirrorNote());
 
-  const proCells = (row) => (pro ? { affects: affectsText(row), lastHtml: lastTimeHtml(row.key) } : null);
-  const clearRow = (key, title) => healthRow({ key: 'clear-' + key, icon: 'page', title, clear: true, pro: { affects: '', lastHtml: lastTimeHtml(key) } });
-  const nothing = free.length === 0 && choices.length === 0;
-  // Simple: each lane is its own card. Pro (y7): ONE table, every lane a sub-head.
   const lanes = [];
 
   // ── Free repairs (B-5a) ──
-  if (!nothing || pro || state.healthTrace) {
+  if (!nothing || state.healthTrace) {
     const rows = free.map((r) => { const rowHtml = healthRow({
-      key: r.key, icon: r.icon, title: r.title, reason: r.reason, pro: proCells(r),
+      key: r.key, icon: r.icon, title: r.title, reason: r.reason,
       buttonHtml: r.preview && !readonly ? actionChip({
         action: 'indexPlan', alias: 'dm',
         attrs: stateAttrs(state.busyKey === 'indexRebuildPlan', hold || !!state.busyKey || crossMountBusy),
@@ -7034,7 +6982,6 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     // so the answer takes no room: a button there grew the row by 28 px at phone width.
     return state.busyKey !== 'group:' + r.key ? rowHtml : rowHtml.replace('<li class="yh-row', '<li aria-busy="true" class="yh-row')
       .replace(/<span class="yh-ic">[\s\S]*?<\/span>/, '<span class="yh-ic">' + buttonRingHtml() + '<span class="visually-hidden">Repairing…</span></span>'); });
-    if (pro) for (const [k, t] of PRO_CLEAR_FREE) if (!free.some((r) => r.key === k)) rows.push(clearRow(k, t));
     const here = renderAnchorHere('lane:free', crossMountBusy);
     const end = renderAnchorHere('lane-end:free', crossMountBusy);
     const trace = renderLaneTrace('free');
@@ -7046,7 +6993,7 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
             stateAttrs(running, hold || !!state.busyKey || crossMountBusy) + '>' +
             (running ? buttonRingHtml() + (run ? ' Repairing ' + n0(run.i) + ' of ' + n0(run.n) + '…' : ' Repairing…')
               : 'Repair ' + n0(scope.pages) + (scope.pages === 1 ? ' page' : ' pages') + ' · free') + '</button>';
-      lanes.push(lane({ kind: 'free', pro, count: free.length, note: readonly || (!free.length && pro) ? '' : 'no AI · nothing deleted',
+      lanes.push(lane({ kind: 'free', count: free.length, note: readonly ? '' : 'no AI · nothing deleted',
         // The trace's place is always drawn (empty when there is none): at phone width it
         // is its own reserved line, so a trace arriving or moving lanes moves nothing.
         actionHtml: '<span class="yh-trace">' + trace + '</span>' + repair,
@@ -7064,21 +7011,17 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
           : healthReviewButton(r, isPrimary, hold, crossMountBusy);
       }
       return healthRow({
-        key: r.key, icon: r.icon, title: r.title, reason: r.reason, deletes: r.deletes, need: true, pro: proCells(r),
+        key: r.key, icon: r.icon, title: r.title, reason: r.reason, deletes: r.deletes, need: true,
         buttonHtml: button,
         open: r.kind === 'pairs' ? null : { key: r.key, label: 'Show the ' + n0(r.units) + ' on this list' },
         afterHtml: renderAnchorHere('group:' + r.key, crossMountBusy),
       });
     });
-    // Duplicates have no Clear row: Possible duplicates, in the next lane, says
-    // whether every pair was compared. A second row here came the moment that
-    // answer arrived, so the page moved under a press (Pro, a wiki with no pairs).
-    if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k)) rows.push(clearRow(k, t));
     const end = renderAnchorHere('lane-end:decision', crossMountBusy);
     const trace = renderLaneTrace('decision');
     const aside = '<span class="yh-trace">' + trace + '</span>';
-    if (choices.length || pro) {
-      lanes.push(lane({ kind: 'choices', pro, count: choices.length, rowsHtml: rows.join(''), endHtml: end, asideHtml: aside }));
+    if (choices.length) {
+      lanes.push(lane({ kind: 'choices', count: choices.length, rowsHtml: rows.join(''), endHtml: end, asideHtml: aside }));
     } else if (end || trace) {
       lanes.push('<div class="yh-lane-end-only" data-row-key="lane:decision">' + (trace ? '<p class="yh-trace">' + trace + '</p>' : '') + end + '</div>');
     }
@@ -7094,21 +7037,18 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
   // that is not published is said on each priced button).
   const runWarns = !!(runsOn && runsOn.needsKey === true);
   const quiet = !readonly && !runWarns && runsOn && (runsOn.modelLabel || runsOn.model);
-  // The same in both modes (never-hide): the model's name as the lane's note,
+  // The model's name as the lane's note,
   // the rest of the old line ("each AI action shows its cost · Change model")
   // behind its ⓘ.
   const aiNote = quiet ? 'runs on ' + String(runsOn.modelLabel || runsOn.model) : '';
   const aiInfo = quiet ? infoTip({ id: 'yh-ai-info', key: 'domains.health-ai', more: { label: 'Change model', attrs: { 'data-ai-run-door': 'model' } } }) : '';
-  if (pro) {
-    lanes.push(lane({ kind: 'unchecked', pro, count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
-    html.push(proTable(lanes.join('')));
-  } else if (nothing && !state.healthTrace) {
-    html.push(nothingCard({ checks: HEALTH_CHECKS.length }) + lane({ kind: 'unchecked', count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
+  if (nothing && !state.healthTrace) {
+    html.push(nothingCard() + lane({ kind: 'unchecked', count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
   } else {
     html.push(lanes.join('') + lane({ kind: 'unchecked', count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
   }
   if (!readonly) {
-    // The no-key WARNING stays its own line in both modes; the spend of the
+    // The no-key WARNING stays its own line; the spend of the
     // last run is an outcome, always shown.
     const runLine = runWarns ? renderRunsOn(runsOn, { id: 'dm-quick-runs-on', figuresNote: 'each AI action shows its cost' }) : '';
     const spent = state.aiSpent && domain && state.aiSpent.slug === domain.slug
@@ -7136,7 +7076,7 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     after: { changes: renderAnchorHere('quiet:changes', crossMountBusy), left: renderAnchorHere('quiet:left', crossMountBusy) },
   }));
   // Fix round A (gate #8): no closing prose — undo is the Recent changes row.
-  return '<div class="yh' + (pro ? ' yh-pro' : '') + (revealCls || '') + '" data-yh-mode="' + (pro ? 'pro' : 'simple') + '">' + html.join('') + '</div>';
+  return '<div class="yh' + (revealCls || '') + '">' + html.join('') + '</div>';
 }
 
 // THE NOT-CHECKED ROW: Possible duplicates, an AI-paid offer (B-5c, F1). The same
@@ -7189,11 +7129,9 @@ function renderCompareRowV2(runsOn, busy, crossMountBusy, hold, readonly) {
     ? '<div class="dm-lane-note" data-row-key="compare-failed">' + n0(s.failedPairs) + (s.failedPairs === 1 ? ' pair' : ' pairs') + ' could not be compared because the AI call failed. They will be tried again next time.</div>'
     : '';
   const arrivals = state.compareArrivals && state.compareArrivals.slug === state.activeSlug ? state.compareArrivals.count : 0;
-  const total = c ? c.total : null;
   return healthRow({
     key: 'compare', icon: 'merge', title: 'Possible duplicates', reason: reading,
     markerHtml: mark, buttonHtml: actions,
-    pro: isPro() ? { affects: total === null ? '—' : n0(c.checked) + ' of ' + n0(total) + (total === 1 ? ' pair compared' : ' pairs compared'), lastHtml: lastTimeHtml('duplicates') } : null,
     open: c && c.checked > 0 && !readonly ? { key: 'compare', label: 'Show the comparisons' } : null,
     afterHtml: renderAnchorHere('group:compare', crossMountBusy) + failed + compareAll.line(state.activeSlug, arrivals),
   }).replace('<span class="yh-reason">', '<span class="yh-reason dm-compare-reading" data-compare-reading>');
@@ -7678,7 +7616,7 @@ function renderBanner(banner) {
   const detail = typeof b.detail === 'string' && b.detail.trim()
     ? '<span class="dm-banner-detail">' + escapeHtml(b.detail.trim()) + '</span>'
     : '';
-  // An outcome: never Pro-only (data-never-pro, read by the never-hide guard)
+  // An outcome (data-never-pro, read by the never-hide guard)
   // and focusable, so focus can land on it after the press that produced it
   // removed the control (v4.4.0 audit, minor 1).
   return '<div class="dm-banner ' + cls + '" tabindex="-1" data-never-pro>' + ic +
@@ -8610,7 +8548,7 @@ function onHealthClick(e) {
     const token = myMountToken;
     const slug = domain.slug;
     openPublishedDrawer({
-      token, domain: slug, pro: isPro(),
+      token, domain: slug,
       returnFocusTo: 'yh-open-published', openReader, isCurrentReader,
       onDone: (outcome) => {
         state.publishedDone = outcome && outcome.added > 0 ? { slug, added: outcome.added } : null;
@@ -10284,28 +10222,6 @@ function restoreOpenInfoPanels(ids) {
   }
 }
 
-/**
- * The Pro switch flipped (phase 3): the layout changes (tabs, columns, the
- * figure strip), so the page repaints at once — the Files list and the
- * table's figures are read by that paint when they are now shown. Focus that
- * was on this page stays on it (the shown tab when its control left).
- * Named, not inline, so scripts/test-domain-behaviour.js drives it.
- */
-function onDomainProChange(mountToken) {
-  if (!isCurrentMount(mountToken)) return;
-  closeAllListboxes();
-  const act = typeof document !== 'undefined' ? document.activeElement : null;
-  const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('view-root') : null;
-  const hadFocus = !!(act && root && root.contains(act));
-  render(mountToken);
-  if (isPro()) ensureBrowseStats(mountToken).catch(reportAsyncActionFailure);
-  // Pro's Last time column (y7): the Recent changes it reads, once.
-  if (state.health && state.healthSlug === state.activeSlug && state.changeRecords === null && changeRecordsWanted()) loadChangeRecords(state.activeSlug).catch(reportAsyncActionFailure);
-  if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
-    focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
-  }
-}
-
 function render(token, mode) {
   // A paint never closes an open menu on this page: it waits, and is retried
   // (a press closes its menu before its handler runs, so a press is never kept
@@ -10336,7 +10252,7 @@ function render(token, mode) {
 }
 
 let renderDeferred = null;
-/** The Columns menu's instance (Pro Pages), reopened after a pick. */
+/** The Columns menu's instance (Pages as a table), reopened after a pick. */
 let colsListbox = null;
 
 /**
@@ -10453,9 +10369,6 @@ registerView('domains', {
     // "last save …") tick, through the ONE app clock (shared/age-ticker.js),
     // which rewrites only `[data-age-at]` text and never re-renders. A local
     // day change repaints, so day-precision ages ("today") roll over too.
-    // Phase 3: Pro changes the layout (tabs, columns, the figure strip), so the
-    // page repaints on the switch. Focus that was on this page stays on it.
-    const offPro = onProChange(() => onDomainProChange(mountToken));
     const unsubscribeAges = subscribeAgeTicker({
       onDayChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
     });
@@ -10501,7 +10414,6 @@ registerView('domains', {
     // exactly as it was, matching this file's persist-across-mounts design.
     return () => {
       if (typeof unsubscribeWriteGate === 'function') unsubscribeWriteGate();
-      offPro();
       closeAllListboxes();
       if (renderDeferred) { clearTimeout(renderDeferred); renderDeferred = null; }
       writesInFlight.clear();
