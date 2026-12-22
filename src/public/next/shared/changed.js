@@ -19,19 +19,19 @@ const SETUP_CHANGED = 'curator:setup-changed';
 /** How long an answer waits for a second one, or for Setup's own word. */
 export const TELL_MS = 40;
 
-/** The requests that change what Home, Setup or the rail shows. `+` is one name in the address, `,` separates them. */
+/** The requests that change what Home, Setup or the rail shows. `+` is one name in the address. */
 const COUNTS = [
-  '/config/api-keys, /config/api-keys/disconnect, /config/domains-path, /config/pick-folder, /config/settings-files/set-aside',
-  '/domains, /domains/+, /trash/+/+/restore, /computers/this',
-  '/memory/+/projects, /memory/+/projects/+, /memory/+/+/scopes/+, /memory/+/+/orchestration',
-  '/setup/tools, /setup/projects/+/+/repo, /setup/projects/+/+/recheck, /setup/instructions-all/apply, /setup/instructions-all/team-left',
-  '/setup/connect/hide, /setup/connect/apply, /setup/connect/undo, /setup/connect/remove, /setup/connect/instructions/apply, /setup/connect/extension/apply',
-  '/sync/auto, /sync/lane, /sync/lane/restart, /sync/set-aside-foreign, /sync/setup, /sync/push, /sync/pull, /sync/sync, /sync/disconnect, /sync/token',
-  '/github-access/+, /cloud/deploy, /cloud/domains, /cloud/update, /cloud/remove, /cloud/read-token',
-  '/sharedbrain/enable-flag, /sharedbrain/save, /sharedbrain/+, /sharedbrain/+/token, /sharedbrain/+/unskip',
-  '/team/start, /team/connect, /team/join, /team/+/+/answer, /team/+/+/share, /team/+/+/leave, /team/+/+/remove, /team/+/+/stop',
-  '/team/+/+/orchestrator, /team/+/+/orchestrator/answer, /team/+/+/undo, /team/+/+/apart, /team/+/+/restart, /team/+/+/held/+',
-].join(', ').split(', ').map((p) => new RegExp('^/api' + p.replaceAll('+', '[^/]+') + '$'));
+  '/config/api-keys', '/config/api-keys/disconnect', '/config/domains-path', '/config/pick-folder', '/config/settings-files/set-aside',
+  '/domains', '/domains/+', '/trash/+/+/restore', '/computers/this',
+  '/memory/+/projects', '/memory/+/projects/+', '/memory/+/+/scopes/+', '/memory/+/+/orchestration',
+  '/setup/tools', '/setup/projects/+/+/repo', '/setup/projects/+/+/recheck', '/setup/instructions-all/apply', '/setup/instructions-all/team-left',
+  '/setup/connect/hide', '/setup/connect/apply', '/setup/connect/undo', '/setup/connect/remove', '/setup/connect/instructions/apply', '/setup/connect/extension/apply',
+  '/sync/auto', '/sync/lane', '/sync/lane/restart', '/sync/set-aside-foreign', '/sync/setup', '/sync/push', '/sync/pull', '/sync/sync', '/sync/disconnect', '/sync/token',
+  '/github-access/+', '/cloud/deploy', '/cloud/domains', '/cloud/update', '/cloud/remove', '/cloud/read-token',
+  '/sharedbrain/enable-flag', '/sharedbrain/save', '/sharedbrain/+', '/sharedbrain/+/token', '/sharedbrain/+/unskip',
+  '/team/start', '/team/connect', '/team/join', '/team/+/+/answer', '/team/+/+/share', '/team/+/+/leave', '/team/+/+/remove', '/team/+/+/stop',
+  '/team/+/+/orchestrator', '/team/+/+/orchestrator/answer', '/team/+/+/undo', '/team/+/+/apart', '/team/+/+/restart', '/team/+/+/held/+',
+].map((p) => new RegExp('^/api' + p.replaceAll('+', '[^/]+') + '$'));
 /** POSTs of those shapes that only look. */
 const LOOKS = /^\/api\/(?:sharedbrain\/(?:parse-invite|check-clash|generate-invite|validate-pat)|github-access\/(?:refresh|check|look))$/;
 
