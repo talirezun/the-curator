@@ -46,7 +46,6 @@ const MAX_SUMMARY_LENGTH = 60_000;    // generous; covers very rich research sum
 
 // Slugs we never let be overwritten via MCP — these are app-managed.
 const REFUSED_SLUGS = new Set(['index', 'log']);
-const REFUSED_FILES = new Set(['index.md', 'log.md', 'CLAUDE.md']);
 
 export const compileToWikiDefinition = {
   name: 'compile_to_wiki',
@@ -154,7 +153,7 @@ function validateAdditionalPath(p) {
     return "folder must be 'entities/' or 'concepts/' (summaries/ is reserved for the auto-generated summary page)";
   }
   const slug = file.slice(0, -3);
-  if (REFUSED_SLUGS.has(slug) || REFUSED_FILES.has(file)) return 'path targets a reserved file';
+  if (REFUSED_SLUGS.has(slug)) return 'path targets a reserved file';
   if (!/^[a-z0-9][a-z0-9\-]*$/i.test(slug)) return `slug "${slug}" must be lowercase alphanumeric with hyphens`;
   return null;
 }

@@ -5,6 +5,7 @@ import path from 'path';
 import { existsSync } from 'fs';
 import { unlink } from 'fs/promises';
 import { tmpdir } from 'os';
+import { isSourceFile, refusedSourceAdvice } from '../public/next/shared/source-types.js';
 import { ingestFile, planRepeatIngest, sourceTextForGate } from '../brain/ingest.js';
 import { hashRawSource } from '../brain/raw-store.js';
 import { estimateIngestQueueCost } from '../brain/ingest-queue.js';
@@ -179,9 +180,7 @@ const upload = multer({
     fieldArrayIndexLimit: 0,
   },
   fileFilter(req, file, cb) {
-    const allowed = ['.txt', '.md', '.pdf'];
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (allowed.includes(ext)) {
+    if (isSourceFile(file.originalname)) {
       cb(null, true);
     } else {
       // Plain-English, actionable message — caught and turned into a JSON
@@ -189,7 +188,7 @@ const upload = multer({
       // Express's default HTML error page). Tagged curatorUserFacing so the
       // middleware relays it verbatim; only errors we ourselves construct
       // and vet get that treatment (see the middleware for why).
-      const err = new Error(`Unsupported file type: ${ext} — The Curator can add .txt, .md and .pdf files.`);
+      const err = new Error(`"${file.originalname}" was not added. ${refusedSourceAdvice(file.originalname)}`);
       err.curatorUserFacing = true;
       cb(err);
     }

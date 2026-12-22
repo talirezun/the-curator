@@ -546,7 +546,7 @@ const E = {
   'ingest.page': {
     label: 'About adding a source',
     title: 'Add a source',
-    lead: '**Add a source** reads a PDF, Markdown or text file and turns it into pages of your knowledge.',
+    lead: '**Add a source** reads a PDF, Markdown, text or CSV file and turns it into pages of your knowledge.',
     points: [
       { icon: 'file', text: 'Each source becomes entity, concept and summary pages.' },
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },

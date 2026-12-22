@@ -97,6 +97,7 @@ import { lstat, readFile, appendFile, mkdir, link, unlink } from 'fs/promises';
 import { writeRecorder } from './atomic-write.js';
 import path from 'path';
 import { rawPath, wikiPath } from './files.js';
+import { whyNotText } from './text-decode.js';
 import { resolveInsideWiki } from './wiki-read.js';
 import { getWikiPage } from './wiki-read.js';
 
@@ -631,7 +632,7 @@ function sliceToByteBudget(text, maxBytes) {
  * Binary safety is the point of this function. A PDF's bytes must never reach
  * the JSON-RPC stream, and MCP's storage adapter cannot help here (it forces
  * 'utf8', which would mangle a PDF into replacement characters rather than
- * refuse it). So: PDFs go through the real pdf-parse extractor, and anything
+ * refuse it). So: PDFs go through the PDF reader (pdf-text.js), and anything
  * that is not decodable text is REFUSED rather than emitted as mojibake.
  *
  * @param {string} absPath  Must have come from resolveRawSource.
@@ -663,25 +664,10 @@ export async function readRawSourceText(absPath, maxChars = MAX_EXTRACT_CHARS) {
     return { ok: false, reason: 'unreadable', message: 'Extractor returned no text.' };
   }
 
-  // Binary refusal. extractText decodes anything that is not a .pdf as text:
-  // every text file gets the old utf8 read (text-decode.js; UTF-16 with a BOM is
-  // decoded), and bytes that look binary (a NUL, many control bytes) get the old lossy utf8
-  // read, and Node's utf8 decoder does not fail on binary — it substitutes U+FFFD. So a hand-dropped .docx/.zip/image in raw/ would
-  // otherwise be emitted as a wall of replacement characters. Two signals:
-  // a NUL byte (never present in real text) or a high density of U+FFFD.
-  const sample = text.slice(0, 8192);
-  if (sample.includes('\u0000')) {
-    return {
-      ok: false, reason: 'binary',
-      message: 'This file is binary, not text — The Curator will not send its bytes.',
-    };
-  }
-  const replacements = (sample.match(/�/g) || []).length;
-  if (sample.length > 0 && replacements / sample.length > 0.05) {
-    return {
-      ok: false, reason: 'binary',
-      message: 'This file does not decode as text — The Curator will not send its bytes.',
-    };
+  // Binary refusal: a hand-dropped .docx, .zip or image in raw/ would otherwise be sent as
+  // a wall of replacement characters (whyNotText, the test an ingest makes too).
+  if (whyNotText(text)) {
+    return { ok: false, reason: 'binary', message: 'This file does not read as text — The Curator will not send its bytes.' };
   }
 
   const totalChars = text.length;

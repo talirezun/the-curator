@@ -218,8 +218,9 @@ import {
   userMessageFrom, errorFromResponse, renderUserError, renderErrorDetail,
   plainError, errorDetailOf, supportLineText,
 } from '../shared/net.js';
+import { SOURCE_EXTENSIONS, SOURCE_ACCEPT, SOURCE_TYPES_LINE, isTextSource, refusedSourceAdvice } from '../shared/source-types.js';
 
-const ALLOWED_EXT = ['.txt', '.md', '.pdf'];
+const ALLOWED_EXT = SOURCE_EXTENSIONS;
 const QUEUE_API = '/api/ingest-queue';
 
 function freshState() {
@@ -2382,7 +2383,7 @@ function renderDropZoneHtml({ disabled, multiHint }) {
       '</div>' +
       '<div class="ing-drop-formats">Accepts ' + formats + '</div>' +
       batchHint +
-      '<input type="file" id="ing-file-input" accept=".txt,.md,.pdf" multiple hidden' + (disabled ? ' disabled' : '') + ' />' +
+      '<input type="file" id="ing-file-input" accept="' + SOURCE_ACCEPT + '" multiple hidden' + (disabled ? ' disabled' : '') + ' />' +
     '</div>'
   );
 }
@@ -3465,7 +3466,7 @@ function pickSingleFile(token, fileList) {
 
   if (!ALLOWED_EXT.includes(ext)) {
     state.file = null;
-    state.fileError = 'Unsupported file type: ' + ext + '. Use .txt, .md, or .pdf.';
+    state.fileError = file.name + ': ' + refusedSourceAdvice(file.name);
     render(token);
     return;
   }
@@ -3982,7 +3983,7 @@ function resetQueueSelection(token) {
 const queueFileHardData = new WeakMap();
 async function fileHardData(file) {
   try {
-    if (!file || typeof file.text !== 'function' || !/\.(md|txt)$/i.test(String(file.name || ''))) return null;
+    if (!file || typeof file.text !== 'function' || !isTextSource(file.name)) return null;
     if (queueFileHardData.has(file)) return queueFileHardData.get(file);
     const v = sourceHasHardData((await file.text()).slice(0, 80000));
     queueFileHardData.set(file, v);
@@ -5751,10 +5752,10 @@ function addDropHtml() {
       '<span class="ing-add-drop-ic" aria-hidden="true">' + kitIcon('source', { size: 18 }) + '</span>' +
       '<span class="ing-add-drop-text">' +
         '<span class="ing-drop-headline"><span class="ing-drop-idle">Drop sources here</span><span class="ing-drop-hot">Release to add</span></span>' +
-        '<span class="ing-add-drop-sub">PDF · Markdown · text · add several at once</span>' +
+        '<span class="ing-add-drop-sub">' + SOURCE_TYPES_LINE + ' · add several at once</span>' +
       '</span>' +
       button({ kind: 'secondary', label: 'Choose files…', id: 'ing-add-choose', disabled }) +
-      '<input type="file" id="ing-file-input" accept=".txt,.md,.pdf" multiple hidden' + (disabled ? ' disabled' : '') + ' aria-label="Choose sources to add" />' +
+      '<input type="file" id="ing-file-input" accept="' + SOURCE_ACCEPT + '" multiple hidden' + (disabled ? ' disabled' : '') + ' aria-label="Choose sources to add" />' +
     '</div>'
   );
 }
@@ -5777,7 +5778,7 @@ function addStagedHtml(m) {
   const refusedHere = Array.isArray(state.stageRefused) ? state.stageRefused : [];
   const refusedThere = m.rows.filter((r) => r.rejected);
   if (refusedHere.length || refusedThere.length) {
-    const words = refusedHere.map((nm) => nm + ' (only PDF, Markdown and text files)')
+    const words = refusedHere.map((nm) => nm + ' (' + refusedSourceAdvice(nm) + ')')
       .concat(refusedThere.map((r) => r.name + ' (' + r.rejected + ')'));
     notes.push(addNotice('attention', words.length === 1 ? 'One file won’t be added' : words.length + ' files won’t be added', words.join(' · ')));
   }
