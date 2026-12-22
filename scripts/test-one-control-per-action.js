@@ -491,21 +491,12 @@ section('§3 Home and Backup (Simple and Pro)');
     'needs you': { status: clone(FXB.statusNeeds), overview: clone(FXB.overviewNeeds), originals: clone(FXB.originals), computers: clone(FXB.computers) },
   };
   for (const [w, r] of Object.entries(reads)) {
-    for (const pro of [false, true]) {
-      for (const tab of pro ? ['now', 'connection'] : ['now']) {
-        const f = BM.backupFacts({ ...r, remote: null });
-        const pic = livePicture({ f, now: NOWB, pro });
-        const pictureHtml = BP.pictureHtml(pic, { rename: true });
-        const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
-        const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
-        const panels = pro ? BP.backupNowPanel({ active: tab === 'now', rowsHtml })
-          + BP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false }) : '';
-        // Only the active Pro panel is on screen (the others carry `hidden`).
-        screen('Backup · ' + w + ' · ' + (pro ? 'Pro · ' + tab : 'Simple'), () => BP.backupPage({ pro,
-          backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml,
-          tabsHtml: pro ? tabs({ id: BM.SYNC_TABS_ID, label: 'Backup', items: BM.backupTabItems(f), active: tab, pro: true }) : '', panelsHtml: panels }), pro);
-      }
-    }
+    const f = BM.backupFacts({ ...r, remote: null });
+    const pic = livePicture({ f, now: NOWB });
+    const pictureHtml = BP.pictureHtml(pic, { rename: true });
+    const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
+    const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
+    screen('Backup · ' + w, () => BP.backupPage({ backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml }), false);
   }
 }
 
