@@ -1132,8 +1132,8 @@ function keptCopyApplies(p) {
 const CLOUD_SETTINGS_RE = /^\.curator\/cloud\/[0-9a-f]{4,16}\.json$/;
 /**
  * Of two versions of one computer's Claude & ChatGPT settings, the later (`at`; its
- * writer never goes back in time). They reach GitHub by themselves (cloud-publish.js
- * sendCloudSettings), so a computer meets its own earlier file there, and git's
+ * writer never goes back in time). They reach GitHub by themselves
+ * (sendCloudSettings), so a computer meets its own earlier file there, and git's
  * preference would send a domain again that the person has unticked. Equal: ours.
  */
 export function laterSettings(ours, theirs) {
@@ -2937,7 +2937,7 @@ export async function changesWaitingFor(sha, { gitDir } = {}) {
   let value = null;
   try {
     const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', sha, origin], { gitDir });
-    // Not Claude & ChatGPT's settings: that computer may have sent them itself, outside a backup (cloud-publish.js).
+    // Not Claude & ChatGPT's settings: that computer may have sent them itself, outside a backup (sendCloudSettings).
     value = stdout.split('\0').filter((p) => p && !CLOUD_SETTINGS_RE.test(p)).length;
   } catch { value = null; }
   if (_waitingForCache.size > 64) _waitingForCache = new Map();
