@@ -22,7 +22,7 @@
  *   · zooming never jumps, no upload on a toggle, 0 frames idle.
  * §waiting (F23): the stage's card while a map is opening, queued, failed or not
  * answered, and the map appearing by itself — no press, no reload.
- *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] (`--only frame`: that section alone) [--table] [--stage <dir>]
+ *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] (`--only frame`: that section alone, or `loop`) [--table] [--stage <dir>]
  * --stage serves another copy of shared/constellation (a comparison by hand).
  * Self-skips at exit 0 with no browser.
  */
@@ -171,7 +171,25 @@ try {
       step(`★ a moving map (${what}): the same movement again adds or removes no element, one layout a frame`, r.frames >= 70 && r.titles >= 4 && r.nodes === 0 && per <= 1.15 && (what !== 'card' || r.card), { ...r, layoutsPerFrame: per });
     }
   };
+  const farLoop = async () => { // §loop (v4.22.0, E1 finding 8): real pointer, the opening view
+    await open('620', { vw: 1440, vh: 900 });
+    await page.evaluate(() => { window.__stage.setTool('select'); window.__stage.setSelection([window.__stage.pageList()[5]]); }); await asleep();
+    const at = await page.evaluate(() => { const r = document.querySelector('.cst-space').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    const drag = async (d) => {
+      const pts = [[-d, -d], [d, -d + 9], [d - 9, d], [-d + 9, d - 9], [-d, -d + 9]].map(([x, y]) => [at[0] + x, at[1] + y]);
+      const ev = (type, [x, y]) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+      await ev('mousePressed', pts[0]); for (const p of pts.slice(1)) { await ev('mouseMoved', p); await delay(30); }
+      const said = await page.evaluate(() => document.querySelector('.cst-lasso-label').textContent); await ev('mouseReleased', pts[4]); await delay(150);
+      return { said, n: await page.evaluate(() => window.__stage.getSelection().count) };
+    };
+    const far = await drag(120);
+    ok1(far.said === 'Zoom in to pick pages here' && far.n === 1, '★ a loop around dots too small to pick: "Zoom in to pick pages here", and the selection already made stays', far);
+    await page.evaluate(() => { const s = window.__stage; const c = s.cameraState(); s.setCamera({ ...c, pos: c.pos.map((v) => v * 0.3) }); }); await asleep();
+    const near = await drag(120);
+    ok1(/^\d+ pages? · /.test(near.said) && near.n > 1, '★ closer, the same loop takes pages', near);
+  };
   if (ONLY === 'frame') await frame();
+  else if (ONLY === 'loop') await farLoop();
   else if (TABLE) {
     const rows = [];
     const scenes = [];
@@ -238,7 +256,7 @@ try {
     const up = await page.evaluate(() => { const a = window.__stage.debug().nav.flagsUploads; const s = window.__stage; s.setLayers({ on: { ...s.layers.on, types: true, links: 'all' } }); return window.__stage.debug().nav.flagsUploads - a; });
     await asleep(); const all = await measure('16', 1, await shot());
     step('Links · All and Page types in a small brain: 0 uploads, the links brighter than at rest', up === 0 && all.link > 130, { up, all });
-    await frame();
+    await frame(); await farLoop();
     const f0 = await page.evaluate(() => window.__stage.debug().frames); await delay(2500); const f1 = await page.evaluate(() => window.__stage.debug().frames);
     step('0 frames in 2.5 s idle', f1 === f0, f1 - f0);
     const nodes = worlds.get('16').doms[0].layout.nodes; const cited = [0, 4].map((i, k) => ({ n: k + 1, ref: { domain: NAMES[0], path: nodes[i].path }, title: nodes[i].title }));

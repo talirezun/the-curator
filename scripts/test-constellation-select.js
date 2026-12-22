@@ -106,6 +106,7 @@ console.log('§5 the words');
 {
   ok(W.selectedCount(0) === 'Nothing selected' && W.selectedCount(1) === '1 selected' && W.selectedCount(1800) === '1,800 selected', 'the tool bar\'s count is ALWAYS words, "Nothing selected" at 0');
   ok(W.lassoLine({ count: 23, byDomain: [{ label: 'Fermentation', count: 19 }, { label: 'Ocean Science', count: 4 }] }) === '23 pages · 19 in Fermentation · 4 in Ocean Science', 'the live line names the other domains (nothing taken unseen)');
+  ok(W.lassoLine({ count: 0 }) === 'No pages inside yet' && W.lassoLine({ count: 0, far: true }) === 'Zoom in to pick pages here', '★ a loop around dots too small to pick says to come closer, never "no pages" (E1 finding 8)');
   ok(W.lassoLine({ count: 18, byDomain: [{ label: 'Fermentation', count: 18 }] }) === '18 pages · all in Fermentation', '"18 pages · all in Fermentation" (s1)');
   ok(W.announceSelection({ count: 0, change: 'clear', undoKey: 'Ctrl+Z' }) === 'Selection cleared · Ctrl+Z brings it back', 'clearing is announced with its undo');
   ok(W.announceSelection({ count: 3, change: 'undo', byDomain: [{ label: 'Fermentation', count: 3 }] }) === 'Selection restored · 3 pages selected · all in Fermentation', 'undo is announced');

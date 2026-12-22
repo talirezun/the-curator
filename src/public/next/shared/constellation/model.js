@@ -276,11 +276,12 @@ export function byDomainWords(byDomain) {
   if (list.length === 1) return 'all in ' + String(list[0].label || '');
   return list.map((d) => fmtCount(n0(d.count)) + ' in ' + String(d.label || '')).join(' · ');
 }
-/** The lasso's live label while it is drawn: "23 pages · 19 in Fermentation · 4 in Ocean Science". */
+/** The lasso's live label while it is drawn: "23 pages · 19 in Fermentation · 4 in Ocean Science". `far`: there are
+ *  pages inside, too small to pick one by one from here (select.js, the visibility rule): never "no pages". */
 export function lassoLine(o) {
   const x = o || {};
   const k = n0(x.count);
-  if (!k) return 'No pages inside yet';
+  if (!k) return x.far ? 'Zoom in to pick pages here' : 'No pages inside yet';
   const where = byDomainWords(x.byDomain);
   return plural(k, 'page', 'pages') + (where ? ' · ' + where : '');
 }
@@ -712,7 +713,7 @@ export function allScreenWords() {
   // CN-24 / CN-25
   const two = [{ label: 'Fermentation', count: 19 }, { label: 'Ocean Science', count: 4 }];
   out.push(...Object.values(TOOLS), selectedCount(0), selectedCount(1), selectedCount(18), selectedSaid(18), byDomainWords(two), byDomainWords(two.slice(0, 1)),
-    lassoLine({ count: 23, byDomain: two }), lassoLine({ count: 0 }), lassoHint('replace'), lassoHint('add'), lassoHint('remove'),
+    lassoLine({ count: 23, byDomain: two }), lassoLine({ count: 0 }), lassoLine({ count: 0, far: true }), lassoHint('replace'), lassoHint('add'), lassoHint('remove'),
     ...Object.values(SELECTION), selectionHead(18), selectionWhere(two), selectionWhere(two.slice(0, 1)), helperAnswerPages(12), helperReadNotQuoted(42), helperLinks(31), helperLayer(41),
     ...['replace', 'add', 'remove', 'toggle', 'clear', 'undo'].map((change) => announceSelection({ count: 18, byDomain: two, change, undoKey: '⌘Z' })),
     OUTSIDE_SELECTION, OUTSIDE_SELECTION_EARLIER, SELECTION_LINE, ASK_PAGE,

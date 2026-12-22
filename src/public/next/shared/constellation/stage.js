@@ -2281,10 +2281,12 @@ export async function mountStage(el, o) {
       allowance: (k) => (p.depth[k] > 0 ? Math.max(fewShare(D.N), Math.min(1, labelAllowance(D.domains[D.dom[k]].rw * h / (2 * p.depth[k] * tanH)) * (layers.titles ? (viewOf(layers) === 'everything' ? 1.4 : 1) : 1))) : 0),
     });
   }
-  function lassoHitsNow(pts) {
+  function lassoHitsNow(pts, visible = lassoVisible()) {
     const { w, h } = stageRect(); projectAll(G.camera, w, h);
-    return lassoHits({ poly: lassoPolygon(pts), N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible: lassoVisible() });
+    return lassoHits({ poly: lassoPolygon(pts), N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible });
   }
+  /** Nothing taken, but dots inside: the person sees pages, so they are told to come closer (E1 finding 8). */
+  const lassoTooFar = (pts, hits) => !hits.length && lassoHitsNow(pts, (g) => !faintG(g)).length > 0;
   function drawLasso() {
     const L = sel.lasso;
     if (!L) { lassoEl.innerHTML = ''; lassoLabelEl.hidden = true; return; }
@@ -2295,8 +2297,9 @@ export async function mountStage(el, o) {
     const hits = L.hits.length > 600 ? L.hits.slice(0, 600) : L.hits;
     for (const g of hits) svg += '<circle class="cst-lasso-hit" cx="' + proj.sx[g].toFixed(1) + '" cy="' + proj.sy[g].toFixed(1) + '" r="6"/>';
     lassoEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h); lassoEl.innerHTML = svg;
+    const far = lassoTooFar(L.pts, L.hits);
     const bd = countByDomain(L.hits, (g) => D.dom[g]).map((e) => ({ label: D.domains[e.k].label, count: e.count }));
-    lassoLabelEl.innerHTML = '<span class="cst-lasso-count">' + esc(W.lassoLine({ count: L.hits.length, byDomain: bd })) + '</span><span class="cst-lasso-hint">' + esc(W.lassoHint(L.mode)) + '</span>';
+    lassoLabelEl.innerHTML = '<span class="cst-lasso-count">' + esc(W.lassoLine({ count: L.hits.length, byDomain: bd, far })) + '</span>' + (far ? '' : '<span class="cst-lasso-hint">' + esc(W.lassoHint(L.mode)) + '</span>');
     lassoLabelEl.hidden = false;
     const last = L.pts[L.pts.length - 1];
     const lw = lassoLabelEl.offsetWidth || 220; const lh = lassoLabelEl.offsetHeight || 44;
@@ -2341,6 +2344,7 @@ export async function mountStage(el, o) {
     drawLasso();
     if (pathLength(simplifyPath(L.raw, 1)) < LASSO_MIN_PX) { clickAt(L.pts[0][0], L.pts[0][1], L.keys); return; }
     const hits = lassoHitsNow(L.pts);
+    if (lassoTooFar(L.pts, hits)) { announce(W.lassoLine({ count: 0, far: true })); return; } // a loop from too far changes nothing, a selection already made included
     const next = applyChange(sel.set, hits, L.mode);
     changeSelection(next, { origin: 'map-lasso', change: L.mode, away: L.mode === 'replace' ? new Map() : sel.away });
   }, true);
