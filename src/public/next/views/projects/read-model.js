@@ -3,43 +3,33 @@
  * (v4.13.0, package P4; owner N-14 … N-17). Pure: no DOM, no fetch, no clock
  * (every `now` is passed in), so scripts/test-what-they-read.js drives it.
  *
- * The tab answers ONE question — "what does an agent harness read when it
- * starts work on this project, and what goes into it?" — with:
+ * Two parts of a project's page (v4.23.0, no tab of its own any more):
  *
- *   1. THE PICTURE, drawn TO SCALE against a window (a 2% share is drawn as 2%
- *      of the bar), then the same start enlarged into its parts. It is the
- *      REAL `get_project_context` reply measured by `GET …/session-start`,
- *      re-read after every write on this tab and when the window regains
- *      focus; "measured just now" is the client's receive time.
- *      (v4.21.1: with one agent planning, a fourth row, Plan, right under Brief.)
- *   2. THREE ROWS — Brief · Foundational documents · Your brain and Team’s
- *      brain — each opening the right-side drawer, the pressed row kept
- *      selected while its drawer is open (N-14). The Reading budget row is
- *      gone: its three pickers sit behind "Change window or budget…" in the
- *      picture's head.
+ *   1. THE TILES on the page — Brief · Plan (while one agent plans) · documents ·
+ *      domains · Add — each opening its panel on the right (tilesModel).
+ *   2. THE PICTURE, in the panel behind "How much they read": the start drawn TO SCALE
+ *      against a window, then enlarged into its parts. It is the REAL
+ *      `get_project_context` reply, measured by `GET …/session-start`.
  *
- * Simple says WORDS (≈ tokens × 0.75, principle 7: no token arithmetic);
- * Pro says tokens. Every warning — a start that does not fit its window, the
- * documents over their budget, a measurement that failed — is in both modes.
+ * Sizes are said in WORDS (≈ tokens × 0.75); the picture's head says the tokens too.
+ * A start that does not fit its window and documents over their budget are needs of the
+ * page itself (views/memory.js prjKitNeeds).
  */
 
 import { fmtCount, fmtTokens, fmtAgeSkew as fmtAge } from '../../shared/format.js';
 import { formatTokens } from '../../shared/bucket.js';
-// Cold gate 7: the Brief row and the editor say ONE word count (the editor's meter).
-import { sizeOf, meterWords } from '../../shared/md-editor.js';
 // v4.13.0 (N-9): What they read's own over-the-window sentence — "session" leaves
 // Agents' brain; shared/bucket.js's meter keeps its pinned v3.70.0 words.
 const overWindowSentence = (over) => 'Over the window by ≈' + formatTokens(over) + ' tokens when an agent harness starts.';
 import { wordsOfTokens } from './model.js';
 import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT, PLAN_ROW } from '../../shared/words.js';
-import { planWriter, planSaved } from './plan-view.js';
 
 export { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT };
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : (many || one + 's'));
 
-/** The rows, in order (N-14; `plan` only while one agent plans). Ids are stable: the e2e and the drawer selection key on them. */
+/** The tiles that open a panel, in order (`plan` only while one agent plans). Ids are stable: the e2e and the selection key on them. */
 export const ROW_IDS = Object.freeze(['brief', 'plan', 'documents', 'brains']);
 export const ROW_TITLES = Object.freeze({ brief: 'Brief', plan: PLAN_ROW, documents: FOUNDATIONAL, brains: BRAINS_ROW });
 
@@ -82,11 +72,13 @@ export const SHARE_PRESETS = Object.freeze([
 ]);
 export const SHARE_LABEL = 'Your agent harness’s share';
 
-/** "≈20.4k tokens" (Pro) or "≈15,300 words" (Simple) for a token figure. */
-export function sayTokens(tokens, pro) {
+/** "≈15,300 words" for a token figure (principle 7: no token arithmetic). */
+export function sayTokens(tokens) {
   const t = Number.isFinite(tokens) && tokens > 0 ? tokens : 0;
-  return pro ? fmtTokens(t) + ' tokens' : '≈' + fmtCount(wordsOfTokens(t)) + ' words';
+  return '≈' + fmtCount(wordsOfTokens(t)) + ' words';
 }
+/** The same figure in tokens, for the one place that says both. */
+export const inTokens = (tokens) => fmtTokens(Number.isFinite(tokens) && tokens > 0 ? tokens : 0) + ' tokens';
 /** A window's name: "200k", "1M" (the chips' words). */
 export function windowWord(tokens) {
   return String(fmtTokens(tokens)).replace(/^≈/, '');
@@ -132,21 +124,20 @@ export function layersOf(ss) {
 
 /**
  * THE PICTURE. o = { ss (the session-start reply), settings (this computer's
- * window/share), chosen (a chip), pro, receivedAt, now }. Null before the
+ * window/share), chosen (a chip), receivedAt, now }. Null before the
  * first measurement.
  */
 export function pictureModel(o) {
   const x = o || {};
   const layers = layersOf(x.ss);
   if (!layers.length) return null;
-  const pro = !!x.pro;
   const win = windowNow(x);
   const share = shareNow(x);
   const total = layers.reduce((a, l) => a + l.tokens, 0);
   const used = total + (share || 0);
   const over = Math.max(0, used - win);
-  const fig = (t) => (pro ? t : wordsOfTokens(t));
-  const unit = pro ? 'tokens' : 'words';
+  const fig = (t) => wordsOfTokens(t);
+  const unit = 'words';
   const readDocs = (() => {
     const l = layers.find((y) => y.key === 'read');
     return l && Array.isArray(l.parts) ? l.parts.length : 0;
@@ -155,25 +146,25 @@ export function pictureModel(o) {
     const p = PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
     // v4.17.0 (SIMPLIFY #20): one word — "Foundations", the row's own name (never "foundational document").
     const label = l.key === 'read' ? 'Foundations · ' + fmtCount(readDocs || 1) + ', always read' : p.label;
-    return { key: l.key, label, sub: p.sub, value: fig(l.tokens), tokens: l.tokens, tone: p.tone, figure: sayTokens(l.tokens, pro) };
+    return { key: l.key, label, sub: p.sub, value: fig(l.tokens), tokens: l.tokens, tone: p.tone, figure: sayTokens(l.tokens) };
   });
   const scaleParts = [{ label: 'Read at the start', value: fig(total), tone: 'brain' }];
   if (share) scaleParts.push({ label: 'Your agent harness’s own share (your estimate)', value: fig(share), tone: 'off' });
   const chips = [...new Set(WINDOW_CHOICES.concat([win, windowNow({ settings: x.settings, ss: x.ss })]))]
     .sort((a, b) => a - b).map((c) => ({ id: String(c), label: windowWord(c), on: c === win }));
-  const headline = sayTokens(total, pro);
+  const headline = sayTokens(total);
   return {
-    pro,
     unit,
     total,
     headline,
+    tokens: inTokens(total),
     windowTokens: win,
     windowName: windowWord(win),
     share: pctOf(total, win),
     shareLine: pctOf(total, win) + ' of a ' + windowWord(win) + ' window',
-    leftLine: over > 0 ? 'does not fit' : (pro ? sayTokens(win - used, pro).replace(/ tokens$/, '') : sayTokens(win - used, pro)) + ' left for the work',
+    leftLine: over > 0 ? 'does not fit' : sayTokens(win - used) + ' left for the work',
     scale: { parts: scaleParts, total: Math.max(fig(win), scaleParts.reduce((a, p) => a + p.value, 0)), label: pctOf(total, win) + ' read at the start', end: windowWord(win) },
-    enlargedCaption: 'The ' + headline.replace(/ (tokens|words)$/, '') + (pro ? '' : ' words') + ', enlarged',
+    enlargedCaption: 'The ' + headline + ', enlarged',
     parts,
     chips,
     measured: measuredWords(x.receivedAt, x.now),
@@ -216,61 +207,32 @@ export function brainsOf(read, o = {}) {
   });
 }
 
+/** "Architecture, Captions" · "Architecture, Captions and 3 more". */
+const namesOf = (list, max = 2) => (list.length > max + 1 ? list.slice(0, max).join(', ') + ' and ' + fmtCount(list.length - max) + ' more' : list.join(', '));
+
 /**
- * THE ROWS. o = { read, ss, plan (GET …/plan), pro, stats, readonlyDomains, selected, readonly, now }.
- * Each: { id, title, meta, action: { label, act } | null, selected }.
+ * THE TILES of a project's page: what an agent knows when it starts (v4.23.0, picture 3).
+ *   o = { read, plan: { tasks: n|null, version: n|null }|null (only while an agent plans), stats, readonlyDomains, readonly, selected }
+ * → [{ id, icon, title, line, selected }]. "Add" is the one door to a document and a brain; a read-only copy has none.
  */
-export function rowsModel(o) {
+export function tilesModel(o) {
   const x = o || {};
-  const pro = !!x.pro;
   const read = x.read || {};
-  const layers = layersOf(x.ss);
-  const layer = (k) => layers.find((l) => l.key === k);
   const readonly = !!x.readonly || !!read.readonly;
-  // 1 · Brief
-  const b = read.brief && read.brief.present ? read.brief : null;
-  const bl = layer('brief');
-  const briefWords = b && isStr(b.text) ? meterWords(sizeOf(b.text, BRIEF_LIMIT_BYTES), { pro }).size.split(' · ')[0] : null;
-  const briefMeta = b
-    ? ['your standing instructions for every agent harness', briefWords, pro && bl ? sayTokens(bl.tokens, true) : null, 'always read'].filter(Boolean).join(' · ')
-    : 'Not written yet — your standing instructions for every agent harness';
-  // Plan (v4.21.1, P10): only while one agent plans. Its size is the picture's own figure for it.
-  const pl = layer('plan');
-  const plan = x.plan && x.plan.ok === true && x.plan.on === true ? x.plan : null;
-  const planned = !!plan || (!!pl && !(x.plan && x.plan.ok === true));
-  const planMeta = !plan ? 'It could not be read just now'
-    : !plan.present ? 'Not written yet: the agent that plans writes it'
-      : ['written by ' + planWriter(plan), planSaved(plan, x.now), sayTokens(pl ? pl.tokens : plan.bytes / 4, pro), pro && Number.isInteger(plan.version) ? 'SPEC.md · version ' + plan.version : null, 'always read'].filter(Boolean).join(' · ');
-  // 2 · Foundational documents
-  const f = read.foundations || {};
   const docs = docsOf(read);
-  let docMeta;
-  if (f.manifestError) docMeta = 'The list of documents could not be read — open it to see why';
-  else if (!docs.length) docMeta = 'None yet — the documents every agent harness should know';
-  else {
-    const rf = docs.filter((d) => startOf(d) === 'read-first');
-    const onReq = docs.filter((d) => startOf(d) === 'on-request');
-    const hidden = docs.filter((d) => startOf(d) === 'not-at-start');
-    const rl = layer('read');
-    const tokensOf = (list) => list.reduce((a, d) => a + (Number.isInteger(d.bytes) ? d.bytes : 0), 0) / 4;
-    docMeta = [plural(docs.length, 'document'),
-      rf.length ? fmtCount(rf.length) + ' always read (' + sayTokens(rl ? rl.tokens : tokensOf(rf), pro) + ', counted above)' : null,
-      onReq.length ? fmtCount(onReq.length) + ' when needed — read only if an agent asks (' + sayTokens(tokensOf(onReq), pro) + ' more)' : null,
-      hidden.length ? fmtCount(hidden.length) + ' hidden' : null].filter(Boolean).join(' · ');
-  }
-  // 3 · Your brain and Team’s brain
+  const f = read.foundations || {};
+  const always = docs.filter((d) => startOf(d) === 'read-first').length;
   const brains = brainsOf(read, x);
-  const mine = brains.filter((y) => !y.team).map((y) => y.name);
-  const team = brains.filter((y) => y.team).map((y) => y.name);
-  const brainMeta = [mine.length ? 'Your brain: ' + mine.join(', ') : null, team.length ? 'Team’s brain: ' + team.join(', ') : null,
-    'searched when needed, not read at the start'].filter(Boolean).join(' · ');
-  const rows = [
-    { id: 'brief', title: ROW_TITLES.brief, icon: 'page', meta: briefMeta, action: readonly ? null : { label: b ? 'Edit' : 'Write', act: 'brief-edit' } },
-    ...(planned ? [{ id: 'plan', title: ROW_TITLES.plan, icon: 'project', meta: planMeta, wrapMeta: true, action: null }] : []),
-    { id: 'documents', title: ROW_TITLES.documents, icon: 'markdown', meta: docMeta, action: readonly ? null : { label: ADD_A_DOCUMENT, act: 'doc-add' } },
-    { id: 'brains', title: ROW_TITLES.brains, icon: 'domain', meta: brainMeta, action: readonly ? null : { label: ADD_A_BRAIN, act: 'brain-add' } },
+  const plan = x.plan || null;
+  const tiles = [
+    { id: 'brief', icon: 'markdown', title: ROW_TITLES.brief, line: read.brief && read.brief.present ? 'your instructions' : 'not written yet' },
+    ...(plan ? [{ id: 'plan', icon: 'project', title: ROW_TITLES.plan, line: plan.version === null ? 'not written yet' : plan.tasks === null ? 'could not be read' : plural(plan.tasks, 'task') }] : []),
+    { id: 'documents', icon: 'page', title: f.manifestError ? 'Documents' : docs.length ? plural(docs.length, 'document') : 'No documents',
+      line: f.manifestError ? 'the list could not be read' : docs.length ? namesOf(docs.map((d) => (isStr(d.title) ? d.title : d.slug))) + (always ? ' · ' + fmtCount(always) + ' always read' : '') : 'nothing added yet' },
+    { id: 'brains', icon: 'domain', title: plural(brains.length, 'domain'), line: namesOf(brains.map((b) => b.name)) },
+    ...(readonly ? [] : [{ id: 'add', icon: 'plus', title: 'Add', line: 'a document or a brain' }]),
   ];
-  return rows.map((r) => ({ ...r, selected: x.selected === r.id }));
+  return tiles.map((t) => ({ ...t, selected: x.selected === t.id }));
 }
 
 /**
@@ -278,18 +240,17 @@ export function rowsModel(o) {
  * ownParts): the picture is the start of an agent that does not say which one
  * it is. '' when nothing does. In both layouts: the total would mislead without it.
  */
-export function ownPartLine(ss, pro) {
+export function ownPartLine(ss) {
   const p = ss && ss.tiers && ss.tiers.plan && ss.tiers.plan.ownPart;
   const has = (v) => !!v && Number.isFinite(v.tokens) && v.tokens > 0;
   const out = [];
-  if (p && has(p.builder)) out.push('An agent that builds also gets its own tasks with their latest handoffs once it says which agent it is: up to ' + sayTokens(p.builder.tokens, pro) + ' more on this computer.');
-  if (p && has(p.planner)) out.push('The agent that plans also gets the list of agents and what each is on: ' + sayTokens(p.planner.tokens, pro) + ' more.');
+  if (p && has(p.builder)) out.push('An agent that builds also gets its own tasks with their latest handoffs once it says which agent it is: up to ' + sayTokens(p.builder.tokens) + ' more on this computer.');
+  if (p && has(p.planner)) out.push('The agent that plans also gets the list of agents and what each is on: ' + sayTokens(p.planner.tokens) + ' more.');
   return out.join(' ');
 }
 
 /** The documents drawer's table rows. */
 export function docRowsModel(read, o = {}) {
-  const pro = !!o.pro;
   const now = Number.isFinite(o.now) ? o.now : 0;
   return docsOf(read).map((d) => {
     const bytes = Number.isInteger(d.bytes) ? d.bytes : 0;
@@ -300,7 +261,7 @@ export function docRowsModel(read, o = {}) {
       title: isStr(d.title) ? d.title : d.slug,
       start: startOf(d),
       startWord: START_WORDS[startOf(d)],
-      size: sayTokens(bytes / 4, pro),
+      size: sayTokens(bytes / 4),
       sizeSort: bytes,
       updated: isStr(d.updatedAt) && now ? (fmtAge(d.updatedAt, now) || '') : '',
       updatedSort: isStr(d.updatedAt) ? -Date.parse(d.updatedAt) : null,
@@ -311,11 +272,10 @@ export function docRowsModel(read, o = {}) {
 }
 
 /** "Fit them to the budget" — the proposal as rows, and what changes. */
-export function fitModel(plan, o = {}) {
-  const pro = !!o.pro;
+export function fitModel(plan) {
   const list = plan && Array.isArray(plan.proposals) ? plan.proposals : [];
   const changes = list.filter((p) => p && p.differs === true && START_WORDS[p.proposed]);
-  const strip = (r) => (pro ? String(r || '') : String(r || '').replace(/^[^:]{0,60}?,\s*[\d.,]+\s*[KMG]?B:\s*/, ''));
+  const strip = (r) => String(r || '').replace(/^[^:]{0,60}?,\s*[\d.,]+\s*[KMG]?B:\s*/, '');
   return {
     rows: list.filter((p) => p && isStr(p.slug)).map((p) => ({
       slug: p.slug, title: isStr(p.title) ? p.title : p.slug,
@@ -329,10 +289,10 @@ export function fitModel(plan, o = {}) {
 }
 
 /** Before → after of the start, for a fit preview: "≈3.0k → ≈3.1k tokens at the start". */
-export function fitFigure(nowSs, afterSs, pro) {
+export function fitFigure(nowSs, afterSs) {
   const sum = (ss) => layersOf(ss).reduce((a, l) => a + l.tokens, 0);
   if (!layersOf(nowSs).length || !layersOf(afterSs).length) return '';
-  return sayTokens(sum(nowSs), pro).replace(/ (tokens|words)$/, '') + ' → ' + sayTokens(sum(afterSs), pro) + ' at the start';
+  return sayTokens(sum(nowSs)).replace(/ words$/, '') + ' → ' + sayTokens(sum(afterSs)) + ' at the start';
 }
 
 /**
@@ -362,28 +322,28 @@ export function addBrainModel(o) {
  * "Exact" field is no preset: it stays an option of its own ("Your own · …"),
  * kept and shown, never dropped or re-labelled as a preset.
  */
-export function shareOptions(share, pro) {
+export function shareOptions(share) {
   const opts = [{ value: 'none', label: 'Not set' }]
-    .concat(SHARE_PRESETS.map((h) => ({ value: String(h.tokens), label: h.label + ' · ' + sayTokens(h.tokens, pro) })));
+    .concat(SHARE_PRESETS.map((h) => ({ value: String(h.tokens), label: h.label + ' · ' + sayTokens(h.tokens) })));
   if (Number.isInteger(share) && share >= 0 && !SHARE_PRESETS.some((h) => h.tokens === share)) {
-    opts.push({ value: String(share), label: 'Your own · ' + sayTokens(share, pro) });
+    opts.push({ value: String(share), label: 'Your own · ' + sayTokens(share) });
   }
   return opts;
 }
 
 /** The reading budget picker's options from the measurement's presets. */
-export function budgetOptions(ss, ownerBytes, pro) {
+export function budgetOptions(ss, ownerBytes) {
   const presets = ss && Array.isArray(ss.presets) ? ss.presets.filter((p) => p && isStr(p.id) && Number.isInteger(p.bytes)) : [];
   const opts = presets.map((p) => ({
     value: p.id,
-    label: (BUDGET_WORDS[p.id] || p.id) + (p.bytes ? ' · ' + sayTokens(p.tokens || p.bytes / 4, pro) : '') + (p.id === 'standard' ? ' · recommended' : ''),
+    label: (BUDGET_WORDS[p.id] || p.id) + (p.bytes ? ' · ' + sayTokens(p.tokens || p.bytes / 4) : '') + (p.id === 'standard' ? ' · recommended' : ''),
     bytes: p.bytes,
   }));
   const match = presets.find((p) => p.bytes === ownerBytes);
   // A budget saved before v4.13.0 that is no preset stays an option of its
   // own — kept and shown, never silently swapped for a preset.
   const custom = Number.isInteger(ownerBytes) && !match;
-  if (custom) opts.push({ value: 'custom', label: 'Custom · ' + sayTokens(ownerBytes / 4, pro), bytes: ownerBytes });
+  if (custom) opts.push({ value: 'custom', label: 'Custom · ' + sayTokens(ownerBytes / 4), bytes: ownerBytes });
   return { options: opts, value: ownerBytes === null || ownerBytes === undefined ? null : (match ? match.id : 'custom'),
-    trigger: ownerBytes === null || ownerBytes === undefined ? 'Default' : match ? (BUDGET_WORDS[match.id] || match.id) : 'Custom · ' + sayTokens(ownerBytes / 4, pro) };
+    trigger: ownerBytes === null || ownerBytes === undefined ? 'Default' : match ? (BUDGET_WORDS[match.id] || match.id) : 'Custom · ' + sayTokens(ownerBytes / 4) };
 }

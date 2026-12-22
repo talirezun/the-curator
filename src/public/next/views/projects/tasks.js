@@ -5,17 +5,16 @@
 //
 // DOM-FREE: the model and the markup are plain functions of the route's JSON
 // (`GET /api/memory/:domain/:project/tasks`, contract §6, verbatim), so
-// scripts/test-projects-page.js draws Simple and Pro from ONE model in Node.
+// scripts/test-projects-page.js draws the page from ONE model in Node.
 //
-// ── ONE MODEL, TWO LAYOUTS ─────────────────────────────────────────────────
+// ── ONE MODEL ──────────────────────────────────────────────────────────────
 //   tasksModel(resp)            the words, the order, the needs, the counts
-//   tasksPanel(model, o)        Needs you · the panel (panel.js: who builds what) ·
-//                               the saves on their time line. Simple and Pro are ONE
-//                               picture; Pro adds density only.
+//   taskNeedSpecs(model)        its rows of the page's one Needs you list (page.js)
+//   tasksPanel(model, o)        the Spec's warnings, a team's line, and the panel (panel.js: who builds what)
 //   taskDrawerParts(model, id)  one task: its facts, its latest handoff, and for a
 //                               finished one its way from the plan to the merge
 // A warning (a line the Spec could not read, a role disagreement), a need, a
-// refusal is drawn in BOTH layouts (never Pro-only).
+// refusal is drawn on the page, never behind a press.
 //
 // AMBER is only for what waits for this person. A domain's colour is reserved for
 // the domain's identity and never paints a task.
@@ -26,7 +25,6 @@
 import { notice } from '../../shared/notice.js';
 import { button, linkButton } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
-import { needsHome } from '../../shared/bands.js';
 import { drawerCard, drawerNote, drawerWay } from '../../shared/drawer.js';
 import { handoffBody } from './handoff-view.js';
 import { fmtAgeSkew, fmtCount } from '../../shared/format.js';
@@ -184,7 +182,10 @@ export function taskNeeds(resp, o = {}) {
       const q = questionOf(t);
       const halves = tm && t.person && !t.person.here ? whoLine(tm, t).who.split(' · ') : null;
       const who = q.by === 'planner' && q.text ? orchHarness : halves ? halves[0] + (halves[1] ? '’s ' + halves[1] : '') : harnessHalf(t.by) || 'Its agent';
+      const asker = who === orchHarness && q.by === 'planner' ? orchHarness + ' asks you.' : who + ' is blocked and waits for your answer.';
       return { id: t.id, kind: 'blocked', icon: 'choice',
+        // Its question in its own words, as the page and Home show it: always in quotation marks, whoever said it.
+        ...(q.text ? { ask: { text: '“' + q.text.replace(/^[“"]|[”"]$/g, '') + '”', line: asker, mono: q.by === 'planner' ? monogram((agentOf(resp, orch && orch.agent) || {}).harness, orchHarness) : monoOf(resp, t) } } : {}),
         say: q.text ? said(t, q.text) : 'It is blocked and waits for your answer.', sub: 'Copy the reply, add your answer and paste it into ' + orchHarness + '. It puts the answer in the plan.',
         reason: t.id + ' ' + str(t.title),
         detail: who + (q.text ? ' asks: ' + said(t, q.text) : ' is blocked and waits for your answer.'),
@@ -237,7 +238,7 @@ export function replyPrompt(t, o = {}) {
 
 /**
  * THE MODEL of the tab. `resp` is the route's JSON (§6) verbatim.
- *   o = { pro, now, domain, project }
+ *   o = { now, domain, project }
  */
 export function tasksModel(resp, o = {}) {
   const r = resp && typeof resp === 'object' ? resp : {};
@@ -294,22 +295,14 @@ export function warningWords(w) {
   const base = where + ': ' + why.replace(/[.]?$/, '') + '. The agent that plans the tasks can correct it.';
   return base;
 }
-/** Pro's own detail of one warning: the line itself, with "…" where src/brain/spec.js cut it at 300 characters. */
-export function warningLine(w) {
-  const raw = str(w && w.text);
-  return raw ? raw + (raw.length >= 300 ? '…' : '') : '';
-}
-
-/** The warnings the Spec carries, in words, in BOTH layouts (rule 4); Pro adds the lines. */
-export function warningsHtml(m, pro) {
+/** The warnings the Spec carries, in words (rule 4); the lines themselves stand in the whole plan. */
+export function warningsHtml(m) {
   const out = [];
   if (m.disagreement) out.push(notice({ tone: 'attention', title: 'Two computers name a different orchestrator.', line: m.disagreement }));
   if (m.warnings.length) {
     out.push(notice({ tone: 'attention', title: m.warnings.length === 1 ? 'One line of the Spec could not be read.' : fmtCount(m.warnings.length) + ' lines of the Spec could not be read.',
       line: m.warnings.slice(0, 5).map((w) => warningWords(w)).join(' · ')
         + (m.warnings.length > 5 ? ' · and ' + fmtCount(m.warnings.length - 5) + ' more' : '') }));
-    // Pro only: the lines themselves (never in the notice, so Simple loses no word of it).
-    if (pro) out.push('<div class="prj-sub" data-detail="pro">' + m.warnings.slice(0, 5).map((w) => warningLine(w)).filter(Boolean).map((l) => '<p><code>' + esc(l) + '</code></p>').join('') + '</div>');
   }
   if (m.team) out.push(teamNoticesHtml(m.team), teamLineHtml(m.team));
   return out.join('');
@@ -324,40 +317,33 @@ export function needFixHtml(n, primary) {
 }
 
 /**
- * Needs you (picture 03): the tasks' needs first, then the project's own
- * (never hidden while orchestration is on). `extra` = page.js needs specs
- * ({key, reason, detail, icon, fix (HTML), opens}). The first fix is the
- * view's ONE primary.
+ * The rows the tasks bring to the page's one Needs you list (page.js puts the project's own after them).
+ * An agent's question stands in its own words, its task over it. `primary`: the first fix is the page's one next thing.
  */
-export function tasksNeedsHtml(m, extra) {
-  // No ›: the task's own card in the panel below is the one door to its pop-up (G1). A change by the
-  // wrong person or a stopped exchange is never the view's one violet next thing.
+export function taskNeedSpecs(m, primary = true) {
+  // No ›: the task's own press in the picture below is the one door to its panel (G1). A change by the
+  // wrong person or a stopped exchange is never the page's one violet next thing.
   const team = new Set(m.team ? m.team.needs : []);
   const okMark = '<span class="kit-home-need-ok">' + markerShape('ready', 12) + '</span>';
-  const own = m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), reason: n.reason, detail: n.detail, icon: n.icon, fix: needFixHtml(n, i === 0 && (!team.has(n) || n.lead === true)),
+  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, fix: needFixHtml(n, primary && i === 0 && (!team.has(n) || n.lead === true)),
+    ...(n.ask ? { over: n.reason, reason: n.ask.text, detail: n.ask.line, mono: n.ask.mono, asks: true } : { reason: n.reason, detail: n.detail }),
     ...(n.link ? { detailHtml: (n.ok ? okMark : '') + esc(n.link.before) + linkButton({ label: n.link.label, external: true, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': n.id, 'data-href': n.link.url } }) + esc(n.link.after) } : n.ok ? { detailHtml: okMark + esc(n.detail) } : {}) }));
-  const items = own.concat(arr(extra));
-  if (!items.length) return '';
-  return needsHome({ label: 'Needs you', items });
 }
 
 /**
- * The tab's panel while orchestration is on.
- *   o = { pro, now, resp, extraNeeds (page.js specs), error, held, since, keptFrom,
- *         past: pastModel()|null, band: bandHtml()'s input|null, timelineHtml(panel) → HTML }
- * At an earlier moment there is no Needs you: one screen shows one moment.
+ * Who builds what, on the page.
+ *   o = { now, resp, error, held, since, keptFrom, past: pastModel()|null, band: bandHtml()'s input|null, cantWork: Set of harness ids, lead }
+ * At an earlier moment the band says so, and the page shows nothing else (page.js).
  */
 export function tasksPanel(m, o = {}) {
-  const pro = !!o.pro;
-  const p = panelModel(o.resp, m, { pro, now: o.now, held: o.held, past: o.past, since: o.since, keptFrom: o.keptFrom });
+  const p = panelModel(o.resp, m, { now: o.now, held: o.held, past: o.past, since: o.since, keptFrom: o.keptFrom, cantWork: o.cantWork });
   const out = [];
   if (o.band) out.push(bandHtml(o.band, p.now));
   if (o.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s Tasks.', line: o.error }));
-  if (!o.past) out.push(warningsHtml(m, pro), tasksNeedsHtml(m, o.extraNeeds));
+  if (!o.band) out.push(warningsHtml(m));
   // v4.22.0 (B2 F25): "Earlier" only where there is an earlier plan to go to.
-  out.push(panelHtml(p, { earlier: Number.isInteger(m.spec && m.spec.version) && m.spec.version > 1 }));
-  if (typeof o.timelineHtml === 'function') out.push(o.timelineHtml(p));
-  return '<div class="prj-stack prj-tasks" data-prj-section="now" data-prj-tasks="' + p.layout + '"' + (o.past ? ' data-prj-past="1"' : '') + '>' + out.join('') + '</div>';
+  out.push(panelHtml(p, { earlier: Number.isInteger(m.spec && m.spec.version) && m.spec.version > 1, lead: o.lead }));
+  return '<div class="prj-tasks" data-prj-tasks="' + p.layout + '"' + (o.past ? ' data-prj-past="1"' : '') + '>' + out.join('') + '</div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -400,7 +386,7 @@ function twoHalves(name) {
  * (the head) · what YOU must do · who builds it, where, since when, its pull request
  * · the latest report · the parts of its latest handoff · its way so far. Agent,
  * computer and time are said once, in the agent's card (handoff-view.js).
- *   o = { pro, resp, now, md, whole,
+ *   o = { resp, now, md, whole,
  *         handoff: { headline, when, who, agent, text?, waiting?, error? },
  *         trail: [{key, mono, title, when}], startedAt,
  *         way: { steps, note, took }  a finished task (timeline.js taskWay) · past: pastModel() an earlier moment }
@@ -450,7 +436,7 @@ export function taskDrawerParts(m, id, o = {}) {
   const unseen = unseenPull(t);
   const way = o.way && o.way.steps.length ? drawerCard({ title: 'Its way', icon: 'clock', bodyHtml: drawerWay(o.way.steps, o.way.note) }) : '';
   const body = way + handoffBody({
-    pro: o.pro === true, md: o.md, whole: o.whole === true,
+    md: o.md, whole: o.whole === true,
     need: need ? { title: need.kind === 'blocked' ? 'Your answer is needed' : need.closed ? 'This one was not merged' : 'You merge this one', icon: need.icon, say: need.say, sub: need.sub } : null,
     who: hasCard ? who : '', mono: wa ? monogram(wa.harness, wa.name) : t.mono, where, when: at ? fmtAgeSkew(at, now) : '', say, facts,
     extraHtml: (unseen && unseen.fix ? drawerNote('Then the app sees the merge by itself:', linkButton({ label: unseen.fix, attrs: { 'data-setup-door': JSON.stringify(codeDoor(t)) } })) : '') + extra.body, text: h ? h.text : '', waiting: !!(h && h.waiting),

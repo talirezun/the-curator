@@ -2,8 +2,8 @@
 // 14-live-view-a to -f, rules in docs/dev/decisions-app.md): who builds what, how far each task is,
 // what is finished, and the same picture at an earlier time.
 //
-// ONE PERSON, at most FIND_FROM tasks: a strip with one press per task, the plan on the left, one box
-// per agent that builds on the right. SEVERAL PEOPLE, or more tasks than that: one row per person (one
+// ONE PERSON, at most FIND_FROM tasks (picture 3 of 2026-12-22): the goal on the left with one press per
+// task as its progress, one box per agent that builds on the right. SEVERAL PEOPLE, or more tasks than that: one row per person (one
 // person: per agent), one column per state. The columns' heads are the progress AND the filter.
 //
 // RULES
@@ -11,21 +11,20 @@
 //   · Rows never change places by themselves: you, then by name; "Nobody yet" last.
 //   · One press on a task opens its pop-up, at every size. Nothing is highlighted or held.
 //   · At an earlier moment nothing can be answered, and what is not known is said, never drawn.
-//   · Simple and Pro are one picture: Pro adds pull requests, "after …", the agents' names and their
-//     last sentence. A state, a need, a review is in both.
+//   · A state, a need, a review is on the card. A pull request, "after …" and the agent's last sentence
+//     are on the card of a person's OPEN row, and in the task's panel.
 //
 // DOM-FREE. Every word of an agent or of another person is escaped here or by the kit.
 
-import { button, infoTip, linkButton } from '../../shared/button.js';
+import { button, linkButton } from '../../shared/button.js';
 import { icon } from '../../shared/icons.js';
 import { marker, markerShape } from '../../shared/status.js';
-import { noteCard, monoTile, codeWords } from '../../shared/handoff.js';
+import { monoTile, codeWords } from '../../shared/handoff.js';
 import { fmtAge, fmtAgeSkew, fmtCount, plainGoal } from '../../shared/format.js';
 import { optionButton } from '../setup/page.js';
 import { atWords, clockOf, dayHead, dayOf, dayStartOf, shortAt } from './moments.js';
 import { monogram } from './model.js';
-import { harnessHalf, pullWords, isFinished, finishedWaits } from './tasks.js';
-import { specPressShown } from './plan-view.js';
+import { harnessHalf, pullWords, isFinished, finishedWaits, questionOf } from './tasks.js';
 
 export { plainGoal };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,7 +153,8 @@ function rowOf(t, tm, rows) {
 
 /**
  * THE PANEL. `m` = tasksModel(resp) and `resp` = the route's answer.
- *   o = { now, pro, held: { person, col, find }, past: pastModel()|null, since: Map id → ISO (the plan's history), keptFrom }
+ *   o = { now, held: { person, col, find }, past: pastModel()|null, since: Map id → ISO (the plan's history), keptFrom,
+ *         cantWork: Set of harness ids that cannot connect on this computer }
  */
 export function panelModel(resp0, m, o = {}) {
   const resp = resp0 || m.resp || {};
@@ -173,7 +173,7 @@ export function panelModel(resp0, m, o = {}) {
     col: layout === 'rows' && (COLUMNS.some((c) => c.id === held.col) || HELD_STATES[held.col]) ? held.col : '', find: many ? str(held.find) : '' };
   const counts = { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0, done: 0 };
   for (const t of tasks) counts[t.state] = (counts[t.state] || 0) + 1;
-  return { resp, m, tm: solo ? null : tm, team: tm, now, pro: o.pro === true, past, tasks, rows, solo, many, layout, held: hold, hit: findOf(hold.find), counts: past ? counts : m.counts, needIds: new Set(past ? [] : m.needs.map((n) => n.id)),
+  return { resp, m, tm: solo ? null : tm, team: tm, now, cantWork: o.cantWork instanceof Set ? o.cantWork : new Set(), past, tasks, rows, solo, many, layout, held: hold, hit: findOf(hold.find), counts: past ? counts : m.counts, needIds: new Set(past ? [] : m.needs.map((n) => n.id)),
     since: o.since || null, keptFrom: o.keptFrom || null };
 }
 
@@ -210,19 +210,19 @@ const lastWord = (t) => str(t.reportNote) || (t.state === 'todo' ? '' : str(t.ha
 const quoted = (t, text) => (text && t.person && !t.person.here ? '“' + text + '”' : text);
 
 
-/** One task on a person's row. */
-export function cardHtml(t, p, i = 0) {
+/** One task on a person's row; `full` (that row is open) adds its pull request, what it comes after and its agent's last sentence. */
+export function cardHtml(t, p, i = 0, full = false) {
   const l = cardLine(t, p);
   const amber = l.tone === 'amber';
   const lead = l.tone === 'amber' || l.tone === 'need' ? markerShape('needs-you', 11) : l.tone === 'ok' ? markerShape('ready', 11) : '';
   const col = COLUMNS.find((c) => c.states.includes(t.state)) || COLUMNS[0];
-  const say = p.pro && !p.past && t.state !== 'blocked' ? quoted(t, lastWord(t)) : '';
-  const after = p.pro && t.state === 'todo' ? (arr(t.after).length ? t.after : arr(t.needs)) : [];
+  const say = full && !p.past && t.state !== 'blocked' ? quoted(t, lastWord(t)) : '';
+  const after = full && t.state === 'todo' ? (arr(t.after).length ? t.after : arr(t.needs)) : [];
   const age = p.past ? '' : isFinished(t) ? '' : ageOf(t, p);
   return press({ cls: 'pn-c' + (amber ? ' is-need' : '') + (t.live && !p.past ? ' is-live' : '') + (t.offeredTo ? ' is-asked' : ''), id: 'prj-tcard-' + idOf(t.id), rove: i > 0,
     attrs: opens(t) + ' data-task="' + esc(t.id) + '" data-col="' + col.id + '"',
     inner: '<span class="pn-c-h">' + (t.state === 'blocked' ? '' : '<span class="pn-c-s">' + shapeOf(col.kind, 12) + '</span>') + '<b>' + esc(t.id) + '</b>'
-      + (t.mono && t.byAgent && t.row !== 'none' ? '<i aria-hidden="true">' + esc(t.mono) + '</i>' : '') + (p.pro && t.pr && str(t.pr.label) ? '<span>' + esc(t.pr.label) + '</span>' : '') + (age ? '<time>' + esc(age) + '</time>' : '')
+      + (t.mono && t.byAgent && t.row !== 'none' ? '<i aria-hidden="true">' + esc(t.mono) + '</i>' : '') + (full && t.pr && str(t.pr.label) ? '<span>' + esc(t.pr.label) + '</span>' : '') + (age ? '<time>' + esc(age) + '</time>' : '')
       + '<span class="visually-hidden">, ' + esc(stateWord(t, p)) + '</span></span>'
       + '<span class="pn-c-t">' + esc(t.title) + '</span>'
       + (l.text ? '<span class="pn-c-w' + (amber ? ' is-amber' : l.tone === 'ok' ? ' is-ok' : '') + '">' + lead + '<span>' + esc(l.text) + '</span></span>' : '')
@@ -302,14 +302,14 @@ function rowHtml(r, p) {
     } else if (c.id === 'todo' && !open && p.many) {
       const first = l.filter((t, k) => k === 0 || t.offeredTo || p.needIds.has(t.id));
       h = first.map((t) => cardHtml(t, p, i++)).join('') + (n > first.length ? more(n - first.length, r, 'todo') : '');
-    } else h = l.map((t) => cardHtml(t, p, i++)).join('');
+    } else h = l.map((t) => cardHtml(t, p, i++, open)).join('');
     return '<div class="pn-cell" data-c="' + c.id + '" role="group" aria-label="' + colLabel(p, c) + '">' + h + '</div>';
   };
   const cells = COLUMNS.map(cell).join('');
   const done = open ? byMerge(p, of(COLUMNS[3])).concat(list.filter((t) => t.state === 'canceled')) : [];
   const c0 = of(COLUMNS[0]).length; const c3 = of(COLUMNS[3]).length;
   const nar = (n, kind, w) => (n ? '<span class="pn-n" data-s="' + kind + '">' + markerShape(kind, 12) + fmtCount(n) + ' ' + w + '</span>' : '');
-  const sub = small ? '' : '<small>' + esc(r.asOf) + '</small>' + (p.pro && r.agents ? '<small>' + esc(r.agents) + '</small>' : '');
+  const sub = small ? '' : '<small>' + esc(r.asOf) + '</small>' + (open && r.agents ? '<small>' + esc(r.agents) + '</small>' : '');
   return '<section class="pn-r' + (small ? ' is-small' : '') + (open ? ' is-open' : '') + (r.id === 'none' ? ' is-none' : '') + '" data-pn-who="' + esc(r.id) + '" aria-label="' + esc(r.name) + '">'
     + press({ cls: 'pn-p', id: 'prj-person-' + r.id, attrs: 'data-pn-person="' + esc(r.id) + '" aria-pressed="' + (p.held.person === r.id) + '"',
       inner: (r.id === 'none' ? '<span class="pn-face is-none" aria-hidden="true"></span>' : faceHtml(r)) + '<span><strong>' + esc(r.name) + (r.you ? ' <em>you</em>' : r.plans ? ' <em>plans</em>' : '') + '</strong>' + sub + '</span>' })
@@ -345,15 +345,14 @@ function rowsHtml(p) {
 
 // ── one person, few tasks ──
 
-/** One press per task; its shape is its state. This is the progress. */
-function stripHtml(p) {
-  const live = p.tasks.filter((t) => t.state !== 'canceled');
-  const done = live.filter(isFinished).length;
-  const word = finishedWord(p).toLowerCase();
-  if (live.length && done === live.length) return '<div class="lv-strip"><p class="pn-all">' + markerShape('ready', 18) + '<b>' + (done === 1 ? 'The task is ' + word : 'All ' + fmtCount(done) + ' tasks ' + word) + '</b></p></div>';
-  return '<div class="lv-strip" role="group" aria-label="Tasks" data-pn-rove><p><b>' + fmtCount(done) + ' of ' + fmtCount(live.length) + '</b> ' + word + '</p>'
-    + p.tasks.map((t, i) => press({ cls: 'lv-tk' + (isFinished(t) || t.state === 'canceled' ? ' is-done' : p.needIds.has(t.id) ? ' is-need' : ''), id: 'prj-task-' + idOf(t.id), rove: i > 0,
-      attrs: opens(t) + ' data-task="' + esc(t.id) + '" title="' + esc(t.title) + '" aria-label="' + esc(t.id + ' ' + t.title + ', ' + stateWord(t, p)) + '"', inner: (p.needIds.has(t.id) ? markerShape('needs-you', 13) : shapeOf(t.mark.kind, 13)) + esc(t.id) + (t.state === 'canceled' ? ' canceled' : '') })).join('') + '</div>';
+/** Where a task stands in the goal's progress: finished, waiting for this person, on somebody's desk, not begun. */
+const SEG = (t, p) => (isFinished(t) ? 'done' : t.state === 'canceled' ? 'canceled' : p.needIds.has(t.id) ? 'need' : t.state === 'todo' ? 'todo' : 'on');
+const SEG_ORDER = ['done', 'need', 'on', 'todo', 'canceled'];
+/** The goal's progress: one press per task, its colour its state, finished first. */
+function progressHtml(p) {
+  const list = p.tasks.map((t) => ({ t, k: SEG(t, p) })).sort((a, b) => SEG_ORDER.indexOf(a.k) - SEG_ORDER.indexOf(b.k));
+  return '<span class="lv-prog" role="group" aria-label="Tasks" data-pn-rove>' + list.map(({ t, k }, i) => press({ cls: 'lv-seg', id: 'prj-task-' + idOf(t.id), rove: i > 0,
+    attrs: opens(t) + ' data-task="' + esc(t.id) + '" data-seg="' + k + '" title="' + esc(t.id + ' ' + t.title) + '" aria-label="' + esc(t.id + ' ' + t.title + ', ' + stateWord(t, p)) + '"', inner: '<i aria-hidden="true"></i>' })).join('') + '</span>';
 }
 
 /** What an agent is on: blocked, in progress, in review (your merge first), then a merge the plan does not know yet. */
@@ -370,40 +369,36 @@ function buildersOf(p) {
     .sort((x, y) => x.name.localeCompare(y.name) || String(x.a.agent).localeCompare(String(y.a.agent)));
 }
 
-/** The sentence of a builder's box. */
+/** The one line a builder's box needs beside its state: a review, a merge. What the agent said is in the task's panel. */
 function deskLine(t, p) {
   if (t.state === 'merged') return pullWords(t, p.now);
-  if (t.state === 'done') return lastWord(t) || 'Finished.';
-  if (t.state === 'blocked') return p.needIds.has(t.id) ? 'Waits for your answer.' : 'Waits for an answer.';
-  const l = cardLine(t, p);
+  if (t.state !== 'in-review') return '';
   const waits = finishedWaits(t, reviewerOf(t, null));
-  if (waits && !(t.reviewed && !t.reviewed.outdated)) return [waits + '.', lastWord(t)].filter(Boolean).join(' ');
-  if (t.state === 'in-review') {
-    if (t.pullWords) return 'It was closed on GitHub without a merge.';
-    const r = reviewFacts(t, null, p.now);
-    if (p.needIds.has(t.id)) return r && r.kind === 'asked' ? r.text + ' it. You merge it after that.' : r && r.kind === 'changes' ? r.text + ' first.' : 'Waits for your merge.';
-    return r ? r.text + (r.kind === 'asked' ? ' it. Nothing for you yet.' : '.') : 'Waits for its merge.';
-  }
-  return lastWord(t) || l.text;
+  if (waits && !(t.reviewed && !t.reviewed.outdated)) return waits + '.';
+  if (t.pullWords) return 'It was closed on GitHub without a merge.';
+  const r = reviewFacts(t, null, p.now);
+  if (p.needIds.has(t.id)) return r && r.kind === 'asked' ? r.text + ' it. You merge it after that.' : r && r.kind === 'changes' ? r.text + ' first.' : 'Waits for your merge.';
+  return r ? r.text + (r.kind === 'asked' ? ' it. Nothing for you yet.' : '.') : 'Waits for its merge.';
 }
 
-/** One builder's box. A press anywhere on it is the press on its task in the strip above (`data-pn-open`, tasks-wire.js), so a task stays ONE control. */
+/** One builder's box. A press anywhere on it is the press on its task in the goal's progress (`data-pn-open`, tasks-wire.js), so a task stays ONE control. */
 function builderHtml(b, p, finished) {
   const { a } = b;
   const t = b.task;
   const ago = str(a.lastSaved) ? fmtAgeSkew(a.lastSaved, p.now) || 'earlier' : '';
-  const where = [a.here ? 'this computer' : str(a.computer), p.past ? '' : finished ? '' : ago ? 'saved ' + ago : 'no save yet'].filter(Boolean).join(' · ');
+  const inUse = a.presence === 'in-use-now' && !p.past;
+  const where = [a.here ? 'this computer' : str(a.computer), p.past || finished ? '' : inUse ? 'in use now' : ago || 'no save yet'].filter(Boolean).join(' · ');
   const need = !!t && p.needIds.has(t.id);
-  const live = !!t && t.state === 'in-progress' && a.presence === 'in-use-now' && !p.past;
-  const git = !!t && isFinished(t);
-  const k = finished || git ? 'done' : need ? 'need' : live ? 'live' : t ? 'on' : 'off';
-  const mk = finished ? marker('ready', { word: finishedWord(p).toLowerCase(), count: b.won.length, countFirst: true }) : t ? marker(t.mark.kind, { word: t.mark.word }) : marker('off', { word: p.tasks.length ? 'No task' : 'Ready to start' });
-  const num = (x) => '<b>' + esc(x.id) + '</b> ';
-  return '<li class="lv-b' + (k === 'done' ? ' is-done' : k === 'need' ? ' is-need' : k === 'live' ? ' is-live' : '') + '" data-k="' + k + '"' + (t && !finished ? ' data-pn-open="' + esc(t.id) + '"' : '') + '>' + monoTile(b.mono)
+  const cant = !p.past && a.here === true && p.cantWork.has(a.harness);
+  const k = finished || (t && isFinished(t)) ? 'done' : cant ? 'cant' : need ? 'need' : t && t.state === 'in-progress' && inUse ? 'live' : t ? 'on' : 'off';
+  const asks = need && t.state === 'blocked' && questionOf(t).by === 'agent' && !!questionOf(t).text;
+  const mk = finished ? marker('ready', { word: finishedWord(p).toLowerCase(), count: b.won.length, countFirst: true }) : cant ? marker('error', { word: 'Can’t work' })
+    : asks ? marker('needs-you', { word: 'Asks you' }) : t ? marker(t.mark.kind, { word: t.mark.word }) : marker('off', { word: p.tasks.length ? 'No task' : 'Ready to start' });
+  const line = t && !finished ? deskLine(t, p) : '';
+  return '<li class="lv-b" data-k="' + k + '"' + (t && !finished ? ' data-pn-open="' + esc(t.id) + '"' : '') + '>' + monoTile(b.mono)
     + '<span class="lv-b-n"><strong>' + esc(b.name) + '</strong>' + esc(where) + '</span>' + mk
-    + (finished ? '<span class="pn-won" data-pn-rove>' + b.won.map((x, i) => press({ cls: 'lv-tk', id: 'prj-task-' + idOf(x.id), rove: i > 0, attrs: opens(x) + ' data-task="' + esc(x.id) + '" title="' + esc(x.title) + '" aria-label="' + esc(x.id + ' ' + x.title + ', ' + stateWord(x, p)) + '"', inner: esc(x.id) })).join('') + '</span>'
-      : t ? '<p class="lv-t"><i>' + esc(t.id) + '</i>' + esc(t.title) + '</p>' + (deskLine(t, p) ? '<p class="lv-say">' + codeWords(deskLine(t, p)) + '</p>' : '') : '')
-    + (finished ? '' : b.also.map((x) => '<p class="lv-then">also ' + num(x) + esc(x.title) + '</p>').join('') + (b.next ? '<p class="lv-then">' + (t ? 'then ' : 'next ') + num(b.next) + esc(b.next.title) + '</p>' : '')) + '</li>';
+    + (t && !finished ? '<p class="lv-t">' + esc(t.title) + '</p>' + (line ? '<p class="lv-then">' + codeWords(line) + '</p>' : '') : '')
+    + (finished ? '' : b.also.map((x) => '<p class="lv-then">also ' + esc(x.title) + '</p>').join('') + (b.next ? '<p class="lv-then">' + (t ? 'then ' : 'next ') + esc(b.next.title) + '</p>' : '')) + '</li>';
 }
 
 /** The text that starts a plan, or the next one: the person finishes its last sentence. */
@@ -414,37 +409,44 @@ export function goalPrompt(o = {}) {
     : 'Load the project context for ' + where + ' from The Curator (get_project_context). You plan the tasks of this project: write the goal and the first tasks as its plan (save_spec), and give each task to an agent that builds.\n\nWhat I want to reach: ';
 }
 
-const copyBtn = (kind, label, act) => button({ kind, size: 'sm', label, icon: 'copy', id: 'prj-panel-copy', attrs: { 'data-prj-act': act } });
-/** The panel's one foot: what to copy now, and for whom. */
+/**
+ * The panel's foot, only where the page's Copy "continue" (its header) is not the whole answer: the text that starts a
+ * plan, the text for the next goal, and why to continue now. null: nothing to add.
+ */
 export function footFacts(p) {
   const planner = p.m.orchestrator ? p.m.orchestrator.harness : 'the agent that plans';
   const mine = !p.team || !p.team.planner || p.team.planner.here;
+  if (!mine) return null;
   const live = p.tasks.filter((t) => t.state !== 'canceled');
   const here = p.m.orchestrator && p.m.orchestrator.here;
   const at = p.m.orchestrator && !here ? str(p.m.orchestrator.name.split(' · ')[1]) : '';
-  if (mine && !p.tasks.length) return { kind: 'primary', label: 'Copy the text', act: 'copy-goal', sub: 'for ' + planner + (here ? ' on this computer' : at ? ' on ' + at : '') };
-  if (mine && live.length && live.every(isFinished)) return { kind: 'primary', label: 'Copy the text for the next goal', act: 'copy-goal-next', sub: 'for ' + planner + ': it closes this plan and asks what comes next' };
-  if (mine && live.some((t) => t.state === 'done')) return { kind: 'secondary', label: 'Copy “continue” prompt', act: 'copy-continue', sub: 'for ' + planner + ': it notes the finished task in the plan and gives out what comes next' };
-  if (mine && live.some((t) => t.source === 'github')) return { kind: 'secondary', label: 'Copy “continue” prompt', act: 'copy-continue', sub: 'for ' + planner + ': it notes the merge in the plan and gives out what comes next' };
-  return { kind: 'secondary', label: 'Copy “continue” prompt', act: 'copy-continue', sub: 'paste it into the agent harness you open next: each finds its own task' };
+  if (!p.tasks.length) return { label: 'Copy the text', act: 'copy-goal', sub: 'for ' + planner + (here ? ' on this computer' : at ? ' on ' + at : '') };
+  if (live.length && live.every(isFinished)) return { label: 'Copy the text for the next goal', act: 'copy-goal-next', sub: 'for ' + planner + ': it closes this plan and asks what comes next' };
+  const why = live.some((t) => t.state === 'done') ? 'finished task' : live.some((t) => t.source === 'github') ? 'merge' : '';
+  return why ? { sub: 'The plan does not say the ' + why + ' yet: continue in ' + planner + ', and it notes it and gives out what comes next.' } : null;
 }
 
 function oneHtml(p) {
   const { m, past } = p;
   const o = m.orchestrator;
-  const planner = o ? o.harness : 'The agent that plans';
-  const place = o ? (o.here ? 'this computer' : str(o.name.split(' · ')[1])) : '';
-  const mono = plannerMono(p, planner);
+  const planner = past && past.planner ? past.planner : o ? o.harness : 'The agent that plans';
   const live = p.tasks.filter((t) => t.state !== 'canceled');
-  const finished = live.length > 0 && live.every(isFinished);
+  const done = live.filter(isFinished).length;
+  const finished = live.length > 0 && done === live.length;
   const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since).at || '') || 0).sort((a, b) => b - a)[0] : 0;
-  const card = past ? noteCard({ still: true, mono, by: (past.planner || planner) + '’s plan ' + past.version, ...(past.goal !== null ? { over: 'Goal', title: past.goal, line: 'Saved ' + atWords(past.savedAt, p.now) } : { title: 'Plan ' + past.version, line: 'Saved ' + atWords(past.savedAt, p.now) + '. ' + NO_GOAL }) })
-    : !p.tasks.length && !str(m.goal) ? noteCard({ still: true, mono, by: planner + ' plans · ' + place, title: 'Tell ' + planner + ' what you want to reach',
-      line: 'Copy the text, paste it into ' + planner + ' and finish its last sentence: “What I want to reach: …” It writes the goal and the first tasks, and they appear here.' })
-      : noteCard({ mono, by: [planner + ' plans', place, m.spec.saved ? fmtAgeSkew(m.spec.saved, p.now) : ''].filter(Boolean).join(' · '), over: 'Goal' + (last ? ' · last ' + (p.counts.done ? 'finished ' : 'merge ') + atWords(last, p.now) : ''), title: plainGoal(m.goal) || 'Not written yet.', openId: 'goal', targetId: 'prj-goal' }, 'Open the plan: ');
+  const start = !past && !p.tasks.length && !str(m.goal);
+  const goal = past ? past.goal : plainGoal(m.goal) || 'Not written yet.';
+  const by = start ? planner + ' plans' : [past ? planner + '’s plan ' + past.version + ', saved ' + atWords(past.savedAt, p.now) : planner + ' plans',
+    live.length ? (finished ? (done === 1 ? 'the task is done' : 'all ' + fmtCount(done) + ' tasks done') : fmtCount(done) + ' of ' + fmtCount(live.length) + ' done') : '',
+    last ? 'last ' + (p.counts.done ? 'finished ' : 'merge ') + atWords(last, p.now) : ''].filter(Boolean).join(' · ');
+  const card = '<div class="lv-goal"><small>' + esc(by) + '</small>'
+    + (start ? '<strong class="lv-goal-t">' + esc('Tell ' + planner + ' what you want to reach') + '</strong><p class="lv-then">' + esc('Copy the text, paste it into ' + planner + ' and finish its last sentence: “What I want to reach: …” It writes the goal and the first tasks, and they appear here.') + '</p>'
+      : past ? (goal === null ? '<span class="lv-then">' + NO_GOAL + '</span>' : '<strong class="lv-goal-t">' + codeWords(goal) + '</strong>')
+        : press({ cls: 'lv-goal-t', id: 'prj-goal', attrs: 'data-kit-row-open="goal" aria-haspopup="dialog"', inner: '<span class="visually-hidden">Open the plan: </span>' + codeWords(goal) }))
+    + (p.tasks.length ? progressHtml(p) : '') + '</div>';
   const bs = buildersOf(p);
-  return (p.tasks.length ? stripHtml(p) : '') + '<div class="kit-ho-main">' + card + '<span class="lv-flow" aria-hidden="true"><svg data-pn-flow data-morph-owned focusable="false"></svg></span><div class="lv-who"><p class="kit-ho-picks-h">' + (finished ? 'Who built it' : 'Who builds') + '</p>'
-    + (bs.length ? '<ul class="lv-bs">' + bs.map((b) => builderHtml(b, p, finished)).join('') + '</ul>' : '<p class="prj-sub">No other agent has saved here yet.</p>') + '</div></div>';
+  return '<div class="kit-ho-main">' + card + '<span class="lv-flow" aria-hidden="true"><svg data-pn-flow data-morph-owned focusable="false"></svg></span><div class="lv-who">'
+    + (bs.length ? '<ul class="lv-bs" aria-label="' + (finished ? 'Who built it' : 'Who builds') + '">' + bs.map((b) => builderHtml(b, p, finished)).join('') + '</ul>' : '<p class="prj-sub">No other agent has saved here yet.</p>') + '</div></div>';
 }
 
 /** The search field of a large board. */
@@ -452,20 +454,19 @@ const findHtml = (p) => '<label class="pn-find">' + icon('search', { size: 14 })
 
 /**
  * WHO BUILDS WHAT: the heading with Find and Earlier, and the picture.
- *   o = { earlier: false hides the press }
+ *   o = { earlier: false hides the press, lead: the panel's own text may be the page's one primary }
  */
 export function panelHtml(p, o = {}) {
   const live = p.tasks.filter((t) => t.state !== 'canceled');
   const finished = !p.past && live.length > 0 && live.every(isFinished);
   const start = !p.tasks.length && !p.past;
-  const head = '<div class="lv-h"><h2 class="prj-eyebrow">' + (start ? 'Start here' : finished ? 'Who built what' : 'Who builds what') + '</h2>' + infoTip({ id: 'prj-tasks-info', key: 'projects.tasks' })
-    + (!p.past && specPressShown(p.pro, p.m.spec) ? '<span class="prj-tasks-spec">' + linkButton({ label: 'SPEC.md · version ' + p.m.spec.version, id: 'prj-spec', attrs: { 'data-kit-row-open': 'spec', 'aria-haspopup': 'dialog', 'aria-label': 'SPEC.md, version ' + p.m.spec.version + ': read the whole plan' } }) + '</span>' : '')
-    + '<span class="pn-tools">' + (p.many ? findHtml(p) : '') + (p.past || start || o.earlier === false ? '' : button({ kind: 'secondary', size: 'sm', label: 'Earlier', icon: 'clock', id: 'prj-earlier', attrs: { 'data-pn-earlier': '1' } })) + '</span></div>';
+  const head = '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow">' + (start ? 'Start here' : finished ? 'Who built what' : 'Who builds what') + '</h2>'
+    + '<span class="pn-tools">' + (p.many ? findHtml(p) : '') + (p.past || start || o.earlier === false ? '' : linkButton({ label: 'Earlier', attrs: { id: 'prj-earlier', 'data-pn-earlier': '1', 'aria-label': 'Earlier: the plan before this one' } })) + '</span></div>';
   const f = p.past ? null : footFacts(p);
   const miss = p.past && p.past.missing ? '<p class="pn-empty" data-never-pro>' + (p.past.missing === 1 ? 'One more task was in this plan.' : fmtCount(p.past.missing) + ' more tasks were in this plan.') + ' What they were then is not kept' + (p.past.unknown.length ? ': ' + esc(p.past.unknown.join(', ')) : '') + '.</p>' : '';
   const body = p.layout === 'one' ? oneHtml(p) : goalBar(p) + headsHtml(p) + (p.held.col ? stateList(p) : rowsHtml(p));
   return '<section class="lv-sec" aria-label="Who builds what">' + head + '<div class="kit-ho is-plan lv' + (p.layout === 'rows' ? ' pn' : '') + (p.past ? ' is-past' : '') + '" data-prj-board data-pn="' + p.layout + '">' + body + miss
-    + (f ? '<div class="kit-ho-foot">' + copyBtn(f.kind, f.label, f.act) + '<span class="prj-sub">' + esc(f.sub) + '</span></div>' : '') + '</div></section>';
+    + (f ? '<div class="kit-ho-foot">' + (f.label ? button({ kind: o.lead === true && !p.m.needs.length ? 'primary' : 'secondary', size: 'sm', label: f.label, icon: 'copy', id: 'prj-panel-copy', attrs: { 'data-prj-act': f.act } }) : '') + '<span class="prj-sub">' + esc(f.sub) + '</span></div>' : '') + '</div></section>';
 }
 
 /**
