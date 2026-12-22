@@ -166,6 +166,28 @@ let _epoch = 0;
 export function noteWrite() { _epoch++; }
 export function writeEpoch() { return _epoch; }
 
+/**
+ * v4.22.0: ONE kept answer, and the one rule for it: it lives `ttlMs`, and never across a write (the epoch).
+ * A press that changed something is therefore never answered from before it, and no route has to name the
+ * answers its press touches; while nothing is written the answer is kept as before.
+ */
+export function keptAnswer(ttlMs) {
+  let k = null;   // { at, epoch, value }
+  const api = {
+    peek: (now = Date.now()) => (k && k.epoch === _epoch && now - k.at < ttlMs ? k.value : null),
+    put: (value, { now = Date.now(), epoch = _epoch } = {}) => { k = { at: now, epoch, value }; return value; },
+    /** The kept answer, else a new one (kept as of BEFORE it was read: a write meanwhile makes it old). */
+    async get(read, now) {
+      const had = api.peek(now);
+      if (had) return had;
+      const epoch = _epoch;
+      return api.put(await read(), { now, epoch });
+    },
+    forget() { k = null; },
+  };
+  return api;
+}
+
 // ── memo(): single flight, time to live, fingerprint, epoch, slow brake ────
 const _memos = new Set();
 

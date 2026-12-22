@@ -13,10 +13,11 @@ import { realFolder } from './folder-identity.js';
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, getUserDataDir } from './paths.js';
 import * as workingState from './working-state.js';
 import { setupPlatform, setupWinRoots } from './setup-check.js';
+import { keptAnswer } from './git-limit.js';
 
 let homeOverride = null;
 /** TEST-ONLY (set through routes/setup.js __setSetupHomeOverride). */
-export function __setInstallsHomeOverride(p) { homeOverride = p || null; _hereCache = { at: 0, value: null }; }
+export function __setInstallsHomeOverride(p) { homeOverride = p || null; hereAnswer.forget(); }
 
 function home() {
   if (homeOverride) return homeOverride;
@@ -168,13 +169,13 @@ export function machineFacts(installs) {
 //   (2) each configured project repository (`projectRepos`) that is one;
 //   (3) the installs named by THIS computer's own harness config entries
 //       (`machineRows`; computed here when the caller has none).
-// Cached 60 s (a few small files; the harness configs are the bulk).
+// Kept 60 s, never across a write (a few small files; the harness configs are the bulk).
 // ─────────────────────────────────────────────────────────────────────────
 
 export const INSTALLS_HERE_TTL_MS = 60 * 1000;
-let _hereCache = { at: 0, value: null };
+const hereAnswer = keptAnswer(INSTALLS_HERE_TTL_MS);
 /** TEST-ONLY: forget the cached discovery. */
-export function __resetInstallsHereCache() { _hereCache = { at: 0, value: null }; }
+export function __resetInstallsHereCache() { hereAnswer.forget(); }
 
 /** Proof places (1) and (2): configured folders that are Curator checkouts. Read-only. */
 export async function checkoutsNamedHere() {
@@ -222,11 +223,11 @@ async function ownMachineRows() {
 export async function localInstallsHere({ repoPath = null, machineRows = null, candidatePaths = [] } = {}) {
   const extras = Array.isArray(candidatePaths) ? candidatePaths : [];
   const plain = !repoPath && !machineRows && !extras.length;
-  if (plain && _hereCache.value && Date.now() - _hereCache.at < INSTALLS_HERE_TTL_MS) return _hereCache.value;
-  const rows = Array.isArray(machineRows) ? machineRows : await ownMachineRows();
-  const checkouts = await checkoutsNamedHere();
-  const value = await localInstalls({ repoPath, machineRows: rows, candidatePaths: [...checkouts, ...extras] });
-  if (plain) _hereCache = { at: Date.now(), value };
-  return value;
+  const read = async () => {
+    const rows = Array.isArray(machineRows) ? machineRows : await ownMachineRows();
+    const checkouts = await checkoutsNamedHere();
+    return localInstalls({ repoPath, machineRows: rows, candidatePaths: [...checkouts, ...extras] });
+  };
+  return plain ? hereAnswer.get(read) : read();
 }
 

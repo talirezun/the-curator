@@ -28,16 +28,21 @@ import {
   CLAUDE_APP_ROW, USED_WINDOW_MS, readRowOf, harnessOfClientApp,
 } from '../brain/in-use.js';
 import { connectedClaudeRows, saveNamesFrom } from '../brain/save-names.js';
+import { keptAnswer } from '../brain/git-limit.js';
 
 export const presenceRouter = Router();
 const router = Router();
 
-let _presenceCache = { at: 0, value: null };
-export function invalidatePresence() { _presenceCache = { at: 0, value: null }; _machinesCache = { at: 0, value: null }; _seenCache = { at: 0, value: null }; }
-/** TEST-ONLY: plant a cached presence answer / ask whether one is held. */
-export function __setPresenceCacheForTest(value) { _presenceCache = { at: Date.now(), value }; }
-export function __presenceCacheHeld() { return !!_presenceCache.value; }
 const PRESENCE_TTL_MS = 60 * 1000;
+// Kept 60 s, and never across a write (git-limit.js keptAnswer). invalidatePresence() is for what arrives without a
+// writing request: another person's update, a pull.
+const presenceAnswer = keptAnswer(PRESENCE_TTL_MS);
+const machinesAnswer = keptAnswer(PRESENCE_TTL_MS);
+const seenAnswer = keptAnswer(PRESENCE_TTL_MS);
+export function invalidatePresence() { for (const a of [presenceAnswer, machinesAnswer, seenAnswer]) a.forget(); }
+/** TEST-ONLY: plant a cached presence answer / ask whether one is held. */
+export function __setPresenceCacheForTest(value) { presenceAnswer.put(value); }
+export function __presenceCacheHeld() { return !!presenceAnswer.peek(); }
 
 async function syncFacts() {
   const sync = await import('../brain/sync.js');
@@ -205,14 +210,11 @@ const publicComputers = (p) => { const { _groups, _names, _here, _sf, ...rest } 
 // /api/presence passes them — so a computer known ONLY from its saves (no
 // computer file, no backup trailer yet) is listed and named, never dropped
 // (Projects' Pro column read "Another computer" while Home said "Mac mini").
-// Cached 60 s like presence; invalidatePresence() forgets it.
-let _machinesCache = { at: 0, value: null };
-async function machinesSeenFromSaves() {
-  if (_machinesCache.value && Date.now() - _machinesCache.at < PRESENCE_TTL_MS) return _machinesCache.value;
-  let value = [];
-  try { value = [...new Set((await allSaves()).map((s) => s.machine).filter((m) => typeof m === 'string' && m))]; } catch { value = []; }
-  _machinesCache = { at: Date.now(), value };
-  return value;
+// Kept like presence.
+function machinesSeenFromSaves() {
+  return machinesAnswer.get(async () => {
+    try { return [...new Set((await allSaves()).map((s) => s.machine).filter((m) => typeof m === 'string' && m))]; } catch { return []; }
+  });
 }
 
 /** The GET /api/computers payload, for other routes (the Backup overview). */
@@ -245,15 +247,8 @@ export async function physicalComputerCount(machines) {
  * Setup counts Backup once `count >= 2`, the SAME on every computer, and it
  * stays counted while the records exist.
  */
-let _seenCache = { at: 0, value: null };
-export async function backupComputersSeen() {
-  // Setup's overview is read often; the computers' grouping reads the clone
-  // (git, local) — kept 60 s like presence, forgotten by invalidatePresence().
-  if (_seenCache.value && Date.now() - _seenCache.at < PRESENCE_TTL_MS) return _seenCache.value;
-  const value = await readBackupComputersSeen();
-  _seenCache = { at: Date.now(), value };
-  return value;
-}
+// Setup's overview is read often; the computers' grouping reads the clone (git, local): kept like presence.
+export function backupComputersSeen() { return seenAnswer.get(readBackupComputersSeen); }
 async function readBackupComputersSeen() {
   try {
     const comp = await computersPayload({ machinesSeen: [] });
@@ -570,19 +565,15 @@ async function cloudState() {
 }
 
 /** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
-export async function presenceKept(now = Date.now()) {
-  if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return _presenceCache.value;
-  const v = await presencePayload(now);
-  _presenceCache = { at: now, value: v };
-  return v;
-}
+export function presenceKept(now = Date.now()) { return presenceAnswer.get(() => presencePayload(now), now); }
 
 presenceRouter.get('/', async (req, res) => {
   try {
     const now = Date.now();
     // v4.18.0: an event fires ONCE — a cached answer is served without the
     // events it already carried (never replayed).
-    if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return res.json({ ..._presenceCache.value, events: [] });
+    const had = presenceAnswer.peek(now);
+    if (had) return res.json({ ...had, events: [] });
     res.json(await presenceKept(now));
   } catch (err) {
     console.error('[presence]', err && err.message);
