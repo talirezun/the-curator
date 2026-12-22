@@ -4293,6 +4293,8 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     extractFunction(viewSrc, 'forgetProject', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'payloadSignature', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'refreshIndex', 'memory.js') + '\n' +
+    extractFunction(viewSrc, 'applyProjectRead', 'memory.js') + '\n' +
+    'async function loadScope() {}\n' +
     extractFunction(viewSrc, 'refreshScopeList', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'nextPollDelay', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'stopPoll', 'memory.js') + '\n' +
@@ -4565,20 +4567,22 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 try { blockStart();
-  // Nothing selected (an empty project receiving its first save): adopting
-  // would paint a scope name over a document that was never read. The Reload
-  // offer owns this case.
-  // MEASURED LIMIT, recorded rather than implied away: this pins the COMBINED
-  // behaviour, not the `!state.scope` line. Removing that line alone leaves
-  // this green — the membership check below it returns for a falsy scope
-  // anyway — so it is defence in depth and is described as such in the source.
-  // The membership check itself IS load-bearing and is mutation-proven above.
+  // v4.22.0 (C1 F2): an EMPTY project receiving its first save. Nothing is on screen to swap, so the poll puts the
+  // first handoff there, list and document together, and no Reload offer is raised for it.
   const s = liveState({ scope: null, detail: null, projectRead: { scopes: [] } });
-  const r = makeRevalidator(s, thirdScopeWritten(1_005_000));
+  const first = { scope: 'claude', machine: 'mac', headline: 'First handoff', harness: 'Claude Code', writtenAt: new Date(1_005_000).toISOString(), ageSeconds: 1 };
+  const r = makeRevalidator(s, (url) => url === '/api/memory'
+    ? { ok: true, json: async () => ({ ok: true, projects: [{ project: 'projects', hasBrief: false, scopeCount: 1, savedCopies: 1,
+        lastWriteAt: first.writtenAt, ageSeconds: 1, headline: first.headline }] }) }
+    : { ok: true, json: async () => ({ ok: true, scopes: [first],
+        ...(/open=newest/.test(url) ? { open: { scope: 'claude', machine: 'mac', current: { headline: first.headline } } } : {}) }) });
   await r.refreshIndex(1);
-  eq('with nothing selected the picker is left to the Reload offer', s.projectRead.scopes.length, 0);
-  ok('...and that offer is raised', s.staleWrite === true);
-  ok('...and no document was invented for a scope that was never read', s.detail === null);
+  eq('the first save appears on the open page: the list has it', s.projectRead.scopes.length, 1);
+  eq('...it is the pair on screen', s.scope, 'claude');
+  eq('...with its document, read and not invented', s.detail && s.detail.current.headline, 'First handoff');
+  ok('...nobody picked a computer', s.machine === null);
+  ok('...and no Reload offer stands beside it', s.staleWrite === false);
+  ok('...it is painted', r.calls.render >= 1);
 } catch (e) { blockCrashed(e); }
 
 try { blockStart();

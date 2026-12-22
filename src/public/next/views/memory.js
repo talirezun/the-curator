@@ -2496,21 +2496,13 @@ async function refreshIndex(token) {
  * less: the picker is now current, so "what is below may not be the latest"
  * is a claim about the document alone, which is exactly what it says.
  *
- * Two cases where the fresh list is deliberately NOT adopted:
+ * NOTHING SELECTED has two cases. A project that had NO save when it was read
+ * takes its first one, list and document together (v4.22.0: the page said
+ * "No save yet" until the person left it and came back). Otherwise a read is
+ * still out or failed, and nothing is adopted.
  *
- *   · NOTHING SELECTED. An empty project that has just received its first
- *     save would otherwise gain a picker while state.detail is still null,
- *     painting a scope name over a document that was never read. The Reload
- *     offer already covers that case correctly, and one healing path is
- *     better than two that must agree.
+ * One case where the fresh list is deliberately NOT adopted:
  *
- *     STATED RATHER THAN OVER-CLAIMED: this check is DEFENCE IN DEPTH and is
- *     not independently load-bearing today. Deleting it leaves the suite
- *     green, because the membership check below already returns for a falsy
- *     state.scope — no real scope list contains null, and slugSegment cannot
- *     mint an empty scope name. It is kept because it says what is meant, and
- *     because it is what still holds if the membership check is ever loosened
- *     (a mutation removing THAT one goes red). Measured, not assumed.
  *   · THE SELECTED SCOPE IS GONE. A save can only add, so this needs a
  *     directory removed out of band — but adopting then would leave the
  *     picker unable to show state.scope, and it would silently
@@ -2524,9 +2516,22 @@ async function refreshIndex(token) {
 async function refreshScopeList(token, domain, project) {
   const startedAt = Date.now();
   const key = keyOf(domain, project);
-  const read = await fetchState(domain, project, {}, token);
+  // v4.22.0 (C1 F2): no save was there when the project was read, so there is no document a reader could lose.
+  const first = !state.scope && !state.detail && !!state.projectRead && !(state.projectRead.scopes || []).length;
+  const read = await fetchState(domain, project, first ? { open: 'newest', as: 'project' } : {}, token);
   if (!isCurrentMount(token) || activeKey() !== key) return;
   if (!read.data) return;
+  if (first && (read.data.scopes || []).length) {
+    // The first handoff goes on screen as it would on arrival; the poll's own paint (it waits while the person
+    // types or a list is open) shows it.
+    forgetProject(domain, project);
+    state.staleWrite = false;
+    const applied = applyProjectRead(read.data, startedAt);
+    if (!applied.opened && applied.pick) {
+      await loadScope(applied.pick.scope, applied.pick.machine || null, token, { deliberate: false, keepDetail: true });
+    }
+    return;
+  }
   if (!state.scope) return;
   const names = (read.data.scopes || []).map((s) => s.scope);
   if (!names.includes(state.scope)) return;
