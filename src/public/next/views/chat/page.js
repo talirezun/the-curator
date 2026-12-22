@@ -355,8 +355,7 @@ export function mapFailedHtml() {
 // card (k2). Every word is views/chat/selection-model.js's or
 // views/chat/keep-model.js's (or shared/constellation/model.js's); every
 // price is the kit's AI-paid button (shared/button.js). A refusal, a price
-// and an outcome carry `data-never-pro`: nothing here is Pro-only except the
-// research page's file path (contract §4).
+// and an outcome carry `data-never-pro`.
 
 /**
  * The chip above the instruction: "● 18 pages from the map ✕", the truth line
