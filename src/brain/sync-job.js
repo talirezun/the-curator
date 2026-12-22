@@ -101,26 +101,30 @@ export function getSyncJob() {
  * Start the phone's copy, beside the backup. `run({ step, signal })` does the work and answers null
  * (nothing was to do), { ok: true, … } or { ok: false, code, line }. While one goes, a second request makes
  * it run once more when it ends. → a promise of the end (never rejects), for a test and for a stop.
+ * The job is there from this call on, before the backup has its answer: a page reads the job the moment the backup
+ * answers, and "nothing goes" would be the last thing it ever heard of the copy.
  */
 export function startPhoneJob(run) {
   if (_phoneRun) { _phoneRun.again = true; return _phoneRun.promise; }
   const stop = new AbortController();
   const me = { again: false, stop: () => stop.abort(), promise: null };
+  const begin = () => { _phone = { id: ++_seq, kind: 'phone', startedAt: nowIso(), steps: [], finishedAt: null, state: 'doing', line: null, code: null }; return _phone; };
+  let before = _phone;
+  let job = begin();
   _phoneRun = me;
   me.promise = (async () => {
     // The backup answers first: this begins once its job is over.
     while (_running && !stop.signal.aborted) await new Promise((r) => setTimeout(r, 20));
     do {
       me.again = false;
-      if (stop.signal.aborted) break;
-      const before = _phone;
-      const job = { id: ++_seq, kind: 'phone', startedAt: nowIso(), steps: [], finishedAt: null, state: 'doing', line: null, code: null };
-      _phone = job;
+      if (!job) { before = _phone; job = begin(); }
+      if (stop.signal.aborted) { _phone = before; break; }
       let out;
       try { out = await run({ step: (id, numbers) => beginStep(job, id, numbers), signal: stop.signal }); } catch { out = { ok: false, code: 'build-failed', line: null }; }
-      if (out === null || stop.signal.aborted) { _phone = before; continue; }
+      if (out === null || stop.signal.aborted) { _phone = before; job = null; continue; }
       endSteps(job, out.ok ? 'done' : 'failed');
       Object.assign(job, { finishedAt: nowIso(), state: out.ok ? 'done' : 'failed', ...(out.ok ? { result: out } : { line: out.line || null, code: out.code || null }) });
+      job = null;
     } while (me.again);
     _phoneRun = null;
   })();

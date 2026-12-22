@@ -6,11 +6,14 @@
  * sends 3 pages; here 1 page changed; Back up now is pressed with the pointer. The picture must say the real steps, in
  * the server's order, with the real numbers, and both computers must hold both sides after. A hook at the repository
  * makes the sending slow enough to be seen; then the repository goes away, and the page must say what is still here.
+ * Last, Claude & ChatGPT is on (the server's own order of events; only Cloudflare's "I am here" is answered locally):
+ * the phone's copy is seen after the backup without a reload, when it is slow, faster than a look, refused, and when
+ * the page is opened or reloaded in the middle.
  *
  *   node scripts/e2e-backup-two.mjs [--shots <dir>]
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, renameSync, chmodSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, renameSync, chmodSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +40,8 @@ const GENV = { ...process.env, HOME: base, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINA
 execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote], { env: GENV });
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const kids = [];
+// The person's own server at Cloudflare, which a first copy asks for, answers as itself. Nothing else is replaced.
+const WORKER = `const f = globalThis.fetch; globalThis.fetch = (u, o) => /\\.workers\\.dev\\/\\.well-known\\//.test(String(u)) ? Promise.resolve(Response.json({ resource: new URL(u).origin + '/mcp' })) : f(u, o);`;
 async function computer(name) {
   const home = path.join(base, name); const domains = path.join(home, 'Knowledge'); const user = path.join(base, name + '-data');
   mkdirSync(domains, { recursive: true }); mkdirSync(user, { recursive: true });
@@ -46,8 +51,8 @@ async function computer(name) {
   for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
   Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: home, CURATOR_TEST_USER_DATA_DIR: user, CURATOR_TEST_DOMAINS_DIR: domains, CURATOR_TEST_INSTALL_HOME: home,
     DOTENV_CONFIG_PATH: path.join(base, 'none.env'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' });
-  const child = spawn(process.execPath, [path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const c = { name, domains, origin: `http://localhost:${port}`, log: '' };
+  const child = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(WORKER), path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const c = { name, domains, user, origin: `http://localhost:${port}`, log: '' };
   child.stdout.on('data', (d) => { c.log += d; }); child.stderr.on('data', (d) => { c.log += d; });
   kids.push(child);
   for (let i = 0; i < 200; i++) { try { if ((await fetch(c.origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
@@ -121,6 +126,46 @@ try {
   renameSync(remote + '.away', remote);
   await press('#btn-sync-again'); await until('the end', () => /Your knowledge is backed up/.test(document.querySelector('#syn-line').innerText));
   step('Try again sends it', (await other.post('/api/sync/sync')).ok && other.has('later'));
+
+  // ── the phone's copy, in the server's own order of events ──
+  const at = path.join(here.domains, '.curator', 'cloud'); mkdirSync(at, { recursive: true });
+  const id = readFileSync(path.join(here.user, '.curator-install-id'), 'utf8').trim();
+  writeFileSync(path.join(at, id + '.json'), JSON.stringify({ v: 1, on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: ['reading'], at: new Date().toISOString(), by: id }));
+  const phoneHook = (body) => { writeFileSync(hook, '#!/bin/sh\nwhile read a b ref; do case "$ref" in *curator-cloud*) ' + body + ' ;; esac; done\n'); chmodSync(hook, 0o755); };
+  const box = () => page.evaluate(() => { const x = document.querySelector('[data-out="phone"]'); return x ? x.innerText.replace(/\s+/g, ' ') : ''; });
+  const words = () => page.evaluate(() => document.querySelector('#syn-live').innerText.replace(/\s+/g, ' '));
+  const fresh = () => until('the phone, same as GitHub', () => { const x = document.querySelector('[data-out="phone"]'); return x && /same as GitHub/.test(x.innerText) && /just now/.test(x.innerText); }, null, 15000).then(() => true, () => false);
+  const copy = () => { try { return JSON.parse(execFileSync('git', ['--git-dir=' + remote, 'show', 'curator-cloud:manifest.json'], { env: GENV, stdio: ['ignore', 'pipe', 'ignore'] }).toString()).source.commit; } catch { return null; } };
+  const main = () => execFileSync('git', ['--git-dir=' + remote, 'rev-parse', 'main'], { env: GENV }).toString().trim();
+  const open = async () => { await page.navigate(here.origin); await until('the phone’s box', () => document.querySelector('[data-out="phone"]')); await delay(600); };
+  let turn = 0;
+  const backUp = async () => { here.page('phone-' + (++turn), 'For the phone.'); await press('#btn-sync-now'); await until('the backup’s end', () => /Your knowledge is backed up/.test(document.querySelector('#syn-line').innerText)); };
+
+  phoneHook('sleep 4'); await open();
+  step('Claude & ChatGPT is on and has no copy yet', /not made here yet/.test(await box()), await box());
+  await backUp();
+  const going = await until('the copy', () => /your phone/i.test(document.querySelector('#syn-line').innerText), null, 3000).then(() => true, () => false);
+  await shot('two-5-phone-goes');
+  step('★ after the backup the page says that the phone’s copy is being made, with no reload', going && !/not made here yet/.test(await box()), await words());
+  step('★ and its end: same as GitHub, as of just now', await fresh() && copy() === main(), { box: await box(), copy: copy(), main: main() }); await shot('two-6-phone-end');
+  await delay(1000);
+  let looks = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /sync\/(job|overview)/.test(e.name)).length); await delay(3000);
+  step('then nothing is asked any more', await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /sync\/(job|overview)/.test(e.name)).length) === looks);
+
+  phoneHook(':'); await backUp();
+  step('★ a copy faster than one look: its end is on the page', await fresh() && copy() === main(), { box: await box(), copy: copy(), main: main() });
+
+  phoneHook('sleep 4'); await backUp(); await open();
+  step('★ reloaded in the middle: the copy is seen going', /being refreshed|of \d+ domain/.test(await box()), await box());
+  step('★ and its end follows, not the reading taken before it', await fresh() && copy() === main(), { box: await box(), copy: copy(), main: main() });
+
+  here.page('phone-away', 'Another page is open meanwhile.');
+  await press('#btn-sync-now'); await delay(200); await press('[data-view="home"]'); await delay(1500); await press('[data-view="sync"]');
+  step('★ another page during the backup, then back: the copy’s end is there', await fresh() && copy() === main(), { box: await box(), copy: copy(), main: main() });
+
+  phoneHook('echo no >&2; exit 1'); await backUp();
+  const said2 = await until('the failure of the copy', () => /Your phone still reads the copy/.test(document.querySelector('#syn-live').innerText), null, 15000).then(() => true, () => false); await shot('two-7-phone-refused');
+  step('★ GitHub refuses the copy: backed up, and the phone’s own line says it still reads the older one', said2 && /not refreshed/.test(await box()) && /Your knowledge is backed up/.test(await words()), await words());
 } catch (err) { step('the suite ran to its end', false, err.stack); } finally {
   if (browser) { try { await browser.close(); } catch { /* gone */ } }
   for (const k of kids) k.kill();

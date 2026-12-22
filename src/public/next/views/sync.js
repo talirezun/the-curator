@@ -189,6 +189,7 @@ function freshState() {
     // v4.12.0's server, or not connected): the page then falls back to
     // /status and /remote-status (model.backupFacts).
     overview: null,
+    overviewAt: 0, overviewAsked: 0, // when the reading on screen, and the newest one, was asked for
     originals: null,
     computers: null,
     // The open drawer: 'originals' | 'connection' | 'changes' | 'report' | null.
@@ -290,7 +291,7 @@ export function snapshotSyncReadings(st, now) {
     // lists are readings too (each says when it was taken, or is re-read).
     identity: st.identity || {}, remote: st.remote || null, pending: st.pending || null,
     // v4.12.0: the Backup page's own readings (overview, originals, computers).
-    overview: st.overview || null, originals: st.originals || null, computers: st.computers || null,
+    overview: st.overview || null, overviewAt: st.overviewAt || 0, originals: st.originals || null, computers: st.computers || null,
     readAt: now,
   };
 }
@@ -310,6 +311,7 @@ export function seedFromLastRead(st, read) {
   st.remote = read.remote || null;
   st.pending = read.pending || null;
   st.overview = read.overview || null;
+  st.overviewAt = read.overviewAt || 0;
   st.originals = read.originals || null;
   st.computers = read.computers || null;
   st.loading = false;
@@ -542,7 +544,7 @@ function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /*
 const HEARD_MS = 10000;   // how long the line says what arrived by itself, before it says again where things stand
 const ONCE_MS = 900;      // one journey (live-steps' 0.8 s) and then the runner leaves the page
 let live = null;
-function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, phoneGoes: false, phoneSeen: false, phoneRead: null, done: null, heard: null, timers: [] }; }
+function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, done: null, heard: null, timers: [] }; }
 function stopLive() {
   if (!live) return;
   if (live.pacer) live.pacer.stop();
@@ -567,16 +569,22 @@ function showSteps(steps, token) {
   }
   mine.pacer.push(mine.said);
 }
+/** Did a reading asked for at `at` begin before this copy ended? Both times are this computer's. */
+const beforeItsEnd = (at, p) => !!(p && p.finishedAt) && !(at > Date.parse(p.finishedAt));
+/**
+ * The phone's copy has ended: from then on /overview says what stands (it knows of later backups), so it is read once
+ * after that end, however the end was heard of: followed, a copy faster than one look, or a page opened in the middle.
+ */
+function readPhoneEnd(token) {
+  const p = syncSteps().phone;
+  if (p && p.state !== 'doing' && beforeItsEnd(state.overviewAsked, p)) loadOverview(token).then(() => { if (isCurrentMount(token)) { keepLastRead(); patchPage(token); } });
+}
 /** A reading of the steps: the run's, its end, or the phone's copy. */
 function onSteps(token) {
   if (!live || !isCurrentMount(token)) return;
   const s = syncSteps();
   live.auto = s.auto || live.auto;
-  // The phone's copy has ended: from the next reading on, /overview says what stands (it knows of later backups).
-  const goes = !!(s.phone && s.phone.state === 'doing');
-  if (live.phoneGoes && !goes) loadOverview(token).then(() => { if (live) { live.phoneRead = s.phone && s.phone.id; patchPage(token); } });
-  live.phoneGoes = goes;
-  live.phoneSeen = live.phoneSeen || goes;
+  readPhoneEnd(token);
   if (currentSyncRun() && !live.done) {
     showSteps(s.ended ? s.ended.steps : s.steps, token);
     if (s.ended) {
@@ -613,6 +621,7 @@ function hearStatus(d, token) {
   const now = { auto: auto.lastAt || null, handoff: (d.lastHandoff && d.lastHandoff.at) || null };
   const was = live.heard;
   live.heard = now;
+  if (d.phone && !currentSyncRun()) { adoptServerSyncJob({ phone: d.phone }); readPhoneEnd(token); }
   if (d.job && !currentSyncRun()) { adoptServerSyncJob({ running: d.job }); return; }
   if (!was || currentSyncRun()) return;
   // One this page followed is said by sayAutoRun, with its number.
@@ -1033,6 +1042,7 @@ async function loadJob(token) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     adoptServerSyncJob(data);
+    readPhoneEnd(token);
   } catch { /* no job information — the page shows what it knows */ }
 }
 
@@ -1064,8 +1074,9 @@ async function readJsonOrNull(url) {
   } catch { return null; }
 }
 async function loadOverview(token) {
+  const at = state.overviewAsked = Date.now();
   const d = await readJsonOrNull('/api/sync/overview');
-  if (isCurrentMount(token)) state.overview = d;
+  if (isCurrentMount(token) && at >= state.overviewAt) { state.overview = d; state.overviewAt = at; readPhoneEnd(token); }
 }
 async function loadOriginals(token) {
   const d = await readJsonOrNull('/api/sync/originals');
@@ -1432,7 +1443,7 @@ function renderConfigured(s) {
 /** The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after it. */
 function phoneJobShown() {
   const p = syncSteps().phone;
-  return p && p.state === 'done' && (!live || !live.phoneSeen || live.phoneRead === p.id) ? null : p;
+  return p && p.state === 'done' && !beforeItsEnd(state.overviewAt, p) ? null : p;
 }
 
 /** "Just now." / "2 min ago." */
