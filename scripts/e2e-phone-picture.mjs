@@ -141,7 +141,7 @@ try {
     m = await X(motion);
     step('done: nothing moves, nothing is drawn that could; Continue in sight with the focus', m.all === 0 && m.runners === 0 && m.line === 'Your server answers' && m.focus === 'su-ph-next-3' && fits(m), m); await shot(pic + '-3-done');
     const said = await X(() => window.__said);
-    step('every step was spoken once, in order', JSON.stringify(said) === JSON.stringify(['Starting…', 'Cloudflare is checking your token…', 'Finding your Cloudflare account…', 'Making room for sign-ins…', 'Sending your server to Cloudflare…', 'Giving your server its keys…', 'Switching on its address…', 'Asking your server if it is there…', 'Sending the copy your phone reads to GitHub…', 'Your server answers']), said);
+    step('every step was spoken once, in order', JSON.stringify(said) === JSON.stringify(['Starting…', 'Cloudflare is checking the Cloudflare token…', 'Finding your Cloudflare account…', 'Making room for sign-ins…', 'Sending your server to Cloudflare…', 'Giving your server its keys…', 'Switching on its address…', 'Asking your server if it is there…', 'Sending the copy your phone reads to GitHub…', 'Your server answers']), said);
 
     await press('su-ph-next-3'); await has('su-ph-app-claude'); await delay(400);
     m = await X(motion); step('step 4: both apps, one list of steps, nothing moves', m.all === 0 && fits(m) && await X(() => document.querySelectorAll('.su-ph-add').length === 1 && !!document.getElementById('su-ph-done')), m); await shot(pic + '-4-choose');
