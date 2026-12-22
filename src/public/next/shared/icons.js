@@ -44,6 +44,12 @@ const BODIES = {
   // v4.21.0: Home's map — a phone (Claude and ChatGPT on your phone and the web) and your cloud.
   phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18h2.8"/>',
   cloud: '<path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.56A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/>',
+  // v4.22.0: what stands in your cloud, and what travels there (shared/live-steps.js).
+  server: '<path d="M12 3.2l8 4.3v9l-8 4.3-8-4.3v-9z"/><path d="M4 7.5l8 4.3 8-4.3M12 11.8v9"/>',
+  storage: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>',
+  ask: '<path d="M9 9.3a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2M12 17.5v.1"/>',
+  tick: '<path d="M5.5 12.5l4.3 4.3 8.7-9.5"/>',
   // ── actions and records ──
   handoff: '<circle cx="5.5" cy="12" r="2.6"/><circle cx="18.5" cy="12" r="2.6"/><path d="M8.3 12h7M12.6 9.2l2.8 2.8-2.8 2.8"/>',
   repair: '<path d="M15.2 3.6a5 5 0 0 0-4.7 6.6L3.8 16.9a1.9 1.9 0 0 0 2.7 2.7l6.7-6.7a5 5 0 0 0 6.6-4.7l-3 1.2-2.4-2.4z"/>',
@@ -92,6 +98,7 @@ export const ICON_NAMES = Object.freeze(Object.keys(BODIES));
 export const ICON_MEANS = Object.freeze({
   you: 'your brain', team: 'team’s brain', agents: 'agents’ brain',
   page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
+  server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',
   handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice', sync: 'sync',
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
   send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo',

@@ -244,9 +244,10 @@ const primaries = (h) => (h.match(/class="[^"]*\bbtn-primary\b(?![^"]*\bbtn-xs\b
 const screens = [];
 {
   const st = PF.flow.init(); st.status = STATUS; st.domains = ['work', 'notes'];
-  for (const n of [1, 2, 3, 4, 5]) { st.step = n; st.gh.row = ROW; if (n === 5) st.check = { ok: true, version: '1', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null }; screens.push(['step ' + n, PF.flow.html(st, { pro: false })]); }
+  for (const n of [1, 2, 3, 4]) { st.step = n; st.gh.row = ROW; screens.push(['step ' + n, PF.flow.html(st, { pro: false })]); }
   st.gh.row = { ...ROW, saved: true, state: 'ok', endsAt: '2027-12-20T10:00:00Z' }; st.step = 2; screens.push(['step 2, saved', PF.flow.html(st, { pro: false })]);
-  st.step = 4; st.code = { ok: true, code: '48217730', expiresAt: '2026-12-20T10:00:00Z', for: 'claude' }; screens.push(['step 4, code', PF.flow.html(st, { pro: false })]);
+  st.step = 4; st.waitsFor = 'claude'; st.code = { ok: true, code: '48217730', expiresAt: new Date(Date.now() + 6e5).toISOString(), for: 'claude' }; screens.push(['step 4, code', PF.flow.html(st, { pro: false })]);
+  st.waitsFor = null; st.code = null; st.pick = 'chatgpt'; screens.push(['step 4, ChatGPT', PF.flow.html(st, { pro: false })]);
   const on = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', updateAvailable: true, domains: ['work'] };
   const c = PF.flow.init(); c.status = on; c.check = { ok: true, version: '0', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T08:00:00Z', updateAvailable: true };
   screens.push(['connected', PF.flow.html(c, { pro: false })]); screens.push(['connected, Pro', PF.flow.html(c, { pro: true })]);
@@ -265,25 +266,21 @@ const screens = [];
     ok(f.length === 0, name + ': no two controls for one action (G1)', f);
   }
   const H = (t) => t.replace(/&/g, '&amp;');
+  const S = (name) => screens.find((x) => x[0] === name)[1];
   ok(screens[0][1].includes(H(PF.PHONE_WORDS.gloss)), 'the name is introduced by what it is, on the first step');
-  ok(/kit-steps-count[^>]*>Step 1 of 5/.test(screens[0][1]), 'five steps on the steps rail');
-  ok(screens[3][1].includes('Settings › Connectors › Add custom connector') && screens[3][1].includes('Settings › Plugins › Add custom MCP server'), 'step 4 names the exact menu path for claude.ai and ChatGPT');
-  ok(screens[3][1].includes('isn’t verified by Anthropic') && /kit-notice/.test(screens[3][1].split('su-ph-app-chatgpt')[0]) && !/kit-notice/.test(screens[3][1].split('su-ph-app-chatgpt')[1]), 'the "not verified" note: a calm kit notice inside Claude’s step only (W12)');
-  ok(screens[3][1].includes('OAuth (Detected)') && screens[3][1].includes('No sign-in') && screens[3][1].includes('Authentication · OAuth'), 'step 4 says what to leave as it is, and never No sign-in (W9)');
-  ok(/data-su-act="ph-pair" data-su-value="claude"/.test(screens[3][1]) && /data-su-act="ph-pair" data-su-value="chatgpt"/.test(screens[3][1]) && screens[3][1].includes('Show a code for ChatGPT'), 'each app’s step has its own code button (W13)');
+  ok(/kit-steps-count[^>]*>Step 1 of 4/.test(screens[0][1]), 'four steps on the steps rail');
   {
-    const h = screens[6][1]; const [claude, chatgpt] = h.split('su-ph-app-chatgpt');
-    ok(/su-ph-codebox/.test(claude) && !/su-ph-codebox/.test(chatgpt) && claude.includes('For Claude.') && /su-ph-copy-code/.test(claude) && claude.includes('Show a new code'), 'the code opens under the step that asked, with Copy, and names its app (W10, W13)');
+    const [cl, gp, code] = ['step 4', 'step 4, ChatGPT', 'step 4, code'].map((n) => S(n));
+    ok(cl.includes('Settings › Connectors › Add custom connector') && !cl.includes('Settings › Plugins') && gp.includes('Settings › Plugins › Add custom MCP server') && !gp.includes('Settings › Connectors'), 'step 4: only the chosen app’s steps are open, with the exact menu path');
+    ok((cl.match(/type="radio"/g) || []).length === 2 && /id="su-ph-app-claude"[^>]* checked/.test(cl) && /id="su-ph-app-chatgpt"[^>]* checked/.test(gp) && !/>1<\/span><p class="su-gs-t">Claude/.test(cl), 'Claude and ChatGPT are a choice, equal and without numbers');
+    ok(!cl.includes('su-ph-copy-name') && gp.includes('su-ph-copy-name') && cl.includes('su-ph-copy-address') && gp.includes('su-ph-copy-address'), 'the Name stands only in ChatGPT’s steps; the address in both');
+    ok(cl.includes('Leave the sign-in on <b>OAuth</b>') && cl.includes('“Not verified by Anthropic” is expected') && gp.includes('Leave the sign-in on <b>OAuth</b>') && !gp.includes('Anthropic'), 'what to leave as it is, and the expected warning in Claude’s only');
+    ok(/data-su-act="ph-pair" data-su-value="claude"/.test(cl) && gp.includes('Show a code for ChatGPT'), 'each app asks for its own code (W13)');
+    ok(code.includes('4821 7730') && /su-ph-copy-code/.test(code) && /Then press <b>Allow<\/b>\. It works once, until \d\d:\d\d\./.test(code) && !code.includes('su-ph-pair-claude') && code.includes('Waiting for Claude to sign in') && code.includes('waiting for you'), 'the code in step 3 with Copy and its end; the picture waits for Claude');
+    ok(cl.includes('>Do this later<') && primaries(cl) === 0 && !cl.includes('>Done<') && !cl.includes('Continue'), 'before any app has signed in: Do this later, no Continue');
   }
-  ok(/kit-steps-count[^>]*>Step 5 of 5/.test(screens[4][1]), 'a check not green yet: still step 5 of 5');
-  {
-    const g = PF.flow.init(); g.status = STATUS; g.step = 5; g.check = { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T09:50:00Z' };
-    const h = PF.flow.html(g, { pro: false });
-    ok(!/kit-steps-count/.test(h) && !/aria-current="step"/.test(h) && (h.match(/data-step-state="done"/g) || []).length === 5 && /data-su-act="ph-done"/.test(h), 'all three checks green: the rail is five ticks, no "Step 5 of 5", and Done (W14)', h.slice(0, 600));
-  }
-  ok(PF.SERVER_NAME === 'My Curator Cloud MCP' && screens[3][1].includes('>My Curator Cloud MCP<') && screens.every(([, h]) => !/My Curator(?! Cloud MCP)/.test(h)), 'the server is called My Curator Cloud MCP on every screen, never by the local connection’s name');
-  ok(/Step 4 of 5/.test(screens[3][1]) && screens[3][1].includes('Add to an app'), 'rail step 4 is "Add to an app"');
-  ok(screens[6][1].includes('4821 7730') && /su-ph-code\b/.test(screens[6][1]), 'the pairing code, large');
+  ok(PF.SERVER_NAME === 'My Curator Cloud MCP' && S('step 4, ChatGPT').includes('>My Curator Cloud MCP<') && screens.every(([, h]) => !/My Curator(?! Cloud MCP)/.test(h)), 'the server is called My Curator Cloud MCP on every screen, never by the local connection’s name');
+  ok(/Step 4 of 4/.test(screens[3][1]) && screens[3][1].includes('Add to an app'), 'rail step 4 is "Add to an app"');
   ok(screens[2][1].includes('Continue to summary') && screens[2][1].includes('Create Token') && screens[2][1].includes('Sign up free'), 'Cloudflare: what you do in its own words, and the sign-up link');
   {
     // C1 §3 point 3: a new account has no workers.dev address; said, with its button, before the token is asked for.
@@ -329,10 +326,10 @@ const screens = [];
     ok(api0.at === 'su-ph-remove', 'and from Remove to Remove, also after a move');
   }
   ok(screens[2][1].includes('Workers Scripts · Edit') && screens[2][1].includes('tx-vh-info'), 'Cloudflare: filled in for you, and the ⓘ with its picture');
-  ok(screens[10][1].includes('Your server on Cloudflare is deleted') === false && screens[10][1].includes('will be deleted') && screens[10][1].includes('from Claude and from ChatGPT') && screens[11][1].includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
-  ok(screens[10][1].includes('when you press <b>Remove Claude &amp; ChatGPT</b>') && !screens[10][1].includes('su-ph-keep') && screens[10][1].includes(H(PF.PHONE_WORDS.removeWhy)), 'Remove: the hint names Remove’s own verb, says why once, and offers no "Keep it" beside Back (W18, W19)');
+  ok(S('remove').includes('Your server on Cloudflare is deleted') === false && S('remove').includes('will be deleted') && S('remove').includes('from Claude and from ChatGPT') && S('removed').includes('Your server on Cloudflare is deleted'), 'Remove: one confirm that lists every effect and what is left by hand');
+  ok(S('remove').includes('when you press <b>Remove Claude &amp; ChatGPT</b>') && !S('remove').includes('su-ph-keep') && S('remove').includes(H(PF.PHONE_WORDS.removeWhy)), 'Remove: the hint names Remove’s own verb, says why once, and offers no "Keep it" beside Back (W18, W19)');
   {
-    const rd = screens[11][1];
+    const rd = S('removed');
     ok(['su-ph-byhand-github', 'su-ph-byhand-claude', 'su-ph-byhand-chatgpt'].every((id) => rd.includes(id)) && rd.includes(PF.GH_TOKEN_NAME), 'Removed: three things only you can do, ChatGPT included, the token named (W20)');
   }
   {
@@ -340,7 +337,7 @@ const screens = [];
     const row = cn.slice(cn.lastIndexOf('su-acts-main'));
     ok(/Your server answers · as of backup/.test(cn) && !/>Connected/.test(cn), 'Connected: the server line, never a bare "Connected" (W17)');
     ok(/id="su-ph-pair"/.test(row) && /id="su-ph-signout"/.test(row) && /class="[^"]*btn-danger[^"]*"[^>]*id="su-ph-remove"|id="su-ph-remove"[^>]*class="[^"]*btn-danger/.test(row) && row.indexOf('su-ph-pair') < row.indexOf('su-ph-signout') && row.indexOf('su-ph-signout') < row.indexOf('su-ph-remove'), 'Connected: ONE action row: Show a code, Sign out every app, then Remove… as a destructive outline (W17)', row.slice(0, 400));
-    ok(/su-ph-addr"><span class="su-ph-k">Reads<\/span>[\s\S]*?id="su-ph-domains"/.test(cn) && !/btn-ghost/.test(cn), 'Connected: Reads with its own Change in the list; nothing quiet on the page');
+    ok(/su-ph-addr"><span class="su-ph-k">Reads<\/span>[\s\S]*?id="su-ph-domains"/.test(cn) && /su-ph-k">Apps<[\s\S]*?id="su-ph-apps"/.test(cn) && !cn.includes('su-ph-copy-name') && !/btn-ghost/.test(cn), 'Connected: Reads with its own Change in the list; nothing quiet on the page');
   }
   {
     const c2 = PF.flow.init(); c2.status = { ...STATUS, setUp: true }; c2.page = 'remove';
@@ -351,14 +348,13 @@ const screens = [];
     ok(PF.flow.back(c2) === 'ph-domains-keep' && !PF.flow.html(Object.assign(c2, { domains: ['work'] }), {}).includes('su-ph-domains-keep'), 'Change domains: Back is the one way out (no quiet "Keep as it is")');
   }
   for (const [name, h] of screens) ok(!/su-gs-end|su-gs-err/.test(h) && (h.match(/su-acts-main/g) || []).length <= 1, name + ': at most one action row, never at the step indent');
-  ok(/kit-mk-need-act/.test(screens[7][1]) && /data-said="Update available"/.test(screens[7][1]), 'an update the person can do is the ◆ (the one status rule)');
-  ok(screens[12][1].includes(H(PF.PHONE_WORDS.noBackup.title)) && /kit-notice/.test(screens[12][1]) && /su-acts-main[^>]*>[\s\S]*Open Backup/.test(screens[12][1]), 'no Backup: an attention notice and Open Backup in the one action row (W3)');
+  ok(/kit-mk-need-act/.test(S('connected')) && /data-said="Update available"/.test(S('connected')), 'an update the person can do is the ◆ (the one status rule)');
+  ok(S('no Backup').includes(H(PF.PHONE_WORDS.noBackup.title)) && /kit-notice/.test(S('no Backup')) && /su-acts-main[^>]*>[\s\S]*Open Backup/.test(S('no Backup')), 'no Backup: an attention notice and Open Backup in the one action row (W3)');
   {
     const [pl, rw] = [screens.find((x) => x[0] === 'removed, branch left')[1], screens.find((x) => x[0] === 'row, branch left')[1]];
     ok(pl.includes('not deleted yet') && pl.includes('su-ph-remove-rest') && !pl.includes('su-ph-cf-'), 'a Remove that left the branch says so and finishes with one press, no Cloudflare token', pl.slice(0, 300));
     ok(rw.includes('not deleted yet') && rw.includes('su-ph-remove-rest') && !rw.includes('su-ph-cf-'), 'opened again later, the row still says what is left and offers to finish it');
   }
-  ok(PF.checksOf({ ok: true, version: '1', asOf: null, lastAskedAt: null }).map((x) => x.kind).join() === 'ready,waiting,waiting', 'checking: answers, index waiting, no question yet');
 
   const ov = (phone) => ({ ok: true, v: 2, sections: [{ id: 'connect', items: [], phone }] });
   const m0 = LF.leftModel(ov({ setUp: false }), {});
@@ -429,7 +425,7 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   PF.flow.input({ id: PF.CF_FIELD, value: CF_TOKEN }, st, api);
   ok(st.cfShape === true, 'a whole one is accepted for sending');
   // v4.21.1: a refusal and the progress list are what the panel brings into sight (wire.js showTold); the row under them is never sticky.
-  const told = PF.flow.html({ ...st, error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
+  const told = PF.flow.html({ ...st, step: 1, status: { ...STATUS, setUp: true, domains: ['work'] }, page: 'update', error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
   const [pAt, rAt, bAt] = [told.search(/<ul class="su-steps su-ph-progress"[^>]* data-su-tell="progress"/), told.search(/<p class="su-refusal" role="alert"[^>]* data-su-tell/), told.indexOf('su-acts-main')];
   ok(pAt > 0 && pAt < rAt && rAt < bAt, 'the progress list, then the refusal (an alert), then the button, both marked as the answer of the press');
   const sheet = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
@@ -442,16 +438,41 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   const dep = sent.find((x) => x[1] === '/api/cloud/deploy');
   ok(dep && dep[2].token === CF_TOKEN && dep[2].domains.join() === 'work', 'Create my server sends the token and the ticked domains, in a body', dep && dep[2].domains);
   ok(!(PF.CF_FIELD in fields), 'the Cloudflare token is gone from its field once the call answered (used once, not kept)');
-  ok(st.step === 4 && !JSON.stringify(st).includes(CF_TOKEN) && !PF.flow.html(st, {}).includes(CF_TOKEN), 'step 4; the Cloudflare token is in neither the state nor the page');
-  await PF.flow.press('ph-pair', el(), st, api);
+  ok(st.step === 3 && st.end && st.end.ok && /Your server answers/.test(PF.flow.html(st, {})) && /id="su-ph-next-3"/.test(PF.flow.html(st, {})), 'the picture stands still on “Your server answers”, with Continue: it does not jump on by itself');
+  ok(!JSON.stringify(st).includes(CF_TOKEN) && !PF.flow.html(st, {}).includes(CF_TOKEN), 'the Cloudflare token is in neither the state nor the page');
+  answersFor['/api/cloud/check'] = { ok: true, version: '5', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null, codeActive: true, apps: { claude: null, chatgpt: null } };
+  await PF.flow.press('ph-next', el(), st, api);
+  ok(st.step === 4 && st.live === null, 'Continue: step 4');
+  await PF.flow.press('ph-pair', el('ph-pair', 'claude'), st, api);
   const pc = sent.find((x) => x[1] === '/api/cloud/pairing-code');
-  ok(pc && (pc[2].timeZone === undefined || typeof pc[2].timeZone === 'string') && st.code && st.code.code === '48217730', 'Show pairing code asks the server, with this computer’s time zone');
+  ok(pc && (pc[2].timeZone === undefined || typeof pc[2].timeZone === 'string') && st.code && st.code.code === '48217730' && st.waitsFor === 'claude', 'Show a code for Claude asks the server, with this computer’s time zone');
   await PF.flow.press('ph-open', el('ph-open', 'claude'), st, api);
   ok(opened[opened.length - 1] === 'https://claude.ai/settings/connectors', 'Open claude.ai: its connectors page');
-  await PF.flow.press('ph-next', el(), st, api);
-  ok(st.step === 5 && st.check && st.check.ok, 'Checking asks the server');
-  const html5 = PF.flow.html(st, {});
-  ok(/data-su-act="ph-done"/.test(html5), 'all three checks green: Done');
+  await PF.flow.press('ph-look', el(), st, api);
+  ok(PF.flow.html(st, {}).includes('Claude has not signed in yet') && st.code, 'Check again, not signed in yet: said, and the code stays');
+  const T0 = new Date().toISOString();
+  answersFor['/api/cloud/check'] = { ...answersFor['/api/cloud/check'], codeActive: false, apps: { claude: { signedInAt: T0, askedAt: null }, chatgpt: null } };
+  const moves = []; const paint = api.render; api.render = () => { if (st.move) moves.push(st.move.app + ' ' + st.move.icon + ' ' + st.move.to); };
+  await PF.flow.press('ph-look', el(), st, api);
+  const in1 = PF.flow.html(st, {});
+  ok(moves.join() === 'claude key server' && in1.includes('Claude is signed in') && in1.includes('list my domains') && />Done</.test(in1) && !in1.includes('su-ph-add-1') && !st.code && !/kl-run/.test(in1), '★ signed in: the key travels once, then nothing moves; the steps are gone, and Done', moves);
+  answersFor['/api/cloud/check'] = { ...answersFor['/api/cloud/check'], lastAskedAt: T0, apps: { claude: { signedInAt: T0, askedAt: new Date(Date.parse(T0) + 5000).toISOString() }, chatgpt: null } };
+  moves.length = 0;
+  await PF.flow.press('ph-look', el(), st, api);
+  ok(moves.join() === 'claude ask server,claude tick app' && PF.flow.html(st, {}).includes('Claude asked, and your server answered'), 'the first question: it goes over, and its answer comes back', moves);
+  moves.length = 0;
+  await PF.flow.press('ph-look', el(), st, api);
+  ok(moves.length === 0, 'the same answer again moves nothing');
+  await PF.flow.press('ph-app', el('ph-app', 'chatgpt'), st, api);
+  ok(PF.flow.html(st, {}).includes('su-ph-pair-chatgpt') && PF.flow.html(st, {}).includes('Choose one, or add both'), 'the other app can still be added');
+  api.render = paint;
+  // An older server cannot say which app has signed in: "not known", never "not added".
+  answersFor['/api/cloud/check'] = { ok: true, version: '4', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null, updateAvailable: true, codeActive: null, apps: null };
+  const old = PF.flow.init(); old.status = { ...STATUS, setUp: true, domains: ['work'], address: 'https://curator-abcdef.ana.workers.dev/mcp' };
+  await PF.flow.ask(old, api);
+  ok(/Apps<\/span><span[^>]*>not known/.test(PF.flow.html(old, {})), 'an older server: the row says “not known”');
+  await PF.flow.press('ph-apps', el(), old, api);
+  ok(old.step === 4 && (PF.flow.html(old, {}).match(/<small>not known</g) || []).length === 2 && />Done</.test(PF.flow.html(old, {})) && PF.flow.back(old) === 'ph-up', '…and so do both apps in step 4; Back is the row');
   await PF.flow.press('ph-done', el(), st, api);
   ok(finished && finished.outcome && finished.outcome.text === PF.PHONE_WORDS.done, 'Done says Claude & ChatGPT is connected');
 
@@ -465,6 +486,87 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   await PF.flow.press('ph-domains-save', el(), on, api);
   const pd = sent.find((x) => x[1] === '/api/cloud/domains');
   ok(pd && pd[0] === 'PUT' && pd[2].domains.join() === 'work,notes' && on.page === null && on.said === PF.PHONE_WORDS.domainsSent, '★ Save sends the ticks; the page says it is saved and sent', pd && pd[2]);
+}
+
+// ── §4b the live picture follows the server's own steps ────────────────────
+section('§4b the picture of step 3: only real steps, slow, refused, closed, pressed twice');
+{
+  const IDS = ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check', 'index'];
+  const steps = (n, state, extra) => IDS.map((id, i) => ({ id, state: i < n ? 'done' : i === n ? state : 'waiting', ...(i === n ? extra : {}), ...(id === 'check' && i < n ? { tries: 1, asking: false } : {}) }));
+  const el = (v) => ({ getAttribute: () => v, id: '' });
+  /** A server that says what it is told; the page's pictures are kept as [doing, runner, line]. */
+  const world = () => {
+    const w = { status: { ...STATUS, running: null, last: null }, shots: [], sent: [], here: true, answer: null, token: CF_TOKEN };
+    w.st = PF.flow.init(); w.st.status = STATUS; w.st.step = 3; w.st.domains = ['work']; w.st.cfShape = true;
+    w.api = { value: () => w.token, clear: () => { w.token = ''; }, focus: (id) => { w.at = id; return true; }, isCurrent: (x) => w.here && x === w.st, changed() {}, github() {}, finish() {},
+      render: () => { const h = PF.flow.html(w.st, {}); w.shots.push({ h, doing: (h.match(/kl-layer is-doing[\s\S]*?<span>([^<]+)/) || [])[1] || '', run: (h.match(/id="(su-ph-r\d-[^"]+)"/) || [])[1] || '', line: (h.match(/kl-words"[^>]*><b>([^<]*)/) || [])[1] || '' }); },
+      get: async (u) => { w.sent.push(u); return structuredClone(w.status); }, put: async (u, b) => { w.sent.push(u); return w.put || { ok: true, cloudIndex: null }; },
+      post: (u) => { w.sent.push(u); return u.endsWith('/deploy') ? new Promise((r) => { w.answer = r; }) : Promise.resolve(w.check); } };
+    return w;
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const go = async (w) => { const p = PF.flow.press('ph-deploy', el(), w.st, w.api); await wait(20); return p; };
+
+  let w = world(); let p = go(w);
+  await wait(60);
+  ok(w.shots.length && w.shots.every((x) => !x.run && !x.doing) && /Starting/.test(w.shots[0].line) && w.at === 'su-ph-line', 'pressed, nothing reported yet: nothing moves');
+  ok(/id="su-ph-form" hidden/.test(w.shots.at(-1).h) && w.shots.at(-1).h.includes(PF.PHONE_WORDS.once) && !/su-acts-main/.test(w.shots.at(-1).h), 'the three form steps are folded into one line, and there is nothing to press');
+  w.status.running = { kind: 'deploy', steps: steps(3, 'doing') };
+  await wait(1900);
+  const seen = [...new Set(w.shots.map((x) => x.line))];
+  ok(seen.slice(1).join('|') === ['token', 'account', 'storage', 'upload'].map((k) => PF.DOING[k] + '…').join('|'), '★ three steps finished between two readings: each is shown, in order, none skipped and none ahead', seen);
+  ok(w.shots.at(-1).doing === 'Server' && /su-ph-r1-going-server/.test(w.shots.at(-1).run), 'the server travels while it is sent');
+  const n0 = w.sent.filter((u) => u.endsWith('/deploy')).length;
+  PF.flow.press('ph-deploy', el(), w.st, w.api); await wait(50);
+  ok(w.sent.filter((u) => u.endsWith('/deploy')).length === n0, 'a second press sends nothing');
+  // A slow address: asked, silence, asked again.
+  w.status.running.steps = steps(6, 'doing', { tries: 1, asking: true }); await wait(2600);
+  w.status.running.steps = steps(6, 'doing', { tries: 1, asking: false }); await wait(1300);
+  ok(w.shots.at(-1).run === '' && w.shots.at(-1).line === PF.DOING.check + '…', 'between two askings nothing travels', w.shots.slice(-3).map((x) => [x.run, x.line]));
+  w.status.running.steps = steps(6, 'doing', { tries: 3, asking: true }); await wait(1300);
+  ok(/su-ph-r1-there-ask-3/.test(w.shots.at(-1).run) && w.shots.at(-1).h.includes('Asked 3 times.'), 'the third asking is a new journey, and its number is said', w.shots.at(-1).run);
+  w.shots.length = 0;
+  w.status.running = null; w.status.setUp = true; w.status.domains = ['work'];
+  w.answer({ ok: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', cloudIndex: null, steps: steps(8) });
+  await p;
+  ok(w.shots.some((x) => /su-ph-r1-back-tick-1/.test(x.run)) && w.shots.some((x) => /su-ph-r2-going-page/.test(x.run)), 'the answer comes back, then the copy goes to GitHub', [...new Set(w.shots.map((x) => x.run))]);
+  ok(!/kl-run|is-doing|is-running/.test(w.shots.at(-1).h) && w.shots.at(-1).line === 'Your server answers' && w.at === 'su-ph-next-3', '★ at the end nothing is drawn that moves; Continue has the focus');
+
+  // A refused token.
+  w = world(); p = go(w); await wait(30);
+  w.answer({ ok: false, code: 'cf-permission', words: CD.CF_WORDS['cf-permission'][0], fix: CD.CF_WORDS['cf-permission'][1], clean: true, steps: steps(2, 'failed') }); await p;
+  let h = w.shots.at(-1).h;
+  ok(/kl-layer is-failed[\s\S]*?Sign-ins/.test(h) && /role="alert"[^>]*><b>This Cloudflare token is missing a permission\./.test(h) && h.includes('Nothing was left on your Cloudflare account.') && h.includes('>Create a new token<') && primaries(h.split('id="su-ph-form"')[0]) === 1, '★ it stops at its place, says why, and one button leads on');
+  await PF.flow.press('ph-form', el(), w.st, w.api);
+  ok(!w.st.live && w.token === '' && w.at === 'su-ph-cf-create', 'Create a new token: the form again, the refused token gone from its field');
+  // A failure in the middle, with something left behind: "nothing was left" is not said.
+  w = world(); p = go(w); await wait(30);
+  w.answer({ ok: false, code: 'cf-down', words: CD.CF_WORDS['cf-down'][0], fix: CD.CF_WORDS['cf-down'][1], left: ['storage'], worker: 'curator-abcdef', steps: steps(4, 'failed') }); await p;
+  h = w.shots.at(-1).h;
+  ok(!h.includes('Nothing was left') && h.includes('delete what is named curator-abcdef') && h.includes('>Try again<') && w.token === CF_TOKEN, 'left behind: it says what, never “Nothing was left”; Try again needs no second paste');
+  // The server stands and does not answer yet.
+  w = world(); p = go(w); await wait(30); w.status.setUp = true; w.status.domains = ['work'];
+  w.answer({ ok: false, code: 'not-answering', words: CD.CF_WORDS['not-answering'][0], fix: CD.CF_WORDS['not-answering'][1], address: 'https://curator-abcdef.ana.workers.dev/mcp', steps: steps(6, 'failed', { tries: 8 }) }); await p;
+  ok(w.shots.at(-1).h.includes('>Check again<') && w.token === '', 'made, not answering yet: Check again');
+  w.check = { ok: true, version: '5', apps: { claude: null, chatgpt: null } }; w.shots.length = 0;
+  await PF.flow.press('ph-again', el(), w.st, w.api);
+  ok(w.shots.some((x) => /su-ph-r1-there-ask-9/.test(x.run)) && w.sent.includes('/api/cloud/domains') && w.st.end.ok === true, 'Check again asks once more, then sends the copy, and ends as any other', w.sent);
+  // The copy could not be sent.
+  w = world(); p = go(w); await wait(30); w.status.setUp = true;
+  w.answer({ ok: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', cloudIndex: { ok: false, line: 'Your other computers do not know about this change yet: GitHub could not be reached. Press Back up now to send it.' }, steps: steps(7, 'failed') }); await p;
+  h = w.shots.at(-1).h;
+  ok(/kl-gh is-bad/.test(h) && h.includes('GitHub does not have everything yet') && h.includes('>Send it again<') && h.includes('su-ph-next-3'), 'the copy failed: at GitHub’s place, Send it again, and nobody is held there');
+  // The panel closed in the middle, opened again: the picture goes on; closed over the end: the end is shown.
+  w = world(); p = go(w); await wait(30); w.status.running = { kind: 'deploy', steps: steps(1, 'doing') }; await wait(300);
+  w.here = false; await wait(800); await p;
+  const w2 = world(); w2.status = w.status; w2.st = PF.flow.init(); p = PF.flow.load(w2.st, w2.api); await wait(900);
+  ok(w2.st.step === 3 && w2.shots.at(-1).line === PF.DOING.account + '…', '★ closed and opened again: the picture stands where the server is', w2.shots.at(-1) && w2.shots.at(-1).line);
+  w2.here = false; await wait(800); await p;
+  w.status.running = null; w.status.last = { ok: false, code: 'cf-busy', words: CD.CF_WORDS['cf-busy'][0], fix: CD.CF_WORDS['cf-busy'][1], clean: true, steps: steps(3, 'failed') };
+  const w3 = world(); w3.status = w.status; w3.st = PF.flow.init(); await PF.flow.load(w3.st, w3.api);
+  ok(w3.st.end && w3.st.end.code === 'cf-busy' && w3.shots.at(-1).h.includes('asked us to slow down'), 'closed over its end: the end is shown, once');
+  const w4 = world(); w4.status = w.status; w4.st = PF.flow.init(); await PF.flow.load(w4.st, w4.api);
+  ok(!w4.st.live && w4.st.step === 1, '…and not again');
 }
 
 // ── §5 the tokens never leave ─────────────────────────────────────────────

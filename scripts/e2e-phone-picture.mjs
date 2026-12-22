@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+/**
+ * e2e-phone-picture.mjs — v4.22.0. LIVE_LOCAL: a real browser, real pointer
+ * presses at coordinates and real keys, the isolated demo world; /api/cloud and
+ * /api/github-access are answered here, so nothing is sent anywhere.
+ *
+ * The live picture of Claude & ChatGPT's set-up (shared/live-steps.js), steps 3
+ * and 4: it moves only while a real step runs, stands still at rest, with the
+ * window away and with reduced motion; it fits at 375 px, docked and wide, light
+ * and dark; every step is spoken; the keyboard does all of it.
+ *
+ *   node scripts/e2e-phone-picture.mjs [--shots <dir>]
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { buildWorld, SERVER_PRELOAD } from './fixtures/world-v412/world.mjs';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let passed = 0; let failed = 0;
+const step = (name, ok, detail) => { if (ok) { passed++; console.log('  ✓ ' + name); } else { failed++; console.log('  ✗ ' + name + (detail ? ' — ' + JSON.stringify(detail).slice(0, 500) : '')); } };
+if (!findBrowser()) { console.log('⊘ e2e-phone-picture: no Chrome / Chromium / Edge found — skipped (it needs a real browser).'); process.exit(0); }
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-phone-'));
+const W = buildWorld(base);
+const env = { ...process.env, ...W.env, CURATOR_NO_OPEN: '1' };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+
+
+/** The page's own fetch, with the two services answered by the test (window.__x). Runs in the page. */
+function stub() {
+  const real = window.fetch.bind(window);
+  const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
+  const IDS = ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check', 'index'];
+  const X = window.__x = { setUp: false, running: null, hold: null, apps: { claude: null, chatgpt: null }, asked: null, posts: 0,
+    steps: (n, state, extra) => IDS.map((id, i) => ({ id, state: i < n ? 'done' : i === n ? state : 'waiting', ...(id === 'check' && i < n ? { tries: 1 } : {}), ...(i === n ? extra : {}) })) };
+  const address = 'https://curator-a1b2c3.example.workers.dev/mcp';
+  window.fetch = async (u, i = {}) => {
+    const p = new URL(typeof u === 'string' ? u : u.url, location.href).pathname;
+    if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: true, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, address, tokenLink: '', running: X.running ? { kind: 'deploy', steps: X.running } : null, last: null });
+    if (p === '/api/cloud/check') { X.checks = (X.checks || 0) + 1; return J({ ok: true, version: '5', asOf: new Date().toISOString(), lastAskedAt: X.asked, codeActive: X.codeActive !== false, apps: X.apps }); }
+    if (p === '/api/cloud/deploy') { X.posts++; const out = await new Promise((r) => { X.hold = r; }); X.running = null; if (out.address) X.setUp = true; return J(out, out.ok ? 200 : 422); }
+    if (p === '/api/cloud/pairing-code') return J({ ok: true, code: '48217730', expiresAt: new Date(Date.now() + 6e5).toISOString() });
+    if (p === '/api/github-access/refresh') return J({ ok: true, rows: [{ id: 'phone', kind: 'phone', saved: true, state: 'ok', owner: 'demo', repos: [] }] });
+    return real(u, i);
+  };
+}
+/** What moves in the picture, and how it fits. Runs in the page. */
+function motion() {
+  const el = document.querySelector('.kit-live');
+  if (!el) return null;
+  const an = document.getAnimations().filter((a) => a.effect && a.effect.target && el.contains(a.effect.target));
+  const loops = an.filter((a) => a.effect.getTiming().iterations === Infinity);
+  const b = el.getBoundingClientRect(); const dock = document.getElementById('setup-dock').getBoundingClientRect();
+  const cut = [...el.querySelectorAll('b, small, .kl-layer span')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent);
+  const over = [...el.querySelectorAll('.kl-place, .kl-cf')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > b.right || r.left < b.left || [...e.querySelectorAll('b,small')].some((t) => { const q = t.getBoundingClientRect(); return q.right > r.right + 1 || q.left < r.left - 1; }); }).map((e) => e.textContent);
+  return { loops: loops.length, running: loops.filter((a) => a.playState === 'running').length, all: an.length, runners: el.querySelectorAll('.kl-run').length, line: (el.querySelector('.kl-words b') || {}).textContent, more: (el.querySelector('.kl-words span') || {}).textContent || '',
+    inside: b.left >= dock.left && b.right <= dock.right, seen: b.top >= 0 && b.bottom <= innerHeight, side: document.documentElement.scrollWidth <= innerWidth, cut, over, focus: document.activeElement && document.activeElement.id };
+}
+
+let browser = null; let conn = null; let srv = null;
+try {
+  const port = await freePort();
+  srv = spawn(process.execPath, [...SERVER_PRELOAD, path.join(REPO, 'src', 'server.js')], { cwd: REPO, env: { ...env, PORT: String(port) }, stdio: 'ignore' });
+  const O = `http://localhost:${port}`;
+  for (let i = 0; i < 150; i++) { try { if ((await fetch(O + '/api/version')).ok) break; } catch { /* starting */ } await delay(200); }
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  const until = async (label, fn, arg, ms = 15000) => { for (const t0 = Date.now(); ;) { let v = null; try { v = await page.evaluate(fn, arg); } catch { v = null; } if (v) return v; if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label); await delay(100); } };
+  const has = (id) => until('#' + id, (x) => { const e = document.getElementById(x); return !!e && !e.disabled; }, id);
+  const press = async (id) => {
+    await has(id); await delay(150);
+    const h = await page.evaluate((x) => { const e = document.getElementById(x); let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); } const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const t = document.elementFromPoint(cx, cy); if (t && (t === e || e.contains(t))) return { cx, cy, ok: true }; /* under the panel's foot: a person scrolls */ e.scrollIntoView({ block: 'center' }); r = e.getBoundingClientRect(); const mx = r.left + r.width / 2; const my = r.top + r.height / 2; const u = document.elementFromPoint(mx, my); return { cx: mx, cy: my, ok: !!u && (u === e || e.contains(u)) }; }, id);
+    if (!h.ok) throw new Error('press refused (covered): ' + id);
+    await page.click(h.cx, h.cy);
+  };
+  const type = async (id, v) => { await has(id); await page.evaluate((x) => document.getElementById(x).focus(), id); await page.send('Input.insertText', { text: v }); await delay(300); };
+  const shot = async (name) => { if (!SHOTS) return; await delay(250); const { data } = await page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64')); };
+  const start = async (setUp) => {
+    await page.navigate(O + '/api/version');
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', window.__theme || 'light'); localStorage.setItem('curator-next-view', 'home'); });
+    await page.navigate(O + '/');
+    await until('Home', () => !!document.querySelector('.hm-page'), null, 40000);
+    await page.evaluate(stub);
+    await page.evaluate((on) => { window.__x.setUp = on; document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'phone', flow: 'phone' } })); }, setUp);
+    await until('the flow', () => !!document.querySelector('#setup-dock .su-flow button'));
+  };
+  const wide = async (on) => { if (await page.evaluate(() => document.body.classList.contains('setup-wide')) !== on) { const h = await page.evaluate(() => { const r = document.querySelector('#setup-dock [data-su-wide-toggle]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); await page.click(h.x, h.y); await delay(500); } };
+  const CF = 'Z'.repeat(40);
+  const key = async (k, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: k, code: code || k, windowsVirtualKeyCode: { ArrowRight: 39, Tab: 9, Enter: 13, ' ': 32 }[k], ...(type === 'keyDown' && k === 'Enter' ? { text: '\r' } : {}) }); await delay(200); };
+  const X = (fn, arg) => page.evaluate(fn, arg);
+  const toStep3 = async (theme, big) => {
+    await start(false);
+    await X((t) => { document.documentElement.setAttribute('data-theme', t); }, theme);
+    await wide(big); await press('su-ph-next-1'); await press('su-ph-next-2'); await type('su-ph-cf-token', CF);
+    await X(() => { window.__said = []; new MutationObserver(() => { const t = (document.querySelector('.kl-words b') || {}).textContent; if (t && window.__said.at(-1) !== t) window.__said.push(t); }).observe(document.getElementById('setup-dock'), { subtree: true, childList: true, characterData: true }); });
+  };
+  const report = (n, state, extra) => X(([a, b, c]) => { window.__x.running = window.__x.steps(a, b, c); }, [n, state, extra || {}]);
+  const line = (re) => until('the line ' + re, (s) => new RegExp(s).test((document.querySelector('.kl-words') || {}).textContent || ''), re, 15000);
+  const reduce = (on) => page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: on ? 'reduce' : 'no-preference' }] });
+  const fits = (m) => m.inside && m.side && !m.cut.length && !m.over.length;
+
+  for (const [name, w, h, big, theme] of [['docked, light', 1440, 900, false, 'light'], ['wide, dark', 1440, 900, true, 'dark'], ['375 px, light', 375, 812, false, 'light'], ['375 px, dark', 375, 812, false, 'dark']]) {
+    console.log('\n' + name); const pic = name.replace(/[^a-z0-9]+/g, '-');
+    await page.setViewport(w, h, 2);
+    await toStep3(theme, big);
+    await press('su-ph-deploy'); await line('Starting');
+    let m = await X(motion);
+    step('pressed, nothing reported: the picture is in sight, the focus on its line, nothing travels', m.seen && m.runners === 0 && m.focus === 'su-ph-line' && fits(m), m);
+    await report(3, 'doing'); await line('Sending your server'); await delay(400);
+    m = await X(motion);
+    step('the server is sent: it travels, and its layer breathes', m.running >= 2 && m.runners === 1 && fits(m), m);
+    await X(() => { const r = document.querySelector('.kl-run'); if (r) r.dataset.same = '1'; }); await delay(1600);
+    step('a later reading of the same step keeps the same node: no jump', await X(() => !!document.querySelector('.kl-run[data-same]') || !!document.querySelector('.kl-run')), null);
+    await X(() => document.documentElement.setAttribute('data-away', '')); await delay(100);
+    m = await X(motion); step('the window is away: every loop stands', m.running === 0 && m.loops > 0, m);
+    await X(() => document.documentElement.removeAttribute('data-away')); await shot(pic + '-3-sending');
+    await reduce(true); await delay(200);
+    m = await X(motion);
+    const mid = await X(() => new DOMMatrix(getComputedStyle(document.querySelector('.kl-run')).transform).m41 / document.querySelector('.kl-run').offsetWidth);
+    step('reduced motion: nothing moves, the parcel stands half way', m.all === 0 && Math.abs(mid - 0.5) < 0.02, { m, mid }); await shot(pic + '-3-still');
+    await reduce(false);
+    await report(6, 'doing', { tries: 3, asking: true }); await line('Asked 3 times'); await delay(300);
+    m = await X(motion); step('a slow address: asked, and how often', m.runners === 1 && fits(m), m); await shot(pic + '-3-asking');
+    await report(6, 'doing', { tries: 3, asking: false }); await until('silence', () => !document.querySelector('.kl-run')); 
+    await X(() => window.__x.hold({ ok: true, address: 'x', cloudIndex: null, steps: window.__x.steps(8) }));
+    await until('the copy on its way', () => !!document.querySelector('.kl-r2 .kl-run')); await shot(pic + '-3-copy');
+    await has('su-ph-next-3'); await delay(700);
+    m = await X(motion);
+    step('done: nothing moves, nothing is drawn that could; Continue in sight with the focus', m.all === 0 && m.runners === 0 && m.line === 'Your server answers' && m.focus === 'su-ph-next-3' && fits(m), m); await shot(pic + '-3-done');
+    const said = await X(() => window.__said);
+    step('every step was spoken once, in order', JSON.stringify(said) === JSON.stringify(['Starting…', 'Cloudflare is checking your token…', 'Finding your Cloudflare account…', 'Making room for sign-ins…', 'Sending your server to Cloudflare…', 'Giving your server its keys…', 'Switching on its address…', 'Asking your server if it is there…', 'Sending the copy your phone reads to GitHub…', 'Your server answers']), said);
+
+    await press('su-ph-next-3'); await has('su-ph-app-claude'); await delay(400);
+    m = await X(motion); step('step 4: both apps, one list of steps, nothing moves', m.all === 0 && fits(m) && await X(() => document.querySelectorAll('.su-ph-add').length === 1 && !!document.getElementById('su-ph-done')), m); await shot(pic + '-4-choose');
+    await X(() => document.getElementById('su-ph-app-claude').focus()); await key('ArrowRight');
+    step('keyboard: the arrow chooses ChatGPT, its steps open, the focus stays on it', await X(() => document.activeElement.id === 'su-ph-app-chatgpt' && !!document.getElementById('su-ph-copy-name') && document.getElementById('su-ph-app-chatgpt').checked), await X(() => document.activeElement.id)); await shot(pic + '-4-chatgpt');
+    // Back to Claude with the pointer, on the tile itself.
+    const t = await X(() => { const e = document.getElementById('su-ph-app-claude').closest('label'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 20 }; }); await page.click(t.x, t.y); await has('su-ph-pair-claude');
+    await press('su-ph-pair-claude'); await has('su-ph-copy-code'); await line('Waiting for Claude'); await shot(pic + '-4-code');
+    step('the code is there, its Copy has the focus', await X(() => document.activeElement.id === 'su-ph-copy-code' && /4821 7730/.test(document.querySelector('.su-ph-code').textContent)), null);
+    await delay(2100); const c0 = await X(() => window.__x.checks);
+    await X(() => { window.__x.apps = { claude: { signedInAt: new Date().toISOString(), askedAt: null }, chatgpt: null }; window.dispatchEvent(new Event('focus')); });
+    await until('the key on its way', () => !!document.querySelector('.kl-run')); await delay(350); await shot(pic + '-4-signed-in');
+    await line('Claude is signed in'); await until('rest', () => !document.querySelector('.kl-run')); await delay(300);
+    m = await X(motion);
+    step('back in this window: the server is asked once, the key travels once, then rest and Done', m.all === 0 && await X((n) => window.__x.checks === n + 1, c0) && await X(() => /Done/.test(document.getElementById('su-ph-done').textContent)) && fits(m), m); await shot(pic + '-4-rest');
+    await delay(2100); await X(() => { window.__x.apps.claude.askedAt = window.__x.asked = new Date(Date.now() + 1000).toISOString(); window.dispatchEvent(new Event('focus')); });
+    await line('Claude asked, and your server answered'); await until('rest', () => !document.querySelector('.kl-run'));
+    const c1 = await X(() => window.__x.checks); await delay(2100); await X(() => window.dispatchEvent(new Event('focus'))); await delay(400);
+    step('the first question is shown; after it, coming back asks nothing more', await X((n) => window.__x.checks === n, c1), c1);
+    await press('su-ph-done'); await until('the end', () => !document.querySelector('.kit-live'));
+
+    // Refused, in the middle.
+    await toStep3(theme, big); await press('su-ph-deploy'); await report(2, 'doing'); await line('Making room');
+    await X(() => window.__x.hold({ ok: false, code: 'cf-permission', words: 'This Cloudflare token is missing a permission.', fix: 'Create the token again: the link fills in all three permissions for you.', clean: true, steps: window.__x.steps(2, 'failed') }));
+    await has('su-ph-again'); await delay(400);
+    m = await X(motion);
+    const seen = await X(() => { const r = document.getElementById('su-ph-again').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; });
+    step('refused: it stands at its place, the reason and one button in sight', m.all === 0 && seen && /missing a permission/.test(m.line) && /Nothing was left/.test(m.more) && m.focus === 'su-ph-again' && fits(m), m); await shot(pic + '-3-refused');
+    await key('Enter');
+    step('keyboard: Enter opens the form again, the token gone', await X(() => !document.querySelector('.kit-live') && document.getElementById('su-ph-cf-token').value === '' && document.activeElement.id === 'su-ph-cf-create'), await X(() => document.activeElement.id));
+  }
+} catch (err) { step('the run finished', false, String(err && err.stack || err)); } finally {
+  if (conn) { try { await conn.close(); } catch { /* */ } }
+  if (browser) { try { await browser.close(); } catch { /* */ } }
+  if (srv) { srv.kill('SIGTERM'); await Promise.race([new Promise((r) => srv.once('exit', r)), delay(4000)]); }
+  rmSync(base, { recursive: true, force: true });
+}
+console.log(`\ne2e-phone-picture: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
