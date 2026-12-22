@@ -154,7 +154,7 @@ are two live sessions on 2026-09-26, not a measurement.
 
 **Claude Code and Claude Desktop** read skills uploaded to your Claude account; nothing on the Mac
 holds a copy, so The Curator cannot compare them (the Setup check says *can't check here*). Since
-v3.77.0 the Mac app carries this folder, and **Setup › Connect your AI agent** offers
+v3.77.0 the Mac app carries this folder, and **Setup** offers
 `my-curator.zip` and `curator-continuity.zip` of the current version for that upload. For every other
 harness Setup copies the skills into the harness's own skills folder, so the manual routes below are
 only for a harness Setup does not connect ([the chapter](../docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).

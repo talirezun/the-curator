@@ -8,7 +8,7 @@ allowed-tools: mcp__my-curator__get_project_context mcp__my-curator__get_working
 
 This skill is the playbook for **working state**: the context a build carries from one session to the next, across computers, models and harnesses. It automates a workflow the user already runs by hand — a foundational brief that rarely changes, plus a handoff written near the end of a session and read at the start of the next one.
 
-**If the my-curator tools are missing**, this computer's connection is not set up: tell the user to open Setup › Connect your AI agent, or to run `my-curator setup --harness <your harness> --yes` after reading its preview (without `--yes` it only previews).
+**If the my-curator tools are missing**, this computer's connection is not set up: tell the user to open Setup, or to run `my-curator setup --harness <your harness> --yes` after reading its preview (without `--yes` it only previews).
 
 **Apply it unprompted.** The user does not have to ask. Read state when a session opens on a tracked project; save when the work moves and again as your own context fills. The failure mode this exists to remove is an agent that never saves, and nobody is going to remind you.
 

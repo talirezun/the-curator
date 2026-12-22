@@ -155,7 +155,7 @@ import {
 } from './trash-list.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 // v4.17.0 (owner A8): Settings opens Setup only where a door still asks for
-// the retired Agents tab (`mcp`, `agents`) — Setup › Connect your AI agent.
+// the retired Agents tab (`mcp`, `agents`) — Setup.
 // NOTE: this view's teardown must NOT close the panel (a shell-level layer).
 import { openSetupAt } from './setup/wire.js';
 // The in-design replacement for window.confirm — see shared/confirm.js's

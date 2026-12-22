@@ -80,7 +80,7 @@ function remember(p, text) {
  */
 export function openBranch({ token, repo, fetchImpl = fetch, now = Date.now }) {
   if (typeof token !== 'string' || token.length < 20) {
-    throw new BranchError('github-token-missing', 'Your server has no GitHub token to read your brain with. In The Curator on your computer, open Setup › Connect your AI agent › Claude & ChatGPT and add the token again.');
+    throw new BranchError('github-token-missing', 'Your server has no GitHub token to read your brain with. In The Curator on your computer, open Setup › Claude & ChatGPT and add the token again.');
   }
   if (typeof repo !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) {
     throw new BranchError('repo-missing', 'Your server does not know which Backup repository to read. Set up Claude & ChatGPT again in The Curator.');

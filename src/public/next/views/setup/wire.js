@@ -53,6 +53,7 @@ import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../..
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
+import { CHANGED } from '../../shared/changed.js';
 
 const BASE = '/api/setup/connect';
 const LEGACY_DISMISS_KEY = 'curator-next-onboarding-dismissed-v1';
@@ -1871,6 +1872,8 @@ function bindDoc() {
     window.addEventListener('popstate', onBack);
     try { const q = window.matchMedia(WIDE_MEDIA); q.addEventListener('change', () => { if (S.open) { paintForm(); render(); } }); } catch { /* no matchMedia: the form stays as chosen */ }
   }
+  // v4.22.0: a press anywhere in the app changed something (shared/changed.js): read again at once, open or closed.
+  document.addEventListener(CHANGED, () => { refreshSetup({ plan: true }).catch(() => {}); });
   document.addEventListener(OPEN_SETUP, (e) => { openSetupAt(e && e.detail ? e.detail : {}); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && S.open && S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api);

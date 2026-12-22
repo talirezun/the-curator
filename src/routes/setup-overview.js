@@ -175,6 +175,7 @@ export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = 
 export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamToken } = {}) {
   // v4.19.0: a Team project that Backup brought to a computer without the GitHub token: 'missing', or 'apart' (not on this computer).
   if (teamToken) item.teamToken = teamToken;
+  if (entry && entry.checking === true) item.checking = true;   // v4.22.0: a press here waits for its check (needs-summary.js)
   item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
   // F19: a counted need of this class IS an old section that can stop an agent (one that still works is never listed).
   if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
@@ -1126,7 +1127,7 @@ router.post('/hide', gate, async (req, res) => {
 // GET /item?id= (§3.4)
 // ─────────────────────────────────────────────────────────────────────────
 
-const FIXED_ITEMS = new Set(['backup', 'api-key', 'knowledge-folder', 'first-source', 'ask', 'goals', 'messages', 'coming']);
+const FIXED_ITEMS = new Set(['backup', 'api-key', 'knowledge-folder', 'first-source', 'ask', 'messages', 'coming']);
 
 /** Parse an item id by the §3.1 grammar → {kind, …} or null. Pure. */
 export function parseItemId(id) {

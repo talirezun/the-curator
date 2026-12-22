@@ -132,7 +132,7 @@ export const CF_WORDS = Object.freeze({
   'no-read-token': ['Claude & ChatGPT has no GitHub token yet.', 'Add it in step 2: “Create the token on GitHub”, then paste it.'],
   'read-token-unreadable': ['Your settings file could not be read, so the GitHub token could not be taken from it.', 'Fix the settings file, or move it out of the way, and try again.'],
   'no-backup': ['Claude and ChatGPT read the copy Backup keeps on GitHub.', 'Connect Backup first, back up once, then come back.'],
-  'not-set-up': ['Claude & ChatGPT is not set up on any of your computers.', 'Set it up in Setup › Connect your AI agent › Claude & ChatGPT.'],
+  'not-set-up': ['Claude & ChatGPT is not set up on any of your computers.', 'Set it up in Setup › Claude & ChatGPT.'],
   'already-set-up': ['Claude & ChatGPT is already set up.', 'Use “Update” to send a new version, or “Remove” first.'],
   'no-domains': ['No domain is ticked for your phone.', 'Tick at least one domain in step 1.'],
   'no-admin': ['Pairing codes are shown on the computer that set up Claude & ChatGPT.', 'Open The Curator there.'],

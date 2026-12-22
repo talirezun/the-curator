@@ -83,6 +83,27 @@ section('§2 — refresh(domain, project)');
   ok((await nf.refresh('d', 'p')) === null, 'a check that cannot run → null, nothing kept');
 }
 
+section('§2b — v4.22.0: a press waits for its check: "Checking…", never the state from before');
+{
+  let free = null; let needs = [{ title: 'old' }];
+  const ns = NS.createNeedsSummary({ listProjects: async () => [{ domain: "d", project: "p" }], compute: async () => { if (free) await free.p; return needs; }, minIntervalMs: 0 });
+  await ns.refresh('d', 'p');
+  free = {}; free.p = new Promise((r) => { free.go = r; }); needs = [];
+  const other = ns.refresh('d', 'p');   // the app's own re-check, no press
+  ok(ns.peek().projects[0].needs.length === 1 && ns.peek().projects[0].checking === undefined, 'the app’s own re-check keeps the answer on screen');
+  const a = ns.refresh('d', 'p', { press: true });
+  const e = ns.peek(); const one = ns.entryOf('d', 'p');
+  ok(e.computing === true && e.projects[0].checking === true && e.projects[0].needs === null && one.checking === true && one.needs === null, 'while a press waits: checking, and no old need', e.projects[0]);
+  const { agentsSection } = await import('../src/routes/setup-overview.js');
+  const it = agentsSection([{ domain: 'd', project: 'p', inUse: true, savedAnywhere: true, folderSet: true, entry: e.projects[0] }], { computing: e.computing }).items[0];
+  ok(it.state === 'checking' && it.checking === true && it.summary.simple === 'Checking…', 'Setup’s row says Checking…', it);
+  const { leftModel } = await import('../src/public/next/views/setup/left.js');
+  const line = leftModel({ ok: true, v: 2, sections: [{ id: 'agents-brain', title: 'x', items: [it] }] }, {}).projects[0];
+  ok(line.word === 'Checking…' && line.counted !== true, 'and so does its line on screen, in no number', line);
+  free.go(); await a; await other;
+  ok(ns.peek().projects[0].needs.length === 0 && ns.peek().projects[0].checking === undefined && ns.peek().computing === false, 'then the new answer', ns.peek().projects[0]);
+}
+
 section('§3 — ONE instance for Home and Setup, over the real routes');
 {
   must(await WS.createProject('work', 'site'), 'create site');

@@ -41,6 +41,7 @@ import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
 import { onSetupOverview, setupOverview, setupLeftNow, setupTold, SETUP_CHANGED } from './setup/wire.js';
+import { CHANGED } from '../shared/changed.js';
 import { retirementChecked } from '../shared/model-retirement.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
@@ -198,7 +199,7 @@ function setupReading(ms) {
 
 /** Read everything Home shows, in parallel. Never throws: a part that could
  *  not be read is named in `missing` and adds nothing. */
-export async function readHome() {
+export async function readHome({ changed = false } = {}) {
   const missing = [];
   // v4.12.0: who is working where (GET /api/presence), the computers' names
   // (GET /api/computers) and the background Health scan (C-7) — each local,
@@ -213,7 +214,7 @@ export async function readHome() {
     getJson('/api/config').catch(() => null),
     getJson('/api/presence').catch(() => null),
     getJson('/api/health/background').catch(() => null),
-    loadComputers().catch(() => null),
+    loadComputers(changed).catch(() => null),   // kept by the page: asked again when something changed here
     // M5: the server's background setup check per project (optional: a server without it → null).
     getJson('/api/memory/projects/needs-summary').catch(() => null),
     // v4.18.0 (contract §6, A1): the ONE needs route — orchestrated projects' ◆ task rows.
@@ -378,8 +379,8 @@ function withNewestSync(data) {
   return ls && ls.ok && ls.data && typeof ls.data.configured === 'boolean' ? { ...data, sync: ls.data } : data;
 }
 
-function refresh(token) {
-  return readHome().then((data0) => {
+function refresh(token, o) {
+  return readHome(o).then((data0) => {
     const data = withNewestSync(data0);
     homeCache = data;
     paintBadge(data);
@@ -422,7 +423,7 @@ function bind(token) {
   // v4.18.0: the wires are laid from the real boxes after every paint (a repaint clears the layer).
   try { drawWires(mapEl()); } catch { /* the picture stands without its wires */ }
   try { bindMap(root); } catch { /* the map stands without its wires */ }
-  wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); }, token);
+  wireThisComputerLineIn(root, null, token);   // a new name is read by the one rule (shared/changed.js)
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
     el.__hmBound = true;
@@ -538,11 +539,11 @@ if (typeof onProChange === 'function') {
 // §3.8 "every page re-reads on it") re-reads Home — its rows and the rail's
 // Home count — whether Home is on screen or not. ONE listener, the same read.
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener(SETUP_CHANGED, () => { onSetupChanged().catch(() => {}); });
+  for (const said of [SETUP_CHANGED, CHANGED]) document.addEventListener(said, () => { onSetupChanged().catch(() => {}); });
 }
 export async function onSetupChanged() {
-  if (myToken && isCurrentMount(myToken)) { needsPolls = 0; await refresh(myToken); return; }
-  const data = withNewestSync(await readHome());
+  if (myToken && isCurrentMount(myToken)) { needsPolls = 0; await refresh(myToken, { changed: true }); return; }
+  const data = withNewestSync(await readHome({ changed: true }));
   homeCache = data;
   paintBadge(data);
 }

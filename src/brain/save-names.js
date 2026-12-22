@@ -10,26 +10,25 @@
 import { normaliseHarness } from './harness-names.js';
 import { agentName, CLAUDE } from '../public/next/shared/agent-name.js';
 import { placeOfSave } from './save-place.js';
+import { keptAnswer } from './git-limit.js';
 import { claudePlaceOf, sessionsFromUsage, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from './in-use.js';
 
 const CONNECTED_TTL_MS = 60 * 1000;
-let _connected = { at: 0, value: null };
+const connectedAnswer = keptAnswer(CONNECTED_TTL_MS);
 /** Tests only: forget the kept answer (a suite that writes a settings file mid-run). */
-export function __resetConnectedClaudeRows() { _connected = { at: 0, value: null }; }
+export function __resetConnectedClaudeRows() { connectedAnswer.forget(); }
 /** Which of the two Claude rows is set up on this computer (its own settings file names my-curator). Kept 60 s. */
-export async function connectedClaudeRows() {
-  if (_connected.value && Date.now() - _connected.at < CONNECTED_TTL_MS) return _connected.value;
-  let value = [];
-  try {
-    const os = (await import('node:os')).default;
-    const { collectMachineSetup } = await import('./setup-check.js');
-    const { getDomainsDir } = await import('./config.js');
-    const home = process.env.CURATOR_TEST_SETUP_HOME || os.homedir();
-    value = collectMachineSetup({ home, repo: '', skillsDir: null, domainsDir: getDomainsDir(), repoSkills: null })
-      .filter((r) => (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
-  } catch { value = []; }
-  _connected = { at: Date.now(), value };
-  return value;
+export function connectedClaudeRows() {
+  return connectedAnswer.get(async () => {
+    try {
+      const os = (await import('node:os')).default;
+      const { collectMachineSetup } = await import('./setup-check.js');
+      const { getDomainsDir } = await import('./config.js');
+      const home = process.env.CURATOR_TEST_SETUP_HOME || os.homedir();
+      return collectMachineSetup({ home, repo: '', skillsDir: null, domainsDir: getDomainsDir(), repoSkills: null })
+        .filter((r) => (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
+    } catch { return []; }
+  });
 }
 
 async function machinesHere() {

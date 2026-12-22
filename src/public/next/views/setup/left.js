@@ -227,6 +227,8 @@ function projectEntry(it, x) {
   }
   if (c) return { line: Object.assign(line, { word: commitWord(c), markKind: 'needs-you', sub: 'Agent instructions updated' }), item: null };
   if (pf && pf.team.length && settled) return { line: Object.assign(line, { sub: LEFT_WORDS.teamLeft }), item: null };
+  // v4.22.0: the person just changed this project and its check has not answered yet: said so, never the state from before.
+  if (it.checking === true) return { line: Object.assign(line, { word: 'Checking…', markKind: 'working' }), item: null };
   if (needs === null) return { line: Object.assign(line, { word: 'Not checked here', markKind: 'unknown' }), item: null };
   return { line, item: null };
 }

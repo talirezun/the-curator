@@ -2796,7 +2796,7 @@ export function collectProjectSetup(o) {
         toFix.push(item({ ...at, kind: 'marker-missing', otherComputerSaved,
           text: `${repoDisplay} has no .curator-project, so agents and hooks can’t tell which project this folder is.`,
           simpleText: `This folder isn’t marked as this project yet. Agents opened in ${base} can’t tell which project it is.`,
-          simpleDetail: `Your agent harness can add the one-line project file${gitRepo ? ', commit it and push it' : ''}: copy the message and paste it there.`,
+          simpleDetail: `Fix in Setup adds the one-line project file with one press, after a preview${gitRepo ? '; then commit and push it' : ''}.`,
           detail,
         }, [...fixes, msg('marker-missing', { pull: !!(gitRepo && otherComputerSaved) })]));
       } else if (!mk.namesThis && mk.line && standingOf(mk.line) === 'former') {
@@ -2823,7 +2823,7 @@ export function collectProjectSetup(o) {
         toFix.push(item({ ...at, kind: 'marker-wrong',
           text: `${repoDisplay}/.curator-project says ${said}, so every agent here opens ${said}.`,
           simpleText: `This folder is marked as another project (${said}). Every agent opened in ${base} works on ${said}.`,
-          simpleDetail: `Your agent harness can change the project file to ${line}${gitRepo ? ', commit it and push it' : ''}: copy the message and paste it there.`,
+          simpleDetail: `Fix in Setup changes the project file to ${line} with one press, after a preview${gitRepo ? '; then commit and push it' : ''}.`,
           detail: `Change it to ${line}${gitRepo ? ', then commit and push' : ''}.`,
         }, [FIX.command(rewrite, gitRepo ? 'Copy the command that rewrites, commits and pushes it' : 'Copy the command that rewrites it', repoPath, h), FIX.copyMarker(), msg('marker-wrong', { said })]));
       } else if (mk.git?.repo && (mk.git.tracked === false || mk.git.uncommitted === true)) {

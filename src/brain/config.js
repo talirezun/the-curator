@@ -2536,64 +2536,11 @@ export function setSetupState(patch) {
   if (changed) {
     const cfg = readRaw();
     const ui = cfg && typeof cfg.ui === 'object' && cfg.ui ? { ...cfg.ui } : {};
-    // v4.17.0: `goals` lives beside the three choices and is written only by
-    // setSetupGoals — a write here keeps it as it is.
-    const kept = ui.setup && typeof ui.setup === 'object' && !Array.isArray(ui.setup) && Object.hasOwn(ui.setup, 'goals') ? { goals: ui.setup.goals } : {};
-    ui.setup = { ...next, ...kept };
+    ui.setup = next;   // v4.22.0: an older version's `goals` ("What you came for") goes with the next write; nothing reads it
     cfg.ui = ui;
     writeRaw(cfg);
   }
   return { setup: getSetupState(), refused };
-}
-
-// ── v4.17.0 — "What you came for" (Setup goals; contract §3.2) ─────────────
-// Four ticks, the section ids. Get started always counts and is not a goal.
-// Stored sorted, canonical, at `ui.setup.goals` of THIS computer's
-// .curator-config.json (never synced). Absent = the default, which is derived
-// from nothing that differs between computers (so both Macs read "of 4").
-export const SETUP_GOAL_IDS = Object.freeze(['your-brain', 'team', 'connect', 'agents-brain']);
-export const SETUP_GOALS_DEFAULT = Object.freeze(['your-brain', 'connect', 'agents-brain']);
-
-/** A goals list in canonical order (SETUP_GOAL_IDS order), or null when it is not a valid subset. Pure. */
-export function canonicalGoals(list) {
-  if (!Array.isArray(list) || list.length > SETUP_GOAL_IDS.length) return null;
-  if (!list.every((g) => typeof g === 'string' && SETUP_GOAL_IDS.includes(g))) return null;
-  if (new Set(list).size !== list.length) return null;
-  return SETUP_GOAL_IDS.filter((g) => list.includes(g));
-}
-
-/** `{chosen, source: 'chosen'|'default'}`. A stored value that is not a valid subset reads as the default. */
-export function getSetupGoals() {
-  let stored;
-  try {
-    const cfg = readRaw();
-    stored = cfg && cfg.ui && typeof cfg.ui === 'object' && cfg.ui.setup && typeof cfg.ui.setup === 'object' ? cfg.ui.setup.goals : undefined;
-  } catch { stored = undefined; }
-  const c = stored === undefined ? null : canonicalGoals(stored);
-  return c ? { chosen: c, source: 'chosen' } : { chosen: [...SETUP_GOALS_DEFAULT], source: 'default' };
-}
-
-/**
- * Store the person's choice (a valid subset, may be empty) or, with `null`,
- * forget it (back to the default). Throws `goals_invalid` for anything else;
- * a config that exists but cannot be read refuses by writeRaw's own rule.
- */
-export function setSetupGoals(list) {
-  const cfg = readRaw();
-  const ui = cfg && typeof cfg.ui === 'object' && cfg.ui ? { ...cfg.ui } : {};
-  const setup = ui.setup && typeof ui.setup === 'object' && !Array.isArray(ui.setup) ? { ...ui.setup } : {};
-  if (list === null) {
-    if (!Object.hasOwn(setup, 'goals')) return getSetupGoals();
-    delete setup.goals;
-  } else {
-    const c = canonicalGoals(list);
-    if (!c) { const e = new Error('goals must be a subset of ' + SETUP_GOAL_IDS.join(', ') + ', without repeats.'); e.code = 'goals_invalid'; throw e; }
-    setup.goals = c;
-  }
-  ui.setup = setup;
-  cfg.ui = ui;
-  writeRaw(cfg);
-  return getSetupGoals();
 }
 
 /**

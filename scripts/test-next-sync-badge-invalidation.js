@@ -294,6 +294,10 @@ for (const row of MATRIX) {
 section('§2 — the real defect: a completed write must invalidate the badge');
 // =======================================================================
 
+// v4.22.0: what the gate says to the rest of the app when a write that answers as it goes is over (shared/changed.js).
+let told = 0;
+globalThis.tellChanged = () => { told++; };
+
 // The REAL functions, executed. `_domainWrites`/`_writeGateSubscribers` are
 // re-declared here because they are plain module state, not behaviour; every
 // function that reads or mutates them is the shipped source.
@@ -330,6 +334,9 @@ function makeGateSandbox() {
   release();
   eq(calls.badge, 1, '§2a a FINISHED ingest refreshes the pending-change badge exactly once');
   eq(calls.remote, 0, '§2a ...and never the REMOTE badge — a local write changes nothing on GitHub');
+  eq(told, 1, '§2a and Setup, Home and the rail are told once that something changed here');
+  fns.beginDomainWrite('articles', 'health-fix')();
+  eq(told, 1, '§2a a Health repair, pressed many times in a row, does not make them all read again');
 }
 
 // §2b — coalescing. `git status --porcelain` is repo-wide, so N concurrent
