@@ -8,6 +8,9 @@
  * repository as the Backup remote), a headless Chrome, every press a real
  * pointer press (scripts/test-helpers/press.mjs). No network, no model call.
  *
+ * THE RULE (v4.22.0): what needs you is one number everywhere, on every computer; an update
+ * is listed and is never in that number; and a project wears the same word on every screen.
+ *
  * For a world of 2, then of 3 computers:
  *   1. computer A saves a handoff through the REAL MCP server (mcp/server.js
  *      over stdio, as an agent harness does: save_working_state, scope
@@ -19,15 +22,21 @@
  *      · THE TRAVELLED FACT: engine-sim's latest handoff is A's save, naming
  *        A's agent harness (Antigravity) and A's computer — the same on all;
  *        Home's "Who is working where" names A on the others;
- *      · SETUP'S COUNT (v4.17.1, A31 rule 1): the rail's Setup figure =
- *        Setup's "N left" (views/setup/left.js) = the panel head "Setup · N
- *        left" = Home's rows that open Setup;
+ *      · SETUP'S COUNT (v4.17.1, A31 rule 1; v4.22.0: updates are in no number): the rail's
+ *        Setup figure = Setup's "N left" (views/setup/left.js) = the panel head "Setup · N
+ *        left" = Home's red + amber rows that open Setup, thing by thing; every other item
+ *        of Setup is a grey row on Home ("When you have time"), again thing by thing;
  *      · HOME'S COUNT: the rail's Home badge = Home's red + amber rows;
- *      · PER PROJECT, one answer: Setup counts it ⇔ ONE Home row titled
- *        "Project ‹it›"; the sidebar says Setup's word for it, or "Needs you" when
- *        the page holds a need Setup does not own, which Home then lists too (F18); the project page's
- *        Handoffs ◆ shows iff Home lists a need for it (a project with no
- *        folder here is never a need);
+ *      · PER PROJECT, one answer: Setup has an item for it ⇔ ONE Home row titled "Project
+ *        ‹it›", amber when it needs you and grey when it is an update; the sidebar says
+ *        Setup's word for it, or "Needs you" when the page holds a need Setup does not own,
+ *        which Home then lists too (F18). Since v4.21.0 (H4) a word Setup can do something
+ *        about is drawn as the action chip: it shows the ACTION ("Set folder", "Update"),
+ *        carries the state in its name and leads to this project; the suite reads the state
+ *        and holds the action to it. The project page's Handoffs ◆ shows iff Home lists an
+ *        amber need for the project, and its figure is the rows its page draws under Needs
+ *        you (steps, where Setup and Home count the project once: two figures, two names);
+ *        a project that waits for its first handoff wears none (v4.17.0);
  *      · SETUP'S SECTION LINE: "N projects need you" in Setup's Agents' brain
  *        section = the projects Setup itself marks as needing you;
  *      · every project's Handoffs, Agent harnesses and What they read tabs
@@ -44,6 +53,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { upWorld, downWorld, PROJECTS, COMPUTERS } from './world-computers.mjs';
+import { actionLabel } from '../src/public/next/shared/status.js';
 import { findBrowser, openBrowser, makeGatePage, goto, settled, evalSafe, pressSel, setUiDetail, couldNotDraw, vocabFaults, errorsOf, fmtErr, withTimeout, hardExit } from './test-helpers/press.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -194,16 +204,20 @@ async function onComputer(page, W, s, A, label, isA) {
   });
   // Setup's ONE answer on this computer (views/setup/left.js), read in the page.
   const left = await evalSafe(page, async () => { const m = await import('/next/views/setup/wire.js'); const L = m.setupLeftNow();
-    return { known: L.known, count: L.count, items: L.items.map((i) => i.key), projects: L.projects.map((l) => ({ key: l.key, word: l.word })) }; });
+    return { known: L.known, count: L.count, needs: L.needs.map((i) => i.key), rest: L.items.filter((i) => !L.needs.includes(i)).map((i) => i.key), projects: L.projects.map((l) => ({ key: l.key, word: l.word })) }; });
   if (!isA) step(label, `${s.name}: Home's "Who is working where" names ${A.name}`, (home.titles || []).some((x) => x.startsWith(A.name)), json(home.titles));
   // v4.17.1 (A31 rule 1): the rail's Home badge counts Home's red + amber rows.
   step(label, `${s.name}: the rail's Home badge says Home's red + amber rows (${home.urgent})`, num(home.railHome) === home.urgent, json({ rail: home.railHome, head: home.needsHead, urgent: home.urgent }));
 
   const ov = await evalSafe(page, async () => (await fetch('/api/setup/connect/overview')).json());
-  // v4.17.1 (A31 rule 1): ONE count — Setup's "N left" = the rail's Setup figure = Home's rows that open Setup.
-  const setupRows = (home.agentRows || []).filter((r) => /^left:/.test(r.key)).length;
-  step(label, `${s.name}: the rail's Setup figure is Setup's "left" (${left && left.count}) and Home's rows that open Setup (${setupRows})`,
-    !!left && left.known && num(home.railSetup) === left.count && setupRows === left.count, json({ rail: home.railSetup, left: left && left.count, setupRows }));
+  // ONE count — Setup's "N left" = the rail's Setup figure = Home's red + amber rows that open Setup, the same things;
+  // what Setup lists without counting (updates) is grey on Home, never amber and never missing (v4.22.0).
+  const setupKeys = (grey) => (home.agentRows || []).filter((r) => /^left:/.test(r.key) && (r.level === 'grey') === grey).map((r) => r.key.slice(5)).sort();
+  const same = (a, b) => json(a) === json([...(b || [])].sort());
+  const [urgentKeys, greyKeys] = [setupKeys(false), setupKeys(true)];
+  step(label, `${s.name}: the rail's Setup figure is Setup's "left" (${left && left.count}) and Home's red + amber rows that open Setup (${urgentKeys.length}), thing by thing`,
+    !!left && left.known && num(home.railSetup) === left.count && left.needs.length === left.count && same(urgentKeys, left.needs), json({ rail: home.railSetup, left, urgentKeys }));
+  step(label, `${s.name}: what Setup lists and does not count (${left && left.rest.length}) is grey on Home, thing by thing`, !!left && same(greyKeys, left.rest), json({ rest: left && left.rest, greyKeys }));
   try {
     await pressSel(page, '#rail-setup');
     await delay(600);
@@ -225,33 +239,48 @@ async function onComputer(page, W, s, A, label, isA) {
   await delay(2000);
   await settled(page, { quiet: 700, max: 15000 });
   const rows = await evalSafe(page, () => [...document.querySelectorAll('#sidebar .cur-sb-row')].map((r) => {
-    const cnt = r.querySelector('.kit-count-need');
-    return { name: ((r.querySelector('.cur-sb-name') || r).textContent || '').trim(), need: cnt ? Number((cnt.textContent.match(/\d+/) || ['0'])[0]) : 0,
-      word: (((r.closest('.cur-sb-pair') || r).querySelector('.kit-mk-word') || {}).textContent || '').trim() };
+    const chip = (r.closest('.cur-sb-pair') || r).querySelector('.cur-sb-fix');
+    const mk = r.querySelector('.kit-mk');
+    const words = mk && mk.querySelector('.kit-mk-word, .visually-hidden');
+    return { name: ((r.querySelector('.cur-sb-name') || r).textContent || '').trim(),
+      // The state's word: what the action chip says of itself, else the plain mark's (a ✓ says it to a screen reader only).
+      word: (chip ? chip.getAttribute('data-said') || '' : words ? words.textContent : '').trim(),
+      chip: chip ? { label: ((chip.querySelector('.kit-mk-need-act-word') || {}).textContent || '').trim(), state: chip.getAttribute('data-state'), name: chip.getAttribute('aria-label') || '',
+        about: chip.getAttribute('data-mem-fix-domain') + '/' + chip.getAttribute('data-mem-fix-project'), seen: chip.getClientRects().length > 0 } : null };
   }));
   for (const p of PROJECTS) {
     const sb = (Array.isArray(rows) ? rows : []).find((r) => r.name === p.project);
     if (!sb) { step(label, `${s.name}: ${p.project} is listed in Agents' brain`, false, json(rows)); continue; }
     let tab = null;
+    let drawn = null;
+    let waiting = false;
     try {
       await pressSel(page, '#sidebar .cur-sb-row', p.project);
       await settled(page, { quiet: 700, max: 15000 });
       tab = await evalSafe(page, () => { const t = [...document.querySelectorAll('#main [role="tab"]')].find((x) => /^\s*Handoffs/.test(x.textContent)); const n = t && t.querySelector('.kit-count-need'); return n ? Number((n.textContent.match(/\d+/) || ['0'])[0]) : 0; });
+      ({ drawn, waiting } = await evalSafe(page, () => ({ drawn: document.querySelectorAll('[data-prj-section="now"] .kit-home-need').length, waiting: !!document.querySelector('[data-prj-section="now"] .prj-rail') })));
     } catch (e) { tab = 'unreachable: ' + e.message; }
-    // v4.17.1 (A31 rules 1–4, C1/C3/C5): ONE answer per project. Setup counts it (an item left) ⇔ Home has
-    // ONE row titled by it; the sidebar says Setup's word for it (v4.19.0: "Needs you" when the page also holds a need Setup does not own); the page's ◆ shows iff Home lists a need for it.
+    // ONE answer per project (A31 rules 1–4, C1/C3/C5; the head of this file has the rule).
     const key = 'project:' + p.domain + '/' + p.project;
-    const counted = !!left && left.items.includes(key);
+    const kind = !left ? '' : left.needs.includes(key) ? 'needs you' : left.rest.includes(key) ? 'update' : 'nothing';
     const line = left && left.projects.find((l) => l.key === key);
     // v4.19.0 (owner: a name is introduced by what it is, shared/words.js projectRow): Home's row for it is titled "Project ‹name›", exactly.
     const title = 'Project ' + p.project;
-    const titled = (home.agentRows || []).filter((r) => r.title === title).length;
-    const named = (home.agentRows || []).filter((r) => r.title === title || r.detail.split(' · ')[0] === p.project).length;
-    // v4.19.0 (A9): ◆ is amber only; a lone optional update is a grey row on Home and a quiet count on the tab.
-    const amber = (home.agentRows || []).some((r) => r.level !== 'grey' && (r.title === title || r.detail.split(' · ')[0] === p.project));
-    const nums = { setup: counted ? 1 : 0, setupWord: line ? line.word : '(not listed)', homeTitled: titled, homeNamed: named, sidebarWord: sb.word, page: tab };
-    step(label, `${s.name}: ${p.project} — one answer: Setup ${nums.setup ? 'counts it' : 'does not count it'} (${nums.setupWord}), Home rows titled by it ${titled}, sidebar "${sb.word}", page ◆ ${tab}`,
-      titled === (counted ? 1 : 0) && (!line || sb.word === line.word || (sb.word === 'Needs you' && tab > 0)) && (typeof tab === 'number' && (tab > 0) === amber), json({ ...nums, homeRows: home.agentRows }));
+    const titled = (home.agentRows || []).filter((r) => r.title === title);
+    const named = (home.agentRows || []).filter((r) => r.title === title || r.detail.split(' · ')[0] === p.project);
+    const amber = named.some((r) => r.level !== 'grey');
+    const nums = { setup: kind, setupWord: line ? line.word : '(not listed)', homeTitled: titled.map((r) => r.level), homeNamed: named.length, sidebar: sb, page: tab, drawn };
+    const homeOk = kind === 'nothing' ? titled.length === 0 : titled.length === 1 && (titled[0].level === 'grey') === (kind === 'update');
+    const wordOk = !!line && !!sb.word && (sb.word === line.word || (sb.word === 'Needs you' && tab > 0));
+    step(label, `${s.name}: ${p.project} — one answer: Setup says ${nums.setupWord} (${kind}), Home rows titled by it ${titled.length}, sidebar "${sb.word}", page ◆ ${tab}`,
+      homeOk && wordOk && typeof tab === 'number' && (tab > 0) === amber, json({ ...nums, homeRows: home.agentRows }));
+    // Setup's own word that asks for something is a press; "Ready" never is.
+    const asks = !!line && sb.word === line.word && (kind !== 'nothing' || actionLabel(sb.word) !== sb.word);
+    step(label, `${s.name}: ${p.project} — ${sb.chip ? 'its chip "' + sb.chip.label + '" is the action for "' + sb.word + '" and leads to this project' : 'no chip: nothing here for Setup to do'}`,
+      sb.chip ? sb.chip.seen && sb.word !== 'Ready' && sb.chip.state === 'needs-you' && sb.chip.label === actionLabel(sb.word) && sb.chip.name.startsWith(sb.chip.label + ' for ' + p.project) && sb.chip.about === p.domain + '/' + p.project
+        : !asks, json({ sidebar: sb, line }));
+    // v4.17.0 (contract §3.3): a project that waits for its first handoff shows its three steps and wears no figure, though its list may hold rows.
+    step(label, `${s.name}: ${p.project} — the page's figure (${tab}) is ${waiting ? 'none: it waits for its first handoff' : 'the rows it draws under Needs you (' + drawn + ')'}`, tab === (waiting ? 0 : drawn), json({ ...nums, waiting }));
   }
 
   // ── Every project's three tabs draw, in Simple and in Pro.

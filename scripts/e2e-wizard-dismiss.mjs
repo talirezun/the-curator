@@ -19,8 +19,10 @@
  *     on Keep editing; the second means Keep editing), Close twice (still
  *     asking), Enter on the focused Keep editing;
  *   · Continue with the pasted link: the field reads owner/name;
- *   · step 2 (Your token) with a token typed: the same gestures; both
- *     token cases and both GitHub links are on screen;
+ *   · step 2 (Your token) with a token typed: the same gestures. Since v4.20.0
+ *     (F66) the step shows the normal kind of GitHub token, and one press beside
+ *     GitHub's own refusal shows the older kind a guest needs: a person reaches
+ *     both forms on GitHub, by pointer (create) and by keyboard alone (join);
  *   · only the bar's Discard closes it;
  *   · join mode, step 1 EMPTY and TYPED (an invite pasted), and step 2.
  *   · THE READER: text typed into a field in the open reader survives a
@@ -145,6 +147,16 @@ try {
     ' if (!el) return false; el.click(); return true; })()';
   const TRAY_PROJECTS_JS = '(() => { const rail = document.querySelector("[data-view=\\"memory\\"]"); if (!rail) return "no-view"; rail.click(); return "view"; })()';
   const inject = async (js) => { const r = await page.send('Runtime.evaluate', { expression: js, returnByValue: true }); await delay(350); return r && r.result ? r.result.value : null; };
+  // The token step's two kinds. window.open is caught, so nothing reaches GitHub.
+  const OLDER = '#sbw-pat-steps [data-sbw-gh="older"]';
+  const catchOpens = () => page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+  const opened = () => page.evaluate(() => window.__opened.slice());
+  const isFine = (u) => /^https:\/\/github\.com\/settings\/personal-access-tokens\/new\?/.test(u || '') && /[?&]target_name=e2e-owner(&|$)/.test(u) && /[?&]contents=write(&|$)/.test(u);
+  const isClassic = (u) => /^https:\/\/github\.com\/settings\/tokens\/new\?/.test(u || '') && /[?&]scopes=repo(&|$)/.test(u);
+  const tokenStep = () => page.evaluate((older) => {
+    const p = document.getElementById('sbw-panel-step-3'); const shown = (e) => !!e && e.getClientRects().length > 0;
+    return { t: p ? p.innerText : '', create: shown(document.getElementById('sbw-pat-create')), older: shown(document.querySelector(older)), active: (document.activeElement || {}).id || '' };
+  }, OLDER);
   /** A point on the BACKDROP, proven to be the backdrop by a hit test. */
   const backdrop = () => page.evaluate(() => {
     const card = document.querySelector('.sbw-card'); if (!card) return null;
@@ -322,14 +334,17 @@ try {
   step('Continue with a pasted GitHub link: the field reads owner/name', s.repo === 'e2e-owner/e2e-brain', JSON.stringify(s.repo));
   step('…and the next step is Your token (Setup → Your token)', /Step 2 of 5/.test(s.step), s.step + ' ' + await page.evaluate(() => [...document.querySelectorAll('.sbw-status')].map((e) => e.textContent).join(' / ')));
   if (/Step 2 of 5/.test(s.step)) {
-    const tokenStep = await page.evaluate(() => {
-      const p = document.getElementById('sbw-panel-step-3'); const t = p ? p.innerText : '';
-      const fine = document.getElementById('sbw-pat-create-link'); const classic = document.getElementById('sbw-pat-classic-link');
-      return { t, fine: fine && fine.offsetParent !== null ? fine.href : null, classic: classic && classic.offsetParent !== null ? classic.href : null };
-    });
-    step('Your token: both cases are on screen (organization member → fine-grained; collaborator on a personal repo, or outside collaborator on an organization’s → classic)',
-      /organization you are a member of/.test(tokenStep.t) && /collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository/.test(tokenStep.t), tokenStep.t.slice(0, 300));
-    step('…with both GitHub links', /personal-access-tokens\/new/.test(tokenStep.fine || '') && /settings\/tokens\/new\?scopes=repo/.test(tokenStep.classic || ''), JSON.stringify(tokenStep));
+    await catchOpens();
+    let g = await tokenStep();
+    step('Your token: the normal kind is ready to create, with the owner filled in, and a guest reads GitHub\'s own sentence with the way to the older kind beside it',
+      g.create && g.older && /owner e2e-owner/.test(g.t) && /lasts one year/.test(g.t) && /Cannot find the specified resource owner/.test(g.t) && !/opens everything your GitHub account can open/.test(g.t), JSON.stringify(g));
+    await press('#sbw-pat-create');
+    step('…Create opens GitHub\'s form for the normal kind, for that owner', isFine((await opened()).pop()), JSON.stringify(await opened()));
+    await press(OLDER);
+    g = await tokenStep();
+    step('…a pointer press on "Then you need the older kind" shows it, with what it opens said first, the focus on Create', g.create && !g.older && /opens everything your GitHub account can open/.test(g.t) && g.active === 'sbw-pat-create', JSON.stringify(g));
+    await press('#sbw-pat-create');
+    step('…and Create now opens GitHub\'s form for the older kind', isClassic((await opened()).pop()), JSON.stringify(await opened()));
     await typeInto('#sbw-pat-input', FAKE_PAT);
     await strayGestures('create · Your token, a token TYPED', { pat: FAKE_PAT });
     await escapeTwice('create · Your token, a token TYPED', { pat: FAKE_PAT });
@@ -353,6 +368,19 @@ try {
   s = await st();
   step('join: the wizard opens at the token step with the drawer\'s invite (V-2 a), focus in the token field',
     /Step 2 of 4/.test(s.step) && s.invite === INVITE && s.active === 'sbw-pat-input', JSON.stringify({ step: s.step, invite: s.invite === INVITE, active: s.active }));
+  // The older kind by keyboard alone: from the token field back to it, Enter, then Enter on Create.
+  await catchOpens();
+  let back = 0;
+  for (; back < 8 && !(await page.evaluate((o) => !!document.activeElement && document.activeElement.matches(o), OLDER)); back++) {
+    for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 });
+    await delay(80);
+  }
+  await key('Enter', 'Enter', 13);
+  const kb = await tokenStep();
+  await key('Enter', 'Enter', 13);
+  step('join: by keyboard alone (Shift+Tab × ' + back + ', Enter) the older kind is reached and its GitHub form opens',
+    back < 8 && /opens everything your GitHub account can open/.test(kb.t) && kb.active === 'sbw-pat-create' && isClassic((await opened()).pop()), JSON.stringify({ back, active: kb.active, opened: await opened() }));
+  await press('#sbw-pat-input');
   await strayGestures('join · token step, invite carried', { invite: INVITE });
   await escapeTwice('join · token step, invite carried', { invite: INVITE });
   const canGo = await page.evaluate(() => { const b = document.getElementById('sbw-step1-next'); return !!b && !b.disabled; });
