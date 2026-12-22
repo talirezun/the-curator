@@ -230,6 +230,14 @@ section('§5b G2 — the backup state in the header, one source with Backup');
     ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes since your last backup/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes since your last backup, ‹age› · Back up now" beside the header', words(h).slice(0, 300));
     ok(!/kit-btn-primary[^>]*hm-back-up-now|id="hm-back-up-now"[^>]*kit-btn-primary/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip’s Back up now is secondary');
   }
+  // Release review of v4.22.0: the same changes stood in the chip and, 40 px below, in Needs you.
+  {
+    const row = (key, title, fix) => ({ key, brain: 'backup', level: 'amber', title, fix });
+    const at = (needs) => homePageHtml({ pro: false, needs, cards: HM.homeCards(DATA), sentence: 'x', chip: { count: 16, kind: 'needs-you', words: '16 changes since your last backup, 4 days ago', auto: '' }, flow: null, folder: '~/Curator' });
+    const back = { kind: 'back-up-now', label: 'Back up now' };
+    for (const k of ['backup:stale-changes', 'backup:never-backed-up']) ok(!/hm-backup-chip/.test(at([row(k, '16 changes not backed up', back)])), 'no chip while Needs you holds it (' + k + ')');
+    ok(/hm-backup-chip/.test(at([row('backup:token-refused', 'GitHub refused the token', { kind: 'backup', label: 'Open Backup' })])) && /hm-backup-chip/.test(at([])), 'CONTROL: another need, or none (snoozed): the count is still said');
+  }
   // Third review 4: with "automatic backup is off…" as a LINK (not a .btn) and the Back up now press elsewhere, the chip has no .btn: its right edge gets room
   {
     const withAuto = { ...grey, auto: 'automatic backup is off · turn it on' };

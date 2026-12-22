@@ -124,6 +124,17 @@ const SETTLE_SENTENCES = {
   ],
 };
 
+// GitHub's own refusal of a push names its cause; the text behind each is what git prints.
+const REFUSED = (why, before = '') => syncSentence('sync-push-refused', before + '\n ! [remote rejected] main -> main (' + why + ')');
+SETTLE_SENTENCES['sync-push-refused'] = () => [
+  { label: '', text: REFUSED('pre-receive hook declined') },
+  { label: 'When a rule of the repository does not allow it', text: REFUSED('protected branch hook declined', 'remote: error: GH006: Protected branch update failed for refs/heads/main.') },
+  { label: 'When a file is too large', text: REFUSED('pre-receive hook declined', 'remote: error: GH001: Large files detected.') },
+  { label: 'When GitHub finds a key or password', text: REFUSED('push declined due to repository rule violations', 'remote: - Push cannot contain secrets') },
+  { label: 'When the token lacks a right', text: REFUSED('refusing to allow a Personal Access Token to create or update workflow `.github/workflows/a.yml` without `workflow` scope') },
+  { label: 'Any other reason', text: REFUSED('internal error') },
+];
+
 function syncSentence(code, text, opts) {
   const d = describeSyncError(new Error(text), opts);
   if (d.code !== code) throw new Error(`build-error-catalogue: the text for ${code} now maps to ${d.code}; update SYNC_TRIGGERS`);
@@ -222,6 +233,9 @@ export const ENTRIES = {
   'sync-remote-ahead': { section: 'sync',
     means: 'GitHub has changes this computer does not have yet, so sending this computer’s folder was refused.',
     todo: 'Press Back up now, which brings in GitHub’s changes first, then back up again.' },
+  'sync-push-refused': { section: 'sync',
+    means: 'GitHub itself refused the changes: a rule or a check of the repository, a file it finds too large, or something that looks like a key. The sentence says which. Nothing was lost.',
+    todo: 'Settle what the sentence names on GitHub, then press Try again.' },
   'sync-merge-conflict': { section: 'sync',
     means: 'What GitHub sent would overwrite files on this computer, or the same lines changed in both places. Backup stopped rather than choose for you.',
     todo: 'Copy your knowledge folder somewhere safe, then follow the merge-conflict steps in the Backup guide, or ask for help.' },

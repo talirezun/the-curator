@@ -60,6 +60,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   let running = null;
   let waiting = null;        // the first run's delay timer (E9)
   let firstDone = false;
+  let ended = false;   // has a run come to its end since the app started?
   let syncedAt = null;       // this computer's last backup (ms), from noteSynced
   const pressed = new Map();   // `${domain}/${project}` → how many checks a press is waiting for (v4.22.0)
   const forgotten = new Map(); // `${domain}/${project}` → when it was forgotten (F5): a run that began before keeps no answer for it
@@ -160,7 +161,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   /** Start a run when due; never awaited by a request. */
   function startRun() {
     firstDone = true;
-    running = run().catch(() => {}).finally(() => { running = null; });
+    running = run().catch(() => {}).finally(() => { running = null; ended = true; });
     return running;
   }
   function poke() {
@@ -189,8 +190,8 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     return { ...a, known: kept.size > 0 || lastRunAt !== -Infinity, projects: a.projects.map((e) => ({ ...e, savedAt: at.get(`${e.domain}/${e.slug}`) })) };
   }
   function answer(computing) {
-    // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`); `refreshedAt` stays inside.
-    return { ok: true, computing: computing || pressed.size > 0, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
+    // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`, + `first` until the first run has ended); `refreshedAt` stays inside.
+    return { ok: true, computing: computing || pressed.size > 0, ...(computing && !ended ? { first: true } : {}), lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
       projects: [...kept.values()].map(({ refreshedAt, savedAt, ...e }) => tell({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
   }
 

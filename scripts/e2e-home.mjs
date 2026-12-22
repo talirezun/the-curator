@@ -205,6 +205,24 @@ try {
   {
     const wires = await page.evaluate(() => document.querySelectorAll('.hm-map .hm-map-wire').length);
     step('v4.21.0: the map is drawn with its wires from the real boxes', wires >= 4, String(wires));
+    // Release review of v4.22.0: Home's next reading emptied the layer and nothing drew it again.
+    await page.evaluate(() => { window.__reads = 0; const f = window.fetch; window.fetch = (u, o) => f(u, o).then((r) => { if (/\/api\/presence/.test(String(u))) window.__reads++; return r; }); document.dispatchEvent(new CustomEvent('curator:setup-changed')); });
+    await until('the next reading', () => window.__reads > 0);
+    await delay(1500);
+    const laid = await page.evaluate(() => document.querySelectorAll('.hm-map .hm-map-wire').length);
+    step('★ and still after Home has read again', laid === wires, JSON.stringify({ wires, laid }));
+    for (const w of [375, 320]) {
+      await page.setViewport(w, 900, 1); await delay(500);
+      const cut = await page.evaluate(() => {
+        const bad = [...document.querySelectorAll('.hm-map-title, .hm-map-sub, .hm-row-title, .hm-row-sub')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+        for (const k of document.querySelectorAll('.hm-map-mk')) { const a = k.firstElementChild.getBoundingClientRect(); const n = k.closest('.hm-map-node').getBoundingClientRect(); if (a.right > n.right - 6) bad.push('mark: ' + k.textContent); }
+        const l = document.querySelector('.hm-page .kit-op-subline').getBoundingClientRect(); const h = document.querySelector('.hm-body > .hm-needs .hm-sec-head').getBoundingClientRect();
+        return { bad, gap: h.top - l.bottom, wires: document.querySelectorAll('.hm-map .hm-map-wire').length, wide: document.scrollingElement.scrollWidth - innerWidth };
+      });
+      step('★ ' + w + ' px: every fact of the map and the cards in full, Needs you clear of the line above it', !cut.bad.length && cut.gap >= 16 && cut.wires === wires && cut.wide <= 0, JSON.stringify(cut));
+      await shot('h1-home-' + w);
+    }
+    await page.setViewport(1440, 1000, 1); await delay(400);
     const pt = await page.evaluate(() => {
       const el = document.querySelector('[data-map-node="backup"]'); el.scrollIntoView({ block: 'center' });
       const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -342,13 +360,11 @@ try {
       step('Show again (a real press) brings it back into the counts', back.band === before.band && back.rail === before.rail && await page.evaluate(() => !document.querySelector('.hm-snoozed')), JSON.stringify({ before, back }));
       await page.evaluate(() => { const c = document.querySelector('#reader-root [data-drawer-close]'); if (c) c.click(); });
     }
-    // The chip from v4.12.1 is kept; this computer's automatic backup is said only when the server says it.
-    const st = await page.evaluate(async () => (await fetch('/api/sync/status')).json());
-    const chip = await page.evaluate(() => ((document.querySelector('.hm-backup-chip') || {}).textContent || '').replace(/\s+/g, ' '));
-    // v4.17.0 (SIMPLIFY #5): ONE "Back up now" on Home — the chip's, unless a Needs-you row holds it.
+    // The world's changes are old, so Needs you holds them: the same changes are not said a second time in a chip (release review of v4.22.0).
+    const said = await page.evaluate(() => { const t = document.querySelector('.hm-page').innerText; return { chip: !!document.querySelector('.hm-backup-chip'), need: (document.querySelector('[data-need="backup:stale-changes"]') || {}).innerText || '', times: (t.match(/\d+ changes? (?:since your last backup|not backed up)/g) || []).length }; });
+    // v4.17.0 (SIMPLIFY #5): ONE "Back up now" on Home.
     const backUps = await page.evaluate(() => [...document.querySelectorAll('#view-root button')].filter((b) => b.offsetParent !== null && b.textContent.trim() === 'Back up now').length);
-    step('the chip says "N changes since your last backup, ‹age›" and Home draws ONE "Back up now" (gate 4, m1; SIMPLIFY #5)', /\d+ changes? since your last backup/.test(chip) && backUps === 1, JSON.stringify({ chip, backUps }));
-    step('automatic backup is said in the chip only when the status reading carries `auto`', st && st.auto ? /automatic|automatically/.test(chip) : !/automatic/.test(chip), JSON.stringify({ auto: st && st.auto, chip }));
+    step('the waiting changes are said once, in Needs you, with the ONE "Back up now"', !said.chip && said.times === 1 && /\d+ changes? not backed up/.test(said.need) && backUps === 1, JSON.stringify({ said, backUps }));
   }
   // h2 — Pro: the 24-hour strip.
   await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });

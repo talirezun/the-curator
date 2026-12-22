@@ -38,7 +38,7 @@ import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
 import { liveLine, saidHtml, sectionPageHtml, stepFrame, unreadHtml } from './page.js';
 import { placeOf, treeRows, treeHtml, treeKey, placeAfter, flowTitle, groupOfRow, rowId, LAYER_OF, SECTION_OF, TREE_WORDS } from './tree.js';
-import { widePanelHtml, leftHtml, nothingHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorHtml, doorWords } from './wide.js';
+import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorHtml, doorWords } from './wide.js';
 import { startHtml, githubHtml, teamHtml, connectHtml, noProjectsHtml } from './layers.js';
 import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
@@ -1483,7 +1483,7 @@ function composePanel() {
     const card = nextCard(m, { seen: S.seen ? [S.seen] : [] });
     const open = !!card && S.card === card.key;
     return frame(1, heldHtml(S.held) + levelOneHtml({ done: withTry(S.done), rest: restWords(m, card), tree: tree(), recent: m.projects.length > 0 || m.agents.some((l) => l.connected || l.removed),
-      card: card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : nothingHtml() }));
+      card: card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : '' }));
   }
   const p = pageNow(m, pro, place);
   // An outcome stands at its own branch, and all of this visit's under What is left.

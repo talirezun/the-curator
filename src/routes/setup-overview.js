@@ -251,7 +251,7 @@ export function skillsAnswerOf(r) {
  *              lastUsedAt, lastWriteAt, use: Words|null, entry: needs-summary entry|null}]
  *   o         { now, hereName, snoozed, computing, chosen }
  */
-export function agentsSection(projects, { now = Date.now(), hereName = '', snoozed = [], computing = false } = {}) {
+export function agentsSection(projects, { now = Date.now(), hereName = '', snoozed = [], computing = false, first = false } = {}) {
   const list = (Array.isArray(projects) ? projects : []).filter((p) => p && SLUG_RE.test(p.domain || '') && SLUG_RE.test(p.project || ''));
   const t = (v) => { const n = Date.parse(v || ''); return Number.isFinite(n) ? n : -Infinity; };
   const rows = list.map((p) => {
@@ -342,6 +342,9 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
   if (rest.length) sec.rest = rest;
   // The order of the projects list (the facts come in the order GET /api/memory answers), for Setup's tree.
   sec.order = rows.map((r) => r.item.id);
+  // The first check since the app started is still going: what it will find is not known, so nothing says "nothing left"
+  // yet. Only that one: it covers a limited number of projects, and one it leaves out is said as not checked, for good.
+  if (first && isChecking) sec.firstCheck = true;
   return sec;
 }
 
@@ -490,7 +493,7 @@ export async function backupFacts() {
   if (seamed !== undefined) {
     const b = seamed || {};
     const computers = Array.isArray(b.computers) ? b.computers : [];
-    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, tokenRefusedAt: b.tokenRefusedAt || null, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
+    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, tokenRefusedAt: b.tokenRefusedAt || null, overdue: b.overdue === true, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
   }
   try {
     const sync = await import('../brain/sync.js');
@@ -505,6 +508,8 @@ export async function backupFacts() {
       configured: true, lastBackupAt: st && typeof st.lastSync === 'string' ? st.lastSync : null,
       autoBackup: getAutoBackup(), repoUrl: st && typeof st.repoUrl === 'string' ? st.repoUrl : null,
       tokenRefused: needs.some((n) => n && n.id === 'token-refused'), tokenRefusedAt: job && job.state === 'failed' ? job.finishedAt || null : null, computers: seen.computers, count: seen.count,
+      // The Backup page asks for a Back up now: old changes, a failed run, one that stopped part-way (backup-needs.js).
+      overdue: needs.some((n) => n && ['stale-changes', 'last-run-failed', 'merge-stopped'].includes(n.id)),
     };
   } catch { return { configured: false, lastBackupAt: null, autoBackup: false, repoUrl: null, tokenRefused: false, computers: [], count: 0 }; }
 }
@@ -953,7 +958,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
 
   // Agents' brain: projects on this computer (ONE rule with Home / sidebar / page).
   const snoozed = await snoozeEntries(now);
-  const sAgents = agentsSection(projects, { now, hereName: computer.name, snoozed, computing: reading.computing === true });
+  const sAgents = agentsSection(projects, { now, hereName: computer.name, snoozed, computing: reading.computing === true, first: reading.first === true });
 
   // Backup (A3)
   const sBackup = mkSection('backup', 'Backup', {
@@ -973,7 +978,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   });
 
   // The computers' drawing (v4.22.0): what Backup knows, with this reading; nothing more is asked for it.
-  sBackup.items[0].facts = { repo: repoName(bk.repoUrl), lastBackupAt: bk.lastBackupAt || null, auto: bk.autoBackup === true, computers: computersFact(bk) };
+  sBackup.items[0].facts = { repo: repoName(bk.repoUrl), lastBackupAt: bk.lastBackupAt || null, auto: bk.autoBackup === true, ...(bk.overdue ? { overdue: true } : {}), computers: computersFact(bk) };
 
   // Messaging (optional): never counted.
   const al = await agentLinkSeen(rows);

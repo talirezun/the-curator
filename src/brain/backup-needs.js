@@ -14,7 +14,7 @@ export const STALE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** The existing describeSyncError codes for auth / push refused / merge stopped. */
 export const FAILED_CODES = new Set([
-  'sync-token-rejected', 'sync-token-no-access', 'sync-repo-not-found', 'sync-remote-ahead', 'sync-merge-conflict',
+  'sync-token-rejected', 'sync-token-no-access', 'sync-repo-not-found', 'sync-remote-ahead', 'sync-push-refused', 'sync-merge-conflict',
 ]);
 
 export const BACKUP_NEED_RULES = Object.freeze([

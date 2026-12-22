@@ -80,6 +80,7 @@ export function createSyncRunner(env) {
   let phone = null;     // the phone's copy: its own job after a backup
   let ended = null;     // the outcome of a run whose badges are still being re-read
   let lost = 0;         // looks in a row that got no answer
+  let owed = false;     // a backup said it started the phone's copy, and no look has said how that copy stands yet
   let hooks = { beforeSettle: null, describe: null };
   // Server job ids whose deletion question this page already showed: a
   // finished job is adopted as a question once, never again after it was
@@ -117,7 +118,10 @@ export function createSyncRunner(env) {
     if (!payload) return;
     if (payload.running && Array.isArray(payload.running.steps)) job = payload.running;
     phone = payload.phone || null;
+    if (!run || ended) owed = false;
   }
+  /** Is there something to look at? A run, the phone's copy, or one that was announced and not seen yet. */
+  const goesOn = () => !!(run || phoneGoes() || owed);
   async function readJob() {
     try {
       const res = await env.fetch('/api/sync/job');
@@ -152,24 +156,24 @@ export function createSyncRunner(env) {
 
   /** A look for the steps alone: a run started here (its request brings the outcome), or the phone's copy. */
   async function lookAtSteps() {
+    // Nobody looks: no timer either. wake() goes on when the window is shown again.
+    if (env.hidden && env.hidden()) return;
     polls++;
-    if (!(env.hidden && env.hidden())) {
-      noteJob(await readJob());
-      tellSteps();
-    }
-    if (watchers.size && lost < LOST_AFTER && (run || phoneGoes())) schedulePoll();
+    noteJob(await readJob());
+    tellSteps();
+    if (watchers.size && lost < LOST_AFTER && goesOn()) schedulePoll();
   }
 
   async function pollOnce() {
     pollTimer = null;
-    if (!run || run.here) { if (watchers.size && (run || phoneGoes())) await lookAtSteps(); return; }
+    if (!run || run.here) { if (watchers.size && goesOn()) await lookAtSteps(); return; }
     polls++;
     const payload = await readJob();
     if (!run || run.here) return;
     noteJob(payload);
     if (!payload || payload.running) {
       tellSteps();
-      if (polls >= SYNC_JOB_POLL_MAX) { await settle(outcome); return; }
+      if (polls >= SYNC_JOB_POLL_MAX) { await settle(unknownEnd()); return; }
       schedulePoll();
       return;
     }
@@ -181,10 +185,13 @@ export function createSyncRunner(env) {
         ? { kind: last.kind, ok: true, message: describe(last.kind, last.result), result: last.result, steps: last.steps, error: null, at: last.finishedAt, seen: false }
         : failedFromJob(last));
     } else {
-      await settle(outcome);
+      await settle(unknownEnd());
     }
     if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
   }
+
+  /** A followed run whose end nobody knows (the app was restarted): nothing is claimed, least of all the outcome before it. */
+  const unknownEnd = () => ({ kind: run.kind, ok: null, message: null, error: null, steps: [], at: new Date().toISOString(), seen: true });
 
   function failedFromJob(last) {
     const o = { kind: last.kind, ok: false, message: null, error: last.error || 'The backup did not complete.',
@@ -214,9 +221,11 @@ export function createSyncRunner(env) {
     onSyncSteps(fn) {
       watchers.add(fn);
       lost = 0;
-      if (run || phoneGoes()) schedulePoll();
+      if (goesOn()) schedulePoll();
       return () => watchers.delete(fn);
     },
+    /** The window is shown again: the look that waited is made. */
+    wake() { if (watchers.size && goesOn()) schedulePoll(); },
     onSyncRunChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     configureSyncRun(h) { hooks = { ...hooks, ...(h || {}) }; },
 
@@ -224,7 +233,7 @@ export function createSyncRunner(env) {
       if (!SYNC_RUN_KINDS.includes(kind)) return null;
       if (run) return null; // one sync at a time — synchronous check-and-set
       run = { kind, startedAt: Date.now(), here: true };
-      job = null; phone = null; polls = 0; lost = 0;
+      job = null; phone = null; owed = false; polls = 0; lost = 0;
       notify();
       if (watchers.size) schedulePoll();
       // Only the Sync page's "Delete them" sends tokens; every other start
@@ -263,19 +272,23 @@ export function createSyncRunner(env) {
       } catch (err) {
         next = { kind, ok: false, message: null, error: (err && err.message) || 'That didn’t work.', at: new Date().toISOString(), seen: false };
       }
+      const push = next.result && (next.result.pushResult || next.result);
+      let looked = null;
       if (watchers.size) {
-        const p = await readJob();
+        const p = looked = await readJob();
         noteJob(p);
         if (p && p.last && p.last.kind === kind && Array.isArray(p.last.steps)) next.steps = p.last.steps;
       }
+      // No look since the answer (nobody watched, or it got none): the copy is still looked for once.
+      if (push && push.phoneStarted && !looked) owed = true;
       const out = await settle(next);
-      if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
+      if (watchers.size && goesOn()) { polls = 0; schedulePoll(); }
       return out;
     },
 
     adoptServerSyncJob(payload) {
       if (run) return false;
-      if (payload && 'phone' in payload) phone = payload.phone || null;
+      if (payload && 'phone' in payload) { phone = payload.phone || null; owed = false; }
       if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
       const r = payload && payload.running;
       if (!r || !SYNC_RUN_KINDS.includes(r.kind)) {
@@ -316,6 +329,8 @@ const runner = createSyncRunner({
   clearTimeout: (...a) => clearTimeout(...a),
   hidden: () => typeof document !== 'undefined' && document.hidden === true,
 });
+
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) runner.wake(); });
 
 export const currentSyncRun = runner.currentSyncRun;
 export const lastSyncOutcome = runner.lastSyncOutcome;

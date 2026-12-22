@@ -245,7 +245,7 @@ export function fixAllLineHtml(m) {
 /** One line that only opens a page: "1 more · 1 update", "Recent changes". */
 export const doorLineHtml = (key, title) => optionButton({ cls: 'su-tn su-door', id: 'su-li-' + idOf(key), act: 'open-line', value: key, inner: '<b>' + esc(title) + '</b>' + ROW_CHEVRON });
 
-/** The narrow first level. `x` = { done, card (its HTML, or the line that says nothing is left), rest (restWords), tree (treeHtml), recent }. */
+/** The narrow first level. `x` = { done, card (its HTML; '' when nothing is left: the head above says it), rest (restWords), tree (treeHtml), recent }. */
 export function levelOneHtml(x) {
   return doneLinesHtml(x.done) + x.card + (x.rest ? doorLineHtml('left', x.rest) : '') + x.tree + (x.recent ? doorLineHtml('recent', LEVEL_TEXT.recent) : '');
 }

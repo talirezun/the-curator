@@ -5,7 +5,7 @@
 //     at = 'left' (default) | a section's name | 'connect' | 'agents-brain'
 import { leftModel, nextCard, restWords, LAYER_TITLES } from '../../src/public/next/views/setup/left.js';
 import { treeHtml, LAYER_OF, SECTION_OF, TREE_WORDS } from '../../src/public/next/views/setup/tree.js';
-import { widePanelHtml, leftHtml, nothingHtml, flowHtml as stepHtml, doorWords } from '../../src/public/next/views/setup/wide.js';
+import { widePanelHtml, leftHtml, flowHtml as stepHtml, doorWords } from '../../src/public/next/views/setup/wide.js';
 import { startHtml, githubHtml, teamHtml, connectHtml, noProjectsHtml } from '../../src/public/next/views/setup/layers.js';
 import { sectionPageHtml, stepFrame, unreadHtml } from '../../src/public/next/views/setup/page.js';
 import { levelHead, levelOneHtml, crumbHtml, cardHtml } from '../../src/public/next/views/setup/level.js';
@@ -39,5 +39,5 @@ export function setupScreen(ov, o = {}) {
   const card = nextCard(m, { seen: [] });
   const one = at === 'left' && o.flowHtml === undefined && o.rest !== true;
   return '<div class="su-panel" data-su-level="' + (one ? 1 : 2) + '"><div class="su-scroll">' + levelHead(m, {}) + '<div class="su-body">' +
-    (one ? levelOneHtml({ done: [], card: card ? cardHtml(card, { id: 'su-card' }) : nothingHtml(), rest: restWords(m, card), tree, recent: true }) : crumbHtml(title) + body) + '</div></div></div>';
+    (one ? levelOneHtml({ done: [], card: card ? cardHtml(card, { id: 'su-card' }) : '', rest: restWords(m, card), tree, recent: true }) : crumbHtml(title) + body) + '</div></div></div>';
 }

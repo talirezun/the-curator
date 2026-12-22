@@ -69,7 +69,7 @@ page('alpha', 1, 'first');
   const j = J.getSyncJob();
   ok(r.pushResult.pushed === true && r.pushResult.phoneStarted === true, 'the press sent the notes and says that a copy was started', r.pushResult);
   ok(rgit('rev-parse', 'main') === head(), 'GitHub has the notes');
-  ok(j.running === null && j.last && j.last.state === 'done' && copyOf() === null && (!j.phone || j.phone.state === 'doing'), '★ the backup is finished while the phone has no copy yet', j);
+  ok(j.running === null && j.last && j.last.state === 'done' && copyOf() === null && j.phone && j.phone.state === 'doing', '★ the backup is finished while the phone has no copy yet', j);
   ok(j.last.steps.map((s) => s.id).join() === 'look,ask,send' && j.last.steps.every((s) => s.state === 'done'), `its steps: ${steps(j.last)}`, j.last.steps);
   ok(j.last.steps.find((s) => s.id === 'send').n === r.pushResult.filesChanged, 'send says how many files go out');
   await J.phoneJobSettled();
@@ -105,6 +105,21 @@ section('§2 a second Back up now during the copy');
   ok(runs === 2 && most === 1 && copyOf().source.commit === head(), '★ the copy ran once more after the first, never beside it, and holds the newest backup', { runs, most });
   const both = await Promise.all([CP.publishIfBehind(), CP.publishIfBehind()]);
   ok(both.every((x) => x === null), 'then nothing is behind');
+}
+
+{
+  // Said at once, taken back when nothing was to do or it was stopped before it began.
+  const was = J.getSyncJob().phone;
+  const p = J.startPhoneJob(async () => null);
+  ok(J.getSyncJob().phone.state === 'doing', 'the copy is said to go from the call that starts it');
+  await p;
+  ok(JSON.stringify(J.getSyncJob().phone) === JSON.stringify(was), 'nothing was to do: the one before stands again', J.getSyncJob().phone);
+  let end; const backup = J.runSyncJob('sync', () => new Promise((r) => { end = r; })); let ran = 0;
+  J.startPhoneJob(async () => { ran++; return { ok: true }; });
+  ok(J.getSyncJob().phone.state === 'doing' && !!J.getSyncJob().running, 'and while the backup still goes');
+  end(); await backup;
+  await J.runSyncJob('token', async () => {});
+  ok(ran === 0 && JSON.stringify(J.getSyncJob().phone) === JSON.stringify(was), 'stopped before it began: it is not left turning', J.getSyncJob().phone);
 }
 
 section('§3 a press that only brings changes in');

@@ -322,7 +322,9 @@ export const ASK_AGAIN_MS = Object.freeze([3000, 5000, 5000, 10000, 20000, 40000
 export function overviewAskAgain(ov, asked) {
   const sec = (ov && Array.isArray(ov.sections) ? ov.sections : []).find((s) => s && s.id === 'agents-brain');
   const items = sec ? (sec.items || []).concat(sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []) : [];
-  return items.some((i) => i && i.state === 'checking') && asked < ASK_AGAIN_MS.length ? ASK_AGAIN_MS[asked] : null;
+  if (!items.some((i) => i && i.state === 'checking')) return null;
+  // Past the list only for the first check itself, whose end turns the ring: every 40 s, half an hour at most.
+  return asked < ASK_AGAIN_MS.length ? ASK_AGAIN_MS[asked] : sec.firstCheck === true && asked < 50 ? ASK_AGAIN_MS[ASK_AGAIN_MS.length - 1] : null;
 }
 
 /** v4.17.1 (E8): the checklist stops asking after 10 minutes; "Check again" starts it once more. */

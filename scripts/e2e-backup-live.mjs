@@ -83,6 +83,7 @@ const ANSWER = {
   '/api/sync/job': () => ({ running: W.running, last: W.last, phone: W.phoneJob }),
 };
 const hits = {};
+let slowBadges = 0;   // how long GitHub takes to answer the badges' own question
 let held = null;   // the response of the run that goes
 const send = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const proxy = http.createServer((req, res) => {
@@ -98,6 +99,7 @@ const proxy = http.createServer((req, res) => {
     });
     return;
   }
+  if (slowBadges && at === '/api/sync/remote-status') { setTimeout(() => send(res, 200, ANSWER[at]()), slowBadges); return; }
   if (req.method === 'GET' && ANSWER[at]) { send(res, 200, ANSWER[at]()); return; }
   const p = http.request({ host: '127.0.0.1', port: back, path: req.url, method: req.method,
     headers: { ...req.headers, host: `localhost:${back}`, ...(req.headers.origin ? { origin: `http://localhost:${back}` } : {}) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
@@ -348,6 +350,27 @@ try {
     step('a refused token leads to Setup, not to the same press', !s.again && /Fix in Setup/.test(await T('#syn-line')) && s.primaries === 1, s);
   });
 
+  await part('K', async () => {
+    // Old changes: the button stands at the top right before the press and stays there (release review of v4.22.0).
+    for (const w of [1240, 375]) {
+      await open({ needs: [{ id: 'stale-changes', days: 4, count: 1, fix: 'back-up-now' }] }, { w });
+      const at = () => page.evaluate(() => { const b = document.querySelector('#btn-sync-now'); const r = b.getBoundingClientRect(); const l = document.querySelector('#syn-live').getBoundingClientRect(); return { right: Math.round(r.right), left: Math.round(r.left), top: Math.round(r.top), h: Math.round(r.height), picture: Math.round(l.top), n: document.querySelectorAll('#btn-sync-now').length }; });
+      const a = await at(); await press('#btn-sync-now'); await started(); begin('look'); await delay(500); const b = await at();
+      step(w + ' px, an old change waits: Back up now does not move when it is pressed, nor what is below it', a.top === b.top && a.h === b.h && a.picture === b.picture && (a.right === b.right || a.left === b.left) && a.top < a.picture && a.n === 1, { a, b });
+      await shot('4-old-' + w);
+    }
+    await run();
+    const n = hits['/api/sync/sync'];
+    begin('look'); begin('ask'); begin('in', { n: 21 }); begin('join'); begin('look'); begin('send', { n: 1 });
+    Object.assign(W, { up: 0, down: 0, lastBackup: new Date().toISOString() }); finish(RESULT(21, 1));
+    await delay(450);
+    const at = await page.evaluate(() => { const b = document.querySelector('#btn-sync-now'); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.trim() }; });
+    await page.click(at.x, at.y); await delay(500);
+    step('a press on "Backing up…" while a quick run’s last steps are shown starts nothing', /Backing up/.test(at.t) && hits['/api/sync/sync'] === n && !held, { at, more: hits['/api/sync/sync'] - n });
+    const s = await see('Your knowledge is backed up');
+    step('and the end is that run’s own', s.more.startsWith('Sent 1, brought in 21') && s.btn === 'Back up now', s);
+  });
+
   await part('E', async () => {
     const details = { direction: 'out', count: 34, pages: 34, byDomain: [{ domain: 'Reading', count: 30 }, { domain: 'Night Sky', count: 4 }], sample: ['reading/wiki/a.md'], paths: ['reading/wiki/a.md'], confirmToken: 'tok1' };
     const ask = async () => {
@@ -357,6 +380,15 @@ try {
       await until('the question', () => { const b = document.querySelector('#btn-deletions-confirm'); return b && !b.disabled; });
       await delay(400);
     };
+    await page.navigate('about:blank'); slowBadges = 2500;
+    const t0 = Date.now(); await run({ up: 34 });
+    await page.evaluate(() => { window.__q = []; new MutationObserver(() => { const l = document.querySelector('#syn-line'); if (l && /34 pages/.test(l.innerText)) window.__q.push(l.innerText.replace(/\s+/g, ' ')); }).observe(document.querySelector('#view-root'), { subtree: true, childList: true, characterData: true }); });
+    begin('look'); await delay(500);
+    fail('This backup would delete 34 pages.', { code: 'sync-deletions-need-confirm', details }, 409);
+    const t1 = Date.now(); await until('the question', () => { const b = document.querySelector('#btn-deletions-confirm'); return b && !b.disabled; });
+    const took = Date.now() - t1; const q = await page.evaluate(() => window.__q);
+    step('the question is a question from its first picture, however slow the badges are', q.length > 0 && q.every((x) => x.startsWith('Delete 34 pages from GitHub?')), { took, t: t1 - t0, q: q.slice(0, 2) });
+    slowBadges = 0;
     await ask();
     let s = await seen();
     await shot('2c-question');

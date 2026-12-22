@@ -138,7 +138,7 @@ ok(HM.homeSentence({ red: lv.red, needsCount: 3 }).startsWith('OpenCode can’t 
 section('§5 the markup');
 const T = await import('../src/public/next/views/setup/tree.js');
 const WI = await import('../src/public/next/views/setup/wide.js');
-const one = (mm) => { const c = L.nextCard(mm); return V.levelHead(mm, { checking: false }) + V.levelOneHtml({ done: [], card: c ? V.cardHtml(c, { id: 'su-card' }) : WI.nothingHtml(), rest: L.restWords(mm, c), tree: T.treeHtml(mm, { row: 'left', kid: null }, { left: false }), recent: true }); };
+const one = (mm) => { const c = L.nextCard(mm); return V.levelHead(mm, { checking: false }) + V.levelOneHtml({ done: [], card: c ? V.cardHtml(c, { id: 'su-card' }) : '', rest: L.restWords(mm, c), tree: T.treeHtml(mm, { row: 'left', kid: null }, { left: false }), recent: true }); };
 const html = one(m);
 ok((html.match(/btn-primary/g) || []).length === 1, 'level 1 has ONE primary (the next card\'s verb)');
 ok(/Connect…/.test(html) && !/Fix it\b|Try again|Fix all in/.test(html), 'the card\'s first press is "Connect…" (kit asks); no "Fix it" / "Try again" / "Fix all in"');
@@ -370,6 +370,58 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   ok(card === said + '.' && !/still work/.test(card), '…and its card never says “its agents still work”', card);
   const fine = L.leftModel(ov({}), { plan });
   ok(fine.amber === 0 && fine.grey === 1 && fine.projects[0].word === 'Update available', 'control: an old section that still works stays grey', fine.items);
+}
+
+section('§ one word for how an agent stands: the tree, its page, What is left (release review of v4.22.0)');
+{
+  const { drillModel } = await import('../src/public/next/views/setup/items.js');
+  const row = (id, state, simple, act) => ({ id, state, words: { simple, pro: simple }, route: null, act: act ? { words: { simple: act, pro: act }, target: { section: 'connect', item: 'harness:codex', flow: act === 'Connect Codex' ? 'harness' : 'skills', args: { harness: 'codex' } } } : null });
+  // What the server says of an agent without an entry of its own (setup-overview.js harnessItem).
+  const dm = () => drillModel({ ok: true, id: 'harness:codex', kind: 'harness', title: { simple: 'Codex', pro: 'Codex' }, actions: [],
+    rows: [row('mcp', 'needs-you', 'Codex is not connected', 'Connect Codex'), row('skills', 'needs-you', 'No skills', 'Add the skills…'), row('last-call', 'ready', '1 min ago')] }, { pro: false });
+  const at = (extra) => { const o = { ok: true, v: 2, sections: [{ id: 'connect', items: [{ id: 'harness:codex', kind: 'harness', title: { simple: 'Codex', pro: 'codex' }, summary: { simple: 'x', pro: 'x' }, ...extra }] }, { id: 'agents-brain', items: [] }] };
+    const mm = L.leftModel(o, {}); const line = mm.agents.find((a) => a.harness === 'codex'); const item = mm.items.find((i) => i.key === 'harness:codex') || null; return { mm, line, item, parts: WI.agentParts(dm(), item, line), html: WI.agentHtml(line, item, { dm: dm() }) }; };
+  for (const [name, extra] of [['it still calls, no entry found', { state: 'waiting', entry: 'not-found', skills: 'missing' }], ['only in the Claude app’s file', { state: 'off', entry: 'app-only', skills: 'missing' }], ['removed here', { state: 'off', removed: true }], ['found, never connected', { state: 'off', skills: 'missing' }]]) {
+    const x = at(extra); const p = x.parts.find((r) => r.act !== undefined && /Connect/.test(r.title) || r.sub === x.line.word) || {};
+    ok(p.sub === x.line.word && p.kind === x.line.markKind, '★ ' + name + ': the page says the tree’s word (' + x.line.word + ')', { parts: x.parts, line: [x.line.word, x.line.markKind] });
+    ok(x.mm.count === 0 && !x.parts.some((r) => r.kind === 'needs-you'), '…and no ◆ for what Setup does not count', x.parts);
+  }
+  ok(!/Connect Codex/.test(at({ state: 'waiting', entry: 'not-found' }).html), 'connected without an entry: nothing offers to connect it');
+  const lost = at({ state: 'needs-you', lost: true });
+  ok(lost.mm.count === 1 && lost.parts.filter((r) => r.kind === 'needs-you').length === 1, 'CONTROL: one that lost its connection is counted, with one ◆ on its page', lost.parts);
+}
+
+section('§ no tick while the first check since the app started still goes');
+{
+  const { agentsSection } = await import('../src/routes/setup-overview.js');
+  const { overviewAskAgain, ASK_AGAIN_MS } = await import('../src/public/next/views/setup/model.js');
+  const { createNeedsSummary } = await import('../src/brain/needs-summary.js');
+  const names = Array.from({ length: 20 }, (_, i) => 'p' + String(i).padStart(2, '0'));
+  const rows = names.map((project) => ({ domain: 'd', project }));
+  const ov = (reading) => ({ ok: true, v: 2, sections: [{ id: 'connect', items: [] }, agentsSection(rows.map((r) => ({ ...r, inUse: true, savedAnywhere: true, folderSet: true, entry: reading.projects.find((e) => e.slug === r.project) || null })), { computing: reading.computing, first: reading.first === true })] });
+  let open; const gate = new Promise((r) => { open = r; });
+  let hold = null; const ns = createNeedsSummary({ listProjects: async () => rows, compute: async () => { await gate; if (hold) await hold; return []; }, firstDelayMs: 0, maxProjects: 12, minIntervalMs: 0 });
+  const going = ov(ns.read()); const m1 = L.leftModel(going, {});
+  ok(m1.count === 0 && m1.checking === true && L.leftTitle(m1) === 'Setup · checking…' && L.railLeft(m1).checking === true && L.leftCount(L.railLeft(m1)) === 'checking…', '★ while it goes: neither a tick nor "nothing left"', [L.leftTitle(m1), L.railLeft(m1)]);
+  ok(T.treeRows(m1, { row: 'left', kid: null }, {})[0].markKind !== 'ready' && /Checking your projects/.test(WI.leftHtml(m1, { done: [], runs: [] })) && !/Nothing is left/.test(WI.leftHtml(m1, { done: [], runs: [] })), '…in the tree and on What is left too');
+  ok(overviewAskAgain(going, ASK_AGAIN_MS.length) > 0 && overviewAskAgain(going, 1000) === null, '…and Setup goes on asking until it ends (not all day)');
+  open(); await ns.whenIdle();
+  const over = ov(ns.read()); const m2 = L.leftModel(over, {});
+  const unchecked = [...over.sections[1].items, ...(over.sections[1].rest || [])].filter((i) => i.state === 'checking').length;
+  ok(unchecked === 8 && m2.checking === false && L.leftTitle(m2) === 'Setup · nothing left' && T.treeRows(m2, { row: 'left', kid: null }, {})[0].markKind === 'ready' && !L.railLeft(m2).checking, '★ 20 projects, 12 of them checked: the tick comes when that check has ended', { unchecked, title: L.leftTitle(m2) });
+  await ns.whenIdle(); let go; hold = new Promise((r) => { go = r; }); const later = ns.read();
+  ok(later.computing === true && ov(later).sections[1].firstCheck === undefined && !L.leftModel(ov(later), {}).checking, 'and a later check, while it goes, never takes it away again', later.first);
+  go(); await ns.whenIdle();
+  const need = L.leftModel({ ...going, sections: [{ id: 'connect', items: [{ id: 'harness:codex', kind: 'harness', title: { simple: 'Codex', pro: 'codex' }, summary: { simple: 'x', pro: 'x' }, state: 'needs-you', lost: true }] }, going.sections[1]] }, {});
+  ok(need.count === 1 && need.checking === false && L.leftTitle(need) === 'Setup · 1 left', 'CONTROL: something found meanwhile is counted at once', L.leftTitle(need));
+}
+
+section('§ nothing left is said once');
+{
+  const none = L.leftModel({ ok: true, v: 2, sections: [{ id: 'connect', items: [] }, { id: 'agents-brain', items: [] }] }, {});
+  const h = one(none).replace(/<[^>]+>/g, ' ');
+  ok(none.count === 0 && (h.match(/nothing (?:is )?left/gi) || []).length === 1, 'the narrow first page: in its title only', h.slice(0, 300));
+  ok(/Nothing is left on this computer/.test(WI.leftHtml(none, { done: [], runs: [] })), 'CONTROL: What is left, whose title does not say it, still does');
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-left: ' + passed + ' passed, ' + failed + ' failed');

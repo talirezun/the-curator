@@ -33,6 +33,9 @@
  *     rewrites ONLY the counts that went down and never raises one (run it
  *     in the commit that lowered a count, or at release at the latest);
  *   - a NEW file starts at ZERO on every count;
+ *     (one was let in by its own baseline row, v4.22.0: shared/constellation/overlay.js inlineStyle 1. A moving Map
+ *     writes each word's and line's place in every frame, a position no class can hold; that one line took over seven
+ *     such writes of stage.js, 35 → 28.)
  *   - a baseline row for a file that no longer exists fails ("remove it").
  * The kit's own parts are counted too (they ARE the raw markup the kit
  * wraps) and held to their numbers like any file.

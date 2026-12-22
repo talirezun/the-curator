@@ -150,7 +150,9 @@ function restLine(f, needs, auto) {
     // One button on the screen for one action: the other needs Back up now fixes are said in the same line.
     const same = runFix(it) ? needs.slice(1).filter(runFix) : [];
     const failed = it.id === 'last-run-failed';
-    return { line: { state: failed ? 'failed' : 'ask', words: it.reason, more: join(it.detail.replace(/^./, (c) => c.toUpperCase()).replace(/\.?$/, '.'), fold(same)), fix: it }, used: [it, ...same] };
+    const more = join(it.detail.replace(/^./, (c) => c.toUpperCase()).replace(/\.?$/, '.'), fold(same));
+    // Back up now has one place, at the top right, before the press and while it runs; any other fix stands under the line.
+    return { line: { state: failed ? 'failed' : 'ask', words: it.reason, more, ...(runFix(it) ? { atTop: true } : { fix: it }) }, used: [it, ...same] };
   }
   const say = (state, words, more) => ({ line: { state, words, more: more || '' }, used: [] });
   if (f.pending === null) return say('unknown', 'The changes here could not be counted', wait);
@@ -191,9 +193,11 @@ export function failedLine(o, f, needs, { catalogue = () => true } = {}) {
     ? 'Your ' + changes(f.pending) + (f.pending === 1 ? ' is' : ' are') + ' still only on this computer.' : '';
   const stale = needs.find((n) => n.id === 'stale-changes');
   const token = TOKEN_CODES.includes(o.code);
+  // Its sentence says "Press Back up now": the same press would be refused again after Push only.
+  const behind = o.code === 'sync-remote-ahead';
   return { state: 'failed', words: title.replace(/\.$/, ''), more: join(line, came, left, stale ? stale.reason.replace(/^.*· t/, 'T').replace(/\.?$/, '.') : '', fold(needs.filter((n) => n.id === 'merge-stopped'))),
     support: supportLine(o.detail, catalogue(o.code) ? o.code : ''),
-    button: token ? { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } : { act: 'try-again', label: 'Try again' } };
+    button: token ? { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } : behind ? { act: 'back-up-now', label: 'Back up now' } : { act: 'try-again', label: 'Try again' } };
 }
 
 /**
@@ -240,7 +244,7 @@ export function livePicture(m) {
     const p = phoneNow(f.phone, m.phoneJob);
     if (p) line.more = line.state === 'done' ? join(p, m.gap, m.extras) : join(line.more, p);
     const bad = phoneFailed(f.phone, m.phoneJob, now);
-    if (bad) { if (!line.fix && !needsHoldBackUp(bandNeeds)) bad.button = { act: 'back-up-now', label: 'Back up now' }; lines.push(bad); }
+    if (bad) { if (!line.fix && !line.atTop && !needsHoldBackUp(bandNeeds)) bad.button = { act: 'back-up-now', label: 'Back up now' }; lines.push(bad); }
   }
 
   // ── this computer ──
@@ -290,8 +294,9 @@ export function livePicture(m) {
   const pSteps = !going && m.phoneJob && Array.isArray(m.phoneJob.steps) ? m.phoneJob.steps.filter((s) => s && TITLES[s.id]).map((s) => ({ words: TITLES[s.id], state: s.state })) : [];
 
   // One place for the press: the line, the band, or the header.
-  const held = lines.some((l) => l.ask || (l.button && l.button.act !== 'setup') || (l.fix && runFix(l.fix))) || needsHoldBackUp(bandNeeds);
-  const asks = lines.some((l) => l.ask || l.button || l.fix) || bandNeeds.length > 0;
+  const held = lines.some((l) => l.ask || (l.button && l.button.act !== 'setup')) || needsHoldBackUp(bandNeeds);
+  // (With Back up now at the top as the first need's answer, the other needs' fixes step down to it.)
+  const asks = lines.some((l) => l.ask || l.button || l.fix) || (!line.atTop && bandNeeds.length > 0);
   return { me, main, github, outs, lines, steps: said.concat(pSteps), band: bandNeeds,
-    header: held && !going ? 'none' : !going && !asks && f.primary === 'back-up-now' ? 'primary' : 'secondary' };
+    header: held && !going ? 'none' : !going && !asks && (line.atTop || f.primary === 'back-up-now') ? 'primary' : 'secondary' };
 }

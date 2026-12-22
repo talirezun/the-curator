@@ -50,7 +50,7 @@ function render({ status, overview, originals, computers, remote = null, pro = f
   const p = livePicture({ f, now: NOW, pro, ...live });
   const items = SM.backupTabItems(f);
   const picture = SP.pictureHtml(p, { rename: true, askDetails: live.ask });
-  const needsHtml = SP.backupNeedsHtml(p.band, false, primaryCount(picture) > 0);
+  const needsHtml = SP.backupNeedsHtml(p.band, false, p.header === 'primary' || primaryCount(picture) > 0);
   const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, NOW, { pro }));
   const panels = pro
     ? SP.backupNowPanel({ active: tab === 'now', rowsHtml })
@@ -104,7 +104,9 @@ section('§2 ONE primary and ONE place for Back up now (C-11 · P7-10)');
   const p = render(pend);
   ok(p.place === 'primary' && primaryCount(p.html) === 1 && /class="btn btn-primary" id="btn-sync-now"/.test(p.html), 'something to send, no need: Back up now is the ONE primary, in the header'); one(p, 'to send');
   const n = render(NEEDY());
-  ok(n.place === 'none' && primaryCount(n.html) === 1 && primaryCount(n.picture) === 1 && n.needsHtml === '', 'a Back up now need: the line holds the ONE primary, the header none, no band says it twice'); one(n, 'need');
+  ok(n.place === 'primary' && primaryCount(n.html) === 1 && primaryCount(n.picture) === 0 && n.line.state === 'ask' && n.needsHtml === '', '★ a Back up now need: the line says it, the button is the ONE primary at the top right, no band says it twice'); one(n, 'need');
+  const { livePicture: pic } = await import('../src/public/next/views/sync/live.js');
+  ok(['stale-changes', 'never-backed-up', 'merge-stopped', 'last-run-failed'].every((id) => { const x = NEEDY(); x.overview.needs = [{ id, days: 4, count: 14 }]; const r = render(x); return r.place === 'primary' && pic({ f: r.f, now: NOW, acting: 'sync' }).header !== 'none'; }), '★ …and it stands there before the press and while the backup runs, for every need it answers');
   const tok = NEEDY(); tok.overview.needs = [{ id: 'token-refused', fix: 'replace-token' }, { id: 'stale-changes', days: 4, count: 14, fix: 'back-up-now' }];
   const t = render(tok);
   ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-setup-door=/.test(t.picture) && t.picture.includes('&quot;row&quot;:&quot;backup&quot;') && /14 changes not backed up/.test(text(t.needsHtml)),
@@ -113,7 +115,7 @@ section('§2 ONE primary and ONE place for Back up now (C-11 · P7-10)');
   const w = render(two);
   ok(w.line.state === 'failed' && /The last backup failed/.test(w.line.words) && /14 changes not backed up · the oldest is 4 days old\./.test(w.line.more) && /A key or password is in the backup/.test(text(w.needsHtml)), 'two needs with one press: both in the line; a need with another fix stays in the band', w.said); one(w, 'two needs');
   let threw = false;
-  try { SP.backupPage({ pro: false, backUpHtml: SP.backUpNowButton('primary'), pictureHtml: n.picture, rowsHtml: '' }); } catch { threw = true; }
+  try { SP.backupPage({ pro: false, backUpHtml: SP.backUpNowButton('primary'), pictureHtml: t.picture, rowsHtml: '' }); } catch { threw = true; }
   ok(threw, 'a second primary beside the line’s THROWS');
   ok(/Backing up…/.test(SP.backUpNowButton('secondary', 'sync', true)) && /is-spinning/.test(SP.backUpNowButton('secondary', 'sync', true)) && /aria-disabled="true"/.test(SP.backUpNowButton('secondary', 'sync', true)), 'while it runs: "Backing up…", the icon spins, and it keeps the focus (aria-disabled)');
 }
@@ -143,7 +145,8 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   ok(outOf(undefined).state === 'not known here', 'H2: not counted → "not known here"');
   ok(outOf(0, { incoming: null }).state === 'not checked', 'GitHub not checked → "not checked", never "nothing waiting" from an unfetched ref');
   const sv = SAFE(); sv.overview.others[0].savesWaiting = 1;
-  ok(/data-gl-saves[^>]*>1 newer handoff waiting on GitHub · Back up now brings it in/.test(render(sv).picture), 'H1: the other computer’s box says "1 newer handoff waiting on GitHub · Back up now brings it in"');
+  sv.overview.others[0].waitingForIt = 0;
+  ok(/data-gl-saves[^>]*>1 newer handoff from it · Back up now brings it in/.test(render(sv).picture) && (text(render(sv).picture).match(/waiting/g) || []).length === 1, 'H1: the other computer’s box says "1 newer handoff from it", never "nothing waiting" beside something that waits', text(render(sv).picture));
   const n = render(NEEDY());
   ok(n.p.me.mark === 'ask' && n.p.main.state === 'need', 'with the stale need: this computer’s mark and its line are ◆ amber');
   const odd = NEEDY(); odd.overview.needs = [{ id: 'something-new' }];
@@ -351,6 +354,26 @@ section('§14 the run, from the server’s steps (v4.22.0)');
   ok(gap.line.state === 'ask' && gap.said === 'Backed up, with a gap · Sent 1, brought in 21, just now. A folder was not backed up: vault. Kept copies.', 'a gap and kept copies are said with the outcome', gap.said);
   const later = SAFE(); later.status = { ...later.status, changesCount: 2 };
   ok(/2 changes here are not backed up/.test(render({ ...later, live: { outcome: { kind: 'sync', ok: true, at: at(600), result: {} }, extras: 'Kept copies.' } }).said) && /Kept copies\./.test(render({ ...later, live: { outcome: { kind: 'sync', ok: true, at: at(600), result: {} }, extras: 'Kept copies.' } }).said), 'something changed since: the old "backed up" goes, what was kept stays said');
+}
+
+section('§14b GitHub refused the push: the cause and the button that is there');
+{
+  const { describeSyncError } = await import('../src/brain/sync.js');
+  const said = (t, o) => describeSyncError(new Error(t), o);
+  const HOOK = 'remote: not found: rule 403 rejected\n ! [remote rejected] main -> main (pre-receive hook declined)\nerror: failed to push some refs';
+  const d = said(HOOK);
+  ok(d.code === 'sync-push-refused' && /GitHub refused to take this backup/.test(d.error) && !/changes you don.t have/.test(d.error) && /pre-receive hook declined/.test(d.detail), '★ a push GitHub itself refuses is not "GitHub has changes you don’t have"', d);
+  const why = { 'remote: error: GH006: Protected branch update failed': /rule of this repository/, 'remote: error: GH013: Repository rule violations found': /rule of this repository/, 'remote: error: GH001: Large files detected': /larger than GitHub takes/, 'remote: - GITHUB PUSH PROTECTION': /key or password/ };
+  for (const [t, re] of Object.entries(why)) ok(re.test(said(t + '\n ! [remote rejected] main -> main (declined)').error), 'its cause: ' + t.slice(0, 44), said(t + '\n ! [remote rejected] main -> main (declined)').error);
+  const behind = said(' ! [rejected] main -> main (non-fast-forward)');
+  ok(behind.code === 'sync-remote-ahead', 'CONTROL: a computer that is behind is still told so', behind);
+  const at = (x) => render({ ...NEEDY(), live: { outcome: { kind: 'push', ok: false, error: x.error, detail: x.detail, code: x.code, at: new Date(NOW).toISOString() } } });
+  for (const x of [d, behind]) {
+    const r = at(x); const buttons = [...r.html.matchAll(/<button[^>]*id="btn-sync[^>]*>([\s\S]*?)<\/button>/g)].map((m) => text(m[1]).trim());
+    const named = /[Pp]ress (Try again|Back up now)/.exec(x.error)[1];
+    ok(buttons.length === 1 && buttons[0] === named, '★ the sentence names the button on the page: ' + named, { buttons, line: r.line });
+  }
+  ok(!/Try again/.test(said(HOOK, { context: 'connect' }).error), 'in Setup’s connect step, where there is no such button, it says "connect again"');
 }
 
 section('§15 the phone’s copy (v4.22.0)');

@@ -385,3 +385,6 @@
 .syn-quiet-pro { font-family: var(--font-sans); }
 .syn-dr-line { margin: 0 0 var(--space-4); }
 .syn-gb-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-6) 0 0; }
+/* The deletion question's own answer: a clear outline, as its two neighbours have. */
+#btn-deletions-confirm { background: var(--surface); border-color: var(--danger); }
+#btn-deletions-confirm:hover { background: var(--danger-tint); }

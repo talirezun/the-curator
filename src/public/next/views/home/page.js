@@ -353,7 +353,8 @@ export function homePageHtml(m) {
       // SIMPLIFY #5: ONE Back up now per screen — the Needs-you row's when it has one.
       + (needs.some((n) => n && n.fix && n.fix.kind === 'back-up-now') ? '' : button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-now', attrs: { 'data-hm-act': 'back-up-now' } })) + '</span>'
     : '';
-  const statusMark = chip;
+  // The same changes are never said twice: while a Needs-you row holds them (with the press), the chip is away.
+  const statusMark = needs.some((n) => n && (n.key === 'backup:stale-changes' || n.key === 'backup:never-backed-up')) ? '' : chip;
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
     : (m.levels && levelsHtml(m.levels, m.snoozed)) ? levelsHtml(m.levels, m.snoozed, ['red', 'amber']) : (needs.length && !m.levels ? needsList(needs, m.snoozed) : (() => {

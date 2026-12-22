@@ -127,13 +127,9 @@ export function renderModelRetirementBanner(notes = pendingRetirementNotes()) {
   wrap.className = 'main-inner';
   wrap.style.paddingBottom = '0';
   wrap.innerHTML =
-    '<div role="status" style="display:flex;gap:var(--space-4);align-items:flex-start;' +
-      'padding:var(--space-6) var(--space-8);border-radius:var(--radius-lg);' +
-      'border:1px solid var(--border);background:var(--info-tint)">' +
-      '<div style="flex:1;min-width:0;font:var(--type-body-sm);color:var(--text-2)">' +
-        '<div style="color:var(--text);font-weight:600">Your AI model was updated</div>' +
-        list.map(n => '<div>' + esc(n.text) + '</div>').join('') +
-      '</div>' +
+    '<div class="mr-box" role="status">' +
+      '<div class="mr-title">Your AI model was updated</div>' +
+      '<div class="mr-text">' + list.map(n => '<div>' + esc(n.text) + '</div>').join('') + '</div>' +
       '<button type="button" class="btn btn-ghost" id="' + BANNER_ID + '-dismiss">Dismiss</button>' +
     '</div>';
   main.insertBefore(wrap, viewRoot);

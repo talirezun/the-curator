@@ -15,6 +15,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-repo-not-found | GitHub has no repository at that address, or the GitHub token cannot see it. | Open the address in your browser to check it exists, and that the GitHub token has access to it. |
 | sync-offline | The Curator could not reach GitHub. | Check the internet connection. Some networks block git; try another one. |
 | sync-remote-ahead | GitHub has changes this computer does not have yet, so sending this computer’s folder was refused. | Press Back up now, which brings in GitHub’s changes first, then back up again. |
+| sync-push-refused | GitHub itself refused the changes: a rule or a check of the repository, a file it finds too large, or something that looks like a key. The sentence says which. Nothing was lost. | Settle what the sentence names on GitHub, then press Try again. |
 | sync-merge-conflict | What GitHub sent would overwrite files on this computer, or the same lines changed in both places. Backup stopped rather than choose for you. | Copy your knowledge folder somewhere safe, then follow the merge-conflict steps in the Backup guide, or ask for help. |
 | sync-busy-retry | Another backup check ran at the same moment. Nothing was changed. | Wait a moment, then try again. |
 | sync-held-back-collision | A file Backup does not send (one that looks like a secret) was changed here and on GitHub. Nothing was replaced. | See What Backup does not back up on the Backup page, move that file out of your knowledge folder, then back up again. |

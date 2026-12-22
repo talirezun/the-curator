@@ -183,5 +183,13 @@ section('§7 the people of a Team project');
   ok(firstDay().sections.find((s) => s.id === 'team').teams.length === 0, 'control: none on the first day');
 }
 
+section('§ a link with old changes waiting carries no tick (Backup says ◆ at the same moment)');
+{
+  const at = (more) => { const o = WORLDS.one.overview(); const b = o.sections.find((x) => x.id === 'backup').items.find((x) => x.id === 'backup'); b.facts = { ...b.facts, lastBackupAt: new Date(Date.now() - 4 * 86400000).toISOString(), ...more }; const h = page(setupScreen(o, { at: 'github', plan: WORLDS.one.plan(), runs: [], lane: null })); return h.slice(h.indexOf('su-net'), h.indexOf('su-net-stack')); };
+  const wireOf = (h) => /<div class="su-wire[^"]*">([\s\S]*?)<\/div>/.exec(h)[1];
+  ok(!/<svg/.test(wireOf(at({ overdue: true }))) && /not backed up yet/.test(wireOf(at({ overdue: true }))), '★ overdue: a plain line, and a screen reader hears why', wireOf(at({ overdue: true })));
+  ok(/<svg/.test(wireOf(at({}))) && /Backs up to/.test(wireOf(at({}))), 'CONTROL: nothing old waits: the tick', wireOf(at({})));
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-layers: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -206,8 +206,8 @@ try {
   const b0 = await badge();
   step('A: the rail Backup item carries ◆ 1 for the one need', b0 && b0.need && b0.text === '1', JSON.stringify(b0));
   step('A: the picture’s line says the need: "14 changes not backed up · the oldest is 4 days old" (D5)', /^14 changes not backed up · the oldest is 4 days old/.test(await words('#syn-line')), await words('#syn-line'));
-  const prim = await page.evaluate(() => ({ n: document.querySelectorAll('.syn-v412 .btn-primary').length, inNeed: !!document.querySelector('#syn-line #btn-sync-now.btn-primary'), header: !!document.querySelector('.syn-v412 .kit-op-acts #btn-sync-now') }));
-  step('A: ONE primary — Back up now in the line, none in the header', prim.n === 1 && prim.inNeed && !prim.header, JSON.stringify(prim));
+  const prim = await page.evaluate(() => ({ n: document.querySelectorAll('.syn-v412 .btn-primary').length, inNeed: !!document.querySelector('#syn-line #btn-sync-now'), header: !!document.querySelector('.syn-v412 .kit-op-acts #btn-sync-now.btn-primary') }));
+  step('A: ONE primary — Back up now at the top right, where it stays while it runs; none in the line (v4.22.0)', prim.n === 1 && !prim.inNeed && prim.header, JSON.stringify(prim));
   step('A: and no band says it twice', !(await words('.syn-v412 .kit-band-needs')));
   await shot('b2-backup-needs-you');
 

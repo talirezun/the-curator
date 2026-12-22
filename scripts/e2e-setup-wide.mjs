@@ -279,6 +279,12 @@ try {
   const after = await check();
   step('a real press widens: aria-pressed true, focus stays on the toggle', ts && ts.pressed === 'true' && ts.focus && ts.wide, JSON.stringify(ts));
   step('wide = the window less the rail: 1368 at 1440', after.dockW === 1368, JSON.stringify({ before: before.dockW, after: after.dockW }));
+  // A message above the page ("Your AI model was updated") lies behind Setup too: Tab reached its Dismiss there (release review of v4.22.0).
+  const hidden = await page.evaluate(async () => {
+    const m = document.getElementById('main'); const w = document.createElement('div'); w.id = 'e2e-message'; w.innerHTML = '<button type="button">Dismiss</button>'; m.insertBefore(w, document.getElementById('view-root'));
+    const b = w.querySelector('button'); b.focus(); const got = document.activeElement === b; w.remove(); return !got;
+  });
+  step('★ a message above the page takes no focus while Setup covers it', hidden);
   const behind = await page.evaluate(() => {
     const v = document.getElementById('view-root'); const r = v.getBoundingClientRect(); const s = document.getElementById('sidebar').getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, 300);

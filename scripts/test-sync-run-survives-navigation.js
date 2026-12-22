@@ -349,6 +349,22 @@ section('§2b The steps of a run are read only while a run goes AND a page watch
     ok(env.timers.length === n && looks() === l, '2y: and then nothing is read any more', { timers: env.timers.length - n, looks: looks() - l });
   }
   {
+    // The backup says it started the phone's copy, and the look at its answer got none.
+    const { env, d, box, r, looks } = rig(jobOf({}));
+    let down = false; const at = env.routes['/api/sync/job'];
+    env.routes['/api/sync/job'] = async () => { if (down) { env.calls.push({}); throw new Error('no answer'); } return at(); };
+    r.onSyncSteps(() => {});
+    const p = r.startSyncRun('sync');
+    down = true;
+    d.resolve(jsonRes(200, { pushResult: { pushed: true, filesChanged: 2, phoneStarted: true } })); await p;
+    down = false; box.job = jobOf({ phone: { id: 5, kind: 'phone', state: 'doing', steps: [] } });
+    await env.timers[env.timers.length - 1].fn();
+    ok(r.syncSteps().phone && r.syncSteps().phone.state === 'doing', '2y2: a copy that was announced is looked for until one look has an answer');
+    box.job = jobOf({}); await env.timers[env.timers.length - 1].fn();
+    const n = env.timers.length; const l = looks(); await env.timers[n - 1].fn();
+    ok(env.timers.length === n && looks() === l, '2y3: and never after that');
+  }
+  {
     const { env, box, r } = rig(null);
     const old = { id: 2, kind: 'sync', state: 'done', result: { message: 'an old press' }, finishedAt: 'x' };
     r.onSyncSteps(() => {});
@@ -363,7 +379,21 @@ section('§2b The steps of a run are read only while a run goes AND a page watch
     r.onSyncSteps(() => {});
     const p = r.startSyncRun('sync'); void p;
     await env.timers[0].fn();
-    ok(looks() === 0 && env.timers.length === 2, '2za: a hidden window: no look, only the timer', looks());
+    ok(looks() === 0 && env.timers.length === 1, '2za: a hidden window: no look and no timer', { looks: looks(), timers: env.timers.length });
+    env.hidden = () => false; r.wake();
+    ok(env.timers.length === 2, '2zb: shown again: the look that waited is set');
+    await env.timers[1].fn();
+    ok(looks() === 1, '2zc: and made');
+  }
+  {
+    // The app was restarted in the middle of a run this page only follows.
+    const { env, d, box, r } = rig(jobOf({}));
+    const p = r.startSyncRun('sync'); d.resolve(jsonRes(200, { pushResult: { pushed: true, filesChanged: 3 } })); await p;
+    const was = r.lastSyncOutcome();
+    r.adoptServerSyncJob({ running }); box.job = jobOf({});
+    await env.timers[env.timers.length - 1].fn();
+    const o = r.lastSyncOutcome();
+    ok(r.currentSyncRun() === null && o !== was && o.ok === null && o.seen === true && !o.steps.length, '2ze: an end nobody knows is not told as the outcome before it', o);
   }
 }
 
@@ -391,16 +421,22 @@ section('§3  The Sync view — a returning mount shows the run, never an idle p
 
   // onAction: two clicks never start two runs, even across mounts.
   const onAction = extractFunction(viewSrc, 'onAction', 'views/sync.js');
-  const mk = (running) => {
+  const mk = (running, st = { acting: null }, live = 'null') => {
     const log = [];
     const fn = new Function('state', 'render', 'currentSyncRun', 'startSyncRun',
-      `const live = null; const document = {}; const safeActive = () => null; const focusFirst = () => {};\n${onAction}\nreturn onAction;`)(
-      { acting: null }, () => log.push('render'), () => (running ? { kind: 'sync' } : null),
+      `const live = ${live}; const document = {}; const safeActive = () => null; const focusFirst = () => {};\n${onAction}\nreturn onAction;`)(
+      st, () => log.push('render'), () => (running ? { kind: 'sync' } : null),
       async (k) => { log.push('start:' + k); });
     return { fn, log };
   };
   const busy = mk(true);
   await busy.fn('push', 1);
+  const last = mk(false, { acting: null }, '{ done: Promise.resolve() }');
+  await last.fn('sync', 1);
+  ok(last.log.length === 0, '3f0: nor while the last steps of the run before are still being shown', last.log);
+  const acting = mk(false, { acting: 'sync' });
+  await acting.fn('sync', 1);
+  ok(acting.log.length === 0, '3f1: nor while the page itself says "Backing up…"', acting.log);
   ok(busy.log.length === 0, '3f: onAction does nothing while a run is going (no second start, no repaint)', busy.log);
   const idle = mk(false);
   await idle.fn('push', 1);

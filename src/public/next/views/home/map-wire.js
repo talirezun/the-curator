@@ -36,7 +36,8 @@ export function drawMapWires(map) {
     if (!shown(a) || !shown(b)) continue;
     out += '<path class="hm-map-wire" data-edge="' + e.id + '" data-from="' + e.from + '" data-to="' + e.to + '" data-state="' + e.state + '" d="' + edge(box(a, map), box(b, map)) + '"/>';
   }
-  if (svg.__d !== out) { svg.innerHTML = out; svg.__d = out; }
+  // A paint empties the layer (home.js patches it back to its drawn form): what was drawn is what stands in it, never a note of it.
+  if (svg.__d !== out || (out && !svg.firstElementChild)) { svg.innerHTML = out; svg.__d = out; }
   if (!map.__mapObserved && typeof ResizeObserver === 'function') {
     map.__mapObserved = true;
     new ResizeObserver(() => drawMapWires(map)).observe(map);

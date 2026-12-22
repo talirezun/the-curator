@@ -91,7 +91,10 @@ router.get('/status', async (req, res) => {
     try { auto = await autoBackupSummary(); } catch { auto = null; }
     // v4.22.0: and the running backup with its steps, so an automatic one can be shown live, and when a
     // handoff last travelled by the fast lane (this computer's own files; no git, no request).
-    res.json({ ...(await getStatus()), auto, job: getSyncJob().running, lastHandoff: await lastHandoff() });
+    // `phone`: the copy that follows an automatic backup too short to be seen going.
+    const status = await getStatus();
+    const { running: job, phone } = getSyncJob();
+    res.json({ ...status, auto, job, phone, lastHandoff: await lastHandoff() });
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }

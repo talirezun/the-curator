@@ -181,7 +181,9 @@ try {
   const sentenceOnly = await words('.hm-page .kit-op-status-text');
   // Fix round 1 (cold gate 4, m1): RETIRED BY NAME 'h1 G2: the header says "last backup 4 days ago"…' — the
   // chip says the whole fact, "15 changes since your last backup, 4 days ago"; the sentence says nothing of the backup.
-  step('h1 G2: the chip says "16 changes since your last backup, 4 days ago"; the sentence never says "last backup" or "backed up" beside it', !/\b(last backup|backed up)\b/.test(sentenceOnly) && /16 changes since your last backup, 4 days ago/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
+  // v4.22.0 (release review): RETIRED BY NAME 'h1 G2: the chip says "16 changes since your last backup, 4 days ago"' — Needs you holds
+  // these old changes 40 px below, with the press, so the chip is away while it does (a waiting change with no need: §Q0 (a)).
+  step('h1 G2: the sentence never says "last backup" or "backed up", and no chip repeats what Needs you says', !/\b(last backup|backed up)\b/.test(sentenceOnly) && !/since your last backup/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
   step('h1 D5: the Backup need says what it counts — "16 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /16 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
   step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
@@ -212,7 +214,7 @@ try {
       line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
   });
   const rb = await railBadge();
-  step('h1 Q0: Home’s chip says "◆ 16 changes since your last backup, 4 days ago" (a need: stale changes), and Home has ONE Back up now, secondary (v4.17.0 SIMPLIFY #5: the Needs-you row\'s when it has one)', one.chip === 16 && one.chipState === 'needs-you' && /16 changes since your last backup, 4 days ago/.test(one.chipWords) && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
+  step('h1 Q0: the 16 old changes are said once, in Needs you, with the ONE Back up now, secondary', one.chip === null && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
   step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 16', rb.state === 'needs-you' && /16 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
   // v4.19.0 (pictures 01, 09): RETIRED BY NAME '"Your backup" says the same 15': the chip says the count, once; the node says how the connection stands.
   step('h1: "Your backup" says how the connection stands, and repeats no count', /handoffs travel only when you back up/.test(one.line) && !/\d+ changes/.test(one.line), one.line);
@@ -240,9 +242,7 @@ try {
   await setPro(false);
   await page.setViewport(375, 812, 2);
   await go('home', homeReady);
-  // Fix round 1 (cold gate 5): at 375 px the backup chip sits under the sentence, never over it.
-  const chipGeo = await page.evaluate(() => { const c = document.querySelector('.hm-backup-chip'); const t = document.querySelector('.hm-page .kit-op-status-text'); if (!c || !t) return null; const a = c.getBoundingClientRect(); const b = t.getBoundingClientRect(); return { chipTop: Math.round(a.top), textBottom: Math.round(b.bottom), right: Math.round(a.right), vw: innerWidth }; });
-  step('p1 gate 5: at 375 px the backup chip is below the headline sentence (no overlap) and inside the screen', !!chipGeo && chipGeo.chipTop >= chipGeo.textBottom - 1 && chipGeo.right <= chipGeo.vw + 1, JSON.stringify(chipGeo));
+  // RETIRED with the chip (above): 'p1 gate 5: at 375 px the backup chip is below the headline sentence'; test-home.js holds its css.
   const order = await page.evaluate(() => { const n = document.querySelector('.hm-needs'); const p = document.querySelector('.hm-presence'); return n && p ? n.getBoundingClientRect().top < p.getBoundingClientRect().top : null; });
   step('p1 G12: at 375 px Needs you comes above Who is working where', order === true, String(order));
   step('p1: no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
@@ -412,7 +412,7 @@ try {
   step('b2 G6: MacBook Pro "Backed up 20 min ago" — the same as Home and Agents\' brain', /MacBook Pro[^]*Backed up 20 min ago/.test(b2.glance), b2.glance.slice(0, 400));
   // RETIRED BY NAME (fix round 2, H3): 'b2 D3: its edge says "↓ 2 not here yet" (never cut)'.
   step('b2 H3: "N to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /\d+ to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
-  step('b2 H1: MacBook Pro’s node says its newer save waits on GitHub', /1 newer handoff waiting on GitHub · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
+  step('b2 H1: MacBook Pro’s node says that a newer save of it is on GitHub', /1 newer handoff from it · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
   step('b2 H6: GitHub’s node shows no file count in Simple', !/\d+ files/.test(b2.glance), b2.glance.slice(0, 400));
   step('b2 D4: no Changes row; "N to send" opens them', !b2.rows.some((r) => /changes here/.test(r)) && /\d+ to send/.test(b2.glance), JSON.stringify(b2.rows));
   step('b2 G1/G4: no "dated ahead", no git words, no slugs (Simple)', !NOT_SIMPLE.test(b2.body), (b2.body.match(NOT_SIMPLE) || [])[0]);

@@ -63,7 +63,7 @@ export function deletionAsk(d) {
 
 /** Its three buttons. `opts.disabled` when another write holds the folder (Delete them only: Cancel and Show never touch anything). */
 export function deletionButtonsHtml(d, opts = {}) {
-  return '<button type="button" class="btn btn-ghost" id="btn-deletions-cancel">Cancel</button>' +
+  return '<button type="button" class="btn btn-secondary" id="btn-deletions-cancel">Cancel</button>' +
     '<button type="button" class="btn btn-secondary" id="btn-deletions-show">Show the ' + (d.pages === d.count ? 'pages' : 'files') + '</button>' +
     '<button type="button" class="btn btn-danger" id="btn-deletions-confirm"' + (opts.disabled ? ' disabled' : '') + '>Delete them</button>';
 }

@@ -136,7 +136,7 @@ import { domainIdentityClass } from '../shared/sidebar.js';
 import {
   SYNC_RUN_KINDS, currentSyncRun, lastSyncOutcome, markOutcomeSeen,
   onSyncRunChange, configureSyncRun, startSyncRun, adoptServerSyncJob,
-  dismissDeletionQuestion, onSyncSteps, syncSteps,
+  dismissDeletionQuestion, onSyncSteps, syncSteps, isSyncDeletionCode,
 } from '../shared/sync-run.js';
 import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
 // v4.2.1: the deletion guard's question, as a card on this page.
@@ -189,6 +189,7 @@ function freshState() {
     // v4.12.0's server, or not connected): the page then falls back to
     // /status and /remote-status (model.backupFacts).
     overview: null,
+    overviewAt: 0, // when it was asked for
     originals: null,
     computers: null,
     // The open drawer: 'originals' | 'connection' | 'changes' | 'report' | null.
@@ -290,7 +291,7 @@ export function snapshotSyncReadings(st, now) {
     // lists are readings too (each says when it was taken, or is re-read).
     identity: st.identity || {}, remote: st.remote || null, pending: st.pending || null,
     // v4.12.0: the Backup page's own readings (overview, originals, computers).
-    overview: st.overview || null, originals: st.originals || null, computers: st.computers || null,
+    overview: st.overview || null, overviewAt: st.overviewAt || 0, originals: st.originals || null, computers: st.computers || null,
     readAt: now,
   };
 }
@@ -310,6 +311,7 @@ export function seedFromLastRead(st, read) {
   st.remote = read.remote || null;
   st.pending = read.pending || null;
   st.overview = read.overview || null;
+  st.overviewAt = read.overviewAt || 0;
   st.originals = read.originals || null;
   st.computers = read.computers || null;
   st.loading = false;
@@ -542,7 +544,7 @@ function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /*
 const HEARD_MS = 10000;   // how long the line says what arrived by itself, before it says again where things stand
 const ONCE_MS = 900;      // one journey (live-steps' 0.8 s) and then the runner leaves the page
 let live = null;
-function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, phoneGoes: false, phoneSeen: false, phoneRead: null, done: null, heard: null, timers: [] }; }
+function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, done: null, heard: null, timers: [] }; }
 function stopLive() {
   if (!live) return;
   if (live.pacer) live.pacer.stop();
@@ -567,25 +569,24 @@ function showSteps(steps, token) {
   }
   mine.pacer.push(mine.said);
 }
+/** Did a reading asked for at `at` begin before this copy ended? Both times are this computer's. */
+const beforeItsEnd = (at, p) => !!(p && p.finishedAt) && !(at > Date.parse(p.finishedAt));
 /** A reading of the steps: the run's, its end, or the phone's copy. */
 function onSteps(token) {
   if (!live || !isCurrentMount(token)) return;
   const s = syncSteps();
   live.auto = s.auto || live.auto;
-  // The phone's copy has ended: from the next reading on, /overview says what stands (it knows of later backups).
-  const goes = !!(s.phone && s.phone.state === 'doing');
-  if (live.phoneGoes && !goes) loadOverview(token).then(() => { if (live) { live.phoneRead = s.phone && s.phone.id; patchPage(token); } });
-  live.phoneGoes = goes;
-  live.phoneSeen = live.phoneSeen || goes;
   if (currentSyncRun() && !live.done) {
     showSteps(s.ended ? s.ended.steps : s.steps, token);
     if (s.ended) {
-      const mine = live;
+      const mine = live; const { pacer } = mine;
       // The outcome is said when its last step was shown, before the badges are read again.
       mine.done = (mine.pacer ? mine.pacer.done() : Promise.resolve()).then(() => {
-        if (live !== mine || !isCurrentMount(token)) return;
+        // Already settled: onSyncRunChanged, which waited for this too, shows it whole.
+        if (live !== mine || mine.pacer !== pacer || !currentSyncRun() || !isCurrentMount(token)) return;
         mine.frame = null;
-        if (!s.ended.auto) { state.outcome = s.ended; state.settling = true; }
+        // (The deletion question comes with its buttons, when the badges are read: until then the run still ends, it did not fail.)
+        if (!s.ended.auto && !isSyncDeletionCode(s.ended.code)) { state.outcome = s.ended; state.settling = true; }
         patchPage(token);
       });
     }
@@ -613,6 +614,9 @@ function hearStatus(d, token) {
   const now = { auto: auto.lastAt || null, handoff: (d.lastHandoff && d.lastHandoff.at) || null };
   const was = live.heard;
   live.heard = now;
+  // The phone's copy after an automatic backup too short to be seen going.
+  const p = syncSteps().phone;
+  if (d.phone && !currentSyncRun() && !(p && p.id === d.phone.id && p.state === d.phone.state)) { adoptServerSyncJob({ phone: d.phone }); patchPage(token); }
   if (d.job && !currentSyncRun()) { adoptServerSyncJob({ running: d.job }); return; }
   if (!was || currentSyncRun()) return;
   // One this page followed is said by sayAutoRun, with its number.
@@ -724,13 +728,13 @@ function onSyncRunChanged(mountToken) {
   // The last steps are still being shown: the outcome waits for them (at most a few seconds), never the reverse.
   if (!currentSyncRun() && live && live.done) {
     const { done } = live;
-    done.then(() => { if (live) { live.done = null; if (!currentSyncRun()) onSyncRunChanged(mountToken); } });
+    done.then(() => { if (live && live.done === done) { live.done = null; if (!currentSyncRun()) onSyncRunChanged(mountToken); } });
     return;
   }
   const wasActing = state.acting;
   const run = currentSyncRun();
   if (live) {
-    if (run) { live.pacer = null; live.done = null; live.frame = null; live.said = []; live.auto = syncSteps().auto; showSteps(syncSteps().steps, mountToken); }
+    if (run) { if (live.pacer) live.pacer.stop(); live.pacer = null; live.done = null; live.frame = null; live.said = []; live.auto = syncSteps().auto; showSteps(syncSteps().steps, mountToken); }
     else { live.pressed = false; live.pacer = null; live.frame = null; }
   }
   seedFromSyncRun(state, run, lastSyncOutcome());
@@ -750,7 +754,8 @@ function onSyncRunChanged(mountToken) {
     const id = state.focusAfterRun;
     state.focusAfterRun = null;
     let lost = false;
-    try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
+    // (On #btn-sync-now it was only parked while the pressed one was off.)
+    try { const a = document.activeElement; lost = !a || a === document.body || (a.id === 'btn-sync-now' && id !== 'btn-sync-now'); } catch { lost = false; }
     if (lost) focusFirst([id, 'btn-sync-now', 'btn-sync-again', SP.LINE_ID]);
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
@@ -1064,8 +1069,9 @@ async function readJsonOrNull(url) {
   } catch { return null; }
 }
 async function loadOverview(token) {
+  const at = Date.now();
   const d = await readJsonOrNull('/api/sync/overview');
-  if (isCurrentMount(token)) state.overview = d;
+  if (isCurrentMount(token) && at >= state.overviewAt) { state.overview = d; state.overviewAt = at; }
 }
 async function loadOriginals(token) {
   const d = await readJsonOrNull('/api/sync/originals');
@@ -1384,7 +1390,7 @@ function renderConfigured(s) {
   const asks = SP.primaryCount(alertsHtml) > 0;
   let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
   if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
-  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || SP.primaryCount(pictureHtml) > 0);
+  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0);
   const place = p.header;
   const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro, auto }));
 
@@ -1429,10 +1435,14 @@ function renderConfigured(s) {
   }) + '</div>';
 }
 
-/** The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after it. */
+/**
+ * The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after that end
+ * (from then on /overview says what stands: it knows of later backups). However the end was heard of: followed, a copy
+ * faster than one look, or a page opened in the middle.
+ */
 function phoneJobShown() {
   const p = syncSteps().phone;
-  return p && p.state === 'done' && (!live || !live.phoneSeen || live.phoneRead === p.id) ? null : p;
+  return p && p.state === 'done' && !beforeItsEnd(state.overviewAt, p) ? null : p;
 }
 
 /** "Just now." / "2 min ago." */
@@ -1920,7 +1930,8 @@ async function onAction(kind, token, opts) {
   // view, is still running in the shell; this click must not start a second
   // one beside it (that second run used to die with "Another sync check was
   // running at the same time" — what the owner read as "cancelled").
-  if (currentSyncRun()) return;
+  // Nor while the last steps of the run before are still being shown: the button reads "Backing up…" until then.
+  if (currentSyncRun() || state.acting || (live && live.done)) return;
   if (live) live.pressed = true;
   state.outcome = null;
   state.note = null;

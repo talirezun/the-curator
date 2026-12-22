@@ -73,10 +73,12 @@ export function startHtml(m, ov, x) {
 // ── GitHub and your computers ────────────────────────────────────────────
 const node = (ic, title, sub, cls) => '<div class="su-node' + (cls ? ' ' + cls : '') + '">' + icon(ic, { size: 20 }) + '<span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></div>';
 const wire = (kind, word) => '<div class="su-wire' + (kind === 'off' ? ' is-off' : '') + '"><span>' + markerShape(kind, 16) + '<span class="visually-hidden">' + esc(word) + '</span></span></div>';
+/** Connected, and changes wait that Back up now would send: a line without a tick. Backup says what waits. */
+const wirePlain = (word) => '<div class="su-wire"><b><span class="visually-hidden">' + esc(word) + '</span></b></div>';
 
 /**
  * The drawing's facts, all from the overview's Backup item (`facts`); `ans` = GET /item?id=backup, for the fast lane alone. Pure.
- * → { on, here, place, last, stopped, others: [{name, sub}], auto, lane }
+ * → { on, here, place, last, stopped, overdue, others: [{name, sub}], auto, lane }
  */
 export function computersOf(ov, ans, pro) {
   const b = sec(ov, 'backup');
@@ -85,7 +87,7 @@ export function computersOf(ov, ans, pro) {
   const pc = ov && ov.computer && ov.computer.named !== false && ov.computer.name ? ov.computer.name : '';
   const lane = ans && Array.isArray(ans.rows) ? ans.rows.find((r) => r && r.id === 'lane') : null;
   return {
-    on: !!it && it.state !== 'off', here: pc, stopped: !!(b && b.tokenRefused), place: f.repo || 'GitHub',
+    on: !!it && it.state !== 'off', here: pc, stopped: !!(b && b.tokenRefused), overdue: f.overdue === true, place: f.repo || 'GitHub',
     last: f.lastBackupAt ? fmtAgeSkew(f.lastBackupAt) : '',
     others: (Array.isArray(f.computers) ? f.computers : []).filter((c) => c && c.here !== true).map((c) => {
       const age = c.lastBackupAt ? fmtAgeSkew(c.lastBackupAt) : '';
@@ -99,7 +101,7 @@ export function computersOf(ov, ans, pro) {
 function netHtml(c) {
   const here = c.here || 'This computer';
   if (!c.on) return '<div class="su-net is-two" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer · your brain is only here' : LAYER_WORDS.onlyHere) + wire('off', 'Not connected to') + node('git', 'GitHub', 'Not connected', 'is-ghost') + '</div>';
-  const first = c.stopped ? wire('error', 'Not backing up to') : c.last ? wire('ready', 'Backs up to') : wire('off', 'Has not backed up yet to');
+  const first = c.stopped ? wire('error', 'Not backing up to') : c.overdue ? wirePlain('Has changes that are not backed up yet to') : c.last ? wire('ready', 'Backs up to') : wire('off', 'Has not backed up yet to');
   return '<div class="su-net" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer' : '') + first +
     node('git', c.place, c.last ? 'last backup ' + c.last : 'no backup yet') + (c.others.length ? wire('ready', 'Your other computers get it from there:') : wire('off', 'No other computer yet')) +
     '<div class="su-net-stack">' + c.others.map((o) => node('computer', o.name, o.sub)).join('') +
