@@ -196,24 +196,6 @@ export function footHtml(m) {
   return list.length ? '<p class="prj-foot">' + list.join('<span aria-hidden="true">·</span>') + '</p>' : '';
 }
 
-/**
- * THE VIEW'S ONE PRIMARY (P7-10): an embedded flow's own `btn-primary`
- * (today's editors carry one) steps down to secondary when the view's
- * primary is elsewhere. `keep` leaves the first N primaries as they are.
- * Only the face changes; ids, data attributes and handlers are untouched.
- */
-export function stepDownPrimaries(html, keep = 0) {
-  let left = Number.isInteger(keep) && keep > 0 ? keep : 0;
-  const swap = (q) => (m, head, cls) => {
-    if (!/\bbtn-primary\b/.test(cls)) return m;
-    if (left > 0) { left--; return m; }
-    return head + cls.replace(/\bbtn-primary\b/g, 'btn-secondary') + q;
-  };
-  return String(html || '')
-    .replace(/(\bclass\s*=\s*")([^"]*)"/g, swap('"'))
-    .replace(/(\bclass\s*=\s*')([^']*)'/g, swap("'"));
-}
-
 /** A press's identity: what it does, not its words ('' when it has none). */
 export function fixKey(a) {
   const at = a && a.attrs;
