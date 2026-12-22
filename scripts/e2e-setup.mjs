@@ -393,7 +393,7 @@ try {
       if (vw === 1000 && wantPro) {
         // The cold gate: at 1000 px in Pro, the press that writes was cut in half by the footer.
         // v4.17.1: open Codex's card from its line (level 2), its verb "Connect…", scroll to the top.
-        await pressAt('#su-li-harness-codex');
+        await pressAt('#su-tn-harness-codex');
         await until('Codex\'s card', () => !!document.getElementById('su-card-2-go'), null, 8000).catch(() => null);
         await pressAt('#su-card-2-go');
         await until('Connect', () => !!document.getElementById('su-card-do'), null, 8000).catch(() => null);
@@ -448,7 +448,7 @@ try {
     await page.setViewport(1440, 900, 1);
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) { await pressAt('#rail-pro-switch'); await delay(500); }
     if (!(await dockOpen())) { await pressAt('#rail-setup'); await delay(400); }
-    const rowSel = '#su-li-project-early-computing-exhibit-site';
+    const rowSel = '#su-tn-project-early-computing-exhibit-site';
     const rows = await until('the Projects lines', () => { const r = [...document.querySelectorAll('#setup-dock .su-lines[aria-label="Projects"] [data-su-act="open-line"]')].map((b) => b.getAttribute('data-su-value')); return r.length ? r : null; }, null, 15000).catch(() => []);
     const listed = await page.evaluate(async () => { const o = await (await fetch('/api/setup/connect/overview')).json(); const s = o.sections.find((x) => x.id === 'agents-brain'); return s.items.concat(s.fold ? s.fold.items : []).map((i) => i.id).filter((id) => /^project:/.test(id)); });
     step('A1 ★ level 1 lists every project the server lists, each a line that opens (Projects, before Agents)', listed.length > 0 && listed.every((id) => rows.includes(id))
@@ -537,9 +537,9 @@ try {
   await pressAt('#rail .rail-btn[data-view="home"]');
   await until('Home', () => !!document.querySelector('.hm-page'), null, 15000).catch(() => null);
   await pressAt('#rail-setup');
-  await until('Codex\'s line', () => !document.getElementById('setup-dock').hidden && !!document.getElementById('su-li-harness-codex'), null, 10000);
+  await until('Codex\'s line', () => !document.getElementById('setup-dock').hidden && !!document.getElementById('su-tn-harness-codex'), null, 10000);
   const nBefore = await page.evaluate(() => { const m = /(\d+) left/.exec(document.getElementById('su-title').textContent); return m ? +m[1] : 0; });
-  await pressAt('#su-li-harness-codex');
+  await pressAt('#su-tn-harness-codex');
   await until('Codex\'s card', () => !!document.getElementById('su-card-2-go'), null, 10000);
   step('07a: Codex\'s line opens its card: "Not connected", one verb "Connect…"', await page.evaluate(() => /Not connected/.test(document.querySelector('#su-card-2 .su-card-k').textContent) && document.getElementById('su-card-2-go').textContent.trim() === 'Connect…'));
   await pressAt('#su-card-2-go');
@@ -676,7 +676,7 @@ try {
     step('…and says so in the panel, naming the harness ("Claude app: undone. Put back 1 thing")', await page.evaluate(() => /Claude app: undone\. Put back 1 thing on this computer\./.test(document.getElementById('setup-dock').textContent)), await page.evaluate(() => (document.getElementById('setup-dock').textContent.match(/Claude app: [^.]*\.[^.]*\./) || ['none'])[0]));
     await delay(600);
     await pressAt('#su-level-back');
-    const uh = await until('the Claude app line', () => { const l = document.getElementById('su-li-harness-claude-desktop'); return l ? { word: (l.querySelector('.su-li-word') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
+    const uh = await until('the Claude app line', () => { const l = document.getElementById('su-tn-harness-claude-desktop'); return l ? { word: (l.querySelector('.su-li-word') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
     step('UX1-2: after Undo, Back to level 1: the Claude app\'s line says "Not connected", never a green "Connected"', !!uh && uh.word === 'Not connected' && !uh.ready, JSON.stringify(uh));
     await shot('ux1-after-undo');
   }

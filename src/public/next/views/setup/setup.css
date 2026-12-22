@@ -25,21 +25,10 @@
 
 .su-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .su-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-8) var(--space-8) var(--space-6); }
-.su-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  justify-content: flex-end;
-  padding: var(--space-5) var(--space-8);
-  border-top: 1px solid var(--border-subtle);
-}
-
 /* The head: the ring, the title, the next step; the × at the top right. */
 .su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: calc(2 * var(--control-md) + var(--space-2)); }
 .su-head-text { min-width: 0; }
 /* The ring never shrinks under a two-line "next" sentence (UX1: the done line is longer). */
-.su-head > .su-ring { flex: none; }
 .su-title { margin: 0; font: var(--type-h3); font-weight: var(--weight-semibold); color: var(--text); }
 .su-title:focus { outline: none; }
 .su-title:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
@@ -47,38 +36,18 @@
 /* A33 (v4.17.1): the head's two kit icon buttons — [Wide panel] [×] — pinned top right as ONE group. */
 .su-head-tools { position: absolute; display: flex; gap: var(--space-2); }
 .su-head > .su-head-tools { top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
-.su-ring-empty { display: inline-block; width: 52px; height: 52px; border-radius: var(--radius-full); border: 4px solid var(--border); flex: none; }
-.su-dots { display: flex; gap: var(--space-3); margin: 0 0 var(--space-7); }
 /* v4.15.1 (UX1): the dots then the count note ("Agents' brain counts since you made a project."). */
-.su-dots:has(+ .su-count-note) { margin-bottom: var(--space-3); }
-.su-count-note { margin: 0 0 var(--space-7); color: var(--text-2); font: var(--type-body-sm); }
-/* The footer: where Setup comes back from, then the one Close (UX1 item 8). */
-.su-foot-note { flex: 1; min-width: 0; color: var(--text-3); font: var(--type-body-sm); }
 /* The Connect head in its flow: the harness it is about, before its mark. */
-.su-who { flex: none; color: var(--text-2); font: var(--type-body-sm); white-space: nowrap; }
 /* A first-use gloss (UX1 item 6): one quiet line. */
 .su-gloss { margin: 0 0 var(--space-3); color: var(--text-3); font: var(--type-body-sm); }
 /* A question of a flow (its eyebrow and its choices) stands clear of what is above it. */
 .su-which { margin: var(--space-10) 0 var(--space-6); }
 .su-which > * > .su-pick, .su-which > * > .su-cards { margin: 0; }
 /* Get started: whose key, and where to get one (UX1 item 1). */
-.su-key-where-row { margin-top: var(--space-2); }
 .su-key-list { list-style: none; margin: var(--space-2) 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); color: var(--text-2); font: var(--type-body-sm); }
 .su-key-list[hidden] { display: none; }
-.su-key-then { color: var(--text-3); }
 
 /* The ready line: "✓ 2 ready · Get started · Your brain" — a press opens them. */
-.su-done {
-  display: flex; align-items: center; gap: var(--space-3); width: 100%;
-  margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-5);
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: transparent; color: var(--text-2); font: var(--type-body-sm); text-align: left; cursor: pointer;
-}
-.su-done b { color: var(--text); font-weight: var(--weight-semibold); white-space: nowrap; }
-.su-done span { flex: 1; min-width: 0; }
-.su-done svg { color: var(--st-done); flex: none; }
-.su-done:hover { background: var(--mat-row-hover); }
-.su-done:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 
 /* A section card. Its head is ONE button (aria-expanded) — exactly one open. */
 .su-sec {
@@ -88,21 +57,6 @@
   background: transparent;
 }
 .su-sec.is-open { background: var(--mat-row-hover); }
-.su-sec.is-quiet { margin-bottom: var(--space-3); }
-.su-sec-hh { margin: 0; font: inherit; }
-.su-sec-h {
-  display: flex; align-items: center; gap: var(--space-4); width: 100%;
-  padding: var(--space-4) var(--space-5);
-  background: transparent; border: 0; border-radius: var(--radius-lg);
-  color: var(--text); font: var(--type-body); text-align: left; cursor: pointer;
-}
-.su-sec.is-quiet .su-sec-h { padding: var(--space-3) var(--space-5); }
-.su-sec-h:hover { background: var(--mat-row-hover); }
-.su-sec-h:active { background: var(--mat-row-active); }
-.su-sec-h:focus-visible { outline: none; box-shadow: var(--ring-focus); }
-.su-t { flex: 1; min-width: 0; font-weight: var(--weight-semibold); }
-.su-optional { font-weight: var(--weight-regular); color: var(--text-2); }
-.su-n { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); flex: none; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .su-sec-b { padding: 0 var(--space-5) var(--space-5) calc(var(--space-5) + 22px + var(--space-4)); }
 .su-sec-b[hidden] { display: none; }
 .su-sec-b > section[aria-label] { margin-top: var(--space-5); }
@@ -126,7 +80,6 @@
   border-top: 1px solid var(--border-subtle);
 }
 .su-agents-only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-4) 0 0; color: var(--text-2); font: var(--type-body-sm); }
-.su-quiet { justify-content: flex-start; }
 .su-rail { margin: var(--space-4) 0 var(--space-2); }
 
 /* Choice cards (What for?, Messaging): one radio-like press each. */
@@ -166,10 +119,7 @@
 .su-opt.is-on { background: var(--accent-tint); }
 .su-opt .su-radio { margin-top: 0; }
 .su-opt.is-on .su-radio { border: 4px solid var(--accent); }
-.su-ph-note { margin: calc(-1 * var(--space-2)) 0 0; padding: 0 var(--space-5) var(--space-3); color: var(--text-3); font: var(--type-body-sm); }
 /* "Other agent harnesses ›" reads as a press: its words in the accent and a chevron. */
-.su-opt-more b { color: var(--accent-text); }
-.su-opt-more > svg:last-child { flex: none; color: var(--text-2); }
 .su-opt b { flex: 1; min-width: 0; font-weight: var(--weight-medium); }
 .su-opt span { color: var(--text-2); font: var(--type-body-sm); }
 /* v4.18.0 (P1): a checkbox with a title and a description — the two stack, full width. */
@@ -178,20 +128,12 @@
 .su-opt-stack .su-opt-text { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 auto; min-width: 0; }
 .su-opt-stack .su-opt-text b { flex: none; }
 .su-opt-stack .su-opt-text > span { overflow-wrap: anywhere; }
-.su-opt-more span { flex: 2; }
 
 /* Build a project: the project and its folder. */
 .su-build { display: grid; gap: var(--space-3); margin: var(--space-1) 0 var(--space-3); padding: 0 var(--space-5) var(--space-3); }
 .su-field { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .su-field-k { width: 64px; color: var(--text-2); font: var(--type-body-sm); flex: none; }
 .su-invite { flex: 1; min-width: 160px; }
-.su-chip {
-  display: inline-flex; align-items: center; gap: var(--space-2);
-  border: 1px solid var(--border); border-radius: var(--radius-full);
-  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-3);
-  color: var(--text); font: var(--type-body-sm);
-}
-.su-chip-off { color: var(--text-2); }
 
 /* Try it, the copied text, the folds. */
 .su-try { display: flex; gap: var(--space-4); align-items: center; margin: var(--space-5) 0 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
@@ -208,16 +150,6 @@
 .su-undo { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
 
 /* Home's chip: "Setup · 2 of 4 ready" (a press opens the panel). */
-.su-home-chip {
-  position: relative;
-  display: inline-flex; align-items: center; gap: var(--space-3);
-  height: var(--control-md);
-  padding: 0 var(--space-5) 0 var(--space-3);
-  border: 1px solid var(--border); border-radius: var(--radius-full);
-  background: transparent; color: var(--text); font: var(--type-body-sm); cursor: pointer;
-}
-.su-home-chip:hover { background: var(--mat-row-hover); }
-.su-home-chip:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .mini-ring .mini-ring-seg { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
 .mini-ring .mini-ring-seg.is-done { stroke: var(--st-done); }
 /* v4.16.1: Setup's rings STAND STILL (owner: the ring spun all the time). They
@@ -225,29 +157,14 @@
    turns ready, and none at all under reduced motion. No orbit is drawn
    (progressRingHtml still:true); the rule below is the belt to that. */
 .mini-ring .mini-ring-seg { transition: stroke var(--t-state); }
-.su-ring .pring-orbit { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .mini-ring .mini-ring-seg, .su-ring .pring-fill { transition: none; }
+  .mini-ring .mini-ring-seg { transition: none; }
 }
-.su-title-row { display: flex; align-items: center; gap: var(--space-2); }
-.su-chip-need { width: 7px; height: 7px; background: var(--st-need); transform: rotate(45deg); border-radius: 1px; flex: none; }
-
 
 /* ── v4.17.0 (package F) ─────────────────────────────────────────────────── */
 /* A door opened Setup beside a page (q3, s02): ONE sticky head line, so the
    page keeps its context and the panel its place. */
-.su-head-line {
-  position: sticky; top: calc(-1 * var(--space-8)); z-index: 2;
-  display: flex; align-items: center; gap: var(--space-3);
-  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) var(--space-5);
-  padding: var(--space-5) calc(2 * var(--control-md) + var(--space-2) + var(--space-5)) var(--space-4) var(--space-8);
-  background: var(--surface-overlay); border-bottom: 1px solid var(--border-subtle);
-}
-.su-head-line .su-title { white-space: nowrap; }
-.su-head-line .su-next { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.su-head-line > .su-head-tools { top: var(--space-2); right: var(--space-3); }
 /* The computer line (S1) carries its glyph in the line's own colour. */
-.su-count-note svg { vertical-align: -2px; }
 /* A6: the two directions side by side. */
 .su-dirs { grid-template-columns: 1fr 1fr; }
 @media (max-width: 480px) { .su-dirs { grid-template-columns: 1fr; } }
@@ -255,7 +172,6 @@
 .su-pick label.su-opt { cursor: pointer; }
 .su-pick label.su-opt .cur-check { flex: none; }
 /* Pro's path on a project row: a quiet fact after the row's words (s08). */
-.su-pro-path { color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── v4.17.1 (package UI; owner approval A31, pictures 02–09) ───────────────
    The head without a ring (× pinned right), the outcome lines, the ONE next
@@ -287,21 +203,13 @@
 .su-nextcard .su-diff { border: 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; }
 .su-fixall { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-10); color: var(--text-3); font: var(--type-body-sm); }
 .su-eyebrow { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-.su-lines { margin: 0 0 var(--space-10); }
 .su-list { list-style: none; margin: 0 0 var(--space-10); padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
-.su-lines .su-list { margin-bottom: 0; }
 .su-list > li + li { border-top: 1px solid var(--border-subtle); }
-.su-li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 14px; align-items: center; gap: var(--space-5); width: 100%; min-height: 48px; padding: var(--space-4) var(--space-6); border: 0; background: transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; }
-.su-li:hover { background: var(--mat-row-hover); }
-.su-li:active { background: var(--mat-row-active); }
-.su-li:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
 .su-fact { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); min-height: 48px; padding: var(--space-4) var(--space-6); }
 .su-li-text { min-width: 0; }
 .su-li-t { display: block; font: var(--weight-medium) var(--text-base)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
 .su-li-s { display: block; margin-top: 1px; font: var(--type-body-sm); color: var(--text-3); }
 .su-li-word { font: var(--type-body-sm); color: var(--text-2); white-space: nowrap; }
-.su-li.is-dim .su-li-t { color: var(--text-2); font-weight: var(--weight-regular); }
-.su-li > svg:last-child { color: var(--text-faint); }
 .su-crumb { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-8); }
 .su-crumb button svg { transform: rotate(180deg); }
 .su-crumb-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.25 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
@@ -371,56 +279,116 @@
 .su-nums .pro-more { margin: var(--space-2) 0 0 11px; }
 
 /* Second review 19: the step box after a choice keeps room above it. */
-.su-cards + .su-rail, .su-question + .su-rail { margin-top: var(--space-8); }
+.su-cards + .su-rail { margin-top: var(--space-8); }
 
 /* ── v4.20.0: THE WIDE FORM (F47–F50; pictures 15-setup-wide-*) ───────────────
    One head line, the tree on the left, the chosen branch whole on the right.
    Its width is shell.css's (body.setup-wide). Existing tokens only. */
 body.setup-wide .su-dock { box-shadow: none; }
-.su-w { display: grid; grid-template: auto minmax(0, 1fr) / calc(312px * var(--font-scale)) minmax(0, 1fr); }
+.su-w { display: grid; grid-template: auto minmax(0, 1fr) / calc(338px * var(--font-scale)) minmax(0, 1fr); }
 .su-w > .su-head { grid-column: 1 / -1; display: flex; align-items: center; box-sizing: border-box; min-height: 56px; margin: 0; padding: var(--space-4) calc(2 * var(--control-md) + var(--space-12)) var(--space-4) var(--space-8); border-bottom: 1px solid var(--border-subtle); }
 .su-w > .su-head > .su-head-tools { top: 12px; right: var(--space-8); }
 .su-w .su-head-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-6); }
 .su-w .su-next { margin: 0; }
 .su-w .su-checking.is-off { display: none; }
 
-.su-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border-subtle); }
-.su-find { flex: none; margin: 0; padding: var(--space-5) var(--space-4) 0; }
-.su-find-none { flex: none; padding: 0 var(--space-7); }
-.su-tree { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--space-5) var(--space-4) var(--space-8); list-style: none; }
-.su-tree ul { margin: 0; padding: 0; list-style: none; }
-.su-tn { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 30px; /* Right: the room of a row's ··· menu, kept free in every row, so a menu moves nothing and covers no state. */ padding: var(--space-2) var(--control-sm) var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); font-size: var(--text-md); text-align: left; cursor: pointer; }
+/* ── v4.22.0: SETUP IN LAYERS (tree.js; pictures setup-design/01–08) ─────────────
+   Six blocks in one fixed order, the same narrow and wide: a page's block is one
+   press, a list's block holds its rows. Existing tokens only. */
+.su-side { min-height: 0; overflow-y: auto; padding: var(--space-8) var(--space-6); background: var(--surface-sunken); border-right: 1px solid var(--border); }
+.su-tree { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
+.su-ly { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.su-ly.is-left { border-color: transparent; background: transparent; }
+.su-ly:has(> [aria-selected="true"]) { border-color: var(--accent-border); background: var(--surface); }
+.su-tn { display: flex; align-items: center; gap: var(--space-4); box-sizing: border-box; width: 100%; min-height: 32px; padding: var(--space-2) var(--space-6) var(--space-2) 50px; border: 0; background: transparent; color: var(--text); font: var(--type-body); text-align: left; cursor: pointer; }
 .su-tn:hover { background: var(--mat-row-hover); }
-/* The press outweighs the row's hover from its menu below, so it always paints. */
+/* The press outweighs the row's hover from its menu, so it always paints. */
 .su-tn:active, .su-tn-has:has(> .su-tn-menu:hover) > .su-tn[aria-selected="false"]:active { background: var(--mat-row-active); }
 .su-tn:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
-.su-tn[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); font-weight: var(--weight-semibold); }
+.su-tn[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); font-weight: var(--weight-semibold); }
 .su-tn[aria-selected="true"]:focus-visible { box-shadow: inset var(--ring-focus); }
-/* A long name wraps; it is never cut. */
-/* v4.21.0 (owner picture): a long name beside a long state broke the name letter by letter. Now the name
-   wraps only between words, and when name and state do not fit on one line the state takes the next line,
-   on the right where it always stands. */
-.su-tn:not(.su-tg) { flex-wrap: wrap; row-gap: 2px; }
-.su-tn > b { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 14px - var(--space-4)); font-weight: inherit; overflow-wrap: break-word; }
-.su-tn > small { flex: 0 1 auto; min-width: 0; margin-left: auto; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: break-word; text-align: right; }
-.su-tn.is-dim > b { color: var(--text-2); }
+/* v4.21.0 (owner picture): a long name wraps only between words, and when name and state do not fit on one line the
+   state takes the next line, on the right where it always stands. */
+.su-tn:not(.su-ly-h) { flex-wrap: wrap; row-gap: 2px; }
+.su-tn > b { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 16px - var(--space-4)); font-weight: inherit; overflow-wrap: break-word; }
+.su-tn > b > svg { margin-left: 6px; vertical-align: -2px; color: var(--text-3); }
+.su-tn > em { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow-wrap: break-word; color: var(--text); font: var(--type-body-sm); text-align: right; }
+.su-tn > em:has(+ .kit-mk-update, + .kit-mk-waiting, + .kit-mk-unknown) { color: var(--text-2); }
 .su-tn > svg { flex: none; }
-.su-tn.su-tg { min-height: 28px; margin-top: var(--space-4); color: var(--text-3); font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
-.su-tg > b { flex: none; }
-.su-tg > small { font: inherit; letter-spacing: 0; color: inherit; }
-.su-tg > svg:first-child { width: 14px; }
-.su-tg[aria-expanded="true"] > svg:first-child { transform: rotate(90deg); }
-.su-tn.su-tk { position: relative; padding-left: 42px; }
-.su-tk::before { content: ""; position: absolute; left: 17px; top: 0; height: 50%; width: 12px; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 4px; }
+.su-tn.is-dim > b { color: var(--text-2); }
+.su-tn.is-add > b { color: var(--accent-text); }
+.su-tn > .kit-row-chev, .su-ly-fold svg { color: var(--text-faint); }
+.su-ly-h { gap: var(--space-6); min-height: 52px; padding: var(--space-4) var(--space-6); }
+.su-ly-h > b, .su-ly-t b { font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); }
+.su-ly-h > small { flex: none; color: var(--text-2); font: var(--type-body-sm); }
+.su-ly-ic { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: var(--radius-md); background: var(--brain-tint, var(--mat-row-active)); color: var(--brain, var(--text-2)); }
+.su-ly-ic.is-mark { background: none; }
+.su-ly-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.su-ly-t > span { display: flex; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+.su-ly-t > span:last-child { align-items: baseline; flex-wrap: wrap; }
+.su-ly-t b { min-width: 0; overflow-wrap: anywhere; }
+.su-ly-t svg { flex: none; }
+.su-ly-t small { color: var(--text-3); font: var(--type-body-sm); }
+.su-ly-t em { margin-left: auto; color: var(--text); font: var(--type-body-sm); }
+.su-ly-fold { display: inline-flex; flex: none; }
+.su-ly-h[aria-expanded="true"] > .su-ly-fold { transform: rotate(90deg); }
+.su-ly-rows { margin: 0; padding: 0 0 var(--space-3); list-style: none; }
+.su-find { margin: 0; padding: 0 var(--space-6) var(--space-4) 50px; }
+.su-find .cn-input { box-sizing: border-box; width: 100%; height: 30px; padding: 0 var(--space-5); background: var(--surface); font: var(--type-body-sm); }
+/* A project's ··· stands in the free room before its name: it covers no state and moves nothing. Drawn on hover, on
+   keyboard focus and on the chosen row; undrawn it takes no press. The row answers as one, its menu included. */
 .su-tree li.su-tn-has { position: relative; }
-.su-tn-menu { position: absolute; top: 1px; right: 0; }
-/* Drawn on hover, on keyboard focus and on the chosen row, as in the projects list (sidebar.css); undrawn it takes no press. The row answers as one, its menu included. */
+.su-tn-menu { position: absolute; top: 3px; left: var(--space-6); }
 .su-tn-has:not(:hover):not(:focus-within) > .su-tn[aria-selected="false"] + .su-tn-menu { opacity: 0; pointer-events: none; }
 .su-tn-has:has(> .su-tn-menu:hover) > .su-tn[aria-selected="false"] { background: var(--mat-row-hover); }
 .su-dh-menu { flex: none; align-self: center; margin-left: calc(-1 * var(--space-4)); }
-.su-tree > li.su-gap { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); }
+/* The narrow first level: the same blocks, a little further apart, taller to the touch. */
+.su-body > .su-tree { gap: var(--space-6); }
+.su-body > .su-tree .su-tn:not(.su-ly-h) { min-height: 38px; }
+.su-body > .su-tree .su-tn-menu { top: 6px; }
+.su-panel:not(.su-w) .su-body > .su-nextcard:first-of-type, .su-body > .su-empty { margin-bottom: var(--space-5); }
+.su-door { padding: var(--space-4) var(--space-6); min-height: 40px; }
+#su-li-left { margin-bottom: var(--space-10); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.su-body > .su-empty + .su-tree { margin-top: var(--space-8); }
+#su-li-recent { margin-top: var(--space-6); color: var(--text-2); }
+.su-door > b { font-weight: var(--weight-regular); }
+.su-empty { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-10); font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); }
+.su-h { margin: var(--space-14) 0 var(--space-5); font: var(--type-h3); color: var(--text); }
+.su-sec-b > .su-h:first-child, .su-h:first-child { margin-top: 0; }
+.su-h:focus { outline: none; }
+.su-h:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+:root[data-input="pointer"] .su-h:focus-visible { box-shadow: none; }
+.su-key-get { margin-top: var(--space-10); }
 
-.su-scroll.su-d { container: sud / inline-size; padding: var(--space-12) var(--space-16); }
+/* The computers' drawing (layers.js): this computer · GitHub · the others; one under another where it is narrow. */
+.su-net { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 84px minmax(0, 1.15fr); align-items: center; margin: 0 0 var(--space-8); padding: var(--space-10); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-sunken); }
+.su-net.is-two { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); }
+.su-node { display: flex; align-items: center; gap: var(--space-5); box-sizing: border-box; width: 100%; min-height: 60px; padding: var(--space-4) var(--space-6); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: var(--type-body); text-align: left; }
+.su-node > svg { flex: none; color: var(--text-2); }
+.su-node > span { min-width: 0; }
+.su-node b { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); overflow-wrap: anywhere; }
+.su-node small { display: block; font: var(--type-body-sm); color: var(--text-2); }
+.su-node.is-ghost { border-style: dashed; background: transparent; color: var(--text-2); }
+button.su-node { cursor: pointer; }
+button.su-node.is-ghost { color: var(--accent-text); }
+button.su-node:hover { background: var(--mat-row-hover); }
+button.su-node:active { background: var(--mat-row-active); }
+button.su-node:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.su-net-stack { display: grid; gap: var(--space-4); }
+.su-wire { position: relative; display: grid; place-items: center; height: 100%; }
+.su-wire::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--border-strong); }
+.su-wire.is-off::before { border-top-style: dashed; }
+.su-wire > span { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--surface-sunken); }
+@container su (max-width: 700px) {
+  .su-net, .su-net.is-two { grid-template-columns: minmax(0, 1fr); padding: var(--space-6); }
+  .su-wire { height: 26px; }
+  .su-wire::before { left: 50%; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 2px solid var(--border-strong); }
+  .su-wire.is-off::before { border-left-style: dashed; }
+  .su-wire > span { width: 20px; height: 20px; }
+}
+
+.su-scroll { container: su / inline-size; }
+.su-scroll.su-d { padding: var(--space-12) var(--space-16); }
 .su-dw { max-width: 920px; }
 .su-dhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0 0 var(--space-8); }
 .su-dhead:has(> .visually-hidden:only-child) { margin: 0; }
@@ -431,7 +399,6 @@ body.setup-wide .su-dock { box-shadow: none; }
 :root[data-input="pointer"] :is(.su-dh, #su-need):focus-visible { box-shadow: none; }
 /* The parts of a branch: marks in two columns, one frame. */
 .su-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
-.su-parts-one { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-8); }
 .su-parts > * { margin: 0 -1px -1px 0; border: solid var(--border-subtle); border-width: 0 1px 1px 0; }
 .su-part { display: flex; align-items: center; gap: var(--space-5); min-height: 56px; box-sizing: border-box; padding: var(--space-4) var(--space-7); background: transparent; color: var(--text); font: inherit; text-align: left; }
 .su-part.is-all { grid-column: 1 / -1; flex-wrap: wrap; }
@@ -454,16 +421,16 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10); align-items: start; }
 .su-two .su-pick { margin: 0; }
 @media (max-width: 1100px) {
-  .su-w { grid-template-columns: calc(284px * var(--font-scale)) minmax(0, 1fr); }
+  .su-w { grid-template-columns: calc(300px * var(--font-scale)) minmax(0, 1fr); }
   .su-scroll.su-d { padding: var(--space-10); }
 }
-@container sud (max-width: 760px) {
+@container su (max-width: 760px) {
   .su-two { gap: var(--space-8); }
   .su-two .su-opt { flex-wrap: wrap; row-gap: 0; }
   .su-two .su-opt > span:last-child:not(.su-radio) { flex-basis: 100%; padding-left: 22px; }
   .su-part { gap: var(--space-4); padding: var(--space-4) var(--space-5); }
 }
-@container sud (max-width: 520px) {
+@container su (max-width: 520px) {
   .su-parts, .su-two { grid-template-columns: minmax(0, 1fr); }
 }
 /* F35: the last, quiet thing on an agent's page. */
@@ -479,7 +446,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-gh-n > b { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
 .su-gh-can { display: block; margin-top: 2px; font: var(--type-body-sm); color: var(--text-2); } .su-gh-can svg { margin-right: 1px; vertical-align: -2px; color: var(--text-3); }
 .su-gh-repos { grid-area: repos; display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.su-gh-repos > li, .su-gh-chip { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 24px; padding: 0 var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text); font: var(--type-body-sm); }
+.su-gh-repos > li { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 24px; padding: 0 var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text); font: var(--type-body-sm); }
 .su-gh-repos > li.is-off { border-style: dashed; border-color: var(--border-strong); color: var(--text-2); }
 .su-gh-life { grid-area: life; width: 132px; font: var(--type-body-sm); color: var(--text-2); }
 .su-gh-bar { display: block; width: 100%; height: 4px; margin: 0 0 5px; border-radius: var(--radius-full); background: var(--border-strong); overflow: hidden; } .su-gh-bar > rect { fill: var(--status-ok); }

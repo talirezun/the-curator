@@ -83,7 +83,9 @@ export function githubNeeds(rows, now = Date.now()) {
   return (Array.isArray(rows) ? rows : []).filter((r) => r && r.level).map((r) => {
     const t = troubleOf(r, now);
     const miss = missingOf(r);
-    return { id: r.id, level: r.level, word: r.level === 'amber' ? 'Needs you' : 'When you have time', markKind: r.level === 'amber' ? 'needs-you' : 'update', title: rowName(r) + ' · GitHub token',
+    return { id: r.id, level: r.level, word: r.level === 'amber' ? 'Needs you' : 'When you have time', markKind: r.level === 'amber' ? 'needs-you' : 'update', title: rowName(r) + ' · GitHub token', name: rowName(r),
+      // What is left says it in one short line; its row on GitHub and your computers says the rest.
+      short: r.state === 'refused' ? 'GitHub refused its token' + (r.refusedAt ? ' ' + (fmtAge(r.refusedAt, now) || '') : '') : t ? 'Its token: ' + t.word.charAt(0).toLowerCase() + t.word.slice(1) : r.state === 'ends' ? 'Its token ' + lifeOf(r.endsAt, now, true).words.toLowerCase() : 'Not in its token yet: ' + miss.map((x) => x.name).join(', '),
       detail: t ? t.why : r.state === 'ends' ? lifeOf(r.endsAt, now, true).words + '. Replace it before that day, and nothing stops.' : miss.map((x) => x.name).join(', ') + (miss.length === 1 ? ' is' : ' are') + ' not in this token, so The Curator does not see changes merged there.', verb: verbOf(r) };
   });
 }
@@ -94,14 +96,14 @@ export function markOf(r) {
   if (!r.saved) return 'off';
   return r.state === 'unchecked' || (r.state === 'unused' && !r.checkedAt) ? 'unknown' : 'ready';
 }
-/** The branch in the tree: { word, markKind }. A stopped token makes it red; What is left stays amber, because agents still work. Pure. */
+/** The tokens as one state: { word, markKind }. A stopped token is red and says so (the red mark never stands beside "Needs you"); What is left stays amber, because agents still work. Pure. */
 export function githubFace(rows) {
   const list = (rows || []).filter(Boolean);
   const needs = list.filter((r) => r.level);
   // Green only when a row is green: a page of rows with an empty circle is no "Ready" (owner, 2026-12-18).
   if (!needs.length) return list.some((r) => markOf(r) === 'ready') ? { word: 'Ready', markKind: 'ready' } : { word: 'Not yet', markKind: 'off' };
-  if (needs.some((r) => r.stopped && r.kind !== 'code')) return { word: 'Needs you', markKind: 'error' };
-  return needs.some((r) => r.level === 'amber') ? { word: 'Needs you', markKind: 'needs-you' } : { word: 'To add', markKind: 'update' };
+  if (needs.some((r) => r.stopped && r.kind !== 'code')) return { word: 'Stopped', markKind: 'error' };
+  return needs.some((r) => r.level === 'amber') ? { word: 'Needs you', markKind: 'needs-you' } : { word: 'When you have time', markKind: 'update' };
 }
 /** One line for another page: "works · 8 months left · on this computer only". Pure. */
 export function tokenLine(token, now = Date.now()) {
@@ -140,22 +142,18 @@ function rowHtml(r, o) {
 export const UNUSED_NOTE = 'Saved. No project on this computer uses it yet; a project whose repository it opens will.';
 /** The flow that adds a token for code no row names yet: it asks for the repository first (flows/github-token.js). */
 export const ADD_CODE_ROW = 'code';
-/** The words of the page with no row, and of its one button. */
-export const GITHUB_EMPTY = Object.freeze({
-  lead: 'A GitHub token lets The Curator reach your work on GitHub. Backup and a Shared Brain add theirs when you connect them.',
-  code: 'For your code, a read-only token lets The Curator read project documents there and see when a change is merged.',
-  add: 'Add a token for your code',
-});
+/** What a token for code is for, said on its step. */
+export const CODE_LEAD = 'For your code, a read-only token lets The Curator read project documents there and see when a change is merged.';
+const ADD_CODE = 'Add a token for your code';
 
-/** The page. At most one primary button: the first token that stopped. Pure. */
+/** The rows, and the way to add the first token for code. At most one primary button: the first token that stopped. Pure. */
 export function githubPageHtml(rows, o) {
   const x = { pro: false, now: Date.now(), ...(o || {}) };
   const list = Array.isArray(rows) ? rows : [];
   const first = list.find((r) => r.stopped);
   // No row of your code yet (none in use here, or the project folders are on another computer): the one way to add the first.
-  const add = list.some((r) => r.kind === 'code') ? '' : '<p class="su-acts">' + button({ kind: list.length ? 'secondary' : 'primary', size: list.length ? 'sm' : 'md', label: GITHUB_EMPTY.add, asks: true, id: 'su-gh-add-code',
+  const add = list.some((r) => r.kind === 'code') ? '' : '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: ADD_CODE, asks: true, id: 'su-gh-add-code',
     attrs: { 'data-su-act': 'target', 'data-su-target': JSON.stringify({ section: 'github', item: null, flow: 'github-token', step: 1, args: { row: ADD_CODE_ROW } }) } }) + '</p>';
-  return (list.length ? '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' + (add ? '<p class="su-lead">' + esc(GITHUB_EMPTY.code) + '</p>' + add : '')
-    : '<p class="su-lead">' + esc(GITHUB_EMPTY.lead) + '</p><p class="su-lead">' + esc(GITHUB_EMPTY.code) + '</p>' + add) +
-    '<p class="su-gh-here">' + icon('computer', { size: 16 }) + '<span>These tokens are on this computer only. Your other computers have their own.</span></p>';
+  return '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' + add +
+    '<p class="su-gh-here">' + icon('computer', { size: 16 }) + '<span>Tokens stay on this computer. Your other computers have their own.</span></p>';
 }

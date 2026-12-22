@@ -1,36 +1,34 @@
-// views/setup/wide.js — THE WIDE SETUP (v4.20.0, F47–F50; pictures
-// 15-setup-wide-*): the head, the tree (tree.js) and the chosen branch, whole.
+// views/setup/wide.js — A BRANCH OF SETUP (v4.20.0, F47–F50; v4.22.0: the same
+// page narrow and wide): What is left, a project, an agent; and the wide
+// panel's frame (the head, the blocks of tree.js, the page).
 //
-// PURE and DOM-free: strings only (scripts/test-setup-tree.js). The same state,
-// cards, flows and words as the narrow panel (level.js, page.js, flows/*);
-// only the arrangement is its own.
+// PURE and DOM-free: strings only (scripts/test-setup-tree.js). The layers'
+// own pages are layers.js; the parts are parts.js.
 //
-// THE RIGHT SIDE of a project or an agent: its parts as marks (a ready part is
-// a mark and a name; words stand only where something is wrong or can be
-// changed), a project's optional parts, then the ONE next step with its change
-// already read. Nothing is written without the press on it.
+// A PROJECT OR AN AGENT: its parts as marks (a ready part is a mark and a name;
+// words stand only where something is wrong or can be changed), a project's
+// optional parts, then the ONE next step. Nothing is written without the press
+// on it.
 //
 // Pro adds facts under the same parts, never a control. Every need, refusal
 // and outcome is drawn in both layouts (data-never-pro).
 
 import { button } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
-import { ROW_CHEVRON } from '../../shared/row.js';
 import { BRAINS, railFooter } from '../../shared/brains.js';
-import { liveLine, optionButton, targetAttr } from './page.js';
-import { nextCard, filesSentence, pageNeedWords, LEFT_WORDS } from './left.js';
+import { liveLine } from './page.js';
+import { nextCard, filesSentence, itemName, pageNeedWords } from './left.js';
 import { cardHtml, commitButtonsHtml, commitCardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
-
-const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
+import { actOf, headHtml, idOf, linesOf, openPartHtml, partsHtml } from './parts.js';
 
 // ── The door beside a branch's name ──────────────────────────────────────
-const SECTION_PAGE = Object.freeze({ backup: railFooter('sync').rail, team: BRAINS.team.name, 'your-brain': BRAINS.you.name, 'get-started': railFooter('settings').rail });
-/** The page a branch belongs to, as the words of its one door, or '' (What is left and Messaging have none). Pure. */
+const LAYER_PAGE = Object.freeze({ start: BRAINS.you.name, github: railFooter('sync').rail, team: BRAINS.team.name });
+/** The page a row belongs to, as the words of its one door, or '' (What is left has none). Pure. */
 export function doorWords(row) {
   const r = String(row || '');
   if (/^project:/.test(r)) return 'Open the project';
-  if (/^harness:/.test(r) || r === 'group:projects' || r === 'group:agents') return 'Open ' + BRAINS.agents.name;
-  const page = /^section:/.test(r) ? SECTION_PAGE[r.slice(8)] : '';
+  if (/^harness:/.test(r)) return 'Open ' + BRAINS.agents.name;
+  const page = /^layer:/.test(r) ? LAYER_PAGE[r.slice(6)] : '';
   return page ? 'Open ' + page : '';
 }
 
@@ -40,31 +38,12 @@ export function titleHtml(title, door, row, hidden, menu, sub) {
   return '<div class="su-dhead"><h3 class="' + (hidden ? 'visually-hidden' : 'su-dh') + '" id="su-dh" tabindex="-1">' + esc(title) + (sub ? ' <span class="su-dh-sub">' + esc(sub) + '</span>' : '') + '</h3>' +
     // A project's ··· menu, beside its name.
     (menu ? '<span class="su-dh-menu">' + menu + '</span>' : '') +
-    (door ? button({ kind: 'secondary', size: 'sm', label: door + ' ›', id: 'su-open-page', attrs: { 'data-su-act': 'open-page', 'data-su-value': row } }).replace(' ›</span>', ' <span aria-hidden="true">›</span></span>') : '') + '</div>';
+    (door ? doorHtml(door, row) : '') + '</div>';
 }
+/** The one door to the page a row belongs to. */
+export const doorHtml = (door, row) => button({ kind: 'secondary', size: 'sm', label: door + ' ›', id: 'su-open-page', attrs: { 'data-su-act': 'open-page', 'data-su-value': row } }).replace(' ›</span>', ' <span aria-hidden="true">›</span></span>');
 
-// ── Parts ────────────────────────────────────────────────────────────────
-/** A small button whose spoken name also says what it is about: two "Connect…" on one screen are two things. */
-function namedButton(o, about) {
-  return button(o).replace(/<\/span><\/button>$/, '<span class="visually-hidden"> ' + esc(about) + '</span></span></button>');
-}
-const actOf = (id, label, target, kind) => ({ id, label, kind: kind || 'secondary', attrs: { 'data-su-act': 'target', 'data-su-target': targetAttr(target) } });
-
-/** One part: mark · name · quiet words · at most one small action (trusted HTML). */
-function partHtml(p) {
-  const never = p.kind === 'needs-you' || p.kind === 'error' ? ' data-never-pro' : '';
-  return '<div class="su-part' + (p.all ? ' is-all' : '') + '"' + never + '>' + markerShape(p.kind || 'info', 16) +
-    '<span class="su-li-text"><span class="su-li-t">' + esc(p.title) + '</span>' + (p.sub ? '<span class="su-li-s">' + esc(p.sub) + '</span>' : '') + '</span>' +
-    (p.html || (p.act ? namedButton({ kind: p.act.kind, size: 'sm', label: p.act.label, id: p.act.id, attrs: p.act.attrs }, p.title) : '')) + '</div>';
-}
-export const partsHtml = (parts) => (parts.length ? '<div class="su-parts">' + parts.map(partHtml).join('') + '</div>' : '');
-/** A part that opens something of its own (Orchestrate this project, Work with other people). */
-function openPartHtml(l) {
-  return optionButton({ cls: 'su-part', id: 'su-li-' + idOf(l.key), act: 'open-line', value: l.key,
-    inner: markerShape(l.markKind || 'off', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="su-li-s">' + esc(l.sub) + '</span>' : '') + '</span>' +
-      '<span class="su-li-word">' + esc(l.word || '') + '</span>' + ROW_CHEVRON });
-}
-
+// ── A branch's parts ─────────────────────────────────────────────────────
 const RANK = { error: 0, 'needs-you': 1, update: 2, off: 3, waiting: 3, unknown: 4, info: 5, ready: 6 };
 const worst = (rows) => rows.slice().sort((a, b) => (RANK[a.kind || 'info'] ?? 5) - (RANK[b.kind || 'info'] ?? 5))[0];
 
@@ -130,8 +109,6 @@ function stepHtml(item, x) {
   const says = item.level === 'red' || item.team === true || item.stops === true || item.lost === true || item.group === 'team-token' || item.group === 'copy';
   return cardHtml(cardOf(item, item.unconfirmed ? '' : STEP_TITLE[item.group]), { id: 'su-card-2', bare: item.group !== 'copy', says, open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
 }
-/** Team's brain's own extra way in: a project somebody else started. */
-export const joinHtml = (title, sub) => '<div class="su-parts su-parts-one">' + openPartHtml({ key: 'team-join', title, sub, word: '', markKind: 'off' }) + '</div>';
 const reading = '<p class="su-card-s" aria-busy="true">Reading…</p>';
 
 /** The need the person came for, first on its branch (level.js needCardHtml). */
@@ -149,33 +126,44 @@ export function projectHtml(line, item, x) {
 export function agentHtml(line, item, x) {
   if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os }) + hideButtonHtml(line);
   const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item));
+  const has = x.agent || {};
+  // v4.22.0 (C1 F1, F4): what the person does next until it first asks; an old entry of ours in another file of its settings.
+  const tryIt = !item && line.markKind === 'waiting' && has.tryIt ? '<p class="su-card-s" data-never-pro>' + esc(has.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>' : '';
+  const strays = Array.isArray(has.strays) && has.strays.length ? has.strays.map((t) => '<p class="su-card-s" data-never-pro>' + esc(t) + '</p>').join('') +
+    '<p class="su-acts">' + copyButton({ id: 'su-entry-copy', size: 'sm', label: 'Copy the entry', attrs: { 'data-su-act': 'copy-entry', 'data-su-value': line.harness || '' } }) + '</p>' : '';
   const note = line.removed ? REMOVE_TEXT.after(line.title) : line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? REMOVE_TEXT.custom(line.title) : '';
-  return needHtml(x) + parts + stepHtml(item, x) + (note ? '<p class="su-card-s">' + esc(note) + '</p>' : '') + removeButtonHtml(line) + hideButtonHtml(line);
+  return needHtml(x) + parts + tryIt + strays + stepHtml(item, x) + (note ? '<p class="su-card-s">' + esc(note) + '</p>' : '') + removeButtonHtml(line) + hideButtonHtml(line);
 }
 
-/** Everything else that is left, one line each with its own way forward (the first one is the card above). */
+/** Things that are left, one line each with its own way forward. */
 function restHtml(items) {
-  const go = (it) => ({ id: 'su-go-' + idOf(it.key), label: (it.verb || 'Update') + '…', kind: 'secondary', attrs: { 'data-su-act': 'card-open', 'data-su-value': it.key } });
-  return items.length ? '<div class="su-parts su-q">' + items.map((it) => {
-    if (it.kind === 'commit') {
-      return partHtml({ all: true, kind: it.markKind, title: it.title, sub: it.push ? 'Your other computers can’t get them yet. Your agent pushes them' : 'Your agent commits them, The Curator never does', html: commitButtonsHtml(it, 'sm') });
-    }
-    const name = it.group === 'skills' ? it.title + ' · Curator skills' : it.group === 'team-token' ? it.title + ' · Team project' : it.group === 'copy' ? it.title + ' · project folder' : it.kind === 'project' ? it.title + ' · agent instructions' : it.title;
-    if (it.unconfirmed) return partHtml({ all: true, kind: it.markKind, title: it.title, sub: it.detail, html: copyButton({ id: 'su-report-' + idOf(it.key), size: 'sm', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) });
-    return partHtml({ all: true, kind: it.markKind, title: name, sub: it.need || (it.team ? it.sub : it.adds && it.kind === 'project' ? it.detail : it.level === 'grey' ? it.word : it.detail || it.word), act: go(it) });
-  }).join('') + '</div>' : '';
+  const go = (it) => ({ id: 'su-go-' + idOf(it.key), label: it.verb || 'Update', kind: 'secondary', asks: !it.opens, attrs: { 'data-su-act': 'card-open', 'data-su-value': it.key } });
+  return linesOf(items.map((it) => {
+    if (it.kind === 'commit') return { kind: it.markKind, title: it.title, sub: it.push ? 'Your other computers can’t get them yet. Your agent pushes them' : 'Your agent commits them, The Curator never does', html: commitButtonsHtml(it, 'sm') };
+    if (it.unconfirmed) return { kind: it.markKind, title: it.title, sub: it.detail, html: copyButton({ id: 'su-report-' + idOf(it.key), size: 'sm', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) };
+    return { kind: it.markKind, title: itemName(it), act: go(it),
+      sub: it.short || it.need || (it.team ? it.sub : it.adds && it.kind === 'project' ? it.detail : it.level === 'grey' ? it.word : it.detail || it.word) };
+  }));
 }
 
-/** What is left: the first thing with its change open, the others, Fix everything, and what Setup changed lately. */
+export const LATER = 'When you have time';
+export const NOTHING_LEFT = 'Nothing is left on this computer.';
+export const nothingHtml = () => '<p class="su-empty" data-never-pro>' + markerShape('ready', 16) + '<span>' + NOTHING_LEFT + '</span></p>';
+
+/**
+ * What is left: the first thing that needs the person, the others, what can wait, Fix everything, and what Setup
+ * changed lately. Both forms: narrow, it is the page behind "1 more · 1 update".
+ */
 export function leftHtml(m, x) {
   const card = x.settling ? null : nextCard(m, { seen: x.seen });
   const open = !!card && x.open === card.key && x.flowHtml !== undefined;
   const covered = new Set(card ? card.items.map((i) => i.key) : []);
   const said = new Set((x.done || []).filter((d) => d.kind !== 'undone').flatMap((d) => d.runIds || []));
-  const runs = Array.isArray(x.runs) ? x.runs.filter((r) => r && !said.has(r.runId)) : null;
-  const recent = runs && (runs.some((r) => r.kind !== 'undo') || !m.items.length) ? '<h3 class="su-eyebrow">' + esc(LEVEL_TEXT.recent) + '</h3>' + recentRowsHtml(x.runs, said) : '';
-  return (card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : '') +
-    restHtml(m.items.filter((i) => !covered.has(i.key))) + fixAllLineHtml(m) + recent;
+  const runs = Array.isArray(x.runs) ? x.runs.filter((r) => r && r.kind !== 'undo' && !said.has(r.runId)) : [];
+  return (card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : m.needs.length ? '' : nothingHtml()) +
+    restHtml(m.needs.filter((i) => !covered.has(i.key))) +
+    (m.later.length ? headHtml(LATER) + restHtml(m.later) : '') + fixAllLineHtml(m) +
+    (runs.length ? headHtml(LEVEL_TEXT.recent) + recentRowsHtml(x.runs, said) : '');
 }
 
 /**
@@ -189,8 +177,8 @@ export function flowHtml(id, html, back) {
   return '<div class="su-flow" data-su-flow="' + esc(id) + '">' + (!b ? html : end === -1 ? html + '<p class="su-acts">' + b + '</p>' : html.slice(0, end) + b + html.slice(end)) + '</div>';
 }
 
-/** The whole panel, wide: one head, the tree, the branch. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle }. */
+/** The whole panel, wide: one head, the blocks, the page. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle }. */
 export function widePanelHtml(m, x) {
-  return '<div class="su-panel su-w" data-su-mode="' + (x.pro ? 'pro' : 'simple') + '" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree || '') +
+  return '<div class="su-panel su-w" data-su-mode="' + (x.pro ? 'pro' : 'simple') + '" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree ? '<div class="su-side">' + x.tree + '</div>' : '') +
     '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + '</div></section></div>';
 }

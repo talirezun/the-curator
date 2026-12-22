@@ -181,10 +181,6 @@ try {
   // ─────────────────────────────────────────────────────────────────────
   section('§4 — the Setup ring stands still');
   {
-    const fig = { known: true, counted: 6, ready: 5, done: false, need: true };
-    const head = SP.headHtml({ fig, title: 'Setup · 5 of 6 ready', next: 'Next: Agents\' brain', dots: [], countNote: '' });
-    ok(head.includes('su-ring') && !head.includes('pring-orbit'), '★ the panel head\'s ring draws no orbit (no running animation)', head.slice(0, 300));
-    ok(/5\/6|5 of 6/.test(head), '...and it still shows the count');
     const running = PR.progressRingHtml({ size: 52, stages: ['a', 'b', 'c'], stage: 1, stageProgress: 0 });
     ok(running.includes('pring-orbit'), 'control: the kit ring still orbits for RUNNING work (still is opt-in)');
     ok(!PR.progressRingHtml({ size: 52, stages: ['a', 'b', 'c'], stage: 1, stageProgress: 0, still: true }).includes('pring-orbit'), 'still:true → no orbit');
@@ -199,7 +195,6 @@ try {
     ok(!/rail-setup-blank|dashed/.test(shell.split('\n').filter((l) => /rail-setup/.test(l)).join('\n')), 'no dashed v1 placeholder is styled for the rail\'s Setup entry');
     const css = readFileSync(path.join(ROOT, 'src/public/next/views/setup/setup.css'), 'utf8');
     ok(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.mini-ring \.mini-ring-seg[^}]*transition: none/.test(css), 'reduced motion: no transition on the Setup rings');
-    ok(/\.su-ring \.pring-orbit \{ display: none; \}/.test(css), 'belt: an orbit inside Setup\'s ring is never drawn');
   }
 
   // ─────────────────────────────────────────────────────────────────────

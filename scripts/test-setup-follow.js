@@ -61,7 +61,7 @@ const planOf = () => ({ ok: true, projects: ['exhibit-site', 'lecture-series', '
 // ── The server: the fixture computer; GET /item can be held back per project. ──
 const world = { ov: null, plan: null, held: new Map(), posts: [], apply: null };
 const answer = (b) => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(JSON.stringify(b)) });
-const itemOf = (id) => ({ ok: true, id, kind: 'project', title: id, rows: [{ id: 'harness:codex', state: 'ready', words: { simple: 'Codex · facts of ' + id, pro: 'facts of ' + id }, route: null, act: null }], actions: [] });
+const itemOf = (id) => ({ ok: true, id, kind: 'project', title: id, rows: [{ id: 'harness:codex', state: 'off', words: { simple: 'Codex · facts of ' + id, pro: 'facts of ' + id }, route: null, act: null }], actions: [] });
 globalThis.fetch = async (url, o = {}) => {
   const u = String(url);
   if (o.method && o.method !== 'GET') world.posts.push(u);
@@ -149,7 +149,7 @@ await fresh();
 await projectPage('lecture-series');
 ok(crumb() === 'lecture-series' && level() === '2', 'control: “Setup for this project” shows lecture-series', crumb());
 await choose('exhibit-site');
-ok(crumb() === 'exhibit-site' && /exhibit-site · agent instructions/.test(text(dock())), '★ choosing exhibit-site in the sidebar shows exhibit-site’s setup', crumb());
+ok(crumb() === 'exhibit-site' && /Agent instructionsUpdate available/.test(text(dock())) && !!doc.getElementById('su-card-2-go'), '★ choosing exhibit-site in the sidebar shows exhibit-site’s setup', crumb());
 ok(/facts of project:early-computing\/exhibit-site/.test(text(dock())) && !/lecture-series/.test(text(dock().querySelector('.su-body'))), '…with exhibit-site’s facts and nothing of lecture-series', text(dock()).slice(0, 300));
 for (const [what, go] of [['the first level', () => open({ section: 'agents-brain' })], ['an agent', () => open({ section: 'connect', item: 'harness:codex' })], ['Backup', () => open({ section: 'backup' })],
   ['the changes to commit', () => open({ left: 'commit' })]]) {
@@ -170,15 +170,15 @@ section('§2 focus and Back');
 await fresh(); await projectPage('lecture-series'); await choose('exhibit-site');
 ok(doc.activeElement === rowBtn('exhibit-site') && rowBtn('exhibit-site').getAttribute('aria-current') === 'true', '★ focus stays on the pressed row (the patch kept its node)', doc.activeElement.outerHTML.slice(0, 160));
 doc.getElementById('su-level-back').press(); await tick();
-ok(level() === '1' && doc.activeElement.id === 'su-li-project-early-computing-exhibit-site', '“Back” goes to the first level, on this project’s line', doc.activeElement.id);
+ok(level() === '1' && doc.activeElement.id === 'su-tn-project-early-computing-exhibit-site', '“Back” goes to the first level, on this project’s line', doc.activeElement.id);
 ok(globalThis.__viewed.project === 'exhibit-site', '…and the main page did not move');
-doc.getElementById('su-li-project-early-computing-ticket-search').press(); await tick();
+doc.getElementById('su-tn-project-early-computing-ticket-search').press(); await tick();
 ok(crumb() === 'ticket-search' && globalThis.__viewed.project === 'exhibit-site', 'choosing a project INSIDE Setup still does not move the main page');
 
 await fresh(); await open({ section: 'connect', flow: 'connect' });
-ok(level() === '2' && crumb() === 'Connect your AI agent', 'control: the connect flow is open', crumb());
+ok(level() === '2' && crumb() === 'Connect an agent harness', 'control: the connect flow is open', crumb());
 doc.getElementById('su-level-back').press(); await tick();
-ok(level() === '1' && !!doc.getElementById('su-li-harness-codex'), '★ Back from connecting an agent goes to the first level, where the agents are; never to the same list on a page between', text(dock()).slice(0, 200));
+ok(level() === '1' && !!doc.getElementById('su-tn-harness-codex'), '★ Back from connecting an agent goes to the first level, where the agents are; never to the same list on a page between', text(dock()).slice(0, 200));
 
 // v4.22.0 (B2 F1): Claude & ChatGPT's row opens its flow at once; its Back asked the server for an item called "phone" and drew "That request was not understood".
 for (const from of ['the first level', 'a door', 'the connect flow']) {
@@ -188,19 +188,19 @@ for (const from of ['the first level', 'a door', 'the connect flow']) {
   await open({ section: 'connect', item: 'phone', flow: 'phone' });
   ok(level() === '2' && crumb() === 'Claude & ChatGPT', 'control: Claude & ChatGPT is open, from ' + from, crumb());
   doc.getElementById('su-level-back').press(); await tick();
-  ok(level() === '1' && !!doc.getElementById('su-li-harness-codex') && !items.some((u) => /id=phone/.test(u)), '★ Back from Claude & ChatGPT (opened from ' + from + ') is the first level; the server is never asked for an item of that name', [level(), items, text(dock()).slice(0, 200)]);
+  ok(level() === '1' && !!doc.getElementById('su-tn-harness-codex') && !items.some((u) => /id=phone/.test(u)), '★ Back from Claude & ChatGPT (opened from ' + from + ') is the first level; the server is never asked for an item of that name', [level(), items, text(dock()).slice(0, 200)]);
   globalThis.fetch = f0;
 }
 
 section('§3 work in progress holds the panel');
 const typed = (v) => { const f = doc.getElementById('su-folder-path'); f.value = v; f.fire('input'); };
 await fresh(); await projectPage('tide-tables', 'folder');
-ok(crumb() === 'tide-tables' && !!doc.getElementById('su-folder-path'), 'control: tide-tables’ folder flow is open', crumb());
+ok(/^tide-tables( · Project folder)?$/.test(crumb()) && !!doc.getElementById('su-folder-path'), 'control: tide-tables’ folder flow is open', crumb());
 await choose('exhibit-site');
 ok(crumb() === 'exhibit-site', 'a flow that only opened holds nothing: the panel follows', crumb());
 await fresh(); await projectPage('tide-tables', 'folder'); typed('/tmp/typed');
 await choose('exhibit-site');
-ok(crumb() === 'tide-tables' && doc.getElementById('su-folder-path').value === '/tmp/typed', '★ a typed path is never lost: the panel stays on tide-tables and names it', crumb());
+ok(/^tide-tables( · Project folder)?$/.test(crumb()) && doc.getElementById('su-folder-path').value === '/tmp/typed', '★ a typed path is never lost: the panel stays on tide-tables and names it', crumb());
 ok(doc.activeElement === rowBtn('exhibit-site') && globalThis.__viewed.project === 'exhibit-site', '…while the page itself went to exhibit-site');
 ok(/Setup for “tide-tables” is still open with something you typed or chose\. Finish it, or press Back\./.test(text(doc.getElementById('su-held'))) && doc.getElementById('su-held').getAttribute('role') === 'status', '★ F21: …and the panel says why it stayed, for a press on the row too; the focus stays on the row', text(dock()).slice(0, 240));
 await choose('tide-tables');
@@ -210,7 +210,9 @@ typed(''); await choose('harbor-docs');
 ok(crumb() === 'harbor-docs', 'the field emptied again: nothing is held');
 await fresh(); await projectPage('tide-tables', 'folder'); typed('/tmp/typed'); await choose('exhibit-site');
 doc.getElementById('su-level-back').press(); await tick();
-ok(level() === '1', 'Back leaves it');
+ok(level() === '2' && crumb() === 'tide-tables' && !doc.getElementById('su-folder-path'), 'Back leaves the step, to its project');
+doc.getElementById('su-level-back').press(); await tick();
+ok(level() === '1', '…and Back again to the first level');
 await projectPage('lecture-series'); await choose('harbor-docs');
 ok(crumb() === 'harbor-docs', '…and the panel follows as usual again', crumb());
 await fresh(); await projectPage('lecture-series'); doc.getElementById('su-card-2-go').press(); await tick();
@@ -261,14 +263,14 @@ ok(dock().contains(doc.activeElement), '…focus is in Setup, as for every door'
 SU.closeSetup({ focus: true });
 ok(doc.activeElement === word('exhibit-site'), '…and comes back to the word when Setup closes', doc.activeElement.id);
 word('tide-tables').press(); await tick();
-ok(crumb() === 'tide-tables' && !!doc.getElementById('su-folder-path'), '★ Folder not set: Setup opens at that project’s folder step', crumb());
+ok(/^tide-tables( · Project folder)?$/.test(crumb()) && !!doc.getElementById('su-folder-path'), '★ Folder not set: Setup opens at that project’s folder step', crumb());
 word('exhibit-site').press(); await tick();
 ok(crumb() === 'exhibit-site', 'with the panel open it changes to the other project');
 rowBtn('harbor-docs').press(); await tick();
 SU.closeSetup(); rowBtn('tide-tables').press(); await tick();
 ok(globalThis.__viewed.project === 'tide-tables' && dock().hidden, 'the rest of the row only selects the project');
 await projectPage('tide-tables', 'folder'); typed('/tmp/typed'); word('exhibit-site').press(); await tick();
-ok(crumb() === 'tide-tables' && doc.getElementById('su-folder-path').value === '/tmp/typed' && /Setup for “tide-tables” is still open with something you typed or chose\. Finish it, or press Back\./.test(text(dock())), '★ held by unfinished work: nothing lost, and the panel says why', text(dock()).slice(0, 240));
+ok(/^tide-tables( · Project folder)?$/.test(crumb()) && doc.getElementById('su-folder-path').value === '/tmp/typed' && /Setup for “tide-tables” is still open with something you typed or chose\. Finish it, or press Back\./.test(text(dock())), '★ held by unfinished work: nothing lost, and the panel says why', text(dock()).slice(0, 240));
 ok(doc.activeElement.id === 'su-held' && globalThis.__viewed.project === 'exhibit-site', '…focus on that sentence; the project itself is selected', doc.activeElement.id);
 doc.getElementById('su-level-back').press(); await tick();
 ok(!/still open/.test(text(dock())), 'Back clears it');
@@ -367,7 +369,7 @@ await fresh();
 await open({ section: 'connect', item: 'harness:opencode', flow: 'harness', args: { harness: 'opencode' } });
 ok(!/no longer listed/.test(text(dock())) && !!dock().querySelector('[data-su-flow]'), '★ never used here: its connect flow opens, never “no longer listed”', text(dock()).slice(0, 300));
 await open({ section: 'connect', item: 'harness:codex', flow: 'harness', args: { harness: 'codex' } });
-ok(crumb() === 'Codex', 'control: one it lists opens its own card', crumb());
+ok(/^Codex/.test(crumb()), 'control: one it lists opens its own page', crumb());
 
 
 SU.closeSetup();

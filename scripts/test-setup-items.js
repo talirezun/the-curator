@@ -269,12 +269,7 @@ try {
 {
   // review m6: ONE word per state in Setup — a ready row and a ready item read "Done" (the section's word), never "Ready" beside it.
   const IT = await import('../src/public/next/views/setup/items.js');
-  const PG = await import('../src/public/next/views/setup/page.js');
   ok(IT.detailRow({ id: 'mcp', state: 'ready', words: { simple: 'Connected · settings entry', pro: 'x' } }, { pro: false }).word === 'Done', 'review m6: a ready drill-in row says "Done"');
-  const html = PG.panelHtml({ v: 2, ok: true, ready: 1, counted: 1, sections: [{ id: 'connect', title: 'Connect your AI agent', place: 'main', counted: true, state: 'ready', summary: { simple: '1 connected', pro: '1' },
-    items: [{ id: 'harness:codex', kind: 'harness', state: 'ready', title: { simple: 'Codex', pro: 'codex' }, summary: { simple: 'Connected · settings entry', pro: 'x' }, mark: null, route: null, use: null, act: null }], actions: [] }] },
-  { pro: false, open: 'connect', view: { section: 'connect', kind: 'list' } });
-  ok(/Done/.test(html) && !/>Ready</.test(html), 'review m6: the Connect list says "Done" for a ready harness, as the project\'s item does', (html.match(/kit-mk-word[^>]*>[^<]*/g) || []).join(' | '));
 }
 
 {
@@ -284,13 +279,14 @@ try {
   const agents = ['Claude app', 'Claude Code (terminal)', 'Codex', 'Antigravity', 'OpenCode'];
   const ans = (extra = []) => ({ ok: true, id: 'project:exhibit/exhibit-site', kind: 'project', title: { simple: 'exhibit-site', pro: 'exhibit-site' }, actions: [], rows: [row('folder', 'ready', 'Project folder set'),
     row('file:CLAUDE.md', 'ready', 'Curator section up to date'), row('file:AGENTS.md', 'ready', 'Curator section up to date'), ...agents.map((a, i) => row('harness:h' + i, i === 4 ? 'off' : 'ready', a + ' · x')), ...extra] });
+  const { projectParts } = await import('../src/public/next/views/setup/wide.js');
+  const line = { key: 'project:exhibit/exhibit-site', kind: 'project', word: 'Ready' };
   for (const pro of [false, true]) {
-    const of = (extra) => IT.factsOf(IT.drillModel(ans(extra), { pro })).map((f) => f.title);
+    const of = (extra) => projectParts(IT.drillModel(ans(extra), { pro }), line, null, pro).map((f) => f.title);
     const all = of([row('first-handoff', 'ready', 'First handoff saved'), row('brief', 'info', 'A brief is saved')]);
-    ok(JSON.stringify(all) === JSON.stringify(['Project folder', 'CLAUDE.md', 'AGENTS.md', ...agents]), (pro ? 'Pro' : 'Simple') + ': ★ a project’s facts name its folder, both files and all five agents, and nothing that belongs to the project’s page', all);
+    ok(JSON.stringify(all) === JSON.stringify(['Project folder', 'Agent instructions', ...agents]), (pro ? 'Pro' : 'Simple') + ': ★ a project’s page names its folder, its instructions and all five agents, and nothing that belongs to the project’s own page', all);
     ok(of([row('first-handoff', 'waiting', 'Waiting for its first handoff')]).includes('First handoff'), (pro ? 'Pro' : 'Simple') + ': a first handoff still waited for stays');
   }
-  ok(IT.factsOf(IT.drillModel(ans(), { pro: false })).every((f) => f.word !== 'Done'), 'a ready fact says "Ready"');
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test-setup-items: ${pass} passed, ${fail} failed`);

@@ -89,7 +89,7 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
       RENDERED.push([id + ' (' + (pro ? 'Pro' : 'Simple') + ')', id, st, pro, html]);
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
-      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
+      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply|copy-repo)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
     }
   }
@@ -123,20 +123,6 @@ section('§2 setup-changed fires once per completed step, never on a refusal');
     const st = Object.assign(FLOWS.skills.init(T({ flow: 'skills', args: { harness: 'antigravity', domain: 'exhibit', project: 'exhibit-site' } })), { loading: false, label: 'Antigravity', plan: { ok: true, token: 't', items: [] } });
     await FLOWS.skills.press('apply', el({}), st, api);
     ok(log.changed.length === 1 && log.finish.length === 1 && log.finish[0].outcome.text === 'Antigravity’s skills are installed. It can continue from its next session.', 's04b: skills once; the outcome line', log.finish);
-  }
-  // goals
-  {
-    const { api, log } = fakeApi({ '/api/setup/connect/goals': { m: 'PUT', a: (b) => ({ ok: true, goals: { chosen: b.chosen, source: 'chosen' } }) } });
-    const st = FLOWS.goals.init(T({ flow: 'goals' }), { overview: OV });
-    await FLOWS.goals.press('goal', el({ 'data-su-value': 'team' }, true), st, api);
-    await FLOWS.goals.press('goals-save', el({}), st, api);
-    const put = log.req.find((r) => r.m === 'PUT');
-    ok(put && JSON.stringify(put.body) === JSON.stringify({ chosen: ['your-brain', 'team', 'connect', 'agents-brain'] }), 'goals: the body is the allow-list, in the canonical order', put && put.body);
-    ok(log.changed.length === 1, 'goals: once');
-    const r = fakeApi({ '/api/setup/connect/goals': { m: 'PUT', a: { ok: false, reason: 'goals_invalid', words: { simple: 'Those choices could not be saved.', pro: 'x' } } } });
-    const st2 = FLOWS.goals.init(T({ flow: 'goals' }), { overview: OV });
-    await FLOWS.goals.press('goals-save', el({}), st2, r.api);
-    ok(r.log.changed.length === 0 && /could not be saved/.test(FLOWS.goals.html(st2, { pro: false })), 'goals refused: no event, said');
   }
   // instructions (I's routes)
   {

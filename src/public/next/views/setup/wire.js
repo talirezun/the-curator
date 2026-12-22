@@ -15,8 +15,11 @@
 //
 // ONE SOURCE: `GET /api/setup/connect/overview` (v2, per computer) is read
 // here and only here; the rail's Setup ring and the panel head are painted
-// from that one reading through `onSetupOverview`. An item's drill-in reads
-// `GET /api/setup/connect/item?id=…` (A1: every item reachable inside Setup).
+// from that one reading through `onSetupOverview`. A project's or an agent's
+// page, and Backup's fast lane, read `GET /api/setup/connect/item?id=…`.
+//
+// SIX LAYERS IN ONE FIXED ORDER (v4.22.0, tree.js), the same blocks narrow and
+// wide; `pageNow` draws the page of the row the panel is on, for both forms.
 //
 // THE DOOR (contract §3.8): every page opens Setup through `openSetupAt({
 // section, item?, flow?, step?, args?, from? })` (re-exported by app.js; the
@@ -27,27 +30,28 @@
 //
 // WRITES: only through the flows (views/setup/flows/*), each through its
 // existing route's gate; and the person's own choices through
-// `POST /api/config/ui-state {setup}` and `PUT /api/setup/connect/goals`.
+// `POST /api/config/ui-state {setup}`.
 
 import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection, currentMountToken } from '../../app.js';
 import { requestProject, viewedProject, VIEWED_PROJECT } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
-import { panelHtml, liveLine, sectionBodyHtml, unreadHtml } from './page.js';
-import { placeOf, treeRows, treeHtml, treeKey, projectRows, placeAfter, groupOfRow, rowId, TREE_WORDS } from './tree.js';
-import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorWords, joinHtml } from './wide.js';
+import { liveLine, saidHtml, sectionPageHtml, stepFrame, unreadHtml } from './page.js';
+import { placeOf, treeRows, treeHtml, treeKey, placeAfter, flowTitle, groupOfRow, rowId, LAYER_OF, SECTION_OF, TREE_WORDS } from './tree.js';
+import { widePanelHtml, leftHtml, nothingHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorHtml, doorWords } from './wide.js';
+import { startHtml, githubHtml, teamHtml, connectHtml, noProjectsHtml } from './layers.js';
 import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { projectMenu } from '../../shared/project-actions.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
-import { leftModel, nextCard, railLeft, commitOf, commitWaits } from './left.js';
-import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, hiddenHtml, HIDE_TEXT, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
-import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
+import { leftModel, nextCard, railLeft, restWords, commitOf, commitWaits, LAYER_TITLES } from './left.js';
+import { levelHead, levelOneHtml, recentRowsHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
+import { setupFigure, shouldAutoOpen, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
-import { drillModel, factsOf, findItem } from './items.js';
+import { drillModel, findItem } from './items.js';
 import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
-import { connectHead, listProjects } from './flows/connect.js';
+import { listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
 
 const BASE = '/api/setup/connect';
@@ -73,19 +77,18 @@ export const OPEN_SETUP = 'curator:open-setup';
 
 const S = {
   open: false, overview: null, loading: false, failed: false,
-  ui: { dismissed: false, agentsOnly: false, messaging: null },
-  sectionOpen: null, door: false,
-  view: null,                 // { section, kind: 'list'|'item'|'flow', item?, ans?, outcome?, notice?, idle? }
-  flow: null,                 // { id, mod, st, target, parent }
-  filter: {}, foldOpen: {}, keyWhere: false,
+  ui: { dismissed: false, agentsOnly: false },
+  view: null,                 // { notice?, outcome? }: what was said about the layer's page on screen
+  flow: null,                 // { id, mod, st, target, parent, was }
+  filter: {}, keyWhere: false,
   returnFocusTo: null, scrollY: null,
   // v4.17.1 (package UI, A31): the two levels.
-  page: null,                 // null = level 1 · {kind:'item', key} · {kind:'fixall'} · {kind:'recent'} · {kind:'section', section}
+  page: null,                 // null = level 1 (wide: What is left) · {kind:'left'} · {kind:'item', key} · {kind:'fixall'} · {kind:'recent'} · {kind:'section', section}
   card: null,                 // the key of the card whose flow is open on the page
   done: [],                   // this visit's outcome lines, newest first: {id, text, kind, runIds}
   plan: null, planAt: 0,      // POST /api/setup/instructions-all/plan (what is older, what is a team's)
   settled: new Set(),
-  checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
+  checking: false, runs: null, backTo: null, lastPressed: null,
   orch: null,                 // v4.18.0: {key, data} — a project page's Tasks answer (its Orchestrate line)
   team: null,                 // v4.19.0: {key, data} — how a project's page stands with other people (GET /api/team/…; local only)
   seen: '', entry: null,
@@ -98,7 +101,9 @@ const S = {
   need: null,                 // F63: the need a door was pressed for: {key, flow, cls, title, line, doneId}; first on its branch until the person goes elsewhere
   arrival: null,              // {known, first} — a page is being opened: what Agents' brain says of its project meanwhile is not a choice
   dm: null, dmAsking: null,   // {key, ans} — the chosen project's or agent's GET /item answer
-  shut: {}, treeFocus: null, row: null, moved: false,
+  shut: {}, away: false, treeFocus: null, row: null, moved: false,
+  lane: null, laneAsking: false,   // GET /item?id=backup's answer, for the fast lane's line on GitHub and your computers
+  land: null,                 // the heading a link asked for ('su-part-github'): in sight once its page stands
   settling: false,            // a step was just finished and the overview is being read again: no next step is offered yet
   eager: false,               // a door opened this branch: its main button gets the focus once its change is read
   still: false,               // a press in the tree: the focus stays there
@@ -136,8 +141,6 @@ function paintForm() {
   }
   if (on) {
     S.row = null;
-    // The same project or agent reached through its section is its own branch here.
-    if (!S.flow && S.view && S.view.kind === 'item' && isOne(S.view.item)) { S.page = { kind: 'item', key: S.view.item }; S.view = null; }
     enterHistory();
   } else {
     if (main && S.mainTop !== null) main.scrollTop = S.mainTop;
@@ -285,8 +288,6 @@ async function sendJson(method, url, body) {
 export function setupOverview() { return S.overview; }
 /** The figure every surface paints (one source). */
 export function setupFigureNow() { return setupFigure(S.overview); }
-/** What Home's Needs-you row needs (s05b; P1 draws it): {title, sub, section, target} | null. */
-export function setupNeedNow() { return setupNeed(S.overview); }
 /** Subscribe to every new reading: cb(overview, figure). Returns an unsubscribe. */
 export function onSetupOverview(cb) {
   if (typeof cb !== 'function') return () => {};
@@ -330,7 +331,7 @@ async function readOverviewOnce(o) {
   const quiet = !!(o && o.quiet);
   // D3: the kept state stays on screen; only "Checking…" appears at the end of the head's sentence.
   if (!quiet && S.overview && S.open && !S.checking) { S.checking = true; render(); }
-  const before = S.form || quiet ? overviewSig(S.overview) : null;
+  const before = S.open || quiet ? overviewSig(S.overview) : null;
   const planBefore = quiet ? JSON.stringify(S.plan) : null;
   const projectsBefore = S.open && S.overview ? projectKeys() : [];
   try {
@@ -346,8 +347,8 @@ async function readOverviewOnce(o) {
   notify();
   if (S.open) keepPlace(projectsBefore);
   if (S.open) render();
-  // Wide: the branch's parts come from its own reading, so they are read again when this one brought something new.
-  if (S.form && S.page && S.page.kind === 'item' && before !== null && overviewSig(S.overview) !== before) loadLine(S.page.key).catch(() => {});
+  // The page's parts come from its own reading, so they are read again when this one brought something new.
+  if (S.open && S.page && S.page.kind === 'item' && isOne(S.page.key) && before !== null && overviewSig(S.overview) !== before) loadLine(S.page.key).catch(() => {});
   askAgainWhileChecking();
   return S.overview;
 }
@@ -385,7 +386,7 @@ async function readSetupState() {
   try {
     const j = await getJson('/api/config/ui-state');
     const s = j && j.setup && typeof j.setup === 'object' ? j.setup : null;
-    if (s) S.ui = { dismissed: s.dismissed === true, agentsOnly: s.agentsOnly === true, messaging: s.messaging === 'agentlink' || s.messaging === 'copy' ? s.messaging : null };
+    if (s) S.ui = { dismissed: s.dismissed === true, agentsOnly: s.agentsOnly === true };
   } catch { /* the defaults stand: not dismissed, not agents-only */ }
 }
 function saveSetupState(patch) {
@@ -403,8 +404,7 @@ export function isSetupOpen() { return S.open; }
 /**
  * Open the panel. `focus: true` (a press) moves focus to its title; the
  * automatic first-run open never does. `from` is the id of the control to
- * hand focus back to on close; `door: true` = a page's door opened it (one
- * sticky head line).
+ * hand focus back to on close.
  */
 export function openSetup(o) {
   const opts = o || {};
@@ -413,9 +413,7 @@ export function openSetup(o) {
   bindOnce();
   if (typeof opts.from === 'string' && opts.from) S.returnFocusTo = opts.from;
   else if (!S.open) S.returnFocusTo = 'rail-setup';
-  if (typeof opts.section === 'string') S.sectionOpen = opts.section;
   if (!S.open) {
-    S.door = opts.door === true;
     S.scrollY = typeof window !== 'undefined' ? window.scrollY : null;
     S.open = true;
     d.hidden = false;
@@ -426,7 +424,7 @@ export function openSetup(o) {
     paintToggles();
     refreshSetup().catch(() => {});
     startOverviewPoll();
-  } else if (opts.door === false) S.door = false;
+  }
   render();
   if (opts.focus === true) {
     const t = document.getElementById('su-title');
@@ -448,9 +446,9 @@ export function closeSetup(o) {
   const v = at ? viewedProject() : null;
   const land = at && !(v && at === 'project:' + v.domain + '/' + v.project) ? at.slice(8).split('/') : null;
   stopFlow();
-  S.open = false; S.door = false; S.view = null;
+  S.open = false; S.view = null;
   // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
-  S.page = null; S.card = null; S.done = []; S.facts = null; S.need = null;
+  S.page = null; S.card = null; S.done = []; S.need = null; S.lane = null; S.land = null; S.away = false;
   S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; S.grab = false; S.arrival = null;
   paintForm();   // before the focus goes back: nothing in an inert page can take it
   d.hidden = true;
@@ -587,12 +585,11 @@ export async function openSetupAt(raw) {
   // v4.17.1: Home's "changes to commit" row opens its own card (level 2).
   if (raw && typeof raw === 'object' && raw.left === 'commit') {
     openSetup({ focus: true, from: typeof raw.from === 'string' ? raw.from : undefined });
-    stopFlow(); S.page = { kind: 'item', key: 'commit' }; S.card = null; render(); focusId('su-commit-copy') || focusId('su-level-back');
+    stopFlow(); S.page = { kind: 'item', key: 'commit' }; S.view = null; S.card = null; render(); focusId('su-commit-copy') || focusId('su-level-back');
     return;
   }
   const t = setupTarget(raw);
-  const fromPage = !!(raw && typeof raw === 'object' && typeof raw.from === 'string');
-  openSetup({ focus: true, from: t.from || undefined, door: fromPage ? true : undefined, section: t.section || undefined });
+  openSetup({ focus: true, from: t.from || undefined });
   if (!S.overview) await refreshSetup().catch(() => null);
   if (mine !== openSeq) return;   // a later door, or a project chosen meanwhile, has the panel
   S.eager = S.form;
@@ -609,8 +606,6 @@ function shownProject() {
   const pg = S.page;
   if (!S.open || !pg) return null;
   if (pg.kind === 'item' && /^project:/.test(pg.key)) return pg.key;
-  // A project's drill-in inside its section (the same page, reached by another door).
-  if (pg.kind === 'section' && pg.section === 'agents-brain' && S.view && S.view.kind === 'item' && /^project:/.test(String(S.view.item || ''))) return S.view.item;
   // v4.19.0: "Work with other people" is about one project and its title does not name it, so it never stays beside another one unsaid.
   const a = S.flow && isTeamFlow(S.flow.id) && S.flow.target.args;
   if (a && a.domain && a.project) return 'project:' + a.domain + '/' + a.project;
@@ -666,7 +661,7 @@ function followProject() {
   // v4.19.0 (F21): held, and said, also when the project was chosen by its row. The focus stays on that row; the line is announced.
   if (workInProgress()) { S.held = shownTitle(); render(); return; }
   openSeq++;
-  S.backTo = 'su-li-' + to.replace(/[^A-Za-z0-9_-]/g, '-');   // Back lands on this project's line
+  S.backTo = rowId(to);   // Back lands on this project's row
   openLine(to, { focus: false, top: true });
   // A project this reading does not list yet (just created): read again, then say what is true.
   if (!setupLeftNow().projects.some((l) => l.key === to)) refreshSetup().catch(() => {});
@@ -694,42 +689,46 @@ async function go(t) {
     if (t.flow && FLOWS[t.flow] && (!isLeft || (STEP_OF[left.group] || []).indexOf(t.flow) === -1 || (t.need && t.need.cls === 'copy'))) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item, { own: true });
     return;
   }
-  if (t.valid && t.section === 'agents-brain' && !t.item && !t.flow) { toLevelOne(); return; }
-  if (t.valid && t.section === 'connect' && !t.item && !t.flow) { toLevelOne(); return; }
-  S.page = { kind: 'section', section: t.section }; S.card = null;
-  S.sectionOpen = t.section;
-  if (!t.valid) {
-    stopFlow();
-    S.view = { section: t.section, kind: 'list', notice: t.fallback === 'section' ? FALLBACK_WORDS.section : null };
-    render(); focusId('su-sec-' + t.section + '-h');
+  // A list is on the first level itself: its block there. Orchestrate is a part of each project.
+  if (t.valid && !t.item && !t.flow && !LAYER_OF[t.section]) {
+    toLevelOne({ focus: false });
+    const key = t.section === 'connect' ? 'group:agents' : t.section === 'agents-brain' ? (setupLeftNow().projects.length ? 'group:projects' : 'projects') : '';
+    if (key) { S.treeFocus = key; render(); }
+    (key && focusId(rowId(key))) || focusId('su-title');
     return;
   }
+  if (!t.valid) { showSection(t.section, { notice: t.fallback === 'section' ? FALLBACK_WORDS.section : null }); return; }
   // An item the door named that this computer no longer lists.
-  const gone = itemGone(t, S.overview);
-  if (gone === true) { stopFlow(); S.view = { section: t.section, kind: 'list', notice: /^project:/.test(t.item) ? FALLBACK_WORDS.gone : FALLBACK_WORDS.goneItem }; render(); return; }
+  if (itemGone(t, S.overview) === true) { showSection(t.section, { notice: /^project:/.test(t.item) ? FALLBACK_WORDS.gone : FALLBACK_WORDS.goneItem }); return; }
   if (t.flow && PAGE_DOOR_FLOWS.indexOf(t.flow) !== -1) {
-    S.view = { section: t.section, kind: 'list' };
-    render();
+    showSection(t.section);
     pageDoor(pageDoorOf(t.flow, t.args), t);
     return;
   }
-  if (t.flow && FLOWS[t.flow]) {
-    // Already done: the item is ready and the flow fixes it → the item, said.
-    const hit = t.item ? findItem(S.overview, t.item) : null;
-    if (hit && hit.item.state === 'ready' && ['skills', 'instructions'].indexOf(t.flow) !== -1 && !(t.flow === 'skills' && ['part', 'missing', 'older'].indexOf(hit.item.skills) !== -1)) {
-      await openItem(t.item, { notice: FALLBACK_WORDS.done });
-      return;
-    }
-    startFlow(t);
-    return;
-  }
-  if (t.item) { await openItem(t.item); return; }
-  // v4.19.0 (F5): Backup is one thing, so its page is the thing, never a list of one.
-  if (t.section === 'backup' && findItem(S.overview, 'backup')) { await openItem('backup'); return; }
+  // This computer has its backup already, so the computer to add is another one.
+  if (t.flow === 'add-computer' && backupOn()) { startFlow(Object.assign({}, t, { flow: 'another-computer' })); return; }
+  if (t.flow && FLOWS[t.flow]) { startFlow(t); return; }
+  showSection(t.section);
+}
+
+/**
+ * The page of a section: its layer's (Start, GitHub and your computers, Team), or the way to connect one more agent.
+ * A link keeps the section's name, so one to GitHub access lands on that part of the page.
+ */
+function showSection(section, said) {
+  if (!LAYER_OF[section] && section !== 'connect' && section !== 'agents-brain') { toLevelOne(); return; }
   stopFlow();
-  S.view = { section: t.section, kind: 'list' };
+  S.page = { kind: 'section', section }; S.card = null; S.need = null;
+  S.view = said || null;
+  S.lane = null;
+  S.land = section === 'github' ? 'su-part-github' : null;
   render();
-  focusId('su-sec-' + t.section + '-h') || focusId('su-level-back');
+  if (S.land && focusId(S.land)) landNow(); else focusId('su-level-back');
+}
+/** The heading a link asked for, at the top of the page (again when a late reading grew what stands above it). */
+function landNow() {
+  const el = S.land && el0(S.land);
+  if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' });
 }
 
 // ── Flows ──────────────────────────────────────────────────────────────
@@ -743,10 +742,10 @@ function startFlow(t, opts) {
   if (!parent) stopFlow(); else if (parent.mod.stop) parent.mod.stop(parent.st);
   const st = mod.init(t, ctxNow());
   // `page`: where the flow it came from stood, so the way back is the same page (v4.20.0: a team's page → its GitHub token → back).
-  S.flow = { id: t.flow, mod, st, target: t, parent, page: parent ? S.page : null };
-  if (!S.page || S.page.kind !== 'section' || S.page.section !== t.section) { S.page = { kind: 'section', section: t.section }; S.card = null; }
-  S.sectionOpen = t.section;
-  S.view = { section: t.section, kind: 'flow' };
+  // `connect`: opened from the page Connect another agent harness, so Back is that page again.
+  S.flow = { id: t.flow, mod, st, target: t, parent, page: parent ? S.page : null, connect: !!(S.page && S.page.kind === 'section' && S.page.section === 'connect') };
+  if (!S.page || S.page.kind !== 'section' || S.page.section !== t.section) S.page = { kind: 'section', section: t.section };
+  S.card = null; S.view = null; S.lane = null;
   render();
   focusFirstField() || focusId('su-title');
   if (typeof mod.load === 'function') Promise.resolve(mod.load(st, api)).then(() => { if (S.flow && S.flow.st === st) focusFirstField() || focusInDock() || focusId('su-title'); }).catch((e) => { try { console.error('[setup] flow load failed', e); } catch { /* */ } });
@@ -769,17 +768,13 @@ function finish(o) {
     if (f.mod.stop) f.mod.stop(f.st);
     S.flow = f.parent;
     if (f.page) S.page = f.page;
-    S.sectionOpen = S.flow.target.section;
-    S.view = { section: S.flow.target.section, kind: 'flow' };
     refreshSetup().then(() => { if (S.flow && typeof S.flow.mod.load === 'function') S.flow.mod.load(S.flow.st, api); if (S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api); }).catch(() => {});
     render(); focusId('su-title');
     return;
   }
   stopFlow();
   if (x.item) { openItem(x.item, { outcome: x.outcome || null }); return; }
-  const sec = x.section || (f && f.target.section) || S.sectionOpen;
-  S.view = { section: sec, kind: 'list', outcome: x.outcome || null };
-  render(); focusId('su-title');
+  showSection(x.section || (f && f.target.section) || '', x.outcome ? { outcome: x.outcome } : null);
 }
 
 function changed(detail) {
@@ -889,30 +884,16 @@ function apiFor(f) {
 
 // ── Items (A1) ─────────────────────────────────────────────────────────
 
+/** The page of an item: a project's or an agent's own, with what was said of it as an outcome line; any other's is its layer's. */
 async function openItem(id, o) {
   const opts = o || {};
   // v4.22.0 (B2 F1): Claude & ChatGPT is a row of the first level whose page IS its flow; the server has no item of that
   // name, so asking for one answered "That request was not understood". Back out of it is the first level.
   if (id === 'phone') { toLevelOne(); return; }
-  // Wide: a project or an agent has one place, its branch; what was said of it stands there as an outcome line.
-  if (S.form && isOne(id)) {
-    const said = opts.outcome && opts.outcome.text ? opts.outcome : opts.notice ? { text: opts.notice } : null;
-    if (said) S.done.unshift({ id: 'd' + (++doneSeq), text: String(said.text), kind: said.kind === 'needs-you' || said.kind === 'error' ? 'error' : 'ready', runIds: [], at: id });
-    await openLine(id);
-    return;
-  }
-  const hit = findItem(S.overview, id);
-  const section = hit ? hit.section.id : (setupTarget({ item: id }).section || S.sectionOpen);
-  stopFlow();
-  S.sectionOpen = section;
-  S.view = { section, kind: 'item', item: id, ans: null, outcome: opts.outcome || null, notice: opts.notice || null, idle: !!(hit && hit.item.group === 'idle') };
-  render();
-  focusId('su-level-back');
-  const j = await getJson(BASE + '/item?id=' + encodeURIComponent(id)).catch(() => null);
-  if (!S.view || S.view.item !== id) return;
-  S.view.ans = j || { ok: false, reason: 'unread', words: { simple: 'This could not be read just now.' } };
-  if (j && j.ok === false && j.reason === 'item_gone') { S.view = { section, kind: 'list', notice: /^project:/.test(id) ? FALLBACK_WORDS.gone : FALLBACK_WORDS.goneItem }; }
-  render();
+  if (!isOne(id)) { showSection(setupTarget({ item: id }).section, opts.outcome ? { outcome: opts.outcome } : null); return; }
+  const said = opts.outcome && opts.outcome.text ? opts.outcome : null;
+  if (said) S.done.unshift({ id: 'd' + (++doneSeq), text: String(said.text), kind: said.kind === 'needs-you' || said.kind === 'error' ? 'error' : 'ready', runIds: [], at: id });
+  await openLine(id);
 }
 
 // ── Page doors (Tier 2 and A24: Setup guides, the page does) ───────────
@@ -959,19 +940,6 @@ async function newProject(domain) {
   } catch (err) { try { console.error('[setup] new project failed', err); } catch { /* */ } }
 }
 
-/** A symbolic page target (B amendment 2: the app has no hash router). */
-function goHref(href) {
-  const h = String(href || '');
-  let m;
-  if ((m = /^#\/agents\/([^/]+)\/([^/]+)$/.exec(h))) { requestProject(decodeURIComponent(m[1]), decodeURIComponent(m[2])); navigate('memory'); return; }
-  if (/^#\/agents\/?$/.test(h)) { navigate('memory'); return; }
-  if ((m = /^#\/domains?\/([^/]+)$/.exec(h))) { requestDomain(decodeURIComponent(m[1])); navigate('domains'); return; }
-  if (/^#\/(team|shared)/.test(h)) { navigate('shared'); return; }
-  if (/^#\/(sync|backup)/.test(h)) { navigate('sync'); return; }
-  if (/^#\/settings/.test(h)) { navigate('settings'); return; }
-  if (/^#\/home/.test(h)) navigate('home');
-}
-
 // ── Render ─────────────────────────────────────────────────────────────
 
 /** Backup already connected here (then the A2 question is answered). */
@@ -979,19 +947,6 @@ function backupOn() {
   const s = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x.id === 'backup') : null;
   const it = s && Array.isArray(s.items) ? s.items.find((i) => i && i.id === 'backup') : null;
   return !!(it && it.state !== 'off');
-}
-
-function viewForRender() {
-  const v = S.view;
-  if (!v) return null;
-  const pro = isPro();
-  if (v.kind === 'flow' && S.flow) {
-    let html = '';
-    try { html = S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } html = liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
-    return { section: v.section, kind: 'flow', flow: S.flow.id, flowHtml: html };
-  }
-  if (v.kind === 'item') return Object.assign({}, v, { drill: v.ans ? drillModel(v.ans, { pro }) : { loading: true, rows: [], actions: [] }, outcome: v.outcome || (v.notice ? { kind: 'ready', text: v.notice } : null) });
-  return v;
 }
 
 /**
@@ -1040,8 +995,10 @@ function osWordOf(ov) {
 /** Back to level 1 (the next card and the lines). */
 function toLevelOne(o) {
   stopFlow();
-  S.page = null; S.card = null; S.view = null; S.facts = null; S.need = null;
+  S.page = null; S.card = null; S.view = null; S.need = null; S.land = null;
   render();
+  const from = o && o.focus === false ? null : treeRows(setupLeftNow(), placeNow(), treeOpts()).find((r) => rowId(r.key) === S.backTo);
+  if (from) { S.treeFocus = from.key; render(); }   // the row it came from is the one in the Tab order again
   const back = o && o.focus === false ? null : (S.backTo && document.getElementById(S.backTo)) || null;
   if (back) back.focus({ preventScroll: false }); else if (!(o && o.focus === false)) focusId('su-title');
 }
@@ -1050,6 +1007,9 @@ function toLevelOne(o) {
 async function openLine(key, o) {
   const k = String(key || '');
   if (/^section:/.test(k)) { await go(setupTarget({ section: k.slice(8) })); return; }
+  // A row of the first level that is a page: a layer, one more agent harness, the first project.
+  const page = /^layer:/.test(k) ? SECTION_OF[k.slice(6)] : k === 'connect' ? 'connect' : k === 'projects' ? 'agents-brain' : '';
+  if (page) { showSection(page); return; }
   // v4.18.0 (picture 02a→02b): a project's "Orchestrate this project" line opens its flow.
   // v4.19.0: Work with other people (a project's line), and Join a Team project (the first level's).
   if (/^team:/.test(k)) {
@@ -1066,17 +1026,11 @@ async function openLine(key, o) {
     return;
   }
   stopFlow();
-  S.card = null; S.view = null; S.facts = null; S.dm = null; S.settling = false;
+  S.card = null; S.view = null; S.dm = null; S.settling = false; S.land = null;
   if (S.need && S.need.key !== k) S.need = null;
-  if (k === 'recent') {
-    S.page = { kind: 'recent' }; render(); focusId('su-level-back');
-    const j = await getJson(BASE + '/runs').catch(() => null);
-    S.runs = j && Array.isArray(j.runs) ? j.runs : [];
-    render();
-    return;
-  }
+  // What else is left (the narrow form's line under its card), and Recent changes.
+  if (k === 'left' || k === 'recent') { S.page = { kind: k }; S.runs = null; render(); focusId('su-level-back'); return; }
   S.page = { kind: 'item', key: k };
-  if (k === 'hidden') { render(); if (!(o && o.focus === false)) focusId('su-level-back') || focusId('su-dh'); return; }
   S.dmAsking = k;
   // Picture 09: an agent Setup cannot connect by itself — its entry is read now, so the copy press writes at once.
   if (/^harness:/.test(k) && !S.entry) {
@@ -1108,26 +1062,23 @@ async function loadLine(k) {
       render();
     }).catch(() => {});
   }
-  // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in; an agent's only in the wide form, which shows them.
-  if (!/^project:/.test(k) && !S.form) { S.dmAsking = null; return; }   // not asked: made wide on this page, ensureBranch asks (it stood on "Reading…" for ever)
+  // Its own facts on this computer (a project's folder and agents, an agent's connection and skills).
   const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
   if (!here()) return;
-  if (!j || j.ok === false) { if (S.form && !(S.dm && S.dm.key === k)) { S.dm = { key: k, ans: j || { ok: false, words: { simple: 'This could not be read just now.' } } }; render(); } return; }
+  if (!j || j.ok === false) { if (!(S.dm && S.dm.key === k)) { S.dm = { key: k, ans: j || { ok: false, words: { simple: 'This could not be read just now.' } } }; render(); } return; }
   S.dm = { key: k, ans: j };
-  if (/^project:/.test(k)) S.facts = factsOf(drillModel(j, { pro: isPro() }));
   render();
 }
 
-// ── v4.20.0: the wide form's branch ─────────────────────────────────────
+// ── The place, and its page ─────────────────────────────────────
 
 /** The panel's place as a row of the tree. */
 function placeNow() {
-  return placeOf({ page: S.page, view: S.view, flow: S.flow, itemTitle: (id) => { const h = findItem(S.overview, id); return h && h.item.title ? String(h.item.title.simple || h.item.title) : ''; } });
+  return placeOf({ page: S.page, flow: S.flow });
 }
 /** A project's ··· menu (shared/project-actions.js: Rename…, the two copies, Delete…), at the end of its row in the tree and beside its name. After a change Setup reads itself again (keepPlace). */
 const menuFor = (place) => (key, tab) => { const [domain, project] = key.slice(8).split('/'); return projectMenu({ domain, project, place, tab }); };
-const orderNow = () => { const sec = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === 'agents-brain') : null; return sec && Array.isArray(sec.order) ? sec.order : []; };
-const projectKeys = () => projectRows(setupLeftNow(), orderNow()).map((l) => l.key);
+const projectKeys = () => setupLeftNow().projects.map((l) => l.key);
 /** The project on screen was renamed or deleted: go to its new name, or (wide) to the nearest one, the focus with it. */
 function keepPlace(before) {
   const k = S.page && S.page.kind === 'item' && /^project:/.test(S.page.key) ? S.page.key : '';
@@ -1155,12 +1106,12 @@ function keepRow(before, after) {
   focusId(rowId(S.treeFocus));
 }
 const treeOpts = () => {
-  return { menuOf: menuFor('setup'), order: orderNow(), find: S.filter.tree || '', shut: S.shut, focus: S.treeFocus };
+  return { menuOf: menuFor('setup'), find: S.filter.tree || '', shut: S.shut, away: S.away, focus: S.treeFocus, left: S.form };
 };
 
 /**
  * F35: "I don't use this one", and Show again. The server decides whether it may be hidden (POST /hide) and keeps it for this
- * computer only. Hidden, the page of the hidden ones opens with the way back in the focus; shown again, its own page.
+ * computer only. Hidden, the page to connect one more opens with the way back in the focus; shown again, its own page.
  */
 async function setHidden(harness, hidden, btn) {
   if (S.hiding) return;
@@ -1177,16 +1128,17 @@ async function setHidden(harness, hidden, btn) {
   stopFlow(); S.need = null;
   try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: 'connect', item: null, flow: null } })); } catch { /* not in a browser */ }
   await refreshSetup({ plan: true }).catch(() => {});
-  if (!S.open || (S.page && S.page.key) !== at) return;   // the person is somewhere else by now
-  await openLine(hidden ? 'hidden' : 'harness:' + harness);
+  if (!S.open || (S.page && S.page.kind === 'item' ? S.page.key : null) !== at) return;   // the person is somewhere else by now
+  await openLine(hidden ? 'connect' : 'harness:' + harness);
   if (hidden) focusId('su-show-' + harness);
 }
 
-/** A press on a row of the tree: the branch shows on the right at once, the focus stays in the tree. */
+/** A press on a row: wide, its page shows on the right at once and the focus stays in the tree; narrow, its page opens (Back returns to the row). */
 function chooseBranch(key) {
   const p = placeNow();
   S.treeFocus = key; S.eager = false;
-  if (p.row === key && !p.kid) return;
+  if (!S.form) { S.backTo = rowId(key); S.held = null; openLine(key).catch((err) => { try { console.error('[setup] page failed', err); } catch { /* */ } }); return; }
+  if (p.row === key && !p.kid) { render(); return; }
   askThen(() => {
     S.chosen = /^project:/.test(key) ? key : null;
     S.held = null;
@@ -1201,26 +1153,18 @@ function chooseBranch(key) {
 
 /** The one door beside a branch's name: its page opens, and Setup stands narrow beside it (app.js navigate → setupStepAside). */
 function openBranchPage(row) {
-  const href = itemHref();
-  if (href) { goHref(href); afterViewMount(() => { const x = el0('main'); if (x) x.focus({ preventScroll: true }); }); return; }
   if (/^project:/.test(row)) { const [d, p] = row.slice(8).split('/'); requestProject(d, p); openPageNow('memory'); return; }
-  openPageNow(/^section:/.test(row) ? { backup: 'sync', team: 'shared', 'your-brain': 'domains', 'get-started': 'settings' }[row.slice(8)] || 'home' : 'memory');
-}
-/** The page of the thing open inside a section (a domain, a Shared Brain), or ''. */
-function itemHref() {
-  if (S.flow || !S.view || S.view.kind !== 'item' || !S.view.ans || S.view.item === 'backup') return '';
-  const a = drillModel(S.view.ans, { pro: isPro() }).actions.find((x) => x.href);
-  return a ? a.href : '';
+  openPageNow(/^layer:/.test(row) ? { github: 'sync', team: 'shared', start: 'domains' }[row.slice(6)] || 'home' : 'memory');
 }
 
-// THE CHANGE IS ALREADY READ (wide only): the branch on screen that needs something has its card's flow started by
+// THE CHANGE IS ALREADY READ (wide only): the project or agent on screen that needs something has its card's flow started by
 // Setup itself (`auto`), so the press on the card is the one that writes. It reads, never writes; it is read once
 // for the branch on screen, not while the keyboard moves; it takes no focus; and until the person presses something
 // in it, it is nobody's unfinished work.
 const PREVIEW_OLD_MS = 8 * 60 * 1000;   // the server keeps a preview's token for 10 minutes
 const untouched = (f) => !!(f && f.auto && !f.touched);
 const oldPreview = (f) => untouched(f) && Date.now() - f.at > PREVIEW_OLD_MS;
-const NO_PREVIEW = Object.freeze(['team-token', 'report', 'commit', 'section', 'copy']);
+const NO_PREVIEW = Object.freeze(['team-token', 'report', 'commit', 'copy']);
 
 /** The card whose change belongs on screen now, or null. */
 function previewKey() {
@@ -1228,9 +1172,9 @@ function previewKey() {
   const m = setupLeftNow();
   if (!m.known) return null;
   const pg = S.page;
-  const card = !pg || pg.kind === 'recent' ? nextCard(m, { seen: S.seen ? [S.seen] : [] }) : null;
-  const it = card ? card.first : pg && pg.kind === 'item' ? m.items.find((i) => i.key === pg.key) : null;
-  return it && NO_PREVIEW.indexOf(it.group) === -1 ? (card ? card.key : it.key) : null;
+  // What is left shows what there is to do; its change is read at the press (owner's picture 01).
+  const it = pg && pg.kind === 'item' ? m.items.find((i) => i.key === pg.key) : null;
+  return it && NO_PREVIEW.indexOf(it.group) === -1 ? it.key : null;
 }
 function syncPreview() {
   if (!S.form) return;
@@ -1255,14 +1199,25 @@ async function readPreviewAgain(f) {
 /** What the branch on screen still lacks is asked for once (after the panel stands, so a door's own branch is not read twice). */
 function ensureBranch() {
   askGithub();
-  if (!S.form || !S.overview) return;
+  if (!S.overview) return;
   const pg = S.page;
-  if (!pg || pg.kind === 'recent') {
+  const lists = () => (S.page ? S.page.kind === 'recent' || S.page.kind === 'left' : S.form);
+  if (lists()) {
     if (S.runs !== null || S.runsAsking) return;
     S.runsAsking = true;
-    Promise.resolve().then(() => (S.form && !S.page ? loadRuns() : null)).finally(() => { S.runsAsking = false; });
-  } else if (pg.kind === 'item' && isOne(pg.key) && S.dmAsking !== pg.key) loadLine(pg.key).catch(() => {});
+    Promise.resolve().then(() => (S.open && lists() ? loadRuns() : null)).finally(() => { S.runsAsking = false; });
+  } else if (onGithub() && backupOn()) {
+    if (S.lane !== null || S.laneAsking) return;
+    S.laneAsking = true;
+    getJson(BASE + '/item?id=backup').catch(() => null).then((j) => {
+      S.laneAsking = false;
+      S.lane = j || { ok: false, words: { simple: 'This could not be read just now.' } };
+      if (onGithub()) { render(); landNow(); }
+    });
+  } else if (!pg) { /* the narrow first level needs nothing more */ } else if (pg.kind === 'item' && isOne(pg.key) && S.dmAsking !== pg.key) loadLine(pg.key).catch(() => {});
 }
+/** GitHub and your computers is on screen, with no step open over it. */
+const onGithub = () => !!(S.open && !S.flow && S.page && S.page.kind === 'section' && LAYER_OF[S.page.section] === 'github');
 /** v4.20.0 (F66): the rows of GitHub access, as the overview holds them. */
 const githubSection = () => (S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === 'github') : null);
 const githubRows = () => { const s = githubSection(); return s && Array.isArray(s.rows) ? s.rows : []; };
@@ -1274,11 +1229,11 @@ function takeGithub(rows) {
 }
 /** GitHub is asked once each time a person opens this page, and only while somebody looks. No timer. */
 function askGithub() {
-  const on = !!(S.page && S.page.kind === 'section' && S.page.section === 'github');
+  const on = !!(S.page && S.page.kind === 'section' && LAYER_OF[S.page.section] === 'github');
   if (!on) { S.ghAsked = false; return; }
-  if (S.ghAsked || S.flow || (typeof document !== 'undefined' && document.hidden)) return;
+  if (S.ghAsked || S.flow || !githubRows().length || (typeof document !== 'undefined' && document.hidden)) return;
   S.ghAsked = true;
-  sendJson('POST', '/api/github-access/refresh', {}).then((j) => { if (j && j.ok === true) { takeGithub(j.rows); if (S.page && S.page.section === 'github') render(); } }).catch(() => {});
+  sendJson('POST', '/api/github-access/refresh', {}).then((j) => { if (j && j.ok === true) { takeGithub(j.rows); if (onGithub()) { render(); landNow(); } } }).catch(() => {});
 }
 async function loadRuns() {
   const j = await getJson(BASE + '/runs').catch(() => null);
@@ -1289,8 +1244,7 @@ async function loadRuns() {
 /**
  * v4.19.0 (F5): BACK IS ONE BUTTON, the crumb's. Inside a flow it goes one step
  * back (`mod.back(st)` names the flow's own press for that, or null on its first
- * step); then out of the flow to where it was opened; then to the section's
- * list (Connect's is the first level itself); then to the first level.
+ * step); then out of the flow to the page it was opened from; then to the first level.
  */
 function goBack() {
   S.held = null;
@@ -1302,15 +1256,14 @@ function goBack() {
     const a = f.target.args || {};
     // Orchestrate and Work with other people: their project's page (where their line is).
     if ((f.id === 'orchestrate' || isTeamFlow(f.id)) && a.domain && a.project) { openLine('project:' + a.domain + '/' + a.project); return; }
-    // Connect's own list IS the first level (its agents): from its flow, Back goes there, never to the same list on a page between.
-    if (f.id !== 'team-join' && !(f.target.section === 'connect' && !f.target.item)) {
-      stopFlow();
+    // The agents' list is on the first level itself: Back goes there, unless one more was being connected from its own page.
+    if (f.target.section !== 'connect' || f.target.item || f.connect) {
       if (f.target.item) { openItem(f.target.item); return; }
-      S.view = { section: f.target.section, kind: 'list' }; render(); focusId('su-level-back');
+      showSection(f.target.section);
       return;
     }
-  } else if (!f && S.page && S.page.kind === 'section' && S.view && S.view.kind === 'item' && S.view.section !== 'backup') {
-    S.view = { section: S.view.section, kind: 'list' }; render(); focusId('su-level-back');
+  } else if (f && f.own && S.page && S.page.kind === 'item') {
+    stopFlow(); S.card = null; render(); focusId('su-dh') || focusId('su-level-back');
     return;
   }
   toLevelOne();
@@ -1334,7 +1287,6 @@ function cardTarget(key) {
     if (it.kind === 'project' && it.group === 'copy') return { section: 'agents-brain', item: it.key, flow: 'folder', step: 1, args: { domain: it.domain, project: it.project }, need: { cls: 'copy' } };
     if (it.kind === 'project' && it.adds) return { section: 'agents-brain', item: it.key, flow: 'instructions', step: 1, args: { domain: it.domain, project: it.project, card: true } };
     if (it.kind === 'project') return { section: 'agents-brain', item: it.key, flow: 'instructions-all', step: 1, args: { domain: it.domain, project: it.project } };
-    if (it.kind === 'section') return null;
   }
   const line = m.projects.concat(m.agents).find((l) => l.key === key);
   if (line && line.kind === 'agent') return { section: 'connect', item: line.key, flow: 'harness', step: 1, args: { harness: line.harness, role: 'knowledge', auto: !line.manual, card: !line.manual } };
@@ -1377,12 +1329,13 @@ function startCardFlow(t, key, o) {
 function openCard(key) {
   const m = setupLeftNow();
   const it = m.items.find((i) => i.key === key);
-  if (it && it.kind === 'section') { openLine(key); return; }
-  if (it && it.kind === 'github') { go(setupTarget(it.target)); return; }
+  if (it && it.opens) { openPageNow(it.opens); return; }
+  if (it && (it.kind === 'section' || it.kind === 'github')) { go(setupTarget(it.target)); return; }
   // A Team project without its GitHub token here: the step is on that project's own team page.
   if (it && it.group === 'team-token') { openLine('team:' + it.domain + '/' + it.project); return; }
-  // Wide: another thing that is left is its own branch, where its change opens by itself.
-  if (S.form && it && it.kind !== 'commit' && !(S.page && S.page.key === key)) { openLine(key); return; }
+  // What is left opens its first thing where it stands; another one has its own page.
+  const first = !S.page || S.page.kind === 'left' ? nextCard(m, { seen: S.seen ? [S.seen] : [] }) : null;
+  if (it && !(first && first.key === key) && !(S.page && S.page.key === key)) { S.backTo = rowId(key); openLine(key); return; }
   const t = cardTarget(key);
   if (t) startCardFlow(t, key, { own: !it });
 }
@@ -1421,13 +1374,13 @@ function finishCard(o) {
   stopFlow();
   S.justClosed = true;
   S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [], at: S.page && S.page.kind === 'item' ? S.page.key : null, ...(x.agent ? { agent: x.agent } : {}) });
-  // v4.20.0: in the wide form every outcome stays where it happened; the branch is read again before a next step is offered.
+  // v4.20.0: every outcome stays where it happened, narrow too when that was What is left; the page is read again before a next step is offered.
   const stay = x.stay || S.form || fixed;
   S.settling = S.form || fixed;
   if (fixed) S.need.doneId = S.done[0].id;
   // v4.18.0 (P8b): a Remove's outcome stays on the agent's page (picture 03); every other card goes back to level 1.
   if (stay && S.page && S.page.kind === 'item') { S.card = null; S.view = null; }
-  else { S.page = null; S.card = null; S.view = null; S.facts = null; }
+  else { S.page = null; S.card = null; S.view = null; }
   render();
   if (stay) focusId('su-undo-d' + doneSeq) || (fixed && focusId('su-need')) || focusId('su-level-back'); else focusId('su-card-go') || focusId('su-title');
   try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: null, item: null, flow: null } })); } catch { /* */ }
@@ -1508,122 +1461,89 @@ async function undoRuns(runIds) {
 function composePanel() {
   const pro = isPro();
   const m = setupLeftNow();
-  const flowHtml = () => {
-    if (!S.flow) return undefined;
-    try { return S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } return liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
-  };
-  let body;
-  const pg = S.page;
-  if (S.form) return composeWide(m, pro, flowHtml);
+  const checking = S.checking;
+  const frame = (level, body) => '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + level + '"><div class="su-scroll">' + levelHead(m, { checking, wide: S.form }) + '<div class="su-body">' + body + '</div></div></div>';
   if (!m.known) {
-    return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null, wide: S.form });
+    const unread = unreadHtml(S.loading && !S.failed);
+    return S.form ? widePanelHtml(m, { pro, checking, title: 'Setup', hideTitle: true, bodyHtml: unread }) : frame(1, unread);
   }
-  if (!pg) {
-    body = levelOneHtml(m, { seen: S.seen ? [S.seen] : [], done: withTry(S.done), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '',
-      sections: m.sections.concat([{ key: 'team-join', title: FLOWS['team-join'].title, sub: TEAM_SETUP.joinSub, word: '', markKind: 'off', dim: true }]), recent: true });
-  } else if (pg.kind === 'item' && pg.key === 'commit') {
+  const place = placeNow();
+  // A row's list opens when the panel lands in it, and a page starts at its top.
+  const at = (S.form ? '' : S.page ? '2 ' : '1 ') + place.row;
+  if (at !== S.row) { const g = groupOfRow(place.row); if (g) S.shut[g] = false; S.treeFocus = null; S.row = at; S.moved = true; }
+  const tree = () => treeHtml(m, place, treeOpts());
+  if (!S.form && !S.page) {
+    const card = nextCard(m, { seen: S.seen ? [S.seen] : [] });
+    const open = !!card && S.card === card.key;
+    return frame(1, heldHtml(S.held) + levelOneHtml({ done: withTry(S.done), rest: restWords(m, card), tree: tree(), recent: m.projects.length > 0 || m.agents.some((l) => l.connected || l.removed),
+      card: card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : nothingHtml() }));
+  }
+  const p = pageNow(m, pro, place);
+  // An outcome stands at its own branch, and all of this visit's under What is left.
+  const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
+  if (S.form) {
+    return widePanelHtml(m, { pro, checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body });
+  }
+  return frame(2, crumbHtml(p.title) + heldHtml(S.held) + doneLinesHtml(done) + p.body + (p.door ? '<p class="su-acts">' + doorHtml(p.door, place.row) + '</p>' : ''));
+}
+
+/** The open step's markup. */
+function flowNow() {
+  if (!S.flow) return undefined;
+  try { return S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } return liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
+}
+
+/** The page the panel is on, the same in both forms: { title, sub, door, menu, body }. */
+function pageNow(m, pro, place) {
+  const pg = S.page || { kind: 'left' };
+  const f = S.flow;
+  const step = f && !f.auto && (!f.card || f.own) ? f : null;
+  const line = m.projects.concat(m.agents).find((l) => l.key === place.row) || null;
+  const item = line ? m.items.find((i) => i.key === line.key) || null : null;
+  const need = needView(line);
+  const card = { open: S.card, flowHtml: S.card && f && !step ? flowNow() : undefined, flow: f ? f.id : '' };
+  const door = place.kid && !line ? '' : line || !isOne(place.row) ? doorWords(place.row) : '';
+  const page = (title, body, o) => Object.assign({ title, body, sub: '', door, menu: '' }, o);
+  // A step under a project or an agent says whose it is: "billing-export · Project folder".
+  if (step) {
+    const title = step.id === 'remove' && line ? REMOVE_TEXT.title(line.title) : typeof step.mod.headOf === 'function' ? step.mod.headOf(step.st) : (line ? line.title + ' · ' : '') + (place.kid || flowTitle(step));
+    const sub = typeof step.mod.subOf === 'function' ? step.mod.subOf(step.st) : '';
+    // Wide has no crumb: Back stands beside the step's main button. Claude & ChatGPT's first step is its row's own page.
+    const back = S.form && (step.id !== 'phone' || !!step.mod.back(step.st, ctxNow()));
+    const html = needFlowOpen() && need ? needCardHtml(need, { flowHtml: flowNow(), flow: step.id }) : S.form ? wideFlowHtml(step.id, flowNow(), back) : stepFrame(step.id, flowNow());
+    return page(title, S.form || pg.kind !== 'section' ? html : sectionPageHtml(pg.section, 'flow', html), { sub, ...(S.form ? {} : { door: '' }) });
+  }
+  if (pg.kind === 'recent') return page(LEVEL_TEXT.recent, S.runs === null ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentRowsHtml(S.runs));
+  if (pg.kind === 'left' || pg.kind === 'fixall') return page(TREE_WORDS.left, leftHtml(m, Object.assign(card, { settling: S.settling, done: S.done, seen: S.seen ? [S.seen] : [], runs: S.runs })));
+  if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
-    body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2' })
+    return page(TREE_WORDS.commit, it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2' })
       : liveLine('su-card-s', 'Nothing is waiting to be committed or pushed.', 'status', ' data-never-pro'));
-  } else if (pg.kind === 'item' && pg.key === 'hidden') {
-    body = crumbHtml(HIDE_TEXT.title) + doneLinesHtml(S.done) + hiddenHtml(m);
-  } else if (pg.kind === 'item') {
-    const line = m.projects.concat(m.agents).find((l) => l.key === pg.key);
-    const item = m.items.find((i) => i.key === pg.key) || null;
-    // v4.18.0 (picture 02a): a project's page carries its Optional line, "Orchestrate this project".
-    const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
-    const people = line && line.kind === 'project' && !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
-    const needHere = line ? null : needView(null);
-    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: doneLines(), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, agent: line.kind === 'agent' ? (findItem(S.overview, line.key) || {}).item : null, commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean), need: needView(line), settling: S.settling })
-      // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
-      : needHere && isOne(pg.key) && !/^project:/.test(pg.key) ? crumbHtml(needHere.title) + needCardHtml(needHere, { flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '' })
-      // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
-      : S.checking || again ? crumbHtml('Setup') + '<p class="su-card-s" aria-busy="true">Reading…</p>'
-        : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
-  } else if (pg.kind === 'fixall') {
-    body = crumbHtml(LEVEL_TEXT.fixAll) + doneLinesHtml(S.done) + (S.flow && S.card === 'fixall' ? '<div class="su-flow" data-su-flow="fix-all">' + flowHtml() + '</div>' : '');
-  } else if (pg.kind === 'recent') {
-    body = S.runs === null ? crumbHtml(LEVEL_TEXT.recent) + '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentPageHtml(S.runs, S.done);
-  } else {
-    const line = m.sections.find((l) => l.section === pg.section);
-    // Connect and Agents' brain are not "More" lines: their title comes from the overview, never the raw id (e2e-setup).
-    const sec = !line && S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === pg.section) : null;
-    // v4.18.0: a flow that names itself (Orchestrate this project) titles the page.
-    const fl = S.flow && S.view && S.view.kind === 'flow' && S.flow.mod ? S.flow : null;
-    const own = fl && typeof fl.mod.headOf === 'function' ? fl.mod.headOf(fl.st) : fl && typeof fl.mod.titleOf === 'function' ? fl.mod.titleOf(fl.st) : fl && typeof fl.mod.title === 'string' ? fl.mod.title : '';
-    body = crumbHtml(own || (line ? line.title : sec && typeof sec.title === 'string' && sec.title ? sec.title : 'Setup')) + sectionBodyHtml(S.overview, {
-      pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
-      githubRows: githubRows(), connectHead: S.flow && S.flow.mod === FLOWS.connect ? connectHead(S.flow.st, pro) : null, firstQuestion: !S.firstNo && !backupOn(),
-    }, pg.section);
   }
-  return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + (pg ? 2 : 1) + '">' +
-    '<div class="su-scroll">' + levelHead(m, { checking: S.checking, wide: S.form }) + '<div class="su-body">' + heldHtml(S.held) + body + '</div></div>' +
-    '<footer class="su-foot"><span class="su-foot-note">' + escL('Reopen it any time from Setup on the left.') + '</span></footer></div>';
+  if (pg.kind === 'item') {
+    const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;
+    const x = Object.assign(card, { pro, os: osWordOf(S.overview), settling: S.settling, need, dm: ans ? drillModel(ans, { pro }) : null });
+    if (line && line.kind === 'project') {
+      const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
+      const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
+      return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true) });
+    }
+    if (line) return page(line.title, agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item })));
+    // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
+    if (need && !/^project:/.test(pg.key)) return page(need.title, needCardHtml(need, card), { door: '' });
+    // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
+    return page('Setup', S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro'), { door: '' });
+  }
+  const layer = LAYER_OF[pg.section];
+  const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows(), pro })
+    : layer === 'team' ? teamHtml(m, S.overview) : pg.section === 'connect' ? connectHtml(m) : noProjectsHtml();
+  return page(layer ? LAYER_TITLES[layer] : pg.section === 'connect' ? TREE_WORDS.connectTitle : LEVEL_TEXT.projects, sectionPageHtml(pg.section, 'list', saidHtml(S.view) + body));
 }
 
 /** This visit's outcome lines, less the one the need's own card says. */
 const doneLines = () => (S.need && S.need.doneId && S.page && S.page.key === S.need.key ? S.done.filter((d) => d.id !== S.need.doneId || d.kind !== 'ready') : S.done);
 /** v4.22.0 (C1 F4): "Codex connected" says what comes next until it has asked The Curator something (the overview's `tryIt`); then it is only connected. */
 const withTry = (list) => list.map((d) => { const it = d.agent && d.kind === 'ready' ? (findItem(S.overview, d.agent) || {}).item : null; return it && it.tryIt ? Object.assign({}, d, { text: d.text + '. ' + it.tryIt.text }) : d; });
-/** The same moment in the wide form: the tree, and the branch whole. */
-function composeWide(m, pro, flowHtml) {
-  const checking = S.checking;
-  if (!m.known) return widePanelHtml(m, { pro, checking, title: 'Setup', hideTitle: true, bodyHtml: unreadHtml(S.loading && !S.failed) });
-  const place = placeNow();
-  if (place.row !== S.row) { const g = groupOfRow(place.row); if (g) S.shut[g] = false; S.row = place.row; S.treeFocus = null; S.moved = true; }
-  const pg = S.page;
-  const f = S.flow;
-  const step = f && !f.auto && (!f.card || f.own) ? f : null;
-  const line = m.projects.concat(m.agents).find((l) => l.key === place.row) || null;
-  const item = line ? m.items.find((i) => i.key === line.key) || null : null;
-  const sec = /^section:/.test(place.row) ? place.row.slice(8) : pg && pg.kind === 'section' ? pg.section : '';
-  const flow = { open: S.card, flowHtml: S.card && f && !step ? flowHtml() : undefined, flow: f ? f.id : '' };
-  const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;
-  const x = Object.assign(flow, { pro, os: osWordOf(S.overview), settling: S.settling, done: S.done, seen: S.seen ? [S.seen] : [], runs: S.runs, need: needView(line), dm: ans ? drillModel(ans, { pro }) : null });
-  // A step under a project or an agent says whose it is beside the door that opens the page: "billing-export · Project folder".
-  let title = place.kid ? (line ? line.title + ' · ' + place.kid : place.kid) : (line ? line.title : '');
-  let body;
-  let sub = '';
-  if (step) {
-    if (step.id === 'remove' && line) title = REMOVE_TEXT.title(line.title);
-    if (typeof step.mod.headOf === 'function') title = step.mod.headOf(step.st);
-    if (typeof step.mod.subOf === 'function') sub = step.mod.subOf(step.st);
-    const back = typeof step.mod.back === 'function' ? step.mod.back(step.st, ctxNow()) : null;
-    const nv = needFlowOpen() ? needView(line) : null;
-    body = nv ? needCardHtml(nv, { flowHtml: flowHtml(), flow: step.id }) : wideFlowHtml(step.id, flowHtml(), !!(back || step.parent));
-  } else if (place.row === 'left' && !place.kid) {
-    title = TREE_WORDS.left;
-    body = leftHtml(m, x);
-  } else if (pg && pg.kind === 'item' && pg.key === 'commit') {
-    const it = m.items.find((i) => i.key === 'commit');
-    body = it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2' })
-      : liveLine('su-card-s', 'Nothing is waiting to be committed or pushed.', 'status', ' data-never-pro');
-  } else if (pg && pg.kind === 'item' && pg.key === 'hidden') {
-    title = HIDE_TEXT.title;
-    body = hiddenHtml(m);
-  } else if (pg && pg.kind === 'item') {
-    if (line && line.kind === 'project') {
-      const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
-      const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
-      body = projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) }));
-    } else if (line) body = agentHtml(line, item, x);
-    else {
-      title = 'Setup';
-      body = S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
-    }
-  } else {
-    const s = S.overview.sections.find((q) => q && q.id === sec);
-    title = title || (s && s.title) || 'Setup';
-    body = sectionBodyHtml(S.overview, { pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
-      githubRows: githubRows(), firstQuestion: !S.firstNo && !backupOn(), wide: true }, sec) + (sec === 'team' && !place.kid ? joinHtml(FLOWS['team-join'].title, TEAM_SETUP.joinSub) : '');
-  }
-  // An outcome stands at its own branch, and all of this visit's under What is left.
-  const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
-  const href = itemHref();
-  return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, sub, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? menuFor('setup-name')(line.key, true) : '',
-    door: href ? 'Open the page' : line || !isOne(place.row) ? doorWords(place.row) : '', held: S.held, done, bodyHtml: body });
-}
-
 /**
  * Narrow becomes wide, or wide narrow: the open step is the SAME piece of the
  * page in both, so it is moved, not drawn again. What was typed in it (a token
@@ -1666,11 +1586,8 @@ function render() {
   const caret = keep && active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
   const scroller = d.querySelector('.su-scroll');
   const top = scroller ? scroller.scrollTop : 0;
-  const cflow = S.flow && FLOWS[S.flow.id] && S.flow.mod === FLOWS.connect ? S.flow.st : null;
   const typed = keepTyped(d);
   d.classList.toggle('is-pro', isPro());
-  d.classList.toggle('is-door', S.door);
-  void cflow;
   // D3 (no flicker): the panel is PATCHED in place (shared/morph.js) — every
   // node that can be kept is kept, so nothing on screen is removed and drawn again.
   const html = composePanel();
@@ -1703,7 +1620,7 @@ function render() {
   } else if (S.grab && S.form) focusId('su-title');   // the page that held the focus went behind
   S.grab = false;
   // The row of the place, and after a turn the open step, are in sight.
-  const show = S.moved ? el0(rowId(S.row)) : turned && S.flow && !S.form ? d.querySelector('.su-flow') : null;
+  const show = S.moved && S.form ? el0(rowId(S.row)) : turned && S.flow && !S.form ? d.querySelector('.su-flow') : null;
   if (show && typeof show.scrollIntoView === 'function') show.scrollIntoView({ block: 'nearest' });
   S.moved = false;
   // v4.21.1: what the press answered (common.js TELL) is in sight, once, when it is new.
@@ -1742,13 +1659,6 @@ function parseTarget(el) {
 function onPress(e) {
   const d = dock();
   if (!d) return;
-  // A pressable row (A1): open the item inside the panel.
-  const rowOpen = e.target && e.target.closest ? e.target.closest('[data-kit-row-open]') : null;
-  if (rowOpen && d.contains(rowOpen)) {
-    const id = String(rowOpen.getAttribute('data-kit-row-open') || '');
-    if (id.indexOf('su-it:') === 0) { e.preventDefault(); openItem(id.slice(6)); }
-    return;
-  }
   const el = e.target && e.target.closest ? e.target.closest('[data-su-act]') : null;
   if (!el || !d.contains(el)) return;
   if (el.hasAttribute('disabled')) return;
@@ -1760,7 +1670,8 @@ function onPress(e) {
     case 'wide': setWide(!S.form); return;
     case 'branch': chooseBranch(val); return;
     case 'tree-fold': S.shut[val] = S.shut[val] !== true; S.treeFocus = 'group:' + val; render(); return;
-    case 'tree-kid': focusFirstField() || focusId('su-dh'); return;
+    case 'tree-away': S.away = el.getAttribute('aria-expanded') !== 'true'; S.treeFocus = 'away'; render(); return;
+    case 'open-brain': pageDoor({ page: 'team', id: val }); return;
     case 'open-page': openBranchPage(val); return;
     case 'open-line': S.backTo = el.id || null; openLine(val); return;
     case 'card-open': openCard(val); return;
@@ -1821,16 +1732,7 @@ function onPress(e) {
     }
     case 'retry': refreshSetup().catch(() => {}); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
-    case 'toggle': {
-      const id = el.getAttribute('data-su-id');
-      const openNow = S.sectionOpen === id || (S.sectionOpen === null && currentOpen() === id);
-      S.sectionOpen = openNow ? false : id;
-      if (S.view && S.view.section !== id) { stopFlow(); S.view = null; }
-      render();
-      return;
-    }
     case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }
-    case 'href': goHref(el.getAttribute('data-su-href')); return;
     case 'agents-only':
       saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup());
       render();
@@ -1838,8 +1740,7 @@ function onPress(e) {
     case 'copy-start': {
       const [dm, pj] = String(el.getAttribute('data-su-value') || '').split('/');
       copyPress(el, continuePrompt(dm, pj)).then((ok) => {
-        if (S.view) S.view.notice = ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.';
-        if (S.view && S.view.kind === 'item') S.view.outcome = { kind: ok ? 'ready' : 'waiting', text: S.view.notice };
+        S.done.unshift({ id: 'd' + (++doneSeq), text: ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.', kind: ok ? 'ready' : 'error', runIds: [], at: 'project:' + dm + '/' + pj });
         render();
       });
       return;
@@ -1856,8 +1757,6 @@ function onPress(e) {
       });
       return;
     }
-    case 'first-no': S.firstNo = true; render(); focusId('su-sec-get-started-h'); return;
-    case 'messaging': saveSetupState({ messaging: el.getAttribute('data-su-value') }); render(); return;
     default: break;
   }
   // Everything else belongs to the flow on screen.
@@ -1877,11 +1776,6 @@ function pressFlow(f, act, el) {
   Promise.resolve(f.mod.press(act, el, f.st, apiFor(f))).catch((err) => { try { console.error('[setup] press failed', err); } catch { /* */ } });
 }
 
-function currentOpen() {
-  const nx = S.overview && S.overview.next && typeof S.overview.next === 'object' ? S.overview.next.section : null;
-  return nx;
-}
-
 function onInput(e) {
   const el = e.target;
   if (!el || !el.getAttribute) return;
@@ -1892,13 +1786,6 @@ function onInput(e) {
   // v4.19.0: a flow may follow what is typed (an invite code is read as it is pasted); the fields stay the person's.
   if (S.flow && typeof S.flow.mod.input === 'function' && el.closest && el.closest('.su-flow')) S.flow.mod.input(el, S.flow.st, apiFor(S.flow));
 }
-function onToggle(e) {
-  const det = e.target;
-  if (!det || !det.getAttribute) return;
-  const key = det.getAttribute('data-fold-key') || '';
-  if (key.indexOf('su-fold-') === 0) S.foldOpen[key.slice(8)] = det.open;
-}
-
 function onKey(e) {
   if (!S.open) return;
   const d = dock();
@@ -1909,7 +1796,7 @@ function onKey(e) {
     if (p) { e.preventDefault(); p.click(); }
     return;
   }
-  if (S.form && e.key !== 'Escape' && treePress(e)) return;
+  if (e.key !== 'Escape' && treePress(e)) return;
   if (e.key !== 'Escape') return;
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.lb-menu')) return;
   e.preventDefault();
@@ -1927,10 +1814,10 @@ function treePress(e) {
     if (!next) return;
     S.treeFocus = key;
     // The row's own ··· menu goes into the Tab order with it.
-    dock().querySelectorAll('.su-tn').forEach((b) => { const t = b === next ? '0' : '-1'; b.setAttribute('tabindex', t); const more = b.parentNode.querySelector('.su-tn-menu button'); if (more && more.closest('li') === b.parentNode) more.setAttribute('tabindex', t); });
+    dock().querySelectorAll('.su-tree .su-tn').forEach((b) => { const t = b === next ? '0' : '-1'; b.setAttribute('tabindex', t); const more = b.parentNode.querySelector('.su-tn-menu button'); if (more && more.closest('li') === b.parentNode) more.setAttribute('tabindex', t); });
     next.focus({ preventScroll: false });
   };
-  if (a.id === 'su-tree-find') { const r = rows.find((x) => x.level === 2); if (e.key !== 'ArrowDown' || !r) return false; e.preventDefault(); to(r.key); return true; }
+  if (a.id === 'su-tree-find') { const r = rows.find((x) => /^project:/.test(x.key)); if (e.key !== 'ArrowDown' || !r) return false; e.preventDefault(); to(r.key); return true; }
   if (!a.closest('.su-tree')) return false;
   const at = rows.find((r) => rowId(r.key) === a.id);
   const act = at ? treeKey(rows, at.key, e.key) : null;
@@ -1994,7 +1881,6 @@ function bindOnce() {
   d.addEventListener('click', onPress);
   d.addEventListener('keydown', onKey);
   d.addEventListener('input', onInput);
-  d.addEventListener('toggle', onToggle, true);
   onProChange(() => { if (S.open) render(); });
 }
 
@@ -2002,9 +1888,9 @@ function bindOnce() {
 export function __resetSetup() {
   stopFlow(); stopOverviewPoll();
   S.wide = false; S.aside = false; S.open = false; paintForm(); S.seen = ''; S.dm = null; S.dmAsking = null; S.shut = {}; S.treeFocus = null; S.row = null; S.chosen = null; S.arrival = null; S.settling = false; S.backing = false; S.need = null;
-  S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false, messaging: null };
-  S.page = null; S.card = null; S.done = []; S.facts = null; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
-  S.sectionOpen = null; S.door = false; S.view = null; S.filter = {}; S.foldOpen = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;
+  S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false };
+  S.page = null; S.card = null; S.done = []; S.lane = null; S.laneAsking = false; S.land = null; S.away = false; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
+  S.view = null; S.filter = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;
   subs.clear(); bound = false;
   if (askTimer) clearTimeout(askTimer); askTimer = null; asked = 0;
 }

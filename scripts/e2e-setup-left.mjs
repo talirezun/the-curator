@@ -486,7 +486,7 @@ try {
   await shot('08b-copied-light-1440');
   await pressAt('#su-level-back');
   await delay(300);
-  await pressAt('#su-li-harness-antigravity');
+  await pressAt('#su-tn-harness-antigravity');
   await until('Antigravity\'s card', () => !!document.getElementById('su-entry-copy'), null, 20000);
   await delay(600);
   const c9 = await page.evaluate(() => { const c = document.getElementById('su-card-2'); return { t: c.querySelector('.su-card-t').textContent, steps: c.querySelectorAll('ol.su-num li').length, k: c.querySelector('.su-card-k').textContent, btns: [...c.querySelectorAll('button')].map((b) => b.textContent.trim().replace(/Copied ✓$/, '')), text: c.textContent }; });
@@ -533,8 +533,8 @@ try {
     await delay(1200);
     await pressAt('#rail-setup');
     const ids = await until('the Projects lines', () => { const l = [...document.querySelectorAll('#setup-dock .su-li')].map((x) => x.id); return l.length ? l : null; }, null, 20000).catch(() => []);
-    step('Setup lists the projects', ids.includes('su-li-project-projects-kite-relay'), JSON.stringify(ids));
-    const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-li-project-projects-kite-relay') || {}).textContent || '');
+    step('Setup lists the projects', ids.includes('su-tn-project-projects-kite-relay'), JSON.stringify(ids));
+    const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-tn-project-projects-kite-relay') || {}).textContent || '');
     step('a fresh browser profile: kite-relay reads "Left as it is" (never asked again)', /Left as it is/.test(al), al);
     const card = await cardNow();
     step('…and the team card asks only about silver-harbor', !!card && !/kite-relay/.test(card.text), JSON.stringify(card));

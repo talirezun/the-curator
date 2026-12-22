@@ -24,7 +24,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { flow as AC, STEPS, backupConnected, folderNeeds, harnessRows } from '../src/public/next/views/setup/flows/add-computer.js';
 import { setupTarget } from '../src/public/next/views/setup/target.js';
-import { panelHtml } from '../src/public/next/views/setup/page.js';
+import { setupScreen } from './test-helpers/setup-screen.mjs';
+import { anotherFlow } from '../src/public/next/views/setup/flows/add-computer.js';
 import { setStrictVocab } from '../src/public/next/shared/status.js';
 
 setStrictVocab(true);
@@ -98,23 +99,22 @@ section('§4 step 3');
   ok(st.done && log.changed.length === 1 && /This computer is added/.test(AC.html(st, { pro: false, overview: MINI })), 'Done: said, and setup-changed once');
 }
 
-section('§0 A2: the first question of a first run');
+section('§0 A2: a first run, and a computer that has its backup');
 {
-  const h = panelHtml(FIRST, { firstQuestion: true });
-  const yes = /id="su-first-yes"[^>]*data-su-target="([^"]+)"/.exec(h);
+  const h = setupScreen(FIRST, { at: 'backup' });
+  const yes = /id="su-from-github"[^>]*data-su-target="([^"]+)"/.exec(h);
   const t = yes ? setupTarget(JSON.parse(yes[1].replace(/&quot;/g, '"'))) : null;
-  ok(/Already using The Curator on another computer\?/.test(h) && t && t.flow === 'add-computer' && /id="su-first-no"/.test(h), 'p0/A2: "Already using The Curator on another computer?" — Yes opens Add this computer, No goes on');
-  ok(!/su-first-yes/.test(panelHtml(MINI, { firstQuestion: true })), 'never asked once anything is set up here');
-}
-
-section('§5 A3: Backup under More until a second computer');
-{
-  const first = panelHtml(FIRST, {});
-  ok(first.indexOf('data-su-sec="backup"') > first.indexOf('More, when you need it'), 'one computer: Backup sits under "More, when you need it"');
-  const mini = panelHtml(MINI, {});
-  ok(mini.indexOf('data-su-sec="backup"') < mini.indexOf('More, when you need it'), 'Backup has seen two computers: counted, in the main list');
-  const bk = panelHtml(MINI, { open: 'backup' });
-  ok(/su-it:backup/.test(bk), 'the Backup item opens inside the panel (repository, last backup, automatic, Add this computer)');
+  ok(/Already using The Curator on another computer\?/.test(h) && t && t.flow === 'add-computer' && /Get it from GitHub…/.test(h), '“Already using The Curator on another computer?” stands on GitHub and your computers, and opens Add this computer');
+  ok(/href="https:\/\/github\.com\/new\?[^"]*visibility=private"/.test(h) && /Needs a free private repository/.test(h), 'C1 F7: Backup says that a private repository comes first, with the link to make one');
+  const mini = setupScreen(MINI, { at: 'backup' });
+  ok(!/su-from-github|su-backup-connect/.test(mini) && /id="su-add-computer"/.test(mini), 'connected: neither is offered; another computer is');
+  const p = anotherFlow.html({}, { overview: MINI });
+  ok(/on the other computer/.test(p) && /press <b>Get it from GitHub<\/b>/.test(p) && /example\/knowledge-backup/.test(p) && /data-su-value="https:\/\/github\.com\/example\/knowledge-backup"/.test(p), 'Add another computer: what to do there, with the repository’s address to copy');
+  // P15: just connected, the fast lane's question is asked as when the step opens connected.
+  const st = AC.init(T);
+  const { api, log } = fakeApi(MINI, { '/api/sync/preflight': { ok: true, overwriteCount: 0 }, '/api/sync/setup': { success: true }, '/api/setup/connect/travel': fx('travel-two-computers'), '/api/sync/lane': { ok: true, on: false } }, { 'su-bk-repo': 'https://github.com/you/brain', 'su-bk-token': 'ghp_' + 'y'.repeat(36) });
+  await AC.press('bk-connect', el({}), st, api);
+  ok(log.req.some((r) => r.u === '/api/sync/lane') && /Keep your computers in step automatically\?/.test(AC.html(st, { pro: false, overview: MINI })), '★ P15: right after Connect “Keep your computers in step automatically?” is asked');
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -170,40 +170,34 @@ section('§1 the tree, pure');
 {
   const m = L.leftModel(overviewOf(), { plan: planOf(), settled: new Set(), commit: null });
   const at0 = { row: 'left', kid: null };
-  const rows = T.treeRows(m, at0, { order: ORDER.map(P) });
+  const rows = T.treeRows(m, at0, {});
   const names = rows.filter((r) => /^project:/.test(r.key)).map((r) => r.title);
-  ok(names.join() === 'ticket-search,harbor-docs,alpha-notes,lecture-series,tide-tables,exhibit-site', '★ what needs something first, then the rest in the order of the projects list (a project without a folder too)', names);
-  ok(T.treeRows(m, at0, {}).filter((r) => /^project:/.test(r.key)).length === 6, 'a server that sends no order: every project is still there');
-  const say = (k) => rows.find((r) => r.key === k).word;
-  ok(say(P('alpha-notes')) === '' && say('harness:claude-code') === '' && say(P('tide-tables')) === 'Folder not set' && say(P('ticket-search')) === 'Update available', 'Ready and Connected are the mark alone; a word stands only where something is not fine');
-  ok(rows[0].key === 'left' && rows[0].word === '3' && rows.filter((r) => r.level === 1).map((r) => r.key).join() === 'left,group:projects,group:agents,section:backup,section:team,section:your-brain,section:get-started', 'What is left with its count, the two groups, then the other places', rows.map((r) => r.key));
+  ok(names.join() === 'alpha-notes,exhibit-site,harbor-docs,lecture-series,ticket-search', '★ the projects by name; what needs something does not move (test-setup-layers.js holds the order)', names);
+  const say = (k) => { const r = rows.find((x) => x.key === k); return r.word + '/' + r.markKind; };
+  ok(say(P('alpha-notes')) === 'Ready/ready' && say(P('ticket-search')) === 'Update available/update' && rows[rows.length - 1].key === 'away', 'each with its own mark; the one with no folder here is folded away', say(P('ticket-search')));
+  ok(rows[0].key === 'left' && rows[0].word === '' && rows.filter((r) => r.level === 1).map((r) => r.key).join() === 'left,layer:start,layer:github,group:agents,layer:team,group:projects', 'What is left (only updates: no number), then the layers', rows.map((r) => r.key));
   const flow = (id, x) => ({ id, mod: {}, st: {}, target: { section: 's', item: null, args: {} }, ...x });
   const pl = (s) => { const p = T.placeOf(s); return p.row + ' / ' + p.kid; };
   ok(pl({ page: null }) === 'left / null' && pl({ page: { kind: 'item', key: P('x') } }) === P('x') + ' / null' && pl({ page: { kind: 'item', key: 'commit' } }) === 'left / Changes to commit' && pl({ page: { kind: 'fixall' } }) === 'left / Fix everything on this computer', 'the place of a page');
   ok(pl({ page: { kind: 'section', section: 'orchestrate' }, flow: flow('orchestrate', { mod: { title: 'Orchestrate this project' }, target: { section: 'orchestrate', args: { domain: 'early-computing', project: 'x' } } }) }) === P('x') + ' / Orchestrate this project', 'a step of a project stands under that project');
-  ok(pl({ page: { kind: 'item', key: P('x') }, flow: flow('folder', { card: P('x'), own: true }) }) === P('x') + ' / Project folder' && pl({ page: { kind: 'item', key: P('x') }, flow: flow('instructions-all', { card: P('x'), auto: true }) }) === P('x') + ' / null', 'its folder is a row of its own; a change Setup read by itself is the branch, not a step');
-  ok(pl({ page: { kind: 'section', section: 'team' }, flow: flow('team-join', { mod: { title: 'Join a Team project' }, target: { section: 'team', args: {} } }) }) === 'section:team / Join a Team project' && pl({ page: { kind: 'section', section: 'connect' }, flow: flow('connect', { target: { section: 'connect', args: {} } }) }) === 'group:agents / Connect an agent harness', 'Join sits in Team’s brain; connecting a new agent stands under Agents');
+  ok(pl({ page: { kind: 'item', key: P('x') }, flow: flow('folder', { card: P('x'), own: true }) }) === P('x') + ' / Project folder' && pl({ page: { kind: 'item', key: P('x') }, flow: flow('instructions-all', { card: P('x'), auto: true }) }) === P('x') + ' / null', 'its folder is a step of it; a change Setup read by itself is the branch, not a step');
+  ok(pl({ page: { kind: 'section', section: 'team' }, flow: flow('team-join', { mod: { title: 'Join a Team project' }, target: { section: 'team', args: {} } }) }) === 'layer:team / Join a Team project' && pl({ page: { kind: 'section', section: 'connect' }, flow: flow('connect', { target: { section: 'connect', args: {} } }) }) === 'connect / Connect an agent harness', 'Join sits in Team; connecting a new agent is Connect another…');
   // A server that lists 8 in use and 20 idle, and the ones its caps left out in `rest`: none is missing.
   const many = overviewOf(); many.sections[3].rest = [at(proj('far-away'))];
   ok(L.leftModel(many, {}).projects.some((l) => l.project === 'far-away'), '★ a project beyond the server’s caps is in the list');
-  // One more branch is one more section of the overview: a row, its state, and a step under it. Nothing in the tree knows its name.
-  const more = overviewOf(); more.sections.push({ id: 'some-new-place', title: 'A new place', place: 'main', counted: true, state: 'needs-you', summary: W(''), items: [] });
-  const m2 = L.leftModel(more, {});
-  const p2 = T.placeOf({ page: { kind: 'section', section: 'some-new-place' }, flow: flow('a-step', { mod: { title: 'One step' }, target: { section: 'some-new-place', item: null, args: {} } }) });
-  const r2 = T.treeRows(m2, p2, {}); const i2 = r2.findIndex((r) => r.key === 'section:some-new-place');
-  ok(r2[i2].title === 'A new place' && r2[i2].word === 'Needs you' && r2[i2 - 1].key.startsWith('harness:') && r2[i2 + 1].kid && r2[i2 + 1].title === 'One step' && m2.items.some((i) => i.key === 'section:some-new-place'), 'a section the tree has never heard of is a branch, counted, first because it needs something, with its step under it', r2.slice(i2 - 1, i2 + 2));
-  const shutRows = T.treeRows(m, at0, { shut: { projects: true } });
+  ok(['get-started', 'your-brain'].every((s) => pl({ page: { kind: 'section', section: s } }) === 'layer:start / null') && ['backup', 'github'].every((s) => pl({ page: { kind: 'section', section: s } }) === 'layer:github / null') && pl({ page: { kind: 'section', section: 'messaging' } }) === 'layer:team / null', '★ a link keeps the section’s name and lands on its layer');
+  const shutRows = T.treeRows(m, at0, { shut: { projects: true, agents: true } });
   ok(!shutRows.some((r) => /^project:/.test(r.key)) && shutRows.find((r) => r.key === 'group:projects').open === false, 'a closed group hides its rows');
   const k = (from, kk, r = rows) => { const a = T.treeKey(r, from, kk); return a ? a.focus || 'fold ' + a.fold : null; };
-  ok(k('left', 'ArrowDown') === 'group:projects' && k('group:projects', 'ArrowDown') === P('ticket-search') && k('left', 'ArrowUp') === null && k('left', 'End') === 'section:get-started' && k('section:backup', 'Home') === 'left', 'up, down, Home, End');
-  ok(k('group:projects', 'ArrowLeft') === 'fold projects' && k(P('alpha-notes'), 'ArrowLeft') === 'group:projects' && k('group:projects', 'ArrowRight') === P('ticket-search') && k('group:projects', 'ArrowRight', shutRows) === 'fold projects', 'left closes a group or goes to it, right opens it or goes in');
+  ok(k('left', 'ArrowDown') === 'layer:start' && k('group:agents', 'ArrowDown') === 'harness:claude-code' && k('left', 'ArrowUp') === null && k('left', 'End') === 'away' && k('layer:team', 'Home') === 'left', 'up, down, Home, End');
+  ok(k('group:projects', 'ArrowLeft') === 'fold projects' && k(P('alpha-notes'), 'ArrowLeft') === 'group:projects' && k('group:projects', 'ArrowRight') === P('alpha-notes') && k('group:projects', 'ArrowRight', shutRows) === 'fold projects', 'left closes a list or goes to its head, right opens it or goes in');
   ok(k('left', 'h') === P('harbor-docs') && k('left', '/') === null && k('left', 'Enter') === null, 'a letter goes to the next name that begins so; other keys are not taken');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 a project in the tree');
 await fresh();
-ok(wide() && on() === T.rowId('left') && /ticket-search · agent instructions/.test(right()), 'control: wide, at What is left, its first card open', right().slice(0, 200));
+ok(wide() && on() === T.rowId('left') && /Nothing is left on this computer/.test(right()) && /When you have time/.test(right()) && /ticket-search · agent instructions/.test(right()), 'control: wide, at What is left', right().slice(0, 200));
 await go(P('alpha-notes'));
 ok(wide() && title() === 'alpha-notes' && on() === T.rowId(P('alpha-notes')) && /~\/code\/alpha-notes/.test(right()) && /OpenCode/.test(right()), '★ its setup stands on the right at once: folder, agents; Setup stays wide', right());
 ok(globalThis.__nav.length === 0 && globalThis.__viewed.project === 'lecture-series', '…and the page behind does not move');
@@ -212,12 +206,12 @@ await go(P('exhibit-site'));
 ok(title() === 'exhibit-site' && !/alpha-notes/.test(right()), 'one press to the next project, nothing of the last one left', right().slice(0, 120));
 await go('harness:codex');
 ok(title() === 'Codex' && /Connection/.test(right()) && /Last call2 hr ago/.test(right()) && !!$('su-card-do'), 'an agent: connection, skills, last call, and its change already open', right());
-await go('section:backup');
-ok(title() === 'Backup' && on() === T.rowId('section:backup') && /Connected to GitHub/.test(right()), 'Backup shows on the right too');
-await go('section:team');
-ok(/Join a Team project/.test(right()), 'Team’s brain offers Join a Team project (it is nowhere else in the tree)');
-await go('section:your-brain'); await press(dock().querySelector('[data-kit-row-open]'));
-ok(title() === 'early-computing' && on() === 'su-tn-kid' && text(branch('section:your-brain').closest('li')).includes('early-computing'), 'a domain opened in Your brain is a row under it');
+await go('layer:github');
+ok(title() === 'GitHub and your computers' && on() === T.rowId('layer:github') && /Add another computer…/.test(right()), 'GitHub and your computers shows on the right too', right());
+await go('layer:team');
+ok(!!$('su-li-team-join') && /Join with an invitation/.test(right()), 'Team offers Join with an invitation (it is nowhere else)');
+await go('layer:start');
+ok(title() === 'Start' && /1 domain/.test(right()) && !/early-computing/.test(right()), 'Start says how many domains there are; Your brain lists them', right());
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3 “Open the project ›” and the other doors');
@@ -225,18 +219,16 @@ await fresh(); await go(P('harbor-docs'));
 ok(/^Open the project/.test(text(byAct('open-page'))), 'control: the door stands beside the name', text(byAct('open-page')));
 byAct('open-page').press(); await tick();
 ok(globalThis.__asked.join() === 'early-computing/harbor-docs' && globalThis.__nav.join() === 'memory', '★ that project’s page opens', [globalThis.__asked, globalThis.__nav]);
-ok(narrow() && /harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))) && /^Setup · 3 left/.test(text($('su-title'))) && $('su-wide').getAttribute('aria-pressed') === 'false', '★ …and Setup is narrow beside it, at the same project', text(dock()).slice(0, 120));
+ok(narrow() && /harbor-docs/.test(text(dock().querySelector('.su-crumb-t'))) && /^Setup · nothing left/.test(text($('su-title'))) && $('su-wide').getAttribute('aria-pressed') === 'false', '★ …and Setup is narrow beside it, at the same project', text(dock()).slice(0, 120));
 ok(focused(), 'the focus is not on nothing while the page comes');
 mounted(); ok(doc.activeElement.id === 'main', '…and in the page when it is there', doc.activeElement.id);
 ok(kept.get('curator-next-setup-dock') === 'wide' && !world.posts.includes('/api/config/setup-dock'), 'the person’s stored choice did not change');
-for (const [k, words, view] of [['harness:codex', 'Open Agents’ brain', 'memory'], ['section:backup', 'Open Backup', 'sync'], ['section:team', 'Open Team’s brain', 'shared'], ['section:your-brain', 'Open Your brain', 'domains'], ['section:get-started', 'Open Settings', 'settings']]) {
+for (const [k, words, view] of [['harness:codex', 'Open Agents’ brain', 'memory'], ['layer:github', 'Open Backup', 'sync'], ['layer:team', 'Open Team’s brain', 'shared'], ['layer:start', 'Open Your brain', 'domains']]) {
   await fresh(); await go(k);
   const b = byAct('open-page'); const w = text(b).replace('›', '').trim();
   b.press(); await tick();
   ok(w === words && globalThis.__nav.join() === view && narrow(), words + ' › opens that page, Setup narrow beside it', [w, globalThis.__nav]);
 }
-await fresh(); await go('section:your-brain'); await press(dock().querySelector('[data-kit-row-open]')); await press(byAct('open-page'));
-ok(globalThis.__asked.join() === 'domain:early-computing' && globalThis.__nav.join() === 'domains' && narrow(), 'a domain’s own door opens that domain');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§4 a press on the rail');
@@ -317,16 +309,12 @@ for (const form of ['narrow', 'wide']) {
 }
 await press(byAct('bk-mode'));
 ok($('su-bk-repo').value === 'https://github.com/acme-demo/notes-2', 'another press in the step does not take the changed field back either', $('su-bk-repo').value);
-await fresh(); await SU.openSetupAt({ section: 'get-started', flow: 'goals', from: 'page-btn' }); await tick();
-{ const t = dock().querySelectorAll('.su-flow input')[1]; const was = t.checked; t.checked = !was;
-  $('su-wide').press(); await tick(); const n = dock().querySelectorAll('.su-flow input')[1].checked; $('su-wide').press(); await tick();
-  ok(n === !was && dock().querySelectorAll('.su-flow input')[1].checked === !was, 'a tick the step has not been told of yet stays, both ways', [was, n]); }
 await fresh(); await press(branch(P('alpha-notes'))); $('su-wide').focus(); await press($('su-wide'));
 ok(narrow() && doc.activeElement.id === 'su-wide' && $('su-wide').getAttribute('aria-pressed') === 'false' && world.posts.includes('/api/config/setup-dock'), 'the focus stays on the arrows, and the choice is stored');
 await fresh({ wide: false }); await SU.openSetupAt({ section: 'orchestrate', flow: 'orchestrate', args: { domain: 'early-computing', project: 'alpha-notes' }, from: 'page-btn' }); await tick();
 ok(!!$('su-orch-next') && !$('su-orch-go'), 'control: narrow, Orchestrate asks who plans first');
 await press($('su-wide'));
-ok(!!$('su-orch-go') && !$('su-orch-next') && !!$('su-orch-p-codex-a') && !!dock().querySelector('[data-su-act="build"]') && on() === 'su-tn-kid', '★ wide, who plans and who builds stand together, under their project', right());
+ok(!!$('su-orch-go') && !$('su-orch-next') && !!$('su-orch-p-codex-a') && !!dock().querySelector('[data-su-act="build"]') && on() === T.rowId(P('alpha-notes')), '★ wide, who plans and who builds stand together, under their project', right());
 { const t = dock().querySelector('[data-su-act="build"]'); t.checked = false; t.fire('click'); await tick(); await press($('su-wide')); await press($('su-orch-next'));
   ok(dock().querySelector('[data-su-act="build"]').checked === false, '…an agent left out there is left out in the narrow form’s second step'); }
 
@@ -347,7 +335,7 @@ await fresh({ wide: false }); ok(history.pushes === 0, 'a narrow Setup puts noth
 section('§9 the keyboard, and the focus never on nothing');
 await fresh(); branch('left').focus();
 { const plans = world.plans; const before = right();
-  for (const [k, id] of [['ArrowDown', 'group:projects'], ['ArrowDown', P('ticket-search')], ['ArrowDown', P('harbor-docs')], ['a', P('alpha-notes')]]) { const e = await key(k); ok(doc.activeElement.id === T.rowId(id) && e.defaultPrevented, k + ' → ' + id, doc.activeElement.id); }
+  for (const [k, id] of [['ArrowDown', 'layer:start'], ['ArrowDown', 'layer:github'], ['ArrowDown', 'group:agents'], ['c', 'harness:claude-code'], ['h', P('harbor-docs')], ['a', 'group:agents'], ['a', P('alpha-notes')]]) { const e = await key(k); ok(doc.activeElement.id === T.rowId(id) && e.defaultPrevented, k + ' → ' + id, doc.activeElement.id); }
   ok(right() === before && world.plans === plans, '★ moving only moves: the right side stands and nothing is asked of the server'); }
 await press(doc.activeElement);
 ok(title() === 'alpha-notes' && doc.activeElement.id === T.rowId(P('alpha-notes')), 'Enter (the row’s own press) shows it, and the keyboard stays in the tree');
@@ -359,14 +347,14 @@ ok(on() === T.rowId(P('exhibit-site')), 'a door into a closed group opens it');
 { const t = dock().querySelector('.su-tree'); const items = t.querySelectorAll('[role="treeitem"]');
   ok(t.getAttribute('role') === 'tree' && t.getAttribute('aria-label') === 'Setup' && items.every((i) => i.hasAttribute('aria-level') && i.hasAttribute('aria-selected')) && dock().querySelector('.su-d').getAttribute('aria-labelledby') === 'su-dh', 'a screen reader hears a tree, its levels and what is chosen; the right side is named by its branch'); }
 { let lost = []; await fresh({ runs: [{ runId: '20261215T100000Z-aaaaaa', kind: 'apply', items: [{ outcome: 'written', words: W('CLAUDE.md written') }] }] });
-  const steps = [() => branch(P('ticket-search')), () => $('su-wide'), () => $('su-wide'), () => branch('harness:codex'), () => $('su-card-2-remove'), () => branch('section:team'), () => $('su-li-team-join'), () => branch('left'), () => $('su-fixall'), () => branch('left'), () => branch(P('tide-tables')), () => branch('group:agents'), () => byAct('open-page')];
+  const steps = [() => branch(P('ticket-search')), () => $('su-wide'), () => $('su-wide'), () => branch('harness:codex'), () => $('su-card-2-remove'), () => branch('layer:team'), () => $('su-li-team-join'), () => branch('left'), () => $('su-fixall'), () => branch('left'), () => branch('away'), () => branch(P('tide-tables')), () => branch('group:agents'), () => byAct('open-page')];
   for (const s of steps) { const b = s(); if (!b) { lost.push('missing: ' + s); continue; } b.press(); if (!focused()) lost.push(String(s) + ' at once'); await tick(); if (!focused()) lost.push(String(s)); }
-  ok(!lost.length, '★ thirteen presses through every kind of place: the focus is always on something', lost); }
+  ok(!lost.length, '★ fourteen presses through every kind of place: the focus is always on something', lost); }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§10 the change is already read');
 await fresh(); const first = world.plans;
-ok(!!$('su-ia-go') && world.writes.length === 0, 'What is left shows its first change; nothing was written', world.writes);
+ok(first === 0 || !$('su-ia-go'), 'What is left reads no change before it is asked for'); ok(world.writes.length === 0, '…and nothing was written', world.writes);
 await go(P('harbor-docs'));
 ok(!!$('su-ia-go') && text($('su-ia-go')) === 'Update' && world.plans > first, '★ a branch that needs something shows what would be written: the button says Update', right());
 { const n = world.plans; await SU.refreshSetup(); await tick(); await SU.refreshSetup(); await tick(); ok(world.plans === n, 'it is read once: newer readings of the same state do not read it again', [n, world.plans]); }
@@ -381,16 +369,21 @@ ok(title() === 'exhibit-site' && !$('su-held'), '…and is nobody’s unfinished
   Date.now = () => real() + 9 * 60000; world.text = '## Another section'; $('su-ia-go').press(); await tick(40);
   ok(!world.applied && /Another section/.test(right()) && focused(), '★ …but when it is no longer the same, nothing is written: the person sees the new one first', [world.applied, right().slice(0, 200)]);
   Date.now = real; }
-await fresh({ wide: false }); ok(world.plans === 0 && !$('su-ia-go') && !!$('su-card-go'), 'the narrow form is as it was: “Update…” first');
+// The first thing that needs the person opens where it stands, wide and narrow (picture 01).
+for (const w of [true, false]) {
+  const ov = overviewOf(); ov.sections[3].items.find((i) => i.id === P('exhibit-site')).needs = [{ cls: 'instructions-old' }]; Object.assign(ov.sections[3].items.find((i) => i.id === P('exhibit-site')), { stops: true, stopsWords: W('An old section stops it') });
+  await fresh({ wide: w, ov, plan: planOf(['exhibit-site']) }); ok(!$('su-ia-go') && text($('su-card-go')) === 'Update…', (w ? 'wide' : 'narrow') + ': “Update…” first');
+  await press($('su-card-go')); await tick(40); ok(!!$('su-ia-go') && (w ? on() === T.rowId('left') : !!dock().querySelector('[data-su-level="1"]')), '…its change opens in the same card');
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§11 after Update, and a notice');
 await fresh(); await go(P('ticket-search')); await press($('su-ia-go')); await tick(40);
 ok(wide() && title() === 'ticket-search' && /ticket-search updated/.test(right()) && !$('su-ia-go') && /^su-undo-/.test(doc.activeElement.id), '★ one stays on the branch, with the outcome and its Undo under the keyboard', [title(), right().slice(0, 120), doc.activeElement.id]);
 await go(P('alpha-notes')); ok(!/ticket-search updated/.test(right()), 'the outcome stands at its own branch, not at every one');
-await go('left'); ok(/ticket-search updated/.test(right()) && /harbor-docs · agent instructions/.test(right()), '…and under What is left, with the next thing open');
+await go('left'); ok(/ticket-search updated/.test(right()) && /harbor-docs · agent instructions/.test(right()), '…and under What is left, with what else can be updated');
 await fresh({ open: false }); await SU.openSetupAt({ section: 'agents-brain', item: P('tide-tables'), flow: 'folder', args: { domain: 'early-computing', project: 'tide-tables' }, from: 'page-btn' }); await tick();
-ok(wide() && on() === 'su-tn-kid' && title() === 'tide-tables · Project folder' && branch(P('tide-tables')).getAttribute('aria-expanded') === 'true' && dock().querySelector('.su-flow').contains(doc.activeElement), '★ “Folder not set”: the tree is at the project’s folder, the right side is that step, the keyboard in it', [on(), title(), doc.activeElement.id]);
+ok(wide() && on() === T.rowId(P('tide-tables')) && title() === 'tide-tables · Project folder' && dock().querySelector('.su-flow').contains(doc.activeElement), '★ “Folder not set”: the tree is at the project’s folder, the right side is that step, the keyboard in it', [on(), title(), doc.activeElement.id]);
 for (const w of [true, false]) {
   await fresh({ open: false, wide: w }); await SU.openSetupAt({ section: 'agents-brain', item: P('harbor-docs'), flow: 'skills', args: { harness: 'codex', domain: 'early-computing', project: 'harbor-docs' }, from: 'page-btn' }); await tick();
   ok(dock().querySelector('.su-flow').getAttribute('data-su-flow') === 'skills', '★ ' + (w ? 'wide' : 'narrow') + ': a notice about an agent’s skills lands on the skills, also when the project’s instructions wait too', dock().querySelector('.su-flow').getAttribute('data-su-flow'));
@@ -400,7 +393,7 @@ ok(title() === 'harbor-docs' && doc.activeElement.id === 'su-ia-go', '“Agent i
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§12 nothing written, the page behind, the search field, the gate');
-await fresh(); for (const k of [P('ticket-search'), P('harbor-docs'), 'harness:codex', 'section:backup', 'section:your-brain', 'left']) await go(k);
+await fresh(); for (const k of [P('ticket-search'), P('harbor-docs'), 'harness:codex', 'layer:github', 'layer:start', 'connect', 'left']) await go(k);
 ok(world.writes.length === 0, '★ opening Setup and walking through it writes nothing', world.writes);
 ok($('view-root').hasAttribute('inert') && $('sidebar').hasAttribute('inert') && !$('reader-root').hasAttribute('inert') && !$('rail').hasAttribute('inert'), 'the page behind takes no focus; the rail and a drawer above Setup do');
 resize(700); await tick(); ok(narrow() && !$('view-root').hasAttribute('inert') && kept.get('curator-next-setup-dock') === 'wide', 'a window under 800 px: the narrow form, the choice stays');
@@ -414,7 +407,7 @@ ok(!$('su-tree-find'), 'six projects: no search field');
   $('su-tree-find').focus(); await key('Escape'); ok(!dock().hidden && $('su-tree-find').value === '' && !!branch(P('alpha-notes')), 'Escape empties it first'); await key('Escape'); ok(dock().hidden, '…then closes');
   await fresh({ ov: overviewOf({ more: more.slice(0, 6) }) }); ok(!$('su-tree-find'), 'twelve: none'); }
 { const bad = []; await fresh({ runs: [{ runId: '20261215T100000Z-aaaaaa', kind: 'apply', items: [{ outcome: 'written', words: W('CLAUDE.md written') }] }] });
-  for (const k of ['left', P('ticket-search'), P('alpha-notes'), P('tide-tables'), 'harness:codex', 'harness:claude-code', 'section:backup', 'section:team', 'section:your-brain', 'section:get-started']) { await go(k);
+  for (const k of ['left', P('ticket-search'), P('alpha-notes'), 'away', P('tide-tables'), 'harness:codex', 'harness:claude-code', 'layer:github', 'layer:team', 'layer:start', 'connect']) { await go(k);
     for (const f of screenFaults(dock().innerHTML)) bad.push(k + ' ' + f.key + ' ' + f.detail);
     if (dock().querySelectorAll('.btn-primary:not(.btn-xs)').length > 1) bad.push(k + ': two primaries'); }
   ok(!bad.length, '★ one control per action and one primary on every branch', bad); }
@@ -508,7 +501,7 @@ ok(T.placeAfter('project:d/b', ['project:d/a', 'project:d/b', 'project:d/c'], ['
 ok(T.placeAfter('project:d/b', ['project:d/a', 'project:d/b'], ['project:d/a', 'project:d/z']).renamed === true && T.placeAfter('project:d/b', ['project:d/b'], ['project:e/z']).renamed === false, 'one gone and one new in the same domain is a new name');
 const without = (n, as) => { const ov = overviewOf(); const sec = ov.sections[3]; sec.items = sec.items.filter((i) => i.id !== P(n)).concat(as ? [at(proj(as))] : []); sec.order = sec.order.filter((k) => k !== P(n)).concat(as ? [P(as)] : []); return ov; };
 await fresh(); await go(P('alpha-notes')); world.ov = without('alpha-notes'); await SU.refreshSetup(); await tick();
-ok(title() === 'lecture-series' && doc.activeElement === branch(P('lecture-series')) && on() === T.rowId(P('lecture-series')), '★ deleted: the nearest project is chosen, the focus on its row', [title(), doc.activeElement.id]);
+ok(title() === 'exhibit-site' && doc.activeElement === branch(P('exhibit-site')) && on() === T.rowId(P('exhibit-site')), '★ deleted: the nearest project is chosen, the focus on its row', [title(), doc.activeElement.id]);
 await press(byAct('dismiss')); ok(!globalThis.__nav.length, '…nobody chose that one: × gives the page as it was');
 await fresh(); await go(P('alpha-notes')); world.ov = without('alpha-notes', 'alpha-journal'); await SU.refreshSetup(); await tick();
 ok(title() === 'alpha-journal' && doc.activeElement === branch(P('alpha-journal')), '★ renamed: the same project under its new name, the focus on its row', [title(), doc.activeElement.id]);
@@ -524,7 +517,7 @@ for (const w of [true, false]) {
   await fresh(none); const before = SU.setupLeftNow().count;
   await fresh({ ...none, ov: withNeed([{ cls: 'copy' }], { kind: 'needs', count: 1 }) });
   const m = SU.setupLeftNow(); const line = m.projects.find((l) => l.key === P('alpha-notes'));
-  const row = w ? branch(P('alpha-notes')) : $('su-li-project-early-computing-alpha-notes');
+  const row = w ? branch(P('alpha-notes')) : $('su-tn-project-early-computing-alpha-notes');
   ok(m.count === before + 1 && line.counted === true && line.markKind === 'needs-you' && /Needs you/.test(text(row)), '★ ' + form + ': another copy counts in “N left” and the tree, the count and the line say Needs you together', [before, m.count, line.markKind, text(row)]);
   ok(w ? text($('su-tn-left')).replace(/\D/g, '') === String(m.count) : /Setup · \d+ left/.test(text(dock())) && text(dock()).includes('Setup · ' + m.count + ' left'), '…the head says the same count', text(dock()).slice(0, 120));
   await press(row);
@@ -538,7 +531,7 @@ for (const w of [true, false]) {
   // A need only the page can answer: not counted, never green.
   await fresh({ ...none, ov: withNeed([], { kind: 'needs', count: 1, page: { count: 1, needClass: 'sync-incoming' } }) });
   const m2 = SU.setupLeftNow(); const l2 = m2.projects.find((l) => l.key === P('alpha-notes'));
-  const row2 = w ? branch(P('alpha-notes')) : $('su-li-project-early-computing-alpha-notes');
+  const row2 = w ? branch(P('alpha-notes')) : $('su-tn-project-early-computing-alpha-notes');
   ok(m2.count === before && l2.counted === false && /Needs you/.test(text(row2)), '★ ' + form + ': a need only its page answers is not counted, and its project is never green', [before, m2.count, text(row2)]);
   await press(row2);
   ok(/Newer handoffs wait in your backup/.test(text(dock())) && !/Nothing is left/.test(text(dock())), '…its branch names that need', text(dock()).slice(0, 400));
@@ -549,11 +542,12 @@ section('§15 the ··· menu of a project (F62): in the tree and beside its nam
   await fresh(); await go(P('alpha-notes'));
   const more = (n) => branch(P(n)).closest('li').querySelector('.su-tn-menu button');
   const named = dock().querySelector('.su-dh-menu button');
+  await press(branch('away')); await press(branch(P('alpha-notes')));
   ok(ORDER.every((n) => more(n) && more(n).getAttribute('data-prj-menu-project') === n && more(n).getAttribute('data-prj-menu-domain') === 'early-computing') && !branch('harness:codex').closest('li').querySelector('.su-tn-menu'), '★ every project has it, nothing else does');
   ok(named && named.getAttribute('data-prj-menu-project') === 'alpha-notes' && named.id !== more('alpha-notes').id, '★ and the chosen project beside its name, with an id of its own', named && named.id);
   const tabs = () => dock().querySelectorAll('.su-tn-menu button').filter((b) => b.getAttribute('tabindex') !== '-1').map((b) => b.getAttribute('data-prj-menu-project')).join();
   ok(tabs() === 'alpha-notes', 'Tab reaches the menu of the one row in the Tab order', tabs());
-  branch(P('alpha-notes')).focus(); const down = T.treeRows(SU.setupLeftNow(), { row: 'left' }, { order: ORDER.map(P) }); const nx = down[down.findIndex((r) => r.key === P('alpha-notes')) + 1];
+  branch(P('alpha-notes')).focus(); const down = T.treeRows(SU.setupLeftNow(), { row: 'left' }, { away: true }); const nx = down[down.findIndex((r) => r.key === P('alpha-notes')) + 1];
   await key('ArrowDown');
   ok(doc.activeElement.id === T.rowId(nx.key) && tabs() === nx.title, '★ the arrows take it along', [doc.activeElement.id, tabs()]);
   more(nx.title).focus(); const held = doc.activeElement; const e1 = await key('ArrowDown'); const e2 = await key('x');
@@ -561,7 +555,7 @@ section('§15 the ··· menu of a project (F62): in the tree and beside its nam
   // Another row is renamed or deleted through its ···.
   more('lecture-series').focus(); world.ov = without('lecture-series', 'lecture-notes'); await SU.refreshSetup(); await tick();
   ok(title() === 'alpha-notes' && doc.activeElement === branch(P('lecture-notes')), '★ another project renamed: the one on screen stays, the focus on the new name', [title(), doc.activeElement.id]);
-  await fresh(); await go('harness:codex'); more('lecture-series').focus(); const order0 = T.projectRows(SU.setupLeftNow(), ORDER.map(P)).map((l) => l.key); world.ov = without('lecture-series'); await SU.refreshSetup(); await tick();
+  await fresh(); await go('harness:codex'); more('lecture-series').focus(); const order0 = SU.setupLeftNow().projects.map((l) => l.key); world.ov = without('lecture-series'); await SU.refreshSetup(); await tick();
   const near = T.placeAfter(P('lecture-series'), order0, order0.filter((k) => k !== P('lecture-series'))).key;
   ok(title() === 'Codex' && doc.activeElement === branch(near), '★ another one deleted: the focus on the nearest row', [title(), doc.activeElement.id, near]);
   await fresh(); await go(P('alpha-notes')); dock().querySelector('.su-dh-menu button').focus(); world.ov = without('alpha-notes', 'alpha-journal'); await SU.refreshSetup(); await tick();
@@ -576,9 +570,9 @@ for (const w of [true, false]) {
   const form = w ? 'wide' : 'narrow';
   const ov = () => { const o = overviewOf(); o.sections[2].items.push({ ...harness('opencode', 'OpenCode', { state: 'needs-you' }), canHide: true }); return o; };
   world.hidden = []; world.hideSays = null;
-  const line = (k) => (w ? branch(k) : $('su-li-' + k.replace(/[^A-Za-z0-9_-]/g, '-')));
+  const line = (k) => branch(k);
   await fresh({ wide: w, ov: ov() }); const left0 = SU.setupLeftNow().count;
-  ok(!line('hidden') && !$('su-hide'), form + ': nothing about hiding while nothing is hidden and no agent is chosen');
+  ok(!$('su-show-opencode') && !$('su-hide'), form + ': nothing about hiding while nothing is hidden and no agent is chosen');
   await press(line('harness:codex')); ok(!$('su-hide'), '…and not on an agent that is connected');
   if (!w) await press($('su-level-back'));
   await press(line('harness:opencode'));
@@ -588,14 +582,12 @@ for (const w of [true, false]) {
   ok(/stays in the list/.test(text(dock())) && doc.activeElement === $('su-hide') && !!line('harness:opencode') === w, 'refused: said in the server’s words, the focus stays', text(dock()).slice(0, 200));
   world.hideSays = null;
   await press($('su-hide')); await tick(40);
-  ok(JSON.stringify(world.hidden) === '[{"harness":"opencode","hidden":true}]' && SU.setupLeftNow().count === left0 - 1, '★ hidden: one request, and it no longer counts as left', [world.hidden, left0, SU.setupLeftNow().count]);
-  ok(/Hidden on this computer/.test(text(dock())) && doc.activeElement === $('su-show-opencode'), '★ the hidden ones open, the way back in the focus', [text(dock()).slice(0, 300), doc.activeElement.id]);
+  ok(JSON.stringify(world.hidden) === '[{"harness":"opencode","hidden":true}]' && SU.setupLeftNow().count === left0 && !SU.setupLeftNow().agents.some((l) => l.harness === 'opencode'), '★ hidden: one request, and it is gone from the list', [world.hidden, left0, SU.setupLeftNow().count]);
+  ok(/Hidden on this computer/.test(text(dock())) && doc.activeElement === $('su-show-opencode'), '★ Connect another agent harness opens, where the hidden ones are, the way back in the focus', [text(dock()).slice(0, 300), doc.activeElement.id]);
   if (!w) await press($('su-level-back'));
-  const rows = w ? dock().querySelectorAll('.su-tn').map((n) => n.id) : dock().querySelectorAll('.su-li').map((n) => n.id);
-  const pre = w ? 'su-tn-' : 'su-li-';
-  ok(rows.indexOf(pre + 'harness-opencode') === -1 && rows.indexOf(pre + 'hidden') === rows.filter((r) => r.indexOf(pre + 'harness-') === 0).map((r) => rows.indexOf(r)).pop() + 1 && /Hidden ?1/.test(text(line('hidden'))), '★ one quiet line at the end of the agents', rows);
-  await press(line('hidden')); await press($('su-show-opencode')); await tick(40);
-  ok(world.hidden.length === 2 && world.hidden[1].hidden === false && !!$('su-hide') && /OpenCode/.test(text(dock())) && (w ? !line('hidden') : true) && focused(), '★ Show again: its own page opens, the line is gone', [world.hidden, doc.activeElement.id]);
+  ok(!line('harness:opencode') && !/Hidden/.test(text(dock().querySelector('.su-tree'))), '★ no row of its own: it is behind Connect another…', text(dock().querySelector('.su-tree')));
+  await press(line('connect')); await press($('su-show-opencode')); await tick(40);
+  ok(world.hidden.length === 2 && world.hidden[1].hidden === false && !!$('su-hide') && /OpenCode/.test(text(dock())) && focused(), '★ Show again: its own page opens', [world.hidden, doc.activeElement.id]);
 }
 
 SU.closeSetup();

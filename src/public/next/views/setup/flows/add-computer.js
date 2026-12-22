@@ -64,6 +64,26 @@ export function laneCardHtml(st, pro) {
       button({ kind: 'quiet', label: LANE_CARD.no, id: 'su-lane-no', attrs: { 'data-su-act': 'lane-no' } }) + '</div></section>';
 }
 
+/**
+ * v4.22.0: ADD ANOTHER COMPUTER, on a computer whose backup is connected already. The other one does the work
+ * (its own Add this computer), so this page only says what to do there, with the repository's address to copy.
+ */
+export const anotherFlow = {
+  id: 'another-computer',
+  title: 'Add another computer',
+  init() { return {}; },
+  html(st, ctx) {
+    const b = secOf(ctx && ctx.overview, 'backup');
+    const it = b && Array.isArray(b.items) ? b.items.find((i) => i && i.id === 'backup') : null;
+    const repo = (it && it.facts && it.facts.repo) || '';
+    return '<p class="su-lead">You do this on the other computer. Nothing changes here.</p>' +
+      '<ol class="su-num"><li>Install The Curator there and open it.</li><li>Open <b>Setup › GitHub and your computers</b> and press <b>Get it from GitHub</b>.</li>' +
+      '<li>Use the same repository' + (repo ? ': <b>' + esc(repo) + '</b>' : '') + '. That computer makes its own GitHub token.</li></ol>' +
+      (repo ? '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Copy the address', icon: 'copy', id: 'su-repo-copy', attrs: { 'data-su-act': 'copy-repo', 'data-su-value': 'https://github.com/' + repo } }) + '</p>' : '');
+  },
+  async press(act, el, st, api) { if (act === 'copy-repo') await api.copy(el.getAttribute('data-su-value') || ''); },
+};
+
 /** The harnesses on this computer and whether each is connected. Pure. */
 export function harnessRows(ov) {
   const s = secOf(ov, 'connect');
@@ -133,7 +153,8 @@ export const flow = {
   async press(act, el, st, api) {
     const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';
     if (/^(bk|gh)-/.test(act)) {
-      if (await backupPress(act, el, st, api, 'pull')) { await api.refresh(); st.travel = await api.get('/api/setup/connect/travel').catch(() => null); api.render(); }
+      // v4.22.0 (P15): just connected: the travel facts and the fast lane's question are read together (`load`), as when the step opens connected.
+      if (await backupPress(act, el, st, api, 'pull')) { await api.refresh(); st.travel = null; await flow.load(st, api); api.render(); }
       return;
     }
     if (act === 'lane-no') { st.laneDecision = 'later'; api.render(); api.focus('su-continue'); return; }

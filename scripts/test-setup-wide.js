@@ -135,7 +135,7 @@ section('§3 the head: one kit toggle beside the ×');
   const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
   register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
 }
-const P = await import('../src/public/next/views/setup/page.js');
+const { setupScreen } = await import('./test-helpers/setup-screen.mjs');
 const V = await import('../src/public/next/views/setup/level.js');
 const L = await import('../src/public/next/views/setup/left.js');
 const { macOverview, macPlan } = await import('./fixtures/setup-left/macbook.mjs');
@@ -156,8 +156,8 @@ for (const wide of [false, true]) {
 }
 ok(V.levelHead(m, {}).includes('aria-pressed="false"'), 'no state given → normal (the fail-safe)');
 // Simple and Pro: the unread-overview head (page.js) draws the same group in both layouts.
-const simple = P.panelHtml(null, { pro: false, wide: true });
-const pro = P.panelHtml(null, { pro: true, wide: true });
+const simple = setupScreen(null, { pro: false, wide: true });
+const pro = setupScreen(null, { pro: true, wide: true });
 ok(toggles(simple).length === 1 && JSON.stringify(toggles(simple)) === JSON.stringify(toggles(pro)), 'the first-read head: the same ONE toggle in Simple and Pro');
 ok(toggles(simple)[0] && toggles(simple)[0].includes('aria-pressed="true"'), 'and it carries the wide state there too');
 

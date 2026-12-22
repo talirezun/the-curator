@@ -1,36 +1,48 @@
-// views/setup/tree.js — THE WIDE SETUP'S TREE (v4.20.0, F47–F50; pictures
-// 15-setup-wide-*): every branch of Setup with its state, and where the panel
-// is now.
+// views/setup/tree.js — SETUP IN LAYERS (v4.22.0; owner approval 2026-12-22,
+// pictures setup-design/01–08): six blocks in one fixed order,
 //
-// PURE and DOM-free (scripts/test-setup-tree.js). Narrow and wide are two
-// forms of ONE state: `placeOf` reads the panel's own state (wire.js S: page,
-// view, flow) and says which row of the tree that is. The tree keeps nothing.
+//   What is left · Start · GitHub and your computers · Agents · Team · Projects
 //
-// ORDER (owner, 2026-12-16): what needs something stands first, then the rest
-// in the order of the projects list. A row says a word only when it is not
-// fine: Ready and Connected are the mark alone.
+// A block is a PAGE when it holds a few different things (one press shows it),
+// and a LIST when it holds many of the same thing (its rows stand in it). Each
+// layer needs only those above it; Projects is last, because it is the only
+// list without a limit. A need never moves a row: its mark shows it in place,
+// and What is left names it. (Replaces "what needs something stands first",
+// owner 2026-12-16.)
 //
-// KEYS (wire.js treeKey): up and down move, right opens a group, left closes it
-// or goes to the parent, Home and End, a letter jumps to the next name. Enter
-// shows the branch. One row is in the Tab order (the roving tabindex).
+// PURE and DOM-free (scripts/test-setup-tree.js). Narrow and wide draw the SAME
+// blocks and are two forms of ONE state: `placeOf` reads the panel's own state
+// (wire.js S: page, flow) and says which row that is. The tree keeps nothing.
+//
+// A row says a word only when it is not fine; the words of an empty ring are
+// for a screen reader (nothing there needs the person).
+//
+// KEYS (wire.js treeKey): up and down move, right opens a list, left closes it
+// or goes to its head, Home and End, a letter jumps to the next name. Enter
+// shows the row. One row is in the Tab order (the roving tabindex).
 
-import { markerShape, actionMarkKind } from '../../shared/status.js';
+import { markerShape } from '../../shared/status.js';
+import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { KEEP_COMPUTERS_IN_STEP, AI_APPS } from '../../shared/words.js';
 import { liveLine, optionButton } from './page.js';
 import { LEVEL_TEXT, esc } from './level.js';
-import { faceOf, hiddenLine } from './left.js';
+import { faceOf } from './left.js';
+import { idOf } from './parts.js';
 
-export const TREE_WORDS = Object.freeze({ left: 'What is left', find: 'Find a project', none: 'No project has that name.', commit: 'Changes to commit' });
+export const TREE_WORDS = Object.freeze({ left: 'What is left', find: 'Find a project', none: 'No project has that name.', commit: 'Changes to commit',
+  connect: 'Connect another…', connectTitle: 'Connect another agent harness', noProjects: 'None yet', away: (n) => n + ' without a folder here', fewer: 'Show fewer' });
 /** The search field appears only above this many projects (owner, 2026-12-16). */
 export const FIND_OVER = 12;
-/** Sections that are no branch: their lines are the two groups, and Orchestrate is a part of each project. */
-const NO_BRANCH = Object.freeze(['connect', 'agents-brain', 'orchestrate']);
-/** After the groups, in this order (what needs something first). */
-const SECTION_ORDER = Object.freeze(['backup', 'team', 'github', 'your-brain', 'get-started', 'messaging']);
 
-/** What a flow without a title of its own is called as a row and as the right side's title. */
-const FLOW_TITLES = Object.freeze({ folder: 'Project folder', skills: 'Curator skills', instructions: 'Agent instructions', goals: 'What you came for',
+/** The layer a section belongs to: links keep the section's name, and land on its part of the layer's page. */
+export const LAYER_OF = Object.freeze({ 'get-started': 'start', 'your-brain': 'start', backup: 'github', github: 'github', team: 'team', messaging: 'team' });
+/** A layer's own section (what a press on its block opens). */
+export const SECTION_OF = Object.freeze({ start: 'get-started', github: 'backup', team: 'team' });
+const LOOK = Object.freeze({ start: { icon: 'key', brain: 'you' }, github: { icon: 'git', brain: '' }, team: { icon: 'team', brain: 'team' }, agents: { icon: 'harness', brain: 'agents' }, projects: { icon: 'project', brain: 'agents' } });
+
+/** What a flow without a title of its own is called as the page's title. */
+const FLOW_TITLES = Object.freeze({ folder: 'Project folder', skills: 'Curator skills', instructions: 'Agent instructions',
   remove: LEVEL_TEXT.remove, lane: KEEP_COMPUTERS_IN_STEP, 'fix-all': LEVEL_TEXT.fixAll, 'backup-connect': 'Connect Backup', connect: 'Connect an agent harness',
   harness: 'Connect an agent harness', custom: 'Connect an agent harness', extension: 'Connect an agent harness', 'chat-app': AI_APPS.connect, undo: 'Undo' });
 export function flowTitle(f) {
@@ -41,15 +53,15 @@ export function flowTitle(f) {
   return (typeof m.titleOf === 'function' ? m.titleOf(f.st) : '') || (typeof m.title === 'string' ? m.title : '') || 'Setup';
 }
 
-// v4.21.0 (WP5): `phone` (Phone & web) is one of the agents' rows.
 const isOne = (k) => /^(project|harness):/.test(String(k || '')) || k === 'phone';
-const groupOf = (k) => (/^project:/.test(String(k || '')) ? 'projects' : /^harness:|^hidden$|^phone$/.test(String(k || '')) ? 'agents' : null);
+/** A section as a row: its layer, or the list it is about. */
+const rowOfSection = (sec) => (LAYER_OF[sec] ? 'layer:' + LAYER_OF[sec] : sec === 'connect' ? 'connect' : sec === 'agents-brain' ? 'projects' : 'left');
 
 /**
  * WHERE THE PANEL IS, as a row of the tree. Pure.
- *   s = { page, view, flow: {id, mod, st, target, card, auto}, itemTitle?: (id) => string }
- * → { row, kid }: `row` is 'left' | 'project:…' | 'harness:…' | 'section:…' |
- * 'group:projects' | 'group:agents'; `kid` the title of the step or item open under it, or null.
+ *   s = { page, flow: {id, mod, st, target, card, auto} }
+ * → { row, kid }: `row` is 'left' | 'layer:…' | 'project:…' | 'harness:…' | 'phone' | 'connect' | 'projects';
+ * `kid` the title of the step open there, or null: the page's title says it, never a row more.
  * A preview Setup opened by itself (`auto`) is the branch itself, never a step.
  */
 export function placeOf(s) {
@@ -57,76 +69,62 @@ export function placeOf(s) {
   const f = s && s.flow && !s.flow.auto ? s.flow : null;
   if (f && !f.card) {
     const a = (f.target && f.target.args) || {};
-    const kid = flowTitle(f);
     const item = String((f.target && f.target.item) || '');
-    if (['orchestrate', 'team', 'team-leave'].indexOf(f.id) !== -1 && a.domain && a.project) return { row: 'project:' + a.domain + '/' + a.project, kid };
-    // Phone & web's flow IS its row: no second row under it.
+    // Claude & ChatGPT's flow IS its page.
     if (item === 'phone' && f.id === 'phone') return { row: 'phone', kid: null };
-    if (isOne(item)) return { row: item, kid };
-    const sec = f.target && f.target.section;
-    return { row: sec === 'connect' ? 'group:agents' : sec === 'agents-brain' ? 'group:projects' : !sec || sec === 'orchestrate' ? 'left' : 'section:' + sec, kid };
+    const row = ['orchestrate', 'team', 'team-leave'].indexOf(f.id) !== -1 && a.domain && a.project ? 'project:' + a.domain + '/' + a.project
+      : isOne(item) ? item : rowOfSection(f.target && f.target.section);
+    return { row, kid: flowTitle(f) };
   }
-  if (!pg || pg.kind === 'recent') return { row: 'left', kid: null };
+  if (!pg || pg.kind === 'recent' || pg.kind === 'left') return { row: 'left', kid: null };
   if (pg.kind === 'fixall') return { row: 'left', kid: LEVEL_TEXT.fixAll };
   if (pg.kind === 'item') {
     if (pg.key === 'commit') return { row: 'left', kid: TREE_WORDS.commit };
-    // A card's own step has its own row only when it is another thing than the branch's one need.
+    // A card's own step names itself only when it is another thing than the branch's one need.
     return { row: pg.key, kid: f && f.own ? flowTitle(f) : null };
   }
-  const v = s.view;
-  if (v && v.kind === 'item' && isOne(v.item)) return { row: v.item, kid: null };
-  const row = pg.section === 'connect' ? 'group:agents' : pg.section === 'agents-brain' ? 'group:projects' : pg.section === 'orchestrate' ? 'left' : 'section:' + pg.section;
-  const own = v && v.kind === 'item' && v.item !== pg.section ? (s.itemTitle ? s.itemTitle(v.item) : '') || v.item : pg.section === 'orchestrate' ? 'Orchestrate' : null;
-  return { row, kid: own };
+  return { row: rowOfSection(pg.section), kid: null };
 }
 
-const quiet = (w) => (w === 'Ready' || w === 'Connected' ? '' : w || '');
-const branch = (l) => { const f = faceOf(l); return { key: l.key, title: l.title, word: quiet(f.word), markKind: f.markKind, dim: l.dim === true }; };
-
-/** The projects as the tree lists them: what needs something first, then the projects list's own order. Pure. */
-export function projectRows(m, order) {
-  const need = new Map((m.items || []).map((i, n) => [i.key, n]));
-  const at = new Map((Array.isArray(order) ? order : []).map((id, n) => [id, n]));
-  const rank = (l, i) => (need.has(l.key) ? need.get(l.key) : (faceOf(l).markKind === 'needs-you' ? 1e5 : 1e6) + (at.has(l.key) ? at.get(l.key) : 1e4 + i));
-  return m.projects.map((l, i) => ({ l, r: rank(l, i) })).sort((a, b) => a.r - b.r).map((x) => x.l);
-}
+const branch = (l) => { const f = faceOf(l); return { key: l.key, title: l.title, word: f.word, markKind: f.markKind, dim: l.dim === true || f.markKind === 'off' }; };
+/** A project with no folder on this computer: folded into one line at the end. */
+export const isAway = (l) => l.word === 'Folder not set';
 
 /**
- * The tree's rows, top to bottom: [{ key, title, word, markKind?, dim, level, group?, open?, parent?, on, kid? }].
- *   m = leftModel(…), place = placeOf(…), o = { order: [ids], find: string, shut: {projects, agents} }
+ * The rows, top to bottom: [{ key, title, sub?, word, markKind?, dim, level, look?, group?, open?, parent?, add?, fold?, on }].
+ *   m = leftModel(…), place = placeOf(…), o = { find: string, shut: {projects, agents}, away: boolean, left: boolean }
+ * `away`: the projects without a folder here are shown; `left` false: the narrow form, whose card stands above.
  * Pure; what the keyboard walks is exactly this list.
  */
 export function treeRows(m, place, o) {
   const x = o || {};
   const shut = x.shut || {};
   const rows = [];
-  const find = m.projects.length > FIND_OVER ? String(x.find || '').trim().toLowerCase() : '';
-  const add = (r) => {
-    const here = place.row === r.key;
-    rows.push(Object.assign({ level: 1, dim: false, word: '' }, r, { on: here && !place.kid }));
-    if (here && place.kid && !r.group) rows.push({ key: 'kid', title: place.kid, word: '', dim: false, level: (r.level || 1) + 1, parent: r.key, on: true, kid: true });
-  };
-  const group = (id, title, lines, n, last) => {
+  const add = (r) => rows.push(Object.assign({ level: 1, dim: false, word: '' }, r, { on: place.row === r.key }));
+  const block = (id) => add(Object.assign({}, m.layers.find((l) => l.key === 'layer:' + id), { look: LOOK[id] }));
+  const list = (id, title, n, lines) => {
     const key = 'group:' + id;
-    const open = find && id === 'projects' ? true : shut[id] !== true;
-    add({ key, title, word: String(n), group: id, open });
-    if (!open) return;
-    for (const l of lines) add(Object.assign(branch(l), { level: 2, parent: key }));
-    if (last) add(Object.assign(branch(last), { level: 2, parent: key }));
-    if (place.row === key && place.kid) rows.push({ key: 'kid', title: place.kid, word: '', dim: false, level: 2, parent: key, on: true, kid: true });
+    const open = shut[id] !== true || (id === 'projects' && !!find);
+    add({ key, title, word: String(n), group: id, open, look: LOOK[id] });
+    if (open) for (const l of lines) add(Object.assign(l, { level: 2, parent: key }));
   };
-  add({ key: 'left', title: TREE_WORDS.left, word: m.count ? String(m.count) : '', markKind: m.red ? 'error' : m.amber ? 'needs-you' : m.count ? 'update' : 'ready' });
-  const projects = projectRows(m, x.order);
-  group('projects', LEVEL_TEXT.projects, find ? projects.filter((l) => String(l.title).toLowerCase().indexOf(find) !== -1) : projects, m.projects.length);
-  // After them the one line for those the person hid on this computer (F35).
-  group('agents', LEVEL_TEXT.agents, m.agents, m.agents.length, hiddenLine(m));
-  const secs = m.sections.filter((s) => NO_BRANCH.indexOf(s.section) === -1);
-  const pos = (s) => { const i = SECTION_ORDER.indexOf(s.section); return (s.counted ? 0 : 100) + (i === -1 ? 50 : i); };
-  secs.slice().sort((a, b) => pos(a) - pos(b)).forEach((s, i) => add(Object.assign(branch(s), { gap: i === 0 })));
+  const find = m.projects.length > FIND_OVER ? String(x.find || '').trim().toLowerCase() : '';
+  if (x.left !== false) add({ key: 'left', title: TREE_WORDS.left, word: m.count ? String(m.count) : '', markKind: m.red ? 'error' : m.count ? 'needs-you' : 'ready' });
+  block('start');
+  block('github');
+  list('agents', LEVEL_TEXT.agents, m.agents.length, m.agents.map((l) => Object.assign(branch(l), l.kind === 'phone' ? { glyph: 'phone' } : {})).concat([{ key: 'connect', title: TREE_WORDS.connect, add: true }]));
+  block('team');
+  if (!m.projects.length) { add({ key: 'projects', title: LEVEL_TEXT.projects, sub: TREE_WORDS.noProjects, word: 'Not yet', markKind: 'off', look: LOOK.projects }); return rows; }
+  if (find) list('projects', LEVEL_TEXT.projects, m.projects.length, m.projects.filter((l) => String(l.title).toLowerCase().indexOf(find) !== -1).map(branch));
+  else {
+    const gone = m.projects.filter(isAway);
+    const shown = x.away === true || gone.some((l) => l.key === place.row);
+    list('projects', LEVEL_TEXT.projects, m.projects.length, m.projects.filter((l) => !isAway(l)).map(branch)
+      .concat(shown ? gone.map(branch) : [], gone.length ? [{ key: 'away', title: shown ? TREE_WORDS.fewer : TREE_WORDS.away(gone.length), dim: true, fold: true, open: shown }] : []));
+  }
   return rows;
 }
 
-const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 export const rowId = (key) => 'su-tn-' + idOf(key);
 
 /**
@@ -150,32 +148,42 @@ export function tabRow(rows, focus) {
   return (focus && rows.find((r) => r.key === focus)) || rows.find((r) => r.on) || rows[0];
 }
 
-function rowHtml(r, tab, kids, menuOf) {
-  // The place of a project's own ··· menu (Rename…, Delete…): beside the row, never inside it, in room every row keeps free.
+/** A row's state: its word (a ready one says nothing, an empty ring only to a screen reader) and its mark. */
+const wordHtml = (r) => (!r.word || r.markKind === 'ready' ? '' : r.markKind === 'off' ? '<span class="visually-hidden">' + esc(r.word) + '</span>' : '<em>' + esc(r.word) + '</em>');
+const markHtml = (r) => (r.markKind ? markerShape(r.markKind, 16) : '');
+const readyHtml = (r) => (r.markKind === 'ready' ? '<span class="visually-hidden">' + esc(r.word || 'Ready') + '</span>' : '');
+
+function rowHtml(r, tab, kids, x) {
+  // A project's own ··· menu (Rename…, Delete…) stands in the free room before its name: it covers no state and moves nothing.
   // Tab reaches the menu of the one row that is in the Tab order; the arrows take it along (wire.js treePress).
-  const menu = menuOf && /^project:/.test(r.key) ? menuOf(r.key, r === tab) : '';
-  const inner = (r.group ? ROW_CHEVRON : r.kid ? '' : markerShape(actionMarkKind(r.markKind || 'off', r.word), 14)) + '<b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '');
-  const open = r.group ? r.open : kids ? true : null;
-  return '<li role="none"' + (r.gap ? ' class="su-gap"' : menu ? ' class="su-tn-has"' : '') + '>' + optionButton({ cls: 'su-tn' + (r.group ? ' su-tg' : r.kid ? ' su-tk' : '') + (r.dim ? ' is-dim' : ''), id: rowId(r.key),
-    act: r.group ? 'tree-fold' : r.kid ? 'tree-kid' : 'branch', value: r.group || r.key, inner,
-    extra: ' role="treeitem" aria-level="' + r.level + '" aria-selected="' + (r.on ? 'true' : 'false') + '" tabindex="' + (r === tab ? '0' : '-1') + '"' +
-      (open === null ? '' : ' aria-expanded="' + (open ? 'true' : 'false') + '"') + (kids ? ' aria-owns="' + rowId(r.key) + '-in"' : '') }) +
-    (menu ? '<span class="su-tn-menu">' + menu + '</span>' : '') +
-    (kids ? '<ul role="group" id="' + rowId(r.key) + '-in">' + kids + '</ul>' : '') + '</li>';
+  const menu = x.menuOf && /^project:/.test(r.key) ? x.menuOf(r.key, r === tab) : '';
+  const tile = r.look ? '<span class="su-ly-ic"' + (r.look.brain ? ' data-brain="' + r.look.brain + '"' : '') + ' aria-hidden="true">' + icon(r.look.icon, { size: 16 }) + '</span>' : '';
+  const inner = r.key === 'left' ? '<span class="su-ly-ic is-mark">' + markHtml(r) + '</span><b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '')
+    : r.group ? tile + '<b>' + esc(r.title) + '</b><small>' + esc(r.word) + '</small><span class="su-ly-fold">' + ROW_CHEVRON + '</span>'
+      : r.look ? tile + '<span class="su-ly-t"><span><b>' + esc(r.title) + '</b>' + readyHtml(r) + markHtml(r) + '</span><span><small>' + esc(r.sub || '') + '</small>' + wordHtml(r) + '</span></span>'
+        : '<b>' + esc(r.title) + (r.glyph ? icon(r.glyph, { size: 14 }) : '') + '</b>' + readyHtml(r) + wordHtml(r) + markHtml(r) + (r.fold && !r.open ? ROW_CHEVRON : '');
+  const top = r.level === 1;
+  const act = r.group ? 'tree-fold' : r.fold ? 'tree-away' : 'branch';
+  const find = r.group === 'projects' && r.open && x.findHtml ? x.findHtml : '';
+  return '<li role="none"' + (top ? ' class="su-ly' + (r.key === 'left' ? ' is-left' : '') + '"' : menu ? ' class="su-tn-has"' : '') + '>' +
+    optionButton({ cls: 'su-tn' + (top ? ' su-ly-h' : '') + (r.dim ? ' is-dim' : '') + (r.add ? ' is-add' : ''), id: rowId(r.key), act, value: r.group || r.key, inner,
+      extra: ' role="treeitem" aria-level="' + r.level + '" aria-selected="' + (r.on ? 'true' : 'false') + '" tabindex="' + (r === tab ? '0' : '-1') + '"' +
+        (r.group || r.fold ? ' aria-expanded="' + (r.open ? 'true' : 'false') + '"' : '') + (kids ? ' aria-owns="' + rowId(r.key) + '-in"' : '') }) +
+    (menu ? '<span class="su-tn-menu">' + menu + '</span>' : '') + find +
+    (kids ? '<ul role="group" class="su-ly-rows" id="' + rowId(r.key) + '-in">' + kids + '</ul>' : '') + '</li>';
 }
 
-/** The left side: the search field (only above FIND_OVER projects), then the tree. */
+/** The blocks. The search field (only above FIND_OVER projects) stands in the Projects block, above its rows. */
 export function treeHtml(m, place, o) {
-  const x = o || {};
+  const x = Object.assign({}, o);
   const rows = treeRows(m, place, x);
   const tab = tabRow(rows, x.focus);
-  const under = (key) => rows.filter((r) => r.parent === key).map((r) => rowHtml(r, tab, under(r.key), x.menuOf)).join('');
-  const find = m.projects.length > FIND_OVER
+  const none = m.projects.length > FIND_OVER && String(x.find || '').trim() && !rows.some((r) => /^project:/.test(r.key)) ? liveLine('su-line su-find-none', TREE_WORDS.none, 'status') : '';
+  x.findHtml = m.projects.length > FIND_OVER
     ? '<div class="cn-field su-find"><label class="visually-hidden" for="su-tree-find">' + TREE_WORDS.find + '</label><input type="search" class="cn-input" id="su-tree-find" data-su-filter="tree" placeholder="' +
-      TREE_WORDS.find + '…" autocomplete="off" spellcheck="false" value="' + esc(x.find || '') + '"></div>' : '';
-  const none = find && String(x.find || '').trim() && !rows.some((r) => /^project:/.test(r.key)) ? liveLine('su-line su-find-none', TREE_WORDS.none, 'status') : '';
-  return '<div class="su-side">' + find + none + '<ul class="su-tree" role="tree" aria-label="Setup">' +
-    rows.filter((r) => !r.parent).map((r) => rowHtml(r, tab, under(r.key), x.menuOf)).join('') + '</ul></div>';
+      TREE_WORDS.find + '…" autocomplete="off" spellcheck="false" value="' + esc(x.find || '') + '">' + none + '</div>' : '';
+  const under = (key) => rows.filter((r) => r.parent === key).map((r) => rowHtml(r, tab, '', x)).join('');
+  return '<ul class="su-tree" role="tree" aria-label="Setup">' + rows.filter((r) => !r.parent).map((r) => rowHtml(r, tab, under(r.key), x)).join('') + '</ul>';
 }
 
 /**
@@ -201,5 +209,5 @@ export function treeKey(rows, at, key) {
   for (let n = 1; n <= rows.length; n++) { const c = rows[(i + n) % rows.length]; if (String(c.title).toLowerCase().startsWith(k)) return { focus: c.key }; }
   return null;
 }
-/** The group a row stands in ('projects' | 'agents' | null): a closed group opens when the panel lands in it. */
-export const groupOfRow = (row) => groupOf(row) || (/^group:/.test(String(row || '')) ? row.slice(6) : null);
+/** The list a row stands in ('projects' | 'agents' | null): a closed list opens when the panel lands in it. */
+export const groupOfRow = (row) => (/^project:/.test(String(row || '')) ? 'projects' : /^harness:|^phone$|^connect$/.test(String(row || '')) ? 'agents' : null);

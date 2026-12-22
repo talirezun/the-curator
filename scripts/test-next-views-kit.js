@@ -970,10 +970,6 @@ section('11. What §10 CANNOT see, pinned by name because a browser found it');
      know that this list came from rendering the app, and that the scan above
      is a floor rather than a proof. */
   const PINNED = [
-    // The Setup release: the two onboarding.css pins left with that file; the
-    // Setup panel's own small control is Home's chip (the × is the kit's
-    // iconButton, sized by .btn).
-    ['views/setup/setup.css', '.su-home-chip', /height:\s*var\(--control-md\)/],
     ['views/domains.css', '.dm-dismiss-btn', /height:\s*var\(--control-sm\)/],
     ['views/domains.css', '.dm-group-fixall-btn', /height:\s*var\(--control-sm\)/],
     // `.mem-refresh` WAS HERE, at its browser-found 51x16. v3.65.0's Context
