@@ -238,6 +238,7 @@ const M = synthT.CONFLICT_MARKER;
 {
   const r = await mergeFactsForPage(['Fact A.'], [from(A_ID, ['Fact A.']), from(B_ID, ['Fact A.'])]);
   assertEq(r, { unifiedFacts: ['Fact A.'], conflicts: 0 }, 'the same text twice is kept once');
+  assertEq((await mergeFactsForPage(['Fact A.', 'Fact B.', 'fact a.'], [])).unifiedFacts, ['Fact A.', 'Fact B.'], '…also when the page itself holds it twice');
 }
 {
   const r = await mergeFactsForPage([], [from(A_ID, ['Laser output is 5 mW']), from(B_ID, ['Laser output is 5 MW'])]);

@@ -16,7 +16,7 @@
  * REWRITTEN with the words that must say so. A rule that is dropped or added
  * moves that table, never the rule of this suite.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -187,7 +187,9 @@ section('6. Another agent harness, another computer, the handoff before this one
   const named = await MCP.getProjectContextHandler({ ...p, scope: 'claude-code' }, STORAGE);
   ok(named.newerElsewhere && named.newerElsewhere.scope === 'codex' && /A NEWER save is in another scope: `codex` \(codex\)/.test(named.report), 'a NAMED scope says that somebody saved later in another one', named.report);
   const codex = await MCP.getWorkingStateHandler({ ...p, scope: 'codex' }, STORAGE);
-  ok(!codex.newerElsewhere && !/NEWER save/.test(codex.report), 'CONTROL: the newest scope, by name, says nothing');
+  utimesSync(path.join(DOM, 'work', 'state', 'two', 'claude-code', M, 'current.md'), new Date(), new Date(Date.now() + 60000));
+  const arrived = await MCP.getWorkingStateHandler({ ...p, scope: 'codex' }, STORAGE);
+  ok(!codex.newerElsewhere && !/NEWER save/.test(codex.report) && !arrived.newerElsewhere, 'CONTROL: the newest scope, by name, says nothing, also when an OLDER save only arrived later');
   await wait();
   await WS.saveWorkingState('work', { project: 'two', scope: 'claude-code', harness: 'claude-code', machine: 'desk-2', headline: 'from the other computer', nowState: 'x' });
   const both = await MCP.getWorkingStateHandler({ ...p, scope: 'claude-code' }, STORAGE);
