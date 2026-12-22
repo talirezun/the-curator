@@ -764,7 +764,7 @@ If the folder on this computer already holds other files, Setup stops first and 
 
 ### What Setup is
 
-**Setup** is one panel on the right side of the screen, headed **"Setup · N left"**, or **"Setup · nothing left"**. It is about **this computer**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
+**Setup** is one panel on the right side of the screen, headed **"Setup · N left"**, or **"Setup · nothing left"**. In the first seconds after the app starts it reads **"Setup · checking…"** with a quiet ring, until that first check has ended. It is about **this computer**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
 
 - **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with the × at its top right, and it does not open by itself again. An install that already has a domain or a connected agent harness is never reopened automatically.
 - **Open it at any time** from the **Setup** entry at the bottom of the rail (on every page), and from any **Fix in Setup** door.
@@ -844,7 +844,7 @@ Setup is **one place to do, many places to see**. Home, Your brain, Team's brain
 2. **Already using The Curator on another computer?** Press **Get it from GitHub…** instead: your brain comes down, and nothing there changes.
 3. **Add a GitHub token…** (optional) lets The Curator read your code on GitHub and show when a change is merged.
 
-Once Backup is connected: **Add another computer…** (in the drawing) tells you what to do on the other computer (install, open **Setup › GitHub and your computers**, press **Get it from GitHub**, use the same repository) with **Copy the address**. Below the drawing are **Automatic backup** and **Keep your computers in step** ([the fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)); below them, **GitHub access** (next).
+Once Backup is connected, the line between this computer and GitHub has no tick while old changes wait, a backup failed or one stopped part-way. **Add another computer…** (in the drawing) tells you what to do on the other computer (install, open **Setup › GitHub and your computers**, press **Get it from GitHub**, use the same repository) with **Copy the address**. Below the drawing are **Automatic backup** and **Keep your computers in step** ([the fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)); below them, **GitHub access** (next).
 
 **Agents.** Every harness found on this computer has a row. A row that is not connected has an empty ring and **Connect…**; a connected one is ✓, or **Waiting** until its first question. **Connect another…** holds the harnesses not found here, **Cursor or any other**, and those you chose not to see (**Show again**). **Claude & ChatGPT** *(v4.21.0)* is the last row: Claude and ChatGPT on your phone and the web, reading your brain through a small server of your own. It is optional, so it is never counted; once set up it says **Connected** with the backup it reads, or **Update available**. Every step: [§15c](#15c-your-brain-on-your-phone-claude--chatgpt).
 
@@ -1464,7 +1464,7 @@ Open **Agents' brain** and pick a project in the sidebar. The page has a header 
 
 While one agent plans the work, the first tab is called **Tasks** ([what you see then](multi-harness-guide.md#what-you-see)). When you open it or come back to the window, the app asks GitHub whether a pull request that waits for a merge was merged, and shows it. How to work with several agents, several computers or other people is in its own guide: [One project, several AI agents](multi-harness-guide.md).
 
-**Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full; an older save keeps only its headline.
+**Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full, and so is the one before it (the app calls it *The handoff before the latest*); an older save keeps only its headline.
 
 ```text
 Agents' brain / Projects                                   [Setup for this project]
@@ -1778,7 +1778,7 @@ Pick one per project and write it into the brief, where every agent reads it.
 | **Several agent harnesses on one computer** | Two agents on the same project | Nothing, or for several threads each: *"Each agent saves under its own scope: `<harness>-<topic>` (e.g. `antigravity-api`, `claude-code-ui`); never save under another agent's scope."* |
 | **Handing a session over** | Context full, another agent harness, another computer | Nothing: it is a habit, below |
 
-**What each one costs.** With one stream, the full text of yesterday's handoff is gone when today's lands; only its headline stays. With one scope per session, **Earlier work** gets longer; name the topic, not only the date. With one per work-stream, reuse the name while the work continues: a new name for the same work splits its history.
+**What each one costs.** With one stream, only the latest handoff and the one before it keep their full text; an older save keeps its headline. With one scope per session, **Earlier work** gets longer; name the topic, not only the date. With one per work-stream, reuse the name while the work continues: a new name for the same work splits its history.
 
 **Several computers.** Back up before you start and after your last save, or turn on the fast lane. The brief has no computer in its path, so edit it on one computer and back up before you edit it on the other. The whole picture, and what travels by git: [Situation 2](multi-harness-guide.md#situation-2-one-person-two-or-three-computers).
 
@@ -1807,9 +1807,9 @@ Both are right, for different work, and the scope line in your brief decides.
 | | One handoff (the same name every time) | New ones (a new name) |
 |---|---|---|
 | **Right when** | You only need *where things stand now* | Each session's handoff should stay, or several threads run side by side |
-| **What you keep** | The newest in full, older ones as a headline | Every handoff in full |
+| **What you keep** | The latest and the one before it in full, older ones as a headline | Every handoff in full |
 | **Resuming** | Always simple | `latest` opens the newest; name a scope for another |
-| **The cost** | Yesterday's full text is gone | A longer **Earlier work** list |
+| **The cost** | Older full texts are gone | A longer **Earlier work** list |
 
 Do not start a new name for work that simply continues.
 
@@ -2026,7 +2026,7 @@ Home reads from the top: what needs you, who is working now, how it all connects
 
 **Your other computers** are never live: they show what arrived from them, *as of its backup*, or *last change 2 min ago* when they are [kept in step](#the-fast-lane-keep-your-computers-in-step-v4180). What The Curator knows about them is what they saved, never their setup. If you work in a [Team project](multi-harness-guide.md#situation-3-several-people-a-team-project), the other people stand there too, *as of their last update*. While one agent plans a project, each row names its task.
 
-**The backup line** beside the first sentence appears while something here is not on GitHub yet, with **Back up now** and whether automatic backup is on.
+**The backup line** beside the first sentence appears while something here is not on GitHub yet, with **Back up now** and whether automatic backup is on. While **Needs you** already says *N changes not backed up*, the line is not repeated.
 
 Below are up to three lists. Each row has one button:
 
@@ -2449,7 +2449,7 @@ The AI reads your document and creates:
 - An updated **index** — a master catalog of everything in this domain
 - A **log entry** — a record of this add with today's date
 
-**Nothing is left out without a word.** If the AI planned a page and then did not send it, The Curator asks for that page by itself (one small extra call, counted in the cost). For one source The Curator makes at most 5 such extra calls; after that, or if a call fails, the page is created as a **stub**, marked as one, and the result says so.
+**Nothing is left out without a word.** If the AI planned a page and then did not send it, The Curator asks for that page by itself (one small extra call, counted in the cost). For one source The Curator makes at most 5 such extra calls; after that, or if a call fails, the page is created as a **stub** (a placeholder), marked as one, and the result says so. You can [ask for just those pages later](#pages-that-were-not-written-v4220). A page that was there before is never turned into a placeholder: if the AI wrote nothing for it, the report says it got nothing new from this source.
 
 On the second, third, and subsequent adds, the AI reads what's already in the wiki and *updates* existing pages rather than duplicating them. The more you add, the smarter it gets.
 
@@ -2529,7 +2529,7 @@ Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's s
 |---|---|---|---|---|
 | Changed since last time | any | **Add again & update wiki** | New pages, and sentences mostly new to a page. Nothing already written changes. | A normal add |
 | Unchanged | one that has **not** read it | **Read it with &lt;model&gt;** | The same: this is a real second reading. | A normal add |
-| Unchanged | the one that read it, and a gap remains (a stub page, no Key Takeaways, a reading that fell short) | **Read it again to fill the gaps** | The gap is filled. Pages with real text stay byte-identical. One extra reading per model. | A normal add |
+| Unchanged | the one that read it, and a gap remains (a stub page, no Key Takeaways, a reading that fell short) | **Read it again to fill the gaps** | The gap is filled. Pages with real text stay byte-identical. One extra reading per model. When the only gap is [pages not written](#pages-that-were-not-written-v4220), the button reads **Write the N pages** and only those are asked for. | A normal add, or the price of those pages |
 | Unchanged | the one that read it, before The Curator kept a source's figures (or read a PDF's tables apart), and the source holds figures, code names or tables | **Read it again to keep its figures** | One extra reading adds a Key Facts section and the figures the first reading dropped; nothing already written changes. The dialog says what it will cost before you press, and the batch estimate includes it and names the file. After it, reading it again with this model makes no AI call. | One reading, at the price shown |
 | Unchanged | the one that read it, no gap | Nothing to press | Nothing: there is nothing it could change. A missing title or source on the summary is added anyway. | **Free, no AI call** |
 
@@ -2795,7 +2795,7 @@ Every conversation of every domain is in one list, newest first, under **Today**
 | **Half-lit** | An **earlier** answer in this conversation quoted it |
 | **Faint** | Every other page |
 
-In the dark theme the rest of your brain **stays faintly lit** behind an answer: its links and pages can be seen around it, and the quoted pages stay clearly the brightest *(v4.22.0)*. The names of the domains stand under their cloud, not on it, and never on each other while there is room. In the light theme the links of a very big brain are drawn paler where very many lie on each other, so you see the pages and not a solid disc.
+Behind an answer the rest of your brain **stays faintly lit**, with its links, in a brain of any size and in both themes; the quoted pages stay clearly the brightest *(v4.22.0)*. The names of the domains stand under their cloud, not on it, and never on each other while there is room. In the light theme the links of a very big brain are drawn paler where very many lie on each other, so you see the pages and not a solid disc.
 
 While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is under **Cited pages**. Press a number to read the page.
 
@@ -3120,7 +3120,7 @@ ADDED RECENTLY
 
 **Added recently** lists what reached this domain, newest first. Each row names the source (its
 file, such as *turing-1936.pdf*, when this computer knows it), says when, how many pages were new
-and how many updated — or *"nothing new written"* when the run changed no page — and, as a tag on the row, how many **notes** the run left (a
+and how many updated (or *"nothing new written"* when the run changed no page), how many pages were **not written**, and, as a tag on the row, how many **notes** the run left (a
 page dropped, redirected or renamed, a shortened source — the same notes the old report listed).
 Press a row to open its **report** in the panel on the right: the new pages, the updated ones,
 every note in full, and what it cost.
@@ -3132,6 +3132,19 @@ was saved under).
 The list is read from the domain's log, so it also shows runs from your other computers. The split
 into new and updated pages, and the cost, are kept only for recent runs on this computer; an older
 or another computer's run says *N pages written* and its report says so.
+
+#### Pages that were not written *(v4.22.0)*
+
+Sometimes the AI's replies for a long source cannot be used. The Curator then makes at most five extra calls for single pages; a page still missing is a placeholder, and it is not counted as written. The source's row in **Added recently** says, for example, *35 pages not written*, and has one button, **Write them** (**Write it** for one), with its price on it.
+
+1. Press **Write them**. It asks the AI for those pages only. You do not pick the file again: the original kept on this computer is read. No other page is changed.
+2. If some still fail, the row says how many are left and the button stays. Another AI model (Settings) may do better.
+3. **Write them** stops when it has spent 120% of the upper price on the button. The pages it got are kept, the report says what was spent, and the row offers the rest.
+4. The row stays in the list, also after many newer sources, until every page is written or deleted.
+
+- **No button?** The row says why. If the original is not on this computer (originals are not backed up) or is another version, add the file again: with the same model it writes only the missing pages and shows the number and price first; with another model it is a full new reading.
+- **A page is "not written" only while it holds nothing but the placeholder.** Type anything in it and it is your page: it is not counted, and the button never changes it. A placeholder you deleted stays deleted.
+- Pages from older versions may still carry the line *Stub page — AI failed to write this* above real text. Nothing replaces them; delete that line yourself.
 
 | | Simple | Pro |
 |---|---|---|
@@ -4065,13 +4078,14 @@ Here is the recommended way to use The Curator day-to-day:
 - **Press Back up now and the picture follows the work**, step by step: this computer lights up while it looks for changes; a question goes to GitHub; a parcel with the number comes here; the two are joined; a parcel goes out. A thing moves only while The Curator really does that step. After about 8 seconds on one step the line says what it waits for and since when (*GitHub is slow to answer. Asked 14 seconds ago.*). Nothing is lost, and you can leave the page.
 - **"Your knowledge is backed up" comes as soon as GitHub has your notes.** If you use Claude & ChatGPT, the copy they read is made right after, as a job of its own (*Now preparing the copy your phone reads: domain 3 of 8*; the first time takes a few minutes). You can leave the page, press **Back up now** again or close the app: what was not finished is done by the next **Back up now**. If only that copy fails, the first line stays green and a second line says which copy your phone still reads, and why.
 - **If it fails**, it stops at its place and says why, what came in, and what is still only on this computer, with one button: **Try again**, or **Fix in Setup** for a refused GitHub token.
-- **Lines to your other computers never move**: The Curator cannot see them work. *Up to 41 waiting* means that 41 changes came to GitHub since that computer's last backup; one that only fetched leaves no trace, so it may have some of them already. Claude & ChatGPT reads *same as GitHub*, *older than GitHub*, *last sent from here* (another computer may have sent a newer one since), *not made here yet* or *not refreshed*.
+- **Lines to your other computers never move**: The Curator cannot see them work. *Up to 41 waiting* means that 41 changes came to GitHub since that computer's last backup; one that only fetched leaves no trace, so it may have some of them already. A box counts what waits **for** that computer; a handoff saved **by** it that is not here yet reads *1 newer handoff from it · Back up now brings it in*. Claude & ChatGPT reads *same as GitHub*, *older than GitHub*, *last sent from here* (another computer may have sent a newer one since), *not made here yet* or *not refreshed*.
 - **Rename** is in this computer's box. The repository's address is in the **Connection** row's drawer.
 - **A question before deleting** stands in the same line under the picture (below).
 - An automatic backup, or a handoff that arrives by itself, is said once, for a few seconds.
 - **The line never says "Everything is backed up" while original files are only here.** Your original files (the PDFs and text files in each domain's `raw/`) are never sent to GitHub, so it says *Your knowledge is backed up*. The [full text kept from each source](#the-full-text-of-a-source) does go.
 - **◆ only when the backup needs you**: changes here not on GitHub for **3 days or more**; the last backup **failed** (token refused, push refused, a merge stopped); a **secret** is in the repository; a folder with **its own git history** is not backed up; or connected but **never backed up**. Changes waiting to come in, another computer's old backup and your original files are states, never ◆. The rail's **Backup** icon carries the same ◆ N for a need; **while changes wait and nothing is wrong it shows a grey count**; with nothing waiting, nothing. The count stays still while nothing changed; when the computer is too busy to read it, the last number stays and its tooltip says *can't check now*. Home shows the same count and lists the need too.
-- **Back up now** is the violet button only when there is something to send or a need; otherwise it is the quiet one. While the line under the picture carries the button, the header has none. It also brings in your other computers' changes. The Curator can't undo a backup (ⓘ).
+- **Back up now** stands at the top right, always in the same place: at rest, when changes are old (the line is amber) and while it works (**Backing up…**). It is the violet button only when there is something to send or a need. Only after a failure (**Try again**) or a question (**Cancel**, **Show the pages**, **Delete them**) does a button stand under the picture's line. It also brings in your other computers' changes. The Curator can't undo a backup (ⓘ).
+- **GitHub may refuse a backup.** The line says *GitHub refused to take this backup* and why: a rule or a check of the repository, a file larger than GitHub takes, something that looks like a key or password, or a token that may not change workflow files. Settle it on GitHub, then press **Try again**. *GitHub has changes you don't have locally* appears only when that is true, and its button is **Back up now**.
 - The original files' row: **See which files ›** opens them: one verdict at the top, then by domain with their sizes, **Show in Finder** (or **Show in Explorer**) per domain, **Copy the list**, and on a Mac one Time Machine line. When some original file names were garbled by an older upload, the domain's **Health** tab has the row *N original file names are garbled* with **Repair…**: a preview first, then the files are renamed and each summary's *source* line follows; it is undone from **Health › Recent changes** for 30 days, until a later change in that domain (a new upload counts). It fixes the names on this computer; your other computers fix their own.
 - **The Connection row** opens its drawer: the repository, *your knowledge folder* with **Show in Finder** (Pro adds the branch and the folder's path), the GitHub token with **Open GitHub access**, and **Disconnect…** (it asks first).
 - **Automatic backup · this computer only** is its own row. It is **off** until you turn it on in its drawer, and can be turned on only while the backup is connected. It **only sends** (never brings changes in, so it never merges); it skips a turn while a backup, adding a source, a Health fix or another write runs; and it **never answers a question for you** — when a send would delete files on GitHub, when GitHub holds changes this computer lacks, or when GitHub refuses the token, it pauses and says *Automatic backup paused · Back up now to decide* until you press **Back up now**. A paused automatic backup is a quiet state, never a ◆ of its own. It renews the copy your phone reads when it sent something. Details: [docs/sync.md](sync.md).

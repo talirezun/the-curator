@@ -179,7 +179,7 @@ A work-stream (a **scope** in the tools) is a piece of work inside a project: `m
 
 Two conventions, both legitimate: **one name per agent harness** (the default and what the agent instructions say; one rolling handoff each, two tools never share a file), or **one scope per session** (`session-YYYY-MM-DD-topic`; each session's handoff stays readable, `latest` opens the newest).
 
-**How the app shows them.** A project's **Handoffs** tab: a **save** is one dot on the timeline **Handoffs · last 7 days** (Pro: 30 days or All, one lane per harness × computer); every dot opens that save. The latest handoff of each harness on each computer is kept in full; a replaced one keeps only headline, who, where and when. **Earlier work (N)** lists the latest handoff of earlier work, grouped by harness (display only; nothing is renamed). **Every save** is a table of every save; Pro adds the scope. Delete with **Delete this handoff and its Save history…** in a kept handoff's drawer (typed confirm, restorable from the trash); there is no bulk delete.
+**How the app shows them.** A project's **Handoffs** tab: a **save** is one dot on the timeline **Handoffs · last 7 days** (Pro: 30 days or All, one lane per harness × computer); every dot opens that save. The latest handoff of each harness on each computer is kept in full, and so is the one before it; an older one keeps only headline, who, where and when. **Earlier work (N)** lists the latest handoff of earlier work, grouped by harness (display only; nothing is renamed). **Every save** is a table of every save; Pro adds the scope. Delete with **Delete this handoff and its Save history…** in a kept handoff's drawer (typed confirm, restorable from the trash); there is no bulk delete.
 
 ## How should I set up scopes for the way I work?
 
@@ -215,7 +215,7 @@ Handing over: ask for a complete handoff and wait for the confirmed save, back u
 
 ## Do I keep one handoff or make new ones?
 
-The scope line in the brief decides. Saving under the same name keeps one handoff (resuming is simple, the previous text is gone after the next save); a new name makes a new one (every handoff kept, a longer table, trim with the row's trash). Start a new scope for a new session under a per-session rule, a genuinely separate thread, or a new tool; not for work that is simply continuing, which would split its history. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#do-i-keep-one-handoff-or-make-new-ones
+The scope line in the brief decides. Saving under the same name keeps one handoff (resuming is simple; only the latest and the one before it keep their full text); a new name makes a new one (every handoff kept, a longer table, trim with the row's trash). Start a new scope for a new session under a per-session rule, a genuinely separate thread, or a new tool; not for work that is simply continuing, which would split its history. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#do-i-keep-one-handoff-or-make-new-ones
 
 ## Claude Code reads CLAUDE.md and Antigravity reads AGENTS.md or GEMINI.md. Do I need both files?
 

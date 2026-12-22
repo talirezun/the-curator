@@ -119,7 +119,7 @@ One line under the picture always says what is happening now, for example *Sendi
 
 When the line says **Your server answers · Next: add it to Claude or ChatGPT.**, the token field is empty again. Press **Continue**.
 
-**If a step fails**, the picture stops at that place and says why, with one button: **Create a new token**, **Try again**, **Check again** (the server does not answer yet) or **Send it again** (only the copy is missing; **Continue** is there too, and nothing is lost).
+**If a step fails**, the picture stops at that place and says why, with one button: **Create a new Cloudflare token**, **Try again**, **Check again** (the server does not answer yet) or **Send it again** (only the copy is missing; **Continue** is there too, and nothing is lost).
 
 **What the three permissions are for:** *Workers Scripts · Edit* lets The Curator send your server (and later update or delete it); *Workers KV Storage · Edit* creates the small storage your server keeps sign-ins in; *Account Settings · Read* finds your account and your workers.dev address. Nothing else on your Cloudflare account is touched.
 

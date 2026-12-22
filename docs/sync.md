@@ -362,7 +362,7 @@ The rail calls it **Backup**; the page is **Backup and your computers**. It answ
 
 **It moves while it works.** After **Back up now** each step lights up as The Curator really does it (look for changes, ask GitHub, bring in, join, send), with a parcel showing the number. After about 8 seconds on one step the line says what it waits for and since when. **Your knowledge is backed up** comes as soon as GitHub has your notes. The copy your phone reads is made after that, as its own job (*domain 3 of 8*), so it never holds up the backup; you can leave the page, press **Back up now** again or close the app, and what was not finished is done by the next press. If only that copy fails, the backup stays green and a second line says which copy the phone still reads. A failed run stops at its place, says why, what came in and what is still only here, with **Try again** or **Fix in Setup** (a refused token).
 
-**Another computer's box** says when it last backed up and *up to N waiting* or *nothing waiting*: N changes came to GitHub since its last backup, and a computer that only fetched leaves no trace, so it may have some already. *not checked* or *not known here* when that cannot be counted. A line to another computer never moves: we cannot see it work. When another computer has saved a note that is on GitHub but not here yet, its box says so. If the app cannot read what needs you, it says *Can't check the backup now*, never a green *Backed up*.
+**Another computer's box** says when it last backed up and *up to N waiting* or *nothing waiting*: N changes came to GitHub since its last backup, and a computer that only fetched leaves no trace, so it may have some already. *not checked* or *not known here* when that cannot be counted. A line to another computer never moves: we cannot see it work. When another computer has saved a note that is on GitHub but not here yet, its box says *1 newer handoff from it · Back up now brings it in*. If the app cannot read what needs you, it says *Can't check the backup now*, never a green *Backed up*.
 
 **Which computer backed up.** Every backup is a git commit, and since v4.12.0 each one carries a short last line naming the install that made it. After a check of GitHub, your other computers read that line, so each page can say when that computer last backed up. A computer whose backups were made before v4.12.0 says *Last backup not known here* until it backs up again — never *never*.
 
@@ -380,7 +380,7 @@ The rail calls it **Backup**; the page is **Backup and your computers**. It answ
 
 These are **not** needs, only states: changes waiting to come in from another computer, another computer that has not backed up for a while (its own page shows it, ○), and original files (by design). **The rail's Backup icon (v4.12.1, the owner's F1; replaces v4.12.0's "no badge, however many changes are waiting"):** **◆ N** in amber for these needs and their count; a **grey N** — the neutral waiting mark, never amber — while changes wait and nothing is wrong; **nothing** when nothing waits. Hover or focus the icon for the sentence (*14 changes not backed up yet*). Home shows the same count in a chip beside its header line (*● 14 changes not backed up · Back up now*). **One count:** the rail, Home and this page all read one status reading (`GET /api/sync/status`, through `shared/sync-status.js`; a 60-second poll, and again after every write and every Back up now), so their figures always agree. Each figure says its unit: with a need the rail's ◆ counts the **needs** (*◆ 1*) and its tooltip and Home's chip the **changes** (*15 changes not backed up*). After a successful pull the app also forgets the last remote check's list of incoming files, so nothing keeps asking for Back up now for notes that are already here (v4.12.1 fix round).
 
-**Back up now** is the page's one button. It is the primary (filled) button only when there is something to send or a need; otherwise it is drawn quietly. When the line under the picture carries the button, the header holds none. **Rename** is in this computer's box.
+**Back up now** is the page's one button, at the top right: at rest, when changes are old (the line is amber) and while it works (**Backing up…**). It is the primary (filled) button only when there is something to send or a need. After a failure or a question the button stands under the picture's line instead (**Try again**; **Cancel**, **Show the pages**, **Delete them**). **Rename** is in this computer's box.
 
 **The rows** (Simple has no tabs):
 
@@ -715,6 +715,10 @@ Git for Windows ships with **Git Credential Manager**, which can intercept the p
 
 Before v4.1.2 a malformed address or token read *"Cannot reach GitHub"* or *"Repository not found"*,
 and a stale lock file read like a temporary error. The lock-file message is in [errors.md → Backup](errors.md#backup) as `sync-index-locked`, with every older Backup message; the other four are complete sentences with no catalogue code.
+
+### "GitHub refused to take this backup" (v4.22.0)
+
+GitHub received the changes and said no, so nothing was lost and nothing was sent. The sentence names the cause: a rule of the repository, a check, a file larger than GitHub takes, something that looks like a key or password, or a token that may not change the repository's workflow files. Settle it on GitHub, then press **Try again**. Automatic backup pauses on it. Its code is `sync-push-refused` ([error catalogue](errors.md#backup)).
 
 ### "Push rejected" or "non-fast-forward update"
 
