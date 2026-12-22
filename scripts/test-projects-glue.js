@@ -87,7 +87,7 @@ const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&':
 /** The Projects glue, lifted, over a setup payload and a project read. */
 // Retired v4.13.0 (P3, the Handoffs tab): prjSavesPerDay, deleted from memory.js with the old History bars; no lifted function calls it.
 const NAMES = ['prjNowModel', 'prjLast', 'prjCantWork', 'prjWaysHtml', 'prjKnowNotices', 'prjFoot', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
-  'renderProjectsPage', 'prjCheckingShown', 'prjRowState', 'prjReadClasses', 'prjSetupLine', 'prjNeedsPerson', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
+  'renderProjectsPage', 'prjCheckingShown', 'prjRowState', 'prjTaskWaits', 'prjReadClasses', 'prjSetupLine', 'prjNeedsPerson', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
 function glue(data, read, o = {}) {
   const calls = { page: null };
   const state = { activeDomain: 'early-computing', activeProject: 'exhibit-site', projectRead: read, detail: o.detail || null, wsDelete: null, wsDeleteOutcome: null, ...(o.state || {}) };
@@ -379,6 +379,18 @@ section('§9 v4.23.0 (picture 2) — an agent that can’t work: Setup’s own r
   ok(t.calls.page.sentence === 'Orchestrated: one agent plans, 2 build. One can’t work.', 'the sentence says that one can’t work', t.calls.page.sentence);
   const c = at([], { tasks: true }); c.api.renderProjectsPage();
   ok(c.calls.page.red.length === 0 && c.calls.page.sentence === 'Orchestrated: one agent plans, 2 build.', 'CONTROL: with none, neither');
+}
+
+section('§10 v4.23.0 (picture 3) — an agent that waits for the person marks its project in the list, whatever Setup says of it');
+{
+  const p = { domain: 'early-computing', project: 'exhibit-site', scopeCount: 1 }; const other = { ...p, project: 'other' };
+  const at = (o) => { const g = glue(payload('ready'), READ); Object.assign(g.env, { setupLeftNow: () => ({ known: true, items: [], projects: [{ ...p, word: 'Folder not set', markKind: 'off' }, { ...other, word: 'Folder not set', markKind: 'off' }] }),
+    projectRowState: DRS.projectRowState, prjTasksResp: () => (o.open ? {} : null), prjTasksModel: () => ({ needs: o.open || [] }), prjNeedsSummary: o.waits ? { byKey: new Map(), waits: new Set(o.waits) } : null }); return g.api; };
+  const open = at({ open: [{ id: 'T-001' }] });
+  ok(open.prjRowState(p).word === 'Needs you' && open.prjNeedsPerson(p) === true && /data-state="needs-you"/.test(open.prjSidebarMark(p)), 'the open project: its own tasks say so', open.prjRowState(p));
+  ok(at({ open: [], waits: ['early-computing/exhibit-site'] }).prjRowState(p).word === 'Folder not set', '…and say when nothing waits any more, before the summary is read again');
+  const w = at({ waits: ['early-computing/other'] });
+  ok(w.prjRowState(other).word === 'Needs you' && w.prjRowState(p).word === 'Folder not set', 'another project: GET /api/needs says so');
 }
 
 console.log('\n' + '─'.repeat(60));

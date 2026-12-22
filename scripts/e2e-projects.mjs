@@ -238,9 +238,12 @@ try {
 
   // ── a long list ──────────────────────────────────────────────────────────
   for (let i = 1; i <= 10; i++) await WS.createProject('night-sky', 'sky-' + i, {});
+  const AI = await import('../src/public/next/shared/agent-instructions.js');
+  // Their folders are set and hold the project's line and instructions, so they ask for nothing: they stand under Idle, behind "more".
+  for (let i = 1; i <= 10; i++) { const dir = path.join(base, 'code', 'sky-' + i); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, '.curator-project'), 'night-sky/sky-' + i + '\n'); for (const n of ['CLAUDE.md', 'AGENTS.md']) writeFileSync(path.join(dir, n), AI.composeProjectSection({ domain: 'night-sky', project: 'sky-' + i }) + '\n'); await fetch(origin + '/api/setup/projects/night-sky/sky-' + i + '/repo', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: dir }) }).then(async (r) => { if (!r.ok) step('the folder of sky-' + i, false, await r.text()); }); }
   await page.navigate(origin); await until('the list', () => document.querySelectorAll('[data-mem-project]').length >= 6 && !!document.getElementById('prj-filter'), null, 40000); await settled(); await delay(1500);
   const list = await page.evaluate(() => ({ groups: [...document.querySelectorAll('#sidebar .cur-sb-group-head')].map((x) => x.textContent), more: (document.getElementById('mem-more-idle') || {}).textContent || '' }));
-  step('from 12 projects on: a search, and groups with their counts', list.groups.length > 0 && list.groups.every((g) => / · \d+$/.test(g)) && list.groups.some((g) => /^Active/.test(g)), JSON.stringify(list));
+  step('from 12 projects on: a search, and groups with their counts', list.groups.length > 0 && list.groups.every((g) => / · \d+$/.test(g)) && list.groups.join() === 'Need you · 4,Idle · 10' && list.more === '7 more›', JSON.stringify(list));
   await shot('long-list-1440');
   if (list.more) { const n = await page.evaluate(() => document.querySelectorAll('[data-mem-project]').length); await press('#mem-more-idle'); await delay(200); step('“more” shows the rest, focus on the first of them', (await page.evaluate(() => document.querySelectorAll('[data-mem-project]').length)) > n && /^mem-row-/.test(await focus()), await focus()); }
   await press('#prj-filter'); await page.send('Input.insertText', { text: 'sky-7' }); await delay(300);

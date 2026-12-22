@@ -2428,8 +2428,17 @@ function prjNeedsPerson(p) {
   return !!mk && mk.kind === 'needs';
 }
 
+/** Does a task of this project wait for the person (an agent's question, a merge, a team's request)? The open project's own tasks, else GET /api/needs. */
+function prjTaskWaits(p) {
+  const tr = p.domain === state.activeDomain && p.project === state.activeProject ? prjTasksResp() : null;
+  if (tr) { try { return prjTasksModel(tr).needs.length > 0; } catch { return false; } }
+  return !!prjNeedsSummary && !!prjNeedsSummary.waits && prjNeedsSummary.waits.has(keyOf(p.domain, p.project));
+}
+
 /** The row's ONE state: Setup's line, raised by a need only the project's page can answer (its page lists both). null while Setup has not read this computer. */
 function prjRowState(p) {
+  // An agent that waits for the person is said before anything Setup says of the project (picture 3): its row opens the page, where the question is.
+  if (prjTaskWaits(p)) return { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: 'tasks' };
   const sl = prjSetupLine(p);
   if (!sl) return null;
   let mk = null;
@@ -2507,12 +2516,15 @@ let prjNeedsSummaryAt = 0;
 function seedNeedsSummary(token) {
   if (typeof fetch !== 'function' || Date.now() - prjNeedsSummaryAt < 5000) return;
   prjNeedsSummaryAt = Date.now();
-  fetch('/api/memory/projects/needs-summary').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+  const read = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  Promise.all([read('/api/memory/projects/needs-summary'), read('/api/needs')]).then(([j, n]) => {
     if (!j || j.ok === false || !Array.isArray(j.projects)) return;
     const byKey = new Map();
     for (const e of j.projects) if (e && e.domain && (e.slug || e.project)) byKey.set(keyOf(e.domain, e.slug || e.project), e);
-    const next = { byKey, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
-    const changed = JSON.stringify([...byKey.entries(), next.lastSyncAt]) !== JSON.stringify(prjNeedsSummary ? [...prjNeedsSummary.byKey.entries(), prjNeedsSummary.lastSyncAt] : null);
+    const waits = new Set((n && Array.isArray(n.rows) ? n.rows : []).filter((x) => x && x.domain && x.project).map((x) => keyOf(x.domain, x.project)));
+    const next = { byKey, waits, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
+    const sig = (x) => JSON.stringify(x ? [...x.byKey.entries(), [...x.waits], x.lastSyncAt] : null);
+    const changed = sig(next) !== sig(prjNeedsSummary);
     prjNeedsSummary = next;
     if (j.computing === true) setTimeout(() => { prjNeedsSummaryAt = 0; if (isCurrentMount(token)) seedNeedsSummary(token); }, 2500);
     if (changed && isCurrentMount(token)) renderSidebar(token);
@@ -3650,9 +3662,9 @@ function historyDrawer() {
   const older = prjOlder(resp);
   prjIndexSaves(resp, older);
   const list = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
-  const rows = list.map((s, i) => ({ key: 'e' + i, when: fullDate(s.at), sort: Date.parse(s.at) || null, who: saveWho(s),
+  const rows = list.map((s, i) => ({ key: 'e' + i, when: fullDate(s.at).replace(/(\w) (?=\w)/g, '$1\u00a0'), sort: Date.parse(s.at) || null, who: saveWho(s),
     computer: prjIsHere(s.machine) ? (prjHereName() || 'this ' + thisMachine()) : prjMachineName(s.machine),
-    headline: s.headline || '', kept: s.kept, name: s.stream }));
+    headline: s.headline || '', kept: s.kept, name: s.stream !== s.harnessId ? s.stream : '' }));
   const days = prjDays();
   const error = prjSavesError(read);
   const domain = String(state.activeDomain || '');

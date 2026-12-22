@@ -275,11 +275,13 @@ export function everySaveDrawerBody(m) {
   if (m.older && m.older.total > 0) out.push('<div class="prj-card prj-list">' + row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(m.older.total) + ')', meta: m.older.line || '', opens: true, targetId: 'prj-older-open' }) + '</div>');
   const rows = Array.isArray(m.rows) ? m.rows : [];
   if (rows.length) {
+    // A save under its agent's own name needs no column for it.
+    const named = rows.some((r) => isStr(r.name));
     out.push(table({ id: 'prj-every', caption: EVERY_SAVE, opens: true, columns: [
       { id: 'when', label: 'Saved' }, { id: 'who', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },
-      { id: 'headline', label: 'Headline' }, { id: 'kept', label: 'Kept' }, { id: 'name', label: 'Saved under' }],
+      { id: 'headline', label: 'Headline' }, { id: 'kept', label: 'Kept' }, ...(named ? [{ id: 'name', label: 'Saved under' }] : [])],
     rows: rows.map((r) => ({ id: 'save:' + r.key, cells: { when: { text: r.when, sort: r.sort }, who: r.who, computer: r.computer, headline: r.headline || '—',
-      kept: r.kept === 'full' ? 'in full' : 'headline only', name: r.name || '—' } })) }));
+      kept: r.kept === 'full' ? 'in full' : 'headline only', ...(named ? { name: r.name || '—' } : {}) } })) }));
   }
   if (m.words || !rows.length) out.push('<p class="prj-sub">' + esc(m.words || 'No save in this range.') + '</p>');
   if (m.path) out.push(drawerNote('Plain Markdown in your knowledge folder: ' + m.path));

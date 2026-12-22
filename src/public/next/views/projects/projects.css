@@ -17,7 +17,7 @@
 }
 /* The page: one column a person reads down (picture 3 of 2026-12-22). */
 .prj-page { max-width: 900px; margin-inline: auto; }
-.prj-page .prj-stack { gap: var(--space-12); }
+.prj-page .prj-stack { gap: var(--space-12); margin-top: var(--space-8); }
 
 /* The last handoff, in the agent's own words. */
 .prj-last-card { padding: var(--space-6) var(--space-8); display: grid; gap: var(--space-4); }
@@ -54,10 +54,10 @@
 /* A list of kit rows inside a card. */
 .prj-list { display: block; }
 /* v4.21.0 (owner H4): Instructions and skills — one list, a quiet label over each group. */
-.prj-reads-group { margin: 0; padding: var(--space-6) var(--space-10) var(--space-3); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3);
+.prj-reads .prj-reads-group { margin: 0; padding: var(--space-6) var(--space-10) var(--space-3); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3);
   font: var(--weight-medium) var(--text-xs)/1.3 var(--font-mono); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--text-3);
   background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
-.prj-reads-group:first-child { border-top: 0; }
+.prj-reads .prj-reads-group:first-child { border-top: 0; }
 .prj-reads-aside { font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; min-width: 0; overflow-wrap: anywhere; }
 .prj-empty { padding: var(--space-10); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); color: var(--text-2); }
 .prj-empty p { margin: 0; }
