@@ -4955,6 +4955,8 @@ function chatHeadTitle() {
  * title, Ask's ⓘ, Save, and the map's door while no answer carries one.
  */
 function chatHeadModel() {
+  // the map's door follows the thread on screen (views/chat/map.js)
+  if (typeof state.mapRefreshButton === 'function') state.mapRefreshButton();
   const action = compileControlHtml();
   return {
     title: chatHeadTitle(),
@@ -5022,7 +5024,6 @@ function patchChatHead() {
     const m = chatHeadModel();
     const title = head.querySelector('.kit-op-title');
     if (title && title.textContent !== m.title) { title.textContent = m.title; title.setAttribute('title', m.title); }
-    if (typeof state.mapRefreshButton === 'function') state.mapRefreshButton();
     patchQline();
   }
   const line = document.getElementById('chat-next-line');

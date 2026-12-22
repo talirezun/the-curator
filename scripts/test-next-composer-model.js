@@ -325,8 +325,8 @@ const FN_NAMES = [
   'modelDisplayLabel', 'neutralProviderLabel', 'describeAnswerModel',
   // v4.5.0 (CONTRACT-chat-v4): the eyebrow is GONE (scripts/test-helpers/
   // chat-gone.js). What it said — the fallback line, the model that answered,
-  // the cost — is the REAL answerMetaHtml now (notice + the answer's foot
-  // line). §10/§11 drive it in PRO, where the foot names the model.
+  // the cost — is the REAL answerMetaHtml (the notice, the model's label) and
+  // assistantCostHtml.
   'answerMetaHtml',
   // §11 — the ANSWER cost (what that message cost, from its own tokens).
   'messageUsageTokens', 'cacheMultipliers', 'messageCostUsd', 'assistantCostHtml',
@@ -355,8 +355,6 @@ const FN_NAMES = [
 // localStorage), so extracting them would drag the whole dialog in for nothing.
 const INJECTED = ['escapeHtml', 'formatUsdHonest', 'formatModelSummary', 'icon', 'formatDurationMs',
   'openBrowseDialog', 'selectChatModel', 'modelRowBodyHtml', 'modelMenuFootHtml', 'providerWord',
-  // v4.5.0: the REAL kit foot line (views/chat/page.js), which answerMetaHtml draws.
-  'answerFootHtml',
   // plan, then read: answerMetaHtml says an answer's two costs (answer-model.js costWords)
   'costWords'];
 
@@ -440,7 +438,7 @@ const sandbox = new Function(
   '__setThread(t) { state.thread = t; }, ' +
   '__setChatState(o) { Object.assign(state, o); }, ' + FN_NAMES.join(', ') + ' };'
 )(escapeHtmlStub, formatUsdHonest, formatModelSummary, iconStub, formatDurationMs,
-  () => {}, () => {}, modelRowBodyHtml, modelMenuFootHtml, providerWord, CHATPAGE.answerFootHtml, ANSWER_MODEL.costWords);
+  () => {}, () => {}, modelRowBodyHtml, modelMenuFootHtml, providerWord, ANSWER_MODEL.costWords);
 
 const {
   WORKING_SET_COLLAPSE_ABOVE, MAX_RECENTS, MAX_STARRED,
@@ -456,12 +454,12 @@ const {
   answerIsInPromptWindow, modelOptionValue, parseModelOptionValue,
   modelListboxCfg,
 } = sandbox;
-// What the retired eyebrow said, composed from the REAL answerMetaHtml in Pro
-// (the fallback line + the foot line: cost, model, tokens, time). Not a ''
+// What the retired eyebrow said, composed from the REAL answerMetaHtml and
+// assistantCostHtml (the fallback line, the cost, the model). Not a ''
 // stand-in: every byte comes from shipping code (chat-gone.js rule).
 const assistantEyebrowHtml = (m, ctx, index) => {
-  const r = answerMetaHtml(m, ctx, index, true, {});
-  return r.notice + r.foot;
+  const r = answerMetaHtml(m, ctx, index);
+  return r.notice + '<span>' + assistantCostHtml(m, ctx, index) + '</span><span>' + escapeHtmlStub(r.modelLabel) + '</span>';
 };
 
 // ── The FN_NAMES completeness guard — see §0 ─────────────────────────────

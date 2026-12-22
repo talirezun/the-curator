@@ -179,6 +179,7 @@ function makeSandbox(over = {}) {
     extractFunction(chatSrc, 'resolveBootDomain') + '\n' +
     extractFunction(chatSrc, 'bootListOptions') + '\n' +   // v4.5.1: boot reads the list through it
     extractFunction(chatSrc, 'boot') + '\n' +
+    extractFunction(chatSrc, 'listToolsShown') + '\n' +
     'return { adoptActiveDomain, switchDomain, conversationOpen, newChatDomain, startNewChat,\n' +
     '  listCtx, domainFilterCfg, wirePane, sendCurrentMessage, boot };';
 
@@ -191,10 +192,8 @@ function makeSandbox(over = {}) {
     'selectConversation', 'deleteConversationRow', 'deleteSelectedConversations',
     'renderSidebarConversationsOnly', 'askFilterTextInNewChat',
     'startSendClock', 'renderThreadOnly', 'renderComposerBusy', 'AbortController', 'applyApiKeys',
-    // v4.5.0 (CONTRACT-chat-v4): the list's Pro mode and the model the next
-    // answer is asked of (the live fallback check). Pro here: this suite's
-    // subject is the "From" filter, which is Pro's.
-    'isPro', 'nextAnswerModel',
+    // the model the next answer is asked of (the live fallback check)
+    'nextAnswerModel',
     src,
   )(
     doc, state, fetchImpl, localStorageStub, () => true,
@@ -210,7 +209,7 @@ function makeSandbox(over = {}) {
     () => Promise.resolve(), () => Promise.resolve(), () => Promise.resolve(),
     () => {}, () => {},
     () => {}, () => {}, () => {}, AbortController, () => {},
-    () => true, () => ({ id: null }),
+    () => ({ id: null }),
   );
   return { api, state, calls, composer, store };
 }

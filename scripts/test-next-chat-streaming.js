@@ -68,11 +68,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { progressRingHtml } from '../src/public/next/shared/progress-ring.js';
 import { PLAN_WORDS } from '../src/public/next/views/chat/model.js';
-// v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL. The
-// reasoning stream is PRO detail, so this suite (whose subject it is) runs
-// Pro by default; §0b pins that Simple never draws it.
+// v4.5.0 (CONTRACT-chat-v4): the thread paint's collaborators, REAL.
 import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
-const DEPS = { pro: await chatThreadDeps({ pro: true }), simple: await chatThreadDeps({ pro: false }) };
+const DEPS = await chatThreadDeps();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT_JS = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -317,7 +315,7 @@ function makeSandbox(opts = {}) {
     // caption's targeted refresh is a no-op here because this fake document
     // has no scope bar (the real one guards on the element being absent).
     'icon', 'refreshCompileCaption',
-    ...DEPS[opts.pro === false ? 'simple' : 'pro'].names,
+    ...DEPS.names,
     src
   )(
     doc, state,
@@ -345,7 +343,7 @@ function makeSandbox(opts = {}) {
     {},
     (n, px) => `<svg data-icon="${n}" data-px="${px}"></svg>`,
     () => {},
-    ...DEPS[opts.pro === false ? 'simple' : 'pro'].values,
+    ...DEPS.values,
   );
 
   return { api, doc, state, calls };
@@ -851,22 +849,13 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   s.doc._ensure('chat-thread'); s.doc._ensure('main');
   s.api.renderThreadOnly(1);
   const html = s.doc.getElementById('chat-thread').innerHTML;
-  // Amendment 6 (ASK-4): one-line rows on the kit table, by title
-  const labels = [...html.matchAll(/<span class="answer-src-title"[^>]*>([^<]*)<\/span>/g)].map(m => m[1]);
+  // v4.23.0: the cited pages are chips, by title
+  const labels = [...html.matchAll(/<span class="page-chip-label"[^>]*>([^<]*)<\/span>/g)].map(m => m[1]);
   ok(JSON.stringify(labels) === JSON.stringify(['International Energy Agency', 'Water Footprint',
     'The Energy and Water Footprint of Generative AI']),
     `★ ONE Sources list: titles in first-appearance order, the unmapped page humanised (got ${JSON.stringify(labels)})`);
   const face = html.replace(/<span class="visually-hidden">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '');
-  // v4.5.0 (D6): Pro SHOWS each source's type and path on its chip (this
-  // render is Pro); Simple keeps the face to titles — rendered below.
-  // Retired by name (Amendment 6, ASK-4): "Pro: each chip shows its page type
-  // and path" — Pro shows the kind as a column; no path is on the face.
-  ok(/class="answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity</.test(html) && !/entities\/iea\.md/.test(face), 'Pro: each row shows its kind as a column, and no path on the face');
-  const sim = makeSandbox({ pro: false, realChips: true, sending: false, thread: s.state.thread });
-  sim.doc._ensure('chat-thread'); sim.doc._ensure('main');
-  sim.api.renderThreadOnly(1);
-  const simFace = sim.doc.getElementById('chat-thread').innerHTML.replace(/<span class="visually-hidden">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '');
-  ok(!/\.md/.test(simFace), '★ Simple: NO raw path is on the answer\'s face (the path stays for screen readers)');
+  ok(!/\.md/.test(face), '★ NO raw path is on the answer\'s face');
   ok(!/chat-cite-row|chat-cite-chip|data-cite="/.test(html),
     '★ the title-chip row that repeated every citation is gone');
   const types = [...html.matchAll(/<span class="visually-hidden">, ([a-z]+) page/g)].map(m => m[1]);

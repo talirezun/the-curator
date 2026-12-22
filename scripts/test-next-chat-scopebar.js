@@ -199,9 +199,9 @@ function siblingClasses(node) {
 // SANDBOX 1: the REAL renderMain, the REAL head model and compile builders,
 // the REAL kit head (views/chat/page.js chatHeadHtml) — stubs only at the
 // edges. v4.5.0 (CONTRACT-chat-v4): the view header with its meta line became
-// the kit's page anatomy; `pro` picks the mode it renders in.
+// the kit's page anatomy.
 // ─────────────────────────────────────────────────────────────────────────
-function render(over = {}, pro = false) {
+function render(over = {}) {
   const state = Object.assign({
     booted: true,
     loadError: null,
@@ -227,20 +227,19 @@ function render(over = {}, pro = false) {
     extractFunction(chatSrc, 'compileControlHtml') + '\n' +
     extractFunction(chatSrc, 'activeConversationRow') + '\n' +
     extractFunction(chatSrc, 'chatHeadTitle') + '\n' +
-    extractFunction(chatSrc, 'lastAnswerProject') + '\n' +
-    extractFunction(chatSrc, 'chatHeadSentence') + '\n' +
+    extractFunction(chatSrc, 'nextQuestionText') + '\n' +
     extractFunction(chatSrc, 'questionLineFor') + '\n' +
     extractFunction(chatSrc, 'chatHeadModel') + '\n' +
     extractFunction(chatSrc, 'renderMain') + '\n' +
-    'return { renderMain, compileControlHtml, compileCaptionText, chatHeadModel, chatHeadTitle, chatHeadSentence };';
+    'return { renderMain, compileControlHtml, compileCaptionText, chatHeadModel, chatHeadTitle, nextQuestionText };';
   const api = new Function(
     'document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon',
     'renderViewHeader', 'gatedLoader', 'bootGate', 'emptyCard', 'navigate',
     'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow',
     'startCompile', 'reportAsyncActionFailure', 'onThreadCitationClick',
     'identitySlotClass', 'ageWordsFor', 'explainerHtml',
-    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens',
-    'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts',
+    'chatHeadHtml', 'fmtTokens',
+    'nextQuestionLine', 'nextAnswerModel', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts',
     src,
   )(
     { getElementById: () => null, querySelectorAll: () => [] },
@@ -253,8 +252,8 @@ function render(over = {}, pro = false) {
     () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0,
     () => {}, () => {}, () => {},
     identitySlotClass, ageWordsFor, explainerHtml,
-    () => pro, CHATPAGE.chatHeadHtml, CHATMODEL.proHeadSentence, fmtTokens,
-    CHATMODEL.proHeadLine, BTN_A6.infoTip, SAVE_A6.saveTriggerHtml, null, null, () => {},
+    CHATPAGE.chatHeadHtml, fmtTokens,
+    CHATMODEL.nextQuestionLine, () => ({ label: 'Flash Lite 3.5' }), BTN_A6.infoTip, SAVE_A6.saveTriggerHtml, null, null, () => {},
   );
   api.renderMain(1);
   return { state, api, html: captured.html, tree: parseTree(captured.html || '') };
@@ -338,7 +337,7 @@ section('§0 — Harness self-check');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'s ONE sentence');
+section('§1 — The head on the kit: the title and Save; what goes with the next question is in Options');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const r = render();
@@ -346,46 +345,31 @@ section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'
   const h1 = findByClass(head, 'kit-op-title');
   eq(h1 && h1.tag, 'h1', 'the title is the page <h1>');
   eq(h1 && h1.text, 'Give me 10 quotes', '★ …and it is the CONVERSATION\'s title, as the list names it');
-  const kickerHtml = r.html.slice(r.html.indexOf('class="kit-op-kicker"'), r.html.indexOf('class="kit-op-title"'));
-  ok(r.html.includes('class="kit-op-kicker"') && /cur-sb-dot cur-sb-dot-7"/.test(kickerHtml) && /Articles/.test(kickerHtml),
-    '★ the domain is named in words beside its identity dot (its RECORDED slot, 7)');
+  ok(!r.html.includes('class="kit-op-kicker"'), '★ no domain line: the composer names the domain, beside its dot');
   const btn = findById(r.tree, 'chat-compile-btn');
   // Amendment 6 (ASK-2): retired by name — "…and it says "Save to wiki"
   // (v4.5.0; was "Compile to Wiki")" and the two `chat-compile-pill` pins: the
   // head's Save is "Save ▾", a kit secondary that opens views/chat/save-menu.js.
   ok(!!btn && ancestorClasses(btn).includes('kit-op-acts') && btn.attrs['data-kit-btn'] === 'secondary', '★ Save ▾ is in the head\'s actions, a kit secondary button');
   ok(/<span id="chat-compile-btn-label">Save<\/span><\/button>/.test(r.html) && /aria-haspopup="true"/.test(r.html) && !/chat-compile-pill|btn-ai/.test(r.html), '…and it says "Save" and opens its menu (no .btn-ai pill)');
-  ok(!findByClass(head, 'kit-op-status'), '★ Simple: no status sentence — the title and the domain say where you are');
+  ok(!findByClass(head, 'kit-op-status'), '★ no line of figures under the title');
   // The page ⓘ's panel (hidden until pressed; v4.5.0 fix round, audit minor 5)
   // explains Chat in general words — it is left out of this check.
   ok(!/question|started|conversation conv/.test(r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread'))
     .replace(/<span class="chat-compile-caption visually-hidden"[^>]*>[^<]*<\/span>/, '')
     .replace(/<div class="tx-vh-panel" id="chat-page-info"[\s\S]*?<\/div><\/span>/, '')
     .replace(/<p class="chp-qline"[\s\S]*?<\/p>/, '')),
-    '…so no counts, no age, no id in Simple\'s head');
+    '…so no counts, no age, no id in the head');
 
-  const p = render({}, true);
-  const status = findByClass(p.tree, 'kit-op-status');
-  ok(!!status, '★ Pro: ONE status sentence under the title');
-  // Amendment 6 (ASK-14): Pro's ONE meta line in plain words. Retired by name:
-  // "it carries the thread's real counts (in a sentence…)", "…and the
-  // conversation's short id" (the id is the drawer's) and "the pages the last
-  // answer READ are said" (the read row and the map say it).
-  ok(/^1 question · /.test(status.text), 'it carries the thread\'s real question count', status.text);
-  ok(/started /.test(status.text), '…when the conversation STARTED (never read as last use)');
-  ok(!/\(id |conv…/.test(status.text), '…and no conversation id');
-  ok(/about [^·]+ tokens of this conversation go with your next question$/.test(status.text), '…and the token estimate of what the next question carries');
-  const withProj = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', project: 'curator' }] }, true);
-  ok(/project curator/.test(findByClass(withProj.tree, 'kit-op-status').text), '★ the LAST answer\'s recorded project is named');
-  const oldMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }], activeProject: 'curator' }, true);
-  ok(!/project curator/.test(findByClass(oldMsg.tree, 'kit-op-status').text), '★ an answer from before v3.72 (no `project` key) names none — never guessed from the pin');
-  const readMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', read: { pages: 23 } }] }, true);
-  ok(!/23 pages|last answer read/.test(findByClass(readMsg.tree, 'kit-op-status').text), 'the head no longer repeats the pages the last answer read (the read row says it)');
+  // What goes with the next question: the line at the foot of Options.
+  const line = r.api.nextQuestionText();
+  ok(/^Runs on Flash Lite 3\.5 · 1 question · started /.test(line), '★ Options\' line: the model, the thread\'s real question count, when the conversation STARTED', line);
+  ok(/about [^·]+ tokens of this conversation go with your next question$/.test(line) && !/\(id |conv…/.test(line), '…and the token estimate of what the next question carries, no conversation id', line);
 
   const fresh = render({ activeConversationId: null, thread: [] });
   eq(findByClass(fresh.tree, 'kit-op-title').text, 'New conversation', 'a new conversation is titled "New conversation"');
   ok(!findById(fresh.tree, 'chat-compile-btn'), '…with no Save to wiki (nothing to save yet)');
-  ok(!findByClass(render({ activeConversationId: null, thread: [] }, true).tree, 'kit-op-status'), '…and Pro has no sentence for an empty new conversation');
+  eq(fresh.api.nextQuestionText(), 'Runs on Flash Lite 3.5', '…and Options\' line is the model alone');
 
   const unlisted = render({ conversations: [], thread: [{ role: 'user', content: 'x'.repeat(70) }] });
   eq(findByClass(unlisted.tree, 'kit-op-title').text, 'x'.repeat(57) + '…',
@@ -399,16 +383,16 @@ section('§2 — THE DOM PATH: no count can be read as Save to wiki\'s caption')
 // ═════════════════════════════════════════════════════════════════════════
 // The report this suite was born for: `[Compile to Wiki] 1,406 pages in
 // scope` read as ONE phrase. The head's action slot holds the button and its
-// hidden caption, and nothing else — in both modes.
+// hidden caption, and nothing else.
 {
-  for (const pro of [false, true]) {
-    const r = render({}, pro);
+  {
+    const r = render({});
     const btn = findById(r.tree, 'chat-compile-btn');
     const acts = findByClass(r.tree, 'kit-op-acts');
     const sibs = siblingClasses(btn);
     ok(sibs.every((c) => c === 'chat-compile-caption' || c === 'visually-hidden'),
-      `${pro ? 'Pro' : 'Simple'}: ★ the button's only sibling is its own (hidden) caption`);
-    ok(!/pages/.test(acts.children.map((c) => c.text).join(' ')), `${pro ? 'Pro' : 'Simple'}: no page count in the action slot`);
+      '★ the button\'s only sibling is its own (hidden) caption');
+    ok(!/pages/.test(acts.children.map((c) => c.text).join(' ')), 'no page count in the action slot');
   }
   const pre = parseTree('<div class="bar"><div class="spacer"></div><button class="chat-compile-pill">Compile</button><span class="chat-head-pages">1,406 pages in scope</span></div>');
   ok(siblingClasses(findByClass(pre, 'chat-compile-pill')).includes('chat-head-pages'),
@@ -430,7 +414,7 @@ section('§3 — Save to wiki\'s caption: the real counts, and the button\'s des
   const cap = findByClass(r.tree, 'chat-compile-caption');
   ok(!!cap && cap.classes.includes('visually-hidden') && cap.attrs.id === 'chat-compile-caption',
     'the caption is visually hidden…');
-  ok(/aria-describedby="chat-compile-caption"/.test(r.html), '★ …and it IS the button\'s description, so it is not lost — in Simple too');
+  ok(/aria-describedby="chat-compile-caption"/.test(r.html), '★ …and it IS the button\'s description, so it is not lost');
   // Amendment 6 (ASK-2): retired by name — "with no key, the button is
   // described by the no-key line instead" and "★ the no-key run line is under
   // the head in Simple". Save ▾ stays pressable with no key (Copy as Markdown
@@ -454,43 +438,38 @@ section('§3b — the head\'s facts TICK with the thread, and nothing repaints')
     thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }],
   };
   const title = { textContent: 'T', setAttribute() {} };
-  const status = { textContent: 'OLD', removed: 0, remove() { this.removed++; } };
+  const line = { textContent: 'OLD' };
   const cap = { textContent: 'OLD' };
-  const head = { querySelector: (sel) => (sel === '.kit-op-title' ? title : sel === '.kit-op-status' ? status : sel === '.kit-op-head' ? {} : null) };
+  const head = { querySelector: (sel) => (sel === '.kit-op-title' ? title : null) };
   let renders = 0;
-  let pro = true;
-  const doc = { getElementById: (id) => (id === 'chat-head' ? head : id === 'chat-compile-caption' ? cap : null) };
+  const doc = { getElementById: (id) => (id === 'chat-head' ? head : id === 'chat-compile-caption' ? cap : id === 'chat-next-line' ? line : null) };
   const api = new Function('document', 'state', 'escapeHtml', 'identitySlotClass', 'ageWordsFor', 'renderMain',
-    'isPro', 'proHeadSentence', 'fmtTokens', 'PROMPT_HISTORY_MESSAGES', 'COMPILE_MIN_USER_MESSAGES', 'icon',
-    'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'qlineHtml',
-    ['activeConversationRow', 'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'questionLineFor', 'chatHeadModel', 'renderCompileButtonHtml',
+    'fmtTokens', 'PROMPT_HISTORY_MESSAGES', 'COMPILE_MIN_USER_MESSAGES', 'icon',
+    'nextQuestionLine', 'nextAnswerModel', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'qlineHtml',
+    ['activeConversationRow', 'chatHeadTitle', 'nextQuestionText', 'questionLineFor', 'chatHeadModel', 'renderCompileButtonHtml',
       'compileControlHtml', 'compileTurnCounts', 'compileCaptionText', 'refreshCompileCaption', 'patchQline', 'patchChatHead']
       .map((n) => extractFunction(chatSrc, n)).join('\n') + '\nreturn { patchChatHead };',
   )(doc, Object.assign(state, { compileKeyAttrs: '' }), escapeHtmlStub, identitySlotClass, ageWordsFor, () => { renders++; },
-    () => pro, CHATMODEL.proHeadSentence, fmtTokens, 20, 1, () => '',
-    CHATMODEL.proHeadLine, BTN_A6.infoTip, SAVE_A6.saveTriggerHtml, null, CHATPAGE.qlineHtml);
+    fmtTokens, 20, 1, () => '',
+    CHATMODEL.nextQuestionLine, () => ({ label: 'Flash Lite 3.5' }), BTN_A6.infoTip, SAVE_A6.saveTriggerHtml, null, CHATPAGE.qlineHtml);
   state.thread.push({ role: 'user', content: 'q2' }, { role: 'assistant', content: 'a2', project: 'curator' });
   api.patchChatHead();
-  ok(/^2 questions · /.test(status.textContent), '★ Pro: the meta line states the new count', status.textContent);
-  ok(/project curator/.test(status.textContent), '…and the project the new answer recorded');
+  ok(/ · 2 questions · /.test(line.textContent), '★ Options\' line states the new count', line.textContent);
   ok(/2 questions and 2 answers/.test(cap.textContent), '…and the caption agrees with it');
   eq(renders, 0, '★ by targeted writes — the head (and Save to wiki\'s focus) is never repainted');
   state.conversations[0].title = 'Renamed';
   api.patchChatHead();
   eq(title.textContent, 'Renamed', 'the title follows the list\'s name for the thread');
-  pro = false;
-  api.patchChatHead();
-  eq(status.removed, 1, '★ with Pro off, the sentence is REMOVED in place (Simple has none)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§4 — Neither the caption nor the Pro sentence restates the cost gate');
+section('§4 — Neither the caption nor Options\' line restates the cost gate');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const r = render({}, true);
+  const r = render({});
   ok(!/\$|cost|price|free/i.test(r.api.compileCaptionText()),
     'no money in the caption — the confirm dialog is the cost gate (v3.27.0), and a price here would be un-estimated');
-  ok(!/\$\d/.test(findByClass(r.tree, 'kit-op-status').text), 'nor a figure in the Pro sentence');
+  ok(!/\$\d/.test(r.api.nextQuestionText()), 'nor a figure in Options\' line');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

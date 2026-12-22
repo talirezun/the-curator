@@ -1045,6 +1045,7 @@ export function createMapController(deps) {
     // the composer was (re)drawn with the thread: the chip goes back in, and
     // a research page's card says what is true now (CN-24, CN-26)
     paintComposer();
+    refreshButton();
     if (keepCards.size) repaintKeepCards();
     if (!available()) return;
     if (feed && feed.streaming && state.sending) { paintStreamSources(); return; }

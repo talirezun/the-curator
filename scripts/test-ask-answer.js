@@ -8,26 +8,23 @@
  *   §1 readRowModel — the counts, and the left-out fact keyed on
  *      `budgetNotable` only (never `budgetLimited`, v4.5.0 audit M2), named or
  *      counted from I's record when it carries it
- *   §2 Sources — one-line kit table rows; Pro's "kind" and "pages linking
- *      here" columns; "stands alone" in BOTH modes; map Off: no layout, no
- *      stands-alone and no links column; the panel: no columns; no path
- *   §3 NEVER-HIDE: the answer body in Simple and Pro through the parity guard
- *      (test-helpers/pro-guard.js pageParityFaults), plus the two facts the
- *      contract names — the cost and the left-out line on the face in both
- *   §4 the action row: Copy · Ask again… · Show this answer on the map /
- *      pressed "This answer is on the map ✓"; Simple "Cost $x", Pro
- *      "‹model› · 1.9 s · $x"; a failed turn has Ask again only
+ *   §2 the cited pages — chips under an answer: number, title, "stands alone";
+ *      map Off: nothing claimed; the full-screen map's panel: a list with a head
+ *      and a foot; no path anywhere
+ *   §3 IN SIGHT under an answer: the cost, the left-out line, "stands alone",
+ *      another model's name; NOT in sight: tokens, time, counts of pages read
+ *   §4 the action row: Copy · Ask again… · Show on the map / pressed "On the
+ *      map ✓" · What it read › · Cost; a failed turn has Ask again only
  *   §5 the "What this answer read" drawer (m4): three labelled bars with the
  *      limit actually hit, left out, the read-not-quoted rows with "Show all",
- *      the cost (Pro adds tokens and rates)
- *   §6 the presses, delegated, in a small DOM: the read row opens the drawer
- *      (focus goes back to the row), a Sources row opens its page from
- *      anywhere on the row, a drawer row opens its page, "Show all"
+ *      the cost with its model, time, tokens and rates
+ *   §6 the presses, delegated, in a small DOM: "What it read ›" opens the drawer
+ *      (focus goes back to it), a cited page opens, a drawer row opens its page
  *
  * Real pointer presses at coordinates are scripts/e2e-chat.mjs's.
  */
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
-import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 import { makeDocument } from './test-helpers/map-dom.js';
 
 const { A, AM, AP, AA, RD } = await loadAnswerModules();
@@ -38,7 +35,7 @@ function ok(cond, name, detail) {
   if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 900) : '')); }
 }
 const section = (t) => console.log('\n' + t);
-/** What a sighted reader sees: visually-hidden text and Pro-only subtrees left out. */
+/** What a sighted reader sees: visually-hidden text left out. */
 const face = (h) => textOf(parseHtml(String(h).replace(/<span class="visually-hidden"[^>]*>[^<]*<\/span>/g, '')), { skipPro: true }).replace(/\s+/g, ' ').trim();
 
 // ── ONE world (the mockups' data): 50 read, 8 quoted, 42 not, 1 left out ────
@@ -73,23 +70,17 @@ function msg(over) {
 const M = msg();
 const R = A.renderAnswer(M.content, { titles: M.citationTitles, pages: M.citedPages });
 const LAYOUT_UNLINKED = new Set(['summaries/on-computable-numbers.md']);
-const LINKS = new Map([['concepts/punched-card.md', 5], ['entities/eniac.md', 6], ['concepts/compiler.md', 2]]);
 
-/** The answer body as G composes it: Sources (with the read row) + the action row. */
+/** The answer body as views/chat.js composes it: the cited pages, the left-out line, the action row. */
 function body(o) {
-  const x = Object.assign({ pro: false, map: 'show', layout: true, m: M, index: 1 }, o || {});
+  const x = Object.assign({ map: 'show', layout: true, m: M, index: 1 }, o || {});
   const r = A.renderAnswer(x.m.content, { titles: x.m.citationTitles, pages: x.m.citedPages });
   const rm = AM.readRowModel(x.m, x.m.readPaths || null, r.sources.map((s) => s.path));
   return A.sourcesHtml(r.sources, r.mentions, {
-    detail: x.pro,
-    map: Object.assign({
-      numClass: 'cur-sb-dot-3',
-      readRow: AP.readRowHtml(rm, { index: x.index }),
-    }, x.layout ? { unlinked: LAYOUT_UNLINKED, linksIn: LINKS } : {}),
-  }) + AP.answerActionsHtml({
-    index: x.index, copy: true, reask: true, map: x.layout ? x.map : 'off', costHtml: '$0.0048',
+    map: Object.assign({ numClass: 'cur-sb-dot-3' }, x.layout ? { unlinked: LAYOUT_UNLINKED } : {}),
+  }) + AP.leftOutHtml(rm) + AP.answerActionsHtml({
+    index: x.index, copy: true, reask: true, read: true, map: x.layout ? x.map : 'off', costHtml: '$0.0048',
     costParts: AM.costWords({ message: x.m }).parts,
-    pro: x.pro, modelLabel: 'Flash Lite 3.5', elapsedMs: 1900,
   });
 }
 
@@ -124,99 +115,70 @@ section('§1 readRowModel: the counts, and the left-out fact keyed on budgetNota
   ok(AM.readRowModel(M, null, 8).total === 50 && AM.readRowModel(M, null, 8).notQuoted === 42, 'no read list: the record\'s page count, minus the quoted count');
 }
 
-section('§2 Sources: one-line kit rows; Pro columns; stands alone in both modes; no path');
+section('§2 the cited pages: chips; stands alone; the panel\'s list; no path');
 {
-  const simple = body({ pro: false });
-  const pro = body({ pro: true });
-  for (const [mode, h] of [['Simple', simple], ['Pro', pro]]) {
-    ok((h.match(/data-src-row="\d+"/g) || []).length === 8 && /data-kit-table="answer-sources"/.test(h), mode + ': 8 rows on the kit table');
-    ok(!/\.md\b/.test(h), mode + ': no raw path anywhere (face or accessible name)');
-    ok(/Cited pages · 8 quoted/.test(face(h)), mode + ': the head says "Cited pages · 8 quoted"', face(h).slice(0, 80));
-    ok(!/pages read for this answer/.test(h), mode + ': RETIRED the "Cited pages · N quoted · M pages read" head');
-    // fix round B (B6): the note sits in the title's cell (answer-src-notes, never-pro), no longer its own column
-    ok(/data-src-row="7"[\s\S]*?answer-src-notes" data-never-pro[^>]*><span class="answer-src-alone"><span class="answer-src-alone-mark"><\/span><span class="answer-src-note-t">stands alone/.test(h),
-      mode + ': ★ row 7 says "◌ stands alone" on its face (never-hide)');
-    ok(/Source 7: <\/span><span class="answer-src-title">On Computable Numbers<\/span><span class="visually-hidden">, summary page, stands alone/.test(h),
-      mode + ': …and in its accessible name');
-    ok(/answer-src-n cur-sb-dot-3/.test(h), mode + ': the number wears the domain\'s identity colour');
-    ok(!/answer-legend|chp-map-key|page-chip|numbers in/.test(h), mode + ': RETIRED the type legend and the numbers-key line (into the ⓘ)');
-    ok(!/chp-also-read|Also read/.test(h), mode + ': RETIRED alsoReadHtml — the read row replaces it');
-  }
-  ok(!/>kind</.test(simple) && !/pages linking here/.test(simple), 'Simple: no kind and no links column');
-  ok(/>kind<\/th>/.test(pro) && />pages linking here<\/th>/.test(pro), 'Pro: the labelled columns "kind" and "pages linking here"');
-  ok(/data-src-row="4"[\s\S]*?answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity<[\s\S]*?data-label="pages linking here">6</.test(pro), 'Pro: ENIAC reads "entity · 6"');
-  ok(/answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-concept" aria-hidden="true"><\/span>concept</.test(pro) && !/kit-chip|kit-filter|kit-count/.test(pro.slice(pro.indexOf('answer-src-kind'))), 'Pro: kinds are the kit\'s neutral kind tag with the app\'s page-type dot (shared/page-kind.js), never a pill or a filter chip');
-  // RETIRED by name (pre-release consistency pass, owner 2026-12-08): "Pro: kinds are plain text, not pills" — the word is
-  // now drawn as the kit's KIND tag (labels.js tag, the one part for a kind), the same tag the map's cards show
-  ok(!/page-chip-meta/.test(pro), 'RETIRED: Pro\'s path chips (page-chip-meta "concept · concepts/x.md")');
-  const off = body({ pro: true, layout: false });
-  ok(!/stands alone/.test(off) && !/pages linking here/.test(off) && />kind<\/th>/.test(off),
-    'map Off (no layout): no stands-alone and no links column — Pro keeps kind (Q3)');
-  ok(!/data-ans-map/.test(off), 'map Off: no "Show this answer on the map"');
-  const panel = A.sourcesHtml(R.sources, [], { detail: true, map: { panel: true, unlinked: LAYOUT_UNLINKED, linksIn: LINKS, headEnd: '<button type="button" class="btn" data-kit-btn="quiet">Hide list</button>', foot: '<span>Flash Lite 3.5 · 1.9 s</span><span>Cost <span data-never-pro>$0.0048</span></span>' } });
-  ok(/is-panel/.test(panel) && !/>kind<\/th>/.test(panel) && !/pages linking here/.test(panel) && /stands alone/.test(panel),
-    'the full-screen panel: no columns, "stands alone" kept');
-  ok(/answer-sources-head-end"><button[^>]*>Hide list/.test(panel) && /answer-sources-foot"><span>Flash Lite/.test(panel), '…with its head control and its cost foot inside the block');
+  const h = body();
+  ok((h.match(/<button type="button" class="page-chip answer-chip" data-src-row="\d+">/g) || []).length === 8 && !/kit-table/.test(h), '★ 8 pages, 8 chips, no table');
+  ok(!/\.md\b/.test(h), 'no raw path anywhere (face or accessible name)');
+  ok(!/Cited pages ·|answer-sources-head/.test(h) && /aria-label="Cited pages"/.test(h), 'no head line over the chips; the block is named for a screen reader');
+  ok(/data-src-row="7"[\s\S]*?answer-src-notes" data-never-pro[^>]*><span class="answer-src-alone"><span class="answer-src-alone-mark"><\/span><span class="answer-src-note-t">stands alone/.test(h),
+    '★ page 7 says "◌ stands alone" on its face');
+  ok(/Source 7: <\/span><span class="page-chip-label">On Computable Numbers<\/span><span class="visually-hidden">, summary page, stands alone/.test(h), '…and in its accessible name');
+  ok(/answer-src-n cur-sb-dot-3/.test(h), 'the number wears the domain\'s identity colour');
+  const off = body({ layout: false });
+  ok(!/stands alone/.test(off), 'map Off (no layout): nothing is claimed to stand alone (Q3)');
+  ok(!/data-ans-map/.test(off), 'map Off: no "Show on the map"');
+  const pin = A.sourcesHtml(R.sources, [], { map: { head: '18 selected · 8 quoted' } });
+  ok(/answer-sources-head"><span class="answer-sources-words"><strong class="answer-sources-name">18 selected<\/strong> · 8 quoted/.test(pin), 'an answer from a selection keeps its line over the chips');
+  const panel = A.sourcesHtml(R.sources, [], { map: { panel: true, unlinked: LAYOUT_UNLINKED, info: '<span class="kit-tip">i</span>', readRow: AP.readRowHtml(AM.readRowModel(M, READ, 8), { index: 1 }), headEnd: '<button type="button" class="btn" data-kit-btn="quiet">Hide list</button>', foot: '<span>Cost <span data-never-pro>$0.0048</span></span>' } });
+  ok(/is-panel/.test(panel) && /data-kit-table="answer-sources"/.test(panel) && /stands alone/.test(panel) && !/page-chip/.test(panel), 'the full-screen panel: one list, "stands alone" kept');
+  ok(/Cited pages<\/strong> · 8 quoted<\/span><span class="kit-tip">i<\/span>/.test(panel) && /answer-sources-head-end"><button[^>]*>Hide list/.test(panel) && /answer-sources-foot"><span>Cost/.test(panel) && /id="ans-read-p-1"|ans-read-p-1/.test(panel),
+    '…with its head, ⓘ, control, read row and cost foot inside the block');
   // the CN-20 fold keeps "stands alone" on its own line
   const many = Array.from({ length: 16 }, (_, k) => ({ n: k + 1, path: 'entities/p' + k + '.md', type: 'entity', title: 'P' + k }));
   const folded = A.sourcesHtml(many, [], { map: { foldAfter: 12, unlinked: new Set(['entities/p14.md']), words: { unlinked: 'stands alone', andMore: (k) => 'and ' + k + ' more' } } });
   ok(/<summary class="cur-fold-summary"><span class="cur-fold-label">and 4 more<\/span><span class="cur-fold-meta"><span class="answer-sources-fold-note" data-never-pro>1 stands alone/.test(folded),
     'a long list folds after 12 ("and 4 more") and the fold\'s own line says "1 stands alone"');
-  ok(/data-ans-read="1"/.test(simple) && /data-ans-read="1"/.test(pro), 'the read row is the block\'s last row in both modes');
-  const info = A.sourcesHtml(R.sources, [], { map: { info: '<span class="kit-tip">i</span>' } });
-  ok(/Cited pages<\/strong> · 8 quoted<\/span><span class="kit-tip">i<\/span>/.test(info), 'the ⓘ (TRUSTED infoTip markup) sits right after the head words');
   const mentions = A.sourcesHtml(R.sources, ['catalogue']);
   ok(/answer-mentions">1 unverified mention — not a wiki page: /.test(mentions), 'unverified mentions: one quiet line');
 }
 
-section('§3 NEVER-HIDE: the answer body, Simple and Pro, through the parity guard');
+section('§3 what is in sight under an answer, and what is not');
 {
-  for (const [name, o] of [['map on', { map: 'on' }], ['map shown elsewhere', { map: 'show' }], ['map Off', { layout: false }],
-    ['an older answer (uncounted)', { m: msg({ read: Object.assign({}, M.read, { leftOut: undefined, leftOutCount: undefined }) }) }],
-    ['a selection ask', { m: msg({ pinned: { count: 18, full: 15, part: 1, titleOnly: 2, notSent: 1, titleOnlyPaths: [], outside: [] } }) }]]) {
-    const simple = body(Object.assign({}, o, { pro: false }));
-    const pro = body(Object.assign({}, o, { pro: true }));
-    const faults = pageParityFaults({ simpleTabs: { answer: simple }, proTabs: { answer: pro } });
-    ok(faults.length === 0, '★ ' + name + ': every never-hide text Pro shows is on Simple\'s face', faults.join(' | '));
-  }
-  const simple = body({ pro: false });
-  const pro = body({ pro: true });
-  for (const [mode, h] of [['Simple', simple], ['Pro', pro]]) {
-    ok(/\$0\.0048/.test(face(h)), '★ ' + mode + ': the cost is on the face');
-    ok(/1 page that matched was left out for space/.test(face(h)), '★ ' + mode + ': the left-out line is on the FACE (the read row\'s second line), not only in the drawer');
-    ok(/stands alone/.test(face(h)), '★ ' + mode + ': "stands alone" is on the face');
-    ok(/class="answer-cost-fig" data-never-pro>\$0\.0048</.test(h) && /class="answer-read-left" data-never-pro>/.test(h),
-      mode + ': the cost figure and the left-out line carry data-never-pro (the parity guard reads them)');
-  }
-  ok(/Cost \$0\.0048/.test(face(simple)) && !/Flash Lite/.test(face(simple)), 'Simple: "Cost $0.0048", no model');
-  ok(/Flash Lite 3\.5 · 1\.9 s · \$0\.0048/.test(face(pro)), 'Pro: "Flash Lite 3.5 · 1.9 s · $0.0048"', face(pro).slice(-80));
-  ok(!/tokens/.test(face(simple)) && !/tokens/.test(face(pro)), 'no tokens on the answer\'s face in either mode (they are in the drawer)');
+  const h = body();
+  ok(/Cost \$0\.0048/.test(face(h)) && /class="answer-cost-fig" data-never-pro>\$0\.0048</.test(h), '★ the cost');
+  ok(/1 page that matched was left out for space/.test(face(h)) && /data-left-out data-never-pro>/.test(h), '★ the left-out line, not only in the drawer');
+  ok(/stands alone/.test(face(h)), '★ "stands alone"');
+  const pinned = body({ m: msg({ pinned: { count: 18, full: 15, part: 1, titleOnly: 2, notSent: 1, titleOnlyPaths: [], outside: [] } }) });
+  ok(/2 selected pages went by title only · 1 selected page was not sent, no room/.test(face(pinned)), '★ what a selection could not send');
+  ok(!/tokens|1\.9 s|50 pages|42 of/.test(face(h)), 'no tokens, no time, no count of pages read (they are in the drawer)', face(h));
   const none = body({ m: msg({ read: Object.assign({}, M.read, { budgetNotable: false, budgetNotableReason: null, leftOut: [], leftOutCount: 0 }) }) });
   ok(!/left out/.test(face(none)), 'CONTROL: nothing left out → no left-out line (only when true)');
 }
 
 section('§4 the action row');
 {
-  const row = (o) => AP.answerActionsHtml(Object.assign({ index: 2, copy: true, reask: true, map: 'show', costHtml: '$0.0048' }, o));
+  const row = (o) => AP.answerActionsHtml(Object.assign({ index: 2, copy: true, reask: true, read: true, map: 'show', costHtml: '$0.0048' }, o));
   const s = row({});
-  ok(/data-ans-copy="2"[\s\S]*data-ans-reask="2"[\s\S]*data-ans-map="2"/.test(s), 'Copy · Ask again… · Show this answer on the map, in that order');
+  ok(/data-ans-copy="2"[\s\S]*data-ans-reask="2"[\s\S]*data-ans-map="2"/.test(s), 'Copy · Ask again… · Show on the map, in that order');
   ok(/>Ask again…<\/span>/.test(s), 'Ask again ends in "…": it opens the priced model dialog before anything is spent');
-  ok(/aria-pressed="false"[^>]*><span>Show this answer on the map<\/span>/.test(s), 'not shown: "Show this answer on the map", aria-pressed="false"');
+  ok(/aria-pressed="false"[^>]*><span>Show on the map<\/span>/.test(s), 'not shown: "Show on the map", aria-pressed="false"');
   const on = row({ map: 'on' });
-  ok(/data-ans-map="2" aria-pressed="true"><span>This answer is on the map ✓<\/span>/.test(on), '★ shown: the SAME button, pressed — "This answer is on the map ✓", never a separate status text');
-  ok(/Show this answer on the map ⤢/.test(row({ mapFull: true })), 'phone: "Show this answer on the map ⤢" (it opens the map full screen)');
+  ok(/data-ans-map="2" aria-pressed="true"><span>On the map ✓<\/span>/.test(on), '★ shown: the SAME button, pressed — "On the map ✓", never a separate status text');
+  ok(/Show on the map ⤢/.test(row({ mapFull: true })), 'phone: "Show on the map ⤢" (it opens the map full screen)');
   ok(!/data-ans-map/.test(row({ map: 'off' })), 'map Off: no third button');
   const failed = row({ failed: true });
-  ok(/data-ans-reask/.test(failed) && !/data-ans-copy|data-ans-map|Cost/.test(failed), 'a failed turn: Ask again only, no Copy, no map, no cost');
+  ok(/<button type="button" class="kit-link" id="ans-read-2" data-kit-link data-ans-read="2">What it read<span aria-hidden="true">›<\/span>/.test(s) && s.indexOf('What it read') < s.indexOf('Cost '), '★ "What it read ›" stands before the cost');
+  ok(/data-ans-reask/.test(failed) && !/data-ans-copy|data-ans-map|data-ans-read|Cost/.test(failed), 'a failed turn: Ask again only, no Copy, no map, no cost');
   ok(/Cost <span class="answer-cost-fig" data-never-pro>\$0\.0048<\/span><span class="answer-sep" aria-hidden="true"> · <\/span>answered by Flash 3\.7/.test(row({ answeredBy: 'Flash 3.7' })),
-    'Simple names a model only when it is not the quiet line\'s ("answered by …")');
+    'a model is named only when it is not the one Ask is set to ("answered by …")');
   ok((s.match(/data-kit-btn="secondary" data-kit-size="sm"/g) || []).length === 3, 'every button is the kit\'s secondary at 28 px');
-  ok(row({ copy: false, reask: false, map: 'off', costHtml: '' }) === '', 'nothing to draw → no row');
+  ok(row({ copy: false, reask: false, map: 'off', read: false, costHtml: '' }) === '', 'nothing to draw → no row');
 }
 
 section('§5 the "What this answer read" drawer (m4)');
 {
-  const opts = { message: M, index: 1, question: 'In comparison to all key data points, which mattered most — the stored-program idea or the shift to electronic architecture?', questionNo: 2, pro: true, returnFocusTo: 'ans-read-1' };
+  const opts = { message: M, index: 1, question: 'In comparison to all key data points, which mattered most — the stored-program idea or the shift to electronic architecture?', questionNo: 2, returnFocusTo: 'ans-read-1' };
   const { payload, model } = RD.readDrawerContent(opts);
   const head = payload.drawer.headHtml;
   const b = payload.bodyHtml;
@@ -247,9 +209,8 @@ section('§5 the "What this answer read" drawer (m4)');
   ok(/rd-nq-0">Read Page 0<\/button><span class="kit-row-meta kit-row-meta-tags"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-concept" aria-hidden="true"><\/span>concept</.test(b), 'one row per page: its title (from the answer\'s readTitles) and its kind as the kit\'s type tag, never a name broken across lines');
   const all = RD.readDrawerContent(opts, { showAll: true }).payload.bodyHtml;
   ok((all.match(/data-kit-row-open="rd-nq-\d+"/g) || []).length === 42 && !/data-rd-all/.test(all), 'Show all: all 42 rows');
-  ok(/Cost \$0\.0048 · Flash Lite 3\.5 · 1\.9 s|Cost \$0\.0048 · 1\.9 s/.test(t) && /12,343 tokens in · 426 out · priced when answered: \$0\.10 in \/ \$0\.40 out per 1M/.test(t), 'Pro: the cost, then tokens and the rates priced when answered', t.slice(-200));
-  const simple = face(RD.readDrawerContent(Object.assign({}, opts, { pro: false, modelLabel: 'Flash Lite 3.5' })).payload.bodyHtml);
-  ok(/Cost \$0\.0048 · Flash Lite 3\.5 · 1\.9 s/.test(simple) && !/tokens/.test(simple), 'Simple: the cost, model and time; no tokens', simple.slice(-120));
+  ok(/Cost \$0\.0048 · Flash Lite 3\.5 · 1\.9 s|Cost \$0\.0048 · 1\.9 s/.test(t) && /12,343 tokens in · 426 out · priced when answered: \$0\.10 in \/ \$0\.40 out per 1M/.test(t), 'the cost, then tokens and the rates priced when answered', t.slice(-200));
+  ok(/Cost \$0\.0048 · Flash Lite 3\.5 · 1\.9 s/.test(face(RD.readDrawerContent(Object.assign({}, opts, { modelLabel: 'Flash Lite 3.5' })).payload.bodyHtml)), 'the cost names the model and the time');
   ok(!/\.md\b/.test(face(b)), 'no raw path on the drawer\'s face');
   // the limit that was hit is the TEXT budget, not the page cap
   const text = RD.readDrawerContent(Object.assign({}, opts, { message: msg({ read: Object.assign({}, M.read, { pages: 31, pageChars: 59800, maxPages: 50 }) }) })).model;
@@ -264,14 +225,14 @@ section('§5 the "What this answer read" drawer (m4)');
 section('§6 the presses, delegated (a small DOM)');
 {
   const thread = [{ role: 'user', content: 'First?' }, msg(), { role: 'user', content: 'In comparison to all key data points, which mattered most?' }, msg()];
-  const html = '<div id="chat-thread"><div class="chat-msg chat-msg-assistant" data-msg-index="3">' + body({ index: 3, pro: false }) + '</div></div>' +
+  const html = '<div id="chat-thread"><div class="chat-msg chat-msg-assistant" data-msg-index="3">' + body({ index: 3 }) + '</div></div>' +
     '<aside class="chp-map-panel" data-ans-index="3">' + A.sourcesHtml(R.sources, [], { map: { panel: true } }) + '</aside><div id="reader-root"></div>';
   const doc = makeDocument(html);
   globalThis.document = doc;
   const log = [];
   let payload = null;
   const deps = {
-    thread: () => thread, pro: () => false, titleOf: () => '',
+    thread: () => thread, titleOf: () => '',
     reask: (i) => log.push(['reask', i]), showOnMap: (i) => log.push(['map', i]),
     sourceOf: (i, n) => (i === 3 ? (R.sources[n - 1] || null) : null),
     openPage: (p, t, back) => log.push(['page', p, t, back]), flyTo: (i, p) => log.push(['fly', i, p]),
@@ -282,20 +243,20 @@ section('§6 the presses, delegated (a small DOM)');
   AA.wireAnswerBody(doc.querySelector('.chp-map-panel'), deps);
   threadEl.querySelector('[data-ans-reask="3"]').querySelector('span').dispatch('click');
   threadEl.querySelector('[data-ans-map="3"]').dispatch('click');
-  ok(JSON.stringify(log) === '[["reask",3],["map",3]]', 'Ask again… and Show this answer on the map call the caller with the answer\'s index (a press on the label inside counts)', JSON.stringify(log));
+  ok(JSON.stringify(log) === '[["reask",3],["map",3]]', 'Ask again… and Show on the map call the caller with the answer\'s index (a press on the label inside counts)', JSON.stringify(log));
   log.length = 0;
-  // a press on the KIND-less note cell (not the button) still opens the row
-  const tr7 = threadEl.querySelectorAll('.kit-tr-opens')[6];
-  tr7.querySelector('.answer-src-alone').dispatch('click');
+  // a press on the note inside the chip opens the page too
+  const chip7 = threadEl.querySelectorAll('button[data-src-row]')[6];
+  chip7.querySelector('.answer-src-alone').dispatch('click');
   ok(log.length === 2 && log[0][1] === 'summaries/on-computable-numbers.md' && log[0][2] === 'On Computable Numbers' && log[1][0] === 'fly',
-    'a press anywhere on a Sources row opens its page — and, with the map open, flies to it', JSON.stringify(log));
-  ok(log[0][3] === 'ans-src-3-7' && tr7.querySelector('[data-kit-row-open]').id === 'ans-src-3-7', '…focus goes back to the row\'s own button when the reader closes');
+    '★ a press anywhere on a chip opens its page — and, with the map open, flies to it', JSON.stringify(log));
+  ok(log[0][3] === 'ans-src-3-7' && chip7.id === 'ans-src-3-7', '…focus goes back to the chip when the reader closes');
   log.length = 0;
   doc.querySelector('.chp-map-panel').querySelectorAll('.kit-tr-opens')[1].querySelector('.answer-src-title').dispatch('click');
   ok(log.length === 2 && log[0][1] === 'concepts/punched-card.md' && /-p$/.test(log[0][3]), 'the full-screen panel\'s rows open by the panel\'s data-ans-index', JSON.stringify(log));
   log.length = 0;
-  threadEl.querySelector('[data-ans-read="3"] [data-kit-row-open]').dispatch('click');
-  ok(payload && payload.title === 'What this answer read' && payload.returnFocusTo === 'ans-read-3', '★ the read row opens the drawer; Esc returns focus to the row');
+  threadEl.querySelector('[data-ans-read="3"]').dispatch('click');
+  ok(payload && payload.title === 'What this answer read' && payload.returnFocusTo === 'ans-read-3', '★ "What it read ›" opens the drawer; Esc returns focus to it');
   ok(/Q2 · In comparison to all key data points, which mattered most\?/.test(payload.drawer.headHtml), '…naming its question and its number');
   const root = doc.getElementById('reader-root');
   root.querySelector('[data-kit-row-open="rd-lo-0"]').dispatch('click');
@@ -371,42 +332,38 @@ section('§P "plan, then read": how the pages were chosen, the two costs, the fa
     priced: { free: false, inPerM: 0.1, outPerM: 0.4, costUsd: 0.0052, at: '2026-12-08T10:00:00.000Z' } };
   const planned = msg({ read: Object.assign({}, M.read, { pages: 12, digests: 3, budgetNotable: true, budgetNotableReason: 'planned-not-sent',
     leftOut: [{ path: 'entities/harvard-mark-i.md' }], leftOutCount: 1, plan: PLAN }) });
-  const opts = { message: planned, index: 1, question: 'q', questionNo: 1, pro: false, returnFocusTo: 'ans-read-1' };
+  const opts = { message: planned, index: 1, question: 'q', questionNo: 1, returnFocusTo: 'ans-read-1' };
   const dm = AM.readDrawerModel({ message: planned, readList: READ.slice(0, 12), sources: R.sources });
   ok(dm.howChosen && dm.howChosen.how === 'planner' && dm.howChosen.rows.length === 4, 'the drawer model carries "how the pages were chosen": the four pages, in the planner\'s order');
   ok(dm.howChosen.rows.map((r) => r.path).join() === CHOSEN.map((c) => c.path).join(), '…in the planner\'s ORDER, not sorted');
   const sTxt = face(RD.readDrawerContent(opts).payload.bodyHtml);
-  const pTxt = face(RD.readDrawerContent(Object.assign({}, opts, { pro: true })).payload.bodyHtml);
-  for (const [mode, t] of [['Simple', sTxt], ['Pro', pTxt]]) {
-    ok(/How the pages were chosen/.test(t), '★ ' + mode + ': a "How the pages were chosen" section');
+  {
+    const t = sTxt;
+    ok(/How the pages were chosen/.test(t), '★ a "How the pages were chosen" section');
     ok(/Chose 4 pages from the cards of 3,457 \(82 sources, 502 others shown\) · read 9 whole, 3 in part · 1 chosen page was not sent, no room/.test(t),
-      '★ ' + mode + ': the headline counts — chose 4 of 3,457 cards, read 9 whole + 3 in part (= the 12 pages read), 1 chosen page not sent', t.slice(0, 500));
-    ok(/the article that names the stored-program idea/.test(t) && /not sent, no room — the electromechanical contrast/.test(t), '★ ' + mode + ': each chosen page with the planner\'s short reason; the unsent one says so');
+      '★ the headline counts — chose 4 of 3,457 cards, read 9 whole + 3 in part (= the 12 pages read), 1 chosen page not sent', t.slice(0, 500));
+    ok(/the article that names the stored-program idea/.test(t) && /not sent, no room — the electromechanical contrast/.test(t), '★ each chosen page with the planner\'s short reason; the unsent one says so');
   }
   ok(dm.readCount === 12, 'the same 12 pages read as the Sources, the read row and the map\'s head (readCount)');
   ok(/data-kit-row-open="rd-pl-0"/.test(RD.readDrawerContent(opts).payload.bodyHtml) && /Chosen by relevance/.test(sTxt), 'a chosen page opens its page (rd-pl-k); the section names how: "Chosen by relevance"');
   ok(AM.readRowModel(planned, READ.slice(0, 12), []).leftOut.planned === true && /1 chosen page was not sent, no room/.test(AM.leftOutLine(AM.readRowModel(planned, READ.slice(0, 12), []))),
     'the read row\'s calm line says "1 chosen page was not sent, no room" (never "a page that matched")');
-  // cost in two parts, in BOTH modes
-  const cw = AM.costWords({ message: planned, pro: false });
+  // cost in two parts
+  const cw = AM.costWords({ message: planned });
   ok(cw.parts === 'choosing pages $0.0052 · answer $0.0048', '★ the cost line in two parts: "' + cw.parts + '"');
   ok(AM.recordedTotalUsd(planned) === 0.0052 + 0.0048 && cw.figure === '$0.0100', 'the TOTAL is the two recorded prices added ($0.0100)', cw.figure);
-  ok(/choosing pages \$0\.0052 · answer \$0\.0048/.test(sTxt) && /choosing pages \$0\.0052 · answer \$0\.0048/.test(pTxt), '★ both parts are on the drawer\'s face in Simple AND Pro');
-  ok(!/tokens/.test(sTxt) && /choosing pages: 9,200 tokens in · 310 out/.test(pTxt) && /answer: 12,343 tokens in · 426 out/.test(pTxt), 'Pro adds the tokens per step; Simple has none');
-  const bodyP = (pro) => body({ pro, m: planned });
-  for (const pro of [false, true]) {
-    ok(/\(choosing pages \$0\.0052 · answer \$0\.0048\)/.test(face(bodyP(pro))) && /class="answer-cost-parts" data-never-pro>/.test(bodyP(pro)),
-      '★ ' + (pro ? 'Pro' : 'Simple') + ': the answer\'s action row carries the two parts, data-never-pro');
-    ok(pageParityFaults({ simpleTabs: { answer: bodyP(false) }, proTabs: { answer: bodyP(true) } }).length === 0, 'parity: every never-hide text Pro shows is on Simple\'s face');
-  }
+  ok(/choosing pages \$0\.0052 · answer \$0\.0048/.test(sTxt), '★ both parts are on the drawer\'s face');
+  ok(/choosing pages: 9,200 tokens in · 310 out/.test(sTxt) && /answer: 12,343 tokens in · 426 out/.test(sTxt), '…with the tokens per step');
+  const bodyP = body({ m: planned });
+  ok(/\(choosing pages \$0\.0052 · answer \$0\.0048\)/.test(face(bodyP)) && /class="answer-cost-parts" data-never-pro>/.test(bodyP), '★ the answer\'s action row carries the two parts');
   ok(AP.answerActionsHtml({ index: 0, copy: true, costHtml: '$0.01', costParts: '' }).indexOf('answer-cost-parts') === -1, 'CONTROL: one call → no parts, the bare figure');
-  // fallback: the outcome sentence, never Pro-only
+  // fallback: the outcome sentence, in sight
   for (const [failed, why] of [['provider', 'the AI call failed'], ['max-tokens', 'the reply was cut off'], ['bad-reply', 'the reply could not be read'], ['empty', 'it chose no page']]) {
     const fb = msg({ read: Object.assign({}, M.read, { plan: { how: 'fallback', by: null, chosen: [], cardsShown: null, cardsTotal: null, failed, priced: failed === 'provider' ? null : PLAN.priced, usage: null } }) });
     const html = AP.planNoticeHtml(fb);
     const sentence = 'Pages were chosen by matching words — choosing pages from the wiki’s cards failed (' + why + ').';
     ok(face(html).includes(sentence) && /data-never-pro/.test(html), '★ fallback (' + failed + '): "' + sentence + '" on the face, data-never-pro');
-    ok(face(RD.readDrawerContent({ message: fb, pro: false }).payload.bodyHtml).includes(sentence), '…and in the drawer\'s section, in Simple');
+    ok(face(RD.readDrawerContent({ message: fb }).payload.bodyHtml).includes(sentence), '…and in the drawer\'s section');
   }
   const noCharge = AM.costWords({ message: msg({ read: Object.assign({}, M.read, { plan: { how: 'fallback', failed: 'provider', chosen: [], priced: null } }) }) });
   ok(noCharge.parts === '' && AM.recordedTotalUsd(msg({ read: Object.assign({}, M.read, { plan: { how: 'fallback', failed: 'provider', chosen: [], priced: null } }) })) === null,
@@ -414,10 +371,10 @@ section('§P "plan, then read": how the pages were chosen, the two costs, the fa
   ok(AP.planNoticeHtml(planned) === '' && AP.planNoticeHtml(M) === '', 'CONTROL: a planned answer and an older answer carry no fallback sentence');
   // other ways the pages came
   const sel = msg({ pinned: { count: 18, full: 15, part: 1, titleOnly: 2, notSent: 0, titleOnlyPaths: [], outside: [] } });
-  ok(/18 pages selected on the map — none had to be chosen for you/.test(face(RD.readDrawerContent({ message: sel, pro: false }).payload.bodyHtml)), 'a selection ask: "You chose the pages", the count from its record');
+  ok(/18 pages selected on the map — none had to be chosen for you/.test(face(RD.readDrawerContent({ message: sel }).payload.bodyHtml)), 'a selection ask: "You chose the pages", the count from its record');
   const small = msg({ read: Object.assign({}, M.read, { pages: 6, plan: { how: 'small-wiki', chosen: [], failed: null, priced: null } }) });
-  ok(/small enough to read whole, so no pages had to be chosen · read 6 whole/.test(face(RD.readDrawerContent({ message: small, pro: false }).payload.bodyHtml)), 'a small wiki: says no pages had to be chosen');
-  ok(AM.howChosenModel({ message: M }) === null && !/How the pages were chosen/.test(face(RD.readDrawerContent({ message: M, pro: false }).payload.bodyHtml)), 'CONTROL: an answer from before this release has no such section');
+  ok(/small enough to read whole, so no pages had to be chosen · read 6 whole/.test(face(RD.readDrawerContent({ message: small }).payload.bodyHtml)), 'a small wiki: says no pages had to be chosen');
+  ok(AM.howChosenModel({ message: M }) === null && !/How the pages were chosen/.test(face(RD.readDrawerContent({ message: M }).payload.bodyHtml)), 'CONTROL: an answer from before this release has no such section');
   // an unreadable plan record is no plan, never a throw
   ok(AM.planOf(msg({ read: Object.assign({}, M.read, { plan: { how: 'nonsense' } }) })) === null && AM.planOf(msg({ read: Object.assign({}, M.read, { plan: 'x' }) })) === null, 'a malformed plan record is ignored');
 }

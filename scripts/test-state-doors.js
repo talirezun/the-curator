@@ -185,10 +185,10 @@ for (const pro of [false, true]) {
   ok((br.match(/class="kit-mk-door kit-mk-need-act"/g) || []).length === 1 && /data-syn-act="token-open"[^>]*aria-label="GitHub token refused, replace the GitHub token"/.test(br), 'Backup · ' + mode + ': a refused token is the press that replaces it; "Not backed up yet" stays plain');
 }
 {
-  const t = CM.quietLineText({ domainName: 'A', noModel: true });
+  const t = CM.askLineText({ noModel: true });
   const h = CP.quietLineHtml(t);
-  ok(/data-setup-door="[^"]*api-key/.test(h) && parseHtml(h) && textOf(parseHtml(h)).replace(/\s+/g, ' ').trim() === t, 'Ask: "add an API key to ask" opens Setup at the API key', h);
-  ok(!/<button/.test(CP.quietLineHtml(CM.quietLineText({ domainName: 'A', modelLabel: 'M' }))), '…and with a key the line is plain');
+  ok(/data-setup-door="[^"]*api-key/.test(h) && parseHtml(h) && textOf(parseHtml(h)).replace(/\s+/g, ' ').trim() === t, 'Ask: "Add an API key to ask" opens Setup at the API key', h);
+  ok(!/<button/.test(CP.quietLineHtml(CM.askLineText({ modelLabel: 'M' }))), '…and with a key the line is plain');
   const q = P.folderQuietHtml({ reason: 'not set on X', detail: '', fix: D.doorFix(D.projectTarget('work', 'p', 'folder')) });
   screen('The folder line', q, false);
 }

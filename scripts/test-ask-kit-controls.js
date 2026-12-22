@@ -43,35 +43,35 @@ const M = {
 };
 const fold = (p) => '<details class="cur-fold"><summary class="cur-fold-summary"><span class="cur-fold-label">' + p.label + '</span>' + (p.metaHtml || '') + '</summary><div class="cur-fold-body">' + p.bodyHtml + '</div></details>';
 
-function surfaces(pro) {
+function surfaces() {
   const rm = AM.readRowModel(M, READ, SRC.map((s) => s.path));
   const info = infoTip({ id: 'ans-src-info', key: 'chat.page' });
-  const map = { unlinked: new Set([SRC[3].path]), linksIn: new Map([[SRC[0].path, 3]]), foldAfter: 12, fold, readRow: AP.readRowHtml(rm, { index: 1 }), info };
+  const map = { unlinked: new Set([SRC[3].path]), foldAfter: 12, fold };
   const out = {
-    'Sources (thread)': A.sourcesHtml(SRC, ['catalogue'], { detail: pro, map }),
-    'Sources (map Off)': A.sourcesHtml(SRC.slice(0, 4), [], { detail: pro, map: { readRow: AP.readRowHtml(rm, { index: 1 }) } }),
-    'Sources (full-screen panel)': A.sourcesHtml(SRC.slice(0, 8), [], { detail: pro, map: { panel: true, unlinked: map.unlinked, readRow: AP.readRowHtml(rm, { index: 1, panel: true }),
+    'Sources (thread)': A.sourcesHtml(SRC, ['catalogue'], { map }),
+    'Sources (map Off)': A.sourcesHtml(SRC.slice(0, 4), [], { map: {} }),
+    'Sources (full-screen panel)': A.sourcesHtml(SRC.slice(0, 8), [], { map: { panel: true, info, unlinked: map.unlinked, readRow: AP.readRowHtml(rm, { index: 1 }),
       headEnd: button({ kind: 'quiet', size: 'sm', label: 'Hide list', attrs: { 'data-panel-hide': '' } }), foot: '<span>Cost <span data-never-pro>$0.002</span></span>' } }),
   };
   for (const mp of ['show', 'on', 'off']) {
-    out['action row (map ' + mp + ')'] = AP.answerActionsHtml({ index: 1, copy: true, reask: true, map: mp, costHtml: '$0.002', pro, modelLabel: 'Model', elapsedMs: 1200 });
+    out['action row (map ' + mp + ')'] = AP.answerActionsHtml({ index: 1, copy: true, reask: true, map: mp, read: true, costHtml: '$0.002' });
   }
-  out['action row (failed)'] = AP.answerActionsHtml({ index: 1, copy: true, reask: true, failed: true, pro });
+  out['action row (failed)'] = AP.answerActionsHtml({ index: 1, copy: true, reask: true, failed: true });
   for (const showAll of [false, true]) {
-    const { payload } = RD.readDrawerContent({ message: M, index: 1, question: 'Q?', questionNo: 1, pro, sources: SRC }, { showAll });
+    const { payload } = RD.readDrawerContent({ message: M, index: 1, question: 'Q?', questionNo: 1, sources: SRC }, { showAll });
     out['drawer' + (showAll ? ' (Show all)' : '')] = drawerMarkup(payload);
   }
-  for (const [k, h] of Object.entries(askColumnSurfaces(pro))) out['G ' + k] = h;
+  for (const [k, h] of Object.entries(askColumnSurfaces())) out['G ' + k] = h;
   return out;
 }
 
-section('§1 every control in the answer surfaces is the kit\'s, in both modes');
-for (const pro of [false, true]) {
-  const s = surfaces(pro);
+section('§1 every control in the answer surfaces is the kit\'s');
+{
+  const s = surfaces();
   for (const [name, html] of Object.entries(s)) {
-    ok(/<button/.test(html), (pro ? 'Pro' : 'Simple') + ' · ' + name + ': draws controls (precondition)');
+    ok(/<button/.test(html), name + ': draws controls (precondition)');
     const f = kitControlFaults(html);
-    ok(f.length === 0, (pro ? 'Pro' : 'Simple') + ' · ' + name + ': no control outside the kit', f.join(' | '));
+    ok(f.length === 0, name + ': no control outside the kit', f.join(' | '));
   }
 }
 
@@ -82,7 +82,7 @@ section('§2 the rule can fire (each retired face, a kit-link that acts, a bare 
   ok(kitControlFaults('<button type="button" class="chat-reask-btn" data-reask="1">Ask again</button>').length === 1, 'the old Ask again (chat-reask-btn) is a fault');
   ok(kitControlFaults('<button type="button" class="kit-link answer-map-show" data-map-show>Show on the map<span>›</span></button>').length === 1, 'the old "Show on the map" (a kit-link that ACTS) is a fault');
   ok(kitControlFaults('<button type="button">Go</button>').length === 1, 'a bare button is a fault');
-  ok(kitControlFaults('<button type="button" class="page-chip page-chip-entity" data-source-n="1">x</button>').length === 1, 'the retired page chip is a fault');
+  ok(kitControlFaults('<button type="button" class="page-chip page-chip-entity" data-source-n="1">x</button>').length === 1, 'a page chip with no page behind it is a fault');
   ok(kitControlFaults(button({ kind: 'secondary', label: 'Fine' }) + linkButton({ label: 'Open', href: '/x' }) + linkButton({ label: 'Route' })).length === 0,
     'CONTROL: the kit\'s button and both link forms are clean');
 }

@@ -21,7 +21,7 @@
  *       title; Sources exist with the map open (split, full screen), closed,
  *       at every drawing level and Off; full screen floats the same rows
  *   §4  T12 parity both modes over the REAL renderMain head, the thread's
- *       Sources and the map's band (pageParityFaults); Pro adds only data
+ *       the cited pages and the map's band
  *   §5  the setting: Map on/off remembered on this computer, the tier written
  *       back, Off removes the Map button and leaves Sources byte-identical
  *   §6  keyboard: Esc leaves full screen, but never while the reader is up;
@@ -35,7 +35,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeDocument } from './test-helpers/map-dom.js';
-import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 // shared/markdown.js imports `icon` from ../app.js (the browser shell): a
 // stand-in, so the REAL answer renderer and the controller load in Node.
@@ -218,7 +218,6 @@ function makeAsk(o = {}) {
     domains: [{ slug: D, displayName: 'Early Computing', identitySlot: 2 }],
   };
   const stage = makeStage();
-  let proOn = !!o.pro;
   const opened = [];
   const answerSources = new Map();
   const paint = () => {
@@ -237,15 +236,14 @@ function makeAsk(o = {}) {
       const map = Object.assign({}, mo && mo.map ? mo.map : {});
       const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
       delete map.readList;
-      map.readRow = AP.readRowHtml(AM.readRowModel(m, readList, r.sources.map((x) => x.path)), { index: i });
       const avail = typeof state.mapAvailable === 'function' && state.mapAvailable();
       html += '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
-        A.sourcesHtml(r.sources, r.mentions, { detail: proOn, map }) +
-        AP.answerActionsHtml({ index: i, copy: true, reask: true, map: avail ? (map.current ? 'on' : 'show') : 'off' }) + '</div>';
+        A.sourcesHtml(r.sources, r.mentions, { map }) + AP.leftOutHtml(AM.readRowModel(m, readList, r.sources.map((x) => x.path))) +
+        AP.answerActionsHtml({ index: i, copy: true, reask: true, read: true, map: avail ? (map.current ? 'on' : 'show') : 'off' }) + '</div>';
     });
     if (state.sending) html += '<div class="chat-msg chat-msg-assistant chat-msg-thinking"><div id="chat-stream-slot"></div></div>';
     doc.getElementById('chat-thread').innerHTML = html;
-    // H's ONE wiring (views/chat.js renderThreadOnly): "Show this answer on the map"
+    // H's ONE wiring (views/chat.js renderThreadOnly): "Show on the map"
     AA.wireAnswerBody(doc.getElementById('chat-thread'), { thread: () => state.thread, showOnMap: (i) => state.mapShowAnswer(i) });
     if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(1, answerSources);
   };
@@ -255,7 +253,6 @@ function makeAsk(o = {}) {
     repaintThread: paint,
     openSettings: () => opened.push({ settings: true }),
     importStage: async () => ({ mountStage: async (host, opts) => { stage.opts = opts; stage.host = host; return stage; } }),
-    isPro: () => proOn,
     askText: (text) => opened.push({ asked: text }),
     priceRange: () => ({ low: 0.0012, high: 0.009 }),
     // CN-24/CN-26 seams: the plan priced by a fixed per-token pricer (the shape of messageCostUsd)
@@ -271,7 +268,7 @@ function makeAsk(o = {}) {
     writeClipboard: (t) => { opened.push({ clip: t }); return Promise.resolve(); },
     planDelayMs: 0,
   });
-  return { doc, state, stage, ctl, paint, opened, answerSources, setPro: (v) => { proOn = !!v; } };
+  return { doc, state, stage, ctl, paint, opened, answerSources };
 }
 
 // The turn the suite streams. The model cites ENIAC, the punched card and a
@@ -360,8 +357,8 @@ section('§2 T4 CITATION RECONCILIATION — provisional while streaming, the fin
   ok(r.cites.join(',') === '1=entities/eniac.md,2=concepts/punched-card.md,3=summaries/catalogue-echo.md',
     'provisional badges follow the renderer\'s numbering as markers close', r.cites.join(','));
   ok(w.stage.calls.some((c) => c[0] === 'read' && c[1].length === READ.length), 'the `read` frame lights the pages read (no numbers)');
-  ok(/Cited pages · 1 quoted so far · 5 pages read for this answer/.test(words(r.liveHtml1)) && /more as the answer quotes them/.test(words(r.liveHtml1)),
-    'while streaming the thread shows the provisional Sources with the same numbers ("so far", "more as the answer quotes them")', words(r.liveHtml1));
+  ok(/data-src-row="1"/.test(r.liveHtml1) && /more as the answer quotes them/.test(words(r.liveHtml1)),
+    'while streaming the thread shows the provisional Sources with the same numbers ("more as the answer quotes them")', words(r.liveHtml1));
   const final = w.answerSources.get(1);
   const settled = lastSettle(w.stage);
   ok(!!settled && settled.map((c) => c.n + '=' + c.ref.path).join(',') === final.map((s) => s.n + '=' + s.path).join(','),
@@ -377,11 +374,11 @@ section('§2 T4 CITATION RECONCILIATION — provisional while streaming, the fin
 // ═════════════════════════════════════════════════════════════════════════
 section('§3 T2 NEVER VISUAL-ONLY — every badge has its Sources row, in every state');
 // ═════════════════════════════════════════════════════════════════════════
-// Amendment 6 (ASK-4): one-line rows on the kit table (H's sourcesHtml)
+// a chip under the answer, a row in the full-screen panel (shared/answer.js sourcesHtml)
 const rowsOf = (root) => root.querySelectorAll('[data-src-row]').map((b) => ({
   n: Number(b.getAttribute('data-src-row')),
-  title: (b.querySelector('.answer-src-title') || { textContent: '' }).textContent,
-  sub: (() => { const tr = b.closest('tr'); const a = tr ? (tr.querySelectorAll('.answer-src-alone')[0] || tr.querySelectorAll('.answer-src-outside')[0]) : null; return a ? a.textContent : ''; })(),
+  title: (b.querySelector('.answer-src-title') || b.querySelector('.page-chip-label') || { textContent: '' }).textContent,
+  sub: (() => { const tr = b.closest('tr') || b; const a = tr ? (tr.querySelectorAll('.answer-src-alone')[0] || tr.querySelectorAll('.answer-src-outside')[0]) : null; return a ? a.textContent : ''; })(),
 }));
 function badgesMatch(w, root) {
   const rows = rowsOf(root);
@@ -414,10 +411,7 @@ function badgesMatch(w, root) {
     '★ a page missing from the layout is never claimed unlinked (and ENIAC–Ada are linked)', [...un].join(','));
   ok(MM.unlinkedPaths(['entities/eniac.md', 'concepts/punched-card.md'], null).size === 0 && MM.unlinkedPaths(['entities/eniac.md'], LAYOUT).size === 0,
     'no layout, or one quoted page: nothing is claimed');
-  // Amendment 6 §5: retired by name — "Sources · 3 quoted · 5 pages read for
-  // this answer" (the read count is the read row's now: "+ 2 more pages read").
-  ok(/Cited pages · 3 quoted/.test(words(thread.innerHTML)) && !/5 pages read for this answer/.test(words(thread.innerHTML)) && /2 of the \d+ pages read, not quoted/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
-    'Sources\' head says "Cited pages · 3 quoted", the read row "2 more pages read, not quoted"; no old "Show on the map" link');
+  ok(!/pages read|Cited pages ·/.test(words(thread.innerHTML)) && !!thread.querySelector('[data-ans-read="1"]'), 'the counts are behind "What it read ›", not on the answer', words(thread.innerHTML));
 
   for (const t of ['light', 'still', 'full']) {
     w.stage.opts.onTierChange(t, 'test');
@@ -452,7 +446,7 @@ function badgesMatch(w, root) {
   // (no ring, so no ring words)". The layout is read whenever the map is
   // AVAILABLE, so the closed map's Sources still say "stands alone".
   ok(closed.length === 3 && closed.filter((x) => x.sub).length === 1, '★ map closed: Sources are all there, and the page that stands alone still says so', JSON.stringify(closed));
-  ok(w.doc.activeElement === w.doc.getElementById('chat-map-btn'), 'focus returns to the Map button on close');
+  ok(!w.doc.getElementById('chat-map-btn') && w.doc.activeElement === w.doc.querySelector('#chat-thread [data-ans-map="1"]'), '★ v4.23.0: focus returns to the ONE door, the answer\'s own "Show on the map"');
 
   // Off: one quiet line where the button was; Sources say the same head as with the map.
   serverSetting = { mode: 'off', mapOpen: false, tier: null };
@@ -467,8 +461,8 @@ function badgesMatch(w, root) {
     '★ gate 4: Off says "Map is off · Turn on in Settings" where the button was (both modes)', offLine && offLine.outerHTML);
   offLine.querySelector('[data-map-turn-on]').click();
   ok(w.opened.some((o) => o.settings), 'its link opens Settings');
-  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Cited pages · 3 quoted/.test(words(offHtml)) && /2 of the \d+ pages read, not quoted/.test(words(offHtml)) && !/Show this answer on the map|not linked|stands alone/.test(words(offHtml)),
-    '★ gate 1: Off, Sources say the SAME head and read row as with the map ("3 quoted", "2 more pages read"), and nothing about the map', words(offHtml).slice(0, 200));
+  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && !/Show on the map|not linked|stands alone/.test(words(offHtml)),
+    '★ gate 1: Off, the same pages under the answer, and nothing about the map', words(offHtml).slice(0, 200));
   // Amendment 6: retired by name — "★ gate a: Off, the quiet line is by the
   // Sources too" (`after` is retired; Q3: with the map Off the Sources ⓘ says
   // there is no stands-alone, views/chat.js) and "Off: apart from that head the
@@ -497,32 +491,30 @@ function extract(source, name) {
   return source.slice(start, i);
 }
 const extractConst = (source, name) => new RegExp(`(?:^|\\n)const ${name} = [^\\n]*;`).exec(source)[0].trim();
-const CM = await import(url('src/public/next/views/chat/model.js'));
 const KIT_BTN = await import(url('src/public/next/shared/button.js'));
 const SAVE_MENU = await import(url('src/public/next/views/chat/save-menu.js'));
 const { identitySlotClass } = await import(url('src/public/next/shared/sidebar.js'));
 const { ageWordsFor } = await import(url('src/public/next/shared/age-ticker.js'));
-const { fmtTokens } = await import(url('src/public/next/shared/format.js'));
 const { explainerHtml } = await import(url('src/public/next/shared/explainer.js'));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/** views/chat.js renderMain, lifted and run (the head, both modes). */
-function paintMain(state, pro) {
+/** views/chat.js renderMain, lifted and run (the head). */
+function paintMain(state) {
   let html = '';
   const src = 'let myMountToken = 1;\n' +
     ['COMPILE_MIN_USER_MESSAGES', 'CHAT_INFO', 'PROMPT_HISTORY_MESSAGES'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['renderCompileButtonHtml', 'compileTurnCounts', 'compileCaptionText', 'compileControlHtml', 'activeConversationRow',
-      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'questionLineFor', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
+      'chatHeadTitle', 'questionLineFor', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn renderMain;';
   new Function('document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon', 'renderViewHeader', 'gatedLoader', 'bootGate',
     'emptyCard', 'navigate', 'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow', 'startCompile',
     'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
-    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', 'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
+    'chatHeadHtml', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
     { getElementById: () => null }, Object.assign({ booted: true, loadError: null, compileBusy: false, compilePct: 0, compileKeyAttrs: '', compileKeyLineHtml: '',
       conversations: [{ id: 'conv-1', domain: D, title: 'Early computers', createdAt: '2026-12-01T10:00:00.000Z' }] }, state),
     () => true, (h) => { html = h; }, esc, () => '<svg></svg>', () => '', () => '', null,
     () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
-    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, CM.proHeadSentence, fmtTokens,
-    CM.proHeadLine, KIT_BTN.infoTip, SAVE_MENU.saveTriggerHtml, null, null, () => {})(1);
+    identitySlotClass, ageWordsFor, explainerHtml, P.chatHeadHtml,
+    KIT_BTN.infoTip, SAVE_MENU.saveTriggerHtml, null, null, () => {})(1);
   return html;
 }
 {
@@ -532,40 +524,16 @@ function paintMain(state, pro) {
   await flush();
   await askOnce(w);
   w.stage.opts.onTierChange('still', 'software');
-  const capture = (pro) => {
-    w.setPro(pro);
-    w.paint();
-    return {
-      head: paintMain(w.state, pro),
-      thread: w.doc.getElementById('chat-thread').innerHTML,
-      map: w.doc.querySelector('.chp-map-headhost').innerHTML,
-    };
-  };
-  const simple = capture(false);
-  const pro = capture(true);
-  const faults = pageParityFaults({ simpleTabs: simple, proTabs: pro });
-  ok(faults.length === 0, '★ every warning, state and outcome Pro shows is in Simple (pageParityFaults)', faults.join('\n'));
-  ok(/id="chat-map-btn"/.test(simple.head) && /id="chat-map-btn"/.test(pro.head), '★ the REAL head draws the Map button in both modes, before Save to wiki');
-  ok(simple.head.indexOf('chat-map-btn') < simple.head.indexOf('chat-compile-btn'), 'the Map button sits before Save ▾');
-  const sw = words(simple.map + simple.thread);
-  ok(/Running lighter on this computer/.test(sw), '★ Simple: the grey tier line (a state of this computer, CN-1)');
-  ok(/markerShape|kit-mk-off/.test(simple.map) && !/kit-mk-needs-you|attention/.test(simple.map), 'the tier line is the off/unknown ○, never amber (CN-17)');
-  ok(sw.includes(MM.SOURCES_WORDS.unlinked), '★ Simple: the stands-alone words (honest data, both modes)');
-  const pw = words(pro.thread);
-  // Amendment 6 (ASK-4/ASK-5/ASK-8): retired by name and re-pointed —
-  // "★ Pro adds 'linked from N pages'" and "…pages linking TO it…" become the
-  // Pro column "pages linking here"; "★ Pro adds 'Also read · 2 pages'" is the
-  // read row in BOTH modes ("2 more pages read, not quoted ›", the drawer
-  // names them); "Pro shows each source's type and file" is the kind column,
-  // with no path on the face.
-  ok(/pages linking here/.test(pw) && />135</.test(pro.thread) && !/pages linking here/.test(sw), '★ Pro adds the "pages linking here" column (data only)');
-  ok(!/>140</.test(pro.thread) && />5</.test(pro.thread), '★ "pages linking here" counts the pages linking TO it (linksIn 135), never its neighbours both ways (degree 140)');
-  ok(/2 of the \d+ pages read, not quoted/.test(pw) && /2 of the \d+ pages read, not quoted/.test(sw), '★ the read row says "2 more pages read, not quoted" in both modes');
-  ok(/class="answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity</.test(pro.thread) && !/>concepts\/punched-card\.md</.test(pro.thread), 'Pro shows each source\'s kind as a column, and no path on the face');
-  // CONTROL: the guard can fire on the map's band.
-  const planted = pro.map.replace('</header>', '<p class="chp-map-warn">Planted only in Pro</p></header>');
-  ok(pageParityFaults({ simpleTabs: simple, proTabs: Object.assign({}, pro, { map: planted }) }).some((f) => /Planted only in Pro/.test(f)),
-    'CONTROL: a warning only Pro draws on the map IS reported');
+  w.paint();
+  const x = { thread: w.doc.getElementById('chat-thread').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML };
+  ok(!/id="chat-map-btn"/.test(paintMain(w.state)), '★ an answer carries the map\'s door: the REAL head draws none');
+  const fresh = Object.assign({}, w.state, { thread: [], activeConversationId: null, mapButtonHtml: P.mapButtonHtml({ open: false }), mapRefreshButton: undefined });
+  ok(/id="chat-map-btn"/.test(paintMain(fresh)), 'a conversation with no answer yet: the head has it');
+  const sw = words(x.map + x.thread);
+  ok(/Running lighter on this computer/.test(sw), '★ the grey tier line (a state of this computer, CN-1)');
+  ok(/markerShape|kit-mk-off/.test(x.map) && !/kit-mk-needs-you|attention/.test(x.map), 'the tier line is the off/unknown ○, never amber (CN-17)');
+  ok(sw.includes(MM.SOURCES_WORDS.unlinked), '★ the stands-alone words');
+  ok(!/>concepts\/punched-card\.md</.test(x.thread) && !/kit-table/.test(x.thread), 'no path and no table under the answer');
   w.ctl.destroy();
 }
 
@@ -732,17 +700,9 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   w.ctl.connectPages('early-computing:entities/eniac.md', 'early-computing:entities/eniac.md');
   await flush();
   ok(/Pick two different pages/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'the same note twice: said, never asked');
-  // parity: Connect is never Pro-only
   w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
   await flush();
-  const simpleC = { band: w.doc.querySelector('.chp-map-headhost').innerHTML, panel: w.doc.querySelector('.chp-map-panelhost').innerHTML };
-  w.setPro(true);
-  w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
-  await flush();
-  const proC = { band: w.doc.querySelector('.chp-map-headhost').innerHTML, panel: w.doc.querySelector('.chp-map-panelhost').innerHTML };
-  const fC = pageParityFaults({ simpleTabs: simpleC, proTabs: proC });
-  ok(fC.length === 0 && /Ask about this link/.test(words(simpleC.panel)), '★ T12 Connect, its words and its price are the same in Simple and Pro', fC.join('\n') + ' || SIMPLE: ' + words(simpleC.panel));
-  w.setPro(false);
+  ok(/Ask about this link/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), '★ T12 Connect: a path, and its priced question');
   w.doc.querySelector('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]').click();
   await flush();
   ok(w.ctl.view === 'answer' && lastSettle(w.stage) && w.doc.querySelector('.chp-map-panelhost').innerHTML === '', '"The answer\'s pages" brings the answer back (settled again, no Connect panel)');
@@ -779,12 +739,12 @@ section('§9 LAYERS (CN-25) — Pro\'s chips leave the band; this computer keeps
   ok(!('askPrice' in w.stage.opts), '★ askPrice is retired (the card\'s Ask about this page is free, owner Q1)');
   await askOnce(w);
   await askOnce(w);
-  for (const pro of [false, true]) {
-    w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
+  {
+    w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
     const band = w.doc.querySelector('.chp-map-headhost').innerHTML;
-    ok(!/data-map-chip/.test(band), (pro ? 'Pro' : 'Simple') + ': no chips in Ask\'s band (they are the Layers panel\'s)');
+    ok(!/data-map-chip/.test(band), 'no chips in Ask\'s band (they are the Layers panel\'s)');
     // Amendment 7 (MAP-14), RETIRED by name: "Custom layers" → the state's words ("Custom", "Everything", "Concepts only"), from layers.js stateWords
-    ok(/ · Custom\b/.test(words(band)) && !/Custom layers/.test(words(band)) && /data-never-pro[^>]*><span aria-hidden="true">·<\/span> Custom<\/span>/.test(band), '★ ' + (pro ? 'Pro' : 'Simple') + ': a view that is not the Research view is said in the head line, in the state words', words(band));
+    ok(/ · Custom\b/.test(words(band)) && !/Custom layers/.test(words(band)) && /data-never-pro[^>]*><span aria-hidden="true">·<\/span> Custom<\/span>/.test(band), '★ a view that is not the Research view is said in the head line, in the state words', words(band));
   }
   const se = w.stage.calls.filter((c) => c[0] === 'setEarlier').pop();
   ok(se && Array.isArray(se[1]) && se[1].length === 3 && se[1].every((r) => r.domain === D), '★ the earlier answer\'s quoted pages go to the stage as DATA (setEarlier), whatever the layer', JSON.stringify(se && se[1]));
@@ -920,7 +880,7 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   await askOnce(w);
   const band = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
   ok(/1 quoted page is not on the map yet/.test(band), '★ F5: a quoted page newer than the map is said, not silently left out', band);
-  ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each Sources number wears the domain\'s colour (the map\'s)');
+  ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each cited page\'s number wears the domain\'s colour (the map\'s)');
   // D1 (fix round 1): the map CLOSED (still available) — the numbers keep the
   // domain's colour (m1, the phone); it was drawn only while the map was open
   w.ctl.close(); w.paint();
@@ -957,11 +917,11 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   ok(lastS() === '1=entities/analytical-engine.md', 'the map shows the latest answer (an older record, no read list: rebuilt from its citations)', lastS());
   const thread = w.doc.getElementById('chat-thread');
   // Amendment 6 (ASK-7/ASK-18): every answer has its map button; the earlier
-  // one says "Show this answer on the map", the shown one is PRESSED.
+  // one says "Show on the map", the shown one is PRESSED.
   const shows = thread.querySelectorAll('[data-ans-map][aria-pressed="false"]');
   const pressed = thread.querySelectorAll('[data-ans-map][aria-pressed="true"]');
-  ok(shows.length === 1 && shows[0].closest('[data-msg-index]').getAttribute('data-msg-index') === '1' && pressed.length === 1 && /This answer is on the map ✓/.test(pressed[0].textContent),
-    '★ CN-21: "Show this answer on the map" is on the EARLIER answer while the map is open, and the shown one is pressed ("This answer is on the map ✓")');
+  ok(shows.length === 1 && shows[0].closest('[data-msg-index]').getAttribute('data-msg-index') === '1' && pressed.length === 1 && /On the map ✓/.test(pressed[0].textContent),
+    '★ CN-21: "Show on the map" is on the EARLIER answer while the map is open, and the shown one is pressed ("On the map ✓")');
   ok(/class="answer-sources is-on-map"/.test(thread.innerHTML), 'the answer on the map is marked in the thread');
   const band0 = w.doc.querySelector('.chp-map-headhost').innerHTML;
   ok(/id="chat-map-history"/.test(band0) && /role="combobox"/.test(band0) && /aria-label="Answers in this conversation"/.test(band0), '★ CN-21: the band lists the answers of this conversation (the kit\'s listbox: keyboard, screen reader)');
@@ -986,7 +946,7 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   const after = w.stage.calls.map((c) => c[0]);
   ok(after.includes('showBrain') && !after.includes('settle') && !after.includes('beginAnswer'), '★ owner (b): Clear the map clears the answer, and the thread\'s repaints never put it back (no settle after)', after.join(','));
   const showsC = w.doc.getElementById('chat-thread').querySelectorAll('[data-ans-map][aria-pressed="false"]');
-  ok(showsC.length === 2 && !/is-on-map/.test(w.doc.getElementById('chat-thread').innerHTML), '★ owner (b): after Clear the map EVERY answer offers "Show this answer on the map", none is pressed', showsC.length);
+  ok(showsC.length === 2 && !/is-on-map/.test(w.doc.getElementById('chat-thread').innerHTML), '★ owner (b): after Clear the map EVERY answer offers "Show on the map", none is pressed', showsC.length);
   ok(!/pages read, \d+ quoted/.test(bandW()) && /id="chat-map-history"/.test(w.doc.querySelector('.chp-map-headhost').innerHTML) && !!w.doc.getElementById('chat-map-latest'), '★ owner (b): the band says no answer is on the map, and keeps the answers list and Back to latest', bandW());
   // v4.22.0 (P17): it is SAID, never "Ask a question" over a conversation that has answers; and Clear has nothing left to clear.
   ok(/Map cleared · pick an answer to show it/.test(bandW()) && !/Ask a question to light/.test(bandW()) && !w.doc.getElementById('chat-map-clear'), '★ P17: cleared: said in the band, and the Clear button is gone', bandW());
@@ -1008,7 +968,7 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   // CN-20: a long Sources list folds after its first rows; every quoted page stays in it
   const many = Array.from({ length: 30 }, (_, i) => ({ n: i + 1, path: 'entities/p' + (i + 1) + '.md', title: 'Page ' + (i + 1), type: 'entity' }));
   const W3 = await import(url('src/public/next/shared/constellation/model.js'));
-  const h = A.sourcesHtml(many, [], { detail: false, map: { head: 'Cited pages · 30 quoted', foldAfter: W3.SOURCES_FIRST, words: MM.SOURCES_WORDS } });
+  const h = A.sourcesHtml(many, [], { map: { head: 'Cited pages · 30 quoted', foldAfter: W3.SOURCES_FIRST, words: MM.SOURCES_WORDS } });
   const doc3 = makeDocument('<div id="x">' + h + '</div>');
   const rowsAll = doc3.querySelectorAll('[data-src-row]').map((b) => Number(b.getAttribute('data-src-row')));
   ok(rowsAll.length === 30 && rowsAll.every((n, k) => n === k + 1), '★ CN-20: all 30 quoted pages are in Sources, in order (never hidden from the list)', rowsAll.length);
@@ -1016,11 +976,11 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   ok(/<details class="cur-fold answer-sources-fold"[^>]*>\s*<summary class="cur-fold-summary">[\s\S]*?<span class="cur-fold-label">and 18 more quoted pages<\/span>/.test(h), '★ CN-20: after the first 12 the rest fold under "and 18 more quoted pages" — the kit\'s ONE fold (cur-fold), not a page-private <details>', h.slice(h.indexOf('<details'), h.indexOf('<details') + 200));
   // F7: a never-Pro fact past row 12 is said on the fold's own line, never only behind it
   const unl = new Set(['entities/p20.md', 'entities/p25.md', 'entities/p3.md']);
-  const hu = A.sourcesHtml(many, [], { detail: false, map: { head: 'x', foldAfter: W3.SOURCES_FIRST, unlinked: unl, words: MM.SOURCES_WORDS } });
+  const hu = A.sourcesHtml(many, [], { map: { head: 'x', foldAfter: W3.SOURCES_FIRST, unlinked: unl, words: MM.SOURCES_WORDS } });
   const summ = hu.slice(hu.indexOf('<summary'), hu.indexOf('</summary>'));
   // F7 re-worded (Amendment 6 §5): the fold's own line counts "stands alone"
   ok(new RegExp('data-never-pro[^>]*>2 ' + MM.SOURCES_WORDS.unlinked + '<').test(summ), '★ F7: "2 ' + MM.SOURCES_WORDS.unlinked + '" is on the fold\'s own line (the two folded rows that say it), outside the fold', summ);
-  ok(!/answer-sources-fold/.test(A.sourcesHtml(many.slice(0, 13), [], { detail: false, map: { head: 'x', foldAfter: 12, words: MM.SOURCES_WORDS } })), 'a list barely over the first rows is not folded (no fold for one or two)');
+  ok(!/answer-sources-fold/.test(A.sourcesHtml(many.slice(0, 13), [], { map: { head: 'x', foldAfter: 12, words: MM.SOURCES_WORDS } })), 'a list barely over the first rows is not folded (no fold for one or two)');
   // F7 through the REAL controller: the fold is the kit's (section.js renderFoldRow, with its chevron) and stays open across repaints
   {
     store.clear(); serverSetting = { mode: 'auto', mapOpen: false, tier: null };
@@ -1163,13 +1123,12 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   await settle();
   ok(sendBtn().hasAttribute('disabled') && /Up to 200 pages can be asked about at once — 201 are selected/.test(words(chip().innerHTML)) && w.state.mapPinned().blocked === true && planAsks.length === asksBefore,
     '★ §4 over 200 pages: the button is disabled, the reason is shown (never hidden), no plan is asked', planAsks.length);
-  // parity over the composer's chip in both modes (nothing in it is Pro-only)
   w.stage.opts.onSelectionChange({ refs: SEL3, origin: 'map-lasso' });
   await settle(); await releasePlans();
-  const compOf = (pro) => { w.setPro(pro); w.paint(); return { composer: w.doc.querySelector('.chat-composer-wrap').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML }; };
-  const cs = compOf(false); const cp = compOf(true);
-  ok(pageParityFaults({ simpleTabs: cs, proTabs: cp }).length === 0 && /Ask about 3 pages/.test(words(cs.composer)) && /· 4 selected/.test(words(cs.map)),
-    '★ parity: the chip, its line, the priced button and the band\'s "· 4 selected" (all domains) are the same in Simple and Pro', pageParityFaults({ simpleTabs: cs, proTabs: cp }).join('\n'));
+  const compOf = () => { w.paint(); return { composer: w.doc.querySelector('.chat-composer-wrap').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML }; };
+  const cs = compOf();
+  ok(/Ask about 3 pages/.test(words(cs.composer)) && /· 4 selected/.test(words(cs.map)),
+    '★ the chip, its line, the priced button and the band\'s "· 4 selected" (all domains)');
   // the chip's ✕ clears it (and the stage's selection)
   w.stage.opts.onSelectionChange({ refs: SEL3, origin: 'map-click' });
   chip().querySelector('[data-sel-clear]').click();
@@ -1206,12 +1165,11 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     citationTitles: { 'entities/eniac.md': 'ENIAC', 'concepts/punched-card.md': 'Punched Card', 'entities/analytical-engine.md': 'Analytical Engine', 'entities/ada-lovelace.md': 'Ada Lovelace' },
     pinned: { count: 2, full: 2, part: 0, titleOnly: 0, notSent: 0, titleOnlyPaths: [], outside: [{ path: 'entities/analytical-engine.md', earlier: true }, { path: 'entities/ada-lovelace.md', earlier: false }] } };
   w.state.thread.push(pinnedQ, pinnedA);
-  const rowOf = (html, title) => { html = html.slice(html.indexOf('data-msg-index="3"') === -1 ? 0 : html.indexOf('data-msg-index="3"')); const m = new RegExp('<tr[^>]*>(?:(?!</tr>).)*data-src-row(?:(?!</tr>).)*' + title + '(?:(?!</tr>).)*</tr>').exec(html); return m ? words(m[0]) : ''; };
-  const capture = (pro) => { w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
+  const rowOf = (html, title) => { html = html.slice(html.indexOf('data-msg-index="3"') === -1 ? 0 : html.indexOf('data-msg-index="3"')); const m = new RegExp('<button[^>]*data-src-row(?:(?!</button>).)*' + title + '(?:(?!</button>).)*</button>').exec(html); return m ? words(m[0]) : ''; };
+  const capture = () => { w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
     return { thread: w.doc.getElementById('chat-thread').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML }; };
-  const simple = capture(false);
-  const pro = capture(true);
-  for (const [name, c] of [['Simple', simple], ['Pro', pro]]) {
+  const simple = capture();
+  for (const [name, c] of [['under the answer', simple]]) {
     ok(/from the earlier answer, not in your selection/.test(rowOf(c.thread, 'Analytical Engine')), '★ T19 ' + name + ': the row of a page an EARLIER answer quoted says "from the earlier answer, not in your selection"', rowOf(c.thread, 'Analytical Engine'));
     ok(/not in your selection/.test(rowOf(c.thread, 'Ada Lovelace')) && !/earlier/.test(rowOf(c.thread, 'Ada Lovelace')), '★ T19 ' + name + ': a quoted page outside the selection otherwise says "not in your selection"');
     ok(!/selection/.test(rowOf(c.thread, 'ENIAC')), name + ': a page in the selection says nothing of the kind');
@@ -1219,8 +1177,6 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     ok(/2 pages from the map/.test(words(c.thread)), name + ': the question wears its chip in the thread');
   }
   ok(/2 selected · all 2 read in full · 4 quoted/.test(words(simple.map)), '★ s3: the map\'s head "2 selected · all 2 read in full · 4 quoted"', words(simple.map));
-  const faults = pageParityFaults({ simpleTabs: simple, proTabs: pro });
-  ok(faults.length === 0, '★ parity: every note, head and chip Pro shows is in Simple (pageParityFaults)', faults.join('\n'));
   // T18: "Show on the map" on the pinned answer brings its selection back
   w.stage.calls.length = 0;
   w.ctl.close(); w.paint();
@@ -1371,14 +1327,6 @@ function mountSave(w) {
     '★ owner Q1: with no question about selected pages the default is the whole conversation — "Save to Early Computing" first, priced on its face', full().outerHTML.slice(0, 300));
   ok(research().getAttribute('data-kit-cost') === costTextOf({ usd: 0.004 }) && /Save one research page/.test(words(research().outerHTML)), '★ the other shape is one choice away, priced from ITS estimate');
   ok(/Save this view/.test(mw) && /Copy as Markdown/.test(mw) && (mw.match(/free/g) || []).length >= 2, 'Save this view (map open) and Copy as Markdown are each said free');
-  {
-    // parity over the menu in both modes (prices, refusals and outcomes are never Pro-only)
-    const ks = { m: menu().outerHTML };
-    w.setPro(true); sm.paint();
-    const kp = { m: menu().outerHTML };
-    ok(pageParityFaults({ simpleTabs: ks, proTabs: kp }).length === 0 && ks.m === kp.m, '★ parity: Save ▾\'s menu (both prices, "free") is the same in Simple and Pro', pageParityFaults({ simpleTabs: ks, proTabs: kp }).join('\n'));
-    w.setPro(false);
-  }
   research().click(); await settle();
   ok(w.opened.some((x) => x.keep === 'research-page') && !menu(), '★ §4: a press saves through the EXISTING compile (keepCompile → runCompile) with that shape — no confirm dialog (owner Q1)');
   // k2: the compile's done → the research page's outcome card (Save ▾ told the
@@ -1389,14 +1337,9 @@ function mountSave(w) {
   ok(/Saved to Early Computing in Your brain · 1 page · cost \$0\.004/.test(words(cardHtml)), '★ k2: "Saved to Early Computing in Your brain · 1 page · cost $0.004"', words(cardHtml));
   ok(/Links 2 pages · added to the index · joins the map in a moment/.test(words(cardHtml)), '★ §6 Q3: "joins the map in a moment" while the stage does not hold the page');
   ok(/Analytical Engine is not linked/.test(words(cardHtml)), '★ §4: a quoted page it could not link is named, with why');
-  ok(!/summaries\/research-early-machines\.md/.test(words(cardHtml)), 'Simple: no file path on screen');
+  ok(!/summaries\/research-early-machines\.md/.test(words(cardHtml)), 'no file path on the card (the reader has it)');
   w.state.thread.push({ role: 'compile', html: cardHtml });
   w.paint();
-  w.setPro(true); w.paint();
-  const cardPro = w.doc.querySelector('[data-keep-card]').outerHTML;
-  ok(/summaries\/research-early-machines\.md/.test(words(cardPro)), '★ §4: the raw file path only in Pro');
-  const cardSimple = (() => { w.setPro(false); w.paint(); return w.doc.querySelector('[data-keep-card]').outerHTML; })();
-  ok(pageParityFaults({ simpleTabs: { c: cardSimple }, proTabs: { c: cardPro } }).length === 0, 'parity: the outcome, its cost and its links are the same in Simple');
   ok(w.stage.calls.some((c) => c[0] === 'markNew' && c[1] === D + ':' + researchPage.path), '★ CN-26.1: the stage is told to mark the new page (markNew)');
   w.stage.held = { domain: D, label: 'Early Computing', path: researchPage.path, title: researchPage.title, kind: 'summary' };
   w.stage.opts.onNewPlaced({ domain: D, path: researchPage.path });

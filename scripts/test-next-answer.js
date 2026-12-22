@@ -124,26 +124,21 @@ section('3. sourceByNumber — the click resolves through the list, bounded');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('4. sourcesHtml — the ONE Sources list (Ask redesign: one-line kit table rows)');
+section('4. sourcesHtml — the ONE list of cited pages: chips under an answer');
 // ═════════════════════════════════════════════════════════════════════════
-// RETIRED (package H, CONTRACT Amendment 6 §5 / ASK-4, ASK-8): the page-chip
-// pins of this section — "one <button> page chip per source", "source n is
-// drawn in the TYPE colour", "the accessible name carries … its path", "the
-// legend names the types present", "only the legend's types on screen". The
-// Sources rows are the kit table now: number + title, no path anywhere, no
-// type legend (the colour-key line moved into the Sources ⓘ).
+// v4.23.0: chips again (the kit table of Amendment 6 stays in the full-screen
+// map's panel). Number + title; no path anywhere, no type legend, no type tint.
 {
   const { sources } = A.renderAnswer('[source: entities/a.md, concepts/b.md, summaries/c.md, misc/d.md]');
   const h = A.sourcesHtml(sources);
-  ok(h.includes('<strong class="answer-sources-name">Cited pages</strong> · 4 quoted'), 'the head counts the quoted pages: "Cited pages · 4 quoted"');
+  ok(!/answer-sources-head/.test(h) && /aria-label="Cited pages"/.test(h), 'no head line: the block is named for a screen reader');
   ok(A.sourcesHtml([]) === '' && A.sourcesHtml(null) === '', 'no sources → no block at all');
-  ok((h.match(/data-kit-row-open="src-\d+"/g) || []).length === 4 && /data-kit-table="answer-sources"/.test(h),
-    'one kit table row per source, each opened by its first-cell button');
-  for (const n of [1, 2, 3, 4]) ok(h.includes('data-src-row="' + n + '"'), 'row ' + n + ' carries its number for the ONE press handler');
+  ok((h.match(/<button type="button" class="page-chip answer-chip" data-src-row="\d">/g) || []).length === 4, 'one chip per source, a real button');
+  for (const n of [1, 2, 3, 4]) ok(h.includes('data-src-row="' + n + '"'), 'chip ' + n + ' carries its number for the ONE press handler');
   ok(!/\.md/.test(h), 'no raw path anywhere in the Sources block — not on the face, not in the accessible name');
-  ok(/<span class="visually-hidden">, concept page<\/span>/.test(h), 'each row\'s accessible name says its type in words');
-  ok(!/answer-legend|page-chip/.test(h), 'no type legend and no page chip any more');
-  ok(!/\stitle=/.test(h), 'no title= tooltip (test-next-title-affordances): the full title is the row button\'s own name');
+  ok(/<span class="visually-hidden">, concept page<\/span>/.test(h), 'each chip\'s accessible name says its type in words');
+  ok(!/answer-legend|page-chip-(entity|concept|summary)|page-chip-dot/.test(h), 'no type legend and no type colour');
+  ok(!/\stitle=/.test(h), 'no title= tooltip (test-next-title-affordances): the full title is the chip\'s own name');
 
   // XSS — titles and paths are hostile input (a page's H1 is hand-editable).
   const evil = A.sourcesHtml([
@@ -151,10 +146,10 @@ section('4. sourcesHtml — the ONE Sources list (Ask redesign: one-line kit tab
     { n: 2, path: 'a" onclick="x', type: 'constructor', title: '" onmouseover="y' },
     { n: '3" onclick="z', path: 'b.md', type: 'summary', title: 'ok' },
     null,
-  ], [], { detail: true });
+  ], []);
   ok(!/<script|<img/i.test(evil) && !liveAttr(evil), 'hostile titles/paths/types/numbers emit no live tag or attribute');
   ok(evil.includes('&lt;script&gt;'), '…a hostile title is shown as escaped text, not dropped');
-  ok(/data-src-row="2"[\s\S]*?answer-src-kind"><span class="kit-tag">page</.test(evil), 'an unknown or prototype-named type falls back to `other` ("page")');
+  ok(/data-src-row="2"[\s\S]*?, wiki page</.test(evil), 'an unknown or prototype-named type falls back to `other` ("wiki page")');
   ok(/data-src-row="0"/.test(evil) && !/data-src-row="3"/.test(evil), 'a non-integer number is replaced, never interpolated');
   ok(realTags(evil).every((t) => !/data-src-row="[^"]*[^0-9"]/.test(t)), 'every data-src-row is digits only');
 }
@@ -240,10 +235,10 @@ section('9. v3.76.0 (truth audit F9) — only a citation that resolves to a page
   ok(JSON.stringify(r.mentions) === JSON.stringify(['handoff state', 'CLAUDE.md rows v3.69.0, v3.68.1', 'catalogue']),
     '★ the rest are unverified mentions, in order — and the version list is ONE mention, not split on its comma: ' + JSON.stringify(r.mentions));
   const html = A.sourcesHtml(r.sources, r.mentions);
-  ok(/Cited pages<\/strong> · 2 quoted/.test(html), '★ the head counts PAGES only: "Cited pages · 2 quoted"');
+  ok(/Cited pages<\/strong> · 2 quoted/.test(A.sourcesHtml(r.sources, r.mentions, { map: { panel: true } })), '★ the panel\'s head counts PAGES only: "Cited pages · 2 quoted"');
   ok(/3 unverified mentions — not a wiki page: /.test(html) && (html.match(/class="answer-mention"/g) || []).length === 3,
     '...and the mentions are listed apart, plain spans, never buttons');
-  ok((html.match(/data-src-row=/g) || []).length === 2, '...only the pages are rows');
+  ok((html.match(/data-src-row=/g) || []).length === 2, '...only the pages are chips');
   ok(!/page page/.test(html.replace(/<[^>]*>/g, '')), 'no chip is read as "page page"');
   const nums = [...r.html.matchAll(/data-cite-n="(\d+)"/g)].map((m) => +m[1]);
   ok(JSON.stringify(nums) === '[1,2]', 'inline, only pages get a number (' + nums + ')');
@@ -253,7 +248,7 @@ section('9. v3.76.0 (truth audit F9) — only a citation that resolves to a page
   const x = A.renderAnswer('[source: <b>x</b> & y]', { pages: [] });
   const xh = A.sourcesHtml(x.sources, x.mentions);
   ok(!/<b>/.test(xh) && !liveAttr(xh), 'a hostile mention is escaped and inert in the list');
-  ok(/Cited pages · no wiki page/.test(A.sourcesHtml([], ['catalogue']).replace(/<[^>]*>/g, '')), 'mentions but no page: the head says "no wiki page", not "0 pages"');
+  ok(/Cited pages · no wiki page/.test(A.sourcesHtml([], ['catalogue'], { map: { panel: true } }).replace(/<[^>]*>/g, '')), 'mentions but no page: the panel\'s head says "no wiki page", not "0 pages"');
   ok(A.sourcesHtml([], []) === '', 'neither: no block');
 
   // THE COMMA RULE, both ways, and the server's copy agrees with the renderer's.

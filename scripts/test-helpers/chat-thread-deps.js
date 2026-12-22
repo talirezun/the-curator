@@ -6,11 +6,10 @@
 // Every value here is REAL code: the kit markup is imported from
 // views/chat/{page,model}.js and shared/*, and the chat.js helpers are lifted
 // from the shipped file by brace-matching — so a suite that adds these to its
-// sandbox runs the answer's real foot line, cost and "What was read" table,
-// never a stand-in. A suite passes `{ pro }` to choose the mode it renders in;
-// the default is Simple (the default every user starts in).
+// sandbox runs the answer's real action row, cost and left-out line, never a
+// stand-in.
 //
-//   const D = await chatThreadDeps({ pro: false });
+//   const D = await chatThreadDeps();
 //   new Function(...theirNames, ...D.names, src)(...theirValues, ...D.values)
 
 import { readFileSync } from 'node:fs';
@@ -48,16 +47,16 @@ export const LIFTED = Object.freeze([
   'answerMetaHtml',
 ]);
 
-export async function chatThreadDeps({ pro = false } = {}) {
+export async function chatThreadDeps() {
   const P = await import('../../src/public/next/views/chat/page.js');
   const M = await import('../../src/public/next/views/chat/model.js');
   const { formatUsdHonest } = await import('../../src/public/next/shared/format-usd.js');
   // the REAL answer modules (costWords is answerMetaHtml's callee)
   const { AM, AP } = await loadAnswerModules();
-  const lifted = new Function('escapeHtml', 'formatUsdHonest', 'exampleQuestion', 'answerFootHtml', 'costWords',
+  const lifted = new Function('escapeHtml', 'formatUsdHonest', 'exampleQuestion', 'costWords',
     extractConst(CHAT, 'PROVIDER_LABELS') + '\n' +
     LIFTED.map((n) => extract(CHAT, n)).join('\n') +
-    '\nreturn { ' + LIFTED.join(', ') + ' };')(esc, formatUsdHonest, M.exampleQuestion, P.answerFootHtml, AM.costWords);
+    '\nreturn { ' + LIFTED.join(', ') + ' };')(esc, formatUsdHonest, M.exampleQuestion, AM.costWords);
   // 2026-12-01: renderThreadOnly paints a running Save to wiki's progress card
   // (compileLiveHtml). Lifted REAL, over a state with no run in flight — the
   // state a thread paint suite renders — so it draws nothing here; its
@@ -70,20 +69,16 @@ export async function chatThreadDeps({ pro = false } = {}) {
   // through H's resolve hook), and the REAL kit ⓘ for Sources' head.
   const { infoTip } = await import('../../src/public/next/shared/button.js');
   const values = {
-    isPro: () => pro,
     readRowModel: AM.readRowModel,
     costWords: AM.costWords,
     planNoticeHtml: AP.planNoticeHtml,
-    readRowHtml: AP.readRowHtml,
+    leftOutHtml: AP.leftOutHtml,
     answerActionsHtml: AP.answerActionsHtml,
     infoTip,
     // the presses are wired in a browser (scripts/test-ask-answer.js drives them)
     wireAnswerBody: () => () => {},
     answerBodyDeps: () => ({}),
     compileLiveHtml,
-    answerFootHtml: P.answerFootHtml,
-    readTableHtml: P.readTableHtml,
-    readNoticeHtml: P.readNoticeHtml,
     emptyStateHtml: P.emptyStateHtml,
     emptyLedeText: P.emptyLedeText,
     quietLineHtml: P.quietLineHtml,

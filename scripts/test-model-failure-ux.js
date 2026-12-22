@@ -74,7 +74,7 @@ import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, vis
 // v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL (the
 // answer's foot line, its cost, the read table), in Simple — the default.
 import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
-const CHAT_DEPS = await chatThreadDeps({ pro: false });
+const CHAT_DEPS = await chatThreadDeps();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');

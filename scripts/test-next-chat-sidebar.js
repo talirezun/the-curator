@@ -267,14 +267,13 @@ section('§5 — the ONE row/list/bulk builder (views/chat-list.js), executed');
     domains: [{ slug: 'demo', displayName: 'Demo', identitySlot: 6 }, { slug: 'biz', displayName: 'Business', identitySlot: 11 }],
     activeDomain: 'demo', activeConversationId: null, conversations: [],
     selectMode: false, selectedKeys: new Set(), searchQuery: '', loadError: null, now: NOW,
-    pro: true, // v4.5.0: the message count is Pro's (D6); test-next-chat-list.js §0 pins Simple's row
   }, over);
   const A = { id: 'a', domain: 'demo', title: 'First thread', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 1 };
   const B = { id: 'b', domain: 'biz', title: 'Second thread', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 12, matchField: 'message' };
 
   const rowA = LIST.conversationRowHtml(A, ctx());
   ok(rowA.includes('class="cur-sb-row'), '★ the row IS the one sidebar component (renderSidebarRow)');
-  ok(rowA.includes('1 message<'), 'a single-message row is not pluralised');
+  ok(rowA.includes(' · 1 message ('), 'a single-message row is not pluralised');
   ok(!rowA.includes('matched in'), 'a row with no matchField carries no hint');
   ok(rowA.includes('data-conv-select="a"') && rowA.includes('data-conv-domain="demo"'),
     'the row opens the conversation, naming its OWN domain');
@@ -282,11 +281,11 @@ section('§5 — the ONE row/list/bulk builder (views/chat-list.js), executed');
     '★ the per-row delete is the ONE row action (.row-act), visible at rest');
   ok(!rowA.includes('type="checkbox"'), '★ no checkbox at rest — selection is a MODE (M3)');
   const rowB = LIST.conversationRowHtml(B, ctx());
-  ok(rowB.includes('12 messages'), 'a multi-message row is pluralised');
+  ok(rowB.includes(' · 12 messages ('), 'a multi-message row is pluralised');
   ok(rowB.includes('matched in a message'), 'a row that matched in a body says so, so the match is not a mystery');
   ok(/cur-sb-dot cur-sb-dot-11"/.test(rowB) && /cur-sb-dot cur-sb-dot-6"/.test(rowA),
     '★ each row carries ITS domain\'s identity dot, from the domain\'s RECORDED slot (v3.76.0), not its position');
-  ok(rowB.includes('>Business'), '…and the domain in words, so colour is never the only carrier');
+  ok(rowB.includes('>Business'), '…and the domain in words for a screen reader, so colour is never the only carrier');
 
   const sel = ctx({ selectMode: true, selectedKeys: new Set(['demo/a']) });
   const rowSel = LIST.conversationRowHtml(A, sel);

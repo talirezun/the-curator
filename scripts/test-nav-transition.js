@@ -888,7 +888,7 @@ section('§4 Chat: the first paint lands at the bottom; the open thread is kept'
 {
   const box = new Function(`
     let lastRenderedConvId = 'conv-1';
-    let myMountToken = 0; let bootGate = null; let escHandler = null; let stopAgeTicker = null; let stopProWatch = null;
+    let myMountToken = 0; let bootGate = null; let escHandler = null; let stopAgeTicker = null;
     let sendAbort = null; let sendStream = null;
     const state = { sending: false, cancelNotice: null, booted: true, loadError: null, domains: [{ slug: 'a' }] };
     const at = [];

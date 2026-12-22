@@ -5,10 +5,9 @@
  *
  *   §1 the typical price rounds a float sum at micro-dollars: Haiku 4.5's low
  *      end is $0.0025, and 0.0024999999999999996 reads "$0.003", never "$0.002"
- *   §2 the budget notice says what is TRUE: a pivot (the subject the question
- *      names, or a summary it links) is "a page about the subject you named",
- *      never "a page that matched better than one of those" (the pivot's pages
- *      share one rank); with nothing read, never "Read 0 pages … one of those"
+ *   §2 a left-out page is recorded with its TRUE reason: a pivot (the subject
+ *      the question names, or a summary it links), the best match, or one that
+ *      outranked a page read before it
  *   §3 "answered by ‹model›" is escaped
  *   §4 the reply's `read` is a record normalizeReadRecord made, not the raw
  *      object buildPrompt filled (src/brain/chat.js sendMessage's return)
@@ -44,7 +43,8 @@ __setDomainsDirOverride(DOMAINS);
 const llm = await import('../src/brain/llm.js');
 const chat = await import('../src/brain/chat.js');
 const M = await import('../src/public/next/views/chat/model.js');
-const P = await import('../src/public/next/views/chat/page.js');
+const { loadAnswerModules } = await import('./test-helpers/answer-modules.js');
+const { AP } = await loadAnswerModules();
 const { formatUsdTypical } = await import('../src/public/next/shared/format-usd.js');
 
 let pass = 0;
@@ -60,7 +60,7 @@ try {
   {
     const low = 0.0024999999999999996; // Haiku 4.5's low end as the float sum came out
     ok(formatUsdTypical(low) === '$0.003', '★ 0.0024999999999999996 ($0.0025) reads "$0.003", never "$0.002"', formatUsdTypical(low));
-    ok(M.typicalRangeText({ low, high: 0.026 }) === 'about $0.003–$0.026 an answer', '…so the quiet line reads "about $0.003–$0.026" (the user guide\'s Haiku 4.5 row)',
+    ok(M.typicalRangeText({ low, high: 0.026 }) === 'about $0.003–$0.026 an answer', '…so a range reads "about $0.003–$0.026" (the user guide\'s Haiku 4.5 row)',
       M.typicalRangeText({ low, high: 0.026 }));
     // Dumb cross-check: the micro-dollar rounding moves nothing that was not a float error.
     ok(formatUsdTypical(0.0025) === '$0.003' && formatUsdTypical(0.0024) === '$0.002' && formatUsdTypical(0.00048) === '$0.0005'
@@ -69,7 +69,7 @@ try {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  section('§2 the budget notice says what is true');
+  section('§2 a left-out page is recorded with its true reason');
   {
     const filler = (n) => Array.from({ length: n }, () => 'lorem').join(' ');
     const mk = (slug, body, kind, title) => ({ path: kind + '/' + slug + '.md',
@@ -80,20 +80,9 @@ try {
     const rp = chat.selectRelevantPages(piv, 'Tell me about Ada Lovelace', { digestThreshold: Infinity });
     ok(rp.budgetNotable === true && rp.budgetNotableReason === 'pivot' && rp.selected.length > 0 && rp.selected.every((e) => e.priority),
       '★ a pivot\'s summary left out (every page read a pivot, one rank) is recorded as reason "pivot"', JSON.stringify({ n: rp.selected.length, notable: rp.budgetNotable, why: rp.budgetNotableReason }));
-    const sp = M.readLimitedSentence({ pages: rp.selected.length, budgetNotable: true, budgetNotableReason: rp.budgetNotableReason });
-    ok(sp === 'Read ' + rp.selected.length + ' pages. A page about the subject you named did not fit the reading budget, so this answer was written without it.',
-      '★ …and the notice says a page about the subject you named did not fit', sp);
-    ok(!/better than/.test(sp), '…never "matched this question better than one of those" (no pivot page outranked another)');
-
     // Z: one matching page, too long to fit, nothing read.
     const rz = chat.selectRelevantPages([mk('only', 'alpha ' + filler(12000), 'concepts', 'Only')], 'alpha', { digestThreshold: Infinity });
     ok(rz.selected.length === 0 && rz.budgetNotable === true && rz.budgetNotableReason === 'best', 'nothing read: notable, reason "best"', JSON.stringify({ n: rz.selected.length, why: rz.budgetNotableReason }));
-    for (const why of ['best', 'pivot', 'outranked', 'other', undefined]) {
-      const s0 = M.readLimitedSentence({ pages: 0, budgetNotable: true, budgetNotableReason: why });
-      ok(s0 === 'No matching page fit the reading budget, so this answer was written without reading any page.',
-        '★ zero pages read (' + why + '): one true sentence, never "Read 0 pages … one of those"', s0);
-    }
-
     // Outranked: a strong page too long to fit beside a weak short one that was read.
     const strong = mk('strong', 'alpha beta gamma ' + filler(9000), 'concepts', 'Strong');
     const small = mk('small', 'alpha beta gamma ' + filler(100), 'concepts', 'Small');
@@ -109,15 +98,6 @@ try {
     const fo = chat.fitCandidates([{ page: weak, score: 1 }, { page: strong, score: 3 }, { page: small, score: 3 }], 'alpha', { digestThreshold: Infinity, contentBudget: 5000 });
     ok(fo.budgetNotable === true && fo.budgetNotableReason === 'outranked', 'a left-out page that strictly outranks one read BEFORE it (selection order): reason "outranked"',
       JSON.stringify({ sel: fo.selected.map((e) => e.page.path + ':' + e.score), why: fo.budgetNotableReason }));
-    ok(M.readLimitedSentence({ pages: 2, budgetNotable: true, budgetNotableReason: 'outranked' })
-      === 'Read 2 pages. A page that matched this question better than one of those did not fit the reading budget, so this answer was written without it.',
-      '…and only then "matched this question better than one of those"');
-    ok(M.readLimitedSentence({ pages: 3, budgetNotable: true, budgetNotableReason: 'best' })
-      === 'Read 3 pages. The page that best matched this question did not fit the reading budget, so this answer was written without it.', 'reason "best" with pages read');
-    ok(M.readLimitedSentence({ pages: 3, budgetNotable: true }) === 'Read 3 pages. A page that matched this question did not fit the reading budget, so this answer was written without it.',
-      'no recorded reason: the plain true sentence');
-    ok(M.readLimitedSentence({ pages: 3, budgetNotable: false, budgetNotableReason: 'pivot' }) === '', 'not notable: no sentence, whatever the reason says');
-
     // The record carries the reason only with budgetNotable, from the allow-list.
     const base = { intent: 'synthesis', pages: 3, pageChars: 900, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true,
       cataloguePages: 3, catalogueChars: 90, catalogueBudget: 12000, catalogueCut: false };
@@ -133,8 +113,8 @@ try {
   // ═══════════════════════════════════════════════════════════════════════
   section('§3 "answered by" is escaped');
   {
-    const h = P.answerFootHtml({ pro: false, answeredBy: '<img src=x onerror=alert(1)>' });
-    ok(!/<img/.test(h) && /answered by &lt;img src=x onerror=alert\(1\)&gt;/.test(h), '★ Simple\'s "answered by ‹model›" escapes the label', h);
+    const h = AP.answerActionsHtml({ index: 1, copy: true, costHtml: '$0.01', answeredBy: '<img src=x onerror=alert(1)>' });
+    ok(!/<img/.test(h) && /answered by &lt;img src=x onerror=alert\(1\)&gt;/.test(h), '★ "answered by ‹model›" escapes the label', h);
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -165,7 +145,7 @@ try {
   {
     const css = readFileSync(join(ROOT, 'src/public/next/views/chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     ok(/\.chat-composer-controls\s*\{[^}]*container-type:\s*inline-size;[^}]*container-name:\s*chatctl;/.test(css), 'the controls row is the `chatctl` size container');
-    const m = /@container\s+chatctl\s*\(max-width:\s*(\d+)px\)\s*\{([\s\S]*?)\n\}/.exec(css.replace(/@container\s+chatctl\s*\(max-width:\s*719\.98px\)[^\n]*\n/, ''));
+    const m = /@container\s+chatctl\s*\(max-width:\s*(\d+)px\)\s*\{([\s\S]*?)\n\}/.exec(css);
     ok(m && m[1] === '299', '★ a rule for the row below 300px exists', m && m[1]);
     ok(m && /\.chat-composer-pickers\s*\{[^}]*flex-basis:\s*100%/.test(m[2]), '★ …in it the pickers take the whole row', m && m[2]);
     ok(m && /\.chat-composer-controls\s*>\s*\.chat-send-btn\s*\{[^}]*margin-left:\s*auto/.test(m[2]), '…and Send wraps to the next line, at its right', m && m[2]);
