@@ -1840,6 +1840,10 @@ section('§20 v4.23.0 — promises of the three tabs, held on the one page and i
     const attrs = [...html.matchAll(/<[a-z][^<>]*>/gi)].map((m) => m[0]);
     ok(html.includes(H.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')) && !/<script|<b>bold/i.test(html) && !attrs.some((a) => /\son(mouseover|focus)=/.test(a.replace(/"[^"]*"/g, '""'))), 'escaped everywhere: ' + H, attrs.filter((a) => /\son(mouseover|focus)=/.test(a.replace(/"[^"]*"/g, '""'))).slice(0, 2));
   }
+  // Before the first save a press of the three steps is not offered a second time as a need.
+  { const at = { 'data-setup-act': 'copy-block' }; const rail = { steps: [{ label: 'Give it the instructions', state: 'now' }], actions: [{ label: 'Copy the instructions', attrs: at }] };
+    const h = nowOf({ rail, last: null, needs: [{ id: 'x', reason: 'No instructions', fix: { label: 'Copy the instructions', attrs: at } }, { id: 'y', tool: 'codex', reason: 'Codex has none', fix: { label: 'Copy the instructions', attrs: at } }] });
+    ok((h.match(/data-setup-act="copy-block"/g) || []).length === 1 && !/No instructions/.test(words(h)) && /Codex has none/.test(words(h)) && /data-prj-act="harness-open"/.test(h), 'one press for one thing: the steps have it, a need of one agent leads to that agent', words(h).slice(0, 300)); }
   // Amber is needs-you only.
   const calm = nowOf({});
   ok(!/data-state="needs-you"|kit-count-need|kit-viz-need/.test(calm), 'nothing needs you: nothing amber on the page');
