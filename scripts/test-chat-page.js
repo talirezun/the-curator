@@ -211,7 +211,7 @@ section('§2 the REAL thread paint: what is in sight under an answer, and what i
   ok((html.match(/data-ans-copy="\d+"/g) || []).length === 4, 'Copy on every answer');
   ok((html.match(/data-ans-reask="\d+"/g) || []).length === 5, 'Ask again… on every answer and on the failure');
   ok((html.match(/<button[^>]*id="ans-read-\d+"[^>]*data-ans-read="\d+"/g) || []).length === 4, '★ "What it read ›" on every answer, never on the failure');
-  ok((html.match(/<button type="button" class="page-chip answer-chip" data-src-row="\d"/g) || []).length === 4 && /class="page-chip-label"[^>]*>Analytical Engine</.test(html), 'the cited pages are chips, by title');
+  ok((html.match(/<button type="button" class="btn btn-secondary[^>]* data-src-row="\d"/g) || []).length === 4 && /class="answer-src-title"[^>]*>Analytical Engine</.test(html), 'the cited pages are chips, by title');
   { const m = /in 14,280|3\.8 s|>concepts\/punched-card\.md<|kit-table|of the \d+ pages read/.exec(html);
     ok(!m, '★ no tokens, no time, no path, no table and no count of pages read on the face (the drawer has them)', m && html.slice(Math.max(0, m.index - 200), m.index + 60)); }
   const other = words(paintThread([FIXTURE[0], Object.assign({}, FIXTURE[1], { model: 'gemini-3.7-flash' })], { quietModelId: 'gemini-3.5-flash-lite' }));

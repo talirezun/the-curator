@@ -133,7 +133,7 @@ section('4. sourcesHtml — the ONE list of cited pages: chips under an answer')
   const h = A.sourcesHtml(sources);
   ok(!/answer-sources-head/.test(h) && /aria-label="Cited pages"/.test(h), 'no head line: the block is named for a screen reader');
   ok(A.sourcesHtml([]) === '' && A.sourcesHtml(null) === '', 'no sources → no block at all');
-  ok((h.match(/<button type="button" class="page-chip answer-chip" data-src-row="\d">/g) || []).length === 4, 'one chip per source, a real button');
+  ok((h.match(/<button type="button" class="btn btn-secondary[^>]* data-src-row="\d">/g) || []).length === 4, 'one chip per source, a real button');
   for (const n of [1, 2, 3, 4]) ok(h.includes('data-src-row="' + n + '"'), 'chip ' + n + ' carries its number for the ONE press handler');
   ok(!/\.md/.test(h), 'no raw path anywhere in the Sources block — not on the face, not in the accessible name');
   ok(/<span class="visually-hidden">, concept page<\/span>/.test(h), 'each chip\'s accessible name says its type in words');

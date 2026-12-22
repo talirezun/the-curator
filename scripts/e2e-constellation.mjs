@@ -274,7 +274,7 @@ try {
   const pairs = (live) => page.evaluate((B, lv) => {
     const host = lv ? document.getElementById('chat-map-live-sources') : [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
     // a chip under the answer (live and settled), a row in the full-screen panel: both [data-src-row]
-    const rows = host ? [...host.querySelectorAll('[data-src-row]')].map((b) => ({ n: Number(b.getAttribute('data-src-row')), title: (b.querySelector('.answer-src-title, .page-chip-label') || b).textContent })) : [];
+    const rows = host ? [...host.querySelectorAll('[data-src-row]')].map((b) => ({ n: Number(b.getAttribute('data-src-row')), title: (b.querySelector('.answer-src-title') || b).textContent })) : [];
     const badges = [...document.querySelectorAll(B)].map((b) => {
       const mm = /^(?:Source|Step) (\d+): (.*)$/.exec(b.getAttribute('aria-label') || '');
       const r = b.getBoundingClientRect();

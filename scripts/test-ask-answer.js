@@ -118,12 +118,12 @@ section('§1 readRowModel: the counts, and the left-out fact keyed on budgetNota
 section('§2 the cited pages: chips; stands alone; the panel\'s list; no path');
 {
   const h = body();
-  ok((h.match(/<button type="button" class="page-chip answer-chip" data-src-row="\d+">/g) || []).length === 8 && !/kit-table/.test(h), '★ 8 pages, 8 chips, no table');
+  ok((h.match(/<button type="button" class="btn btn-secondary[^>]* data-src-row="\d+">/g) || []).length === 8 && !/kit-table/.test(h), '★ 8 pages, 8 chips, no table');
   ok(!/\.md\b/.test(h), 'no raw path anywhere (face or accessible name)');
   ok(!/Cited pages ·|answer-sources-head/.test(h) && /aria-label="Cited pages"/.test(h), 'no head line over the chips; the block is named for a screen reader');
   ok(/data-src-row="7"[\s\S]*?answer-src-notes" data-never-pro[^>]*><span class="answer-src-alone"><span class="answer-src-alone-mark"><\/span><span class="answer-src-note-t">stands alone/.test(h),
     '★ page 7 says "◌ stands alone" on its face');
-  ok(/Source 7: <\/span><span class="page-chip-label">On Computable Numbers<\/span><span class="visually-hidden">, summary page, stands alone/.test(h), '…and in its accessible name');
+  ok(/Source 7: <\/span><span class="answer-src-title">On Computable Numbers<\/span><span class="visually-hidden">, summary page, stands alone/.test(h), '…and in its accessible name');
   ok(/answer-src-n cur-sb-dot-3/.test(h), 'the number wears the domain\'s identity colour');
   const off = body({ layout: false });
   ok(!/stands alone/.test(off), 'map Off (no layout): nothing is claimed to stand alone (Q3)');

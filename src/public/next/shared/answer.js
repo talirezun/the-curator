@@ -45,11 +45,11 @@
 //   pageTypeOf(path) → { folder, type }
 //
 // Styling: shared/answer.css (the answer body, headings, quote, rule, the
-// inline marker, the Sources block) and shared/page-chip.css (the ONE page
-// chip, shared with the reader). Both linked from index.html.
+// inline marker, the cited pages), linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { CITED_PAGES } from './words.js';
 import { table } from './table.js';
+import { button } from './button.js';
 import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel, cleanPageTitle, slugTitle, keyFactsParent } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
@@ -252,8 +252,8 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 // it or on the face.
 //
 // ── sourcesHtml(sources, mentions, opts) ────────────────────────────────────
-// v4.23.0 (one version of Ask): under an answer the pages are CHIPS, the ONE
-// page chip (shared/page-chip.css): the number (in the domain's colour when
+// v4.23.0 (one version of Ask): under an answer the pages are CHIPS, the kit's
+// small secondary button: the number (in the domain's colour when
 // `map.numClass` is given), the title and any side note. A press opens the page
 // (views/chat/answer-actions.js wireAnswerBody, `data-src-row`), where its kind
 // and the pages linking to it stand. The full-screen map's panel
@@ -327,7 +327,7 @@ export function sourcesHtml(sources, mentions, opts) {
     const note = notes[k];
     return { n, html: '<span class="answer-src-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
       '<span class="visually-hidden">Source ' + n + ': </span>' +
-      '<span class="' + (panel ? 'answer-src-title' : 'page-chip-label') + '">' + escHtml(s.title) + '</span>' +
+      '<span class="answer-src-title">' + escHtml(s.title) + '</span>' +
       '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
         note.map((x) => ', ' + escHtml(x.text)).join('') + '</span>' +
       (note.length ? '<span class="answer-src-notes" data-never-pro aria-hidden="true" title="' + escHtml(note.map((x) => x.text).join(' · ')) + '">' +
@@ -338,7 +338,8 @@ export function sourcesHtml(sources, mentions, opts) {
     const x = inner(s, k);
     // the panel: the press target is the kit table's first-cell button
     if (panel) return { id: 'src-' + x.n, cells: { page: { html: '<span class="answer-src" data-src-row="' + x.n + '">' + x.html + '</span>' } } };
-    return '<button type="button" class="page-chip answer-chip" data-src-row="' + x.n + '">' + x.html + '</button>';
+    // under an answer: the kit's small secondary button, the number and the title as its face
+    return button({ kind: 'secondary', size: 'sm', label: 'Page', attrs: { 'data-src-row': x.n } }).replace('<span>Page</span>', () => x.html);
   };
   const listOf = (rows) => (panel
     ? table({ id: 'answer-sources', compact: true, line: true, opens: true, columns: [{ id: 'page', label: '' }], rows })

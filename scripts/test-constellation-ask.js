@@ -377,7 +377,7 @@ section('§3 T2 NEVER VISUAL-ONLY — every badge has its Sources row, in every 
 // a chip under the answer, a row in the full-screen panel (shared/answer.js sourcesHtml)
 const rowsOf = (root) => root.querySelectorAll('[data-src-row]').map((b) => ({
   n: Number(b.getAttribute('data-src-row')),
-  title: (b.querySelector('.answer-src-title') || b.querySelector('.page-chip-label') || { textContent: '' }).textContent,
+  title: (b.querySelector('.answer-src-title') || { textContent: '' }).textContent,
   sub: (() => { const tr = b.closest('tr') || b; const a = tr ? (tr.querySelectorAll('.answer-src-alone')[0] || tr.querySelectorAll('.answer-src-outside')[0]) : null; return a ? a.textContent : ''; })(),
 }));
 function badgesMatch(w, root) {

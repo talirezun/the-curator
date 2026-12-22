@@ -850,7 +850,7 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   s.api.renderThreadOnly(1);
   const html = s.doc.getElementById('chat-thread').innerHTML;
   // v4.23.0: the cited pages are chips, by title
-  const labels = [...html.matchAll(/<span class="page-chip-label"[^>]*>([^<]*)<\/span>/g)].map(m => m[1]);
+  const labels = [...html.matchAll(/<span class="answer-src-title"[^>]*>([^<]*)<\/span>/g)].map(m => m[1]);
   ok(JSON.stringify(labels) === JSON.stringify(['International Energy Agency', 'Water Footprint',
     'The Energy and Water Footprint of Generative AI']),
     `★ ONE Sources list: titles in first-appearance order, the unmapped page humanised (got ${JSON.stringify(labels)})`);

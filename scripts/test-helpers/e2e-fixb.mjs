@@ -78,10 +78,10 @@ function notesRows(page) {
     const last = withNotes.pop();
     if (!last) return [];
     last.scrollIntoView({ block: 'center' });
-    return [...last.querySelectorAll('.answer-chip')].filter((s) => s.querySelector('.answer-src-notes') && s.getBoundingClientRect().width > 0).map((s) => {
+    return [...last.querySelectorAll('[data-src-row]')].filter((s) => s.querySelector('.answer-src-notes') && s.getBoundingClientRect().width > 0).map((s) => {
       const box = s.getBoundingClientRect();
       const num = s.querySelector('.answer-src-n').getBoundingClientRect();
-      const t = s.querySelector('.page-chip-label'); const tr = t.getBoundingClientRect();
+      const t = s.querySelector('.answer-src-title'); const tr = t.getBoundingClientRect();
       const nb = s.querySelector('.answer-src-notes').getBoundingClientRect();
       const room = box.width - num.width;
       const truncated = t.scrollWidth > t.clientWidth + 1;

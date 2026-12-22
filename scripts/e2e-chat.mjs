@@ -319,7 +319,7 @@ try {
   step('focus stays in the composer after Send and at the stream\'s end', (await activeId()) === 'chat-input');
   const a = await page.evaluate(() => {
     const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
-    return { cites: m.querySelectorAll('[data-cite-n]').length, chips: [...m.querySelectorAll('.answer-sources .answer-chip .page-chip-label')].map((x) => x.textContent),
+    return { cites: m.querySelectorAll('[data-cite-n]').length, chips: [...m.querySelectorAll('.answer-sources .answer-src-title')].map((x) => x.textContent),
       foot: m.querySelector('.answer-actions') ? m.querySelector('.answer-actions').innerText.replace(/\s+/g, ' ') : '', meta: (m.querySelector('.answer-sources') || {}).innerText || '',
       table: !!m.querySelector('.kit-table') };
   });

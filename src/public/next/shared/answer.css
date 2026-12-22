@@ -121,7 +121,7 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 .chat-cite-unresolved { color: var(--text-3); font-size: 0.88em; }
 
 /* ── THE CITED PAGES ───────────────────────────────────────────────────────
-   Under an answer: chips (shared/page-chip.css), the number in its domain's
+   Under an answer: chips (the kit's small button), the number in its domain's
    colour, the title and any side note. In the full-screen map's panel
    (`.is-panel`): one bordered list on the kit table, with a head and a foot.
    Layout only: every row, button and ⓘ is the kit's own. */
@@ -133,10 +133,10 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   overflow: hidden;
 }
 .answer-sources-list { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-/* the chip's ground is the page's own surface: the only colour is the number's */
-.answer-chip { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-.answer-chip .answer-src-notes { margin-left: 0; max-width: 24ch; }
-.answer-chip .answer-src-notes:has(.answer-src-companion) { max-width: none; }
+.answer-sources-list > [data-src-row] { max-width: 100%; min-width: 0; padding-left: var(--space-3); }
+.answer-sources-list .answer-src-title { max-width: 42ch; }
+.answer-sources-list .answer-src-notes { margin-left: 0; max-width: 24ch; }
+.answer-sources-list .answer-src-notes:has(.answer-src-companion) { max-width: none; }
 .answer-sources:not(.is-panel) > .answer-sources-head { min-height: 0; padding: 0 0 var(--space-3); border-bottom: 0; }
 .answer-sources:not(.is-panel) > .answer-sources-more { padding: var(--space-3) 0 0; }
 .answer-sources:not(.is-panel) > .answer-mentions { padding: var(--space-3) 0 0; border-top: 0; }

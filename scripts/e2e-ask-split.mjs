@@ -190,7 +190,7 @@ try {
     const b = box.getBoundingClientRect();
     const view = document.querySelector('.chp-view').getBoundingClientRect();
     const spill = [...box.querySelectorAll('*')].reduce((m, el) => { const r = el.getBoundingClientRect(); return r.width ? Math.max(m, r.right - b.right) : m; }, -1e9);
-    const rows = [...box.querySelectorAll('.answer-chip')].map((tr) => {
+    const rows = [...box.querySelectorAll('[data-src-row]')].map((tr) => {
       const t = tr.querySelector('.answer-src-n').getBoundingClientRect();
       const tb = tr.getBoundingClientRect();
       return { lead: Math.round(t.left - tb.left), h: Math.round(tb.height) };
@@ -264,7 +264,7 @@ try {
     const r = await page.evaluate(() => {
       const p = document.getElementById('chat-page-info');
       const b = p.getBoundingClientRect();
-      const hits = [...document.querySelectorAll('#chat-thread .answer-chip, #chat-thread .answer-left-out, #chat-thread .answer-actions')]
+      const hits = [...document.querySelectorAll('#chat-thread [data-src-row], #chat-thread .answer-left-out, #chat-thread .answer-actions')]
         .map((n) => ({ c: n.className.split(' ')[0], q: n.getBoundingClientRect() }))
         .filter(({ q }) => q.height > 0 && q.bottom > b.top && q.top < b.bottom && q.right > b.left && q.left < b.right)
         .map(({ c, q }) => c + '@' + Math.round(q.top));

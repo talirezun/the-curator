@@ -82,7 +82,7 @@ section('§2 the rule can fire (each retired face, a kit-link that acts, a bare 
   ok(kitControlFaults('<button type="button" class="chat-reask-btn" data-reask="1">Ask again</button>').length === 1, 'the old Ask again (chat-reask-btn) is a fault');
   ok(kitControlFaults('<button type="button" class="kit-link answer-map-show" data-map-show>Show on the map<span>›</span></button>').length === 1, 'the old "Show on the map" (a kit-link that ACTS) is a fault');
   ok(kitControlFaults('<button type="button">Go</button>').length === 1, 'a bare button is a fault');
-  ok(kitControlFaults('<button type="button" class="page-chip page-chip-entity" data-source-n="1">x</button>').length === 1, 'a page chip with no page behind it is a fault');
+  ok(kitControlFaults('<button type="button" class="page-chip page-chip-entity" data-source-n="1">x</button>').length === 1, 'the retired page chip is a fault');
   ok(kitControlFaults(button({ kind: 'secondary', label: 'Fine' }) + linkButton({ label: 'Open', href: '/x' }) + linkButton({ label: 'Route' })).length === 0,
     'CONTROL: the kit\'s button and both link forms are clean');
 }
