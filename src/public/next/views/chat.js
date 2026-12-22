@@ -1281,6 +1281,7 @@ registerView('chat', {
       // for. Closed explicitly, here, unconditionally.
       closeAllListboxes();
       closeBrowseDialog();
+      state.optionsOpen = false; // Options opens on a press, never on arrival
 
       // Same rule, one level up: the delete confirm is a real overlay on
       // document.body, so it would otherwise outlive this view entirely.
