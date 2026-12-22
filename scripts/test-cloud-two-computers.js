@@ -50,6 +50,7 @@ const o = JSON.parse(json);
 CP.__setServerProbeForTest(async () => o.serverUp !== false);
 const out = {};
 try {
+  if (o.disconnect) await sync.disconnect();
   if (o.connect) out.connect = await sync.setup(o.connect, 't', o.mode);
   if (o.setUp) CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: o.setUp });
   if (o.domains) CC.setCloudDomains(o.domains);
@@ -172,6 +173,20 @@ ok(!r.error && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).on === false
 B.page('alpha', 'after-removal', 'Late.');
 r = B.run({ backup: true, serverUp: false });
 ok(!r.error && r.backup.pushed === true && r.backup.cloudIndex === null && rgit('rev-parse', '--verify', 'curator-cloud') === null && r.settings.on === false, '★ B’s backup makes no copy again, and B knows the server is gone', r);
+
+section('A computer that is connected again: nobody copied it');
+{
+  const two = path.join(TMP, 'again.git'); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', two]);
+  const X = computer('x'); const Y = computer('y'); const at = 'file://' + two;
+  const note = (c, slug) => { const d = path.join(c.vault, 'dom/wiki/concepts'); mkdirSync(d, { recursive: true }); writeFileSync(path.join(c.vault, 'dom/CLAUDE.md'), '# dom\n'); writeFileSync(path.join(d, slug + '.md'), `# ${slug}\n\nx\n`); };
+  note(X, 'one'); X.run({ connect: at, mode: 'push' }); note(X, 'two'); X.run({ backup: true });
+  Y.run({ connect: at, mode: 'pull' }); note(Y, 'y1'); Y.run({ backup: true });
+  note(X, 'three'); const again = X.run({ disconnect: true, connect: at, mode: 'merge' });
+  ok(!again.error && again.connect.sent === true, 'connected again with Merge, keep both', again.error);
+  const said = [];
+  for (const k of [2, 3]) { note(Y, 'y' + k); Y.run({ backup: true }); note(X, 'x' + k); const r = X.run({ backup: true }); said.push(r.backup ? r.backup.settled : r.error); }
+  ok(said.every((s) => s === null), '★ its next backups do not say that another computer uses its name', said);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

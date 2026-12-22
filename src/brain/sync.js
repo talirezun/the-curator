@@ -1612,9 +1612,10 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const d of texts) out.replaced.push(...(await dropReplacedTexts(d)).map((name) => `${d}/sources/${name}`));
     written.push(...out.replaced);
   }
-  // Two computers under one identity: the other side carries a commit signed with this install's id.
+  // Two computers under one identity: the other side carries a commit signed with this install's id. Only over a shared
+  // history: a computer connected again starts a new one, and what it finds signed by itself on GitHub is its own past.
   const own = syncInstallId();
-  if (own && favorTheirs && !opts.recordsOnly) {
+  if (own && base && favorTheirs && !opts.recordsOnly) {
     try {
       const { stdout } = await gitArgv(['log', '--format=%B%x00', `${ours}..${theirs}`, '-n', '200'], opts);
       out.sharedIdentity = stdout.split('\0').some((b) => trailerComputerOf(b.trim()) === own);
