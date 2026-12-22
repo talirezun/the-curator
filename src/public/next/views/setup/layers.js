@@ -121,7 +121,7 @@ function lanePart(c, ans) {
 export function githubHtml(ov, x) {
   const c = computersOf(ov, x.ans, x.pro);
   const rows = Array.isArray(x.rows) ? x.rows : [];
-  const code = { kind: 'off', title: 'Read your code on GitHub', sub: 'Shows when a change is merged. Optional', act: asks(actOf('su-gh-add-code', 'Add a token', target('github', 'github-token', { row: ADD_CODE_ROW }))) };
+  const code = { kind: 'off', title: 'Read your code on GitHub', sub: 'Shows when a change is merged. Optional', act: asks(actOf('su-gh-add-code', 'Add a GitHub token', target('github', 'github-token', { row: ADD_CODE_ROW }))) };
   const top = !c.on ? netHtml(c) + linesOf([
     { kind: 'off', title: 'Back up to GitHub', subHtml: esc(LAYER_WORDS.needsRepo) + ' ' + linkButton({ label: LAYER_WORDS.createRepo, href: NEW_REPO_URL, external: true }), act: asks(actOf('su-backup-connect', 'Connect Backup', target('backup', 'backup-connect', {}, 'backup'))) },
     { kind: 'off', title: 'Already using The Curator on another computer?', sub: 'Your brain comes from GitHub; nothing there changes', act: asks(actOf('su-from-github', 'Get it from GitHub', target('backup', 'add-computer', {}, 'backup'))) },

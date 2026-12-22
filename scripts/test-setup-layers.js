@@ -108,7 +108,7 @@ section('§4 the pages');
   ok(/Add an API key It lets The Curator read your sources and answer you\. Only using agents\? You don’t need one\. Add an API key… I only use agents Name your first domain A subject, like “Garden” or “Work” New domain…$/.test(eye(day)), 'picture 04: the first day', eye(day));
   ok(/Two steps to begin\./.test(eye(screen('first', 'left'))), '…“Two steps to begin.”');
   const g0 = page(screen('first', 'backup'));
-  ok(/This computer Your brain is only here GitHub Not connected Back up to GitHub Needs a free private repository\. Create one Connect Backup… Already using The Curator on another computer\? Your brain comes from GitHub; nothing there changes Get it from GitHub… Read your code on GitHub Shows when a change is merged\. Optional Add a token…$/.test(eye(g0)), 'picture 05', eye(g0));
+  ok(/This computer Your brain is only here GitHub Not connected Back up to GitHub Needs a free private repository\. Create one Connect Backup… Already using The Curator on another computer\? Your brain comes from GitHub; nothing there changes Get it from GitHub… Read your code on GitHub Shows when a change is merged\. Optional Add a GitHub token…$/.test(eye(g0)), 'picture 05', eye(g0));
   const n = eye(screen('team', 'left', { wide: false }));
   ok(/^Setup · 2 left .*Your agents work\. Needs you engine-sim .* 1 more · 1 update Start .* 9 without a folder here Recent changes$/.test(n), 'picture 06: narrow', n);
   const t = eye(page(screen('team', 'team')));
