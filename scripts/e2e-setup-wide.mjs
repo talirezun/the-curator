@@ -486,6 +486,7 @@ try {
     for (const [w, dock, theme] of [[375, 'normal', 'light'], [1000, 'wide', 'dark'], [1440, 'normal', 'dark']]) {
       await page.setViewport(w, 900, 1);
       await load(theme, 'home', { 'curator-next-setup-dock': dock });
+      if (w < 600) { await pressAt('#rail-menu-toggle'); await delay(300); await page.evaluate(() => document.getElementById('rail-setup').scrollIntoView({ block: 'center' })); }   // a phone's width: the rail opens from the top bar
       await openSetup();
       const faults = [];
       const heights = new Set();
@@ -494,7 +495,8 @@ try {
         if (!id) continue;
         await page.evaluate((x) => document.getElementById(x).scrollIntoView({ block: 'center' }), id);
         await pressAt('#' + id); await delay(250);
-        const r = await check(); if (r.out.length) faults.push([key, r.out.slice(0, 2)]);
+        // On a phone's width the panel covers the page, which nobody reads then.
+        const out = (await check()).out.filter((o) => w >= 600 || o.where === 'panel'); if (out.length) faults.push([key, out.slice(0, 2)]);
         if (dock === 'wide') { heights.add(await page.evaluate(() => { const t = document.querySelector('.su-tree'); return Math.round(document.getElementById('su-tn-layer-github').getBoundingClientRect().top - t.getBoundingClientRect().top); })); continue; }
         if (await page.evaluate(() => !!document.getElementById('su-level-back'))) await pressAt('#su-level-back');
         await delay(150);

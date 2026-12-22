@@ -549,6 +549,13 @@ for (const w of [true, false]) {
   ok(/Newer handoffs wait in your backup/.test(text(dock())) && !/Nothing is left/.test(text(dock())), '…its branch names that need', text(dock()).slice(0, 400));
 }
 
+// v4.22.0: what a door named keeps its own name when this computer no longer lists it (an agent too).
+for (const [item, name] of [[P('long-gone'), 'long-gone'], ['harness:opencode', 'OpenCode']]) {
+  const ov = overviewOf(); for (const s of ov.sections) if (Array.isArray(s.items)) s.items = s.items.filter((i) => i.id !== item);
+  await fresh({ wide: true, open: false, ov }); await SU.openSetupAt({ section: /^harness/.test(item) ? 'connect' : 'agents-brain', item, from: 'page-btn' }); await tick(40);
+  ok(title() === name && /That is no longer listed on this computer\./.test(text(dock())), 'no longer listed: the page is called ' + name, [title(), text(dock()).slice(0, 200)]);
+}
+
 section('§15 the ··· menu of a project (F62): in the tree and beside its name');
 {
   await fresh(); await go(P('alpha-notes'));

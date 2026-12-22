@@ -44,7 +44,7 @@ import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { projectMenu } from '../../shared/project-actions.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
-import { leftModel, nextCard, railLeft, restWords, commitOf, commitWaits, LAYER_TITLES } from './left.js';
+import { labelOfHarness, leftModel, nextCard, railLeft, restWords, commitOf, commitWaits, LAYER_TITLES } from './left.js';
 import { levelHead, levelOneHtml, recentRowsHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
@@ -1538,7 +1538,7 @@ function pageNow(m, pro, place) {
     // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
     if (need && !/^project:/.test(pg.key)) return page(need.title, needCardHtml(need, card), { door: '' });
     // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
-    return page('Setup', S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro'), { door: '' });
+    return page(/^harness:/.test(pg.key) ? labelOfHarness(pg.key.slice(8)) : pg.key.split('/').pop(), S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro'), { door: '' });
   }
   const layer = LAYER_OF[pg.section];
   const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows(), pro })
