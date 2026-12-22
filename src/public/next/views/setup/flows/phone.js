@@ -326,7 +326,8 @@ export function liveLineOf(steps, end) {
     const left = e.left && e.worker ? PHONE_WORDS.leftBehind(e.worker) : e.clean ? PHONE_WORDS.clean : '';
     return { state: 'failed', words: e.words, more: [e.fix, left].filter(Boolean).join(' ') };
   }
-  const s = steps.find((x) => x.state === 'doing');
+  // Between a step's end and what comes next its own sentence stays.
+  const s = steps.find((x) => x.state === 'doing') || steps.filter((x) => x.state !== 'waiting').pop();
   if (!s) return { state: 'doing', words: PHONE_WORDS.starting + '…', more: '' };
   return { state: 'doing', words: DOING[s.id] + '…', more: s.id === 'check' && s.tries > 1 ? PHONE_WORDS.slow(s.tries) : '' };
 }
@@ -373,7 +374,7 @@ function step3(st) {
     line(PHONE_WORDS.cfWorkers, PHONE_WORDS.cfWorkersLink, 'su-ph-workers', 'workers', PHONE_WORDS.cfWorkersThen);
   const on = !!st.live;
   const form = '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') }, '', first, on);
-  return (on ? buildPicture(st.live, st.end) + (st.end ? endActs(st) : '<ul class="su-steps"><li>' + markerShape('ready', 16) + '<span>' + esc(PHONE_WORDS.once) + '</span></li></ul>') : '') +
+  return (on ? buildPicture(st.live, st.end) + (st.end ? endActs(st) : '<p class="kl-note">' + markerShape('ready', 14) + '<span>' + esc(PHONE_WORDS.once) + '</span></p>') : '') +
     '<div id="su-ph-form"' + (on ? ' hidden' : '') + '>' + form + '</div>';
 }
 

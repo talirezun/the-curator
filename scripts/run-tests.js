@@ -797,6 +797,8 @@ const LIVE_LOCAL = [
   'e2e-setup-wide.mjs',
   // e2e-setup-outcome.mjs (v4.21.1): after a refused or running press in Setup the answer is in sight right above the button pressed, and the action row covers no line (docked, wide, 900 px, a low window; Claude & ChatGPT steps 2 and 3, Update, Remove; real presses, hit-tested).
   'e2e-setup-outcome.mjs',
+  // e2e-phone-picture.mjs (v4.22.0): the live picture of Claude & ChatGPT's set-up, steps 3 and 4: it moves only while a real step runs, stands still at rest, with the window away and with reduced motion; docked, wide and 375 px, light and dark; spoken lines; the keyboard.
+  'e2e-phone-picture.mjs',
   'e2e-projects.mjs',
   // e2e-domain.mjs (phase 3, 2026-11-28): the Domain page on the kit in a real browser against an isolated demo world with the model stubbed (no provider call; the stub log is asserted clean): Simple's tabs and one sentence, the Add run line with its cost, a picked file's estimate, Ingest pressed against an in-page canned stream with the finished report's geometry measured (tops aligned beside the drop field at 1440, stacked at the same width at 1100 and 375; owner report 2026-12-01), the tab strip by keyboard, Pages search and the reader's focus return, a free Health repair, Rename/Delete confirm and Cancel, tab memory, a background read never closing the open menu, Pro's six tabs, strip, table (real links and sizes), Files and Projects, the Pro fallback, 375 px both modes, both themes. --shots writes the acceptance screenshots.
   'e2e-domain.mjs',
