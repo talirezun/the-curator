@@ -3402,7 +3402,7 @@ Anything unexpected is **500** with `describeSyncError`'s body.
 
 ### GET /api/sync/job
 
-`{running, last}` — the running job (`{id, kind, startedAt}`) or `null`, and the last
+`{running, last, phone}` (v4.22.0). A job has `steps: [{ id, state: "doing"|"done"|"failed", startedAt, finishedAt, n?, of? }]` (ids `look · ask · in · join · send`; only steps that began, at most one `doing`; `auto: true` on an automatic backup). `phone` is the job that renews the phone's copy (`kind: "phone"`, steps `phone (n of domains) · phone-send`, `result` or `line` + `code`), process memory only. A backup's result holds `phoneStarted: true` in place of the old `cloudIndex`. `running` is the running job (`{id, kind, startedAt}`) or `null`, and the last
 finished one (`{id, kind, startedAt, finishedAt, state: "done"|"failed", result?, error?}`,
 where `result` is what the POST returned) or `null`. Process-local and instant; no git
 call. The Backup page reads it on entry and polls it while it follows a run it did not
@@ -7047,10 +7047,10 @@ never hold a token or Cloudflare's own text.
 | Route | Body | Answer |
 |---|---|---|
 | `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, appOlder (the server is newer than this copy: its pairing and update are refused `app-older`), adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
-| `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address and checks it. `{ ok, address, steps }`. The Cloudflare token is used for this call and not kept |
+| `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries` and `asking`; a failure carries `clean` or `left` and `worker`). The Cloudflare token is used for this call and not kept |
 | `POST /update` | `{ token }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent |
 | `POST /remove` | `{ token }` | Deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, then forgets locally. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
-| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
+| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed, apps (null: an older server), codeActive, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
 | `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
 | `POST /sign-out-all` | `{}` | `{ ok, signedOut }`: every grant revoked |
 | `POST /read-token` | `{}` | Sends the Claude & ChatGPT token saved in GitHub access to the server |
@@ -8463,7 +8463,7 @@ The overview's `others[]` carry `waitingForIt` (int | null) and
 `savesWaiting` (int). `POST /api/sync/folder/reveal` (no body read) opens the
 knowledge folder itself in Finder / Explorer; 404 `no-folder`; 501
 `reveal-unsupported`.
-`GET /api/sync/status` gains `needs[]` and `needsCount` (additive).
+`GET /api/sync/status` gains `needs[]` and `needsCount` (additive). v4.22.0 adds `job` (the running job) and `lastHandoff` `{ at, direction: "in"|"out", from }`; the overview adds `phone` `{ asOf, state: "same"|"older"|"sent-from-here"|"none", domains, line }` or null.
 
 ### GET /api/setup/projects/:domain/:project (additive)
 `tools[i].use = { inUse, why, inUseNow, lastUsedAt, lastSavedAt }`;
