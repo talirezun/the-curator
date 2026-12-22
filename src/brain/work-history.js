@@ -20,7 +20,7 @@ import path from 'node:path';
 import { readdir, stat } from 'node:fs/promises';
 import {
   scanStateLayout, listProjectSaves, stateRoot, resolveInsideState, isSafeSegment, machineId, installId,
-  CURRENT_FILENAME, PREVIOUS_FILENAME, JOURNAL_FILENAME, SAVES_JOURNAL_TAIL_BYTES,
+  CURRENT_FILENAME, PREVIOUS_FILENAME, JOURNAL_FILENAME,
 } from './working-state.js';
 import { listDomains } from './files.js';
 import { getDomainsDir, getComputerName } from './config.js';
@@ -39,6 +39,8 @@ export const RANGES = Object.freeze({ day: 1, week: 7, month: 30 });
 export const KEEP_DAYS = RANGES.month;
 /** At most this many headlines of one day in an answer (`list.total` says how many there are). */
 export const LIST_MAX = 300;
+/** How much of each journal's end is read: at about 700 bytes a save, a month of a hundred saves a day by one agent. */
+export const TAIL_BYTES = 2 * 1024 * 1024;
 /** A file last written this long before the first day shown holds no save of those days (clocks of two computers differ a little). */
 const QUIET_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -77,14 +79,14 @@ async function lookAt(domain, prefix, scopes) {
       if (!c && !j) continue;
       for (const s of [j, c, p]) { parts.push(s ? `${s.size}:${s.mtimeMs}` : '-'); if (s && s.mtimeMs > newest) newest = s.mtimeMs; }
       parts.push(`${scope}/${machine}`);
-      if (j && j.size > SAVES_JOURNAL_TAIL_BYTES) long.push(`${scope}/${machine}`);
+      if (j && j.size > TAIL_BYTES) long.push(`${scope}/${machine}`);
     }
   }
   return { fp: parts.join('|'), newest, long };
 }
 
 async function readProject(domain, project, from, long) {
-  const r = await listProjectSaves(domain, { project });
+  const r = await listProjectSaves(domain, { project, tailBytes: TAIL_BYTES });
   if (!r || !r.ok) return { unread: true, saves: [], cutFrom: null };
   const pairs = new Map(r.pairs.map((p) => [`${p.scope}/${p.machine}`, p]));
   const oldest = new Map();

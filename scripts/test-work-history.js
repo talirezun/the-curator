@@ -144,7 +144,7 @@ section('§3b who works now');
 
 section('§4 what is not known is said');
 {
-  const many = Array.from({ length: 1500 }, (x, i) => S(NOW - (1500 - i) * 25 * 60000, 'line ' + i, { rejections: ['x'.repeat(500)] }));
+  const many = Array.from({ length: 1500 }, (x, i) => S(NOW - (1500 - i) * 25 * 60000, 'line ' + i, { rejections: ['x'.repeat(2000)] }));
   writeDomain(DOM, 'busy', ['kiosk']);
   writePair(DOM, { domain: 'busy', project: 'kiosk', scope: 'claude-code', machine: ME, saves: many });
   const m = await see({ range: 'month' });

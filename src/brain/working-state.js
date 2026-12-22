@@ -10656,6 +10656,7 @@ function savesRoot(domain, opts) {
  *               currentHarness, previousAt }],
  *     saves: [{ at, scope, machine, harness, headline, bytes }],   // ms, newest first
  *     partial }   // a journal tail was cut, or pairs past SAVES_MAX_PAIRS
+ * `opts.tailBytes`: how much of each journal's end is read (default SAVES_JOURNAL_TAIL_BYTES).
  */
 export async function listProjectSaves(domain, opts = {}) {
   const r = savesRoot(domain, opts);
@@ -10671,7 +10672,7 @@ export async function listProjectSaves(domain, opts = {}) {
     const pv = cur ? provenanceOf(cur.text) : null;
     const prev = await readPreviousHandoff(domain, rel, false);
     const jAbs = await resolveStateRead(domain, `${rel}/${JOURNAL_FILENAME}`);
-    const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
+    const tail = jAbs ? await readTail(jAbs, opts.tailBytes || SAVES_JOURNAL_TAIL_BYTES) : null;
     if (tail && tail.truncated) partial = true;
     const recs = tail ? parseJournalLines(tail.text, { withSpec: true }) : [];
     for (const l of planLines(recs)) plans.push({ ...l, pair: rel });
