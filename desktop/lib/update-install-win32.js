@@ -265,9 +265,8 @@ export function createWin32UpdateEngine(deps = {}) {
     if (!asset || typeof asset.name !== 'string' || !/\.exe$/i.test(asset.name)) {
       return win32Failure('no-asset-for-arch', 'the resolved asset is not a Windows setup program');
     }
-    // REQUIRED on Windows. The Mac path tolerates an absent digest for
-    // releases that predate GitHub's field; every Windows release is new, and
-    // the SHA-256 is the only authenticity this unsigned setup has.
+    // REQUIRED on both systems: the SHA-256 is the only authenticity this
+    // unsigned setup has.
     if (!asset.digest || asset.digest.algorithm !== 'sha256') {
       return win32Failure('digest-missing', 'GitHub published no sha256 for the asset');
     }
