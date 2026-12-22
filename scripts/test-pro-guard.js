@@ -204,14 +204,19 @@ section('§5 only Home and the switch read Pro (v4.23.0)');
   const { fileURLToPath } = await import('node:url');
   const path = await import('node:path');
   const SRC = fileURLToPath(new URL('../src/', import.meta.url));
-  const code = (f) => readFileSync(path.join(SRC, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
+  const code = (f) => readFileSync(path.join(SRC, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/^\s*\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/gm, '');
   const files = readdirSync(SRC, { recursive: true }).map((f) => String(f).split(path.sep).join('/')).filter((f) => /\.(js|mjs|css|html)$/.test(f) && !/\/vendor\//.test(f));
   // The state itself, its import, its attribute on <html>, the marks a Pro-only part wore, the door to it.
-  const READS = /uiDetail|ui-detail|UiDetail|shared\/pro\.js|\.\/pro\.js|\bisPro\b|onProChange|data-pro\b|data-detail|data-pro-drawn|\bproAttr\b|proMarkAttr|proDrawnAttr|moreInProLine|More in Pro|Turn on Pro/;
+  const READS = /curator-next-pro|PRO_MIRROR_KEY|uiDetail|ui-detail|UiDetail|shared\/pro\.js|\.\/pro\.js|\bisPro\b|onProChange|data-pro(?![-\w])|data-pro-drawn|data-pro-mark|data-detail|\bproAttr\b|proMarkAttr|proDrawnAttr|moreInProLine|More in Pro|Turn on Pro/;
   const MAY = (f) => ['brain/config.js', 'routes/config.js', 'public/next/shared/pro.js', 'public/next/shared/pro.css', 'public/next/app.js', 'public/next/index.html', 'public/next/views/home.js'].includes(f) || f.startsWith('public/next/views/home/');
   ok(files.length > 300 && READS.test(code('public/next/shared/pro.js')) && READS.test(code('public/next/app.js')), `the search reads the app's own files (${files.length}) and finds the switch (anti-vacuity)`);
-  const strangers = files.filter((f) => !MAY(f) && READS.test(code(f)));
-  ok(!strangers.length, 'every other screen has ONE version: nobody else reads Pro', strangers.map((f) => f + ' (' + READS.exec(code(f))[0] + ')').join('\n      '));
+  // ONE exception, by name: at the update, Pro on means the Pages tab keeps its table (views/domains.js reads the switch's
+  // stored word once, then its own choice). That one word there, once; anything else it reads is a fault like anybody's.
+  const once = code('public/next/views/domains.js');
+  ok((once.match(/curator-next-pro/g) || []).length <= 1, 'views/domains.js reads the stored word once at most');
+  const seen = (f) => (f === 'public/next/views/domains.js' ? once.replace('curator-next-pro', '') : code(f));
+  const strangers = files.filter((f) => !MAY(f) && READS.test(seen(f)));
+  ok(!strangers.length, 'every other screen has ONE version: nobody else reads Pro', strangers.map((f) => f + ' (' + READS.exec(seen(f))[0] + ')').join('\n      '));
   // app.js draws the switch and starts it; it decides nothing by it.
   ok(!/\bisPro\b|onProChange|uiDetail/.test(code('public/next/app.js')), 'the shell only draws the switch');
 
@@ -222,7 +227,7 @@ section('§5 only Home and the switch read Pro (v4.23.0)');
   const needs = '<section class="hm-needs" data-never-pro><h2>Needs you</h2><p>Travel MacBook saved newer handoffs</p></section>';
   for (const [name, m] of [['read', null], ['while it is read', {}], ['when the reading failed', { error: 'x' }]]) {
     const html = workPageHtml({ range: 'week', data: null, ...(m || {}), needsHtml: needs });
-    ok(html.includes(needs) && !/<details|cur-fold|hidden[ >]/.test(html.slice(0, html.indexOf(needs))) && !proGuardFaults(html).length, `Pro's Home shows the needs whole, behind nothing (${name})`);
+    ok(/<aside class="wk-side"[^>]*>$/.test(html.slice(0, html.indexOf(needs))) && !/<details|cur-fold/.test(html) && !proGuardFaults(html).length, `Pro's Home shows the needs whole, behind nothing (${name})`);
   }
 }
 
