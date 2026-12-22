@@ -153,6 +153,9 @@ export function filesRegion(fr, shownLine, sortBy, state) {
     + (fr.more > 0 ? ' · <button type="button" class="syn-link" id="syn-files-all" data-syn-act="files-all">Show all</button>' : '') + '</p>' : '');
 }
 
+/** The door to the one place a token is changed. */
+export const OPEN_ACCESS = 'Open GitHub access';
+
 /**
  * The changes panel's body (the right-side drawer behind "N to send"), for everyone.
  *   m = { runButtonsHtml, domainRows, dotOf, domainsSort, filesError, filter, dir, upTotal, downTotal, filesHtml }

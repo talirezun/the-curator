@@ -5706,6 +5706,7 @@ function renderBuildBlock(k, crossBusy) {
     renderBuildCurrent(k, pickDisabled, { popupHtml }) +
     errHtml;
 
+  const jobs = typeof buildLaneJobs === 'function' ? buildLaneJobs() : [];
   // ── THE LEDE NAMES EVERY JOB THE MODEL RUNS, DERIVED (v3.67.0) ─────────
   // Through v3.66.x it read "Ingest, Health scans and Compile all run on this
   // one model" — three of the six jobs that actually do. A user who switched

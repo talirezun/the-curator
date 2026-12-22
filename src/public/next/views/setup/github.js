@@ -120,6 +120,7 @@ const can = (r) => (r.can === 'rw' ? icon('pull', { size: 13 }) + icon('send', {
 
 /** A token's figures (kind, end date, account, when checked) for the page's one fold. */
 function factsOf(r, o) {
+  const kind = r.tokenKind === 'fine-grained' ? 'Fine-grained' : r.tokenKind === 'classic' ? 'Classic' : '';
   return r.saved ? [kind, r.endsAt ? (Date.parse(r.endsAt) > o.now ? 'ends ' : 'ended ') + dayOf(r.endsAt) : r.noEnd ? 'no end date' : '', r.account ? 'account ' + r.account : '', r.checkedAt ? 'checked ' + (fmtAge(r.checkedAt, o.now) || '') : 'not checked yet'].filter(Boolean).join(' · ') : '';
 }
 

@@ -30,6 +30,7 @@
 //   opens a card that says it cannot be undone and asks for the entry's name
 //   typed exactly. Red appears only on that card's button.
 
+import { renderFoldRow } from '../shared/section.js';
 import { formatAge } from '../shared/age.js';
 import { fmtSize } from '../shared/format.js';
 // v3.99.2: an error sentence the host made with net.js's plainError carries its
@@ -251,10 +252,9 @@ export function trashSectionHtml(ts, opts = {}) {
 function folderPathsHtml(trashDir, entries) {
   const back = entries.filter((e) => e.restoreTo);
   if (!trashDir && !back.length) return '';
-  return '<details class="cur-fold trash-folder"><summary class="cur-fold-summary">Folder paths</summary><div class="cur-fold-body">' +
+  return renderFoldRow({ label: 'Folder paths', hostClass: 'trash-folder', bodyHtml:
     (trashDir ? '<div>Trash: <code class="mono">' + escapeHtml(trashDir) + '</code></div>' : '') +
-    back.map((e) => '<div>' + escapeHtml((e.name || e.id) + ' → ') + '<code class="mono">' + escapeHtml(e.restoreTo) + '</code></div>').join('') +
-    '</div></details>'
+    back.map((e) => '<div>' + escapeHtml((e.name || e.id) + ' → ') + '<code class="mono">' + escapeHtml(e.restoreTo) + '</code></div>').join('') });
 }
 
 /** The outcome sentence after a restore, from the SERVER's answer. */

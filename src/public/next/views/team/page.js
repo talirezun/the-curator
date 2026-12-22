@@ -469,7 +469,7 @@ export function personDrawer(m) {
   const r = m.person;
   const facts = '<dl class="tb-facts tb-facts-1">' +
     '<div class="tb-fact"><dt>Pages</dt><dd>' + fmtCount(r.pages) + (r.share === null ? '' : ' · ' + r.share + '% of the shared pages they sent') + '</dd></div>' +
-    '<div class="tb-fact"><dt>Sends</dt><dd>' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</dd></div>' +
+    '<div class="tb-fact"><dt>Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</dt><dd>' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</dd></div>' +
     '<div class="tb-fact"><dt>Last sent</dt><dd>' + esc(r.lastText) + '</dd></div>' +
     '<div class="tb-fact"><dt>First sent</dt><dd>' + esc(r.firstText) + '</dd></div></dl>';
   const remove = m.canRemove && !r.self
