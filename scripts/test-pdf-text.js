@@ -135,6 +135,11 @@ section('Right to left: what cannot be known is said');
   eq(doubts.length, 1, 'and counted, because the page may mean the other order');
   ok(/Check "234 567"\./.test(rightToLeftNotice('a.pdf', { eitherOrder: doubts, wrongLetters: [] })), 'the person is told which figure', rightToLeftNotice('a.pdf', { eitherOrder: doubts }));
   ok(/names wrong letters .*\(pages 2 and 3\)/.test(rightToLeftNotice('a.pdf', { eitherOrder: [], wrongLetters: [2, 3] })), 'and on which pages the file itself names wrong letters');
+  // pdf.js takes the ready-made pointed bet for a Latin letter and leaves this piece as it looks.
+  eq(pageTextFromItems([he('\ufb31 ,\u05dd', 100, 20, 'ltr'), he('\u05e2\u05d5\u05dc', 120, 15)]), '\u05e2\u05d5\u05dc\u05dd, \ufb31', 'a piece that opens with a ready-made pointed letter is read in order');
+  const row = (y, ...cells) => cells.map(([str, x, dir]) => ({ ...he(str, x, 10, dir), transform: [10, 0, 0, 10, x, y] }));
+  eq(pageTextFromItems([...row(700, ['12', 50, 'ltr'], ['34', 100, 'ltr'], ['\u05d0\u05d1', 150]), ...row(685, ['56', 50, 'ltr'], ['78', 100, 'ltr']), ...row(670, ['91', 50, 'ltr'], ['23', 100, 'ltr'], ['\u05d2\u05d3', 150])]),
+    '\u05d0\u05d1 | 34 | 12\n | 78 | 56\n\u05d2\u05d3 | 23 | 91', 'a row without its name keeps the empty first cell, on the right');
   eq(rightToLeftNotice('a.pdf', { eitherOrder: [], wrongLetters: [] }), null, 'nothing to say, nothing said');
 }
 

@@ -152,7 +152,7 @@ section('§5 Two computers');
   }
   const manifest = path.join(A.domains, 'd/wiki/.raw-manifest.jsonl'); const lines = readFileSync(manifest, 'utf8');
   writeFileSync(path.join(A.domains, 'd/sources/boats.00000000.txt'), 'CANARY-55,002 crates'); writeFileSync(manifest, lines.split('\n').filter((l) => !l.includes('keptText')).join('\n'));
-  const z = await answer(A); ok(z.list.length === 0 && z.look === '' && names(A).length === 2, 'where nothing says which is newer, neither is given as the original and neither is removed', z);
+  const z = await answer(A); eq(await on(A, () => kept.dropReplacedTexts('d')), [], 'where nothing says which is newer, Backup removes neither'); ok(z.list.length === 0 && z.look === '' && names(A).length === 2, 'where nothing says which is newer, neither is given as the original and neither is removed', z);
   writeFileSync(manifest, lines); await on(A, () => add('d', 'boats.md', V('77,413'), true)); eq(names(A).length, 1, 'the next press leaves one file');
   ok(lines.includes('keptText'), 'the order travels with the records'); __setDomainsDirOverride(DOMAINS); sync.__setSyncTestOverrides({});
 }

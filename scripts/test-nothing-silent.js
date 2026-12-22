@@ -106,6 +106,7 @@ section('§1  A planned page that no batch returned');
     return JSON.stringify({ pages: a.slice(0, 1).filter((p) => !p.startsWith('summaries/')).map((p) => ({ path: p, content: body(p) })) }); } }));
   const batches = Math.ceil(big.length / 4); const alone = calls.slice(1 + batches);
   ok(alone.length <= LEFT_OUT_MAX_CALLS + 2, `41 pages, one written per batch: ${calls.length} calls in all, ${alone.length} for pages left out`, calls.map((c) => c.length));
+  ok(alone[0] && alone[0][0] === 'summaries/x.md', 'the summary is asked for first', alone);
   const stubs = big.filter((p) => /Stub page/.test(w.read(p)));
   ok(big.every((p) => w.read(p)) && stubs.length > 20, `every planned page is there, ${stubs.length} of them as a visible stub`);
   ok(res.warnings.some((x) => /The AI left out \d+ of the 41 pages .* asked for 5 of them .* price shown before the start/.test(x)), 'and one sentence says how many and why', res.warnings);
