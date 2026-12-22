@@ -1221,7 +1221,7 @@ section('18. Concise single-page retry (v3.0.17) before falling back to a stub')
   ok(/Stub page created for/.test(src), 'the stub fallback is still written when the retry also fails');
   // Anchored inside the fallback loop itself — 'Stub page created for' also
   // appears in AGGREGATABLE_WARNINGS' matcher, earlier in the file.
-  const loop = src.slice(src.indexOf('const cacheSinglePages ='));
+  const loop = src.slice(src.indexOf('const writeOnePage ='));
   ok(loop.indexOf('retrying with a brevity directive') < loop.indexOf('Stub page created for'),
     'the concise retry is attempted BEFORE the stub, not after');
   ok(loop.indexOf('CONCISE_PAGE_DIRECTIVE') < loop.indexOf('stubPageContent('),

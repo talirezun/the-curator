@@ -123,6 +123,8 @@ section('§2  Two copies in one reply');
     return { w, res, sum: res.ok ? w.read(res.pagesWritten.find((p) => p.startsWith('summaries/'))) : '' };
   };
   const c1 = await chat(two); both(c1.w, 'the app’s compile'); ok(c1.res.warnings.some((x) => /more than once/.test(x)), '  and it is said');
+  const near = await chat([two[0], { path: 'concepts/rule.md', content: '# Rule\n\n## Key Points\n- the harbour rule never holds for small boats\n' }, { path: 'concepts/rule.md', content: '# Rule\n\n## Key Points\n- the harbour rule holds for small boats\n' }]);
+  ok(/never holds for small boats/.test(near.w.read('concepts/rule.md')) && /rule holds for small boats/.test(near.w.read('concepts/rule.md')), 'compile: two copies that differ in one word are both kept', near.w.read('concepts/rule.md'));
   eq(JSON.stringify(all((await chat(sums)).sum)), '[]', 'compile: two summaries become one with every line');
   const c3 = await chat([{ path: 'summaries/placeholder.md', content: body('summaries/x.md') }]);
   eq(c3.res.warnings.length, 0, 'CONTROL: one summary under another name is only renamed, nothing to say');

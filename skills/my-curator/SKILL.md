@@ -164,6 +164,8 @@ Anything else is a broken link the user will have to fix later. Do not invent sl
 
 **Keep hard data.** When what you compile carries hard data (prices, budgets, dates, thresholds, results, measurements, or technical specifics such as services, endpoints, ports, config defaults, versions, decisions with reasons), put it in a `## Key Facts` section on the summary, directly after `## Key Takeaways`. One bullet per fact, at most 40, no nested bullets, never an empty section. Write each figure as the source states it, with its unit or currency, what it is, its condition, and its period, as-of date or version (never a bare number); put identifiers (endpoint paths, config keys, file names, field names, version strings) in backticks. Keep figures that belong to one entity or concept on that page, with the same period or version. Never invent, round or convert a figure. On merge, Key Facts bullets dedup on the whole line, so a changed figure is added as new.
 
+**Check against the source.** When the pages come from a text (a document, an email, meeting notes, test results), pass that text word for word as `source_text`, in the dry run too. The reply's `source_check` lists the source's lines whose figures, dates or identifiers stand on none of your pages. Add the ones that matter, then commit; leave out what is trivia, and tell the user what you left out if they may miss it. It never refuses, costs nothing, and the text itself is not written to the wiki.
+
 **Step 5 — Choose the right `broken_link_policy`** when calling `compile_to_wiki`:
 
 - **Fresh / mostly-empty domains (< ~20 pages)** → use `broken_link_policy: 'refuse'`. The call will abort if any link is broken, returning the broken list + a sample of valid slugs. Retry with corrections — typically converges in 1–2 iterations.
@@ -194,7 +196,7 @@ If `broken_count > 0` and you used `'keep'`, decide: retry with corrections, or 
 | Bytes per page | **50 KB** | applies to `summary_content` and to each `additional_pages[].content`, measured as UTF-8 bytes |
 | `summary_content` length | **60,000 characters** | a second, separate check from the byte cap |
 | `title` length | **200 characters** | |
-| Reserved paths | `index`, `log`, and the files `index.md`, `log.md`, `CLAUDE.md` | app-managed; refused |
+| Reserved paths | `index` and `log` | app-managed; refused |
 | Folder | `entities/` or `concepts/` only, exactly `<folder>/<slug>.md` | `summaries/` is generated for you |
 
 **The trap: splitting one source across two calls with the same title creates TWO summary pages.** The idempotency slug is `<slugified title>-<today>-<4 hex of a hash>`, and that hash is taken over the title **plus** `summary_content` **plus** every `additional_pages` path and content. So part 2 of a split hashes differently from part 1, produces a different slug, and lands as a second summary page for what the user thinks of as one source — permanently, and the re-compile guard will not catch it because nothing collided.
