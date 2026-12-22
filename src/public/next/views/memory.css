@@ -688,12 +688,6 @@
      is for the headline column to stop claiming 40% of a narrow viewport. */
   .mem-ws-cell-head { width: auto; }
 }
-/* THE NO-BRIEF STATE KEEPS THE CARD AND LOSES THE CHEVRON. There is one
-   sentence to show and it is the one that argues for writing a brief, so it is
-   not folded (v3.17.1: the missing thing has to be missing where you looked
-   for it) — but it keeps the same chrome so the pencil is anchored identically
-   in both states rather than jumping when the first brief lands. */
-.mem-fold-flat > .mem-fold-body { padding: 11px 14px; padding-right: 46px; }
 /* The Domains pointer, on a project with no documents chosen. Its own row
    under the notes rather than beside the chooser: it leaves this view, and a
    control that leaves must not sit where the commit is. */
@@ -809,18 +803,6 @@
 .mem-ss-stack > .mem-ss-note > .btn { flex: none; margin-left: auto; }
 .mem-fold-body > #mem-pl-error { margin-top: var(--space-4); }
 
-/* ── STEP ④'s HEAD WRAPS RATHER THAN CLIPS (measured at 568) ──────────────
-   At a 568px window this view's column is ~220px, and the numeral, the title,
-   the ⓘ and the Reading budget picker cannot share one line: the picker was
-   clipped at the column's edge. Scoped to THIS step's head, so the shared
-   head rule shell.css owns is unchanged everywhere else; the picker takes the
-   next line, right-aligned by its own `margin-left: auto`. At 1370 it fits on
-   the title's line and nothing moves. */
-.settings-block-context-session > .settings-block-hd { flex-wrap: wrap; row-gap: var(--space-3); }
-/* v4.2.0 fix (e2e DEF-8, audit "Widths"): step ⑤'s head the same way — at
-   375 px "checked 2 min ago · Re-check" ran 15 px past the column and the
-   page scrolled sideways. It takes the next line instead. */
-.settings-block-context-setup > .settings-block-hd { flex-wrap: wrap; row-gap: var(--space-3); }
 .mem-setup-head { flex-wrap: wrap; min-width: 0; }
 /* A long button label in a loud line ("Copy the command that creates,
    commits and pushes it") wraps inside its button on a phone rather than

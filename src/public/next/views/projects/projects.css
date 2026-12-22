@@ -61,20 +61,6 @@
 .prj-reads-aside { font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; min-width: 0; overflow-wrap: anywhere; }
 .prj-empty { padding: var(--space-10); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); color: var(--text-2); }
 .prj-empty p { margin: 0; }
-.prj-step-num {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
-  color: var(--text-2);
-}
-.prj-step-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.prj-step-title { font: var(--weight-medium) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
-.prj-step-line { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 .prj-search {
   flex: 1 1 14rem;
   min-width: 0;
