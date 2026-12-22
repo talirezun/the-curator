@@ -339,7 +339,6 @@
 .chp-keep-done-title { color: var(--text); }
 .chp-keep-done-links, .chp-keep-done-notlinked { color: var(--text-2); font-size: var(--text-sm); }
 .chp-keep-done-notlinked { margin: 0; padding-left: var(--space-6); }
-.chp-keep-done-file code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-2); }
 .chp-keep-done-acts { display: flex; gap: var(--space-3); margin-top: var(--space-2); }
 
 /* ══ Amendment 6 — the Ask column (G) ══════════════════════════════════════

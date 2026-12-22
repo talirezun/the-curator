@@ -1583,8 +1583,7 @@
    Copy and Ask again are words on the answer's foot line (views/chat/page.js
    answerFootHtml), in the accent ink, beside the cost. The question's copy
    stays a glyph, now under its bubble (there is no eyebrow line to sit on). */
-.chat-copy-btn.chat-copy-word,
-.chp-foot .chat-reask-btn {
+.chat-copy-btn.chat-copy-word {
   position: static;
   width: auto;
   height: auto;
@@ -1597,8 +1596,7 @@
   cursor: pointer;
 }
 /* The accent ink at rest only: hover and press keep the base rules' own. */
-.chat-copy-btn.chat-copy-word:not(:hover):not(:active):not(.is-copied):not(.is-failed),
-.chp-foot .chat-reask-btn:not(:hover):not(:active) { color: var(--accent-text); }
+.chat-copy-btn.chat-copy-word:not(:hover):not(:active):not(.is-copied):not(.is-failed) { color: var(--accent-text); }
 .chat-copy-btn.chat-copy-word .chat-copy-glyph { width: 12px; height: 12px; }
 /* Hover and press are the base .chat-copy-btn / .chat-reask-btn rules (a
    higher-weight hover here would outrank their :active — test-next-press-motion). */
