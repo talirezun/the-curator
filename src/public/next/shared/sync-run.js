@@ -140,9 +140,7 @@ export function createSyncRunner(env) {
     if (next && !next.steps && job && job.steps) next.steps = job.steps;
     ended = next;
     tellSteps();
-    // A run that stopped on the deletion question asks it at once: the badges are read beside it, not before it.
-    const asks = !!(next && next.ok === false && next.details && isSyncDeletionCode(next.code));
-    try { if (hooks.beforeSettle && !(next && next.auto)) { const b = hooks.beforeSettle(); if (asks) Promise.resolve(b).catch(() => {}); else await b; } } catch { /* never blocks the settle */ }
+    try { if (hooks.beforeSettle && !(next && next.auto)) await hooks.beforeSettle(); } catch { /* never blocks the settle */ }
     ended = null;
     job = null;
     outcome = next;

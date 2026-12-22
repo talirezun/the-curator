@@ -189,7 +189,7 @@ const DENSITY_LIGHT = Object.freeze({ links: 1.5, min: 0.11 });
  *  overlap to add up stayed black (release review: 0.6 % of the ground lit against 9 % in the picture he approved). From
  *  one to six times under the overlap of the dense overview (DENSITY) `web` turns into `lone`; a big brain's far links
  *  keep `web`, and a small one's, already lifted (FEW), take that much less. `ink`: the same
- *  on the light stage, as the alpha of a link that stands alone. `dot`, the
+ *  on the light stage, as the alpha of a link that stands alone. Both grow with the canvas's pixels (uHair), so the look is one on every screen. `dot`, the
  *  most another page's dot may have; `lightMin`: Light's links are drawn stronger (no glow), so behind an answer the
  *  dense overview's gain may go lower there (at 20,000 pages they made a red glare). Measured at 60, 3,500 and 20,000 pages: the quoted pages stay ≥ 12× the rest's p90
  *  and ≥ 4× the median other dot (e2e-constellation-focus asks for 3). Links · All keeps its two floors. */
@@ -850,7 +850,7 @@ export async function mountStage(el, o) {
     const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
     const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) }, uFocus: { value: focus.to },
       uDenseKL: { value: LS ? DENSITY_LIGHT.links : DENSITY.links }, uDenseMin: { value: LS ? DENSITY_LIGHT.min : DENSITY.min },
-      uFew: { value: fewGain(N) }, uFewR: { value: 1 }, uFewLink: { value: 1 }, uFewAll: { value: 1 } };
+      uFew: { value: fewGain(N) }, uFewR: { value: 1 }, uFewLink: { value: 1 }, uFewAll: { value: 1 }, uHair: { value: 1 } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
@@ -992,10 +992,10 @@ export async function mountStage(el, o) {
     webGeo.setAttribute('kpair', new THREE.BufferAttribute(wk.subarray(0, e * 2), 1));
     webGeo.setAttribute('lam', new THREE.BufferAttribute(wl.subarray(0, e * 2), 1));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
-      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin, uFocus, uRest; varying vec3 vC; varying float vF; varying float vG; varying float vB;\n' +
+      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin, uFocus, uRest, uHair; varying vec3 vC; varying float vF; varying float vG; varying float vB;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         // the dense overview: a link is one pixel wide, so its overlap = link length per world area × the world one pixel covers
-        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6); vB = mix(' + (LS ? '0.0, ' + BEHIND.ink.toFixed(3) : BEHIND.web.toFixed(3) + ', ' + BEHIND.lone.toFixed(3)) + ', smoothstep(1.0, 6.0, vG)); vG = clamp(vG, ' + (LS ? 'uDenseMin' : 'mix(uDenseMin, ' + BEHIND.lightMin.toFixed(2) + ', uFocus * step(1.5, uRest))') + ', 1.0); vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
+        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6); vB = mix(' + (LS ? '0.0, uHair * ' + BEHIND.ink.toFixed(3) : BEHIND.web.toFixed(3) + ', sqrt(uHair) * ' + BEHIND.lone.toFixed(3)) + ', smoothstep(1.0, 6.0, vG)); vG = clamp(vG, ' + (LS ? 'uDenseMin' : 'mix(uDenseMin, ' + BEHIND.lightMin.toFixed(2) + ', uFocus * step(1.5, uRest))') + ', 1.0); vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
         ' gl_Position = projectionMatrix * mvw; }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
@@ -1078,6 +1078,7 @@ export async function mountStage(el, o) {
     U.uFew.value = gain;
     U.uFewLink.value = fewLift(gain, 0.13 * U.uRest.value, FEW.linkRest);
     U.uFewAll.value = fewLift(gain, G.lightStage ? LIGHT_STAGE_ALL : isFull() ? LINKS_ALL.full : LINKS_ALL.light, FEW.linkAll);
+    U.uHair.value = Math.max(1, Math.min(2, G.renderer.getPixelRatio())); // a link is one pixel of the canvas wide: half as wide on a sharp screen
     U.uFewR.value = Math.max(1, Math.min(G.renderer.getPixelRatio(), gain));
   }
   function configureScene() {

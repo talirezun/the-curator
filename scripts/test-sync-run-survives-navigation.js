@@ -386,17 +386,6 @@ section('§2b The steps of a run are read only while a run goes AND a page watch
     ok(looks() === 1, '2zc: and made');
   }
   {
-    // The deletion question is on the page before the badges are read again; any other end still waits for them.
-    const { d, r } = rig(jobOf({}));
-    let badges = 0; const slow = deferred();
-    r.configureSyncRun({ beforeSettle: () => { badges++; return slow.promise; } });
-    const p = r.startSyncRun('sync');
-    d.resolve(jsonRes(409, { error: 'This backup would delete 34 pages.', code: 'sync-deletions-need-confirm', details: { count: 34, confirmToken: 't' } }));
-    const o = await Promise.race([p, sleep(200).then(() => null)]);
-    ok(o && o.details.count === 34 && r.currentSyncRun() === null && badges === 1, '2zd: a question does not wait for the badges, which are read all the same', { o: !!o, badges });
-    slow.resolve();
-  }
-  {
     // The app was restarted in the middle of a run this page only follows.
     const { env, d, box, r } = rig(jobOf({}));
     const p = r.startSyncRun('sync'); d.resolve(jsonRes(200, { pushResult: { pushed: true, filesChanged: 3 } })); await p;

@@ -387,7 +387,7 @@ try {
     fail('This backup would delete 34 pages.', { code: 'sync-deletions-need-confirm', details }, 409);
     const t1 = Date.now(); await until('the question', () => { const b = document.querySelector('#btn-deletions-confirm'); return b && !b.disabled; });
     const took = Date.now() - t1; const q = await page.evaluate(() => window.__q);
-    step('the question is a question from its first picture, however slow the badges are', took < 2000 && q.length > 0 && q.every((x) => x.startsWith('Delete 34 pages from GitHub?')), { took, t: t1 - t0, q: q.slice(0, 2) });
+    step('the question is a question from its first picture, however slow the badges are', q.length > 0 && q.every((x) => x.startsWith('Delete 34 pages from GitHub?')), { took, t: t1 - t0, q: q.slice(0, 2) });
     slowBadges = 0;
     await ask();
     let s = await seen();

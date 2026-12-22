@@ -136,7 +136,7 @@ import { domainIdentityClass } from '../shared/sidebar.js';
 import {
   SYNC_RUN_KINDS, currentSyncRun, lastSyncOutcome, markOutcomeSeen,
   onSyncRunChange, configureSyncRun, startSyncRun, adoptServerSyncJob,
-  dismissDeletionQuestion, onSyncSteps, syncSteps,
+  dismissDeletionQuestion, onSyncSteps, syncSteps, isSyncDeletionCode,
 } from '../shared/sync-run.js';
 import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
 // v4.2.1: the deletion guard's question, as a card on this page.
@@ -585,7 +585,8 @@ function onSteps(token) {
         // Already settled: onSyncRunChanged, which waited for this too, shows it whole.
         if (live !== mine || mine.pacer !== pacer || !currentSyncRun() || !isCurrentMount(token)) return;
         mine.frame = null;
-        if (!s.ended.auto) { state.outcome = s.ended; state.settling = true; }
+        // (The deletion question comes with its buttons, when the badges are read: until then the run still ends, it did not fail.)
+        if (!s.ended.auto && !isSyncDeletionCode(s.ended.code)) { state.outcome = s.ended; state.settling = true; }
         patchPage(token);
       });
     }
