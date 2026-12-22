@@ -222,7 +222,6 @@ import * as SBP from './shared-brain/page.js';
 import { notice } from '../shared/notice.js';
 import { statusChip } from '../shared/status.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
-import { isPro, onProChange, setPro } from '../shared/pro.js';
 
 function freshState() {
   return {
@@ -1296,14 +1295,6 @@ function restoreSbFocus() {
   if (el && typeof el.focus === 'function') { try { el.focus(); } catch { /* not focusable */ } }
 }
 
-/** Is the tab on screen (its panel not hidden)? A Pro read that calls GitHub
- *  (the members) waits for it. */
-function sbPanelShown() {
-  const el = hostCtx.el;
-  if (!el || typeof el.closest !== 'function') return false;
-  return !el.closest('[hidden]');
-}
-
 /** GET /api/sharedbrain/estimate for one connection, once per pending count
  *  (local and free: no network, no LLM — src/brain/sharedbrain-estimate.js). */
 function sbEstimate(conn) {
@@ -1329,23 +1320,9 @@ function sbEstimate(conn) {
   return 'loading';
 }
 
-/** Pro reads the members (GET /:id/members — one GitHub read) once the tab is
- *  on screen; Simple never does. */
-function sbEnsureCohort(conn, card) {
-  if (!isPro() || card.cohort !== null || !sbPanelShown()) return;
-  const token = myMountToken;
-  Promise.resolve().then(() => {
-    if (isCurrentMount(token) && inSection() && card.cohort === null) loadCohortDetails(token, conn.id).catch(reportAsyncActionFailure);
-  });
-}
-
-/** The domain page calls this after each paint while the Shared Brain tab is
- *  the one shown: Pro's members are read then, never for a hidden tab. */
-export function sharedSectionShown() {
-  if (!inSection() || state.loading || !isPro()) return;
-  const lens = sharedLensFor(state.connections, sectionDomain());
-  for (const c of lens.contributing.concat(lens.mirrors)) sbEnsureCohort(c, ensureCard(c.id));
-}
+/** The domain page calls this after each paint. The tab reads nothing of its own
+ *  (v4.23.0: members are the Shared Brain page's). Kept for the caller. */
+export function sharedSectionShown() {}
 
 /** Which row an outcome belongs under (card.lastAction → the row's key). */
 const SB_OUTCOME_ROW = Object.freeze({
@@ -1447,7 +1424,7 @@ function sbInviteCaution(conn, card) {
     : '';
 }
 
-/** Simple's rows: the admin's Run synthesis and Invite someone right after
+/** The tab's rows: the admin's Run synthesis and Invite someone right after
  *  Send (the order the checklist walks), any other admin item pinned open (a
  *  rotate) at the end. */
 function sbSimpleRows(rows, adminItems) {
@@ -1460,7 +1437,7 @@ function sbSimpleRows(rows, adminItems) {
 }
 
 /** One connection's block model. `kind` 'contributing' | 'mirror'. */
-function sbBlock(conn, kind, pro) {
+function sbBlock(conn, kind) {
   const card = ensureCard(conn.id);
   const id = conn.id;
   const busy = !!card.acting;
@@ -1498,7 +1475,7 @@ function sbBlock(conn, kind, pro) {
       line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
   }
 
-  // ── The rows (Simple; Pro draws the same) ────────────────────────────
+  // ── The rows ─────────────────────────────────────────────────────────
   const rows = [];
   const drawn = new Set();
   const under = (key) => (card.message && SB_OUTCOME_ROW[card.lastAction] === key ? sbOutcomeHtml(card) : '');
@@ -1555,13 +1532,12 @@ function sbBlock(conn, kind, pro) {
   });
   drawn.add('leave');
 
-  // ── The admin's tools: Pro's card; PINNED into Simple while one is open,
+  // ── The admin's tools: among the rows; a rotate only while it is open,
   //    running or has something to say (never-hide). ──────────────────────
   const adminItems = [];
   if (isAdmin && !readOnly && !onMirror) {
     // Owner decision (2026-11-29): Run synthesis is the admin's routine task,
-    // so it is a row in BOTH modes (Pro: in the Admin card; Simple: among the
-    // rows, after Send), with its confirm and every
+    // so it is a row after Send, with its confirm and every
     // outcome. The checklist's step 3 opens this SAME confirm.
     {
       adminItems.push({
@@ -1576,9 +1552,8 @@ function sbBlock(conn, kind, pro) {
       });
       drawn.add('synth');
     }
-    // Owner decision (2026-11-30): inviting stays in Simple. "Invite someone"
-    // is a permanent row in BOTH modes (Pro: in the Admin card; Simple: after
-    // Run synthesis), and it opens the ONE invite helper, drawn under this
+    // Owner decision (2026-11-30): "Invite someone"
+    // is a permanent row (after Run synthesis), and it opens the ONE invite helper, drawn under this
     // row whichever button opened it (the row's or the checklist's step 2).
     // The invite token is always viewable and copyable there; the ADMIN
     // token never is.
@@ -1603,7 +1578,7 @@ function sbBlock(conn, kind, pro) {
       drawn.add('invite');
     }
     const rotOpen = card.rotateConfirmOpen || card.acting === 'rotate' || (card.message && card.lastAction === 'rotate');
-    if (aff.showRotate && (pro || rotOpen)) {
+    if (aff.showRotate && rotOpen) {
       adminItems.push({
         key: 'rotate', title: 'Admin code', meta: 'Authorises removing a member. Rotate it if it leaked.',
         action: { label: 'Rotate admin code…', attrs: sbAct(id, 'rotate-open', busy || !!card.rotateConfirmOpen) },
@@ -1612,11 +1587,10 @@ function sbBlock(conn, kind, pro) {
       drawn.add('rotate');
     }
   }
-  // An outcome whose row this mode does not draw goes to the top: never hidden.
+  // An outcome whose row is not drawn goes to the top: never hidden.
   if (card.message && !drawn.has(SB_OUTCOME_ROW[card.lastAction])) notices.push(sbOutcomeHtml(card));
   // (The invite error is drawn by the Invite someone row — in the helper, or
-  // under the row when the helper is closed — whenever an invite can be made;
-  // the old fallback for "no invite row drawn" is gone with Pro's own row.)
+  // under the row when the helper is closed — whenever an invite can be made.)
 
   // ── The revoke panel and its outcome ────────────────────────────────
   const revokeOpen = aff.showRevoke && card.revokeOpen;
@@ -1626,19 +1600,18 @@ function sbBlock(conn, kind, pro) {
         + SBP.btn('Close', sbAct(id, 'revoke-close', card.acting === 'revoke'), 'ghost') + '</header>'
       + '<p class="sbp-quiet">GDPR Article 17: erases this member’s submissions and every shared page carrying them, then rebuilds the shared wiki from everyone else. It cannot be undone.</p>'
       + renderRevokePanel(conn, card, busy, mirrorBusy, {
-        // A member by name; Pro adds the short id, Simple says none (minor 3).
+        // A member by name and short id (two people can share a name).
         whoOf: (mem) => (typeof mem.display_name === 'string' && mem.display_name.trim() ? mem.display_name.trim() : 'Unnamed member')
-          + (pro && typeof mem.short_id === 'string' && mem.short_id ? ' (' + mem.short_id + '…)' : ''),
+          + (typeof mem.short_id === 'string' && mem.short_id ? ' (' + mem.short_id + '…)' : ''),
       }) + '</section>'
     : '';
 
   // The invite step's mark (this computer): Copy invite token sets it; a
-  // group of more than one, once Pro has read it, is remembered the same way,
-  // so Simple and Pro always agree (fix round, minor 5).
+  // group of more than one, once read, is remembered the same way.
   const groupSize = card.cohort && Array.isArray(card.cohort.members) ? card.cohort.members.length : 0;
   if (isAdmin && groupSize > 1 && !invitedOnThisComputer(id)) markInvited(id);
   const checklist = onMirror ? null : SBM.nextSteps({
-    conn, pro, mirrorPages,
+    conn, mirrorPages,
     invited: invitedOnThisComputer(id),
   });
   const b = {
@@ -1659,39 +1632,17 @@ function sbBlock(conn, kind, pro) {
       ...s.action.attrs, 'data-sb-key': sbKey(id, 'step-' + s.key),
       ...(((busy && s.key !== 'invite') || (s.key === 'send' && pushBusyDomain) || ((s.key === 'pull' || s.key === 'synth') && mirrorBusy)) ? { 'aria-disabled': 'true' } : {}),
     } } } : s)) : null,
-    rows: pro ? rows : sbSimpleRows(rows, adminItems),
-    adminSimpleLine: isAdmin && !onMirror ? SBM.ADMIN_SIMPLE_LINE : '',
+    rows: sbSimpleRows(rows, adminItems),
   };
-  if (!pro) {
-    // A revoke opened in Pro stays on screen with Pro off (its typed confirm
-    // and its outcome are never-hide).
-    if (revokePanel) b.notices.push(revokePanel);
-    return b;
-  }
-  sbEnsureCohort(conn, card);
-  const c = card.cohort;
-  const members = c && typeof c === 'object' && Array.isArray(c.members) ? c.members : null;
-  b.pro = {
-    tilesHtml: SBP.tilesHtml(SBM.figureTiles({ conn, cohort: c, mirrorPages }), 'sbp-ov-' + String(id).replace(/[^A-Za-z0-9_-]/g, '')),
-    membersHtml: SBP.membersHtml({
-      connId: id,
-      state: c === null || c === 'loading' ? 'loading' : (c && c.error ? 'error' : 'ready'),
-      error: c && c.error ? groupWords(c.error) : '',
-      detailHtml: c && c.error ? errorDetailHtml(c.error) : '',
-      rows: members ? SBM.memberRows(members, c.selfFellowId) : [],
-      revoke: aff.showRevoke,
-      panelHtml: revokePanel,
-    }),
-    adminHtml: adminItems.length ? SBP.adminCardHtml(adminItems) : '',
-  };
+  // A revoke that is open stays on screen (its typed confirm and its outcome are never-hide).
+  if (revokePanel) b.notices.push(revokePanel);
   return b;
 }
 
 /** The whole tab (what hostSetMain writes into the domain page's host). */
 function renderSharedTab() {
   sbFocusKey = activeSbKey();
-  const pro = isPro();
-  const m = { pro, blocks: [] };
+  const m = { blocks: [] };
   if (state.leftOutcome) {
     m.outcomeHtml = notice({ tone: 'info', title: 'You left ' + state.leftOutcome.label + '.',
       line: 'Your knowledge files stayed as they were; only the connection was removed from this computer.' });
@@ -1740,19 +1691,10 @@ function renderSharedTab() {
       }
     } else {
       m.state = 'ready';
-      for (const c of lens.contributing) m.blocks.push(sbBlock(c, 'contributing', pro));
-      for (const c of lens.mirrors) m.blocks.push(sbBlock(c, 'mirror', pro));
+      for (const c of lens.contributing) m.blocks.push(sbBlock(c, 'contributing'));
+      for (const c of lens.mirrors) m.blocks.push(sbBlock(c, 'mirror'));
       if (flowErr) m.outcomeHtml = (m.outcomeHtml || '') + flowErr;
     }
-    m.brains = state.connections.map((c) => {
-      const p = pendingReading(c).pending;
-      const role = SBM.ROLE_WORDS[SBM.roleOf(c)];
-      return {
-        id: c.id, name: c.label || '(unnamed)',
-        meta: role + (SBM.localsOf(c).length ? ' · ' + SBM.listWords(SBM.localsOf(c).map(sbName)) : ''),
-        status: c.read_only ? '' : (p > 0 ? statusChip('needs-you', { count: p, label: 'to send' }) : (p === 0 ? statusChip('ready') : statusChip('unknown'))),
-      };
-    });
   }
   return SBP.sharedTabHtml(m);
 }
@@ -1812,11 +1754,7 @@ function onTabAct(token, connId, act, el) {
     case 'start': openSharedBrainFlow('create'); return;
     case 'retry-all': loadAll(token).catch(reportAsyncActionFailure); return;
     case 'retry-list': refreshConnections(token).catch(reportAsyncActionFailure); return;
-    case 'pro-on':
-      setPro(true);
-      sbFocusWant = null;
-      try { const t = document.getElementById('dmt-tab-shared'); if (t) t.focus(); } catch { /* not focusable */ }
-      return;
+    case 'open-page': navigate('shared'); return;
     case 'invite-helper': {
       if (!card) return;
       const from = el && typeof el.getAttribute === 'function' ? el.getAttribute('data-sb-key') : null;
@@ -1856,27 +1794,6 @@ function onTabAct(token, connId, act, el) {
       if (card.inviteToken) copyInviteToken(token, connId);
       else onShowInvite(token, connId).then(() => { if (card.inviteToken) copyInviteToken(token, connId); }).catch(reportAsyncActionFailure);
       return;
-    case 'members-retry':
-      if (!card) return;
-      card.cohort = null;
-      loadCohortDetails(token, connId).catch(reportAsyncActionFailure);
-      return;
-    case 'revoke-member': {
-      if (!card) return;
-      const fid = el && el.getAttribute ? el.getAttribute('data-sb-revoke-member') : '';
-      card.revokeOpen = true;
-      card.revokeOutcome = null;
-      card.openedFrom = { action: 'revoke-open', key: el && el.getAttribute ? el.getAttribute('data-sb-key') : null };
-      state.expandedAdmin.add(connId);
-      selectRevokeMember(card, fid);
-      // Focus lands IN the panel (fix round, M4): its Close, which exists
-      // whether or not the member list has loaded yet (the token field does
-      // not until it has). Never body.
-      sbFocusWant = sbKey(connId, 'revoke-close');
-      render(token);
-      if (card.revokeMembers === null) loadRevokeMembers(token, connId).catch(reportAsyncActionFailure);
-      return;
-    }
     default: return;
   }
 }
@@ -1925,25 +1842,15 @@ function sbFocusAfterPress(card, connId, action, key) {
     card.openedFrom = null;
     return k;
   }
-  // The revoke panel's Close: back to the member's Revoke… that opened it
-  // (Pro), else Rotate admin token… (Pro), else Simple's Turn on Pro › — the
-  // door to both (fix round, M4).
+  // The revoke panel's Close: back to the member's Revoke… that opened it,
+  // else Rotate admin code…, else the door to the Shared Brain page.
   if (a === 'revoke-close') {
     const k = card.openedFrom && card.openedFrom.action === 'revoke-open' ? card.openedFrom.key : null;
     card.openedFrom = null;
-    return [k, sbKey(connId, 'rotate-open'), sbKey(connId, 'pro-on')].filter(Boolean);
+    return [k, sbKey(connId, 'rotate-open'), ':open-page'].filter(Boolean);
   }
   return sbFocusAfter(connId, a);
 }
-
-/** Turn the Pro switch into a repaint of this tab (the domain page keeps the
- *  hosted panel mounted across a toggle, so the panel repaints itself). */
-if (typeof onProChange === 'function') {
-  onProChange(() => { if (inSection() && isCurrentMount(myMountToken)) render(myMountToken); });
-}
-
-
-
 
 // ── Is the stored access token still good? ───────────────────────────────
 //
@@ -3732,12 +3639,12 @@ function wireListeners(token) {
   // v4.7.0: the Shared Brain tab's own presses (Join, Start, the checklist's
   // invite helper, Turn on Pro, a member's Revoke…, the retries).
   if (inSection() && hostCtx.el && typeof hostCtx.el.querySelectorAll === 'function') {
-    hostCtx.el.querySelectorAll('button[data-sb-act], button[data-sb-revoke-member]').forEach((btn) => {
+    hostCtx.el.querySelectorAll('button[data-sb-act]').forEach((btn) => {
       bindOnce(btn, 'click', () => {
         if (btn.getAttribute('aria-disabled') === 'true') return;
         const root = typeof btn.closest === 'function' ? btn.closest('.sb-card[data-conn-id]') : null;
         const connId = root ? root.getAttribute('data-conn-id') : null;
-        onTabAct(token, connId, btn.hasAttribute('data-sb-revoke-member') ? 'revoke-member' : btn.getAttribute('data-sb-act'), btn);
+        onTabAct(token, connId, btn.getAttribute('data-sb-act'), btn);
       });
     });
   }
@@ -4544,8 +4451,7 @@ function teamPushConfirm(conn, card, blocked) {
 
 /** THE LIST (t1). */
 function teamListModel() {
-  const pro = isPro();
-  const m = { pro, rows: [] };
+  const m = { rows: [] };
   if (state.leftOutcome) {
     m.outcomeHtml = notice({ tone: 'info', title: 'You left ' + state.leftOutcome.label + '.',
       line: 'Your knowledge files stayed as they were; only the connection was removed from this computer.' });
@@ -4596,7 +4502,6 @@ function teamListModel() {
 
 /** ONE SHARED BRAIN (t2, t3, t6). */
 function teamBrainModel(conn) {
-  const pro = isPro();
   const id = conn.id;
   const card = ensureCard(id);
   const busy = !!card.acting;
@@ -4714,7 +4619,7 @@ function teamBrainModel(conn) {
       actions: [{ label: 'Try again', attrs: { 'data-tb-act': 'people-refresh' } }] }) + errorDetailHtml(p.error) }
       : { state: 'ready', rows: TM.peopleRows(p.members, p.self), asOf: 'As of ' + (fmtAge(p.at) || 'just now') };
 
-  // ── This connection: one row (Pro: its facts) → the drawer ─────────
+  // ── This connection: one row → the drawer (the facts are there) ───
   const facts = TM.connectionFacts(conn, { copyName: teamCopyName(conn) });
   // V-3 (a): the token is checked when the page opens, in the SAME read as
   // the people list (GET /:id/members' `token`), kept with it for 10 min.
@@ -4736,14 +4641,14 @@ function teamBrainModel(conn) {
       + '<p class="sbp-quiet">GDPR Article 17: erases this person’s sends and every shared page carrying them, then rebuilds the shared wiki from everyone else. It cannot be undone.</p>'
       + renderRevokePanel(conn, card, busy, mirrorBusy, {
         whoOf: (mem) => (typeof mem.display_name === 'string' && mem.display_name.trim() ? mem.display_name.trim() : 'Unnamed person')
-          + (pro && typeof mem.short_id === 'string' && mem.short_id ? ' (' + mem.short_id + '…)' : ''),
+          + (typeof mem.short_id === 'string' && mem.short_id ? ' (' + mem.short_id + '…)' : ''),
       }) + '</section>'
     : '') + (card.revokeOutcome ? renderRevokeOutcomeHtml(card.revokeOutcome) : '');
 
   const others = people ? people.members.filter((mm) => mm && mm.fellow_id !== people.self).map((mm) => SBM.memberName(mm, people.self)) : null;
   const repo = SBM.repoOf(conn);
   return {
-    pro, id, name: conn.label || '(unnamed)',
+    id, name: conn.label || '(unnamed)',
     roleWord: role === 'read-only' ? 'reads only' : role,
     facts: TM.brainFacts({ people: TM.peopleCount(conn, people), pages }) || ' ',
     // "N to send" is said in the header and on the Send row, and nowhere
@@ -5077,7 +4982,6 @@ function teamPageAct(token, act, el) {
     case 'person': if (tb.openId) openTeamDrawer(token, { kind: 'person', connId: tb.openId, personId: id }); return;
     case 'row': if (tb.openId) openTeamDrawer(token, { kind: 'row', connId: tb.openId, rowKey: id }); return;
     case 'people-refresh': if (tb.openId) loadTeamPeople(token, tb.openId, true); return;
-    case 'pro-on': setPro(true); return;
     case 'retry': loadAll(token).catch(reportAsyncActionFailure); return;
     default: return;
   }

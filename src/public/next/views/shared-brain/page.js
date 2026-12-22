@@ -30,9 +30,6 @@
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { statusChip } from '../../shared/status.js';
-import { table } from '../../shared/table.js';
-import { renderOverview } from '../../shared/overview.js';
-import { MEMBER_COLUMNS } from './model.js';
 
 /** The parts of this tab that are today's views/shared.js markup, placed as is. */
 export const EMBEDDED_FLOWS = Object.freeze(['replaceTokenHtml', 'revokePanelHtml', 'revokeOutcomeHtml', 'detailHtml']);
@@ -170,9 +167,9 @@ export function shownTokenHtml(t) {
  *   { id, kind: 'contributing'|'mirror', name, dotClass, roleWords, toSend,
  *     readOnly, onMirror, repo, sentence, steps, inviteHelperHtml,
  *     notices: [notice html], rows: [itemHtml input], shownTokenHtml,
- *     revokeOutcomeHtml, adminSimpleLine, pro: {tilesHtml, adminHtml, membersHtml} }
+ *     revokeOutcomeHtml }
  */
-export function connectionHtml(b, pro) {
+export function connectionHtml(b) {
   const out = [];
   out.push(identityRow(b));
   if (b.sentence) out.push('<p class="sbp-sentence">' + esc(b.sentence) + '</p>');
@@ -181,81 +178,18 @@ export function connectionHtml(b, pro) {
   if (b.shownTokenHtml) out.push(b.shownTokenHtml);
   if (b.revokeOutcomeHtml) out.push('<div class="sbp-outcome" data-never-pro>' + b.revokeOutcomeHtml + '</div>');
   for (const n of b.notices || []) out.push(n);
-  if (pro && b.pro && b.pro.tilesHtml) out.push(b.pro.tilesHtml);
   if (b.steps) out.push(checklistHtml(b.steps));
   out.push('<div class="sbp-card sbp-rows">' + (b.rows || []).map(itemHtml).join('') + '</div>');
-  if (!pro && b.adminSimpleLine) {
-    out.push('<p class="sbp-quiet sbp-admin-line">' + esc(b.adminSimpleLine)
-      + ' <button type="button" class="sbp-textbtn" data-sb-act="pro-on" data-sb-key="' + esc(String(b.id || '') + ':pro-on') + '">Turn on Pro ›</button></p>');
-  }
-  if (pro && b.pro) {
-    if (b.pro.adminHtml || b.pro.membersHtml) {
-      out.push('<div class="sbp-cols">'
-        + (b.pro.membersHtml ? '<section class="sbp-col" aria-label="Members">' + b.pro.membersHtml + '</section>' : '')
-        + (b.pro.adminHtml ? '<section class="sbp-col" aria-label="Admin">' + b.pro.adminHtml + '</section>' : '')
-      + '</div>');
-    }
-  }
   return '<div class="sb-card sbp-conn" data-conn-id="' + esc(b.id) + '" data-sb-kind="' + esc(b.kind) + '">' + out.join('') + '</div>';
 }
 
-/** Pro's figure strip (readings only — never a notice). */
-export function tilesHtml(cards, id) {
-  return renderOverview({ id: id || 'sbp-ov', eyebrow: 'Shared Brain', cards, minTrack: 96 });
-}
-
-/** Pro's members table. `rows` from model.memberRows; `revoke` adds the
- *  admin's Revoke… per member (never for "you"). */
-export function membersHtml(o) {
-  const m = o || {};
-  let body;
-  if (m.state === 'loading') body = '<p class="sbp-quiet" aria-busy="true">Reading the members…</p>';
-  else if (m.state === 'error') body = noticeWithDetail({ tone: 'error', title: 'Could not read the members.', line: m.error || '', actions: [{ label: 'Try again', attrs: { 'data-sb-act': 'members-retry' } }] }, m.detailHtml);
-  else if (!m.rows || !m.rows.length) body = '<p class="sbp-quiet">Nobody has sent pages to this brain yet.</p>';
-  else {
-    const cols = MEMBER_COLUMNS.concat(m.revoke ? [{ id: 'act', label: 'Remove' }] : []);
-    body = table({
-      id: 'sbp-members-' + String(m.connId || '').replace(/[^A-Za-z0-9_-]/g, ''),
-      caption: 'Members',
-      columns: cols,
-      pro: true,
-      rows: m.rows.map((r) => ({
-        id: r.id,
-        cells: {
-          member: { html: esc(r.name) + (r.short && !r.self ? ' <span class="sbp-faint">' + esc(r.short) + '</span>' : ''), sort: r.name },
-          pages: r.pages,
-          share: { text: r.share === null ? '—' : r.share + '%', sort: r.share === null ? -1 : r.share },
-          last: { text: r.lastText, sort: r.lastSort === null ? -1 : r.lastSort },
-          // Its own focus key (fix round, M4): Close on the revoke panel gives
-          // focus back to the Revoke… that opened it.
-          ...(m.revoke ? { act: { html: r.self ? '' : btn('Revoke…', { 'data-sb-revoke-member': r.fellowId, 'data-sb-key': revokeKey(m.connId, r.fellowId) }), sort: '' } } : {}),
-        },
-      })),
-    });
-  }
-  return '<h3 class="sbp-eyebrow">Members</h3>' + body + (m.panelHtml || '');
-}
-
-/** The focus key of a member's Revoke… (shared with views/shared.js). */
-export function revokeKey(connId, fellowId) {
-  return String(connId || '') + ':revoke-' + String(fellowId || '');
-}
-
-/** Pro's Admin card: Run synthesis, Invite someone (a GitHub brain only) and
- *  Admin token (Rotate admin token…) — each a kit row with its confirm, helper
- *  or outcome under it. In Simple, Run synthesis and Invite someone are drawn
- *  among the rows instead, and Admin token only while its rotate is open,
- *  running or has an outcome (views/shared.js sbSimpleRows). */
-export function adminCardHtml(items) {
-  return '<h3 class="sbp-eyebrow">Admin</h3><div class="sbp-card sbp-rows">' + (items || []).map(itemHtml).join('') + '</div>';
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // THE TAB
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** The empty tab (P5-D8): Join opens the wizard IN PLACE; Start is Pro's
- *  second action and Simple's quiet one. */
+/** The empty tab (P5-D8): Join opens the wizard IN PLACE; Start is the
+ *  quiet one. */
 export function emptyHtml(w, o) {
   const opts = o || {};
   return '<div class="sbp-card sbp-empty">'
@@ -265,52 +199,34 @@ export function emptyHtml(w, o) {
     + (opts.error ? opts.error : '')
     + '<div class="sbp-acts">'
       + btn(opts.busy ? 'Turning Shared Brain on…' : w.join, { id: 'sbp-join', 'data-sb-act': 'join', 'data-sb-key': ':join', ...(opts.busy ? { 'aria-disabled': 'true' } : {}) }, 'primary')
-      + (opts.pro ? btn(w.start, { id: 'sbp-start', 'data-sb-act': 'start', 'data-sb-key': ':start', ...(opts.busy ? { 'aria-disabled': 'true' } : {}) }) : '')
     + '</div>'
-    + (opts.pro ? '' : '<p class="sbp-quiet">Running a group yourself? <button type="button" class="sbp-textbtn" id="sbp-start" data-sb-act="start" data-sb-key=":start">' + esc(w.start) + '</button></p>')
+    + ('<p class="sbp-quiet">Running a group yourself? <button type="button" class="sbp-textbtn" id="sbp-start" data-sb-act="start" data-sb-key=":start">' + esc(w.start) + '</button></p>')
   + '</div>';
-}
-
-/** Pro: every brain this install belongs to, then (when `withActs`) Join,
- *  Start and the door to the full Shared Brain page. */
-export function brainsHtml(list, w, withActs) {
-  const items = Array.isArray(list) ? list : [];
-  if (!items.length && !withActs) return '';
-  return '<section class="sbp-brains" aria-label="Your shared brains"><h3 class="sbp-eyebrow">Your shared brains</h3>'
-    + (items.length ? '<div class="sbp-card">' + items.map((x) => row({ id: 'sbp-brain-' + x.id, title: x.name, meta: x.meta, status: x.status || '' })).join('') + '</div>' : '')
-    + (withActs
-      ? '<div class="sbp-acts">' + btn(w.join, { 'data-sb-act': 'join', 'data-sb-key': ':join-2' }) + btn(w.start, { 'data-sb-act': 'start', 'data-sb-key': ':start-2' }, 'primary')
-        + btn('Open the Shared Brain page', { id: 'btn-sb-open-view' }, 'ghost') + '</div>'
-      : '')
-  + '</section>';
 }
 
 /**
  * The whole tab body (what views/shared.js writes into #dm-shared-host).
- *   m = { pro, state: 'loading'|'flag-error'|'list-error'|'empty'|'orphan'|'ready',
+ *   m = { state: 'loading'|'flag-error'|'list-error'|'empty'|'orphan'|'ready',
  *         loadingHtml, errorHtml, emptyWords, emptyOpts, orphanHtml,
- *         outcomeHtml, blocks, brains, words }
+ *         outcomeHtml, blocks, words }
  */
 export function sharedTabHtml(m) {
-  const pro = !!m.pro;
   const out = [];
   if (m.outcomeHtml) out.push(m.outcomeHtml);
   if (m.state === 'loading') out.push(m.loadingHtml || '<p class="sbp-quiet" aria-busy="true">Reading your Shared Brain connections…</p>');
   else if (m.state === 'flag-error' || m.state === 'list-error') out.push(m.errorHtml || '');
-  else if (m.state === 'empty') out.push(emptyHtml(m.emptyWords, { ...(m.emptyOpts || {}), pro }));
+  else if (m.state === 'empty') out.push(emptyHtml(m.emptyWords, m.emptyOpts || {}));
   else if (m.state === 'orphan') out.push(m.orphanHtml || '');
-  else for (const b of m.blocks || []) out.push(connectionHtml(b, pro));
-  // Simple, a domain already in a brain (fix round, minor 6): joining or
-  // starting ANOTHER brain finishes in Simple too — a quiet line, as on the
-  // empty tab. Pro has "Your shared brains" with both.
-  if (!pro && m.state === 'ready' && m.words) {
+  else for (const b of m.blocks || []) out.push(connectionHtml(b));
+  // A domain already in a brain (fix round, minor 6): joining or starting
+  // ANOTHER brain, and the members, admin code and connection (the Shared Brain
+  // page's, v4.23.0) — one quiet line each, once per tab.
+  if (m.state === 'ready' && m.words) {
     out.push('<p class="sbp-quiet sbp-another">Another group? '
       + '<button type="button" class="sbp-textbtn" data-sb-act="join" data-sb-key=":join-another">' + esc(m.words.join) + '</button>'
       + ' · <button type="button" class="sbp-textbtn" data-sb-act="start" data-sb-key=":start-another">' + esc(m.words.start) + '</button></p>');
+    out.push('<p class="sbp-quiet sbp-another">Who wrote it, the admin code and this connection are on the Shared Brain page. '
+      + '<button type="button" class="sbp-textbtn" data-sb-act="open-page" data-sb-key=":open-page">Open it ›</button></p>');
   }
-  if (pro && m.brains && m.words) {
-    if (m.state === 'ready' || m.state === 'orphan') out.push(brainsHtml(m.brains, m.words, true));
-    else if (m.state === 'empty') out.push(brainsHtml(m.brains, m.words, false));
-  }
-  return '<div class="sbp" data-sb-mode="' + (pro ? 'pro' : 'simple') + '">' + out.join('') + '</div>';
+  return '<div class="sbp">' + out.join('') + '</div>';
 }

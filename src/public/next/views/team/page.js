@@ -113,10 +113,6 @@ function page(o) {
   return '<div class="tb-page" data-tb-page="' + esc(o.kind) + '">' + html + '</div>';
 }
 
-function proHint(pro) {
-  return pro ? '' : 'More in Pro ' + '<button type="button" class="kit-link tb-pro-on" data-tb-act="pro-on">Turn on Pro</button>';
-}
-
 /** One action button. `a` = { label, act? | sb?, primary?, paid?, busy?, disabled?, key } */
 function act(a) {
   if (!a) return '';
@@ -150,11 +146,10 @@ export function doorsHtml(o = {}) {
 }
 
 /**
- * m: { pro, state: 'loading'|'flag-error'|'list-error'|'empty'|'off'|'ready',
+ * m: { state: 'loading'|'flag-error'|'list-error'|'empty'|'off'|'ready',
  *      rows, sentence, errorHtml, outcomeHtml, askDomain, flowBusy, rowBusy: {id: label} }
  */
 export function teamListHtml(m) {
-  const pro = !!m.pro;
   const info = infoTip({ id: 'tb-list-info', key: 'shared.page' });
   const actions = [];
   if (m.state === 'ready' && str(m.askDomain)) actions.push(button({ kind: 'secondary', label: 'Ask a Shared Brain', icon: 'chat', attrs: { 'data-tb-act': 'ask', 'data-domain': m.askDomain } }));
@@ -182,7 +177,7 @@ export function teamListHtml(m) {
     statusMark: m.state === 'ready' && m.needsYou ? ' ' + stateMark('needs-you', 'Pages wait to send') : '',
     actions: actions.join(''),
     body: (m.outcomeHtml || '') + body,
-    after: quietLine({ path: 'each Shared Brain is plain markdown in a GitHub repository the group owns', kind: 'git', proHint: proHint(pro) }),
+    after: quietLine({ path: 'each Shared Brain is plain markdown in a GitHub repository the group owns', kind: 'git' }),
   });
 }
 
@@ -255,13 +250,12 @@ function section(label, inner, o = {}) {
 }
 
 /**
- * m: { pro, id, name, roleWord, admin, readOnly, facts, needWord,
+ * m: { id, name, roleWord, admin, readOnly, facts, needWord,
  *      flow, sendRow?: {title, line, actionHtml, underHtml, need},
  *      steps?: [...], rows: [...brainRow specs], people: { state, rows, error, cachedAt, detailHtml, revokeHtml },
  *      connection: { stateHtml, facts }, noticesHtml, shownTokenHtml, panelsHtml, askDomain, canInvite, repoLine }
  */
 export function brainPageHtml(m) {
-  const pro = !!m.pro;
   const info = infoTip({ id: 'tb-brain-info', key: 'shared.page' });
   const actions = [];
   if (str(m.askDomain)) actions.push(button({ kind: 'secondary', label: 'Ask ' + m.name, icon: 'chat', attrs: { 'data-tb-act': 'ask', 'data-domain': m.askDomain } }));
@@ -278,12 +272,11 @@ export function brainPageHtml(m) {
   const rowsHtml = (m.rows || []).map(brainRow).join('');
   const sync = rowsHtml ? section('Send and receive', '<div class="tb-card">' + rowsHtml + '</div>') : '';
 
-  const people = peopleHtml(m.people || { state: 'loading' }, pro);
-  const conn = connectionHtml(m.connection || {}, pro);
+  const people = peopleHtml(m.people || { state: 'loading' });
+  const conn = connectionHtml(m.connection || {});
 
-  // "This connection" is ONE block in both modes (V-3 a, picture t6): its
-  // row (the token's state, › to the drawer); Pro adds the facts under the
-  // row INSIDE the same card — never a second heading or a second row.
+  // "This connection" is ONE row (V-3 a, picture t6): the token's state, ›
+  // to the drawer, which holds the repository and the other facts.
   const body = (m.noticesHtml || '') + glance + sendBlock + sync +
     section('Who wrote it', people, { count: m.people && Array.isArray(m.people.rows) && m.people.state === 'ready' ? m.people.rows.length : undefined,
       info: infoTip({ id: 'tb-who-info', key: 'team.who-wrote' }) }) +
@@ -301,7 +294,7 @@ export function brainPageHtml(m) {
     statusMark: m.needWord ? ' ' + stateMark('needs-you', m.needWord) : '',
     actions: actions.join(''),
     body: '<div class="sb-card tb-brain" data-conn-id="' + esc(m.id) + '">' + (m.shownTokenHtml || '') + body + '</div>',
-    after: quietLine({ path: m.repoLine || 'plain markdown in a repository the group owns', kind: 'git', proHint: proHint(pro) }),
+    after: quietLine({ path: m.repoLine || 'plain markdown in a repository the group owns', kind: 'git' }),
   });
 }
 
@@ -312,7 +305,7 @@ function projectsHtml(rows) {
     actionHtml: r.join ? setupDoor(r.join.target, { id: 'tb-join-' + r.key, label: r.join.label }) : '' })).join('') + '</div>');
 }
 
-function peopleHtml(p, pro) {
+function peopleHtml(p) {
   if (p.state === 'loading') {
     return '<div class="tb-card tb-sk" aria-busy="true"><span class="visually-hidden">Reading who wrote it…</span>' + skeletonRows(3) + '</div>';
   }
@@ -326,21 +319,6 @@ function peopleHtml(p, pro) {
   // v4.11.2 (screen t6 #10): the empty state is a normal row — icon · words · line.
   if (!rows.length) return '<div class="tb-card"><div class="tb-row tb-people-empty"><span class="tb-row-ic" aria-hidden="true">' + markerShape('off', 14) + '</span><span class="tb-row-text">'
     + '<span class="tb-row-title">No one listed yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;
-  if (pro) {
-    const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</th><th scope="col" class="tb-th">Share of pages sent</th>' +
-      '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
-      '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
-    const body = rows.map((r) => '<tr class="tb-tr">' +
-      '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
-      '<td class="tb-td tb-num" data-label="Pages sent">' + fmtCount(r.pages) + '</td>' +
-      '<td class="tb-td" data-label="Share of pages sent">' + shareBar(r.share) + '</td>' +
-      '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
-      '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
-      '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
-      '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></td></tr>').join('');
-    return '<div class="tb-card tb-table-wrap"><table class="tb-table tb-people-table" aria-label="Who wrote it">' + head + '<tbody>' + body + '</tbody></table></div>' + asOf;
-  }
-  // v4.11.2 (gate F3): Simple says the same words as Pro's columns, with the same ⓘ.
   return '<div class="tb-card"><p class="tb-people-key">Pages sent · Share of pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</p>' + rows.map((r) => '<div class="tb-row tb-person">' +
     '<span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +
@@ -355,25 +333,11 @@ function shareBar(pct, bare) {
     (bare ? '' : '<span class="tb-share-pct">' + (Number.isFinite(pct) ? pct + '%' : '—') + '</span>');
 }
 
-function connectionHtml(c, pro) {
-  const row = brainRow({
+function connectionHtml(c) {
+  return brainRow({
     title: 'This connection', line: (c.facts ? c.facts.parts : ['your GitHub token', 'what is shared']).join(' · '), icon: 'key',
     stateHtml: c.stateHtml || '', open: { act: 'connection', label: 'Open this connection', target: 'tb-conn-open' },
   });
-  if (!(pro && c.facts)) return row;
-  const f = c.facts;
-  const cell = (label, value) => '<div class="tb-fact"><dt>' + esc(label) + '</dt><dd>' + value + '</dd></div>';
-  const repo = (f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repoName || f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repoName || f.repo) + '</span>') +
-    (f.branch ? ' <span class="tb-quiet-inline">· ' + esc(f.branch) + '</span>' : '');
-  return row + '<dl class="tb-facts tb-facts-inrow">' +
-    // v4.11.2 (screen #9): a local-folder brain has no repository — the row
-    // says where it is and what it holds, never "Repository".
-    (f.branch || f.repoUrl ? cell('Repository', repo) : cell('Where it lives', '<span>a folder on this computer · plain markdown the group shares</span>')) +
-    cell('Your copy', esc(f.copy)) +
-    cell('Last combine', esc(f.lastCombine)) +
-    cell('Pages that failed to send', esc(String(f.failed))) +
-    (f.adminToken ? cell('Admin code', esc(f.adminToken)) : '') +
-    '</dl>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
