@@ -8,8 +8,8 @@
  * validated against the allow-lists below. The frontend never builds a path
  * from it: every arg is a slug or an id from a fixed grammar, or it is dropped.
  *
- * Flow ids (allow-list): goals · connect {harness?, role?, domain?, project?} · harness {harness} · custom ·
- * extension · skills {harness} · folder {domain, project} · instructions {domain, project} · add-computer ·
+ * Flow ids (allow-list): connect {harness?, role?, domain?, project?} · harness {harness} · custom ·
+ * extension · skills {harness} · folder {domain, project} · instructions {domain, project} · add-computer · another-computer ·
  * backup-connect · first-source {domain} · chat-app, and Tier 2: api-key · knowledge-folder · new-domain ·
  * new-project {domain?} · sb-join · sb-start · sb-invite {id} · sb-token {id} · sb-rotate {id} · sb-leave {id} ·
  * backup-disconnect · github-token {row, repo?} (v4.20.0; backup-token, sb-token {id} and read-token lead there) · orchestrate {domain, project} (v4.18.0) ·
@@ -39,7 +39,6 @@ const ROLE_IDS = Object.freeze(['knowledge', 'build', 'team']);
 
 /** flow id → the args it takes ({name: kind}); `req` lists the required ones. */
 export const FLOW_ARGS = Object.freeze({
-  goals: { args: {}, req: [] },
   connect: { args: { harness: 'harness', role: 'role', domain: 'slug', project: 'slug' }, req: [] },
   harness: { args: { harness: 'harness', role: 'role', domain: 'slug', project: 'slug' }, req: ['harness'] },
   // `door`: 'app' when the flow was entered from Your brain (its words are "app", v4.21.1).
@@ -49,6 +48,8 @@ export const FLOW_ARGS = Object.freeze({
   folder: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
   instructions: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
   'add-computer': { args: {}, req: [] },
+  // v4.22.0: what to do on the other computer; add-computer leads here once this one has its backup.
+  'another-computer': { args: {}, req: [] },
   'backup-connect': { args: {}, req: [] },
   'first-source': { args: { domain: 'slug' }, req: ['domain'] },
   'chat-app': { args: {}, req: [] },
@@ -90,8 +91,8 @@ export const PAGE_FLOWS = Object.freeze(['api-key', 'knowledge-folder', 'new-dom
 
 /** The section a flow lives in when the caller names none. */
 export const FLOW_SECTION = Object.freeze({
-  goals: 'get-started', connect: 'connect', harness: 'connect', custom: 'connect', extension: 'connect', skills: 'connect',
-  folder: 'agents-brain', instructions: 'agents-brain', 'add-computer': 'backup', 'backup-connect': 'backup',
+  connect: 'connect', harness: 'connect', custom: 'connect', extension: 'connect', skills: 'connect',
+  folder: 'agents-brain', instructions: 'agents-brain', 'add-computer': 'backup', 'another-computer': 'backup', 'backup-connect': 'backup',
   'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-rotate': 'team', 'sb-leave': 'team', 'backup-disconnect': 'backup', 'github-token': 'github',
@@ -114,16 +115,17 @@ export function sectionOfItem(id) {
     if (!SLUG_RE.test(rest)) return null;
     return m[1] === 'domain' ? 'your-brain' : 'team';
   }
-  const fixed = { backup: 'backup', 'api-key': 'get-started', 'knowledge-folder': 'get-started', goals: 'get-started',
+  const fixed = { backup: 'backup', 'api-key': 'get-started', 'knowledge-folder': 'get-started', 
     'first-source': 'your-brain', ask: 'your-brain', messages: 'messaging', coming: 'orchestrate', phone: 'connect' };
   return Object.prototype.hasOwnProperty.call(fixed, id) ? fixed[id] : null;
 }
 
 /** A row of GitHub access (src/brain/github-access.js parseRowId): backup · sb:<connection> · code · code:<owner>. */
 export const GH_ROW_RE = /^(?:backup|phone|code|code:[a-z0-9][a-z0-9-]{0,38}|sb:[a-z0-9][a-z0-9-]{0,99})$/;
-/** The doors that existed before GitHub access did, each with its row. */
-function githubDoor(r) {
+/** The doors that existed before, each with the place it leads to now. */
+function oldDoor(r) {
   const a = r.args && typeof r.args === 'object' ? r.args : {};
+  if (r.flow === 'goals') return { section: 'get-started', from: r.from };   // v4.22.0: "What you came for" is gone
   if (r.flow === 'backup-token') return { section: 'github', flow: 'github-token', args: { row: 'backup' }, from: r.from };
   if (r.flow === 'sb-token') return { section: 'github', flow: 'github-token', args: { row: 'sb:' + String(a.id || '').toLowerCase() }, from: r.from };
   return r.flow === 'read-token' ? { section: 'github', from: r.from } : r;
@@ -157,7 +159,7 @@ const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,80}$/;
  * @returns {SetupTarget}
  */
 export function setupTarget(raw) {
-  const r = githubDoor(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
+  const r = oldDoor(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
   const from = typeof r.from === 'string' && ID_RE.test(r.from) ? r.from : null;
   const item = typeof r.item === 'string' && sectionOfItem(r.item) ? r.item : null;
   let section = typeof r.section === 'string' && SECTION_IDS.indexOf(r.section) !== -1 ? r.section : null;

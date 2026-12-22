@@ -19,7 +19,7 @@
  *     sideways scroll at 375 px (p1).
  *   · v4.18.0 (contract §7, §8): each agent's task line, ONE Orchestrator tag,
  *     "kept in step", one Needs-you row per orchestrated project, ONE token per
- *     real event (never replayed by the 30 s re-read), no layout shift while it
+ *     real event (never replayed by the 60 s re-read), no layout shift while it
  *     travels, and under reduced motion no token at all.
  * Fix round 1: every reading is the REAL route's, over the one consistent
  * world of scripts/fixtures/world-v412/ (no shim, no `force`).
@@ -418,12 +418,12 @@ try {
     step('v4.18: ONE Orchestrator tag, on the orchestrator\'s row', a.tags === 1 && /\/here-m$/.test(a.orchRow), JSON.stringify(a));
     step('v4.18: the other computer reads "last change 1 min ago" (v4.19.0); the wires are laid', a.instep.some((t) => /last change (1 min ago|just now)/.test(t)) && a.wires >= 2, JSON.stringify(a));
     step('v4.18: the real event sent ONE token T-006 along an offset-path, and it has landed (gone, the line washed)', a.tokens.length === 1 && a.tokens[0].id === 'T-006' && /^path\(["']M/.test(a.tokens[0].path) && a.left === 0, JSON.stringify(a.tokens));
-    step('v4.18: Needs you has ONE row for the project: "T-007 waits for your merge · T-005 asks you a question", Review…', a.need.length === 1 && /T-007 waits for your merge · T-005 asks you a question/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
+    step('v4.22: Needs you has ONE row for the project, the question first: "T-005 asks … · T-007 waits for your merge", Review…', a.need.length === 1 && /T-005 (asks you a question|asks: “[^”]*”) · T-007 waits for your merge/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
     step('v4.18: the sentence above the map says who works on what ("… agents are working on project exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on project exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
     step('v4.19.1: in use now is a still ring (a state never moves)', a.ring === 'none', a.ring);
     step('v4.18: the motion moves no box (CLS ' + Number(a.cls).toFixed(3) + ' ≤ 0.1)', a.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
-    await delay(31500);
-    step('v4.18: the 30 s re-read of presence never replays the same event (still one token)', await page.evaluate(() => window.__tokens.length) === 1, JSON.stringify(await page.evaluate(() => window.__tokens)));
+    await delay(61500);
+    step('v4.18: the 60 s re-read of presence never replays the same event (still one token)', await page.evaluate(() => window.__tokens.length) === 1, JSON.stringify(await page.evaluate(() => window.__tokens)));
     await shot('v418-home-alive');
     // Reduced motion: the end state only — no token is ever made, the ring is still.
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });

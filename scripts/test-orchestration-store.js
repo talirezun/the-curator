@@ -293,5 +293,29 @@ section('§8 F54: the question of a blocked agent reaches the owner, from its sa
   ok(bare && / is blocked and waits for your answer\.$/.test(bare.detail) && !/PLANNER-NOTE/.test(bare.detail), 'no question given: said plainly, the planner\'s note is not passed off as one', bare && bare.detail);
 }
 
+section('§9 v4.22.0: a finished task is Done on the board, and the presence reading still shows it on its agent (C1 F3)');
+{
+  const { tasksPayload, presenceOrchestration } = await import(W.mod('src/brain/orchestration-view.js'));
+  const T = await import(W.mod('src/public/next/views/projects/tasks.js'));
+  const HM = await import(W.mod('src/public/next/views/home/model.js'));
+  const P9 = 'done9';
+  await WS.createProject(D, P9, {});
+  for (const sc of ['claude-code', 'codex']) await WS.saveWorkingState(D, { project: P9, scope: sc, headline: `start ${sc}`, nowState: 'x', harness: sc });
+  await WS.setOrchestration(D, P9, { on: true, orchestrator: O, excluded: [], expect: 0 });
+  await WS.saveSpec(D, P9, { scope: 'claude-code', baseVersion: 0, text: `## Tasks\n- [ ] T-001 Audit the filters | status: todo | by: ${A}\n- [ ] T-002 Export | status: todo | by: ${A}\n` });
+  const at = async (state) => {
+    await new Promise((x) => setTimeout(x, 15));
+    await WS.saveWorkingState(D, { project: P9, scope: 'codex', headline: state, nowState: 'x', harness: 'codex', tasks: [{ id: 'T-001', state }] });
+    const m = T.tasksModel(await tasksPayload(D, P9), {});
+    const fact = (await presenceOrchestration()).agents.get(A);
+    return { word: m.all.find((t) => t.id === 'T-001').mark.word, task: fact && fact.task, line: HM.taskLineOf(fact && fact.task) };
+  };
+  const going = await at('in-progress');
+  ok(going.word === 'In progress' && going.line && going.line.word === 'In progress', 'in progress: the board and Home say so', going);
+  const done = await at('done');
+  ok(done.word === 'Done', '★ then done: the board says Done, never To do', done);
+  ok(done.line && done.line.id === 'T-001' && done.line.word === 'Done' && done.line.kind === 'ready', '★ and Home’s agent line says Done, not its next To do', done);
+}
+
 void mkdirSync;
 done('orchestration store');

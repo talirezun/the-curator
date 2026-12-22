@@ -86,6 +86,9 @@ const SERVER_MAX_LINK_CHARS  = 200;
  */
 const FACTS_PER_PAGE_SOFT_CAP = 500;
 
+/** One line. U+2028 and U+2029 end a line for a RegExp too: a fact that held one was gone at the next combine. */
+const flatten = (s) => s.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' ').trim();
+
 /**
  * Sanitize a fellow-supplied FACT/TITLE string (v3.0.3). Stored contribution
  * payloads are a trust boundary — a fact containing "\n## Provenance" could
@@ -96,7 +99,7 @@ const FACTS_PER_PAGE_SOFT_CAP = 500;
  */
 export function sanitizeFellowText(s, maxLen = MAX_FACT_CHARS) {
   if (typeof s !== 'string') return '';
-  const flat = s.replace(/[\r\n]+/g, ' ').trim();
+  const flat = flatten(s);
   return maxLen === MAX_FACT_CHARS ? clipFact(flat).text : flat.slice(0, maxLen);
 }
 
@@ -109,7 +112,7 @@ export function isSafeLinkSlug(l) {
   return typeof l === 'string' &&
     l.length > 0 &&
     l.length <= SERVER_MAX_LINK_CHARS &&
-    !/[\[\]|\r\n]/.test(l);
+    !/[\[\]|\r\n\v\f\u0085\u2028\u2029]/.test(l);
 }
 
 // ── Pure helpers — parsing existing pages ──────────────────────────────────
@@ -145,7 +148,8 @@ export function extractSectionBullets(content, sectionName) {
   const m = content.match(re);
   if (!m) return [];
   const start = m.index + m[0].length;
-  const rest = content.slice(start);
+  // a page an older version wrote may hold a bullet with one of these inside
+  const rest = content.slice(start).replace(/[\u2028\u2029]+/g, ' ');
   // Stop at next H2 or EOF
   const nextH2 = rest.match(/^##\s+/m);
   const section = nextH2 ? rest.slice(0, nextH2.index) : rest;
@@ -270,11 +274,8 @@ export function groupDeltasByPage(contributions) {
   return grouped;
 }
 
-/** The key two equal facts share. Letter case counts beside a figure: 5 mW is not 5 MW. */
-function factKey(text) {
-  const t = text.trim();
-  return /\p{N}/u.test(t) ? t : t.toLowerCase();
-}
+/** The key two equal facts share: the text. Letter case is part of it: 5 mW is not 5 MW, `clean -x` is not `clean -X`. */
+const factKey = (text) => text.trim();
 
 /** Money and percentages as written, without inner spaces. */
 function amountsOf(text) {
@@ -282,10 +283,20 @@ function amountsOf(text) {
     .map((a) => a.replace(/\s/g, '').replace(/[.,]+$/, '')));
 }
 
+/** What names a thing in a fact: a capitalised word after the first, "X-100" (not "v3.1"), the number of "Item 21" (not a year). */
+function namesOf(text) {
+  const out = new Set();
+  for (const m of text.matchAll(/(?<=[^.!?\s]\s)\p{Lu}[\p{L}\p{M}\p{N}_-]*|(?<![\p{L}\p{N}_-])(?![vV]\d)\p{L}[\p{L}_-]*\p{N}[\p{L}\p{N}_-]*/gu)) out.add(m[0].toLowerCase());
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}])\p{Lu}\p{L}* (?!(?:19|20)\d\d\b)(\d{1,4})(?![\p{L}\p{N}%]|[.,:\/-]\d| ?[\p{Sc}%])/gu)) out.add(m[1]);
+  return out;
+}
+
 /** What the comparison needs of one fact, computed once. */
 function shapeOf(text) {
   const tokens = tokenize(text);
   return {
+    tokens,
+    names: namesOf(text),
     all: new Set(tokens),
     words: new Set(tokens.filter((t) => !/\p{N}/u.test(t))),
     amounts: amountsOf(text),
@@ -294,9 +305,24 @@ function shapeOf(text) {
   };
 }
 
+/**
+ * Do the two facts speak of different things? "Plan A costs €10" and "Plan B costs €12" are two rows of a
+ * list, not a quarrel. They do when each names its own subject: another first word, or another name (or
+ * another word before its figure) beside another figure. Doubt is no loss: both facts stay on the page.
+ */
+function differentThings(a, b) {
+  const ua = a.tokens.filter((t) => !b.all.has(t));
+  const ub = b.tokens.filter((t) => !a.all.has(t));
+  if (!ua.length || !ub.length) return false;
+  const isFigure = (s, t) => /\p{N}/u.test(t) && !s.names.has(t);
+  if (ua[0] === a.tokens[0] && ub[0] === b.tokens[0] && !isFigure(a, ua[0]) && !isFigure(b, ub[0])) return true;
+  const ownSubject = (s, u) => { const at = u.findIndex((t) => isFigure(s, t)); return at > 0 || (at === 0 && u.some((t) => s.names.has(t))); };
+  return ownSubject(a, ua) && ownSubject(b, ub);
+}
+
 /** 0 when the two facts do not disagree, else how alike they are (Decision 4's threshold, and the amounts rule). */
 function disagreement(a, b) {
-  if (a.plain === b.plain) return 0;
+  if (a.plain === b.plain || differentThings(a, b)) return 0;
   const all = jaccardOfSets(a.all, b.all);
   if (all >= JACCARD_INDEPENDENT_THRESHOLD) return all;
   if (a.amounts.size && b.amounts.size && jaccardOfSets(a.amounts, b.amounts) < 1) {
@@ -823,7 +849,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
     // The size cap cuts only what an app that does not follow it sent. Said here
     // to the person who combines, and in the fact itself to everyone who reads it.
     const tooLong = entries.reduce((n, { delta }) => n + (Array.isArray(delta.new_facts)
-      ? delta.new_facts.filter(f => typeof f === 'string' && f.replace(/[\r\n]+/g, ' ').trim().length > MAX_FACT_CHARS).length : 0), 0);
+      ? delta.new_facts.filter(f => typeof f === 'string' && flatten(f).length > MAX_FACT_CHARS).length : 0), 0);
     if (tooLong) {
       factsCut += tooLong;
       onProgress('warn', `${pagePath}: ${tooLong} fact${tooLong === 1 ? ' was' : 's were'} longer than ${MAX_FACT_CHARS} characters and ${tooLong === 1 ? 'was' : 'were'} cut. The page says where.`);

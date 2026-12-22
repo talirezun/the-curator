@@ -47,7 +47,7 @@ const detailsOf = (who, no = who.startsWith('Odrin') ? 'AB-1047' : 'AB-2093') =>
   { line: `${who} runs kiln firmware v3.98.2.`, exact: 'v3.98.2', q: `Which firmware version does the kiln of ${who} run?`, kw: `${who} firmware 3.98.2` },
   { line: `The founder of ${who} is Žiga Čop, member no. ${no}.`, exact: `Žiga Čop, member no. ${no}`, q: `What is the member number of Ziga Cop, founder of ${who}?`, kw: `Ziga Cop ${no}` },
 ];
-const absentOf = (who) => [[`How much did ${who} pay for insurance in Zanzibar?`, 'Zanzibar'], ['Which place recorded 7,777 visitors?', '7,777'], ['What happened on 1 January 1999?', '1 January 1999']];
+const absentOf = (who) => [[`How much did ${who} pay for invoice ZX-55310?`, 'ZX-55310'], ['Which place recorded 7,777 visitors?', '7,777'], ['What happened on 1 January 1999?', '1 January 1999']];
 const slugOf = (who) => who.toLowerCase().replace(/ /g, '-');
 
 function newDomain(name, filler) {

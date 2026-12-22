@@ -5,11 +5,17 @@
 // card's "1 of N", the rail's Setup figure and Home's rows that open Setup
 // all read, so they can never disagree (scripts/test-setup-left.js).
 //
-// THE COUNT RULE. "Left" is what Setup can fix on THIS computer: an agent to
-// connect, a project's agent instructions, Curator skills, and changes to
-// commit. Health reviews never count. A project with no folder here is a
-// quiet line ("Folder not set"), never counted. An agent Setup cannot connect
-// by itself here (Antigravity on Windows) is a quiet line, never counted.
+// THE COUNT RULE (v4.22.0, B2 F15). "Left" is what NEEDS the person and Setup
+// can fix on THIS computer (`needs`): red and amber, and changes to commit,
+// which wear the ◆ on every screen. What still works as it is (an optional
+// update, an agent nobody connected yet, a token that ends soon) is listed
+// under "When you have time" (`later`) and is in no number. Health reviews
+// never count. A project with no folder here is a quiet line ("Folder not
+// set"). An agent Setup cannot connect by itself here (Antigravity on
+// Windows) is a quiet line.
+//
+// THE ORDER IS FIXED (owner, 2026-12-22): a need never moves a row. Agents
+// stand in AGENT_ORDER, projects by name; a mark shows a need in place.
 //
 // ONE ROW PER PROJECT, ONE PER AGENT (C1): a project's needs from several
 // harnesses and files are ONE item; a harness's own needs (connect, skills)
@@ -43,6 +49,9 @@ import { noEntryState } from '../../shared/status.js';
 import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
 import { rowName } from '../../shared/agent-name.js';
 import { githubNeeds, githubFace } from './github.js';
+
+/** The agents' fixed order; any other stands after these in the server's order, Claude & ChatGPT last. */
+export const AGENT_ORDER = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode', 'cursor']);
 
 const str = (v) => (typeof v === 'string' && v ? v : '');
 const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
@@ -101,19 +110,12 @@ export function instructionsNeed(needs, states) {
     const only = reads.length === 1 ? ' reads only ' + file : ' reads ' + reads.join(' and ');
     const sentence = file + (absent ? ' is missing: ' : ' has no Curator section: ') + who + only;
     const files = [{ name: file, state: absent ? 'missing' : 'no-section' }].concat(list.filter((f) => f.name !== file));
-    return { file, sentence, files };
+    return { file, sentence, files, plain: file + (absent ? ' is missing' : ' has no Curator section') + ', so ' + who + ' doesn’t know to read this project.' };
   }
   return null;
 }
 
 export const labelOfHarness = (id) => rowName(str(id));
-
-/** What is wrong in a section, said by its first item that is not ready: "No pages yet · add a source", never the section's "1 domain" (second review 4). '' when none. */
-export function firstUnready(sec) {
-  const items = sec && Array.isArray(sec.items) ? sec.items.filter((i) => i && W(i.title)) : [];
-  const it = items.find((i) => i.state === 'needs-you') || items.find((i) => i.state !== 'ready' && i.state !== 'off' && i.state !== 'coming');
-  return it ? (W(it.summary) || W(it.title)) : '';
-}
 
 /**
  * v4.20.0 (F63): a need of a project that stands on its own page and is not counted here (shared/project-mark.js
@@ -125,12 +127,6 @@ export const pageNeedWords = (cls) => PAGE_NEED[cls] || 'Its page shows somethin
 /** The word and mark a line wears in Setup. Pure. */
 export function faceOf(l) {
   return l && l.page && !l.counted && l.word !== 'Folder not set' ? { word: 'Needs you', markKind: 'needs-you' } : { word: l.word, markKind: l.markKind || 'off' };
-}
-
-/** The one quiet line at the end of the agents: the harnesses the person hid on this computer, and the way back (F35). null when none is. */
-export function hiddenLine(m) {
-  const n = m && Array.isArray(m.hiddenAgents) ? m.hiddenAgents.length : 0;
-  return n ? { key: 'hidden', title: 'Hidden', sub: '', word: String(n), markKind: 'off', dim: true } : null;
 }
 
 /** Every project item of the overview (in use first, then the idle fold, then what the server's two caps left out of those: `rest`). */
@@ -215,7 +211,7 @@ function projectEntry(it, x) {
     // v4.18.0 (P3): name the file that would change and the real reason.
     const need = instructionsNeed(needs, pf ? pf.states : null);
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: need ? need.sentence : LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true,
-      files: need ? need.files : pf ? pf.states : null, ...(need ? { file: need.file, need: need.sentence } : {}) };
+      files: need ? need.files : pf ? pf.states : null, ...(need ? { file: need.file, need: need.sentence, plain: need.plain } : {}) };
   } else if (it.stops === true) {
     // v4.19.0 (F19): an old section that can really stop an agent is a need on every screen.
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: W(it.stopsWords), sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', stops: true };
@@ -293,7 +289,11 @@ function agentEntry(it) {
   } else if (it.skills === 'older') {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.skills, sub: 'Curator skills', verb: 'Update', group: 'skills', flow: 'skills', older: Array.isArray(it.skillsOlder) ? it.skillsOlder : [] };
   }
-  if (!item) return { line, item: null };
+  if (!item) {
+    // v4.22.0 (C1 F4): connected, and it has not asked The Curator anything since: never a green tick yet.
+    if (line.connected && it.tryIt) Object.assign(line, { word: 'Waiting', markKind: 'waiting' });
+    return { line, item: null };
+  }
   Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true });
   return { line, item: Object.assign(item, { key: line.key, kind: 'agent', harness: id, title: name, target: target(item.flow) }) };
 }
@@ -410,24 +410,68 @@ export function commitEntry(list) {
 /** v4.21.1: one project's own request (`key` = 'project:<domain>/<project>'), or null. Pure. */
 export const commitOf = (m, key) => commitEntry((m && Array.isArray(m.toCommit) ? m.toCommit : []).filter((p) => 'project:' + p.domain + '/' + p.project === key));
 
+// ── Start, GitHub and Team (v4.22.0): one line each, in place of the nine section rows ──
+const sectionOf = (ov, id) => ov.sections.find((s) => s && s.id === id) || null;
+const itemsOf = (sec) => (sec && Array.isArray(sec.items) ? sec.items.filter(Boolean) : []);
+/** The domains of this computer, as Start counts them. */
+export const domainsOf = (ov) => itemsOf(sectionOf(ov, 'your-brain')).filter((i) => /^domain:/.test(String(i.id || '')));
+
+/**
+ * What a new person sets up first, one item per thing (B2 F18: "Two steps to begin" are exactly these):
+ * the API key (never when only agents are used), the knowledge folder, the first domain, its first source. Pure.
+ */
+export function startItems(ov) {
+  const gs = sectionOf(ov, 'get-started');
+  const yb = sectionOf(ov, 'your-brain');
+  const out = [];
+  const add = (id, section, title, detail, verb, target, x) => out.push({ key: 'start:' + id, kind: 'section', group: 'start', section, level: 'amber', word: 'Needs you', markKind: 'needs-you', title, detail, verb, target: { section, item: null, flow: null, args: {}, ...target }, ...x });
+  const open = (id) => itemsOf(gs).some((i) => i.id === id && i.state === 'needs-you');
+  if (open('knowledge-folder')) add('knowledge-folder', 'get-started', 'Choose your knowledge folder', 'The folder where your pages are kept', 'Choose the folder', { flow: 'knowledge-folder' });
+  if (open('api-key')) add('api-key', 'get-started', 'Add an API key', 'It lets The Curator read your sources and answer you. Only using agents? You don’t need one.', 'Add an API key', { flow: 'api-key' }, { agentsOnly: true });
+  if (yb && yb.state !== 'ready') {
+    const doms = domainsOf(ov);
+    if (!doms.length) add('domain', 'your-brain', 'Name your first domain', 'A subject, like “Garden” or “Work”', 'New domain', { flow: 'new-domain' });
+    // Without a key nothing can be read, so an agents-only computer is not asked for a source.
+    else if (ov.agentsOnly !== true) { const d = String(doms[0].id).slice(7); add('source', 'your-brain', 'Add your first source', (W(doms[0].title) || d) + ' has no pages yet', 'Add a source', { flow: 'first-source', args: { domain: d } }); }
+  }
+  return out;
+}
+
+export const LAYER_TITLES = Object.freeze({ start: 'Start', github: 'GitHub and your computers', team: 'Team' });
+const OFF = Object.freeze({ word: 'Not yet', markKind: 'off' });
+const READY = Object.freeze({ word: 'Ready', markKind: 'ready' });
+const NEED = Object.freeze({ word: 'Needs you', markKind: 'needs-you' });
+
+/** GitHub and your computers as one state: the worst of Backup and the tokens. A mark and its word say the same thing. Pure. */
+function githubLayerFace(backup, rows) {
+  const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+  const gh = githubFace(list);
+  if (backup && backup.tokenRefused === true) return { word: 'Stopped', markKind: 'error' };
+  if (gh.markKind === 'error' || gh.markKind === 'needs-you') return gh;
+  if (backup && backup.counted && backup.state !== 'ready' && backup.state !== 'off') return NEED;
+  if (gh.markKind === 'update') return gh;
+  return (backup && backup.state === 'ready') || gh.markKind === 'ready' ? READY : OFF;
+}
+
 const RANK = { red: 0, amber: 1, grey: 2 };
 // One order inside a level (picture 01b): projects, then agents, then the commit row.
 const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3 };
-const OWN_SECTIONS = Object.freeze(['connect', 'agents-brain']);
 
 /**
- * THE ANSWER. → { known, items (ordered red > amber > grey; projects, then
- * agents, then the commit), count, red, amber, grey, projects (lines), agents
- * (lines), fixAll (the items one press can do without a choice) }.
+ * THE ANSWER. → { known, items (every one, ordered red > amber > grey; projects,
+ * then agents, then the commit), needs (what is left) and later (when you have
+ * time), count = needs.length, red, amber, grey, projects and agents (lines, in
+ * their fixed order), layers (the lines of Start, GitHub and Team), teams,
+ * messages, fixAll (the items one press can do without a choice) }.
  */
 export function leftModel(ov, x) {
   const xx = x || {};
   if (!ov || ov.ok === false || ov.v !== 2 || !Array.isArray(ov.sections)) {
-    return { known: false, items: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], sections: [], toCommit: [], fixAll: [] };
+    return { known: false, items: [], needs: [], later: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], layers: [], teams: [], messages: false, toCommit: [], fixAll: [] };
   }
   const projects = [];
   const agents = [];
-  const items = [];
+  const items = startItems(ov);
   const toCommit = [];
   for (const it of projectItems(ov)) {
     const e = projectEntry(it, xx);
@@ -444,50 +488,43 @@ export function leftModel(ov, x) {
   // v4.21.0 (WP5): Phone & web, the last agents' row: never a need (it is optional), so never counted.
   const ph = phoneLine(ov);
   if (ph) agents.push(ph);
-  // F35: the harnesses the person hid on this computer: [{ harness, title }], for the one quiet line that brings them back.
-  const conn = ov.sections.find((x) => x && x.id === 'connect');
+  // F35: the harnesses the person hid on this computer: [{ harness, title }], for the page that brings them back.
+  const conn = sectionOf(ov, 'connect');
   const hiddenAgents = (conn && Array.isArray(conn.hidden) ? conn.hidden : []).map((h) => ({ harness: str(h && h.harness), title: str(h && h.title) })).filter((h) => h.harness && h.title);
   const c = commitEntry(toCommit);
   if (c) items.push(c);
-  // The other sections (an API key, a first domain, a chosen goal, a counted
-  // Backup): a counted section that is not ready is ONE amber item — what a
-  // new person sets up first — and every section is a quiet line under More.
-  const sections = [];
-  for (const sec of ov.sections) {
-    if (!sec || OWN_SECTIONS.includes(sec.id) || !str(sec.id)) continue;
-    // v4.20.0 (F66): GitHub access counts each token that needs something, once and only there.
-    if (sec.id === 'github') {
-      const needs = githubNeeds(sec.rows);
-      sections.push({ key: 'section:github', kind: 'section', section: 'github', title: str(sec.title) || 'GitHub access', sub: '', ...githubFace(sec.rows), dim: !(Array.isArray(sec.rows) && sec.rows.length), counted: needs.length > 0 });
-      for (const n of needs) items.push({ ...n, key: 'github:' + n.id, kind: 'github', group: 'github', sub: '', target: { section: 'github', item: null, flow: 'github-token', args: { row: n.id } } });
-      continue;
-    }
-    // Its only trouble is its GitHub token: the branch says so, and GitHub access is where it is counted.
-    if (sec.tokenRefused === true) {
-      sections.push({ key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: '', word: sec.id === 'backup' ? 'Not backing up' : 'Not sending', markKind: 'error', dim: false, counted: false });
-      continue;
-    }
-    const need = sec.place === 'main' && sec.counted === true && sec.state !== 'ready' && sec.state !== 'coming' && sec.state !== 'off';
-    const word = sec.state === 'ready' ? 'Ready' : need ? 'Needs you' : sec.state === 'coming' ? 'Coming next' : 'Not yet';
-    const kind = sec.state === 'ready' ? 'ready' : need ? 'needs-you' : 'off';
-    // One word per state, once (v4.17.1): a summary that only repeats the line's word ("Ready") is not said twice.
-    const sum = W(sec.summary);
-    const line = { key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: sum.trim().toLowerCase() === word.toLowerCase() ? '' : sum, word, markKind: kind, dim: !need && sec.state !== 'ready', counted: need };
-    sections.push(line);
-    if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: firstUnready(sec) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
+  // v4.20.0 (F66): GitHub access counts each token that needs something, once and only there.
+  const github = sectionOf(ov, 'github');
+  const rows = github && Array.isArray(github.rows) ? github.rows : [];
+  for (const n of githubNeeds(rows)) items.push({ ...n, key: 'github:' + n.id, kind: 'github', group: 'github', sub: '', target: { section: 'github', item: null, flow: 'github-token', args: { row: n.id } } });
+  const backup = sectionOf(ov, 'backup');
+  // A second computer knows this backup and this one never sent: the one press is on Backup's own page.
+  if (backup && backup.counted === true && backup.tokenRefused !== true && backup.state === 'needs-you') {
+    items.push({ key: 'section:backup', kind: 'section', section: 'backup', group: 'backup', ...NEED, level: 'amber', title: 'Backup', detail: 'This computer has not backed up yet', verb: 'Open Backup', opens: 'sync', target: { section: 'backup', item: null, flow: null, args: {} } });
   }
+  const team = sectionOf(ov, 'team');
+  const teams = (team && Array.isArray(team.teams) ? team.teams : []).filter((t) => t && str(t.domain) && str(t.project));
+  const start = items.filter((i) => i.group === 'start');
+  const layer = (id, sub, face) => ({ key: 'layer:' + id, kind: 'layer', title: LAYER_TITLES[id], sub, ...face });
+  const layers = [
+    layer('start', 'API key · Folder · Domains', start.length ? NEED : READY),
+    layer('github', 'Backup · Access · Computers', githubLayerFace(backup, rows)),
+    layer('team', 'Shared Brains · Projects', team && team.tokenRefused === true ? { word: 'Not sending', markKind: 'error' } : itemsOf(team).length || teams.length ? READY : OFF),
+  ];
   items.sort((a, b) => (RANK[a.level] - RANK[b.level]) || (KIND_RANK[a.kind] - KIND_RANK[b.kind]));
-  // Lines: what needs something first (in the items' order), then the rest as listed; quiet lines last.
-  const order = (lines) => {
-    const at = (l) => { const i = items.findIndex((x2) => x2.key === l.key); return i === -1 ? 1e6 : i; };
-    return lines.map((l, i) => ({ l, i })).sort((a, b) => (at(a.l) - at(b.l)) || ((a.l.dim ? 1 : 0) - (b.l.dim ? 1 : 0)) || (a.i - b.i)).map((y) => y.l);
-  };
+  const place = (l) => (l.kind === 'phone' ? 1e6 : AGENT_ORDER.indexOf(l.harness) === -1 ? 1e3 : AGENT_ORDER.indexOf(l.harness));
+  const byName = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }) || (a.key < b.key ? -1 : 1);
   const n = (lv) => items.filter((i) => i.level === lv).length;
+  const isNeed = (i) => i.level !== 'grey' || i.kind === 'commit';
+  // An agent found here that nobody connected is no thing to do: its row under Agents says so, with an empty ring.
+  const offer = (i) => i.level === 'grey' && i.group === 'connect';
+  const needs = items.filter(isNeed);
   return {
-    known: true, items, count: items.length, red: n('red'), amber: n('amber'), grey: n('grey'),
-    projects: order(projects), agents: order(agents), hiddenAgents, sections, toCommit,
+    known: true, items, needs, later: items.filter((i) => !isNeed(i) && !offer(i)), count: needs.length, red: n('red'), amber: n('amber'), grey: n('grey'),
+    projects: projects.sort(byName), agents: agents.map((l, i) => ({ l, i })).sort((a, b) => (place(a.l) - place(b.l)) || (a.i - b.i)).map((y) => y.l),
+    hiddenAgents, layers, teams, messages: !!(sectionOf(ov, 'messaging') && sectionOf(ov, 'messaging').state === 'ready'), toCommit,
     // One press, no choice: connects, instruction updates outside a team's repository, skills.
-    fixAll: items.filter((i) => (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
+    fixAll: items.filter((i) => !offer(i) && (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
   };
 }
 
@@ -496,24 +533,44 @@ export function leftTitle(m) {
   if (!m || !m.known) return 'Setup';
   return 'Setup · ' + (m.count ? m.count + ' left' : 'nothing left');
 }
-/** The head's sentence: "1 stops an agent from working." / "Nothing stops an agent." */
-export function leftSentence(m, o) {
-  // The wide form says the count in the tree's first row, so its head does not (`count: false`).
-  const said = (t, n) => (o && o.count === false ? t : t + ' ' + n);
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four'];
+/** The head's sentence: how the agents are, or what a new person does first. The number stands in the title and in What is left, never here. */
+export function leftSentence(m) {
   if (!m || !m.known) return 'Setup could not be read just now.';
-  if (!m.count) return 'Everything is set up on this computer.';
   if (m.red) return m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.');
-  // Nothing is red. That is "your agents work" only when one is connected and has worked here (owner, second review Q1).
-  const left = m.count === 1 ? '1 thing is left.' : m.count + ' things are left.';
-  const connected = (Array.isArray(m.agents) ? m.agents : []).filter((a) => a && a.kind === 'agent' && a.markKind === 'ready' && a.removed !== true);
-  const worked = connected.filter((a) => a.facts && str(a.facts.lastAsked));
-  if (!connected.length) return said('No agent is connected on this computer yet.', left);
-  if (!worked.length) return (connected.length === 1 ? 'Your agent is connected' : 'Your agents are connected') + said(', but none has worked here yet.', left);
-  return said(worked.length === 1 ? 'Your agent works.' : 'Your agents work.', left);
+  // "Your agents work" only when one is connected and has worked here (owner, second review Q1).
+  const connected = (Array.isArray(m.agents) ? m.agents : []).filter((a) => a && a.kind === 'agent' && a.connected);
+  const worked = connected.filter((a) => a.markKind !== 'waiting' && a.facts && str(a.facts.lastAsked));
+  if (!connected.length) {
+    const first = m.items.filter((i) => i.group === 'start').length;
+    return first ? NUMBERS[first] + (first === 1 ? ' step to begin.' : ' steps to begin.') : 'No agent is connected on this computer yet.';
+  }
+  if (!worked.length) return (connected.length === 1 ? 'Your agent is connected' : 'Your agents are connected') + ', but none has worked here yet.';
+  return worked.length === 1 ? 'Your agent works.' : 'Your agents work.';
+}
+
+/** A thing that is left, by name: "engine-sim · agent instructions". One naming for the card, the rows and a branch's own card. Pure. */
+export function itemName(it) {
+  return it.group === 'team-token' ? it.title + ' · Team project'
+    : it.group === 'copy' ? it.title + ' · project folder'
+      : it.kind === 'project' ? it.title + ' · agent instructions'
+        : it.group === 'skills' ? it.title + ' · Curator skills'
+          : it.unconfirmed ? it.title + ' didn’t confirm the connection'
+            : it.lost ? it.title + LEFT_WORDS.lost : it.name || it.title;
+}
+
+/** What else is left, in one line under the narrow form's card: "1 more · 1 update", "Then: name your first domain". '' when nothing is. Pure. */
+export function restWords(m, card) {
+  const covered = new Set(card ? card.items.map((i) => i.key) : []);
+  const more = m.needs.filter((i) => !covered.has(i.key));
+  const ups = m.later.filter((i) => i.markKind === 'update').length;
+  const rest = m.later.length - ups;
+  if (more.length === 1 && more[0].group === 'start' && !m.later.length) return 'Then: ' + more[0].title.charAt(0).toLowerCase() + more[0].title.slice(1);
+  return [more.length ? more.length + ' more' : '', ups ? ups + (ups === 1 ? ' update' : ' updates') : '', rest ? rest + ' when you have time' : ''].filter(Boolean).join(' · ');
 }
 
 /**
- * The next card: the first item. An instruction update is asked ONE project
+ * The next card: the first thing that needs the person (never what can wait). An instruction update is asked ONE project
  * first (picture 03a: the first project that is yours alone, so the person
  * sees the new section once); once one was updated on this visit
  * (`o.seen` = the project names updated, newest first), ONE card covers the
@@ -521,12 +578,12 @@ export function leftSentence(m, o) {
  * → {items, title, level, word, verb, index, of, seen} | null
  */
 export function nextCard(m, o) {
-  if (!m || !m.known || !m.items.length) return null;
+  if (!m || !m.known || !m.needs.length) return null;
   const seen = o && Array.isArray(o.seen) ? o.seen.filter((x) => typeof x === 'string' && x) : [];
-  let first = m.items[0];
+  let first = m.needs[0];
   let group = [first];
   if (first.group === 'instructions' && !first.adds) {
-    const all = m.items.filter((i) => i.group === 'instructions' && !i.adds);
+    const all = m.needs.filter((i) => i.group === 'instructions' && !i.adds);
     const solo = all.find((i) => !i.team);
     if (seen.length || !solo) group = all;
     else { group = [solo]; first = solo; }
@@ -535,12 +592,7 @@ export function nextCard(m, o) {
   const own = group.filter((i) => !i.team);
   const names = (own.length ? own : group).map((i) => i.title);
   const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
-    : first.group === 'team-token' ? first.title + ' · Team project'
-    : first.group === 'copy' ? first.title + ' · project folder'
-    : first.kind === 'project' ? first.title + ' · agent instructions'
-      : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills'
-        : first.unconfirmed ? first.title + ' didn’t confirm the connection'
-          : first.lost ? first.title + LEFT_WORDS.lost : first.title;
+    : itemName(first);
   // A section's card opens its page (level 2): its verb is the section's own.
   // The card's word is its own projects' (03b: "Update available"), never the team repositories' amber.
   const face = own[0] || first;

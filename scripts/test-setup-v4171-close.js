@@ -115,14 +115,14 @@ try {
   };
   const mixed = textFor([file('CLAUDE.md', 'no-section'), file('AGENTS.md', 'older')]);
   // v4.18.0 (P3): the real need first — the file that would change and why — then the other files.
-  ok(/^CLAUDE\.md has no Curator section: Claude Code \(terminal\) reads only CLAUDE\.md\. AGENTS\.md has an earlier Curator section\.$/.test(mixed), 'CLAUDE.md missing, AGENTS.md older: said per file, the need first (P3)', mixed);
-  ok(!/its instruction file has no Curator section/.test(mixed) && !/don’t know to read/.test(mixed), 'never "its instruction file has no Curator section" when one file has a section', mixed);
+  ok(/^CLAUDE\.md has no Curator section, so Claude Code \(terminal\) doesn’t know to read this project\. AGENTS\.md has an earlier Curator section\.$/.test(mixed), 'CLAUDE.md missing, AGENTS.md older: said per file, the need first (P3)', mixed);
+  ok(!/its instruction file has no Curator section/.test(mixed), 'never "its instruction file has no Curator section" when one file has a section', mixed);
   const allNone = textFor([file('CLAUDE.md', 'no-section'), file('AGENTS.md', 'no-section')]);
-  ok(/^CLAUDE\.md has no Curator section: Claude Code \(terminal\) reads only CLAUDE\.md\. AGENTS\.md has no Curator section\.$/.test(allNone), 'both files without a section: each file named, the need first (P3)', allNone);
+  ok(/^CLAUDE\.md has no Curator section, so Claude Code \(terminal\) doesn’t know to read this project\. AGENTS\.md has no Curator section\.$/.test(allNone), 'both files without a section: each file named, the need first (P3)', allNone);
   // v4.18.0 (P3): Codex reads only AGENTS.md, which is missing; CLAUDE.md is fine — the card names AGENTS.md, never "Needs you" over "CLAUDE.md is up to date".
   ab.items = [proj('curator', { needs: [{ cls: 'instructions', tool: 'codex' }] })];
   const codex = textFor([file('CLAUDE.md', 'current')]);
-  ok(codex === 'AGENTS.md is missing: Codex reads only AGENTS.md.', 'P3: "AGENTS.md is missing: Codex reads only AGENTS.md." — the file that would change, the real reason', codex);
+  ok(codex === 'AGENTS.md is missing, so Codex doesn’t know to read this project.', 'P3: "AGENTS.md is missing, so Codex doesn’t know to read this project." — the file that would change, the real reason', codex);
   const cItem = leftModel(ovAdd, { plan: plan([file('CLAUDE.md', 'current')]), settled: new Set() }).items.find((i) => i.kind === 'project');
   ok(cItem && cItem.detail === 'AGENTS.md is missing: Codex reads only AGENTS.md' && !/up to date/.test(V.cardText(cItem)), 'P3: Home\'s line (the item\'s detail) says the same, and nothing says a fine file is the need', cItem && cItem.detail);
   ab.items = [proj('curator', { needs: [{ cls: 'instructions', tool: 'claude-code' }] })];
@@ -134,14 +134,11 @@ try {
   ok(/has no Curator section/.test(noPlan), 'before the preview is read: the general sentence (never empty)', noPlan);
 
   section('§3 item 4 — "Ready" once');
+  const { treeHtml } = await import('../src/public/next/views/setup/tree.js');
   const mr = leftModel(macOverview(), { plan: macPlan(), settled: new Set() });
-  const gs = mr.sections.find((l) => l.section === 'get-started');
-  ok(gs && gs.word === 'Ready' && gs.sub === '', 'Get started: the word "Ready", no second "Ready" under the title', gs);
-  const html = V.linesHtml('More', mr.sections);
-  const gsLi = (/<li>(?:(?!<\/li>).)*Get started(?:(?!<\/li>).)*<\/li>/s.exec(html) || [''])[0];
-  ok((gsLi.match(/Ready/g) || []).length === 1, 'the rendered line says Ready once', gsLi.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
-  const yb = mr.sections.find((l) => l.section === 'your-brain');
-  ok(yb && yb.sub === '2 domains', 'CONTROL: a summary that says something else stays', yb);
+  const st = mr.layers.find((l) => l.key === 'layer:start');
+  const startRow = (/<li[^>]*>(?:(?!<\/li>).)*>Start<(?:(?!<\/li>).)*<\/li>/s.exec(treeHtml(mr, { row: 'left', kid: null }, {})) || [''])[0];
+  ok(st && st.word === 'Ready' && (startRow.match(/Ready/g) || []).length === 1, 'the row says Ready once, and only to a screen reader', startRow.replace(/<[^>]+>/g, ' '));
 
   section('§4 R2 — Setup\'s preview is not a write');
   const { isReadOnlyPlanRequest } = await import('../src/routes/setup-instructions-all.js');

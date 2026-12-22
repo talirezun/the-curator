@@ -7,8 +7,7 @@ import { flow as skills } from './skills.js';
 import { flow as instructions } from './instructions.js';
 import { flow as custom } from './custom.js';
 import { flow as extension } from './extension.js';
-import { flow as goals } from './goals.js';
-import { flow as addComputer } from './add-computer.js';
+import { flow as addComputer, anotherFlow } from './add-computer.js';
 import { flow as backupConnect } from './backup-connect.js';
 import { flow as undo } from './undo.js';
 import { flow as instructionsAll } from './instructions-all.js';
@@ -25,8 +24,8 @@ import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
 /** flow id → its module (connect hosts `connect`, `harness` and `chat-app`). */
 export const FLOWS = Object.freeze({
-  folder, connect, harness: connect, 'chat-app': connect, skills, instructions, custom, extension, goals,
-  'add-computer': addComputer, 'backup-connect': backupConnect, undo,
+  folder, connect, harness: connect, 'chat-app': connect, skills, instructions, custom, extension,
+  'add-computer': addComputer, 'another-computer': anotherFlow, 'backup-connect': backupConnect, undo,
   // v4.17.1 (package UI): the agent instructions card and Fix everything.
   'instructions-all': instructionsAll, 'fix-all': fixAll,
   // v4.18.0 (contract §7): Orchestrate this project (who plans, who builds).

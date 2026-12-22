@@ -1,17 +1,14 @@
 /**
  * Setup's read side — v4.17.0 package B (contract §3.1–§3.4, §3.6).
  *
- *   GET    /api/setup/connect/overview   v2: about THIS computer and what the
- *                                        person came for (sections · items · fold)
- *   PUT    /api/setup/connect/goals      "What you came for" (gate, allow-list)
- *   DELETE /api/setup/connect/goals      back to the default
+ *   GET    /api/setup/connect/overview   v2: about THIS computer (sections · items · fold)
  *   POST   /api/setup/connect/hide       {harness, hidden}: an agent harness the person does not use on this computer (F35)
  *   GET    /api/setup/connect/item       one item's drill-in rows
  *   GET    /api/setup/connect/travel     "How it travels" facts
  *
  * Mounted in server.js at /api/setup/connect BEFORE the installer's router
  * (Phase 0). Every GET here can reveal paths in Pro words, so each is
- * `sameSiteOnly`; the two writes go through the installer's `gate` (Origin
+ * `sameSiteOnly`; the one write goes through the installer's `gate` (Origin
  * required). Content-free: no page text, no file contents, no secret.
  *
  * The test seams are setup-connect's (`__setSetupDeps`), read through `dep`:
@@ -28,7 +25,7 @@ import express from 'express';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
-  getApiKeys, getProjectRepo, getDomainsDir, getAutoBackup, getSetupGoals, setSetupGoals, SETUP_GOAL_IDS,
+  getApiKeys, getProjectRepo, getDomainsDir, getAutoBackup,
   getHiddenHarnesses, setHarnessHidden,
 } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
@@ -37,7 +34,7 @@ import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
 import { LOCATIONS as HARNESS_LOCATIONS } from '../brain/harness-locations.js';
 import { APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../public/next/shared/status.js';
-import { assignedToolIds, STATES, setupDisplay, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { tildeUnder, assignedToolIds, STATES, setupDisplay, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -66,6 +63,8 @@ const router = express.Router();
 // ─────────────────────────────────────────────────────────────────────────
 
 export const OVERVIEW_VERSION = 2;
+/** The sections every person sets up; a Shared Brain is a choice. */
+export const COUNTED = Object.freeze(['get-started', 'your-brain', 'connect', 'agents-brain']);
 /** Main sections, fixed order (rail order). */
 export const SECTION_ORDER = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain']);
 /** "More, when you need it", after the unchosen goal sections. */
@@ -104,22 +103,20 @@ const action = (id, simple, target) => ({ id, words: W(simple), target });
 
 /**
  * Decide `place` and `counted` of every section and their order. Pure.
- *   goals        the chosen goal ids
  *   backupCount  computers Backup has seen (A3)
- * get-started: always main + counted; a goal section: main + counted iff
- * chosen, else More (never counted); backup: main + counted iff Backup has
+ * v4.22.0: the same for everybody (COUNTED); "What you came for", which chose
+ * them, had no door any more and is gone. Backup: main + counted iff Backup has
  * seen ≥ 2 computers, else More; messaging, orchestrate: More, never counted.
  * An uncounted section that is not ready is `off` (never a To do nobody chose).
  */
-export function placeSections(sections, { goals = [], backupCount = 0 } = {}) {
-  const chosen = new Set(goals);
+export function placeSections(sections, { backupCount = 0 } = {}) {
   const by = new Map(sections.map((s) => [s.id, s]));
   const main = [];
   const more = [];
   for (const id of SECTION_ORDER) {
     const s = by.get(id);
     if (!s) continue;
-    const counted = id === 'get-started' || chosen.has(id);
+    const counted = COUNTED.includes(id);
     (counted ? main : more).push({ ...s, place: counted ? 'main' : 'more', counted });
   }
   const backup = by.get('backup');
@@ -478,6 +475,14 @@ export async function computerFacts() {
   } catch { return { name: 'This computer', named: false, platform: process.platform }; }
 }
 
+/** "ana/brain" out of the repository's address, or ''. */
+export function repoName(url) {
+  const m = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(url || ''));
+  return m ? m[1] : '';
+}
+/** The computers Backup has seen, as a screen needs them. */
+const computersFact = (bk) => (bk.computers || []).map((c) => ({ name: str(c.name) || UNNAMED_COMPUTER, here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
+
 /** Backup's facts (content-free; the repository URL is Pro words only). Never throws. */
 export async function backupFacts() {
   const seamed = dep('backup');
@@ -831,7 +836,6 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const now = dep('now') ? dep('now') : Date.now();
   const { home } = target();
   const computer = await computerFacts();
-  const goals = getSetupGoals();
   const domains = (await listDomains().catch(() => [])).filter((d) => SLUG_RE.test(d));
   const bk = await backupFacts();
 
@@ -842,10 +846,15 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const envKey = dep('envKey') !== undefined ? dep('envKey') === true
     : !!(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
   const hasKey = !!(keys.geminiApiKey || keys.anthropicApiKey || keys.openrouterApiKey) || envKey;
+  // Whose keys: names only, never a part of one.
+  const keyNames = [['Gemini', keys.geminiApiKey], ['Anthropic', keys.anthropicApiKey], ['OpenRouter', keys.openrouterApiKey]].filter(([, k]) => !!k).map(([n]) => n);
   const keyOk = hasKey || agentsOnly;
   let folderOk = false;
   try { folderOk = existsSync(getDomainsDir()); } catch { folderOk = false; }
   const gsTodo = (keyOk ? 0 : 1) + (folderOk ? 0 : 1);
+  // Said only inside the person's own folder ("~/Documents/…"): this answer never carries a whole path.
+  let folderPlace = '';
+  try { folderPlace = folderOk ? tildeUnder(home, getDomainsDir()) : ''; if (!folderPlace.startsWith('~')) folderPlace = ''; } catch { folderPlace = ''; }
   const sGet = mkSection('get-started', 'Get started', {
     state: gsTodo ? 'needs-you' : 'ready',
     summary: gsTodo ? W(plural(gsTodo, 'step needs you', 'steps need you')) : W('Ready', (hasKey ? 'API key set' : 'Agents only: no API key') + ' · knowledge folder chosen'),
@@ -859,6 +868,9 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     ],
     nowYouCan: !gsTodo ? W('Now you can add sources to your brain.', 'Add sources.') : null,
   });
+
+  Object.assign(sGet.items[0], { names: keyNames });
+  Object.assign(sGet.items[1], { place: folderPlace });
 
   // Your brain: every domain on this computer.
   let pages = 0;
@@ -959,6 +971,9 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     })],
   });
 
+  // The computers' drawing (v4.22.0): what Backup knows, with this reading; nothing more is asked for it.
+  sBackup.items[0].facts = { repo: repoName(bk.repoUrl), lastBackupAt: bk.lastBackupAt || null, auto: bk.autoBackup === true, computers: computersFact(bk) };
+
   // Messaging (optional): never counted.
   const al = await agentLinkSeen(rows);
   const sMsg = mkSection('messaging', 'Messaging', {
@@ -970,7 +985,10 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   });
   // v4.18.0 (CONTRACT-v4180 §6): one item per ELIGIBLE project (2 or more
   // agents), off or ready. Optional: never counted, never a Home row.
-  const orchItems = await orchestrateItems();
+  const orchRows = await orchestrationRows();
+  sTeam.teams = teamsOf(orchRows);
+  if (sTeam.teams.length && sTeam.state === 'needs-you' && !sTeam.tokenRefused) sTeam.state = 'ready';
+  const orchItems = await orchestrateItems(orchRows);
   const orchOn = orchItems.filter((i) => i.state === 'ready').length;
   const sOrch = mkSection('orchestrate', 'Orchestrate', {
     state: orchOn ? 'ready' : 'off',
@@ -984,17 +1002,30 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const sGithub = [mkSection('github', 'GitHub access', { state: github.length ? 'ready' : 'off',
     summary: github.length ? W(plural(github.filter((r) => r.saved).length, 'token', 'tokens')) : W('No GitHub token yet'), rows: github })];
 
-  const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, ...sGithub, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
+  const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, ...sGithub, sMsg, sOrch], { backupCount: bk.count });
   const head = overviewCounts(sections);
   // B amendment (§3.1): `shown` is a v4.16 compatibility field (= place is
   // "main"), kept for one release so v4.16 readers keep one count; v2
   // readers use `place`.
   for (const s of sections) s.shown = s.place === 'main';
   return {
-    ok: true, v: OVERVIEW_VERSION, computer, goals,
+    ok: true, v: OVERVIEW_VERSION, computer,
     counted: head.counted, ready: head.ready, next: head.next,
     agentsOnly, keptAt: null, stale: false, sections,
   };
+}
+
+/** Every project that is orchestrated, shared, or could be: ONE reading for the two lists below. [] when it fails. */
+async function orchestrationRows() {
+  try { return await (await import('../brain/orchestration-view.js')).orchestrationOverview({ withBoards: false }); } catch { return []; }
+}
+/**
+ * v4.22.0 (B2 F9): the Team projects of this computer and who else is in each: [{ domain, project, people }].
+ * A person GitHub has not confirmed is not named (O1). Pure.
+ */
+export function teamsOf(rows) {
+  return (rows || []).filter((r) => r && r.team).map((r) => ({ domain: r.domain, project: r.project,
+    people: (r.team.people || []).filter((p) => p && !p.here && (p.state === 'joined' || p.state === 'newer') && p.verified === true && p.shown).map((p) => p.shown) }));
 }
 
 /**
@@ -1003,13 +1034,11 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
  * failure lists none (never a guess). Summary: "4 agents use this project"
  * (off) or "Claude Code plans · 3 agents build" (on).
  */
-export async function orchestrateItems() {
-  let rows = [];
+export async function orchestrateItems(all = null) {
+  const rows = (all || await orchestrationRows()).filter((r) => r.on || r.eligible);
+  if (!rows.length) return [];
   let view;
-  try {
-    view = await import('../brain/orchestration-view.js');
-    rows = (await view.orchestrationOverview({ withBoards: false })).filter((r) => r.on || r.eligible);
-  } catch { return []; }
+  try { view = await import('../brain/orchestration-view.js'); } catch { return []; }
   const out = [];
   for (const r of rows) {
     const id = `orchestrate:${r.domain}/${r.project}`;
@@ -1087,42 +1116,6 @@ router.post('/hide', gate, async (req, res) => {
     }
     setHarnessHidden(b.harness, b.hidden);
     res.json({ ok: true, harness: b.harness, hidden: b.hidden });
-  } catch (e) {
-    if (e && e.code === 'config_unreadable') return res.status(409).json({ ok: false, reason: 'config_unreadable', words: W('Your settings file could not be read, so nothing was saved.', e.message) });
-    fail(res, 500, 'plan_failed', { error: e && e.message });
-  }
-});
-
-// ─────────────────────────────────────────────────────────────────────────
-// PUT / DELETE /goals (§3.2)
-// ─────────────────────────────────────────────────────────────────────────
-
-export const GOAL_WORDS = Object.freeze({
-  goals_invalid: W('Those choices could not be saved. Pick from the four sections.', 'goals must be a subset of ' + SETUP_GOAL_IDS.join(', ') + ' without repeats (goals_invalid).'),
-});
-
-router.put('/goals', gate, (req, res) => {
-  const body = req.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return badRequest(res, { error: 'The request must be an object.' });
-  const extra = Object.keys(body).filter((k) => k !== 'chosen');
-  if (extra.length || !Object.hasOwn(body, 'chosen')) return badRequest(res, { error: extra.length ? `Unexpected field: ${extra[0]}.` : 'chosen is required.' });
-  const c = body.chosen;
-  if (!Array.isArray(c) || c.length > SETUP_GOAL_IDS.length || !c.every((g) => typeof g === 'string' && SETUP_GOAL_IDS.includes(g)) || new Set(c).size !== c.length) {
-    return res.status(400).json({ ok: false, reason: 'goals_invalid', words: GOAL_WORDS.goals_invalid });
-  }
-  try {
-    res.json({ ok: true, goals: setSetupGoals(c) });
-  } catch (e) {
-    if (e && e.code === 'config_unreadable') return res.status(409).json({ ok: false, reason: 'config_unreadable', words: W('Your settings file could not be read, so nothing was saved.', e.message) });
-    if (e && e.code === 'goals_invalid') return res.status(400).json({ ok: false, reason: 'goals_invalid', words: GOAL_WORDS.goals_invalid });
-    fail(res, 500, 'plan_failed', { error: e && e.message });
-  }
-});
-
-router.delete('/goals', gate, (req, res) => {
-  if (req.body && typeof req.body === 'object' && Object.keys(req.body).length) return badRequest(res, { error: 'DELETE /goals takes no body.' });
-  try {
-    res.json({ ok: true, goals: setSetupGoals(null) });
   } catch (e) {
     if (e && e.code === 'config_unreadable') return res.status(409).json({ ok: false, reason: 'config_unreadable', words: W('Your settings file could not be read, so nothing was saved.', e.message) });
     fail(res, 500, 'plan_failed', { error: e && e.message });
@@ -1463,7 +1456,7 @@ export function laneTrouble(st) {
 async function backupItem(now) {
   const bk = await backupFacts();
   const lane = await laneSwitchRow(bk, now);
-  const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || UNNAMED_COMPUTER, here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
+  const computers = computersFact(bk);
   return {
     ok: true, id: 'backup', kind: 'backup', title: W('Backup'),
     rows: [

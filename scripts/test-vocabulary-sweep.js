@@ -45,6 +45,8 @@ const RM = await import('../src/public/next/views/projects/read-model.js');
 const RP = await import('../src/public/next/views/projects/read-page.js');
 const SM = await import('../src/public/next/views/setup/model.js');
 const SP = await import('../src/public/next/views/setup/page.js');
+const WID = await import('../src/public/next/views/setup/wide.js');
+const SCR = await import('./test-helpers/setup-screen.mjs');
 const ITEMS = await import('../src/public/next/views/setup/items.js');
 const TGT = await import('../src/public/next/views/setup/target.js');
 const SKILLS = await import('../src/public/next/views/setup/flows/skills.js');
@@ -207,22 +209,22 @@ section('§2 the Setup panel, over the Agents\' brain section in every item stat
     for (const pro of [false, true]) {
       const ov = clone(OV);
       for (const s of ov.sections) for (const i of (s.items || [])) i.state = st;
-      for (const s of ov.sections) renders('Setup v2 · every item ' + st + ' · ' + s.id + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(ov, { open: s.id, pro }));
+      for (const at of SCR.PLACES) renders('Setup v2 · every item ' + st + ' · ' + at + ' · ' + (pro ? 'Pro' : 'Simple'), () => SCR.setupScreen(ov, { at, pro }));
     }
   }
   for (const f of ['overview-first-run', 'overview-macbook', 'overview-pro', 'overview-team']) {
     const ov = FX2(f);
-    for (const pro of [false, true]) renders('Setup v2 · ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => ov.sections.map((s) => SP.panelHtml(ov, { open: s.id, pro })).join(''));
+    for (const pro of [false, true]) renders('Setup v2 · ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => SCR.PLACES.map((at) => SCR.setupScreen(ov, { at, pro, wide: pro })).join(''));
   }
-  for (const f of ['item-project-exhibit', 'item-harness-antigravity', 'item-harness-claude-app-extension', 'item-domain', 'item-sharedbrain', 'item-backup']) {
+  for (const f of ['item-project-exhibit', 'item-harness-antigravity', 'item-harness-claude-app-extension', 'item-backup']) {
     const ans = FX2(f);
     for (const pro of [false, true]) {
-      const view = { section: TGT.sectionOfItem(ans.id), kind: 'item', item: ans.id, drill: ITEMS.drillModel(ans, { pro }) };
-      renders('Setup v2 · drill-in ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: view.section, pro, view }));
+      const line = { key: ans.id, kind: ans.kind === 'project' ? 'project' : 'agent', harness: ans.id.slice(8), title: 'x', word: 'Ready', markKind: 'ready' };
+      renders('Setup v2 · page ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => (ans.kind === 'backup' ? SCR.setupScreen(OV, { at: 'backup', pro, lane: ans }) : (ans.kind === 'project' ? WID.projectHtml : WID.agentHtml)(line, null, { pro, dm: ITEMS.drillModel(ans, { pro }), optional: [] })));
     }
   }
-  renders('Setup · the whole overview, every section open in turn', () => OV.sections.map((s) => SP.panelHtml(OV, { open: s.id, pro: true })).join(''));
-  renders('Setup · unread (null overview)', () => SP.panelHtml(null, { pro: false }));
+  renders('Setup · the whole overview, every section open in turn', () => SCR.PLACES.map((at) => SCR.setupScreen(OV, { at, pro: true })).join(''));
+  renders('Setup · unread (null overview)', () => SCR.setupScreen(null, { pro: false }));
   // v4.17.0 (A9): the skills update's preview — one folder replaced, one newer copy kept (✓, never ◆).
   const plan = { ok: true, platform: 'darwin', token: 't', words: { simple: 'Antigravity’s skills', pro: 'p' },
     items: [
@@ -232,8 +234,7 @@ section('§2 the Setup panel, over the Agents\' brain section in every item stat
   for (const pro of [false, true]) {
     const st = SKILLS.flow.init({ args: { harness: 'antigravity' } });
     Object.assign(st, { loading: false, label: 'Antigravity', plan });
-    const html = renders('Setup · Update the skills preview · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: 'connect', pro,
-      view: { section: 'connect', kind: 'flow', flow: 'skills', flowHtml: SKILLS.flow.html(st, { pro }) } }));
+    const html = renders('Setup · Update the skills preview · ' + (pro ? 'Pro' : 'Simple'), () => SP.sectionPageHtml('connect', 'flow', SP.stepFrame('skills', SKILLS.flow.html(st, { pro }))));
     const at = html.indexOf('data-su-sec="connect"');
     const end = html.indexOf('<section class="su-sec', at + 1);
     const sec = at === -1 ? '' : html.slice(at, end === -1 ? undefined : end);

@@ -526,7 +526,7 @@ export function needsDetail(board) {
 
 // ── /api/presence (v4.18.0, §6) ──────────────────────────────────────────
 
-const TASK_RANK = { 'in-progress': 0, blocked: 1, 'in-review': 2, todo: 3 };
+const TASK_RANK = { 'in-progress': 0, blocked: 1, 'in-review': 2, done: 3, todo: 4 };
 
 /**
  * The fast lane's facts on this computer, for presence: is it on here, and
@@ -650,7 +650,8 @@ export async function presenceOrchestration(now = Date.now()) {
       const mine = tasks.filter((t) => t.by === a.agent && TASK_RANK[t.state] !== undefined)
         .sort((x, y) => TASK_RANK[x.state] - TASK_RANK[y.state]);
       const reviewing = tasks.filter((t) => t.review === a.agent && t.state === 'in-review');
-      const t = mine.find((x) => x.state !== 'todo') || reviewing[0] || mine[0] || null;
+      // v4.22.0: a finished task is shown when nothing is in hand: the person sees that it finished.
+      const t = mine.find((x) => x.state !== 'todo' && x.state !== 'done') || reviewing[0] || mine[0] || null;
       const as = !t ? null : t.by === a.agent ? 'build' : 'review';
       const fact = { role, project: p.project, domain: p.domain, task: t ? { project: p.project, id: t.id, title: t.title, state: t.state, as } : null };
       const prev = agents.get(a.agent);

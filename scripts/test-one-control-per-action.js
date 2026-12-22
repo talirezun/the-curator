@@ -168,8 +168,8 @@ function screen(name, htmlOrFn, pro) {
   }
   for (const c of controlsOf(html, { pro })) {
     // A row's open door is labelled by its ITEM (a harness's name), not by a verb —
-    // a list row of the kit, a project's row in the sidebar, and a row of the wide Setup's tree.
-    if (!c.label || /(^| )data-(kit-row-open|mem-project)=|(^| )data-su-act=branch( |$)/.test(c.action)) continue;
+    // a list row of the kit, a project's row in the sidebar, a row of Setup's blocks, and a line that opens a page there.
+    if (!c.label || /(^| )data-(kit-row-open|mem-project)=|(^| )data-su-act=(branch|open-line)( |$)/.test(c.action)) continue;
     // v4.21.0 (owner rule, the action chip): a state door now SHOWS the action its state asks for ("◆ Update ›"),
     // the same verb as the Setup button it leads to, so for G2 it is named by the STATE it stands for (data-said),
     // exactly the word it showed before v4.21.0: one state word stays ONE type of control app-wide.
@@ -289,17 +289,14 @@ for (const [name, d] of PAYLOADS) {
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel — every section open in turn (Simple and Pro)');
 {
+  const SS = await import('./test-helpers/setup-screen.mjs');
   const dir = path.join(ROOT, 'scripts/fixtures/setup-api');
   const files = [...readdirSync(path.join(dir, 'v2')).filter((f) => /^overview-.*\.json$/.test(f)).sort().map((f) => 'v2/' + f)];
   for (const f of files) {
     const OV = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
     for (const pro of [false, true]) {
-      // v4.17.1 (A31): a section is a LEVEL-2 page (Back + its body), as the panel draws it now.
-      for (const s of (OV.sections || []).filter((x) => x && x.id !== 'connect' && x.id !== 'agents-brain')) {
-        let html = '';
-        try { html = '<div class="su-panel">' + LVL.crumbHtml(s.title || s.id) + SP.sectionBodyHtml(clone(OV), { pro }, s.id) + '</div>'; } catch (e) { ok(false, 'Setup · ' + f + ' · ' + s.id + ' rendered', e && e.message); continue; }
-        screen('Setup · ' + f + ' · ' + s.id + ' · ' + (pro ? 'Pro' : 'Simple'), html, pro);
-      }
+      // v4.22.0: every layer's page, narrow (Back + its body) and wide (beside the blocks).
+      for (const at of SS.PLACES) for (const wide of [false, true]) screen('Setup · ' + f + ' · ' + at + ' · ' + (wide ? 'wide' : 'narrow') + ' · ' + (pro ? 'Pro' : 'Simple'), () => SS.setupScreen(clone(OV), { at, pro, wide, rest: true }), pro);
     }
   }
   // v4.17.0 (F): a flow on screen — Connect's step 1 (its ONE md primary, Continue).
@@ -307,7 +304,7 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
   const OV2 = JSON.parse(readFileSync(path.join(dir, 'v2/overview-macmini.json'), 'utf8'));
   for (const pro of [false, true]) {
     const st = Object.assign(CF.flow.init({ args: {}, flow: 'connect' }), { harnesses: JSON.parse(readFileSync(path.join(dir, 'harnesses.json'), 'utf8')).harnesses });
-    screen('Setup · Connect step 1 · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LVL.crumbHtml('Connect your AI agent') + SP.sectionBodyHtml(clone(OV2), { pro, view: { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(st, { pro }) } }, 'connect') + '</div>', pro);
+    screen('Setup · Connect step 1 · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LVL.crumbHtml('Connect your AI agent') + SP.sectionPageHtml('connect', 'flow', SP.stepFrame('connect', CF.flow.html(st, { pro }))) + '</div>', pro);
   }
 }
 
@@ -353,7 +350,9 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
     const m = LF.leftModel(clone(OV), { plan, settled: new Set(), commit: null });
     if (!m.known) continue;
     for (const pro of [false, true]) {
-      screen('Setup L1 · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.levelOneHtml(m, { done: [{ id: 'd1', text: 'OpenCode connected', kind: 'ready', runIds: ['20261213T101010Z-abcdef'] }], sections: m.sections, recent: true }) + '</div>', pro);
+      const next = LF.nextCard(m, { seen: [] });
+      screen('Setup L1 · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.levelOneHtml({ done: [{ id: 'd1', text: 'OpenCode connected', kind: 'ready', runIds: ['20261213T101010Z-abcdef'] }], recent: true,
+        card: next ? LV.cardHtml(next, { id: 'su-card' }) : WD.nothingHtml(), rest: LF.restWords(m, next), tree: TR.treeHtml(m, { row: 'left', kid: null }, { left: false }) }) + '</div>', pro);
       screen('Setup wide · ' + name + ' · What is left · ' + (pro ? 'Pro' : 'Simple'), WD.widePanelHtml(m, { pro, tree: TR.treeHtml(m, { row: 'left', kid: null }, {}), title: 'What is left', hideTitle: true, row: 'left', door: '', done: [], bodyHtml: WD.leftHtml(m, { pro, done: [], runs: [{ runId: '20261213T101010Z-abcdef', kind: 'apply', items: [{ outcome: 'written', words: { simple: 'CLAUDE.md written' } }] }] }) }), pro);
       for (const line of m.projects.concat(m.agents)) {
         const item = m.items.find((i) => i.key === line.key) || null;
@@ -362,7 +361,7 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
         const dm = IT0.drillModel({ ok: true, id: line.key, kind: line.kind, title: line.title, rows: rows.filter((r) => (line.kind === 'project') === /^(folder|file|harness)/.test(r.id)), actions: [] }, { pro });
         const at = { row: line.key, kid: null };
         screen('Setup wide · ' + name + ' · ' + line.key + ' · ' + (pro ? 'Pro' : 'Simple'), WD.widePanelHtml(m, { pro, tree: TR.treeHtml(m, at, {}), title: line.title, row: line.key, door: WD.doorWords(line.key), done: [], bodyHtml: (line.kind === 'project' ? WD.projectHtml : WD.agentHtml)(line, item, { pro, dm, optional: [], settling: false }) }), pro);
-        screen('Setup L2 · ' + name + ' · ' + line.key + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.itemPageHtml(line, item, { done: [], facts: [{ kind: 'ready', title: 'Folder', word: 'Ready' }] }) + '</div>', pro);
+        screen('Setup L2 · ' + name + ' · ' + line.key + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.crumbHtml(line.title) + (line.kind === 'project' ? WD.projectHtml : WD.agentHtml)(line, item, { pro, dm, optional: [], settling: false }) + '</div>', pro);
       }
     }
   }
@@ -372,6 +371,8 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
 section('§2c Setup’s item pages, the instruction files’ routes, the Agent harnesses page (v4.19.0)');
 {
   const IT = await import('../src/public/next/views/setup/items.js');
+  const LAY = await import('../src/public/next/views/setup/layers.js');
+  const WD2 = await import('../src/public/next/views/setup/wide.js');
   const RT = await import('../src/public/next/shared/route.js');
   const RTM = await import('../src/public/next/shared/route-mark.js');
   const AH = await import('../src/public/next/views/projects/agents-here.js');
@@ -379,12 +380,14 @@ section('§2c Setup’s item pages, the instruction files’ routes, the Agent h
   const dir = path.join(ROOT, 'scripts/fixtures/setup-api/v2');
   const OV = JSON.parse(readFileSync(path.join(dir, 'overview-pro.json'), 'utf8'));
   const AGE = /\b(?:just now|\d+ [a-z]+ ago)\b/g;
-  for (const f of readdirSync(dir).filter((x) => /^item-.*\.json$/.test(x)).sort()) {
+  for (const f of readdirSync(dir).filter((x) => /^item-(project|harness|backup).*\.json$/.test(x)).sort()) {
     const ans = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
     for (const pro of [false, true]) {
       const drill = IT.drillModel(clone(ans), { pro });
       const name = 'Setup · ' + f + ' · ' + (pro ? 'Pro' : 'Simple');
-      screen(name, () => '<div class="su-panel">' + SP.sectionBodyHtml(clone(OV), { pro, view: { section: drill.section, kind: 'item', item: ans.id, drill } }, drill.section) + '</div>', pro);
+      const line = { key: ans.id, kind: ans.kind === 'project' ? 'project' : 'agent', harness: ans.id.slice(8), title: drill.title, word: 'Ready', markKind: 'ready' };
+      const github = OV.sections.find((x) => x.id === 'github') || {};
+      screen(name, () => '<div class="su-panel">' + (ans.kind === 'backup' ? LAY.githubHtml(clone(OV), { ans, rows: github.rows || [], pro }) : (ans.kind === 'project' ? WD2.projectHtml : WD2.agentHtml)(line, null, { pro, dm: drill, optional: [] })) + '</div>', pro);
       // One time per row (a row about OTHER computers says each one's own "as of").
       const from = new Set(ans.rows.filter((r) => r.route && r.route.from).map((r) => r.id));
       const twice = drill.rows.filter((r) => r.id !== 'computers' && !from.has(r.id)).map((r) => [r.title, r.sub, r.route ? (pro ? r.route.words.pro : r.route.words.simple) : ''].join(' · ')).filter((t) => (t.match(AGE) || []).length > 1);

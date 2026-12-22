@@ -236,18 +236,6 @@ export function cardBody(st, ctx) {
   });
 }
 
-/** The Connect head while step 3 is open (UX1 item 2): it follows the rows, never the server alone. */
-export function connectHead(st, pro) {
-  if (!st || st.step !== 3) return null;
-  const who = st.label || '';
-  if (st.undo && st.undo.result && st.undo.result.ok !== false) return { who, kind: 'off', word: 'Not connected' };
-  if (!st.checklist) return { who, kind: 'working', word: 'Checking…' };
-  const cm = checklistModel(st.checklist, who || 'it', pro);
-  if (!cm.rows.length) return { who, kind: 'working', word: 'Checking…' };
-  if (cm.left === 0) return { who, kind: 'ready', word: 'Connected' };
-  return { who, kind: 'waiting', word: cm.left === 1 ? 'step left' : 'steps left', count: cm.left };
-}
-
 function checklistUrl(st) {
   const role = st.role === 'team' ? 'knowledge' : st.role || 'knowledge';
   let q = 'harness=' + encodeURIComponent(st.harness) + '&role=' + encodeURIComponent(role);

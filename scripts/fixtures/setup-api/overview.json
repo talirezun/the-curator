@@ -6,14 +6,6 @@
     "named": false,
     "platform": "darwin"
   },
-  "goals": {
-    "chosen": [
-      "your-brain",
-      "connect",
-      "agents-brain"
-    ],
-    "source": "default"
-  },
   "counted": 4,
   "ready": 2,
   "next": {
@@ -62,7 +54,8 @@
               "step": 1,
               "args": {}
             }
-          }
+          },
+          "names": []
         },
         {
           "id": "knowledge-folder",
@@ -79,7 +72,8 @@
           "mark": null,
           "route": null,
           "use": null,
-          "act": null
+          "act": null,
+          "place": ""
         }
       ],
       "actions": [],
@@ -430,6 +424,7 @@
         }
       ],
       "nowYouCan": null,
+      "teams": [],
       "shown": false
     },
     {
@@ -470,6 +465,12 @@
               "step": 1,
               "args": {}
             }
+          },
+          "facts": {
+            "repo": "",
+            "lastBackupAt": null,
+            "auto": false,
+            "computers": []
           }
         }
       ],

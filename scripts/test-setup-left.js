@@ -12,7 +12,7 @@
  * checks:
  *   §1 the count rule (reviews never count; no-folder and manual agents are quiet lines)
  *   §2 one row per project / agent (C1, C4) and the three levels (C2, R5)
- *   §3 the next card, its grouping, "1 of N", Fix everything (hidden for 0–1)
+ *   §3 the next card, its grouping, Fix everything (hidden for 0–1)
  *   §4 Home's levels from the SAME answer: rows that open Setup == the head's N;
  *      the rail badge = red + amber, red tone when an agent can't work
  *   §5 the markup: ONE primary per level-1 screen, lines only open (no
@@ -52,12 +52,13 @@ const { W, proj, harness, file, macOverview, macPlan } = await import('./fixture
 section('§1 the count rule');
 const ov = macOverview();
 const m = L.leftModel(ov, { plan: macPlan(), settled: new Set() });
-ok(m.known && m.count === 7, 'the MacBook has 7 left (the pictures\' "Setup · 7 left"): OpenCode, 2 team repositories, 3 older sections, Codex\'s skills', m.items.map((i) => i.key));
+ok(m.known && m.count === 3 && m.needs.map((i) => i.title).join() === 'OpenCode,kite-relay,silver-harbor', '★ v4.22.0 (B2 F15): 3 left, what needs the person: OpenCode and the two team repositories', m.needs.map((i) => i.key));
+ok(m.later.length === 4 && m.later.every((i) => i.word === 'Update available') && m.count + m.later.length === m.items.length, '★ …the 3 older sections and Codex\'s skills still work: “When you have time”, in no number', m.later.map((i) => i.key));
 ok(!m.items.some((i) => /projects\/projects|projects\/posts/.test(i.key)), 'a project with no folder here is never counted');
 ok(m.projects.filter((l) => l.word === 'Folder not set').length === 2 && m.projects.filter((l) => l.word === 'Folder not set').every((l) => l.dim && !l.counted), '…it is a quiet "Folder not set" line (one word, A31 rule 4)');
 const manual = L.leftModel({ ...ov, sections: ov.sections.map((s) => (s.id === 'connect' ? { ...s, items: [harness('antigravity', 'Antigravity', { state: 'off', manual: true })] } : s)) }, { plan: macPlan() });
 ok(!manual.items.some((i) => i.kind === 'agent') && manual.agents[0].word === 'Not connected' && manual.agents[0].dim, 'an agent Setup cannot connect by itself here (Antigravity on Windows) is a quiet "Not connected" line, never counted (picture 09)');
-ok(L.leftTitle(m) === 'Setup · 7 left' && L.leftTitle({ known: true, count: 0 }) === 'Setup · nothing left', 'the head says "Setup · N left" / "Setup · nothing left" (no ring, no "N of M ready")');
+ok(L.leftTitle(m) === 'Setup · 3 left' && L.leftTitle({ known: true, count: 0 }) === 'Setup · nothing left', 'the head says "Setup · N left" / "Setup · nothing left" (no ring, no "N of M ready")');
 
 section('§2 one row per project and per agent; three levels');
 ok(m.items.filter((i) => i.key === 'project:projects/kite-relay').length === 1, 'C1: kite-relay\'s three harness rows are ONE item');
@@ -76,18 +77,17 @@ ok(L.leftModel(null).known === false && L.leftModel({ ok: true, v: 1, sections: 
 
 section('§3 the next card and Fix everything');
 const card = L.nextCard(m);
-ok(card && card.key === 'harness:opencode' && card.index === 1 && card.of === 7, 'the next card is OpenCode, "1 of 7"');
+ok(card && card.key === 'harness:opencode' && card.index === 1 && card.of === 3, 'the next card is OpenCode');
 const m2 = L.leftModel({ ...ov, sections: ov.sections.map((s) => (s.id === 'connect' ? { ...s, items: s.items.filter((i) => i.id !== 'harness:opencode') } : s)) }, { plan: macPlan() });
 const c2 = L.nextCard(m2);
-ok(c2.key === 'project:projects/cedar-notes' && c2.items.length === 1 && c2.title === 'cedar-notes · agent instructions' && c2.word === 'Update available',
-  'with OpenCode done, the FIRST instructions card is one project of yours alone (picture 03a: cedar-notes, never a team repository)', c2 && c2.title);
-const c3 = L.nextCard(m2, { seen: ['cedar-notes'] });
-ok(c3.key === 'instructions:all' && c3.items.length === 5 && /agent instructions$/.test(c3.title), 'once one was updated, ONE card covers the rest together (03b/06a; the team repositories ask on it)', c3 && c3.title);
-const c3h = V.cardHtml(c3, { id: 'c' });
-ok(/The same update as cedar-notes/.test(c3h) && /kite-relay and silver-harbor are shared with your team: the same card asks you about them/.test(c3h), '…and says so: "The same update as cedar-notes…", the team repositories asked on the same card');
+ok(c2.key === 'instructions:all' && c2.items.length === 2 && c2.items.every((i) => i.team) && c2.title === 'kite-relay and silver-harbor · agent instructions', 'with OpenCode done, the two team repositories ask on ONE card; an optional update is never the next card', c2 && c2.title);
+ok(/are shared with your team: the same card asks you about them/.test(V.cardHtml(c2, { id: 'c' })), '…and says so');
+const mu = L.leftModel({ ...ov, sections: ov.sections.map((s) => (s.id === 'connect' ? { ...s, items: [harness('codex', 'Codex', { skills: 'older' })] } : s)) }, { plan: macPlan(), settled: new Set(['projects/kite-relay', 'projects/silver-harbor']) });
+ok(mu.count === 0 && L.nextCard(mu) === null && L.restWords(mu, null) === '4 updates', 'only updates: nothing is left, no card, one line “4 updates”', [mu.count, L.restWords(mu, null)]);
+ok(L.restWords(m, card) === '2 more · 4 updates', 'the line under the card: “2 more · 4 updates”', L.restWords(m, card));
 ok(m.fixAll.length === 5 && m.fixAll.every((i) => !i.team), 'Fix everything covers 5 of the 7: OpenCode, 3 sections, Codex — never a team repository', m.fixAll.map((i) => i.key));
-ok(/5 of 7/.test(V.fixAllLineHtml(m)), '"5 of 7 · one Undo"');
-ok(V.fixAllLineHtml({ fixAll: [m.fixAll[0]], count: 1 }) === '' && V.fixAllLineHtml({ fixAll: [], count: 0 }) === '', 'Fix everything is hidden when it would cover 0 or 1 (round 3)');
+ok(/5 of 7/.test(V.fixAllLineHtml(m)), '"5 of 7 · one Undo": of everything listed');
+ok(V.fixAllLineHtml({ fixAll: [m.fixAll[0]], items: [1] }) === '' && V.fixAllLineHtml({ fixAll: [], items: [] }) === '', 'Fix everything is hidden when it would cover 0 or 1 (round 3)');
 
 section('§4 Home reads the SAME answer');
 const active = [
@@ -99,30 +99,32 @@ const active = [
   { key: 'you:projects', brain: 'you', name: 'Projects', choices: 3, title: '3 choices wait in Projects', fix: { kind: 'review', label: 'Review…', target: 'projects' }, snoozable: true },
   { key: 'you:lectures', brain: 'you', name: 'Lectures', choices: 2, title: '2 choices wait in Lectures', fix: { kind: 'review', label: 'Review…', target: 'lectures' } },
 ];
-// Third review 2: Home's reason for a section is read from the item AS THE SERVER BUILDS IT (title and summary are {simple, pro}), never a hand-made string.
+// v4.22.0 (B2 F18): a new person's first steps are named one by one, read from the items AS THE SERVER BUILDS THEM.
 {
   const { mkItem, mkSection } = await import('../src/routes/setup-overview.js');
-  const real = mkSection('your-brain', 'Your brain', { state: 'needs-you', items: [
-    mkItem({ id: 'domain:early', kind: 'domain', state: 'needs-you', title: 'Early Computing', summary: { simple: 'No pages yet · add a source', pro: 'No pages yet · add a source' } }),
-  ] });
-  ok(typeof real.items[0].summary === 'object' && L.firstUnready(real) === 'No pages yet · add a source', '★ third review 2: the reason is read from the server\'s own {simple, pro} item: "No pages yet · add a source"', [real.items[0], L.firstUnready(real)]);
-  const titleOnly = mkSection('your-brain', 'Your brain', { state: 'needs-you', items: [mkItem({ id: 'api-key', kind: 'api-key', state: 'needs-you', title: 'API key', summary: '' })] });
-  ok(L.firstUnready(titleOnly) === 'API key', '…and an item with no summary says its own title (also {simple, pro})', L.firstUnready(titleOnly));
-  ok(L.firstUnready({ items: [] }) === '', '…none: empty, so Home says "Not set up yet"');
+  const gs = (key, folder = 'ready') => mkSection('get-started', 'Get started', { state: key === 'needs-you' || folder !== 'ready' ? 'needs-you' : 'ready', items: [mkItem({ id: 'api-key', kind: 'api-key', state: key, title: 'API key', summary: '' }), mkItem({ id: 'knowledge-folder', kind: 'knowledge-folder', state: folder, title: 'Knowledge folder', summary: '' })] });
+  const yb = (items, state = 'needs-you') => mkSection('your-brain', 'Your brain', { state, items });
+  const dom = mkItem({ id: 'domain:early', kind: 'domain', state: 'needs-you', title: 'Early Computing', summary: '' });
+  const S = (sections, o) => L.startItems({ ok: true, v: 2, sections, ...o }).map((i) => i.title + ' → ' + i.target.flow);
+  ok(S([gs('needs-you'), yb([])]).join() === 'Add an API key → api-key,Name your first domain → new-domain', '★ the first day: a key and a domain, each with its own press', S([gs('needs-you'), yb([])]));
+  ok(S([gs('ready'), yb([dom])]).join() === 'Add your first source → first-source' && L.startItems({ ok: true, v: 2, sections: [gs('ready'), yb([dom])] })[0].detail === 'Early Computing has no pages yet', 'a domain with no pages: the first source, for that domain');
+  ok(S([gs('off'), yb([dom])], { agentsOnly: true }).length === 0 && S([gs('off'), yb([])], { agentsOnly: true }).join() === 'Name your first domain → new-domain', 'only agents: no key and no source is asked for');
+  ok(S([gs('ready'), yb([dom], 'ready')]).length === 0, 'all there: none');
 }
 // Owner Q1: the head's sentence says "your agents work" only when it is true.
 {
-  const ag = (o) => ({ kind: 'agent', markKind: 'ready', word: 'Connected', facts: { lastAsked: '2 hr ago' }, ...o });
-  const S = (agents, count, red = 0) => L.leftSentence({ known: true, count, red, agents });
-  ok(S([ag({}), ag({})], 4) === 'Your agents work. 4 things are left.', '★ nothing red, agents connected and used: "Your agents work. 4 things are left."', S([ag({}), ag({})], 4));
-  ok(S([ag({})], 1) === 'Your agent works. 1 thing is left.', '…singular for one agent and one thing', S([ag({})], 1));
-  ok(/^No agent is connected on this computer yet\. 2 things are left\.$/.test(S([ag({ markKind: 'off', word: 'Not connected' })], 2)), '…no agent connected: it says that, never "work"', S([ag({ markKind: 'off' })], 2));
-  ok(/connected, but none has worked here yet\. 3 things are left\.$/.test(S([ag({ facts: { lastAsked: '' } })], 3)) && !/work\./.test(S([ag({ facts: { lastAsked: '' } })], 3).replace('has worked', '')), '…connected but never used here: it says so', S([ag({ facts: {} })], 3));
-  ok(S([ag({})], 2, 1) === '1 stops an agent from working.' && L.leftSentence({ known: true, count: 0 }) === 'Everything is set up on this computer.', '…red and nothing-left sentences as before');
+  const ag = (o) => ({ kind: 'agent', markKind: 'ready', word: 'Connected', connected: true, facts: { lastAsked: '2 hr ago' }, ...o });
+  const S = (agents, items = [], red = 0) => L.leftSentence({ known: true, count: items.length, items, red, agents });
+  const start = { group: 'start' };
+  ok(S([ag({}), ag({})]) === 'Your agents work.' && S([ag({})]) === 'Your agent works.', '★ connected and used: “Your agents work.” The number stands in the title, never here');
+  ok(S([ag({ connected: false, markKind: 'off' })]) === 'No agent is connected on this computer yet.', '…no agent connected: it says that, never "work"');
+  ok(S([ag({ connected: false, markKind: 'off' })], [start, start]) === 'Two steps to begin.' && S([], [start]) === 'One step to begin.', '★ B2 F18: a new person reads how many steps there are, not that no agent is connected');
+  ok(S([ag({ facts: { lastAsked: '' } })]) === 'Your agent is connected, but none has worked here yet.' && /none has worked here yet/.test(S([ag({ markKind: 'waiting', word: 'Waiting' })])), '…connected but never used here, or not tried since: it says so');
+  ok(S([ag({})], [], 1) === '1 stops an agent from working.', '…a red one first');
 }
 const lv = HM.homeLevels(active, m);
 const opensSetup = [...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup);
-ok(opensSetup.length === m.count && lv.setupRows === m.count, 'Home\'s rows that open Setup == Setup\'s head (7)', opensSetup.length);
+ok(opensSetup.length === m.items.length && lv.setupRows === m.count && lv.red.concat(lv.amber).filter((r) => r.setup).length === m.count, 'Home\'s red and amber rows that open Setup == Setup\'s head (3); the updates stand under When you have time', opensSetup.length);
 ok(!lv.amber.concat(lv.grey).some((r) => /Instructions old|No save yet|have no folder/.test(r.title)), 'the per-harness rows, the no-folder group and "No save yet" (B7) are gone from Home');
 ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.grey.find((r) => r.title === 'Your brain · Projects').detail === '3 choices wait in Health', 'Health reviews are grey rows titled "Your brain · ‹domain›", never counted by Setup');
 ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project kite-relay,Project silver-harbor', 'red: OpenCode · amber: Project kite-relay, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
@@ -134,31 +136,35 @@ ok((hp.match(/data-level="red"/g) || []).length >= 1 && /An agent can’t work/.
 ok(HM.homeSentence({ red: lv.red, needsCount: 3 }).startsWith('OpenCode can’t work'), 'Home\'s sentence names the agent that can\'t work');
 
 section('§5 the markup');
-const html = V.levelHead(m, { checking: false }) + V.levelOneHtml(m, { done: [], sections: m.sections, recent: true });
+const T = await import('../src/public/next/views/setup/tree.js');
+const WI = await import('../src/public/next/views/setup/wide.js');
+const one = (mm) => { const c = L.nextCard(mm); return V.levelHead(mm, { checking: false }) + V.levelOneHtml({ done: [], card: c ? V.cardHtml(c, { id: 'su-card' }) : WI.nothingHtml(), rest: L.restWords(mm, c), tree: T.treeHtml(mm, { row: 'left', kid: null }, { left: false }), recent: true }); };
+const html = one(m);
 ok((html.match(/btn-primary/g) || []).length === 1, 'level 1 has ONE primary (the next card\'s verb)');
 ok(/Connect…/.test(html) && !/Fix it\b|Try again|Fix all in/.test(html), 'the card\'s first press is "Connect…" (kit asks); no "Fix it" / "Try again" / "Fix all in"');
-const lines = html.split('<li>').slice(1).map((x) => x.split('</li>')[0]);
-ok(lines.length === m.projects.length + m.agents.length + m.sections.length + 1 && lines.every((x) => (x.match(/<button/g) || []).length === 1 && /data-su-act="open-line"/.test(x)), 'every line is ONE button that opens its card (no button inside a line)');
+ok(!/<button[^>]*>(?:(?!<\/button>)[\s\S])*<button/.test(html) && m.projects.filter((l) => l.word !== 'Folder not set').concat(m.agents).every((l) => html.includes('id="' + T.rowId(l.key) + '"')), 'every project and agent is ONE row that opens its page (no button inside a row)');
 ok((html.match(/data-su-act="dismiss"/g) || []).length === 1, 'ONE close control (the ×)');
 ok(V.levelHead(m, { checking: true }).includes('su-checking"') && !V.levelHead(m, { checking: true }).includes('su-checking is-off') && V.levelHead(m, {}).includes('su-checking is-off'), '"Checking…" sits at the end of the head\'s sentence and is reserved when quiet (no new line, nothing moves)');
 const plain = html.replace(/<[^>]+>/g, ' ');
 ok(!/\b[a-z]+_[a-z_]+\b|\d{4}-\d{2}-\d{2}T|\bblock\b|claude-desktop|projects\/projects/.test(plain), 'D4: no codes, ISO timestamps, "block" or raw ids in Simple', (plain.match(/\b[a-z]+_[a-z_]+\b|\d{4}-\d{2}-\d{2}T|\bblock\b|claude-desktop/) || [])[0]);
-ok(html.indexOf('>Projects<') < html.indexOf('>Agents<'), 'one order: Projects, then Agents');
-const pg = V.itemPageHtml(m.projects.find((l) => l.title === 'lantern'), m.items.find((i) => i.title === 'lantern'), { facts: [{ kind: 'ready', title: 'Latest handoff', word: 'Saved' }] });
-ok(/data-su-act="level-back"/.test(pg) && /Update…/.test(pg) && (pg.match(/btn-primary/g) || []).length === 1, 'level 2: a real Back button, the item\'s own card with ONE verb ("Update…")');
+ok(html.indexOf('>Agents<') < html.indexOf('>Projects<'), 'one order: Agents, then Projects, the only list without a limit');
+const lantern = m.projects.find((l) => l.title === 'lantern');
+const pg = V.crumbHtml('lantern') + WI.projectHtml(lantern, m.items.find((i) => i.title === 'lantern'), { dm: { rows: [] } });
+ok(/data-su-act="level-back"/.test(pg) && /Update…/.test(pg) && (pg.match(/btn-primary/g) || []).length === 1, 'level 2: a real Back button, the page with ONE verb ("Update…")');
 const cb = V.copyButton({ id: 'su-x', label: 'Copy the entry' });
 ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).length === 1, 'a copy button carries both labels in one cell (D10)');
 
 {
   // v4.22.0 (C1 F4, F1): an agent that is connected and has not asked anything since is not a finished state.
   const o = macOverview(); const it = o.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:antigravity');
-  Object.assign(it, { state: 'waiting', removable: true });
-  const page = (agent) => { const mm = L.leftModel(o, { plan: macPlan() }); return V.itemPageHtml(mm.agents.find((l) => l.harness === 'antigravity'), null, { agent }); };
+  Object.assign(it, { state: 'waiting', removable: true, tryIt: { text: 'x' } });
+  { const l = L.leftModel(o, { plan: macPlan() }).agents.find((x) => x.harness === 'antigravity'); ok(l.word === 'Waiting' && l.markKind === 'waiting' && l.connected === true, '★ its row reads “Waiting”, never a green tick', l); }
+  const page = (agent) => { const mm = L.leftModel(o, { plan: macPlan() }); return WI.agentHtml(mm.agents.find((l) => l.harness === 'antigravity'), null, { agent, dm: { rows: [] } }); };
   const txt = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const a = page({ tryIt: { text: 'Restart Antigravity. Then ask it: “list my domains”.' } });
-  ok(/data-state="waiting"/.test(a) && /Restart Antigravity\. Then ask it: “list my domains”\. This turns ✓ by itself/.test(txt(a)) && !/Nothing is left/.test(a) && !/data-state="ready"/.test(a), '★ connected, not tried: the restart and one question, never “Nothing is left” or a ✓', txt(a));
-  const b = page({});
-  ok(/Nothing is left to set up for Antigravity/.test(b) && !/Restart/.test(b), 'heard from: finished', txt(b));
+  ok(/Restart Antigravity\. Then ask it: “list my domains”\. This turns ✓ by itself/.test(txt(a)) && !/Nothing is left/.test(a), '★ connected, not tried: the restart and one question, never “Nothing is left”', txt(a));
+  delete it.tryIt;
+  ok(L.leftModel(o, { plan: macPlan() }).agents.find((x) => x.harness === 'antigravity').word === 'Connected' && !/Restart/.test(page({})), 'heard from: Connected, and nothing more is asked');
   const c = page({ strays: ['~/x also has an entry'] });
   ok(/~\/x also has an entry/.test(c) && /data-su-act="copy-entry"/.test(c) && /data-never-pro/.test(c), '★ an old entry in another of its files: said, with Copy the entry, never Pro-only', txt(c));
   // C1 F5: a folder that is only not marked: never "its instruction file has no Curator section".
@@ -167,7 +173,7 @@ ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).l
 
 section('§6 the team choice settles; the commit row (B6)');
 const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/kite-relay', 'projects/silver-harbor']) });
-ok(settled.count === 5 && settled.amber === 0 && settled.projects.find((l) => l.title === 'kite-relay').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): 5 left, no amber');
+ok(settled.count === 1 && settled.amber === 0 && settled.projects.find((l) => l.title === 'kite-relay').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): OpenCode is left, no amber');
 // v4.21.0 (F1): the commit row is read from the server's facts on each project item (`commit`:
 // the Curator files a Setup press changed that git says are not committed), never from a note kept in the browser.
 const projectsOf = (o) => { const sec = o.sections.find((x) => x.id === 'agents-brain'); return [].concat(sec.items || [], (sec.fold && sec.fold.items) || [], sec.rest || []); };
@@ -208,7 +214,8 @@ ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skil
   const all = m.items.filter((i) => i.kind === 'commit');
   ok(all.length === 1 && all[0].title === 'cedar-notes and lantern have changes to commit or push' && all[0].word === 'Not committed yet', 'What is left: still ONE shared request for both', all.map((i) => i.title));
   const none = L.leftModel(ov, at);
-  ok(m.count === none.count + 1 && HM.homeLevels([], m).setupRows === m.count && L.railLeft(m).left === m.count && L.leftTitle(m) === 'Setup · ' + m.count + ' left', '★ it counts ONCE (one request does all), the same on the head, the rail and Home', [m.count, none.count]);
+  const ci2 = (x) => x.items.find((i) => i.kind === 'commit');
+  ok(ci2(m) && ci2(m).level === 'grey' && m.needs.includes(ci2(m)) && m.count === none.count + 1 && HM.homeLevels([], m).setupRows === m.count && L.railLeft(m).left === m.count && L.leftTitle(m) === 'Setup · ' + m.count + ' left', '★ it counts ONCE (one request does all), the same on the head, the rail and Home', [m.count, none.count]);
   const own = L.commitOf(m, 'project:projects/lantern');
   ok(own.title === 'lantern has commits to push' && /- lantern: AGENTS\.md\n/.test(own.prompt) && !/cedar-notes/.test(own.prompt) && L.commitOf(m, 'project:projects/river-gate') === null, '★ P1: one project’s request names that project only', own.title);
   const doorsOf = (x) => HM.homeLevels([], x).grey.filter((r) => /to commit|to push/.test(r.title)).map((r) => r.fix.door);
@@ -260,7 +267,7 @@ ok(lastConnect('opencode', [run('r1', '2026-12-13T10:00:00Z', [mcp({ outcome: 'r
 
 section('§9 picture 09: an agent Setup cannot connect by itself here');
 const line9 = { key: 'harness:antigravity', kind: 'agent', harness: 'antigravity', title: 'Antigravity', word: 'Not connected', markKind: 'off', manual: true, dim: true };
-const p9 = V.itemPageHtml(line9, null, { os: 'Windows' });
+const p9 = WI.agentHtml(line9, null, { os: 'Windows' });
 ok(/Antigravity can’t be connected automatically yet/.test(p9) && /on Windows it has no command we can ask/.test(p9) && /We won’t say it is connected until it can be checked/.test(p9), 'its card says why, in one word for the state (Not connected)');
 ok((p9.match(/<li>/g) || []).length === 3 && /<ol class="su-num">/.test(p9) && /This card turns ✓ by itself/.test(p9), 'three NUMBERED steps, the last "This card turns ✓ by itself…"');
 ok(/Copy the entry/.test(p9) && /data-su-act="copy-entry"/.test(p9) && !/btn-primary/.test(p9) && !/Show the steps/.test(p9), 'ONE press: "Copy the entry" (secondary + copy), no "Show the steps"');
@@ -319,8 +326,8 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   const m2 = L.leftModel(ov2, {});
   const cx = m2.agents.find((l) => l.key === 'harness:codex');
   const oc = m2.agents.find((l) => l.key === 'harness:opencode');
-  ok(cx && cx.word === 'Connected · entry not found' && cx.markKind === 'unknown' && !m2.items.some((i) => i.key === 'harness:codex') && oc && oc.word === 'Not connected' && m2.items.some((i) => i.key === 'harness:opencode'),
-    'used here, entry not found → "Connected · entry not found", not counted; never used → "Not connected", counted', m2.agents);
+  ok(cx && cx.word === 'Connected · entry not found' && cx.markKind === 'unknown' && !m2.items.some((i) => i.key === 'harness:codex') && oc && oc.word === 'Not connected' && m2.count === 0 && !m2.later.some((i) => i.key === 'harness:opencode'),
+    'used here, entry not found → "Connected · entry not found"; never used → "Not connected": its row says so, and it is no thing to do (v4.22.0)', m2.agents);
 }
 // A counted section's card (a first run's Get started) says its own summary, never the
 // agent-instructions sentence (found by e2e-setup at v4.17.1's final gates).

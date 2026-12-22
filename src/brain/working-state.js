@@ -1136,7 +1136,7 @@ export function machineId(override) {
 // hiding it from `git diff` and plain grep; the rest are invisible, and
 // backspace (U+0008, inside the range) can overtype text in a terminal.
 // CONTROL_KEEP_WS_RE keeps \n and \t (multi-line fields need them);
-// CONTROL_ALL_RE strips every C0 control (single-line fields need none).
+// A single-line field has its line breaks made spaces first (sanitiseLine).
 //
 // These two classes are C0 ONLY. They do NOT cover the Unicode FORMAT
 // characters -- that is INVISIBLE_RE's job, below. This comment previously
@@ -1146,7 +1146,6 @@ export function machineId(override) {
 // most-repeated early-warning shape, so the claim now lives on the class
 // that actually implements it.
 const CONTROL_KEEP_WS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
-const CONTROL_ALL_RE     = /[\u0000-\u001f\u007f]/g;
 
 // Zero-width and bidi FORMAT characters (Unicode Cf). Two distinct harms,
 // both squarely inside this module's stated threat model:
@@ -1371,8 +1370,11 @@ export function sanitiseLine(raw, { maxChars = MAX_HEADLINE_CHARS, label = 'fiel
   if (typeof raw !== 'string') return { text: '', notes };
   // Newline flattening is safe here and follows sanitizeFellowText exactly:
   // this value IS a one-liner, so there is no multi-line content to damage.
-  let t = raw.replace(/[\r\n]+/g, ' ').replace(CONTROL_ALL_RE, '').replace(/\s+/g, ' ').trim();
-  if (t !== raw.trim()) notes.push(`${label}: line breaks and repeated spaces became single spaces; every word is kept`);
+  // Spaces and tabs stay as sent: two spaces between two figures ("12  500") are what
+  // keeps them two, and a save that changed nothing has nothing to note.
+  const lines = raw.split(/[\r\n\v\f\u0085\u2028\u2029]+/).map((l) => l.trim()).filter(Boolean);
+  let t = lines.join(' ');
+  if (lines.length > 1) notes.push(`${label}: line breaks became spaces; every word is kept`);
   const r = applyWriteRules(t, { headings: true });
   t = r.text;
   for (const n of rulesNotes(label, r)) notes.push(n);
@@ -4003,7 +4005,7 @@ export async function saveWorkingState(project, input = {}) {
   // copy that cannot be made never stops the save; the result says so.
   let keptPrevious = null;
   if (prior.present) {
-    const kept = await keepReplacedHandoff(currentAbs, resolveInsideState(project, `${dirRel}/${PREVIOUS_FILENAME}`), !!overwrote || verdict.destructive);
+    const kept = await keepReplacedHandoff(currentAbs, resolveInsideState(project, `${dirRel}/${PREVIOUS_FILENAME}`), !!overwrote || verdict.destructive, input.oneShot === true);
     const relPrev = kept.error ? null : `${STATE_DIRNAME}/${dirRel}/${PREVIOUS_FILENAME}`;
     if (kept.copied) keptPrevious = relPrev;
     if (overwrote) {
@@ -4160,8 +4162,13 @@ const ownHandoffs = new Map();
  * ago. A text this process wrote itself therefore never replaces a copy of a
  * text it did not write. `always`: another tool's handoff, or a deliberate
  * replacement of a large one by a near-empty one.
+ *
+ * `oneShot`: every save is a process of its own (`my-curator save`), so what this
+ * process wrote says nothing. The disk decides: a handoff saved less than SITTING_MS
+ * ago is the same session's, and does not replace the copy.
  */
-async function keepReplacedHandoff(currentAbs, prevAbs, always) {
+const SITTING_MS = 60 * 60 * 1000;
+async function keepReplacedHandoff(currentAbs, prevAbs, always, oneShot) {
   if (!prevAbs) return { error: 'unsafe-path' };
   try {
     const st = await stat(currentAbs);
@@ -4170,9 +4177,10 @@ async function keepReplacedHandoff(currentAbs, prevAbs, always) {
     const sha = sha256Hex(bytes);
     const own = ownHandoffs.get(currentAbs);
     const mine = !!own && own.current === sha;
-    if (mine && !always) {
+    if ((mine || oneShot) && !always) {
       const prev = await readFile(prevAbs).catch(() => null);
-      if (prev && sha256Hex(prev) !== own.previous) return { copied: false };
+      const saved = Date.parse((/^_.*\bSaved: ([^ ·_]+)/m.exec(bytes.toString('utf8')) || [])[1]);
+      if (prev && (mine ? sha256Hex(prev) !== own.previous : Math.abs(Date.now() - saved) < SITTING_MS)) return { copied: false };
     }
     await writeFileAtomic(prevAbs, bytes);
     ownHandoffs.set(currentAbs, { ...(own || {}), previous: mine ? sha : null });
@@ -10853,11 +10861,14 @@ async function readSpecAt(domain, prefix, agent) {
     buf = await readFile(seam.abs);
   } catch { return null; }
   const capped = buf.length > SPEC_MAX_BYTES + 4096 ? buf.subarray(0, SPEC_MAX_BYTES + 4096) : buf;
-  const text = neutraliseProtocol(capped.toString('utf8'));
+  const written = capped.toString('utf8');
+  const text = neutraliseProtocol(written);
   const parsed = parseSpec(text, { requireFront: true });
   return {
     agent, rel, via: seam.via, from: seam.from || null, sentAt: seam.sentAt || null,
     text, bytes: buf.length, sha256: sha256Hex(buf), parsed,
+    // said like a brief's or a handoff's (silent until v4.22.0)
+    ...(text !== written ? { readNote: { sanitisedOnReadNote: READ_SANITISE_NOTE } } : {}),
     version: parsed.front && Number.isInteger(parsed.front.version) ? parsed.front.version : 0,
     saved: parsed.front ? parsed.front.saved : null,
   };
@@ -12019,7 +12030,7 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
     spec: !p ? { present: false } : unchanged ? { version: p.version, sha256: sha, unchanged: true } : {
       present: true, version: p.version, saved: p.saved, sha256: sha, via: orch.spec.via, sentAt: orch.spec.sentAt,
       ...(remote ? { from: v.spec.from, authority_note: TEAM_TASKS_NOTE, goal: v.spec.goal, decisions: v.spec.decisions, other_tasks: others, ...(v.spec.removed.length ? { removed: v.spec.removed } : {}), ...(text !== null ? { text } : {}) }
-        : { from: null, authority_note: SPEC_AUTHORITY_NOTE, text, warnings: p.parsed.warnings }),
+        : { from: null, authority_note: SPEC_AUTHORITY_NOTE, text, warnings: p.parsed.warnings, ...orch.spec.readNote }),
       ...(p.inherited ? { inherited_from: personRefName(v, p.person) } : {}),
     },
   };
@@ -12119,7 +12130,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
         : {
           present: true, version: spec.version, saved: spec.saved, sha256: spec.sha256,
           via: spec.via, from: spec.from, sentAt: spec.sentAt,
-          authority_note: SPEC_AUTHORITY_NOTE, text: spec.text, warnings: spec.parsed.warnings,
+          authority_note: SPEC_AUTHORITY_NOTE, text: spec.text, warnings: spec.parsed.warnings, ...spec.readNote,
           ...(spec.parsed.newer ? { newer: true } : {}),
           ...(spec.inherited ? { inherited_from: spec.agent } : {}),
         },

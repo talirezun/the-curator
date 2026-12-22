@@ -515,10 +515,11 @@ ok(/beginDomainWrite\([^)]*'delete-domain'\)/.test(domainsView),
     function syncPendingFromStatus(s) { return s.changesCount; }
     function syncNeedsFromStatus(s) { return s.needsCount; }
     let land = null;
-    async function fetch() { await new Promise((r) => { land = r; }); return { ok: true, json: async () => ({ changesCount: 4, needsCount: 1 }) }; }
+    async function fetch() { await new Promise((r) => { land = r; }); return { ok: true, json: async () => ({ configured: true, changesCount: 4, needsCount: 1 }) }; }
     // v4.12.1 (F1): the read goes through the ONE store, which tells its
     // subscriber (the REAL applySyncStatusReading) before it resolves.
     async function readSyncStatus() { const res = await fetch(); const r = { ok: true, data: await res.json() }; applySyncStatusReading(r); return r; }
+    let _syncReadOnce = false;
     ${extractFunction(workingApp, 'applySyncStatusReading', 'next/app.js')}
     ${extractFunction(workingApp, 'setSyncBadgeChecking', 'next/app.js')}
     ${extractFunction(workingApp, 'refreshSyncBadge', 'next/app.js').replace(/^export /, '')}
@@ -526,7 +527,12 @@ ok(/beginDomainWrite\([^)]*'delete-domain'\)/.test(domainsView),
   `;
   const box = new Function(body)();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const p = box.refreshSyncBadge();
+  // v4.22.0 (T12): only a count KNOWN to be old is marked; the poll, a focus and a view change mark nothing.
+  const q = box.refreshSyncBadge();
+  await wait(200);
+  ok(box.checking() === false && box.drawn.length === 0, '§4 T12: a slow reading of the poll draws nothing while it is out');
+  box.land(); await q; box.drawn.length = 0;
+  const p = box.refreshSyncBadge({ stale: true });
   await wait(200);
   ok(box.checking() === true && box.drawn.length === 1 && box.drawn[0].checking === true,
     '§4a O4: after the 150 ms hold, with the read still out, the badge is drawn checking');

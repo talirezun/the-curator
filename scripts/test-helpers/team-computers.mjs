@@ -241,7 +241,9 @@ export async function pressStart(page, W, c, { stop = 0, o = {} } = {}) {
 export async function pressJoin(page, W, c, invitation, { hold = null, stop = 0, o = {} } = {}) {
   await visit(page, W, c, 'home', o);
   await pressSel(page, '#rail-setup');
-  await until(page, 'the line Join', () => !!document.getElementById('su-li-team-join'));
+  await until(page, 'the row Team', () => !!document.getElementById('su-tn-layer-team'));
+  await pressSel(page, '#su-tn-layer-team');
+  await until(page, 'the button Join', () => !!document.getElementById('su-li-team-join'));
   await pressSel(page, '#su-li-team-join');
   await until(page, 'the code field', () => !!document.getElementById('su-team-code'));
   if (stop === 1) return;
