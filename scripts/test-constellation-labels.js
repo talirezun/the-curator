@@ -329,6 +329,25 @@ console.log('§names (S2, owner 2026-12-22): a domain\'s name under its cloud, n
     const follow = run(40, (k) => [n('a', 300, 100 + k * k * 0.3)]);
     ok(follow.most < 1e-9 && !follow.end.sliding, 'a name that follows its cloud, however fast, is where its cloud is', follow);
   }
+  {
+    // Release audit of v4.22.0: two names whose clouds end close together changed places every frame, for ever, and a
+    // standing Map drew without end. Nothing moves here, so within two seconds no frame may be asked for, and what stands is
+    // what stood in the first picture.
+    const R2 = rng(11); let awake = 0; let moved = 0; let first = null;
+    for (let s = 0; s < 6000; s++) {
+      const list = Array.from({ length: 3 + Math.floor(R2() * 6) }, (_, i) => { const cy = 100 + R2() * 640; const r = 20 + R2() * 260; return { id: 'd' + i, x: 90 + R2() * 680, low: cy + r, high: cy - r, w: 60 + Math.floor(R2() * 80), h: 34 }; });
+      const O2 = { width: W, height: H, obstacles: PAN }; const sl = nameSlide(); let ys = null; const was = sl.place(list, O2, 0);
+      for (let k = 1; k <= 125; k++) ys = sl.place(list, O2, k * 16);
+      if (sl.sliding) { awake++; first = first || list; }
+      if (ys.join() !== was.join()) moved++;
+    }
+    ok(awake === 0, '★ 6,000 standing maps: every one comes to rest', { awake, first });
+    ok(moved === 0, 'and shows what its first picture showed', moved);
+    const sl = nameSlide(); const b = { id: 'b', x: 300, low: 304, high: 200, w: 100, h: 34 };
+    sl.place([b], { width: W, height: H }, 0); sl.place([{ ...b, id: 'a', low: 300 }, b], { width: W, height: H }, 16);
+    const was = sl.sliding; sl.rest();
+    ok(was === true && sl.sliding === false, 'and a Map that shows its still view asks for no frame of the names');
+  }
   const R = rng(7); let faults = 0; let placed = 0; let all = 0; let over = 0;
   for (let s = 0; s < 400; s++) {
     const list = Array.from({ length: 2 + Math.floor(R() * 8) }, () => { const cy = 160 + R() * 480; const r = 20 + R() * 140; return { x: 90 + R() * 680, low: cy + r, high: cy - r, w: 60 + Math.floor(R() * 80), h: R() < 0.5 ? 34 : 18 }; });

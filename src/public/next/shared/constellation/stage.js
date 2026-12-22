@@ -1856,7 +1856,7 @@ export async function mountStage(el, o) {
 
   let lastGeometry = null; const slide = nameSlide();
   function placeOverlay() {
-    if (tier === 'still' || !G || useStillView()) return; // the still drawing keeps its own geometry (drawStill)
+    if (tier === 'still' || !G || useStillView()) { slide.rest(); return; } // the still drawing keeps its own geometry (drawStill)
     forget();
     const { w, h } = measured().stage;
     const cam = G.camera;

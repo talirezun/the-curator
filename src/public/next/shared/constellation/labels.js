@@ -266,14 +266,15 @@ export function placeLabels(o) {
  *   list  [{ x, low, high, w, h }] the name's middle, the lowest and highest page of its cloud on screen (px), its box
  *   → [y | null] the middle of each name's box, in the list's order; null: no free place (not drawn)
  * In order: under the cloud (below another name that is already there); the cloud reaches past the stage or down to a
- * panel: as low as there is room; above the cloud. Names whose clouds end higher are placed first (o.before: another order).
+ * panel: as low as there is room; above the cloud. Names whose clouds end higher are placed first (o.order: another order, the list's indices).
  */
 export const NAME_GAP = 15;
+const byLow = (list) => list.map((_, k) => k).sort((a, b) => list[a].low - list[b].low || a - b);
 export function placeNames(list, o) {
   const H = +o.height || 0; const W = +o.width || 0; const obs = o.obstacles || [];
   const ys = list.map(() => null); const taken = [];
   const box = (n, y) => ({ x0: n.x - n.w / 2, y0: y - n.h / 2, x1: n.x + n.w / 2, y1: y + n.h / 2 });
-  for (const i of list.map((_, k) => k).sort((a, b) => (o.before ? o.before(list[a], list[b]) : list[a].low - list[b].low) || a - b)) {
+  for (const i of o.order || byLow(list)) {
     const n = list[i];
     if (n.x - n.w / 2 < 0 || n.x + n.w / 2 > W) continue;
     // from y on, step past whatever is there: down (1) or up (-1), inside [min, max]
@@ -301,14 +302,30 @@ export function placeNames(list, o) {
  * the order they had while their clouds end within ORDER_PX of each other, and a name that has to give way slides to its
  * new place, unless that would lay its words over another name's (then it goes there at once). `sliding` says whether one
  * is still on its way. A name that only follows its cloud is never touched. Pure but for its own memory of the last frame.
+ * The ORDER is remembered, never derived from where the names stood: a place comes from the order, so an order that came
+ * from the place turned round every frame, for ever, and a standing Map drew without end. Two names change over only when
+ * one cloud ends ORDER_PX above the other; standing still, the same order comes out of itself.
  */
 const ORDER_PX = 24;
 export function nameSlide() {
-  let seen = new Map(); let sliding = false;
+  let seen = new Map(); let sliding = false; let order = [];
+  const ordered = (list, near) => {
+    const at = new Map(list.map((n, i) => [n.id, i]));
+    const known = order.filter((id) => at.has(id) && near(id)).map((id) => at.get(id));
+    if (known.length < list.length) { // a name that was not there takes its place by where its cloud ends
+      const has = new Set(known);
+      for (const i of byLow(list)) if (!has.has(i)) { const k = known.findIndex((j) => list[j].low > list[i].low); known.splice(k < 0 ? known.length : k, 0, i); }
+    }
+    for (let i = 1; i < known.length; i++) for (let j = i; j > 0 && list[known[j - 1]].low - list[known[j]].low >= ORDER_PX; j--) [known[j - 1], known[j]] = [known[j], known[j - 1]];
+    order = known.map((i) => list[i].id);
+    return known;
+  };
   return {
+    /** Nothing is drawn now (the still view, a domain not arranged yet): no frame is asked for. */
+    rest() { sliding = false; },
     place(list, o, now) {
       const near = (id) => { const p = seen.get(id); return p && now - p.t < 200 ? p : null; };
-      const ys = placeNames(list, { ...o, before: (a, b) => { const p = near(a.id); const q = near(b.id); return p && q && Math.abs(a.low - b.low) < ORDER_PX ? p.y - q.y : a.low - b.low; } });
+      const ys = placeNames(list, { ...o, order: ordered(list, near) });
       const next = new Map(); sliding = false;
       const at = list.map((n, i) => {
         const y = ys[i]; if (y === null) return null;
