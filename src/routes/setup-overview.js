@@ -1126,7 +1126,7 @@ router.post('/hide', gate, async (req, res) => {
 // GET /item?id= (§3.4)
 // ─────────────────────────────────────────────────────────────────────────
 
-const FIXED_ITEMS = new Set(['backup', 'api-key', 'knowledge-folder', 'first-source', 'ask', 'goals', 'messages', 'coming']);
+const FIXED_ITEMS = new Set(['backup', 'api-key', 'knowledge-folder', 'first-source', 'ask', 'messages', 'coming']);
 
 /** Parse an item id by the §3.1 grammar → {kind, …} or null. Pure. */
 export function parseItemId(id) {
