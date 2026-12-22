@@ -336,6 +336,7 @@ section('§14 the run, from the server’s steps (v4.22.0)');
   ok(st([S('look', 'doing', 1), S('ask', 'done', 5), S('in', 'done', 4, 21), S('join', 'done', 3)]) === 'look:done ask:done in:done join:done count:doing send:waiting', 'the server’s second look stands after the join');
   ok(st([S('look', 'doing', 1), S('ask', 'done', 5)]) === 'look:done ask:done in:waiting join:waiting count:doing send:waiting', '…and after the question when nothing came in');
   ok(st([S('look', 'done', 5), S('ask', 'doing', 1)]) === 'look:done ask:doing in:waiting join:waiting count:waiting send:waiting', 'control: one look is one look');
+  ok(st([S('look', 'done', 5), S('ask', 'done', 1)]) === 'look:done ask:done in:waiting join:waiting count:waiting send:waiting', 'control: a look before the question is not the second one');
   const run = (steps, more = {}) => render({ ...NEEDY(), live: { frame: viewSteps(steps), acting: 'sync', ...more } });
   const inn = run([S('look', 'done', 3), S('ask', 'done', 2), S('in', 'doing', 1, 21)]);
   ok(inn.p.main.run.how === 'coming' && inn.p.main.run.label === '21' && inn.p.outs.every((o) => !o.on) && inn.line.words === 'Bringing in 21 changes…' && inn.place === 'secondary' && !/to send/.test(text(inn.picture)), 'in: a parcel 21 towards here; the lines to the others stand still');

@@ -301,6 +301,72 @@ const jsonRes = (status, body) => ({ ok: status >= 200 && status < 300, status, 
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+section('§2b The steps of a run are read only while a run goes AND a page watches (v4.22.0)');
+{
+  const STEP = 400;
+  const jobOf = (over) => ({ running: null, last: null, phone: null, ...over });
+  const rig = (first) => {
+    const env = makeEnv(); const d = deferred(); const box = { job: first };
+    env.routes['/api/sync/sync'] = () => d.promise;
+    env.routes['/api/sync/job'] = async () => jsonRes(200, box.job);
+    return { env, d, box, r: createSyncRunner(env), looks: () => env.calls.filter((c) => c.url === '/api/sync/job').length };
+  };
+  const running = { id: 4, kind: 'sync', auto: false, steps: [{ id: 'look', state: 'doing', startedAt: 'x' }] };
+  {
+    const { env, d, r, looks } = rig(jobOf({ running }));
+    const p = r.startSyncRun('sync');
+    ok(env.timers.length === 0, '2r: nobody watches: a run started here reads no step at all');
+    let told = 0; let rail = 0;
+    r.onSyncRunChange(() => { rail++; });
+    const stop = r.onSyncSteps(() => { told++; });
+    ok(env.timers.length === 1 && env.timers[0].ms === STEP, '2s: a page that watches: the first look in 400 ms', env.timers.map((t) => t.ms));
+    await env.timers[0].fn();
+    ok(looks() === 1 && told === 1 && rail === 0 && r.syncSteps().steps[0].id === 'look' && env.timers.length === 2, '2t: a look tells the watcher, not the rail, and the next one is set', { told, rail, looks: looks() });
+    stop();
+    await env.timers[1].fn();
+    ok(looks() === 1 && env.timers.length === 2, '2u: the page left: no further look', looks());
+    d.resolve(jsonRes(200, {})); await p;
+  }
+  {
+    const { env, d, box, r, looks } = rig(jobOf({ running }));
+    let atEnd = null;
+    r.configureSyncRun({ beforeSettle: async () => { atEnd = r.syncSteps().ended; await sleep(10); } });
+    r.onSyncSteps(() => {});
+    const p = r.startSyncRun('sync');
+    const steps = [{ id: 'look', state: 'done' }, { id: 'send', state: 'done', n: 2 }];
+    const phone = (state) => ({ id: 5, kind: 'phone', state, steps: [{ id: 'phone', state: 'doing', n: 1, of: 3 }] });
+    box.job = jobOf({ last: { id: 4, kind: 'sync', state: 'done', steps }, phone: phone('doing') });
+    d.resolve(jsonRes(200, { pushResult: { pushed: true, filesChanged: 2 } }));
+    const o = await p;
+    ok(atEnd === o && o.steps === steps, '2v: the outcome, with its finished steps, is known BEFORE the badges are read again', { atEnd: !!atEnd });
+    ok(r.syncSteps().ended === null && r.currentSyncRun() === null, '2w: after that nothing is left of the run');
+    for (let i = 0; i < 3; i++) await env.timers[env.timers.length - 1].fn();
+    box.job = jobOf({ phone: phone('done') });
+    await env.timers[env.timers.length - 1].fn();
+    const n = env.timers.length; const l = looks();
+    ok(r.syncSteps().phone.state === 'done', '2x: the phone’s copy is followed to its end');
+    await env.timers[n - 1].fn();
+    ok(env.timers.length === n && looks() === l, '2y: and then nothing is read any more', { timers: env.timers.length - n, looks: looks() - l });
+  }
+  {
+    const { env, box, r } = rig(null);
+    const old = { id: 2, kind: 'sync', state: 'done', result: { message: 'an old press' }, finishedAt: 'x' };
+    r.onSyncSteps(() => {});
+    r.adoptServerSyncJob({ running: { ...running, kind: 'push', auto: true } });
+    box.job = jobOf({ last: old });
+    await env.timers[0].fn();
+    ok(r.currentSyncRun() === null && r.lastSyncOutcome().auto === true && r.lastSyncOutcome().seen === true && !r.lastSyncOutcome().message, '2z: an automatic backup that ended is never told as the last press’s outcome', r.lastSyncOutcome());
+  }
+  {
+    const { env, r, looks } = rig(jobOf({ running }));
+    env.hidden = () => true;
+    r.onSyncSteps(() => {});
+    const p = r.startSyncRun('sync'); void p;
+    await env.timers[0].fn();
+    ok(looks() === 0 && env.timers.length === 2, '2za: a hidden window: no look, only the timer', looks());
+  }
+}
+
 section('§3  The Sync view — a returning mount shows the run, never an idle page');
 // ═══════════════════════════════════════════════════════════════════════════
 {
