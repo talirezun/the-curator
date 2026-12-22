@@ -39,6 +39,7 @@ export const MAP_GOES = Object.freeze({
   connect: 'Setup › Connect your AI agent',
   backup: 'Backup',
   backupSetup: 'Setup › Backup',
+  backupFirst: 'Setup › Backup',
   addComputer: 'Setup › Backup › Add this computer',
   computers: 'Backup › Connection',
   team: 'Team’s brain',
@@ -52,6 +53,8 @@ export const MAP_SETUP = Object.freeze({
   connect: Object.freeze({ section: 'connect', item: null, flow: 'connect' }),
   mcp: Object.freeze({ section: 'connect' }),
   backup: Object.freeze({ section: 'backup', item: 'backup', flow: 'backup-connect' }),
+  // v4.22.0 (B2 F17): "after Backup": Setup's Backup page, not a second copy of the Back up node's own press.
+  backupPage: Object.freeze({ section: 'backup', item: 'backup' }),
   addComputer: Object.freeze({ section: 'backup', item: 'backup', flow: 'add-computer' }),
   team: Object.freeze({ section: 'team', item: null, flow: 'sb-join' }),
   // The cloud connector's own row in Setup (v4.21.0, WP5): the agents' row `phone`, whose flow is flows/phone.js.
@@ -168,7 +171,7 @@ export function mapModel(o = {}) {
   const pcs = (Array.isArray(o.computers) ? o.computers : []).map(str).filter(Boolean);
   if (!pcs.length) {
     add({ id: 'computers', slot: 'c', icon: 'computer', off: true, title: 'Add another computer', sub: backupOn ? 'it takes your changes from Backup' : 'after Backup', mark: OFF,
-      door: backupOn ? { setup: MAP_SETUP.addComputer } : null, goes: backupOn ? MAP_GOES.addComputer : '',
+      door: { setup: backupOn ? MAP_SETUP.addComputer : MAP_SETUP.backupPage }, goes: backupOn ? MAP_GOES.addComputer : MAP_GOES.backupFirst,
       cap: backupOn ? 'Another computer takes your changes from Backup.' : 'Another computer takes your changes from Backup: set up Backup first.' });
     edges.push({ id: 'backup-computers', from: 'backup', to: 'computers', state: 'off' });
   } else if (pcs.length > MAP_CAPS.computerCards) {
@@ -186,7 +189,8 @@ export function mapModel(o = {}) {
   const cloud = o.cloud && o.cloud.setUp === true;
   add({ id: 'cloud', slot: 'k', icon: 'phone', off: !cloud, title: 'Claude & ChatGPT', sub: 'phone and web',
     mark: cloud ? mark('ready', 'Connected') : OFF,
-    door: cloud || backupOn ? { setup: MAP_SETUP.phone } : null, goes: cloud || backupOn ? MAP_GOES.phone : '',
+    // Without Backup the flow says so itself and leads there.
+    door: { setup: MAP_SETUP.phone }, goes: MAP_GOES.phone,
     cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator in your cloud (your own Cloudflare server), from the Backup copy, never this computer. They read only.'
       : 'Claude and ChatGPT on your phone and the web can read your brain from your own free Cloudflare server, as of your last backup. They read only.' + (backupOn ? '' : ' Set up Backup first.') });
   edges.push({ id: 'backup-cloud', from: 'backup', to: 'cloud', state: cloud ? 'on' : 'off', at: 0.85 });
@@ -234,7 +238,8 @@ export function homeMap(data = {}, o = {}) {
     shared: conns.map((c) => ({ id: str(c && c.id), name: str(c && c.label), sending: sendState(c).kind === 'needs-you', people: peopleOf(str(c && c.id)) })),
     cloud: p && p.cloud && typeof p.cloud === 'object' ? p.cloud : { setUp: false },
     thisName: o.thisName, folder: data.folder,
-    taken: o.taken,
+    // A Shared Brain named on a card below is opened there (v4.22.0): the map's node is not a second press.
+    taken: new Set([...(o.taken || []), ...conns.map((c) => doorKey({ act: 'team-brain', target: str(c && c.id) }))]),
   });
 }
 

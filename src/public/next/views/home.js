@@ -167,6 +167,8 @@ function openSnoozedDrawer(token) {
 let homeCache = null;
 let myToken = 0;
 let painted = false;
+/** The cards whose "and N more" was pressed (this visit). */
+const allRows = new Set();
 let needsPolls = 0;
 
 /** How many projects Home reads a kept reading for (the newest saves). */
@@ -294,7 +296,7 @@ function modelOf(data) {
     // v4.21.0: How your knowledge moves, from what Home already read (Setup's Connect items when read).
     map: homeMap(data, { harnessItems: (() => { try { const ov = setupOverview(); return ov ? harnessItems(ov) : null; } catch { return null; } })(),
       thisName: data.computers && data.computers.thisComputer ? data.computers.thisComputer.name : '' }),
-    folder: data.folder, missing: data.missing,
+    folder: data.folder, missing: data.missing, allRows,
   };
 }
 
@@ -425,6 +427,10 @@ function bind(token) {
     if (el.__hmBound) return;
     el.__hmBound = true;
     el.addEventListener('click', () => onAct(token, el));
+    // A card row's name is a link drawn as text: Enter and Space press it (the map wires its own nodes).
+    if (el.classList && el.classList.contains('hm-row-open')) {
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    }
   });
 }
 
@@ -470,6 +476,15 @@ function onAct(token, el) {
     }
     case 'ask': navigate('chat'); return;
     case 'add': navigate('ingest'); return;
+    case 'more': {
+      const brain = el.getAttribute('data-hm-brain') || '';
+      allRows.add(brain);
+      paint(token);
+      // Focus stays in the card: on the first row the press revealed.
+      const next = document.querySelectorAll('.hm-card[data-brain="' + brain + '"] .hm-row-open')[3];
+      if (next) next.focus();
+      return;
+    }
     case 'pro-on': setPro(true); return;
     case 'retry': refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
     default: return;
@@ -482,7 +497,7 @@ registerView('home', {
   noSidebar: true,
   onEnter(token) {
     myToken = token;
-    painted = false; needsPolls = 0;
+    painted = false; needsPolls = 0; allRows.clear();
     setSidebar('', token);
     // v4.17.1 final gates (e2e-home CLS 0.101): the placeholder cannot know the
     // picture's height (two computers and the backup link draw ~470 px where it

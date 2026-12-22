@@ -691,7 +691,7 @@ export function homeCards(o = {}) {
     // Its fix is on the project's own page (a task, a role, a held change), never in Setup: the word goes there.
     return tn ? { ...row, kind: 'needs-you', word: 'Needs you', door: tn.fix.kind === 'door' ? tn.fix.door : null, page: tn.fix.kind === 'door' ? null : tn.fix.target } : row;
   });
-  const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
+  const cap = (rows) => ({ rows: rows.slice(0, 3), rest: rows.slice(3), more: Math.max(0, rows.length - 3) });
   // Reaudit N1: how many of each card's sources (ALL of them, not only the
   // three drawn) the app could not say anything about — a domain never
   // scanned or scanned before a change, a project with no fresh reading, a

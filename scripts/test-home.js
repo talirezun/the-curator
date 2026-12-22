@@ -755,5 +755,19 @@ section('§18 v4.22.0 (C1 F8) — an agent\'s question to the person stands firs
   ok(plain[0].detail === 'T-001 asks you a question', 'a blocked task without words still says it asks', plain[0].detail);
 }
 
+section('§19 v4.22.0 (B2 F7) — Home\'s cards open the thing they name');
+{
+  const HM19 = await import('../src/public/next/views/home/model.js');
+  const HP19 = await import('../src/public/next/views/home/page.js');
+  const domains = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ slug: 'dom-' + x, displayName: 'Domain ' + x, pageCount: 1 }));
+  const cards = HM19.homeCards({ domains, projects: [{ domain: 'dom-a', project: 'star-atlas', needs: null }] });
+  const html = HP19.homePageHtml({ pro: false, needs: [], cards, sentence: 'x', folder: '' });
+  ok((html.match(/role="link" tabindex="0" id="hm-card-open-dom-[abc]" data-hm-act="review" data-hm-target="dom-[abc]"/g) || []).length === 3, '★ each domain\'s name opens that domain');
+  ok(/data-hm-act="open" data-hm-domain="dom-a" data-hm-project="star-atlas"/.test(html), '★ a project\'s name opens that project');
+  ok(/data-hm-act="more" data-hm-brain="you"/.test(html) && !/hm-card-open-dom-d/.test(html), '★ "and 2 more" is a press');
+  const all = HP19.homePageHtml({ pro: false, needs: [], cards, sentence: 'x', folder: '', allRows: new Set(['you']) });
+  ok(/hm-card-open-dom-d/.test(all) && /hm-card-open-dom-e/.test(all) && !/data-hm-act="more"/.test(all), '...which shows the rest');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -77,6 +77,13 @@ section('§1 one person: the strip, the boxes, a review and a merge');
   ok(T.tasksSentence(one) === 'Orchestrated: one agent plans, one builds.', 'F40: the verb fits one');
 }
 
+{
+  const r1 = soloAnswer('day'); r1.spec.version = 1;
+  ok(!dom(draw(r1)).querySelector('#prj-earlier'), '★ v4.22.0 (B2 F25): the first plan has no Earlier: there is no earlier board to show');
+  const r2 = soloAnswer('day'); r2.spec.version = 2;
+  ok(!!dom(draw(r2)).querySelector('#prj-earlier'), '…a second plan has it');
+}
+
 section('§2 several people');
 {
   const d = dom(draw(six));

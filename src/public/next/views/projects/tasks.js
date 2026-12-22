@@ -344,7 +344,8 @@ export function tasksPanel(m, o = {}) {
   if (o.band) out.push(bandHtml(o.band, p.now));
   if (o.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s Tasks.', line: o.error }));
   if (!o.past) out.push(warningsHtml(m, pro), tasksNeedsHtml(m, o.extraNeeds));
-  out.push(panelHtml(p));
+  // v4.22.0 (B2 F25): "Earlier" only where there is an earlier plan to go to.
+  out.push(panelHtml(p, { earlier: Number.isInteger(m.spec && m.spec.version) && m.spec.version > 1 }));
   if (typeof o.timelineHtml === 'function') out.push(o.timelineHtml(p));
   return '<div class="prj-stack prj-tasks" data-prj-section="now" data-prj-tasks="' + p.layout + '"' + (o.past ? ' data-prj-past="1"' : '') + '>' + out.join('') + '</div>';
 }
