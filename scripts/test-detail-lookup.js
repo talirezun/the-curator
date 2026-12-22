@@ -140,7 +140,9 @@ section('§4 the reach table (synthetic)');
     pages.push(page(`summaries/a-${i}.md`, `# Article ${i} on ${pick(nouns)}\n\n${rows.join('\n')}\n`));
   }
   pages[1700].content += '- Quellmar Foundry coffee grew 10% in 2025.\n';
+  pages[900].content += '- Quellmar sent 3 visitors to the fair.\n';
   const one = L.lookUp(pages, 'How much did coffee grow at Quellmar Foundry in 2025?');
+  ok(one.more >= 1, '★ a line that only shares the name is left out, and counted', J(one));
   ok(one.hits.length === 1 && /Quellmar Foundry coffee grew 10%/.test(one.hits[0].line), '★ 3,500 pages: one line answers, one line comes', J(one));
   for (const [q, truth] of [['What grew 10% in 2025?', /grew 10% in 2025/], ['which coffee figures grew 10% in 2025', /coffee grew 10% in 2025/], ['Which companies saw lithium reach 47% in 2024?', /lithium reached 47% in 2024/]]) {
     const x = L.lookUp(pages, q, { max: 12 });
@@ -195,6 +197,10 @@ const GENERAL = ['What is koji?', 'Tell me about brine and miso', 'what do i kee
   ok(!files.includes('entities/odrin-works.md') && done.readPaths.includes('entities/odrin-works.md') && done.read.pages === files.length + 1 && done.read.digests >= 1, 'a page read by its line alone is counted as read, in part', J(done.read));
   ok(J(done.citedPages) === '["entities/odrin-works.md"]' && s.frames.find((f) => f.type === 'read').pages.includes('entities/odrin-works.md'), '★ the Map: it is in the read frame and a quoted page (lit and numbered like the others)', J([done.citedPages]));
   ok(done.read.pageChars <= 60000, '★ the 60,000 characters hold with the lines in them', done.read.pageChars);
+  // twenty pages fill the room to the last character: the lines are paid from it, never added to it
+  H.answer = (c) => (isPlan(c) ? J({ open: [...c.prompt.matchAll(/^\[(\d+)\] S/gm)].slice(0, 20).map((m) => ({ id: Number(m[1]), why: 'x' })), by: 'relevance' }) : 'x');
+  const full = ((await H.sse(D, { message: 'Across every note, how much did the furnace licence cost at Odrin Works?' })).frames.find((x) => x.type === 'done') || {}).read || {};
+  ok(full.pageChars > 55000 && full.pageChars <= 60000, '★ a full prompt with the lines stays within 60,000 characters', J(full));
   // the planner fails: the keyword fallback carries the lines too
   H.answer = (c) => (isPlan(c) ? 'no json here' : 'x'); H.calls.length = 0;
   const f = await H.sse(D, { message: Q });
