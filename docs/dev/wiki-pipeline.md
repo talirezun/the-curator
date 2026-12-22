@@ -11,15 +11,15 @@
 | `ensurePagesInIndex(domain, entries, opts)` (`wiki-index.js`, v3.83.0) | The ONE index-maintenance call after every ingest, compile and MCP `compile_to_wiki` write: re-reads `index.md` NOW, derives a description (page summary, else H1 / first body line) for any touched page that lacks a row, adds rows by canonical-path coverage at their sorted position in Summaries / Entities / Concepts, and writes through `writePage`. Returns `null` (no write) when nothing was missing. Companions: `parseIndex`, `indexCoverage`, `rebuildIndexText` (used by Health's `planIndexRebuild` / `applyIndexRebuild`) |
 | `syncSummaryEntities(domain, summaryPath, writtenPaths)` | Post-ingest reconciliation: files every written page under the summary section its FOLDER names (entities/ → "Entities Mentioned", concepts/ → "Concepts Introduced or Referenced", v3.84.0; before that every page went under Entities Mentioned), runs `tidySummaryLinkSections` (moves a bullet the model misfiled, drops repeated lines), then re-fires injectSummaryBacklinks with the complete list |
 | `injectSummaryBacklinks(summarySlug, content, wikiDir)` | For each page in "Entities Mentioned" AND "Concepts Introduced or Referenced" (both since v3.84.0), injects `[[summaries/slug]]` into that entity's Related section; checks entities/ first, falls back to concepts/; creates the section if it doesn't exist |
-| `deduplicateBulletSections(content)` | Safety net: removes duplicate bullets from all ACCUMULATE sections using dedupKey; runs after every write and after syncSummaryEntities. Since v3.84.0 `writePage` runs it a SECOND time after its link rewrites (folder-prefix, `.md`, variants — they turn distinct lines into identical ones), and a link-only bullet keys on its target with the alias stripped (`[[x]]` = `[[x\|Alias]]`) |
+| `dedupBulletsKeepingText(content)` *(v4.22.0: replaces `deduplicateBulletSections`, which is gone)* | Safety net: removes duplicate bullets from all ACCUMULATE sections using dedupKey; runs after every write and after syncSummaryEntities. Since v3.84.0 `writePage` runs it a SECOND time after its link rewrites (folder-prefix, `.md`, variants — they turn distinct lines into identical ones), and a link-only bullet keys on its target with the alias stripped (`[[x]]` = `[[x\|Alias]]`) |
 | `tidySummaryLinkSections(content, {entitySlugs, conceptSlugs})` | v3.84.0. The one deterministic repair of a summary's two link sections, used by `syncSummaryEntities` (every write) and Health's `summaryLinkSections` fix (existing wikis). Moves bullets to the section their page's folder names, drops identical lines and plain `- [[x]]` lines whose target the section lists another way (aliased and prose lines are never dropped for being "the same link"). Refused by `summaryTidyGuard` unless the link-target set and every non-blank line outside the two sections are unchanged. Acts on the FIRST section with each heading only |
-| `dedupRewrittenBullets(before, after)` | v3.84.0. For Health's link rewriters (`fixBrokenLink`, the AI broken-link apply, the merge repoint): after a line-for-line rewrite, drops each CHANGED bullet that is now identical to another bullet in its section. Narrower than `deduplicateBulletSections` on purpose |
+| `dedupRewrittenBullets(before, after)` | v3.84.0. For Health's link rewriters (`fixBrokenLink`, the AI broken-link apply, the merge repoint): after a line-for-line rewrite, drops each CHANGED bullet that is now identical to another bullet in its section. Narrower than `dedupBulletsKeepingText` on purpose |
 | `mergeWikiPage(existing, incoming)` | Incoming is base, existing ACCUMULATE bullets injected, a prose section the incoming page omits preserved. **Since 2026-11-06 only for a stub page and for `reconcileGeneratedPages` (copies inside one reply).** A real page goes through `composeReusedPage` or `composeMergedPage`. |
 | `composeReusedPage(keep, incoming, {keepFolder, dropped})` (`page-merge.js`) | Exact-name reuse. The page's text stays, title and opening first; wording joins below the kept text only if `isMostlyNew` passes (at least half its content words on no line of the page, or a new number); link sections go by target. Returns the kept bytes when nothing is new; what it leaves out goes in `dropped` and on to the report. With `authored` (`compile_to_wiki` only) a list item, or text in a section the page lacks, is left out only as a word-for-word repeat (`repeats`). `findLostLines` holds for every existing line in `writePage` step 5e |
 | `composeMergedPage(keep, remove, {sourceLabel, keepFolder})` (`page-merge.js`) | The text of every merge that deletes a page, of its preview, and of every fold in `writePage` (a page landing on an existing one under a name the model did not choose). Kept page is the base; bullets join same-named sections; the rest goes under `## Merged from <page>` with headings one level down, fences and tables whole. `findLostLines` is the independent check that must return `[]` before a delete. Pure |
 | `injectBulletsIntoSection(content, sectionName, bullets)` | Dedup-aware bullet injection: compares by link target; creates the section if it doesn't exist (uses 'im' multiline regex for existence check) |
 | `stripBlanksInBulletSections(content)` | Removes blank lines inside bullet sections (LLM artifact) |
-| `normalizePath(relativePath)` | Redirects non-canonical folders → entities/ or concepts/ |
+| `normalizePath(relativePath)` | Redirects non-canonical folders → entities/ or concepts/ (v4.22.0: `writePage` refuses `index.md`, `log.md`, `CLAUDE.md` unless `appFile: true`) |
 | `injectFrontmatter(content, path, today)` | Extracts inline Tags/Type/Source → builds YAML frontmatter block |
 
 ## Key Functions (config.js)
@@ -40,7 +40,7 @@
 POST /api/ingest
   → ingestFile(domain, filePath, originalName)
       1. Save to raw/
-      2. Extract text (pdf-parse or readFile), cap at 80k chars
+      2. Extract text (pdf-text.js or decodeTextBuffer) before raw/ is written; keep the whole text (source-text.js); the model reads 80k chars
       3. Load domain CLAUDE.md schema + current index.md
          (the prompt embeds it through indexForPrompt: <= 150,000 chars as-is,
           over that only the rows most related to the source - v3.83.0)
@@ -85,7 +85,7 @@ POST /api/ingest
               a missing line of the existing page. A stub page, and only a
               stub, goes through mergeWikiPage() and is replaced
            f. stripBlanksInBulletSections()
-           g. deduplicateBulletSections() — safety net for merge edge cases
+           g. dedupBulletsKeepingText() — safety net for merge edge cases
            h. Strip [[entities/...]] and [[concepts/...]] folder-prefix links
            i. Step 5c: normalize [[variant]] links using Pass A+B+C logic
               Pass A: [[dr-tali-rezun]] → [[tali-rezun]]
@@ -127,7 +127,7 @@ The LLM produces structurally valid but consistently incomplete output. These pa
 | Multi-phase returns pages the batch was not asked for — every planned page, the summary included, in every batch (Flash-Lite 2.5: 4 of 5 batches; 33 Key Takeaways instead of ~6; a real summary held 935) | Model-dependent | `filterBatchReply` in `ingest.js` keeps each batch's own pages (v3.84.0); the `result.pages` dedup remains as a backstop |
 | Summary written without a `# Title`, a source, or a Key Takeaways section (labels instead of headings) | Model-dependent | `summaryShapeWarning` reads the saved summary back and warns → "For review"; the filename is supplied as `Source:` when the model wrote none (v3.84.0) |
 | Two different sources map to one summary slug (80-char cut, non-ASCII dropped) | Rare | `resolveSummaryPath` gives the second a `-<6 hex of sha256(filename)>` slug and warns "keeping both" (v3.84.0) |
-| Duplicate bullets in sections (from multi-write edge cases) | Occasional | `deduplicateBulletSections()` safety net on every write |
+| Duplicate bullets in sections (from multi-write edge cases) | Occasional | `dedupBulletsKeepingText()` on every write |
 | Entity has no Related section — backlinks silently dropped | New entities | `injectBulletsIntoSection()` now creates the section if it doesn't exist |
 | Summary truncated — missing "Entities Mentioned" section entirely | Occasional (large docs) | `syncSummaryEntities()` adds the section if missing |
 | Blank lines between bullets in a section | Common | `stripBlanksInBulletSections()` runs on every write |

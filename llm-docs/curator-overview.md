@@ -6,7 +6,7 @@
 
 | Brain | For | What it does |
 |---|---|---|
-| **Your brain** | Knowledge workers, writers, researchers, anyone who reads a lot | You drop in sources (PDF, Markdown, text) and an AI compiles them into an interlinked wiki per subject (a **domain**): a summary per source plus pages for the people, tools and ideas in it, all linked. Every new source deepens the pages that exist instead of adding copies. You **Ask** it questions and get answers that cite the pages; the **Map** beside Ask (the v4.14.0 Constellation release) shows those pages in 3D; **Health** keeps it clean; Obsidian reads it as a graph. Figures, prices and specs are kept exactly, with their period, so a brain holds how a company or product evolved over years |
+| **Your brain** | Knowledge workers, writers, researchers, anyone who reads a lot | You drop in sources (PDF, Markdown, text, CSV) and an AI compiles them into an interlinked wiki per subject (a **domain**): a summary per source plus pages for the people, tools and ideas in it, all linked. Every new source deepens the pages that exist instead of adding copies. You **Ask** it questions and get answers that cite the pages; the **Map** beside Ask (the v4.14.0 Constellation release) shows those pages in 3D; **Health** keeps it clean; Obsidian reads it as a graph. Figures, prices and specs are kept exactly, with their period, so a brain holds how a company or product evolved over years |
 | **Your team's brain** (optional) | A cohort, a research group, a company | A **Shared Brain**: one wiki built together on a GitHub repository the group owns. Each member keeps a private brain and sends only the domains they opt in |
 | **Your agents' brain** (the newest) | Anyone who builds with AI agents | The context engine for several agent harnesses (Claude Code, the Claude app, Codex, Antigravity, OpenCode, Cursor…) and several computers on one project: every agent reads the same brief, foundations and newest handoff when a session starts and saves where the work stands when it stops. One agent can plan the work as **Tasks** for the others. The fast lane keeps your computers in step |
 
@@ -112,7 +112,7 @@ Your pages, keys and settings are files on your own computer. The Curator has no
 | Who gets something | What | When |
 |---|---|---|
 | The AI provider whose key you added | The source you add, your question and the pages chosen to answer it | Only when you press a button that uses AI |
-| GitHub, your own private repository | Your wiki, conversations, briefs, handoffs, foundations; never keys, never original source files | Only if you connect Backup |
+| GitHub, your own private repository | Your wiki, conversations, the full text of your sources, briefs, handoffs, foundations; never keys, never original source files | Only if you connect Backup |
 | A group's repository | Shared Brain: AI-written summaries of the domain you opted in. Team project: tasks, a short handoff per task, your name, agents and computer names | Only if you join one |
 | Your agent harness and its AI company | What your agent reads from The Curator | Only if you connect one |
 | Your own Cloudflare account, and Anthropic or OpenAI | Claude & ChatGPT: your server there reads the domains you ticked from your Backup repository and answers Claude or ChatGPT; no log of questions | Only if you set up Claude & ChatGPT |
@@ -123,7 +123,7 @@ Do not add what your provider may not see. The server listens on `127.0.0.1` onl
 ## What can The Curator not do?
 
 - **It is not a hosted service**: no account, no cloud copy you did not set up, no web version of your brain run by the project, no support tier. (Claude & ChatGPT, 4.21.0, is a read-only server you run on your own free Cloudflare account.)
-- **Three file types only**: PDF, Markdown, text. No OCR (a scanned PDF is refused), no web fetching, and a source over 80,000 characters is cut with a visible warning.
+- **Four file types only**: PDF, Markdown, text, CSV. No OCR (scanned pages are not read), no web fetching, and a source over 80,000 characters is cut with a visible warning.
 - **Undo is narrow**: Health and Setup changes can be undone for 30 days on the computer that made them; adding a source cannot; a deleted domain goes to the trash. Beyond that, git history through Backup.
 - **Backup does not pull by itself.** **Back up now** runs both ways; automatic backup (opt-in, every 15 minutes) only sends. The fast lane carries only handoffs and Tasks.
 - **It is not real-time collaboration**: Shared Brain is send, admin combine, get updates.

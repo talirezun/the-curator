@@ -20,14 +20,11 @@ import {
 // Importing it here, not compile.js, also removes ingest.js → compile.js from
 // the import graph (compile.js imports ingest.js; nothing here needed compile).
 import { parseIndex, ensurePagesInIndex, indexEntriesFrom } from './wiki-index.js';
-// Reused, not reimplemented: the same tokeniser the Shared Brain delta/synthesis
-// code uses (lowercase, punctuation-stripped, stop-worded). Keeping one
-// tokeniser means "relevant to this source" means the same thing everywhere.
-// ⚠ CIRCULAR IMPORT (sharedbrain-delta.js → ... → ingest.js). It
-// resolves today only because `tokenize` is a HOISTED `function` declaration —
-// converting it (or anything else in that cycle) to a `const` arrow would make
-// it undefined at module-evaluation time on some load orders.
-import { tokenize } from './sharedbrain-delta.js';
+// The words the two prompt caps compare. The same tokeniser Ask ranks with, and
+// NOT Team's brain's (sharedbrain-delta.js): that one changed in v4.22.0, and
+// with it these caps would choose other slugs and index rows, so a prompt would
+// no longer be byte-identical to v4.21.1's.
+import { tokenize } from './chat-tokens.js';
 import { existsSync } from 'node:fs';
 import { writeFileAtomic } from './atomic-write.js';
 import { isSpellingVariant } from './duplicate-checks.js';

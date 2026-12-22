@@ -463,10 +463,23 @@ Default knowledge folder: `~/Library/Application Support/The Curator/domains` in
 | PDF | `.pdf` | Research papers, book chapters, reports |
 | Text | `.txt` | Articles you have copied, lecture notes |
 | Markdown | `.md` | Notes from other apps, written summaries |
+| CSV | `.csv` | A sheet saved from a spreadsheet |
 
-Only text-based PDFs work; there is no OCR. Run OCR first (macOS Preview → Tools, or `ocrmypdf`) or copy the text into a `.txt` file.
+Other files: the app says what to do. Word or PowerPoint: save as PDF. Excel: save the sheet as CSV or PDF. A photo: copy the text out. A web page: print it to PDF. A file that is not really text (a Word file renamed `.txt`) is refused before anything is sent or charged.
+
+PDF tables keep their columns (`Team | 12 | 500 | 650`; a raised footnote mark is written raised, `650¹`). Pages with no text (scans, pictures, blank pages) are named before the AI is called and again in the result. There is no OCR: run it first (macOS Preview → Tools, or `ocrmypdf`). A PDF with tables that an earlier version read can be read once more, with the cost shown first.
 
 Save `.txt` and `.md` as UTF-8. A file in another encoding is still added, but letters such as č, ž, é become a replacement mark and the report names the file: re-save it as UTF-8 and add it again. UTF-16 with a byte-order mark is read correctly. The copy in `raw/` is kept exactly as uploaded.
+
+## What is the full text of a source, and where does it go?
+
+Since version 4.22.0 The Curator keeps the **whole text of every source you add**, beside its page, so Ask and your agents can also find a detail that no page says. It is one plain text file per source in the domain's `sources/` folder; Obsidian's graph, page lists and Health do not show it.
+
+It **goes with Backup to your own private GitHub repository**. It never goes to a Shared Brain, a Team project or your phone. The original files (PDF and so on) stay on your computer.
+
+Warn the person: every word of a document they add then stands in their private GitHub. Backup leaves out files named like a key file but does not read what is inside, so **do not add a document that holds a password or a key**.
+
+Sources added before: open the domain's **Health** tab, press the row "134 sources have no full text kept · Keep…", leave out what you do not want, press **Keep the full text of 134 sources**. Free, no AI, undo for 30 days in **Recent changes** (GitHub's history keeps what Backup already sent). A source whose original is on another computer is done on that computer. Deleting a summary stops its text being used; deleting a domain takes the texts to the Trash with it. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-full-text-of-a-source
 
 ## How do I add a document?
 
@@ -513,13 +526,13 @@ Input is capped at 80,000 characters (about 20,000 tokens) per add. A longer sou
 | Up to about 25 pages | Single pass, 15 to 60 seconds. |
 | 25 to 100 pages | Multi-phase, about 1 to 5 minutes. Reliable. |
 | 200 to 300 pages, full books | Works but not stress-tested; 10 to 20 minutes. If it stalls, split by chapter. |
-| Scanned, image-only PDFs | Will not work. Convert to text first. |
+| Scanned, image-only PDFs | Will not work: run OCR first. Where only some pages are scans, the rest is read and those are named. |
 
 A still percentage with a moving timer is normal (one AI request can take a while). A frozen timer for several minutes with no error is worth refreshing and retrying. A briefly overloaded provider shows amber: "Service busy — retrying in 9s… (attempt 2/3)".
 
 ## Is it safe to add the same file twice?
 
-Yes. `report.pdf` always lands on `summaries/report.md`, and entity and concept pages are deduplicated, so a re-add merges. The Curator recognises the file under any name and says what a press would do before spending. A changed file, or one a different model has not read, gets a real reading that adds new pages and mostly-new sentences without changing what is written. An unchanged file on the same model has nothing to add: no button, no AI call, unless a gap remains (a stub page, no Key Takeaways), or it holds figures and was read before Key Facts existed, which gets one more reading with the cost shown first.
+Yes. `report.pdf` always lands on `summaries/report.md`, and entity and concept pages are deduplicated, so a re-add merges. The Curator recognises the file under any name and says what a press would do before spending. A changed file, or one a different model has not read, gets a real reading that adds new pages and mostly-new sentences without changing what is written. An unchanged file on the same model has nothing to add: no button, no AI call, unless a gap remains (a stub page, no Key Takeaways), or it holds figures and was read before Key Facts existed (or is a PDF with tables read by an earlier version), which gets one more reading with the cost shown first.
 
 There is no list of previously added files in the app. Originals live in `domains/<domain>/raw/` on the computer you added them on.
 
@@ -549,9 +562,11 @@ An issue repeated 3 or more times in one add is collapsed into one line; every p
 
 ## Does add keep numbers, prices and technical details?
 
-Yes. A source whose value lies in specific data (pricing, a budget, a report, a contract, results, an architecture document, a spec, an API reference) gets a **Key Facts** section on its summary, after Key Takeaways, up to 40 bullets: each figure exactly as written, with unit, meaning, condition and period ("Q3 2025 revenue: €3.8M"). Endpoints, setting names, file names and versions stay letter for letter, in code style. Entity and concept pages keep their own figures, and Ask reads Key Facts when it picks pages, so it can answer and calculate from them. An ordinary article gets no Key Facts. A source with more than 40 table rows keeps a selection; the full tables stay in the original in `raw/`.
+Yes. A source whose value lies in specific data (pricing, a budget, a report, a contract, results, an architecture document, a spec, an API reference) gets a **Key Facts** section on its summary, after Key Takeaways, up to 40 bullets: each figure exactly as written, with unit, meaning, condition and period ("Q3 2025 revenue: €3.8M"). Endpoints, setting names, file names and versions stay letter for letter, in code style. Entity and concept pages keep their own figures, and Ask reads Key Facts when it picks pages, so it can answer and calculate from them. An ordinary article gets no Key Facts. A source with more than 40 table rows keeps a selection; the full tables stay in the original in `raw/`, and their text is kept in `sources/`.
 
 Model choice matters: on one pricing document with 29 facts, Gemini 3.5 Flash Lite kept about 19 and Claude Haiku 5.5 about 26.
+
+Nothing the AI planned is dropped silently: a page missing from its reply is asked for by itself (one small extra call, counted), else saved as a marked stub. Saving a chat with prices, dates or limits writes Key Facts too.
 
 Figures compound: a later source (next year's report, a changelog) is shown what existing pages say now and adds each new or changed fact with its year or version and the earlier value ("As of v1.5: port 7113 (was 7103)"); the old line stays. On a product changelog the new value reached existing pages in 8 of 9 runs on Claude Haiku 5.5, for about $0.01 extra a follow-up. Limits: technical prose may not be recognised; large tables are summarised; Ask matches words exactly.
 
@@ -607,7 +622,15 @@ Ask does not send the whole wiki: within fixed budgets it reads up to 50 pages a
 
 ## What is the Map beside Ask (Constellation)?
 
-The Map is the 3D picture of your brain beside Ask, shipped in v4.14.0 as the Constellation release ("Map" on screen): it shows which pages an answer read and quoted and how they connect. **Show the map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread: pages are dots, links are lines. The pages an answer read and quoted are lit and numbered with the same numbers as Sources; the rest go faint, and earlier answers half-lit. The camera fits the answer once it settles; the answer's **This answer is on the map** button brings the camera back after you have moved the map. Scroll zooms, drag turns, and a dot's card has **Open** and a free **Ask about this page ›**. **Connect** shows how two pages link, free. **Select** (or Shift-drag) lassoes pages; **Ask about 18 pages · ≈ $x** is the one priced button and reads only those pages, and a free line says what fits. **Layers** switch Summaries, Entities and Concepts; a switched-off type is faint, never removed, and Research, Everything or Custom sets them. The map follows the light or dark theme. **Save to wiki ▾**: Save to wiki (priced), Save this view and Copy as Markdown (free). **Clear the map** clears the selection. Map on/off and layers are remembered on this computer; **Settings › General › Map beside Ask** is Auto · Full · Light · Off, and a slow computer says "Running lighter on this computer".
+The Map is the 3D picture of your brain beside Ask, shipped in v4.14.0 as the Constellation release ("Map" on screen): it shows which pages an answer read and quoted and how they connect. **Show the map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread: pages are dots, links are lines. The pages an answer read and quoted are lit and numbered with the same numbers as Sources; the rest go faint, and earlier answers half-lit. The camera fits the answer once it settles; the answer's **This answer is on the map** button brings the camera back after you have moved the map. Scroll zooms, drag turns, and a dot's card has **Open** and a free **Ask about this page ›**. **Connect** shows how two pages link, free. **Select** (or Shift-drag) lassoes pages; **Ask about 18 pages · ≈ $x** is the one priced button and reads only those pages, and a free line says what fits. **Layers** switch Summaries, Entities and Concepts; a switched-off type is faint, never removed, and Research, Everything or Custom sets them. The map follows the light or dark theme. **Save to wiki ▾**: Save to wiki (priced), Save this view and Copy as Markdown (free). **Clear the map** clears the selection. Map on/off and layers are remembered on this computer; **Settings › General › Map beside Ask** is Auto · Full · Light · Off. When a computer stays slow (three slow moments, not one) or runs on battery, Auto steps down one level and says "Running lighter on this computer"; it tries again after a day, and **Draw the full map** does it at once.
+
+## Can Ask find an exact figure, date or name?
+
+Yes, since 4.22.0. Besides choosing pages, Ask looks up the figures, dates, names and versions of the question **in the text of every page and in the kept full text of the sources**, and gives the lines to the answer word for word; a figure is never rewritten. Other forms count as the same: `1,000` `1.000` `1000`; `12%` `12 percent`; `2026-11-08` and `8 November 2026`; a plural. A detail found only in a source's kept text is said to come from the original. If a figure or name of the question stands nowhere, Ask says so.
+
+Press a number in an answer or a row under **Sources**: the page opens **at that line**, marked (at its top when the sentence holds no figure, date or name).
+
+Limits: it finds words and figures, not meaning; a question about pages selected on the Map reads only those; a very common figure such as `2025` finds lines only with other words of the question.
 
 ## How does Ask choose the pages it reads?
 
@@ -783,6 +806,7 @@ Keeping in step has been run between two real Macs, not on Windows or Linux.
 | The project's code, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.curator-project` | The project's own git | Commit and `git push`; `git pull` on the other computer |
 | Each harness's connection, skills and hooks, API keys, GitHub tokens, the project's folder, app settings | Nothing: they stay here | Set them up once on each computer |
 | Original source files (your PDFs and texts in `raw/`) | Nothing: they are NOT backed up | Keep your own copy of them |
+| The full text kept from each source (`sources/`) | Backup, through your private repository | Nothing extra; do not add documents that hold passwords |
 
 Files that look like secrets and folders with their own git history are left out; the Backup page names them. The optional fast lane ("kept in step") carries only handoffs and tasks, beside Backup. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how
 
@@ -823,7 +847,7 @@ A Shared Brain (opt-in beta, in **Team's brain**) is one wiki a group builds tog
 
 **Start one.** **Start or join** → **Start a new one** and follow the wizard: Setup, Your token, Invite, Domains, Save. Save the **admin code** when it is shown: it is shown once and cannot be reissued. Invite people on GitHub as well.
 
-**Use it.** On its page: **Send** (the price is on the button, it asks first), **Get updates** (free), and for the admin **Combine what people sent** (priced) and **Invite someone**. Nothing arrives by itself: you see others' pages after the admin combined and you pressed Get updates. You cannot edit the read-only copy; change your own domain and send again.
+**Use it.** On its page: **Send** (the price is on the button, it asks first), **Get updates** (free), and for the admin **Combine what people sent** (free since 4.22.0: no AI is asked; where two people say different things the page shows both with who sent each and when, so update the app on every computer that combines) and **Invite someone**. Nothing arrives by itself: you see others' pages after the admin combined and you pressed Get updates. You cannot edit the read-only copy; change your own domain and send again.
 
 | Problem | What to do |
 |---|---|
@@ -944,7 +968,7 @@ With one agent planning, a project's first tab is **Tasks**: one page with every
 2. **The goal** the planning agent works towards.
 3. **Who builds what**: alone with at most 12 tasks, a box per agent with its task and what comes next; with several people or more than 12 tasks, one row per person (alone: per agent), one column per state, large numbers on top.
 
-States: **To do** ("after T-004": waits for another), **In progress**, **In review** (another agent checks it), **Blocked** (only you can go on), **Merged** (done), **Canceled** (stopped on purpose).
+States: **To do** ("after T-004": waits for another), **In progress**, **In review** (another agent checks it), **Blocked** (only you can go on), **Merged** (done), **Canceled** (stopped on purpose). Since 4.22.0 also **Done**: the agent finished and nothing waits for a merge or review (else it stays In review, "Finished · waits for …").
 
 | Press | You get |
 |---|---|

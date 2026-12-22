@@ -50,6 +50,11 @@ src/
     ingest.js     — main ingest pipeline (single-pass + multi-phase for large docs)
     files.js      — all filesystem logic: writePage (returns change records v2.5.0+), mergeWikiPage, syncSummaryEntities, injectSummaryBacklinks;
                     v3.84.0: tidySummaryLinkSections / summaryTidyGuard (summary link sections filed by folder), dedupRewrittenBullets (Health rewriters)
+    pdf-text.js   — v4.22.0: the one PDF reader (ingest, its gate, get_raw_source): cells kept apart, pages without text named
+    source-text.js— v4.22.0: the full text of a source, <domain>/sources/<slug>.<8 hex>.txt (synced); also Wiki health's "keep it for older sources"
+    source-check.js— v4.22.0: which figures, dates and identifiers of a text stand on none of the pages
+    detail-lookup.js— v4.22.0: re-exports shared/detail-lookup.js and adds the kept texts
+    chat-tokens.js— v4.22.0: the words Ask's page scorer and ingest's two prompt caps compare (never Team's brain's tokenizer)
     compile.js    — conversation compilation (v2.5.0): turns a chat thread into wiki pages via the same writePage pipeline
     llm.js        — LLM abstraction (Gemini or Claude, auto-detected via config.js)
     chat.js       — multi-turn chat against the wiki
@@ -272,6 +277,10 @@ src/
                     test-helpers/settings-fixtures.json); scripts/test-settings-doors.js runs every
                     door other views open into Settings; browser: scripts/e2e-settings.mjs. The view
                     registers `noSidebar: true` (app.js mountView → `data-no-sidebar`, shell.css).
+    next/shared/detail-lookup.js — v4.22.0: the ONE look-up of a figure, date, name or identifier (pure; browser and server)
+    next/shared/reader-line.js — v4.22.0: a cited source opens the reader at the line
+    next/shared/source-types.js — v4.22.0: the file types that can be added, and what to do with another
+    next/views/domain/source-texts.js — v4.22.0: the drawer that keeps the full text of older sources
     next/shared/answer-price.js — v4.6.0: answerCostUsd(entry, provider, usage), the pure half of
                     views/chat.js messageCostUsd (tier-aware, cache multipliers), so Settings says
                     Chat's typical range with Chat's own formula; held EQUAL to the real messageCostUsd

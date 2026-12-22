@@ -1419,7 +1419,7 @@ POST /api/config/openrouter/qualify              (guardConcurrent, SSE: start|ru
 | `compile.js` — via the `opts.generateText` test seam | 5 positional args | **No — inexpressible.** |
 | `query.js` | 3 positional args | **No — inexpressible.** |
 | `diagnostics.js` (live API check) | 4 positional args | **No — inexpressible.** |
-| `sharedbrain-delta.js` / `sharedbrain-synthesis.js` | 4 args via an `llmFn` wrapper | **No — inexpressible.** |
+| `sharedbrain-delta.js` (Send; Combine asks no model since v4.22.0) | 4 args via an `llmFn` wrapper | **No — inexpressible.** |
 | `ingest.js` — two calls | `opts` present, carrying `onUsage` + `signal` only | Expressible, **not passed**. |
 | `chat.js` | `opts` carrying `provider`, `model`, `onUsage` | **Yes — the only site that does.** |
 
@@ -2435,7 +2435,7 @@ The full format, its limits and measurements are in [docs/dev/cloud-index.md](de
 - **Tools:** the 13 read tools in `catalogue.js` `CLOUD_TOOLS`, each with `readOnlyHint`, plus OpenAI's `search`/`fetch` shape (an `id` is `<domain>/<slug>`, the url is the page on GitHub). An argument outside `keep` is refused by name (`not-on-phone`), never ignored. Every answer adds *"My Curator on your phone and the web, read only, as of backup HH:MM on D Mon YYYY, from ‹computer›"* and, for wiki tools, that page text is data, not instructions.
 - **Reading GitHub** (`github.js`): one allow-list chokepoint `isIndexPath` (nothing outside the index's paths, no `..`); the branch commit via GraphQL (kept 15 s per isolate), then files in waves of up to 100 aliased `object(expression:)` reads, REST raw for a truncated blob; each file parsed once per backup per isolate. At most 40 GitHub requests and 200 files per call, else a plain refusal. GitHub 401/403/404/429 become sentences that name the fix in the app.
 - **Sign-in:** `@cloudflare/workers-oauth-provider` 1.5.0, **vendored unmodified** (`cloud/worker/vendor/`, MIT, sha-pinned) rather than a dependency, so `npm install` on auto-update is unchanged. PKCE S256, dynamic client registration at `/register`, CIMD (with `global_fetch_strictly_public`), refresh tokens. Access 1 h; refresh 365 days with a 60-day idle limit. The `/authorize` page asks for an 8-digit **pairing code** (no script, strict CSP, not framable, every client-given string escaped).
-- **Pairing codes** (`state.js`): issued only over the admin channel; stored salted SHA-256, compared in constant time; single use; 10 minutes; 5 wrong tries burn the code and lock sign-in 15 minutes (a new code lifts the lock). The code and its tries live in ONE Durable Object, `PairingGate` (binding `PAIRING`, a SQLite-backed migration `v1` in `WORKER_CONTRACT`), which takes its calls one at a time, so guesses sent at the same moment are counted exactly (AUDIT421 I1: in KV, 499 of 500 parallel guesses were tested; `test-cloud-worker` sends 500 at once). **Sign out every app** revokes every grant and moves an epoch checked before `/mcp`, so a grant that KV's eventually consistent `list()` missed is refused too.
+- **Pairing codes** (`state.js`): issued only over the admin channel; stored salted SHA-256, compared in constant time; single use; 10 minutes; 5 wrong tries burn the code (`burnt` until it would have ended); nothing is locked (v4.22.0). `PairingGate` also counts opened sign-ins (`opens {day, n}`, `MAX_OPENS_A_DAY` 30 per UTC day, started again by a new code): `frontDoor()` in `index.js` stands before the sign-in library, counts `POST /register` and `GET /authorize` (429 + `Retry-After`) and lets `POST /token` through only with a code or token of an existing grant, because the library writes to KV before it checks them. The code and its tries live in ONE Durable Object, `PairingGate` (binding `PAIRING`, a SQLite-backed migration `v1` in `WORKER_CONTRACT`), which takes its calls one at a time, so guesses sent at the same moment are counted exactly (AUDIT421 I1: in KV, 499 of 500 parallel guesses were tested; `test-cloud-worker` sends 500 at once). **Sign out every app** revokes every grant and moves an epoch checked before `/mcp`, so a grant that KV's eventually consistent `list()` missed is refused too.
 - **Admin channel** (`Authorization: Bearer <ADMIN_SECRET>`, at least 32 characters): `GET /admin/status`, `POST /admin/pairing-code` (optional `timeZone` for "as of" times), `POST /admin/sign-out-all`, `POST /admin/github-token` (accepted only if the token reads the repository; kept AES-GCM under a key derived from `ADMIN_SECRET`).
 - **Logs off** (`observability.enabled: false`, `logpush: false`); the server keeps only the time of the last question (written at most every 10 minutes per isolate).
 
@@ -3433,6 +3433,16 @@ flowchart LR
 - **The installer** (`src/brain/setup-install/`): `plan.js` (preview, no write) → `execute.js` (apply and undo; all-or-nothing, compare-and-swap, a run row before the first write, backups under the user-data folder, a 30-day Undo). New in v4.17.0: `instructions-scan.js`, `exclude-write.js`, `bin-capability.js`, `mcpb.js` (built, not on). Every location comes from `src/brain/harness-locations.js`; an unverified cell is never written.
 - **Reads that never write**: `setup-check.js` (harness and skills state), `skill-versions.js` (known versions), `git-facts.js` (argv-only git, never fetches).
 - **The legacy routes** `/api/mcp/install/plan|apply` answer `retired` (410); Settings has four tabs and no installer.
+
+
+## Exact details: PDF reading, kept text, one look-up (v4.22.0)
+
+| Part | Where | Rule |
+|---|---|---|
+| PDF reading | `src/brain/pdf-text.js` | One reader for the gate, the ingest and `get_raw_source`; cells stay apart, pages without text are named; nothing on stdout |
+| Kept text | `src/brain/source-text.js` | `<domain>/sources/<slug>.<8 hex>.txt`, synced, not a wiki page; written by the ingest, by `compile_to_wiki` with `source_text`, and by Wiki health's one press (`/api/source-texts`, one undo) |
+| Source check | `src/brain/source-check.js` | Which figures, dates and identifiers of a text are on none of the pages; no model |
+| One look-up | `src/public/next/shared/detail-lookup.js` (pure), re-exported by `src/brain/detail-lookup.js` | Ask, the MCP and phone searches and the reader's marked line (`shared/reader-line.js`) use it. It never rewrites a figure and ranks no page. Ask's page scorer keeps its own tokenizer, `chat-tokens.js` |
 
 ## v4.18.0 — orchestration, the fast lane and Remove from this computer
 
