@@ -697,7 +697,7 @@ try {
           const now = new Date().toISOString(); const last = new Date(Date.now() - 3600e3).toISOString();
           return new Response(JSON.stringify({ ok: true, configured: true, headline: { wikiBackedUp: false, originals: { count: 0, bytes: 0 } },
             thisComputer: { key: 'install:aaaaaa', name: 'This Mac', lastBackupAt: last, pending: c.n, pendingDomains: [], oldestPendingAt: now },
-            remote: { repo: 'example/brain', branch: 'main', domains: 1, files: 10, private: null, incoming: 0, incomingCheckedAt: now, incomingFrom: [] },
+            remote: { repo: 'example/brain', branch: 'main', domains: 1, files: 10, private: null, incoming: 2, incomingCheckedAt: now, incomingFrom: [] },
             token: { state: 'works', checkedAt: now }, lastRun: { kind: 'sync', ok: true, code: null, at: last }, report: null, needs: [], others: [] }),
           { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
@@ -708,14 +708,19 @@ try {
       await page.evaluate((a) => { window.__sync.n = a[0]; window.__sync.delay = a[1]; }, [n, ms]);
       const h = await railHit('sync');
       await page.evaluate(() => {
-        // v4.12.0: the count is read from the Backup page's headline (was "N changes here are not on GitHub yet").
+        // v4.22.0: the count is read from the live picture's line ("3 changes here are not backed up"); the same count
+        // on the way to GitHub ("3 to send") must carry a mark of its own; `y` is where the rows below begin.
         window.__mk = []; window.__mkOn = true; const ids = new WeakMap(); let next = 1; const t0 = performance.now();
         const tick = () => {
           if (!window.__mkOn) return;
           const vr = document.getElementById('view-root'); const t = vr ? vr.textContent : '';
-          const m = t.match(/(\d+) changes? on this computer (?:are|is) not backed up/); const mk = document.querySelector('#view-root .sync-checking');
+          const m = t.match(/(\d+) changes? here (?:are|is) not backed up/); const mk = document.querySelector('#syn-line .sync-checking');
+          const up = document.querySelector('#view-root .syn-num.is-up'); const upN = up && up.textContent.match(/^(\d+) to send/); const upMk = up && up.querySelector('.sync-checking');
+          const rows = document.querySelector('#view-root [data-syn-list]');
           if (mk && !ids.has(mk)) ids.set(mk, next++);
-          window.__mk.push({ t: Math.round(performance.now() - t0), n: m ? +m[1] : null, id: mk ? ids.get(mk) : 0, op: mk ? +getComputedStyle(mk).opacity : null });
+          window.__mk.push({ t: Math.round(performance.now() - t0), n: m ? +m[1] : null, id: mk ? ids.get(mk) : 0, op: mk ? +getComputedStyle(mk).opacity : null,
+            up: upN ? +upN[1] : null, upMk: !!upMk, upOp: upMk ? +getComputedStyle(upMk).opacity : null, y: rows ? Math.round(rows.getBoundingClientRect().top) : null,
+            fits: !mk || !mk.classList.contains('is-shown') || (mk.getBoundingClientRect().bottom <= document.getElementById('syn-live').getBoundingClientRect().bottom && mk.getBoundingClientRect().top >= document.querySelector('#syn-line .kl-words').getBoundingClientRect().bottom) });
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -729,8 +734,10 @@ try {
     let f = await visit(7, 100, 900);        // a 100 ms refresh, the count changed
     let withMark = f.filter((x) => x.id);
     let firstMark = withMark.length ? withMark[0].t : null;
-    check('SY', tag + ': a return paints the kept count WITH the mark from its first frame (a 100 ms refresh)', withMark.length > 0 && f.filter((x) => x.n != null)[0]?.id > 0,
+    check('SY', tag + ': a return paints the kept count WITH the mark from its first frame (a 100 ms refresh)', withMark.length > 0 && f.filter((x) => x.n != null)[0]?.id > 0 && f.filter((x) => x.n === 3).every((x) => x.id > 0),
       JSON.stringify(f.filter((x) => x.n != null).slice(0, 3)));
+    const kept = f.filter((x) => x.up === 3);
+    check('SY', tag + ': …the same count on the way to GitHub ("3 to send") carries its own mark in every frame', kept.length > 0 && kept.every((x) => x.upMk), JSON.stringify(kept.slice(0, 3)));
     check('SY', tag + ': …a refresh shorter than the hold never shows it (opacity 0 in every frame)', withMark.length > 0 && withMark.every((x) => x.op === 0), JSON.stringify(withMark.map((x) => x.t + ':' + x.op)));
     check('SY', tag + ': …and it lands as the new count with no mark', f.length > 0 && f[f.length - 1].n === 7 && !f[f.length - 1].id, JSON.stringify(f[f.length - 1]));
     f = await visit(7, 700, 1300);           // a slow refresh, the same count
@@ -744,9 +751,11 @@ try {
     const gaps = firstIdx === -1 ? [] : f.slice(firstIdx, lastMarkIdx + 1).filter((x) => !x.id).map((x) => x.t);
     check('SY', tag + ': a slow refresh (700 ms) keeps ONE mark node for the whole refresh (' + ids.length + ' node(s), ' + withMark.length + ' frames)', ids.length === 1 && withMark.length > 10 && gaps.length === 0, JSON.stringify({ ids, gaps }));
     check('SY', tag + ': …held invisible for its first 150 ms' + (reduced ? ' — under reduced motion too (a step is not motion)' : ''), early.length > 3 && early.every((x) => x.op === 0), JSON.stringify(early.map((x) => (x.t - firstMark) + ':' + x.op)));
-    check('SY', tag + ': …then shown, and never hidden again until the refresh lands (no blink)', late.length > 10 && late.every((x) => x.op === 1) && blinks === 0,
+    check('SY', tag + ': …then shown, and never hidden again until the refresh lands (no blink)', late.length > 10 && late.every((x) => x.op === 1 && x.upMk && x.upOp === 1) && blinks === 0,
       JSON.stringify({ blinks, late: late.slice(0, 6).map((x) => (x.t - firstMark) + ':' + x.op) }));
     check('SY', tag + ': …and the refresh removes it', f.length > 0 && !f[f.length - 1].id && f[f.length - 1].n === 7, JSON.stringify(f[f.length - 1]));
+    const ys = [...new Set(f.filter((x) => x.id && x.t - firstMark > 60 && x.y != null).map((x) => x.y))];
+    check('SY', tag + ': …and showing the mark moves nothing below the picture, and it stands inside the card under the words', ys.length === 1 && f.every((x) => x.fits), JSON.stringify({ ys, out: f.filter((x) => !x.fits).length }));
     await page.evaluate(() => { location.reload(); });
     await delay(1500);
   };

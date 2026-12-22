@@ -336,7 +336,7 @@ function underLine(l, m, first) {
             attrs: l.button.act === 'try-again' ? { 'data-syn-act': 'try-again' } : {} });
   return (l.quiet ? '<p class="syn-wait">' + esc(l.quiet) + '</p>' : '')
     + (l.support ? '<p class="syn-support">Technical detail (for support): <code>' + esc(l.support) + '</code></p>' : '')
-    + (first && m.checking ? m.checking : '') + b;
+    + b + (first && m.checking ? m.checking : '');   // after the button, which so stays where it is
 }
 
 /**
