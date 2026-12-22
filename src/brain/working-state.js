@@ -10608,8 +10608,8 @@ export async function listSessions(project, opts = {}) {
 // one chokepoint: lexical AND physical containment, a symlinked pair that
 // leaves state/ is refused), every segment is isSafeSegment's, every file is
 // byte-capped. What a save KEEPS (N-11): current.md is the FULL text of each
-// (scope, machine) pair's latest save; previous.md (one copy, kept when
-// another tool replaced it); journal.jsonl keeps only the headline, harness,
+// (scope, machine) pair's latest save; previous.md (one copy, of the handoff
+// before it, on every overwrite since v4.22.0); journal.jsonl keeps only the headline, harness,
 // machine, time and size of every save. So an old save has a headline, never
 // its text — and no other stream's text is ever served for it.
 // ═════════════════════════════════════════════════════════════════════════
@@ -10711,12 +10711,13 @@ export async function listProjectSaves(domain, opts = {}) {
 /**
  * ONE save: its facts, and its FULL TEXT only when it is still kept — the
  * pair's current save (current.md's own stamp equals `at`) or the one copy in
- * previous.md whose stamp equals `at`. Otherwise its headline and the save
+ * previous.md whose stamp equals `at` (`previous: true`, so no screen calls it
+ * the latest). Otherwise its headline and the save
  * that replaced it. `scope` and `machine` must be safe segments AND name an
  * existing pair; nothing outside that pair's folder is ever read.
  *
  *   { ok, scope, machine, at, harness, headline, bytes, kept: 'full'|'headline',
- *     text?, replacedBy?: { at, headline } }
+ *     previous?, text?, replacedBy?: { at, headline } }
  *   { ok: false, reason: 'invalid-stream'|'invalid-computer'|'invalid-at'|'save-not-found'|… }
  */
 export async function readHandoffAt(domain, opts = {}) {
@@ -10739,7 +10740,7 @@ export async function readHandoffAt(domain, opts = {}) {
   }
   const prev = await readPreviousHandoff(domain, rel, true);
   if (prev && prev.writtenAt && Date.parse(prev.writtenAt) === atMs) {
-    return { ...base, harness: prev.harness, headline: prev.headline, bytes: prev.bytes, kept: 'full', text: prev.text, truncated: prev.truncated === true };
+    return { ...base, harness: prev.harness, headline: prev.headline, bytes: prev.bytes, kept: 'full', previous: true, text: prev.text, truncated: prev.truncated === true };
   }
   const jAbs = resolveInsideState(domain, `${rel}/${JOURNAL_FILENAME}`);
   const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
