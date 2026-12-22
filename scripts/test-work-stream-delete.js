@@ -589,21 +589,16 @@ try {
     eq('...and re-reads nothing', h.calls.reload, 0);
   }
   {
-    // The binder: the trash opens the card; typing flips the button live.
+    // The binder: typing flips the button live.
     const h = harness(async () => json(200, preview));
     const mk = (attrs) => ({ attrs, listeners: {}, disabled: true, value: '',
       getAttribute(k) { return this.attrs[k]; }, addEventListener(t, f) { this.listeners[t] = f; } });
-    const trash = mk({ 'data-ws-delete': 'main' });
     const input = mk({}); const go = mk({});
-    const root = {
-      querySelectorAll: (sel) => (sel === '[data-ws-delete]' ? [trash] : []),
-      getElementById: (id) => ({ 'mem-ws-del-input': input, 'mem-ws-del-go': go }[id] || null),
-    };
+    const root = { querySelectorAll: () => [], getElementById: (id) => ({ 'mem-ws-del-input': input, 'mem-ws-del-go': go }[id] || null) };
+    // v4.23.0: the press stands in the handoff's panel, whose binder calls this (pinned above); the page binds the card.
+    await h.api.openWorkStreamDelete('main', 1);
     h.api.bindWorkStreamDelete(root, 1);
-    ok('the row trash is bound', typeof trash.listeners.click === 'function');
-    trash.listeners.click();
-    await new Promise((r) => setImmediate(r));
-    ok('...and a press opens the card for that scope', h.state.wsDelete && h.state.wsDelete.scope === 'main');
+    ok('the press opens the card for that scope', h.state.wsDelete && h.state.wsDelete.scope === 'main');
     input.value = 'mai'; input.listeners.input();
     eq('typing a partial name keeps the button disabled', go.disabled, true);
     input.value = 'main'; input.listeners.input();

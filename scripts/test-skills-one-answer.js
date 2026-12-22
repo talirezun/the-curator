@@ -101,10 +101,8 @@ section('§2 amber only for an agent in use on a project');
 put({ 'my-curator': 1 });
 {
   const quiet = await wordsEverywhere(false); const need = await wordsEverywhere(true);
-  // v4.21.0 colour table: the table's cell is a press into Setup, so it is drawn as the action chip; what it MEANS
-  // stays the quiet update (Setup's level grey, its mark kind 'update', never amber on Home, never counted).
-  eq('on no project: the quiet update (grey level, update kind, not on Home’s amber), its cell the action chip', [quiet.item.level, quiet.line.markKind, quiet.table[0], quiet.table[1], quiet.home.amber.some((x) => x.title === 'Antigravity')], ['grey', 'update', 'needs-you', '1 of 2 skills', false]);
-  eq('in use on a project: amber everywhere, the same word beside it', [need.item.level, need.line.markKind, need.table[0], need.table[1], need.line.sub], ['amber', 'needs-you', 'needs-you', '1 of 2 skills', '1 of 2 skills']);
+  eq('on no project: the quiet update (grey level, update kind, not on Home’s amber)', [quiet.item.level, quiet.line.markKind, quiet.home.amber.some((x) => x.title === 'Antigravity')], ['grey', 'update', false]);
+  eq('in use on a project: amber everywhere, the same word beside it', [need.item.level, need.line.markKind, need.line.sub], ['amber', 'needs-you', '1 of 2 skills']);
   ok('the card says what is missing and what it is for', /Antigravity has 1 of the 2 Curator skills\. The other one teaches it how to continue from a handoff\./.test(V.cardText(need.item)), V.cardText(need.item));
   const src = readFileSync(path.join(ROOT, 'src/routes/setup-overview.js'), 'utf8');
   ok('the server asks for a save or a read of a project here, never a mere connection', /onProject: proof\.savedAt !== null \|\| readBy\.has\(r\.id\)/.test(src));

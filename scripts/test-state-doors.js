@@ -186,8 +186,9 @@ for (const pro of [false, true]) {
   const q = P.folderQuietHtml({ reason: 'not set on X', detail: '', fix: D.doorFix(D.projectTarget('work', 'p', 'folder')) });
   screen('The folder line', q, false);
 }
-ok(seen > 100 && doors > 100, 'CONTROL: the screens carry real states (' + seen + ' with a fix, ' + doors + ' doors)');
-for (const w of ['folder not set', 'no instructions', 'no skills', 'not connected', 'update available', '1 of 2 skills', 'failed', 'lost its connection', 'not connected in the terminal', 'needs you']) ok([...words].some((x) => x.includes(w)), 'CONTROL: "' + w + '" was met on a real screen');
+ok(seen > 100 && doors > 80, 'CONTROL: the screens carry real states (' + seen + ' with a fix, ' + doors + ' doors)');
+// v4.23.0: a harness's own states (failed, not connected, 1 of 2 skills …) are Setup's alone; no page beside it repeats them.
+for (const w of ['folder not set', 'no instructions', 'no skills', 'update available', 'needs you']) ok([...words].some((x) => x.includes(w)), 'CONTROL: "' + w + '" was met on a real screen');
 
 section('§3 the control');
 ok(ST.stateDoor('<i>x</i>', null, { word: 'x' }) === '<i>x</i>', 'no fix → the mark, unchanged');

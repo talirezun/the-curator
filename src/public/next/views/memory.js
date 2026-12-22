@@ -259,10 +259,6 @@ const CAPTURE_SESSION_LIMIT = 20;
 // wake. Both reads are cheap (one local JSONL scan; one dirent walk), and a
 // minute is short beside the poll's own 20 s–5 min cadence.
 const READING_REVALIDATE_MS = 60000;
-// Journal page sizes. The store clamps journalLimit to [1, 50] itself
-// (MAX_JOURNAL_ENTRIES); these are just the two steps this view offers, and
-// the store stays the authority on the ceiling.
-const JOURNAL_PAGE = 10;
 // ── Revalidation ─────────────────────────────────────────────────────────
 //
 // THIS SCREEN IS A WINDOW ONTO DATA ANOTHER PROCESS WRITES, and that makes a
@@ -384,7 +380,6 @@ function freshState() {
 
     scope: null,
     machine: null,
-    journalLimit: JOURNAL_PAGE,
 
     // ── Revalidation bookkeeping (see the Revalidation block above) ──────
     //
@@ -753,14 +748,6 @@ const MAX_CACHE = 24;
 function cacheKeyProject(domain, project) {
   return 'p:' + keyOf(domain, project);
 }
-function cacheKeyScope(domain, project, scope, machine) {
-  // The machine the caller ASKED for, not the one the server resolved: with no
-  // machine named the store picks the newest, and which one that is can change
-  // between reads. Keying on the resolved name would hand a later "let the
-  // server choose" request an answer that was pinned to one folder.
-  return 's:' + keyOf(domain, project) + '/' + String(scope) + '/' + (machine || '');
-}
-
 function cacheGet(key) {
   return readCache.get(key) || null;
 }
@@ -776,13 +763,9 @@ function cachePut(key, data, at) {
   }
 }
 
-/** Drop every entry for one project. Called wherever this view learns its copy is wrong. */
+/** Drop one project's entry. Called wherever this view learns its copy is wrong. */
 function forgetProject(domain, project) {
-  const exact = cacheKeyProject(domain, project);
-  const prefix = 's:' + keyOf(domain, project) + '/';
-  for (const k of [...readCache.keys()]) {
-    if (k === exact || k.indexOf(prefix) === 0) readCache.delete(k);
-  }
+  readCache.delete(cacheKeyProject(domain, project));
 }
 
 /**
@@ -1752,7 +1735,6 @@ async function selectProject(domain, project, token, opts = {}) {
   state.copied = null;
   rememberProject(domain, project);
   state.detailError = null;
-  state.journalLimit = JOURNAL_PAGE;
   state.staleWrite = false;
 
   // ── A PROJECT ALREADY READ PAINTS IN THIS FRAME ───────────────────────
@@ -1948,26 +1930,6 @@ function applyProjectRead(data, at) {
  * it ranked — but nobody chose it, so a later save into a DIFFERENT machine
  * folder must still be what Reload finds. A row press and the machine picker
  * pass no opts and are recorded, because there the pair IS the user's.
- *
- * ── `opts.reader === true` — THE PRESS OPENED AN OVERLAY ────────────────
- * Reported from production: *"accessing the scopes is not fluent and feels
- * buggy."* Measured: a row press repainted the whole main column TWICE
- * underneath the reader — once into an EMPTY column (this function drops
- * `state.detail` and renders before its fetch) and once with the result.
- *
- * Under `reader`, neither happens. The previous pair stays on screen for the
- * length of the fetch — there is no new label above it claiming to describe it,
- * because the document the user is reading is in the overlay — and the arrival
- * is applied by `patchOpenPair`, four targeted DOM writes rather than a
- * `setMain`. The full-render fallback is taken whenever any of that function's
- * preconditions does not hold, so the screen is never left half-updated.
- *
- * ── `opts.cache === true` — MAY THIS READ COME OUT OF THE MAP? ─────────
- * Opt-IN, not opt-out, and the reason is `reloadActive`: the whole meaning of
- * that button is "my copy is stale, go and look again", and a cache hit there
- * would make it inert. Only the row press asks for it. A paginated read (a
- * journal "show more") is never cached at all — the payload is a different
- * page size under the same pair, and one key cannot mean two page sizes.
  */
 async function loadScope(scope, machine, token, opts = {}) {
   const domain = state.activeDomain;
@@ -1978,154 +1940,22 @@ async function loadScope(scope, machine, token, opts = {}) {
 
   const q = { scope };
   if (machine) q.machine = machine;
-  if (state.journalLimit !== JOURNAL_PAGE) q.journalLimit = String(state.journalLimit);
-  // Only the DEFAULT journal page is cacheable — see the header.
-  const sKey = state.journalLimit === JOURNAL_PAGE
-    ? cacheKeyScope(domain, project, scope, machine) : null;
-  const hit = (opts.cache && sKey) ? cacheGet(sKey) : null;
-
-  if (hit) {
-    state.detail = hit.data;
-    state.detailError = null;
-    state.detailLoading = false;
-    // The read's own time, not now. Same rule as applyProjectRead: a cached
-    // paint must not claim to have just read the file.
-    state.detailFetchedAt = hit.at;
-    if (opts.reader) patchOpenPair(token); else render(token);
-  } else if (!opts.reader && !opts.keepDetail) {
-    // Drop the previous scope's read before painting: keeping it would render
-    // the OLD machine list and the OLD handoff under the NEW scope's label for
-    // the duration of the fetch, which is a wrong answer stated confidently.
+  if (!opts.keepDetail) {
+    // Drop the previous scope's read before painting: keeping it would show the OLD handoff under the
+    // NEW scope for the length of the fetch. `keepDetail`: the same pair again, so nothing is emptied
+    // under the reader (the shrink is what moved the page).
     state.detail = null;
     state.detailLoading = true;
     render(token);
   }
-  // ── `keepDetail`: THE SAME PAIR, MORE OF IT (v3.65.0) ─────────────────
-  //
-  // THE DEFECT, and it is the maintainer's: *"below Recent saves there is
-  // another report card, '24 recorded', and you can Show more, and if I click
-  // Show more I'm dropped at the top of the recent saves, which is not good
-  // UX."* The mechanism, read from code and then measured in a browser: this
-  // function's uncached branch nulls `state.detail` and renders BEFORE the
-  // fetch; `renderJournal` opens with `if (!d || !d.journal) return ''`, so
-  // the fold the user is reading DISAPPEARS for the whole round trip, the
-  // column shrinks, `main.main` clamps its `scrollTop` to the new maximum,
-  // and the taller content comes back under a reader who is now above where
-  // they were. `restoreFocus` then focuses `#mem-fold-journal` with
-  // `preventScroll: true`, so nothing brings the viewport back either.
-  //
-  // TWO CONTROLS WERE MEASURED so the next reader does not chase the wrong
-  // thing: a full `render()` alone does NOT reset scroll, and a work-stream
-  // row press goes through `patchOpenPair` and moves neither height nor
-  // scroll. The SHRINK is the whole mechanism.
-  //
-  // So the fix is one word: do not empty the pane you are about to refill.
-  // "Show more" is not a scope change — it is the SAME (scope, machine) with
-  // a larger `journalLimit` — so the drop-before-paint rule that protects a
-  // scope SWITCH from showing the old handoff under the new label has nothing
-  // to protect here. The precedent is `showMoreWorkStreams`, which appends in
-  // place and renders nothing at all; this keeps the render (the journal's
-  // rows, its foot and its summary all move) and only stops the blank frame.
-  //
-  // A FAILED read still clears the fold, exactly as before: `state.detail` is
-  // assigned the answer below whatever this flag said.
 
-  const startedAt = Date.now();
   const read = await fetchState(domain, project, q, token);
   if (!isCurrentMount(token) || activeKey() !== key || state.scope !== scope) return;
-
-  if (hit) {
-    // A REVALIDATION. A failure keeps what is on screen; an identical answer
-    // costs no paint at all.
-    if (!read.data) return;
-    cachePut(sKey, read.data, startedAt);
-    if (payloadSignature(read.data) === payloadSignature(hit.data)) return;
-    state.detail = read.data;
-    state.detailFetchedAt = startedAt;
-    if (opts.reader) patchOpenPair(token); else render(token);
-    return;
-  }
 
   state.detail = read.data;
   state.detailError = read.error;
   state.detailLoading = false;
-  if (sKey && read.data) cachePut(sKey, read.data, startedAt);
-  if (opts.reader) patchOpenPair(token); else render(token);
-}
-
-/**
- * MOVE THE OPEN PAIR WITHOUT REPAINTING THE COLUMN.
- *
- * ── WHY A PATCH AT ALL, WHEN THIS VIEW REPAINTS FOR EVERYTHING ELSE ────
- * Because the column is UNDERNEATH AN OVERLAY at the moment this runs. A
- * `setMain` replaces the pane by innerHTML: it closes every open ⓘ panel,
- * drops the journal fold, moves the scroll position and churns focus — all
- * behind a scrim, for a user who is reading a document and will close it in a
- * moment and find their page rearranged. v3.27.0's rule that a press must be
- * acknowledged in its own frame is satisfied by the reader opening, not by the
- * page behind it flinching.
- *
- * ── WHAT DEPENDS ON `state.detail`, ENUMERATED ─────────────────────────
- * This is a complete list of what `renderProject` computes from the open pair,
- * taken by reading it rather than by guessing, and each one is either patched
- * or proven not to move:
- *
- *   · the breadcrumb's `shared mirror` badge — `d.readonly`, a property of the
- *     DOMAIN, identical for every pair in a project;
- *   · step ②'s NOTICE stack, `renderSaveStatus` + `renderStaleNotice` +
- *     `renderUnlistedNote` — PATCHED, as the one expression `renderProject`
- *     itself composes, so the two cannot drift. It was block ①'s body until
- *     v3.62.0 and is step ②'s `noticeHtml` now; the WRAPPER kept its class
- *     (`.mem-status-stack`) precisely so this selector survived the move;
- *   · `wsShownCount` — GUARDED: if the new pair would change how many rows are
- *     painted, this refuses and a full render happens instead;
- *   · the work-stream rows — PATCHED through the same `wsRowHtml` the painter
- *     and the "Show more" append both use;
- *   · the count line — PATCHED, rebuilt whole rather than edited, for the
- *     reason `showMoreWorkStreams` records;
- *   · the journal fold — PATCHED, and its PRESENCE is guarded: a pair with no
- *     journal at all removes the fold, which is a layout change this cannot
- *     make in place. It is a fold inside step ② since v3.62.0, so the selector
- *     is `.settings-block-context-state [data-mem-fold="journal"]`;
- *   · the standing brief, and step ②'s lede, ⓘ and empty card — all computed
- *     from `read` (the project index) alone, which does not move here;
- *   · THE STRIP — proven not to move rather than patched. Cell ① reads the
- *     foundations index, cell ③ reads the domain's stats, and cell ② reads the
- *     NEWEST pair in the project. Opening a different row changes which pair is
- *     OPEN and never which is newest, so no cell of the strip can move on a row
- *     press. That is the whole reason the strip took the newest pair rather
- *     than the open one;
- *   · the work-stream fold's SUMMARY — proven not to move for the same reason:
- *     its headline is `projectHeadline` (the newest pair's) and its two counts
- *     are the store's uncapped totals.
- *
- * ── IT RETURNS WHY, BECAUSE THE FAILURE IS SILENT (§6.6) ───────────────
- * Every bail is `render(token); return;` — the page stays CORRECT and the
- * measured win (2 repaints → 0 on a row press) is quietly gone, with nothing
- * on screen to say so. A returned reason is what lets an offline suite assert
- * the patch path was TAKEN rather than merely that the DOM ended up right.
- * Callers ignore it; it exists to be observable.
- *
- * @returns {'patched'|string} 'patched', or 'fell-back:<precondition>'.
- *
- * ANY precondition that does not hold falls through to ONE full render, which
- * is still half what the shipped code did. A partial patch is never left on
- * screen: every write happens after every check.
- *
- * `renderedSignature` is re-taken at the end. The signature must always
- * describe what is PAINTED — leaving it stale would make the next poll either
- * repaint needlessly (closing the reader's own page underneath it) or skip a
- * repaint it owed.
- */
-function patchOpenPair(token) {
-  // PHASE 2 (Projects): the page behind the reader no longer prints the open
-  // pair's rows in a table that a patch could move in place; it marks the
-  // open note's row (focus returns there) and the Now card keeps the newest
-  // note. One paint says that, and the reader is its own root, so the
-  // document being read does not flinch.
-  if (!isCurrentMount(token)) return 'fell-back:unmounted';
   render(token);
-  return 'rendered';
 }
 
 /** One fetch shape for both reads. Never throws; returns {data, error}. */

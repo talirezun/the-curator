@@ -119,7 +119,6 @@ export const ALLOW = [
 export const ALLOW_TYPES = [
   // The Domain page's Pro lens (Wiki · Foundations · All, a segmented) and
   // the kind filter chips are two pickers over one list (SIMPLIFY #35, P2-later).
-  { label: 'all', finding: 'audit §3 (choice ×7) and SIMPLIFY #35 — "All" is a kit-filter chip on Agents’ brain and a segmented option on the Domain page’s Pro lens', owner: 'P2' },
 ];
 const RAW_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 /** The raw times a person would meet on a screen: its visible text, and every label, tooltip and placeholder. */

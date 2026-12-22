@@ -425,28 +425,12 @@ section('§10 — THE STYLESHEET KEEPS THIS FILE\'S STANDING RULES');
 {
   const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
   const css = stripComments(viewCss);
-  const capRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter((m) => /\.mem-cap(ture)?[-\s{,:]/.test(m[1] + '{'));
-  // v3.65.1: five `.mem-cap-*` rules went with the deleted session table, so
-  // the floor drops from 8 to 4 — the reading is one head, one cells wrapper,
-  // the limits line and the row it lives in. The assertion is still "the scan
-  // is not blind", which is what the number is for.
-  ok(capRules.length >= 4, 'CONTROL: the meter\'s rules were really found (' + capRules.length + ')');
-  ok(capRules.every((m) => !/color:\s*var\(--text-3\)/.test(m[2])),
-    'no rule takes --text-3 as a TEXT colour — this file measures it under 4.5:1 on every '
-    + 'surface it has, and a guard holds the whole file to a count of zero');
-  ok(capRules.every((m) => !/--fresh-/.test(m[2])),
-    'and no rule names a --fresh-* token — the freshness scale is owned outright by '
-    + 'shared/freshness.css, and a copy here would be a second ladder');
-  ok(!/\.mem-cap[a-z-]*\s*\{[^}]*\.tx-/.test(css) && !/^\s*\.tx-/m.test(css),
-    'and this file declares no `tx-` selector — shared/text.css owns that prefix');
+  ok(!/\.mem-cap/.test(css), 'v4.23.0: the meter is not drawn any more, and no rule of it is left');
   // v3.65.1 (D4): `.mem-cap-num` went with the table. The figures are monitor
   // VALUES now, and `shared/monitor.css` gives `.cur-mon-value` the tabular
   // numerals — one declaration for every live reading in the app instead of one
   // per table. Asserted against the KIT's stylesheet, because that is where the
   // property lives and a copy here would be the duplication this release removes.
-  ok(!/\.mem-cap-num/.test(css) && !/\.mem-cap-table/.test(css) && !/\.mem-cap-flag/.test(css),
-    'the deleted table takes its five rules with it — no orphaned selector survives it');
   ok(/font-variant-numeric:\s*var\(--numeric-tabular\)/.test(
     stripComments(readFileSync(path.join(ROOT, 'src/public/next/shared/monitor.css'), 'utf8'))),
   'and the figures still take tabular numerals, from the KIT\'s own rule, so a '

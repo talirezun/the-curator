@@ -133,11 +133,9 @@ function liftConst(name) {
   const m = new RegExp('(?:^|\\n)const\\s+' + name + '\\s*=\\s*(-?[\\d_]+)\\s*;').exec(viewSrc);
   return m ? Number(m[1].replace(/_/g, '')) : null;
 }
-const JOURNAL_PAGE = liftConst('JOURNAL_PAGE');
 const MAX_CACHE = liftConst('MAX_CACHE');
-ok('the view\'s own constants were read off disk, not typed here',
-  JOURNAL_PAGE === 10 && MAX_CACHE > 0,
-  JSON.stringify([JOURNAL_PAGE, MAX_CACHE]));
+ok('the view\'s own constant was read off disk, not typed here',
+  MAX_CACHE > 0, String(MAX_CACHE));
 
 // ═════════════════════════════════════════════════════════════════════════
 // THE HARNESS
@@ -157,7 +155,7 @@ function makeSwitcher(stateObj, responder, opts = {}) {
   // real one is driven against a fake fetch in test-next-memory-view.js §21f2.
   // `captureAsks` records the honesty meter's read (v3.63.0), a spy for the
   // same reason and recording the PAIR — the reading is per project.
-  const calls = { urls: [], renders: 0, patches: 0, scopeLoads: [],
+  const calls = { urls: [], renders: 0, scopeLoads: [],
     knowledgeAsks: [], captureAsks: [] };
   let mounted = opts.mounted === undefined ? true : opts.mounted;
 
@@ -167,23 +165,23 @@ function makeSwitcher(stateObj, responder, opts = {}) {
     lift('keyOf') + '\n' +
     lift('activeKey') + '\n' +
     lift('cacheKeyProject') + '\n' +
-    lift('cacheKeyScope') + '\n' +
     lift('cacheGet') + '\n' +
     lift('cachePut') + '\n' +
     lift('forgetProject') + '\n' +
     lift('payloadSignature') + '\n' +
     lift('effectiveSave') + '\n' +
+    lift('workStreamOrder') + '\n' +
     lift('fetchState') + '\n' +
     lift('applyProjectRead') + '\n' +
     lift('selectProject') + '\n' +
     lift('loadScope') + '\n' +
     'return { selectProject, applyProjectRead, loadScope, readCache, forgetProject, ' +
-    'cacheKeyProject, cacheKeyScope, payloadSignature };';
+    'cacheKeyProject, payloadSignature };';
 
   const api = new Function(
     'state', 'isCurrentMount', 'render', 'rememberProject', 'refreshIndex',
     'reportAsyncMountFailure', 'fetch', 'URLSearchParams', 'encodeURIComponent',
-    'JOURNAL_PAGE', 'loadCapture', 'Date', body)(
+    'loadCapture', 'Date', body)(
     stateObj,
     () => mounted,
     () => { calls.renders++; },
@@ -194,7 +192,7 @@ function makeSwitcher(stateObj, responder, opts = {}) {
       calls.urls.push(String(url));
       return responder(String(url), calls.urls.length);
     },
-    URLSearchParams, encodeURIComponent, JOURNAL_PAGE,
+    URLSearchParams, encodeURIComponent,
     async (domain, project) => { calls.captureAsks.push(domain + '/' + project); },
     // A controllable clock, so "the mark is the READ's time, not now" is a
     // measurement rather than a race with the wall clock.
@@ -266,7 +264,6 @@ function freshStateStub(over = {}) {
     detailLoading: false,
     scope: null,
     machine: null,
-    journalLimit: JOURNAL_PAGE,
     
     openFolds: {},
     detailFetchedAt: 0,
@@ -580,14 +577,9 @@ section('§6 — The cache is bounded, and it is dropped where the view knows be
   ok('PRECONDITION: the project is cached', s.readCache.has(s.cacheKeyProject('acme', 'alpha')));
   s.forgetProject('acme', 'alpha');
   ok('forgetProject drops the project read', !s.readCache.has(s.cacheKeyProject('acme', 'alpha')));
-  // ...and every scoped read under it, which is the half a prefix match exists
-  // for: a brief save invalidates the whole project, not one row of it.
-  s.readCache.set(s.cacheKeyScope('acme', 'alpha', 'x', 'm'), { data: {}, at: 0 });
-  s.readCache.set(s.cacheKeyScope('acme', 'other', 'x', 'm'), { data: {}, at: 0 });
+  s.readCache.set(s.cacheKeyProject('acme', 'other'), { data: {}, at: 0 });
   s.forgetProject('acme', 'alpha');
-  ok('...and every scoped read under it', !s.readCache.has(s.cacheKeyScope('acme', 'alpha', 'x', 'm')));
-  ok('CONTROL: another project\'s entries are untouched',
-    s.readCache.has(s.cacheKeyScope('acme', 'other', 'x', 'm')));
+  ok('CONTROL: another project\'s entry is untouched', s.readCache.has(s.cacheKeyProject('acme', 'other')));
 }
 {
   // TWO DOMAINS, ONE PROJECT NAME. The expected shape once a user has more
@@ -612,120 +604,25 @@ section('§6 — The cache is bounded, and it is dropped where the view knows be
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§7 — Opening a work-stream row: no main-column repaint, and the patch is equivalent');
+section('§7 — Another handoff of the project: the old text never stands under the new choice');
 // ═════════════════════════════════════════════════════════════════════════
-//
-// The press opens an overlay. A `setMain` underneath it replaces the pane by
-// innerHTML — closing every open ⓘ panel, dropping the journal fold, moving
-// the scroll position and churning focus — for a user who is reading a
-// document and will close it in a moment and find their page rearranged.
 {
-  const st = freshStateStub({
-    activeDomain: 'acme', activeProject: 'alpha',
-    projectRead: payload('alpha', PAIRS_A, OPEN_A),
-    detail: payload('alpha', PAIRS_A, OPEN_A).open,
-    scope: 'alpha-new', machine: null,
-  });
-  const s = makeSwitcher(st, respond([['scope=alpha-old', payload('alpha', PAIRS_A, PAIRS_A[1]).open]]));
-  await s.loadScope('alpha-old', 'box-b', 1, { reader: true, cache: true });
-  eq('opening a row issues NO main-column repaint', s.calls.renders, 0);
-  eq('...it takes the targeted update instead', s.calls.patches, 1);
-  eq('...and the selection really moved', st.scope, 'alpha-old');
-  eq('...recording the machine, because a press IS a choice', st.machine, 'box-b');
-  eq('...and read it once', s.calls.urls.length, 1);
-}
-{
-  // THE PREVIOUS PAIR STAYS ON SCREEN FOR THE LENGTH OF THE FETCH. Dropping
-  // it is what painted an empty column under the reader.
-  const st = freshStateStub({
-    activeDomain: 'acme', activeProject: 'alpha',
-    projectRead: payload('alpha', PAIRS_A, OPEN_A),
-    detail: payload('alpha', PAIRS_A, OPEN_A).open,
-    scope: 'alpha-new',
-  });
-  let release = null;
-  const held = new Promise((r) => { release = r; });
-  const s = makeSwitcher(st, async () => {
-    await held;
-    return { ok: true, json: async () => payload('alpha', PAIRS_A, PAIRS_A[1]).open };
-  });
-  const p = s.loadScope('alpha-old', 'box-b', 1, { reader: true, cache: true });
-  eq('the column still shows the pair it had while the read is in flight',
-    st.detail && st.detail.scope, 'alpha-new');
-  eq('...and is not claiming to be loading, because nothing on it is',
-    st.detailLoading, false);
-  release();
-  await p;
-  eq('...and the arrival replaces it', st.detail.scope, 'alpha-old');
-}
-{
-  // A row opened EARLIER in the session opens with no request at all.
-  const st = freshStateStub({
-    activeDomain: 'acme', activeProject: 'alpha',
-    projectRead: payload('alpha', PAIRS_A, OPEN_A),
-    detail: payload('alpha', PAIRS_A, OPEN_A).open,
-    scope: 'alpha-new',
-  });
-  const s = makeSwitcher(st, respond([['scope=alpha-old', payload('alpha', PAIRS_A, PAIRS_A[1]).open]]));
-  await s.loadScope('alpha-old', 'box-b', 1, { reader: true, cache: true });
-  await s.loadScope('alpha-new', 'box-a', 1, { reader: true, cache: true });
-  const before = s.calls.urls.length;
-  await s.loadScope('alpha-old', 'box-b', 1, { reader: true, cache: true });
-  eq('a pair read earlier in the session opens from the cache', st.scope, 'alpha-old');
-  eq('...and its revalidation is the only request it costs',
-    s.calls.urls.length, before + 1);
-}
-{
-  // A PAGINATED read is never cached: the payload is a different page size
-  // under the same pair, and one key cannot mean two page sizes.
-  const st = freshStateStub({
-    activeDomain: 'acme', activeProject: 'alpha',
-    projectRead: payload('alpha', PAIRS_A, OPEN_A),
-    detail: payload('alpha', PAIRS_A, OPEN_A).open,
-    scope: 'alpha-new', journalLimit: 50,
-  });
-  const s = makeSwitcher(st, respond([['scope=', payload('alpha', PAIRS_A, OPEN_A).open]]));
-  await s.loadScope('alpha-new', 'box-a', 1, { cache: true });
-  ok('a "show more" read names its page size in the URL',
-    /journalLimit=50/.test(s.calls.urls[0]), s.calls.urls[0]);
-  eq('...and writes NOTHING into the cache, because the key cannot say which '
-    + 'page size it holds', s.readCache.size, 0);
-}
-{
-  // Every path that is NOT the reader still renders, so nothing silently
-  // stopped painting.
-  const st = freshStateStub({
-    activeDomain: 'acme', activeProject: 'alpha',
-    projectRead: payload('alpha', PAIRS_A, OPEN_A),
-    detail: payload('alpha', PAIRS_A, OPEN_A).open,
-    scope: 'alpha-new',
-  });
-  const s = makeSwitcher(st, respond([['scope=alpha-old', payload('alpha', PAIRS_A, PAIRS_A[1]).open]]));
-  await s.loadScope('alpha-old', 'box-b', 1);
-  eq('CONTROL: without `reader`, the ordinary two-render path is unchanged',
-    s.calls.renders, 2);
-  eq('...and the targeted update is not used', s.calls.patches, 0);
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§8 — patchOpenPair is ONE paint now (phase 2, Projects)');
-// ═════════════════════════════════════════════════════════════════════════
-//
-// PHASE 2 (2026-11-27): the page behind the reader no longer prints the open
-// pair in a table a patch could move in place (the work-stream table, its
-// window and its journal fold are gone; the Now card keeps the NEWEST note,
-// whichever pair the reader is on). So `patchOpenPair` is one render when the
-// mount is current and nothing when it is not. Its old DOM-equivalence block
-// (and §9's skeleton, §10's second "Show more" copy) had no subject and were
-// deleted; the shipped function is driven here instead of being trusted.
-{
-  const calls = [];
-  const mk = (mounted) => new Function('isCurrentMount', 'render',
-    lift('patchOpenPair') + '\nreturn patchOpenPair;')(() => mounted, (t) => { calls.push(t); });
-  eq('a current mount: ONE render, with the mount token', mk(true)(7), 'rendered');
-  eq('...the token is passed through', calls.join(','), '7');
-  eq('an unmounted view paints NOTHING (a late read never writes into another view)', mk(false)(8), 'fell-back:unmounted');
-  eq('...not one render', calls.length, 1);
+  const mk = () => freshStateStub({ activeDomain: 'acme', activeProject: 'alpha', projectRead: payload('alpha', PAIRS_A, OPEN_A),
+    detail: payload('alpha', PAIRS_A, OPEN_A).open, scope: 'alpha-new', machine: null });
+  const slow = (st) => { let go = null; const held = new Promise((r) => { go = r; });
+    return { go: () => go(), s: makeSwitcher(st, async () => { await held; return { ok: true, json: async () => payload('alpha', PAIRS_A, PAIRS_A[1]).open }; }) }; };
+  const st = mk(); const a = slow(st);
+  const p = a.s.loadScope('alpha-old', 'box-b', 1);
+  ok('while it is read, the previous handoff is gone and the page says it reads', st.detail === null && st.detailLoading === true && a.s.calls.renders === 1);
+  a.go(); await p;
+  ok('...then the one that was asked for, in two paints, with one read', st.detail.scope === 'alpha-old' && st.scope === 'alpha-old' && a.s.calls.renders === 2 && a.s.calls.urls.length === 1);
+  eq('...and the computer that was named is recorded, because a press IS a choice', st.machine, 'box-b');
+  // keepDetail: the same handoff again (Reload). Nothing is emptied under the reader.
+  const st2 = mk(); const b = slow(st2);
+  const q = b.s.loadScope('alpha-new', 'box-a', 1, { deliberate: false, keepDetail: true });
+  ok('a re-read of the same handoff keeps it on screen', st2.detail && st2.detail.scope === 'alpha-new' && b.s.calls.renders === 0);
+  b.go(); await q;
+  ok('...and records no choice of computer', st2.machine === null && b.s.calls.renders === 1);
 }
 
 // ═════════════════════════════════════════════════════════════════════════
