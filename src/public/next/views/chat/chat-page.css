@@ -71,7 +71,7 @@
 .chp-options[hidden] { display: none; }
 .chp-opt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-width: 0; }
 .chp-opt-k { color: var(--text-2); font-size: var(--text-sm); }
-.chp-opt-line { flex: 1 1 100%; margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+.chp-opt-line { flex: 1 1 100%; margin: 0; color: var(--text-3); font-size: var(--text-xs); font-variant-numeric: var(--numeric-tabular); }
 .chp-len { display: inline-flex; }
 
 .chp-empty {
