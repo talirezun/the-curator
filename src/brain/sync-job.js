@@ -56,8 +56,8 @@ let _seq = 0;
 let _phone = null;     // { id, kind: 'phone', startedAt, steps, finishedAt, state: 'doing'|'done'|'failed', result?, line?, code? }
 let _phoneRun = null;  // { promise, again, stop } while one goes
 
-/** Kinds that change the connection: the phone's copy is stopped before they start. */
-const STOPS_PHONE = new Set(['setup', 'disconnect', 'token', 'set-aside']);
+/** Kinds that change the connection, or make the phone's copy themselves (a press in Setup): a running copy is stopped before they start. */
+const STOPS_PHONE = new Set(['setup', 'disconnect', 'token', 'set-aside', 'cloud-index']);
 const AUTO_KIND = 'auto-push';   // auto-backup.js AUTO_JOB_KIND (it imports this module)
 
 const nowIso = () => new Date().toISOString();

@@ -49,6 +49,7 @@ const add = (d, name, bytes, overwrite = false) => { const dir = path.join(ROOT,
   const slug = name.replace(/\.[^.]+$/, '').toLowerCase();
   return quiet(() => ingestFile(d, path.join(dir, name), name, overwrite, null, { buildModel: 'fake-1', llm: async (s, p, m, f, o, opts) => { opts?.onUsage?.({ inputTokens: 1, outputTokens: 1, provider: 'gemini', model: 'fake-1' });
     return JSON.stringify({ title: 'T', pages: /EXACTLY these wiki pages/.test(p) || !/Create.*outline|outline/i.test(p.slice(0, 4000)) ? [{ path: `summaries/${slug}.md`, content: `# T\n\nSource: ${name}\n\n## Key Takeaways\n- one\n` }] : [{ path: `summaries/${slug}.md`, summary: 's' }] }); } })); };
+const stampOf = (s) => createHash('sha256').update(s).digest('hex').slice(0, 8);
 const LONG = `${'The harbour office counts boats every single day of the year. '.repeat(1600)}\nThe last line says CANARY-77,413 crates.\n`;
 
 section('§1 A file that is added');
@@ -144,17 +145,47 @@ section('§5 Two computers');
     for (const loser of [first, second]) {
       const winner = loser === first ? second : first; const tag = loser === first ? '1' : '2';
       await on(loser, () => add('d', 'boats.md', V(`${older}${tag}`), true)); await new Promise((r) => setTimeout(r, 15)); await on(winner, () => add('d', 'boats.md', V(`${newer}${tag}`), true));
-      await on(first, () => sync.sync()); await on(second, () => sync.sync()); await on(first, () => sync.sync());
+      await on(first, () => sync.sync()); const met = await on(second, () => sync.sync()); await on(first, () => sync.sync());
       const label = `${first === A ? 'A' : 'B'} backs up first, ${loser === first ? 'and replaced it first' : 'and replaced it last'}`;
       eq([names(A).length, names(A)], [1, names(B)], `${label}: one and the same text on both`);
+      ok(/^Both computers added a new version of the source “boats”: the full text of the one added last is kept\. The other stays in your backup’s history on GitHub\./.test(met.pullResult.settled || '') && !/renamed on both/.test(met.pullResult.settled), '  the press that met both says so', met.pullResult.settled);
+      const lost = execFileSync('git', ['--git-dir', remote, 'log', '-p', '--all', '-S', `CANARY-${older}${tag}`, '--format=%h', '--', 'd/sources']).toString(); ok(lost.includes(`CANARY-${older}${tag}`), '  and the other text is in GitHub’s history');
       for (const c of [A, B]) { const x = await answer(c); ok(x.raw.text.includes(`CANARY-${newer}${tag}`) && !JSON.stringify(x.raw).includes(`${older}${tag}`) && createHash('sha256').update(await on(c, () => kept.readKeptText('d', x.list[0].name))).digest('hex').startsWith(x.list[0].stamp), `  ${c === A ? 'A' : 'B'} reads the one added last, word for word`, x.raw.message); }
     }
   }
   const manifest = path.join(A.domains, 'd/wiki/.raw-manifest.jsonl'); const lines = readFileSync(manifest, 'utf8');
-  writeFileSync(path.join(A.domains, 'd/sources/boats.00000000.txt'), 'CANARY-55,002 crates'); writeFileSync(manifest, lines.split('\n').filter((l) => !l.includes('keptText')).join('\n'));
+  writeFileSync(path.join(A.domains, 'd/sources', `boats.${stampOf('CANARY-55,002 crates')}.txt`), 'CANARY-55,002 crates'); writeFileSync(manifest, lines.split('\n').filter((l) => !l.includes('keptText')).join('\n'));
   const z = await answer(A); eq(await on(A, () => kept.dropReplacedTexts('d')), [], 'where nothing says which is newer, Backup removes neither'); ok(z.list.length === 0 && z.look === '' && names(A).length === 2, 'where nothing says which is newer, neither is given as the original and neither is removed', z);
   writeFileSync(manifest, lines); await on(A, () => add('d', 'boats.md', V('77,413'), true)); eq(names(A).length, 1, 'the next press leaves one file');
-  ok(lines.includes('keptText'), 'the order travels with the records'); __setDomainsDirOverride(DOMAINS); sync.__setSyncTestOverrides({});
+  ok(lines.includes('keptText'), 'the order travels with the records');
+
+  // F2 finding 2: a brain built elsewhere has a `sources` folder of its own. A date is eight hex digits.
+  const F = 'd/sources/meeting.20261217.txt'; const kin = (c) => names(c).filter((x) => x.startsWith('meeting.')); const read = (c, x) => readFileSync(path.join(c.domains, 'd/sources', x), 'utf8');
+  for (const [first, second, who] of [[A, B, 'A'], [B, A, 'B']]) {
+    await on(first, () => sync.sync()); await on(second, () => sync.sync());
+    writeFileSync(path.join(first.domains, F), `decided 100 EUR (${who})\n`); await on(first, () => sync.sync()); await on(second, () => sync.sync());
+    writeFileSync(path.join(first.domains, F), `ALPHA decided 500 EUR (${who})\n`); writeFileSync(path.join(second.domains, F), `BRAVO decided 900 EUR (${who})\n`);
+    await on(first, () => sync.sync()); const r = await on(second, () => sync.sync()); await on(first, () => sync.sync());
+    for (const c of [first, second]) { const all = kin(c).map((x) => read(c, x)); ok(['ALPHA decided 500', 'BRAVO decided 900'].every((t) => all.some((x) => x.includes(`${t} EUR (${who})`))), `★ ${who} backs up first: ${c === A ? 'A' : 'B'} has both texts of the person’s own file`, kin(c)); }
+    ok(/meeting\.20261217\.txt” was changed on both computers/.test(r.pullResult.settled || ''), '  and the backup says so', r.pullResult.settled);
+  }
+  // The person gives it another date on each computer: git stops at that, both names stay, and it is said.
+  const plan = 'The plan for the week.\n'.repeat(9); writeFileSync(path.join(A.domains, 'd/sources/plan.20261217.txt'), plan); await on(A, () => sync.sync()); await on(B, () => sync.sync());
+  for (const [c, day] of [[A, '18'], [B, '19']]) { rmSync(path.join(c.domains, 'd/sources/plan.20261217.txt')); writeFileSync(path.join(c.domains, `d/sources/plan.202612${day}.txt`), plan); }
+  await on(A, () => sync.sync()); const twice = await on(B, () => sync.sync()); await on(A, () => sync.sync());
+  for (const c of [A, B]) eq(names(c).filter((x) => x.startsWith('plan.')), ['plan.20261218.txt', 'plan.20261219.txt'], `${c === A ? 'A' : 'B'} has both names`);
+  ok(/“plan\.20261217\.txt” was renamed on both computers/.test(twice.pullResult.settled || ''), 'and the backup says so', twice.pullResult.settled);
+  eq(await on(A, () => kept.countKeepable('d')), { keep: 0, remove: 0 }, '★ Wiki health does not offer to remove it');
+  // A source whose summary has the same name: its own text comes and goes beside the person's file.
+  const own = read(A, 'meeting.20261217.txt'); const M = (people) => `At the meeting there were ${people} people, and nobody left early.\n`.repeat(6);
+  await on(A, () => add('d', 'meeting.md', M(41))); await on(A, () => add('d', 'meeting.md', M(42), true));
+  ok(kin(A).includes('meeting.20261217.txt') && read(A, 'meeting.20261217.txt') === own, '★ a source of that name, added and changed, does not remove it', kin(A));
+  eq((await on(A, () => kept.listKeptTexts('d'))).filter((k) => k.summaryPath === 'summaries/meeting.md').map((k) => k.stamp), [stampOf(M(42))], 'and it is never read as that source’s original');
+  // Windows, a repository from before v4.1.2: git writes other line endings than the name was made from.
+  writeFileSync(path.join(A.domains, 'd/sources', kin(A).find((x) => x.includes(stampOf(M(42))))), M(42).replace(/\n/g, '\r\n'));
+  eq((await on(A, () => kept.listKeptTexts('d'))).filter((k) => k.summaryPath === 'summaries/meeting.md').length, 1, 'other line endings: still the kept text');
+
+  __setDomainsDirOverride(DOMAINS); sync.__setSyncTestOverrides({});
 }
 
 section('§6 Sources that were added before');
@@ -168,21 +199,21 @@ const call = (method, url, body) => new Promise((resolve, reject) => { const dat
   const d = world(); const sum = (s, src) => writeFileSync(at(d, 'wiki/summaries', `${s}.md`), `---\ntype: summary\n${src ? `source: ${src}\n` : ''}tags: [type/summary]\n---\n# ${s}\n`);
   sum('one', 'one.md'); writeFileSync(at(d, 'raw/one.md'), 'Text one holds 11,111.\n'); sum('two', 'two.txt'); writeFileSync(at(d, 'raw/two.txt'), 'Text two holds 22,222.\n');
   sum('away', 'away.pdf'); sum('chat', ''); sum('web', 'https://example.com/a'); sum('scan', 'scan.pdf'); writeFileSync(at(d, 'raw/scan.pdf'), tinyPdf([null]));
-  mkdirSync(at(d, 'sources')); writeFileSync(at(d, 'sources/lost.12345678.txt'), 'orphan');
+  mkdirSync(at(d, 'sources')); writeFileSync(at(d, 'sources/lost.88f6811a.txt'), 'orphan');
   eq(await kept.countKeepable(d), { keep: 3, remove: 1 }, 'the row counts originals that are here, and a text without a summary');
   const pre = await call('GET', `/api/source-texts/preview?domain=${d}`);
   eq(pre.body.items, [{ path: 'summaries/one.md', source: 'one.md', bytes: 23 }, { path: 'summaries/two.md', source: 'two.txt', bytes: 23 }], 'the preview names each source and its size');
   eq([pre.body.bytes, pre.body.gone.length], [46, 1], 'and the whole'); eq(pre.body.skipped.map((s) => [s.source, s.reason]).sort(), [['away.pdf', 'not-on-this-computer'], ['scan.pdf', 'no-text']], 'an original that is elsewhere, or a scan, is named with its reason');
-  ok(!JSON.stringify(pre.body).includes(ROOT), 'no path of this computer in the answer'); eq(texts(d), ['lost.12345678.txt'], 'nothing was written');
+  ok(!JSON.stringify(pre.body).includes(ROOT), 'no path of this computer in the answer'); eq(texts(d), ['lost.88f6811a.txt'], 'nothing was written');
   eq((await kept.countKeepable(d)).keep, 2, 'the row does not offer the scan again');
   eq((await call('POST', '/api/source-texts/keep', { domain: d, basis: 'kt-' + '0'.repeat(40) })).body.code, 'basis-stale', 'another basis is refused');
   eq((await call('POST', '/api/source-texts/keep', { domain: d })).status, 400, 'and none at all');
-  const one = await quiet(() => call('POST', '/api/source-texts/keep', { domain: d, basis: pre.body.basis, skip: ['summaries/two.md', 'lost.12345678.txt'] }));
+  const one = await quiet(() => call('POST', '/api/source-texts/keep', { domain: d, basis: pre.body.basis, skip: ['summaries/two.md', 'lost.88f6811a.txt'] }));
   eq([one.body.kept, one.body.removed], [1, 0], 'what the person left out is left out');
   const p2 = await call('GET', `/api/source-texts/preview?domain=${d}`); const all = await quiet(() => call('POST', '/api/source-texts/keep', { domain: d, basis: p2.body.basis }));
   eq([all.body.kept, all.body.removed, texts(d).length], [1, 1, 2], 'the rest: one kept, one removed');
   ok(/Kept the full text of 1 source, removed 1 text/.test((await listHealthChanges(d))[0].title), 'Recent changes names it', await listHealthChanges(d));
-  await quiet(() => undoHealthChange(d, all.body.undo.id)); ok(texts(d).includes('lost.12345678.txt') && texts(d).length === 2 && readFileSync(at(d, 'sources/lost.12345678.txt'), 'utf8') === 'orphan', 'and undoes it: the removed text is back, the added one gone', texts(d));
+  await quiet(() => undoHealthChange(d, all.body.undo.id)); ok(texts(d).includes('lost.88f6811a.txt') && texts(d).length === 2 && readFileSync(at(d, 'sources/lost.88f6811a.txt'), 'utf8') === 'orphan', 'and undoes it: the removed text is back, the added one gone', texts(d));
   const p3 = await call('GET', `/api/source-texts/preview?domain=${d}`); writeFileSync(at(d, 'raw/two.txt'), 'Text two now holds 33,333.\n');
   const stale = await quiet(() => call('POST', '/api/source-texts/keep', { domain: d, basis: p3.body.basis })); ok(stale.status === 409 && !texts(d).some((x) => x.startsWith('two')), 'an original that changed since the preview: nothing is written');
   world('shared-circle'); eq((await call('GET', '/api/source-texts/preview?domain=shared-circle')).body.code, 'read-only', 'a Shared Brain’s copy is refused'); eq(await kept.countKeepable('shared-circle'), null, 'and has no row');

@@ -19,6 +19,10 @@
  * from a file's time, which a merge sets anew. Backup removes the other after the merge
  * (sync.js, settleMerge). Where no line decides, both stay and neither is read.
  *
+ * A FILE IS A KEPT TEXT ONLY WHEN ITS NAME HOLDS THE HASH OF WHAT IS IN IT. A brain built
+ * elsewhere may have a sources/ folder of its own, and a date is eight hex digits
+ * (`meeting.20261217.txt`): such a file is the person's, never read, replaced or removed.
+ *
  * A kept text whose summary is gone is not read any more. It is removed only by a
  * person's press (Wiki health), never by itself.
  *
@@ -30,6 +34,8 @@ import { lstat, mkdir, readdir, readFile } from 'fs/promises';
 import { domainPath, wikiPath, listDomains, isDomainReadonly } from './files.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { parseFrontmatter } from './wiki-read.js';
+import { sourceTextStamp } from './sync-deletions.js';
+import { registerIdleCache } from './idle-caches.js';
 import { withHealthUndo, removeWikiFile, undoHealthChange, discardUndoneChange } from './health-undo.js';
 
 export const SOURCES_DIR = 'sources';
@@ -40,7 +46,7 @@ const NAME_RE = /^([^/\\\0]+)\.([0-9a-f]{8})\.txt$/;
 export function sourcesPath(domain) { return path.join(domainPath(domain), SOURCES_DIR); }
 
 const sha256 = (x) => createHash('sha256').update(x).digest('hex');
-const nameFor = (summaryPath, text) => `${path.posix.basename(summaryPath, '.md')}.${sha256(text).slice(0, 8)}.txt`;
+const nameFor = (summaryPath, text) => `${path.posix.basename(summaryPath, '.md')}.${sourceTextStamp(text)}.txt`;
 
 /** The folder, when it is a real one: a link could lead a write or a read out of the domain. */
 async function realDir(domain) {
@@ -67,6 +73,21 @@ function lastKept(texts, records) {
   return best && best.text;
 }
 
+// Which files were read and found to be what their name says: path → { key, yes }.
+const CHECKED = new Map();
+const touch = registerIdleCache('kept-text-names', { size: () => CHECKED.size, clear: () => CHECKED.clear() });
+/** Does the name hold the hash of the text? Each file is read once, and again when it changed. */
+async function nameIsTrue(abs, stamp, st) {
+  const key = `${st.size} ${st.mtimeMs} ${st.ctimeMs}`;
+  const had = CHECKED.get(abs);
+  if (had && had.key === key) return had.yes;
+  let yes = false;
+  if (st.size <= 2 * MAX_KEPT_BYTES) { try { yes = sourceTextStamp(await readFile(abs)) === stamp; } catch { return false; } }
+  CHECKED.set(abs, { key, yes });
+  touch();
+  return yes;
+}
+
 /** Every kept text on disk, with the summary it names. `live`: that page exists. `current`: the one to read. */
 async function keptOnDisk(domain) {
   if (!(await realDir(domain))) return [];
@@ -75,7 +96,9 @@ async function keptOnDisk(domain) {
   for (const name of await namesIn(sourcesPath(domain), NAME_RE)) {
     const [, slug, stamp] = NAME_RE.exec(name);
     let st;
-    try { st = await lstat(path.join(sourcesPath(domain), name)); } catch { continue; }
+    const abs = path.join(sourcesPath(domain), name);
+    try { st = await lstat(abs); } catch { continue; }
+    if (!(await nameIsTrue(abs, stamp, st))) continue;
     out.push({ name, summaryPath: `summaries/${slug}.md`, bytes: st.size, truncated: false, stamp, live: pages.has(`${slug}.md`) });
   }
   const bySummary = new Map();

@@ -10,6 +10,8 @@
  *   §5  another computer's copy: the same backup is not built again; of another backup, its unchanged domains are reused,
  *       in whatever order this computer lists its files; a copy sent in between is built upon
  *   §6  what this computer says about the copy: same, not proven, failed with the reason
+ *   §8  a brain of one page: every copy after the first is a few KB, and is sent too
+ *   §9  a press in Setup during a copy stops it first and sends the newest itself: never two at once
  *   §7  the app goes on answering while the copy is built (the longest block of its thread)
  *
  * Real git on local bare repositories, no network, no paid call.
@@ -251,6 +253,35 @@ section('§7 the app goes on answering');
   const ms = Math.round(h.max / 1e6);
   console.log(`  (the copy took ${Date.now() - t0} ms; the longest block of the app's thread ${ms} ms)`);
   ok(J.getSyncJob().phone.state === 'done' && ms < 150, `★ no long block while a domain of 630 pages is built (${ms} ms; the goal is 50 on a quiet computer)`);
+}
+
+section('§8 a brain of one page');
+{
+  domain('tiny', 1);
+  CC.setCloudDomains(['tiny']);
+  await press(); await J.phoneJobSettled();
+  const sizes = [];
+  for (let i = 0; i < 3; i++) {
+    writeFileSync(path.join(vault, 'tiny', 'notes.txt'), `note ${i}\n`);   // a backup that changes no page
+    if (i === 2) page('tiny', 0, 'one word more');
+    await press(); await J.phoneJobSettled();
+    const p = J.getSyncJob().phone;
+    sizes.push(p.result ? p.result.files : p.line);
+    ok(p.state === 'done' && p.result.pushed === true && copyOf().source.commit === head(), `★ copy ${i + 2} of a one-page brain is sent`, p);
+  }
+}
+
+section('§9 a press in Setup during a copy');
+{
+  page('tiny', 0, 'during');
+  await press(); await J.phoneJobSettled();
+  let stopped = false; let ended = false; let beside = null;
+  J.startPhoneJob(({ signal }) => new Promise((r) => { signal.addEventListener('abort', () => { stopped = true; setTimeout(() => { ended = true; r({ ok: false, code: 'stopped', line: null }); }, 30); }); setTimeout(() => r({ ok: true }), 3000).unref(); }));
+  while (!(J.getSyncJob().phone && J.getSyncJob().phone.state === 'doing')) await new Promise((r) => setTimeout(r, 1));
+  CC.setCloudDomains(['alpha', 'tiny']);
+  const r = await J.runSyncJob('cloud-index', () => { beside = !ended; return CP.sendAfterPress(); }, { record: false });
+  ok(stopped && beside === false, '★ the running copy ends before the press begins', { stopped, beside });
+  ok(r && r.ok && copyOf().list_domains.domains.join() === 'alpha,tiny', 'and the press sends the newest settings and copy', r);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

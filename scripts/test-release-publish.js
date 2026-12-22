@@ -881,7 +881,7 @@ section('§6  The source of EVERY copyleft MinGit component: classified, named b
   const SETUP = installerFileName('4.0.0');
   const setupFile = path.join(outAll, SETUP);
   writeFileSync(setupFile, 'MZ setup');
-  const expected = [{ name: SETUP, size: 8, sha256: null }, ...all.files.map((f) => ({ name: f.asset, size: f.size, sha256: f.sha256 }))];
+  const expected = [{ name: SETUP, size: 8, sha256: sha256('MZ setup') }, ...all.files.map((f) => ({ name: f.asset, size: f.size, sha256: f.sha256 }))];
   const release = { assets: expected.map((e) => ({ name: e.name, size: e.size, state: 'uploaded', digest: e.sha256 ? `sha256:${e.sha256}` : null })) };
   eq(checkReleaseAssets(release, expected).ok, true, 'a release with the setup and every source file passes');
   for (const e of expected) {
@@ -893,6 +893,9 @@ section('§6  The source of EVERY copyleft MinGit component: classified, named b
   eq(checkReleaseAssets({ assets: release.assets.map((a, i) => (i === 1 ? { ...a, state: 'starter' } : a)) }, expected).reason, 'missing-on-release', 'an upload that never finished counts as missing');
   eq(checkReleaseAssets({ assets: release.assets.map((a, i) => (i === 2 ? { ...a, size: a.size - 1 } : a)) }, expected).reason, 'wrong-size-on-release', 'a short upload is refused');
   eq(checkReleaseAssets({ assets: release.assets.map((a, i) => (i === 2 ? { ...a, digest: `sha256:${'f'.repeat(64)}` } : a)) }, expected).reason, 'wrong-digest-on-release', 'GitHub\'s digest, when it gives one, must be the verified SHA-256');
+  for (const digest of [null, undefined, '', 'sha512:' + 'a'.repeat(128)]) {
+    eq(checkReleaseAssets({ assets: release.assets.map((a, i) => (i === 0 ? { ...a, digest } : a)) }, expected).reason, 'no-digest-on-release', `REFUSED: the setup with digest ${JSON.stringify(digest)} (every installed app would refuse that update)`);
+  }
   eq(checkReleaseAssets({}, expected).reason, 'release-unreadable', 'an unreadable answer is a refusal, not a pass');
 
   // The CLI, for real, on files: what the workflow runs.
@@ -905,9 +908,11 @@ section('§6  The source of EVERY copyleft MinGit component: classified, named b
   const realFiles = realAssets.map((a) => { const f = path.join(realDir, a.asset); writeFileSync(f, a.asset); return f; });
   const realList = path.join(realDir, 'sources.txt');
   writeFileSync(realList, realFiles.join('\n') + '\n');
-  const realRelease = { assets: [{ name: SETUP, size: 8, state: 'uploaded' }, ...realAssets.map((a) => ({ name: a.asset, size: Buffer.byteLength(a.asset), state: 'uploaded' }))] };
+  const realRelease = { assets: [{ name: SETUP, size: 8, state: 'uploaded', digest: `sha256:${sha256('MZ setup')}` }, ...realAssets.map((a) => ({ name: a.asset, size: Buffer.byteLength(a.asset), state: 'uploaded', digest: `sha256:${a.sha256 || sha256(a.asset)}` }))] };
   const okRun = runCheck(realRelease, realList);
   eq(okRun.status, 0, `the CLI --check-release exits 0 when all ${realAssets.length + 1} files are on the release`);
+  const noSum = runCheck({ assets: realRelease.assets.map((a) => (a.name === SETUP ? { ...a, digest: null } : a)) }, realList);
+  ok(noSum.status === 1 && /no-digest-on-release/.test(noSum.stderr) && noSum.stderr.includes(SETUP), 'the CLI exits 1 when GitHub shows no checksum for the setup', noSum.stderr);
   const drop = realAssets[7].asset;
   const badRun = runCheck({ assets: realRelease.assets.filter((a) => a.name !== drop) }, realList);
   ok(badRun.status === 1 && /missing-on-release/.test(badRun.stderr) && badRun.stderr.includes(drop), `the CLI exits 1 naming the missing file (${drop}), so publish-windows goes red`);
@@ -1467,6 +1472,7 @@ const relJson = (entries) => ({ assets: entries.map(([name, size, hex]) => ({ na
     full.push([i.versioned(RV), b.length, sha256(b)], [i.stable, b.length, sha256(b)]);
   }
   full.push([RELEASE_SOURCE_ASSETS[0].asset, 10, null]);
+  for (const i of dl.INSTALLERS) eq(dl.checkReleaseCopies({ release: relJson(full.map((e) => (e[0] === i.versioned(RV) ? [e[0], e[1], null] : e))), pairs, version: RV }).reason, 'no-digest-on-release', `check: ${i.versioned(RV)} without a checksum on GitHub FAILS`);
   eq(dl.checkReleaseCopies({ release: relJson(full), pairs, version: RV }), { ok: true, checked: 6 }, 'check: three versioned files and three copies, by exact name, size and digest');
   const without = (name) => relJson(full.filter((e) => e[0] !== name));
   for (const i of dl.INSTALLERS) {

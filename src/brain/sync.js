@@ -23,7 +23,7 @@ import { getComputerName } from './config.js';
 import { tokenWrites } from './github-write-check.js';
 import { parseGitHubRemote } from './github-read-client.js';
 import {
-  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode, isSourceTextPath,
+  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode, isSourceTextPath, isSourceText, maybeReplaced,
 } from './sync-deletions.js';
 import {
   CREDENTIAL_GITIGNORE_RULES, isCredentialPath, scanWorkTree, anchoredIgnoreLine,
@@ -1124,9 +1124,22 @@ export function laterSave(ours, theirs, ownPair) {
   if (a !== null && b !== null && a !== b) return a > b ? ours : theirs;
   return ownPair ? ours : theirs;
 }
-/** Files the settle step never keeps a copy of: one writer, app bookkeeping, or a text whose name is its hash. */
+/** Files the settle step never keeps a copy of: one writer, or app bookkeeping. */
 function keptCopyApplies(p) {
-  return !isSourceTextPath(p) && !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
+  return !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
+}
+/** One computer's Claude & ChatGPT settings (cloud-config.js). */
+const CLOUD_SETTINGS_RE = /^\.curator\/cloud\/[0-9a-f]{4,16}\.json$/;
+/**
+ * Of two versions of one computer's Claude & ChatGPT settings, the later (`at`; its
+ * writer never goes back in time). They reach GitHub by themselves
+ * (sendCloudSettings), so a computer meets its own earlier file there, and git's
+ * preference would send a domain again that the person has unticked. Equal: ours.
+ */
+export function laterSettings(ours, theirs) {
+  const at = (b) => { try { return Date.parse(JSON.parse(b.toString('utf8')).at); } catch { return NaN; } };
+  const a = at(ours); const b = at(theirs);
+  return Number.isNaN(a) ? theirs : b > a ? theirs : ours;
 }
 /** Did both sides change the same lines (git merge-file reports a conflict)? */
 async function bothChangedSameLines(base, ours, theirs, opts) {
@@ -1464,7 +1477,7 @@ function isSameFile(a, b) {
 }
 
 async function settleMerge(preMergeHead, opts = {}) {
-  const out = { records: [], pairs: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
+  const out = { records: [], pairs: [], settings: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
   let ours; let theirs;
   try {
     ours = (await gitArgv(['rev-parse', '--verify', '-q', 'HEAD^1'], opts)).stdout.trim();
@@ -1506,7 +1519,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const [from, to] of renT) if (mine.get(from) && other.get(to) && mine.get(from) !== other.get(to)) both.push({ p: to, op: from, tp: to, bp: from });
     for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
   }
-  const todo = both.filter((x) => !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
+  const todo = both.filter((x) => !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
   if (todo.length) {
     const headIds = await blobChanges(ours, 'HEAD', opts);
     const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
@@ -1529,12 +1542,16 @@ async function settleMerge(preMergeHead, opts = {}) {
       const abs = path.join(getDomainsDir(), p);
       const kind = recordKind(p);
       const pair = kind ? null : pairFileOf(p);
-      if (kind || pair) {
+      const settings = CLOUD_SETTINGS_RE.test(p);
+      if (kind || pair || settings) {
         let want;
         if (kind) {
           want = mergeRecordFile(kind, b0, o, t, committed);
           // Lines saved after the stop: what the commit adds to the side git preferred.
           if (third && kind !== 'project') want = mergeRecordFile(kind, t, want, committed, committed);
+        } else if (settings) {
+          want = laterSettings(o, t);
+          if (third) want = laterSettings(want, committed);
         } else {
           want = laterSave(o, t, pair.machine === me);
           if (third) want = laterSave(want, committed, true);   // the commit's text only when strictly later
@@ -1542,7 +1559,7 @@ async function settleMerge(preMergeHead, opts = {}) {
         if (want.equals(committed)) continue;
         await writeFileAtomic(abs, want);
         written.push(p);
-        (kind ? out.records : out.pairs).push(p);
+        (kind ? out.records : pair ? out.pairs : out.settings).push(p);
         continue;
       }
       if (third || !keptCopyApplies(p)) continue;
@@ -1583,6 +1600,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     const parts = [];
     if (out.records.length) parts.push(`kept both computers' records in ${out.records.length} file${out.records.length === 1 ? '' : 's'}`);
     if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
+    if (out.settings.length) parts.push('kept the later Claude & ChatGPT settings');
     if (out.renamesUndone.length) parts.push(`put back ${out.renamesUndone.length} file${out.renamesUndone.length === 1 ? '' : 's'} git took for a rename`);
     if (out.kept.length) parts.push(`kept this computer's text beside ${out.kept.length} file${out.kept.length === 1 ? '' : 's'} both computers changed`);
     if (out.replaced.length) parts.push(`removed ${out.replaced.length} source text${out.replaced.length === 1 ? '' : 's'} a newer one replaced`);
@@ -1622,6 +1640,13 @@ export function settledSentence(s) {
     said.push(kept.length === 1
       ? `“${kept[0].path.split('/').pop()}” was changed on both computers: the other computer’s text is in place, and this computer’s is kept beside it as “${first}”.`
       : `${kept.length} files were changed on both computers: the other computer’s text is in place, and this computer’s is kept beside each one (“${first}” and ${kept.length - 1} more).`);
+  }
+  const replaced = s.replaced || [];
+  if (replaced.length) {
+    const first = replaced[0].split('/').pop().replace(/\.[0-9a-f]{8}\.txt$/, '');
+    said.push(replaced.length === 1
+      ? `Both computers added a new version of the source “${first}”: the full text of the one added last is kept. The other stays in your backup’s history on GitHub.`
+      : `Both computers added new versions of ${replaced.length} sources (“${first}” and ${replaced.length - 1} more): the full text of the one added last is kept for each. The others stay in your backup’s history on GitHub.`);
   }
   const undone = s.renamesUndone || [];
   if (undone.length) said.push(`${undone.length === 1 ? 'One file' : `${undone.length} files`} of a deleted project stayed where ${undone.length === 1 ? 'it was' : 'they were'}: git had taken ${undone.length === 1 ? 'it' : 'them'} for a move into another project (“${undone[0].split('/').slice(-1)[0]}”).`);
@@ -2912,7 +2937,8 @@ export async function changesWaitingFor(sha, { gitDir } = {}) {
   let value = null;
   try {
     const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', sha, origin], { gitDir });
-    value = stdout.split('\0').filter(Boolean).length;
+    // Not Claude & ChatGPT's settings: that computer may have sent them itself, outside a backup (sendCloudSettings).
+    value = stdout.split('\0').filter((p) => p && !CLOUD_SETTINGS_RE.test(p)).length;
   } catch { value = null; }
   if (_waitingForCache.size > 64) _waitingForCache = new Map();
   _waitingForCache.set(key, value);
@@ -4941,8 +4967,8 @@ async function assessDeletions(remote, { gitDir, fromHead = false } = {}) {
     fromHead ? treeEntries(head, gitDir) : indexEntries(gitDir),
   ]);
   const onRemote = remoteTree || baseTree;
-  const out = [];
-  const inc = [];
+  let out = [];
+  let inc = [];
   for (const p of baseTree.keys()) {
     const r = onRemote.has(p);
     const l = index.has(p);
@@ -4952,12 +4978,29 @@ async function assessDeletions(remote, { gitDir, fromHead = false } = {}) {
   // v4.20.0 (F62): a project was renamed. Its files are gone from the old folder
   // and stand, byte for byte, in a new one of the same domain: moved, not lost,
   // so nobody is asked whether to delete them.
+  out = await notReplaced(notMoved(out, index, baseTree), index, { gitDir });
+  inc = await notReplaced(notMoved(inc, onRemote, baseTree), onRemote, { gitDir });
   return {
     // What the guard read, for the merge that follows it (mergeKeepingUntracked).
     trees: { base: baseTree, remote: onRemote, index, baseCommit: base },
-    out: summarizeDeletions('out', notMoved(out, index, baseTree), onRemote, index, isHygieneJunkPath),
-    in: summarizeDeletions('in', notMoved(inc, onRemote, baseTree), index, onRemote, isHygieneJunkPath),
+    out: summarizeDeletions('out', out, onRemote, index, isHygieneJunkPath),
+    in: summarizeDeletions('in', inc, index, onRemote, isHygieneJunkPath),
   };
+}
+
+/**
+ * The entries without the kept texts of a source that was added again: the app put a
+ * newer text of the same summary in their place, so nothing the person has is lost and
+ * nobody is asked (v4.22.0). Both texts are read: a file that is only NAMED like one is
+ * the person's. One git process, and only when a source's text goes; unreadable: asked.
+ */
+async function notReplaced(entries, after, opts) {
+  const found = maybeReplaced(entries, after);
+  if (!found.length) return entries;
+  let blobs;
+  try { blobs = await readBlobs(found.flatMap((x) => [x.oid, ...x.by.map(([, oid]) => oid)]), opts); } catch { return entries; }
+  const replaced = new Set(found.filter((x) => isSourceText(x.path, blobs.get(x.oid)) && x.by.some(([p, oid]) => isSourceText(p, blobs.get(oid)))).map((x) => x.path));
+  return entries.filter(([p]) => !replaced.has(p));
 }
 
 /** The entries whose exact content is NOT at a new path under the same domain's `state/`. `after`: path → id on the side that keeps going. Pure. */
@@ -5593,6 +5636,7 @@ async function pullCore(opts = {}) {
     kept: settledAll.flatMap((x) => x.kept),
     sharedIdentity: settledAll.some((x) => x.sharedIdentity),
     briefs: _settleNotes.briefs,
+    replaced: settledAll.flatMap((x) => x.replaced || []),
     renamesUndone: settledAll.flatMap((x) => x.renamesUndone || []),
     finishedAsItStood: _settleNotes.finishedAsItStood || [],
     renamedTwice: _settleNotes.renamedTwice || [],
@@ -5772,7 +5816,9 @@ function knownUnmerged(line) {
 /** Resolves every (known) unmerged line in the index; the commit is the caller's. */
 async function settleUnmerged(lines, { keepLaterWork = false } = {}) {
   const twice = lines.filter((l) => l.startsWith('DD')).map((l) => l.slice(3));
-  _settleNotes.renamedTwice = twice.filter((p) => !isSourceTextPath(p));
+  // Two computers that each replaced a kept text look like one; the settle step says that.
+  _settleNotes.renamedTwice = [];
+  for (const p of twice) if (!(isSourceTextPath(p) && isSourceText(p, await showBlob('', `1:${p}`)))) _settleNotes.renamedTwice.push(p);
   for (const line of lines) {
     const code = line.slice(0, 2); const p = line.slice(3);
     if (twice.length && (code === 'AU' || code === 'UA') && !(keepLaterWork && await savedSinceStop(p))) {
