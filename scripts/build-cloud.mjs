@@ -112,7 +112,7 @@ export async function buildCloudWorker() {
     const r = rel(abs);
     if (modules.has(r)) return;
     if (stack.includes(r)) throw new Error(`build-cloud: import cycle ${[...stack, r].join(' → ')}`);
-    if (!r.startsWith('cloud/worker/') && !['src/brain/cloud-index-read.js', 'mcp/search-score.js', 'mcp/util.js'].includes(r)) {
+    if (!r.startsWith('cloud/worker/') && !['src/brain/cloud-index-read.js', 'src/public/next/shared/detail-lookup.js', 'mcp/search-score.js', 'mcp/util.js'].includes(r)) {
       throw new Error(`build-cloud: ${stack[stack.length - 1]} imports ${r}, which is not allowed in the Worker`);
     }
     const parsed = parseModule(r, readFileSync(abs, 'utf8'));

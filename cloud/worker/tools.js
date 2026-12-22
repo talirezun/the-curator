@@ -106,6 +106,15 @@ function titleOf(body, slug) {
   const m = /^#{1,3}\s+(.+)$/m.exec(String(body || ''));
   return m ? m[1].trim().slice(0, 200) : slug;
 }
+/**
+ * ChatGPT's `search` result has three documented fields (id, title, url), so the
+ * matched line stands in the title, after the page's own; never a page's opening
+ * (a match by name only) or the title said again.
+ */
+function titleWithLine(title, line) {
+  if (typeof line !== 'string' || !line || line.startsWith('#') || line === title) return title;
+  return `${title}: ${line}`;
+}
 function pageUrl(repo, domain, path) {
   return `https://github.com/${repo}/blob/main/${encodeURIComponent(domain)}/wiki/${String(path).split('/').map(encodeURIComponent).join('/')}`;
 }
@@ -176,7 +185,7 @@ export async function callTool(name, rawArgs, branch, ctx) {
           if (r && typeof r === 'object') {
             for (const hit of r.results) {
               const node = await reader.getNode({ slug: hit.slug, domain: hit.domain });
-              results.push({ id: `${hit.domain}/${hit.slug}`, title: titleOf(node && node.body, hit.slug), url: node && node.path ? pageUrl(ctx.repo, hit.domain, node.path) : '' });
+              results.push({ id: `${hit.domain}/${hit.slug}`, title: titleWithLine(titleOf(node && node.body, hit.slug), hit.excerpt), url: node && node.path ? pageUrl(ctx.repo, hit.domain, node.path) : '' });
             }
           }
           // WP8 W15: ChatGPT reads the structured answer, not the footer, so the

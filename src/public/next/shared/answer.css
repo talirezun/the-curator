@@ -300,3 +300,11 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 
 /* fix round R3: the quiet line under an answer on a LIGHT model (both modes) */
 .answer-light-line { max-width: min(var(--prose-max), 100%); margin: var(--space-3) 0 0; }
+
+/* The cited line in the reader (v4.22.0, shared/reader-line.js): the block that
+   states what the pressed citation says. A mark, not a control. */
+.reader-body-text .reader-cited-line {
+  background: var(--accent-tint-strong);
+  box-shadow: 0 0 0 4px var(--accent-tint-strong);
+  border-radius: var(--radius-xs);
+}

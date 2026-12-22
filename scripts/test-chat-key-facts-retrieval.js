@@ -15,7 +15,7 @@
  *      another heading is not (control);
  *   4. each token counts once; the head is not counted twice; the scan is capped.
  */
-import { tokenize } from '../src/brain/sharedbrain-delta.js';
+import { tokenize } from '../src/brain/chat-tokens.js';
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {

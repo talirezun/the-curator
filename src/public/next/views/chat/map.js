@@ -108,7 +108,7 @@ function postSetting(body) {
 /**
  * deps = {
  *   state                    chat's state object
- *   openPage(ref, title, returnFocusTo)   the existing reader drawer
+ *   openPage(ref, title, returnFocusTo, i, n)   the existing reader drawer (i, n: the answer and the number of a quoted star)
  *   repaintThread()          renderThreadOnly on the current mount
  *   openSettings()           Settings › General, the map's section
  *   importStage()            optional: () => import(STAGE_URL) (a test seam)
@@ -1418,7 +1418,10 @@ export function createMapController(deps) {
     const active = document.activeElement;
     const back = active && el && el.contains(active) ? focusIdOf(active) : null;
     const known = settleTitles().get(ref.path) || null;
-    if (d.openPage) d.openPage({ domain: ref.domain || domainNow(), path: ref.path }, known, back);
+    // a quoted star opens its page at the line the answer quotes: its answer and number go along (v4.22.0)
+    const i = (feed && feed.streaming) || view === 'connect' ? null : shownIndex();
+    const src = i === null ? null : (lastSources.get(i) || []).find((s) => s.path === ref.path);
+    if (d.openPage) d.openPage({ domain: ref.domain || domainNow(), path: ref.path }, known, back, ...(src ? [i, src.n] : []));
   }
   function settleTitles() {
     if (view === 'connect' && cx.result && Array.isArray(cx.result.steps)) return new Map(cx.result.steps.map((s2) => [s2.path, s2.title]));
