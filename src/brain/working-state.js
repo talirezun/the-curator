@@ -10688,6 +10688,8 @@ export async function listProjectSaves(domain, opts = {}) {
         ...(e.kind === 'spec' ? { kind: 'spec', version: Number.isInteger(e.version) ? e.version : null } : {}),
         // v4.19.1 — which tasks this save is about: a worker's reports, or the tasks a Spec save changed.
         ...saveTasks(e),
+        // v4.23.0 — the computer the save's own line names, when the folder it lies in has another name.
+        ...(isSafeSegment(e.machine) && e.machine !== p.machine ? { savedOn: e.machine } : {}),
       });
     }
     pairs.push({
