@@ -217,11 +217,13 @@ const STAYS = {
   'curator-next-map-seen-v1':
     'when the Map button was first shown here and whether the map was ever opened — only to retire the neutral "new" word after the first open or 30 days (CN-3). Cosmetic, per-device by nature; losing it shows "new" again, nothing else.',
   'curator-next-map-display-v1':
-    'Pro\'s three map chips (Read pages · Earlier in this chat · All links; integration, CN-9) — what the map DRAWS on this computer, never what it says: any chip off its default is said in the head line in both modes. Per-device by nature (the map itself is a this-computer setting); losing it returns the defaults (read pages on, the rest off), nothing else.',
+    'the map\'s three chips (Read pages · Earlier in this chat · All links; integration, CN-9) — what the map DRAWS on this computer, never what it says: any chip off its default is said in the head line in both modes. Per-device by nature (the map itself is a this-computer setting); losing it returns the defaults (read pages on, the rest off), nothing else.',
   'curator-next-view':
     'which screen was last open — positional, per-device, and arguably CORRECT as per-device: a desktop and a laptop have no business agreeing about it.',
   'curator-next-font-scale':
     'the closest call in the census, and it stays. It is an accessibility setting, so its loss is worse than cosmetic — but it is still visible on the first frame and one control in Settings, and app.js applies it SYNCHRONOUSLY before the first paint precisely so no frame renders at the wrong size. A server read cannot be synchronous, so moving it would mean a localStorage cache plus a reflow on every fresh partition — a second writer for a preference the user can see is wrong.',
+  'curator-domain-view-v1':
+    'the pages list as rows or as a table (v4.23.0), a choice kept on this computer by design: a wide screen suits the table, a small one the rows. Losing it returns the rows, one press away.',
   'curator-ingest-activity-ack-v1':
     'REFUTED as a loss. src/brain/ingest-activity.js keeps its records in a module-level Map that dies with the process, and a migration is by definition a new process — so a carried-over ack list would have nothing to acknowledge. views/ingest.js\'s own header already argues this is per-VIEWER state; moving it would buy an observable nothing at the cost of a mutating endpoint.',
   'curator-next-ask-split-v1':

@@ -287,6 +287,9 @@ function foldHtml(parts, map) {
 // A source numbered for its Key Facts supplement says so on its row (both modes).
 export const COMPANION_WORDS = 'quoted from its Key Facts';
 
+/** What carries a cited page's number, on its chip or its row. */
+const SRC_ATTR = 'data-src-row';
+
 export function sourcesHtml(sources, mentions, opts) {
   const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : {};
   const panel = map.panel === true;
@@ -337,9 +340,9 @@ export function sourcesHtml(sources, mentions, opts) {
   const rowOf = (s, k) => {
     const x = inner(s, k);
     // the panel: the press target is the kit table's first-cell button
-    if (panel) return { id: 'src-' + x.n, cells: { page: { html: '<span class="answer-src" data-src-row="' + x.n + '">' + x.html + '</span>' } } };
+    if (panel) return { id: 'src-' + x.n, cells: { page: { html: '<span class="answer-src" ' + SRC_ATTR + '="' + x.n + '">' + x.html + '</span>' } } };
     // under an answer: the kit's small secondary button, the number and the title as its face
-    return button({ kind: 'secondary', size: 'sm', label: 'Page', attrs: { 'data-src-row': x.n } }).replace('<span>Page</span>', () => x.html);
+    return button({ kind: 'secondary', size: 'sm', label: 'Page', attrs: { [SRC_ATTR]: x.n } }).replace('<span>Page</span>', () => x.html);
   };
   const listOf = (rows) => (panel
     ? table({ id: 'answer-sources', compact: true, line: true, opens: true, columns: [{ id: 'page', label: '' }], rows })

@@ -34,6 +34,8 @@ import { openAnswerReadDrawer } from './read-drawer.js';
 import { writeClipboard } from '../../shared/copy.js';
 
 export const COPY_FEEDBACK_MS = 1500;
+/** What carries a cited page's number (shared/answer.js). */
+const SRC_ATTR = 'data-src-row';
 
 /** Put text on the clipboard. Never rejects: a host with no Clipboard API,
  *  an unfocused document or a refused permission all resolve false. */
@@ -150,14 +152,14 @@ export function wireAnswerBody(threadEl, deps) {
       return;
     }
     // ── a cited page: its chip, or anywhere on its row in the panel but another control ──
-    const chip = t.closest('.answer-sources button[data-src-row]');
+    const chip = t.closest('.answer-sources button[' + SRC_ATTR + ']');
     const tr = chip ? null : t.closest('.answer-sources .kit-tr-opens');
     const at = chip || tr;
     if (at && el.contains(at)) {
       const control = tr ? t.closest('button, a, input, select, textarea, summary, [role="button"]') : null;
       if (control && !control.hasAttribute('data-kit-row-open')) return;
-      const mark = chip || tr.querySelector('[data-src-row]');
-      const n = mark ? Number(mark.getAttribute('data-src-row')) : NaN;
+      const mark = chip || tr.querySelector('[' + SRC_ATTR + ']');
+      const n = mark ? Number(mark.getAttribute(SRC_ATTR)) : NaN;
       const i = indexOf(at);
       if (!Number.isInteger(n) || i === null) return;
       const src = call(d.sourceOf, i, n);

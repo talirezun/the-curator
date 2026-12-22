@@ -190,20 +190,19 @@ section('§5  Delegation and the composer row');
   ok(!/Model for this chat|changes the model for this chat/.test(chat), 'no copy claims a per-conversation model');
   const chatCss = stripComments(read('views/chat.css'));
   ok(/\.chat-composer-controls\s*\{[^}]*container-type:\s*inline-size/.test(chatCss), 'the control row is a size container');
-  const cq = /@container chatctl \(min-width: (\d+)px\)\s*\{([\s\S]*?)\n\}/.exec(chatCss);
+  // v4.23.0: two controls on the row, the domain and Options; the model, the length
+  // and the project are in Options' panel, each under its own label.
   // v3.77.0: the v3.72.0 one-row rule (nowrap + flex-shrink weights) clipped
   // "Early Computi…" at 1280px by 0.22px. The pills now never shrink and the
   // strip wraps; the BEHAVIOUR is measured in a real browser by
   // test-chat-composer-pills.js (LIVE_LOCAL). This pins the source shape.
-  ok(!!cq && !/nowrap/.test(cq[2]), 'the wide-row block no longer forces one line');
+  ok(!/\.chat-composer-pickers[^{]*\{[^}]*flex-wrap:\s*nowrap/.test(chatCss) && !/@container chatctl \(min-width/.test(chatCss), 'nothing forces the strip onto one line');
   ok(!/flex-shrink:\s*(?!0\s*[;}])[\d.]+/.test(chatCss.slice(chatCss.indexOf('.chat-composer-pickers {'), chatCss.indexOf('/* ── ASK AGAIN'))),
     'no composer pill is given a flex-shrink weight above 0');
-  ok(/\.chat-composer-pickers > \.lb,\s*\.chat-composer-pickers > \.chat-project-host\s*\{\s*flex:\s*0 0 auto/.test(chatCss),
+  ok(/\.chat-composer-pickers > \.lb\s*\{\s*flex:\s*0 0 auto/.test(chatCss),
     'each pill keeps its natural width (flex: 0 0 auto)');
   ok(/\.chat-composer-pickers\s*\{[^}]*flex-wrap:\s*wrap/.test(chatCss), 'the strip wraps instead');
-  ok(!!cq && /\.chat-model-lb-root \.chat-pill-k\s*\{\s*display:\s*none/.test(cq[2]) && !/chat-(domain|length)-lb-root \.chat-pill-k|chat-project-host \.chat-pill-k/.test(cq[2]),
-    'on a wide row only the Model pill drops its leading word; Domain, Project and Length keep theirs');
-  ok(!!cq && !/font-size/.test(cq[2]), 'no type is shrunk to make it fit');
+  ok(!/@container chatctl[^{]*\{[\s\S]{0,400}?font-size/.test(chatCss), 'no type is shrunk to make it fit');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

@@ -249,11 +249,14 @@ const COMPILED = [...DECK, ...OUTSIDE_THE_DECK].map(toRegex);
  */
 const PG = '[\\d,]+ pages?';
 export const YOUR_BRAIN_LINES = [
-  'healthy', 'no pages', 'Nothing to look at', '{n} checks · no AI', '· {n} checks', 'checked {age}', 'checking…',
+  'healthy', 'no pages', 'Nothing to look at', 'no AI', 'checked {age}', 'checking…',
   'no AI · nothing deleted', 'Your choices', 'Not checked yet', 'Not checked', 'Checked', 'Clear', 'Review…',
   'Suggest links', 'Find targets', 'Compare…', 'Possible duplicates', 'names differ · not compared yet',
   'The page list is out of date', 'Two pages may be the same', 'Pages that may be the same',
-  'undo for 30 days', 'Recent changes', 'Left as is', 'Check', 'Affects', 'Last repair here', 'nothing open', 'none here',
+  'undo for 30 days', 'Recent changes', 'Left as is', 'Check',
+  // v4.23.0: the quiet checks are one figure, their names behind its ⓘ.
+  '· {n} checks, {n} clear', '· {n} checks, none clear',
+  'Every look at this wiki runs these checks, without AI. A check with nothing open is clear.',
   'Runs on {name} · each AI action shows its cost · Change model', 'each AI action shows its cost',
   // Fix round A (gate #8): the model's name is the AI lane's note; the rest is its ⓘ.
   'runs on {name}', 'Each AI check shows its price on its button before it runs. Nothing is spent until you press it.', '›',
@@ -273,6 +276,7 @@ export const YOUR_BRAIN_LINES = [
   /^· merging deletes (?:[\d,]+ pages?|1 page per pair)$/,
   /^(?:repaired|merged|rebuilt) (?:just now|.{1,24}? ago)$/,
   /^[\d,]+ of [\d,]+ pairs? compared$/,
+  /^Clear now: (?:(?:broken links|pages nothing links to|links written with a folder name|the same name in two folders|nearly the same name|pages missing a link back|summaries with untidy link lists|the page list)(?:, |\.$))+$/,
 ]);
 
 /** Is this visible line one the deck allows? */
