@@ -28,9 +28,8 @@
  *   §7  Added recently: newest first, the just-finished run on top (once), and a
  *       row's press opens a drawer payload carrying the report (kicker, title,
  *       new / updated sections, notes, what it cost).
- *   §8  NEVER-HIDE: a run's notes (the pipeline's warnings) are on the ROW in both
- *       modes; the just-finished outcome is announced (role=status, never Pro);
- *       Simple and Pro pass parityFaults and proGuardFaults over the whole tab.
+ *   §8  NEVER-HIDE: a run's notes (the pipeline's warnings) are on the ROW;
+ *       the just-finished outcome is announced (role=status); the tokens behind the ⓘ.
  *
  * ── METHOD ────────────────────────────────────────────────────────────────
  * Server: the REAL exported functions over a temp domains dir (__setDomainsDirOverride,
@@ -46,7 +45,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './test-helpers/net-globals.js';
-import { parseHtml, textOf, parityFaults, proGuardFaults } from './test-helpers/pro-guard.js';
+import { parseHtml, textOf, proGuardFaults } from './test-helpers/pro-guard.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -217,7 +216,7 @@ function makeEl(id) {
   };
 }
 
-function loadView({ pro = false } = {}) {
+function loadView() {
   const calls = { fetch: [], reader: [], renders: 0 };
   const registry = new Map();
   const doc = {
@@ -245,7 +244,6 @@ function loadView({ pro = false } = {}) {
     openReader: (c) => { calls.reader.push(c); return 1; },
     requestProject: () => {},
     renderListboxHtml: () => '', mountListbox: () => {}, closeAllListboxes: () => {},
-    isPro: () => pro, onProChange: () => () => {},
     document: doc, window: win, localStorage: null,
     fetch: (url, opts) => { calls.fetch.push({ url: String(url), method: (opts && opts.method) || 'GET' }); return fetchImpl ? fetchImpl(url, opts) : Promise.resolve({ ok: false, status: 500, headers: { get: () => 'application/json' }, json: () => Promise.resolve({ error: 'offline' }) }); },
     FormData: class { constructor() { this.sent = {}; } append(k, v) { this.sent[k] = v; } },
@@ -499,10 +497,10 @@ section('§7 Added recently: newest first, the just-finished run on top, a row o
   ok(/Pages written · 2/.test(logOnly) && /not recorded on this computer/.test(logOnly), '§7 a log-only run says pages written, and that its cost was not recorded here');
 }
 
-section('§8 never-hide: notes on the row, the outcome announced, Simple ≡ Pro');
+section('§8 never-hide: notes on the row, the outcome announced, the tokens behind the ⓘ');
 {
-  const build = async (pro) => {
-    const v = loadView({ pro });
+  const build = async () => {
+    const v = loadView();
     v.setFetch(() => jsonRes(estimateFor([T, B], [[0.02, 0.05], [0.01, 0.03]])));
     v.stageFiles(1, [T, B]);
     await settle(); await settle(); await settle();
@@ -511,35 +509,27 @@ section('§8 never-hide: notes on the row, the outcome announced, Simple ≡ Pro
     ] });
     return v;
   };
-  for (const pro of [false, true]) {
-    const v = await build(pro);
-    const t = tree(html(v));
-    const row = findAll(t, (n) => n.attrs && n.attrs['data-kit-row'] === 'recent:0')[0];
-    ok(row && /1 note/.test(textOf(row)), '§8 ' + (pro ? 'Pro' : 'Simple') + ': the run\'s note is ON its row, without opening it');
-  }
-  const s = await build(false);
-  const p = await build(true);
+  const s = await build();
   const sh = html(s);
-  const ph = html(p);
-  eq(parityFaults(ph, sh).length, 0, '§8 Simple shows every warning, cost and outcome Pro shows (parityFaults: ' + JSON.stringify(parityFaults(ph, sh).slice(0, 3)) + ')');
-  eq(proGuardFaults(ph).length, 0, '§8 nothing protected sits in a Pro-only element (proGuardFaults)');
-  ok(textOf(tree(sh)).indexOf(mods.button.costText({ low: 0.03, high: 0.08 })) !== -1, '§8 the total price is on the Simple screen');
-  ok(/tokens/.test(textOf(tree(ph))) && !/tokens/.test(textOf(tree(sh))), '§8 Pro adds DATA (tokens per file) — Simple stays in plain words');
-  // The just-finished outcome: announced, never Pro-only, in both modes.
-  for (const v of [s, p]) {
-    v.setState({ result: { title: 'On Computable Numbers', changes: [{ canonPath: 'summaries/x.md', status: 'created' }], pagesWritten: [], warnings: ['a note'], spent: null } });
-  }
+  const row = findAll(tree(sh), (n) => n.attrs && n.attrs['data-kit-row'] === 'recent:0')[0];
+  ok(row && /1 note/.test(textOf(row)), '§8 the run\'s note is ON its row, without opening it');
+  eq(proGuardFaults(sh).length, 0, '§8 nothing sits behind a mode');
+  ok(textOf(tree(sh)).indexOf(mods.button.costText({ low: 0.03, high: 0.08 })) !== -1, '§8 the total price is on the screen');
+  const face = sh.replace(/<div class="tx-vh-panel"[\s\S]*?<\/div>/g, '');
+  ok(/AI calls?\./.test(sh) && /About [\d.,k]+ tokens in \d+ AI call/.test(textOf(tree(sh))) && !/tokens/.test(textOf(tree(face))), '§8 the tokens and AI calls stand behind the estimate\'s ⓘ, not on the screen');
+  ok(/data-ai-run-door="model">Change</.test(sh), '§8 "Change" beside the AI model, for everyone');
+  // The just-finished outcome: announced.
+  s.setState({ result: { title: 'On Computable Numbers', changes: [{ canonPath: 'summaries/x.md', status: 'created' }], pagesWritten: [], warnings: ['a note'], spent: null } });
   const so = findAll(tree(html(s)), (n) => n.attrs && /\bing-add-outcome\b/.test(n.attrs.class || ''))[0];
-  ok(so && so.attrs.role === 'status' && 'data-never-pro' in so.attrs, '§8 the outcome is announced (role=status) and marked never-Pro');
+  ok(so && so.attrs.role === 'status' && 'data-never-pro' in so.attrs, '§8 the outcome is announced (role=status)');
   ok(so && /Added “On Computable Numbers”: 1 new page · 1 note\./.test(textOf(so)), '§8 …in words: what was added, and its note');
-  eq(parityFaults(html(p), html(s)).length, 0, '§8 …and Simple ≡ Pro with the outcome on screen');
 }
 
 section('§9 v4.11.1 (gate #13): Added recently names the source and what it wrote; the short cost note stays visible');
 {
-  for (const pro of [false, true]) {
-    const mode = pro ? 'Pro' : 'Simple';
-    const v = loadView({ pro });
+  {
+    const mode = 'Add';
+    const v = loadView();
     v.setState({ recent: [
       { id: 'r0', title: 'On Computable Numbers', source: 'turing-1936.pdf', date: '2026-11-28', pagesWritten: 3, pages: [], created: 2, updated: 1, unchanged: 0, changes: null, notes: [], notesTotal: 0, spent: null, tokenUsage: null, ranIn: 'batch', batch: null, fullReport: false },
       { id: 'r1', title: 'Babbage notes', source: null, date: '2026-11-20', pagesWritten: 0, pages: [], created: null, updated: null, unchanged: null, changes: null, notes: [], notesTotal: 0, spent: null, tokenUsage: null, ranIn: null, batch: null, fullReport: false },
@@ -551,24 +541,24 @@ section('§9 v4.11.1 (gate #13): Added recently names the source and what it wro
     ok(/nothing new written/.test(rowOf(1)) && !/0 pages? written/.test(rowOf(1)), '§9 ' + mode + ': a run that wrote nothing says "nothing new written", never "0 pages written"', rowOf(1));
     ok(/nothing new written/.test(rowOf(2)) && !/no pages changed/.test(rowOf(2)), '§9 ' + mode + ': a batch run with nothing new or updated says "nothing new written"', rowOf(2));
   }
-  // The cost note: staged files with an estimate → the short note under the price, in BOTH modes.
-  const build = async (pro) => {
-    const v = loadView({ pro });
+  // The cost note: staged files with an estimate → the short note under the price.
+  const build = async () => {
+    const v = loadView();
     v.setFetch(() => jsonRes(estimateFor([T, B], [[0.02, 0.05], [0.01, 0.03]])));
     v.stageFiles(1, [T, B]);
     await settle(); await settle(); await settle();
     return v;
   };
-  for (const pro of [false, true]) {
-    const h = html(await build(pro));
+  {
+    const h = html(await build());
     const t = tree(h);
     const lede = findAll(t, (n) => n.attrs && /\bing-add-lede\b/.test(n.attrs.class || ''))[0];
     ok(lede && textOf(lede).startsWith('An estimate; the actual spend can be a little higher.') && 'data-never-pro' in lede.attrs,
-      '§9 ' + (pro ? 'Pro' : 'Simple') + ': the short cost note is ON SCREEN, marked never-Pro', lede && textOf(lede));
+      '§9 ' + 'the short cost note is ON SCREEN, marked never-Pro', lede && textOf(lede));
     ok(lede && !/range/.test(textOf(lede).split('How this')[0]), '§9 …and never speaks of "the range" beside one figure');
     ok(!/<details[^>]*>(?:(?!<\/details>)[\s\S])*An estimate; the actual spend/.test(h) && !/cur-fold[^"]*"[^>]*>(?:(?!<\/section>)[\s\S])*An estimate; the actual/.test(h), '§9 …never behind a chevron (not inside a fold)');
     ok(/How this estimate was worked out/.test(h) && /A long account of how the range was worked out/.test(h), '§9 …the estimate\'s own account sits behind its ⓘ');
-    eq(proGuardFaults(h).length, 0, '§9 ' + (pro ? 'Pro' : 'Simple') + ': nothing protected in a Pro-only element');
+    eq(proGuardFaults(h).length, 0, '§9 ' + 'nothing protected in a Pro-only element');
   }
 }
 
@@ -581,9 +571,9 @@ section('§10 v4.22.0: pages the AI did not write are said on the source\'s row,
   const rowIn = (v) => findAll(tree(html(v)), (n) => n.attrs && n.attrs['data-kit-row'] === 'recent:0')[0];
   const pressIn = (n) => findAll(n, (x) => x.attrs && x.attrs['data-ing-write-left'] !== undefined)[0];
   const price = mods.button.costText({ low: 0.02, high: 0.05 });
-  for (const pro of [false, true]) {
-    const mode = pro ? 'Pro' : 'Simple';
-    const v = loadView({ pro });
+  {
+    const mode = 'Add';
+    const v = loadView();
     v.setState({ recent: [source()] });
     const r = rowIn(v);
     ok(r && /3 pages not written/.test(textOf(r)) && /2 pages written/.test(textOf(r)), '§10 ' + mode + ': 3 pages not written, and only 2 counted as written: ' + (r && textOf(r)));

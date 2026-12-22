@@ -2,7 +2,7 @@
  * test-sidebar-status-rows.js — OFFLINE guards for the ONE status-row anatomy
  * the two domain-listing sidebars now share:
  *
- *     name · key figure · freshness mark + relative age · last event
+ *     name · key figure · relative age (Domains; Ingest adds the last event)
  *
  * Ingest's DESTINATION rows and Domains' KNOWLEDGE rows. Before this release
  * they read "3445 pages · last write 2026-09-16" and "Articles · 3,421 pages"
@@ -693,7 +693,7 @@ section('§8  The Domains KNOWLEDGE row, rendered');
   // view no longer produces.
   // `domainDotClass` LEFT THIS LIST in v3.65.1 — views/domains.js no longer
   // defines it; the kit's `identityDotClass` is injected below instead.
-  const NEED = ['renderSidebar', 'domainLastEventText', 'knowledgeFolderBtn', 'domainHealthBadgeHtml'];
+  const NEED = ['renderSidebar', 'knowledgeFolderBtn', 'domainHealthBadgeHtml'];
   const bodies = {};
   let fatal = false;
   for (const n of NEED) {
@@ -730,14 +730,11 @@ function isCurrentMount() { return true; }
 let loadGate = {};
 const myMountToken = 1;
 const document = { getElementById() { return null; }, querySelectorAll() { return []; } };
-// Phase 3 (2026-11-28): the last-event line and the health mark are Pro's.
-let PRO = true;
-function isPro() { return PRO; }
 `;
   const make = new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph',
     'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge', 'sidebarFigure', 'markerShape',
     PREAMBLE + NEED.map((n) => bodies[n]).join('\n\n') +
-    '\nreturn { run: (s) => { state = s; renderSidebar(2); return captured; }, pro: (v) => { PRO = v; } };');
+    '\nreturn { run: (s) => { state = s; renderSidebar(2); return captured; } };');
   const api = make(formatDayAge, freshnessDotHtml, clockGlyph,
     renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure, markerShape);
 
@@ -785,14 +782,9 @@ function isPro() { return PRO; }
       `…and the relative age "${formatDayAge(date, Date.now())}" in visible text`);
   }
   ok(rowOf('articles').includes('3,421 pages'), 'the key figure is unchanged and still locale-grouped');
-  ok(rowOf('articles').includes('Added ·'), 'the event line names the verb');
-  ok(rowOf('business').includes('Saved to wiki · Pricing thread'),
-    'a compile-only domain says Saved to wiki — the fact the old row could not carry at all');
-  ok(rowOf('articles').includes('&lt;b&gt;') && !rowOf('articles').includes('<b>fresh</b>'),
-    'a title carrying markup arrives escaped');
+  ok(!/cur-sb-event|dm-row-event/.test(html) && !/fresh<\/b>|Pricing thread/.test(html), '★ v4.23.0: no last-event line on a row (Add › Added recently says it)');
   ok(rowOf('fresh').includes('nothing written yet'),
     'a brand-new domain reads "nothing written yet"');
-  ok(!rowOf('fresh').includes('dm-row-event'), '…and carries no event line');
   ok(rowOf('articles').includes('(' + today + ')') && rowOf('articles').includes('visually-hidden'),
     'the absolute date is kept, in the accessible name');
   ok(!/\stitle="/.test(html),
@@ -867,11 +859,7 @@ function isPro() { return PRO; }
   ok(rowOf2('fresh').includes('dm-row-unscanned-dot') && rowOf2('fresh').includes('Health check running'),
     'the OPEN domain whose scan is running says "Health check running" beside the same hollow ring', rowOf2('fresh').slice(-300));
 
-  // ── §8d PHASE 3: SIMPLE'S ROW IS dot · name · "N pages · age" ─────────
-  // The last-event line and the health mark are Pro's (CONTRACT-domain-v3);
-  // the page's own status sentence and the Health tab's badge say the count
-  // in both modes.
-  api.pro(false);
+  // ── §8d THE ROW IS dot · name · "N pages · age" · the health mark ─────
   const simple = api.run({
     loaded: true, loadError: null, activeSlug: 'articles',
     readonlySet: new Set(['mirror']), healthSummary: { articles: { count: 4, choices: 4, free: 0, scannedAt } },
@@ -880,16 +868,11 @@ function isPro() { return PRO; }
       { slug: 'mirror', displayName: 'Your copy', pageCount: 6, lastIngestDate: today, identitySlot: 2 },
     ],
   });
-  api.pro(true);
   const sRow = (slug) => { const i = simple.indexOf('data-domain-slug="' + slug + '"'); return i < 0 ? '' : simple.slice(simple.lastIndexOf('<button', i), simple.indexOf('</button>', i) + 9); };
   ok(sRow('articles').includes('3,421 pages') && sRow('articles').includes('cur-sb-dot-9') && sRow('articles').includes(formatDayAge(today, Date.now())),
-    'Simple: the identity dot, the name, "3,421 pages" and the age');
-  // "Your brain" (y1, 2026-12-02): the health mark ends the row in BOTH modes
-  // now; the last-event line stays Pro's. Retired by name: "Simple: no
-  // last-event line and no health mark (Pro adds them)".
-  ok(!sRow('articles').includes('cur-sb-event') && /choices wait/.test(sRow('articles')),
-    'Simple: no last-event line, and the health mark is drawn (both modes, "Your brain")', sRow('articles'));
-  ok(sRow('mirror').includes('dm-row-mirror'), 'Simple: a read-only copy still says RO (a fact about writing, not a Pro detail)');
+    'the identity dot, the name, "3,421 pages" and the age');
+  ok(/choices wait/.test(sRow('articles')), 'the health mark ends the row ("Your brain", y1)', sRow('articles'));
+  ok(sRow('mirror').includes('dm-row-mirror'), 'a read-only copy says RO');
   // Fix round A (one primary per view; pictures y2/y4): New domain is a
   // SECONDARY button — the page beside it owns the one primary.
   {
@@ -1070,16 +1053,20 @@ function isCurrentMount() { return true; }
 let loadGate = {};
 const myMountToken = 1;
 const document = { getElementById() { return null; }, querySelectorAll() { return []; } };
-// Phase 3 (2026-11-28): the last-event line and the health mark are Pro's.
-let PRO = true;
-function isPro() { return PRO; }
+// v4.23.0: the last-event line left the live row, so the reference carries its
+// frozen copy of the helper it called, and stripEvent takes the line out below.
+function domainLastEventText(d) {
+  if (!d || !d.lastIngestDate) return null;
+  const kind = (d.lastIngestKind === 'ingest' || d.lastIngestKind === 'compile') ? d.lastIngestKind : null;
+  const verb = kind === 'compile' ? 'Saved to wiki' : kind === 'ingest' ? 'Added' : 'Last write';
+  return d.lastIngestTitle ? (verb + ' · ' + d.lastIngestTitle) : verb;
+}
 `;
     // The REFERENCE carries its own `renderSidebar` and `knowledgeFolderBtn`;
     // the two pure helpers they share are lifted from the LIVE file in both
-    // arms, because neither changed in this adoption and a second frozen copy
-    // of `domainLastEventText` would be a second thing to keep in step.
+    // arms, because neither changed in this adoption.
     const LIFT = ['renderSidebar', 'knowledgeFolderBtn'];
-    const SHARED_FNS = ['domainLastEventText', 'domainHealthBadgeHtml'];
+    const SHARED_FNS = ['domainHealthBadgeHtml'];
     const build = (src, kit) => {
       const body = PRE2 + SHARED_FNS.map((n) => extractFunction(NOW, n)).join('\n\n') + '\n\n'
         + LIFT.map((n) => extractFunction(src, n)).join('\n\n') +
@@ -1156,7 +1143,10 @@ function isPro() { return PRO; }
     // and load-error cards keep the page's one route). Stripped from the
     // reference arm only; the CONTROL below proves it is really there.
     const stripKbRoute = (h) => h.replace(/<button[^>]*id="dm-kb-choose-btn"[^>]*>[\s\S]*?<\/button>/g, '');
-    const normalise = (h) => stripKbRoute(stripRoundA(stripHealth(h)))
+    // v4.23.0 — A SEVENTH: the last-event line (one version of a domain).
+    const stripEvent = (h) => h.replace(/<span class="dm-row-event">[^<]*<\/span>/g, '');
+    ok(stripEvent(refApi.run(st())) !== refApi.run(st()), 'CONTROL: the reference really draws the last-event line');
+    const normalise = (h) => stripEvent(stripKbRoute(stripRoundA(stripHealth(h))))
       .replace(/cur-sb-[a-z0-9-]+ ?/g, '')
       .replace(/ type="button"/g, '')
       .replace(/<div class="cur-eyebrow" style="margin-top:10px">/g, '<div class="cur-eyebrow">');

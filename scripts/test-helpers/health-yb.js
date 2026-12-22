@@ -15,10 +15,10 @@ import { infoTip } from '../../src/public/next/shared/button.js';
 
 /** The view functions the new render calls, beyond the ones a suite already lifts. */
 export const YB_FNS = Object.freeze(['renderYourBrainHealth', 'renderCompareRowV2', 'healthChoiceInputs', 'healthPaidButton',
-  'healthReviewButton', 'lastTimeHtml', 'stateAttrs', 'healthRescanButton']);
+  'healthReviewButton', 'stateAttrs', 'healthRescanButton']);
 
 /** Its module consts. */
-export const YB_CONSTS = Object.freeze(['PRO_CLEAR_FREE', 'PRO_CLEAR_CHOICE']);
+export const YB_CONSTS = Object.freeze([]);
 
 /** The real modules, by the names domains.js imports them under. */
-export const YB_DEPS = Object.freeze(Object.assign({}, MODEL, PAGE, { marker, infoTip, isPro: () => false }));
+export const YB_DEPS = Object.freeze(Object.assign({}, MODEL, PAGE, { marker, infoTip }));

@@ -905,7 +905,7 @@ section('§4 Chat: the first paint lands at the bottom; the open thread is kept'
     function renderShell() { at.push(lastRenderedConvId); }
     function boot() { return Promise.resolve(); } function settleGate(g, f) { f(); }
     function reportAsyncMountFailure() {} function isCurrentMount() { return true; }
-    function subscribeAgeTicker() { return () => {}; } function onProChange() { return () => {}; }
+    function subscribeAgeTicker() { return () => {}; }
     const document = { getElementById: () => null, addEventListener() {}, removeEventListener() {} };
     function requestSettingsSection() {} function navigate() {}
     ${onEnterOf(CHAT, 'chat')}

@@ -277,7 +277,7 @@ const DOM_ROWS = domainsRows();
     const start = fn.indexOf('const rows = state.domains.map');
     const end = fn.indexOf("}).join('');", start) + "}).join('');".length;
     const live = new Function('state', 'now', 'escapeHtml', 'formatDayAge',
-      'freshnessDotHtml', 'clockGlyph', 'domainDotClass', 'domainLastEventText',
+      'freshnessDotHtml', 'clockGlyph', 'domainDotClass',
       fn.slice(start, end) + '\nreturn rows;')(
       {
         activeSlug: 'projects',
@@ -292,10 +292,7 @@ const DOM_ROWS = domainsRows();
       },
       NOW, escapeHtml, formatDayAge, freshnessDotHtml, clockGlyph,
       new Function(extractFunction(DOMAINS_JS, 'domainDotClass', 'domains.js')
-        + '\nconst DOMAIN_DOT_SLOTS = 6;\nreturn domainDotClass;')(),
-      new Function('escapeHtml',
-        extractFunction(DOMAINS_JS, 'domainLastEventText', 'domains.js')
-        + '\nreturn domainLastEventText;')(escapeHtml));
+        + '\nconst DOMAIN_DOT_SLOTS = 6;\nreturn domainDotClass;')());
     eq('...and while it hand-builds them, the corpus IS what that code produces, '
       + 'executed', live, DOMAINS_CORPUS_V3642);
   } else {

@@ -97,17 +97,17 @@ import { SECTION_KIT_NAMES, SECTION_KIT_VALUES } from './test-helpers/section-ki
 // Phase 3 (2026-11-28): the page list is the Domain page's Pages TAB. The real
 // model and kit markup are injected, and the view's own pagesPanelHtml /
 // pagesRowsNow are lifted, so "what a cache hit paints" is asked of the
-// panel the browser draws (Simple: isPro() false).
+// panel the browser draws (Pages as rows).
 import * as DM from '../src/public/next/views/domain/model.js';
 import * as DP from '../src/public/next/views/domain/page.js';
 import { sortRows } from '../src/public/next/shared/table.js';
 import { fmtCount } from '../src/public/next/shared/format.js';
 import { retire } from './test-helpers/domain-gone.js';
 const PAGE_DEPS = {
-  isPro: () => false, renderListboxHtml: () => '', sortRows, fmtCount,
+  pagesAsTable: () => false, renderListboxHtml: () => '', sortRows, fmtCount,
   pagesPanel: DP.pagesPanel, showingLine: DM.showingLine, otherFilesLine: DM.otherFilesLine, filterPages: DM.filterPages,
-  filterProjectFiles: DM.filterProjectFiles, pageRowModel: DM.pageRowModel, sortPagesForList: DM.sortPagesForList, proPageRow: DM.proPageRow,
-  proProjectFileRow: DM.proProjectFileRow, PAGE_COLUMNS: DM.PAGE_COLUMNS,
+  filterProjectFiles: DM.filterProjectFiles, pageRowModel: DM.pageRowModel, sortPagesForList: DM.sortPagesForList, tablePageRow: DM.tablePageRow,
+  tableProjectFileRow: DM.tableProjectFileRow, PAGE_COLUMNS: DM.PAGE_COLUMNS,
   // "Your brain" (B-2): the Pages picture and the kind chips.
   weekBuckets: DM.weekBuckets, holdsParts: DM.holdsParts, sourcesLine: DM.sourcesLine, kindCounts: DM.kindCounts,
   totalBytes: DM.totalBytes, fmtSize: (n) => String(n), domainFilesModel: () => null,

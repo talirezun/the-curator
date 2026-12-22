@@ -15,16 +15,16 @@
  *       none → Repair N pages · free; nothing → no primary. Exactly one.
  *   §4  Repair N pages · free calls ONLY the free types through /fix — never
  *       /fix-all-safe and never a type that deletes (requests intercepted).
- *   §5  Never-hide and Simple/Pro parity over the REAL Health render (the same
- *       lifted code the page runs), both modes, every arm.
+ *   §5  One version over the REAL Health render (the same lifted code the page
+ *       runs), every arm: one primary at most; the quiet checks in one line.
  *   §6  The drawer: a merge choice's destructive button names what it deletes,
  *       asks first, and the press asks ON ITS ROW (no write); a pair's Review…
  *       opens the review desk, whose 500 ms seen-gate and server basis are the
  *       desk's own (scripts/test-merge-basis-gate.js, test-next-semantic-gate.js
  *       — this suite proves the choice never bypasses it).
  *   §K  F4 B: the quiet "Add publication dates" row (count > 0, never on a
- *       mirror, never in the ring or counts, the outcome kept on the row in both
- *       modes) and its drawer (preview words, one primary, basis only in Pro).
+ *       mirror, never in the ring or counts, the outcome kept on the row)
+ *       and its drawer (preview words, one primary).
  *   §7  Y-S1: a domain switch draws the SAME domain's cached report at once with
  *       "checking…" and every action held; another domain's cache never shows.
  *
@@ -38,7 +38,7 @@ import './test-helpers/format-globals.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageParityFaults, proGuardFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { proGuardFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
 import { SECTION_KIT } from './test-helpers/section-kit.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,13 +92,13 @@ function extractConstBlock(source, name) {
 // THE SANDBOX: the view's Health renderers, as shipped.
 // ═══════════════════════════════════════════════════════════════════════════
 const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
-  'lastTimeHtml', 'stateAttrs', 'quickAiButton', 'renderLaneTrace', 'n0', 'healthScanLabel', 'recentChangeCount', 'costReadout',
+  'stateAttrs', 'quickAiButton', 'renderLaneTrace', 'n0', 'healthScanLabel', 'recentChangeCount', 'costReadout',
   'formatUsd', 'relTime', 'healthDrawerContent', 'drawerIssueRows', 'renderIssueRow', 'renderShowMore', 'healthPageThatGoes',
   'deletedPageCount', 'describeDismissed', 'changeMeta', 'changeTitleSaysCount', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
   'renderAnchorHere', 'renderConfirmCard', 'renderPendingPlan', 'liveBatchPairs', 'activeSemanticScan', 'activeSemanticQuote',
   'semanticCoverageFrom', 'semanticPairKey', 'repairAllFree', 'freeRepairCount', 'confirmFixAllOfType', 'mergeQuestion',
-  'renderAnsweredCard', 'healthStackHome', 'undismissIssue', 'dropIssuesLocally', 'changeRecordsWanted'];
-const CONSTS = ['PRO_CLEAR_FREE', 'PRO_CLEAR_CHOICE', 'HEALTH_DRAWER_TITLES', 'FREE_REPAIR_TYPES_SET', 'DESTRUCTIVE_FIX_TYPES', 'FREE_REPAIR_ORDER'];
+  'renderAnsweredCard', 'healthStackHome', 'undismissIssue', 'dropIssuesLocally'];
+const CONSTS = ['HEALTH_DRAWER_TITLES', 'FREE_REPAIR_TYPES_SET', 'DESTRUCTIVE_FIX_TYPES', 'FREE_REPAIR_ORDER'];
 
 function world(opts) {
   const o = opts || {};
@@ -124,13 +124,11 @@ function world(opts) {
   };
   const names = Object.keys(inject);
   const body = `
-    let pro = ${o.pro ? 'true' : 'false'};
-    const isPro = () => pro;
     const state = __state;
     const fetchJSON = __fetch;
     ${CONSTS.map((c) => extractConstBlock(SRC, c)).join('\n')}
     ${FNS.map((f) => extract(SRC, f)).join('\n')}
-    return { ${FNS.join(', ')}, setPro(v) { pro = v; } };`;
+    return { ${FNS.join(', ')} };`;
   const st = Object.assign({
     activeSlug: 'early-computing', healthSlug: 'early-computing', health: null, healthLoading: false,
     // The REAL row shape (GET /api/domains: slug + displayName). Until v4.11.1
@@ -258,11 +256,11 @@ const RENDER = (o) => {
   const bare = rows.filter((x) => /\b\d[\d,]*\b(?!\s*(pages?|links?|pairs?|groups?|rows?|summaries|of|%))/.test(x.replace(/charles-\w+/g, '')));
   ok(rows.length >= 8 && bare.length === 0, 'F1: every figure in a reason line carries its unit', bare.join(' | '));
   // Nothing folds (B-5, B-7): no row is a <details>; detail is one press away, in the drawer.
-  ok(!/<details/.test(html) && !/<details/.test(RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html), 'no row folds, in either mode: every detail opens in the drawer');
+  ok(!/<details/.test(html), 'no row folds: every detail opens in the drawer');
   // y3: nothing to look at
   const clean = RENDER({ report: cleanReport() }).html;
   const ct = words(clean);
-  ok(/Nothing to look at 8 checks · no AI/.test(ct), 'y3: "Nothing to look at · 8 checks · no AI"');
+  ok(/8 checks, 8 clear/.test(ct) && /Nothing to look at no AI/.test(ct), 'y3: "8 checks, 8 clear" on the ring card, "Nothing to look at · no AI" under it (one count, said once)', ct.slice(0, 300));
   const legend = words(/<ul class="yh-legend">[^]*?<\/ul>/.exec(clean)[0]);
   ok(legend === '48 pages fine', 'y3: the full ring, nothing but "pages fine" in the legend', legend);
   ok(!/aria-label="Free repairs"|aria-label="Your choices"/.test(clean), 'y3: no empty lanes are drawn');
@@ -315,9 +313,6 @@ const primaries = (html) => [...html.matchAll(/<button[^>]*class="btn btn-primar
   ok(primaries(dh).length === 0 && /Preview the rebuild/.test(dh) && !/dm-repair-all-btn/.test(dh), 'only the page list: Preview the rebuild, no Repair button and no primary');
   ok(MODEL.healthPrimary({ choiceRows: [{ key: 'a' }], repairPages: 4 }) === 'choice:a' && MODEL.healthPrimary({ choiceRows: [], repairPages: 4 }) === 'repair' &&
     MODEL.healthPrimary({ choiceRows: [], repairPages: 0 }) === null && MODEL.healthPrimary({ readonly: true, choiceRows: [{ key: 'a' }] }) === null, 'healthPrimary: choice → repair → none; a read-only copy none');
-  // Pro: same primary.
-  p = primaries(RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html);
-  ok(p.length === 1 && p[0] === 'Review…', 'Pro: the same one primary');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -340,7 +335,7 @@ section('§4 Repair N pages · free: the free types only, never /fix-all-safe, n
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§5 Never-hide and Simple/Pro parity over the REAL Health render');
+section('§5 one version over the REAL Health render; the quiet checks in one line');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const arms = {
@@ -354,48 +349,22 @@ section('§5 Never-hide and Simple/Pro parity over the REAL Health render');
     question: { report: demoReport(), mutate: (w) => { w.state.confirm = { anchor: 'group:crossFolderDupes', tier: 'danger', title: 'Merge 1 page with the same name?', body: '1 page is deleted', warn: 'WARN', confirmLabel: 'Merge and delete 1' }; } },
   };
   for (const [name, arm] of Object.entries(arms)) {
-    const simple = RENDER(Object.assign({}, arm, { pro: false })).html;
-    const pro = RENDER(Object.assign({}, arm, { pro: true })).html;
-    const faults = pageParityFaults({ simpleTabs: { health: simple }, proTabs: { health: pro } });
-    ok(faults.length === 0, name + ': every warning, cost, question and outcome in Pro is in Simple too', faults.join(' | '));
-    ok(proGuardFaults(simple).length === 0 && proGuardFaults(pro).length === 0, name + ': nothing protected sits in a Pro-only element');
-    ok(primaries(simple).length <= 1 && primaries(pro).length <= 1, name + ': at most one primary in either mode');
+    const html = RENDER(arm).html;
+    ok(proGuardFaults(html).length === 0 && !/yh-pro|yh-cell|yh-table/.test(html), name + ': nothing sits behind a mode');
+    ok(primaries(html).length <= 1, name + ': at most one primary');
+    ok((html.match(/class="yh-checks"/g) || []).length === 1, name + ': the checks are one line on the ring card');
   }
-  // CONTROL: the parity check catches a Pro-only warning.
-  const simple = RENDER({ report: demoReport(), pro: false }).html;
-  const planted = RENDER({ report: demoReport(), pro: true }).html.replace('</ul>', '<li class="dm-plan-note">Only in Pro: 3 pages are deleted</li></ul>');
-  ok(pageParityFaults({ simpleTabs: { health: simple }, proTabs: { health: planted } }).length > 0, 'CONTROL: a warning drawn only in Pro is caught');
-  // Pro adds cells and Clear rows, never different words for the same thing.
-  const pro = RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html;
-  const pt = words(pro);
-  ok(/Check Affects Last repair here/.test(words(pro.replace(/aria-hidden="true"/g, ''))), 'Pro: the table\'s heads Check · Affects · Last repair here (gate final #2)');
-  ok(/Links written with a folder name 1 page · 1 link/.test(pt) && /Two pages may be the same [^]*2 pages · 1 pair/.test(pt), 'Pro: Affects carries its units ("1 page · 1 link", "2 pages · 1 pair")');
-  const cleanPro = words(RENDER({ report: cleanReport(), pro: true }).html);
-  ok((cleanPro.match(/Clear/g) || []).length === 9, 'Pro: every check with nothing open reads "✓ Clear" (5 free + 4 choice checks; duplicates waits in Not checked yet until compared)', (cleanPro.match(/Clear/g) || []).length);
-  // Gate final #2 (y7 vs y2): one data model — duplicates is never Clear while its pairs are not compared.
-  { const cleanProHtml = RENDER({ report: cleanReport(), pro: true }).html;
-    const cleanSimple = words(RENDER({ report: cleanReport(), pro: false }).html);
-    ok(!/Two pages may be the same[^]{0,80}Clear/.test(words(cleanProHtml)) && /not compared yet/.test(words(cleanProHtml)) && /not compared yet/.test(cleanSimple),
-      'Pro: an uncompared wiki never reads "Two pages may be the same · Clear"; both modes say "not compared yet"', words(cleanProHtml).slice(0, 400));
-    // The figures for the duplicates arrive while the person looks at the row: nothing above its ⓘ may come or go.
-    const rowsAbove = (h) => (h.slice(0, h.indexOf('Possible duplicates')).match(/data-row-key="[^"]*"/g) || []).join();
-    const compared = RENDER({ report: cleanReport(), pro: true, mutate: (w) => { w.state.semanticQuote = { slug: w.state.activeSlug, forNext: 0, est: { totalPairs: 0, checkedPairs: 0, leftPairs: 0, nextPairs: 0, candidatePairs: 0, estimatedUsd: 0 } }; } }).html;
-    ok(/No two page names look alike/.test(words(compared)) && /Checked/.test(words(compared)) && rowsAbove(cleanProHtml).length > 0 && rowsAbove(compared) === rowsAbove(cleanProHtml),
-      'Pro: the answer "no pairs" changes its own row and adds none above it', [rowsAbove(cleanProHtml), rowsAbove(compared)]);
-    ok(!/yh-affects">[^<]*<span class="kit-mk/.test(cleanProHtml) && /yh-affects">nothing open</.test(cleanProHtml),
-      'Pro: the Affects column never holds a status; a clear check affects "nothing open" and its ✓ Clear is the row\'s marker');
-    ok(/<span class="yh-cell yh-last"><span class="yh-none">none here<\/span><\/span>/.test(cleanProHtml) && !/yh-last">—</.test(cleanProHtml),
-      'Pro: no record → "none here", never a bare dash'); }
-  ok(/8 checks/.test(cleanPro) && !/0\.\d s/.test(cleanPro), 'Pro: "· 8 checks" (known), no scan time (not in the report, so not claimed)');
-  const lastPro = RENDER({ report: demoReport(), pro: true, mutate: (w) => { w.state.changeRecords = [{ id: '1', kind: 'missingBacklinks', at: '2026-11-20T10:00:00Z', title: 'x', pages: 1 }]; } }).html;
-  ok(/repaired <span data-age-at="2026-11-20T10:00:00Z"/.test(lastPro), 'Pro: Last time from this computer\'s Recent changes ("repaired ‹age›")');
-  ok(MODEL.lastTimeOf('orphans', []) === null && /<span class="yh-cell yh-last"><span class="yh-none">none here<\/span><\/span>/.test(lastPro), 'no record, no claim: "none here"');
-  // Merge leftover c (2026-12-03): the column was "—" on every row in the running app, because the
-  // records were read only when Recent changes was opened. Pro reads them; Simple still waits for the list.
-  { const wp = world({ pro: true }); const ws = world({ pro: false }); const wo = world({ pro: false }); wo.state.expandedGroups.add('changes');
-    ok(wp.changeRecordsWanted() === true && ws.changeRecordsWanted() === false && wo.changeRecordsWanted() === true,
-      'Pro reads Recent changes for its Last time column with the list shut; Simple reads them only for the open list'); }
-  // F1 also in Simple's legend units are always in words.
+  // "8 checks, 7 clear": what is quiet is a figure, its names behind the ⓘ — no row says "nothing open".
+  const one = cleanReport(); one.orphans = demoReport().orphans;
+  const oh = RENDER({ report: one }).html;
+  ok(/8 checks, 7 clear/.test(words(oh)), '★ one check open: "8 checks, 7 clear"', words(oh).slice(0, 200));
+  const tip = (/data-explainer="domains\.health-checks"[\s\S]*?<span class="kit-tip-detail">([^<]*)</.exec(oh) || [])[1] || '';
+  ok(/^Clear now: /.test(tip) && /broken links/.test(tip) && /the page list/.test(tip) && !/pages nothing links to/.test(tip) && tip.split(', ').length === 7, '★ …its ⓘ names the seven, and not the open one', tip);
+  ok(!/nothing open|>Clear</.test(oh), 'no row for a check with nothing open');
+  ok(MODEL.checksLine([{ key: 'brokenLinksOpen' }]).line === '8 checks, 7 clear' && !MODEL.checksLine([{ key: 'brokenLinksOpen' }]).clear.includes('broken links'), 'a choice among broken links is the broken-links check');
+  ok(MODEL.checksLine(MODEL.HEALTH_CHECKS.map((key) => ({ key }))).line === '8 checks, none clear', 'none clear is said');
+  ok(!/clear/i.test(RENDER({ report: cleanReport() }).html.slice(RENDER({ report: cleanReport() }).html.indexOf('Possible duplicates')).slice(0, 400)), 'an uncompared wiki never calls its duplicates clear');
+  // F1 also: the legend's units are always in words.
   ok(MODEL.ringLegend({ fine: 1, free: 1, choices: 1, freeRows: 1, choiceRows: 1 }).map((l) => l.text).join('|') === 'page fine|page in 1 free repair|page in 1 choice', 'the legend\'s singulars');
 }
 
@@ -676,7 +645,7 @@ section('§A Fix round A: the unchecked offer is its own card; no closing prose;
   const after = clean.slice(clean.indexOf(nothing) + nothing.length);
   ok(/aria-label="Not checked yet"/.test(after) && /Possible duplicates/.test(words(after)), 'the AI offer is its own "Not checked yet" card, under it');
   let threw = false;
-  try { PAGE.nothingCard({ checks: 8, rowsHtml: '<li>x</li>' }); } catch { threw = true; }
+  try { PAGE.nothingCard({ rowsHtml: '<li>x</li>' }); } catch { threw = true; }
   ok(threw, 'nothingCard THROWS when handed a row');
   // Gate #8: no closing prose; undo is the Recent changes row.
   for (const [name, rep] of [['demo', demoReport()], ['clean', cleanReport()]]) {
@@ -686,9 +655,9 @@ section('§A Fix round A: the unchecked offer is its own card; no closing prose;
     ok(/runs on Flash Lite 3\.5/.test(t) && /Each AI check shows its price on its button/.test(t) && /Change model/.test(t), name + ': the model is the AI card’s note, the rest behind its ⓘ (with Change model)');
   }
   // A WARNING about the model stays on screen, in both modes.
-  for (const pro of [false, true]) {
-    const nk = RENDER({ report: demoReport(), pro, mutate: (w) => { w.state.aiAvailable = false; w.state.aiRunsOn = { job: 'wiki-health', needsKey: true }; } }).html;
-    ok(/Needs an API key/.test(words(nk)) && !/id="yh-ai-info/.test(nk), (pro ? 'Pro' : 'Simple') + ': with no key the warning line stays, and no ⓘ replaces it');
+  {
+    const nk = RENDER({ report: demoReport(), mutate: (w) => { w.state.aiAvailable = false; w.state.aiRunsOn = { job: 'wiki-health', needsKey: true }; } }).html;
+    ok(/Needs an API key/.test(words(nk)) && !/id="yh-ai-info/.test(nk), 'with no key the warning line stays, and no ⓘ replaces it');
   }
   // The free lane's ✓ reads Ready to a screen reader while repairs wait (audit minor 3).
   const demo = RENDER({ report: demoReport() }).html;
@@ -736,14 +705,11 @@ section('§K F4 B (2026-12-08): the quiet "Add publication dates" row and its dr
   const ring = (h) => (/<section class="yh-ring-card"[^]*?<\/section>/.exec(h) || [h.slice(0, 4000)])[0];
   ok(ring(h12) === ring(h0) && h12.replace(r12, '') === h0, '★ K4: never in the ring, the choices or the free count — the page is the same but for the row');
   ok(JSON.stringify(MODEL.healthTally(withN(99), { pairs: [] })) === JSON.stringify(MODEL.healthTally(withN(undefined), { pairs: [] })), 'K4: healthTally ignores it');
-  const p12 = RENDER({ report: withN(12), pro: true }).html;
-  ok(words(row(p12)) === words(r12) && pageParityFaults({ simpleTabs: { health: h12 }, proTabs: { health: p12 } }).length === 0, 'K5: Simple and Pro draw the same row');
-  // The outcome stays on the row, in both modes, and opens Recent changes (where the undo is).
+  // The outcome stays on the row, and opens Recent changes (where the undo is).
   const done = { state: { publishedDone: { slug: 'early-computing', added: 12 } } };
   const o0 = row(RENDER({ report: withN(0), ...done }).html);
   ok(/Added 12 publication dates/.test(words(o0)) && /undo in Recent changes/.test(words(o0)) && /data-never-pro/.test(o0) && /data-health-open="changes"/.test(o0) && !/data-yh-published/.test(o0),
-    '★ K6: after a fill the row keeps the OUTCOME ("Added 12 publication dates · undo in Recent changes"), never Pro-only, and opens Recent changes', o0);
-  ok(words(row(RENDER({ report: withN(0), pro: true, ...done }).html)) === words(o0), 'K6: the outcome is the same in Pro');
+    '★ K6: after a fill the row keeps the OUTCOME ("Added 12 publication dates · undo in Recent changes"), and opens Recent changes', o0);
   ok(row(RENDER({ report: withN(0), state: { publishedDone: { slug: 'night-sky', added: 3 } } }).html) === '', 'K6: another domain\'s outcome is never drawn here');
   ok(row(RENDER({ report: withN(0), readonly: true, ...done }).html) === '', 'K6: a read-only copy draws no outcome either');
   ok(/data-yh-published="2"/.test(row(RENDER({ report: withN(2), ...done }).html)), 'K6: a count again (after Undo) is the count row');
@@ -763,11 +729,9 @@ section('§K F4 B (2026-12-08): the quiet "Add publication dates" row and its dr
   ok(/Left out · 1/.test(pt) && /summaries\/two-dates\.md/.test(pt) && /left out: its text gives more than one date/.test(pt) && /Written on 3 June 2026/.test(pt), '★ K7: a summary left out says why, with its lines');
   ok((pv.match(/btn-primary|data-kind="primary"|kit-btn-primary/g) || []).length === 1 && /id="yh-pd-fix"/.test(pv) && /Add 2 dates/.test(pt), '★ K7: ONE primary, "Add 2 dates"', pv.match(/class="[^"]*btn[^"]*"/g));
   ok(/Undo it for 30 days in Wiki health › Recent changes/.test(pt), 'K7: the undo pointer is said before the press');
-  ok(!/pd-a{40}/.test(pv) && /pd-a{40}/.test(PD.publishedSectionHtml({ phase: 'preview', preview: m, pro: true })) && /data-pro-drawn/.test(PD.publishedSectionHtml({ phase: 'preview', preview: m, pro: true })),
-    'K8: Pro may show the basis (marked data-pro-drawn); Simple does not');
-  ok(words(PD.publishedSectionHtml({ phase: 'preview', preview: m, pro: true })).replace(/Preview pd-a{40}/, '').replace(/\s+/g, ' ') === pt.replace(/\s+/g, ' '), 'K8: otherwise Simple and Pro say the same');
+  ok(!/pd-a{40}/.test(pv), 'K8: the preview\'s basis is never on screen');
   const dn = PD.publishedSectionHtml({ phase: 'done', outcome: PD.publishedOutcomeWords({ ok: true, added: 2, undo: { id: 'x' } }) });
-  ok(/data-never-pro/.test(dn) && /Added 2 publication dates\./.test(words(dn)) && /Wiki health › Recent changes/.test(words(dn)), '★ K9: the outcome in the drawer, never Pro-only, with where to undo it');
+  ok(/data-never-pro/.test(dn) && /Added 2 publication dates\./.test(words(dn)) && /Wiki health › Recent changes/.test(words(dn)), '★ K9: the outcome in the drawer, with where to undo it');
   const st = PD.publishedSectionHtml({ phase: 'error', stale: true });
   ok(/Something changed since the preview/.test(words(st)) && /Nothing was changed/.test(words(st)) && /data-pd-act="preview"/.test(st), 'K9: a stale basis is said, with Check again');
   ok(PD.publishedPreviewModel({ ok: true, items: 'x', skipped: [] }) === null && PD.publishedOutcomeWords({ ok: true }) === null, 'K9: a reply of the wrong shape is no preview and no outcome');
