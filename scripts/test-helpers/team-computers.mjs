@@ -191,12 +191,13 @@ export async function visit(page, W, c, view = 'home', { pro = false, theme = 'l
   await until(page, 'the app', () => !!document.getElementById('rail-setup'));
   await settled(page, { quiet: 700, max: 15_000 });
 }
-export async function visitProject(page, W, c, tab = 'now', o = {}) {
+/** A project's one page (v4.23.0); `panel` 'agents' opens which agent can continue here. */
+export async function visitProject(page, W, c, panel = null, o = {}) {
   await visit(page, W, c, 'memory', o);
   await pressSel(page, '#sidebar .cur-sb-row', c.at.project);
-  await until(page, 'the project page', () => !!document.getElementById('prj-tab-now'));
+  await until(page, 'the project page', () => !!document.querySelector('.prj-page .rd-tile'));
   await settled(page, { quiet: 600, max: 12_000 });
-  if (tab) { await pressSel(page, '#prj-tab-' + tab); await settled(page, { quiet: 600, max: 12_000 }); }
+  if (panel === 'agents') { await pressSel(page, '#prj-open-agents'); await settled(page, { quiet: 600, max: 12_000 }); }
 }
 export async function typeIn(page, sel, text) {
   await pressSel(page, sel);

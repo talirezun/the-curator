@@ -155,6 +155,10 @@ async function discover(page, ctx) {
   const projectList = Array.isArray(projects) ? [...new Set(projects)] : [];
   for (const p of projectList) {
     await tabsOf([{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }], "Agents' brain › " + p, 'memory:' + p);
+    // v4.23.0: a project is one page; what its tabs held is behind these presses.
+    for (const [name, sel] of [['Every save', '#prj-history-open'], ['Which agent can continue', '#prj-open-agents'], ['How much they read', '#prj-open-reading']]) {
+      if ((await texts(page, sel) || []).length) add("Agents' brain › " + p + ' › ' + name, [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { press: sel }], 'memory:' + p);
+    }
   }
   await tabsOf([{ unsent: true }, { view: 'sync' }], 'Backup', 'sync');
   await tabsOf([{ view: 'settings' }], 'Settings', 'settings');
