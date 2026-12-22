@@ -201,7 +201,7 @@ export function failedLine(o, f, needs, { catalogue = () => true } = {}) {
 }
 
 /**
- * THE PICTURE. m = { f (backupFacts), now, pro, auto (autoBackupModel),
+ * THE PICTURE. m = { f (backupFacts), now, auto (autoBackupModel),
  *   frame: the paced steps while a run goes, else null · acting: kind | null · runAuto,
  *   outcome: { kind, ok, result, error, … } | null, extras, gap, ask: the deletion guard's details | null,
  *   settling: the counts are older than the outcome,
@@ -279,12 +279,13 @@ export function livePicture(m) {
       main.up = up === null ? 'not counted' : up > 0 ? fmtCount(up) + ' to send' : '';
       main.upOpens = up > 0;
       main.down = down === null ? 'GitHub not checked' : down > 0 ? fmtCount(down) + ' to bring in' : '';
+      main.downOpens = down > 0;
     }
     if (phoneSends) { main.run = { icon: 'phone', how: 'going' }; main.up = ''; main.down = ''; }
     else if (m.once) { main.run = m.once; main.up = ''; main.down = ''; }
   }
 
-  const github = { sub: [f.remoteDomains !== null ? plural(f.remoteDomains, 'domain', 'domains') : '', m.pro && f.remoteFiles !== null ? plural(f.remoteFiles, 'file', 'files') : ''].filter(Boolean).join(' · '),
+  const github = { sub: f.remoteDomains !== null ? plural(f.remoteDomains, 'domain', 'domains') : '',
     state: step && (step.id === 'ask' || step.id === 'send') ? 'on' : '' };
 
   const phone = phoneBox(f.phone, going ? null : m.phoneJob, now);

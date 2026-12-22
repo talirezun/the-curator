@@ -2,21 +2,16 @@
 // peer: you need to know at a glance that changes are unpushed (the rail
 // badge), but rarely need to come here on purpose.
 //
-// ── PHASE 5 (CONTRACT-sync-v480): THE PAGE ON THE KIT ──────────────────────
-// One object page, NO SIDEBAR (registered `noSidebar: true`; the "Domains
-// backed up" list is gone in both modes — Pro's Changes › By domain is its
-// successor). views/sync/model.js holds the words and figures,
-// views/sync/page.js draws them from the kit; this file gathers the readings
-// and wires the presses. Simple: the header (kicker Sync, ONE sentence, Sync
-// now, "···" with Replace token… and Disconnect…), the alerts (every
-// question, error, form and outcome), the Up, Down and Shared Brain rows, the
-// backup report, the no-undo line and "More in Pro". Pro adds the figure
-// strip and the tabs Now · Changes · Connection (Push only and Pull only, By
-// domain, Files, the repository, the bound folder, the token fact). The
-// alerts sit ABOVE the tabs in both modes, so no tab ever hides a question.
+// ── PHASE 5 (CONTRACT-sync-v480), ONE VERSION (v4.23.0) ────────────────────
+// One object page, NO SIDEBAR (registered `noSidebar: true`). views/sync/model.js
+// holds the words and figures, views/sync/page.js draws them from the kit; this
+// file gathers the readings and wires the presses. The page is the header, the
+// alerts, the picture, the needs and the rows; Send only, Get only, the files by
+// domain and by name open from "N to send" (the changes panel), and the
+// repository, branch, folder, token and Disconnect are the connection panel's.
 // Everything v4.5.1 built (the kept connected read, the "— checking…" mark
 // with its 150 ms hold, no gate on a seeded mount, freshState per visit) is
-// unchanged; the mark now sits after the status sentence it qualifies.
+// unchanged.
 //
 // Backend used (see src/routes/sync.js, src/brain/sync.js):
 //   GET    /api/sync/status                    → {configured, changesCount, uncommittedCount,
@@ -37,7 +32,7 @@
 // Connecting and the GitHub token are Setup's (v4.20.0): this page shows and leads there.
 // Plus two read-only calls used ONLY to render honest context, not owned
 // by this view's write surface:
-//   GET /api/domains                 → real domain names and identity slots (Pro's By domain)
+//   GET /api/domains                 → real domain names and identity slots (the changes panel)
 //   GET /api/sharedbrain/feature-flag + /list → the one-line SB reporting row
 //     (404s cleanly when the flag is off — treated as "not connected", not
 //     an error)
@@ -68,7 +63,7 @@
 //     domain NAMES only (an earlier per-domain column that could only render
 //     "—" was removed at cutover). Phase 5 added the local, read-only
 //     GET /api/sync/pending, so per-domain and per-file counts are REAL now
-//     (Pro's Changes tab), and the sidebar list is gone.
+//     (the changes panel), and the sidebar list is gone.
 //
 // MEDIUM-3 fix (re-audit, second round): this view used to guard its async
 // work with a hand-rolled `let mounted = false` boolean instead of the
@@ -125,8 +120,7 @@ import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-ga
 import * as SM from './sync/model.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
 import * as SP from './sync/page.js';
-import { isPro, onProChange, setPro } from '../shared/pro.js';
-import { wireTabs, wireSegmented, activeTab, tabs } from '../shared/tabs.js';
+import { wireSegmented } from '../shared/tabs.js';
 import { wireTable, nextSort } from '../shared/table.js';
 import { isListboxOpen } from '../shared/listbox.js';
 import { domainIdentityClass } from '../shared/sidebar.js';
@@ -147,7 +141,7 @@ import { pace } from '../shared/live-steps.js';
 import { patchInPlace } from '../shared/morph.js';
 // The monitor (v3.65.0, M11) that drew the connection strip is gone with the
 // rebuild (phase 5): the object page's ONE sentence says the repository and
-// the last sync, Pro's Connection tab the rest.
+// the last sync, the connection panel the rest.
 import { backupReportHtml, backupWarningsHtml } from './sync-backup.js';
 // v4.12.0: the Backup page's parts — the this-computer line and name drawer
 // (shared/computer-name.js), the garbled-names flow (views/sync/garbled.js),
@@ -179,7 +173,7 @@ function freshState() {
     identity: {},       // GET /api/domains → identity ({slug: slot}), for By domain's dots
     sb: null,           // { enabled, connections: [] | null(unreadable) } | null while loading
     // Phase 5 readings: GET /api/sync/remote-status (the Down count) and
-    // GET /api/sync/pending (Pro's By domain and Files). null until read.
+    // GET /api/sync/pending (the changes panel's lists). null until read.
     remote: null,
     remoteLoading: false,
     pending: null,
@@ -199,7 +193,6 @@ function freshState() {
     pendingError: null,
     // Phase 5 page state (never a reading): the Pro tab, the Files table's
     // direction, filter, window and the two tables' sort.
-    tab: 'now',
     filesDir: 'up',
     filesFilter: '',
     filesAll: false,
@@ -528,15 +521,6 @@ export function seedFromSyncRun(st, run, outcome) {
   return st;
 }
 
-// The Pro tab this device last showed (a convenience, per browser; a failure
-// to read or write it changes nothing). A Pro-only tab with Pro off falls back
-// to Now (shared/tabs.js activeTab).
-const TAB_KEY = 'curator-next-sync-tab';
-function rememberedTab() {
-  try { const v = localStorage.getItem(TAB_KEY); return v === 'changes' || v === 'connection' ? v : 'now'; } catch { return 'now'; }
-}
-function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /* not kept */ } }
-
 // ── THE RUN, STEP BY STEP (v4.22.0) ─────────────────────────────────────────
 // The server's steps (shared/sync-run.js onSyncSteps, read only while a run goes and this page listens), shown one
 // after the other by shared/live-steps.js pace(): never ahead of the server, and a step that began and ended between
@@ -629,7 +613,6 @@ function hearStatus(d, token) {
   }
 }
 
-let unsubscribePro = null;
 let unsubscribeSteps = null;
 let unsubscribeStatus = null;
 // Fix round 2 (re-audit R3): a reading someone else asked for that lands
@@ -644,7 +627,6 @@ registerView('sync', {
   noSidebar: true,
   onEnter(mountToken) {
     state = freshState();
-    state.tab = rememberedTab();
     myMountToken = mountToken;
     stopLive();
     live = freshLive();
@@ -678,14 +660,11 @@ registerView('sync', {
     // Sync. This view only READS the gate to decide its own button/notice
     // state; it never begins a write itself.
     unsubscribeWriteGate = onWriteGateChange(() => onGateChange(mountToken));
-    // The Pro switch is a press: its paint is never deferred.
-    unsubscribePro = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
     // v4.12.1 (owner F1): a status reading the rail's poll or Home asked for
     // lands here too — the page's count is the rail's count, never a second.
     unsubscribeStatus = onSyncStatus((r) => onBackupSyncStatus(mountToken, r));
 
     return () => {
-      if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
       if (unsubscribeSteps) { unsubscribeSteps(); unsubscribeSteps = null; }
       stopLive();
       if (unsubscribeStatus) { unsubscribeStatus(); unsubscribeStatus = null; }
@@ -745,8 +724,7 @@ function onSyncRunChanged(mountToken) {
     state.focusAfterConfirm = null;
     let lost = false;
     try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
-    // Push only / Pull only are Pro's (Changes); with Pro off the run's
-    // button is Back up now (phase 5: never body).
+    // Send only and Get only live in the changes panel; the page's button is Back up now (never body).
     const btn = btnId && lost ? (document.getElementById(btnId) || document.getElementById('btn-sync-now') || document.getElementById(SP.LINE_ID)) : null;
     if (btn && typeof btn.focus === 'function') { try { btn.focus(); } catch { /* not focusable */ } }
   }
@@ -1101,7 +1079,7 @@ async function loadDomains(token) {
 // 1 min; one in flight at a time) — the same call the rail badge makes, so
 // reading it here adds no fetch of its own beyond what that cache allows.
 // GET /api/sync/pending is local and read-only. Neither failing is an error on
-// this page: the Down row says "could not be checked", Pro's Files says the
+// this page: the Down row says "could not be checked", the Files list says the
 // list could not be read and offers Try again.
 async function loadRemote(token) {
   try {
@@ -1156,6 +1134,7 @@ async function refreshExtras(token, pressed) {
     if (!isCurrentMount(token)) return;
     keepLastRead();
     const now = extrasKey(state);
+    if (state.drawer === 'changes') paintFilesRegion();
     if (now === shown && !pressed) return;
     shown = now;
     if (pressed) render(token); else paintIdle(token);
@@ -1247,7 +1226,7 @@ function restoreFocusKey(k) {
 // Phase 5: Sync draws no sidebar (registered noSidebar: true, so the shell
 // takes the column out). The column is still written empty for this mount,
 // so nothing of the view before it lingers in the hidden column. The old
-// "Domains backed up" list is gone in both modes; Pro's Changes › By domain
+// "Domains backed up" list is gone; the changes panel's By domain
 // is the per-domain reading now, with real counts.
 function renderSidebar(token) {
   setSidebar('', token);
@@ -1274,18 +1253,18 @@ function renderMain(token) {
       // the moment the status read lands (loadAll's release). No word is added
       // to the sentence: at 375 px a shown mark wrapped it onto one more line
       // and moved the card under the first frame (e2e-navigation G4, cov 7/10).
-      setMain('<div class="syn-page" data-syn-placeholder aria-busy="true">' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
+      setMain('<div class="syn-page" data-syn-placeholder aria-busy="true">' + SP.syncHeader({ sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
         + '<div class="syn-held" inert aria-hidden="true">' + renderUnconfigured() + '</div></div>', token);
       return;
     }
-    setMain('<div class="syn-page">' + SP.syncHeader({ pro: false, sentence: 'Reading the Backup status…', connected: false })
+    setMain('<div class="syn-page">' + SP.syncHeader({ sentence: 'Reading the Backup status…', connected: false })
       + gatedLoader(loadGate, 'Loading Backup status…') + '</div>', token);
     return;
   }
   if (state.statusReadFailed && !(s && s.configured === true)) {
     // The status could not be read and there is no connected read to keep
     // on screen (audit M1): the failure, Try again — and no connect form.
-    setMain('<div class="syn-page">' + SP.syncHeader({ pro: isPro(), sentence: SM.STATUS_UNREAD_SENTENCE, connected: false })
+    setMain('<div class="syn-page">' + SP.syncHeader({ sentence: SM.STATUS_UNREAD_SENTENCE, connected: false })
       + SP.alertsChild([statusReadFailedHtml()]) + '</div>', token);
     return;
   }
@@ -1293,7 +1272,7 @@ function renderMain(token) {
     // Not connected: today's connect card and decision cards, unchanged, in
     // both modes. A status read that FAILED is said in full above it (it
     // was not shown at all before phase 5).
-    setMain('<div class="syn-page">' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
+    setMain('<div class="syn-page">' + SP.syncHeader({ sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
       + SP.alertsChild([state.statusError ? errorHtml(state.statusError, state.statusErrorDetail, state.statusErrorCode, 'sync-status-error') : ''])
       + renderUnconfigured() + '</div>', token);
     return;
@@ -1308,7 +1287,7 @@ function errorHtml(message, detail, code, id) {
 
 function renderUnconfigured() { return SP.notConnectedHtml(); }
 
-// The words of the split install (v3.32.0), kept: Disconnect is in Connection (the drawer; Pro's tab).
+// The words of the split install (v3.32.0), kept: Disconnect is in Connection (the panel).
 const SPLIT_TITLE = 'Two backup histories over one folder';
 function splitDetail() {
   return 'Another copy of The Curator on this computer also backs up this knowledge folder, through its own ' +
@@ -1319,7 +1298,7 @@ function splitDetail() {
     'nothing in your folder is changed.';
 }
 
-/** Send only / Get only — Pro's (Changes; proposal (c)1: Back up now does both, and the deletion guard still asks). */
+/** Send only / Get only: in the changes panel, for everyone (Back up now does both, and the deletion guard still asks). */
 function runButtonsHtml(acting, disabled) {
   return SP.kitButton({ kind: 'secondary', id: 'btn-sync-push', disabled: !!disabled, label: acting === 'push' ? 'Sending…' : 'Send only' }) +
     SP.kitButton({ kind: 'secondary', id: 'btn-sync-pull', disabled: !!disabled, label: acting === 'pull' ? 'Getting…' : 'Get only' });
@@ -1329,12 +1308,11 @@ function runButtonsHtml(acting, disabled) {
 
 /**
  * The connected page (v4.12.0, the Backup page): the header, the alerts
- * (every never-hide item, in both modes), and Simple's glance → needs → rows,
- * or Pro's tabs Now · Changes · Connection. Returns the whole column.
+ * (every never-hide item), then the picture, the needs and the rows, the same for
+ * everyone (v4.23.0). Returns the whole column.
  */
 function renderConfigured(s) {
   const acting = state.acting;
-  const pro = isPro();
   const now = Date.now();
   // Cross-view write gate (see this file's header comment). `acting` is
   // THIS view's own in-flight action — that already disables the buttons and
@@ -1346,10 +1324,8 @@ function renderConfigured(s) {
   // v4.12.0 — THE BACKUP PAGE (C-9 · C-10 · C-11; pictures b1 b2 b3 p3). One
   // facts object from every reading that has landed (views/sync/model.js).
   const f = SM.backupFacts({ status: s, remote: state.remote, overview: state.overview, originals: state.originals, computers: state.computers });
-  const items = SM.backupTabItems(f);
-  const tab = activeTab(items, state.tab, pro);
 
-  // ── THE ALERTS: never Pro-only, never behind a tab ───────────────────────
+  // ── THE ALERTS: on the page, never behind a press ─────────────────────────
   // NOT a `title=` on a disabled button (the v3.18.0 class): a refusal reason
   // explaining why every primary action is dead has to be VISIBLE.
   const alerts = [];
@@ -1379,7 +1355,7 @@ function renderConfigured(s) {
   const o = state.outcome;
   const data = (o && o.ok && o.result) || null;
   const p = livePicture({
-    f, now, pro, auto,
+    f, now, auto,
     frame: liveFrame(), acting: state.settling || SYNC_RUN_KINDS.indexOf(acting) === -1 ? null : acting, runAuto: !!(live && live.auto),
     outcome: o, settling: state.settling, extras: data ? runExtras(o.kind, data) : '', gap: data ? (o.kind === 'sync' ? data.pushResult || {} : data).warning || '' : '',
     ask: state.deletionAsk ? state.deletionAsk.details : null,
@@ -1392,46 +1368,14 @@ function renderConfigured(s) {
   if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
   const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0);
   const place = p.header;
-  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro, auto }));
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { auto }));
 
-  let panels = '';
-  if (pro) {
-    panels = SP.backupNowPanel({ active: tab === 'now', rowsHtml });
-    if (items.some((it) => it.id === 'changes')) {
-      const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
-      panels += SP.changesPanel({
-        active: tab === 'changes',
-        runButtonsHtml: runButtonsHtml(acting, disabled),
-        domainRows: SM.byDomainRows({ domains: state.domains, pending: state.pending, remote: state.remote }),
-        dotOf: (d) => domainIdentityClass(state.identity, d),
-        domainsSort: state.domainsSort,
-        filesState: state.pendingState,
-        filesError: state.pendingError,
-        filter: state.filesFilter,
-        dir: state.filesDir,
-        upTotal: state.pending && state.pending.up ? state.pending.up.total : null,
-        downTotal: state.pending && state.pending.down ? state.pending.down.total : null,
-        filesHtml: filesRegionHtml(fr),
-      });
-    }
-    panels += SP.connectionPanel({
-      active: tab === 'connection',
-      repo: SM.repoShown(s.repoUrl),
-      token: SM.tokenFact(f),
-      folder: s.workTreeShown || s.workTree || null,
-      busy: disabled,
-    });
-  }
-
-  return '<div class="syn-page syn-v412" data-syn-mode="' + (pro ? 'pro' : 'simple') + '">' + SP.backupPage({
-    pro,
+  return '<div class="syn-page syn-v412">' + SP.backupPage({
     backUpHtml: SP.backUpNowButton(asks && place === 'primary' ? 'secondary' : place, state.settling ? 'settling' : acting, disabled),
     pictureHtml,
     alertsHtml,
     needsHtml,
     rowsHtml,
-    tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
-    panelsHtml: panels,
   }) + '</div>';
 }
 
@@ -1549,7 +1493,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow, noAutoRead) {
       title: 'Connected to ' + f.repo,
       marker: { kind: t.kind === 'unknown' ? 'unknown' : t.kind, word: t.kind === 'ready' ? 'Works' : t.kind === 'error' ? 'Refused' : 'Unknown' },
       line: t.word + (t.when ? ' · ' + t.when : ''),
-      body: SP.connectionDrawerBody(SM.connectionFacts(f, { pro: isPro() }), !!(state.acting || crossWriteBusy()), revealFolderWord(), SM.autoBackupModel(state.auto || s.auto), SM.tokenFact(f)),
+      body: SP.connectionDrawerBody(SM.connectionFacts(f), !!(state.acting || crossWriteBusy()), revealFolderWord(), SM.autoBackupModel(state.auto || s.auto), SM.tokenFact(f)),
       footer: { start: [{ kind: 'destructive', label: 'Disconnect', asks: true, id: 'syn-dr-disconnect', attrs: { 'data-syn-dr': 'disconnect' } }] },
       returnFocusTo: back,
     });
@@ -1558,7 +1502,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow, noAutoRead) {
       kicker: 'Backup · changes',
       title: f.pending === 1 ? '1 change here' : (f.pending || 0) + ' changes here',
       line: 'Back up now sends them to GitHub and brings in what waits there.',
-      body: SP.changesDrawerBody(f),
+      body: changesBodyHtml(),
       returnFocusTo: back,
     });
   } else if (kind === 'report') {
@@ -1575,10 +1519,62 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow, noAutoRead) {
   wireBackupDrawer(kind, token, back);
 }
 
+/** The changes panel: Send only, Get only, what waits by domain and by file. */
+function changesBodyHtml() {
+  const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
+  return SP.changesDrawerBody({
+    runButtonsHtml: runButtonsHtml(state.acting, !!(state.acting || crossWriteBusy())),
+    domainRows: SM.byDomainRows({ domains: state.domains, pending: state.pending, remote: state.remote }),
+    dotOf: (d) => domainIdentityClass(state.identity, d),
+    domainsSort: state.domainsSort,
+    filesError: state.pendingState === 'error' && !state.pending ? state.pendingError : null,
+    filter: state.filesFilter,
+    dir: state.filesDir,
+    upTotal: state.pending && state.pending.up ? state.pending.up.total : null,
+    downTotal: state.pending && state.pending.down ? state.pending.down.total : null,
+    filesHtml: filesRegionHtml(fr),
+  });
+}
+
+/** The changes panel's presses (the drawer is not the page, so it is wired on its own). */
+function wireChangesDrawer(root, token, back) {
+  const again = () => openBackupDrawer('changes', token, back);
+  const run = (kind) => (b) => b.addEventListener('click', () => { state.drawer = null; closeReader(); onAction(kind, token); });
+  root.querySelectorAll('#btn-sync-push').forEach(run('push'));
+  root.querySelectorAll('#btn-sync-pull').forEach(run('pull'));
+  wireSegmented(root, (id) => {
+    state.filesDir = id === 'down' ? 'down' : 'up';
+    state.filesAll = false;
+    paintFilesRegion();
+  });
+  const filter = root.querySelector('#syn-files-filter');
+  if (filter) filter.addEventListener('input', () => { state.filesFilter = filter.value; state.filesAll = false; paintFilesRegion(); });
+  // Delegated: "Show all" is drawn inside the Files region, which is repainted alone.
+  const body = root.querySelector('[data-syn-changes]');
+  if (body) body.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('[data-syn-act]') : null;
+    const act = t && t.getAttribute('data-syn-act');
+    if (act === 'files-all') { state.filesAll = true; paintFilesRegion(); if (filter) filter.focus(); }
+    else if (act === 'pending-retry') { state.pendingState = 'loading'; again(); refreshExtras(token, true).then(() => { if (isCurrentMount(token) && state.drawer === 'changes') again(); }); }
+  });
+  wireTable(root, {
+    onSort: (col, tableId) => {
+      if (tableId === 'syn-domains') state.domainsSort = nextSort(state.domainsSort, col, SP.DOMAIN_COLUMNS);
+      else if (tableId === 'syn-files') state.filesSort = nextSort(state.filesSort, col, SP.FILE_COLUMNS);
+      again();
+      try {
+        const b = document.querySelector('#reader-root [data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
+        if (b) b.focus();
+      } catch { /* not focusable */ }
+    },
+  });
+}
+
 function wireBackupDrawer(kind, token, back) {
   const root = document.getElementById('reader-root');
   if (!root) return;
   if (kind === 'originals' && state.garbled) wireGarbled(root, state.garbled);
+  if (kind === 'changes') wireChangesDrawer(root, token, back);
   root.querySelectorAll('[data-syn-act="reveal"]').forEach((b) => b.addEventListener('click', () => revealDomain(b.getAttribute('data-domain'), b)));
   root.querySelectorAll('[data-syn-act="reveal-folder"]').forEach((b) => b.addEventListener('click', () => revealFolder(b)));
   root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList(b)));
@@ -1588,7 +1584,6 @@ function wireBackupDrawer(kind, token, back) {
   root.querySelectorAll('[data-syn-dr="disconnect"]').forEach((b) => b.addEventListener('click', () => {
     state.drawer = null; closeReader(); openDisconnect(token);
   }));
-  void back;
 }
 
 /** H4: "Show in Finder" (macOS) / "Show in Explorer" (Windows); '' elsewhere. */
@@ -1694,8 +1689,7 @@ function renderDisconnect() {
       '</div>'
     );
   }
-  // Closed: nothing here. "Disconnect…" is in "···" (both modes) and on Pro's
-  // Connection tab (phase 5).
+  // Closed: nothing here. "Disconnect…" is in the connection panel.
   return '';
 }
 
@@ -1743,10 +1737,6 @@ function wireListeners() {
 
   const nowBtn = document.getElementById('btn-sync-now');
   if (unwired(nowBtn)) nowBtn.addEventListener('click', () => onAction('sync', myMountToken));
-  const pushBtn = document.getElementById('btn-sync-push');
-  if (unwired(pushBtn)) pushBtn.addEventListener('click', () => onAction('push', myMountToken));
-  const pullBtn = document.getElementById('btn-sync-pull');
-  if (unwired(pullBtn)) pullBtn.addEventListener('click', () => onAction('pull', myMountToken));
   wirePage(myMountToken);
   const discCancel = document.getElementById('btn-disconnect-cancel');
   if (unwired(discCancel)) discCancel.addEventListener('click', () => {
@@ -1796,7 +1786,7 @@ function wireListeners() {
     if (!ask || currentSyncRun()) return;
     const tokens = ask.confirmed.concat([ask.details.confirmToken]);
     state.deletionAsk = null;
-    state.focusAfterConfirm = ask.kind === 'push' ? 'btn-sync-push' : ask.kind === 'pull' ? 'btn-sync-pull' : 'btn-sync-now';
+    state.focusAfterConfirm = 'btn-sync-now';
     onAction(ask.kind, myMountToken, { confirmDeletions: tokens });
   });
   // When a question appears (a new one: each token once), the focus goes to
@@ -1833,15 +1823,6 @@ function openDisconnect(token) {
   focusFirst(['btn-disconnect-cancel']);
 }
 
-/** Show a tab: the panels are all on the page, so nothing repaints. */
-function switchTab(id) {
-  state.tab = id;
-  rememberTab(id);
-  try {
-    for (const p of document.querySelectorAll('.syn-page [data-syn-panel]')) p.hidden = p.getAttribute('data-syn-panel') !== id;
-  } catch { /* the next paint draws it */ }
-}
-
 /** Repaint the Files region alone (the filter keeps its caret). */
 function paintFilesRegion() {
   try {
@@ -1873,54 +1854,12 @@ function wirePage(token) {
     else if (act === 'try-again') onAction((state.outcome && state.outcome.kind) || 'sync', token);
     else if (act === 'need-back-up-now') { if (t.id !== 'btn-sync-now') onAction('sync', token); }
     else if (act === 'open-originals' || act === 'open-changes' || act === 'open-connection') openBackupDrawer(act.slice(5), token, 'syn-open-' + act.slice(5));
-    else if (act === 'disconnect-open') openDisconnect(token);
-    else if (act === 'pending-retry') { state.pendingState = 'loading'; render(token); refreshExtras(token, true); }
     else if (act === 'status-retry') retryStatus(token);
-    else if (act === 'files-all') {
-      state.filesAll = true;
-      paintFilesRegion();
-      focusFirst(['syn-files-filter']);
-    } else if (act === 'pro-on') {
-      // The line leaves with Pro on; focus goes to the shown tab, never body.
-      Promise.resolve(setPro(true)).then(() => {
-        if (!isCurrentMount(token)) return;
-        focusFirst([SM.SYNC_TABS_ID + '-tab-' + activeTab(SM.SYNC_TAB_ITEMS, state.tab, true), 'btn-sync-now']);
-      }).catch(() => {});
-    }
   });
   // v4.12.0: each row opens its drawer.
   const rows = root.querySelector('[data-syn-list]');
   // Cold gate 3: the Automatic backup row opens the connection drawer on its switch.
   if (unwired(rows)) wireRows(rows, (id) => (id === 'auto' ? openAutoSwitch(token) : openBackupDrawer(id, token, 'syn-open-' + id)));
-  const head = root.querySelector('.syn-head');
-  if (unwired(head)) wireTabs(head, (id) => switchTab(id));
-  const changes = root.querySelector('[data-syn-panel="changes"]');
-  if (unwired(changes)) {
-    wireSegmented(changes, (id) => {
-      state.filesDir = id === 'down' ? 'down' : 'up';
-      state.filesAll = false;
-      paintFilesRegion();
-    });
-    const filter = document.getElementById('syn-files-filter');
-    if (filter) {
-      filter.addEventListener('input', () => {
-        state.filesFilter = filter.value;
-        state.filesAll = false;
-        paintFilesRegion();
-      });
-    }
-    wireTable(changes, {
-      onSort: (col, tableId) => {
-        if (tableId === 'syn-domains') state.domainsSort = nextSort(state.domainsSort, col, SP.DOMAIN_COLUMNS);
-        else if (tableId === 'syn-files') state.filesSort = nextSort(state.filesSort, col, SP.FILE_COLUMNS);
-        render(token);
-        try {
-          const b = document.querySelector('.syn-page [data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
-          if (b) b.focus();
-        } catch { /* not focusable */ }
-      },
-    });
-  }
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────
@@ -1938,7 +1877,7 @@ async function onAction(kind, token, opts) {
   state.once = null;
   // A pressed button that goes with the paint (Try again, a need's) hands its
   // focus on; the settle puts it back (phase 5, never body).
-  if (!state.focusAfterConfirm) state.focusAfterRun = kind === 'push' ? 'btn-sync-push' : kind === 'pull' ? 'btn-sync-pull' : 'btn-sync-now';
+  if (!state.focusAfterConfirm) state.focusAfterRun = 'btn-sync-now';
   state.actionMessage = null;
   state.actionError = null;
   state.acting = kind;
@@ -2049,7 +1988,7 @@ function describeResult(kind, data) {
   const settled = settledOf && typeof settledOf.settled === 'string' && settledOf.settled ? settledOf.settled : '';
   const outcome = (() => {
     // H6 (fix round 2): the Backup page counts CHANGES (one per changed file)
-    // before and after a backup — one unit; the file list is Pro's.
+    // before and after a backup — one unit; the file list is the changes panel's.
     const changeCount = (n) => n + ' change' + (n === 1 ? '' : 's');
     // What was not backed up goes in the same sentence as what was. A "Sync
     // complete" alone over a folder that never reached GitHub was the defect.
@@ -2117,9 +2056,7 @@ async function onDisconnect(token) {
       throw e;
     }
     if (!isCurrentMount(token)) return;
-    const tab = state.tab;
     state = freshState();
-    state.tab = tab;
     render(token);
     // LOW-7 fix (re-audit): this fire-and-forget call had no `.catch` —
     // an unexpected throw deep inside loadAll() would have become a bare,
