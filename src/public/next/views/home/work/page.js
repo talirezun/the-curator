@@ -126,7 +126,7 @@ let settle = null;
 
 function paint() {
   if (!host) return;
-  const at = document.activeElement;
+  const at = host.contains(document.activeElement) ? document.activeElement : null;
   const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml }) + '</div>';
   const next = document.createElement('div');
   next.innerHTML = html;
@@ -135,7 +135,7 @@ function paint() {
   else patchInPlace(live, next.firstElementChild);
   for (const kind of ['agent', 'computer']) mountPick(kind);
   // The press that ended the list (the last day back, "Show all") took its own button away: focus goes to the day's name.
-  if (at && at !== document.body && (at.disabled || !at.isConnected) && document.activeElement === document.body) focusOn(host.querySelector('#wk-day-h'));
+  if (at && (at.disabled || !at.isConnected) && [at, document.body, null].includes(document.activeElement)) focusOn(host.querySelector('#wk-day-h'));
 }
 function mountPick(kind) {
   const el = host.querySelector('[data-wk-pick="' + kind + '"]');
