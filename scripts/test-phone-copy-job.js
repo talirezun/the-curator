@@ -89,16 +89,18 @@ page('alpha', 1, 'first');
 
 section('§2 a second Back up now during the copy');
 {
+  // The first copy is held at its very end, so the second press certainly falls into it.
   page('alpha', 3, 'third');
-  await press();
+  await J.runSyncJob('sync', () => sync.sync()); await J.phoneJobSettled();
+  let release; const held = new Promise((r) => { release = r; }); let runs = 0; let at = 0; let most = 0;
+  J.startPhoneJob(async (o) => { runs++; at++; most = Math.max(most, at); const r = await CP.publishIfBehind(o); if (runs === 1) await held; at--; return r || { ok: true, pushed: false }; });
   while (!(J.getSyncJob().phone && J.getSyncJob().phone.state === 'doing')) await new Promise((r) => setTimeout(r, 1));
-  const firstId = J.getSyncJob().phone.id;
   page('alpha', 4, 'fourth');
   const r = await press();
-  ok(r.pushResult.pushed === true && rgit('rev-parse', 'main') === head(), 'it goes through, not refused');
-  await J.phoneJobSettled();
-  const p = J.getSyncJob().phone;
-  ok(p.id !== firstId && copyOf().source.commit === head(), '★ the copy ran once more after the first and holds the newest backup', p);
+  ok(r.pushResult.pushed === true && rgit('rev-parse', 'main') === head() && J.getSyncJob().phone.state === 'doing', 'it goes through while the copy is still made, not refused');
+  ok(copyOf().source.commit !== head(), '(the copy of the first is not the newest backup)');
+  release(); await J.phoneJobSettled();
+  ok(runs === 2 && most === 1 && copyOf().source.commit === head(), '★ the copy ran once more after the first, never beside it, and holds the newest backup', { runs, most });
   const both = await Promise.all([CP.publishIfBehind(), CP.publishIfBehind()]);
   ok(both.every((x) => x === null), 'then nothing is behind');
 }
