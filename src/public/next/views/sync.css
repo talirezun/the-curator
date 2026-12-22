@@ -329,12 +329,12 @@
 .syn-map .kl-place { min-width: 0; padding: 14px 10px; }
 .syn-map .kl-place b, .syn-out b { max-width: 100%; }
 .syn-map .kl-place small { flex-wrap: wrap; }
-.syn-map .kl-place .syn-link { font-size: var(--text-sm); }
+.syn-map .kl-place button { font-size: var(--text-sm); }
 .syn-main { position: relative; display: grid; min-height: 72px; }
 .syn-num { position: absolute; top: 50%; transform: translateY(-50%); font: 600 var(--text-sm)/1.25 var(--font-sans); color: var(--text); }
 .syn-num.is-up { right: calc(50% + 24px); text-align: right; }
 .syn-num.is-down { left: calc(50% + 24px); }
-.syn-num .syn-link { font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.syn-num button { font: inherit; color: inherit; }
 
 .syn-outs { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 10px 0 0 34px; list-style: none; }
 .syn-out { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 2px 10px; min-height: 64px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); transition: border-color var(--t-state); }
@@ -373,11 +373,11 @@
   .syn-out:only-child::after { display: none; }
   .syn-map:not(.is-two) > .kl-place:last-of-type::after { content: ""; position: absolute; left: 100%; top: 50%; width: 43px; border-top: 2px solid var(--border-strong); }
 }
-.syn-head .kit-live { margin-bottom: 0; }
+.syn-head #syn-live { margin-bottom: 0; }
 /* Under the line's words: the support line, the counted seconds, the button. */
 .syn-support, .syn-wait { overflow-wrap: anywhere; }
 .syn-wait { font-variant-numeric: tabular-nums; }
-.syn-page #btn-sync-now[aria-disabled="true"] { opacity: var(--opacity-disabled); cursor: default; }
+.syn-page #btn-sync-now[aria-disabled="true"] { opacity: var(--opacity-disabled); cursor: not-allowed; }
 
 .syn-quiet-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-family: var(--font-mono); font-size: var(--text-sm); }
 .syn-quiet-line > svg { flex: none; }

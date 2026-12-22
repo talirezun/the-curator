@@ -1,6 +1,6 @@
 /* shared/live-steps.js: places, routes, layers (v4.22.0). Everything is still unless its own step runs; every loop ends in
    var(--loop), which stands while the window is hidden (tokens/motion.css). Transform and opacity only. */
-.kit-live { container-type: inline-size; margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
+.kl-live { container-type: inline-size; margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
 .kl-stage { --pc: 104px; --gap: 56px; display: grid; grid-template-columns: var(--pc) var(--gap) minmax(0, 1fr); grid-template-rows: auto 34px auto; align-items: stretch; }
 .kl-hub { display: grid; grid-template-columns: minmax(0, 1fr) 34px 92px 34px minmax(0, 1fr); align-items: stretch; }
 @container (max-width: 320px) { .kl-stage { --pc: 98px; --gap: 44px; } .kl-hub { grid-template-columns: minmax(0, 1fr) 22px 88px 22px minmax(0, 1fr); } }
@@ -116,7 +116,22 @@
 
 /* Reduced motion: the same states, and what travels stands half way. */
 @media (prefers-reduced-motion: reduce) {
-  .kit-live *, .kit-live *::after { animation: none !important; transition: none !important; }
+  .kl-live *, .kl-live *::after { animation: none !important; transition: none !important; }
+  .kl-place.is-busy::after,
+  .kl-layer.is-doing::after,
+  .is-h > .kl-run.is-going,
+  .is-v > .kl-run.is-going,
+  .is-h > .kl-run.is-there,
+  .is-h > .kl-run.is-back,
+  .is-h > .kl-run.is-coming,
+  .is-v > .kl-run.is-coming,
+  .is-v > .kl-run.is-there,
+  .is-v > .kl-run.is-back,
+  .is-hv > .kl-run.is-going,
+  .is-hv > .kl-run.is-coming,
+  .is-hv > .kl-run.is-there,
+  .is-hv > .kl-run.is-back,
+  .kl-share s.is-doing { animation: none; }
   .is-h > .kl-run { transform: translateX(50%); }
   .is-v > .kl-run, .is-hv > .kl-run { transform: translateY(50%); }
   @container (min-width: 720px) { .is-hv > .kl-run { transform: translateX(50%); } }

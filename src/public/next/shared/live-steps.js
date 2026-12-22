@@ -72,7 +72,7 @@ export function line(o) {
 
 /** The whole. o: { label, stage (html), hub?, cls? (the page's own stage: its places hold text and controls, so it is read), id?, line: line()'s (or a list of them), steps?: [{ words, state }], attrs? } */
 export function liveSteps(o) {
-  return '<section class="kit-live"' + (o.id ? ' id="' + esc(o.id) + '"' : '') + ' aria-label="' + esc(o.label) + '"' + (o.attrs || '') + '><div class="' + (o.cls ? esc(o.cls) : o.hub ? 'kl-hub' : 'kl-stage') + '"' + (o.hub || o.cls ? '' : ' aria-hidden="true"') + '>' + o.stage + '</div>' + [].concat(o.line).map(line).join('') +
+  return '<section class="kl-live"' + (o.id ? ' id="' + esc(o.id) + '"' : '') + ' aria-label="' + esc(o.label) + '"' + (o.attrs || '') + '><div class="' + (o.cls ? esc(o.cls) : o.hub ? 'kl-hub' : 'kl-stage') + '"' + (o.hub || o.cls ? '' : ' aria-hidden="true"') + '>' + o.stage + '</div>' + [].concat(o.line).map(line).join('') +
     (o.steps ? '<ol class="visually-hidden">' + o.steps.map((s) => '<li>' + esc(s.words) + ': ' + WORDS[s.state] + '</li>').join('') + '</ol>' : '') + '</section>';
 }
 

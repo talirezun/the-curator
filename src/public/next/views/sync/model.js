@@ -512,25 +512,6 @@ export function domainShown(d) {
   return d && typeof d.domain === 'string' ? d.domain : '';
 }
 
-/**
- * "in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2" — at most
- * three named, the rest said as "and N more" (G5). PURE.
- */
-export function domainCountsWords(doms) {
-  const list = (doms || []).filter((d) => d && d.domain !== '.curator');
-  // R6 (fix round 2): only real domains count in "in N domains"; another
-  // folder (no CLAUDE.md) is said as a folder.
-  const named = list.filter((d) => d.domain !== '' && d.isDomain !== false);
-  const folders = list.filter((d) => d.domain !== '' && d.isDomain === false);
-  const loose = list.find((d) => d.domain === '');
-  const shown = list.slice(0, 3).map((d) => domainShown(d) + ' ' + fmtCount(d.count));
-  const more = list.length - shown.length;
-  return (named.length ? 'in ' + plural(named.length, 'domain', 'domains') : 'outside any domain')
-    + (folders.length && named.length ? ' and ' + plural(folders.length, 'other folder', 'other folders') : '')
-    + (loose && named.length ? ' and the top of the folder' : '')
-    + ' · ' + shown.join(' · ') + (more > 0 ? ' · and ' + fmtCount(more) + ' more' : '');
-}
-
 /** Pro's tabs, each only when it holds something (C-11). Now is always first. */
 export function backupTabItems(f) {
   const items = [{ id: 'now', label: 'Now' }];

@@ -328,12 +328,12 @@ export const LINE_ID = 'syn-line';
 
 /** What stands under a line's words: the support line, the quiet seconds, its button(s). */
 function underLine(l, m, first) {
-  const off = m.disabled ? ' disabled' : '';
   const b = l.ask ? deletionButtonsHtml(m.askDetails, { disabled: m.disabled })
     : l.fix ? fixButton(l.fix, { primary: true, disabled: m.disabled, holds: l.fix.fix.act === 'back-up-now' })
       : !l.button ? ''
-        : l.button.door ? '<button type="button" class="btn btn-primary" data-setup-door="' + esc(JSON.stringify(l.button.door)) + '">' + esc(l.button.label) + '</button>'
-          : '<button type="button" class="btn ' + (first ? 'btn-primary' : 'btn-secondary') + '" id="' + (l.button.act === 'try-again' ? 'btn-sync-again' : 'btn-sync-now') + '"' + (l.button.act === 'try-again' ? ' data-syn-act="try-again"' : '') + off + '>' + esc(l.button.label) + '</button>';
+        : l.button.door ? button({ kind: 'primary', label: l.button.label, attrs: { 'data-setup-door': JSON.stringify(l.button.door) } })
+          : button({ kind: first ? 'primary' : 'secondary', label: l.button.label, disabled: !!m.disabled, id: l.button.act === 'try-again' ? 'btn-sync-again' : 'btn-sync-now',
+            attrs: l.button.act === 'try-again' ? { 'data-syn-act': 'try-again' } : {} });
   return (l.quiet ? '<p class="syn-wait">' + esc(l.quiet) + '</p>' : '')
     + (l.support ? '<p class="syn-support">Technical detail (for support): <code>' + esc(l.support) + '</code></p>' : '')
     + (first && m.checking ? m.checking : '') + b;
@@ -345,13 +345,13 @@ function underLine(l, m, first) {
  */
 export function pictureHtml(p, o = {}) {
   const main = p.main;
-  const num = (cls, w, opens) => (w ? '<span class="syn-num is-' + cls + '">' + (opens ? '<button type="button" class="syn-link" id="syn-open-changes" data-syn-act="open-changes" aria-haspopup="dialog">' + esc(w) + '</button>' : esc(w)) + (o.figMark || '') + '</span>' : '');
+  const num = (cls, w, opens) => (w ? '<span class="syn-num is-' + cls + '">' + (opens ? linkButton({ label: w, id: 'syn-open-changes', attrs: { 'data-syn-act': 'open-changes', 'aria-haspopup': 'dialog' } }) : esc(w)) + (o.figMark || '') + '</span>' : '');
   const out = (x) => '<li class="syn-out' + (x.tone ? ' is-' + x.tone : '') + (x.on ? ' is-on' : '') + '" data-out="' + esc(x.id) + '">' + icon(x.phone ? 'phone' : 'computer', { size: 26 })
     + '<div><b>' + esc(x.name) + '</b><small>' + esc(x.when) + '</small></div>'
     + '<p class="syn-out-state' + (x.strong ? ' is-strong' : '') + '">' + (x.mark ? markerShape({ done: 'ready', failed: 'error', still: 'waiting', off: 'off' }[x.mark], 12) : '') + '<span>' + esc(x.state) + '</span></p>'
     + (x.saves ? '<small class="syn-out-more" data-gl-saves>' + esc(x.saves) + '</small>' : '') + (x.share ? share(x.share) : '') + '</li>';
   const stage = place({ icon: 'computer', name: p.me.name, tag: 'this computer', sub: p.me.sub, mark: p.me.mark, state: p.me.state,
-    html: o.rename ? '<button type="button" class="syn-link" id="syn-cn-rename" data-syn-act="rename" aria-label="' + esc(RENAME + ' this computer: ' + p.me.name) + '">' + RENAME + '</button>' : '' })
+    html: o.rename ? linkButton({ label: RENAME, id: 'syn-cn-rename', attrs: { 'data-syn-act': 'rename', 'aria-label': RENAME + ' this computer: ' + p.me.name } }) : '' })
     + '<div class="syn-main">' + route({ id: 'syn-route', dir: 'hv', state: main.state, mark: main.mark, run: main.run }) + num('up', main.up, main.upOpens) + num('down', main.down) + '</div>'
     + place({ icon: 'git', name: 'GitHub', sub: p.github.sub, state: p.github.state })
     + (p.outs.length ? '<ul class="syn-outs" aria-label="Your other computers and your phone">' + p.outs.map(out).join('') + '</ul>' : '');

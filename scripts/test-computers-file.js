@@ -321,8 +321,6 @@ const rows8 = await sync.pendingDomainRows(bd8);
 const att = rows8.find((r) => r.domain === 'attachments');
 const con = rows8.find((r) => r.domain === 'constructor');
 ok(att && att.isDomain === false && con && con.isDomain !== false, 'R6: a folder without CLAUDE.md is a row marked not-a-domain; a domain is not', JSON.stringify(rows8));
-const SM8 = await import('../src/public/next/views/sync/model.js');
-ok(/^in 1 domain and 1 other folder · /.test(SM8.domainCountsWords(rows8)), 'R6: "in 1 domain and 1 other folder" — the folder is not counted as a domain', SM8.domainCountsWords(rows8));
 
 // ── §9 ───────────────────────────────────────────────────────────────────
 // v4.13.0 (CONTRACT §1.6, §6-5, §6-7): the optional keys seenAt · open ·
