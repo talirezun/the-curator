@@ -240,15 +240,34 @@ export async function unwrittenPages(domain, summaryPath) {
 }
 
 /**
+ * May the pages this summary still lacks be written from a source with these bytes? Only
+ * when every run that left pages unwritten read exactly these: another document added under
+ * the same name shares the summary, and must never fill the first one's pages. A press that
+ * wrote the last of them settles what was before it. Records from before `gaps` was kept
+ * decide by their bytes alone. When two documents both left pages, nobody can tell whose
+ * page is whose, so none is offered.
+ */
+export function leftByThisSource(records, summaryPath, sha256) {
+  const runs = records.filter((r) => r.summaryPath === summaryPath && r.completed !== false && typeof r.sha256 === 'string');
+  let left = new Set();
+  for (const r of runs) {
+    if (r.gaps > 0) left.add(r.sha256);
+    else if (r.fill) left = new Set();
+  }
+  if (!runs.some((r) => r.gaps > 0)) left = new Set(runs.map((r) => r.sha256));
+  return left.size === 1 && left.has(sha256);
+}
+
+/**
  * The limit of a run that writes the pages left over: 120% of the upper price the person
- * was shown, or of the estimate now when no price came with the press. null when the model
+ * was shown, or of the estimate now if that is lower or none was sent. null when the model
  * is free or has no published price. Dynamic: ingest-queue.js imports this module.
  */
 async function spendLimitFor(domain, { model, text, pages, shownUsd, totals }) {
   const { estimateIngestQueueCost, spendLimit } = await import('./ingest-queue.js');
-  const shown = Number.isFinite(shownUsd) && shownUsd > 0 ? shownUsd
-    : (await estimateIngestQueueCost(domain, [{ name: 'source.md', size: Buffer.byteLength(text) }], { onlyUnwritten: pages })).estimate.usdHigh;
-  return spendLimit({ model, shownUsd: shown, spentUsd: () => (totals.calls ? priceUsageTotalsUsd(totals) : 0) });
+  const now = (await estimateIngestQueueCost(domain, [{ name: 'source.md', size: Buffer.byteLength(text) }], { onlyUnwritten: pages })).estimate.usdHigh;
+  const shown = Number.isFinite(shownUsd) && shownUsd > 0 ? shownUsd : Infinity;
+  return spendLimit({ model, shownUsd: now > 0 ? Math.min(shown, now) : null, spentUsd: () => (totals.calls ? priceUsageTotalsUsd(totals) : 0) });
 }
 
 export async function planRepeatIngest(domain, sha256, model, opts = {}) {
@@ -334,7 +353,7 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
   const byThisModel = readings.filter((r) => r.model === model && !r.noCall).length;
   if (out.gaps.length && byThisModel < 2) {
     out.kind = 'gaps';
-    const stubs = await unwrittenPages(domain, latest.summaryPath);
+    const stubs = leftByThisSource(records, latest.summaryPath, sha256) ? await unwrittenPages(domain, latest.summaryPath) : [];
     if (stubs.length) out.fill = stubs;
   }
   return out;
@@ -3894,7 +3913,8 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // press on the source's row, which shows its price): the same work a 'gaps' reading does.
   const onlyUnwritten = opts && typeof opts.onlyUnwritten === 'string' ? opts.onlyUnwritten : null;
   if (onlyUnwritten) {
-    const left = repeatPlan.sameContent ? await unwrittenPages(domain, onlyUnwritten) : [];
+    const mine = repeatPlan.sameContent && leftByThisSource(await readManifest(domain), onlyUnwritten, sourceHash);
+    const left = mine ? await unwrittenPages(domain, onlyUnwritten) : [];
     if (!left.length) throw new Error(`No page of "${originalName}" is waiting to be written. Nothing was sent to the AI and nothing was charged.`);
     repeatPlan.kind = 'gaps';
     repeatPlan.fill = left;

@@ -212,6 +212,18 @@ section('§4  Nothing to write, or nothing to read');
   rmSync(y.raw('harbour.md'));
   const gone = await post({ domain: y.name, unwritten: 'summaries/harbour.md' });
   ok(gone.status === 409 && /"harbour\.md" is not on this computer\. Add the file again/.test(gone.body.error) && !calls.length, 'the original is not here: said, and no call', gone);
+
+  // Another document under the same name shares the summary: it never fills the first one's pages.
+  const o = world(); script = badBatches; await post({ domain: o.name }, FILE);
+  script = (a) => (a.length ? pagesOf(a) : planOf(['summaries/harbour.md', 'entities/goat.md']));
+  await post({ domain: o.name, overwrite: 'true' }, { name: 'harbour.md', text: 'A wholly different text about mountains and goats. '.repeat(400) });
+  const row = (await recent(o)).find((r) => r.unwritten)?.unwritten || {};
+  ok(row.count === 35 && row.filename === null && row.otherVersion === true, 'another document has that name now: the 35 are still said, with no press', [row.count, row.filename]);
+  const no = await post({ domain: o.name, unwritten: 'summaries/harbour.md' });
+  ok(no.status === 409 && !calls.length && stubsOf(o).length === 35, 'and the route refuses, with no call', [no.status, calls.length, stubsOf(o).length]);
+  script = (a) => (a.length ? pagesOf(a) : planOf(PLAN));
+  await post({ domain: o.name, overwrite: 'true' }, FILE);
+  ok(stubsOf(o).length === 0, 'the first document, added again, does fill them', stubsOf(o).length);
 }
 
 section('§5  The same file added again');
@@ -311,10 +323,14 @@ section('§7  The price holds');
     ok(stubsOf(a).length === 31 && r.done.unwritten.length === 31, 'the four pages it got are kept, 31 are left');
     const at = (await recent(a)).find((q) => q.unwritten);
     ok(at.unwritten.count === 31 && at.unwritten.lastTry?.stopped === true, 'and the row still offers them and knows the last try stopped', at.unwritten);
-    // The price that was SHOWN counts, not a new estimate.
+    // A lower price shown counts, not a new estimate.
     script = () => null; await press(a, { shownUsd: '0.02' });
     ok(usd <= 0.024 && calls.length >= 1, `shown $0.02, spent $${usd.toFixed(4)}`);
   }
+  const dear = world(); script = badBatches; await post({ domain: dear.name }, FILE);
+  const { usdHigh: own } = (await recent(dear))[0].unwritten;
+  script = () => null; await press(dear, { shownUsd: '100' });
+  ok(usd > 0 && usd <= own * 1.2, `a press that says $100 was shown is held to the app's own $${own.toFixed(4)}: $${usd.toFixed(4)}`);
   const b = world(); script = badBatches; await post({ domain: b.name }, FILE);
   const long = 'A sentence of real text about the harbour. '.repeat(60);
   script = (l) => JSON.stringify({ pages: l.map((p) => ({ path: p, content: `# ${p}\n\n## Definition\n${long}\n\n## Key Facts\n- one\n`, summary: 's' })) });

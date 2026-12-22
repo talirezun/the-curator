@@ -29,9 +29,9 @@ import { readFile, readdir, stat, open } from 'fs/promises';
 import path from 'path';
 import { wikiPath } from './files.js';
 import { localDateStamp } from './local-date.js';
-import { unwrittenPages } from './ingest.js';
+import { leftByThisSource, unwrittenPages } from './ingest.js';
 import { estimateIngestQueueCost } from './ingest-queue.js';
-import { isReplacedOriginal, readManifest, resolveRawSource } from './raw-store.js';
+import { hashRawSource, readManifest, resolveRawSource } from './raw-store.js';
 import { sourcesPath } from './source-text.js';
 
 /** How much of the end of log.md is read. The newest entries are at the end. */
@@ -202,7 +202,7 @@ export function composeRecent(entries, activity, jobs, domain, limit = RECENT_MA
  * now, so it goes down as they are written, by whatever way.
  *
  * `filename` is null when the original is not on this computer (raw/ is not backed up), or
- * when the copy here is not the version last added (`otherVersion`). `lastTry` says how the
+ * when the copy here is not what the run that left the pages read (`otherVersion`). `lastTry` says how the
  * last press went: { written, stopped }.
  * @returns {Promise<{summaryPath:string, pages:string[], source:string|null, filename:string|null,
  *   otherVersion:boolean, lastTry:object|null, priced:object|null}|null>}  `priced` is the batch estimate's own answer
@@ -211,12 +211,13 @@ export async function unwrittenOffer(domain, summaryPath) {
   const pages = await unwrittenPages(domain, summaryPath);
   if (!pages.length) return null;
   const out = { summaryPath, pages: pages.map((p) => p.path).slice(0, MAX_PAGES), count: pages.length, source: null, filename: null, otherVersion: false, lastTry: null, priced: null };
-  const last = (await readManifest(domain)).filter((r) => r.summaryPath === summaryPath && r.completed !== false && !r.keptText).pop();
+  const records = await readManifest(domain);
+  const last = records.filter((r) => r.summaryPath === summaryPath && r.completed !== false && !r.keptText).pop();
   out.source = last ? last.filename : null;
   out.lastTry = last && last.fill ? last.fill : null;
   const raw = last ? await resolveRawSource(domain, last.filename) : null;
   if (!raw || !raw.ok) return out;
-  if (await isReplacedOriginal(domain, summaryPath, raw)) return { ...out, otherVersion: true };
+  if (!leftByThisSource(records, summaryPath, await hashRawSource(raw.absPath))) return { ...out, otherVersion: true };
   out.filename = raw.filename;
   out.priced = await estimateIngestQueueCost(domain, [{ name: raw.filename, size: await textSize(domain, summaryPath, raw.bytes) }], { onlyUnwritten: pages.length });
   return out;
