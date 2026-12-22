@@ -970,8 +970,8 @@ section('6. Budget and the D1 protection guard, at the boundaries');
     'a headline-only save over it is REFUSED (the measured 145-over-3598-byte incident)');
   assert(Buffer.compare(readFileSync(statePath(P, 'protect/m/current.md')), priorBytes) === 0,
     'and the refusal leaves the existing handoff BYTE-IDENTICAL on disk');
-  assert(/replace: true/.test(thin.message) && /not recoverable/i.test(thin.message),
-    'the refusal names the override AND says the text is unrecoverable', String(thin.message).slice(0, 120));
+  assert(/replace: true/.test(thin.message) && /kept once, as previous\.md/i.test(thin.message),
+    'the refusal names the override AND says where the replaced text goes', String(thin.message).slice(0, 120));
   assert(thin.existing && thin.existing.bodyBytes > 0 && thin.incoming,
     'and reports both sides so the caller can judge', JSON.stringify(thin.existing));
 

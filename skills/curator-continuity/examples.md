@@ -213,14 +213,13 @@ save_working_state({ project: "curator", scope: "main",
 ok: false
 reason: "would-replace-larger-state"
 error: "Refusing to replace the existing handoff for scope \"main\" ... Saving
-        would overwrite 3598 bytes of body text across 6 section(s) — and
-        current.md is overwritten in place, so that text is NOT recoverable:
-        journal.jsonl records only the headline, the byte count and the
-        sanitiser notes for each save, never the body. ... If you really do
-        mean to replace it, repeat the call with replace: true."
+        would overwrite 3598 bytes of body text across 6 section(s), and every
+        later session would start from the near-empty one. ... If you really do
+        mean to replace it, repeat the call with replace: true; the text it
+        replaces is then kept once, as previous.md."
 ```
 
-**The wrong response is to repeat the call with `replace: true`.** That flag is in the message as the deliberate override, not as the fix — taking it destroys a real 3.6 KB handoff to store one line, and nothing can recover it. This exact loss happened once, which is why the guard exists.
+**The wrong response is to repeat the call with `replace: true`.** That flag is in the message as the deliberate override, not as the fix — taking it puts one line where a real 3.6 KB handoff was, and every later session starts from that line. This exact loss happened once, which is why the guard exists.
 
 The refusal is the "every save must be complete, not a delta" rule catching a call that was not. So re-send the state:
 

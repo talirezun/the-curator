@@ -217,165 +217,149 @@ assertEq(linkResurrect, ['linkX'],
 
 assertEq(mergeLinksForPage([], []), [], 'empty input → empty output');
 
-// ── 4. mergeFactsForPage — exact dedup + LLM resolution ───────────────────
+/** Combine asks no model: any call fails the run. */
+const noModel = async () => { throw new Error('Combine called a model'); };
 
-section('mergeFactsForPage — Rule 1 + Rule 3');
+// ── 4. mergeFactsForPage — nothing is lost, both sides are named ─────────
+//
+// v4.22.0: no model decides. Until v4.21.1 a verdict could drop one of two
+// facts ("keep_a") or replace both with the model's own sentence ("unified").
 
-// Mock LLM that responds to specific contradictions in canned ways
-function makeMockResolver(scenarios = {}) {
-  return async (_system, user) => {
-    const aMatch = user.match(/Contributor A: "([^"]+)"/);
-    const bMatch = user.match(/Contributor B: "([^"]+)"/);
-    const a = aMatch ? aMatch[1] : '';
-    const b = bMatch ? bMatch[1] : '';
-    const key = `${a}|${b}`;
-    const reverseKey = `${b}|${a}`;
-    if (scenarios[key]) return JSON.stringify(scenarios[key]);
-    if (scenarios[reverseKey]) {
-      const s = scenarios[reverseKey];
-      // Mirror resolution direction
-      const mirrored = { ...s };
-      if (s.resolution === 'keep_a') mirrored.resolution = 'keep_b';
-      else if (s.resolution === 'keep_b') mirrored.resolution = 'keep_a';
-      return JSON.stringify(mirrored);
-    }
-    // Default: 'both'
-    return JSON.stringify({ resolution: 'both' });
-  };
+section('mergeFactsForPage — Rule 1 + Rule 3, without a model');
+
+const A_ID = 'aaaa1111-1111-1111-1111-aaaaaaaaaaaa';
+const B_ID = 'bbbb2222-2222-2222-2222-bbbbbbbbbbbb';
+const C_ID = 'cccc3333-3333-3333-3333-cccccccccccc';
+const JAN = '2026-01-05T08:00:00.000Z';
+const JUL = '2026-07-02T08:00:00.000Z';
+const from = (contributorId, facts, at = JAN) => ({ contributorId, facts, at });
+const M = synthT.CONFLICT_MARKER;
+
+{
+  const r = await mergeFactsForPage(['Fact A.'], [from(A_ID, ['Fact A.']), from(B_ID, ['Fact A.'])]);
+  assertEq(r, { unifiedFacts: ['Fact A.'], conflicts: 0 }, 'the same text twice is kept once');
+  assertEq((await mergeFactsForPage(['Fact A.', 'Fact B.', 'fact a.'], [])).unifiedFacts, ['Fact A.', 'Fact B.'], '…also when the page itself holds it twice');
+}
+{
+  const r = await mergeFactsForPage([], [from(A_ID, ['Laser output is 5 mW']), from(B_ID, ['Laser output is 5 MW'])]);
+  assertEq(r.unifiedFacts.length, 2, '5 mW and 5 MW are two facts, not one');
+}
+{
+  const r = await mergeFactsForPage([], [
+    from(A_ID, ['Fleet tier €70 from 2026-01-01']),
+    from(B_ID, ['Fleet tier €90 from 2026-07-01'], JUL),
+  ]);
+  assertEq(r, { unifiedFacts: [
+    `${M}\n  - Fleet tier €70 from 2026-01-01 *(per aaaa1111, sent 2026-01-05)*\n  - Fleet tier €90 from 2026-07-01 *(per bbbb2222, sent 2026-07-02)*`,
+  ], conflicts: 1 }, 'two prices for one thing: both shown, word for word, with who sent each and when');
+}
+for (const [a, b, why] of [
+  ['Coined in 2024 by Anthropic.', 'Coined in 2023 by Anthropic.', 'a year'],
+  ['Export is supported in Safari.', 'Export is not supported in Safari.', '"not"'],
+  ['Seat price €7', 'Seat price €9', 'a one-digit price'],
+  ['フリート料金は月額70ユーロです', 'フリート料金は月額90ユーロです', 'Japanese'],
+  ['Cena paketa Šport je 70 € na mesec', 'Cena paketa Šport je 90 € na mesec', 'Slovenian'],
+  ['قیمت بسته ناوگان ۷۰ یورو است', 'قیمت بسته ناوگان ۹۰ یورو است', 'Persian'],
+]) {
+  const r = await mergeFactsForPage([], [from(A_ID, [a]), from(B_ID, [b])]);
+  assert(r.conflicts === 1 && r.unifiedFacts.length === 1 && r.unifiedFacts[0].includes(`${a} *(per aaaa1111`) && r.unifiedFacts[0].includes(`${b} *(per bbbb2222`),
+    `a difference in ${why} is shown as a disagreement`);
+}
+{
+  // One person's price list is not a quarrel with itself.
+  const list = ['Fleet tier costs €70 per seat per month', 'Team tier costs €40 per seat per month', 'Solo tier costs €9 per seat per month'];
+  const r = await mergeFactsForPage([], [from(A_ID, list)]);
+  assertEq(r, { unifiedFacts: list, conflicts: 0 }, 'facts of ONE contribution are never set against each other');
+  const r2 = await mergeFactsForPage([], [from(A_ID, list), from(B_ID, [list[1], 'Fleet tier costs €90 per seat per month'], JUL)]);
+  assert(r2.conflicts === 1 && r2.unifiedFacts.length === 3 && r2.unifiedFacts[0].startsWith(M) && r2.unifiedFacts[0].split('\n').length === 3
+    && r2.unifiedFacts[1] === list[1] && r2.unifiedFacts[2] === list[2], 'another person\'s price goes beside the ONE row it disagrees with, the rest stay plain and in place');
+}
+{
+  // Twelve disagreements on one page: until v4.21.1 the count stopped at ten.
+  const words = ['alpha', 'bravo', 'carol', 'delta', 'eagle', 'foxes', 'grape', 'hotel', 'india', 'julia', 'karma', 'lemon'];
+  const r = await mergeFactsForPage([], [from(A_ID, words.map((w) => `${w} seat ${w}ship price €10`)), from(B_ID, words.map((w) => `${w} seat ${w}ship price €20`))]);
+  assertEq(r.conflicts, 12, 'the run reports the true number');
+}
+{
+  // Runs later: the page's own bullet finds its sender, a third value joins, nothing repeats.
+  const asked = [];
+  const whoSaid = async (t) => { asked.push(t); return [{ contributorId: A_ID, at: JAN }]; };
+  const r1 = await mergeFactsForPage(['Seats: 250 in total', 'Unrelated fact'], [from(B_ID, ['Seats: 300 in total'], JUL)], { whoSaid });
+  assert(r1.unifiedFacts[0].includes('250 in total *(per aaaa1111, sent 2026-01-05)*'), 'a fact already on the page is shown with who sent it');
+  assertEq(asked, ['Seats: 250 in total'], 'only the disputed fact is looked up');
+  const r2 = await mergeFactsForPage(r1.unifiedFacts, [from(B_ID, ['Seats: 300 in total'], JUL), from(A_ID, ['Seats: 250 in total'])], { whoSaid });
+  assertEq(r2, { unifiedFacts: r1.unifiedFacts, conflicts: 0 }, 'sent again, the page keeps its bytes and reports nothing new');
+  const r3 = await mergeFactsForPage(r1.unifiedFacts, [from(C_ID, ['Seats: 275 in total', 'Seats: 300 in total'], JUL)], {});
+  assert(r3.conflicts === 1 && r3.unifiedFacts.length === 2 && r3.unifiedFacts[0].split('\n').length === 4
+    && r3.unifiedFacts[0].includes('300 in total *(per bbbb2222, sent 2026-07-02; cccc3333, sent 2026-07-02)*'), 'a third value joins the same place, and two people who agree are both named');
+  const r4 = await mergeFactsForPage(['Seats: 250 in total'], [from(B_ID, ['Seats: 300 in total'])], { whoSaid: async () => [] });
+  assert(/250 in total \*\(per an earlier combine, sender not recorded\)\*/.test(r4.unifiedFacts[0]), 'a sender nobody recorded is said to be unknown, never guessed');
+}
+{
+  // A page an older version wrote.
+  const old = `${M}\n  - Coined in 2024 *(per aaaa1111)*\n  - Coined in 2023 *(per prior)*`;
+  const r = await mergeFactsForPage([old], [from(B_ID, ['Coined in 2023'], JUL)], {});
+  assert(r.conflicts === 0 && r.unifiedFacts.length === 1 && r.unifiedFacts[0].includes('Coined in 2024 *(per aaaa1111)*') && r.unifiedFacts[0].includes('Coined in 2023 *(per bbbb2222, sent 2026-07-02)*'),
+    'a block written before v4.22.0 is read, and its "prior" gets a name when one is known');
+}
+{
+  const facts = ['Established fact from prior synthesis.', 'New unique fact from A.'];
+  assertEq((await mergeFactsForPage([facts[0]], [from(A_ID, [facts[1]])])).unifiedFacts, facts, 'independent facts are kept in order');
 }
 
-const shortenId = id => id.slice(0, 8);
+// ── 4b. Combine reaches no model, and nothing is cut in silence ──────────
 
-// Scenario A: exact-dedup of identical facts (no LLM call needed for exact match)
+section('Combine without a model; a cut that says so');
 {
-  const result = await mergeFactsForPage(
-    'Test',
-    ['Fact A.'],
-    [
-      { contributorId: 'fellow-aaaa1111', facts: ['Fact A.'] },     // exact dup
-      { contributorId: 'fellow-bbbb2222', facts: ['Fact A.'] },     // exact dup
-    ],
-    makeMockResolver(),
-    shortenId
-  );
-  assertEq(result.unifiedFacts, ['Fact A.'], 'exact duplicates merged to one');
-  assertEq(result.conflicts, 0, 'no contradictions');
-}
-
-// Scenario B: LLM picks "unified" — replace two near-dups with one synthesis
-{
-  const result = await mergeFactsForPage(
-    'Anthropic',
-    [],
-    [
-      { contributorId: 'fellow-aaaa1111', facts: ['AI safety lab founded in 2021.'] },
-      { contributorId: 'fellow-bbbb2222', facts: ['AI safety company founded 2021.'] },
-    ],
-    makeMockResolver({
-      'AI safety lab founded in 2021.|AI safety company founded 2021.': {
-        resolution: 'unified',
-        result: ['AI safety company founded in 2021.'],
-      },
-    }),
-    shortenId
-  );
-  assertEq(result.unifiedFacts, ['AI safety company founded in 2021.'],
-    'LLM-unified version replaces both originals');
-  assertEq(result.conflicts, 0, 'unified → no conflict marker');
-}
-
-// Scenario C: LLM picks "both" — emit ⚠️ CONFLICTING marker
-{
-  const result = await mergeFactsForPage(
-    'Context Engineering',
-    [],
-    [
-      { contributorId: 'aaaa1111-1111-1111-1111-aaaaaaaaaaaa', facts: ['Coined in 2024 by Anthropic.'] },
-      { contributorId: 'bbbb2222-2222-2222-2222-bbbbbbbbbbbb', facts: ['Coined in 2023 by Anthropic.'] },
-    ],
-    makeMockResolver({
-      'Coined in 2024 by Anthropic.|Coined in 2023 by Anthropic.': { resolution: 'both' },
-    }),
-    synthT.defaultShortenId
-  );
-  assertEq(result.conflicts, 1, '1 conflict marker emitted');
-  const conflictBullet = result.unifiedFacts.find(f => f.startsWith(synthT.CONFLICT_MARKER));
-  assert(conflictBullet, 'conflict marker present in unifiedFacts');
-  assert(/Coined in 2024.*aaaa1111/.test(conflictBullet),
-    'conflict marker carries contributor A attribution');
-  assert(/Coined in 2023.*bbbb2222/.test(conflictBullet),
-    'conflict marker shows contributor B too');
-}
-
-// Scenario D: LLM picks "keep_a" — drop the second.
-// Strings must be similar enough that Jaccard flags them (>=0.5 and <1.0).
-// "Coined in 2024" vs "Coined in 2023" hits 0.5 (overlap = coined+anthropic = 2 of 4 union).
-{
-  const result = await mergeFactsForPage(
-    'Topic',
-    [],
-    [
-      { contributorId: 'aaaa1111-1111-1111-1111-aaaaaaaaaaaa', facts: ['Coined in 2024 by Anthropic.'] },
-      { contributorId: 'bbbb2222-2222-2222-2222-bbbbbbbbbbbb', facts: ['Coined in 2023 by Anthropic.'] },
-    ],
-    makeMockResolver({
-      'Coined in 2024 by Anthropic.|Coined in 2023 by Anthropic.': { resolution: 'keep_a' },
-    }),
-    synthT.defaultShortenId
-  );
-  assert(result.unifiedFacts.includes('Coined in 2024 by Anthropic.'), 'kept fact A');
-  assert(!result.unifiedFacts.includes('Coined in 2023 by Anthropic.'), 'dropped fact B');
-  assertEq(result.conflicts, 0, 'no conflict marker (resolved by keep_a)');
-}
-
-// Scenario E: LLM throws — fallback to 'both' (CONFLICT marker emitted, conservative)
-{
-  const throwingLLM = async () => { throw new Error('quota exceeded'); };
-  const result = await mergeFactsForPage(
-    'Topic',
-    [],
-    [
-      { contributorId: 'fellow-aaaa1111', facts: ['Fact alpha version one.'] },
-      { contributorId: 'fellow-bbbb2222', facts: ['Fact alpha version two.'] },
-    ],
-    throwingLLM,
-    shortenId
-  );
-  assertEq(result.conflicts, 1, 'LLM throw → conservative fallback emits CONFLICT marker');
-}
-
-// Scenario F: existing facts merged with new facts
-{
-  const result = await mergeFactsForPage(
-    'Topic',
-    ['Established fact from prior synthesis.'],
-    [
-      { contributorId: 'fellow-aaaa1111', facts: ['New unique fact from A.'] },
-    ],
-    makeMockResolver(),
-    shortenId
-  );
-  assertEq(result.unifiedFacts,
-    ['Established fact from prior synthesis.', 'New unique fact from A.'],
-    'existing + new facts union-merged in order');
-}
-
-// Scenario G: independent facts (Jaccard < 0.5) → both kept, no LLM call
-{
-  let llmCalled = false;
-  const trackingLLM = async () => { llmCalled = true; return JSON.stringify({ resolution: 'both' }); };
-  const result = await mergeFactsForPage(
-    'Topic',
-    [],
-    [
-      { contributorId: 'fellow-aaaa1111', facts: ['Anthropic is an AI safety company.'] },
-      { contributorId: 'fellow-bbbb2222', facts: ['OpenAI builds GPT-class models.'] },
-    ],
-    trackingLLM,
-    shortenId
-  );
-  assertEq(result.unifiedFacts.length, 2, 'both independent facts kept');
-  assert(!llmCalled, 'LLM not invoked for independent facts (Jaccard < 0.5)');
+  // Real entry points, a key in place, every way out of the process counted.
+  const { __setUserDataDirOverride } = await import('../src/brain/paths.js');
+  const { generateDeltaSummary, MAX_FACT_CHARS } = await import('../src/brain/sharedbrain-delta.js');
+  const ud = path.join(workspaceRoot, 'ud'); mkdirSync(ud, { recursive: true });
+  __setUserDataDirOverride(ud);
+  writeFileSync(path.join(ud, '.curator-config.json'), JSON.stringify({ geminiApiKey: 'not-a-real-key' }));
+  const http = await import('node:http'); const https = await import('node:https');
+  const real = { fetch: globalThis.fetch, h: http.default.request, s: https.default.request };
+  let calls = 0;
+  const stop = () => { calls++; throw new Error('a model was called'); };
+  globalThis.fetch = async () => stop(); http.default.request = stop; https.default.request = stop;
+  const root = path.join(workspaceRoot, 'storage-4b'); mkdirSync(root);
+  const conn = { id: randomUUID(), label: 'T', enabled: true, storage_type: 'local', local_storage_path: root, shared_domain: 'work-ai', shared_brain_slug: 't', fellow_id: randomUUID() };
+  const ad = new LocalFolderStorageAdapter({ storage_root: root });
+  const send = (fellow, at, facts) => ad.storeContribution(fellow, randomUUID(), { fellow_id: fellow, domain: 'work-ai', contributed_at: at, deltas: [{ path: 'entities/corvane.md', title: 'Corvane', new_facts: facts, new_links: [], removed_links: [] }] });
+  const row = 'INV-2026-00417/B €1,284,907.35 due 2026-03-09; ';
+  const long = `Rates: ${row.repeat(16)}`.trim();        // 770 characters: cut in silence at 500 until v4.21.1
+  const huge = `Everything: ${row.repeat(120)}`.trim();   // over the cap
+  try {
+    await send(A_ID, JAN, ['Fleet tier €70 from 2026-01-01', long]);
+    const first = await runLocalSynthesis(conn, { patchFn: () => {} });
+    await send(B_ID, JUL, ['Fleet tier €90 from 2026-07-01', huge]);
+    const lines = [];
+    const second = await runLocalSynthesis(conn, { patchFn: () => {}, onProgress: (k, m) => lines.push(`${k} ${m}`) });
+    const page = await ad.readPage('work-ai', 'entities/corvane.md');
+    assert(first.ok && second.ok && second.conflicts >= 1, 'two combines ran, the disagreement counted', JSON.stringify([first, second]));
+    assert(page.includes('- Fleet tier €70 from 2026-01-01 *(per aaaa1111, sent 2026-01-05)*') && page.includes('- Fleet tier €90 from 2026-07-01 *(per bbbb2222, sent 2026-07-02)*'),
+      'the fact of an EARLIER combine is shown with its sender, found in the stored contributions', page.slice(0, 600));
+    assert(page.includes(`- ${long}`), 'a 770-character fact arrives whole');
+    assert(second.facts_cut === 1 && /\[cut here: \d+ more characters were not sent\]/.test(page) && lines.some((l) => /^warn .*1 fact was longer than/.test(l)),
+      'a fact over the cap is cut in the text, in the outcome and in the log');
+    assertEq(calls, 0, 'Combine called no model');
+    let seen = 0;
+    const one = async () => { seen++; return JSON.stringify({ title: 'Corvane', new_facts: [long, huge, ...Array.from({ length: 1200 }, (_, i) => `fact ${i}`)] }); };
+    const delta = (llmFn) => generateDeltaSummary({ pagePath: 'entities/corvane.md', currentContent: '# Corvane', priorContent: null, fellowId: A_ID, fellowDisplayName: '', domainPagePaths: ['entities/corvane.md'], options: llmFn ? { llmFn } : {} });
+    const d = await delta(one);
+    assert(d.ok && seen === 1 && d.delta.new_facts[0] === long && d.delta.new_facts[1].length <= MAX_FACT_CHARS, 'sending: the long fact whole, the huge one within the cap');
+    assertEq(d.notes, [`1 fact longer than ${MAX_FACT_CHARS} characters cut, and marked in the text`, '202 facts over the limit of 1000 left out'], 'sending: every cut is counted, for the sender');
+    const c = await delta(null);
+    assert(c.ok === false && calls > 0, 'CONTROL: sending a page does reach for a model with this key, so the count above can move', c.error);
+    const src = path.join(workspaceRoot, 'cut-domains'); mkdirSync(path.join(src, 'work-ai', 'wiki', 'entities'), { recursive: true });
+    writeFileSync(path.join(src, 'work-ai', 'wiki', 'entities', 'corvane.md'), '# Corvane\n');
+    const said = [];
+    const p = await pushDomain({ ...conn, local_domains: ['work-ai'], pending_retry: {}, permanent_skip: [] }, 'work-ai', { domainsDir: src, patchFn: () => {}, llmFn: one, onProgress: (k, m) => said.push([k, m]) });
+    assert(p.ok && p.cut.length === 2 && /Not everything was sent: entities\/corvane\.md: 1 fact longer/.test(said.find((x) => x[0] === 'done')[1]), 'the send result says what was cut', JSON.stringify(said));
+  } finally {
+    globalThis.fetch = real.fetch; http.default.request = real.h; https.default.request = real.s;
+    __setUserDataDirOverride(null);
+  }
 }
 
 // ── 5. buildProvenanceSection + composeCollectivePage ────────────────────
@@ -484,7 +468,7 @@ await pushDomain(connC, 'work-ai', { llmFn: deltaLLM, domainsDir: fellowC, patch
 
 // Run synthesis (Fellow A acts as the "admin")
 const synth1 = await runLocalSynthesis(connections[connA.id], {
-  llmFn: makeMockResolver(),  // no conflicts expected
+  llmFn: noModel,  // no conflicts expected
   patchFn,
 });
 
@@ -530,9 +514,7 @@ await pushDomain(connE, 'work-ai', { llmFn: deltaLLM, domainsDir: fellowEdir, pa
 
 // Run synthesis again. The conflict-resolution LLM is told to call this pair "both".
 const synth2 = await runLocalSynthesis(connections[connD.id], {
-  llmFn: makeMockResolver({
-    'Coined in 2024 by Anthropic.|Coined in 2023 by Anthropic.': { resolution: 'both' },
-  }),
+  llmFn: noModel,
   patchFn,
 });
 
@@ -552,7 +534,7 @@ assert(/Coined in 2024.*per [a-f0-9]{8}/.test(ctxEng) && /Coined in 2023.*per [a
 section('Synthesis idempotency — re-run with no new contributions');
 
 const synth3 = await runLocalSynthesis(connections[connA.id], {
-  llmFn: makeMockResolver(),
+  llmFn: noModel,
   patchFn,
 });
 
@@ -576,7 +558,7 @@ connections[connF.id] = connF;
 await pushDomain(connF, 'work-ai', { llmFn: deltaLLM, domainsDir: fellowFdir, patchFn });
 const reservedNotes = [];
 const synthF = await runLocalSynthesis(connections[connF.id], {
-  llmFn: makeMockResolver(),
+  llmFn: noModel,
   patchFn,
   onProgress: (kind, msg) => { if (kind === 'warn') reservedNotes.push(msg); },
 });
@@ -651,17 +633,17 @@ section('Security gates');
 
 {
   const disabled = { ...connA, enabled: false };
-  const r = await runLocalSynthesis(disabled, { llmFn: makeMockResolver(), patchFn });
+  const r = await runLocalSynthesis(disabled, { llmFn: noModel, patchFn });
   assert(!r.ok, 'disabled connection refused');
   assert(/disabled/i.test(r.error || ''), 'error mentions disabled');
 }
 {
-  const r = await runLocalSynthesis(null, { llmFn: makeMockResolver(), patchFn });
+  const r = await runLocalSynthesis(null, { llmFn: noModel, patchFn });
   assert(!r.ok, 'null connection refused');
 }
 {
   const noDomain = { ...connA, shared_domain: '' };
-  const r = await runLocalSynthesis(noDomain, { llmFn: makeMockResolver(), patchFn });
+  const r = await runLocalSynthesis(noDomain, { llmFn: noModel, patchFn });
   assert(!r.ok, 'missing shared_domain refused');
 }
 

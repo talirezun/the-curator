@@ -2,20 +2,15 @@
 /**
  * Shared Brain — Phase 5 REAL-LLM live test (5.2 + 5.3)
  *
- * Until this suite existed, the Shared Brain delta-generation prompt and
- * the conflict-resolution prompt had NEVER met a real model — every other
- * test injects a mock llmFn. This runs both prompts against every
- * configured provider (Gemini AND Anthropic Haiku):
+ * Until this suite existed, the Shared Brain delta-generation prompt had
+ * NEVER met a real model — every other test injects a mock llmFn. This runs
+ * it against every configured provider (Gemini AND Anthropic Haiku):
  *
  *   5.2  Full push path: a realistic wiki page → pushDomain with the REAL
  *        generateText → the stored contribution payload parses, carries
  *        string facts, and survives the trust-boundary sanitizers.
- *   5.3  Conflict resolution: two handcrafted contradictory facts on one
- *        page → runLocalSynthesis with the REAL LLM resolving the
- *        Jaccard-flagged contradiction → whatever verdict the model picks
- *        (keep_a / keep_b / both / merge), the result must parse, the page
- *        must be written, and no fact may be silently lost UNLESS the
- *        model explicitly resolved it.
+ *   5.3  Two contradictory facts on one page → Combine keeps both, with who
+ *        said each. No model since v4.22.0; it stays here for real storage.
  *   5.4  Prior-content diff path: loadPriorContent() (revived this release —
  *        its git pathspec used to carry a spurious `domains/` prefix and
  *        always returned null) is exercised against a REAL throwaway git
@@ -280,9 +275,8 @@ async function runProvider(provider) {
 
   // ── 5.3 — conflict resolution with the real model ────────────────────
   // Two handcrafted near-identical contradictory facts (Jaccard ≥ 0.5 →
-  // flagged → REAL LLM verdict). Any verdict shape is acceptable; what
-  // must hold: the run succeeds, the page is written, and at least one of
-  // the disputed facts survives.
+  // flagged). Combine asks no model since v4.22.0, so this costs nothing;
+  // what must hold: the run succeeds, the page is written, both facts stand.
   const fellowX = randomUUID();
   const fellowY = randomUUID();
   if (useGitHub) {
@@ -308,7 +302,7 @@ async function runProvider(provider) {
     });
 
     const synth = await runLocalSynthesis(conflictConn, {
-      patchFn, // REAL llmFn — this is the point of the test
+      patchFn,
       onProgress: (level, msg) => console.log(`    [synth:${level}] ${msg}`),
     });
     assert(synth.ok === true, `[${provider}] synthesis with real conflict LLM ok (error: ${synth.error || 'none'})`);
@@ -320,17 +314,11 @@ async function runProvider(provider) {
     assert(typeof page === 'string' && page.length > 0, `[${provider}] conflict page readable`);
     const has2017 = page.includes('2017');
     const has2015 = page.includes('2015');
-    assert(has2017 || has2015,
-      `[${provider}] at least one disputed fact survives (2017=${has2017}, 2015=${has2015})`);
-    if (synth.conflicts > 0) {
-      assert(/CONFLICTING SOURCES/.test(page),
-        `[${provider}] model kept both → conflict marker rendered`);
-      assert(Array.isArray(synth.conflict_pages) && synth.conflict_pages.includes('concepts/transformer-architecture.md'),
-        `[${provider}] conflict_pages names the page`);
-    } else {
-      console.log(`    (model resolved the contradiction — kept ${has2017 && has2015 ? 'both merged' : has2017 ? '2017' : '2015'})`);
-      ok(`[${provider}] model resolved decisively — no degenerate marker`);
-    }
+    assert(has2017 && has2015,
+      `[${provider}] both disputed facts stand (2017=${has2017}, 2015=${has2015})`);
+    assert(synth.conflicts === 1 && /CONFLICTING SOURCES/.test(page), `[${provider}] conflict marker rendered`);
+    assert(Array.isArray(synth.conflict_pages) && synth.conflict_pages.includes('concepts/transformer-architecture.md'),
+      `[${provider}] conflict_pages names the page`);
   } catch (err) {
     fail(`[${provider}] conflict-resolution scenario`, err);
   }

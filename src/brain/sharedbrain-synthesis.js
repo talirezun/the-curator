@@ -13,14 +13,14 @@
  * triggers it manually (Phase 4 UI button) or weekly via a scheduler.
  *
  * Merge rules (Decisions 2-6 binding):
- *   Rule 1 — Union merge of new_facts. Exact-string dedup. Jaccard >= 0.5
- *            but < 1.0 flags a contradiction candidate, then Rule 3 resolves.
+ *   Rule 1 — Union merge of new_facts. The same text twice is kept once.
+ *   Rule 3 — Two facts that say nearly the same but not the same are shown
+ *            together under ⚠️ CONFLICTING SOURCES, with who said each. No
+ *            model is asked (v4.22.0): until then a model's verdict could drop
+ *            one of the two, or replace both with its own sentence.
  *   Rule 2 — Link union for new_links. removed_links applied as
  *            "union minus" (link drops if any contributor removed it and
  *            no contributor re-added it in this cycle).
- *   Rule 3 — Targeted LLM call ONLY for Jaccard-flagged pairs. Input is just
- *            the two strings + page title. Output: unified | both | keep_a |
- *            keep_b. "both" → emit ⚠️ CONFLICTING SOURCES marker.
  *   Rule 4 — ## Provenance section listing all contributor IDs (Decision 6a
  *            default: UUIDs, not names).
  *   Rule 5 — Rebuild index.md from all collective pages after synthesis.
@@ -28,19 +28,14 @@
  * Pipeline guarantees:
  *   - Idempotent re-run: synthesis re-running over the same contributions
  *     produces the same output.
- *   - Conservative on LLM failure: if the conflict-resolution LLM call
- *     throws, both contradictory facts are emitted with the ⚠️ marker.
- *     We never silently drop a contributor's input.
- *   - Cost-bounded: the LLM is invoked at most once per detected contradiction
- *     pair per page per synthesis cycle. Rules 1+2+4+5 are pure JS, zero
- *     LLM cost.
+ *   - No contributor's fact is dropped or reworded. The one cut left is the
+ *     size cap at the trust boundary, and it is written into the fact itself.
+ *   - No LLM call, so no cost and no key needed.
  *   - All diagnostics via console.error (this module is imported by mcp/* in
  *     Phase 4; stdout reserved for MCP JSON-RPC).
  */
 
-import { generateText } from './llm.js';
-import { parseJSON } from './ingest.js';
-import { jaccardSimilarity, tokenize } from './sharedbrain-delta.js';
+import { tokenize, jaccardOfSets, clipFact, MAX_FACT_CHARS } from './sharedbrain-delta.js';
 import { createStorageAdapter } from './sharedbrain-storage-factory.js';
 import { patchSharedBrain } from './sharedbrain-config.js';
 import { isWindowsReservedName } from './reserved-names.js';
@@ -50,14 +45,14 @@ import { isWindowsReservedName } from './reserved-names.js';
 /** Jaccard threshold below which two facts are considered independent. */
 const JACCARD_INDEPENDENT_THRESHOLD = 0.5;
 
+/** Two facts that name different AMOUNTS (money, percent) disagree when at least this share of their words is the same. */
+const SAME_SUBJECT_THRESHOLD = 0.75;
+
 /** The literal marker phrase. Health-scannable in Phase 4+. */
 const CONFLICT_MARKER = '⚠️ CONFLICTING SOURCES — review needed:';
 
 /** Number of UUID chars to show in Provenance attribution (full UUID is overkill). */
 const PROVENANCE_UUID_DISPLAY_LEN = 8;
-
-/** Limit on contradiction pairs per page per synthesis cycle (cost guard). */
-const MAX_CONTRADICTION_PAIRS_PER_PAGE = 10;
 
 /**
  * Clock-skew allowance for the processed-submission watermark (v3.0.3).
@@ -77,10 +72,9 @@ const MAX_PROCESSED_IDS = 5000;
 
 /**
  * Server-side caps applied to fellow-supplied strings at the synthesis trust
- * boundary (v3.0.3). Slightly above the delta module's client-side caps —
- * the client caps are courtesy; these are the enforcement.
+ * boundary (v3.0.3). For facts the cap is the delta module's own, so a fact an
+ * honest client sent is never cut here; a longer one says so in its own text.
  */
-const SERVER_MAX_FACT_CHARS  = 600;
 const SERVER_MAX_TITLE_CHARS = 200;
 const SERVER_MAX_LINK_CHARS  = 200;
 
@@ -100,9 +94,10 @@ const FACTS_PER_PAGE_SOFT_CAP = 500;
  * (extractSectionBullets stops at the next H2). Newline removal is the
  * load-bearing part; the length cap is belt-and-braces.
  */
-export function sanitizeFellowText(s, maxLen = SERVER_MAX_FACT_CHARS) {
+export function sanitizeFellowText(s, maxLen = MAX_FACT_CHARS) {
   if (typeof s !== 'string') return '';
-  return s.replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+  const flat = s.replace(/[\r\n]+/g, ' ').trim();
+  return maxLen === MAX_FACT_CHARS ? clipFact(flat).text : flat.slice(0, maxLen);
 }
 
 /**
@@ -208,7 +203,7 @@ export function extractProvenanceContributors(content) {
 
 /**
  * Group all deltas (across many contributions) by their target page path.
- * Returns Map<pagePath, [{delta, contributorId}, ...]>.
+ * Returns Map<pagePath, [{delta, contributorId, at}, ...]>.
  *
  * @param {Array<{fellowId, payload}>} contributions
  */
@@ -268,189 +263,156 @@ export function groupDeltasByPage(contributions) {
         continue;
       }
       const arr = grouped.get(delta.path) || [];
-      arr.push({ delta, contributorId });
+      arr.push({ delta, contributorId, at: payload.contributed_at });
       grouped.set(delta.path, arr);
     }
   }
   return grouped;
 }
 
-/**
- * Apply Rule 1 + Rule 3: union new_facts across all contributions for one page,
- * detecting contradiction candidates via Jaccard and resolving them via a
- * targeted LLM call.
- *
- * The result is an array of fact strings ready for the page body. Resolved
- * contradictions appear as a single unified bullet; unresolved ones appear
- * as a CONFLICT_MARKER + nested bullets.
- *
- * Conservative on LLM failure (Decision 4): falls back to "both" — emit the
- * conflict marker rather than silently dropping a contributor's input.
- *
- * @param {string} pageTitle
- * @param {string[]} existingFacts             Facts already in the collective page
- * @param {Array<{contributorId, facts: string[]}>} newContributions
- * @param {Function} llmFn                      Conflict-resolution LLM
- * @param {Function} shortenId                  contributorId → display id (for marker)
- * @returns {Promise<{ unifiedFacts: string[], conflicts: number }>}
- */
-export async function mergeFactsForPage(pageTitle, existingFacts, newContributions, llmFn, shortenId) {
-  // Build the candidate pool: existing facts + all new contributions.
-  // We track who contributed each fact (existing facts are attributed to "prior").
-  // Defense in depth (v3.0.2): stored contribution payloads are a
-  // TRUST BOUNDARY — any contributor with repo write access can hand-craft
-  // them, and a buggy client / corrupted write can produce non-string facts.
-  // A single non-string here used to throw out of the whole synthesis run
-  // (`c.text.trim()` below), permanently re-poisoning every future run.
-  // Skip anything that isn't a non-empty string.
-  const candidates = [];
-  for (const f of existingFacts) {
-    if (typeof f === 'string' && f.trim()) candidates.push({ text: f, source: 'prior' });
-  }
-  for (const { contributorId, facts } of newContributions) {
-    for (const f of facts) {
-      if (typeof f === 'string' && f.trim()) candidates.push({ text: f, source: contributorId });
-    }
-  }
+/** The key two equal facts share. Letter case counts beside a figure: 5 mW is not 5 MW. */
+function factKey(text) {
+  const t = text.trim();
+  return /\p{N}/u.test(t) ? t : t.toLowerCase();
+}
 
-  // Stage 1: deduplicate exact-string matches (post-trim, case-insensitive).
-  const seen = new Map(); // normalised text → original candidate
-  for (const c of candidates) {
-    const key = c.text.trim().toLowerCase();
-    if (!key) continue;
-    if (!seen.has(key)) seen.set(key, c);
-  }
-  const deduped = [...seen.values()];
+/** Money and percentages as written, without inner spaces. */
+function amountsOf(text) {
+  return new Set((text.match(/\p{Sc}\s?\p{N}[\p{N}.,]*|\p{N}[\p{N}.,]*\s?(?:[\p{Sc}%]|[A-Z]{3}\b)/gu) || [])
+    .map((a) => a.replace(/\s/g, '').replace(/[.,]+$/, '')));
+}
 
-  // Stage 2: pairwise Jaccard scan for contradiction candidates.
-  // O(N²) per page. v3.0.3: token sets are memoized per candidate BEFORE the
-  // pair loop — the previous per-pair re-tokenisation made the scan
-  // O(N² × tokenize) which turned into minutes of CPU on fact-heavy hub
-  // pages. The set-based Jaccard below is numerically identical to
-  // jaccardSimilarity(a.text, b.text).
-  const tokenSets = deduped.map(c => new Set(tokenize(c.text)));
-  const jaccardFromSets = (A, B) => {
-    if (A.size === 0 && B.size === 0) return 1;
-    if (A.size === 0 || B.size === 0) return 0;
-    let inter = 0;
-    const [small, large] = A.size <= B.size ? [A, B] : [B, A];
-    for (const t of small) if (large.has(t)) inter++;
-    return inter / (A.size + B.size - inter);
+/** What the comparison needs of one fact, computed once. */
+function shapeOf(text) {
+  const tokens = tokenize(text);
+  return {
+    all: new Set(tokens),
+    words: new Set(tokens.filter((t) => !/\p{N}/u.test(t))),
+    amounts: amountsOf(text),
+    // Equal here means the two differ only in letter case, spaces or a closing mark.
+    plain: text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.;,!]+$/, ''),
   };
-  const flaggedPairs = []; // {a: candidate, b: candidate, sim: number}
-  for (let i = 0; i < deduped.length; i++) {
-    if (flaggedPairs.length >= MAX_CONTRADICTION_PAIRS_PER_PAGE) break;
-    for (let j = i + 1; j < deduped.length; j++) {
-      const a = deduped[i];
-      const b = deduped[j];
-      // Skip if both are prior (already resolved in previous cycles).
-      if (a.source === 'prior' && b.source === 'prior') continue;
-      const sim = jaccardFromSets(tokenSets[i], tokenSets[j]);
-      if (sim >= JACCARD_INDEPENDENT_THRESHOLD && sim < 1.0) {
-        flaggedPairs.push({ a, b, sim });
-        if (flaggedPairs.length >= MAX_CONTRADICTION_PAIRS_PER_PAGE) break;
-      }
+}
+
+/** 0 when the two facts do not disagree, else how alike they are (Decision 4's threshold, and the amounts rule). */
+function disagreement(a, b) {
+  if (a.plain === b.plain) return 0;
+  const all = jaccardOfSets(a.all, b.all);
+  if (all >= JACCARD_INDEPENDENT_THRESHOLD) return all;
+  if (a.amounts.size && b.amounts.size && jaccardOfSets(a.amounts, b.amounts) < 1) {
+    const words = jaccardOfSets(a.words, b.words);
+    if (words >= SAME_SUBJECT_THRESHOLD) return words;
+  }
+  return 0;
+}
+
+const WHO_OPEN = ' *(per ';
+const WHO_CLOSE = ')*';
+/** Written where a fact is older than every stored contribution that could name its sender. */
+const WHO_UNKNOWN = 'an earlier combine, sender not recorded';
+
+/** who: Map<display id, 'YYYY-MM-DD' | null>, the last day that person sent the fact. */
+function addWho(who, id, day) {
+  const had = who.get(id);
+  if (!who.has(id) || (day && (!had || day > had))) who.set(id, day || had || null);
+}
+
+function renderWho(who) {
+  const parts = [...who].map(([id, day]) => (day ? `${id}, sent ${day}` : id));
+  return parts.length ? parts.sort().join('; ') : WHO_UNKNOWN;
+}
+
+/** A conflict bullet back to its facts; null for an ordinary bullet. Also reads the blocks written before v4.22.0. */
+function parseConflictBlock(bullet) {
+  if (!bullet.startsWith(CONFLICT_MARKER)) return null;
+  const lines = bullet.split('\n').slice(1).map((l) => l.replace(/^\s*[-*]\s+/, '').trim()).filter(Boolean);
+  if (!lines.length) return null;
+  return lines.map((line) => {
+    const at = line.endsWith(WHO_CLOSE) ? line.lastIndexOf(WHO_OPEN) : -1;
+    if (at < 1) return { text: line, who: new Map() };
+    const who = new Map();
+    for (const p of line.slice(at + WHO_OPEN.length, -WHO_CLOSE.length).split('; ')) {
+      const m = /^(.*?)(?:, sent (\d{4}-\d{2}-\d{2}))?$/.exec(p);
+      if (m[1] && m[1] !== 'prior' && m[1] !== 'synthesized' && m[1] !== WHO_UNKNOWN) addWho(who, m[1], m[2]);
     }
-  }
+    return { text: line.slice(0, at), who };
+  });
+}
 
-  // Stage 3: for each flagged pair, ask LLM to resolve. Build a set of facts
-  // to drop and a set of conflict-marker strings to add.
-  const toDrop = new Set();    // text values that get replaced by unified or removed
-  const conflictMarkers = [];  // multiline strings to insert into the result
-  let resolvedConflicts = 0;
-
-  for (const { a, b } of flaggedPairs) {
-    // If either one has already been marked for dropping by an earlier pair,
-    // skip — don't double-process.
-    if (toDrop.has(a.text) || toDrop.has(b.text)) continue;
-
-    const verdict = await resolveContradiction(pageTitle, a.text, b.text, llmFn);
-    if (verdict.resolution === 'unified' && Array.isArray(verdict.result) && verdict.result.length > 0) {
-      // Replace both with the unified version: drop both originals, add the unified.
-      toDrop.add(a.text);
-      toDrop.add(b.text);
-      // The new unified text is appended via this synthetic candidate later.
-      deduped.push({ text: verdict.result[0], source: 'synthesized' });
-      resolvedConflicts++;
-    } else if (verdict.resolution === 'keep_a') {
-      toDrop.add(b.text);
-      resolvedConflicts++;
-    } else if (verdict.resolution === 'keep_b') {
-      toDrop.add(a.text);
-      resolvedConflicts++;
-    } else {
-      // 'both' (default fallback): emit the marker, drop both from the flat list
-      // since they'll appear inside the marker block. The attribution shows
-      // the contributor id shortened — shortenId owns the entire display form
-      // (e.g. "aaaa1111" or "Alice (aaaa1111)" if name attribution is on).
-      toDrop.add(a.text);
-      toDrop.add(b.text);
-      const aId = a.source === 'prior' || a.source === 'synthesized' ? a.source : shortenId(a.source);
-      const bId = b.source === 'prior' || b.source === 'synthesized' ? b.source : shortenId(b.source);
-      const block = [
-        `${CONFLICT_MARKER}`,
-        `  - ${a.text} *(per ${aId})*`,
-        `  - ${b.text} *(per ${bId})*`,
-      ].join('\n');
-      conflictMarkers.push(block);
-    }
-  }
-
-  // Stage 4: assemble the final fact list, preserving order.
-  const unifiedFacts = [];
-  for (const c of deduped) {
-    if (toDrop.has(c.text)) continue;
-    unifiedFacts.push(c.text);
-  }
-  // Append the conflict markers as separate "bullet entries". The composer
-  // will render them differently.
-  for (const marker of conflictMarkers) {
-    unifiedFacts.push(marker);
-  }
-
-  return { unifiedFacts, conflicts: conflictMarkers.length };
+/** The day of a contribution, from its own stamp; null when it is not a time. */
+function dayOf(iso) {
+  const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) && t > 0 && t < 4102444800000 ? new Date(t).toISOString().slice(0, 10) : null;
 }
 
 /**
- * Targeted LLM call to resolve a flagged contradiction pair. Conservative
- * fallback: on any error, returns `{ resolution: 'both' }` so we emit the
- * marker rather than guessing.
+ * Rule 1 + Rule 3: put every contributor's facts together. Nothing is dropped
+ * but the same text twice, and nothing is reworded. A fact that disagrees with
+ * one from another contribution (or from the page) is shown with it, each with
+ * who sent it and when. Two facts of ONE contribution are never set against
+ * each other: they are two rows of one person's list.
+ *
+ * @param {string[]} existingFacts   bullets of the collective page
+ * @param {Array<{contributorId, facts: string[], at?: string}>} newContributions
+ * @param {object} [o]
+ * @param {Function} [o.shortenId]   contributorId → display id
+ * @param {Function} [o.whoSaid]     async (text) => [{contributorId, at}], asked only for a
+ *                                   fact of the page that now stands in a disagreement
+ * @returns {Promise<{ unifiedFacts: string[], conflicts: number }>} `conflicts`: how many
+ *          disagreements this run found or added to
  */
-async function resolveContradiction(pageTitle, factA, factB, llmFn) {
-  const system = `You are a knowledge-graph editor resolving a potentially conflicting pair ` +
-    `of facts about the same topic. Be precise and conservative.`;
-
-  const user = [
-    `Two contributors report potentially conflicting information:`,
-    `Contributor A: "${factA}"`,
-    `Contributor B: "${factB}"`,
-    `Topic: ${pageTitle}`,
-    ``,
-    `Decide:`,
-    `- If these are the SAME fact stated differently → produce ONE unified statement.`,
-    `- If these are GENUINELY CONTRADICTORY (different values for the same property) → output BOTH.`,
-    `- If one is clearly more specific or recent → keep the more specific/recent one.`,
-    ``,
-    `Respond ONLY with JSON, no markdown fences:`,
-    `{ "resolution": "unified"|"both"|"keep_a"|"keep_b", "result": ["..."] }`,
-  ].join('\n');
-
-  try {
-    const raw = await llmFn(system, user, 1024);
-    const parsed = parseJSON(raw);
-    if (!parsed || typeof parsed !== 'object') throw new Error('non-object response');
-    const resolution = parsed.resolution;
-    if (!['unified', 'both', 'keep_a', 'keep_b'].includes(resolution)) {
-      throw new Error(`unknown resolution "${resolution}"`);
-    }
-    return {
-      resolution,
-      result: Array.isArray(parsed.result) ? parsed.result : [],
-    };
-  } catch (err) {
-    console.error(`[sharedbrain-synthesis] LLM conflict resolution failed: ${err.message} — emitting CONFLICT_MARKER`);
-    return { resolution: 'both', result: [] };
+export async function mergeFactsForPage(existingFacts, newContributions, { shortenId = defaultShortenId, whoSaid = null } = {}) {
+  // A unit is one bullet of the page: one fact, or the facts of one disagreement.
+  const units = [];
+  const known = new Map(); // factKey → member
+  const member = (text, unit, batch, who) => {
+    const m = { text, who, batches: new Set([batch]), shape: shapeOf(text) };
+    unit.members.push(m);
+    if (!known.has(factKey(text))) known.set(factKey(text), m);
+  };
+  // Stored contributions are a TRUST BOUNDARY (v3.0.2): skip anything that is not text.
+  for (const f of existingFacts) {
+    if (typeof f !== 'string' || !f.trim()) continue;
+    const block = parseConflictBlock(f);
+    if (!block && known.has(factKey(f))) continue;
+    const unit = { members: [], conflict: !!block, touched: false };
+    units.push(unit);
+    for (const m of block || [{ text: f, who: new Map() }]) member(m.text, unit, 'page', m.who);
   }
+  newContributions.forEach(({ contributorId, facts, at }, batch) => {
+    const id = shortenId(contributorId);
+    const day = dayOf(at);
+    for (const f of facts) {
+      if (typeof f !== 'string' || !f.trim()) continue;
+      const same = known.get(factKey(f));
+      if (same) { addWho(same.who, id, day); same.batches.add(batch); continue; }
+      const shape = shapeOf(f);
+      let best = null;
+      let score = 0;
+      for (const unit of units) {
+        for (const m of unit.members) {
+          if (m.batches.has(batch)) continue;
+          const d = disagreement(m.shape, shape);
+          if (d > score) { score = d; best = unit; }
+        }
+      }
+      if (best) { best.conflict = true; best.touched = true; } else units.push(best = { members: [], conflict: false, touched: false });
+      member(f, best, batch, new Map([[id, day]]));
+    }
+  });
+
+  const unifiedFacts = [];
+  for (const unit of units) {
+    if (!unit.conflict) { unifiedFacts.push(unit.members[0].text); continue; }
+    const lines = [CONFLICT_MARKER];
+    for (const m of unit.members) {
+      // A plain bullet of the page never said who sent it: ask, once it matters.
+      if (m.batches.has('page') && unit.touched && whoSaid) for (const w of await whoSaid(m.text)) addWho(m.who, shortenId(w.contributorId), dayOf(w.at));
+      lines.push(`  - ${m.text}${WHO_OPEN}${renderWho(m.who)}${WHO_CLOSE}`);
+    }
+    unifiedFacts.push(lines.join('\n'));
+  }
+  return { unifiedFacts, conflicts: units.filter((u) => u.touched).length };
 }
 
 /**
@@ -632,7 +594,6 @@ async function rebuildIndex(adapter, sharedDomain, domainLabel, todayIso) {
  *
  * @param {object} connection  Full connection (with adapter credentials)
  * @param {object} [opts]
- * @param {Function} [opts.llmFn]        Conflict-resolution LLM override (test)
  * @param {Function} [opts.patchFn]      patchSharedBrain override (test)
  * @param {Function} [opts.now]          () => Date (test)
  * @param {Function} [opts.shortenId]    contributorId → display id (test)
@@ -655,8 +616,6 @@ export async function runLocalSynthesis(connection, opts = {}) {
   if (!connection.enabled) {
     return { ok: false, error: 'runLocalSynthesis: connection is disabled' };
   }
-
-  const llmFn = opts.llmFn || ((system, user, maxTokens) => generateText(system, user, maxTokens, 'json'));
 
   // Build adapter
   let adapter;
@@ -770,9 +729,29 @@ export async function runLocalSynthesis(connection, opts = {}) {
   let pagesWritten = 0;
   let pagesFailed = 0;
   let totalConflicts = 0;
+  let factsCut = 0;
   const writtenPaths = [];
   const failedPages = new Set(); // v3.0.3 — drives processed-submission tracking
   const conflictPages = [];      // v3.0.4 (M17) — pages with unresolved contradictions
+
+  // Who sent a fact that is already on the page? A plain bullet does not say, but
+  // every contribution is kept, so ask those: once per run, and only when a fact
+  // of the page turns out to be disputed.
+  let everything = null;
+  const whoSaid = async (pagePath, text) => {
+    if (!everything) {
+      try {
+        everything = groupDeltasByPage((sinceIso === null ? listed : await adapter.listContributionsSince(null))
+          .filter(c => c.payload && c.payload.domain === connection.shared_domain));
+      } catch (err) {
+        onProgress('warn', `Could not look up who sent earlier facts: ${err.message}`);
+        everything = new Map();
+      }
+    }
+    const key = factKey(text);
+    return (everything.get(pagePath) || []).filter(({ delta }) => Array.isArray(delta.new_facts)
+      && delta.new_facts.some(f => { const t = sanitizeFellowText(f); return t && factKey(t) === key; }));
+  };
 
   // Process each page in deterministic order (sorted by path)
   const sortedPaths = [...grouped.keys()].sort();
@@ -834,14 +813,24 @@ export async function runLocalSynthesis(connection, opts = {}) {
     // (v3.0.3): non-strings dropped, newlines flattened (blocks Provenance
     // forgery + section truncation — see sanitizeFellowText), server-side
     // length cap enforced.
-    const newContributions = entries.map(({ delta, contributorId }) => ({
+    const newContributions = entries.map(({ delta, contributorId, at }) => ({
       contributorId,
+      at,
       facts: Array.isArray(delta.new_facts)
         ? delta.new_facts.map(f => sanitizeFellowText(f)).filter(Boolean)
         : [],
     }));
+    // The size cap cuts only what an app that does not follow it sent. Said here
+    // to the person who combines, and in the fact itself to everyone who reads it.
+    const tooLong = entries.reduce((n, { delta }) => n + (Array.isArray(delta.new_facts)
+      ? delta.new_facts.filter(f => typeof f === 'string' && f.replace(/[\r\n]+/g, ' ').trim().length > MAX_FACT_CHARS).length : 0), 0);
+    if (tooLong) {
+      factsCut += tooLong;
+      onProgress('warn', `${pagePath}: ${tooLong} fact${tooLong === 1 ? ' was' : 's were'} longer than ${MAX_FACT_CHARS} characters and ${tooLong === 1 ? 'was' : 'were'} cut. The page says where.`);
+    }
     const { unifiedFacts, conflicts } = await mergeFactsForPage(
-      title, existingFacts, newContributions, llmFn, shortenId
+      existingFacts, newContributions,
+      { shortenId, whoSaid: (text) => whoSaid(pagePath, text) }
     );
     totalConflicts += conflicts;
     if (conflicts > 0) conflictPages.push(pagePath);
@@ -996,7 +985,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
     ? ` in ${conflictPages.slice(0, 5).join(', ')}${conflictPages.length > 5 ? ` (+${conflictPages.length - 5} more)` : ''}`
     : '';
   const summary = `Synthesis complete: ${pagesWritten} page${pagesWritten !== 1 ? 's' : ''} written from ${contributions.length} contribution${contributions.length !== 1 ? 's' : ''}` +
-    (totalConflicts > 0 ? `, ${totalConflicts} unresolved contradiction${totalConflicts !== 1 ? 's' : ''} flagged${conflictPagesText}` : '') +
+    (totalConflicts > 0 ? `, ${totalConflicts} disagreement${totalConflicts !== 1 ? 's' : ''} shown with who said each${conflictPagesText}` : '') +
     (pagesFailed > 0 ? `, ${pagesFailed} page${pagesFailed !== 1 ? 's' : ''} failed (see warnings)` : '');
   onProgress('done', summary, {
     processed_contributions: contributions.length,
@@ -1004,6 +993,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
     pages_failed: pagesFailed,
     conflicts: totalConflicts,
     conflict_pages: conflictPages,
+    facts_cut: factsCut,
   });
 
   return {
@@ -1015,6 +1005,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
     // v3.0.4 (M17): which pages carry ⚠️ CONFLICTING SOURCES markers this
     // run — additive, so the UI can point the admin at the affected pages.
     conflict_pages: conflictPages,
+    facts_cut: factsCut,
   };
 }
 
@@ -1022,12 +1013,10 @@ export async function runLocalSynthesis(connection, opts = {}) {
 export const __testing = {
   CONFLICT_MARKER,
   JACCARD_INDEPENDENT_THRESHOLD,
-  MAX_CONTRADICTION_PAIRS_PER_PAGE,
   SKEW_WINDOW_MS,
   FACTS_PER_PAGE_SOFT_CAP,
-  SERVER_MAX_FACT_CHARS,
   defaultShortenId,
-  resolveContradiction,
+  parseConflictBlock,
   rebuildIndex,
   MAX_PROCESSED_IDS,
   SAFE_DELTA_PATH_RE,

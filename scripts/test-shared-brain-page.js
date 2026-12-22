@@ -179,9 +179,7 @@ section('§3 the D9 price');
   ok(M.pushConfirmWords({ conn: adminNew, estimate: priced, nameOf: (d) => d === 'articles' ? 'Articles' : d }).question === 'Send 33 pages from Articles?',
     'the confirm asks with the domain\'s display name');
   ok(/which is free/.test(M.pushCostLine({ free: true, modelLabel: 'Free one' }, 3)), 'a free model says free');
-  const sc = M.synthCostWords(priced);
-  ok(/about \$0\.0005 for each such pair/.test(sc) && /not known until it runs/.test(sc), 'synthesis: priced per conflicting pair, and says the count is unknown', sc);
-  ok(!/\$0\.0[0-9]*–/.test(sc), 'CONTROL: synthesis never shows a run total range');
+  ok(/It is free: no AI is asked/.test(M.synthCostWords()) && /both, with who said each/.test(M.synthCostWords()), 'Combine: free, no AI, both facts shown (proven free in test-sharedbrain-synthesis §4b)', M.synthCostWords());
 }
 {
   // The server: one call per page through priceUsageUsd (calls: 1), tier-aware.
@@ -193,8 +191,8 @@ section('§3 the D9 price');
   ok(flat !== per, 'CONTROL: the same usage WITHOUT calls: 1 prices differently (the upper tier) — so the per-call form is what is read');
   const seen = [];
   E.estimateSharedBrain({ pages: 3 }, { describe: () => ({ model: 'm', modelLabel: 'M' }), price: (m, u) => { seen.push(u); return 0.001; } });
-  ok(seen.length === 3 && seen[0] === E.SB_PUSH_PAGE_RANGE.low && seen[1] === E.SB_PUSH_PAGE_RANGE.high && seen[2] === E.SB_RESOLVE_CALL,
-    'the estimator prices exactly the stated low and high per-page usages and the one resolve call');
+  ok(seen.length === 2 && seen[0] === E.SB_PUSH_PAGE_RANGE.low && seen[1] === E.SB_PUSH_PAGE_RANGE.high,
+    'the estimator prices exactly the stated low and high per-page usages, and nothing for Combine');
   ok(E.estimateSharedBrain({ pages: 3 }, { describe: () => ({ needsKey: true }) }).needsKey === true, 'no key: says so, no figure');
   const unp = E.estimateSharedBrain({ pages: 3 }, { describe: () => ({ model: 'x', modelLabel: 'X' }), price: () => null });
   ok(unp.push === null && unp.costNote === 'price-not-published', 'an unpublished price: no figure, never $0');

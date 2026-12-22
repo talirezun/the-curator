@@ -85,11 +85,11 @@
 //     (server-computed, mtime-based); the missing cost is stated
 //     explicitly rather than silently absent.
 //
-// Push and Synthesize both call the local LLM (delta generation /
-// conflict resolution) and so are genuinely token-spending — per the
+// Push calls the local LLM (delta generation) and so is genuinely
+// token-spending (Combine asks no model since v4.22.0) — per the
 // design rule "the sparkles mark is reserved for token-spending actions
-// and nothing else", they get icon('sparkles'), and — because no cost
-// figure exists to put in the button — an inline confirm before either
+// and nothing else", it gets icon('sparkles'), and — because no cost
+// figure exists to put in the button — an inline confirm before it
 // runs that says exactly what will happen and that nothing has been sent
 // yet (the design's cost-before-action trust mechanism, minus a dollar
 // figure this backend cannot supply). Pull spends no tokens (writes are
@@ -1561,16 +1561,16 @@ function sbBlock(conn, kind, pro) {
   if (isAdmin && !readOnly && !onMirror) {
     // Owner decision (2026-11-29): Run synthesis is the admin's routine task,
     // so it is a row in BOTH modes (Pro: in the Admin card; Simple: among the
-    // rows, after Send), with its confirm, its per-pair price and every
+    // rows, after Send), with its confirm and every
     // outcome. The checklist's step 3 opens this SAME confirm.
     {
       adminItems.push({
         key: 'synth', title: 'Combine',
         meta: SBM.lastSynthesisMeta(conn),
-        lineHtml: escapeHtml(SBM.synthCostWords(est)),
+        lineHtml: escapeHtml(SBM.synthCostWords()),
         action: { label: card.acting === 'synthesize' ? 'Combining…' : 'Combine…', attrs: sbAct(id, 'synthesize-open', busy || mirrorBusy) },
         underHtml: (card.synthesizeConfirmOpen
-          ? sbConfirm(id, { question: 'Combine the new sends now?', line: 'It merges every pending send into the shared wiki. ' + SBM.synthCostWords(est) + ' Nothing has been written yet.',
+          ? sbConfirm(id, { question: 'Combine the new sends now?', line: 'It merges every pending send into the shared wiki. ' + SBM.synthCostWords() + ' Nothing has been written yet.',
             go: 'Combine', goAction: 'synthesize-confirm', cancelAction: 'synthesize-cancel', busy: busy || mirrorBusy })
           : '') + under('synth'),
       });
@@ -2264,11 +2264,11 @@ function renderActions(conn, card, busy, readOnly, pushBusyDomain, mirrorBusy) {
     if (card.synthesizeConfirmOpen) {
       html += renderSynthesizeConfirm(pullSynthDisabled);
     } else {
-      html += '<button type="button" class="btn btn-ai" data-sb-action="synthesize-open"' + (pullSynthDisabled ? ' disabled' : '') + '>' +
+      html += '<button type="button" class="btn btn-secondary" data-sb-action="synthesize-open"' + (pullSynthDisabled ? ' disabled' : '') + '>' +
         // "(admin)" was a false label (D10): POST /:id/synthesize has no admin
         // gate, and every write member reaches it. The confirm says who
         // usually runs it instead.
-        icon('sparkles', 14) + ' ' + (card.acting === 'synthesize' ? 'Combining…' : 'Combine') + '</button>';
+        icon('merge', 14) + ' ' + (card.acting === 'synthesize' ? 'Combining…' : 'Combine') + '</button>';
     }
   }
 
@@ -2296,9 +2296,8 @@ function renderPushConfirm(conn, busy) {
 function renderSynthesizeConfirm(busy) {
   return (
     '<div class="sb-confirm-inline sb-confirm-block">' +
-      '<span>Usually the admin runs this. Combine merges everything members have sent into the shared wiki, using your AI provider to ' +
-      'resolve any conflicting facts — this spends API credits, and Combine doesn’t have a cost estimate ' +
-      'yet. It’s usually run by the brain admin, weekly or after a batch of sends. Nothing has been written yet.</span>' +
+      '<span>Usually the admin runs this. Combine merges everything members have sent into the shared wiki. ' +
+      SBM.synthCostWords() + ' Nothing has been written yet.</span>' +
       '<div class="sb-confirm-actions">' +
         '<button type="button" class="btn btn-primary btn-xs" data-sb-action="synthesize-confirm"' + (busy ? ' disabled' : '') + '>Combine</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="synthesize-cancel">Cancel</button>' +
@@ -3920,11 +3919,12 @@ function composeDoneMessage(action, payload, lastMessage) {
       let m = 'Combined: ' + r.pages_written + ' page' + (r.pages_written === 1 ? '' : 's') + ' written' +
         ('processed_contributions' in r ? ' from ' + r.processed_contributions + ' contribution' + (r.processed_contributions === 1 ? '' : 's') : '');
       if (r.conflicts > 0) {
-        m += ', ' + r.conflicts + ' conflict' + (r.conflicts === 1 ? '' : 's') + ' flagged';
+        m += ', ' + r.conflicts + ' disagreement' + (r.conflicts === 1 ? '' : 's') + ' shown with who said each';
         if (Array.isArray(r.conflict_pages) && r.conflict_pages.length > 0) {
           m += ' in ' + r.conflict_pages.slice(0, 5).join(', ') + (r.conflict_pages.length > 5 ? ' (+' + (r.conflict_pages.length - 5) + ' more)' : '');
         }
       }
+      if (r.facts_cut > 0) m += ', ' + r.facts_cut + ' too long fact' + (r.facts_cut === 1 ? '' : 's') + ' cut (the page says where)';
       if (r.pages_failed > 0) m += ', ' + r.pages_failed + ' page' + (r.pages_failed === 1 ? '' : 's') + ' failed';
       return m + '.';
     }
@@ -4676,20 +4676,19 @@ function teamBrainModel(conn) {
     underHtml: under('pull'),
   });
   drawn.add('pull');
-  // ── Combine (admin, B-16/B-27): what waits, honestly; per-difference price ──
+  // ── Combine (admin, B-16/B-27): what waits, honestly; free ──
   if (isAdmin && !readOnly) {
     const cs = TM.combineState(conn, people ? people.members : null, people ? people.self : null, { at: people ? people.at : null });
-    const paid = TM.combinePaid(conn);
     rows.push({
       key: 'synth', icon: 'merge', title: 'Combine what people sent',
       titleInfo: ' ' + infoTip({ id: 'tb-combine-info-' + String(id).replace(/[^A-Za-z0-9_-]/g, ''), key: 'team.combine' }),
       line: TM.combineLine(conn, cs),
       stateHtml: TP.combineMark(cs),
-      actionHtml: cs.canRun ? button({ kind: 'secondary', size: 'sm', label: card.acting === 'synthesize' ? 'Combining…' : 'Combine', paid: paid || undefined, icon: paid ? undefined : 'merge', id: actId('combine'),
+      actionHtml: cs.canRun ? button({ kind: 'secondary', size: 'sm', label: card.acting === 'synthesize' ? 'Combining…' : 'Combine', icon: 'merge', id: actId('combine'),
         attrs: { 'data-sb-action': 'synthesize-open', 'data-sb-key': sbKey(id, 'synthesize-open'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }) : '',
       open: { act: 'row', id: 'synth', label: 'What Combine does', target: 'tb-row-synth' },
       underHtml: (card.synthesizeConfirmOpen
-        ? sbConfirm(id, { question: 'Combine the new sends now?', line: 'It merges every new send into the shared wiki. ' + SBM.synthCostWords(conn.estimate || null) + ' Nothing has been written yet.',
+        ? sbConfirm(id, { question: 'Combine the new sends now?', line: 'It merges every new send into the shared wiki. ' + SBM.synthCostWords() + ' Nothing has been written yet.',
           go: 'Combine', goAction: 'synthesize-confirm', cancelAction: 'synthesize-cancel', busy: busy || mirrorBusy })
         : '') + under('synth'),
     });
@@ -4876,9 +4875,8 @@ function teamDrawerContent(d) {
     }
     if (d.rowKey === 'synth') {
       return TP.rowDrawer({ name, title: 'Combine new sends', back: 'tb-row-synth', paras: [
-        'Combine merges every new send into the shared wiki. The AI is called only where two people state a fact differently.',
-        SBM.synthCostWords(conn.estimate || null),
-        'How many differences a run meets is only known while it runs, so the price is per difference, never a total. The outcome says what it spent.',
+        'Combine merges every new send into the shared wiki.',
+        SBM.synthCostWords(),
       ] });
     }
   }
