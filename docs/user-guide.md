@@ -74,6 +74,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 5. [First run — the Setup panel](#5-first-run--the-setup-panel)
    5c. [**Step by step: what is new in v4.20.0**](#5c-step-by-step-what-is-new-in-v4200) (the wide Setup, GitHub tokens, Backup, the Tasks page, reviews, projects, Team projects)
    5d. [**Step by step: what is new in v4.21.0**](#5d-step-by-step-what-is-new-in-v4210) (your brain on your phone, Claude Code in the terminal, Home's map, the Agent harnesses tab, the action chip, Settings)
+5e. [**Step by step: what is new in v4.22.0**](#5e-step-by-step-what-is-new-in-v4220) (exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Simple and Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -1109,6 +1110,8 @@ The connection turns green at the harness's **first real call** (since v4.19.0 a
 | *not committed yet · your other computers won't get it* | The instruction file exists only here | Commit and push it, or choose **Keep it on this computer only** |
 | *older here · update it with git pull* | This copy of the code folder is behind | Run `git pull` in the project folder |
 | A handoff from another computer is missing | It has not reached Backup, or has not been brought in | **Back up now** on the computer that saved, then here |
+| Connected, but the agent's card says **Waiting** | It has not asked The Curator anything yet | Restart the agent harness, then ask it something about your project. The card turns ✓ by itself |
+| Antigravity: a note that a **second settings file** also has an old entry | Setup writes Antigravity's documented file, and that one works | Press **Copy the entry**, replace the `my-curator` entry in the file the note names, and restart Antigravity |
 | Antigravity says *models unavailable* | An old Curator section in `AGENTS.md` or `GEMINI.md` | **Update** the section ([errors](errors.md#antigravity-says-models-unavailable-http-429-resource_exhausted)) |
 | A refusal such as *location unverified* | Setup does not write where it has not verified | Use **Let my agent do it** for that part ([every refusal](errors.md#setup-refusals-when-connecting-an-agent-harness)) |
 
@@ -1175,6 +1178,12 @@ Moved to [what is new, step by step](user-guide-whats-new.md#claude-code-in-the-
 - <a id="settings-simpler"></a>[Settings, simpler](user-guide-whats-new.md#settings-simpler)
 
 <a id="read-the-whole-plan"></a>
+
+---
+
+## 5e. Step by step: what is new in v4.22.0
+
+Moved to [what is new, step by step](user-guide-whats-new.md#5e-step-by-step-what-is-new-in-v4220).
 
 ---
 
@@ -1758,7 +1767,9 @@ Pick one per project and write it into the brief, where every agent reads it.
 - **Reading another agent's handoff is always safe**; only saving into it is not.
 - **Hooks** ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)) hand over the newest handoff at the start and ask for a save under the agent's own name. To pin another name, add `--scope <name>` to their commands.
 
-**If one agent does replace another's handoff**, the replaced text is kept once, as `previous.md` beside the new one in the project's folder on disk. An ordinary save by the same agent keeps no copy, and neither does a save that names no agent. The Save history still has every line.
+**The handoff before this one is kept.** Every save replaces the handoff. The one it replaced stays beside it as `previous.md`, one copy, never more. When one session saves several times, the copy stays the one the session found, not its own save of ten minutes ago. If a detail is missing, ask your agent: *"read the previous handoff"*. The Save history still has every line.
+
+**A newer save elsewhere is mentioned.** When your agent opens a handoff by name and a later save exists under another name or computer, it is told.
 
 **Handing a session over.** Ask for a **complete** handoff (*"save a complete handoff now; we are continuing elsewhere"*), wait until the agent confirms the save, back up if you change the computer, then open the new session with:
 
@@ -2043,7 +2054,7 @@ Press a Shared Brain's name. Members and admins see the same page; **Shared Brai
 1. **The picture**: you and the others send pages into the shared wiki; your read-only copy comes from it. Your arrow turns amber when pages wait.
 2. **Send your pages**: how many are ready and from which domain, with the price on the button. The group gets an AI summary of each page, never your original files. You confirm before anything is sent.
 3. **Get the group's updates** brings the shared wiki into your copy.
-4. **Combine what people sent** *(admin only)* puts everybody's pages together. The AI is asked only where two people say different things, so the price is per difference (≈ $0.0005 each) and the outcome says what it cost.
+4. **Combine what people sent** *(admin only)* puts everybody's pages together. It is free: no AI is asked. **Where two people say different things, the page shows both, with who sent each and when.** Nothing is dropped, and nobody decides for you. Two facts are set side by side when their words are nearly the same: two that disagree in quite different words both stand on the page without the mark, and two that are only alike can get it. (v4.22.0: **update The Curator on every computer that combines**, because an older version still lets the AI choose between two facts.)
 5. **Who wrote it**: everyone who has sent pages, with their share. Pro shows numbers. An admin removes a person in that person's drawer. **That erases everything the person sent** and rebuilds the shared wiki from everyone else; it cannot be undone, and it needs the admin code.
 6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token with **Open GitHub access** ([where you replace it](#github-access)), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes only this connection from this computer: your files and your copy stay, pages you have not sent stay unsent, and you remain a collaborator on GitHub until the admin removes you. **If you are the admin, your admin code goes with it**, and joining again does not bring it back ([what you lose](shared-brain-user-guide.md#leaving-a-shared-brain)).
 7. **Projects**: which of your projects use this Shared Brain, and Team projects you can join.
@@ -2111,11 +2122,11 @@ Add is not "upload a file and store it". The document is read once, taken apart 
 
 ```mermaid
 flowchart TD
-    A[Your PDF / Markdown / text file] --> B[Saved to raw/<br/>your original, untouched]
-    B --> C[Text extracted]
-    C --> D{Enough text to work with?}
+    A[Your PDF / Markdown / text / CSV file] --> C[Text extracted]
+    C --> D{Readable, and enough of it?}
     D -->|No| X[Refused, and told why<br/>a scanned PDF needs OCR first]
-    D -->|Yes| E[The AI plans which pages<br/>this document should produce]
+    D -->|Yes| B[Saved to raw/<br/>your original, untouched]
+    B --> E[The AI plans which pages<br/>this document should produce]
     E --> F[The AI writes them]
 
     F --> G[entities/<br/>people · tools · companies]
@@ -2214,6 +2225,31 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 
 **A domain or a project's Foundations?** Adding an architecture document or a spec into a domain turns it into wiki pages that compound with every later source: the service page grows as more documents mention it, and Ask can answer across them. A project's [Foundations](#foundations--the-files-that-travel-with-a-project) (foundations) are something else: canonical text kept word for word and handed to an agent at the start of a session, never summarised. Both are valid. Use a domain for knowledge you want to ask and build on; use Foundations for the text an agent must work against exactly.
 
+### The full text of a source
+
+*(v4.22.0)* A page is a selection: the AI writes what matters, and leaves the rest out. So The Curator now also **keeps the whole text of every source you add**, beside its summary. Ask and your agents can then find a detail that stands on no page.
+
+| Question | Answer |
+|---|---|
+| Where is it? | In the domain's folder, in `sources/`: one plain text file for each source. Obsidian's graph, the page lists and Wiki health do not show it |
+| Where does it go? | **With Backup, to your own private GitHub repository.** Never to a Shared Brain, a Team project or your phone. The original files (PDF and so on) stay on your computer, as before |
+| What if the source is longer than what the AI reads? | The whole text is kept, also the part past the 80,000 characters the AI reads |
+| The same file again? | Nothing new. A changed file keeps both texts |
+| You delete a summary page | Its text is not used any more, and Health offers to remove it |
+| You delete a domain | The texts go to the Trash with it, and come back with it |
+
+> ⚠ **Every word of a document you add then stands in your private GitHub repository,** once you back up. Backup leaves out files that are named like a key or password file, but it does not read what is inside a page, or inside these texts. **Do not add a document that holds a password or a key.**
+
+**For sources you added before.** They have no kept text yet. To keep it:
+
+1. Open the domain and its **Health** tab. A quiet row says, for example, *134 sources have no full text kept · Keep… · free*.
+2. Press it. The panel shows the number, the size and where it goes. It reads the original files on this computer, so the number is the real one.
+3. Press **Leave out** beside any source you do not want.
+4. Press **Keep the full text of 134 sources**. It is free: no AI is asked.
+5. You can undo it for 30 days in Health's **Recent changes**, on this computer. What Backup has already sent stays in GitHub's history.
+
+A source whose original is on another computer is named in the panel: press the row on that computer. A source with no readable text (a scanned PDF) is named too.
+
 ### Supported file types
 
 | File type | Extension | Example use |
@@ -2221,8 +2257,15 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 | PDF | `.pdf` | Research papers, book chapters, reports |
 | Text file | `.txt` | Articles you've copied, lecture notes |
 | Markdown | `.md` | Notes from other apps, written summaries |
+| CSV | `.csv` | A table saved from a spreadsheet |
 
-> **PDF tip:** Only text-based PDFs work. If a PDF is a scanned image (like a photo of a page), the text cannot be extracted. In that case, copy-paste the text into a `.txt` file instead.
+**Another kind of file?** The app says what to do with it. A Word or PowerPoint file: save it as PDF. An Excel or Numbers sheet: save it as CSV or PDF. A photo or screenshot: copy the text out into a text file. A saved web page: print it to PDF. A file that is not really text (a Word file or a photo renamed to `.txt`) is refused before anything is sent or charged.
+
+**Tables in a PDF** keep their columns: a row reads like `Team | 12 | 500 | 650`, an empty cell keeps its place, and a small raised footnote mark is written raised (`650¹`), so it is never part of the number.
+
+**Pages with no text** (a scan, a picture, a blank page) are named before the AI is called, and again in the result: *"3 of 4 pages hold no text (scans, pictures or blank pages), and were not read (pages 2 to 4)."* To add them, run text recognition (OCR) on the PDF and add it again. If no page holds text, the file is refused.
+
+A PDF with tables that an earlier version read can be read once more: the dialog says why and what it costs before you press.
 
 > **Text encodings:** save `.txt` and `.md` files as UTF-8. A file saved in another encoding (an older Windows or Mac encoding, for example) is still added, but letters outside plain English, such as č, ž or é, are replaced by a replacement mark (�), and the adding's report says so and names the file. Re-save it as UTF-8 and add it again to keep them. The Curator does not guess the encoding: a wrong guess would put wrong letters into your wiki without warning. UTF-16 with a byte-order mark is read correctly. The copy kept in `raw/` stays exactly as you uploaded it.
 
@@ -2382,6 +2425,8 @@ The AI reads your document and creates:
 - An updated **index** — a master catalog of everything in this domain
 - A **log entry** — a record of this add with today's date
 
+**Nothing is left out without a word.** If the AI planned a page and then did not send it, The Curator asks for that page by itself (one small extra call, counted in the cost). If that fails too, the page is created as a **stub**, marked as one, and the result says so.
+
 On the second, third, and subsequent adds, the AI reads what's already in the wiki and *updates* existing pages rather than duplicating them. The more you add, the smarter it gets.
 
 ### How big a document can The Curator handle?
@@ -2401,7 +2446,7 @@ In practice, The Curator's add-a-source pipeline currently caps the **input** at
 | **≤ 25 pages / ~10–15 k words** | Single-pass add (15–60 seconds) — the most common case |
 | **25–100 pages / book chapters / long research papers** | Multi-phase pipeline kicks in automatically (~1–5 minutes) — works reliably |
 | **200–300 pages / full books** | Multi-phase pipeline still works — possible but **not yet stress-tested at scale**. The 1M-token context is large enough; expect add to take 10–20 minutes. If a very long PDF stalls or runs out of token budget, split it into chapters. |
-| **Scanned PDFs (image-only)** | Won't work — there's no OCR step. Convert to text first. |
+| **Scanned PDFs (image-only)** | Won't work — there's no OCR step. Run text recognition (OCR) first. A PDF with some scanned pages is read, and the others are named |
 
 > The 80k-char-per-call cap is conservative. For now, splitting very long sources by chapter is the safe bet.
 
@@ -2461,7 +2506,7 @@ Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's s
 | Changed since last time | any | **Add again & update wiki** | New pages, and sentences mostly new to a page. Nothing already written changes. | A normal add |
 | Unchanged | one that has **not** read it | **Read it with &lt;model&gt;** | The same: this is a real second reading. | A normal add |
 | Unchanged | the one that read it, and a gap remains (a stub page, no Key Takeaways, a reading that fell short) | **Read it again to fill the gaps** | The gap is filled. Pages with real text stay byte-identical. One extra reading per model. | A normal add |
-| Unchanged | the one that read it, before The Curator kept a source's figures, and the source holds figures, code names or tables | **Read it again to keep its figures** | One extra reading adds a Key Facts section and the figures the first reading dropped; nothing already written changes. The dialog says what it will cost before you press, and the batch estimate includes it and names the file. After it, reading it again with this model makes no AI call. | One reading, at the price shown |
+| Unchanged | the one that read it, before The Curator kept a source's figures (or read a PDF's tables apart), and the source holds figures, code names or tables | **Read it again to keep its figures** | One extra reading adds a Key Facts section and the figures the first reading dropped; nothing already written changes. The dialog says what it will cost before you press, and the batch estimate includes it and names the file. After it, reading it again with this model makes no AI call. | One reading, at the price shown |
 | Unchanged | the one that read it, no gap | Nothing to press | Nothing: there is nothing it could change. A missing title or source on the summary is added anyway. | **Free, no AI call** |
 
 **Why the same model gets nothing and another model gets a reading.** Measured on two real sources (7 Nov 2026), reading the file again through the add-only-new rule. The same model added 1,000-2,300 characters a press and found 0-2 of 12 hand-picked facts: it rewords, and never stops. Another model found 5-8 more facts on the first press. Each model reads a given file once, so a wiki cannot grow by pressing again.
@@ -2615,6 +2660,17 @@ On a small wiki, and when choosing by AI fails, Ask finds pages by itself:
 3. **What you ask for.** *"Which of these should I write?"* gets a recommendation first; *"list all…"* or *"how many…"* gets a list without doubles; *"my latest…"* is answered by date; everything else gets an explanation. Only your question decides this, not text you paste into it.
 
 Beside the pages it reads in full, the AI gets a list of the titles of the other pages, so it knows what else exists.
+
+### Exact figures, dates and names
+
+*(v4.22.0)* Ask also **looks up the figures, dates, names and versions of your question in the text of every page**, not only on the pages it chose. The lines it finds go to the answer word for word, and a figure is never rewritten.
+
+- **Other written forms count as the same:** `1,000`, `1.000` and `1000`; `12%` and `12 percent`; `2026-11-08` and `8 November 2026`; `one agent` and `many agents`. When `1.000` could mean one or a thousand, you see it as your page writes it.
+- **From the original.** A detail that no page says can still be found in the [full text kept from the source](#the-full-text-of-a-source). The answer then says it comes from the original, and its number opens the source's summary.
+- **Not there is said.** When a figure, date or name in your question stands on no page and in no kept text, Ask is told so, and says it plainly.
+- **Open at the line.** Press a number in an answer, or a row under Sources: the page opens at the line that says it, marked. A star on the Map that the answer quotes does the same. If the sentence holds no figure, date or name, the page opens at its top.
+
+**What it does not do.** It finds words and figures, not meaning: a question in quite other words still depends on the pages chosen. A question about pages you selected on the Map reads those pages only. A word or figure on very many pages (such as `2025`) finds lines only together with other words of your question. When very many lines fit, Ask takes the best ones and tells the AI that there are more.
 
 ### Pin a project, and the answer reads its context too
 
@@ -2776,13 +2832,15 @@ The map follows the app's light or dark theme. This is not the same as **Light**
 
 #### How much the map draws on this computer
 
-The map draws only while something moves, and not at all while the window is hidden. If this computer cannot keep up, or runs on battery, it draws less by itself and says so: *Running lighter on this computer*. The pages and numbers are the same on every level.
+The map draws only while something moves, and not at all while the window is hidden. If this computer stays slow, or runs on battery, it draws less by itself and says so: *Running lighter on this computer*. The pages and numbers are the same on every level.
+
+*(v4.22.0)* The Map steps down **one level**, and only after it was slow at three separate moments. A short busy moment (a Backup, an answer being written, a hidden window) does not count. A day later it tries one level higher again. To get the full map at once, press **Draw the full map** on the line under the map; it is the same as **Full** below.
 
 **Settings › General › Map beside Ask**, for this computer:
 
 | Choice | What it means |
 |---|---|
-| **Auto** (default) | Full when this computer keeps up, else Light |
+| **Auto** (default) | Full while this computer keeps up; Light when it stays slow or runs on battery; tries again after a day |
 | **Full** | A moving 3D map with glow |
 | **Light** | A simpler map, or a still drawing when even that is slow |
 | **Off** | No map. Ask says *Map is off · Turn on in Settings* |
@@ -3236,6 +3294,8 @@ Every summary page is a lossy rendering — the AI kept what it judged important
 
 **In the app.** Open a summary page — from a domain's page list, or by clicking a citation chip in a conversation answer — and a small bar appears above the content showing the original filename, its size, and a **Reveal in Finder** button that opens your file browser with the file selected.
 
+The words of the original are also [kept beside the summary](#the-full-text-of-a-source), so Ask and your agents can find them on every computer.
+
 **Seeing "the original file isn't on this computer" is normal, not a problem.** Sources (the PDFs, `.txt`, and `.md` files you originally dropped in) are deliberately never backed up — only your wiki pages are. So on any computer other than the one you added a document on — including right after a Backup pull, or on a Shared Brain — this is the expected state, not a sign anything is broken or lost: your wiki page and everything it says are completely unaffected. The Curator still tells you what it knows — the filename, size, and when it was added — so you can go find the file again if you need it, even though it can't open it from here.
 
 A few other things you might see instead of the file:
@@ -3398,6 +3458,11 @@ Open your knowledge folder in Obsidian to see clusters and connections, and to e
 It has **25 tools: 17 that read and 8 that write**. Seven of them are about projects, not pages.
 
 **Which AIs can use it:** every agent harness that can start a local MCP server, with all 25 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Claude & ChatGPT**, a small server of your own on Cloudflare that reads your last backup ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). Everything else stays on your computer, except what your agent itself sends to its model.
+
+**Exact details, through an agent** *(v4.22.0)*:
+
+- A search result shows **the line that answers your question**, not the top of the page. The agent also gets the best matching lines from the whole domain, and is told which figures or names stand on no page. (On your phone, only the line in each result.)
+- When an agent saves pages it made from a text (a document, notes, results), it can pass that text along. The Curator compares the two and tells the agent which figures, dates and identifiers are on none of its pages, so it can add what matters before saving. Nothing is refused and it costs nothing. When the pages are saved, the text is [kept beside the summary](#the-full-text-of-a-source), and goes to your GitHub with Backup; a dry run keeps nothing.
 
 #### Connecting your tools
 
@@ -4016,7 +4081,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 | Gets backed up | Stays local only |
 |-------------|-----------------|
-| ✓ All wiki pages | ✗ Original source files (PDFs, etc.) |
+| ✓ All wiki pages, and the [full text kept from each source](#the-full-text-of-a-source) | ✗ Original source files (PDFs, etc.) |
 | ✓ Ask conversations | ✗ Your AI provider API keys, and every other app setting |
 | ✓ Domain schemas | ✗ App code |
 | ✓ Working state — each project's brief, handoffs, Save history and Foundations | ✗ Each agent harness's MCP entry, skills and hooks |
@@ -4272,7 +4337,7 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 > **Invite codes are for GitHub only.** A code for anything else is refused as soon as you paste it.
 
-Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
+Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) is free. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
 **When the GitHub token stops working.** The Shared Brain's page says so, with **Fix in Setup** right under the message. It opens that Shared Brain's row in [Setup › GitHub access](#github-access), where the new token is checked before it takes the old one's place. Only the token changes: you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 
@@ -4502,7 +4567,7 @@ The Curator is **free software**. What costs money is the AI provider behind you
 | **Ask**: every question | **Backup** and the fast lane |
 | **Save to wiki** | Health's check and its **Free repairs** |
 | **Health**: **Suggest links**, **Find targets**, **Compare pairs** | Every cost estimate |
-| **Shared Brain**: **Send** and **Combine** | Projects, Tasks, the menu bar icon |
+| **Shared Brain**: **Send** | Projects, Tasks, the menu bar icon |
 | **Verify AI connection** (about $0.0001) | The **MCP**: your agent's own plan pays for your agent |
 
 **Every paid action shows its price before you press**, on its button or in the question it asks, and afterwards what it really cost.
@@ -4518,7 +4583,7 @@ Only the provider whose model you use gets anything, and only when you start one
 | Save to wiki | The conversation, and the names of your pages |
 | **Suggest links** · **Find targets** | The opening of each page, or the text around each link, and the names of your pages |
 | **Compare pairs** | The first 500 characters of both pages |
-| Shared Brain **Send** · **Combine** | The pages you send, to write their summaries · the places where two people differ |
+| Shared Brain **Send** | The pages you send, to write their summaries |
 
 Three things go elsewhere: **Backup** sends your knowledge folder to your own GitHub repository; a Shared Brain's summaries go to the group's repository; and what your **agent** reads through the MCP goes to that agent's own model.
 

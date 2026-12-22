@@ -26,6 +26,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Wiki | The pages of one domain | "your wiki" for everything (say "your brain") |
 | Source | A file you add to a domain | "raw"; "raw source"; "document" (for a source) |
 | Original file | The stored bytes of a source, kept unchanged | "raw" |
+| Full text (of a source) · kept text | Every word read from a source, kept beside its summary and backed up (v4.22.0) | "raw text"; "original" for the kept text's file |
 | Entities · Concepts · Summaries | The three kinds of page: entities are people, companies, products and places; concepts are ideas; summaries are one per source | "People & things"; "Person or thing"; "Ideas"; "Sources" as a kind of page |
 | Cited pages | The pages an answer quoted | "Sources" (for cited pages) |
 | Page | One wiki file, drawn as one dot on the Map | "node" |
@@ -138,7 +139,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). On screen it is **the plan** (the row **Plan** under What they read, **Read the whole plan** on Tasks); the word Spec is not on screen in Simple. Pro adds the file name and its version. Its changes are the orchestrator's saves, shown under Save history. | "Spec" (on screen in Simple); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
 | Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |
 | Board | The Pro view of Tasks and their states | "Task board"; "Kanban board" |
-| To do · In progress · In review · Merged · Blocked · Canceled | The six task states, drawn as markers. "To do" has ONE meaning, a task state; it stays retired for Setup's states (Setup says Needs you). | "Building"; "Dropped" |
+| To do · In progress · In review · Merged · Blocked · Canceled · Done | The task states, drawn as markers (Done since v4.22.0: the agent finished, nothing waits). "To do" has ONE meaning, a task state; it stays retired for Setup's states (Setup says Needs you). | "Building"; "Dropped" |
 | Orchestrator | The one agent that plans the Tasks, assigns them and reviews the work. One neutral tag on that agent's row, never a marker or a colour. | "manager"; "lead" |
 | Worker | Every agent that is not the orchestrator. Docs, skill and MCP only; no tag on screen. | "seat"; "helper" |
 | Orchestrate this project | The Setup flow that turns orchestration on; also the item's title | — |

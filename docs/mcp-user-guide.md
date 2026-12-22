@@ -40,7 +40,7 @@ My Curator exposes **twenty-five tools** to whichever client you connect — fou
 | `get_index` | Browse a domain's page catalog — `index.md` (default) or, with `view: "pages"`, a list built from the files on disk; filter by `type`, check candidate links with `slugs`, and large wikis arrive in pages (see [Reading a large wiki's catalog](#reading-a-large-wikis-catalog-v3830)) |
 | `get_graph_overview` | Compact topology snapshot: stats, top hubs, pages nothing links to, top tags |
 | `get_tags` | Tag inventory (top 50 by default; filter for specifics) |
-| `search_wiki` | Ranked search enriched with tags + link counts |
+| `search_wiki` | Ranked search enriched with tags + link counts. Each result shows the line that answers the query; `exact_lines` gives the best matching lines from anywhere in the domain, and `on_no_page` names figures and names that stand nowhere (both on your computer only) |
 | `search_cross_domain` | Search across every domain at once |
 | `get_node` | Fetch a page with frontmatter, outgoing links, backlinks |
 | `get_connected_nodes` | Multi-hop graph traversal |
@@ -528,6 +528,10 @@ For every `compile_to_wiki` call:
 
 The same write pipeline used by The Curator app's in-app **Save to wiki** button (Compile to Wiki until v4.5.0) runs here — typo-variant slugs are normalised, duplicates caught, folder-prefix link errors stripped, summary backlinks injected automatically. **The MCP and the app are equally-capable clients to the same wiki.**
 
+### `source_text`: check what was left out (v4.22.0)
+
+When the pages were made from a text (a document, an email, notes, results), the agent passes that text word for word as `source_text`, in the dry run too. `source_check` in the reply lists the source's lines whose figures, dates or identifiers are on none of the pages, so the agent can add what matters before committing. Nothing is refused and no AI is called. On commit the text is [kept beside the summary](user-guide.md#the-full-text-of-a-source) and goes to your GitHub with Backup; a dry run keeps nothing. The tool says never to pass a password or key in it.
+
 ### Safety features
 
 - **Dry-run mode**: pass `dry_run: true` to preview what *would* be written without touching disk. Claude knows to use this for cautious confirmations before committing.
@@ -653,7 +657,8 @@ Composing every answer from source text instead of the compiled wiki would quiet
 ### What to expect
 
 - **Text only, never binary.** PDFs are text-extracted before Claude ever sees them; the tool cannot return raw file bytes. Response size is capped well under the MCP's response budget, and the response says explicitly when it was truncated.
-- **"The original isn't on this computer" is a normal answer, not an error.** Sources (`raw/`) are deliberately never backed up — only your wiki pages are. On any computer other than the one you added a document on, `get_raw_source` reports the filename, size, and add date it still knows about, and says plainly that the file itself isn't here. This is expected after a Backup pull or on a Shared Brain, and nothing about your wiki page is affected.
+- **From the kept text.** When the original file is not on this computer, `get_raw_source` answers from the full text kept beside the summary (`from: "kept-text"`), if there is one.
+- **"The original isn't on this computer" is a normal answer, not an error.** Sources (`raw/`) are deliberately never backed up. On any computer other than the one you added a document on, `get_raw_source` reports the filename, size, and add date it still knows about, and says plainly that the file itself isn't here. This is expected after a Backup pull or on a Shared Brain, and nothing about your wiki page is affected.
 - **A `source:` that's a URL is reported as-is, never fetched.** Some summaries record a web page rather than a local file (e.g. `medium.com/@author`). Claude sees that value as text; The Curator never turns it into an outbound request.
 
 ### Phrases that work

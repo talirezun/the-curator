@@ -62,7 +62,9 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"This source's content has not changed and this model has already read it, so no AI call was made and nothing was charged."* | ℹ Info | The same file, the same model, and no gap. | Nothing, at no cost. | Pick another model if you want a second reading. |
 | *"This source's content has not changed, and <model> read it before. This reading added new pages and what was mostly new to a page; no existing text changed."* | ℹ Info | You read an unchanged file with a different model. | Added what that model found. | Nothing. |
 | *"Source truncated to 80,000 chars (was X chars). Content past the cap not seen by the AI."* | ⚠ Attention | The source was longer than the 80k character cap. | Truncated the input and warned you. The pages it DID write are still good. | Split the source by chapter/section and re-add each part. Or wait for a future release with chunk-and-recombine support. |
-| *"Could not extract text from `<file>`"* | ⚠ Attention | The PDF is encrypted, scanned (image-only), or malformed. | Refused the adding and rolled back the raw file so retry isn't blocked. | Run OCR on the PDF (macOS Preview → Tools → Adjust Text → OCR, or `ocrmypdf` on the command line). Or copy the article text into a `.md` file. |
+| *"Could not extract text from `<file>`"* | ⚠ Attention | The PDF is encrypted, scanned (image-only), or malformed. | Refused the adding before anything was saved, so you can add it again. | Run OCR on the PDF (macOS Preview → Tools → Adjust Text → OCR, or `ocrmypdf` on the command line). Or copy the article text into a `.md` file. |
+| *"'<file>': 3 of 4 pages hold no text (scans, pictures or blank pages), and were not read (pages 2 to 4)…"* (v4.22.0; also *"could not be opened"*) | ⚠ For review | Those pages of the PDF have no text to read. Said before the AI is called, and again here. | Read the other pages. | Run text recognition (OCR) on the PDF and add it again, if something is missing. |
+| *"The full text of '<file>' was not kept: … Its pages were saved."* (v4.22.0) | ⚠ For review | The [kept text](user-guide.md#the-full-text-of-a-source) could not be written. | Saved the pages. | Fix the reason it names, then keep it from the domain's **Health** tab. |
 | *"Refused an unsafe/malformed page path '...' — nothing was written"* | ⚠ Attention | The AI returned a page path that can never be a valid wiki page (e.g. empty, a folder with no filename, or containing characters that aren't allowed). This is rare and is a hard safety refusal, not an auto-correction. | Refused to write that one page — every other page from the same add still wrote normally. | That one page's content was lost. Re-add the source; if it recurs on the same source, open an issue — this shouldn't normally happen. |
 | *"Claude / Gemini hit the output token limit (N tokens)"* | ⚠ Attention | The LLM's response was cut off mid-write and every automatic recovery attempt for that call was exhausted. Rare — most token-limit hits now recover automatically (see the batch and page entries below, and the planning-recovery entry further down). | Reported the failure honestly — this specific case is NOT transient, retrying the exact same call hits the same wall. | Split the source into smaller parts and add each separately. You can also **pick a model with a bigger output ceiling** in **Settings › AI model & keys** (Pro) — every model row shows its ceiling. On Anthropic, `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-opus-5` and `claude-opus-4-8` allow 128,000 output tokens where the default `claude-haiku-4-5` allows 64,000; every Gemini model on offer allows 65,536. Switching *provider* is also worth trying for the same reason. See [§16b](#16b-choosing-your-ai-model). |
 | *"Batch N of M was too large for the AI's output limit — wrote those pages individually instead."* (v3.0.17) | ℹ Info | A group of up to 4 pages the AI was writing together didn't fit in one response. | Automatically retried the same pages one at a time instead of as a group. Nothing was lost. Different from the "hit the output token limit" entry above — that one is an unrecoverable failure; this one is a normal, successful recovery. | Nothing. This just means the adding took a little longer than usual. |
@@ -239,10 +241,13 @@ You download the app only once. After that it fetches a whole new copy of itself
 - **There is no security warning** on an update, unlike the first install.
 - **What is checked:** the size and the sha256 fingerprint that GitHub publishes for the file, the version inside it, and that the app is intact. Apple has not checked the app; the protection is the fingerprint and the encrypted connection to GitHub.
 - **If it fails**, the app says why, offers **Try again** and the download page, and the copy you are running keeps working. It tries a broken download three times by itself.
+- **No checksum, no install** (v4.22.0; Windows already did this). If GitHub publishes no checksum for a release, the app does not install it: it says so, and you download it from the releases page.
 - **From the menu bar:** **The Curator → Check for Updates…** does the same and shows the same progress in a small window. Closing that window does not stop the update.
 - A copy for Apple chips stays one, and a copy for Intel stays one.
 
 Our automatic tests replace a test copy of the app, never a really installed one.
+
+Since v4.22.0 the app's own menus and file dialogs are in English on every computer (the other languages were removed to make the download smaller), and the app's window can no longer use the camera, microphone or location, which it never did.
 
 #### Going back to an earlier version
 
@@ -739,6 +744,8 @@ A row's **›** opens its list on the right, where each item has its own action.
 | **Nearly the same name** | `tali-rezun`, `talirezun`, `dr.-tali-rezun` | Merge ([below](#hyphen-variants--when-and-how-v301-beta3)) |
 | **Pages nothing links to** | Not always a fault: later sources often link them | **Suggest links** (AI), or **Leave as is** |
 | **Links to pages that don't exist** | Often a typo, or a page not written yet | **Find targets** (AI), or **Leave as is** |
+
+*(v4.22.0)* When sources were added before their full text was kept, a quiet row says *134 sources have no full text kept · Keep… · free* ([what it does](user-guide.md#the-full-text-of-a-source)).
 
 If an older version garbled the name of an original file (*Block Labsâ€ OCC.pdf*), a quiet row says *N original file names are garbled · Repair… · free*. You see the new names first; it can be undone in **Recent changes**.
 

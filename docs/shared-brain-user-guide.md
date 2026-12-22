@@ -341,7 +341,7 @@ which GitHub token they need. Nothing about inviting needs Pro.
 |---|---|
 | **What leaves this computer** | One sentence: an AI summary of each new or changed page in the domains you chose — never your sources, and never your other domains — and where it goes. |
 | **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* With nothing waiting, **Send…** does nothing. The outcome under the row says **Sent.** only when pages were sent; a send whose every page failed says **Nothing was sent.** (they retry on the next send), and one that found nothing changed says **Nothing new to send.** When a whole domain's push failed, the outcome is an attention notice that says so: **Nothing was sent: 1 domain failed.**, or **Sent, but 1 domain failed.** when another domain's pages went. |
-| **Combine what people sent** ⓘ *(admin, both modes; it was *Run combine*)* | What waits (*● 1 person sent since*, a grey dot: work is there, nothing is wrong), *Nothing new to combine · as of ‹age›*, or *○ Not run yet · nobody has sent*, and its price **per difference**. **Combine…** asks first, then merges every pending contribution into the shared wiki. A reading that turns ten minutes old while the page is open is redrawn as *None seen · as of ‹age›* and keeps Combine. |
+| **Combine what people sent** ⓘ *(admin, both modes; it was *Run combine*)* | What waits (*● 1 person sent since*, a grey dot: work is there, nothing is wrong), *Nothing new to combine · as of ‹age›*, or *○ Not run yet · nobody has sent*. It is free. **Combine…** asks first, then merges every pending contribution into the shared wiki. A reading that turns ten minutes old while the page is open is redrawn as *None seen · as of ‹age›* and keeps Combine. |
 | **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite code with **Copy invite code**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last got updates and the read-only `shared-…` domain it fills. **Get updates** runs at once (it spends nothing). |
 | **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next send**. |
@@ -356,10 +356,7 @@ median new page of the synthetic demo workspace, measured offline) to about 5,00
 assumed updated 8 KB page). The output side was not measured, and on a thinking model the high end is
 a floor. A free model says it is free; a model whose price is not published says there is no
 estimate; with no API key the row says to add one in Settings. Every confirm says that Send spends API
-credits, whatever the estimate. **A Combine is priced per difference, never as a total:** it calls the
-model only for a pair of facts two members state differently (about 400 tokens in, 150 out — *"about
-$0.0005 per difference"* on Flash Lite 3.5), and how many differences a run meets is not known until it
-runs.
+credits, whatever the estimate. **Combine is free** (v4.22.0): it asks no AI.
 
 **The admin in Simple.** An admin finishes their own new brain in Simple, and keeps running it there:
 Send, **Combine**, **Invite someone** and Get updates are all on the page. One quiet line names
@@ -399,7 +396,7 @@ Same as members, plus a periodic Combine (recommended weekly):
 
 | Action | Where | When |
 |---|---|---|
-| **Combine…** | The **Combine new sends into the shared wiki** row, in Simple and Pro (and the *Combine, so the shared wiki fills* step on a new brain) | Weekly, or after a batch of sends from your group. Its confirm says what it does and its price per difference before anything runs. |
+| **Combine…** | The **Combine new sends into the shared wiki** row, in Simple and Pro (and the *Combine, so the shared wiki fills* step on a new brain) | Weekly, or after a batch of sends from your group. Its confirm says what it does before anything runs. |
 | **Revoke…** | Pro: the **Who wrote it** table | When someone requests GDPR erasure or must be fully removed. Asks for your admin code and a typed confirmation, then streams the irreversible erasure and rebuild. |
 | **Rotate admin code…** | Pro: the **Admin** card / **This connection** | If the admin code leaked. Needs the current token; the new one is shown once, in both modes. |
 
@@ -531,14 +528,11 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 
 ### Admin-specific
 
-**Combine is asking the LLM and slow**
-- Combine only invokes the LLM for **contradiction candidates** detected by the Jaccard heuristic. Each contradiction is ~200 tokens. On a 100-page brain with 5 contradictions, total is well under a minute.
-
 **A member asks "where do I send my PAT?"**
 - They don't. Each member creates their own PAT and pastes it into their own Curator. Never share PATs. See [`shared-brain.md` §4](shared-brain.md#4--the-two-primitives--invite-code-vs-pat).
 
 **Conflicting facts in the shared wiki**
-- After a Combine, look for `## CONFLICTING SOURCES` markers when reading the read-only copy's pages from **Your brain**. Since v3.0.4 the Combine's summary on the Shared Brain's page names the affected pages directly ("2 unresolved contradictions flagged in concepts/x.md, entities/y.md"). Each marker shows the members who disagreed (UUIDs or names). To resolve: discuss with the group. The member whose fact is correct edits their personal opted-in domain, then Send and Combine again. The marker disappears once consensus is reached.
+- Where two people say different things, the page shows both, with who sent each and when; nothing is dropped. After a Combine, look for `CONFLICTING SOURCES` blocks when reading the read-only copy's pages from **Your brain**. Since v3.0.4 the Combine's summary on the Shared Brain's page names the affected pages directly ("2 unresolved contradictions flagged in concepts/x.md, entities/y.md"). Each marker shows the members who disagreed (UUIDs or names). To resolve: discuss with the group. The member whose fact is correct edits their personal opted-in domain, then Send and Combine again. The marker disappears once consensus is reached.
 
 **Want to remove a member**
 - See [`docs/shared-brain-admin.md` §6](shared-brain-admin.md#6--removing-a-member-without-revoking) — typically remove them as GitHub collaborator (stops future pushes but keeps past contributions). For full GDPR Article 17 erasure, see [§3 Revoking a member](shared-brain-admin.md#3--revoking-a-member-article-17).
@@ -580,9 +574,9 @@ These terms appear in the wizard, in the docs, and in audit logs. Confusing two 
 | **Opted-in domain** | A personal Curator domain that the member explicitly chose to push to the Shared Brain. Other personal domains stay private | A `shared-<slug>` read-only copy domain (which is the pull destination, not the push source) |
 | **Read-only copy domain** (`shared-<slug>/`) | The local read-only copy of the synthesised shared wiki, pulled to every member's computer | An opted-in domain. The Curator app, MCP write tools, and Health fixes refuse direct writes to read-only copy domains by design |
 | **Delta summary** | The LLM-pre-processed payload that gets pushed to shared storage — `{new_facts, removed_links, …}` for each changed page. Not a raw markdown file | The wiki page itself — a Delta is the structured *change*, not the page |
-| **Combine** | The admin-triggered process that merges all contributions into the shared wiki, applies the merge rules (union facts, resolve contradictions, attribute provenance, rebuild index) | Push (which sends contributions) or Pull (which fetches synthesised pages) |
+| **Combine** | The admin-triggered process that merges all contributions into the shared wiki, applies the merge rules (union facts, show both where they disagree, attribute provenance, rebuild index); free, no AI | Push (which sends contributions) or Pull (which fetches synthesised pages) |
 | **Provenance** | The auto-appended section on every shared page listing member UUIDs (or names, where the admin enabled that) | Authorship of a personal opted-in page — that stays purely on the member's computer |
-| **Conflict marker** | The block combine inserts when two members disagree and the LLM can't unify their facts | A Health broken-link issue. Conflict markers are specific to Shared Brain combine |
+| **Conflict marker** | The block Combine writes when two members disagree: both facts, with who sent each and when | A Health broken-link issue. Conflict markers are specific to Shared Brain combine |
 | **Data handling terms** | The admin's IP-mode choice at brain setup: `contributor_retains` (default; educational/cohort) or `organisational` (enterprise IP transfer). **Locked once invites go out** | Privacy controls. This is specifically about *copyright in contributed content*, not about who sees what |
 | **Revocation** (GDPR Article 17) | Admin-triggered operation that permanently deletes a member's submissions, removes their facts from shared pages, and appends an audit log entry. Irreversible | Removing a member as a GitHub collaborator (which stops future pushes but doesn't erase past contributions) |
 

@@ -11,7 +11,7 @@ A **Shared Brain** is a **shared Curator wiki** that several people contribute t
 
 You keep your private brain private. You only share what you choose. The shared wiki compounds with every contribution, and every member sees the same final pages.
 
-**Why an LLM is required, and where it runs.** Mechanical file merge produces a bigger wiki. LLM combine produces a *better* wiki — resolving conflicting formulations, eliminating broken cross-fellow wikilinks, enriching sparse pages, attributing provenance. The LLM runs **locally on each member's computer** (using the Gemini Flash Lite key they already have configured for add), pre-processing their changed pages into compact `DeltaSummary` objects before pushing. The shared wiki brain receives structured knowledge summaries — not raw wiki files.
+**Why an LLM is used, and where it runs.** An LLM step on the way in makes a better wiki than copying files. (Combine itself asks no model since v4.22.0.) The LLM runs **locally on each member's computer** (using the Gemini Flash Lite key they already have configured for add), pre-processing their changed pages into compact `DeltaSummary` objects before pushing. The shared wiki brain receives structured knowledge summaries — not raw wiki files.
 
 **Status**: opt-in beta — introduced in v3.0.0-beta.1 and **still beta as of v3.65.0**. The wizard, the invite-token flow and every documented path are GitHub-only; a Cloudflare R2 backend is planned for a future release (see [Roadmap](#7--roadmap)). A `local` filesystem backend also exists and is reachable by hand-writing a connection — see [§3 Architecture](#3--architecture) for the licensing consequence. Since v3.6.1 invite codes are GitHub-only at both ends: `/generate-invite` refuses to mint a non-GitHub token and `/parse-invite` refuses to accept one, so the `local` backend cannot be reached through an invite. Note: v3.1.0 — once pencilled in for Shared Brain GA — shipped as unrelated infrastructure work, and the releases since have gone to other subsystems, so the Shared Brain milestones below have shifted to later, not-yet-numbered releases (see [Roadmap](#7--roadmap)).
 
@@ -223,33 +223,23 @@ Implementation:
 
 ### Decision 4 — Conflict resolution
 
-**Decision: Union merge by default; targeted LLM call only for heuristic-flagged contradictions. Unresolved contradictions marked with a Health-scannable marker.**
+**Decision (v4.22.0): union merge, and no model. Two facts that say nearly the same but not the same are both shown, with who sent each and when.**
 
-**Why:** Most contributions don't conflict. Same fact stated differently is the main "conflict" case — that's resolved by exact-string dedup or near-duplicate dedup. Genuine value-conflicts ("coined in 2024" vs "coined in 2023") are rare. Invoking the LLM only when needed keeps combine cost proportional to disagreement, not corpus size.
+**Why:** until v4.22.0 a model was asked about such a pair, and its verdict could drop one of the two or replace both with its own sentence, while the run reported none. A collective must not lose what a member sent. Combine is now free.
 
-**Heuristic for contradiction candidates (no LLM call):**
+**Heuristic (no LLM call):** facts are compared by their words and figures (`jaccardSimilarity`, `sharedbrain-delta.js`; every script, figures whole, "not" and "no" kept). The same text is kept once; a near pair, or a pair about the same subject with different figures, is shown together; anything else stands alone. Facts of one contribution are never set against each other. A fact over 4,000 characters is cut and says so.
 
-```
-For each pair (a, b) of incoming new_facts on the same page:
-  - Normalise: lowercase, strip punctuation, drop stop-words
-  - Tokenise into word sets
-  - similarity = |A ∩ B| / |A ∪ B|   (Jaccard)
-  - similarity == 1.0          → exact duplicate, drop one
-  - 0.5 ≤ similarity < 1.0     → flag as candidate contradiction (goes to LLM)
-  - similarity < 0.5           → independent facts, keep both
-```
-
-**Markup for unresolved contradictions** (when LLM picks `both`) — a **bullet inside `## Key Facts`**, not a section of its own:
+**Markup**  — a **bullet inside `## Key Facts`**, not a section of its own:
 
 ```markdown
 - ⚠️ CONFLICTING SOURCES — review needed:
-  - Context Engineering coined in 2024 *(per a3f91234)*
-  - Context Engineering coined in 2023 *(per b7c1abcd)*
+  - Context Engineering coined in 2024 *(per a3f91234, sent 2026-12-01)*
+  - Context Engineering coined in 2023 *(per b7c1abcd, sent 2026-12-08)*
 ```
 
 The parenthesised id is the shortened fellow UUID (`defaultShortenId` — leading hex characters, per `PROVENANCE_UUID_DISPLAY_LEN`), with no prefix and never a name — including for members who opted into name attribution, which affects contribution payloads only (Decision 6a).
 
-Implementation: pure-JS `jaccardSimilarity(textA, textB)` helper, no NLP libraries. **The Health scanner does NOT detect the marker** — `src/brain/health.js` has no conflict handling at all, and the constant's own comment ("Health-scannable in Phase 4+") is aspirational rather than a description of shipped behaviour. Discovery is therefore via the combine result, which since v3.0.4 carries an additive `conflict_pages: string[]` and names the affected pages in the summary, or by grepping the read-only copy for `CONFLICTING SOURCES`. The user resolves interactively by editing the upstream personal opted-in domain and re-pushing.
+**The Health scanner does NOT detect the marker** — `src/brain/health.js` has no conflict handling at all, and the constant's own comment ("Health-scannable in Phase 4+") is aspirational rather than a description of shipped behaviour. Discovery is therefore via the combine result, which since v3.0.4 carries an additive `conflict_pages: string[]` and names the affected pages in the summary, or by grepping the read-only copy for `CONFLICTING SOURCES`. The user resolves by editing the upstream personal opted-in domain and re-pushing.
 
 ### Decision 5 — Domain isolation
 
@@ -461,7 +451,7 @@ Triggered weekly or on admin demand. Per Decision 4, applies rules 1-5:
 
 - **Rule 1** — Union new_facts; exact-string dedup
 - **Rule 2** — Union/subtract links per spec (Decision 2 filter enforces same-domain only)
-- **Rule 3** — Jaccard heuristic flags near-duplicate facts; targeted LLM resolves each
+- **Rule 3** — two facts that disagree are both shown, with who sent each and when; no model is asked (v4.22.0)
 - **Rule 4** — Provenance section auto-appended with shortened member UUIDs (always, on every shared page, with no flag involved — the `attribute_by_name` opt-in gates the *contribution payload*, never a wiki page; see Decision 6a)
 - **Rule 5** — The shared wiki `index.md` rebuilt
 

@@ -129,9 +129,10 @@ Amber always means **you**. With the keyboard, Tab goes from row to row and the 
 |---|---|
 | **To do** | Not started. *after T-004* means that it waits for another task |
 | **In progress** | The agent is on it |
-| **In review** | The work is there and another agent checks it. Under **Needs you** when it waits for **your** merge; the task says why |
+| **In review** | The work is there and another agent checks it. Under **Needs you** when it waits for **your** merge; the task says why. Work its agent has finished says *Finished · waits for its merge* or *… for the review by ‹name›* |
 | **Blocked** | Only you can go on: an agent asks you something. It stands under **Needs you** with a button that copies a reply |
 | **Merged** | Done: the change is part of the project |
+| **Done** *(v4.22.0)* | The agent says it finished, and nothing waits for a merge or a review. The agent that planned it sees the result in one line |
 | **Canceled** | Stopped on purpose |
 
 A **pull request** is a finished change that waits on GitHub. To **merge** it means to add it to the project. Five rules worth knowing:
