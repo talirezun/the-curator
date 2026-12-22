@@ -425,7 +425,7 @@ function badgesMatch(w, root) {
     m = badgesMatch(w, w.doc.getElementById('chat-thread'));
     ok(m.ok, '★ drawing level "' + t + '": Sources still list every badge', m.miss.join(', '));
   }
-  ok(!posts.some((p) => 'tier' in p), '★ F1: a level the stage did NOT ask to remember (battery, software) is never saved for this computer', JSON.stringify(posts));
+  ok(!posts.some((p) => 'tier' in p), '★ F1: a level the stage did NOT ask to remember (a software renderer) is never saved for this computer', JSON.stringify(posts));
   w.stage.opts.onTierChange('light', 'slow', { reasonKey: 'slow', remember: false });
   ok(!posts.some((p) => 'tier' in p), '★ F1: remember:false — nothing posted');
   w.stage.opts.onTierChange('still', 'probe', { reasonKey: 'very-slow', remember: true });
@@ -613,7 +613,7 @@ section('§5 THE SETTING — remembered on this computer; the new tag; Off');
     ok(!w2.ctl.isOpen && !w2.doc.getElementById('chat-map') && posts.length === before, '★ a `read` frame with the map closed is not a sign the map is on');
   }
   ok(MM.layoutFor(900, false) === 'full' && MM.layoutFor(1440, false) === 'split', 'a narrow window opens the map full screen (no room for the split)');
-  ok(MM.tierLineShown('auto', 'light') && MM.tierLineShown('auto', 'still') && !MM.tierLineShown('auto', 'full')
+  ok(MM.tierLineShown('auto', 'light') && MM.tierLineShown('auto', 'still') && MM.tierLineShown('auto', 'soft') && !MM.tierLineShown('auto', 'full')
     && MM.tierLineShown('light', 'still') && !MM.tierLineShown('light', 'light') && !MM.tierLineShown('full', 'full'),
     '★ the tier line shows exactly when the drawing level differs from the one the setting chose');
   w2.ctl.destroy();
@@ -843,8 +843,8 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   }
   ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Cited pages · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');
   // F4: the ⓘ says what happens next, true for each reason
-  ok(/Plugged in/.test(W2.tierExplain({ tier: 'light', reason: 'battery' }).body[1]) && !/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
-    && /tries one level higher again after a day/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"; battery says plugging in brings it back');
+  ok(!/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
+    && /tries one level higher again after an hour/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"');
   // F2: no layout yet → the band says it and asks again; when it comes the stage reads it again
   store.clear();
   serverSetting = { mode: 'auto', mapOpen: false, tier: null };

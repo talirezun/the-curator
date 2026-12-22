@@ -76,7 +76,7 @@ export const SOURCES_WORDS = Object.freeze({
 /** The setting's modes (GET /api/config/constellation `mode`). */
 export const MAP_MODES = Object.freeze(['auto', 'full', 'light', 'off']);
 /** The drawing levels the stage reports (`stage.tier`). */
-export const MAP_TIERS = Object.freeze(['full', 'light', 'still']);
+export const MAP_TIERS = Object.freeze(['full', 'soft', 'light', 'still']);
 
 /**
  * A setting as the client may trust it: never throws, defaults auto / closed / none. `measured` is what this computer

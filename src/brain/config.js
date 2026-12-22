@@ -2011,7 +2011,7 @@ export function setSetupDock(value) {
 // never synced), stored the way `uiDetail` is: LENIENT READ, STRICT WRITE.
 //   mode     'auto' | 'full' | 'light' | 'off'   (default 'auto'; CN-1)
 //   mapOpen  boolean                              (default false; CN-3)
-//   tier     { level: 'light'|'still', at: ISO } | null   (default null; the level the
+//   tier     { level: 'soft'|'light'|'still', at: ISO } | null   (default null; the level the
 //            browser measured here and when, shared/constellation/tiers.js. v4.21 and
 //            before kept a bare word, lowered by one slow moment: it reads as null, so
 //            that computer is measured afresh. Choosing a mode forgets it.)
@@ -2023,7 +2023,7 @@ export function setSetupDock(value) {
 const CONSTELLATION_MODES = Object.freeze(Object.assign(Object.create(null), {
   auto: true, full: true, light: true, off: true,
 }));
-const CONSTELLATION_LEVELS = Object.freeze(['light', 'still']);
+const CONSTELLATION_LEVELS = Object.freeze(['soft', 'light', 'still']);
 /** { level, at } with nothing else, or null. */
 function measuredLevel(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).sort().join() !== 'at,level') return null;

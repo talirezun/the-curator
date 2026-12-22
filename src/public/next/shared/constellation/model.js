@@ -276,11 +276,12 @@ export function byDomainWords(byDomain) {
   if (list.length === 1) return 'all in ' + String(list[0].label || '');
   return list.map((d) => fmtCount(n0(d.count)) + ' in ' + String(d.label || '')).join(' · ');
 }
-/** The lasso's live label while it is drawn: "23 pages · 19 in Fermentation · 4 in Ocean Science". */
+/** The lasso's live label while it is drawn: "23 pages · 19 in Fermentation · 4 in Ocean Science". `far`: there are
+ *  pages inside, too small to pick one by one from here (select.js, the visibility rule): never "no pages". */
 export function lassoLine(o) {
   const x = o || {};
   const k = n0(x.count);
-  if (!k) return 'No pages inside yet';
+  if (!k) return x.far ? 'Zoom in to pick pages here' : 'No pages inside yet';
   const where = byDomainWords(x.byDomain);
   return plural(k, 'page', 'pages') + (where ? ' · ' + where : '');
 }
@@ -362,8 +363,8 @@ export const LAYER_STATE = Object.freeze({
   custom: 'Custom',
   /** "Concepts only" */
   only: (kind) => typeWord(kind).name + ' only',
-  /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Show Research") */
-  toResearch: 'Save to wiki',
+  /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Back to Research") */
+  toResearch: 'Back to Research',
   toResearchTip: 'Back to the Research layers: the answer, its links and titles. Your layers are kept as Research from now on.',
   /** The tool bar's Layers button: "Layers · Research" · "Layers · Concepts only" (no number) */
   button: (label) => 'Layers · ' + String(label || ''),
@@ -570,22 +571,20 @@ export function tierLine(o) {
 }
 
 /** What happens next, per reason — true for each:
- *  only a MEASURED step down is remembered on this computer, for a day (battery
- *  and a software renderer are read again each time the map opens). */
+ *  only a MEASURED step down is remembered on this computer, for an hour (a
+ *  software renderer is read again each time the map opens). */
 export function tierAfter(reason) {
-  if (reason === 'battery') return 'Plugged in, Auto draws the moving map again the next time the map opens.';
   if (reason === 'software') return 'Auto reads this each time the map opens. Draw the full map draws it anyway, and keeps it.';
   if (reason === 'no-webgl') return 'This browser has no 3D drawing, so every setting shows this drawing.';
-  return 'Auto tries one level higher again after a day. Draw the full map does it now, and keeps it.';
+  return 'Auto tries one level higher again after an hour. Draw the full map does it now, and keeps it.';
 }
 
-/** What the tier line's ⓘ opens (c5). tier: 'light' | 'still'; reason: tiers.js REASONS key. */
+/** What the tier line's ⓘ opens (c5). tier: 'soft' | 'light' | 'still'; reason: tiers.js REASONS key. */
 export function tierExplain(o) {
   const x = o || {};
   const still = x.tier === 'still';
-  const what = still ? 'Light: a still drawing with the same pages and the same numbers.' : 'Light: a simpler map without glow, with the same pages and the same numbers.';
+  const what = x.tier === 'soft' ? 'the full map drawn a little less sharp, with the same pages and the same numbers.' : still ? 'Light: a still drawing with the same pages and the same numbers.' : 'Light: a simpler map without glow, with the same pages and the same numbers.';
   const lead = x.reason === 'software' ? 'This computer draws 3D in software, so the Map stepped down by itself to ' + what
-    : x.reason === 'battery' ? 'This computer is on battery, so the Map draws ' + what
     : x.reason === 'no-webgl' ? 'This browser cannot draw the moving map, so the Map shows ' + what
     : 'The moving map drew too slowly here, so the Map stepped down by itself to ' + what;
   return {
@@ -698,13 +697,13 @@ export function allScreenWords() {
     out.push(insetLabel({ view, domain: 'Fermentation' }), stillLabel({ view }));
   }
   out.push(kicker({ fullScreen: { title: 'Koji and miso', domains: 6 } }));
-  for (const reason of ['software', 'slow', 'very-slow', 'battery', 'remembered', 'no-webgl']) {
-    for (const tier of ['light', 'still']) { const e = tierExplain({ tier, reason }); out.push(e.title, ...e.body, e.action); }
+  for (const reason of ['software', 'slow', 'very-slow', 'remembered', 'no-webgl']) {
+    for (const tier of ['soft', 'light', 'still']) { const e = tierExplain({ tier, reason }); out.push(e.title, ...e.body, e.action); }
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
   out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, CLEARED_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE,
     linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), titleOnlyAside(1), titleOnlyAside(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
-    ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
+    ...['software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
     ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }),
     ...Object.values(NAV), cardFacts({ domain: 'Fermentation', kind: 'concept', linksIn: 12 }), linkedLit(0), linkedLit(1), linkedLit(7), askElsewhere('Ocean Science'), pageQuestion('Wild Miso'),
@@ -712,7 +711,7 @@ export function allScreenWords() {
   // CN-24 / CN-25
   const two = [{ label: 'Fermentation', count: 19 }, { label: 'Ocean Science', count: 4 }];
   out.push(...Object.values(TOOLS), selectedCount(0), selectedCount(1), selectedCount(18), selectedSaid(18), byDomainWords(two), byDomainWords(two.slice(0, 1)),
-    lassoLine({ count: 23, byDomain: two }), lassoLine({ count: 0 }), lassoHint('replace'), lassoHint('add'), lassoHint('remove'),
+    lassoLine({ count: 23, byDomain: two }), lassoLine({ count: 0 }), lassoLine({ count: 0, far: true }), lassoHint('replace'), lassoHint('add'), lassoHint('remove'),
     ...Object.values(SELECTION), selectionHead(18), selectionWhere(two), selectionWhere(two.slice(0, 1)), helperAnswerPages(12), helperReadNotQuoted(42), helperLinks(31), helperLayer(41),
     ...['replace', 'add', 'remove', 'toggle', 'clear', 'undo'].map((change) => announceSelection({ count: 18, byDomain: two, change, undoKey: '⌘Z' })),
     OUTSIDE_SELECTION, OUTSIDE_SELECTION_EARLIER, SELECTION_LINE, ASK_PAGE,

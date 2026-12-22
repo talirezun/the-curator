@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots, edgeFlipRoom, EDGE_FLIP_PX } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots, edgeFlipRoom, EDGE_FLIP_PX, placeNames, nameSlide, NAME_GAP } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -305,6 +305,42 @@ console.log('\n§9 near the right edge a title flips left (Ask redesign, 2026-12
   }
   ok(faults === 0, '★ 200 crowds by the right edge: no placement fault', faults);
   ok(rightTight < 20, 'and a title tight on the right edge is the exception (left was full)', rightTight);
+}
+
+console.log('§names (S2, owner 2026-12-22): a domain\'s name under its cloud, never on another name');
+{
+  const W = 868; const H = 808; const PAN = [{ x0: 0, y0: 0, x1: 868, y1: 100 }, { x0: 660, y0: 630, x1: 868, y1: 760 }, { x0: 5, y0: 770, x1: 780, y1: 808 }];
+  const boxOf = (n, y) => ({ x0: n.x - n.w / 2, y0: y - n.h / 2, x1: n.x + n.w / 2, y1: y + n.h / 2 });
+  const one = placeNames([{ x: 300, low: 400, high: 200, w: 100, h: 34 }], { width: W, height: H, obstacles: PAN });
+  ok(one[0] - 17 === 400 + NAME_GAP, 'one cloud: the name\'s box starts ' + NAME_GAP + ' px under its lowest page', one);
+  const two = placeNames([{ x: 300, low: 400, high: 200, w: 100, h: 34 }, { x: 330, low: 405, high: 260, w: 90, h: 34 }], { width: W, height: H, obstacles: PAN });
+  ok(two[1] - 17 >= two[0] + 17, '★ two clouds one over the other (NIGHT SKY was hidden under OCEAN SCIENCE): both names, one below the other', two);
+  const deep = placeNames([{ x: 300, low: 5000, high: -900, w: 100, h: 18 }], { width: W, height: H, obstacles: PAN });
+  ok(deep[0] !== null && deep[0] + 9 <= 770, 'inside a cloud larger than the stage: the name stands at the foot of the stage, clear of the legend', deep);
+  const up = placeNames([{ x: 760, low: 600, high: 400, w: 100, h: 34 }], { width: W, height: H, obstacles: PAN });
+  ok(up[0] !== null && up[0] + 17 <= 630, 'a panel right under the cloud: the name gives way upwards, never under the panel', up);
+  {
+    const O = { width: W, height: H, obstacles: [] }; const n = (id, x, low) => ({ id, x, low, high: low - 100, w: 100, h: 34 });
+    const run = (frames, f) => { const s = nameSlide(); let most = 0; let over = 0; let last = null; let end = null; let i = 0; for (let k = 0; k < frames; k++) { const list = f(k); const ys = s.place(list, O, k * 16); const lows = list.map((q) => q.low); if (last) ys.forEach((y, m) => { most = Math.max(most, Math.abs((y - last.ys[m]) - (lows[m] - last.lows[m]))); }); for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) if (Math.abs(list[a].x - list[b].x) < 86 && Math.abs(ys[a] - ys[b]) < 34) over++; last = { ys, lows }; end = { ys, want: placeNames(list, O), sliding: s.sliding }; i++; } return { most, over, end }; };
+    const meet = run(160, (k) => [n('a', 300, 300), n('b', 460 - Math.min(k, 90), 302)]);
+    ok(meet.most < 8 && meet.over === 0 && !meet.end.sliding && meet.end.ys.join() === meet.end.want.join(), '★ two clouds drift over each other: the lower name slides away (most ' + meet.most.toFixed(1) + ' px a frame), their words never meet, and then no frame is asked for', meet);
+    const swap = run(80, (k) => [n('a', 300, 300 + k * 0.25), n('b', 310, 310)]);
+    ok(swap.most < 1 && swap.over === 0, '★ two clouds whose lower edges pass each other by a few pixels: the names keep their order', swap);
+    const follow = run(40, (k) => [n('a', 300, 100 + k * k * 0.3)]);
+    ok(follow.most < 1e-9 && !follow.end.sliding, 'a name that follows its cloud, however fast, is where its cloud is', follow);
+  }
+  const R = rng(7); let faults = 0; let placed = 0; let all = 0; let over = 0;
+  for (let s = 0; s < 400; s++) {
+    const list = Array.from({ length: 2 + Math.floor(R() * 8) }, () => { const cy = 160 + R() * 480; const r = 20 + R() * 140; return { x: 90 + R() * 680, low: cy + r, high: cy - r, w: 60 + Math.floor(R() * 80), h: R() < 0.5 ? 34 : 18 }; });
+    const ys = placeNames(list, { width: W, height: H, obstacles: PAN });
+    list.forEach((n, i) => { all++; if (ys[i] === null) return; placed++; const b = boxOf(n, ys[i]);
+      if (b.y0 < 0 || b.y1 > H || PAN.some((q) => rectsOverlap(b, q))) faults++;
+      for (let j = i + 1; j < list.length; j++) if (ys[j] !== null && rectsOverlap(b, boxOf(list[j], ys[j]))) faults++;
+      if (b.y0 < n.low && b.y1 > n.high && n.low + NAME_GAP + n.h < 620) over++; });
+  }
+  ok(faults === 0, '★ 400 crowded skies: no name on another name, on a panel or outside the stage', faults);
+  ok(placed / all > 0.97, 'and hardly any name is left out (' + placed + ' of ' + all + ')');
+  ok(over / all < 0.03, 'a name stands over its own cloud only where no room is left under it', over);
 }
 
 console.log('\n' + '─'.repeat(60));

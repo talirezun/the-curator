@@ -21,7 +21,7 @@
  *      incidental page never wins over a relevant one; the brain's centre
  *      (the author's own page) is never a via.
  *   §4 LAYERS (views/chat/page.js mapHeadHtml): a non-Research state is said
- *      in the head line AND "Show Research" is one press from it.
+ *      in the head line AND "Back to Research" is one press from it.
  *   §5 DATES: a month-only source whose text gives the day ("Draft v1 written
  *      1 December 2026") reads "December 2026 (draft written 1 December)";
  *      the code's list never gives the day a page was added as its date.
@@ -216,9 +216,10 @@ section('§4 layers: the state said, and Research one press away');
   // SOURCE-LEVEL LINE PINS (said as such: the stage needs WebGL; e2e-constellation presses it with real pointer events)
   const src = (await import('node:fs')).readFileSync(new URL('../src/public/next/shared/constellation/stage.js', import.meta.url), 'utf8');
   ok(/stateWords\(layers, \{ hasOthers: hasOthers\(\) \}\)\.key !== 'research'\n\s+\? button\(\{ kind: 'quiet', size: 'sm', label: W\.LAYER_STATE\.toResearch, attrs: \{ 'data-cst-act': 'layers-research'/.test(src),
-    '★ stage.js: "Show Research" is drawn beside the Layers button only while the state is not Research (source pin)');
+    '★ stage.js: "Back to Research" is drawn beside the Layers button only while the state is not Research (source pin)');
   ok(/else if \(a === 'layers-research'\) \{ applyLayers\(RESEARCH, true\);/.test(src), '★ stage.js: its press applies Research AS the person\'s choice (fromUser → kept on this computer) (source pin)');
   ok(W.allScreenWords().includes(W.LAYER_STATE.toResearch) && W.allScreenWords().includes(W.LAYER_STATE.toResearchTip), 'the words are the word guard\'s');
+  ok(W.LAYER_STATE.toResearch === 'Back to Research' && !/save/i.test(W.LAYER_STATE.toResearch), '★ the button says what it does: "Back to Research", never "Save to wiki" (a word sweep\'s mistake, E1 finding 3)');
 }
 
 // ── §5 ───────────────────────────────────────────────────────────────────
