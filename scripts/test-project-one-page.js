@@ -168,7 +168,7 @@ section('§5 what they know, and the two lines at the foot');
   ok(/not written yet/.test(RM.tilesModel({ read: {} })[0].line) && RM.tilesModel({ read: {} })[1].title === 'No documents', 'nothing written yet is said');
   const many = RM.tilesModel({ read: { ...read, foundations: { documents: Array.from({ length: 9 }, (_, i) => doc(i + '.md', 'Doc ' + i)) } } }).find((x) => x.id === 'documents');
   ok(many.line === 'Doc 0, Doc 1 and 7 more', 'nine documents: two names and how many more', many.line);
-  ok(RM.tilesModel({ read: { ...read, foundations: { documents: [], manifestError: { message: 'bad' } } } }).some((x) => x.line === 'the list could not be read'), 'a list that cannot be read is said on the tile');
+  ok(RM.tilesModel({ read: { ...read, foundations: { documents: [], manifestError: { message: 'bad' } } } }).some((x) => x.title === 'Document list' && x.line === 'it could not be read'), 'a list that cannot be read is said on the tile');
   const h = RP.tilesHtml(t);
   ok(count(h, /<button/g) === 5 && count(h, /aria-haspopup="dialog"/g) === 5 && /id="rd-row-brief"/.test(h), 'each tile is one press with a panel');
   ok(!/<b>x/.test(RP.tilesHtml([{ id: 'brief', icon: 'page', title: '<b>x</b>', line: '<b>x</b>' }])), 'a tile is escaped');

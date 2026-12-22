@@ -2624,7 +2624,7 @@ function renderSidebar(token) {
   // is the shape all three sidebars share: a title, two actions, and groups.
   // P7-12 / S4: a refresh of the same list is a patch (focus and scroll stay).
   const liveList = typeof document !== 'undefined' && typeof document.querySelector === 'function'
-    ? document.querySelector('#sidebar .mem-row[data-mem-project]') : null;
+    ? document.querySelector('#sidebar [data-mem-project]') : null;
   if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function') patchSidebar(head + rows, token);
   else setSidebar(head + rows, token);
   seedKeptReadings(token);
@@ -5451,7 +5451,7 @@ function wireProjects(token) {
     pf.addEventListener('input', () => { state.projectFilter = pf.value; render(token); prjFocus('prj-filter', true); });
   }
   const more = document.getElementById('mem-more-idle');
-  if (more && !more.__prjBound) { more.__prjBound = true; more.addEventListener('click', () => { state.sidebarAllIdle = true; const next = document.querySelectorAll('#sidebar .mem-row'); const at = next.length; render(token); const row = document.querySelectorAll('#sidebar .mem-row')[at]; if (row) row.focus(); }); }
+  if (more && !more.__prjBound) { more.__prjBound = true; more.addEventListener('click', () => { state.sidebarAllIdle = true; const next = document.querySelectorAll('#sidebar [data-mem-project]'); const at = next.length; render(token); const row = document.querySelectorAll('#sidebar [data-mem-project]')[at]; if (row) row.focus(); }); }
   const page = document.querySelector('.prj-page');
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
