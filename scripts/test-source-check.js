@@ -82,6 +82,19 @@ console.log('\n§3 Without the field, and with a bad one');
   ok(!compileToWikiDefinition.inputSchema.required.includes('source_text'), 'the field is optional');
 }
 
+console.log('\n§3b A figure written with spaces is one figure');
+{
+  const miss = (src, ...pages) => checkAgainstSource(src, pages).missing_lines.flatMap((l) => l.details);
+  eq(miss('The town has 1 234 567 people.\n', '# T\n\n- Step 1\n'), ['1 234 567'], 'a page that says "Step 1" does not hold 1 234 567');
+  eq(miss('The town has 1 234 people.\n', '- 234 people\n'), ['1 234'], 'nor does "234 people" hold 1 234');
+  eq(miss('There were 234 people.\n', '- 1 234 people\n'), ['234'], 'nor the other way round');
+  eq(miss('The town has 1\u00a0234 567 people and 12 500,50 € left.\n', '- 1,234,567 people, 12.500,50 €\n'), [], 'every written form of the whole figure still counts');
+  const l = checkAgainstSource('Kept as written: 1\u00a0234 boxes.\n', ['']).missing_lines[0];
+  eq([l.line, l.details], ['Kept as written: 1\u00a0234 boxes.', ['1\u00a0234']], 'and the line is shown as the source writes it');
+  ok(/compares values only: a lost minus sign, a changed unit or currency, or a figure under the wrong period is not seen/.test(compileToWikiDefinition.description), 'the tool says what the check cannot see');
+  ok(readFileSync(new URL('../skills/my-curator/SKILL.md', import.meta.url), 'utf8').includes('compares values only: a lost minus sign'), 'and so does the skill');
+}
+
 console.log('\n§4 Bounded');
 {
   const long = Array.from({ length: 9000 }, (_, i) => `Item ${i} costs €${10000 + i} in the year of the harbour office plan.`).join('\n');

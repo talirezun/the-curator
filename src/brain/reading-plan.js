@@ -42,7 +42,7 @@ import {
   listFoundations, readFoundation, readWorkingState,
   sanitiseLine, FOUNDATION_START_STATES, READING_BUDGET_PRESETS, READING_BUDGET_RECOMMENDED,
 } from './working-state.js';
-import { generateText } from './llm.js';
+import { generateText, getProviderInfo, answeringModel, thinkingTokensPerCall } from './llm.js';
 import { makeUsageAccumulator, parseJSON } from './ingest.js';
 import { describeRun, spentFromUsage } from './ai-run.js';
 
@@ -430,6 +430,15 @@ export async function buildAiPrompt(inputs) {
   return { system: SYSTEM_PROMPT, user, documentCount: docs.length };
 }
 
+/** The call's own output ceiling: hidden reasoning and the reply share it. */
+const maxTokensFor = (range) => Math.min(MAX_OUTPUT_TOKENS, Math.max(1024, range.high * 2));
+/** The most output one call may bill on the model that answers: a thinking model's reasoning too, up to the ceiling. */
+function billedHigh(range) {
+  let model = null;
+  try { const p = getProviderInfo(); model = answeringModel(p.provider, p.model); } catch { /* no key: the run line says so */ }
+  return Math.min(maxTokensFor(range), range.high + thinkingTokensPerCall(model));
+}
+
 /** Output tokens a proposal of n documents takes: ~25–60 per row. */
 export function outputTokenRange(n) {
   const k = Math.max(0, n | 0);
@@ -455,7 +464,7 @@ export async function estimateReadingPlan(domain, project) {
     inputChars,
     budgetBytes: inputs.budgetBytes,
     budgetSource: inputs.budgetSource,
-    runsOn: describeRun({ job: READING_PLAN_JOB, inputChars, outputTokensLow: out.low, outputTokensHigh: out.high }),
+    runsOn: describeRun({ job: READING_PLAN_JOB, inputChars, outputTokensLow: out.low, outputTokensHigh: billedHigh(out) }),
   };
 }
 
@@ -565,7 +574,7 @@ export async function suggestReadingPlan(domain, project, opts = {}) {
   const prompt = await buildAiPrompt(inputs);
   const inputChars = prompt.system.length + prompt.user.length;
   const outRange = outputTokenRange(prompt.documentCount);
-  const runsOn = describeRun({ job: READING_PLAN_JOB, inputChars, outputTokensLow: outRange.low, outputTokensHigh: outRange.high });
+  const runsOn = describeRun({ job: READING_PLAN_JOB, inputChars, outputTokensLow: outRange.low, outputTokensHigh: billedHigh(outRange) });
   if (runsOn.needsKey) {
     return { ok: false, reason: 'needs-key', runsOn, message: 'Suggest with AI needs an API key. Add one in Settings › AI model & keys; Suggest (free) works without one.' };
   }
@@ -576,7 +585,7 @@ export async function suggestReadingPlan(domain, project, opts = {}) {
 
   const llm = typeof opts.generateText === 'function' ? opts.generateText : generateText;
   const usage = makeUsageAccumulator();
-  const maxTokens = Math.min(MAX_OUTPUT_TOKENS, Math.max(1024, outRange.high * 2));
+  const maxTokens = maxTokensFor(outRange);
   let raw;
   try {
     raw = await llm(prompt.system, prompt.user, maxTokens, 'json', null, { onUsage: usage.onUsage });

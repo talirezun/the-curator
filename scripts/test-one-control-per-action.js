@@ -484,6 +484,7 @@ section('§3 Home and Backup (Simple and Pro)');
   }
   // Backup, composed as views/sync.js renderConfigured composes it (test-backup-page.js render()).
   const FXB = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/backup-v412/readings.json'), 'utf8'));
+  const { livePicture } = await import('../src/public/next/views/sync/live.js');
   const NOWB = Date.parse(FXB.now);
   const reads = {
     'backed up': { status: clone(FXB.statusSafe), overview: clone(FXB.overviewSafe), originals: clone(FXB.originals), computers: clone(FXB.computers) },
@@ -493,16 +494,15 @@ section('§3 Home and Backup (Simple and Pro)');
     for (const pro of [false, true]) {
       for (const tab of pro ? ['now', 'connection'] : ['now']) {
         const f = BM.backupFacts({ ...r, remote: null });
-        const needs = BM.needItems(f);
-        const place = BM.backUpNowPlace(f, needs);
-        const glance = BP.glanceHtml(BM.glanceModel(f, NOWB));
-        const needsHtml = BP.backupNeedsHtml(needs, false);
+        const pic = livePicture({ f, now: NOWB, pro });
+        const pictureHtml = BP.pictureHtml(pic, { rename: true });
+        const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
         const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
-        const panels = pro ? BP.backupNowPanel({ active: tab === 'now', glanceHtml: glance, needsHtml, rowsHtml })
+        const panels = pro ? BP.backupNowPanel({ active: tab === 'now', rowsHtml })
           + BP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false }) : '';
         // Only the active Pro panel is on screen (the others carry `hidden`).
-        screen('Backup · ' + w + ' · ' + (pro ? 'Pro · ' + tab : 'Simple'), () => BP.backupPage({ pro, headline: BM.backupHeadline(f), statusMark: '', thisLineHtml: '',
-          backUpHtml: BP.backUpNowButton(place, null, false), alertsHtml: '', glanceHtml: glance, needsHtml, rowsHtml,
+        screen('Backup · ' + w + ' · ' + (pro ? 'Pro · ' + tab : 'Simple'), () => BP.backupPage({ pro,
+          backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml,
           tabsHtml: pro ? tabs({ id: BM.SYNC_TABS_ID, label: 'Backup', items: BM.backupTabItems(f), active: tab, pro: true }) : '', panelsHtml: panels }), pro);
       }
     }

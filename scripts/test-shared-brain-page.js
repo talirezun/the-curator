@@ -191,7 +191,7 @@ section('§3 the D9 price');
   ok(flat !== per, 'CONTROL: the same usage WITHOUT calls: 1 prices differently (the upper tier) — so the per-call form is what is read');
   const seen = [];
   E.estimateSharedBrain({ pages: 3 }, { describe: () => ({ model: 'm', modelLabel: 'M' }), price: (m, u) => { seen.push(u); return 0.001; } });
-  ok(seen.length === 2 && seen[0] === E.SB_PUSH_PAGE_RANGE.low && seen[1] === E.SB_PUSH_PAGE_RANGE.high,
+  ok(seen.length === 2 && seen[0] === E.SB_PUSH_PAGE_RANGE.low && JSON.stringify(seen[1]) === JSON.stringify(E.SB_PUSH_PAGE_RANGE.high),
     'the estimator prices exactly the stated low and high per-page usages, and nothing for Combine');
   ok(E.estimateSharedBrain({ pages: 3 }, { describe: () => ({ needsKey: true }) }).needsKey === true, 'no key: says so, no figure');
   const unp = E.estimateSharedBrain({ pages: 3 }, { describe: () => ({ model: 'x', modelLabel: 'X' }), price: () => null });

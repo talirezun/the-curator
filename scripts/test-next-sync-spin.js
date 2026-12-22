@@ -65,7 +65,7 @@ import * as SM from '../src/public/next/views/sync/model.js';
 import * as SP from '../src/public/next/views/sync/page.js';
 import { activeTab } from '../src/public/next/shared/tabs.js';
 import { domainIdentityClass } from '../src/public/next/shared/sidebar.js';
-import { deletionCardHtml } from '../src/public/next/shared/sync-deletion-card.js';
+import { livePicture } from '../src/public/next/views/sync/live.js';
 import { isCatalogueCode } from '../src/public/next/shared/user-errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -148,7 +148,7 @@ const SYNC_FNS = [
   // v4.5.1: a page painted from the last visit's read says it is checking.
   'checkingNoteHtml',
   // Phase 5: the page's own parts.
-  'errorHtml', 'syncNowButtonHtml', 'runButtonsHtml', 'filesRegionHtml', 'splitDetail',
+  'errorHtml', 'liveFrame', 'noteAge', 'phoneJobShown', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'runButtonsHtml', 'filesRegionHtml', 'splitDetail',
   // Sync fix round: the figure marks and the failed status read.
   'checkingFigureHtml', 'statusReadFailedHtml',
 ];
@@ -165,7 +165,7 @@ const sandboxSrc =
   // v4.12.0: the this-computer line (its own suite, test-computer-name-drawer)
   // and the report's warnings (test-sync-behaviour) are out of scope here.
   `function backupWarningsHtml() { return ''; }\n` +
-  `function thisComputerLine() { return ''; }\n` +
+  `let live = null; const SYNC_RUN_KINDS = ['sync', 'push', 'pull']; const PRUNED_NAMES_SHOWN = 5; function syncSteps() { return { steps: [], phone: null, ended: null }; }\n` +
   `function isPro() { return false; }\n` +
   `function thisMachine() { return 'Mac'; }\n` +
   `function renderListboxHtml(cfg) { return '<button id="' + cfg.id + '">···</button>'; }\n` +
@@ -173,13 +173,12 @@ const sandboxSrc =
   extractObjectOrSimpleConst(appSrc, 'MISSING_ICON_BODY', 'app.js') + '\n' +
   APP_FNS.map((n) => extractFunction(appSrc, n, 'app.js')).join('\n\n') + '\n' +
   extractObjectOrSimpleConst(syncSrc, 'SPLIT_TITLE', 'views/sync.js') + '\n' +
-  extractObjectOrSimpleConst(syncSrc, 'SM_BACK_UP_NOW', 'views/sync.js') + '\n' +
   SYNC_FNS.map((n) => extractFunction(syncSrc, n, 'views/sync.js')).join('\n\n') + '\n' +
   `let state = freshState();\n` +
   `return { state, renderConfigured, freshState };\n`;
 
-const sandbox = new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'isCatalogueCode', sandboxSrc)(
-  SM, SP, activeTab, domainIdentityClass, deletionCardHtml, isCatalogueCode);
+const sandbox = new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'livePicture', 'isCatalogueCode', sandboxSrc)(
+  SM, SP, activeTab, domainIdentityClass, livePicture, isCatalogueCode);
 const { state, renderConfigured, freshState } = sandbox;
 
 // A minimal, realistic `status` payload — the same shape GET /api/sync/status
@@ -205,13 +204,10 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
   ok(!/sync-checking/.test(fresh) && !/checking…/.test(fresh), 'a page from a CURRENT read carries no checking mark');
   Object.assign(state, freshState(), { revalidating: true });
   const kept = renderConfigured(statusFixture);
-  // Phase 5: the counts are the ONE status sentence now; the mark follows it
-  // inside the same paragraph (shared/object-page.js `statusMark`).
-  const note = (kept.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1];
-  // v4.12.0 (C-11): the sentence is the Backup headline ("3 changes" + " on
-  // this computer are not backed up."); the mark still follows it.
-  ok(/3 changes<\/span><span class="syn-head-rest"> on this computer are not backed up\.<\/span><span class="sync-checking"> \u2014 checking\u2026<\/span>$/.test(note),
-    'a page painted from the KEPT read says "— checking…" right after the counts in its status sentence, from its first paint (the old count is never shown as current)');
+  // v4.22.0: the counts are in the picture and its line; the mark stands under that line's words.
+  const note = (kept.match(/<div class="kl-line" id="syn-line"[\s\S]*?<\/div><\/div>/) || [''])[0];
+  ok(/<b>3 changes here are not backed up<\/b>[\s\S]*<span class="sync-checking"> \u2014 checking\u2026<\/span>/.test(note),
+    'a page painted from the KEPT read says "— checking…" at the line that says the count, from its first paint (the old count is never shown as current)');
   // Final round (re-audit open 1/3, x6): the mark is drawn HELD until the
   // view's 150 ms timer sets checkingShown; the stylesheet keeps a held mark
   // invisible and shows it only by that state, the same under reduced motion.
@@ -332,7 +328,7 @@ section('8. The connection reading (phase 5: the object page\'s ONE sentence; th
   // Connection row and the glance, and a computer with no backup says
   // "no backup yet" there. The same facts must reach the screen:
   const words = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  ok(/Connected to github\.com\/example\/knowledge-base/.test(words), 'the repository it is connected TO is on the Connection row');
+  ok(/Connection github\.com\/example\/knowledge-base/.test(words), 'the repository it is connected TO is on the Connection row');
   ok(/last backup|no backup yet|Not backed up yet/.test(words) && !/never/i.test(status),
     'with no backup recorded the page says "no backup yet", never "never"');
   ok(!html.includes('cur-mon') && !html.includes('status-pill') && !html.includes('sync-status-top')

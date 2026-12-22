@@ -641,6 +641,9 @@ function syncBox(opts = {}) {
     // no listbox open, and the Down count / pending lists (their own suite,
     // test-sync-behaviour.js §D) read as nothing here.
     let unsubscribePro = null; let idleRetry = null; const IDLE_RETRY_MS = 700;
+    // v4.22.0 stand-ins: the live picture's steps (e2e-backup-live.mjs drives them); patchPage falls to the whole paint, as with no page on screen.
+    let live = null; let unsubscribeSteps = null; function stopLive() {} function freshLive() { return null; } function hearStatus() {}
+    function onSyncSteps() { return () => {}; } function onSteps() {} function syncSteps() { return { steps: [] }; } function patchPage(t) { preserveMainScroll(() => render(t)); } function sayAutoRun() {}
     function rememberedTab() { return 'now'; } function onProChange() { return () => {}; }
     function isListboxOpen() { return false; } async function refreshExtras() {}
     const droppers = [];
@@ -816,7 +819,7 @@ function syncBox(opts = {}) {
   teardown();
   ok(box.seenLog.length === 0, '2.17 AUDIT 8: leaving with an unanswered deletion question does NOT mark it seen (a return asks it again)');
   teardown = box.onEnter(3); box.release(); await tick(); await tick();
-  box.st().actionMessage = 'Pushed 2 files to GitHub.';
+  box.st().outcome = { kind: 'push', ok: true };
   box.seenLog.length = 0;
   teardown();
   ok(box.seenLog.length === 1, '2.18 control: an outcome that was shown IS marked seen on leaving');

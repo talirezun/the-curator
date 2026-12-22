@@ -358,6 +358,33 @@ try {
     ok(t.includes('c-only.md') && t.includes('d-only.md'), "a first connect by merge keeps both computers' records");
     eq(sh(`git --git-dir="${D.gitDir}" --work-tree="${D.domains}" status --porcelain`), '', 'and leaves a clean tree');
   }
+
+  section('7. One page renamed to two names, on two computers (git stops: DD)');
+  // Up to v4.21.1 the press failed with git's own words; the next one finished the merge, and the
+  // text changed on this computer was gone from both files (run on v4.21.1, 2026-12-22).
+  for (const how of ['Get updates', 'Back up now', 'a merge an older version left stopped']) {
+    const { remote, A, B } = await pair();
+    const long = Array.from({ length: 30 }, (_, i) => `Line ${i} of the harbour page says something of its own.`).join('\n');
+    A.use(); write(A.domains, 'd/wiki/entities/old-name.md', `# Harbour\n\nThe fee is 100.\n${long}\n`); await push(); B.use(); await pull();
+    const rename = (c, to, fee) => { const t = read(c.domains, 'd/wiki/entities/old-name.md'); rmSync(path.join(c.domains, 'd/wiki/entities/old-name.md')); write(c.domains, `d/wiki/entities/${to}.md`, t.replace('fee is 100', `fee is ${fee}`)); };
+    A.use(); rename(A, 'name-there', '1 234'); await push();
+    B.use(); rename(B, 'name-here', '5 678');
+    const g = `git -c user.name=t -c user.email=t@example.com --git-dir="${B.gitDir}" --work-tree="${B.domains}"`;
+    if (how.startsWith('a merge')) {
+      sh(`${g} add -A`); sh(`${g} commit -qm mine`); sh(`${g} fetch -q origin main`);
+      try { sh(`${g} merge --no-edit -X theirs FETCH_HEAD`); } catch { /* it stops */ }
+      ok(/^DD /m.test(sh(`${g} status --porcelain`)), 'CONTROL: git stands stopped on the page renamed twice');
+    }
+    const res = await (how === 'Get updates' ? pull() : sync.sync());
+    const has = (c, n, fee) => { try { const t = read(c.domains, `d/wiki/entities/${n}.md`); return t.includes(`fee is ${fee}.`) && t.includes(long) && !/[<>]{7}/.test(t); } catch { return false; } };
+    ok(has(B, 'name-here', '5 678') && has(B, 'name-there', '1 234'), `${how}: both new files stay, each with its own computer's text`);
+    ok(!existsSync(path.join(B.domains, 'd/wiki/entities/old-name.md')), '  the old name is gone');
+    eq(sh(`${g} status --porcelain`), '', '  a clean tree');
+    ok(/“old-name\.md” was renamed on both computers, to different names/.test(JSON.stringify(res)), '  and the result says it', JSON.stringify(res));
+    await sync.sync(); A.use(); await sync.sync();
+    ok(has(A, 'name-here', '5 678') && has(A, 'name-there', '1 234'), '  the other computer has both too');
+    ok(remoteBlob(remote, 'd/wiki/entities/name-here.md').includes('5 678'), '  and so has GitHub');
+  }
 } finally {
   __setSyncTestOverrides({});
   __setDomainsDirOverride(null);

@@ -18,6 +18,10 @@
  *   §7 THE READER: the claim behind a number, and the block of a page that states it.
  *   §8 EVERY DETAIL OF A TEXT, and those that stand on none of its pages.
  *
+ *   §12 A SENTENCE OF AN ORIGINAL ON TWO LINES: found and shown whole; its lines stay; a
+ *      table row, an item, a heading, a paragraph and a short line start afresh.
+ *   §13 A FIGURE CUT BY A LINE'S END: whole in the line that is shown, never called absent.
+ *
  * The REAL router with the provider SDK faked. No network, no spend, synthetic data.
  */
 import { createHash } from 'node:crypto';
@@ -343,6 +347,109 @@ section('§11 a figure written with spaces is one figure');
   ok(miss('We are 1 234 567 people.', 'Step 1') === '["1 234 567"]' && miss('We are 1 234 people.', 'We are 234.') === '["1 234"]', '★ what an agent left out: a piece of a figure is not the figure', miss('We are 1 234 567 people.', 'Step 1'));
   ok(miss('We are 234 people.', 'We are 1 234.') === '["234"]' && miss('In all 12,34,567.', 'Step 12') === '["12,34,567"]', '★ nor is a longer figure that ends in it', miss('We are 234 people.', 'We are 1 234.'));
   ok(miss('1 234, 1 234 567 and 1,250', '1,234 then 1.234.567 and 1250') === '[]' && miss('rows 1,2,3', 'rows 1,2,3') === '[]', 'the same value in another form is there');
+}
+
+section('§12 a sentence of an original that stands on two lines');
+{
+  const orig = (text, p = 'summaries/study.md') => ({ path: p, content: text, original: true });
+  const say = (text, q, o) => look([orig(text), page('entities/kiln.md', '# Kiln\n\nA kiln.\n')], q, o).map((h) => h.line);
+  const q = 'How many glazed tiles does a Brno furnace fire on average?';
+  // the subject on one line, the figure on the next (the paid test's two misses had this shape)
+  const wrapped = 'The trial went on for a year. A Brno furnace of the older kind was found to\nfire on average 107.4 glazed tiles, and nobody expected that. Other makers\nwere not asked about it at the time.\n';
+  ok(say(wrapped, q)[0] === 'A Brno furnace of the older kind was found to fire on average 107.4 glazed tiles, and nobody expected that.', '★ found, and shown whole as written', J(say(wrapped, q)));
+  const bare = 'In the last trial, the number of glazed tiles that a Brno furnace could fire was\n107.4 when everything had been counted twice over by the two inspectors there.\n';
+  ok(say(bare, q)[0] && /could fire was 107\.4 when/.test(say(bare, q)[0]), '★ also when the second line has the figure and no word of the question', J(say(bare, q)));
+  const three = 'As we wrote in the first part, the average number of glazed tiles\nthat was counted by the inspectors in the town for every single\nBrno furnace came to 107.4 in the end, more than anyone said.\n';
+  ok(say(three, q)[0] && /glazed tiles that was counted .* came to 107\.4/.test(say(three, q)[0]), '★ and on three lines', J(say(three, q)));
+  ok(look([page('summaries/study.md', wrapped)], q).every((h) => !/found to fire/.test(h.line)), 'a page of the wiki is read as before');
+  // real breaks: nothing runs on into a table row, a list item, a heading or a new paragraph
+  const subject = 'The glazed tiles that a Brno furnace can fire on average';
+  for (const [what, next] of [['a table row', 'Olomouc | 107.4 | 12'], ['a list item', '- Olomouc fires 107.4 of them'], ['a numbered item', '2. Olomouc fires 107.4 of them'], ['a heading', '## Olomouc 107.4'], ['a new paragraph', '\nOlomouc fires 107.4 of them']]) {
+    ok(!say(`${subject}\n${next}\n`, q).some((l) => /average .*107\.4/.test(l)), `★ ${what} starts afresh`, J(say(`${subject}\n${next}\n`, q)));
+  }
+  ok(!say('Brno furnace, glazed tiles, average\nOlomouc 107.4 a day, as they told us when we asked\n', q).some((l) => /average Olomouc/.test(l)), '★ a short line is a label: it does not run on');
+const halls = say('Everybody who wanted to see the old hall had to walk down\nthe whole length of the yard, up to the gate with number 5\n300 people live beside it and have done so for as long as anyone knows.\n\nThe hall sold 5300 tickets.\n', 'Which hall had 5300 people?');
+  ok(halls[0] === 'The hall sold 5300 tickets.', '★ "5" and "300" on two lines are not 5300', J(halls));
+  // nothing a line gave is lost: the lines stay, the sentence comes beside them
+  const both = `${wrapped}\nBrno furnace, glazed tiles, average: 98\n`;
+  const lines = say(both, q);
+  ok(lines.some((l) => /107\.4/.test(l)) && lines.some((l) => /average: 98$/.test(l)), '★ a detail that stands on one line is still found beside it', J(lines));
+  const fill = Array.from({ length: 3 }, (_, k) => orig('We fire on average a lot of glazed things here.\n', `summaries/f-${k}.md`));
+  const less = look([orig(wrapped), orig('Brno, glazed tiles, fire: 98\n', 'summaries/z.md'), ...fill], q).map((h) => h.line);
+  ok(/107\.4/.test(less[0]) && less[1] === 'Brno, glazed tiles, fire: 98', '★ a fuller sentence does not raise the bar for a line that answered before', J(less));
+  const crowd = Array.from({ length: 40 }, (_, k) => orig(`Fact sheet.\n${wrapped}`, `summaries/s-${k}.md`));
+  const kept = look([...crowd, orig('Brno furnace fires 98 on average\n', 'summaries/z.md')], 'Which Brno furnace fires 98?', { max: 5 });
+  ok(kept[0].path === 'summaries/z.md', '★ in a crowd the line with the asked figure stays first', J(kept.slice(0, 2)));
+  // a line that holds more than the whole sentence of another place keeps its rank and its own words
+  const line = 'A Brno furnace fires on average 107.4 glazed tiles.';
+  ok(J(say(`${line}\nIt is a fine thing to see and we went there twice to look at it all.\n`, q)) === J([line]), 'a sentence on one line is shown once', J(say(`${line}\nIt is a fine thing.\n`, q)));
+  // no detail asked: not a character more than before
+  ok(say('Brine and miso are both salty and old, and both were made in the towns of\nthe coast in 3 kinds of barrels, which is why people know them.\n', 'Tell me about brine and miso').length === 0, '★ a question for no detail finds nothing, over two lines too');
+  ok(say('Brine and miso are both salty and old, and both were made in the towns of\nthe coast in 3 kinds of barrels, which is why people know them as salty.\n', 'Tell me about Zanzibar, salty brine, miso, coast and barrels').length === 0, '★ nor does a name that stands nowhere open them');
+  ok(look([orig(wrapped)], q).every((h) => !('joined' in h)), 'the hit has the shape it had');
+}
+
+section('§13 a figure or a date cut by the line\'s end (audit F2, finding 5)');
+{
+  const orig = (text, p = 'summaries/study.md') => ({ path: p, content: text, original: true });
+  const all = (text, q, o) => L.lookUp([orig(text), page('entities/kiln.md', '# Kiln\n\nA kiln.\n')], q, o);
+  const say = (text, q) => all(text, q).hits.map((h) => h.line);
+  const cost = 'The transport of the harbour cranes to the northern quay came to 5\n300 EUR more than the board had planned for the whole of that year.\n';
+  const due = 'The licence for the harbour software was signed late and falls due on 2026-\n11-08 at noon, and nobody has written it into the calendar of the port.\n';
+  const crowd = 'The survey counted everybody who came through the gate that day and had 1\n234 people on its list when the doors were closed again in the evening.\n';
+  // J1, J2: asked by value
+  for (const [q, text] of [['What cost 5300 EUR?', cost], ['What cost 5,300 EUR?', cost], ['Which survey had 1 234 people?', crowd], ['What falls due on 2026-11-08?', due], ['What falls due on 8 November 2026?', due]]) {
+    const r = all(text, q);
+    ok(r.absent.length === 0, `★ "${q}": it stands across a line's end, so it is not called absent`, J(r.absent));
+    ok(r.hits.length > 0 && r.hits.every((h) => /5 300 EUR|had 1 234 people|2026-11-08/.test(h.line)), '  and its line is found, the figure whole', J(r.hits.map((h) => h.line)));
+  }
+  // J3: asked by subject, from either side of the break
+  for (const [q, text, whole, cut] of [
+    ['How much did the transport of the harbour cranes to the quay come to?', cost, /came to 5 {1,2}300 EUR/, /came to 5(?! {1,2}300)/],
+    ['How much more than the board had planned for the year?', cost, /came to 5 {1,2}300 EUR/, /(?<!5 {1,2})300 EUR/],
+    ['When is the licence for the harbour software due?', due, /due on 2026-11-08 at noon/, /2026-(?!11-08)/],
+    ['When at noon, in the calendar of the port?', due, /due on 2026-11-08 at noon/, /(?<!2026-)11-08/],
+    ['How many people had the survey counted at the gate?', crowd, /had 1 {1,2}234 people/, /had 1(?! {1,2}234)/],
+  ]) {
+    const got = say(text, q);
+    ok(got.length > 0 && got.some((l) => whole.test(l)) && !got.some((l) => cut.test(l)), `★ "${q}": whole, never cut`, J(got));
+  }
+  const unit = say('After the third winter the new furnace of the glass works was sold for 47\nmillion EUR to a buyer whose name was never given to the newspapers.\n', 'How much was the furnace of the glass works sold for?');
+  ok(unit.length && unit.every((l) => /47 million EUR/.test(l)), '★ its scale and unit on the next line belong to it', J(unit));
+  const eur = say('After the third winter the new furnace of the glass works was sold for EUR\n47,500 to a buyer whose name was never given to the newspapers of the town.\n', 'How much did the buyer pay, never given to the newspapers of the town?');
+  ok(eur.every((l) => /EUR 47,500/.test(l)) && eur.length > 0, 'and a currency on the line before', J(eur));
+  const id = say('The nightly job of the harbour office reads its limit from CURATOR-\nMAX-RETRIES and stops after 7 attempts when nothing answers.\n', 'How many attempts does the nightly job of the harbour office make?');
+  ok(id.length && id.every((l) => /CURATOR-MAX-RETRIES/.test(l)), 'an identifier is put together without a space', J(id));
+  const end = say('Nobody had thought that the repair of the old harbour crane would come to 5\n300. The board was not amused by it and wrote a letter to the makers.\n', 'What did the repair of the old harbour crane come to?');
+  ok(end.length && end.every((l) => /come to 5 {1,2}300\./.test(l)), 'also when the figure ends its sentence', J(end));
+  const three = say('In the report the board wrote that the repair of the old harbour crane\nand of the two smaller ones beside it, everything counted, had come to 5\n300 EUR by the end of that long and rather difficult year for the port.\n', 'How much did the repair of the old harbour crane come to?');
+  ok(three.length && !three.some((l) => /come to 5(?! {1,2}300)/.test(l)), '★ a sentence of three lines does not end in half a figure', J(three));
+  // a sentence too long to be shown (over 260 characters): its lines alone must be whole
+  const long = (one, two) => `The board of the port, which had met three times that winter and had heard\nthe makers, the harbour master and both of the inspectors about the matter,\n${one}\n${two}\nand it was agreed that nobody would be told of it before the spring, when the\nnew board was to be chosen by the people of the town and of the islands.\n`;
+  const paid = long('noted with regret that repairing the northern crane had come in the end to 5', '300 EUR without the ropes and the paint, which were never ordered in time');
+  for (const q of ['How much did repairing the northern crane come to?', 'How much was it without the ropes and the paint never ordered?']) {
+    const got = all(`${paid}\nRepairing the northern crane, without the ropes and the paint never ordered: 98 EUR\n`, q).hits.map((h) => h.line);
+    ok(got.some((l) => /to 5 {1,2}300 EUR without/.test(l)) && !got.some((l) => /to 5(?! {1,2}300)|^300 EUR/.test(l)), `★ in a long sentence too: "${q}"`, J(got));
+    ok(got.filter((l) => /300 EUR/.test(l)).length === 1 && got.some((l) => /98 EUR/.test(l)), '  said once, so the page\'s other line keeps its place', J(got));
+  }
+  const ropes = say(paid, 'What of the ropes and the paint, never ordered in time?');
+  ok(ropes.length && ropes.every((l) => /to 5 {1,2}300 EUR without/.test(l)), '★ and for a question that asks for no figure, from the second half', J(ropes));
+  const litres = say(long('noted with regret that the smallest of the three tanks by the quay held only 47', 'litres of brine without the ropes and the paint, never ordered in time'), 'How many litres of brine without ropes?');
+  ok(litres.some((l) => /only 47 litres of brine/.test(l)), '★ the figure stands on the line before the words asked for', J(litres));
+  const four = say('The repair of the old harbour crane that the board had ordered in spring,\nwhich took far longer than the makers of it had promised to the town,\nand which nobody in the town had thought to be needed, had come to 5\n300 EUR by the end of that year.\n', 'How much was the repair of the old harbour crane?');
+  ok(four.length && !four.some((l) => /come to 5(?! {1,2}300)/.test(l)), '★ a sentence of four lines does not end in half a figure', J(four));
+  const starts = Array.from({ length: 40 }, (_, k) => say(`The board of the port noted with regret that the whole of it had come to 5\n300 EUR ${'x'.repeat(k + 1)} ${'and so on '.repeat(6)}for the ropes and tackle of the ferry ${'and more '.repeat(20)}\n`, 'How much for the ropes and tackle of the ferry?')).flat();
+  ok(starts.length >= 40 && starts.every((l) => !/^…300 EUR/.test(l)), '★ a long line is not cut inside the figure', J(starts.filter((l) => /^…300 EUR/.test(l)).slice(0, 2)));
+  // not glued: what only looks like it
+  ok(say('The number of the gate at the end of the long yard of the old hall is 5\n\n300 people live beside the yard of the old hall.\n', 'How many people live beside the yard of the old hall?').every((l) => !/5 {1,2}300/.test(l)), '★ a new paragraph is not the rest of a figure');
+  ok(say('The gates of the old hall, all of them, counted from the river side: 5\n12. The yard of the old hall has 300 people.\n', 'How many people has the yard of the old hall?').every((l) => !/5 {1,2}12/.test(l)), 'nor is a numbered item');
+  // the denial: looser than the lines, on pages and originals, over a page's end, in a narrow column
+  const denied = (text, q) => L.lookUp([page('summaries/a.md', `# A\n\n${text}\n`)], q).absent;
+  for (const [text, q] of [['It came to 5\n300 EUR.', 'What cost 5300 EUR?'], ['It came to 5\n\n300 EUR.', 'What cost 5300 EUR?'], ['It came to 5,\r\n300 EUR.', 'What cost 5,300 EUR?'], ['> had 1 234\n> 567 people', 'Who had 1 234 567 people?'],
+    ['the paid tran-\nsition period', 'What is the "transition period"?'], ['the paid tran\u00ad\nsition period', 'What is the "transition period"?'], ['see INV-2026-\n00417 for it', 'Who sent INV-2026-00417?'], ['see INV-2026-00\n417 for it', 'Who sent INV-2026-00417?']]) {
+    ok(denied(text, q).length === 0, `★ not certain, so not said: "${q}" beside ${J(text)}`, J(denied(text, q)));
+  }
+  ok(J(denied('Step 5 of the plan.\nThe 300 people left.', 'What cost 7300 EUR?')) === '["7300 EUR"]', 'certain, so still said', J(denied('Step 5 of the plan.\nThe 300 people left.', 'What cost 7300 EUR?')));
 }
 
 await H.close();

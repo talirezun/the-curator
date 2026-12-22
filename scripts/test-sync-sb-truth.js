@@ -335,7 +335,7 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
   // handlers with recording collaborators.
   const calls = [];
   const drive = new Function('calls', 'busy',
-    'let state = { acting: null, actionMessage: null, actionError: null };\n' +
+    'let state = { acting: null, actionMessage: null, actionError: null }; const live = null; const document = {}; const safeActive = () => null; const focusFirst = () => {}; const patchPage = () => { calls.push("render"); }; const SP = { LINE_ID: "syn-line" };\n' +
     'function isCurrentMount() { return true; }\n' +
     'function render() { calls.push("render"); }\n' +
     'function crossWriteBusy() { return busy(); }\n' +

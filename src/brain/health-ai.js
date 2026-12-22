@@ -24,7 +24,7 @@ import path from 'path';
 import { jsonrepair } from 'jsonrepair';
 import { wikiPath } from './files.js';
 import { relPathOf } from './page-path.js';
-import { generateText, getProviderInfo, getModelPrice, isFreeModel, estimateRates, TIER_ESTIMATE_MARGIN } from './llm.js';
+import { generateText, getProviderInfo, getModelPrice, isFreeModel, estimateRates, TIER_ESTIMATE_MARGIN, thinkingTokensPerCall } from './llm.js';
 import { findSemanticCandidatePairs, candidatePairsTouching, SEMANTIC_DUPE_DEFAULT_CAP, scanWiki, listMd, walkMdFiles } from './health.js';
 import { loadRecentNewPages, pruneRecentNewPages } from './recent-new-pages.js';
 import { loadDismissed, filterDismissed, keyForIssue } from './health-dismissed.js';
@@ -389,15 +389,16 @@ const HEALTH_TOKEN_SPLIT = Object.freeze({
  * `kind` is a HEALTH_TOKEN_SPLIT key; anything else (or a non-count
  * `estimatedTokens`) describes the model with no token figures — the
  * resting-state shape `GET /api/health/ai-available` also returns.
+ * `thinkingTokens`: an estimate's own hidden-reasoning allowance, on top of the split.
  */
-export async function describeHealthRun(kind, estimatedTokens) {
+export async function describeHealthRun(kind, estimatedTokens, thinkingTokens = 0) {
   const { describeRun } = await aiRun();
   const split = Object.hasOwn(HEALTH_TOKEN_SPLIT, kind) ? HEALTH_TOKEN_SPLIT[kind] : null;
   if (!split || typeof estimatedTokens !== 'number' || !Number.isFinite(estimatedTokens) || estimatedTokens < 0) {
     return describeRun({ job: 'wiki-health' });
   }
   const input = Math.round(estimatedTokens * split.input);
-  const output = Math.round(estimatedTokens * split.output);
+  const output = Math.round(estimatedTokens * split.output) + thinkingTokens;
   return describeRun({
     job: 'wiki-health',
     inputTokensLow: input, inputTokensHigh: input,
@@ -979,7 +980,11 @@ export async function estimateCompareAll(domain) {
 function compareAllCost(provider, model, pairs) {
   const rate = COMPARE_PAIR_TOKENS[model] || COMPARE_PAIR_TOKENS_DEFAULT;
   const inputTokens = pairs * rate.input;
-  const outputTokens = pairs * rate.output;
+  // An unmeasured model that thinks reasons once a CALL, however few pairs the call holds:
+  // then the replies' visible part (45 a pair) and one allowance for each batch, if that is more.
+  const thinking = rate === COMPARE_PAIR_TOKENS_DEFAULT ? thinkingTokensPerCall(model) : 0;
+  const outputTokens = Math.max(pairs * rate.output,
+    thinking ? pairs * COMPARE_PAIR_TOKENS['gemini-2.5-flash-lite'].output + Math.ceil(pairs / SEMANTIC_BATCH_SIZE) * thinking : 0);
   const promptBound = SEMANTIC_BATCH_SIZE * rate.input * TIER_ESTIMATE_MARGIN;
   let cost;
   if (isFreeModel(model)) {
@@ -1744,6 +1749,8 @@ export async function estimateBrokenLinkFix(domain) {
   const estimatedTokens = needAi.length * EST_TOKENS_PER_BROKEN_TARGET
     + Math.ceil(needAi.length / BROKEN_LINK_BATCH_SIZE) * Math.round((entitySlugs.length + conceptSlugs.length + summarySlugs.length) * 6); // inventory resent per batch
   const { provider, model } = getProviderInfo();
+  // One allowance a call for a model that thinks: its hidden reasoning bills as output.
+  const thinkingTokens = Math.ceil(needAi.length / BROKEN_LINK_BATCH_SIZE) * thinkingTokensPerCall(model);
 
   return {
     totalOccurrences: (report.brokenLinks || []).length,
@@ -1752,7 +1759,8 @@ export async function estimateBrokenLinkFix(domain) {
     needAi: needAi.length,
     inventorySize: entitySlugs.length + conceptSlugs.length + summarySlugs.length,
     estimatedTokens,
-    ...costFields(provider, model, estimatedTokens * HEALTH_TOKEN_SPLIT.brokenLinks.input, estimatedTokens * HEALTH_TOKEN_SPLIT.brokenLinks.output),
+    ...costFields(provider, model, estimatedTokens * HEALTH_TOKEN_SPLIT.brokenLinks.input, estimatedTokens * HEALTH_TOKEN_SPLIT.brokenLinks.output + thinkingTokens),
+    thinkingTokens,
     provider,
     model,
   };
@@ -1984,11 +1992,13 @@ export async function estimateOrphanRescue(domain) {
   const estimatedTokens = Math.ceil(orphans.length / ORPHAN_RESCUE_BATCH_SIZE) * (inventorySize * 6)
     + orphans.length * (ORPHAN_RESCUE_EXCERPT / 4 + 40);
   const { provider, model } = getProviderInfo();
+  const thinkingTokens = Math.ceil(orphans.length / ORPHAN_RESCUE_BATCH_SIZE) * thinkingTokensPerCall(model);
   return {
     orphanCount: orphans.length,
     inventorySize,
     estimatedTokens,
-    ...costFields(provider, model, estimatedTokens * HEALTH_TOKEN_SPLIT.orphans.input, estimatedTokens * HEALTH_TOKEN_SPLIT.orphans.output),
+    ...costFields(provider, model, estimatedTokens * HEALTH_TOKEN_SPLIT.orphans.input, estimatedTokens * HEALTH_TOKEN_SPLIT.orphans.output + thinkingTokens),
+    thinkingTokens,
     provider, model,
   };
 }
@@ -2140,6 +2150,7 @@ export async function planOrphanRescue(domain, opts = {}, onEvent = () => {}) {
 
 // Exposed for unit testing the pure broken-link-fix helpers (v3.0.1-beta.16+).
 export const __testing = {
+  compareAllCost,
   isLexicalVariant,
   buildLinkResolver,
   groupBrokenLinks,

@@ -69,7 +69,7 @@ console.log('§2 the head line, the legend, the names');
   ok(M.viaText('Torelle Brewery') === 'via Torelle Brewery' && M.viaText('Carbon Index', 'Ocean Science') === 'via Carbon Index · Ocean Science', 'via words');
   const ex = M.tierExplain({ tier: 'still', reason: 'slow' });
   ok(ex.title === M.TIER_LINE && /still drawing with the same pages and the same numbers/.test(ex.body[0]) && /not affected/.test(ex.body[0]) && ex.action === 'Open Settings', 'the ⓘ says what changed, that answers are not affected, and opens Settings (c5)', ex);
-  ok(/software/.test(M.tierExplain({ tier: 'light', reason: 'software' }).body[0]) && /battery/.test(M.tierExplain({ tier: 'light', reason: 'battery' }).body[0]), 'the ⓘ names the reason');
+  ok(/software/.test(M.tierExplain({ tier: 'light', reason: 'software' }).body[0]) && /a little less sharp/.test(M.tierExplain({ tier: 'soft', reason: 'slow' }).body[0]), 'the ⓘ names the reason');
   ok(M.insetLabel({ view: 'answer', domain: 'Fermentation' }) === 'You are here · Fermentation' && M.insetLabel({ view: 'connect' }) === 'Both ends of the path', 'the inset captions');
   // Ask redesign (Amendment 6): ONE wording for one fact, in Sources and on the map
   ok(M.UNLINKED === 'stands alone', '★ the unlinked words: "stands alone" (c3, Amendment 6)');

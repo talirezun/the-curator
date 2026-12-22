@@ -22,6 +22,7 @@
  *   F2 its quoted pages and its links stand out: the quoted dots' light above
  *      the stage ≥ 3× the rest's p90, the links' ≥ 2× (Research AND
  *      Links · All — the measured white-out)
+ *   S1 (v4.22.0) the brain behind the answer stays faintly lit on the dark stage
  *   F3 no other page's title, even after a real drag with Titles on; another
  *      domain's name sits at the floor
  *   F4 the fit: every number inside the free area (the element under its
@@ -149,10 +150,10 @@ try {
   for (const theme of THEMES) {
     console.log('\n' + theme + ' · ' + DOMAIN + ' · Q1 ' + Q1.length + ' pages, Q2 ' + Q2.length);
     const page = await CdpPage.create(conn);
-    // the other pages' dots under the focus against the SAME pages' at one brightness (Whole brain),
-    // the median dot: measured with the floor 0.16 / 0.20 (synthetic, dark / light) and 0.28 / 0.12 (a
-    // copy of a ~3,500-page domain), without it 0.39 / 0.28 — the page's colour cancels out
-    const FLOOR_SHARE = theme === 'light' ? 0.25 : 0.33;
+    // S1 (owner, 2026-12-22, replaces "all the other second brains at the lowest brightness" of 2026-12-08): on the dark
+    // stage the brain stays faintly lit behind an answer. What holds: the quoted pages are at least 3 times as bright as
+    // the rest and as the median other page, and the rest is plainly dimmer than at one brightness. Light is unchanged.
+    const FLOOR_SHARE = theme === 'light' ? 0.25 : 0.7;
     await page.setViewport(1440, 900, 1);
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_AND_GL });
@@ -280,6 +281,7 @@ try {
     step('★ F1 · the answer on the map is in focus (one uniform at 1, the root says so)', d1.focus.on && d1.dataFocus && d1.focus.level === 1 && d1.focus.fade === 1, d1.focus);
     const L1 = await light(Q1);
     step('★ F2 · Research: the quoted pages stand out ≥ 3× the rest (light above the stage)', L1.dots === Q1.length && L1.dotX >= 3, strip(L1));
+    step('★ S1 · the quoted pages are ≥ 3× the median other page' + (theme === 'dark' ? ', and the brain behind them is still there (its pages 5 or more above the stage)' : ''), L1.dot >= 3 * L1.other && (theme === 'light' || L1.other >= 5), strip(L1));
     if (L1.links > 0) step('★ F2 · Research: the answer\'s links stand out ≥ 2× the rest', L1.linkX >= 2, strip(L1));
     const f1 = await fitFacts(); const pf1 = await faults();
     step('★ F4 · the fit: every number visible inside the free area, none at an edge, no two overlapping', f1.total === Q1.length && f1.visible === f1.total && f1.edge === 0 && f1.minGap >= f1.badge, f1);
@@ -336,8 +338,8 @@ try {
     const dW = await dbg(); const LW = await light(Q2);
     const glW1 = await S(() => ({ ...window.__gl }));
     step('★ F6 · Whole brain: the focus let go (one brightness), the numbers stay', !dW.focus.on && !dW.dataFocus && dW.focus.level === 0 && dW.focus.fade === 0 && dW.view === 'answer' && (await fitFacts()).total === Q2.length, dW.focus);
-    step('★ F2/F6 · every other page\'s dot sits at the floor under the focus: its median light ≤ ' + Math.round(FLOOR_SHARE * 100) + '% of the same pages\' at one brightness', L2.others > 50 && LW.others > 50 && L2.other <= FLOOR_SHARE * LW.other, { focused: L2.other, whole: LW.other, share: Math.round((L2.other / Math.max(1, LW.other)) * 1000) / 1000 });
-    step('F6 · the rest is brighter again at one brightness (its p90 above the stage ≥ 2× the focused one, or the mean)', LW.restP90 >= 2 * Math.max(1, L2.restP90) || LW.restMean >= 2 * Math.max(0.5, L2.restMean), { focused: strip(L2), whole: strip(LW) });
+    step('★ F2/F6 · every other page\'s dot is faint under the focus: its median light ≤ ' + Math.round(FLOOR_SHARE * 100) + '% of the same pages\' at one brightness', L2.others > 50 && LW.others > 50 && L2.other <= FLOOR_SHARE * LW.other, { focused: L2.other, whole: LW.other, share: Math.round((L2.other / Math.max(1, LW.other)) * 1000) / 1000 });
+    step('F6 · the other pages are brighter again at one brightness', LW.other >= L2.other / FLOOR_SHARE, { focused: strip(L2), whole: strip(LW) });
     step('F10 · no buffer upload while the focus changes (one uniform)', glW1.sub - glW0.sub === 0 && glW1.data - glW0.data === 0, { before: glW0, after: glW1, linksAllToggle: gl0 });
     await shot('whole-brain');
 

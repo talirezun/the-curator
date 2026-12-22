@@ -260,6 +260,72 @@ export function placeLabels(o) {
   return { items: out.map(({ wantHide, ...rest }) => rest), landmarks: marks, prev, titles, badges, dots, leaders };
 }
 
+/**
+ * placeNames(list, { obstacles, width, height }): WHERE EACH DOMAIN'S NAME STANDS (S2, owner 2026-12-22): UNDER its own
+ * cloud as a caption, never over it, never on another name. PURE.
+ *   list  [{ x, low, high, w, h }] the name's middle, the lowest and highest page of its cloud on screen (px), its box
+ *   → [y | null] the middle of each name's box, in the list's order; null: no free place (not drawn)
+ * In order: under the cloud (below another name that is already there); the cloud reaches past the stage or down to a
+ * panel: as low as there is room; above the cloud. Names whose clouds end higher are placed first (o.before: another order).
+ */
+export const NAME_GAP = 15;
+export function placeNames(list, o) {
+  const H = +o.height || 0; const W = +o.width || 0; const obs = o.obstacles || [];
+  const ys = list.map(() => null); const taken = [];
+  const box = (n, y) => ({ x0: n.x - n.w / 2, y0: y - n.h / 2, x1: n.x + n.w / 2, y1: y + n.h / 2 });
+  for (const i of list.map((_, k) => k).sort((a, b) => (o.before ? o.before(list[a], list[b]) : list[a].low - list[b].low) || a - b)) {
+    const n = list[i];
+    if (n.x - n.w / 2 < 0 || n.x + n.w / 2 > W) continue;
+    // from y on, step past whatever is there: down (1) or up (-1), inside [min, max]
+    const slide = (from, dir, min, max) => {
+      let y = from;
+      for (let k = 0; k < 12; k++) {
+        if (y < min || y > max) return null;
+        const b = box(n, y); const hit = taken.concat(obs).find((r) => rectsOverlap(b, r));
+        if (!hit) return y;
+        y = dir > 0 ? hit.y1 + n.h / 2 + 1 : hit.y0 - n.h / 2 - 1;
+      }
+      return null;
+    };
+    const top = n.h / 2 + 4; const bottom = H - n.h / 2 - 4; const under = n.low + NAME_GAP + n.h / 2;
+    let y = slide(under, 1, top, bottom);
+    if (y === null) y = slide(Math.min(under, bottom), -1, Math.max(top, n.high), bottom);
+    if (y === null) y = slide(Math.min(n.high - NAME_GAP - n.h / 2, bottom), -1, top, bottom);
+    if (y !== null) { ys[i] = y; taken.push(box(n, y)); }
+  }
+  return ys;
+}
+
+/**
+ * nameSlide(): THE NAMES WHILE THE MAP TURNS. place(list, o, now) → placeNames' answer, calmed: two names that meet keep
+ * the order they had while their clouds end within ORDER_PX of each other, and a name that has to give way slides to its
+ * new place, unless that would lay its words over another name's (then it goes there at once). `sliding` says whether one
+ * is still on its way. A name that only follows its cloud is never touched. Pure but for its own memory of the last frame.
+ */
+const ORDER_PX = 24;
+export function nameSlide() {
+  let seen = new Map(); let sliding = false;
+  return {
+    place(list, o, now) {
+      const near = (id) => { const p = seen.get(id); return p && now - p.t < 200 ? p : null; };
+      const ys = placeNames(list, { ...o, before: (a, b) => { const p = near(a.id); const q = near(b.id); return p && q && Math.abs(a.low - b.low) < ORDER_PX ? p.y - q.y : a.low - b.low; } });
+      const next = new Map(); sliding = false;
+      const at = list.map((n, i) => {
+        const y = ys[i]; if (y === null) return null;
+        const p = near(n.id); let off = 0;
+        if (p && !o.still) { off = p.off * Math.exp(-(now - p.t) / 90); if (Math.abs(n.low - p.low) < 6 && Math.abs((y - p.y) - (n.low - p.low)) > 6) off += p.y - y; if (Math.abs(off) < 0.5) off = 0; }
+        next.set(n.id, { y, low: n.low, off, t: now });
+        return y + off;
+      });
+      const words = (i) => ({ x0: list[i].x - list[i].w / 2 + 7, x1: list[i].x + list[i].w / 2 - 7, y0: at[i] - list[i].h / 2, y1: at[i] + list[i].h / 2 });
+      list.forEach((n, i) => { const m = next.get(n.id); if (!m || !m.off) return; if (list.some((_, j) => j !== i && at[j] !== null && rectsOverlap(words(i), words(j)))) { m.off = 0; at[i] = m.y; } else sliding = true; });
+      seen = next;
+      return at;
+    },
+    get sliding() { return sliding; },
+  };
+}
+
 /** Every intersection the rules forbid, for tests and for a self-check:
  *  [{ kind, a, b }] — empty when the placement is clean. */
 export function placementFaults(res, lines, obstacles, maxLeader) {

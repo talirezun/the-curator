@@ -100,7 +100,7 @@ export const SOURCE_REFUSALS = Object.freeze([
   'notices-unreadable', 'notices-do-not-name-source', 'download-failed', 'wrong-size', 'wrong-sha256',
   'not-gzip', 'not-zstd', 'zstd-unavailable', 'not-a-tar', 'too-few-entries', 'wrong-tree', 'not-git-source',
   'no-pkgbuild', 'unsafe-asset-name', 'release-unreadable', 'missing-on-release', 'wrong-size-on-release',
-  'wrong-digest-on-release',
+  'wrong-digest-on-release', 'no-digest-on-release',
 ]);
 
 const PLAIN_SEMVER = /^\d+\.\d+\.\d+$/;
@@ -474,24 +474,27 @@ export async function fetchAllSources({
 
 /**
  * Pure. The release as `gh release view --json assets` printed it, against
- * what must be on it: [{name, size, sha256?}]. Exact names; the size of the
- * verified file; GitHub's digest when it records one.
+ * what must be on it: [{name, size, sha256}]. Exact names, the size and the
+ * SHA-256 of the verified file. A file without a checksum on GitHub fails too
+ * (v4.22.0): every installed app refuses such an update.
  */
 export function checkReleaseAssets(release, expected) {
   const assets = release && Array.isArray(release.assets) ? release.assets : null;
   if (!assets) return { ok: false, reason: 'release-unreadable', detail: 'no assets array' };
   const byName = new Map(assets.map((a) => [a && a.name, a]));
-  const missing = [], wrongSize = [], wrongDigest = [];
+  const missing = [], wrongSize = [], wrongDigest = [], noDigest = [];
   for (const e of expected) {
     const a = byName.get(e.name);
     if (!a || (a.state && a.state !== 'uploaded')) { missing.push(e.name); continue; }
     if (e.size != null && Number(a.size) !== e.size) wrongSize.push(`${e.name} (${a.size} bytes, expected ${e.size})`);
-    const d = typeof a.digest === 'string' ? a.digest.replace(/^sha256:/, '') : null;
-    if (d && e.sha256 && d !== e.sha256) wrongDigest.push(`${e.name} (${d}, expected ${e.sha256})`);
+    const d = (/^sha256:([0-9a-f]{64})$/i.exec(String(a.digest)) || [])[1];
+    if (!d) noDigest.push(e.name);
+    else if (d.toLowerCase() !== e.sha256) wrongDigest.push(`${e.name} (${d}, expected ${e.sha256})`);
   }
   if (missing.length) return { ok: false, reason: 'missing-on-release', detail: missing.join(', '), missing };
   if (wrongSize.length) return { ok: false, reason: 'wrong-size-on-release', detail: wrongSize.join('; ') };
   if (wrongDigest.length) return { ok: false, reason: 'wrong-digest-on-release', detail: wrongDigest.join('; ') };
+  if (noDigest.length) return { ok: false, reason: 'no-digest-on-release', detail: `GitHub shows no SHA-256 for ${noDigest.join(', ')}; every installed app would refuse this update` };
   return { ok: true, checked: expected.length };
 }
 
@@ -503,12 +506,13 @@ export function checkReleaseAssets(release, expected) {
 export function expectedReleaseAssets({ setup, sourcesList, assets = RELEASE_SOURCE_ASSETS }) {
   const files = readFileSync(sourcesList, 'utf8').split(/\r?\n/).filter(Boolean);
   const byName = new Map(files.map((f) => [path.basename(f), f]));
-  const out = [{ name: path.basename(setup), size: statSync(setup).size, sha256: null }];
+  const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
+  const out = [{ name: path.basename(setup), size: statSync(setup).size, sha256: sha(setup) }];
   const missing = [];
   for (const a of assets) {
     const f = byName.get(a.asset);
     if (!f) { missing.push(a.asset); continue; }
-    out.push({ name: a.asset, size: statSync(f).size, sha256: a.sha256 || createHash('sha256').update(readFileSync(f)).digest('hex') });
+    out.push({ name: a.asset, size: statSync(f).size, sha256: a.sha256 || sha(f) });
   }
   return { expected: out, missing };
 }
@@ -583,7 +587,7 @@ if (isDirectRun) {
   }
   if (args.sources) writeOutput('sources_list', r.list);
   else if (!args.checkRelease) writeOutput('setup', r.setup);
-  if (args.checkRelease) console.log(`  the release carries all ${r.checked} files, by exact name and size`);
+  if (args.checkRelease) console.log(`  the release carries all ${r.checked} files, by exact name, size and checksum`);
   console.log('publish-win-assets: ok');
 }
 

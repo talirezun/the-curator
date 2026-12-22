@@ -793,8 +793,8 @@ export function createMapController(deps) {
           if (t === tier) { paintHead(); return; }
           tier = t;
           // Only a MEASURED step down is this computer's to remember (audit
-          // F1): battery and a software renderer are read again on the next
-          // open, so they live in memory only — the band and Settings say them.
+          // F1): a software renderer is read again on the next
+          // open, so that lives in memory only: the band and Settings say it.
           if (info && info.remember === true) {
             setting.tier = t;
             setting.measured = { level: t, at: new Date().toISOString() };

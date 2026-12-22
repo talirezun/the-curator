@@ -136,11 +136,15 @@ import { domainIdentityClass } from '../shared/sidebar.js';
 import {
   SYNC_RUN_KINDS, currentSyncRun, lastSyncOutcome, markOutcomeSeen,
   onSyncRunChange, configureSyncRun, startSyncRun, adoptServerSyncJob,
-  dismissDeletionQuestion,
+  dismissDeletionQuestion, onSyncSteps, syncSteps,
 } from '../shared/sync-run.js';
 import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
 // v4.2.1: the deletion guard's question, as a card on this page.
-import { deletionCardHtml, deletionListHtml } from '../shared/sync-deletion-card.js';
+import { deletionListHtml } from '../shared/sync-deletion-card.js';
+// v4.22.0: Backup, live — the picture's model, the steps shown one after the other, the patch in place.
+import { livePicture, viewSteps, TRIPS } from './sync/live.js';
+import { pace } from '../shared/live-steps.js';
+import { patchInPlace } from '../shared/morph.js';
 // The monitor (v3.65.0, M11) that drew the connection strip is gone with the
 // rebuild (phase 5): the object page's ONE sentence says the repository and
 // the last sync, Pro's Connection tab the rest.
@@ -148,7 +152,7 @@ import { backupReportHtml, backupWarningsHtml } from './sync-backup.js';
 // v4.12.0: the Backup page's parts — the this-computer line and name drawer
 // (shared/computer-name.js), the garbled-names flow (views/sync/garbled.js),
 // the drawer kit and the toast.
-import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
+import { openComputerNameDrawer } from '../shared/computer-name.js';
 import { createGarbledFlow, garbledSectionHtml, wireGarbled, focusGarbled } from './sync/garbled.js';
 import { drawerContent } from '../shared/drawer.js';
 import { infoTip } from '../shared/button.js';
@@ -200,6 +204,13 @@ function freshState() {
     filesAll: false,
     domainsSort: null,
     filesSort: null,
+    // v4.22.0: the run whose outcome the picture's line says (shared/sync-run.js's), whether the counts are older
+    // than it (`settling`), what the line says instead of the standing state (`note`: Cancel, what arrived by
+    // itself), and one journey shown once (`once`).
+    outcome: null,
+    settling: false,
+    note: null,
+    once: null,
     acting: null,       // 'sync' | 'push' | 'pull' | 'disconnect' | 'token' | null
     actionMessage: null,
     actionError: null,
@@ -403,6 +414,24 @@ function paintIdle(token) {
     idleRetry = setTimeout(() => { idleRetry = null; paintIdle(token); }, IDLE_RETRY_MS);
     return;
   }
+  patchPage(token);
+}
+
+/**
+ * A background paint: the page patched in place (shared/morph.js), so what moves keeps moving and the focus stays. A
+ * page that is not the connected one, or a patch that cannot finish, is painted whole.
+ */
+function patchPage(token) {
+  if (!isCurrentMount(token)) return;
+  const s = state.status;
+  const page = !state.loading && s && s.configured === true ? document.querySelector('.syn-page.syn-v412') : null;
+  if (page) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = renderConfigured(s);
+    let ok = false;
+    try { ok = patchInPlace(page, tpl.content.firstElementChild); } catch { ok = false; }
+    if (ok) { wireListeners(); return; }
+  }
   preserveMainScroll(() => render(token));
 }
 
@@ -471,6 +500,8 @@ async function settleSyncBadges() {
 export function seedFromSyncRun(st, run, outcome) {
   if (run) {
     st.acting = run.kind;
+    st.outcome = null;
+    st.note = null;
     st.actionMessage = null;
     st.actionError = null;
     st.actionErrorDetail = null;
@@ -480,6 +511,7 @@ export function seedFromSyncRun(st, run, outcome) {
   }
   if (st.acting && SYNC_RUN_KINDS.indexOf(st.acting) !== -1) st.acting = null;
   if (outcome && !outcome.seen) {
+    st.outcome = outcome;
     st.actionMessage = outcome.ok ? outcome.message : null;
     st.actionError = outcome.ok ? null : outcome.error;
     st.actionErrorDetail = outcome.ok ? null : (outcome.detail || null);
@@ -489,6 +521,7 @@ export function seedFromSyncRun(st, run, outcome) {
       : null;
   } else if (outcome && outcome.dismissed) {
     st.deletionAsk = null;
+    st.outcome = null;
   }
   return st;
 }
@@ -502,7 +535,98 @@ function rememberedTab() {
 }
 function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /* not kept */ } }
 
+// ── THE RUN, STEP BY STEP (v4.22.0) ─────────────────────────────────────────
+// The server's steps (shared/sync-run.js onSyncSteps, read only while a run goes and this page listens), shown one
+// after the other by shared/live-steps.js pace(): never ahead of the server, and a step that began and ended between
+// two readings is still seen. `frame` is what is on screen; null at rest, and then nothing on the page moves.
+const HEARD_MS = 10000;   // how long the line says what arrived by itself, before it says again where things stand
+const ONCE_MS = 900;      // one journey (live-steps' 0.8 s) and then the runner leaves the page
+let live = null;
+function freshLive() { return { frame: null, pacer: null, said: [], auto: false, pressed: false, phoneGoes: false, phoneSeen: false, phoneRead: null, done: null, heard: null, timers: [] }; }
+function stopLive() {
+  if (!live) return;
+  if (live.pacer) live.pacer.stop();
+  for (const t of live.timers) clearTimeout(t);
+  live = null;
+}
+/** The frame on screen, with what the last reading adds to a step that has not changed (its count). */
+function liveFrame() {
+  if (!live || !live.frame) return null;
+  const by = Object.fromEntries(live.said.map((x) => [x.id, x]));
+  return live.frame.map((x) => (by[x.id] && by[x.id].state === x.state ? { ...x, ...by[x.id] } : x));
+}
+function showSteps(steps, token) {
+  if (!steps || !steps.length) return;
+  const mine = live;
+  mine.said = viewSteps(steps);
+  if (!mine.pacer) {
+    // A run this page joined is shown where it stands; one pressed here from its first step.
+    const start = mine.pressed ? [] : mine.said;
+    if (start.length) mine.frame = start;
+    mine.pacer = pace({ start, trips: TRIPS, show: (f) => { if (live === mine) { mine.frame = f; patchPage(token); } } });
+  }
+  mine.pacer.push(mine.said);
+}
+/** A reading of the steps: the run's, its end, or the phone's copy. */
+function onSteps(token) {
+  if (!live || !isCurrentMount(token)) return;
+  const s = syncSteps();
+  live.auto = s.auto || live.auto;
+  // The phone's copy has ended: from the next reading on, /overview says what stands (it knows of later backups).
+  const goes = !!(s.phone && s.phone.state === 'doing');
+  if (live.phoneGoes && !goes) loadOverview(token).then(() => { if (live) { live.phoneRead = s.phone && s.phone.id; patchPage(token); } });
+  live.phoneGoes = goes;
+  live.phoneSeen = live.phoneSeen || goes;
+  if (currentSyncRun() && !live.done) {
+    showSteps(s.ended ? s.ended.steps : s.steps, token);
+    if (s.ended) {
+      const mine = live;
+      // The outcome is said when its last step was shown, before the badges are read again.
+      mine.done = (mine.pacer ? mine.pacer.done() : Promise.resolve()).then(() => {
+        if (live !== mine || !isCurrentMount(token)) return;
+        mine.frame = null;
+        if (!s.ended.auto) { state.outcome = s.ended; state.settling = true; }
+        patchPage(token);
+      });
+    }
+  }
+  patchPage(token);
+}
+/** What came or went by itself, once, in the past tense: only when it is news (under two minutes old). */
+function sayHeard(words, how, iconName, at, token, n) {
+  if (!live || !state || state.acting || state.deletionAsk || state.outcome && state.outcome.ok === false) return;
+  const said = { state: 'done', words, at, heard: true };
+  state.note = said;
+  state.outcome = null;
+  const once = how ? { icon: iconName, how, n: Date.parse(at) || 1, label: n ? String(n) : '' } : null;
+  state.once = once;
+  patchPage(token);
+  live.timers.push(
+    setTimeout(() => { if (state.once === once) { state.once = null; patchPage(token); } }, ONCE_MS),
+    setTimeout(() => { if (state.note === said) { state.note = null; patchPage(token); } }, HEARD_MS));
+}
+const isNews = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) && Date.now() - t < 120000; };
+/** The status reading (every 60 s) also says: a backup that goes, the last automatic one, the last handoff. */
+function hearStatus(d, token) {
+  if (!live) return;
+  const auto = d.auto || {};
+  const now = { auto: auto.lastAt || null, handoff: (d.lastHandoff && d.lastHandoff.at) || null };
+  const was = live.heard;
+  live.heard = now;
+  if (d.job && !currentSyncRun()) { adoptServerSyncJob({ running: d.job }); return; }
+  if (!was || currentSyncRun()) return;
+  // One this page followed is said by sayAutoRun, with its number.
+  if (!live.auto && now.auto && now.auto !== was.auto && auto.lastOutcome === 'sent' && isNews(now.auto)) {
+    sayHeard('Automatic backup sent your changes', 'there', 'page', now.auto, token);
+  } else if (now.handoff && now.handoff !== was.handoff && isNews(now.handoff)) {
+    const h = d.lastHandoff;
+    const out = h.direction === 'out';
+    sayHeard(out ? 'A handoff from here went to GitHub' : 'A handoff arrived' + (h.from ? ' from ' + h.from : ''), out ? 'there' : 'back', 'handoff', h.at, token);
+  }
+}
+
 let unsubscribePro = null;
+let unsubscribeSteps = null;
 let unsubscribeStatus = null;
 // Fix round 2 (re-audit R3): a reading someone else asked for that lands
 // while this page's own reads are out is QUEUED (the newest only) and applied
@@ -518,6 +642,8 @@ registerView('sync', {
     state = freshState();
     state.tab = rememberedTab();
     myMountToken = mountToken;
+    stopLive();
+    live = freshLive();
     queuedStatus = null;
     ownStatusSeq = 0;
     // The last visit's readings, at once (see `lastRead`); the reads below
@@ -527,6 +653,7 @@ registerView('sync', {
     // finished while the user was elsewhere: show it, never an idle page.
     seedFromSyncRun(state, currentSyncRun(), lastSyncOutcome());
     unsubscribeSyncRun = onSyncRunChange(() => onSyncRunChanged(mountToken));
+    unsubscribeSteps = onSyncSteps(() => onSteps(mountToken));
     loadGate = createLoadingGate({
       onChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
     });
@@ -555,6 +682,8 @@ registerView('sync', {
 
     return () => {
       if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
+      if (unsubscribeSteps) { unsubscribeSteps(); unsubscribeSteps = null; }
+      stopLive();
       if (unsubscribeStatus) { unsubscribeStatus(); unsubscribeStatus = null; }
       if (idleRetry !== null) { clearTimeout(idleRetry); idleRetry = null; }
       // Timer hygiene (load-bearing): an armed delay timer that survives
@@ -568,7 +697,7 @@ registerView('sync', {
       // A DELETION QUESTION is not an outcome: it stays unseen until it is
       // answered (Cancel or Delete them), so a return re-seeds the same card
       // (seedFromSyncRun) instead of losing it (audit 8; also so on main).
-      if ((state.actionMessage || state.actionError) && !state.deletionAsk) markOutcomeSeen(lastSyncOutcome());
+      if (state.outcome && !state.deletionAsk) markOutcomeSeen(lastSyncOutcome());
     };
   },
 });
@@ -592,8 +721,18 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 // or prune one, and the sidebar must not name a folder that is gone.
 function onSyncRunChanged(mountToken) {
   if (!isCurrentMount(mountToken)) return;
+  // The last steps are still being shown: the outcome waits for them (at most a few seconds), never the reverse.
+  if (!currentSyncRun() && live && live.done) {
+    const { done } = live;
+    done.then(() => { if (live) { live.done = null; if (!currentSyncRun()) onSyncRunChanged(mountToken); } });
+    return;
+  }
   const wasActing = state.acting;
   const run = currentSyncRun();
+  if (live) {
+    if (run) { live.pacer = null; live.done = null; live.frame = null; live.said = []; live.auto = syncSteps().auto; showSteps(syncSteps().steps, mountToken); }
+    else { live.pressed = false; live.pacer = null; live.frame = null; }
+  }
   seedFromSyncRun(state, run, lastSyncOutcome());
   render(mountToken);
   if (!run && state.focusAfterConfirm) {
@@ -604,7 +743,7 @@ function onSyncRunChanged(mountToken) {
     try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
     // Push only / Pull only are Pro's (Changes); with Pro off the run's
     // button is Back up now (phase 5: never body).
-    const btn = btnId && lost ? (document.getElementById(btnId) || document.getElementById('btn-sync-now')) : null;
+    const btn = btnId && lost ? (document.getElementById(btnId) || document.getElementById('btn-sync-now') || document.getElementById(SP.LINE_ID)) : null;
     if (btn && typeof btn.focus === 'function') { try { btn.focus(); } catch { /* not focusable */ } }
   }
   if (!run && state.focusAfterRun) {
@@ -612,13 +751,31 @@ function onSyncRunChanged(mountToken) {
     state.focusAfterRun = null;
     let lost = false;
     try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
-    if (lost) focusFirst([id, 'btn-sync-now']);
+    if (lost) focusFirst([id, 'btn-sync-now', 'btn-sync-again', SP.LINE_ID]);
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
+    const ran = lastSyncOutcome();
     Promise.all([loadStatus(mountToken), loadDomains(mountToken), loadBackup(mountToken)])
-      .then(() => { if (isCurrentMount(mountToken)) { keepLastRead(); render(mountToken); refreshExtras(mountToken); } })
+      .then(() => {
+        if (!isCurrentMount(mountToken)) return;
+        state.settling = false;
+        keepLastRead();
+        patchPage(mountToken);
+        if (ran && ran.auto) sayAutoRun(ran, mountToken);
+        refreshExtras(mountToken);
+      })
       .catch(reportAsyncActionFailure);
   }
+}
+
+/** An automatic backup this page followed has ended: what it sent. (A refusal or a pause is the Automatic backup row's.) */
+function sayAutoRun(ran, token) {
+  const auto = (state.status && state.status.auto) || {};
+  // Its last reading was taken while it went: the server keeps no finished automatic run, the status says it was sent.
+  if (live) live.auto = false;
+  const send = (ran.steps || []).find((x) => x && x.id === 'send' && x.state !== 'failed');
+  if (auto.lastOutcome !== 'sent' || !send) return;
+  sayHeard('Automatic backup sent ' + (send.n > 0 ? send.n + (send.n === 1 ? ' change' : ' changes') : 'your changes'), '', '', auto.lastAt || ran.at, token);
 }
 
 // A write-gate change while this view is mounted (v3.72.1, F3). It always
@@ -815,6 +972,7 @@ function applyStatusReading(token, r) {
     // disconnect, Replace token and a write settling elsewhere all re-read
     // through here, and a visit after them must not paint the read before.
     keepLastRead();
+    hearStatus(data, token);
   } catch (err) {
     if (!isCurrentMount(token)) return;
     // state.status is LEFT as it was: a kept connected read stays painted.
@@ -1005,6 +1163,9 @@ async function refreshExtras(token, pressed) {
   await loadRemote(token);
   if (!isCurrentMount(token)) return;
   state.remoteLoading = false;
+  // /overview was read before this check: what waits, here and for the others, is read again, or it would say "not checked".
+  const known = state.overview && state.overview.remote;
+  if (known && state.remote && state.remote.remoteChecked && known.incoming !== state.remote.behindFiles) await loadOverview(token);
   if (state.remote && state.remote.remoteChecked && state.remote.behindFiles !== before) await loadPending(token);
   paint();
 }
@@ -1036,7 +1197,7 @@ function render(token) {
   // The deletion card's heading keeps the focus (audit m4): a repaint after the
   // run settles (the counts re-read) rebuilds it.
   try {
-    if (document.activeElement && document.activeElement.id === 'sync-deletion-title') state.deletionFocusedToken = null;
+    if (document.activeElement && document.activeElement.id === SP.LINE_ID) state.deletionFocusedToken = null;
   } catch { /* no document focus to read */ }
   // And for any other control this page draws (phase 5): the three run
   // buttons (audit m4), a tab, the "···" trigger, the Files filter with its
@@ -1152,19 +1313,6 @@ function splitDetail() {
     'nothing in your folder is changed.';
 }
 
-/** Back up now: the header's one primary action, its icon spinning while a sync runs. */
-function syncNowButtonHtml(acting, disabled) {
-  // The icon SPINS only while `acting === 'sync'` (this button's own run —
-  // never `push`/`pull`, which are their own buttons with their own labels).
-  // Wrapped in its own span rather than animating the <svg> selected off the
-  // button, at curator-spin's ONE 1.15s cadence (views/sync.css).
-  return '<button type="button" class="btn btn-primary" id="btn-sync-now"' + (disabled ? ' disabled' : '') + '>' +
-    '<span class="sync-now-icon' + (acting === 'sync' ? ' is-spinning' : '') + '">' + icon('refresh', 14) + '</span>' +
-    ' ' + (acting === 'sync' ? 'Backing up…' : SM_BACK_UP_NOW) +
-  '</button>';
-}
-const SM_BACK_UP_NOW = 'Back up now';
-
 /** Send only / Get only — Pro's (Changes; proposal (c)1: Back up now does both, and the deletion guard still asks). */
 function runButtonsHtml(acting, disabled) {
   return SP.kitButton({ kind: 'secondary', id: 'btn-sync-push', disabled: !!disabled, label: acting === 'push' ? 'Sending…' : 'Send only' }) +
@@ -1192,8 +1340,6 @@ function renderConfigured(s) {
   // v4.12.0 — THE BACKUP PAGE (C-9 · C-10 · C-11; pictures b1 b2 b3 p3). One
   // facts object from every reading that has landed (views/sync/model.js).
   const f = SM.backupFacts({ status: s, remote: state.remote, overview: state.overview, originals: state.originals, computers: state.computers });
-  const needs = SM.needItems(f);
-  const place = SM.backUpNowPlace(f, needs);
   const items = SM.backupTabItems(f);
   const tab = activeTab(items, state.tab, pro);
 
@@ -1208,16 +1354,10 @@ function renderConfigured(s) {
   // install shares the other install's repo by design and is not split.
   if (s.splitSyncRepo && !s.adoptedSyncRepo) alerts.push(SP.attentionNotice(SPLIT_TITLE, splitDetail(), 'sync-split'));
   if (crossBusy) alerts.push(SP.attentionNotice('Waiting on another write', crossWriteTitle(), 'sync-busy'));
-  // THE DELETION GUARD'S QUESTION (v4.2.1) replaces the error line: the
-  // count and domains on the card, the list in the reader, never folded.
-  if (state.deletionAsk) {
-    alerts.push('<div class="syn-alert">' + deletionCardHtml(state.deletionAsk.details, { disabled: crossBusy }) + '</div>');
-  } else if (state.actionError) {
-    alerts.push(errorHtml(state.actionError, state.actionErrorDetail, state.actionErrorCode, 'sync-action-error'));
-  }
+  // A run's outcome, its error and the deletion guard's question are the picture's line (v4.22.0); an action that is
+  // no run (Disconnect) still says its error here.
+  if (state.actionError && !state.outcome) alerts.push(errorHtml(state.actionError, state.actionErrorDetail, state.actionErrorCode, 'sync-action-error'));
   alerts.push(renderDisconnect());
-  // AN OUTCOME STAYS ON THE PAGE (v3.71.1).
-  if (state.actionMessage) alerts.push(SP.outcomeNotice(state.actionMessage));
   // Before the server says `needs` (GET /api/sync/overview absent), the
   // report's WARNINGS (a secret in the repository, a folder with its own
   // history) stay on the page as they were — never-hide; with the overview
@@ -1227,18 +1367,30 @@ function renderConfigured(s) {
     if (w) alerts.push('<div class="syn-alert" data-never-pro>' + w + '</div>');
   }
 
-  // A question or a form in the alerts (the deletion card, Replace token, Try
-  // again) carries its own primary: Back up now and the needs' fixes step
-  // down to secondary, so the view still has ONE primary (P7-10).
   const alertsHtml = SP.alertsChild(alerts);
+  const auto = SM.autoBackupModel(state.auto || (s && s.auto));
+  // THE LIVE PICTURE (views/sync/live.js): where the backup stands, or what it does now.
+  const o = state.outcome;
+  const data = (o && o.ok && o.result) || null;
+  const p = livePicture({
+    f, now, pro, auto,
+    frame: liveFrame(), acting: state.settling || SYNC_RUN_KINDS.indexOf(acting) === -1 ? null : acting, runAuto: !!(live && live.auto),
+    outcome: o, settling: state.settling, extras: data ? runExtras(o.kind, data) : '', gap: data ? (o.kind === 'sync' ? data.pushResult || {} : data).warning || '' : '',
+    ask: state.deletionAsk ? state.deletionAsk.details : null,
+    note: state.note ? { ...state.note, more: state.note.more || noteAge(state.note.at, now) } : null,
+    once: state.once, phoneJob: phoneJobShown(), catalogue: isCatalogueCode,
+  });
+  // The alerts' own primary (Try again after a failed status read) comes first: the line's and the needs' step down.
   const asks = SP.primaryCount(alertsHtml) > 0;
-  const glance = SP.glanceHtml(SM.glanceModel(f, now, { pro: isPro() }), checkingFigureHtml(state));
-  const needsHtml = SP.backupNeedsHtml(needs, disabled, asks);
-  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro: isPro(), auto: SM.autoBackupModel(state.auto || (state.status && state.status.auto)) }));
+  let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
+  if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
+  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || SP.primaryCount(pictureHtml) > 0);
+  const place = p.header;
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro, auto }));
 
   let panels = '';
   if (pro) {
-    panels = SP.backupNowPanel({ active: tab === 'now', glanceHtml: glance, needsHtml, rowsHtml });
+    panels = SP.backupNowPanel({ active: tab === 'now', rowsHtml });
     if (items.some((it) => it.id === 'changes')) {
       const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
       panels += SP.changesPanel({
@@ -1267,19 +1419,26 @@ function renderConfigured(s) {
 
   return '<div class="syn-page syn-v412" data-syn-mode="' + (pro ? 'pro' : 'simple') + '">' + SP.backupPage({
     pro,
-    headline: SM.backupHeadline(f),
-    // A page painted from a kept read says it is checking (see `lastRead`),
-    // right after the sentence it qualifies.
-    statusMark: checkingNoteHtml(state),
-    thisLineHtml: thisComputerLine({ computers: state.computers, idPrefix: 'syn', showCount: 'back up to ' + f.repo }),
-    backUpHtml: SP.backUpNowButton(asks && place === 'primary' ? 'secondary' : place, acting, disabled),
+    backUpHtml: SP.backUpNowButton(asks && place === 'primary' ? 'secondary' : place, state.settling ? 'settling' : acting, disabled),
+    pictureHtml,
     alertsHtml,
-    glanceHtml: glance,
     needsHtml,
     rowsHtml,
     tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
     panelsHtml: panels,
   }) + '</div>';
+}
+
+/** The phone's copy as a job: while it goes, when it failed, and when it ended until /overview was read after it. */
+function phoneJobShown() {
+  const p = syncSteps().phone;
+  return p && p.state === 'done' && (!live || !live.phoneSeen || live.phoneRead === p.id) ? null : p;
+}
+
+/** "Just now." / "2 min ago." */
+function noteAge(at, now) {
+  const a = SM.ageOf(at, now);
+  return a ? a.charAt(0).toUpperCase() + a.slice(1) + '.' : '';
 }
 
 // ── v4.12.0: the Backup page's drawers (b4 originals, b5 connection, the
@@ -1557,6 +1716,14 @@ export function formatSyncTime(iso, nowMs) {
 // Entered synchronously by real click/input events — reading myMountToken
 // fresh inside each handler body is safe (see the file-header comment).
 
+// A patched page keeps its nodes, so a node is wired once.
+const wired = new WeakSet();
+function unwired(el) {
+  if (!el || wired.has(el)) return false;
+  wired.add(el);
+  return true;
+}
+
 function wireListeners() {
   if (!state.status || !state.status.configured) {
     // The page's own delegated presses (Try again after a failed read).
@@ -1565,24 +1732,24 @@ function wireListeners() {
   }
 
   const nowBtn = document.getElementById('btn-sync-now');
-  if (nowBtn) nowBtn.addEventListener('click', () => onAction('sync', myMountToken));
+  if (unwired(nowBtn)) nowBtn.addEventListener('click', () => onAction('sync', myMountToken));
   const pushBtn = document.getElementById('btn-sync-push');
-  if (pushBtn) pushBtn.addEventListener('click', () => onAction('push', myMountToken));
+  if (unwired(pushBtn)) pushBtn.addEventListener('click', () => onAction('push', myMountToken));
   const pullBtn = document.getElementById('btn-sync-pull');
-  if (pullBtn) pullBtn.addEventListener('click', () => onAction('pull', myMountToken));
+  if (unwired(pullBtn)) pullBtn.addEventListener('click', () => onAction('pull', myMountToken));
   wirePage(myMountToken);
   const discCancel = document.getElementById('btn-disconnect-cancel');
-  if (discCancel) discCancel.addEventListener('click', () => {
+  if (unwired(discCancel)) discCancel.addEventListener('click', () => {
     state.disconnectConfirmOpen = false;
     render(myMountToken);
     focusFirst(['sync-more', 'btn-sync-now']);
   });
   const discConfirm = document.getElementById('btn-disconnect-confirm');
-  if (discConfirm) discConfirm.addEventListener('click', () => onDisconnect(myMountToken));
+  if (unwired(discConfirm)) discConfirm.addEventListener('click', () => onDisconnect(myMountToken));
 
   // The deletion guard's card (v4.2.1).
   const delCancel = document.getElementById('btn-deletions-cancel');
-  if (delCancel) delCancel.addEventListener('click', () => {
+  if (unwired(delCancel)) delCancel.addEventListener('click', () => {
     const ask = state.deletionAsk;
     if (!ask) return;
     dismissDeletionQuestion(ask.outcome);
@@ -1592,16 +1759,17 @@ function wireListeners() {
     // An incoming question cancelled: this computer still has the pages
     // GitHub no longer does, and every later sync asks again (audit m2). Say
     // the way that puts them back (measured: Disconnect, then Merge).
-    state.actionMessage = 'Cancelled. Nothing was changed: no file was deleted here or on GitHub.' +
+    state.outcome = null;
+    state.note = { state: 'still', words: 'Cancelled', more: 'Nothing was changed: no file was deleted here or on GitHub.' +
       (ask.details && ask.details.direction === 'in'
         ? ' To put these pages back on GitHub, open Connection and choose Disconnect, then connect to the same repository again with “Send this computer’s folder” and choose Merge — keep both.'
-        : '');
+        : '') };
     render(myMountToken);
     const now = document.getElementById('btn-sync-now');
     if (now && typeof now.focus === 'function') { try { now.focus(); } catch { /* not focusable */ } }
   });
   const delShow = document.getElementById('btn-deletions-show');
-  if (delShow) delShow.addEventListener('click', () => {
+  if (unwired(delShow)) delShow.addEventListener('click', () => {
     const ask = state.deletionAsk;
     if (!ask) return;
     openReader({
@@ -1613,7 +1781,7 @@ function wireListeners() {
     }, myMountToken);
   });
   const delConfirm = document.getElementById('btn-deletions-confirm');
-  if (delConfirm) delConfirm.addEventListener('click', () => {
+  if (unwired(delConfirm)) delConfirm.addEventListener('click', () => {
     const ask = state.deletionAsk;
     if (!ask || currentSyncRun()) return;
     const tokens = ask.confirmed.concat([ask.details.confirmToken]);
@@ -1624,7 +1792,7 @@ function wireListeners() {
   // When a question appears (a new one: each token once), the focus goes to
   // its heading, so a keyboard user starts at the card, not at the top of the
   // page (audit m4). A repaint of the same question leaves the focus alone.
-  const delTitle = document.getElementById('sync-deletion-title');
+  const delTitle = document.getElementById(SP.LINE_ID);
   if (delTitle && state.deletionAsk && state.deletionFocusedToken !== state.deletionAsk.details.confirmToken) {
     state.deletionFocusedToken = state.deletionAsk.details.confirmToken;
     try { delTitle.focus(); } catch { /* not focusable right now */ }
@@ -1678,15 +1846,21 @@ function wirePage(token) {
   let root = null;
   try { root = document.querySelector('.syn-page'); } catch { root = null; }
   if (!root) return;
-  root.addEventListener('click', (e) => {
+  if (unwired(root)) root.addEventListener('click', (e) => {
     const t = e.target && e.target.closest ? e.target.closest('[data-syn-act]') : null;
     if (!t || !root.contains(t)) return;
     const act = t.getAttribute('data-syn-act');
     if (t.getAttribute('aria-disabled') === 'true') return;
     if (act === 'open-shared') navigate('shared');
+    // The name drawer (shared/computer-name.js); a saved name is read again here.
+    else if (act === 'rename') {
+      openComputerNameDrawer({ returnFocusTo: t.id, token, computers: state.computers,
+        onSaved: () => { Promise.all([loadBackup(token), loadStatus(token)]).then(() => { if (isCurrentMount(token)) render(token); }); } });
+    }
     // v4.12.0: a need's fix (the Back up now one carries #btn-sync-now and is
     // wired by id in wireListeners), a row's link, the report.
     else if (act === 'need-open-report') openBackupDrawer('report', token, t.id || null);
+    else if (act === 'try-again') onAction((state.outcome && state.outcome.kind) || 'sync', token);
     else if (act === 'need-back-up-now') { if (t.id !== 'btn-sync-now') onAction('sync', token); }
     else if (act === 'open-originals' || act === 'open-changes' || act === 'open-connection') openBackupDrawer(act.slice(5), token, 'syn-open-' + act.slice(5));
     else if (act === 'disconnect-open') openDisconnect(token);
@@ -1704,20 +1878,14 @@ function wirePage(token) {
       }).catch(() => {});
     }
   });
-  // v4.12.0: each row opens its drawer; "This computer: … · Rename" opens the
-  // name drawer (shared/computer-name.js), and a saved name is re-read here.
+  // v4.12.0: each row opens its drawer.
   const rows = root.querySelector('[data-syn-list]');
   // Cold gate 3: the Automatic backup row opens the connection drawer on its switch.
-  if (rows) wireRows(rows, (id) => (id === 'auto' ? openAutoSwitch(token) : openBackupDrawer(id, token, 'syn-open-' + id)));
-  wireThisComputerLine(root, {
-    token,
-    computers: state.computers,
-    onSaved: () => { Promise.all([loadBackup(token), loadStatus(token)]).then(() => { if (isCurrentMount(token)) render(token); }); },
-  });
+  if (unwired(rows)) wireRows(rows, (id) => (id === 'auto' ? openAutoSwitch(token) : openBackupDrawer(id, token, 'syn-open-' + id)));
   const head = root.querySelector('.syn-head');
-  if (head) wireTabs(head, (id) => switchTab(id));
+  if (unwired(head)) wireTabs(head, (id) => switchTab(id));
   const changes = root.querySelector('[data-syn-panel="changes"]');
-  if (changes) {
+  if (unwired(changes)) {
     wireSegmented(changes, (id) => {
       state.filesDir = id === 'down' ? 'down' : 'up';
       state.filesAll = false;
@@ -1753,13 +1921,18 @@ async function onAction(kind, token, opts) {
   // one beside it (that second run used to die with "Another sync check was
   // running at the same time" — what the owner read as "cancelled").
   if (currentSyncRun()) return;
-  // The button pressed is disabled while the run goes, so the browser drops
-  // its focus to the body; the settle puts it back (phase 5, never body).
+  if (live) live.pressed = true;
+  state.outcome = null;
+  state.note = null;
+  state.once = null;
+  // A pressed button that goes with the paint (Try again, a need's) hands its
+  // focus on; the settle puts it back (phase 5, never body).
   if (!state.focusAfterConfirm) state.focusAfterRun = kind === 'push' ? 'btn-sync-push' : kind === 'pull' ? 'btn-sync-pull' : 'btn-sync-now';
   state.actionMessage = null;
   state.actionError = null;
   state.acting = kind;
   render(token);
+  if (safeActive() === document.body) focusFirst(['btn-sync-now']);
   // The run belongs to the SHELL (shared/sync-run.js), not to this mount:
   // the request is never aborted, and its result is NOT dropped when the
   // user navigates away. Whichever mount is current when it settles paints
@@ -1829,6 +2002,13 @@ function nameList(names) {
   const shown = names.slice(0, PRUNED_NAMES_SHOWN);
   const rest = names.length - shown.length;
   return shown.join(', ') + (rest > 0 ? ', and ' + rest + ' more' : '');
+}
+
+/** What a finished run must say beside its counts: folders it removed or kept, copies it kept, a renamed branch. */
+function runExtras(kind, data) {
+  const pull = kind === 'sync' ? data.pullResult || {} : kind === 'pull' ? data : {};
+  const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) + '.' : '');
+  return SM.withHealedLine([cap(describePruned(pull.pruned)), cap(describePruneKept(pull.prunedKept)), typeof pull.settled === 'string' ? pull.settled : ''].filter(Boolean).join(' '), data);
 }
 
 function describePruned(pruned) {

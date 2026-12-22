@@ -20,7 +20,7 @@
  *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · fitAnswer({force}) · openTip() · destroy()
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
- *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
+ *   stage.tier ('full'|'soft'|'light'|'still'|null) · stage.tierReason (plain words)
  *   MOVING AROUND (CN-23): drag turns, right-drag or Shift-drag moves, the
  *   wheel or a pinch zooms toward the cursor (damped), a double-click on a
  *   dot flies to it, on empty space (or Esc) steps back; titles appear as
@@ -80,14 +80,15 @@
  */
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
-import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, REASONS, targetTier } from './tiers.js';
-import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
+import { chooseTier, createPace, WINDOW_MS, SLOW_APART_MS, WARM_MS, TIERS, REASONS, targetTier } from './tiers.js';
+import { placeLabels, nameSlide, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, FEW, fewGain, fewShare, fewLift, roomAllowance, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
 import { selectCardHtml } from './select-card.js';
+import { createPart, createPool, createSvgPool } from './overlay.js';
 import { layersPanelHtml } from './layers-panel.js';
 import { waitOf, partWait, waitDelay, waitCardHtml } from './wait.js';
 import { segmented, wireSegmented } from '../tabs.js';
@@ -139,11 +140,15 @@ const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
  *  view) and less only where the sum would saturate, rising back to 1 as one
  *  zooms in. The dots, the answer's links, a lit or read page are untouched
  *  (the lit pages still pop). One static figure per link vertex and the
- *  camera's own depth: no upload on a toggle, no frame of its own. The light
- *  stage blends normally and is unchanged. Measured with
+ *  camera's own depth: no upload on a toggle, no frame of its own. Measured with
  *  scripts/e2e-constellation-density.mjs (3,500 pages, 17,864 links;
- *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged). */
+ *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged).
+ *  THE LIGHT STAGE (S3, owner 2026-12-22): there links blend normally and never blow out, but 17,900 of them cover
+ *  the ground: 3,500 pages were a solid blue disc. The same gain on each link's alpha, from a smaller overlap on; not
+ *  under `min`, where 8-bit colour rounds a link's few levels into another hue. Behind an answer it is let go (that
+ *  picture was right). At 20,000 pages the middle is still nearly full: the dots alone fill it. */
 const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
+const DENSITY_LIGHT = Object.freeze({ links: 1.5, min: 0.11 });
 
 /** A SMALL BRAIN (v4.19.0, F22; navigate.js FEW has the rule and the why): the
  *  opposite of the dense overview. Uniforms set from the number of pages on the
@@ -177,6 +182,13 @@ const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
  *  restored answer drew at uFade 0 — the rest at full brightness (rest p90 92
  *  vs 27) — and with Links · All the whole stage was white (median 216 of 255,
  *  the answer's dots 1.47× the rest). */
+/** S1 (owner, 2026-12-22; replaces "at the lowest brightness" of 2026-12-08 on the DARK stage): behind an answer the brain
+ *  stays faintly lit. Three dimmings had multiplied to 0.3 % of a link's resting light. Now ONE: `web`, a resting link's
+ *  alpha behind an answer (0.13 at rest; light goes with its square: 12 %), the same share in Full and Light; `dot`, the
+ *  most another page's dot may have; `lightMin`: Light's links are drawn stronger (no glow), so behind an answer the
+ *  dense overview's gain may go lower there (at 20,000 pages they made a red glare). Measured at 60, 3,500 and 20,000 pages: the quoted pages stay ≥ 12× the rest's p90
+ *  and ≥ 4× the median other dot (e2e-constellation-focus asks for 3). Links · All keeps its two floors. */
+const BEHIND = Object.freeze({ dot: 0.22, web: 0.045, lightMin: 0.32 });
 const FOCUS_MS = 900;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,14 +244,6 @@ async function getJson(fetchFn, url, etag) {
   } catch { return { status: 0, data: null }; }
 }
 
-async function batteryState() {
-  try {
-    if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') return null;
-    const b = await Promise.race([navigator.getBattery(), new Promise((r) => setTimeout(() => r(null), 300))]);
-    return b ? b.charging === false : null;
-  } catch { return null; }
-}
-
 /** The mounted stage. */
 /** The maps that may take the page's tool keys (newest last); one answers. */
 const LIVE_STAGES = [];
@@ -258,7 +262,7 @@ export async function mountStage(el, o) {
   if (!el || typeof el.appendChild !== 'function') throw new Error('mountStage: an element is required');
   const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (u, i) => fetch(u, i);
   let setting = ['auto', 'full', 'light', 'off'].includes(opts.mode) ? opts.mode : 'auto';
-  let remembered = ['full', 'light', 'still'].includes(opts.rememberedTier) ? opts.rememberedTier : null;
+  let remembered = TIERS.includes(opts.rememberedTier) ? opts.rememberedTier : null;
 
   // ── DOM ────────────────────────────────────────────────────────────────
   const root = document.createElement('section');
@@ -537,17 +541,26 @@ export async function mountStage(el, o) {
       const y0 = Math.min(...hs.map((p) => Y(p.y) - p.d.rw * k * 0.6)) - 3; const y1 = Math.max(...hs.map((p) => Y(p.y) + p.d.rw * k * 0.6)) + 3;
       svg += '<rect class="cst-inset-frame" x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (y1 - y0).toFixed(1) + '" rx="2"/>';
     }
-    // the camera: where it looks (a dot) and which way (a short wedge), seen from above
+    // the camera: where it looks (a dot) and which way (a short wedge), seen from above. Only these two move with the
+    // camera: they are drawn once and moved (overlay.js says why), the clouds are written again when they change
+    const s = insetEl.querySelector('svg');
+    if (s._clouds !== svg) {
+      s._clouds = svg; s.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Hd); s.setAttribute('width', Wd); s.setAttribute('height', Hd);
+      s.innerHTML = svg + (G ? '<path class="cst-inset-cam"/><circle class="cst-inset-target" r="2.5"/>' : '');
+    }
     if (G) {
       const T = G.controls.target; const C = G.camera.position;
       const tx = X(T.x); const ty = Y(T.z); let vx = T.x - C.x; let vz = T.z - C.z; const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl;
       const bx = tx - vx * 14; const by = ty - vz * 14; const px = -vz * 6; const py = vx * 6;
-      svg += '<path class="cst-inset-cam" d="M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (bx + px).toFixed(1) + ' ' + (by + py).toFixed(1) + ' L' + (bx - px).toFixed(1) + ' ' + (by - py).toFixed(1) + ' Z"/>' +
-        '<circle class="cst-inset-target" cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="2.5"/>';
+      let cam = s.querySelector('.cst-inset-cam');
+      if (!cam) { s.insertAdjacentHTML('beforeend', '<path class="cst-inset-cam"/><circle class="cst-inset-target" r="2.5"/>'); cam = s.querySelector('.cst-inset-cam'); }
+      cam.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (bx + px).toFixed(1) + ' ' + (by + py).toFixed(1) + ' L' + (bx - px).toFixed(1) + ' ' + (by - py).toFixed(1) + ' Z');
+      const at = s.querySelector('.cst-inset-target'); at.setAttribute('cx', tx.toFixed(1)); at.setAttribute('cy', ty.toFixed(1));
     }
-    const s = insetEl.querySelector('svg'); s.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Hd); s.setAttribute('width', Wd); s.setAttribute('height', Hd); s.innerHTML = svg;
     const d = camDom && here.has(camDom) ? domainOf(camDom) : domainOf(st.domain);
-    insetEl.querySelector('.cst-inset-label').innerHTML = (st.view === 'connect' && !camDom ? '' : '<i class="cst-dot" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '"></i>') + esc(W.insetLabel({ view: camDom && here.has(camDom) ? 'answer' : st.view, domain: d ? d.label : st.domain }));
+    const label = insetEl.querySelector('.cst-inset-label');
+    const html = (st.view === 'connect' && !camDom ? '' : '<i class="cst-dot" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '"></i>') + esc(W.insetLabel({ view: camDom && here.has(camDom) ? 'answer' : st.view, domain: d ? d.label : st.domain }));
+    if (label._html !== html) { label._html = html; label.innerHTML = html; }
   }
 
   // ── data ───────────────────────────────────────────────────────────────
@@ -765,7 +778,10 @@ export async function mountStage(el, o) {
       return { webgl: true, renderer: String(s || '') };
     } catch { return { webgl: false, renderer: '' }; }
   }
-  const env = { webgl: true, renderer: '', onBattery: null };
+  const env = { webgl: true, renderer: '' };
+  /** This computer's level by the one rule (tiers.js), with what is known of it. */
+  const choose = (x) => chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, sharp: (window.devicePixelRatio || 1) > 1, ...x });
+  const isFull = () => tier === 'full' || tier === 'soft'; // soft: the full map, less sharp
   function applyTier(next, why, info) {
     const prevTier = tier;
     tier = next.tier; tierKey = next.reason; tierReason = next.words || ''; lighter = !!next.lighter;
@@ -828,7 +844,7 @@ export async function mountStage(el, o) {
     const stageRgb = srgb(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#EFF1F7');
     const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
     const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) }, uFocus: { value: focus.to },
-      uDenseKL: { value: DENSITY.links }, uDenseMin: { value: DENSITY.min },
+      uDenseKL: { value: LS ? DENSITY_LIGHT.links : DENSITY.links }, uDenseMin: { value: LS ? DENSITY_LIGHT.min : DENSITY.min },
       uFew: { value: fewGain(N) }, uFewR: { value: 1 }, uFewLink: { value: 1 }, uFewAll: { value: 1 } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
@@ -920,7 +936,7 @@ export async function mountStage(el, o) {
         // THE ANSWER FOCUS: a page that is not the answer's (not lit, not pinned,
         // not read or sent by its title) is drawn at the ONE lowest brightness, and its layer marks with it
         ' float ans = max(step(0.01, lit), max(' + pinExpr + ', max(on(4.0), tonly))); vFoc = uFocus * (1.0 - ans);' +
-        ' vA = mix(vA, min(vA, ' + FAINT_ALPHA.toFixed(3) + '), vFoc);' +
+        ' vA = mix(vA, min(vA, ' + (LS ? FAINT_ALPHA : BEHIND.dot).toFixed(3) + '), vFoc);' +
         ' gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying float vFew; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
         'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
@@ -971,10 +987,10 @@ export async function mountStage(el, o) {
     webGeo.setAttribute('kpair', new THREE.BufferAttribute(wk.subarray(0, e * 2), 1));
     webGeo.setAttribute('lam', new THREE.BufferAttribute(wl.subarray(0, e * 2), 1));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
-      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin; varying vec3 vC; varying float vF; varying float vG;\n' +
+      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin, uFocus, uRest; varying vec3 vC; varying float vF; varying float vG;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         // the dense overview: a link is one pixel wide, so its overlap = link length per world area × the world one pixel covers
-        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = ' + (LS ? '1.0' : 'clamp(uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6), uDenseMin, 1.0)') + '; vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
+        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6); vG = clamp(vG, ' + (LS ? 'uDenseMin' : 'mix(uDenseMin, ' + BEHIND.lightMin.toFixed(2) + ', uFocus * step(1.5, uRest))') + ', 1.0); vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
         ' gl_Position = projectionMatrix * mvw; }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
@@ -988,8 +1004,8 @@ export async function mountStage(el, o) {
       // A link with a faint end (vF): not drawn under The answer's, drawn at FAINT_ALPHA of All's under All.
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
-        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink; gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
-        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a * uFewLink, 1.0) * vG * wf; gl_FragColor = vec4(vC * a, a); }' });
+        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf * vG); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink * mix(vG, 1.0, uFade); gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(mix(0.13 * uRest, 0.045, uFade), ' + BEHIND.web.toFixed(3) + ' * uRest, uFocus); a = min(a * uFewLink, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -1056,13 +1072,13 @@ export async function mountStage(el, o) {
     const gain = off ? 1 : fewGain(D.N); const U = G.U;
     U.uFew.value = gain;
     U.uFewLink.value = fewLift(gain, 0.13 * U.uRest.value, FEW.linkRest);
-    U.uFewAll.value = fewLift(gain, G.lightStage ? LIGHT_STAGE_ALL : tier === 'full' ? LINKS_ALL.full : LINKS_ALL.light, FEW.linkAll);
+    U.uFewAll.value = fewLift(gain, G.lightStage ? LIGHT_STAGE_ALL : isFull() ? LINKS_ALL.full : LINKS_ALL.light, FEW.linkAll);
     U.uFewR.value = Math.max(1, Math.min(G.renderer.getPixelRatio(), gain));
   }
   function configureScene() {
     if (!G) return;
     // the light stage: no bloom and no stars — it renders directly, as Light does (LM-4)
-    const full = tier === 'full' && !G.lightStage;
+    const full = isFull() && !G.lightStage;
     // Full draws through the composer, which encodes the space's colour once
     // more on the way out (#0B0E1C read as #3A425E). The pages and links keep
     // the renderer's sRGB output — their brightness is the network you see at
@@ -1605,7 +1621,7 @@ export async function mountStage(el, o) {
   // ── the frame ──────────────────────────────────────────────────────────
   function onFrame(t, dt) {
     if (destroyed) return false;
-    measureFrame(dt);
+    if (measureFrame(dt)) return true;
     if (!G || tier === 'still') { placeOverlay(); return probeTick(); }
     const now = performance.now();
     G.U.uTime.value = now / 1000;
@@ -1642,10 +1658,10 @@ export async function mountStage(el, o) {
     const eps = 1e-5 * Math.max(1, P.distanceTo(Tg));
     const camMoved = Math.abs(P.x - was[0]) + Math.abs(P.y - was[1]) + Math.abs(P.z - was[2]) + Math.abs(Tg.x - was[3]) + Math.abs(Tg.y - was[4]) + Math.abs(Tg.z - was[5]) > eps;
     timing.lastCam = [P.x, P.y, P.z, Tg.x, Tg.y, Tg.z];
-    if (tier === 'full' && !G.lightStage) G.composer.render(); else G.renderer.render(G.scene, G.camera);
+    if (isFull() && !G.lightStage) G.composer.render(); else G.renderer.render(G.scene, G.camera);
     placeOverlay();
     updateWhere();
-    const busy = moving || camMoved || now < timing.flareUntil || now < timing.traceUntil;
+    const busy = moving || camMoved || slide.sliding || now < timing.flareUntil || now < timing.traceUntil;
     return probeTick() || busy;
   }
 
@@ -1662,16 +1678,23 @@ export async function mountStage(el, o) {
     if (typeof opts.busy === 'function' && opts.busy() === true) return false;
     return timing.stoodAt !== null && performance.now() - timing.stoodAt >= WARM_MS;
   }
+  /** → true: this frame draws nothing (is the computer only busy? tiers.js). What was moving goes on where it stopped. */
   function measureFrame(dt) {
-    if (G && timing.stoodAt === null) timing.stoodAt = performance.now();
-    const w = pace.frame(dt, performance.now(), counts());
-    if (!w) return;
-    lastProbe = { p90: w.p90, slow: w.slow };
+    const now = performance.now();
+    if (G && timing.stoodAt === null) timing.stoodAt = now;
+    const held = pace.asking;
+    if (held) { for (const f of [timing.flight, timing.fade, timing.focus]) if (f) f.t0 += dt; if (timing.turnUntil > now) timing.turnUntil += dt; }
+    const w = held ? pace.blank(dt, now, counts()) : pace.frame(dt, now, counts());
+    if (w) decide(w);
+    return held || pace.asking;
+  }
+  function decide(w) {
+    lastProbe = { p90: w.p90, slow: w.slow, busy: !!w.busy };
     if (timing.probe) { timing.probe = null; probeState = 'done'; }
     if (w.down) {
-      const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered, slow: true, current: tier, currentReason: tierKey });
+      const next = choose({ remembered, slow: true, current: tier, currentReason: tierKey });
       if (next.tier !== tier) { applyTier(next, 'slow, p90 ' + Math.round(w.p90) + ' ms'); probeLater(); }
-    } else if (w.slow > 0) probeLater(SLOW_APART_MS); // a slow moment is asked again later, never believed at once
+    } else if (w.slow > 0 && !w.busy) probeLater(SLOW_APART_MS); // a slow moment is asked again later, never believed at once
   }
   const pace = createPace();
   let lastProbe = null;
@@ -1685,6 +1708,21 @@ export async function mountStage(el, o) {
 
   // ── the overlay: badges, titles, names, rings, leaders ─────────────────
   const badgeEls = new Map(); // n → button
+  const marksSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  marksSvg.setAttribute('class', 'cst-marks-svg'); marksEl.appendChild(marksSvg);
+  // every word and line a frame draws, kept and moved, never written as new nodes (overlay.js says why)
+  const over = {
+    titles: createPool(titlesEl, () => createPart('span', { text: true })),
+    leaders: createSvgPool(leadersEl, 'line'), viaDots: createSvgPool(leadersEl, 'circle'), edges: createSvgPool(leadersEl, 'line'),
+    names: createPool(namesEl, () => { const p = createPart('span', { text: true }); p.count = createPart('span', { text: true }).off(); p.el.appendChild(p.count.el); return p; }),
+    rings: createPool(ringsEl, () => createPart('i')),
+    navLabels: createPool(navLabelsEl, () => createPart('span', { text: true })),
+    navLeaders: createSvgPool(marksSvg, 'line'), marks: createSvgPool(marksSvg, 'circle'), cardLeaders: createSvgPool(marksSvg, 'line'),
+  };
+  const line = (p, cls, s) => p.cls(cls).attr('x1', s[0].toFixed(1)).attr('y1', s[1].toFixed(1)).attr('x2', s[2].toFixed(1)).attr('y2', s[3].toFixed(1));
+  const circle = (p, cls, x, y, r) => p.cls(cls).attr('cx', x.toFixed(1)).attr('cy', y.toFixed(1)).attr('r', String(r));
+  const clearNavOverlay = () => { over.navLabels.clear(); over.navLeaders.clear(); over.marks.clear(); over.cardLeaders.clear(); };
+  const clearAnswerOverlay = () => { over.titles.clear(); over.leaders.clear(); over.viaDots.clear(); over.edges.clear(); over.names.clear(); over.rings.clear(); };
   function syncBadges() {
     const want = st.view === 'connect'
       ? st.steps.map((s, k) => ({ n: k + 1, ref: { domain: s.domain, path: s.path }, title: s.title, gi: giOf(s) }))
@@ -1777,22 +1815,57 @@ export async function mountStage(el, o) {
     return out;
   }
 
+  /**
+   * WHERE THE PANELS ARE, read ONCE per frame and BEFORE the frame writes anything: the page is laid out then, so the
+   * reading costs nothing. Read again after a write (as until v4.21.1: after the titles, for the zoom's titles and again
+   * for the cards) it made the browser lay the page out in the middle of the frame.
+   * `forget()` is for the few moments a frame itself changes a panel (the legend's words): measured afresh.
+   */
+  let boxes = null;
+  const forget = () => { boxes = null; };
+  function measured() {
+    if (boxes) return boxes;
+    const stage = stageRect(); const cards = [];
+    for (const c of [selCardEl, hovCardEl]) {
+      if (c.hidden) continue;
+      const r = c.getBoundingClientRect(); cards.push({ x0: r.left - stage.left - 4, y0: r.top - stage.top - 4, x1: r.right - stage.left + 4, y1: r.bottom - stage.top + 4 });
+      if (!cardSize.has(c)) cardSize.set(c, { w: c.offsetWidth || 260, h: c.offsetHeight || 110 });
+    }
+    if (cards.length) for (const b of badgeEls.values()) if (!b.hidden && b._at) { const q = b.getBoundingClientRect(); b._box = { dx: q.left - stage.left - b._at[0], dy: q.top - stage.top - b._at[1], w: q.width, h: q.height }; }
+    boxes = { stage, panels: obstacles(), cards };
+    return boxes;
+  }
+  /** A number's place: the button is moved by its transform only, so its box moves with it. */
+  function placeBadge(b, it) {
+    if (b.hidden) { b.hidden = false; b._box = null; }
+    b._at = [+(it.bx - 10).toFixed(1), +(it.by - 10).toFixed(1)];
+    b.style.transform = 'translate(' + b._at[0].toFixed(1) + 'px,' + b._at[1].toFixed(1) + 'px)';
+  }
+  /** Its box now, for the cards: from the frame's reading; only a number that has just appeared or changed its size is read by itself. */
+  function badgeBox(b) {
+    const s0 = measured().stage;
+    if (!b._box) { const q = b.getBoundingClientRect(); return { x0: q.left - s0.left - 4, y0: q.top - s0.top - 4, x1: q.right - s0.left + 4, y1: q.bottom - s0.top + 4 }; }
+    const x = b._at[0] + b._box.dx; const y = b._at[1] + b._box.dy;
+    return { x0: x - 4, y0: y - 4, x1: x + b._box.w + 4, y1: y + b._box.h + 4 };
+  }
+
   function project(g, cam, w, h) {
     const v = new THREE.Vector3(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]).project(cam);
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, vis: v.z <= 1 && v.z >= -1 };
   }
 
-  let lastGeometry = null;
+  let lastGeometry = null; const slide = nameSlide();
   function placeOverlay() {
     if (tier === 'still' || !G || useStillView()) return; // the still drawing keeps its own geometry (drawStill)
-    const { w, h } = stageRect();
+    forget();
+    const { w, h } = measured().stage;
     const cam = G.camera;
     const items = []; const lines = [];
     const answerish = st.view === 'answer' || st.view === 'connect';
     const edgeMarks = [];
     if (answerish) {
       const badges = [...badgeEls.entries()].sort((a, b) => a[0] - b[0]);
-      const obs = obstacles();
+      const obs = measured().panels;
       // CN-20: with many quoted pages only the label budget's carry a title
       const titled = labelBudget(badges.filter(([, b]) => b._gi != null).map(([n, b]) => ({ n, linksIn: D.linksIn && D.linksIn[b._gi] > 0 ? D.linksIn[b._gi] : 0 })));
       labelState.titled = titled.size; labelState.total = badges.filter(([, b]) => b._gi != null).length;
@@ -1806,7 +1879,7 @@ export async function mountStage(el, o) {
         if (edge) { edgeMarks.push(edge.leader); p = { x: edge.x, y: edge.y, vis: true }; }
         const t = shownTitle(b._gi);
         const has = titled.has(n);
-        b.classList.toggle('is-compact', !has);
+        if (b.classList.contains('is-compact') === has) { b.classList.toggle('is-compact', !has); b._box = null; }
         if (!has) b.setAttribute('title', b.getAttribute('aria-label') || ''); else b.removeAttribute('title');
         items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: has ? Math.ceil(measureTitle(t)) + 10 : 0, h: 20, badge: true, text: has ? t : '', edge: !!edge });
       }
@@ -1821,7 +1894,7 @@ export async function mountStage(el, o) {
         if (pa.vis && pb.vis) lines.push([pa.x, pa.y, pb.x, pb.y]);
       }
     }
-    const lm = [];
+    const lm = []; const names = [];
     // CN-25: the Domains layer — names, and their counts at the wide view (or with Added recently on)
     // (an answer's view is not the wide view: its counts only with Added recently on)
     const counted = layers.domains && countsShown(layers, st.view === 'brain' && nav.where ? nav.where.level : 'answer', { hasOthers: D.others });
@@ -1830,9 +1903,8 @@ export async function mountStage(el, o) {
     const oneKind = brightOn && brightOn.length === 1 ? KIND_OF_TYPE[typesOn(layers, { hasOthers: D.others })[0]] : null;
     const recentBy = layers.recent === 'month' ? marks.monthBy : marks.weekBy;
     let anyRecentLine = false;
-    // a small brain (FEW): a domain's name stands UNDER its pages, as a caption, not over them (the
-    // plate hid the one page of a one-page brain); it eases back to the middle as the pages grow many
-    const under = fewShare(D.N); const pr = under > 0 && layers.domains ? projectAll(cam, w, h) : null;
+    // S2 (owner, 2026-12-22): a domain's name stands UNDER its pages, as a caption, never over them (labels.js nameSlide, placeNames)
+    const pr = layers.domains ? projectAll(cam, w, h) : null;
     if (layers.domains) for (const d of D.domains) {
       if (!d.nodes) continue;
       const v = new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]).project(cam);
@@ -1847,16 +1919,15 @@ export async function mountStage(el, o) {
       const bright = brightOn && D.kindBy[k] ? { count: brightOn.reduce((a, c) => a + D.kindBy[k][c], 0), kind: oneKind } : null;
       const count = counted ? W.domainCounts({ pages: d.count, recent: rec, added: rec && recentBy ? recentBy[k] || 0 : 0, bright }) : '';
       if (count && rec) anyRecentLine = true;
-      let ly = (1 - v.y) / 2 * h;
-      if (pr) {
-        let low = -Infinity; for (let g = d.offset; g < d.offset + d.nodes.length; g++) if (pr.depth[g] > 0) low = Math.max(low, pr.sy[g]);
-        if (low > -Infinity) ly = Math.min(Math.max(ly, ly + (low + 32 - ly) * under), Math.max(ly, h - 26));
-      }
-      lm.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, y: ly, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
+      let low = -Infinity; let high = Infinity;
+      for (let g = d.offset; g < d.offset + d.nodes.length; g++) if (pr.depth[g] > 0) { const y = pr.sy[g]; if (y > low) low = y; if (y < high) high = y; }
+      if (!(low >= high)) continue;
+      names.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, low, high, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
     }
-    if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); }
+    if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); forget(); }
+    slide.place(names, { obstacles: measured().panels, width: w, height: h, still: reducedNow() }, performance.now()).forEach((y, k) => { if (y !== null) lm.push({ ...names[k], y }); });
     // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
-    const res = placeLabels({ items, lines, obstacles: obstacles().concat(cardRects()), landmarks: lm, width: w, height: h, prev: prevPlace });
+    const res = placeLabels({ items, lines, obstacles: measured().panels.concat(measured().cards), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
     if (answerish && st.view === 'answer') {
       const shownTitles = res.items.filter((it, k) => items[k].badge && items[k].text && !it.hidden).length;
@@ -1864,7 +1935,7 @@ export async function mountStage(el, o) {
       // (every title that was asked for now finds its place, so the count no longer differs from the budget's — round V)
       const limitedKey = labelState.total > LABEL_BUDGET ? shownTitles + '/' + labelState.total : '';
       if (labelState.total > LABEL_BUDGET) labelState.titled = shownTitles;
-      if (limitedKey !== legendLimitedKey) { legendLimitedKey = limitedKey; drawLegend(); }
+      if (limitedKey !== legendLimitedKey) { legendLimitedKey = limitedKey; drawLegend(); forget(); }
     }
     lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text, edge: items[k].edge || false })), landmarks: res.landmarks, lines, width: w, height: h };
     // badges
@@ -1873,34 +1944,35 @@ export async function mountStage(el, o) {
     for (const [n, b] of badgeEls) {
       const it = byId.get('q' + n);
       if (!it) { b.hidden = true; continue; }
-      b.hidden = false; b.style.transform = 'translate(' + (it.bx - 10).toFixed(1) + 'px,' + (it.by - 10).toFixed(1) + 'px)';
+      placeBadge(b, it);
       b.toggleAttribute('data-edge', !!byEdge.get('q' + n)); // a page off its dot (edge or panel), see labels.js edgePlace
     }
     // titles
-    let th = '';
+    over.titles.begin();
     for (let k = 0; k < res.items.length; k++) {
       const it = res.items[k]; if (it.hidden || !items[k].text) continue;
-      th += '<span class="cst-title' + (it.badge ? '' : ' is-via') + (it.short ? ' is-short' : '') + '" style="transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)' + (it.short ? ';width:' + Math.round(it.w) + 'px' : '') + '">' + esc(items[k].text) + '</span>';
+      over.titles.next().cls('cst-title' + (it.badge ? '' : ' is-via') + (it.short ? ' is-short' : '')).text(items[k].text)
+        .css('transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)' + (it.short ? ';width:' + Math.round(it.w) + 'px' : ''));
     }
-    titlesEl.innerHTML = th;
-    let ls = '';
-    for (const it of res.items) for (const s of it.leaders) ls += '<line x1="' + s[0].toFixed(1) + '" y1="' + s[1].toFixed(1) + '" x2="' + s[2].toFixed(1) + '" y2="' + s[3].toFixed(1) + '"/>';
-    for (const it of res.items) if (!it.badge) ls += '<circle class="cst-via-dot" cx="' + it.x.toFixed(1) + '" cy="' + it.y.toFixed(1) + '" r="2.5"/>';
-    for (const m of edgeMarks) ls += '<line class="cst-edge-leader" x1="' + m[0].toFixed(1) + '" y1="' + m[1].toFixed(1) + '" x2="' + m[2].toFixed(1) + '" y2="' + m[3].toFixed(1) + '"/>';
-    leadersEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h); leadersEl.innerHTML = ls;
+    over.titles.end();
+    leadersEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    over.leaders.begin(); for (const it of res.items) for (const s of it.leaders) line(over.leaders.next(), 'cst-leader', s); over.leaders.end();
+    over.viaDots.begin(); for (const it of res.items) if (!it.badge) circle(over.viaDots.next(), 'cst-via-dot', it.x, it.y, 2.5); over.viaDots.end();
+    over.edges.begin(); for (const m of edgeMarks) line(over.edges.next(), 'cst-edge-leader', m); over.edges.end();
     // domain names: dimmed while an answer is shown, hidden where they would sit on it
-    let nh = '';
+    over.names.begin();
     res.landmarks.forEach((r, k) => {
       if (r.hidden) return;
-      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + (focus.to === 1 && lm[k].id !== st.domain ? ' is-floor' : '') + (lm[k].count ? ' has-count' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) +
-        (lm[k].count ? '<span class="cst-name-count' + (lm[k].filter ? ' cst-dlabel-filter' : '') + '">' + esc(lm[k].count) + '</span>' : '') + '</span>';
+      const p = over.names.next().cls('cst-name' + (answerish ? ' is-quiet' : '') + (focus.to === 1 && lm[k].id !== st.domain ? ' is-floor' : '') + (lm[k].count ? ' has-count' : '')).attr('data-k', String(lm[k].k)).text(lm[k].label)
+        .css('--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)');
+      if (lm[k].count) p.count.cls('cst-name-count' + (lm[k].filter ? ' cst-dlabel-filter' : '')).text(lm[k].count); else p.count.off().text('');
     });
-    namesEl.innerHTML = nh;
+    over.names.end();
     nav.names = res.landmarks.map((r, k) => ({ k: lm[k].k, x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, hidden: r.hidden }));
     // faint rings: read pages linked from many pages, not quoted
-    let rh = '';
-    for (const g of currentRings()) { const p = project(g, cam, w, h); if (p.vis) rh += '<i class="cst-ring" style="transform:translate(' + (p.x - 7).toFixed(1) + 'px,' + (p.y - 7).toFixed(1) + 'px)"></i>'; }
-    ringsEl.innerHTML = rh;
+    over.rings.begin();
+    for (const g of currentRings()) { const p = project(g, cam, w, h); if (p.vis) over.rings.next().cls('cst-ring').css('transform:translate(' + (p.x - 7).toFixed(1) + 'px,' + (p.y - 7).toFixed(1) + 'px)'); }
+    over.rings.end();
     // CN-23: the titles of semantic zoom, the selection's marks and the cards
     const reserved = [];
     for (const it of res.items) {
@@ -1939,7 +2011,6 @@ export async function mountStage(el, o) {
   }
   const titleW = new Map();
   const navW = (g) => { let v = titleW.get(g); if (v == null) { v = Math.ceil(measure(shortTitle(shownTitle(g)))) + 16; titleW.set(g, v); } return v; };
-  const labelPool = [];
   /** The titles of semantic zoom (labels.js placeNavLabels), the selection's and the hover's marks, the cards. */
   function navPass(cam, w, h, reserved, lines, skip) {
     const p = projectAll(cam, w, h);
@@ -1958,51 +2029,40 @@ export async function mountStage(el, o) {
         N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
         pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, total: D.N, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
       }).map((c) => ({ id: c.g, x: c.x, y: c.y, w: navW(c.g), h: 20 }));
-      const obs = obstacles().filter((o) => o.x1 - o.x0 > 0);
+      const obs = measured().panels;
       const base = titleBudget(w, h);
       const budget = scale > 0 ? titleBudgetFor(base, layers) : Math.min(base, sel.set.size + always.size);
-      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, cardRects()), lines, width: w, height: h, budget, prev: nav.prev, margin: 6 });
+      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, measured().cards), lines, width: w, height: h, budget, prev: nav.prev, margin: 6 });
       nav.prev = res.prev; placed = res.placed;
     }
     nav.placed = placed;
-    // the boxes: a pool of spans, reused frame to frame
-    while (labelPool.length < placed.length) { const e = document.createElement('span'); e.className = 'cst-navlabel'; navLabelsEl.appendChild(e); labelPool.push(e); }
-    let svg = '';
-    placed.forEach((pl, k) => {
-      const e = labelPool[k]; const g = pl.id;
-      const t = shortTitle(shownTitle(g));
-      if (e.textContent !== t) e.textContent = t;
-      e.hidden = false;
-      e.style.setProperty('--cst-c', D.domains[D.dom[g]].hex);
-      e.style.transform = 'translate(' + pl.bx.toFixed(1) + 'px,' + pl.by.toFixed(1) + 'px)';
-      e.classList.toggle('is-sel', g === nav.sel); e.classList.toggle('is-near', nav.sel != null && g !== nav.sel && nav.nbrs.includes(g));
-      e.classList.toggle('is-kfocus', g === nav.sel && nav.kbd);
-      e.classList.toggle('is-dim', nav.sel != null && g !== nav.sel && !nav.nbrs.includes(g) && !sel.set.has(g)); // the rest dims with its dots
-      e.classList.toggle('is-picked', sel.set.has(g));
-      svg += '<line class="cst-nav-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '" style="--cst-c:' + D.domains[D.dom[g]].hex + '"/>';
-    });
-    for (let k = placed.length; k < labelPool.length; k++) labelPool[k].hidden = true;
+    // the boxes and their leaders
+    over.navLabels.begin(); over.navLeaders.begin();
+    for (const pl of placed) {
+      const g = pl.id; const hex = D.domains[D.dom[g]].hex; const near = nav.sel != null && g !== nav.sel && nav.nbrs.includes(g);
+      over.navLabels.next().text(shortTitle(shownTitle(g))).css('--cst-c:' + hex + ';transform:translate(' + pl.bx.toFixed(1) + 'px,' + pl.by.toFixed(1) + 'px)')
+        .cls('cst-navlabel' + (g === nav.sel ? ' is-sel' : '') + (near ? ' is-near' : '') + (g === nav.sel && nav.kbd ? ' is-kfocus' : '') +
+          (nav.sel != null && g !== nav.sel && !near && !sel.set.has(g) ? ' is-dim' : '') + // the rest dims with its dots
+          (sel.set.has(g) ? ' is-picked' : ''));
+      line(over.navLeaders.next(), 'cst-nav-leader', pl.leader).css('--cst-c:' + hex);
+    }
+    over.navLabels.end(); over.navLeaders.end();
     // marks: the selected page's white ring, the keyboard's focus ring, the hover's ring
-    const mk = (g, cls, r) => { if (g == null || !(p.depth[g] > 0)) return ''; return '<circle class="' + cls + '" cx="' + p.sx[g].toFixed(1) + '" cy="' + p.sy[g].toFixed(1) + '" r="' + r + '"/>'; };
+    const mk = (g, cls, r) => { if (g != null && p.depth[g] > 0) circle(over.marks.next(), cls, p.sx[g], p.sy[g], r); };
     const ring = 1 + 0.45 * (1 - 1 / fewGain(D.N)); // around a small brain's wider disc (1 from FEW.pages up)
-    svg += mk(nav.sel, 'cst-selring', 9 * ring) + (nav.kbd ? mk(nav.sel, 'cst-kring', 13 * ring) : '') + (nav.hover !== nav.sel ? mk(nav.hover, 'cst-hovring', 7 * ring) : '');
+    over.marks.begin();
+    mk(nav.sel, 'cst-selring', 9 * ring); if (nav.kbd) mk(nav.sel, 'cst-kring', 13 * ring); if (nav.hover !== nav.sel) mk(nav.hover, 'cst-hovring', 7 * ring);
+    over.marks.end();
     // the cards, beside their dots on a leader
-    svg += placeCards(p, w, h, reserved);
-    marksSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); marksSvg.innerHTML = svg;
+    over.cardLeaders.begin(); placeCards(p, w, h, reserved); over.cardLeaders.end();
+    marksSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     drawDomainFocus();
-  }
-  const marksSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  marksSvg.setAttribute('class', 'cst-marks-svg'); marksEl.appendChild(marksSvg);
-  function cardRects() {
-    const s0 = space.getBoundingClientRect(); const out = [];
-    for (const c of [selCardEl, hovCardEl]) { if (c.hidden) continue; const r = c.getBoundingClientRect(); out.push({ x0: r.left - s0.left - 4, y0: r.top - s0.top - 4, x1: r.right - s0.left + 4, y1: r.bottom - s0.top + 4 }); }
-    return out;
   }
   const cardSize = new WeakMap();
   function placeCards(p, w, h, reserved) {
-    let svg = '';
-    const badges = [...badgeEls.values()].filter((b) => !b.hidden).map((b) => { const s0 = space.getBoundingClientRect(); const q = b.getBoundingClientRect(); return { x0: q.left - s0.left - 4, y0: q.top - s0.top - 4, x1: q.right - s0.left + 4, y1: q.bottom - s0.top + 4 }; });
-    const obs = obstacles();
+    if (selCardEl.hidden && hovCardEl.hidden) return;
+    const badges = [...badgeEls.values()].filter((b) => !b.hidden).map(badgeBox);
+    const { panels: obs, cards } = measured();
     const one = (el, g, cursor, avoid) => {
       if (el.hidden || g == null) return null;
       if (!(p.depth[g] > 0) || p.sx[g] < 0 || p.sy[g] < 0 || p.sx[g] > w || p.sy[g] > h) { el.style.visibility = 'hidden'; return null; }
@@ -2012,14 +2072,13 @@ export async function mountStage(el, o) {
       const pl = placeCard({ dot: { x: p.sx[g], y: p.sy[g] }, cursor, w: sz.w, h: sz.h, width: w, height: h, avoid });
       el.style.transform = 'translate(' + Math.round(pl.x) + 'px,' + Math.round(pl.y) + 'px)';
       el._placed = pl;
-      svg += '<line class="cst-card-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '"/>';
+      line(over.cardLeaders.next(), 'cst-card-leader', pl.leader);
       return { x0: pl.x - 4, y0: pl.y - 4, x1: pl.x + pl.w + 4, y1: pl.y + pl.h + 4 };
     };
     // a card never covers a number, an answer's title, a domain name or a panel
-    const avoid = badges.concat(obs.filter((o) => !cardRects().some((c) => Math.abs(c.x0 - o.x0) < 1 && Math.abs(c.y0 - o.y0) < 1)), reserved);
+    const avoid = badges.concat(obs.filter((o) => !cards.some((c) => Math.abs(c.x0 - o.x0) < 1 && Math.abs(c.y0 - o.y0) < 1)), reserved);
     const selR = one(selCardEl, nav.sel, nav.hover === nav.sel ? nav.cursor : null, avoid);
     one(hovCardEl, nav.hover !== nav.sel ? nav.hover : null, nav.cursor, avoid.concat(selR ? [selR] : []));
-    return svg;
   }
   /** The keyboard's ring on a domain name (zoomed out, the arrow keys walk the domains). */
   function drawDomainFocus() {
@@ -2233,10 +2292,12 @@ export async function mountStage(el, o) {
       allowance: (k) => (p.depth[k] > 0 ? Math.max(fewShare(D.N), Math.min(1, labelAllowance(D.domains[D.dom[k]].rw * h / (2 * p.depth[k] * tanH)) * (layers.titles ? (viewOf(layers) === 'everything' ? 1.4 : 1) : 1))) : 0),
     });
   }
-  function lassoHitsNow(pts) {
+  function lassoHitsNow(pts, visible = lassoVisible()) {
     const { w, h } = stageRect(); projectAll(G.camera, w, h);
-    return lassoHits({ poly: lassoPolygon(pts), N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible: lassoVisible() });
+    return lassoHits({ poly: lassoPolygon(pts), N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible });
   }
+  /** Nothing taken, but dots inside: the person sees pages, so they are told to come closer (E1 finding 8). */
+  const lassoTooFar = (pts, hits) => !hits.length && lassoHitsNow(pts, (g) => !faintG(g)).length > 0;
   function drawLasso() {
     const L = sel.lasso;
     if (!L) { lassoEl.innerHTML = ''; lassoLabelEl.hidden = true; return; }
@@ -2247,8 +2308,9 @@ export async function mountStage(el, o) {
     const hits = L.hits.length > 600 ? L.hits.slice(0, 600) : L.hits;
     for (const g of hits) svg += '<circle class="cst-lasso-hit" cx="' + proj.sx[g].toFixed(1) + '" cy="' + proj.sy[g].toFixed(1) + '" r="6"/>';
     lassoEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h); lassoEl.innerHTML = svg;
+    const far = lassoTooFar(L.pts, L.hits);
     const bd = countByDomain(L.hits, (g) => D.dom[g]).map((e) => ({ label: D.domains[e.k].label, count: e.count }));
-    lassoLabelEl.innerHTML = '<span class="cst-lasso-count">' + esc(W.lassoLine({ count: L.hits.length, byDomain: bd })) + '</span><span class="cst-lasso-hint">' + esc(W.lassoHint(L.mode)) + '</span>';
+    lassoLabelEl.innerHTML = '<span class="cst-lasso-count">' + esc(W.lassoLine({ count: L.hits.length, byDomain: bd, far })) + '</span>' + (far ? '' : '<span class="cst-lasso-hint">' + esc(W.lassoHint(L.mode)) + '</span>');
     lassoLabelEl.hidden = false;
     const last = L.pts[L.pts.length - 1];
     const lw = lassoLabelEl.offsetWidth || 220; const lh = lassoLabelEl.offsetHeight || 44;
@@ -2293,6 +2355,7 @@ export async function mountStage(el, o) {
     drawLasso();
     if (pathLength(simplifyPath(L.raw, 1)) < LASSO_MIN_PX) { clickAt(L.pts[0][0], L.pts[0][1], L.keys); return; }
     const hits = lassoHitsNow(L.pts);
+    if (lassoTooFar(L.pts, hits)) { announce(W.lassoLine({ count: 0, far: true })); return; } // a loop from too far changes nothing, a selection already made included
     const next = applyChange(sel.set, hits, L.mode);
     changeSelection(next, { origin: 'map-lasso', change: L.mode, away: L.mode === 'replace' ? new Map() : sel.away });
   }, true);
@@ -2831,9 +2894,9 @@ export async function mountStage(el, o) {
     for (const [n, b] of badgeEls) {
       const it = byN.get(n);
       if (!it) { b.hidden = true; continue; }
-      b.hidden = false; b.style.transform = 'translate(' + (it.bx - 10).toFixed(1) + 'px,' + (it.by - 10).toFixed(1) + 'px)';
+      placeBadge(b, it);
     }
-    titlesEl.innerHTML = ''; leadersEl.innerHTML = ''; namesEl.innerHTML = ''; ringsEl.innerHTML = '';
+    clearAnswerOverlay();
   }
 
   // ── paint: every on-screen word and the still drawing; then one frame ──
@@ -2845,7 +2908,7 @@ export async function mountStage(el, o) {
     canvas.hidden = tier === 'still' || tier === null;
     syncFocus();
     drawHead(); drawWait(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
-    if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
+    if (tier === 'still' || !G) { clearNavOverlay(); hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
     driver.wake();
   }
 
@@ -3045,7 +3108,7 @@ export async function mountStage(el, o) {
   function setMode(mode) {
     if (!['auto', 'full', 'light', 'off'].includes(mode)) return;
     setting = mode; remembered = null; pace.reset(); // the person's choice starts from the top
-    const next = chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered: null });
+    const next = choose({ remembered: null });
     if (next.tier === null) { driver.sleep(); }
     applyTier(next, 'setting');
     if (next.tier !== null) probeLater();
@@ -3278,8 +3341,7 @@ export async function mountStage(el, o) {
     }, ms || WARM_MS + 100);
   }
   const ri = rendererInfo(); env.webgl = ri.webgl; env.renderer = ri.renderer;
-  env.onBattery = await batteryState();
-  applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
+  applyTier(choose({ remembered }), 'start');
   const stage = {
     showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, retry, refreshCard, openTip,
     // CN-24 · CN-25 (Amendment 5 §3.7)
@@ -3322,7 +3384,7 @@ export async function mountStage(el, o) {
         // `off()` / `on()`: the gain held at 1 (as before 2026-12-08) or as designed — for
         // the density suite's same-camera comparison; one uniform, one paint
         density: G ? { k: DENSITY, uScale: G.U.uScale.value, gainOn: G.U.uDenseMin.value < 1,
-          off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = DENSITY.min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
+          off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = (G.lightStage ? DENSITY_LIGHT : DENSITY).min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
         // the small brain's gain (FEW): `off()` / `on()` draw the same camera without and with it, one paint
         few: G ? { gain: G.U.uFew.value, link: G.U.uFewLink.value, all: G.U.uFewAll.value, off: () => { fewOff = true; syncFew(true); paint(); }, on: () => { fewOff = false; syncFew(false); paint(); } } : null,
         wait: waitNow(),

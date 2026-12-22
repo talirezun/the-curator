@@ -20,6 +20,7 @@
 // priced at the tier its prompt falls in). Never the composer's typical input.
 
 import { TYPICAL_ANSWER_RANGE } from './model.js';
+import { thinkingAllowance } from '../../shared/answer-price.js';
 import * as W from '../../shared/constellation/model.js';
 
 /** At most this many pages may be asked about at once (the server's own cap). */
@@ -196,7 +197,7 @@ export function priceFromPlan(plan, entry, price) {
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
   };
   const low = one(TYPICAL_ANSWER_RANGE.low.outputTokens);
-  const high = one(TYPICAL_ANSWER_RANGE.high.outputTokens);
+  const high = one(TYPICAL_ANSWER_RANGE.high.outputTokens + thinkingAllowance(entry));
   if (low === null || high === null) return null;
   return { low: Math.min(low, high), high: Math.max(low, high) };
 }

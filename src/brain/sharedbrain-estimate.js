@@ -29,22 +29,24 @@
 // The demo's pages are short. A real wiki's pages are often several KB, so the
 // HIGH end is an ASSUMPTION, not a measurement: an UPDATED page of about 8 KB
 // (prior + current ≈ 16 KB ≈ 4,600 tokens) plus the instruction block. The
-// output is the delta JSON (title, facts, links): assumed 200 tokens for a short page, 900 for a long one. It was
-// NOT measured (no paid call was made), and on a thinking model it is a FLOOR
-// (hidden reasoning bills as output).
+// output is the delta JSON (title, facts, links): assumed 200 tokens for a short page. Since
+// v4.22.0 the instruction asks for every figure and every table row, so the high end is
+// that 8 KB page copied out as JSON strings, 2,600 tokens (900 before; audit F2: a table
+// page of 6.4 KB billed 1.56 times the high end shown). Not measured on a real model. A model that thinks bills its hidden reasoning
+// as output, so its high end carries llm.js `thinkingTokensPerCall` more for each page.
 //
 //   low   ≈ the demo's median new page:   500 in / 200 out
-//   high  ≈ an updated 8 KB page:       5,000 in / 900 out
+//   high  ≈ an updated 8 KB page:       5,000 in / 2,600 out
 //
 // ── COMBINE COSTS NOTHING (v4.22.0) ─────────────────────────────────────────
 // It asks no model: two facts that disagree are both kept, with who said each.
 
 import { describeRun } from './ai-run.js';
-import { priceUsageUsd, isFreeModel } from './llm.js';
+import { priceUsageUsd, isFreeModel, thinkingTokensPerCall } from './llm.js';
 
 export const SB_PUSH_PAGE_RANGE = Object.freeze({
   low: Object.freeze({ inputTokens: 500, outputTokens: 200 }),
-  high: Object.freeze({ inputTokens: 5000, outputTokens: 900 }),
+  high: Object.freeze({ inputTokens: 5000, outputTokens: 2600 }),
 });
 
 /** The largest page count priced (a guard on the query, not a product limit). */
@@ -90,7 +92,7 @@ export function estimateSharedBrain(a, deps) {
   }
   const price = typeof d.price === 'function' ? d.price : oneCall;
   const lo = price(run.model, SB_PUSH_PAGE_RANGE.low);
-  const hi = price(run.model, SB_PUSH_PAGE_RANGE.high);
+  const hi = price(run.model, { ...SB_PUSH_PAGE_RANGE.high, outputTokens: SB_PUSH_PAGE_RANGE.high.outputTokens + thinkingTokensPerCall(run.model) });
   if (lo !== null && hi !== null) {
     out.push = {
       pages,

@@ -122,7 +122,11 @@ ${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.c
 import { mountStage } from '/next/shared/constellation/stage.js';
 const q = new URLSearchParams(location.search);
 window.__events = [];
-if (q.get('burn')) { const ms = +q.get('burn'); const until = q.get('burnFor') ? performance.now() + +q.get('burnFor') : Infinity; const b = () => { if ((window.__stage && window.__stage.tier === 'still') || performance.now() > until) return; const t = performance.now(); while (performance.now() - t < ms) { /* a slow computer */ } requestAnimationFrame(b); }; requestAnimationFrame(b); }
+const hold = (ms) => { const t = performance.now(); while (performance.now() - t < ms) { /* a slow computer */ } };
+// ?burn=50: the MAP is slow (50 ms in every frame it draws, none in a frame it leaves empty); ?busy=60: something else holds the computer in every frame
+if (q.get('burn')) { const ms = +q.get('burn'); const until = q.get('burnFor') ? performance.now() + +q.get('burnFor') : Infinity; let last = -1; let n = 0; const tick = () => { n++; if (!(window.__stage && window.__stage.tier === 'still')) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) for (const k of ['drawArrays', 'drawElements']) { const f = C.prototype[k]; C.prototype[k] = function () { if (n !== last && performance.now() < until) { last = n; hold(ms); } return f.apply(this, arguments); }; } }
+if (q.get('busy')) { const b = () => { hold(+q.get('busy')); requestAnimationFrame(b); }; requestAnimationFrame(b); }
 window.__t0 = performance.now();
 window.__stage = await mountStage(document.getElementById('host'), {
   mode: q.get('mode') || 'auto', rememberedTier: q.get('tier') || null,
@@ -144,9 +148,9 @@ const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window
     const s0 = C.prototype.bufferSubData; C.prototype.bufferSubData = function () { window.__gl.sub++; return s0.apply(this, arguments); };
     const d0 = C.prototype.bufferData; C.prototype.bufferData = function () { window.__gl.data++; return d0.apply(this, arguments); }; } })();`;
 
-async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD, slowLandmarksMs = 0, missingOnce = null } = {}) {
+async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, dpr = 1, world = WORLD, slowLandmarksMs = 0, missingOnce = null } = {}) {
   const page = await CdpPage.create(conn);
-  await page.setViewport(width, height, 1);
+  await page.setViewport(width, height, dpr);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_COUNTER });
   const extra = [];
@@ -582,7 +586,10 @@ async function faintRender(conn) {
   await lp.evaluate((on) => window.__stage.setLayers({ on }), onlyOn);
   await H.asleep();
   const sp = await H.space();
-  const fadeNow = await lp.evaluate((fs) => fs.filter((x) => window.__stage.debug().nav.faint(x.g)), pick.fade);
+  // where the faint pages stand NOW (the narrow stage may have been fitted anew meanwhile), those with no bright page or title at the pointer
+  const fadeNow = await lp.evaluate((fs) => { const n = window.__stage.debug().nav; const at = window.__stage.pageList().map((r, g) => ({ g, p: n.screen(r) })).filter((x) => x.p);
+    const bright = at.filter((x) => !n.faint(x.g));
+    return fs.filter((x) => n.faint(x.g)).map((x) => at.find((y) => y.g === x.g)).filter((x) => x && !bright.some((b) => Math.hypot(b.p[0] - x.p[0], b.p[1] - x.p[1]) < 16) && !n.labels.some((l) => x.p[0] >= l.box[0] && x.p[0] <= l.box[0] + l.box[2] && x.p[1] >= l.box[1] && x.p[1] <= l.box[1] + l.box[3])); }, pick.fade);
   // hover: a real pointer at a faint page's own coordinates — no hover, no card; the same point with the type on hovers it
   const hov = [];
   for (const f of fadeNow.slice(0, 6)) {
@@ -959,7 +966,7 @@ async function ladder() {
   await S.asleep();
   measured.swProbe = (await sp.evaluate(() => window.__stage.debug())).probe;
   measured.swTierAfterProbe = await sp.evaluate(() => window.__stage.tier);
-  step('the probe after the settled view keeps Light when SwiftShader keeps up here (p90 ' + (measured.swProbe && Math.round(measured.swProbe.p90)) + ' ms), never up to Full', measured.swTierAfterProbe === (measured.swProbe && measured.swProbe.p90 > 40 ? 'still' : 'light'), measured);
+  step('the probe after the settled view keeps Light when SwiftShader keeps up here (p90 ' + (measured.swProbe && Math.round(measured.swProbe.p90)) + ' ms), never up to Full', measured.swTierAfterProbe === (measured.swProbe && measured.swProbe.p90 > 40 && !measured.swProbe.busy ? 'still' : 'light'), measured);
   await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
   await S.asleep();
   const swl = await S.screenWords();
@@ -971,8 +978,8 @@ async function ladder() {
   await sp.close();
   // 3b · a computer whose frames take 50 ms. MEASURED: SwiftShader on this Mac draws
   // Light at 60 fps (p90 16.7 ms, even at 40,000 pages on 2560 x 1440), so the
-  // slow computer is emulated by a busy page (?burn=50: 50 ms of work in every
-  // frame until the map draws still) and the REAL probe decides.
+  // slow computer is emulated (?burn=50: 50 ms of work in every frame the map
+  // draws, none in one it leaves empty) and the REAL probe decides.
   const tp2 = await openStagePage(swConn, { query: '?burn=50' });
   const T = helpers(tp2);
   // v4.22.0 (P16): one slow moment (9 s of slow frames once the map stands, then none) lowers nothing.
@@ -984,6 +991,24 @@ async function ladder() {
   await M.until('a good moment after it', () => { const p = window.__stage.debug().probe; return p && p.slow === 0 && p.p90 <= 40; }, undefined, 30000);
   step('★ P16: one slow moment is measured, asked again 10 s later and forgotten: the map stays where it was', (await mo.evaluate(() => window.__events.filter((e) => e[0] === 'tier').map((e) => e[1]).join())) === began, await mo.evaluate(() => window.__stage.debug().probe));
   await mo.close();
+  // v4.22.0: the computer is busy with something else, for longer than three slow moments: nothing is lowered
+  const bz = await openStagePage(conn, { query: '?busy=60' });
+  const B = helpers(bz);
+  const b0 = await B.until('the first level', () => window.__stage && window.__stage.tier, undefined, 60000);
+  await B.until('the first question', () => { const p = window.__stage.debug().probe; return p && p.busy; }, undefined, 60000);
+  for (let k = 0; k < 28; k++) { await bz.evaluate(() => { const c = window.__stage.cameraState(); window.__stage.setCamera({ ...c, pos: [c.pos[0] + 3, c.pos[1], c.pos[2]] }); window.__stage.resize(); }); await delay(700); await bz.evaluate(() => { window.__stage.flyTo(window.__stage.pageList()[Math.floor(performance.now()) % 40]); }); await delay(700); }
+  const bd = await bz.evaluate(() => ({ probe: window.__stage.debug().probe, tiers: window.__events.filter((e) => e[0] === 'tier').map((e) => e[1]).join() }));
+  step('★ a computer that is busy with something else: 40 s of slow frames, asked, and the map stays ' + b0, bd.tiers === b0 && bd.probe && bd.probe.p90 > 40 && bd.probe.slow === 0, bd);
+  await bz.close();
+  // the first step down on a sharp screen: the same map (glow, stars), one picture point per screen point, and then Light
+  const sf = await openStagePage(conn, { query: '?burn=60', dpr: 2 });
+  const F = helpers(sf);
+  const pix = () => sf.evaluate(() => { const c = document.querySelector('.cst-canvas'); return Math.round(c.width / c.clientWidth * 10) / 10; });
+  await F.until('the first level', () => window.__ready && window.__stage && window.__stage.tier === 'full', undefined, 30000); const p0 = await pix();
+  await F.until('the softer level', () => window.__stage.tier === 'soft', undefined, 60000); const p1 = await pix();
+  const sw1 = await F.screenWords(); const ev = await sf.evaluate(() => window.__events.filter((e) => e[0] === 'tier').pop());
+  step('★ slow on a sharp screen: first the full map a little less sharp (picture points per screen point ' + p0 + ' → ' + p1 + '), remembered, and the map says so', p0 === 2 && p1 === 1 && ev[1] === 'soft' && ev[3].remember === true && /Running lighter on this computer/.test(sw1), { p0, p1, ev });
+  await sf.close();
   let stillMs = null;
   try {
     await T.until('the still drawing', () => window.__stage && window.__stage.tier === 'still', undefined, 60000);

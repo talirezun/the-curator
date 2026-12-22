@@ -656,7 +656,7 @@ router.get('/:domain/broken-links/estimate', async (req, res) => {
     try { getProviderInfo(); }
     catch (err) { return res.status(400).json({ error: err.message }); }
     const est = await estimateBrokenLinkFix(domain);
-    res.json({ ok: true, ...est, runsOn: await describeHealthRun('brokenLinks', est.estimatedTokens) });
+    res.json({ ok: true, ...est, runsOn: await describeHealthRun('brokenLinks', est.estimatedTokens, est.thinkingTokens) });
   } catch (err) {
     console.error('[broken-links estimate]', err);
     res.status(err.status || 500).json({ error: err.message });
@@ -756,7 +756,7 @@ router.get('/:domain/orphans/estimate', async (req, res) => {
     await assertDomain(domain);
     try { getProviderInfo(); } catch (err) { return res.status(400).json({ error: err.message }); }
     const est = await estimateOrphanRescue(domain);
-    res.json({ ok: true, ...est, runsOn: await describeHealthRun('orphans', est.estimatedTokens) });
+    res.json({ ok: true, ...est, runsOn: await describeHealthRun('orphans', est.estimatedTokens, est.thinkingTokens) });
   } catch (err) {
     console.error('[orphans estimate]', err);
     res.status(err.status || 500).json({ error: err.message });

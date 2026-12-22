@@ -15,6 +15,7 @@
 
 import { fmtCount } from '../../shared/format.js';
 import { formatUsdTypical } from '../../shared/format-usd.js';
+import { thinkingAllowance } from '../../shared/answer-price.js';
 
 /** The answer lengths, in the Length picker's order, and their words. The
  *  stored values are the server's `responseStyle` names (unchanged). */
@@ -37,8 +38,8 @@ export const DEFAULT_STYLE = 'balanced';
  * So the LOW end is a short answer on a small wiki (1,000 in, 300 out) and
  * the HIGH end a Balanced answer with the reading budgets full (22,000 in,
  * 800 out). These are stated assumptions, not a measurement of the user's
- * wiki. Output is a FLOOR on a thinking model (its hidden reasoning bills as
- * output). Every answer then states what it really cost, priced at answer
+ * wiki. A model that thinks by default bills its hidden reasoning as output, so its
+ * high end carries `thinkingAllowance(entry)` more (v4.22.0). Every answer then states what it really cost, priced at answer
  * time.
  */
 export const TYPICAL_ANSWER_RANGE = Object.freeze({
@@ -71,7 +72,7 @@ function oneStepAnswerRange(entry, price) {
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
   };
   const low = one(TYPICAL_ANSWER_RANGE.low);
-  const high = one(TYPICAL_ANSWER_RANGE.high);
+  const high = one({ ...TYPICAL_ANSWER_RANGE.high, outputTokens: TYPICAL_ANSWER_RANGE.high.outputTokens + thinkingAllowance(entry) });
   if (low === null || high === null) return null;
   return { low: Math.min(low, high), high: Math.max(low, high) };
 }
@@ -94,8 +95,11 @@ function oneStepAnswerRange(entry, price) {
  * measured an UNLIMITED thinking planner at ~4,500 output tokens; limited, the
  * reply (≤ 20 ids with a short why, ≈ 500 tokens) plus the Flash family's
  * measured 915–1,066 hidden reasoning tokens on a large JSON prompt is about
- * 1,600 — 2,500 is that with a margin. A stated assumption until the live run
- * measures the limited planner, then replaced by its figure.
+ * 1,600 — 2,500 is that with a margin. MEASURED 2026-12-22 on 240 limited planner
+ * calls of gemini-3.7-flash: 238 reported no thoughts at all (total = prompt +
+ * reply), two 156 and 385; the reply was 28 to 215 tokens. Where the planner is NOT
+ * limited (OpenRouter gets no such parameter, `thinkingOff: false`, or no planning
+ * model so the answer's model plans) the high end adds `thinkingAllowance`.
  * These are stated assumptions, not a measurement of the user's wiki.
  */
 export const TYPICAL_PLAN_RANGE = Object.freeze({
@@ -128,7 +132,10 @@ export function twoStepAnswerRange(entry, price, o) {
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
   };
   const planLow = one(TYPICAL_PLAN_RANGE.low);
-  const planHigh = one(o.provider === 'anthropic' ? TYPICAL_PLAN_RANGE.highCached : TYPICAL_PLAN_RANGE.high);
+  const planner = typeof o.planPrice === 'function' ? o.planEntry : entry;
+  const limited = typeof o.planPrice === 'function' && o.provider !== 'openrouter' && !(planner && planner.thinkingOff === false);
+  const highOf = o.provider === 'anthropic' ? TYPICAL_PLAN_RANGE.highCached : TYPICAL_PLAN_RANGE.high;
+  const planHigh = one({ ...highOf, outputTokens: highOf.outputTokens + (limited ? 0 : thinkingAllowance(planner)) });
   if (planLow === null || planHigh === null) return null;
   const aLow = answer === 'free' ? 0 : answer.low;
   const aHigh = answer === 'free' ? 0 : answer.high;

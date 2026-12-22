@@ -2,16 +2,15 @@
 //
 // A sync that would delete more than a page or two stops before changing
 // anything (src/brain/sync.js, src/brain/sync-deletions.js) and answers with
-// the count, the domains, a sample and a confirm token. This is the card the
-// Sync page shows for it, built from the page's existing parts: the decision
-// panel (`.sync-decision`, the danger tone the connect flow's overwrite
-// question uses), its title and body, and the app's buttons.
+// the count, the domains, a sample and a confirm token. The Backup page asks
+// it in the line under its picture (v4.22.0, views/sync/live.js), an alert,
+// with its three buttons.
 //
 // HOUSE RULES. A warning is never behind a chevron (v3.16.1): the sentence,
-// the count and the domains are on the card itself; the full list opens in
+// the count and the domains are in the line itself; the full list opens in
 // the right-side reader ("Show the pages"), never inline and never folded.
 // It is a warning, so it is NEVER Pro-only: nothing here reads the Pro mode,
-// and the card carries data-never-pro so the Pro guard protects it by meaning.
+// and the line carries data-never-pro so the Pro guard protects it by meaning.
 //
 // Pure: no imports, no DOM. The words match the server's
 // (src/brain/sync-deletions.js deletionHeadline); scripts/
@@ -49,32 +48,24 @@ export function isDeletionQuestion(o) {
 }
 
 /**
- * The card. `d` is the refusal's details; `opts.busy` while a confirmed run
- * goes; `opts.disabled` when another write holds the folder (Delete them only:
- * Cancel and Show the pages never touch anything).
+ * The question, for the line under Backup's picture (v4.22.0; it was a card of its own). `d` is the refusal's details.
+ * → { words, more }: the count and the domains in the question itself, never behind a press.
  */
-export function deletionCardHtml(d, opts = {}) {
-  const them = d.count === 1 ? 'it' : 'these';
-  const busy = !!opts.busy;
-  const off = busy || opts.disabled ? ' disabled' : '';
-  return (
-    '<div class="sync-decision sync-decision-danger" id="sync-deletion-card" role="alert" data-never-pro>' +
-      '<div class="sync-decision-title" id="sync-deletion-title" tabindex="-1">' +
-        (d.direction === 'in' ? 'Check before deleting on this computer' : 'Check before deleting from your GitHub backup') +
-      '</div>' +
-      '<p class="sync-decision-body" id="sync-deletion-headline">' + esc(deletionHeadline(d)) +
-        ' If you didn’t delete ' + them + ' on purpose, press Cancel. Nothing is changed.</p>' +
-      (d.stale
-        ? '<p class="sync-decision-body">What this backup would delete changed since you were last asked, so this is a new question.</p>'
-        : '') +
-      '<div class="sync-decision-actions">' +
-        '<button type="button" class="btn btn-ghost" id="btn-deletions-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-        '<button type="button" class="btn btn-secondary" id="btn-deletions-show">Show the ' + (d.pages === d.count ? 'pages' : 'files') + '</button>' +
-        '<button type="button" class="btn btn-danger" id="btn-deletions-confirm"' + off + '>' +
-          (busy ? 'Deleting…' : 'Delete them') + '</button>' +
-      '</div>' +
-    '</div>'
-  );
+export function deletionAsk(d) {
+  const here = d.direction === 'in';
+  const one = d.count === 1;
+  return {
+    words: 'Delete ' + deletionWhat(d) + (here ? ' on this computer?' : ' from GitHub?'),
+    more: (one ? 'It is' : 'They are') + (here ? ' no longer in your GitHub backup (' : ' gone on this computer (') + deletionDomains(d) + '). If you didn’t delete ' + (one ? 'it' : 'them') + ' on purpose, press Cancel. Nothing is changed.' +
+      (d.stale ? ' What this backup would delete changed since you were last asked, so this is a new question.' : ''),
+  };
+}
+
+/** Its three buttons. `opts.disabled` when another write holds the folder (Delete them only: Cancel and Show never touch anything). */
+export function deletionButtonsHtml(d, opts = {}) {
+  return '<button type="button" class="btn btn-ghost" id="btn-deletions-cancel">Cancel</button>' +
+    '<button type="button" class="btn btn-secondary" id="btn-deletions-show">Show the ' + (d.pages === d.count ? 'pages' : 'files') + '</button>' +
+    '<button type="button" class="btn btn-danger" id="btn-deletions-confirm"' + (opts.disabled ? ' disabled' : '') + '>Delete them</button>';
 }
 
 /** The reader's body: the domains, then every path the server sent (escaped). */

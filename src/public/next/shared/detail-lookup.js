@@ -349,7 +349,7 @@ function searchable(text) {
 }
 
 /**
- * A page's lines: [{ text, own, link, section, head? }] (`own`: without the targets of
+ * A page's lines: [{ text, own, n, link, section, head? }] (`n`: its row; `own`: without the targets of
  * its links; `link`: isLinkLine): bookkeeping and bare link lists out,
  * a very long line by its sentences, a table row with its header. `only(i)` picks
  * the lines worth reading by their number (the phone has 10 ms for a search).
@@ -368,7 +368,7 @@ function linesOf(content, only = null) {
       const text = (cells && /^[\s|:-]+$/.test(line)) || (line.includes('[[') && LINK_ONLY.test(line)) ? '' : marked(line);
       if (text) {
         const one = (t) => (t.includes('\ue000') ? { text: t.replace(TARGET, '$1'), own: t.replace(TARGET, ' ') } : { text: t, own: t });
-        const at = { link: isLinkLine(line), section: section && readable(section), ...(mine === null ? {} : { head: readable(mine) }) };
+        const at = { n: i, link: isLinkLine(line), section: section && readable(section), ...(mine === null ? {} : { head: readable(mine) }) };
         if (text.length > LONG_LINE && !cells) for (const t of text.split(/(?<=[.!?])\s+(?=[A-Z0-9\u00c0-\u00de\u0100-\u1fff"“(])/)) out.push({ ...one(t), ...at });
         else out.push({ ...one(text), ...at });
       }
@@ -378,10 +378,78 @@ function linesOf(content, only = null) {
   return out;
 }
 
+// ── A sentence that stands on two or three lines of an original ───────────
+// A PDF's text breaks where its page did, so the subject can stand on one line and the
+// figure on the next. Such a sentence is read as well as its lines, never instead of
+// them: joining the lines themselves lost details that one line held on its own.
+const SOFT_MIN = 40;        // a shorter line ended because it was finished: a label, a cell, a heading
+const SPANS_MAX = 4;        // sentences read closely in one original
+const SOFT_LINES = 2;       // on each side of a line that holds a word of the question
+const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+•◦▪●–]\s|>|\d{1,3}[.)]\s|\|)/;
+/** Does the text of line `a` run on in line `b`? Not over a table's cells, nor into a new item or heading. */
+const runsOn = (a, b) => a.trim().length >= SOFT_MIN && !!b && !BLOCK_START.test(b) && !/^#{1,6}\s/.test(a) && !/\||\t/.test(a + b);
+
+// A FIGURE CUT BY THE LINE'S END ("…falls due on 2026-" / "11-08…") is never handed over cut:
+// such a line of an original is read with its neighbour. The rows below are folded.
+const HYPHENED = /[a-z0-9\u00c0-\u1fff\u2c00-\ud7ff][-\u2010\u2011\u2013/]$/;
+const GOES_ON = new RegExp(`^(?:\\d|[%\u20ac$\u00a3]|(?:${PERCENT}|${THOUSAND}|${MILLION}|${BILLION}|eur|usd|gbp|chf)(?![a-z])|${MONTH})`);
+const LEADS_IN = new RegExp(`(?:^|[^a-z])(?:eur|usd|gbp|chf|[\u20ac$\u00a3]|${MONTHS.join('|')})\\.?$`);
+/** What a text ends with, or where its next word starts, by one character: 1 a digit, 2 a hyphen or a slash, 0 anything else (asked for every line of every original). */
+const kindOf = (n) => (n > 47 && n < 58 ? 1 : n === 45 || n === 47 || n === 0x2010 || n === 0x2011 || n === 0x2013 ? 2 : 0);
+const endOf = (text) => { let i = text.length - 1; while (i >= 0 && text.charCodeAt(i) <= 32) i--; return i < 0 ? 0 : kindOf(text.charCodeAt(i)); };
+const startOf = (text) => { let i = 0; while (i < text.length && text.charCodeAt(i) <= 32) i++; return kindOf(text.charCodeAt(i)); };
+/** The break between two rows: 0 no figure is cut there; 1 the first needs the second (its last figure may have its unit there); 2 each needs the other. */
+function cutBetween(a, b) {
+  if (!b) return 0;
+  const end = endOf(a);
+  if (!end && startOf(b) !== 1) return 0;
+  const from = a.trimEnd();
+  const to = b.trimStart();
+  if (end === 2) {
+    if (!HYPHENED.test(from) || /[|\t]/.test(a + b) || /^#{1,6}\s/.test(a) || !/^[a-z0-9\u00c0-\ud7ff]/.test(to)) return 0;
+    const word = /\S+$/.exec(from)[0] + /^\S+/.exec(to)[0];
+    return /\d$/.test(from.slice(0, -1)) || /^\d/.test(to) || /[\d_]|[-/].*[-/]/.test(word) ? 2 : 0;   // not "well-" / "known"
+  }
+  const digit = end === 1;
+  if (!digit && !(/^\d/.test(to) && LEADS_IN.test(from))) return 0;
+  // "300. " may close a sentence; "12. " opens an item
+  if (!runsOn(a, /^\d{3}\.\s/.test(to) ? 'x' : b)) return 0;
+  return !digit || GOES_ON.test(to) ? 2 : 1;
+}
+/** Two rows as one text: nothing after a hyphen, else a space. `gap`: what parts two digits ("5" and "300" are not "5 300"). */
+const glue = (a, b, gap) => (HYPHENED.test(foldText(a.slice(-2))) ? a + b : a + (/\d$/.test(a) && /^\d/.test(b) ? gap : ' ') + b);
+/** Row `n` with the neighbours its figures need, about `max` characters in all. `cuts[i]`: cutBetween rows i and i + 1. */
+function wholeRow(rows, n, cuts, gap, max) {
+  const back = n > 0 && cuts[n - 1] === 2;
+  const on = cuts[n] > 0;
+  if (!back && !on) return rows[n];
+  const room = Math.max(40, Math.floor((max - rows[n].length) / (back && on ? 2 : 1)) - 2);
+  let text = rows[n];
+  if (on) text = glue(text.trimEnd(), windowOf(rows[n + 1].trim(), 0, room), gap);
+  if (back) { const a = rows[n - 1].trimEnd(); text = glue(windowOf(a, a.length, room), text.trimStart(), gap); }
+  return text;
+}
+/** The sentences of these lines that stand on more than one of them, as written (a line break becomes a space, or nothing after a hyphen). */
+function sentencesAcross(lines, gap) {
+  let text = '';
+  const breaks = [];
+  for (const line of lines) {
+    const t = readable(line);
+    if (text) { breaks.push(text.length); text = glue(text, t, gap); } else text = t;
+  }
+  const out = [];
+  let from = 0;
+  for (const m of [...text.matchAll(/(?<=[.!?])\s+(?=[A-Z\u00c0-\u00de\u0100-\u1fff"“(])/g), { index: text.length, 0: '' }]) {
+    if (breaks.some((b) => b > from && b < m.index)) out.push(text.slice(from, m.index));
+    from = m.index + m[0].length;
+  }
+  return out;
+}
+
 /** At most `max` characters around `at`, cut at a space that is not inside a number ("1 000"), the cuts marked "…". */
 function windowOf(text, at, max) {
   if (text.length <= max) return text;
-  const cutAt = (i) => text[i] === ' ' && !(/\d/.test(text[i - 1] || '') && /\d/.test(text[i + 1] || ''));
+  const cutAt = (i) => text[i] === ' ' && !(/\d ?$/.test(text.slice(Math.max(0, i - 2), i)) && /^ ?\d/.test(text.slice(i + 1, i + 3)));
   let a = Math.max(0, Math.min(at - Math.floor(max / 3), text.length - max + 2));
   while (a > 0 && a < at && !cutAt(a)) a++;
   let b = Math.min(text.length, a + max - 2);
@@ -405,7 +473,56 @@ const NAMED_SHARE = 0.6;
 const NEAR_BEST = 0.7;
 const ABSENT_MAX = 5;
 const READ_PAGES_MAX = 150;
+const READ_SPANS_MAX = 30;
 const READ_LINES_MAX = 16;
+
+/**
+ * Where a sentence of an original may stand on several lines: around each line with a word of
+ * the question, the lines that run on into it and out of it, when they add a word of the question
+ * or the figure that line does not have. [{ from, to, x }], the most of the question first.
+ */
+function spansOf(rows, held, w, cuts) {
+  const out = [];
+  const on = new Map(held);
+  for (const [n, own] of held) {
+    let from = n;
+    let to = n;
+    while (from > 0 && n - from < SOFT_LINES && runsOn(rows[from - 1], rows[from])) from--;
+    while (to - n < SOFT_LINES && runsOn(rows[to], rows[to + 1])) to++;
+    while (from > 0 && cuts[from - 1] === 2) from--;      // the sentence's own ends are whole too
+    while (cuts[to]) to++;
+    if (from === to) continue;
+    const all = new Set(own);
+    let digit = false;
+    for (let i = from; i <= to; i++) { for (const t of on.get(i) || []) all.add(t); digit = digit || /\d/.test(rows[i]); }
+    if (all.size > own.length || (digit && !/\d/.test(rows[n]))) out.push({ from, to, x: [...all].reduce((sum, i) => sum + w[i], 0) });
+  }
+  return out.sort((a, b) => b.x - a.x || a.from - b.from).slice(0, SPANS_MAX);
+}
+
+/**
+ * The rows that may hold one of these words, their own or those of the row a cut figure runs on into (1 for each),
+ * or null for "read them all": the text is searched once a word instead of row by row.
+ */
+function rowsNear(body, rows, cuts, mine) {
+  if (mine.some((t) => t.re)) return null;
+  const near = new Uint8Array(rows.length + 1);
+  for (const { start } of mine) {
+    let n = 0;
+    let end = rows[0].length;
+    for (let i = body.indexOf(start); i !== -1; i = body.indexOf(start, end)) {
+      while (end < i) end += rows[++n].length + 1;
+      near[n] = 1;
+      if (cuts && n > 0 && cuts[n - 1]) near[n - 1] = 1;
+    }
+  }
+  return near;
+}
+/** The rows of a page's folded text and the figures cut between them, worked out once a question. */
+function cutsOf(c) {
+  if (!c.rows) { c.rows = c.body.split('\n'); c.cuts = c.rows.map((row, n) => cutBetween(row, c.rows[n + 1])); }
+  return c;
+}
 
 /**
  * The lines of `pages` ([{ path, content, lower?, original? }]) that
@@ -427,6 +544,7 @@ const READ_LINES_MAX = 16;
  * no page and in no original, as the question writes them. Only when it is CERTAIN (a
  * wrong "it is not in your notes" is the worst answer there is): never a bare name, which
  * a page may write in another case ("v Ljubljani"), and never what mayStand() finds.
+ * A figure cut by a line's end is read whole in an original, and never denied anywhere.
  * `p.also`: what else belongs to a page and is not in `content` (its data block).
  */
 export function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_LINE_MAX } = {}) {
@@ -437,11 +555,26 @@ export function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_L
   const N = list.length;
   const df = new Array(terms.length).fill(0);
   const cand = [];
+  const originals = [];
   for (const p of list) {
     const body = searchable(typeof p.lower === 'string' ? p.lower : foldText(p.content));
     const bits = [];
     terms.forEach((t, i) => { if (mayHold(body, t)) { df[i]++; bits.push(i); } });
-    if (bits.length) cand.push({ p, bits, body });
+    const c = { p, bits, body };
+    if (bits.length) cand.push(c);
+    if (p.original === true) originals.push(c);
+  }
+  // a figure, a date or an identifier that stands nowhere whole may stand across a line's end of an original
+  let gap = '  ';
+  const unseen = terms.map((t, i) => i).filter((i) => terms[i].hard && !df[i]);
+  for (const c of unseen.length ? originals : []) {
+    const { rows, cuts } = cutsOf(c);
+    const text = cuts.some(Boolean) ? rows.map((r, n) => (cuts[n] ? glue(r.trimEnd(), rows[n + 1].trim(), ' ') : '')).join('\n') : '';
+    const here = text ? unseen.filter((i) => mayHold(text, terms[i])) : [];
+    if (!here.length) continue;
+    gap = ' ';
+    if (!c.bits.length) cand.push(c);
+    for (const i of here) { df[i]++; c.bits.push(i); }
   }
   const w = terms.map((t, i) => Math.log(1 + N / Math.max(1, df[i])) * (t.exact ? 1.5 : 1));
   // a plain word no page holds ("figures", "saw") must not outweigh what the pages do hold; a
@@ -454,26 +587,51 @@ export function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_L
   const rare = terms.map((t, i) => t.exact && (t.kind === 'phrase' || df[i] <= rareMax));
   // the pages worth reading line by line: those with the best single line, by the cheap test
   const read = cand.filter((c) => c.bits.length > 1 || rare[c.bits[0]]);
+  // a question for no detail keeps the prompt it had, so its sentences are not read
+  const across = wordsMin === 2 || rare.some((r, i) => r && df[i] > 0);
   for (const c of read) {
     const by = [];
-    c.body.split('\n').forEach((line, n) => {
+    const held = across && c.p.original === true ? [] : null;   // [n, the terms on line n]
+    const { rows, cuts } = c.p.original === true ? cutsOf(c) : { rows: c.body.split('\n'), cuts: null };
+    const near = rowsNear(c.body, rows, cuts, c.bits.map((i) => terms[i]));
+    rows.forEach((row, n) => {
+      if (near && !near[n]) return;
+      const line = held ? wholeRow(rows, n, cuts, gap, lineMax) : row;
       let x = 0;
-      for (const i of c.bits) if (mayHold(line, terms[i])) x += w[i];
-      if (x > 0) by.push({ n, x });
+      const on = [];
+      for (const i of c.bits) if (mayHold(line, terms[i])) { x += w[i]; on.push(i); }
+      if (x > 0) { by.push({ n, x }); if (held) held.push([n, on]); }
     });
     by.sort((a, b) => b.x - a.x || a.n - b.n);
     c.w = by.length ? by[0].x : 0;
+    c.spans = held ? spansOf(rows, held, w, cuts) : [];
+    c.cuts = cuts;
     c.lines = new Set(by.slice(0, READ_LINES_MAX).map((l) => l.n));
   }
-  read.sort((a, b) => b.w - a.w || (a.p.path < b.p.path ? -1 : a.p.path > b.p.path ? 1 : 0)).splice(READ_PAGES_MAX);
+  read.sort((a, b) => b.w - a.w || (a.p.path < b.p.path ? -1 : a.p.path > b.p.path ? 1 : 0));
+  // the pages read for their lines stay the same ones; beyond them, originals that have a sentence
+  const beyond = read.splice(READ_PAGES_MAX).filter((c) => c.spans.length).sort((a, b) => b.spans[0].x - a.spans[0].x);
+  read.push(...beyond.slice(0, READ_SPANS_MAX));
   const hits = [];
   let passed = 0;
-  for (const { p, bits, lines } of read) {
+  for (const { p, bits, lines, spans, cuts } of read) {
     const mine = bits.map((i) => terms[i]);
-    const h1 = /^#\s+(.+)$/m.exec(p.content);
+    const h1 = p.content.includes('#') ? /^#\s+(.+)$/m.exec(p.content) : null;
     const title = matchLine(foldText(`${h1 ? h1[1] : ''} ${p.path.split('/').pop().replace(/\.md$/, '').replace(/-/g, ' ')}`), mine).got;
     const best = [];
-    for (const l of linesOf(searchable(p.content), (n) => lines.has(n))) {
+    const text = searchable(p.content);
+    const joined = [];
+    if (spans.length) {
+      const rows = text.split('\n');
+      const once = new Set(spans.flatMap(({ from, to }) => sentencesAcross(rows.slice(from, to + 1), gap)).filter((t) => t.length <= lineMax));
+      // a part of a longer sentence that is there too says nothing more
+      for (const t of once) if (![...once].some((o) => o !== t && o.includes(t))) joined.push({ text: t, own: t, link: false, section: '', joined: true });
+    }
+    const rows = cuts && text.split('\n');
+    const whole = (n) => wholeRow(rows, n, cuts, gap, lineMax);
+    // a question for no detail finds the lines it found before; only what is shown of them is whole
+    const read = rows && across ? rows.map((row, n) => (lines.has(n) ? whole(n) : row)).join('\n') : text;
+    for (const l of [...linesOf(read, (n) => lines.has(n)), ...joined]) {
       const { got, at } = matchLine(foldText(l.text), mine);
       if (at < 0) continue;
       // a link's target: its words count where the line is a sentence, its figures never
@@ -486,14 +644,26 @@ export function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_L
       });
       const figure = holdsFigure(l.own);
       if (!hasRare && !(words + about >= wordsMin && figure && line + named >= total * WORDS_SHARE)) continue;
-      best.push({ path: p.path, line: shown(l, at, lineMax), section: l.section, original: p.original === true, figure, words, score: line + named + (figure ? total * 0.1 : 0) });
+      let said = shown(l, at, lineMax);
+      if (rows && !across && l.text.length <= LONG_LINE && whole(l.n) !== rows[l.n]) { const text = readable(whole(l.n)); said = windowOf(text, Math.max(0, matchLine(foldText(text), mine).at), lineMax); }
+      best.push({ path: p.path, line: said, section: l.section, original: p.original === true, figure, words, score: line + named + (figure ? total * 0.1 : 0), ...(l.joined ? { joined: true } : {}) });
     }
-    passed += best.length;
-    hits.push(...best.sort((a, b) => b.score - a.score).slice(0, perPage));
+    best.sort((a, b) => b.score - a.score);
+    // one sentence a page, beside its lines and only when it holds more than each of them; a line that stands whole in it is not said twice
+    const top = best.find((h) => h.joined);
+    // two lines of one cut figure are the same text, or one holds the other: said once
+    const own = best.filter((h, i) => !h.joined && !(cuts && best.some((o, k) => !o.joined && k !== i && o.line.includes(h.line) && (o.line !== h.line || k < i))));
+    const sentence = top && !(own.length && own[0].score >= top.score - 1e-9) ? top : null;
+    const rest = sentence ? own.filter((h) => !sentence.line.includes(h.line)) : own;
+    passed += rest.length + (sentence ? 1 : 0);
+    hits.push(...(sentence ? [sentence] : []), ...rest.slice(0, perPage));
   }
   // equal lines keep the page order above, a page's own line before one of an original
   hits.sort((a, b) => b.score - a.score || Number(a.original) - Number(b.original));
-  const kept = hits.filter((h, i) => h.score >= hits[0].score * NEAR_BEST && hits.findIndex((x) => x.path === h.path && x.line === h.line) === i).slice(0, Math.max(0, max));
+  // a line is measured against the best line, so a sentence never pushes it out
+  const bar = (joined) => (hits.find((h) => joined || !h.joined) || { score: 0 }).score * NEAR_BEST;
+  const bars = [bar(false), bar(true)];
+  const kept = hits.filter((h, i) => h.score >= bars[h.joined ? 1 : 0] && hits.findIndex((x) => x.path === h.path && x.line === h.line) === i).slice(0, Math.max(0, max)).map(({ joined, ...h }) => h);
   return { hits: kept, more: passed - kept.length, absent: terms.filter((t, i) => t.exact && (t.hard || t.kind === 'phrase') && !df[i] && !mayStand(t, list)).map((t) => t.raw).slice(0, ABSENT_MAX) };
 }
 
@@ -541,9 +711,29 @@ function doubtsOf(t) {
 function mayStand(t, pages) {
   const doubts = doubtsOf(t);
   return pages.some((p) => {
-    const text = `${p.path} ${p.also ? foldText(p.also) : ''}\n${typeof p.lower === 'string' ? p.lower : foldText(p.content)}`.replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '');
-    return doubts.some((all) => all.every((re) => re.test(text)));
+    const whole = `${p.path} ${p.also ? foldText(p.also) : ''}\n${typeof p.lower === 'string' ? p.lower : foldText(p.content)}`;
+    const text = (whole.includes('\u00ad') ? whole.replace(/\u00ad\s*\n\s*/g, '') : whole).replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '');
+    const all = text + acrossBreaks(text);
+    return doubts.some((each) => each.every((re) => re.test(all)));
   });
+}
+/** What stands on both sides of every line end (a page's end too) where a figure or a hyphened word may be cut, put together in each way it may be read. */
+function acrossBreaks(text) {
+  let out = '';
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) {
+    let a = i;
+    while (a > 0 && (text[a - 1] === ' ' || text[a - 1] === '\r')) a--;
+    const last = a > 0 ? text.charCodeAt(a - 1) : 0;
+    if (!kindOf(last) && last !== 44 && last !== 46) continue;            // a digit, a hyphen, "," or "."
+    let b = i + 1;
+    while (b < text.length && (text.charCodeAt(b) <= 32 || text[b] === '>')) b++;
+    if (kindOf(last) !== 2 && kindOf(text.charCodeAt(b)) !== 1) continue;
+    const before = text.slice(Math.max(0, a - 60), a);
+    const after = text.slice(b, b + 60);
+    if (/\d[.,]?$/.test(before) ? /^\d/.test(after) : HYPHENED.test(before)) out += `\n${before}${after}\n${before} ${after}`;
+    if (HYPHENED.test(before)) out += `\n${before}${after}\n${before.slice(0, -1)}${after}`;
+  }
+  return out;
 }
 
 // ── One page (search results on the computer and on the phone) ───────────

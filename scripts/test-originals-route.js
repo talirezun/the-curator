@@ -165,9 +165,9 @@ section('§4 by domain, display names, the oldest change, held-back files (audit
   const og = await call('GET', '/originals');
   const stn = await call('GET', '/status');
   const f = SM.backupFacts({ status: stn.body, overview: r.body, originals: og.body, computers: null });
-  const rows = SM.backupRows(f, Date.now());
-  const ch = rows.find((x) => x.id === 'changes');
-  ok(ch && /Early Computing 2/.test(ch.meta) && !/\bearly 2\b/.test(ch.meta) && /top of the folder/.test(ch.meta), 'the Changes row (real route → backupFacts → backupRows) names domains, never slugs', ch && ch.meta);
+  const { changesDrawerBody } = await import('../src/public/next/views/sync/page.js');
+  const ch = changesDrawerBody(f).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  ok(/Early Computing/.test(ch) && !/\bearly\b/.test(ch) && /top of the folder/.test(ch), 'the changes drawer (real route → backupFacts) names domains, never slugs', ch);
   ok(f.pending === r.body.thisComputer.pending && f.pending >= 4, 'backupFacts reads the real pending', JSON.stringify({ f: f.pending, r: r.body.thisComputer.pending }));
   const odm = SM.originalsDrawerModel(og.body);
   ok(odm && odm.domains.some((d) => d.name === 'Early Computing'), 'the original-files drawer (real /originals) says the display name', JSON.stringify(odm && odm.domains));
@@ -190,8 +190,9 @@ section('§4 by domain, display names, the oldest change, held-back files (audit
   ok(r.body.thisComputer.pending === 0 && stHeld.body.heldBack >= 1, 'a key in a plugin’s settings: nothing pending, held back', JSON.stringify({ p: r.body.thisComputer.pending, h: stHeld.body.heldBack }));
   ok(r.body.headline.wikiBackedUp === false, 'the server’s headline: wikiBackedUp false while a file is held back');
   const fh = SM.backupFacts({ status: stHeld.body, overview: r.body, originals: null, computers: null });
-  const hh = SM.backupHeadline(fh);
-  ok(!/backed up\./.test(hh.lead) || /not backed up/.test(hh.lead), 'the page’s headline (real route) never says "backed up" above it', JSON.stringify(hh));
+  const { livePicture } = await import('../src/public/next/views/sync/live.js');
+  const hh = livePicture({ f: fh, now: Date.now() }).lines[0];
+  ok(hh.state !== 'done' && /not backed up/.test(hh.words), 'the page’s headline (real route) never says "backed up" above it', JSON.stringify(hh));
   // F6: the raw-names preview, real, through garbledPreviewModel.
   const rnRouter = (await import('../src/routes/raw-names.js')).default;
   const app2 = express(); app2.use(express.json()); app2.use('/api/raw-names', rnRouter);

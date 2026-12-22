@@ -471,7 +471,9 @@ export async function estimateCompileCost(domain, conversationId, opts = {}) {
   }
 
   const inputTokens = estimateInputTokens(promptChars, provider, model);
-  const outputTokens = research ? researchOutputTokens(transcriptChars) : estimateOutputTokens(transcriptChars);
+  const visible = research ? researchOutputTokens(transcriptChars) : estimateOutputTokens(transcriptChars);
+  // Both were measured on visible text; a model that thinks bills more, so the high end holds it.
+  const outputTokens = { ...visible, high: Math.min(COMPILE_MAX_OUTPUT_TOKENS, visible.high + llmModule.thinkingTokensPerCall(model)) };
 
   // usdLow/usdHigh stay NULL rather than becoming 0 when there is no price.
   // A zero here is a truthy figure on the money path and would let a caller

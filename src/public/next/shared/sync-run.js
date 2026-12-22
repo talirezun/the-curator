@@ -44,8 +44,25 @@
 // deletion: the refusal is recorded on the server's job, and
 // adoptServerSyncJob() brings it to the Sync page as the same card.
 
+//
+// THE STEPS OF A RUN (v4.22.0). The server notes each step as it begins and
+// ends (GET /api/sync/job: `steps` on the running and the last job; `phone`,
+// the phone's copy, is its own job AFTER the backup). onSyncSteps(fn) is how
+// the Backup page watches them: only while somebody listens, and only while a
+// run or the phone's copy goes, that endpoint is read every 400 ms; nobody
+// listening, or nothing running, reads nothing. The rail's listeners are not
+// called for a step, so it is not repainted by one. When a run started here
+// has its answer, the steps of the finished job are read once and stay on the
+// outcome, and syncSteps().ended is set before the badges are re-read, so the
+// page says the outcome when it is known. An automatic backup is never put into the
+// server's `last`; when it ends its outcome says `auto` and nothing else.
+
 export const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];
 export const SYNC_JOB_POLL_MS = 1000;
+/** Between two looks at the steps while the page watches a run; after a minute of the phone's copy, the slower one. */
+export const SYNC_STEP_POLL_MS = 400;
+const FAST_POLLS = 150;
+const LOST_AFTER = 20;
 // A run the page only observes (it did not start it) is followed for at most
 // this many polls; past it the page stops claiming anything is running.
 export const SYNC_JOB_POLL_MAX = 900;
@@ -58,6 +75,11 @@ export function createSyncRunner(env) {
   let outcome = null;   // { kind, ok, message, error, detail, code, at, seen }
   let pollTimer = null;
   let polls = 0;
+  const watchers = new Set();
+  let job = null;       // the running job as the server last said it (steps, auto)
+  let phone = null;     // the phone's copy: its own job after a backup
+  let ended = null;     // the outcome of a run whose badges are still being re-read
+  let lost = 0;         // looks in a row that got no answer
   let hooks = { beforeSettle: null, describe: null };
   // Server job ids whose deletion question this page already showed: a
   // finished job is adopted as a question once, never again after it was
@@ -84,13 +106,39 @@ export function createSyncRunner(env) {
     }
   }
 
+  function tellSteps() {
+    for (const fn of Array.from(watchers)) {
+      try { fn(); } catch (err) { try { console.error('[sync-run] a watcher failed', err); } catch { /* no console */ } }
+    }
+  }
+  const phoneGoes = () => !!(phone && phone.state === 'doing');
+  /** What a look at the job says about the steps. */
+  function noteJob(payload) {
+    if (!payload) return;
+    if (payload.running && Array.isArray(payload.running.steps)) job = payload.running;
+    phone = payload.phone || null;
+  }
+  async function readJob() {
+    try {
+      const res = await env.fetch('/api/sync/job');
+      if (res.ok) { lost = 0; return await res.json(); }
+    } catch { /* no answer: looked at again */ }
+    lost++;
+    return null;
+  }
+
   function describe(kind, data) {
     try { if (hooks.describe) return hooks.describe(kind, data); } catch { /* fall through */ }
     return (data && data.message) || 'Backed up.';
   }
 
   async function settle(next) {
-    try { if (hooks.beforeSettle) await hooks.beforeSettle(); } catch { /* never blocks the settle */ }
+    if (next && !next.steps && job && job.steps) next.steps = job.steps;
+    ended = next;
+    tellSteps();
+    try { if (hooks.beforeSettle && !(next && next.auto)) await hooks.beforeSettle(); } catch { /* never blocks the settle */ }
+    ended = null;
+    job = null;
     outcome = next;
     run = null;
     notify();
@@ -99,37 +147,48 @@ export function createSyncRunner(env) {
 
   function schedulePoll() {
     if (pollTimer !== null) return;
-    pollTimer = env.setTimeout(pollOnce, SYNC_JOB_POLL_MS);
+    pollTimer = env.setTimeout(pollOnce, watchers.size && (run || polls < FAST_POLLS) ? SYNC_STEP_POLL_MS : SYNC_JOB_POLL_MS);
+  }
+
+  /** A look for the steps alone: a run started here (its request brings the outcome), or the phone's copy. */
+  async function lookAtSteps() {
+    polls++;
+    if (!(env.hidden && env.hidden())) {
+      noteJob(await readJob());
+      tellSteps();
+    }
+    if (watchers.size && lost < LOST_AFTER && (run || phoneGoes())) schedulePoll();
   }
 
   async function pollOnce() {
     pollTimer = null;
-    if (!run || run.here) return;
+    if (!run || run.here) { if (watchers.size && (run || phoneGoes())) await lookAtSteps(); return; }
     polls++;
-    let payload = null;
-    try {
-      const res = await env.fetch('/api/sync/job');
-      if (res.ok) payload = await res.json();
-    } catch { payload = null; }
+    const payload = await readJob();
     if (!run || run.here) return;
+    noteJob(payload);
     if (!payload || payload.running) {
+      tellSteps();
       if (polls >= SYNC_JOB_POLL_MAX) { await settle(outcome); return; }
       schedulePoll();
       return;
     }
     const last = payload.last;
-    if (last && SYNC_RUN_KINDS.includes(last.kind)) {
+    if (job && job.auto) {
+      await settle({ kind: job.kind, auto: true, ok: null, message: null, error: null, at: new Date().toISOString(), seen: true });
+    } else if (last && SYNC_RUN_KINDS.includes(last.kind)) {
       await settle(last.state === 'done'
-        ? { kind: last.kind, ok: true, message: describe(last.kind, last.result), error: null, at: last.finishedAt, seen: false }
+        ? { kind: last.kind, ok: true, message: describe(last.kind, last.result), result: last.result, steps: last.steps, error: null, at: last.finishedAt, seen: false }
         : failedFromJob(last));
     } else {
       await settle(outcome);
     }
+    if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
   }
 
   function failedFromJob(last) {
     const o = { kind: last.kind, ok: false, message: null, error: last.error || 'The backup did not complete.',
-      detail: last.detail || null, code: last.code || null, at: last.finishedAt, seen: false };
+      detail: last.detail || null, code: last.code || null, steps: last.steps, at: last.finishedAt, seen: false };
     if (isSyncDeletionCode(last.code) && last.details && typeof last.details === 'object') {
       o.details = last.details;
       o.confirmed = [];
@@ -149,6 +208,15 @@ export function createSyncRunner(env) {
     currentSyncRun() { return run ? { ...run } : null; },
     lastSyncOutcome() { return outcome; },
     markOutcomeSeen(o) { if (o && o === outcome) outcome.seen = true; },
+    /** What is known of the steps now: { steps, auto, phone, ended }. */
+    syncSteps() { return { steps: (job && job.steps) || [], auto: !!(job && job.auto), phone, ended }; },
+    /** Watch the steps; → stop watching. */
+    onSyncSteps(fn) {
+      watchers.add(fn);
+      lost = 0;
+      if (run || phoneGoes()) schedulePoll();
+      return () => watchers.delete(fn);
+    },
     onSyncRunChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     configureSyncRun(h) { hooks = { ...hooks, ...(h || {}) }; },
 
@@ -156,7 +224,9 @@ export function createSyncRunner(env) {
       if (!SYNC_RUN_KINDS.includes(kind)) return null;
       if (run) return null; // one sync at a time — synchronous check-and-set
       run = { kind, startedAt: Date.now(), here: true };
+      job = null; phone = null; polls = 0; lost = 0;
       notify();
+      if (watchers.size) schedulePoll();
       // Only the Sync page's "Delete them" sends tokens; every other start
       // is byte-for-byte the request it always was.
       const confirmed = opts && Array.isArray(opts.confirmDeletions)
@@ -179,7 +249,7 @@ export function createSyncRunner(env) {
           return null;
         }
         next = res.ok
-          ? { kind, ok: true, message: describe(kind, data), error: null, at: new Date().toISOString(), seen: false }
+          ? { kind, ok: true, message: describe(kind, data), result: data, error: null, at: new Date().toISOString(), seen: false }
           // 2026-11-19: the route's {error, detail, code} travel together, so
           // the page can show the technical detail and offer Replace token.
           : { kind, ok: false, message: null, error: (data && data.error) || 'That didn’t work.',
@@ -193,11 +263,20 @@ export function createSyncRunner(env) {
       } catch (err) {
         next = { kind, ok: false, message: null, error: (err && err.message) || 'That didn’t work.', at: new Date().toISOString(), seen: false };
       }
-      return settle(next);
+      if (watchers.size) {
+        const p = await readJob();
+        noteJob(p);
+        if (p && p.last && p.last.kind === kind && Array.isArray(p.last.steps)) next.steps = p.last.steps;
+      }
+      const out = await settle(next);
+      if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
+      return out;
     },
 
     adoptServerSyncJob(payload) {
       if (run) return false;
+      if (payload && 'phone' in payload) phone = payload.phone || null;
+      if (watchers.size && phoneGoes()) { polls = 0; schedulePoll(); }
       const r = payload && payload.running;
       if (!r || !SYNC_RUN_KINDS.includes(r.kind)) {
         // A run another page started (the Context page's Sync button) that
@@ -214,6 +293,7 @@ export function createSyncRunner(env) {
         }
         return false;
       }
+      job = Array.isArray(r.steps) ? r : null;
       follow(r.kind);
       return true;
     },
@@ -234,6 +314,7 @@ const runner = createSyncRunner({
   fetch: (...a) => fetch(...a),
   setTimeout: (...a) => setTimeout(...a),
   clearTimeout: (...a) => clearTimeout(...a),
+  hidden: () => typeof document !== 'undefined' && document.hidden === true,
 });
 
 export const currentSyncRun = runner.currentSyncRun;
@@ -244,3 +325,5 @@ export const configureSyncRun = runner.configureSyncRun;
 export const startSyncRun = runner.startSyncRun;
 export const adoptServerSyncJob = runner.adoptServerSyncJob;
 export const dismissDeletionQuestion = runner.dismissDeletionQuestion;
+export const syncSteps = runner.syncSteps;
+export const onSyncSteps = runner.onSyncSteps;

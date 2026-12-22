@@ -45,6 +45,7 @@ import {
 // capability to that process; `userDataPath` is resolved PER CALL, never
 // snapshotted at module load (v3.1.0).
 import { readFileSync } from 'fs';
+import { thinkingAllowance } from '../public/next/shared/answer-price.js';
 import { userDataPath } from './paths.js';
 import { writeFileAtomicSync } from './atomic-write.js';
 // The absolute-path scrubber, from its own LEAF module. Deliberately not from
@@ -1508,6 +1509,20 @@ export function tokenizerFactorOf(modelId) {
     }
   }
   return 1;
+}
+
+/**
+ * Hidden reasoning tokens to allow for one planned call, at the high end of an
+ * estimate whose output figure counts VISIBLE text only: 0 for a model measured as
+ * not thinking. Never added to an output figure measured on that model's own bill.
+ * One table with the browser: shared/answer-price.js `thinkingAllowance`.
+ */
+export function thinkingTokensPerCall(modelId) {
+  for (const provider of KNOWN_PROVIDERS) {
+    const e = findOfferableModel(provider, modelId);
+    if (e) return thinkingAllowance(e);
+  }
+  return 0;
 }
 
 /**
@@ -5661,32 +5676,25 @@ export function normalizeGeminiUsage(md) {
     // Anthropic's input_tokens. Clamped at 0 — a provider that ever reports
     // cached > prompt must not produce a negative that corrupts a running total.
     inputTokens:      Math.max(0, num(u.promptTokenCount) - cached),
-    outputTokens:     num(u.candidatesTokenCount),
+    // The visible reply AND the hidden reasoning: Google bills both as output.
+    outputTokens:     num(u.candidatesTokenCount) + num(u.thoughtsTokenCount),
     cachedReadTokens: cached,
     // Gemini 2.5 implicit caching has no separate write charge, and the explicit
     // context-cache API (which does) is deliberately not used here.
     cacheWriteTokens: 0,
-    // ── ADDITIVE, AND NEVER SUBTRACTED FROM ANYTHING ────────────────────
-    // Gemini reports hidden deliberation as `thoughtsTokenCount`, and — like
-    // OpenAI's `reasoning_tokens` — it is ALREADY INCLUDED in
-    // `candidatesTokenCount`. So it is surfaced as an EXTRA field and folded
-    // into nothing: adding it to `outputTokens` would bill hidden reasoning
-    // twice, and subtracting it would under-report a real charge.
-    //
-    // The four fields above are byte-identical with and without it, which is
-    // the property that matters here: `accumulateUsage` in ingest.js sums four
-    // NAMED fields (inputTokens / outputTokens / cachedReadTokens /
-    // cacheWriteTokens) and `chargeForItem` prices those four, so a fifth key
-    // on this object cannot move a spend total. Asserted by executing this
-    // normalizer over the same payload with and without `thoughtsTokenCount`.
-    //
-    // ZERO WHEN ABSENT, not omitted, because this normalizer's contract is a
-    // fixed shape — `num()` already coerces every other missing field to 0 and
-    // a caller that treats 0 as "none" is correct for Gemini: a Gemini call
-    // that did no thinking genuinely reports no thought tokens. The
-    // "reported / not reported" distinction is drawn one layer up, by
-    // normalizeReportedUsage in src/brain/chat.js, for providers whose
-    // normalizers emit no such field at all.
+    // ── HOW MUCH OF `outputTokens` WAS HIDDEN REASONING (v4.22.0) ───────
+    // `candidatesTokenCount` does NOT include `thoughtsTokenCount`. Up to v4.21.1
+    // this file said it did, and every cost of a thinking Gemini model was too low
+    // ($1.32 shown for $1.64 billed on 70 questions). Settled by fact, 2026-12-22:
+    //   · 82 of 82 recorded replies with thoughts: totalTokenCount = prompt +
+    //     candidates + thoughts (5,109 + 252 + 905 = 6,266); in 81 of them the
+    //     thoughts are MORE than the candidates, so they cannot be part of them;
+    //   · Google's reference: total is "prompt + tool-use prompt + thoughts +
+    //     response candidates", and "response pricing is the sum of output tokens
+    //     and thinking tokens".
+    // So the field means here what it means for OpenRouter: a part of
+    // `outputTokens`, for display. Nobody adds it to a price again.
+    // Zero when absent: a Gemini call that did not think reports no thoughts.
     reasoningTokens:  num(u.thoughtsTokenCount),
   };
 }
@@ -5705,11 +5713,9 @@ export function normalizeAnthropicUsage(usage) {
     outputTokens:     num(u.output_tokens),
     cachedReadTokens: num(u.cache_read_input_tokens),
     cacheWriteTokens: num(u.cache_creation_input_tokens),
-    // NO `reasoningTokens`, AND THAT ABSENCE IS THE FACT. Anthropic's usage
-    // block carries no separate count: on a model that reasons by default
-    // (this app never sends a `thinking` parameter — see extractAnthropicText
-    // for what that means per model) the thinking is billed INSIDE
-    // `output_tokens` and the API does not say how much of it there was.
+    // NO `reasoningTokens`: the thinking is billed INSIDE `output_tokens`, so
+    // the price is right without it. (Anthropic's documentation now names a part
+    // of that total, `output_tokens_details.thinking_tokens`; not read here yet.)
     // Emitting `reasoningTokens: 0` here would be a measurement we do not
     // have, and the one place it would be read — the chat cost breakdown —
     // would then print "0 reasoning" over an answer that certainly reasoned.
