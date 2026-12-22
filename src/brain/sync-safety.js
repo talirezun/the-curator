@@ -53,6 +53,32 @@ export const CREDENTIAL_GITIGNORE_RULES = [
 // connected install's .gitignore and push that change from each computer.
 const KEPT_COPY_BASENAMES = ['.curator-config.json.unreadable-*', '.sharedbrain-config.json.unreadable-*'];
 
+// ── Kept copies that stay on this computer (v4.22.0) ─────────────────────────
+//
+// A file Backup leaves out (an original in raw/, `.env`) can meet a file of the
+// same name on GitHub. This computer's is then kept as `<file>.kept-here-…`
+// (sync.js, mergeKeepingUntracked). The original was never sent, so its copy must not be
+// either: `server.key.kept-…` matches no credential name, and the copy of a file
+// the person's own rule leaves out matches no rule at all. One mark in the name
+// answers both, as a line in info/exclude (this computer only, never .gitignore,
+// which would travel) and again at the staging guard.
+export const KEPT_HERE_MARK = '.kept-here-';
+const KEPT_HERE_RE = /\.kept-here-[^/]*$/;
+export function isKeptHere(rel) { return typeof rel === 'string' && rel.includes(KEPT_HERE_MARK); }
+const HALF_WRITTEN_RE = /(^|\/)\.tmp-\d+-\d+-[0-9a-f]{8}$/;
+/** The same two as MACHINE_LOCAL_EXCLUDES, for the staging guard (a `!*` in a nested .gitignore beats info/exclude). */
+export function isMachineLocal(rel) { return isKeptHere(rel) || HALF_WRITTEN_RE.test(rel); }
+
+/**
+ * What info/exclude always holds. The second line is a half-written file of
+ * atomic-write.js (`.tmp-<pid>-<counter>-<8 hex>`) a full disk or a crash left:
+ * never a page, never worth sending.
+ */
+export const MACHINE_LOCAL_EXCLUDES = Object.freeze([
+  `*${KEPT_HERE_MARK}*`,
+  `.tmp-[0-9]*-[0-9]*-${'[0-9a-f]'.repeat(8)}`,
+]);
+
 const globToRegExp = (glob) =>
   new RegExp('^' + glob.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i');
 const BASENAME_RES = [...CREDENTIAL_BASENAMES, ...KEPT_COPY_BASENAMES].map(globToRegExp);
@@ -61,7 +87,8 @@ const DIR_SET = new Set(CREDENTIAL_DIRS.map((d) => d.toLowerCase()));
 /** Is this work-tree-relative path (forward slashes) credential-shaped by name? */
 export function isCredentialPath(rel) {
   if (typeof rel !== 'string' || !rel) return false;
-  const parts = rel.split('/');
+  // The kept copy of a key is a key.
+  const parts = rel.replace(KEPT_HERE_RE, '').split('/');
   const base = parts[parts.length - 1];
   if (BASENAME_RES.some((re) => re.test(base))) return true;
   const lower = parts.map((p) => p.toLowerCase());
@@ -189,6 +216,7 @@ const HOUSEKEEPING_TOPS = new Set(['.ingest-queue', '.curator-trash', '.duplicat
 /** credential · raw · obsidian · housekeeping · own (the user's own rule) */
 export function classifyLeftOut(rel) {
   if (isCredentialPath(rel)) return 'credential';
+  if (HALF_WRITTEN_RE.test(rel)) return 'housekeeping';
   const parts = rel.split('/');
   const base = parts[parts.length - 1];
   if (parts.length >= 3 && parts[1] === 'raw') return 'raw';
