@@ -327,10 +327,17 @@ section('§9 THE ACTION-ROW RULE (v4.21.0, WP8): every Setup flow ends in ONE ro
   const ON = { ...STATUS, setUp: true, address: 'https://curator-abc.ana.workers.dev/mcp', domains: ['work'] };
   const ROW = { id: 'phone', kind: 'phone', owner: 'ana-demo', can: 'r', saved: false, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge' }] };
   add('phone: Backup not on GitHub', 'phone', ph({ status: { ...STATUS, before: { backup: true, onGitHub: false } } }));
-  for (const step of [1, 2, 3, 4, 5]) add('phone: step ' + step, 'phone', ph({ status: STATUS, step, gh: { ...PH.init().gh, row: ROW }, check: { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T09:50:00Z' } }));
+  for (const step of [1, 2, 3, 4]) add('phone: step ' + step, 'phone', ph({ status: STATUS, step, gh: { ...PH.init().gh, row: ROW }, check: { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T09:50:00Z' } }));
   add('phone: step 2 refused', 'phone', ph({ status: STATUS, step: 2, gh: { ...PH.init().gh, row: ROW, error: { simple: 'It could not be saved.' } } }));
-  add('phone: step 4 with a code', 'phone', ph({ status: STATUS, step: 4, code: { ok: true, code: '48217730', expiresAt: null, for: 'chatgpt' } }));
-  add('phone: step 5 not green', 'phone', ph({ status: STATUS, step: 5, check: { ok: true, version: '2', asOf: null, lastAskedAt: null } }));
+  add('phone: step 4 with a code', 'phone', ph({ status: STATUS, step: 4, pick: 'chatgpt', waitsFor: 'chatgpt', code: { ok: true, code: '48217730', expiresAt: null, for: 'chatgpt' } }));
+  add('phone: step 4, signed in', 'phone', ph({ status: ON, step: 4, pick: null, latest: 'claude', check: { ok: true, version: '5', apps: { claude: { signedInAt: '2026-12-20T09:42:00Z', askedAt: null }, chatgpt: null } } }));
+  {
+    const LIVE = ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check', 'index'].map((id, i) => ({ id, state: i < 2 ? 'done' : i === 2 ? 'failed' : 'waiting' }));
+    add('phone: step 3, refused', 'phone', ph({ status: STATUS, step: 3, live: LIVE, end: { code: 'cf-permission', words: 'No.', fix: 'Again.', clean: true } }));
+    add('phone: step 3, no address name', 'phone', ph({ status: STATUS, step: 3, live: LIVE, end: { code: 'cf-no-subdomain', words: 'No.', fix: 'Open it.', clean: true } }));
+    add('phone: step 3, answers', 'phone', ph({ status: ON, step: 3, live: LIVE.map((x) => ({ ...x, state: 'done' })), end: { ok: true } }));
+    add('phone: step 3, copy not sent', 'phone', ph({ status: ON, step: 3, live: LIVE, end: { again: 'index', words: 'No.', fix: 'x' } }));
+  }
   add('phone: connected', 'phone', ph({ status: ON, check: { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null }, code: { ok: true, code: '48217730', expiresAt: null, for: '' } }));
   add('phone: change domains', 'phone', ph({ status: ON, page: 'domains' }));
   add('phone: update', 'phone', ph({ status: ON, page: 'update' }));
