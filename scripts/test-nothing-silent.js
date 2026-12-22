@@ -109,16 +109,46 @@ section('§1  A planned page that no batch returned');
   ok(alone[0] && alone[0][0] === 'summaries/x.md', 'the summary is asked for first', alone);
   const stubs = big.filter((p) => /Stub page/.test(w.read(p)));
   ok(big.every((p) => w.read(p)) && stubs.length > 20, `every planned page is there, ${stubs.length} of them as a visible stub`);
-  ok(res.warnings.some((x) => /The AI left out \d+ of the 41 pages .* asked for 5 of them .* price shown before the start/.test(x)), 'and one sentence says how many and why', res.warnings);
-  // The upper figure holds the calls: at least one batch call's price for each of them
-  // more than the planned calls cost without caching.
+  ok(res.warnings.some((x) => new RegExp(`^The AI planned 41 pages, .* at most 5 extra calls for a source, and wrote a stub for the other ${stubs.length - 4}\\.`).test(x)) && !res.warnings.some((x) => /within the price/.test(x)), 'and one sentence says how many and why, and promises nothing about the price (the summary, alone in its batch, took two of the five calls)', res.warnings);
+  // A batch whose reply cannot be used is asked for page by page out of the same five calls
+  // (audit F2: 94 calls for these 41 pages before, two for each page).
+  for (const [what, single] of [['nothing usable at all', () => 'not json'], ['single pages that work', good]]) {
+    const w3 = world(); const c3 = [];
+    const r3 = await quiet(() => ingestFile(w3.name, src('x.md', LONG), 'x.md', false, null, { llm: async (schema, prompt, max, fmt, onWait, opts) => { usage(opts); const a = asked(prompt); c3.push(a);
+      return a.length ? (a.length === 1 ? single(a[0]) : 'not json') : JSON.stringify({ title: 'X', pages: big.map((path) => ({ path, summary: 's' })) }); } }));
+    const n3 = big.filter((p) => /Stub page/.test(w3.read(p))).length;
+    eq(c3.length, 1 + batches + LEFT_OUT_MAX_CALLS, `batch replies that cannot be used, ${what}: 1 plan, ${batches} batches, ${LEFT_OUT_MAX_CALLS} calls for single pages`);
+    ok(big.every((p) => w3.read(p)) && n3 >= (single === good ? 35 : 41), `  every page is there, ${n3} as a visible stub`);
+    ok(r3.warnings.some((x) => /at most 5 extra calls for a source, and wrote a stub for the other \d+\./.test(x)), '  and it is said', r3.warnings);
+  }
+  const few = world(); let n4 = 0;
+  await quiet(() => ingestFile(few.name, src('x.md', LONG), 'x.md', false, null, { llm: async (schema, prompt, max, fmt, onWait, opts) => { usage(opts); n4++; const a = asked(prompt);
+    if (!a.length) return JSON.stringify({ title: 'X', pages: plan.map((path) => ({ path, summary: 's' })) });
+    return a.length === 4 ? 'not json' : JSON.stringify({ pages: a.map((p) => ({ path: p, content: body(p) })) }); } }));
+  ok(n4 === 7 && lost(few, plan).length === 0, 'CONTROL: one batch that fails is still written whole, page by page', n4);
+
+  // The upper figure holds a real bill with five pages left out: real prompts, replies of the
+  // size the estimate plans with. And it is no wider than that needs (audit F2: it was 2.0).
   const { estimateIngestQueueCost } = await import('../src/brain/ingest-queue.js');
   const { getModelPrice } = await import('../src/brain/llm.js');
   const e = await estimateIngestQueueCost(w.name, [{ name: 'a.md', size: 60000, hardData: false }], {});
-  const p = getModelPrice(e.model); const x = e.estimate;
-  const planned = (x.inputTokensHigh * p.input + x.outputTokensHigh * p.output) / 1e6;
-  const extra = (x.usdHigh - planned) / (planned / x.calls);
-  ok(extra > LEFT_OUT_MAX_CALLS * 0.8 && extra < LEFT_OUT_MAX_CALLS * 1.3, `the price before the start holds ${LEFT_OUT_MAX_CALLS} such calls (${extra.toFixed(1)} average calls above the plan)`, x);
+  const p = getModelPrice(e.model);
+  const { __testing: queue } = await import('../src/brain/ingest-queue.js');
+  const PAGE = 'A fact of the harbour. '.repeat(61);   // with its JSON, a quarter of 1,667 tokens
+  for (const [model, hidden, most] of [['gemini-3.5-flash-lite', 0, 1.5], ['gemini-3.7-flash', 2067, 1.8]]) for (const size of [15001, 80000]) {
+    const price = getModelPrice(model);
+    const x = queue.estimateOneFile({ f: { name: 'x.md', size }, promptFiles: { entities: [], concepts: [] }, index: '', today: '2026-12-22', price, model });
+    const pages = ['summaries/x.md', ...Array.from({ length: (x.totalCalls - 1) * 4 - 1 }, (_, i) => `entities/q${i}.md`)];
+    const out = pages.filter((q, i) => i % 4 === 1).slice(0, 5);
+    if (out.length < 5) out.push(...pages.filter((q, i) => i % 4 === 2).slice(0, 5 - out.length));
+    const w5 = world(); let usd = 0; let n5 = 0;
+    await quiet(() => ingestFile(w5.name, src('x.md', 'The harbour office wrote about boats. '.repeat(3000).slice(0, size)), 'x.md', false, null, { llm: async (schema, prompt, max, fmt, onWait, opts) => { usage(opts); n5++; const a = asked(prompt);
+      const reply = JSON.stringify(a.length ? { pages: (a.length === 1 ? a : a.filter((q) => !out.includes(q))).map((q) => ({ path: q, content: `# ${q}\n\n${PAGE}` })) } : { title: 'X', pages: pages.map((path) => ({ path, summary: 'About it' })) });
+      usd += ((schema.length + prompt.length) / 3.53 * price.input + (reply.length / 3.53 + hidden) * price.output) / 1e6; return reply; } }));
+    const planned = (x.inputTokens * price.input + x.outputTokens * price.output) / 1e6;
+    ok(n5 === x.totalCalls + 5 && usd <= x.usdHigh, `${model}, ${size} characters, ${n5} calls: the bill $${usd.toFixed(4)} is inside the upper figure $${x.usdHigh.toFixed(4)}`, n5);
+    ok(x.usdHigh / planned > 1 && x.usdHigh / planned <= most, `  which is ${(x.usdHigh / planned).toFixed(2)} times the planned calls`);
+  }
   const one = (await estimateIngestQueueCost(w.name, [{ name: 'a.md', size: 3000, hardData: false }], {})).estimate;
   ok(Math.abs(one.usdHigh - (one.inputTokensHigh * p.input + one.outputTokensHigh * p.output) / 1e6) < 1e-6, 'and a source read in one call, which cannot leave a page out this way, costs what it did');
 }

@@ -126,8 +126,17 @@ try {
   ok(file('claude-haiku-5-5', 5000).outputTokens === 5900, 'Claude\'s figure was read off the bill: nothing is added to it');
   const priced = (model) => estimateSharedBrain({ pages: 1 }, { describe: () => ({ model, modelLabel: model }) }).push.perPageHigh;
   const flat = (model, out) => { const r = llm.getModelPrice(model); return (5000 * r.input + out * r.output) / 1e6; };
-  ok(priced(FLASH) >= flat(FLASH, 900 + 3234), '★ a page sent to a Shared Brain', priced(FLASH));
-  ok(Math.abs(priced(LITE) - flat(LITE, 900)) < 1e-6, 'and as before for a model that does not think');
+  ok(priced(FLASH) >= flat(FLASH, 2600 + 3234), '★ a page sent to a Shared Brain', priced(FLASH));
+  ok(Math.abs(priced(LITE) - flat(LITE, 2600)) < 1e-6, 'and nothing is added for a model that does not think');
+  // The instruction asks for every row: the reply that does so, for the 8 KB page the high end assumes (audit F2: 1.56 times the price shown for 6.4 KB).
+  const { generateDeltaSummary } = await import('../src/brain/sharedbrain-delta.js');
+  const rows = []; for (let i = 0; rows.join('\n').length < 7900; i++) rows.push(`| Harbour office ${i} | ${1000 + i * 37} EUR | ${(i * 1.7).toFixed(1)}% | 2026-03 |`);
+  const table = `# Costs\n\n${rows.join('\n')}\n`;
+  let sent = 0; let back = 0;
+  await generateDeltaSummary({ pagePath: 'concepts/costs.md', currentContent: table, priorContent: table, fellowId: 'f0000000-0000-4000-8000-000000000000', fellowDisplayName: 'F', domainPagePaths: [], options: { llmFn: async (system, user) => { sent = (system.length + user.length) / 3.53;
+    const reply = JSON.stringify({ title: 'Costs', delta_type: 'updated', new_facts: rows, stable_facts: [], key_entities: [], new_links: [] }); back = reply.length / 3.53; return reply; } } });
+  for (const model of [LITE, FLASH]) { const r = llm.getModelPrice(model); const bill = (sent * r.input + (back + (model === FLASH ? 3234 : 0)) * r.output) / 1e6;
+    ok(back > 0 && bill <= priced(model), `★ an 8 KB table page sent whole to a Shared Brain, on ${model}: $${bill.toFixed(4)}, inside the $${priced(model).toFixed(4)} shown`, [sent, back]); }
   const all = health.__testing.compareAllCost;
   if (all) {
     ok(all('gemini', FLASH, 5).estimatedTokens >= 5 * (290 + 45) + 2067, '★ comparing 5 pairs holds one call\'s reasoning', all('gemini', FLASH, 5));
