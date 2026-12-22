@@ -193,6 +193,11 @@ try {
   step('★ the Map: the quoted page is on it, as every quoted page', lit.named > 0 || /1 quoted/.test(lit.head), JSON.stringify(lit));
   await shot('cited-line-map');
 
+  r = await openBy('#chat-map .cst-badge:not([hidden])', 0);
+  step('★ the quoted star on the Map opens the page at the line', r.n === 1 && r.seen && /1\.250 EUR/.test(r.text), JSON.stringify(r));
+  await closeReader();
+  await press('#chat-map-close');
+  await until('the map closed', () => !document.querySelector('#chat-map'));
   await theme('light');
   await page.setViewport(760, 900, 1);
   await delay(600);

@@ -1078,7 +1078,7 @@ registerView('chat', {
     if (typeof state.mapDestroy === 'function') state.mapDestroy();
     createMapController({
       state,
-      openPage: (ref, title, back) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back }),
+      openPage: (ref, title, back, i, n) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back, claim: claimOfSource(i, n) }),
       repaintThread: () => renderThreadOnly(myMountToken),
       openSettings: () => { requestSettingsSection('map'); navigate('settings'); },
       // Connect's one paid follow-up is an ORDINARY Ask (CN-6): the question
@@ -9242,8 +9242,7 @@ function answerBodyDeps() {
     flyTo: (i, path) => { if (typeof state.mapFlyTo === 'function') state.mapFlyTo(i, path); },
     sourceOf: (i, n) => sourceByNumber(answerSources.get(i) || [], n),
     // `i` and `n`: the answer and the number of a pressed Sources row (absent: a page read, not quoted)
-    openPage: (path, title, back, i, n) => openWikiReader(path, title || null, { returnFocusTo: back,
-      claim: Number.isInteger(i) ? claimForSource(document.querySelector('#chat-thread [data-msg-index="' + i + '"]'), n) : '' }),
+    openPage: (path, title, back, i, n) => openWikiReader(path, title || null, { returnFocusTo: back, claim: claimOfSource(i, n) }),
     openReader: (content) => openReader(content, myMountToken),
     titleOf: (path) => {
       for (const m of state.thread) if (m && m.readTitles && typeof m.readTitles === 'object' && typeof m.readTitles[path] === 'string') return m.readTitles[path];
@@ -9285,6 +9284,11 @@ function onThreadCitationClick(e) {
   if (!src) return;
   e.preventDefault();
   openWikiReader(src.path, src.title || null, { claim: hit.getAttribute('data-cite-n') ? claimAt(hit) : claimForSource(msg, n) });
+}
+
+/** What answer `i` says before its first number `n` (a Sources row, a quoted star); '' for a page that is not quoted. */
+function claimOfSource(i, n) {
+  return Number.isInteger(i) ? claimForSource(document.querySelector('#chat-thread [data-msg-index="' + i + '"]'), n) : '';
 }
 
 /** What the empty thread draws (views/chat/page.js emptyStateHtml). */
