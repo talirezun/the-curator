@@ -6,8 +6,8 @@
 // all read, so they can never disagree (scripts/test-setup-left.js).
 //
 // THE COUNT RULE (v4.22.0, B2 F15). "Left" is what NEEDS the person and Setup
-// can fix on THIS computer (`needs`): red and amber, and changes to commit,
-// which wear the ◆ on every screen. What still works as it is (an optional
+// can fix on THIS computer (`needs`): red and amber, so Home’s badge and
+// its rows count the same things. What still works as it is (an optional
 // update, an agent nobody connected yet, a token that ends soon) is listed
 // under "When you have time" (`later`) and is in no number. Health reviews
 // never count. A project with no folder here is a quiet line ("Folder not
@@ -23,8 +23,8 @@
 //
 // THREE LEVELS (C2, R5): red — an agent can't work (a connect that failed);
 // amber — needs you (a team repository waits for a choice; agent
-// instructions missing; skills missing); grey — when you have time (Update
-// available, Not connected, changes to commit or push). One word per state (C5).
+// instructions missing; skills missing; changes to commit or push, which wear
+// the ◆ on every screen); grey — when you have time (Update available, Not connected). One word per state (C5).
 //
 // CHANGES TO COMMIT count ONCE for the whole computer (B6): one request does
 // all of them. Each project's line wears the ◆ and its word, as an optional
@@ -405,7 +405,7 @@ export function commitEntry(list) {
   const push = list.every(onlyPush);
   const what = push ? 'commits to push' : list.some(onlyPush) ? 'changes to commit or push' : 'changes to commit';
   const title = namesOf(names) + (names.length === 1 ? ' has ' : ' have ') + what;
-  return { key: 'commit', kind: 'commit', level: 'grey', word: push ? LEFT_WORDS.push : LEFT_WORDS.commit, markKind: 'needs-you', title, push,
+  return { key: 'commit', kind: 'commit', level: 'amber', word: push ? LEFT_WORDS.push : LEFT_WORDS.commit, markKind: 'needs-you', title, push,
     detail: push ? 'Agent instructions updated · your other computers can’t get them yet' : 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: commitPrompt(list), list,
     projects: list.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
 }
@@ -517,7 +517,7 @@ export function leftModel(ov, x) {
   const place = (l) => (l.kind === 'phone' ? 1e6 : AGENT_ORDER.indexOf(l.harness) === -1 ? 1e3 : AGENT_ORDER.indexOf(l.harness));
   const byName = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }) || (a.key < b.key ? -1 : 1);
   const n = (lv) => items.filter((i) => i.level === lv).length;
-  const isNeed = (i) => i.level !== 'grey' || i.kind === 'commit';
+  const isNeed = (i) => i.level !== 'grey';
   // An agent found here that nobody connected is no thing to do: its row under Agents says so, with an empty ring.
   const offer = (i) => i.level === 'grey' && i.group === 'connect';
   const needs = items.filter(isNeed);

@@ -167,7 +167,7 @@ try {
   eq('deleted', del.status, 200);
   ok('F3: the answer says what is left in its folder', del.body.folderLeft && del.body.folderLeft.marker === true && del.body.folderLeft.files.join() === 'CLAUDE.md,AGENTS.md' && /code\/ott$/.test(del.body.folderLeft.display), JSON.stringify(del.body.folderLeft));
   ({ m } = await left());
-  ok('F1: Home, Setup and the widget: no "has changes to commit" row', !commitRow(m) && !HM.homeLevels([], m).grey.some((r) => /changes to commit/.test(r.title)), JSON.stringify(commitRow(m)));
+  ok('F1: Home, Setup and the widget: no "has changes to commit" row', !commitRow(m) && !['amber', 'grey'].some((k) => HM.homeLevels([], m)[k].some((r) => /changes to commit/.test(r.title))), JSON.stringify(commitRow(m)));
   const gl = (await get('/api/glance')).body;
   ok('F1: the widget’s reading says nothing of 00t', !/00t/.test(JSON.stringify(gl && gl.needs)), JSON.stringify(gl && gl.needs).slice(0, 300));
   ok('F5: the deleted name’s kept needs went at once', !(await kept()).includes('00t'), JSON.stringify(await kept()));
