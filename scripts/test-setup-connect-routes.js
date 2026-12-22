@@ -432,6 +432,24 @@ try {
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  section('§6b — v4.22.0 (B2 F3): after Undo the project is checked again, so nothing asks for a commit of nothing');
+  {
+    const NS = await import('../src/brain/needs-summary.js');
+    const checked = [];
+    NS.__setSharedNeedsSummaryDeps({ listProjects: async () => [], compute: async (d, p) => { checked.push(d + '/' + p); return []; }, inUseOf: null, knowledgeOnlyOf: null });
+    try {
+      const p = await call('POST', '/instructions/plan', { domain: D, project: PJ, files: ['CLAUDE.md'] });
+      const a = await call('POST', '/instructions/apply', { token: p.body.token });
+      ok('the instructions were written', a.status === 200 && existsSync(path.join(REPO, 'CLAUDE.md')), a.body);
+      eq('apply checks the project again', checked.join(), D + '/' + PJ);
+      const up = await call('POST', '/undo-plan', { runId: a.body.runId });
+      const un = await call('POST', '/undo', { token: up.body.token });
+      ok('undone', un.status === 200 && un.body.complete === true && !existsSync(path.join(REPO, 'CLAUDE.md')), un.body);
+      eq('★ ...and Undo checks it again too', checked.join(), D + '/' + PJ + ',' + D + '/' + PJ);
+    } finally { NS.__setSharedNeedsSummaryDeps(null); }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
   section('§6a — F7: an undo that stops part way is said in the app\'s result');
   {
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');

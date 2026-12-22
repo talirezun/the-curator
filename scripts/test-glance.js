@@ -102,6 +102,7 @@ await on(ana, async () => {
   const rows = g.needs.map((x) => [x.level, x.title, x.detail]);
   ok(g.ok && g.missing.length === 0 && rows.length >= 4 && JSON.stringify(rows) === JSON.stringify(h.rows), `★ every title and detail of ${rows.length} rows, in the same order`, { widget: rows, home: h.rows });
   ok(rows.some((r) => r[2] === 'T-007 waits for your merge') && rows.some((r) => r[1] === 'Codex · Saves under another name'), 'the merge and a project\'s own need are among them', rows);
+  ok(g.badge === h.badge && g.badge >= 4, '★ v4.22.0 (B2 F10): Home\'s number is in the reading, the one Home itself draws', { widget: g.badge, home: h.badge });
   const seat = 'This computer needs your GitHub token to take part in the project “ticket-search”.';
   ok(rows.filter((r) => r[2] === seat).length === 1 && g.needs.find((x) => x.detail === seat).target.view === 'setup', '★ a Team project without its GitHub token here: once, with its place in Setup', rows);
   ok(g.needs.length === h.badge, 'and as many as the rail\'s Home figure', [g.needs.length, h.badge]);
@@ -189,6 +190,12 @@ await on(ana, async () => {
   const n1 = (await get('/api/glance')).needs.length; setSetupGoals(['your-brain', 'team', 'connect', 'agents-brain']);
   const n2 = (await get('/api/glance')).needs.length; noteWrite(); const n3 = (await get('/api/glance')).needs.length;
   ok(n1 === n2 && n3 > n2, 'the dear parts are kept until something is written, then read again', [n1, n2, n3]);
+  // v4.22.0 (B2 F10): the Setup overview kept from before the projects were checked has no project's line in it.
+  setSetupGoals([]); noteWrite(); NS.__resetSharedNeedsSummary(); NS.__setSharedNeedsSummaryDeps({ listProjects: async () => [{ domain: 'work', project: 'tidepool' }], compute: async () => [] });
+  G.__resetGlance(); const e1 = (await get('/api/glance')).needs.length;
+  setSetupGoals(['your-brain', 'team', 'connect', 'agents-brain']); const e2 = (await get('/api/glance')).needs.length;
+  await get('/api/memory/projects/needs-summary'); await NS.sharedNeedsSummary().whenIdle(); const e3 = (await get('/api/glance')).needs.length;
+  ok(e1 === e2 && e3 > e2, '★ a check of the projects that has answered since drops the kept Setup reading', [e1, e2, e3]);
 });
 
 section('§3b Home\'s reading tells the widget');
