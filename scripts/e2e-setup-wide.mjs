@@ -38,6 +38,7 @@ import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { buildWorld, SERVER_PRELOAD } from './fixtures/world-v412/world.mjs';
 import { macWorld } from './fixtures/setup-left/stubs.mjs';
+import { answerOf } from './fixtures/setup-layers/worlds.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -211,7 +212,7 @@ try {
   const serverDock = async () => (await (await fetch(O + '/api/config/setup-dock')).json()).setupDock;
 
   // Setup's reads: the synthetic long world.
-  const world = wideWorld();
+  let world = wideWorld();
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/setup/*', requestStage: 'Request' }] });
   conn.on(page.sessionId, 'Fetch.requestPaused', async (ev) => {
     let ans = null;
@@ -248,9 +249,12 @@ try {
     await delay(400);
   };
   const openPreview = async () => {
-    // What is left asks first ("Update…"), narrow and wide (v4.22.0).
-    await pressAt('#su-card-go');
-    await until('the migration preview', () => !!document.querySelector('#su-card [data-su-kept]') && !!document.getElementById('su-ia-go'), null, 20000);
+    // An optional update waits on its project's own page (v4.22.0): wide shows what changes at once, narrow after "Update…".
+    await page.evaluate(() => document.querySelector('.su-tree [id^="su-tn-project"][id$="-recipes"]').scrollIntoView({ block: 'center' }));
+    await pressAt('.su-tree [id^="su-tn-project"][id$="-recipes"]');
+    await until('its step', () => !!document.querySelector('#su-card-2-go, #su-ia-go'), null, 20000);
+    if (await page.evaluate(() => !document.getElementById('su-ia-go') && !!document.getElementById('su-card-2-go'))) await pressAt('#su-card-2-go');
+    await until('the migration preview', () => !!document.querySelector('#su-card-2 [data-su-kept]') && !!document.getElementById('su-ia-go'), null, 20000);
     await delay(300);
   };
   const toggleState = () => page.evaluate(() => { const t = document.querySelector('#setup-dock [data-su-wide-toggle]'); return t ? { pressed: t.getAttribute('aria-pressed'), shown: t.getBoundingClientRect().width > 0, focus: document.activeElement === t, wide: document.body.classList.contains('setup-wide') } : null; });
@@ -474,7 +478,33 @@ try {
     await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 
+  // ── §2d the approved people (v4.22.0, setup-design), every layer's page, and on a phone's width ──
+  console.log('\n§2d the three people of the approved pictures: every page, 375 px, 1000 and 1440');
+  world = null;
+  for (const who of ['first', 'one', 'team']) {
+    world = { answer: (m, u) => answerOf(who, m, u) };
+    for (const [w, dock, theme] of [[375, 'normal', 'light'], [1000, 'wide', 'dark'], [1440, 'normal', 'dark']]) {
+      await page.setViewport(w, 900, 1);
+      await load(theme, 'home', { 'curator-next-setup-dock': dock });
+      await openSetup();
+      const faults = [];
+      const heights = new Set();
+      for (const key of ['left', 'layer-start', 'layer-github', 'layer-team', 'connect', 'projects']) {
+        const id = (await page.evaluate((k) => ['su-tn-' + k, 'su-li-' + k].find((x) => document.getElementById(x)) || '', key));
+        if (!id) continue;
+        await page.evaluate((x) => document.getElementById(x).scrollIntoView({ block: 'center' }), id);
+        await pressAt('#' + id); await delay(250);
+        const r = await check(); if (r.out.length) faults.push([key, r.out.slice(0, 2)]);
+        if (dock === 'wide') { heights.add(await page.evaluate(() => { const t = document.querySelector('.su-tree'); return Math.round(document.getElementById('su-tn-layer-github').getBoundingClientRect().top - t.getBoundingClientRect().top); })); continue; }
+        if (await page.evaluate(() => !!document.getElementById('su-level-back'))) await pressAt('#su-level-back');
+        await delay(150);
+      }
+      step(`${who} ${w} ${dock} ${theme}: every page, nothing past its container` + (dock === 'wide' ? '; GitHub never moves' : ''), !faults.length && heights.size <= 1, JSON.stringify([faults, [...heights]]));
+    }
+  }
+
   // ── §3 the gate ───────────────────────────────────────────────────────────
+  world = wideWorld();
   console.log('\n§3 under 800 px; nothing moves');
   await page.setViewport(780, 900, 1);
   await load('dark', 'domains', { 'curator-next-setup-dock': 'wide' });
