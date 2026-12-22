@@ -37,8 +37,15 @@ export const SPEC_MAX_TASKS = 200;
 export const MAX_TASK_NOTE_CHARS = 200;
 /** The six task states, wire values, in board order. */
 export const TASK_STATES = Object.freeze(['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled']);
-/** What a worker may REPORT on its own save (`save_working_state` `tasks`). */
-export const REPORT_STATES = Object.freeze(['in-progress', 'in-review', 'blocked', 'released']);
+/**
+ * What a worker may REPORT on its own save (`save_working_state` `tasks`).
+ * `done` (v4.22.0): the work is finished. On disk and in a team copy it is
+ * written `state: "in-review", done: true` (`reportWire`), so an app that does
+ * not know it shows the task In review, never as still being worked on.
+ */
+export const REPORT_STATES = Object.freeze(['in-progress', 'in-review', 'done', 'blocked', 'released']);
+export const reportWire = (r) => (r && r.state === 'done' ? { ...r, state: 'in-review', done: true } : r);
+export const reportStateOf = (e) => (e.state === 'in-review' && e.done === true ? 'done' : e.state);
 /**
  * v4.20.0 (F59): the RESULT of a review, reported by the agent the plan names
  * as `review:` on its own save's `tasks`: `{id, review, commit?, pr?, note?}`,
@@ -230,7 +237,7 @@ export function parseTaskLine(line, { team = false } = {}) {
       const val = p[2].trim();
       if (!KNOWN_TASK_KEYS.includes(key)) { task.extra[key] = val.slice(0, 200); continue; }
       if (key === 'status') {
-        if (!TASK_STATES.includes(val)) return { ok: false, reason: `status "${val.slice(0, 30)}" is not one of ${TASK_STATES.join(', ')}` };
+        if (!TASK_STATES.includes(val)) return { ok: false, reason: `status "${val.slice(0, 30)}" is not one of ${TASK_STATES.join(', ')}${val === 'done' ? '; a finished task is `merged` in the Spec, also when there was nothing to merge' : ''}` };
         task.status = val;
       } else if (key === 'by' || key === 'review') {
         if (val === '-' || val === '') { task[key] = null; continue; }
@@ -337,7 +344,11 @@ export function sanitiseTaskReports(raw, { label = 'tasks' } = {}) {
       if (Number.isFinite(ms)) named.set(id, ms); else notes.push(`${label}: ${id} of dropped, it is not a time`);
     }
     if (typeof e.pr === 'string' && e.pr.trim()) rec.pr = e.pr.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 300);
-    if (typeof e.note === 'string' && e.note.trim()) rec.note = e.note.trim().replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, MAX_TASK_NOTE_CHARS);
+    if (typeof e.note === 'string' && e.note.trim()) {
+      const note = Array.from(e.note.trim().replace(/[\u0000-\u001f\u007f]/g, ' '));
+      rec.note = note.slice(0, MAX_TASK_NOTE_CHARS).join('').trimEnd();
+      if (note.length > MAX_TASK_NOTE_CHARS) notes.push(`${label}: ${id} note truncated to ${MAX_TASK_NOTE_CHARS} chars (was ${note.length}); put the whole text in nowState or observations`);
+    }
     records.push(rec);
   }
   if (bad) {
@@ -361,7 +372,7 @@ export function readTaskReports(v) {
   for (const e of v.slice(0, MAX_TASK_REPORTS)) {
     if (!e || typeof e !== 'object') continue;
     if (typeof e.id !== 'string' || !TASK_ID_RE.test(e.id) || !REPORT_STATES.includes(e.state)) continue;
-    const r = { id: e.id, state: e.state };
+    const r = { id: e.id, state: reportStateOf(e) };
     if (typeof e.pr === 'string' && e.pr) r.pr = e.pr.slice(0, 300);
     if (typeof e.note === 'string' && e.note) r.note = e.note.slice(0, MAX_TASK_NOTE_CHARS);
     out.push(r);
@@ -436,11 +447,13 @@ function reviewOf(row, t, rs) {
  *   tasks[i]: { id, title, state, by, review, needs, after, merge, note, pr,
  *               since (ms|null), source: 'spec'|'report', givenBackBy,
  *               needsYou: 'blocked'|'merge'|null, otherReports: [{agent, state, at}],
+ *               done?: true (its agent reported it finished; see settleDone),
  *               reviewed?: { result, agent, at, outdated, commit?, note? } (F59; never moves the task) }
+ *   tasks[i].state is one of TASK_STATES, or 'done'.
  */
 export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = null } = {}) {
   const tasks = [];
-  const counts = Object.fromEntries(TASK_STATES.map((s) => [s, 0]));
+  const counts = Object.fromEntries([...TASK_STATES, 'done'].map((s) => [s, 0]));
   const needsYou = [];
   const list = (spec && Array.isArray(spec.tasks)) ? spec.tasks : [];
   const status = new Map(list.map((t) => [t.id, t.status]));
@@ -472,6 +485,7 @@ export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = 
       row.source = 'report';
       row.since = mine.r.at;
       if (st === 'released') { row.state = 'todo'; row.givenBackBy = t.by; }
+      else if (st === 'done') { row.done = true; row.state = 'in-review'; }
       else row.state = st;
       if (mine.rec.pr) row.pr = mine.rec.pr;
       if (mine.rec.note) row.reportNote = mine.rec.note;
@@ -480,14 +494,36 @@ export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = 
     if (row.state === 'todo') row.after = row.needs.filter((id) => status.get(id) !== 'merged' && status.get(id) !== 'canceled');
     // Rule 5 and the merge rule: what waits on the owner.
     if (row.state === 'blocked') row.needsYou = 'blocked';
-    else if (row.state === 'in-review' && row.merge === 'you') row.needsYou = 'merge';
+    else if (row.state === 'in-review' && row.merge === 'you' && (!row.done || row.pr)) row.needsYou = 'merge';
     if (row.needsYou) needsYou.push(row.id);
     const reviewed = reviewOf(row, t, rs);
     if (reviewed) row.reviewed = reviewed;
     counts[row.state] = (counts[row.state] || 0) + 1;
     tasks.push(row);
   }
-  return { tasks, counts, needsYou };
+  return settleDone({ tasks, counts, needsYou });
+}
+
+/**
+ * Finished work (v4.22.0). A task its agent reported `done` waits only for what
+ * is really left: its pull request's merge, or the review the plan asks for.
+ * Until then it is In review (with `done: true`); with nothing left it is
+ * `done`, and what waited on it may start. Safe to run twice: a Team project
+ * runs it again once it knows whose review counts.
+ */
+export function settleDone(board) {
+  const ended = new Set();
+  for (const row of board.tasks) {
+    if (row.done && row.state === 'in-review' && !row.pr
+      && (!row.review || row.review === row.by || (row.reviewed && row.reviewed.result === 'approved' && !row.reviewed.outdated))) {
+      row.state = 'done';
+      board.counts['in-review']--;
+      board.counts.done++;
+    }
+    if (row.state === 'done') ended.add(row.id);
+  }
+  if (ended.size) for (const row of board.tasks) row.after = row.after.filter((id) => !ended.has(id));
+  return board;
 }
 
 /** The ids the old Spec has that the new one lacks (save_spec `task-removed`). */

@@ -10,34 +10,43 @@
  *   still  no WebGL: the still SVG drawing of the same pages and numbers
  *
  * The setting (Settings › General, "Map beside Ask"; this computer only):
- *   auto   Full when this computer keeps up; steps down by itself
- *   full   Full, whatever the probe says (only a computer that cannot draw 3D
+ *   auto   Full when this computer keeps up; steps down, and up again, by itself
+ *   full   Full, whatever is measured (only a computer that cannot draw 3D
  *          at all gets the still drawing)
  *   light  Light, or the still drawing when even Light is slow
  *   off    no map at all
  *
- * THE RULES (T6):
+ * THE RULE (v4.22.0, P16; before it ONE 1.5 s measurement could lower a computer for ever):
  *   · a software renderer (SwiftShader, llvmpipe, …) → light at once (auto);
  *   · on battery → light (auto); not remembered, it is not this computer's speed;
- *   · a probe after the view settles: p90 > 25 ms → light; p90 > 40 ms → still;
- *   · NEVER UP BY ITSELF: a tier only moves down from where it is (and from
- *     what this computer remembered), never back up, whatever a later probe
- *     says. Only the person (a new setting) starts again from the top;
- *   · whenever the drawing is lower than the setting asks for, the stage says
- *     so in one grey line ("Running lighter on this computer · ⓘ").
+ *   · what is measured: the time between frames while the map moves, in windows of WINDOW_FRAMES frames. A window
+ *     counts only when the map itself is what the computer is doing: the pages are loaded, WARM_MS have passed since
+ *     the map stood (shaders, buffers), the window is on screen and in focus, no answer is being written and no Backup
+ *     runs. Anything else throws the window away;
+ *   · a window is SLOW when its p90 is over SLOW_MS (under 25 frames a second). One good window forgets every slow one;
+ *   · SLOW_WINDOWS slow windows in a row, each SLOW_APART_MS after the last, step the map down ONE level:
+ *     full → light → still, and Light is measured in the same way before the still drawing;
+ *   · a step down is remembered on this computer for LIFT_MS; after that the map opens one level higher again (two
+ *     levels after twice that) and is measured afresh. While the map is open it never goes up by itself;
+ *   · the person's choice of Full is never stepped down; choosing any setting forgets what was measured;
+ *   · whenever the drawing is lower than the setting asks for, the map says so in one grey line, with the way back on it.
  */
 
 export const TIERS = Object.freeze(['full', 'light', 'still']);
 export const SETTINGS = Object.freeze(['auto', 'full', 'light', 'off']);
-/** p90 frame time (ms) above which Full steps down to Light. */
-export const P90_LIGHT_MS = 25;
-/** p90 frame time (ms) above which the moving map steps down to the still drawing. */
-export const P90_STILL_MS = 40;
-/** How long the probe after a settle measures (ms), and the frames it is happy with. */
-export const PROBE_MS = 1500;
-export const PROBE_FRAMES = 40;
-/** While something moves, the stage keeps watching: a window of this many frames. */
-export const WATCH_FRAMES = 30;
+/** p90 frame time (ms) of a window above which it is slow: under 25 frames a second. */
+export const SLOW_MS = 40;
+/** A window: this many frames in a row; on a very slow computer the frames of WINDOW_MS, at least WINDOW_MIN. */
+export const WINDOW_FRAMES = 40;
+export const WINDOW_MS = 1500;
+export const WINDOW_MIN = 8;
+/** Slow windows in a row, this far apart (ms), before the map steps down. */
+export const SLOW_WINDOWS = 3;
+export const SLOW_APART_MS = 10000;
+/** Nothing is measured this soon (ms) after the map stands or changes its level. */
+export const WARM_MS = 4000;
+/** How long a measured level holds before the next opening tries one level higher (ms). */
+export const LIFT_MS = 24 * 60 * 60 * 1000;
 
 /** A WebGL renderer string that means "3D drawn by the processor, not a graphics card". */
 export const SOFTWARE_RE = /swiftshader|llvmpipe|softpipe|software rasterizer|software adapter|basic render|microsoft basic|mesa offscreen|gdi generic/i;
@@ -45,7 +54,7 @@ export const SOFTWARE_RE = /swiftshader|llvmpipe|softpipe|software rasterizer|so
 /** The plain words for WHY the map is lighter (shown in the ⓘ; tierReason). */
 export const REASONS = Object.freeze({
   software: 'this computer draws 3D in software',
-  slow: 'the moving map drew too slowly here',
+  slow: 'the full map drew too slowly here',
   'very-slow': 'even the simpler map drew too slowly here',
   battery: 'this computer is on battery',
   remembered: 'the moving map drew too slowly here before',
@@ -54,7 +63,6 @@ export const REASONS = Object.freeze({
 });
 
 const rank = (t) => TIERS.indexOf(t);
-const lower = (a, b) => (rank(a) >= rank(b) ? a : b);
 
 /** The tier a setting asks for before anything is measured. */
 export function targetTier(setting) {
@@ -73,14 +81,49 @@ export function p90(deltas) {
 }
 
 /**
- * chooseTier({ setting, rendererString, webgl, onBattery, remembered, probeP90, current })
+ * THE MEASURING. frame(dt, t, counts): one frame's time since the last (ms; 0 = the first of a run), now (ms), and does
+ * the map itself decide it at this moment. → null, or a closed window { p90, slow (how many in a row), down }.
+ */
+export function createPace() {
+  let win = null; let slow = 0; let slowAt = null;
+  return {
+    frame(dt, t, counts) {
+      if (!counts || !(dt > 0)) { win = null; return null; }
+      if (!win) win = { t0: t - dt, deltas: [] };
+      win.deltas.push(dt);
+      const n = win.deltas.length;
+      if (n < WINDOW_FRAMES && !(n >= WINDOW_MIN && t - win.t0 >= WINDOW_MS)) return null;
+      const v = p90(win.deltas);
+      win = null;
+      if (v <= SLOW_MS) { slow = 0; slowAt = null; return { p90: v, slow, down: false }; }
+      if (slowAt !== null && t - slowAt < SLOW_APART_MS) return { p90: v, slow, down: false };   // still the same moment
+      slow++; slowAt = t;
+      const down = slow >= SLOW_WINDOWS;
+      const out = { p90: v, slow, down };
+      if (down) { slow = 0; slowAt = null; }
+      return out;
+    },
+    reset() { win = null; slow = 0; slowAt = null; },
+  };
+}
+
+/** What this computer remembers ({ level, at } from the settings) → the level the map opens at now, or null (nothing holds it down). Pure. */
+export function rememberedLevel(kept, now) {
+  const k = kept && typeof kept === 'object' ? kept : null;
+  const at = k ? Date.parse(k.at) : NaN;
+  if (!k || !TIERS.includes(k.level) || !Number.isFinite(at) || at > now) return null;
+  const r = rank(k.level) - Math.floor((now - at) / LIFT_MS);
+  return r > 0 ? TIERS[r] : null;
+}
+
+/**
+ * chooseTier({ setting, rendererString, webgl, onBattery, remembered, slow, current })
  * → { tier: 'full'|'light'|'still'|null, reason: key of REASONS|null, words, remember: bool, lighter: bool }
- *   current   the tier the stage is drawing now (a probe can only go DOWN from it)
- *   remembered  the tier this computer remembered (auto only; never raised)
- *   remember  true when the caller should store `tier` as this computer's
- *             remembered tier (a measured step down; never battery)
- *   lighter   true when the drawing is lower than the setting asks for — the
- *             stage then shows the grey tier line
+ *   current     the tier the stage is drawing now (while it is open it only goes DOWN from it)
+ *   remembered  rememberedLevel(): what holds this opening down
+ *   slow        true: the measuring says step down, by ONE level
+ *   remember    true when the caller should store `tier` as this computer's measured level (never battery)
+ *   lighter     true when the drawing is lower than the setting asks for — the map then shows the grey line
  */
 export function chooseTier(o) {
   const x = o || {};
@@ -90,19 +133,19 @@ export function chooseTier(o) {
   let tier = target;
   let reason = 'setting';
   let remember = false;
-  const step = (t, why, keep) => { if (rank(t) > rank(tier)) { tier = t; reason = why; remember = remember || !!keep; } };
+  const step = (t, why) => { if (rank(t) > rank(tier)) { tier = t; reason = why; } };
 
-  if (x.webgl === false) step('still', 'no-webgl', false);
+  if (x.webgl === false) step('still', 'no-webgl');
+  if (setting !== 'full' && TIERS.includes(x.remembered)) step(x.remembered, 'remembered');
   if (setting === 'auto') {
-    if (TIERS.includes(x.remembered)) step(x.remembered, 'remembered', false);
-    if (isSoftwareRenderer(x.rendererString)) step('light', 'software', false);
-    if (x.onBattery === true) step('light', 'battery', false);
+    if (isSoftwareRenderer(x.rendererString)) step('light', 'software');
+    if (x.onBattery === true) step('light', 'battery');
   }
-  // Never up by itself: from where it is now.
-  if (TIERS.includes(x.current) && rank(x.current) > rank(tier)) { tier = x.current; reason = x.currentReason && REASONS[x.currentReason] !== undefined ? x.currentReason : 'slow'; }
-  if (setting !== 'full' && typeof x.probeP90 === 'number' && isFinite(x.probeP90)) {
-    if (x.probeP90 > P90_STILL_MS) step('still', tier === 'light' ? 'very-slow' : 'slow', true);
-    else if (x.probeP90 > P90_LIGHT_MS && setting === 'auto') step('light', 'slow', true);
+  if (TIERS.includes(x.current)) step(x.current, x.currentReason && REASONS[x.currentReason] !== undefined ? x.currentReason : 'slow');
+  if (setting !== 'full' && x.slow === true && tier !== 'still') {
+    reason = tier === 'light' ? 'very-slow' : 'slow';
+    tier = TIERS[rank(tier) + 1];
+    remember = true;
   }
   const lighter = rank(tier) > rank(target);
   return { tier, reason: lighter ? reason : null, words: lighter ? REASONS[reason] || '' : '', remember: lighter && remember, lighter };

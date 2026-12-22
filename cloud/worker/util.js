@@ -126,6 +126,18 @@ export function asOfWords(iso, timeZone, known = null) {
   return words;
 }
 
+/**
+ * How old the copy is, in words an agent repeats ("2 days ago"); '' when the time is unknown or ahead of
+ * this clock. Never part of asOfWords(): those words are also made at publish time and kept in the manifest.
+ */
+export function ageWords(iso, now = Date.now()) {
+  const min = Math.floor((now - Date.parse(iso || '')) / 60000);
+  if (!(min >= 0)) return '';
+  if (min < 1) return 'just now';
+  const [n, unit] = min < 60 ? [min, 'minute'] : min < 1440 ? [Math.floor(min / 60), 'hour'] : [Math.floor(min / 1440), 'day'];
+  return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+}
+
 // ── secrets ──────────────────────────────────────────────────────────────────
 
 const enc = new TextEncoder();

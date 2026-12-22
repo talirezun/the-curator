@@ -19,7 +19,10 @@ import { existsSync } from 'fs';
 import path from 'path';
 import crypto from 'node:crypto';
 import { generateText } from './llm.js';
-import { parseJSON, isOutputTokenLimit, makeUsageAccumulator, aggregateWarnings } from './ingest.js';
+import {
+  parseJSON, isOutputTokenLimit, makeUsageAccumulator, aggregateWarnings, keepRepeatedPages, reconcileGeneratedPages, FOLDED_FROM,
+  keyFactsGate, KEY_FACTS_RULE, KEY_FACTS_RULE_STRICT,
+} from './ingest.js';
 // v3.67.0: the actual cost of a compile comes from src/brain/ai-run.js's
 // spentFromUsage — loaded with a CALL-TIME dynamic import (see spentOf below),
 // NEVER a static import. A static one closes this cycle:
@@ -201,6 +204,10 @@ export function quotedPages(domain, messages) {
 
 export function buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode = 'full', quotedOnDisk = null }) {
   const transcript = formatTranscript(conversation.messages, { shape: mode === 'research-page' ? 'research-page' : 'full', quotedOnDisk });
+  // A conversation that carries hard data gets ingest's Key Facts rule under ingest's gate
+  // (v4.22.0); every other one gets the prompt it always got, byte for byte.
+  const hard = keyFactsGate(transcript.slice(0, 80_000));
+  const keyFacts = !hard ? '' : `\n${mode === 'full' || mode === 'research-page' ? KEY_FACTS_RULE : KEY_FACTS_RULE_STRICT}\n`;
   const entityFileList = existingFiles.entities.length
     ? existingFiles.entities.map(f => `  entities/${f}`).join('\n')
     : '  (none yet)';
@@ -256,7 +263,7 @@ Page body rules:
 - Do NOT include YAML frontmatter (--- blocks) — added automatically.
 - Include a "Tags: tag1, tag2" line.
 - Links: always [[page-name]] — NEVER [[concepts/x]] or [[entities/x]] (folder prefix forbidden).${researchRules}
-
+${keyFacts}
 Return ONLY valid JSON in this exact shape (no markdown fences, no commentary):
 {
   "title": "human-readable title for this compilation",
@@ -338,7 +345,7 @@ Page body rules:
   Exception: [[summaries/...]] keeps its prefix.
 - LINK ACCURACY: Use the EXACT slug from existing filenames when linking.
   If the entity file is iea.md, write [[iea]], NOT [[international-energy-agency]].
-
+${keyFacts}
 CRITICAL — Valid folder prefixes for page paths:
   • summaries/  — exactly one summary page (path is fixed above)
   • entities/   — every person, tool, company, framework, dataset, organization
@@ -569,26 +576,18 @@ export async function compileConversation(domain, conversationId, onProgress = (
     return await withSpent({ ok: false, error: `LLM call failed: ${lastErr ? lastErr.message : 'unknown error'}` });
   }
 
-  // 6. Deduplicate pages by path (LLM occasionally returns the same path twice)
+  // 6-7. Ingest's own two rules (v4.22.0): every summary goes to our canonical path and
+  //    two become one with every line of both; an entity or concept page returned twice
+  //    keeps both texts. Before this the last copy won and nothing was said.
   {
-    const seen = new Map();
-    for (const page of result.pages) seen.set(page.path, page);
-    result.pages = [...seen.values()];
+    const own = result.pages.map((p) => p && p.path).filter((p) => typeof p === 'string');
+    const reconciled = reconcileGeneratedPages(result.pages, { summaryPath, plannedPaths: own });
+    // One summary under another name is only renamed: nothing to tell.
+    const summaries = own.filter((p) => p.startsWith('summaries/')).length;
+    warnings.push(...reconciled.warnings.filter((w) => summaries > 1 || !/extra summary page/.test(w)));
+    result.pages = keepRepeatedPages(reconciled.pages, warnings);
   }
-
-  // 7. Force the summary page to our canonical path. If the LLM ignored the
-  //    instruction and produced summaries/<other-slug>.md, rewrite it. We do
-  //    this BEFORE writing so the slug is stable everywhere.
-  let summaryFound = false;
-  for (const page of result.pages) {
-    if (page.path === summaryPath) { summaryFound = true; continue; }
-    if (page.path.startsWith('summaries/') && !summaryFound) {
-      console.warn(`[compile] LLM used non-canonical summary path "${page.path}" — rewriting to "${summaryPath}"`);
-      page.path = summaryPath;
-      summaryFound = true;
-    }
-  }
-  if (!summaryFound) {
+  if (!result.pages.some((p) => p.path === summaryPath)) {
     return await withSpent({ ok: false, error: 'AI did not produce a summary page' });
   }
 
@@ -625,6 +624,7 @@ export async function compileConversation(domain, conversationId, onProgress = (
     // card's notes too, not only ingest's report.
     const record = await writePage(domain, page.path, page.content, {
       onWarn: (w) => warnings.push(w),
+      ...(page[FOLDED_FROM] ? { foldedFrom: page[FOLDED_FROM] } : {}),
     });
     writeRecords.push(record ? { originalPath: page.path, record } : null);
     if (record) {

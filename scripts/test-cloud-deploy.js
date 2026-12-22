@@ -375,6 +375,17 @@ section('§4  update in place');
   // AUDIT421 M3: a token kept by the server is sealed under the old key; the new key's computer sends its token again.
   const resent = worker.received.filter((x) => x.path === '/admin/github-token');
   ok(moved.tokenResent === true && resent.length === 1 && JSON.parse(resent[0].body).token === GH_TOKEN, 'and sends this computer’s GitHub read token again, through the new key', moved);
+  // This computer HAS a key, but another one took over since (its key is refused): Update makes a new one.
+  cf.scripts.get(d.worker).secrets.set(CD.WORKER_CONTRACT.secrets.admin, 'k'.repeat(64));
+  ok((await CD.issuePairingCode()).code === 'admin-refused', '(control) the other computer’s key is on the server now');
+  const back = await CD.update({ cfToken: CF_TOKEN });
+  ok(back.ok && back.tokenResent === true && (await CD.issuePairingCode()).ok, '★ a refused key: the same press gives this computer a new one, and codes work', back);
+  // A sentence never names a button: the page decides which one stands there.
+  ok(['no-admin', 'admin-refused'].every((k) => !/press|“/i.test(CD.CF_WORDS[k].join(' '))), 'the two "no key here" sentences name no button');
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: '99' });
+  const before = requests.length;
+  ok((await CD.update({ cfToken: CF_TOKEN })).code === 'app-older' && requests.length === before && CD.cloudStatus().appOlder === true, '★ a server newer than this app is never replaced: refused, nothing sent');
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: CD.WORKER_CONTRACT.version });
   // Another account's token.
   cf.accounts = [{ id: OTHER_ACCOUNT, name: 'B' }];
   const wrong = await CD.update({ cfToken: CF_TOKEN });
@@ -384,6 +395,17 @@ section('§4  update in place');
   ok(st.updateAvailable === false, 'after an update: no update available');
   CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: '0' });
   ok(CD.cloudStatus().updateAvailable === true, 'an older deployed version → Update available');
+  // A server from v4.21 (version 4) with this app: offered the update, and everything else works meanwhile.
+  worker.version = '4';
+  const v4 = await CD.serverStatus();
+  ok(v4.ok && v4.updateAvailable === true && v4.signInsClosed === false && v4.asOf, 'a version-4 server with this app: it answers, Update available, nothing said about closed sign-ins', v4);
+  ok((await CD.issuePairingCode({ timeZone: 'Europe/Ljubljana' })).ok && (await CD.signOutAll()).ok && (await CD.sendReadToken()).ok, 'its pairing code, sign-out and GitHub token work before the update');
+  // A newer server (another computer updated it) with this older app: never offered as an "update".
+  const newer = String(Number(CD.WORKER_CONTRACT.version) + 1);
+  worker.version = newer;
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: newer });
+  ok((await CD.serverStatus()).updateAvailable === false && CD.cloudStatus().updateAvailable === false, '★ a server newer than this app: no Update offered (it would put the older one back)');
+  worker.version = CD.WORKER_CONTRACT.version;
   reset();
   ok((await CD.update({ cfToken: CF_TOKEN })).code === 'not-set-up', 'update before a deploy → not-set-up');
 }

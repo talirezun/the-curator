@@ -38,7 +38,7 @@
 import path from 'path';
 import { createHash, randomBytes } from 'crypto';
 import { readdir, lstat, readFile, writeFile, mkdir, rename, rm, open, utimes } from 'fs/promises';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync, realpathSync } from 'fs';
 import { getStateLaneDir } from './paths.js';
 import { getDomainsDir, getFastLane, setFastLane } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -115,6 +115,29 @@ async function gitGate() {
   // "too old" for the life of the process (v4.18.0 audit m7).
   if (v) _gitOk = { ok };
   return ok;
+}
+
+// ── the folder check, kept ──────────────────────────────────────────────
+// v4.22.0: Backup's folder check asks git two `config` questions, and the lane
+// asked them on every tick (80 processes an hour, also with no window). Its
+// answer is made of git's config file and of where the knowledge folder is, so a
+// PASS is kept while both are unchanged; a change to either (this app or anyone
+// else) is asked again on the same tick. A refusal is never kept, and neither is
+// a repository with no recorded folder (that check also reads the index).
+let _folderOk = null;
+function folderKey(gitDir, domainsDir) {
+  try {
+    const text = readFileSync(path.join(gitDir, 'config'), 'utf8');
+    if (!/^[ \t]*worktree[ \t]*=/im.test(text)) return null;
+    return JSON.stringify([gitDir, text, domainsDir, realpathSync.native(path.resolve(domainsDir))]);
+  } catch { return null; }
+}
+async function folderCheckKept(gitDir, domainsDir) {
+  const key = folderKey(gitDir, domainsDir);
+  if (key !== null && key === _folderOk) return;
+  _folderOk = null;
+  await deps.folderCheck();
+  _folderOk = key !== null && key === folderKey(gitDir, domainsDir) ? key : null;
 }
 
 // ── names ────────────────────────────────────────────────────────────────
@@ -761,13 +784,13 @@ let deps = {
 };
 const defaultDeps = { ...deps };
 /** TEST-ONLY: replace some dependencies; null restores all. */
-export function __setLaneDepsForTest(o) { deps = o ? { ...defaultDeps, ...o } : { ...defaultDeps }; }
+export function __setLaneDepsForTest(o) { deps = o ? { ...defaultDeps, ...o } : { ...defaultDeps }; _folderOk = null; }
 /** TEST-ONLY: forget every in-memory fact. */
 export function __resetLaneForTest() {
   stopFastLane();
   Object.assign(status, { nextAt: null, ticking: false, lastCheckedAt: null, lastSentAt: null, lastReceivedAt: null, lastOutcome: null, lastError: null, failures: 0, backoffUntil: null, sendBackoffUntil: null, paused: null, pausedAt: null, notSent: null, restored: false, lastOkAt: null, failingSince: null, kept: null });
   travel.started = false; travel.team = false; travel.hook = null; travel.since = 0;
-  _gitOk = null;
+  _gitOk = null; _folderOk = null;
 }
 
 function record(outcome, code = null) {
@@ -806,7 +829,7 @@ export async function runLaneOnce() {
     const domainsDir = getDomainsDir();
     const folderRefusal = laneFolderRefusal({ domainsDir, gitDir: ctx.gitDir });
     if (folderRefusal) return refuse('lane-folder-unusable');
-    try { await deps.folderCheck(); } catch (err) {
+    try { await folderCheckKept(ctx.gitDir, domainsDir); } catch (err) {
       return refuse(err && (err.code === 'folder-changed' || (err.refusal && err.refusal.code === 'folder-changed')) ? 'lane-folder-changed' : 'lane-folder-changed');
     }
     const id = await deps.identity();
@@ -979,7 +1002,7 @@ export async function setFastLaneEnabled(enabled) {
   setFastLane(enabled);
   status.paused = null; status.pausedAt = null; status.failures = 0; status.backoffUntil = null; status.sendBackoffUntil = null; status.lastError = null; status.failingSince = null;
   if (enabled) {
-    _gitOk = null;   // a person's press asks git again (it may have been updated)
+    _gitOk = null; _folderOk = null;   // a person's press asks git again (it may have been updated)
     try {
       const ctx = await deps.context();
       const id = await deps.identity();

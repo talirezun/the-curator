@@ -6,20 +6,36 @@
 const MB = 1024 * 1024;
 
 /** One page load that lands on Home, on the 7-repository test computer (measured: 52 and 386 KB; v4.18.1: 59).
- *  v4.21.0: 40, three runs (Setup's update-all plan asks no per-file commit date any more): lowered 56 → 46. */
-export const PAGE_LOAD = Object.freeze({ git: 46, bytes: 0.75 * MB });
+ *  v4.21.0: 40, three runs (Setup's update-all plan asks no per-file commit date any more): lowered 56 → 46.
+ *  v4.22.0 (audit B3): written 768 → 500 KB (386 KB measured). */
+export const PAGE_LOAD = Object.freeze({ git: 46, bytes: 500 * 1024 });
+
+/** Memory at the end of a state. v4.22.0: a Mac's figures lowered 160/200/200 → 90/110/110 MB (measured
+ *  62 to 86 MB); Linux counts shared memory differently (94 to 114 MB at start) and keeps the old ones. */
+const RSS = process.platform === 'darwin' ? { none: 90 * MB, home: 110 * MB, setup: 110 * MB } : { none: 160 * MB, home: 200 * MB, setup: 200 * MB };
+
+/** test-resource-budget.js: memory seconds after a full load, before any idle hour (132 MB measured on a Mac).
+ *  Not the idle figure above, which the gate reads after five quiet minutes. */
+export const AFTER_LOAD_RSS = 200 * MB;
 
 /** Per idle hour, by what is open. `cpuS`: CPU seconds of the server process; `git`: git processes;
+ *  `listings`: readings of the computer's process list (a PowerShell start on Windows);
  *  `bytes`: written by the app's own code; `rss`: resident memory at the end (not per hour);
  *  `growthMB`: what the app's data folder grew by. */
 export const PER_IDLE_HOUR = Object.freeze({
-  // measured 2026-12-15 (5 minutes each; the first figures, over 3, missed what happens every 5): 4 s · 0 · 83 KB · 69 MB
-  none: Object.freeze({ cpuS: 10, git: 6, bytes: 0.25 * MB, rss: 160 * MB, growthMB: 0.5 }),
+  // measured 2026-12-15 (5 minutes each): 4 s · 0 · 83 KB · 69 MB; v4.21.1: 3.7 s · 5.4 KB · 62 MB.
+  // v4.22.0: written 256 → 32 KB
+  none: Object.freeze({ cpuS: 10, git: 6, listings: 0, bytes: 32 * 1024, rss: RSS.none, growthMB: 0.5 }),
+  // v4.22.0, NEW: no window, the fast lane on. A tick every 90 s is one `git ls-remote` (40 an hour); until
+  // v4.22.0 it also asked two `git config` questions each time (120 an hour). The margin is for a send.
+  lane: Object.freeze({ cpuS: 15, git: 60, listings: 0, bytes: 64 * 1024, rss: RSS.none, growthMB: 0.5 }),
   // 15 s · 30 · 90 KB · 75 MB. The 30 is one Backup status (2) scaled from 5 minutes to an hour, + 6 checks of GitHub. Its lifetime
-  // grows 5, 10, 20 minutes, so a real hour has about 14; one process more in the window reads 41 and is red
-  home: Object.freeze({ cpuS: 30, git: 30, bytes: 0.5 * MB, rss: 200 * MB, growthMB: 0.5 }),
-  // 38 s · 524 · 0 · 86 MB: each minute's overview asks 7 repositories for their status, 2 processes each (at most 840)
-  setup: Object.freeze({ cpuS: 45, git: 900, bytes: 0.5 * MB, rss: 200 * MB, growthMB: 0.5 }),
+  // grows 5, 10, 20 minutes, so a real hour has about 14; one process more in the window reads 41 and is red.
+  // v4.22.0: CPU 30 → 22 s, written 512 → 150 KB; listings: at most one in a 5 minute window (10 min lifetime)
+  home: Object.freeze({ cpuS: 22, git: 30, listings: 12, bytes: 150 * 1024, rss: RSS.home, growthMB: 0.5 }),
+  // v4.21.1: 39 s · 524 · 0 · 86 MB: each minute's overview asked 7 repositories for their status, 2 processes each.
+  // v4.22.0: a repository's reading lives 10 minutes (git-facts.js), so git 900 → 150 (about 84 + Home's 30).
+  setup: Object.freeze({ cpuS: 45, git: 150, listings: 12, bytes: 0.5 * MB, rss: RSS.setup, growthMB: 0.5 }),
 });
 
 /** What drawing a page nobody touches may cost: renderer + GPU process, % of one core, 2 s after it stands

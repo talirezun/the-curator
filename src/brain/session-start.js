@@ -150,11 +150,18 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
   // EVERY PAGE'S DOCUMENTS. Page 1 carries only the documents that fit beside
   // the brief, handoff, journal and index; pages 2..N carry the rest. A split
   // read off page 1 alone would count page 2's documents "on request".
-  const sent = Array.isArray(f.documents) ? [...f.documents] : [];
+  const sent = [];
+  // A document over one reply arrives in parts (v4.22.0): one document, its texts joined.
+  const take = (docs) => {
+    for (const d of Array.isArray(docs) ? docs : []) {
+      const had = d && d.part > 1 ? sent.find((x) => x.slug === d.slug) : null;
+      if (had) had.text += d.text || ''; else sent.push(d && d.parts ? { ...d } : d);
+    }
+  };
+  take(f.documents);
   // The reply each document actually arrived in — the fallback for a page the
   // delivery plan does not name (v3.70.1's per-document entries).
   const arrivedOn = new Map(sent.map((d) => [d && d.slug, 1]));
-  const tooLarge = [];
   const notes = [];
   let pagesUnread = 0;
   for (let pg = 2; delivery && pg <= delivery.replies; pg++) {
@@ -162,9 +169,8 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
     if (!r || r.ok !== true || !r.foundations) { pagesUnread++; continue; }
     if (Array.isArray(r.foundations.documents)) {
       for (const d of r.foundations.documents) if (d && !arrivedOn.has(d.slug)) arrivedOn.set(d.slug, pg);
-      sent.push(...r.foundations.documents);
+      take(r.foundations.documents);
     }
-    if (Array.isArray(r.foundations.tooLarge)) tooLarge.push(...r.foundations.tooLarge);
   }
   if (pagesUnread) notes.push(`${pagesUnread} later page${pagesUnread === 1 ? '' : 's'} could not be read for the split; the total is still the measured one.`);
 
@@ -189,12 +195,11 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
   const sizeOf = new Map(rows.map((r) => [r.slug, int0(r.bytes)]));
   for (const d of listed) if (!sizeOf.has(d.slug)) sizeOf.set(d.slug, int0(d.bytes));
   const sentSlugs = new Set(sent.map((d) => d.slug));
-  const tooLargeSlugs = new Set(tooLarge.map((t) => t && t.slug).filter((x) => typeof x === 'string'));
   const omittedSlugs = Array.isArray(f.budget?.omitted) ? f.budget.omitted.filter((x) => typeof x === 'string') : [];
   const omittedSet = new Set(omittedSlugs);
   const readFirstSent = sent.filter((d) => d.readFirst === true);
   const otherSent = sent.filter((d) => d.readFirst !== true);
-  const onRequest = rows.filter((r) => !sentSlugs.has(r.slug) && !omittedSet.has(r.slug) && !tooLargeSlugs.has(r.slug));
+  const onRequest = rows.filter((r) => !sentSlugs.has(r.slug) && !omittedSet.has(r.slug));
   const textBytes = (arr) => arr.reduce((n, d) => n + utf8(d.text || ''), 0);
 
   const tiers = {
@@ -295,7 +300,6 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
     pages: (delivery ? delivery.pages : []).map((p) => ({
       page: p.page, slugs: Array.isArray(p.slugs) ? p.slugs.slice(0, 200) : [], bytes: int0(p.bytes), tokens: tok(int0(p.bytes)), oversize: p.oversize === true,
     })),
-    tooLarge: tooLarge.slice(0, 50).map((t) => ({ slug: String(t.slug), bytes: int0(t.bytes), tokens: tok(int0(t.bytes)) })),
   };
 
   // ── EVERY PRESET, SAME PLAN — one what-if run each ──────────────────────

@@ -379,7 +379,10 @@ section('§5  Matching is argument-bounded, and a path is never a pattern');
   ok(!/require\(['"](node:)?child_process['"]\)/.test(code), '…and nothing is required at runtime either');
   ok(!/\bshell\s*:/.test(code), 'no `shell:` option is passed anywhere');
   ok(!/execSync|spawnSync|\bspawn\b/.test(code), 'no synchronous or spawn-shaped call at all');
-  ok(!/process\.kill|\.kill\(|SIGTERM|SIGKILL/.test(code), 'it never signals a process');
+  // v4.22.0: `process.kill(pid, 0)` asks whether a process exists and sends nothing; it is the one
+  // shape allowed (it spares a whole process listing when a bridge ends). Any other is a signal.
+  const kills = [...code.matchAll(/\.kill\(([^()]*)\)/g)].map((m) => m[1].replace(/\s+/g, ''));
+  ok(kills.every((k) => k === 'pid,0') && !/SIGTERM|SIGKILL/.test(code), 'it never signals a process (signal 0, "does it exist?", is not one)');
   ok(!/writeFile|appendFile|rmSync|mkdirSync|unlink/.test(code), 'it never writes anything');
 }
 

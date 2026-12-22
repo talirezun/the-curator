@@ -215,7 +215,7 @@ import { harnessId, normaliseHarness, KNOWN_HARNESS_IDS } from './harness-names.
 // v4.18.0 — the Spec and the task rule: pure, no imports, no stdout.
 import {
   SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent,
-  sanitiseTaskReports, readTaskReports, readTaskReviews, newestBuildReport, removedTaskIds, changedTaskIds,
+  sanitiseTaskReports, reportWire, readTaskReports, readTaskReviews, newestBuildReport, removedTaskIds, changedTaskIds,
 } from './spec.js';
 // v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
 import { planLines, planFieldFor, foldPlan, planChanges } from './plan-history.js';
@@ -481,6 +481,8 @@ export const DEFAULT_JOURNAL_ENTRIES = 10;
 export const MAX_JOURNAL_ENTRIES = 50;
 export const MAX_INDEX_ENTRIES = 60;
 export const MAX_NOTES = 20;
+/** One note as a reader gets it. The longest the store writes about one field is about 330. */
+export const MAX_NOTE_CHARS = 400;
 
 /**
  * Trim `notes` to `max` so that the trim is PRIORITISED and always DISCLOSED.
@@ -1370,6 +1372,7 @@ export function sanitiseLine(raw, { maxChars = MAX_HEADLINE_CHARS, label = 'fiel
   // Newline flattening is safe here and follows sanitizeFellowText exactly:
   // this value IS a one-liner, so there is no multi-line content to damage.
   let t = raw.replace(/[\r\n]+/g, ' ').replace(CONTROL_ALL_RE, '').replace(/\s+/g, ' ').trim();
+  if (t !== raw.trim()) notes.push(`${label}: line breaks and repeated spaces became single spaces; every word is kept`);
   const r = applyWriteRules(t, { headings: true });
   t = r.text;
   for (const n of rulesNotes(label, r)) notes.push(n);
@@ -1391,6 +1394,8 @@ export function sanitiseLine(raw, { maxChars = MAX_HEADLINE_CHARS, label = 'fiel
   return { text: t, notes };
 }
 
+const overCapNote = (label, n) => `${label}: dropped the last ${n} item(s), over the limit of ${MAX_ITEMS_PER_LIST}`;
+
 /** Write-side sanitiser for a bullet list. */
 export function sanitiseList(raw, { label = 'field' } = {}) {
   const notes = [];
@@ -1398,8 +1403,9 @@ export function sanitiseList(raw, { label = 'field' } = {}) {
   const arr = Array.isArray(raw) ? raw : [raw];
   const out = [];
   let dropped = 0;
+  let over = 0;
   for (const entry of arr) {
-    if (out.length >= MAX_ITEMS_PER_LIST) { dropped++; continue; }
+    if (out.length >= MAX_ITEMS_PER_LIST) { over++; continue; }
     if (typeof entry !== 'string') { dropped++; continue; }
     // A bullet is one logical item: flatten so a single item cannot forge
     // extra bullets or a heading break in the rendered list.
@@ -1408,7 +1414,8 @@ export function sanitiseList(raw, { label = 'field' } = {}) {
     out.push(text);
     for (const note of n) if (!notes.includes(note)) notes.push(note);
   }
-  if (dropped) notes.push(`${label}: dropped ${dropped} empty/oversized/non-string item(s)`);
+  if (dropped) notes.push(`${label}: dropped ${dropped} item(s) that were empty or not text`);
+  if (over) notes.push(overCapNote(label, over));
   return { items: out, notes };
 }
 
@@ -1431,11 +1438,13 @@ export function sanitiseObservations(raw, savedAt, { label = 'observations' } = 
   const arr = Array.isArray(raw) ? raw : [raw];
   const out = [];
   let dropped = 0;
+  let over = 0;
+  let recheckCut = 0;
   let defaulted = 0;      // caller supplied NO observedAt
   let unparseable = 0;    // caller supplied one we could not read
   let badSample = null;
   for (const entry of arr) {
-    if (out.length >= MAX_ITEMS_PER_LIST) { dropped++; continue; }
+    if (out.length >= MAX_ITEMS_PER_LIST) { over++; continue; }
     const src = typeof entry === 'string' ? { statement: entry } : entry;
     if (!src || typeof src !== 'object' || Array.isArray(src)) { dropped++; continue; }
     const { text: statement, notes: n } = sanitiseLine(src.statement, { maxChars: MAX_ITEM_CHARS, label });
@@ -1460,11 +1469,15 @@ export function sanitiseObservations(raw, savedAt, { label = 'observations' } = 
       observedAt = savedAt;
     }
     else observedAt = new Date(observedAt).toISOString();
-    const { text: recheckRaw } = sanitiseLine(src.recheck, { maxChars: 200, label });
+    const { text: recheckRaw, notes: rn } = sanitiseLine(src.recheck, { maxChars: 200, label: `${label} recheck` });
+    if (rn.some((n) => /truncated/.test(n))) recheckCut++;
+    for (const note of rn) if (!/truncated/.test(note) && !notes.includes(note)) notes.push(note);
     const recheck = recheckRaw.replace(/`/g, '').trim();
     out.push({ statement, observedAt, recheck: recheck || null });
   }
   if (dropped) notes.push(`${label}: dropped ${dropped} unusable observation(s)`);
+  if (over) notes.push(overCapNote(label, over));
+  if (recheckCut) notes.push(`${label}: truncated the recheck of ${recheckCut} observation(s) to 200 chars`);
   // WORDING. These describe a value that was FILLED IN, not one that was
   // refused, and they must not read as a loss. The old text ("stamped … with
   // the save time") reached the Agent-memory view under the UI's own heading
@@ -2992,10 +3005,10 @@ export async function saveProjectBriefText(domain, project, text, opts = {}) {
     // consumer that buckets notes read those words literally.
     notes.push('brief: the incoming text carried a Curator provenance comment; the header was re-stamped for this write');
   }
-  const clean = neutraliseProtocol(stripped).replace(/\n{4,}/g, '\n\n\n').trim();
-  if (clean !== stripped.trim()) {
-    notes.push('brief: escaped protocol-shaped markers and/or defanged a URL scheme or a pipe into a shell — wording is otherwise unchanged, and nothing was checked for safety');
-  }
+  const rules = applyWriteRules(stripped, { headings: false });
+  const clean = rules.text.replace(/\n{4,}/g, '\n\n\n').trim();
+  notes.push(...rulesNotes('brief', rules));
+  if (clean !== rules.text.trim()) notes.push('brief: more than two empty lines in a row became two');
   if (!clean) {
     return {
       ok: false, reason: 'empty-brief',
@@ -3916,12 +3929,10 @@ export async function saveWorkingState(project, input = {}) {
       message:
         `Refusing to replace the existing handoff for scope "${scope}" on computer "${machine}" ` +
         `with a near-empty one. ${verdict.why} Saving would overwrite ${prior.bodyBytes} bytes of ` +
-        `body text across ${prior.sections} section(s) — and current.md is overwritten in place, so ` +
-        `that text is NOT recoverable: journal.jsonl records only the headline, the byte count and ` +
-        `the sanitiser notes for each save, never the body. ` +
+        `body text across ${prior.sections} section(s), and every later session would start from the near-empty one. ` +
         `If you meant to send a full handoff, most likely the section fields ` +
         `(nowState, nextSteps, decisions, traps, openQuestions, observations) did not arrive — ` +
-        `re-send with them. If you really do mean to replace it, repeat the call with replace: true.`,
+        `re-send with them. If you really do mean to replace it, repeat the call with replace: true; the text it replaces is then kept once, as previous.md.`,
       existing: {
         bytes: prior.bytes, bodyBytes: prior.bodyBytes, sections: prior.sections,
         savedAt: prior.savedAt, headline: prior.headline,
@@ -3972,8 +3983,8 @@ export async function saveWorkingState(project, input = {}) {
   if (verdict.destructive) {
     // Allowed, because the caller asked for it explicitly — but never silent.
     // This note also lands in journal.jsonl, so the JOURNAL preserves the
-    // FACT that a large handoff was replaced by a small one even though it
-    // cannot preserve the text.
+    // FACT that a large handoff was replaced by a small one; previous.md
+    // keeps the text, once.
     notes.unshift(
       `replace: deliberately overwrote a larger handoff (${prior.bodyBytes} → ` +
       `${Buffer.byteLength(incomingBody, 'utf8')} body bytes) because replace: true was set`);
@@ -3986,31 +3997,22 @@ export async function saveWorkingState(project, input = {}) {
   // capping before this line would have dropped the irreversible-replace
   // note from the result and the journal entirely. Both mistakes were made
   // and caught by assertions during this fix; the ordering is load-bearing.
-  // ── v3.74.0: KEEP THE REPLACED HANDOFF, ONCE, BEFORE IT IS REPLACED ────
-  //
-  // Same rule as the warning above, and only then: another TOOL's handoff is
-  // about to go. Its bytes are copied UNCHANGED to `previous.md` beside it —
-  // atomically, through the same writer (which refuses a symlink) — so the
-  // warning can say where the text went instead of that it is gone. One copy:
-  // the next cross-tool replacement replaces it. A copy that cannot be made
-  // (unreadable, over MAX_PREVIOUS_COPY_BYTES, a write error) does NOT stop
-  // the save — the owner's rule is warn, never refuse — and the result says
-  // the text was not kept.
-  if (overwrote) {
-    overwrote.previousPath = null;
-    const prevAbs = resolveInsideState(project, `${dirRel}/${PREVIOUS_FILENAME}`);
-    try {
-      const st = await stat(currentAbs);
-      if (!prevAbs) overwrote.previousError = 'unsafe-path';
-      else if (st.size > MAX_PREVIOUS_COPY_BYTES) overwrote.previousError = 'too-large';
-      else {
-        await writeFileAtomic(prevAbs, await readFile(currentAbs));
-        overwrote.previousPath = `${STATE_DIRNAME}/${dirRel}/${PREVIOUS_FILENAME}`;
-      }
-    } catch (err) {
-      overwrote.previousError = err && err.code ? String(err.code) : 'io';
+  // ── KEEP THE REPLACED HANDOFF, ONCE (v3.74.0; since v4.22.0 on every
+  // overwrite, not only another tool's) ─────────────────────────────────
+  // Byte for byte, to `previous.md` beside it. One copy, so nothing grows. A
+  // copy that cannot be made never stops the save; the result says so.
+  let keptPrevious = null;
+  if (prior.present) {
+    const kept = await keepReplacedHandoff(currentAbs, resolveInsideState(project, `${dirRel}/${PREVIOUS_FILENAME}`), !!overwrote || verdict.destructive);
+    const relPrev = kept.error ? null : `${STATE_DIRNAME}/${dirRel}/${PREVIOUS_FILENAME}`;
+    if (kept.copied) keptPrevious = relPrev;
+    if (overwrote) {
+      overwrote.previousPath = relPrev;
+      if (kept.error) overwrote.previousError = kept.error;
+      notes.push(otherToolNote(overwrote));
+    } else if (kept.error) {
+      notes.push(`handoff: the text this save replaced could not be kept as previous.md (${kept.error}); the Save history has its headline`);
     }
-    notes.push(otherToolNote(overwrote));
   }
 
   const finalNotes = finaliseNotes(notes);
@@ -4022,6 +4024,7 @@ export async function saveWorkingState(project, input = {}) {
   } catch (err) {
     return { ok: false, reason: 'io', message: `Could not write current.md: ${scrubPaths(String(err?.message ?? err))}` };
   }
+  ownHandoffs.set(currentAbs, { ...(ownHandoffs.get(currentAbs) || {}), current: sha256Hex(Buffer.from(doc, 'utf8')) });
 
   if (teamHandoffs) {
     for (const h of teamHandoffs.items) {
@@ -4050,7 +4053,7 @@ export async function saveWorkingState(project, input = {}) {
       bytes: Buffer.byteLength(doc, 'utf8'),
       // v4.18.0 — the task records this save tags (absent when none, so every
       // other journal line keeps its bytes).
-      ...(tk.records.length ? { tasks: tk.records } : {}),
+      ...(tk.records.length ? { tasks: tk.records.map(reportWire) } : {}),
       // FIELD NAME KEPT, deliberately, and the reasoning is not inertia.
       // `rejections` is a PERSISTED format, not merely a wire shape: every
       // journal.jsonl line ever written carries it, so a rename would force
@@ -4116,6 +4119,8 @@ export async function saveWorkingState(project, input = {}) {
     // harnessLabel, model, writtenAt, headline, bodyBytes, suggestedScope}.
     // Always present, so "no other tool's handoff was replaced" is a value.
     overwrote,
+    // v4.22.0 — where the replaced text now is, when this save put it there.
+    ...(keptPrevious ? { keptPrevious } : {}),
     notes: finalNotes,
     // v4.18.0 — only when the save carried tasks: the records kept, and a
     // sentence per task that does not move (not in the Spec, not yours, or
@@ -4143,6 +4148,38 @@ export function scopeChoiceSentence(result) {
       + 'or a `scope` so two agent harnesses on this computer do not overwrite each other. ';
   }
   return '';
+}
+
+/** What THIS process last wrote, per current.md: { current, previous } as sha256. Bounded by the scopes one session saves to. */
+const ownHandoffs = new Map();
+
+/**
+ * Copy the handoff that is about to be replaced to previous.md. One exception:
+ * an agent saves every few steps, so its second save would push the EARLIER
+ * session's text out of the one copy, in favour of its own save of a minute
+ * ago. A text this process wrote itself therefore never replaces a copy of a
+ * text it did not write. `always`: another tool's handoff, or a deliberate
+ * replacement of a large one by a near-empty one.
+ */
+async function keepReplacedHandoff(currentAbs, prevAbs, always) {
+  if (!prevAbs) return { error: 'unsafe-path' };
+  try {
+    const st = await stat(currentAbs);
+    if (st.size > MAX_PREVIOUS_COPY_BYTES) return { error: 'too-large' };
+    const bytes = await readFile(currentAbs);
+    const sha = sha256Hex(bytes);
+    const own = ownHandoffs.get(currentAbs);
+    const mine = !!own && own.current === sha;
+    if (mine && !always) {
+      const prev = await readFile(prevAbs).catch(() => null);
+      if (prev && sha256Hex(prev) !== own.previous) return { copied: false };
+    }
+    await writeFileAtomic(prevAbs, bytes);
+    ownHandoffs.set(currentAbs, { ...(own || {}), previous: mine ? sha : null });
+    return { copied: true };
+  } catch (err) {
+    return { error: err && err.code ? String(err.code) : 'io' };
+  }
 }
 
 /**
@@ -4178,7 +4215,7 @@ export function otherToolReplaceSentence(ow, scope) {
   const when = ow.writtenAt ? ` written ${ow.writtenAt}` : '';
   const hl = ow.headline ? ` ("${String(ow.headline).slice(0, 200)}")` : '';
   const kept = ow.previousPath
-    ? ` Its text was kept as previous.md (${ow.previousPath}) — read it with get_working_state and \`previous: true\` on scope \`${scope}\`; the next time another agent harness's handoff is replaced here, that copy is replaced too.`
+    ? ` Its text was kept as previous.md (${ow.previousPath}) — read it with get_working_state and \`previous: true\` on scope \`${scope}\`; there is one copy, and a later session's save replaces it.`
     : ' Its text is not kept — the Save history keeps only its headline.';
   const own = ow.suggestedScope;
   const advice = own && own !== scope
@@ -5131,6 +5168,27 @@ export async function listWorkingScopes(project, opts = {}) {
 }
 
 /**
+ * The newest save of a project in any OTHER scope, when it was written after
+ * `sinceMs`; null otherwise. A stat per folder, then the save history of at
+ * most three candidates (an arrival can be newer than the save it brought).
+ */
+async function newestSaveElsewhere(project, prefix, root, scope, sinceMs) {
+  const { pairs } = await statWalkPairs(project, prefix, root);
+  const own = scope.toLowerCase();
+  const later = (pairs || []).filter((p) => p.scope.toLowerCase() !== own && p.mtimeMs > sinceMs)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 3);
+  let best = null;
+  for (const p of later) {
+    const f = await readPairJournalFacts(project, prefix, p.scope, p.machine, Date.now());
+    const at = Date.parse(f.writtenAt || '');
+    if (Number.isFinite(at) && at > sinceMs && (!best || at > best.at)) best = { at, scope: p.scope, machine: p.machine, harness: f.harness, writtenAt: f.writtenAt };
+  }
+  if (!best) return null;
+  const { at: _at, ...row } = best;
+  return row;
+}
+
+/**
  * Read working state.
  *
  * Always returns the foundational brief (tier 1). With a scope, also returns
@@ -5279,6 +5337,12 @@ export async function readWorkingState(project, opts = {}) {
   const inScopeIdx = await listScopeMachines(project, wantScope, { project: inner });
   const inScope = inScopeIdx.machines;
   out.scope = wantScope;
+  // v4.22.0: a NAMED scope was opened, and somebody saved later in another one.
+  if (opts && opts.newerElsewhere === true && scopeResolution.resolvedBy !== 'latest') {
+    const mine = inScope.length ? Math.max(...inScope.map((p) => Date.parse(p.writtenAt || p.lastWriteAt) || 0)) : 0;
+    const newer = await newestSaveElsewhere(project, prefix, projectRootAbs, wantScope, mine);
+    if (newer) out.newerElsewhere = newer;
+  }
   // The projection is EXPLICIT, so every field added to a machine row upstream
   // has to be named here or it is silently dropped — which is precisely the
   // class `scripts/test-working-state-disclosure.js` guards one layer up, and
@@ -5450,7 +5514,7 @@ export async function readWorkingState(project, opts = {}) {
       model: typeof e.model === 'string' ? neutraliseProtocol(e.model).slice(0, MAX_META_CHARS) : null,
       headline: typeof e.headline === 'string' ? neutraliseProtocol(e.headline).slice(0, MAX_HEADLINE_CHARS) : null,
       rejections: Array.isArray(e.rejections)
-        ? e.rejections.slice(0, MAX_NOTES).map(x => String(x).slice(0, 200))
+        ? e.rejections.slice(0, MAX_NOTES).map(x => String(x).slice(0, MAX_NOTE_CHARS))
         : [],
     }));
     out.journal = {
@@ -10164,7 +10228,7 @@ function normaliseSeen(obj) {
 export async function getProjectContext(domain, project, opts = {}) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const scope = o.scope === undefined || o.scope === null || o.scope === '' ? LATEST_SCOPE : o.scope;
-  const state = await readWorkingState(domain, { project, scope, journalLimit: o.journalLimit });
+  const state = await readWorkingState(domain, { project, scope, journalLimit: o.journalLimit, newerElsewhere: true });
   if (!state.ok) return state;
   const inner = state.project;
 
@@ -11966,7 +12030,7 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   } else field.waiting_for_your_person = [];
   field.people = v.people.map((q) => ({
     person: q.id, login: q.login, name: q.shown, as_of: q.here ? null : q.asOf, here: q.here, verified: q.here ? true : q.verified, state: q.state,
-    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, answer: t.answer, ...(unchanged ? {} : { ...saidOf(t), ...(open(t) ? rv(t) : {}) }) })) } : {}),
+    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, ...(t.done ? { done: true } : {}), answer: t.answer, ...(unchanged ? {} : { ...saidOf(t), ...(open(t) ? rv(t) : {}) }) })) } : {}),
   }));
   field.held_back = v.held.length;
   if (role === 'orchestrator') {
@@ -12032,6 +12096,10 @@ async function orchestrationContext(domain, project, { callerScope, include, see
   }
   // v4.20.0 (F59): the review's result reaches the one who builds and the one who plans, also in a cheap check-in.
   const rv = (t) => (t.reviewed ? { reviewed: { ...t.reviewed, at: new Date(t.reviewed.at).toISOString(), ...(t.reviewed.note ? { note: neutraliseProtocol(t.reviewed.note) } : {}) } } : {});
+  // v4.22.0: what the one who has a task reported with it, for the one who plans: finished, its pull request, its line.
+  const saidBy = (t) => (t.source !== 'report' ? {} : {
+    ...(t.done ? { done: true } : {}), ...(t.pr ? { pr: neutraliseProtocol(t.pr) } : {}), ...(t.reportNote ? { note: neutraliseProtocol(t.reportNote) } : {}),
+  });
   const yourTasks = [];
   for (const t of mineAll) {
     if (unchanged) { yourTasks.push({ id: t.id, state: t.state, ...rv(t) }); continue; }
@@ -12061,7 +12129,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     out.agents = tb.agents.map((a) => ({
       agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
-      tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...rv(t) })),
+      tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...saidBy(t), ...rv(t) })),
     }));
   }
   if (seenMerged) out.merged_on_github = seenMerged;

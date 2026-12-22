@@ -316,12 +316,21 @@ const hook = path.join(R.remote, 'hooks', 'pre-receive');
 writeFileSync(hook, '#!/bin/sh\nwhile read old new ref; do [ "$ref" = "refs/heads/curator-cloud" ] && { echo "no" >&2; exit 1; }; done\nexit 0\n', { mode: 0o755 });
 writeFileSync(path.join(vault, 'alpha/wiki/entities/alpha-page-003.md'), page('entity', ['x'], '# alpha page 3\n\nRefused index.\n'));
 const tipBefore = rgit(R.remote, ['rev-parse', 'curator-cloud']).trim();
+const refusedAsOf = () => new Date(Number(lgit(['log', '-1', '--format=%ct']).trim()) * 1000 + 1000).toISOString();
 const refused = await sync.push();
 ok(refused.pushed === true && rgit(R.remote, ['rev-parse', 'main']).trim() === lgit(['rev-parse', 'HEAD']).trim(), 'GitHub refuses the index branch: the backup itself went through');
 ok(refused.cloudIndex && refused.cloudIndex.ok === false && refused.cloudIndex.line.startsWith('Claude & ChatGPT index not updated: '), `one quiet line: "${refused.cloudIndex && refused.cloudIndex.line}"`);
 ok(!/\/|https?:|file:/.test(refused.cloudIndex.line), 'the line names no path, address or token');
 ok(rgit(R.remote, ['rev-parse', 'curator-cloud']).trim() === tipBefore, 'the index on GitHub is the previous one, untouched');
+ok(CC.readPublished() && CC.readPublished().asOf < refusedAsOf(), 'Home still says the age of the index that IS on GitHub');
 rmSync(hook);
+{
+  // The reason says "tried again at the next backup": also when that backup has nothing new to send.
+  const retried = await sync.push();
+  ok(retried.pushed === false && retried.cloudIndex && retried.cloudIndex.ok === true && retried.cloudIndex.pushed === true
+    && JSON.parse(remoteText('manifest.json')).source.commit === lgit(['rev-parse', 'HEAD']).trim(), '★ after a failed publish, Back up now with nothing new sends the index', retried);
+  ok(!(await sync.push()).cloudIndex, 'and only once');
+}
 
 // Another computer published a NEWER index: it stays.
 function plantRemoteIndex(asOf) {

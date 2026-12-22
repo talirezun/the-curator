@@ -124,7 +124,7 @@ section('§3 never "none open" when it did not look');
   ok(viaFile.checked === true && viaFile.bridges.length === 4, 'CURATOR_TEST_BRIDGE_PS names a stub listing', JSON.stringify(viaFile).slice(0, 200));
 }
 
-section('§4 cached 15 s');
+section('§4 the reading is kept');
 {
   const stubFile = path.join(TMP, 'ps2.txt');
   writeFileSync(stubFile, TABLE, 'utf8');
@@ -134,8 +134,8 @@ section('§4 cached 15 s');
   const a = await bs.openBridges();
   writeFileSync(stubFile, '', 'utf8');
   const b = await bs.openBridges();
-  ok(a === b, 'a second reading within 15 s is the cached one');
-  ok(bs.OPEN_BRIDGES_TTL_MS === 15000, 'TTL is 15 s');
+  ok(a === b, 'a second reading with the same connection lines is the kept one');
+  ok(bs.OPEN_BRIDGES_MAX_MS === 10 * 60 * 1000, 'and it is read again after 10 minutes at the latest');
   bs.__clearOpenBridgesCache();
   if (prev === undefined) delete process.env.CURATOR_TEST_BRIDGE_PS; else process.env.CURATOR_TEST_BRIDGE_PS = prev;
 }

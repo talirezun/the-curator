@@ -71,6 +71,7 @@ import { isPro } from '../../shared/pro.js';
 import { BRAINS } from '../../shared/brains.js';
 import { renderFoldRow } from '../../shared/section.js';
 import { readUnits } from '../../shared/cited-path.js';
+import { currentSyncRun } from '../../shared/sync-run.js';
 
 /** The stage module (package B), loaded only when the map first opens. */
 export const STAGE_URL = '/next/shared/constellation/stage.js';
@@ -758,6 +759,7 @@ export function createMapController(deps) {
         mode: setting.mode,
         rememberedTier: setting.tier,
         reducedMotion: reducedMotion(),
+        busy: () => !!currentSyncRun(),   // a Backup is the computer's work, not the map's speed
         onPageOpen: (ref) => openFromStage(ref),
         // Ask draws the ONE head band (views/chat/page.js mapHeadHtml): the
         // stage draws none, and its labels keep clear of the band and panels.
@@ -795,8 +797,9 @@ export function createMapController(deps) {
           // open, so they live in memory only — the band and Settings say them.
           if (info && info.remember === true) {
             setting.tier = t;
+            setting.measured = { level: t, at: new Date().toISOString() };
             lsSet(SETTING_KEY, setting);
-            postSetting({ tier: t });
+            postSetting({ tier: setting.measured });
           }
           paintHead();
         },
@@ -1134,6 +1137,9 @@ export function createMapController(deps) {
     return {
       streaming,
       hasAnswer: idx !== null,
+      // P17: answers there, none on the map: said, and nothing left to clear
+      answers: answerIndexes().length,
+      nothingShown: idx === null && !streaming && view !== 'connect' && !sel.refs.length,
       ...(streaming ? readFacts(null, feed.readPages, feed.shown) : readFacts(m, live, sources)),
       waiting: waitingNow(),
       notOnMap: notOnMapCount(streaming ? feed.shown : sources),
@@ -1430,7 +1436,12 @@ export function createMapController(deps) {
     if (t.closest('[data-map-reload]')) { mountStage(); return; }
     if (t.closest('.chp-map-head [data-map-again]')) { mapAgain(); return; }
     if (t.closest('#chat-map-full')) { setFull(!full); return; }
-    if (t.closest('#chat-map-clear')) { clearMap(); return; }
+    if (t.closest('#chat-map-clear')) {
+      clearMap();
+      // the button has nothing left to do and is gone: the focus goes to the way back
+      const b = document.getElementById('chat-map-latest') || document.getElementById('chat-map-full'); if (b) b.focus({ preventScroll: true });
+      return;
+    }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
     if (t.closest('#chat-map-list-hide')) { listHidden = true; paintPanel(); const b = document.getElementById('chat-map-list-show'); if (b) b.focus({ preventScroll: true }); return; }
@@ -1447,6 +1458,14 @@ export function createMapController(deps) {
       return;
     }
     if (t.closest('#chat-map-tier-info')) { tipOpen = !tipOpen; paintHead(); call('resize'); return; }
+    if (t.closest('#chat-map-full-tier')) {
+      // The same choice as Settings › Map beside Ask › Full: the person's, so nothing measured lowers it.
+      tipOpen = false; setting.mode = 'full'; setting.tier = null; setting.measured = null;
+      lsSet(SETTING_KEY, setting); postSetting({ mode: 'full' });
+      call('setMode', 'full'); paintHead(); call('resize');
+      const b = document.getElementById('chat-map-full'); if (b) b.focus({ preventScroll: true });
+      return;
+    }
     if (t.closest('#chat-map-open-settings')) { tipOpen = false; if (full) setFull(false); if (d.openSettings) d.openSettings(); return; }
     // a settled answer's panel rows are H's wiring (data-ans-index); while the
     // answer streams the panel has no index, so its rows open here

@@ -2011,9 +2011,10 @@ export function setSetupDock(value) {
 // never synced), stored the way `uiDetail` is: LENIENT READ, STRICT WRITE.
 //   mode     'auto' | 'full' | 'light' | 'off'   (default 'auto'; CN-1)
 //   mapOpen  boolean                              (default false; CN-3)
-//   tier     'full' | 'light' | 'still' | null    (default null: not probed yet;
-//                                                  written by the browser after
-//                                                  its frame-time probe)
+//   tier     { level: 'light'|'still', at: ISO } | null   (default null; the level the
+//            browser measured here and when, shared/constellation/tiers.js. v4.21 and
+//            before kept a bare word, lowered by one slow moment: it reads as null, so
+//            that computer is measured afresh. Choosing a mode forgets it.)
 // Absent, damaged, a prototype key or a value a newer build wrote read as the
 // default for THAT field only. A write of anything else is refused, never
 // coerced; it goes through writeRaw(), so a damaged file refuses it with
@@ -2022,9 +2023,13 @@ export function setSetupDock(value) {
 const CONSTELLATION_MODES = Object.freeze(Object.assign(Object.create(null), {
   auto: true, full: true, light: true, off: true,
 }));
-const CONSTELLATION_TIERS = Object.freeze(Object.assign(Object.create(null), {
-  full: true, light: true, still: true,
-}));
+const CONSTELLATION_LEVELS = Object.freeze(['light', 'still']);
+/** { level, at } with nothing else, or null. */
+function measuredLevel(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).sort().join() !== 'at,level') return null;
+  if (!CONSTELLATION_LEVELS.includes(v.level) || typeof v.at !== 'string' || !/^\d{4}-\d{2}-\d{2}T[\d:.]{8,12}Z$/.test(v.at) || !Number.isFinite(Date.parse(v.at))) return null;
+  return { level: v.level, at: v.at };
+}
 export const CONSTELLATION_DEFAULTS = Object.freeze({ mode: 'auto', mapOpen: false, tier: null, layers: null });
 
 // ── Layers (CN-25, 2026-12-06): which map layers are on, this computer only ──
@@ -2078,11 +2083,10 @@ export function resolveConstellationSettings(raw) {
   const r = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   const own = (k) => Object.prototype.hasOwnProperty.call(r, k) ? r[k] : undefined;
   const mode = own('mode');
-  const tier = own('tier');
   return {
     mode: (typeof mode === 'string' && Object.hasOwn(CONSTELLATION_MODES, mode)) ? mode : CONSTELLATION_DEFAULTS.mode,
     mapOpen: own('mapOpen') === true,
-    tier: (typeof tier === 'string' && Object.hasOwn(CONSTELLATION_TIERS, tier)) ? tier : null,
+    tier: measuredLevel(own('tier')),
     layers: validateLayersState(own('layers')),
   };
 }
@@ -2114,7 +2118,7 @@ export function validateConstellationPatch(body) {
     } else if (k === 'mapOpen') {
       if (typeof v !== 'boolean') return null;
     } else if (k === 'tier') {
-      if (v !== null && (typeof v !== 'string' || !Object.hasOwn(CONSTELLATION_TIERS, v))) return null;
+      if (v !== null) { v = measuredLevel(v); if (!v) return null; }
     } else if (k === 'layers') {
       // null clears the remembered layers (the browser's defaults apply again).
       if (v !== null) { v = validateLayersState(v); if (!v) return null; }
@@ -2136,10 +2140,10 @@ export function setConstellationSettings(body) {
   if (!patch) return { ok: false, settings: getConstellationSettings(), reason: 'invalid_value' };
   const cfg = readRaw();
   const current = resolveConstellationSettings(cfg.constellation);
-  const next = { ...current, ...patch };
+  const next = { ...current, ...(patch.mode !== undefined ? { tier: null } : {}), ...patch };
   const stored = cfg.constellation;
   const same = stored && typeof stored === 'object' && !Array.isArray(stored)
-    && stored.mode === next.mode && stored.mapOpen === next.mapOpen && stored.tier === next.tier
+    && stored.mode === next.mode && stored.mapOpen === next.mapOpen && JSON.stringify(stored.tier) === JSON.stringify(next.tier)
     && JSON.stringify(validateLayersState(stored.layers)) === JSON.stringify(next.layers)
     && Object.keys(stored).length === (next.layers ? 4 : 3);
   if (same) return { ok: true, settings: next, reason: null };

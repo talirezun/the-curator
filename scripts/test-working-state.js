@@ -209,7 +209,7 @@ section('2. Sanitiser rules R1 / R2 / R3');
   assert(long.notes.some(n => /truncated/.test(n)), 'truncation is RECORDED, not silent', long.notes);
   const listRes = sanitiseList(Array.from({ length: MAX_ITEMS_PER_LIST + 7 }, (_, i) => `item ${i}`));
   assert(listRes.items.length === MAX_ITEMS_PER_LIST, 'list capped at MAX_ITEMS_PER_LIST');
-  assert(listRes.notes.some(n => /dropped 7/.test(n)), 'dropped-item count is recorded', listRes.notes);
+  assert(listRes.notes.some(n => n === 'field: dropped the last 7 item(s), over the limit of 40'), 'the items over the cap are counted, with the true reason', listRes.notes);
   assert(sanitiseList([null, 5, {}, 'good', '']).items.length === 1,
     'non-string / empty list entries dropped');
   assert(sanitiseList('a single string').items.length === 1, 'a bare string is accepted as a 1-item list');
@@ -1225,8 +1225,8 @@ section('20. D1 — a near-empty save cannot silently destroy a real handoff');
   assert(/replace: true/.test(thin.message), 'the refusal names the deliberate escape hatch', thin.message);
   assert(/nowState|nextSteps/.test(thin.message),
     'and names the fields that most likely failed to arrive', thin.message);
-  assert(/journal\.jsonl records only the headline/.test(thin.message),
-    'and states HONESTLY that the journal cannot recover the body', thin.message);
+  assert(/then kept once, as previous\.md/.test(thin.message),
+    'and says where the replaced text goes (v4.22.0: it was gone)', thin.message);
   assert(thin.existing && thin.existing.bytes > 0 && thin.existing.sections >= 3,
     'the refusal reports what would have been destroyed', JSON.stringify(thin.existing));
 

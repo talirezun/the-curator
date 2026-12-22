@@ -1972,6 +1972,15 @@ export function collectMachineSetup(o = {}) {
     // working ~/.gemini/config/mcp_config.json turned Antigravity red.
     const bad = files.filter((f) => BAD_FILE_STATES.has(f.status));
     const anyNamed = files.some((f) => f.named);
+    // v4.22.0 (C1 F1): ANTIGRAVITY HAS ONE DOCUMENTED FILE (the first) and two that were only observed. Setup writes the
+    // documented one, so a working entry there is the connection: another file without our entry is no fault, and one whose
+    // entry of ours is dead is a note that says what to do (`strays`), never "Failed" with a Connect that changes nothing.
+    const isBroken = (f) => !!(f.otherFolder || f.commandMissing || f.noCommand);
+    const inProject = (f) => !!repo && isInsideDir(f.file, repo, platform);
+    const main = t.id === 'antigravity' && own[0] && !inProject(own[0]) ? own[0] : null;
+    const mainOk = !!main && main.named && !isBroken(main);
+    const strays = mainOk ? namedOwn.filter((f) => f !== main && !inProject(f) && isBroken(f)) : [];
+    const faulty = namedOwn.filter((f) => isBroken(f) && !strays.includes(f));
     let bridge;
     if (t.noMcpClient) bridge = { state: STATES.NONE, word: 'no MCP client' };
     // v4.11.2 (audit A8): only THIS row's own bad file flags it; another
@@ -1983,18 +1992,18 @@ export function collectMachineSetup(o = {}) {
         word: `${b.display} ${BAD_FILE_WORDS[b.status]}`,
         badFile: { file: b.file, display: b.display, status: b.status },
       };
-    } else if (namedOwn.some((f) => f.otherFolder || f.commandMissing || f.noCommand)) {
-      bridge = { state: STATES.FIX, word: namedOwn.some((f) => f.commandMissing) ? 'launch line points at a missing file'
-        : namedOwn.some((f) => f.noCommand) ? NO_COMMAND_WORD : 'reads a different knowledge folder' };
+    } else if (faulty.length) {
+      bridge = { state: STATES.FIX, word: faulty.some((f) => f.commandMissing) ? 'launch line points at a missing file'
+        : faulty.some((f) => f.noCommand) ? NO_COMMAND_WORD : 'reads a different knowledge folder' };
     } else if (namedOwn.length) {
       // Only files that were READ count: an empty or unopenable file is a
       // note below, never "not in 1 of 2 files".
-      const presentOwn = own.filter((f) => f.present && !f.opaque && f.status === 'ok');
+      const presentOwn = own.filter((f) => f.present && !f.opaque && f.status === 'ok' && !(mainOk && !f.named && !inProject(f)));
       const userOwn = own.filter((f) => f.present && f.status === 'ok');
       // A PROJECT-level file (Antigravity's <workspace>/.agents/mcp_config.json,
       // v3.84.1) is that workspace's own and legitimately names other servers:
       // only the USER files are held to "every file has the entry".
-      const notIn = userOwn.filter((f) => !f.named && t.id === 'antigravity' && !(repo && isInsideDir(f.file, repo, platform)));
+      const notIn = mainOk ? [] : userOwn.filter((f) => !f.named && t.id === 'antigravity' && !inProject(f));
       bridge = notIn.length
         ? { state: STATES.FIX, word: `not in ${notIn.length} of ${userOwn.length} files` }
         : { state: STATES.OK, word: 'configured', count: `${namedOwn.length} of ${presentOwn.length || namedOwn.length} file${(presentOwn.length || namedOwn.length) === 1 ? '' : 's'}` };
@@ -2024,6 +2033,12 @@ export function collectMachineSetup(o = {}) {
         file: b.file, display: b.display, status: b.status,
         text: `${b.display} ${BAD_FILE_WORDS[b.status]} — not used; ${anyNamed ? 'another file names my-curator' : 'nothing depends on it'}.`,
       }));
+    }
+    if (strays.length) {
+      bridge.strays = strays.map((f) => ({ file: f.file, display: f.display,
+        text: `${f.display} also has an entry for The Curator, and that one ${f.commandMissing ? 'starts a file that isn’t on this computer' : f.noCommand ? 'has no launch command' : 'reads a different knowledge folder'}. `
+          + `Setup doesn’t write that file: replace its “${MCP_SERVER_NAME}” entry with the current one, then restart ${t.label}.` }));
+      bridge.fileNotes = [...(bridge.fileNotes || []), ...bridge.strays];
     }
 
     // Skills
@@ -3243,7 +3258,8 @@ export function machineRowVerdicts(m, home = '') {
   // comments or trailing commas were stripped, and the app cannot load it).
   // The doors read it as "needs you", never Ready. Setup's own words.
   const ownFiles = (m.files || []).filter((f) => f.via !== 'readAlso');
-  const brokenEntry = ownFiles.find((f) => f.named && (f.commandMissing || f.otherFolder || f.noCommand));
+  const strayFiles = new Set((b.strays || []).map((s) => s.file));   // Antigravity's second file: a note, never this row's fault (v4.22.0)
+  const brokenEntry = ownFiles.find((f) => f.named && !strayFiles.has(f.file) && (f.commandMissing || f.otherFolder || f.noCommand));
   const lenientFile = ownFiles.find((f) => f.lenientNamed === true);
   const ownFix = brokenEntry
     ? { word: brokenEntry.commandMissing ? 'launch line points at a missing file' : brokenEntry.noCommand ? NO_COMMAND_WORD : 'reads a different knowledge folder' }

@@ -765,6 +765,7 @@ function makeHarness(overrides = {}) {
       }), { status: 200 }),
     }, 'download-truncated'],
     ['a corrupted download', { digest: 'f'.repeat(64) }, 'digest-mismatch'],
+    ['a release with no checksum (v4.22.0)', { digest: null }, 'digest-missing'],
     ['a 404 on the asset', { fetchImpl: async () => new Response('', { status: 404 }) }, 'download-not-found'],
     // A 500 that NEVER clears is its own reason as of the v3.57.0 incident —
     // see §9b. It used to be `download-failed`, whose sentence blames the

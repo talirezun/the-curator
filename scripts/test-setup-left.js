@@ -149,6 +149,22 @@ ok(/data-su-act="level-back"/.test(pg) && /Update…/.test(pg) && (pg.match(/btn
 const cb = V.copyButton({ id: 'su-x', label: 'Copy the entry' });
 ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).length === 1, 'a copy button carries both labels in one cell (D10)');
 
+{
+  // v4.22.0 (C1 F4, F1): an agent that is connected and has not asked anything since is not a finished state.
+  const o = macOverview(); const it = o.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:antigravity');
+  Object.assign(it, { state: 'waiting', removable: true });
+  const page = (agent) => { const mm = L.leftModel(o, { plan: macPlan() }); return V.itemPageHtml(mm.agents.find((l) => l.harness === 'antigravity'), null, { agent }); };
+  const txt = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const a = page({ tryIt: { text: 'Restart Antigravity. Then ask it: “list my domains”.' } });
+  ok(/data-state="waiting"/.test(a) && /Restart Antigravity\. Then ask it: “list my domains”\. This turns ✓ by itself/.test(txt(a)) && !/Nothing is left/.test(a) && !/data-state="ready"/.test(a), '★ connected, not tried: the restart and one question, never “Nothing is left” or a ✓', txt(a));
+  const b = page({});
+  ok(/Nothing is left to set up for Antigravity/.test(b) && !/Restart/.test(b), 'heard from: finished', txt(b));
+  const c = page({ strays: ['~/x also has an entry'] });
+  ok(/~\/x also has an entry/.test(c) && /data-su-act="copy-entry"/.test(c) && /data-never-pro/.test(c), '★ an old entry in another of its files: said, with Copy the entry, never Pro-only', txt(c));
+  // C1 F5: a folder that is only not marked: never "its instruction file has no Curator section".
+  ok(/isn’t marked as this project yet/.test(V.cardText({ kind: 'project', adds: true, files: [file('AGENTS.md', 'current')] })) && /no Curator section/.test(V.cardText({ kind: 'project', adds: true, files: [file('AGENTS.md', 'no-section')] })), '★ the card says what is really missing');
+}
+
 section('§6 the team choice settles; the commit row (B6)');
 const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/kite-relay', 'projects/silver-harbor']) });
 ok(settled.count === 5 && settled.amber === 0 && settled.projects.find((l) => l.title === 'kite-relay').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): 5 left, no amber');

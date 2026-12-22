@@ -99,7 +99,8 @@ const patchFn = (id, patch) => {
   return connections[id];
 };
 
-const mockResolver = async () => JSON.stringify({ resolution: 'both', result: [] });
+/** Combine asks no model since v4.22.0; a call would fail the run. */
+const mockResolver = async () => { throw new Error('Combine called a model'); };
 
 // ═══ 1. C1 — malformed payloads can't brick synthesis ══════════════════════
 
@@ -162,11 +163,8 @@ section('1. C1 — malformed contribution payloads degrade, never abort');
 // mergeFactsForPage direct hardening
 {
   const merged = await mergeFactsForPage(
-    'Topic',
     ['Existing fact.'],
-    [{ contributorId: 'x', facts: [42, null, undefined, 'New fact.'] }],
-    mockResolver,
-    id => id
+    [{ contributorId: 'x', facts: [42, null, undefined, 'New fact.'] }]
   );
   assert(Array.isArray(merged.unifiedFacts), 'mergeFactsForPage tolerates non-string facts');
   assert(merged.unifiedFacts.includes('New fact.'), 'string fact kept');
@@ -598,7 +596,7 @@ section('10. 2.7 — conflict-marker blocks round-trip without degenerating');
   connections[conn.id] = conn;
   const fa = randomUUID(); const fb = randomUUID();
 
-  // Two near-duplicate contradictory facts → mock LLM says 'both' → marker.
+  // Two near-duplicate contradictory facts → shown together under the marker.
   await adapter.storeContribution(fa, randomUUID(), {
     fellow_id: fa, domain: 'work-ai', contributed_at: new Date().toISOString(),
     deltas: [{ path: 'concepts/topic.md', title: 'Topic', new_facts: ['Context engineering was coined in 2024 by researchers.'], new_links: [], removed_links: [] }],
@@ -627,7 +625,7 @@ section('10. 2.7 — conflict-marker blocks round-trip without degenerating');
   assert(markers2 === 1, `marker block survives round-trip intact (found ${markers2}, want 1)`);
   assert(page2.includes('coined in 2024') && page2.includes('coined in 2023'),
     'both conflicting facts preserved inside the block');
-  assert(r2.conflicts === 0, 'round-tripped block is not re-flagged (no wasted LLM calls)');
+  assert(r2.conflicts === 0, 'round-tripped block is not re-flagged ');
 
   // Round-trip unit check on the extractor
   const bullets = extractSectionBullets(page2, 'Key Facts');
@@ -763,7 +761,7 @@ section('14. Phase 2 source-level guards');
   const filesJs = src('src/brain/files.js');
   assert(filesJs.includes('opts.replace'), 'writePage carries the replace flag');
   const brain = src('src/brain/sharedbrain.js');
-  assert(brain.includes('{ replace: true }'), 'pullCollective uses replace semantics');
+  assert(brain.includes('{ replace: true, appFile: true }'), 'pullCollective uses replace semantics');
   assert(brain.includes('skipped === 0'), 'prune is gated on a fully-processed pull');
   const routes = src('src/routes/sharedbrain.js');
   assert(routes.includes('timingSafeEqual'), 'admin-token compare is constant-time');

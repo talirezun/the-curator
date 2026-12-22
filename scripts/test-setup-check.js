@@ -114,9 +114,9 @@ const ours = { command: '/bin/sh', args: ['/x/mcp/server.js', '--domains-path', 
 
 // Claude Code: top level has only OTHER; our entry is under projects[REPO].
 w(path.join(HOME, '.claude.json'), JSON.stringify({ mcpServers: other, projects: { [REPO]: { mcpServers: { 'my-curator': ours, ...other } } } }));
-// Antigravity: named in one file, present-but-not-named in another.
-w(path.join(HOME, '.gemini', 'config', 'mcp_config.json'), JSON.stringify({ mcpServers: { 'my-curator': ours, ...other } }));
-w(path.join(HOME, '.gemini', 'antigravity', 'mcp_config.json'), JSON.stringify({ mcpServers: other }));
+// Antigravity: named in an observed file, present-but-not-named in the documented one (the one Setup writes).
+w(path.join(HOME, '.gemini', 'config', 'mcp_config.json'), JSON.stringify({ mcpServers: other }));
+w(path.join(HOME, '.gemini', 'antigravity', 'mcp_config.json'), JSON.stringify({ mcpServers: { 'my-curator': ours, ...other } }));
 // Antigravity hooks: ONLY the user file (observed not loaded).
 w(path.join(HOME, '.gemini', 'config', 'hooks.json'), JSON.stringify({ 'my-curator': { PreInvocation: [{ type: 'command', command: '/usr/local/bin/my-curator hook session-start --harness antigravity' }] }, zzz: { Stop: [{ command: `echo ${SECRET}` }] } }));
 // opencode: JSONC with comments, a URL in a string, a trailing comma.
@@ -239,7 +239,7 @@ section('§2  the measured false negatives');
 section('§3  Antigravity, three files');
 {
   const ag = row(machine, 'antigravity');
-  ok(ag.bridge.state === 'fix' && /not in 1 of 2 files/.test(ag.bridge.word), 'named in one present file, absent from another → to fix, counted', ag.bridge);
+  ok(ag.bridge.state === 'fix' && /not in 1 of 2 files/.test(ag.bridge.word), 'named in an observed file, absent from the documented one → to fix (Connect writes that one), counted', ag.bridge);
 }
 
 section('§3b  Antigravity: a workspace .agents/mcp_config.json (v3.84.1) is the workspace\'s own');
@@ -253,7 +253,34 @@ section('§3b  Antigravity: a workspace .agents/mcp_config.json (v3.84.1) is the
   ok(c.files.some((f) => f.file === path.join(RC, '.agents', 'mcp_config.json') && f.present && !f.named), '…while the workspace file IS read (present, not naming us)', c.files);
   // And the OLD rule still bites for two USER files.
   const d = row(S.collectMachineSetup({ home: HOME, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'antigravity');
-  ok(d.bridge.state === 'fix' && /not in 1 of 2 files/.test(d.bridge.word), '…and a user file without the entry still counts', d.bridge);
+  ok(d.bridge.state === 'fix' && /not in 1 of 2 files/.test(d.bridge.word), '…and the documented file without the entry still counts', d.bridge);
+}
+
+section('§3c  Antigravity: the documented file decides, another file is a note (v4.22.0, C1 F1)');
+{
+  const DEAD = { command: '/nowhere/node', args: ['/nowhere/mcp/server.js', '--domains-path', DOMAINS] };
+  const world = (name, main, extra) => {
+    const H = path.join(ROOT, 'ag-' + name);
+    w(path.join(H, '.gemini', 'config', 'mcp_config.json'), JSON.stringify({ mcpServers: main }));
+    if (extra) w(path.join(H, '.gemini', 'antigravity', 'mcp_config.json'), JSON.stringify({ mcpServers: extra }));
+    const r = row(S.collectMachineSetup({ home: H, repo: '', skillsDir, domainsDir: DOMAINS }), 'antigravity');
+    const p = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [], machine: { ids: [] }, machineRows: [r], repo: null, template: TEMPLATE, addedTools: ['antigravity'] });
+    return { b: r.bridge, own: S.machineRowVerdicts(r, H).ownFix, fix: p.toFix.filter((f) => f.tool === 'antigravity' && /bridge/.test(f.kind)), lines: p.tools.find((t) => t.id === 'antigravity').evidence.find((e) => e.heading === 'MCP bridge').lines.join('\n') };
+  };
+  const good = { 'my-curator': ours };
+  const one = world('one', good, null);
+  ok(one.b.state === 'ok' && !one.b.strays && !one.fix.length, 'only the documented file: connected, nothing said', one.b);
+  const without = world('without', good, {});
+  ok(without.b.state === 'ok' && !without.b.strays && !without.b.fileNotes && !without.fix.length && !/not in/.test(without.b.word) && without.b.count === '1 of 1 file', '★ another file without our entry is no fault and no note', without.b);
+  const both = world('both', good, good);
+  ok(both.b.state === 'ok' && !both.b.strays && both.b.count === '2 of 2 files', 'another file with a good entry: connected, nothing said', both.b);
+  const dead = world('dead', good, { 'my-curator': DEAD });
+  ok(dead.b.state === 'ok' && !dead.fix.length && dead.own === null, '★ another file with a dead entry: not a failure Connect could never clear', dead.b);
+  ok(dead.b.strays.length === 1 && /antigravity\/mcp_config\.json/.test(dead.b.strays[0].text) && /starts a file that isn’t on this computer/.test(dead.b.strays[0].text) && /replace its “my-curator” entry with the current one, then restart Antigravity/.test(dead.b.strays[0].text) && dead.lines.includes(dead.b.strays[0].text), '★ …but said, with the file and what to do', [dead.b.strays, dead.lines]);
+  const mainDead = world('main-dead', { 'my-curator': DEAD }, good);
+  ok(mainDead.b.state === 'fix' && /missing file/.test(mainDead.b.word) && !!mainDead.own, '★ a dead entry in the DOCUMENTED file is still a failure, whatever the other file holds', mainDead.b);
+  const only = world('only-dead', {}, { 'my-curator': DEAD });
+  ok(only.b.state === 'fix', 'no entry in the documented file and a dead one elsewhere: still to fix', only.b);
 }
 
 section('§4  skills');

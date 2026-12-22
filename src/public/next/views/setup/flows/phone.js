@@ -75,7 +75,10 @@ export const PHONE_WORDS = Object.freeze({
   cfLead: 'The Curator creates your server on your own free Cloudflare account. The Cloudflare token is used once and not kept.',
   cfSignup: 'No Cloudflare account?',
   cfSignupLink: 'Sign up free (email only)',
-  cfSignupThen: ', then come back.',
+  // C1 §3: a new account has no workers.dev address, and Cloudflare tells us only once we hold a token. So it is said first.
+  cfWorkers: 'Never used Workers there?',
+  cfWorkersLink: 'Open Workers & Pages',
+  cfWorkersThen: ' once and choose your workers.dev name: your server’s address ends in it.',
   cfCreate: 'Create the Cloudflare token',
   cfShape: 'That doesn’t look like a Cloudflare token. Copy the whole Cloudflare token from Cloudflare’s page (the line under “Copy”) and paste it again.',
   // "…when you press <b>verb</b>, and never shown again." The verb is the page's own (W18).
@@ -107,6 +110,7 @@ export const PHONE_WORDS = Object.freeze({
   done: 'Claude & ChatGPT is connected.',
   answers: 'Your server answers',
   signOut: 'Sign out every app',
+  signInsClosed: 'Too many sign-ins were started today, so your server takes no new ones. Show a code to open them again; apps already signed in keep working.',
   // v4.21.0: what the phone reads can change after set-up; the index is sent at once.
   reads: 'Reads',
   readsLead: 'Your phone and the web read these domains:',
@@ -116,6 +120,12 @@ export const PHONE_WORDS = Object.freeze({
   update: 'Update',
   updateAvail: 'Update available',
   updateLead: 'A newer version of your server is in this copy of The Curator. Sending it needs a fresh Cloudflare token from the same filled-in page; the server keeps its keys.',
+  // This computer has no key to the server: another one shows the codes. `move` = the way to change that.
+  move: 'Show codes here instead',
+  moveUpdate: 'Update also moves the codes to this computer.',
+  moveLead: 'This gives your server a new key, for this computer. The other computer then shows no codes; signed-in apps stay signed in.',
+  moveGo: 'Show codes here',
+  moved: 'Pairing codes are shown on this computer now.',
   remove: 'Remove Claude & ChatGPT',
   removeAsk: 'Remove',
   removeLead: 'Remove takes your server away. Claude and ChatGPT then read nothing.',
@@ -227,19 +237,18 @@ const codeHere = (st, which) => !!st.code && (st.code.for || '') === which;
 const pairButton = (st, which, label) => button({ kind: 'secondary', size: 'sm', label: codeHere(st, which) && st.code.ok !== false ? PHONE_WORDS.pairNew : label,
   id: 'su-ph-pair' + (which ? '-' + which : ''), disabled: st.codeBusy, attrs: act('ph-pair', which) });
 
-/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label. */
-function cfStepsHtml(st, verb, why) {
+/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label; `first` = what must exist before the token (set-up only). */
+function cfStepsHtml(st, verb, why, first) {
   const s = st.status || {};
   const perms = Array.isArray(s.permissions) && s.permissions.length ? s.permissions : PERMS_DEFAULT;
   const busy = !!st.busy;
   const looks = PHONE_WORDS.cfLooks(verb.name || verb.label);
   // No tick under the field (v4.21.1): only the token's SHAPE is known here; Cloudflare checks it at the press.
   const steps = '<ol class="su-gs">' +
-    '<li id="su-ph-cf-1"><span class="su-gs-n">1</span><p class="su-gs-t">Open Cloudflare ' + pictureTip('su-ph-cf-pic', 'cloudflare', perms) + '</p>' +
+    '<li id="su-ph-cf-1"><span class="su-gs-n">1</span><p class="su-gs-t">Open Cloudflare ' + pictureTip('su-ph-cf-pic', 'cloudflare', perms) + '</p>' + (first || '') +
       (why ? '<p class="su-gs-then">' + esc(why) + '</p>' : '') +
       stepActs(button({ kind: 'secondary', label: PHONE_WORDS.cfCreate, icon: 'ext', id: 'su-ph-cf-create', attrs: act('ph-open', 'cf-token') })) +
-      '<p class="su-gs-in"><span>Filled in for you:</span>' + perms.map(tick).join('') + tick('name ' + CF_TOKEN_NAME) + '</p>' +
-      (why ? '' : '<p class="su-gs-then">' + esc(PHONE_WORDS.cfSignup) + ' ' + linkButton({ label: PHONE_WORDS.cfSignupLink, id: 'su-ph-signup', attrs: act('ph-open', 'signup') }) + esc(PHONE_WORDS.cfSignupThen) + '</p>') + '</li>' +
+      '<p class="su-gs-in"><span>Filled in for you:</span>' + perms.map(tick).join('') + tick('name ' + CF_TOKEN_NAME) + '</p></li>' +
     '<li id="su-ph-cf-2"><span class="su-gs-n">2</span><p class="su-gs-t">On Cloudflare, you do</p><p class="su-gs-then">Press <b>Continue to summary</b>, then <b>Create Token</b>, then <b>Copy</b>.</p></li>' +
     '<li id="su-ph-cf-3"><span class="su-gs-n">3</span><p class="su-gs-t">Paste it here</p>' +
       fieldHtml({ id: CF_FIELD, label: 'Cloudflare token', secret: true, busy, placeholder: 'Paste the Cloudflare token' }).replace('<label class="cn-label"', '<label class="visually-hidden"') +
@@ -295,7 +304,10 @@ function step2(st) {
 }
 
 function step3(st) {
-  return '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: st.busy ? PHONE_WORDS.deploying : PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') });
+  const line = (words, label, id, which, then) => '<p class="su-gs-then">' + esc(words) + ' ' + linkButton({ label, id, attrs: act('ph-open', which) }) + esc(then) + '</p>';
+  const first = line(PHONE_WORDS.cfSignup, PHONE_WORDS.cfSignupLink, 'su-ph-signup', 'signup', '.') +
+    line(PHONE_WORDS.cfWorkers, PHONE_WORDS.cfWorkersLink, 'su-ph-workers', 'workers', PHONE_WORDS.cfWorkersThen);
+  return '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: st.busy ? PHONE_WORDS.deploying : PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') }, '', first);
 }
 
 /** One app's numbered step in step 4: open it, where, how, what to leave as it is, then its own code. */
@@ -336,24 +348,29 @@ function connectedHtml(st, pro) {
   if (st.page === 'remove') return removeHtml(st);
   if (st.page === 'domains') return domainsEditHtml(st);
   if (st.page === 'update') {
-    return '<p class="su-lead">' + esc(PHONE_WORDS.updateLead) + '</p>' + cfStepsHtml(st, { name: 'Update my server', label: st.busy ? 'Updating…' : 'Update my server', id: 'su-ph-update-go', attrs: act('ph-update-go') });
+    const go = st.moving ? PHONE_WORDS.moveGo : 'Update my server';
+    return '<p class="su-lead">' + esc(st.moving ? PHONE_WORDS.moveLead : PHONE_WORDS.updateLead) + '</p>' + cfStepsHtml(st, { name: go, label: st.busy ? 'Sending…' : go, id: 'su-ph-update-go', attrs: act('ph-update-go') });
   }
   const c = st.check;
   const asOf = c && c.ok && c.asOf ? c.asOf : null;
-  const head = !c || st.checking ? 'Asking your server…' : c.ok === false ? 'Your server did not answer' : PHONE_WORDS.answers + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
+  const keyless = !st.checking && !!c && c.ok === false && (c.code === 'no-admin' || c.code === 'admin-refused');
+  const head = !c || st.checking ? 'Asking your server…' : keyless ? c.words + ' ' + c.fix : c.ok === false ? 'Your server did not answer' : PHONE_WORDS.answers + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
   const upd = (c && c.ok && c.updateAvailable) || s.updateAvailable === true;
   const facts = pro ? '<p class="su-pro-detail">' + esc([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '';
   const reads = Array.isArray(s.domains) && s.domains.length
     ? kv(PHONE_WORDS.reads, '<span class="visually-hidden">' + esc(PHONE_WORDS.readsLead) + ' </span>' + esc(s.domains.join(' · ')), button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.changeDomains, id: 'su-ph-domains', disabled: st.busy, attrs: act('ph-domains') }), true) : '';
-  return liveLine('su-outcome', markerShape(!c || st.checking ? 'working' : c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
-    (c && c.ok === false ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
+  return liveLine('su-outcome', markerShape(!c || st.checking ? 'working' : keyless ? 'info' : c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
+    (c && c.ok === false && !keyless ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
     // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
-    (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.</span></p>' : '') +
+    (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.' + (keyless ? ' ' + esc(PHONE_WORDS.moveUpdate) : '') + '</span></p>' : '') +
+    (c && c.ok && c.signInsClosed === true && !(st.code && st.code.ok) ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.signInsClosed) + '</p>' : '') +
     addressHtml(s.address, reads) + codeBox(st, '') +
     (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
     mainActs(null, null, [
+      // Without the key, a code and a sign-out can only be refused: the one repair stands there instead (never beside Update, which does it too).
+      ...(keyless ? (upd || s.appOlder ? [] : [{ kind: 'secondary', label: PHONE_WORDS.move, id: 'su-ph-move', attrs: act('ph-move') }]) : [
       { kind: 'secondary', label: codeHere(st, '') && st.code.ok !== false ? PHONE_WORDS.pairNew : PHONE_WORDS.pairShow, id: 'su-ph-pair', disabled: st.codeBusy, attrs: act('ph-pair', '') },
-      { kind: 'secondary', label: PHONE_WORDS.signOut, id: 'su-ph-signout', disabled: st.busy, attrs: act('ph-signout') },
+      { kind: 'secondary', label: PHONE_WORDS.signOut, id: 'su-ph-signout', disabled: st.busy, attrs: act('ph-signout') }]),
       { kind: 'destructive', label: PHONE_WORDS.removeAsk, asks: true, id: 'su-ph-remove', attrs: act('ph-remove') },
     ]);
 }
@@ -573,7 +590,7 @@ export const flow = {
         }
       } else if (j && j.ok) {
         api.clear(CF_FIELD); cfReset(st);
-        if (a === 'ph-deploy') { st.address = j.address || ''; st.step = 4; } else { st.page = null; st.said = 'Your server is updated.'; }
+        if (a === 'ph-deploy') { st.address = j.address || ''; st.step = 4; } else { st.page = null; st.said = st.moving ? PHONE_WORDS.moved : 'Your server is updated.'; }
         const s = await api.get('/api/cloud/status').catch(() => null);
         if (s && s.ok) st.status = s;
         api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
@@ -614,9 +631,9 @@ export const flow = {
       else st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer.' };
       api.render(); api.focus('su-ph-signout'); return;
     }
-    if (a === 'ph-update') { st.page = 'update'; st.error = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
-    if (a === 'ph-remove') { st.page = 'remove'; st.removed = null; st.error = null; st.code = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
-    if (a === 'ph-keep') { api.clear(CF_FIELD); cfReset(st); st.page = null; st.error = null; api.render(); api.focus(st.removed ? 'su-title' : 'su-ph-remove'); return; }
+    if (a === 'ph-update' || a === 'ph-move') { st.page = 'update'; st.moving = a === 'ph-move'; st.said = ''; st.error = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
+    if (a === 'ph-remove') { st.page = 'remove'; st.moving = false; st.removed = null; st.error = null; st.code = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
+    if (a === 'ph-keep') { api.clear(CF_FIELD); cfReset(st); st.page = null; st.error = null; api.render(); api.focus(st.removed ? 'su-title' : st.moving ? 'su-ph-move' : 'su-ph-remove'); return; }
     if (a === 'ph-removed') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: PHONE_WORDS.removed } }); }
   },
 };

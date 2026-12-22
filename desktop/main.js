@@ -49,6 +49,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, watch as fsWatch }
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { refuseDevicePermissions } from './lib/window-permissions.js';
 import { pickFreePort, appUrl } from './lib/port.js';
 import { disableHttpCache, scheduleCacheCleanup, MAIN_WINDOW_V8_CACHE } from './lib/browser-cache.js';
 // One engine per platform (lib/update-engine.js): the Mac engine on darwin,
@@ -1426,6 +1427,7 @@ function createWindow() {
     },
   });
 
+  refuseDevicePermissions(mainWindow.webContents.session);   // no camera, microphone or location
   if (wanted.maximized) mainWindow.maximize();
 
   mainWindow.once('ready-to-show', () => mainWindow.show());

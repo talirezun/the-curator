@@ -15,8 +15,7 @@
 //   · Combine says what waits (B-27, V-1 a): "● N people sent since" (the WAITING mark) — each person's
 //     LAST send against the last combine, from the members data the page
 //     already has (a per-send count is not in that data), or "Nothing new to
-//     combine" with no button. Its price is per difference, never a total
-//     (the number of differences is only known during the run).
+//     combine" with no button. It costs nothing: no AI is asked (v4.22.0).
 //   · "Who wrote it" lists only people who have SENT (invited-but-never-sent
 //     people are invisible in the data, B-14).
 //   · There is no send or pull history: only the last timestamps (B-17).
@@ -100,15 +99,6 @@ export function sendPriceNote(conn) {
   if (s === 'unpriced') return 'summarised on ' + (str(est.modelLabel) || 'your AI model') + ' · its price is not published, so no estimate';
   if (s === 'unknown') return 'spends API credits · no estimate could be made';
   return '';
-}
-
-/** Combine's per-difference price as a kit `paid` ({usd, per}), or null. */
-export function combinePaid(conn) {
-  const est = conn && conn.estimate;
-  const s = SBM.priceState(est);
-  if (s === 'free') return { usd: 0, per: 'difference' };
-  if (est && est.resolve && num(est.resolve.usd) !== null) return { usd: est.resolve.usd, per: 'difference' };
-  return null;
 }
 
 /**
@@ -224,14 +214,14 @@ export function getState(conn, people, now = Date.now()) {
   return { ...pullState(conn, now), empty: false };
 }
 
-/** The Combine row's second line: who sent since, when the last run was, and what the AI is asked. */
+/** The Combine row's second line: who sent since, when the last run was, and what a disagreement looks like. */
 export function combineLine(conn, cs, now = Date.now()) {
   const last = ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
   const who = cs && cs.count > 0 ? SBM.listWords(cs.names.slice(0, 3)) + (cs.names.length > 3 ? ' and ' + fmtCount(cs.names.length - 3) + ' more' : '') : '';
   // Who sent is the line when someone did (picture t6); otherwise what
   // Combine does (picture t3). Its ⓘ says the rest.
   if (who) return last ? who + ' sent since the last combine, ' + last : who + ' sent · never combined from this computer';
-  return (last ? 'into the shared wiki · last combined ' + last : 'into the shared wiki') + ' · the AI is asked only where two people say different things';
+  return (last ? 'into the shared wiki · last combined ' + last : 'into the shared wiki') + ' · free · where two people disagree, the page shows both facts and who said each';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

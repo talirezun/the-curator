@@ -15,6 +15,7 @@
  *                                metadata names the server "My Curator"
  *   /authorize                   the sign-in page: the pairing code (pages.js)
  *   /token, /register            the library (token, refresh, revoke; DCR); CIMD on
+ *                                (behind frontDoor(): strangers cannot use up KV's writes)
  *   /admin/*                     the desktop's channel, Bearer ADMIN_SECRET:
  *                                GET status, POST pairing-code, sign-out-all, github-token
  *
@@ -35,7 +36,7 @@ import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
 import { json, sameSecret, validTimeZone } from './util.js';
 import {
   readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode,
-  dropPairingCode, noteAsked, lastAsked, __resetAskedMemo, PairingGate,
+  dropPairingCode, openSignIn, noteAsked, lastAsked, __resetAskedMemo, PairingGate,
 } from './state.js';
 import { signInPage, messagePage, homePage, PAGE_CSP, PROBLEM_WORDS } from './pages.js';
 
@@ -96,7 +97,7 @@ async function authorize(request, env) {
       const authReq = await oauth.parseAuthRequest(request);
       const details = await oauth.describeConsent(authReq);
       const st = await pairingState(env);
-      const problem = st.locked ? PROBLEM_WORDS.locked() : st.active ? '' : st.expired ? PROBLEM_WORDS.expired() : PROBLEM_WORDS['no-code']();
+      const problem = st.burnt ? PROBLEM_WORDS.burnt() : st.active ? '' : st.expired ? PROBLEM_WORDS.expired() : PROBLEM_WORDS['no-code']();
       const consent = await oauth.beginConsent(authReq);
       return html(signInPage(details, consent.handle, problem), 200, consent.headers);
     }
@@ -251,8 +252,43 @@ export function providerFor(origin) {
   return p;
 }
 
+/**
+ * What a stranger who knows the address may cost (v4.22.0, audit B1): the free
+ * plan has 1,000 KV writes a day, and when they are used up the hourly refresh of
+ * every signed-in app fails. The library writes on three open paths, so each is
+ * stopped here first. → a Response, or null (go on to the library).
+ *   /register, GET /authorize   counted in the Durable Object (state.js openSignIn)
+ *   POST /token                 must carry a code or token of a grant that exists. The
+ *                               library stores the client's description and marks its
+ *                               signed statement as used BEFORE it looks at the code.
+ */
+async function frontDoor(request, env) {
+  const { pathname } = new URL(request.url);
+  const registers = pathname === '/register' && request.method === 'POST';
+  if (registers || (pathname === '/authorize' && request.method === 'GET')) {
+    if (await openSignIn(env)) return null;
+    const line = PROBLEM_WORDS.closed();
+    const wait = String(Math.ceil((86400000 - (Date.now() % 86400000)) / 1000));
+    return registers
+      ? json({ error: 'temporarily_unavailable', error_description: line }, 429, { 'retry-after': wait })
+      : html(messagePage('Sign-in is closed for today', line), 429, new Headers({ 'retry-after': wait }));
+  }
+  if (pathname === '/token' && request.method === 'POST') {
+    let form;
+    try { form = await request.clone().formData(); } catch { return null; } // the library refuses it, and writes nothing
+    for (const name of ['code', 'refresh_token', 'token']) {
+      const parts = String(form.get(name) || '').split(':');
+      if (parts.length === 3 && parts[0] === USER && parts[1] && await env.OAUTH_KV.get(`grant:${USER}:${parts[1]}`) !== null) return null;
+    }
+    // Revoking a token nobody knows is a success (RFC 7009 §2.2).
+    if (form.get('token') && !form.get('grant_type')) return new Response('', { status: 200 });
+    return json({ error: 'invalid_grant', error_description: 'This sign-in is not known here. Connect again with a new pairing code.' }, 400);
+  }
+  return null;
+}
+
 export default {
-  fetch(request, env, ctx) {
-    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
+  async fetch(request, env, ctx) {
+    return await frontDoor(request, env) || providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
 };

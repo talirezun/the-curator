@@ -54,7 +54,7 @@ import {
 // change of cloud/dist/worker.mjs: Setup shows "Update available" when the
 // deployed version differs.
 export const WORKER_CONTRACT = Object.freeze({
-  version: '4', // 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
+  version: '5', // 5 (v4.22.0): strangers cannot use up KV's writes, no 15-minute lock, the copy's age in words, figures looked up (tools.js); 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
   bundle: ['cloud', 'dist', 'worker.mjs'],
   mainModule: 'worker.mjs',
   compatibilityDate: '2026-12-01',
@@ -70,6 +70,18 @@ export const WORKER_CONTRACT = Object.freeze({
   indexBranch: 'curator-cloud',
   admin: Object.freeze({ status: '/admin/status', pairingCode: '/admin/pairing-code', signOutAll: '/admin/sign-out-all', githubToken: '/admin/github-token' }),
 });
+
+/**
+ * Is `v` (the version a server says, or the one recorded) older than this app's server? Never true for a
+ * NEWER one: a computer still on an older Curator must not offer to send its older server over it.
+ */
+export function serverIsOlder(v) {
+  const n = Number(v);
+  return Number.isInteger(n) ? n < Number(WORKER_CONTRACT.version) : v !== WORKER_CONTRACT.version;
+}
+
+/** The other way round: this app is the older one, so nothing it could send belongs on that server. */
+const appIsOlder = (v) => Number.isInteger(Number(v)) && Number(v) > Number(WORKER_CONTRACT.version);
 
 export const CF_API = 'https://api.cloudflare.com/client/v4';
 
@@ -120,8 +132,9 @@ export const CF_WORDS = Object.freeze({
   'not-set-up': ['Claude & ChatGPT is not set up on any of your computers.', 'Set it up in Setup › Connect your AI agent › Claude & ChatGPT.'],
   'already-set-up': ['Claude & ChatGPT is already set up.', 'Use “Update” to send a new version, or “Remove” first.'],
   'no-domains': ['No domain is ticked for your phone.', 'Tick at least one domain in step 1.'],
-  'no-admin': ['Pairing codes are shown on the computer that set up Claude & ChatGPT.', 'Open The Curator there, or press “Update” here (with a Cloudflare token) to move them to this computer.'],
-  'admin-refused': ['Your server did not accept this computer’s key.', 'Press “Update” (with a Cloudflare token) to give this computer a new key.'],
+  'no-admin': ['Pairing codes are shown on the computer that set up Claude & ChatGPT.', 'Open The Curator there.'],
+  'admin-refused': ['Pairing codes are shown on another of your computers now.', 'Open The Curator there.'],
+  'app-older': ['Your server is newer than this copy of The Curator.', 'Update The Curator on this computer first.'],
   'admin-failed': ['Your server could not be reached just now.', 'Check this computer’s internet connection and press again.'],
   'backup-running': ['A backup is running now.', 'Wait until it has finished, then press again.'],
   config_unreadable: ['Your settings file could not be read, so nothing was saved: saving now would have erased everything in it.', 'Fix the file, or move it out of the way, and try again.'],
@@ -439,16 +452,19 @@ export function update({ cfToken, onStep = null } = {}) {
     if (!repo) return refusal('no-backup');
     const bundle = workerBundle();
     if (!bundle || !bundle.length) return refusal('no-bundle');
+    if (appIsOlder(s.deployedVersion)) return refusal('app-older');
     st.mustMatch = true;
     const where = await reach(token, s.accountId, st);
     if (!where.ok) return where;
+    // Another computer may have taken the key over since: a key the server refuses is no key.
+    let mine = readAdminSecret(s.worker);
+    if (mine && [401, 403].includes((await admin(s, mine.secret, 'status', null, 'GET')).status)) mine = null;
     st.set('upload', 'doing');
     const up = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}`, { form: uploadForm({ bundle, kvId: s.kvId, repo, migrateFrom: s.migrationTag, keepSecrets: true }) });
     if (!succeeded(up)) return refusal(cfFailure(up));
     st.set('upload', 'done');
     st.set('secrets', 'doing');
-    // A computer without the admin secret makes a new one: pairing codes move here.
-    let mine = readAdminSecret(s.worker);
+    // A computer without a working admin secret makes a new one: pairing codes move here.
     const madeKey = !mine;
     if (!mine) {
       const secret = makeAdminSecret(s.worker);
@@ -612,14 +628,16 @@ export async function signOutAll() {
   return r.ok ? { ok: true, signedOut: Number.isSafeInteger(r.body.signedOut) ? r.body.signedOut : null } : r;
 }
 
-/** Ask the server how it is (a person opened the row). → { ok, version, asOf, lastAskedAt, updateAvailable } | refusal */
+/** Ask the server how it is (a person opened the row). → { ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed } | refusal */
 export async function serverStatus() {
   const r = await adminHere('status', null, 'GET');
   if (!r.ok) return r;
   const b = r.body;
   const iso = (x) => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
   return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
-    updateAvailable: typeof b.version === 'string' && b.version !== WORKER_CONTRACT.version };
+    updateAvailable: typeof b.version === 'string' && serverIsOlder(b.version),
+    // Version 5 and newer say it; an older server does not know the word.
+    signInsClosed: !!(b.pairing && b.pairing.signInsClosed === true) };
 }
 
 /** GitHub access saved a new Phone & web token: send it to the server (no Cloudflare token needed). → { ok } | refusal */
@@ -642,7 +660,7 @@ export function cloudStatus() {
   const mine = readAdminSecret(s.worker);
   return {
     setUp: true, address: s.address, worker: s.worker, domains: s.domains, deployedAt: s.deployedAt, deployedVersion: s.deployedVersion,
-    updateAvailable: s.deployedVersion !== WORKER_CONTRACT.version, adminHere: !!mine, setUpOn: s.adminOn,
+    updateAvailable: serverIsOlder(s.deployedVersion), appOlder: appIsOlder(s.deployedVersion), adminHere: !!mine, setUpOn: s.adminOn,
     tokenLink: CF_TOKEN_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
     running: runningJob(),
   };

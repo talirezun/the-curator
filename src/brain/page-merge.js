@@ -39,7 +39,7 @@
  *    `## Merged from`, not into the section. Today's `dedupKey` keys a bullet
  *    on its first link, so `- [[alice]] left in 2005` was dropped next to
  *    `- Founded by [[alice]]`. That was text loss too. It cannot sit in the
- *    section either, because `deduplicateBulletSections` applies the same key
+ *    section either, because the write path's dedup applied the same key
  *    on the next writePage. A bare `- [[alice]]` adds no text and is dropped.
  *
  * 3. "Already there" means the same lines, consecutive, anywhere in the kept

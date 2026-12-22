@@ -415,7 +415,8 @@ const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/views/setti
 // v3.71.1: the recovery text is no longer a const in settings.js. The ⓘ is the
 // `settings.update-recovery` explainer (git checkout) or
 // `settings.update-recovery-installer` (packaged), and the measured caveats
-// moved to docs/user-guide.md "#### Going back to an earlier version". So the
+// moved to the user guide's "#### Going back to an earlier version" (on
+// docs/user-guide-reference.md since v4.22.0). So the
 // SAME guard now runs over all three: the two explainers as they RENDER
 // (tags stripped — what a reader sees) and the guide section.
 const { explainerHtml } = await import('../src/public/next/shared/explainer.js');
@@ -423,9 +424,9 @@ const toText = (h) => h.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, "'").replace(
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const recovery = toText(explainerHtml('settings.update-recovery'));
 const recoveryInstaller = toText(explainerHtml('settings.update-recovery-installer'));
-const ug = fs.readFileSync(path.join(ROOT, 'docs/user-guide.md'), 'utf8');
+const ug = fs.readFileSync(path.join(ROOT, 'docs/user-guide-reference.md'), 'utf8');
 const ugAt = ug.indexOf('\n#### Going back to an earlier version\n');
-ok(ugAt >= 0, 'docs/user-guide.md has "#### Going back to an earlier version"');
+ok(ugAt >= 0, 'docs/user-guide-reference.md has "#### Going back to an earlier version"');
 const guide = ugAt >= 0 ? ug.slice(ugAt, ug.indexOf('\n### ', ugAt + 5)) : '';
 // If an explainer or the section is renamed past this parser, FAIL LOUDLY
 // rather than fall through to "0 claims checked, nothing wrong" — the

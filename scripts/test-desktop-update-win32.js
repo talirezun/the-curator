@@ -23,7 +23,7 @@
  * there so a skipped §9 is RED rather than silent.
  *
  * ── SECTIONS ────────────────────────────────────────────────────────────────
- *   §0  modules load; the Mac adapter is the v3.99.3 engine byte for byte
+ *   §0  modules load; update-engine hands out the Mac adapter's own createUpdateEngine
  *   §1  createUpdateInstaller: one surface, per platform
  *   §2  asset naming: .exe tokens, the Mac default untouched
  *   §3  resolveInstallerRelease on win32 vs darwin, and Settings agrees
@@ -99,27 +99,14 @@ const PKG_VERSION = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'ut
 const MAC_WORDS = planWin.MAC_ONLY_WORDS;
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§0 modules load; the Mac adapter is the v3.99.3 engine, byte for byte');
+section('§0 modules load; the Mac importers keep the Mac adapter');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   ok(typeof engine.createUpdateInstaller === 'function', 'update-engine exports createUpdateInstaller');
   ok(engine.createUpdateEngine === darwin.createUpdateEngine,
     'update-engine re-exports the Mac adapter\'s createUpdateEngine itself (every existing importer keeps it)');
-  // The owner's requirement: the Mac adapter is MOVED, not edited. Proved
-  // against git where the baseline is present (a local clone); a shallow CI
-  // checkout has no v3.99.3 and says so rather than passing silently.
-  const BASE = '1143961d108192b61126f23ca1a859dae8d6070ca4c57384e4d73e3d7ddfb8bf';
-  const now = sha256(readFileSync(path.join(DESKTOP, 'lib', 'update-install-darwin.js')));
-  const g = spawnSync('git', ['-C', ROOT, 'show', 'v3.99.3:desktop/lib/update-engine.js'], { encoding: 'buffer' });
-  if (g.status === 0) {
-    eq(sha256(g.stdout), BASE, '§0 v3.99.3\'s update-engine.js has the recorded sha-256 (the baseline is the real one)');
-    if (now !== BASE) {
-      console.log('    note: update-install-darwin.js has been edited since the Windows split. If that was deliberate, this check has done its job: drop it.');
-    }
-    eq(now, BASE, '§0 update-install-darwin.js is byte-identical to v3.99.3\'s update-engine.js');
-  } else {
-    console.log('    note: v3.99.3 is not in this clone (shallow checkout); the byte-identity check is local-only');
-  }
+  // (Until v4.22.0 this also pinned update-install-darwin.js to the v3.99.3 engine byte for byte, to
+  // prove the Windows split MOVED it. v4.22.0 edits it on purpose: no install without a checksum.)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -86,7 +86,6 @@ const KNOWN = {
   'app.js refreshSyncRemoteBadgeIfVisible': 'aware',
   'shared/age-ticker.js timer': 'aware',
   'shared/constellation/stage.js newTimer': 'aware',
-  'shared/constellation/stage.js probeLater': 'bounded: until the first flight ends (seconds)',
   'views/chat.js compileLiveTimer': 'bounded: the clock of a save in progress; text only',
   'views/chat.js sendTimerId': 'bounded: the clock of an answer in progress; text only',
   'views/domains.js countProgressTimer': 'aware',
