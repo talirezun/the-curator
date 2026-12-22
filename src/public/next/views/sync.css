@@ -166,6 +166,9 @@
    Held, it takes NO room — out of the flow, clipped to nothing — and the
    node stays the same one (no blink); shown, it is in the line. */
 .sync-checking:not(.is-shown) { position: absolute; width: 0; height: 0; overflow: hidden; white-space: nowrap; }
+/* v4.22.0: alone under the picture's line it takes no room when shown either: it stands in the card's own lower edge,
+   so a slow refresh no longer pushes the rows down and back. */
+.kl-under > .sync-checking.is-shown:only-child { position: absolute; align-self: flex-start; font-size: var(--text-xs); line-height: 1; }
 /* The same mark on a figure (sync fix round, audit 7): after a row's chip,
    and above a Pro tile's value — small, in the reporting colour. */
 .sync-checking-figure.is-shown {
