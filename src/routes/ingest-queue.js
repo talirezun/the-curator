@@ -7,6 +7,7 @@
  * decision of substance lives in the brain module.
  */
 
+import { isSourceFile, refusedSourceAdvice } from '../public/next/shared/source-types.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { MULTER_SHARED_OPTIONS } from '../brain/upload-options.js';
@@ -124,10 +125,8 @@ const upload = multer({
     fieldArrayIndexLimit: 0,
   },
   fileFilter(req, file, cb) {
-    const allowed = ['.txt', '.md', '.pdf'];
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (allowed.includes(ext)) return cb(null, true);
-    const err = new Error(`Unsupported file type: ${ext} — The Curator can add .txt, .md and .pdf files.`);
+    if (isSourceFile(file.originalname)) return cb(null, true);
+    const err = new Error(`"${file.originalname}" was not added. ${refusedSourceAdvice(file.originalname)}`);
     err.curatorUserFacing = true;
     cb(err);
   },

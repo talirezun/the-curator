@@ -20,7 +20,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import * as I from './test-helpers/idle-server.mjs';
-import { PAGE_LOAD, AT_START, PER_IDLE_HOUR } from './fixtures/resource-budget.mjs';
+import { PAGE_LOAD, AT_START, AFTER_LOAD_RSS } from './fixtures/resource-budget.mjs';
 
 const MB = 1048576;
 let pass = 0; let fail = 0;
@@ -88,7 +88,7 @@ try {
   await wait(4000);
   const q = I.delta(q0, await s.sample());
   ok(q.git === 0 && q.otherChildren.length === 0 && q.bytes === 0, `four quiet seconds: ${q.git} git processes, ${q.bytes} bytes`, [q.where, q.writes]);
-  ok(q.rss < PER_IDLE_HOUR.home.rss, `memory after all of this: ${(q.rss / MB).toFixed(0)} MB (ceiling ${PER_IDLE_HOUR.home.rss / MB})`);
+  ok(q.rss < AFTER_LOAD_RSS, `memory after all of this: ${(q.rss / MB).toFixed(0)} MB (ceiling ${AFTER_LOAD_RSS / MB})`);
 
   console.log('\n§4 a browser\'s disk cache');
   const stored = s.seen.filter((x) => x.storable);

@@ -111,3 +111,20 @@ export function strayBytesNotice(originalName, n) {
   return `"${originalName}" has ${n} byte${n === 1 ? '' : 's'} that ${n === 1 ? 'is' : 'are'} not valid UTF-8; ` +
     `${n === 1 ? 'it was' : 'they were'} replaced by \u{FFFD}. The rest of the file was read as written.`;
 }
+
+/**
+ * Is this decoded text really a text file's? null when it is; otherwise what the person
+ * can do about it. The ONE test: an ingest asks before its first paid call, and the MCP
+ * before it sends a file's bytes. A NUL is never in real text, and Node's decoder does
+ * not fail on binary, it writes U+FFFD, so many of those mean the same, unless the
+ * bytes were found to be text in another encoding (decodeTextBuffer's `notUtf8`).
+ */
+export function whyNotText(text, { otherEncoding = false } = {}) {
+  const sample = String(text || '').slice(0, 8192);
+  if (/^\s*%PDF-/.test(sample)) return 'is a PDF with another name. Give it the ending .pdf and add it again.';
+  if (/^\s*\{\\rtf/.test(sample)) return 'is a rich text file, not plain text. Open it, save it as PDF or plain text, and add that.';
+  const bad = (sample.match(/\u{FFFD}/gu) || []).length;
+  if (!sample.includes('\u0000') && (otherEncoding || bad <= sample.length * 0.05)) return null;
+  return 'cannot be read as text. If it is a Word or Excel file, save it as PDF or text and add that; '
+    + 'if it is a photo, copy the text out of it; if it is a text file, save it as UTF-8.';
+}

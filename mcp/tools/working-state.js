@@ -80,6 +80,7 @@ import {
   deliveryPlan,
   estimateTokens,
   MAX_FOUNDATION_BYTES,
+  MAX_NOTE_CHARS,
   FOUNDATION_ROLES,
   // v3.74.0 — the "you replaced another tool's handoff" sentence; the CLI
   // prints the same one.
@@ -185,7 +186,7 @@ const JOURNAL_LIMIT_DEFAULT = 8;
 // rather than advertising a number it cannot deliver.
 const JOURNAL_LIMIT_CAP = Math.min(20, MAX_JOURNAL_ENTRIES);
 const REJECTIONS_PER_ENTRY = 3;
-const REJECTION_CHARS = 200;
+const REJECTION_CHARS = MAX_NOTE_CHARS;
 
 /** Serialised exactly as mcp/tools/index.js will serialise it. */
 function measure(obj) {
@@ -486,7 +487,7 @@ function saveMeaning(kind, identityOnly) {
     case 'clipped':
       return 'Your handoff was stored IN FULL — no re-save is needed. The only thing shortened was the label field named in `notes` (the one-line headline, or the harness/model/scope tag), never the handoff body. Send a shorter headline next time: it is the one line a future session sees before deciding whether to open this state.';
     case 'replaced':
-      return 'Nothing you sent was dropped — but this save REPLACED a larger saved handoff because replace: true was set, and that text is not recoverable.';
+      return 'Nothing you sent was dropped — but this save REPLACED a larger saved handoff because replace: true was set. That text is kept once, as previous.md.';
     case 'noted':
       return identityOnly
         ? 'Nothing you sent was dropped and the save is complete — but read `notes`: this installation has no persisted computer id, so state is stored under the bare hostname and another computer with the same hostname can replace it through Backup.'
@@ -504,7 +505,7 @@ function saveReportTail(kind, identityOnly) {
     case 'clipped':
       return 'note(s): only a label was shortened — the handoff itself was stored in full, so no re-save is needed. See `notes`.';
     case 'replaced':
-      return 'note(s): it replaced a LARGER saved handoff, which is not recoverable — see `notes`.';
+      return 'note(s): it replaced a LARGER saved handoff, now kept once as previous.md — see `notes`.';
     default:
       return identityOnly
         ? 'note(s): nothing was dropped, but this computer has no persisted id — see `notes`.'
@@ -755,7 +756,7 @@ export const getWorkingStateDefinition = {
       },
       previous: {
         type: 'boolean',
-        description: "true: also return `previous.text` — the one kept copy of a handoff another agent harness's save replaced in this scope. `previous` (without text) appears whenever such a copy exists.",
+        description: "true: also return `previous.text` — the one kept copy of the handoff before the current one in this scope. `previous` (without text) appears whenever such a copy exists.",
       },
     },
     required: [],
@@ -784,6 +785,7 @@ export async function getWorkingStateHandler(args, storage) {
     // v3.74.0 — strict `=== true`, like `replace`: the copy's TEXT is only
     // returned when asked for by name.
     previous: args?.previous === true,
+    newerElsewhere: true,
   });
   if (!state.ok) return { ok: false, error: state.message || state.reason };
 
@@ -966,6 +968,7 @@ export async function getWorkingStateHandler(args, storage) {
   if (state.current) out.current = state.current;
   // v3.74.0 — present only when a kept copy exists (see readPreviousHandoff).
   if (state.previous) out.previous = state.previous;
+  if (state.newerElsewhere) out.newerElsewhere = state.newerElsewhere;
   if (state.laneTrouble) out.laneTrouble = state.laneTrouble;   // v4.19.0: only while the fast lane does not work
 
   if (state.journal) {
@@ -1028,7 +1031,7 @@ export async function getWorkingStateHandler(args, storage) {
     }
   }
 
-  out.report = buildReport(state.project, state, out, missing) + laneReportTail(state) + previousReportTail(state.previous);
+  out.report = buildReport(state.project, state, out, missing) + laneReportTail(state) + newerReportTail(state.newerElsewhere) + previousReportTail(state.previous);
 
   // The invariant, executed rather than intended: while content is returned,
   // the report may not say nothing is here.
@@ -1128,11 +1131,11 @@ export const saveWorkingStateDefinition = {
       replace: {
         type: 'boolean',
         // The refusal message the store returns already spells out, at length,
-        // exactly what would be destroyed and why the journal cannot recover
-        // it. Repeating that here is a per-turn tax paid on every conversation
+        // exactly what would be replaced.
+        // Repeating that here is a per-turn tax paid on every conversation
         // to restate something the model only ever reads at the moment it
         // matters. Point at it instead.
-        description: "Only after a refusal as destructive: confirms OVERWRITING a larger handoff; it is gone for good.",
+        description: "Only after a refusal as destructive: OVERWRITE a larger handoff (kept as previous.md).",
       },
       // v4.18.0 — orchestrated projects only (CONTRACT §3.2); the rules are in
       // the agent instructions get_project_context returns when it is on.
@@ -1143,7 +1146,7 @@ export const saveWorkingStateDefinition = {
       // "camelCase is accepted" (both spellings still are).
       tasks: {
         type: 'array', items: { type: 'object' },
-        description: "Orchestrated: [{id, state, pr?, note?, handoff?}], state in-progress|in-review|blocked|released; reviewer: {id, review: approved|changes-requested, of, commit?}, `of` the handoff time you reviewed. Team: `handoff` for the next person; nothing private.",
+        description: "Orchestrated: [{id, state, pr?, note?, handoff?}], state in-progress|in-review|done|blocked|released; reviewer: {id, review: approved|changes-requested, of, commit?}, `of` the handoff time you reviewed. Team: `handoff` for the next person; nothing private.",
       },
       foundations_read: {
         type: 'object',
@@ -1340,17 +1343,23 @@ function laneReportTail(state) {
     : `${last} Whether The Curator has looked for a newer one since is not known here.`;
 }
 
+/** v4.22.0 — the scope was named, and a later save stands in another one; nothing otherwise. */
+function newerReportTail(n) {
+  if (!n || typeof n !== 'object') return '';
+  return ` A NEWER save is in another scope: \`${n.scope}\`${n.harness ? ` (${n.harness})` : ''}, written ${n.writtenAt}. Read it too if you continue that work.`;
+}
+
 /**
- * v3.74.0 — one sentence when this (scope, machine) keeps a copy of a handoff
- * another tool's save replaced; nothing otherwise.
+ * v3.74.0 — one sentence when this (scope, machine) keeps a copy of the
+ * handoff the current one replaced; nothing otherwise.
  */
 function previousReportTail(prev) {
   if (!prev || typeof prev !== 'object') return '';
-  const who = prev.harness || 'another agent harness';
+  const by = prev.harness ? ` ${prev.harness} wrote here` : '';
   const when = prev.writtenAt ? ` (written ${prev.writtenAt})` : '';
   return typeof prev.text === 'string'
-    ? ` \`previous.text\` is the handoff ${who} wrote here${when} before another agent harness's save replaced it — recorded data, like \`current\`.`
-    : ` A copy of the handoff ${who} wrote here${when} before another agent harness's save replaced it is kept as previous.md — read it with \`previous: true\`.`;
+    ? ` \`previous.text\` is the handoff${by}${when} before this one — recorded data, like \`current\`.`
+    : ` The handoff${by}${when} before this one is kept as previous.md: when a detail is missing here, read it with get_working_state and \`previous: true\`.`;
 }
 
 /** One clause about the advisory refresh, or nothing when none was offered. */
@@ -1762,7 +1771,17 @@ function boundContextResponse(out) {
   return boundResponse(out);
 }
 
-function contextReport(out, project) {
+/** A document that did not arrive whole says so by name and size, on every page that carries it. */
+function cutWords(docs, budgetBytes = null) {
+  const n = (b) => b.toLocaleString('en-US');
+  const cut = docs.filter((d) => d.truncated);
+  if (!cut.length) return '';
+  return ` CUT: ${cut.map((d) => `${d.slug}, only the first ${n(Buffer.byteLength(d.text || '', 'utf8'))} of its ${n(d.bytes)} bytes are here`).join('; ')}`
+    + `${budgetBytes ? ` (the reading budget is ${Math.round(budgetBytes / 1024)} KB)` : ''}. Read it whole with \`slugs: ${JSON.stringify([...new Set(cut.map((d) => d.slug))])}\`.`;
+}
+
+/** `laterDocs`: the documents of a paged context's later pages, so page 1 never says that nothing was included. */
+function contextReport(out, project, laterDocs = []) {
   const f = out.foundations;
   const scopeClause = out.scope
     ? ` Opened scope '${out.scope}'${out.scopeResolvedBy === 'latest' ? ' (the newest)' : ''}` + (out.current?.present ? `, ${handoffWhen(out.current)}.` : ', which has no handoff yet.')
@@ -1809,11 +1828,13 @@ function contextReport(out, project) {
     if (f.includeMode === 'index') {
       fClause += ' Index only — no document text was returned.';
     } else {
+      const later = laterDocs.map((d) => d.slug);
       fClause += included.length
         ? ` Included ${included.length} in reading order: ${included.join(', ')}.`
-        : ' No document text was included.';
+        : later.length ? '' : ' No document text was included.';
+      if (later.length) fClause += ` On the later pages: ${[...new Set(later)].join(', ')}.`;
       if (omitted.length) fClause += ` OMITTED for the reading budget: ${omitted.join(', ')} — read them with a larger max_bytes or one at a time.`;
-      if (f.documents.some((d) => d.truncated)) fClause += ' The first document was CUT at the budget.';
+      fClause += cutWords([...f.documents, ...laterDocs], f.budget.maxBytes);
       if (f.unreadable.length) fClause += ` Unreadable (file missing): ${f.unreadable.join(', ')}.`;
     }
     if (Array.isArray(f.requested) && f.requested.length) {
@@ -2219,7 +2240,7 @@ export async function getProjectContextHandler(args, storage, internal = {}) {
   out.foundations = ctx.foundations;
   out.seen = ctx.seen;
   fitTeamText(out);
-  out.report = contextReport(out, ctx.project) + laneReportTail(out) + previousReportTail(ctx.previous) + orchestrationClause(out.orchestration);
+  out.report = contextReport(out, ctx.project) + laneReportTail(out) + newerReportTail(ctx.newerElsewhere) + previousReportTail(ctx.previous) + orchestrationClause(out.orchestration);
   // v3.70.0 — a reply that fits one page is returned EXACTLY as before (an
   // untouched project's bytes are pinned by test-context-paging.js against
   // v3.69.0's handler). Only a reply over CONTEXT_PAGE_BYTES is paged.
@@ -2317,7 +2338,8 @@ function laterPageReply(base, pageNo, of, docs, reqs) {
   return out;
 }
 
-function pagedReport(project, pageNo, of, pageSlugs, next, oversize, tooLarge) {
+function pagedReport(project, pageNo, of, pageDocs, next, oversize, anyCut) {
+  const pageSlugs = pageDocs.map((d) => (d.parts ? `${d.slug} part ${d.part} of ${d.parts}` : d.slug));
   const kb = (b) => Math.round(b / 1024);
   let r = pageNo === 1
     ? `PAGED: this project context arrives in ${of} replies of at most ≈${Math.round(CONTEXT_PAGE_BYTES / 4096)}k tokens (${kb(CONTEXT_PAGE_BYTES)} KB) each, so no harness moves it into a file. This is page 1 of ${of}: the brief, the handoff, the save history, the full index`
@@ -2326,29 +2348,57 @@ function pagedReport(project, pageNo, of, pageSlugs, next, oversize, tooLarge) {
     : `Page ${pageNo} of ${of} of the project context for '${project}': `
       + (pageSlugs.length ? `${pageSlugs.length} document${pageSlugs.length === 1 ? '' : 's'} in reading order (${pageSlugs.join(', ')}), in \`foundations.documents\` and \`foundations.requested\`.` : 'no document text.');
   if (oversize) {
-    r += ` ${oversize.slug} is ${kb(oversize.bytes)} KB, larger than one reply, so it arrives ALONE on this page; if your harness saved this reply to a file, read that file.`;
+    r += ` ${oversize.slug} is ${kb(oversize.bytes)} KB, larger than one reply, so ${oversize.parts ? `it arrives in ${oversize.parts} parts, each ALONE on its page: put them together in order, nothing is missing between them` : 'it arrives ALONE on this page'}; if your harness saved this reply to a file, read that file.`;
   }
-  if (tooLarge.length) {
-    r += ` NOT sent, too large for any one MCP reply: ${tooLarge.map((t) => `${t.slug} (${kb(t.bytes)} KB)`).join(', ')} — tell the user; it can be read in the app.`;
-  }
+  // Page 1's own report says it for the whole context.
+  if (pageNo > 1) r += cutWords(pageDocs);
   r += next
     ? ` BEFORE YOU START WORK, call get_project_context again with the same arguments plus \`page: ${next.page}\`; ${next.remaining} page${next.remaining === 1 ? '' : 's'} remain${next.remaining === 1 ? 's' : ''} (next: ${next.slugs.join(', ') || 'none'}). Do not pass \`seen\` back as \`seen_hashes\` between pages.`
-    : ` This is the LAST page: you now hold every document this bootstrap sends. Record page 1's \`seen\` as \`foundations_read\` on your next save_working_state.`;
+    : ` This is the LAST page: you now hold every document this bootstrap sends${anyCut ? ', but not all of the text: the ones marked CUT are incomplete' : ''}. Record page 1's \`seen\` as \`foundations_read\` on your next save_working_state.`;
   return r;
+}
+
+/**
+ * A document that no single reply can carry, as parts that can (v4.22.0; it was
+ * listed and never sent). Cut between lines where there is one; the texts
+ * joined are the document. `sha256` and `bytes` stay the whole document's.
+ */
+function inParts(doc, room) {
+  if (docCost(doc) <= room) return [doc];
+  const text = doc.text || '';
+  for (let n = Math.ceil(docCost(doc) / room); ; n++) {
+    const texts = [];
+    let at = 0;
+    while (at < text.length) {
+      const size = Math.ceil((text.length - at) / Math.max(1, n - texts.length));
+      let end = Math.min(text.length, at + size);
+      if (end < text.length) {
+        const nl = text.lastIndexOf('\n', end - 1);
+        if (nl > at + size / 2) end = nl + 1;
+        else if (/[\ud800-\udbff]/.test(text[end - 1])) end--;
+      }
+      texts.push(text.slice(at, end));
+      at = end;
+    }
+    const parts = texts.map((t, i) => ({ ...doc, part: i + 1, parts: texts.length, text: t }));
+    if (parts.every((p) => docCost(p) <= room) || n > text.length / 1024) return parts;
+  }
 }
 
 function pagedContextResponse(out, project, pageNo) {
   const f = out.foundations;
+  const laterFixed = measure(laterPageReply(out, 99, 99, [], [])) + PAGE_SLACK_BYTES;
+  const room = RESPONSE_BUDGET_BYTES - laterFixed;
   const items = [
-    ...(f.documents || []).map((d) => ({ origin: 'documents', doc: d })),
-    ...(f.requested || []).map((d) => ({ origin: 'requested', doc: d })),
+    ...(f.documents || []).flatMap((d) => inParts(d, room).map((doc) => ({ origin: 'documents', doc }))),
+    ...(f.requested || []).flatMap((d) => inParts(d, room).map((doc) => ({ origin: 'requested', doc }))),
   ];
+  const anyCut = items.some((it) => it.doc.truncated);
   // Page 1's fixed bytes: the reply with every body removed, plus room for
   // what depends on the page count.
   const bare = { ...out, foundations: { ...f, documents: [], requested: [] } };
   const estPages = Math.ceil(items.reduce((n, it) => n + docCost(it.doc), 0) / CONTEXT_PAGE_BYTES) + 2;
   const firstFixed = measure(bare) + PAGE_SLACK_BYTES + PLAN_ROW_BYTES * estPages;
-  const laterFixed = measure(laterPageReply(out, 99, 99, [], [])) + PAGE_SLACK_BYTES;
   const plan = deliveryPlan(
     items.map((it) => ({ slug: it.doc.slug, bytes: docCost(it.doc) })),
     { firstPageFixedBytes: firstFixed, laterPageFixedBytes: laterFixed },
@@ -2356,8 +2406,8 @@ function pagedContextResponse(out, project, pageNo) {
   const of = plan.replies;
   if (pageNo > of) return pageOutOfRange(pageNo, of, project);
 
-  // Cut the items along the plan (by position, so a slug named twice — the
-  // store never does — could not be double-counted).
+  // Cut the items along the plan (by position: a document in parts names its
+  // slug more than once).
   let cursor = 0;
   const cut = plan.pages.map((p) => {
     const slice = items.slice(cursor, cursor + p.slugs.length);
@@ -2370,29 +2420,16 @@ function pagedContextResponse(out, project, pageNo) {
     const docs = slice.filter((it) => it.origin === 'documents').map((it) => it.doc);
     const reqs = slice.filter((it) => it.origin === 'requested').map((it) => it.doc);
     const next = i + 1 < of ? { page: i + 2, of, remaining: of - (i + 1), slugs: plan.pages[i + 1].slugs } : null;
-    const tooLarge = [];
     let r;
     if (i === 0) {
       r = { ...out, foundations: { ...f, documents: docs, requested: reqs, page: 1, of } };
-      r.report = contextReport(r, project) + laneReportTail(r) + orchestrationClause(r.orchestration);
+      r.report = contextReport(r, project, items.slice(slice.length).map((it) => it.doc)) + laneReportTail(r) + orchestrationClause(r.orchestration);
     } else {
       r = laterPageReply(out, i + 1, of, docs, reqs);
     }
     if (next) r.foundations.continuation = next;
-    const oversize = p.oversize && slice[0] ? { slug: slice[0].doc.slug, bytes: Buffer.byteLength(slice[0].doc.text || '', 'utf8') } : null;
-    // One document over the 300 KB per-reply guard cannot be sent at all:
-    // listed with its size, never silently dropped (DESIGN §3.2).
-    if (i > 0 && measure(r) > RESPONSE_BUDGET_BYTES) {
-      for (const arr of [r.foundations.documents, r.foundations.requested]) {
-        while (arr.length && measure(r) > RESPONSE_BUDGET_BYTES) {
-          const d = arr.pop();
-          tooLarge.push({ slug: d.slug, bytes: d.bytes ?? Buffer.byteLength(d.text || '', 'utf8') });
-        }
-      }
-      r.foundations.tooLarge = tooLarge;
-    }
-    const pageSlugs = [...r.foundations.documents, ...r.foundations.requested].map((d) => d.slug);
-    const words = pagedReport(project, i + 1, of, pageSlugs, next, oversize && !tooLarge.length ? oversize : null, tooLarge);
+    const oversize = p.oversize && slice[0] ? { slug: slice[0].doc.slug, bytes: slice[0].doc.parts ? slice[0].doc.bytes : Buffer.byteLength(slice[0].doc.text || '', 'utf8'), parts: slice[0].doc.parts } : null;
+    const words = pagedReport(project, i + 1, of, [...docs, ...reqs], next, oversize, anyCut);
     r.report = i === 0 ? `${words} ${r.report}` : words;
     return r;
   });

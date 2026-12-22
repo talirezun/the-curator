@@ -501,6 +501,8 @@ export function bridgesByApp(bridges) {
 // ─────────────────────────────────────────────────────────────────────────
 
 async function readTable(platform, deps) {
+  // Counted for the resource gate (a start on a real computer, the stand-in in a test world).
+  globalThis.__curatorProcessListings = (globalThis.__curatorProcessListings || 0) + 1;
   const psExec = deps.execFile || execFile;
   if (platform === 'win32') {
     if (!deps.execFile && probesDisabled()) return { error: 'probes disabled under test' };
@@ -678,12 +680,32 @@ export async function detectOwnApp(deps = {}) {
 // v4.13.0 (CONTRACT §1.2) — which agent harnesses are OPEN on this computer
 // ─────────────────────────────────────────────────────────────────────────
 
-/** An open-bridges reading is reused for this long (presence polls, pushes). */
-export const OPEN_BRIDGES_TTL_MS = 15 * 1000;
+/**
+ * v4.22.0 — THE PROCESS LIST IS READ ONLY WHEN SOMETHING CHANGED. On Windows it is a PowerShell start
+ * with a full process listing, and until v4.22.0 Home's presence poll made one about once a minute.
+ *
+ * A reading is reused while the bridges' own connection lines (the usage log's `session` lines) are
+ * the same: a bridge is listed here only once it has written one, so a new one is a new line. A bridge
+ * that ENDED is seen at once, with no listing, by asking whether its pid still exists (signal 0 starts
+ * no process). What neither can see — a pid taken by another program before the next look — lasts at
+ * most OPEN_BRIDGES_MAX_MS. A reading that FAILED is tried again after OPEN_BRIDGES_RETRY_MS, or at
+ * once when a new line arrives.
+ */
+export const OPEN_BRIDGES_MAX_MS = 10 * 60 * 1000;
+export const OPEN_BRIDGES_RETRY_MS = 5 * 60 * 1000;
 
-let _openCache = { at: 0, value: null };
+const EMPTY_CACHE = Object.freeze({ at: 0, key: null, value: null });
+let _openCache = EMPTY_CACHE;
+let _openFlight = null;
 /** TEST-ONLY: forget the cached reading. */
-export function __clearOpenBridgesCache() { _openCache = { at: 0, value: null }; }
+export function __clearOpenBridgesCache() { _openCache = EMPTY_CACHE; _openFlight = null; }
+
+const sessionsKey = (sessions) => sessions.map((s) => `${s.pid}:${s.at}:${s.app || ''}:${s.client || ''}:${s.via || ''}`).join('|');
+
+/** Does a process with this pid exist? Signal 0 only asks; EPERM means it exists and is not ours. */
+function pidExists(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return !!(e && e.code === 'EPERM'); }
+}
 
 /**
  * The bridges of THIS install that are running now and have written a session
@@ -712,7 +734,32 @@ export function __clearOpenBridgesCache() { _openCache = { at: 0, value: null };
 export async function openBridges(deps = {}) {
   const now = Number.isFinite(deps.now) ? deps.now : Date.now();
   const seamed = !!(deps.execFile || deps.sessions || deps.serverPath || deps.platform);
-  if (!seamed && !deps.noCache && _openCache.value && now - _openCache.at < OPEN_BRIDGES_TTL_MS) return _openCache.value;
+  // A suite's seam reads afresh unless it asks for the real keeping (`useCache`).
+  if (deps.noCache || (seamed && deps.useCache !== true)) return readOpenBridges(deps, null);
+  const sessions = Array.isArray(deps.sessions) ? deps.sessions : await readSessions({});
+  const key = sessionsKey(sessions);
+  const c = _openCache;
+  if (c.value && c.key === key && now - c.at < (c.value.checked ? OPEN_BRIDGES_MAX_MS : OPEN_BRIDGES_RETRY_MS)) {
+    // A test world's listing is a file naming pids that are not running: nothing to ask the computer.
+    const alive = deps.isAlive || (c.stub ? () => true : pidExists);
+    const still = c.value.bridges.filter((b) => alive(b.pid));
+    if (still.length !== c.value.bridges.length) _openCache = { ...c, value: { ...c.value, bridges: still } };
+    return _openCache.value;
+  }
+  // One listing at a time: a poll, a Setup read and a Backup asking together share it.
+  if (_openFlight && _openFlight.key === key) return _openFlight.p;
+  const stub = !deps.execFile && !!(deps.env || process.env).CURATOR_TEST_USER_DATA_DIR;
+  const flight = { key, p: null };
+  _openFlight = flight;
+  flight.p = readOpenBridges(deps, sessions).then((value) => {
+    if (_openFlight === flight) { _openCache = { at: now, key, value, stub }; _openFlight = null; }
+    return value;
+  });
+  return flight.p;
+}
+
+/** One real reading. Never throws. */
+async function readOpenBridges(deps, known) {
   let value;
   try {
     const env = deps.env || process.env;
@@ -726,7 +773,7 @@ export async function openBridges(deps = {}) {
       }
     }
     if (!value) {
-      const sessions = Array.isArray(deps.sessions) ? deps.sessions : await readSessions({});
+      const sessions = known || (Array.isArray(deps.sessions) ? deps.sessions : await readSessions({}));
       const d = await detectBridgeProcesses({
         ...deps,
         ...(exec ? { execFile: exec } : {}),
@@ -763,6 +810,5 @@ export async function openBridges(deps = {}) {
   } catch (err) {
     value = { checked: false, reason: `the process listing could not be read (${(err && err.message) || 'error'}).`, bridges: [] };
   }
-  if (!seamed) _openCache = { at: now, value };
   return value;
 }

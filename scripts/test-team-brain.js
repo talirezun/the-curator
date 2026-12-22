@@ -122,10 +122,8 @@ section('§2 B-27 — Combine says what waits, honestly');
   const never = TM.combineState({ ...LAB, last_synthesis_at: null }, MEMBERS, 'f-you');
   eq(never.count, 3, 'never combined: everyone who sent is waiting');
   eq(TM.combineState(LAB, null).kind, 'unknown', 'the people not read yet: unknown, never a count');
-  const paid = TM.combinePaid(LAB);
-  ok(paid && paid.usd === 0.0005 && paid.per === 'difference', 'the price is PER DIFFERENCE', JSON.stringify(paid));
-  const b = button({ kind: 'secondary', label: 'Combine', paid });
-  ok(/≈ \$0\.0005 per difference/.test(words(b)) && !/total/i.test(words(b)), 'the button says "≈ $0.0005 per difference", no total', words(b));
+  const line = TM.combineLine({ ...LAB, last_synthesis_at: ago(2) }, none, NOW);
+  ok(/free · where two people disagree, the page shows both facts and who said each/.test(line) && !/\bAI\b/.test(line), 'the line says what a disagreement looks like, and that it is free', line);
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -303,7 +301,7 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(/The group gets an AI summary of each page, never your original files/.test(A.sw), 'the reason line rides the Send row (Simple, gate-3 #6 words)');
   ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(A.sw), 'the price is ON Send (Simple)');
   ok(/Send and receive/.test(A.sw) && /Get updates/.test(A.sw) && /Combine/.test(A.sw), '"Send and receive": Get updates and Combine');
-  ok(/2 people sent since/.test(A.sw) && /per difference/.test(A.sw), 'Combine: what waits, priced per difference');
+  ok(/2 people sent since/.test(A.sw) && !/per difference/.test(A.sw), 'Combine: what waits, and no price on a button that costs nothing');
   for (const [mode, h] of [['Simple', A.simple], ['Pro', A.pro]]) {
     const synth = (h.match(/data-tb-rowkey="synth"[\s\S]*?<span class="tb-row-act">/) || [''])[0];
     ok(/data-state="waiting"/.test(synth) && /kit-mk-waiting/.test(synth) && !/data-state="off"/.test(synth),
@@ -402,8 +400,8 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   // Audit survivor m22: the Combine confirm keeps its cost sentence.
   const C = both('Combine confirm open', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
   const confirmSrc = C.simple.slice(C.simple.indexOf('Combine the new sends now?'));
-  const cost = SBM.synthCostWords(LAB.estimate);
-  ok(cost && words(confirmSrc).includes(words(cost)) && /\$0\.0005/.test(words(confirmSrc)), 'the Combine confirm SAYS its price (' + words(cost) + ')', words(confirmSrc).slice(0, 300));
+  const cost = SBM.synthCostWords();
+  ok(cost && words(confirmSrc).includes(words(cost)) && !/\$|per difference/.test(words(confirmSrc).slice(0, 400)), 'the Combine confirm SAYS what it costs (' + words(cost) + ')', words(confirmSrc).slice(0, 300));
 }
 
 // ═════════════════════════════════════════════════════════════════════════

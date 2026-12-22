@@ -248,7 +248,7 @@ section('4. Key Facts: two facts are two bullets, and a table survives');
   const s = d.read('summaries/corvane-plan.md');
   ok(s.includes('- [[corvane]] Lite tier (2028): €2,490 a month'), 'a second fact opening with the same link is kept');
   eq(s.split('- [[corvane]] Fleet tier (2028): €13,800 a month').length - 1, 1, 'an identical fact is still removed once');
-  ok(!s.includes('- [[corvane]] sells robots'), 'CONTROL: Key Takeaways keeps the first-link key (unchanged behaviour)');
+  ok(s.includes('- [[corvane]] sells tiers') && s.includes('- [[corvane]] sells robots'), 'and so are two takeaways opening with the same link (until v4.22.0 one was dropped)');
   const TABLE = '| Tier | Monthly fee (2028) |\n|---|---|\n| Courier Lite | €2,490 |\n| Fleet | €13,800 |';
   ok(s.includes(TABLE), 'the Key Facts table is written byte for byte');
   await quiet(() => writePage(d.name, 'summaries/corvane-plan.md', SUM.replace('## Entities Mentioned', '- [[corvane]] Fleet Enterprise tier (2028): €31,500 a month\n\n## Entities Mentioned')));

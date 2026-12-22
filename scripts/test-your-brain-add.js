@@ -203,7 +203,7 @@ const stripped = viewSrc
 const mods = {};
 for (const m of ['ingest-queue-logic', 'hard-data', 'text', 'format-usd', 'format', 'explainer', 'progress-ring',
   'loading-gate', 'age', 'sidebar', 'depth-bar', 'ai-run', 'net', 'button', 'row', 'labels', 'status', 'notice',
-  'skeleton', 'drawer', 'section']) {
+  'skeleton', 'drawer', 'section', 'source-types']) {
   mods[m] = await import('../src/public/next/shared/' + m + '.js');
 }
 const kitIcons = await import('../src/public/next/shared/icons.js');

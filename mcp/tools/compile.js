@@ -19,7 +19,7 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { existsSync } from 'fs';
-import { readdir } from 'fs/promises';
+import { readdir, readFile } from 'fs/promises';
 import {
   readSchema,
   wikiPath,
@@ -34,6 +34,8 @@ import { getDefaultDomain } from '../../src/brain/config.js';
 import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 import { acquireFileLock, isFileLocked } from '../../src/brain/write-registry.js';
 import { invalidateGraph } from '../graph.js';
+import { checkAgainstSource } from '../../src/brain/source-check.js';
+import { keepSourceText } from '../../src/brain/source-text.js';
 import { ensurePagesInIndex, deriveDescription, cellSafe } from '../../src/brain/wiki-index.js';
 
 // Hard caps — defense against runaway LLM output. Generous enough to never
@@ -46,7 +48,6 @@ const MAX_SUMMARY_LENGTH = 60_000;    // generous; covers very rich research sum
 
 // Slugs we never let be overwritten via MCP — these are app-managed.
 const REFUSED_SLUGS = new Set(['index', 'log']);
-const REFUSED_FILES = new Set(['index.md', 'log.md', 'CLAUDE.md']);
 
 export const compileToWikiDefinition = {
   name: 'compile_to_wiki',
@@ -59,6 +60,7 @@ export const compileToWikiDefinition = {
     "A list item, and any text in a section the page does not have, is added unless the page already has it word for word. In Related, Entities Mentioned and Concepts Introduced or Referenced a link is added once per target. " +
     "Prose in a section you repeat (Definition, Summary, Why It Matters, Overview, …) goes directly below the existing text ONLY if at least half its content words are new to the page or it holds a new number. What is left out is named in `warnings`. To correct existing prose, tell the user to edit the file. " +
     "HARD DATA: when the content carries prices, budgets, dates, thresholds, results, measurements or technical specifics (endpoints, ports, config defaults, versions, decisions with reasons), put it in a `## Key Facts` section on the summary right after Key Takeaways: one bullet per fact (max 40, no nesting), each figure exactly as stated with unit or currency, what it is, its condition and its period or version, identifiers in backticks; keep page-specific figures on the entity/concept page; never invent or round a figure. " +
+    "SOURCE CHECK: when the pages come from a text (a document, an email, notes, results), also pass that text word for word as `source_text`, in the dry run too. `source_check` in the reply then lists the source's lines whose figures, dates or identifiers stand on none of your pages: add what matters, then commit. The text is kept beside the summary, so a detail on no page can still be found, and goes to the user's GitHub with Backup: never pass a password or key in it. " +
     "So when updating an existing page, call get_node first and send only what is new: a reworded list item is added beside the old one. " +
     "Returns the list of created and updated pages with byte counts so you can show the user what changed. " +
     "Refuses with a clear message if the EXACT same title + content was already saved to the wiki today (the slug is a hash of title+content+date — same inputs map to the same file). Two compiles with the same title but different content on the same day produce different files; an unchanged re-compile is refused. " +
@@ -99,6 +101,10 @@ export const compileToWikiDefinition = {
           },
           required: ['path', 'content'],
         },
+      },
+      source_text: {
+        type: 'string',
+        description: "Optional. The text, notes or figures the pages were made from, word for word. It is compared with your pages (the reply's `source_check` names the figures, dates and identifiers that are on none of them) and kept beside the summary; a dry run keeps nothing. No passwords or keys.",
       },
       dry_run: {
         type: 'boolean',
@@ -154,7 +160,7 @@ function validateAdditionalPath(p) {
     return "folder must be 'entities/' or 'concepts/' (summaries/ is reserved for the auto-generated summary page)";
   }
   const slug = file.slice(0, -3);
-  if (REFUSED_SLUGS.has(slug) || REFUSED_FILES.has(file)) return 'path targets a reserved file';
+  if (REFUSED_SLUGS.has(slug)) return 'path targets a reserved file';
   if (!/^[a-z0-9][a-z0-9\-]*$/i.test(slug)) return `slug "${slug}" must be lowercase alphanumeric with hyphens`;
   return null;
 }
@@ -380,6 +386,23 @@ export async function compileToWikiHandler(args, storage) {
   // ── 1. Validate inputs ─────────────────────────────────────────────────────
   const { title, summary_content, additional_pages } = args || {};
   const dry_run = !!args?.dry_run;
+  // What the pages were made from. Never a reason to refuse, and without it the reply is
+  // what it always was. Not part of the slug's hash.
+  const sourceText = typeof args?.source_text === 'string' && args.source_text.trim() ? args.source_text : null;
+  const sourceCheck = async (paths, composed = []) => {
+    if (!sourceText) return {};
+    try {
+      // Without the frontmatter: its `created` day is the app's, not something a page says.
+      const onDisk = await Promise.all(paths.map((p) => readFile(path.join(wikiPath(domain), p), 'utf8')
+        .then((t) => t.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''), () => '')));
+      return { source_check: checkAgainstSource(sourceText, [...composed, ...onDisk]) };
+    } catch (err) {
+      console.error('[compile_to_wiki] source check failed:', err.message);
+      return {};
+    }
+  };
+  const sourceSuffix = ({ source_check: c } = {}) => (c && c.missing
+    ? ` ${c.missing} of ${c.details} figures, dates and identifiers of source_text are on none of these pages (see \`source_check\`).` : '');
   const linkPolicy = args?.broken_link_policy || 'keep';
   if (!['keep', 'strip', 'refuse'].includes(linkPolicy)) {
     return { ok: false, error: `broken_link_policy must be 'keep', 'strip', or 'refuse'; got '${linkPolicy}'` };
@@ -527,6 +550,8 @@ export async function compileToWikiHandler(args, storage) {
     const brokenSuffix = allBroken.length
       ? ` ⚠️ ${allBroken.length} broken link${allBroken.length === 1 ? '' : 's'} would land in the wiki (see \`links.broken\`).`
       : '';
+    // An existing page that already holds a detail holds it: its text counts too.
+    const checked = await sourceCheck(extra.map((p) => p.path), resolvedPages.map((p) => p.content));
     return {
       ok: true,
       dry_run: true,
@@ -535,7 +560,8 @@ export async function compileToWikiHandler(args, storage) {
       summary_path: summaryPath,
       planned_pages: planned,
       links: linkStats,
-      report: `Plan (dry run) → '${domain}': would write ${planned.length} page${planned.length === 1 ? '' : 's'} (${planned.filter(p => p.status === 'created').length} new, ${planned.filter(p => p.status === 'updated').length} updated).${brokenSuffix} Call again with dry_run: false to commit.`,
+      ...checked,
+      report: `Plan (dry run) → '${domain}': would write ${planned.length} page${planned.length === 1 ? '' : 's'} (${planned.filter(p => p.status === 'created').length} new, ${planned.filter(p => p.status === 'updated').length} updated).${brokenSuffix}${sourceSuffix(checked)} Call again with dry_run: false to commit.`,
     };
   }
 
@@ -662,6 +688,14 @@ export async function compileToWikiHandler(args, storage) {
         ? ` ${allBroken.length} broken link${allBroken.length === 1 ? '' : 's'} stripped (rendered as plain text). See \`links.broken\` for what was dropped.`
         : ` ⚠️ ${allBroken.length} broken link${allBroken.length === 1 ? '' : 's'} written as-is. See \`links.broken\` — consider adding those pages to additional_pages on a follow-up call, or use broken_link_policy='strip' / 'refuse'.`;
 
+  // The text itself is kept beside the summary, as an added file's is (source-text.js).
+  if (sourceText) {
+    try { await keepSourceText(domain, { summaryPath: summaryRecord.canonPath, text: sourceText }); }
+    catch (err) { writeWarnings.push(`The source text was not kept: ${String((err && err.message) || err).slice(0, 200)}. The pages were saved.`); }
+  }
+  // Read back off disk: a line the merge left out is not on the page.
+  const checked = await sourceCheck(canonicalPaths);
+
   mcpResult = {
     ok: true,
     domain,
@@ -670,8 +704,9 @@ export async function compileToWikiHandler(args, storage) {
     pages_written: canonicalPaths,
     changes,
     links: linkStats,
+    ...checked,
     ...(writeWarnings.length ? { warnings: writeWarnings } : {}),
-    report: baseReport + linkSuffix,
+    report: baseReport + linkSuffix + sourceSuffix(checked),
     next:
       allBroken.length > 0
         ? 'Review `links.broken`. To add the missing pages, call compile_to_wiki again with `additional_pages` covering those slugs.'

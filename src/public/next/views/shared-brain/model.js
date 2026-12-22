@@ -188,18 +188,9 @@ export function pushConfirmWords(o) {
   return { question: q, line: cost + ' Nothing has been sent yet.' };
 }
 
-/** The Run synthesis price clause: per conflicting pair, never a run total
- *  (the number of pairs is unknown until the run reads the contributions). */
-export function synthCostWords(est) {
-  const s = priceState(est);
-  if (s === 'needs-key') return 'Add an API key in Settings to run it.';
-  if (s === 'free') return 'It runs on ' + str(est.modelLabel) + ', which is free.';
-  if (est && est.resolve && num(est.resolve.usd) !== null) {
-    const one = formatUsdTypical(est.resolve.usd);
-    return 'It calls ' + str(est.modelLabel || 'your AI model') + ' only for facts two members state differently — about ' + one
-      + ' for each such pair; how many a run meets is not known until it runs.';
-  }
-  return 'It calls your AI model for facts two members state differently — this spends API credits, and there is no cost estimate right now.';
+/** What Combine costs: nothing. It asks no model (v4.22.0, sharedbrain-synthesis.js). */
+export function synthCostWords() {
+  return 'It is free: no AI is asked. Where two people say different things, the page shows both, with who said each.';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
