@@ -16,6 +16,7 @@ Concretely, a domain is a folder under `domains/` containing:
 domains/<slug>/
 ├── CLAUDE.md            ← the schema (system prompt for Claude in this domain)
 ├── raw/                 ← uploaded source files (gitignored)
+├── sources/             ← the full text of each source (v4.22.0; synced)
 ├── conversations/       ← saved chat threads (JSON)
 ├── state/               ← working state (optional — see below)
 └── wiki/

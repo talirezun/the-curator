@@ -31,8 +31,8 @@ v1 covers four kinds of file under a domain's `state/` directory:
 | 2 | `<scope>/<machine>/current.md` | one agent, on one machine | **overwritten** every save |
 | 3 | `<scope>/<machine>/journal.jsonl` | the same writer | **appended**, never rewritten |
 
-Beside them, since v3.74.0, a tier-2 folder may hold **`previous.md`**: one kept copy of a handoff
-that a save by a **different tool** replaced (§6b). It is not a tier of its own, it is never a
+Beside them, since v3.74.0, a tier-2 folder may hold **`previous.md`**: one kept copy of the handoff
+before this one (§6b; since v4.22.0 kept on every overwrite, before that only for a different tool). It is not a tier of its own, it is never a
 handoff, and nothing counts it as one.
 
 **The rule that makes the tiers different from a wiki:** state **supersedes**, knowledge
@@ -303,7 +303,7 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
-| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Since v4.20.0 also review results, `{id, review, of?, commit?, pr?, note?}` (§7d). Absent when the save reported none |
+| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`, and since v4.22.0 `done` (§7d). Since v4.20.0 also review results, `{id, review, of?, commit?, pr?, note?}` (§7d). Absent when the save reported none |
 | `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes, plan?}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
 | `plan` | object, optional | *(since v4.20.0)* only on a `kind: "spec"` line: what the plan's tasks became, so the board can be drawn for an earlier time (§7c) |
 
@@ -321,29 +321,34 @@ the whole thing.
 
 ---
 
-## 6b. `previous.md` — one kept copy of another tool's handoff (v3.74.0)
+<a id="6b-previousmd--one-kept-copy-of-another-tools-handoff-v3740"></a>
 
-The path has no tool segment (§3 is about machines, not tools), so two agent tools on **one**
-machine that save to the same scope write the same `current.md`, and each save replaces the other's.
-The store warns when that happens and keeps what it replaced:
+## 6b. `previous.md` — one kept copy of the handoff before this one (v3.74.0; every overwrite since v4.22.0)
 
-**The writer rule.** Before a save writes `current.md`, if a `current.md` is already there **and**
-the newest journal line in that folder names a harness **and** the incoming save names a harness
-**and** the two harnesses are **different tools** — compared after normalising the free-text label
-(lowercase, a trailing parenthetical dropped as a variant, known aliases folded: `Claude Code`,
-`claude-code` and `Claude Code (desktop)` are one tool; `claude-desktop` is a different one; an
-unknown name is compared as itself) — the writer first copies the existing `current.md`,
-**byte for byte**, to `previous.md` in the same folder, atomically. Then it writes the new
-`current.md` as usual.
+A save replaces `current.md`. So that the replaced text is not lost at once, it is kept beside it.
 
-- **One copy.** The next cross-tool replacement in that folder replaces `previous.md`.
-- **Never on a same-tool save**, and never when either side names no harness: with a label missing
-  there is no evidence the other save came from a different tool.
+**The writer rule.** Before a save writes `current.md`, if a `current.md` is already there, the writer
+first copies it **byte for byte** to `previous.md` in the same folder, atomically. Then it writes the
+new `current.md` as usual. This holds for the same tool and for saves that name no tool.
+
+**One exception.** A writer does not replace a `previous.md` that it did not write itself with a text
+that it wrote itself. An agent saves every few steps, so a plain copy each time would push the earlier
+session's text out of the one copy in favour of the agent's own save of a minute ago. The exception
+does not apply when the save replaces **another tool's** handoff (compared as below), or deliberately
+replaces a large handoff with a near-empty one: then the copy is made.
+
+Two tools are **different** when the newest journal line in the folder and the incoming save both name
+a harness and the two labels differ after normalising (lowercase, a trailing parenthetical dropped as a
+variant, known aliases folded: `Claude Code`, `claude-code` and `Claude Code (desktop)` are one tool;
+`claude-desktop` is a different one; an unknown name is compared as itself). Only such a save is
+warned about.
+
+- **One copy.** The next copy replaces `previous.md`.
 - **Never a refusal.** A copy that cannot be made (unreadable, over 1 MiB, a write error) does not
   stop the save; the save's result says the text was not kept.
 - **It syncs** like the handoff, under the same `<machine>` segment, so one writer per file still
   holds.
-- Its content is a `current.md` (§5) — the replaced tool's own headline and provenance line are in
+- Its content is a `current.md` (§5): the replaced save's own headline and provenance line are in
   it, which is how a reader summarises it without a sidecar.
 
 **Readers.** A reader treats `previous.md` as **recorded data**, exactly like `current.md`, and
@@ -544,6 +549,13 @@ on screen is decided by one rule over the Spec and these reports (Merged and Can
 the Spec; otherwise the ASSIGNEE's newest report newer than the Spec; another agent's report never
 moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec the session read.
 
+**Done (v4.22.0).** A worker may report `done`: finished. A writer MUST write `state: in-review`
+beside `done: true` (`{"id": "T-004", "state": "in-review", "done": true, "note": "…"}`), so a reader
+that does not know `done` shows In review and never In progress. A reader that knows it shows the task
+as finished: **Done** when it names no pull request and no review is asked (or the named reviewer
+approved), otherwise In review. The plan keeps its own states; a plan saved after the report decides
+again. `reports.json` (§7f) carries the same two fields.
+
 **The result of a review (v4.20.0).** The agent the plan names as a task's `review` reports on its own
 save: `{"id": "T-004", "review": "approved", "commit": "1a2b3c4", "pr": "#415", "of": "2026-12-16T11:02:09.120Z", "note": "…"}`.
 `review` is `approved` or `changes-requested`; `commit` (7 to 40 hex characters) is the commit it was
@@ -657,7 +669,7 @@ file that is not plain UTF-8 text refuses the whole copy:
 | `projects/<key>/me.json` | every | `{ "joinedAt", "leftAt", "share": { "handoffs": bool }, "agents": [ { "id", "label", "lastSaved" } ], "orchestrates": offer, "orchestratesAgent", "declined": offer }`. `lastSaved` is rounded down to ten minutes; `agents` is empty once the person has left | 64 KiB |
 | `projects/<key>/SPEC.md` | the computer where the planning agent runs | The Tasks (`curator-spec: 2`), agents written `<harness>@<computer>` with no scope or machine name | 64 KiB |
 | `projects/<key>/answers.jsonl` | every | One line per `(task, kind)`, the newest: `{ "task", "kind", "answer", "text", "agent", "at" }`, `text` the §7e hash, `agent` `<harness>@<computer>` for an acceptance | 64 KiB |
-| `projects/<key>/reports.json` | every | An array of `{ "task", "agent", "state", "pr", "note", "at" }` for the tasks that computer's agents have. `state` is `in-progress`, `in-review`, `blocked` or `released`; `pr` is `#n` or `https://github.com/<owner>/<repo>/pull/<n>`; `note` at most 200 characters. Since v4.20.0 also results of reviews, after the reports (below) | 64 KiB |
+| `projects/<key>/reports.json` | every | An array of `{ "task", "agent", "state", "pr", "note", "at" }` for the tasks that computer's agents have. `state` is `in-progress`, `in-review`, `blocked` or `released` (a finished task is `in-review` with `done: true`, §7d); `pr` is `#n` or `https://github.com/<owner>/<repo>/pull/<n>`; `note` at most 200 characters. Since v4.20.0 also results of reviews, after the reports (below) | 64 KiB |
 | `projects/<key>/tasks/T-<id>.md` | every, only with `share.handoffs` | The short handoff: `curator-task-handoff: 1`, `task`, `saved`, `agent` in front matter, then the text | 8 KiB |
 
 **The result of a review (v4.20.0).** `reports.json` may also hold entries of exactly
@@ -1064,7 +1076,7 @@ A writer conforms to `working-state/1` when, for every file it writes:
 5. The write-side rules of §10 are applied per field.
 6. A journal line, if written, carries the eight fields of §6 and is appended, never rewritten.
 6b. `previous.md`, if written, follows the writer rule of §6b — a byte-for-byte copy of the
-   replaced `current.md`, written only on a cross-tool replacement, never on a same-tool save.
+   replaced `current.md`.
 7. A manifest, if written, is valid per §8 and is written **last**.
 
 The reference implementation's acceptance test for this document is a writer built **only** from

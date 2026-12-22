@@ -1589,9 +1589,9 @@ compared after normalising the free-text label (`src/brain/harness-names.js`: `C
 names are compared as themselves) — three things happen, and the save still succeeds:
 
 1. **The replaced handoff is kept, once.** Before `current.md` is written, its bytes are copied
-   unchanged to `previous.md` in the same `<scope>/<machine>/` folder, atomically. The next
-   cross-tool replacement replaces that copy; a same-tool save never touches it. It backs up like the
-   handoff. A copy that cannot be made (unreadable, over 1 MiB, a write error) does not stop the
+   unchanged to `previous.md` in the same `<scope>/<machine>/` folder, atomically. Since v4.22.0 this
+   happens on **every** overwrite, not only this cross-tool one, with one exception: a session's own
+   second save never pushes out the copy it found (spec §6b). It backs up like the handoff. A copy that cannot be made (unreadable, over 1 MiB, a write error) does not stop the
    save, and the result says the text was not kept.
 2. **The result says so.** The store returns `overwrote: {harness, harnessId, harnessLabel, model,
    writtenAt, headline, bodyBytes, suggestedScope, previousPath}` (null when nothing of another

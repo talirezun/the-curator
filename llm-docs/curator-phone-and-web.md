@@ -62,7 +62,7 @@ The three permissions only let The Curator send, update and delete your server, 
 | Message | What to do |
 |---|---|
 | This token reaches more than one Cloudflare account | Press the account your server should live on, then **Create my server** again |
-| Your Cloudflare account has no workers.dev address yet | In Cloudflare open **Workers & Pages** once and choose your workers.dev name; come back and press again |
+| Your Cloudflare account has no workers.dev address yet | In Cloudflare open **Workers & Pages** once (the step has an **Open Workers & Pages** button) and choose your workers.dev name; come back and press again |
 | This Cloudflare token is missing a permission | Make the token again with **Create the Cloudflare token** |
 | This token reaches no Cloudflare account | Make it again and leave Account Resources on All accounts |
 | Cloudflare did not accept this token, or it is switched off or has ended | Make a new token and paste it |
@@ -119,9 +119,9 @@ The index (what your server searches) is normally already sent by the step 3 pre
 
 ## What is the pairing code, and when do I need a new one?
 
-An 8-digit code your own server makes, shown only in The Curator (**Show a code for Claude** or **Show a code for ChatGPT**, then **Show a new code**) on the computer that set it up. Type it on your server's sign-in page when Claude or ChatGPT connects. One code signs in one app. It works once and ends after 10 minutes. After 5 wrong tries sign-in is locked for 15 minutes; a new code lifts the lock. You need a new code when you add it to another app or account, after **Sign out every app**, and when an app has asked nothing for about two months (or after a year in any case).
+An 8-digit code your own server makes, shown only in The Curator (**Show a code for Claude** or **Show a code for ChatGPT**, then **Show a new code**) on the computer that set it up. Type it on your server's sign-in page when Claude or ChatGPT connects. One code signs in one app. It works once and ends after 10 minutes. After 5 wrong tries the code is spent ("Too many wrong codes. Show a new code in The Curator."); nothing is locked. You need a new code when you add it to another app or account, after **Sign out every app**, and when an app has asked nothing for about two months (or after a year in any case).
 
-On another computer the code is not shown: it says "Pairing codes are shown on the computer that set up Claude & ChatGPT". Open The Curator there, or press **Update** on this computer (with a Cloudflare token) to move them here.
+On another computer the code is not shown: it says "Pairing codes are shown on the computer that set up Claude & ChatGPT". Open The Curator there, or press **Show codes here instead** on this computer (with a fresh Cloudflare token) to move them here.
 
 ## What can Claude or ChatGPT do with my brain, and what not?
 
@@ -133,7 +133,7 @@ The read tools have the same names and give the same answers as on your computer
 
 ## What does "as of backup 10:42" mean in an answer?
 
-Every answer from Claude & ChatGPT ends with how fresh it is, for example: "My Curator on your phone and the web, read only, as of backup 10:42 on 20 Dec 2026, from Studio Mac: changes made after that backup are not here yet." The server reads your last backup, never your computer. To make it newer, back up on your computer. The time is in your computer's time zone.
+Every answer from Claude & ChatGPT ends with how fresh it is, for example: "My Curator on your phone and the web, read only, as of backup 10:42 on 20 Dec 2026, 2 days ago, from Studio Mac: changes made after that backup are not here yet." The server reads your last backup, never your computer. To make it newer, back up on your computer. The time is in your computer's time zone.
 
 ## Claude or ChatGPT gave me an error from My Curator. What does it mean?
 
@@ -148,7 +148,8 @@ Every answer from Claude & ChatGPT ends with how fresh it is, for example: "My C
 | GitHub asked your server to slow down, or did not answer | Wait a minute, ask again |
 | ... is answered by The Curator on the owner's computer only | The AI asked for an option only your computer answers; ask again more simply, or on your computer |
 | Domain "..." is not available here | You unticked it in step 1, or it is a Shared Brain copy |
-| Too many wrong codes, so sign-in is locked for 15 minutes | Wait, then **Show a new code** |
+| Too many wrong codes. Show a new code in The Curator | Press **Show a new code** and type it; there is no waiting |
+| Too many sign-ins were started today | The server takes 30 new sign-ins a day. In The Curator press **Show a code** (that opens them again), then start again in Claude or ChatGPT. Signed-in apps keep working |
 | This code has ended: a code lasts 10 minutes | Show a new code and type it |
 
 ## What does the row show once it is set up?
@@ -166,7 +167,7 @@ After set-up: Setup → Connect your AI agent → **Claude & ChatGPT**. The page
 
 ## The row says "Update available". What do I do?
 
-A newer Curator carries a newer server; nothing updates by itself. Press the amber **◆ Update ›**. Then the same Cloudflare steps as step 3 (**Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste) and **Update my server**. Your server keeps its keys and sign-ins. It says "Your server is updated." An update is optional and is never counted in "Setup · N left".
+A newer Curator carries a newer server; nothing updates by itself. After updating to 4.22.0, update the server once. First update The Curator on every computer, or an older one can put the old server back. Press the amber **◆ Update ›**. Then the same Cloudflare steps as step 3 (**Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste) and **Update my server**. Your server keeps its keys and sign-ins. It says "Your server is updated." An update is optional and is never counted in "Setup · N left".
 
 ## How do I remove it?
 
@@ -182,7 +183,7 @@ If it says "Some parts could not be removed yet", press **Remove again** with a 
 ## Is it private and safe?
 
 - Your pages pass only through your GitHub, your Cloudflare account and the AI you ask (Anthropic or OpenAI, on their terms, as with any question). The project's makers host nothing and receive nothing.
-- The address is not a secret: without signing in with a pairing code it answers nothing. Codes are shown only on your computer, work once, end after 10 minutes and lock after 5 wrong tries.
+- The address is not a secret: without signing in with a pairing code it answers nothing. Codes are shown only on your computer, work once, end after 10 minutes and are spent after 5 wrong tries.
 - It only reads: a read-only GitHub token for one repository, and no tool that writes. Text in your pages cannot make the AI change anything; answers mark page text as your notes, not instructions.
 - Besides your domains, GitHub holds a hidden branch "curator-cloud" with the search index of the domains you ticked. It never enters your knowledge folder or your other computers; Remove deletes it.
 - No question is logged. The Cloudflare token is never stored. The server's key stays in an owner-only file on your computer, never backed up.

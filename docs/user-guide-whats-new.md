@@ -474,6 +474,23 @@ Versions are said as one fact line: *v4.19.0 here · v4.20.0 available*.
 
 ---
 
+## 5e. Step by step: what is new in v4.22.0
+
+v4.22.0 is about exactness: what you put in comes out the same, or you are told.
+
+| What is new | Read |
+|---|---|
+| A PDF's tables keep their columns, and pages with no text are named | [Supported file types](user-guide.md#supported-file-types) |
+| The full text of every source is kept, and goes to your GitHub with Backup. **Read the warning** | [The full text of a source](user-guide.md#the-full-text-of-a-source) |
+| Ask and your agents look up exact figures, dates and names, and a cited source opens at its line | [Exact figures, dates and names](user-guide.md#exact-figures-dates-and-names) |
+| The handoff before this one is kept | [Working state](user-guide.md#13b-working-state--carrying-context-between-sessions) |
+| A task an agent finished shows **Done** | [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate) |
+| Team's brain shows both of two facts that disagree; update every computer that combines | [Home and Team's brain](user-guide.md#7d-home-and-teams-brain) |
+| Claude & ChatGPT: update your server once (**Update available** in Setup) | [Your brain on your phone](user-guide-phone.md#15c-your-brain-on-your-phone-claude--chatgpt) |
+| The Map lowers itself only after it stays slow, and tries again after a day | [The Map](user-guide.md#how-much-the-map-draws-on-this-computer) |
+
+---
+
 ## Links into the rest of the user guide
 
 Links above that point outside this page land here.

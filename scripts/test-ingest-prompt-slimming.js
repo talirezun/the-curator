@@ -45,6 +45,7 @@ import {
   WARNING_AGGREGATION_THRESHOLD,
   capSlugInventory,
   capExistingFilesForPrompt,
+  indexForPrompt,
   makeUsageAccumulator,
   reconcileGeneratedPages,
   SLUG_INVENTORY_BUDGET_CHARS,
@@ -62,7 +63,7 @@ import {
   ANTHROPIC_MAX_OUTPUT_TOKENS,
   __testing as llmTesting,
 } from '../src/brain/llm.js';
-import { tokenize } from '../src/brain/sharedbrain-delta.js';
+import { tokenize } from '../src/brain/chat-tokens.js';
 
 const { buildOutlinePrompt, buildPrompt, buildBatchPrompt, buildBatchPromptParts, slugLineCost } = ingestTesting;
 const { reportUsage } = llmTesting;
@@ -628,9 +629,27 @@ section('12. Standing invariants (MCP stdout, isOutputTokenLimit, dedup safety n
   ok(/for \(const w of capped\.warnings\)/.test(ing),
     'cap warnings are pushed into the ingest warnings[] the UI renders');
 
-  // The tokeniser is reused, not reimplemented.
-  ok(/import \{ tokenize \} from '\.\/sharedbrain-delta\.js'/.test(ing),
-    'ingest reuses the shared tokenizer rather than defining a second one');
+  // The tokeniser is reused, not reimplemented — and it is not Team's brain's,
+  // which changed in v4.22.0. Asserted by what the two caps CHOOSE on text with
+  // accents and decimals: the other tokeniser chooses differently here.
+  ok(/import \{ tokenize \} from '\.\/chat-tokens\.js'/.test(ing),
+    'ingest reuses the unchanged tokenizer rather than defining a second one');
+  const rich = 'z-rich-modelling-notes.md';
+  eq(capExistingFilesForPrompt({ entities: ['zurich-office.md', rich], concepts: [] }, 'The Zürich list.',
+    slugLineCost(rich) + 1).files.entities.join(), rich,
+    'the slug cap splits words at accents, as v4.21.1 did');
+  // Room for one row besides the fixed lines: which one stays is the tokeniser.
+  const head = ['# Index', '| Page | Type | Summary |', '|---|---|---|'];
+  const ratio = '| [[concepts/ratio]] | concept | 3 5 |';
+  const margin = '| [[concepts/other]] | concept | margin grew |';
+  const filler = `| [[concepts/filler]] | concept | ${'unrelated '.repeat(40)}|`;
+  const index = [...head, ratio, margin, filler].join('\n');
+  const notice = '(Index shortened for this prompt: 3 of 3 pages, those most related to ' +
+    'this source. Every existing entity and concept filename is listed above.)';
+  const budget = [...head, margin].join('\n').length + notice.length + 2;
+  const view = indexForPrompt(index, 'A 3.5 ratio; margin grew.', budget);
+  eq(view.text.split('\n').filter((l) => l.startsWith('| [[')).join(), ratio,
+    'the index cap reads "3.5" as v4.21.1 did, so the same row stays');
 }
 
 // ── 13. DEFECT 1 — Phase 2 cannot invent a second summary page ─────────────
