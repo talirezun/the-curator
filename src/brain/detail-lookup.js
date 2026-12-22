@@ -69,7 +69,7 @@ export async function exactLines(domain, query, nodes) {
   const pages = [];
   for (const n of nodes) {
     if (!FOLDED.has(n)) FOLDED.set(n, foldText(n.body));
-    pages.push({ path: n.path, content: n.body, lower: FOLDED.get(n) });
+    pages.push({ path: n.path, content: n.body, lower: FOLDED.get(n), also: n.frontmatter ? JSON.stringify(n.frontmatter) : '' });
   }
   const { hits, more, absent } = lookUp([...pages, ...await keptPages(domain)], query, { max: EXACT_LINES_MAX, perPage: 1 });
   return { lines: hits.map((h) => ({ path: h.path, line: h.line, ...(h.original ? { from_the_original: true } : {}) })), more, absent };

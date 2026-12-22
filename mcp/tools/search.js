@@ -61,7 +61,7 @@ export async function searchWikiHandler({ query, domain, max_results = 10 }, sto
     returned: top.length,
     results: top,
     ...(exact.lines.length ? { exact_lines: exact.lines, ...(exact.more ? { more_exact_lines: exact.more } : {}) } : {}),
-    // the query's figures, dates and names that no page and no kept text holds, in any written form
+    // the query's figures, dates, identifiers and quoted phrases that certainly stand on no page and in no kept text
     ...(exact.absent.length ? { on_no_page: exact.absent } : {}),
   };
 }
