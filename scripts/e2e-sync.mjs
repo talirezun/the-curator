@@ -210,7 +210,7 @@ try {
   };
   const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, act: a.getAttribute && a.getAttribute('data-syn-act'), tab: a.getAttribute && a.getAttribute('data-kit-tab'), text: (a.textContent || '').trim().slice(0, 40) } : null; });
   const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
-  const sentence = () => page.evaluate(() => { const p = document.querySelector('.syn-page .kit-op-status'); return p ? p.textContent : null; });
+  const sentence = () => page.evaluate(() => { const p = document.querySelector('.syn-page #syn-line .kl-words, .syn-page .kit-op-status'); return p ? p.innerText.replace(/\s+/g, ' ') : null; });
   const noSideways = () => page.evaluate(() => {
     const m = document.querySelector('main.main') || document.scrollingElement;
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
@@ -222,13 +222,14 @@ try {
   const setPro = async (on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
     await page.evaluate(() => location.reload());
-    await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('.syn-page .kit-op-status'), on ? 'on' : 'off', 30000);
+    await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('.syn-page #syn-line, .syn-page .kit-op-status'), on ? 'on' : 'off', 30000);
     await delay(700);
   };
   const settled = async (label) => {
     await until(label || 'the run to settle', () => {
-      const b = document.getElementById('btn-sync-now');
-      return b && !b.disabled && !/Syncing/.test(b.textContent);
+      // The line holds the button after a failure (Try again, Fix in Setup).
+      const b = document.getElementById('btn-sync-now') || document.querySelector('#btn-sync-again, #syn-line [data-setup-door]');
+      return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !document.querySelector('.syn-page .is-spinning, #syn-line .is-running');
     }, null, 60000);
     await delay(500);
   };
@@ -284,7 +285,7 @@ try {
   };
 
   // ═══ 1. Not connected ═══════════════════════════════════════════════════
-  await until('the Sync page', () => !!document.querySelector('.syn-page .kit-op-status'), null, 40000);
+  await until('the Sync page', () => !!document.querySelector('.syn-page #syn-line, .syn-page .kit-op-status'), null, 40000);
   // v4.17.0 (P2, owner A8): the page SHOWS, Setup DOES — not connected, the
   // page's ONE connect control is the door into Setup › Backup › Connect.
   await until('the door into Setup', () => !!document.getElementById('syn-connect-door'), null, 20000);
@@ -375,8 +376,8 @@ try {
   // synced, both directions', 'the Up, Down and Shared Brain rows', 'Simple:
   // the quiet lines (no undo; …)' — the headline rule (C-11), the glance and
   // the three rows replace them; the no-undo note is in the Connection drawer.
-  step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything is backed up\.|Your knowledge is backed up\.)/.test(s1.trim()), s1);
-  step('the Connection row, the glance (this computer ⇄ GitHub)', await page.evaluate(() => !!document.querySelector('[data-kit-row="connection"]') && !!document.querySelector('.syn-gl [data-gl-this]')));
+  step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything|Your knowledge) is backed up/.test(s1.trim()), s1);
+  step('the Connection row, the glance (this computer ⇄ GitHub)', await page.evaluate(() => !!document.querySelector('[data-kit-row="connection"]') && document.querySelectorAll('#syn-live .kl-place').length === 2));
   step('Simple: no tab strip, no figure strip, no Send only / Get updates only', await page.evaluate(() =>
     !document.querySelector('.syn-page [role="tablist"], .syn-page .cur-ov, #btn-sync-push, #btn-sync-pull')));
   step('Simple: the quiet line (plain markdown in your own repository; More in Pro)', await page.evaluate(() =>
@@ -410,14 +411,13 @@ try {
   await stopServer();
   await startServer();
   await page.evaluate(() => location.reload());
-  await until('the Changes row', () => /3 changes here/.test((document.querySelector('[data-kit-row="changes"]') || {}).textContent || ''), null, 40000);
+  await until('the Changes row', () => /3 to send/.test((document.querySelector('#syn-live') || {}).innerText || ''), null, 40000);
   await delay(500);
   const s2 = await sentence();
   // v4.12.0 (b2): the headline counts what is here; the Changes row says both directions.
-  step('the headline: "3 changes on this computer are not backed up."', /^3 changes on this computer are not backed up\./.test(s2.trim()), s2);
-  await until('the incoming count', () => /3 from .+ to bring in/.test((document.querySelector('[data-kit-row="changes"]') || {}).textContent || ''), null, 40000).catch(() => null);
-  step('the Changes row: "3 changes here · 3 from … to bring in"', await page.evaluate(() => /3 changes here · 3 from .+ to bring in/.test(document.querySelector('[data-kit-row="changes"]').textContent)),
-    await page.evaluate(() => document.querySelector('[data-kit-row="changes"]').textContent.replace(/\s+/g, ' ')));
+  step('the line: "3 changes here are not backed up"', /^3 changes here are not backed up/.test(s2.trim()), s2);
+  await until('the incoming count', () => /3 to bring in/.test((document.querySelector('#syn-live') || {}).innerText || ''), null, 40000).catch(() => null);
+  step('the picture: "3 to send" and "3 to bring in"', /3 to send/.test(await page.evaluate(() => document.querySelector('.syn-main').innerText)) && /3 to bring in/.test(await page.evaluate(() => document.querySelector('.syn-main').innerText)));
   await fullShot('04-simple-both-directions-1440-dark');
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await page.evaluate(() => { localStorage.setItem('curator-next-theme', 'light'); document.documentElement.setAttribute('data-theme', 'light'); });
@@ -469,20 +469,20 @@ try {
   await delay(200);
   await press('#btn-sync-push');
   await settled('Send only');
-  const pushErr = await page.evaluate(() => { const e = document.getElementById('sync-action-error'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  const pushErr = await page.evaluate(() => { const e = document.querySelector('#syn-line .kl-words[role="alert"]') && document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
   step('Send only while GitHub is ahead: refused, the error in full on the page', !!pushErr && /GitHub has changes/.test(pushErr) && /Technical detail \(for support\)/.test(pushErr), pushErr);
   step('...focus kept on Send only (never body)', (await active()).id === 'btn-sync-push', JSON.stringify(await active()));
   await fullShot('08-pro-push-refused-1440-dark');
   await press('#btn-sync-pull');
   await settled('Get updates only');
-  const pullOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Get updates only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes from GitHub/.test(pullOut), pullOut);
+  const pullOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Get updates only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes/.test(pullOut), pullOut);
   step('...the other computer\'s files are here', existsSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'from-studio.md')));
   await press('#btn-sync-push');
   await settled('Send only again');
-  const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Send only: sent, outcome on the page (V-4, H6: "Backed up — sent N changes to GitHub.")', !!pushOut && /Backed up — sent \d+ changes? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
-  await until('the counts back to zero', () => /^(Everything is backed up\.|Your knowledge is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
+  const pushOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Send only: sent, outcome on the page (V-4: "Your knowledge is backed up" · "Sent N, just now.")', !!pushOut && /Your knowledge is backed up\s*Sent \d+, just now/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
+  await until('the counts back to zero', () => /^(Everything|Your knowledge) is backed up/.test(document.querySelector('#syn-line').innerText.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 
   // ═══ 5. The deletion question, both modes ════════════════════════════════
@@ -491,18 +491,18 @@ try {
   await press('#btn-sync-now');
   await until('the deletion question', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
   await delay(400);
-  step('Simple: the deletion question, on the page (never Pro-only)', await page.evaluate(() => /would delete 6 pages from your GitHub backup \(articles 6\)/.test(document.querySelector('.syn-alerts').textContent)));
-  step('...focus on its heading', (await active()).id === 'sync-deletion-title', JSON.stringify(await active()));
+  step('Simple: the deletion question, on the page (never Pro-only)', await page.evaluate(() => /Delete 6 pages from GitHub\?\s*They are gone on this computer \(articles 6\)/.test(document.getElementById('syn-line').textContent)));
+  step('...focus on its heading', (await active()).id === 'syn-line', JSON.stringify(await active()));
   await fullShot('09-simple-deletion-question-1440-dark');
   await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
   await goTo('sync');
   await until('the question after a visit', () => !!document.getElementById('btn-deletions-confirm'), null, 15000);
   step('the unanswered deletion question is still asked after a visit elsewhere (audit 8)', await page.evaluate(() =>
-    /would delete 6 pages from your GitHub backup/.test(document.querySelector('.syn-alerts').textContent)));
+    /Delete 6 pages from GitHub/.test(document.getElementById('syn-line').textContent)));
   await press('#btn-deletions-cancel');
   await delay(400);
   step('Cancel: nothing deleted on GitHub (the remote still has the pages)', /circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
-  step('...the outcome says so, focus on Back up now', await page.evaluate(() => /Cancelled\.\s*Nothing was changed/.test(document.getElementById('sync-outcome').textContent)) && (await active()).id === 'btn-sync-now');
+  step('...the outcome says so, focus on Back up now', await page.evaluate(() => /Cancelled\s*Nothing was changed/.test(document.getElementById('syn-line').textContent)) && (await active()).id === 'btn-sync-now');
   await setPro(true);
   await press('#synt-tab-now');
   await press('#btn-sync-now');
@@ -510,8 +510,8 @@ try {
   await delay(300);
   step('Pro: the same question, above the tabs', await page.evaluate(() => {
     const card = document.getElementById('btn-deletions-confirm');
-    const alerts = document.querySelector('.syn-alerts');
-    return !!card && alerts.contains(card);
+    const line = document.getElementById('syn-live'); const strip = document.querySelector('.syn-page [role="tablist"]');
+    return !!card && line.contains(card) && !!(line.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING);
   }));
   await press('#synt-tab-connection');
   await delay(200);
@@ -519,8 +519,8 @@ try {
   await shot('10-pro-deletion-question-1440-dark');
   await press('#btn-deletions-confirm');
   await settled('the confirmed sync');
-  const delOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Delete them: the sync ran, outcome on the page', !!delOut && /Backed up/.test(delOut) && !/Sync complete|pushed/.test(delOut), delOut);
+  const delOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Delete them: the sync ran, outcome on the page', !!delOut && /is backed up/.test(delOut) && !/Sync complete|pushed/.test(delOut), delOut);
   step('...focus not on body', await notBody(), JSON.stringify(await active()));
   step('...the pages are gone from GitHub', !/circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
 
@@ -538,12 +538,12 @@ try {
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/status', requestStage: 'Request' }, { urlPattern: '*/api/sync/backup-report', requestStage: 'Request' }] });
   await press('#synt-tab-now');
   await press('#btn-sync-now');
-  await until('the token error', () => !!document.getElementById('sync-action-error'), null, 30000);
+  await until('the token error', () => !!document.querySelector('#syn-line .kl-words[role="alert"]') && document.getElementById('syn-line'), null, 30000);
   await delay(400);
   step('a token error: in full, with its support line', await page.evaluate(() => {
-    const e = document.getElementById('sync-action-error');
-    return !!e && /GitHub refused the token\./.test(e.textContent) && /Technical detail \(for support\): remote: Invalid username or token\. \(code: sync-token-rejected\)/.test(e.textContent);
-  }), await page.evaluate(() => (document.getElementById('sync-action-error') || {}).textContent));
+    const e = document.querySelector('#syn-line .kl-words[role="alert"]') && document.getElementById('syn-line');
+    return !!e && /GitHub refused the token/.test(e.textContent) && /Technical detail \(for support\): remote: Invalid username or token\. \(code: sync-token-rejected\)/.test(e.textContent);
+  }), await page.evaluate(() => (document.getElementById('syn-line') || {}).textContent));
   step('...no field on the page; focus not on body', await page.evaluate(() => !document.querySelector('.syn-page input[type="password"]')) && await notBody(), JSON.stringify(await active()));
   await fullShot('11-pro-token-error-1440-dark');
   await page.send('Fetch.disable');
@@ -600,7 +600,7 @@ try {
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'a-very-long-file-name-that-should-wrap-rather-than-push-the-column-sideways-at-375.md'), page1('Long'));
   await page.setViewport(375, 812, 2);
   await page.evaluate(() => location.reload());
-  await until('the page at 375', () => !!document.querySelector('.syn-page .kit-op-status'), null, 30000);
+  await until('the page at 375', () => !!document.querySelector('.syn-page #syn-line, .syn-page .kit-op-status'), null, 30000);
   await delay(1200);
   for (const t of ['now', 'changes', 'connection']) {
     await press('#synt-tab-' + t);
@@ -621,7 +621,7 @@ try {
   await fullShot('13-simple-375-dark');
   await press('#btn-sync-now');
   await settled('a sync at 375');
-  step('Simple 375 px: Back up now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('sync-outcome')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  step('Simple 375 px: Back up now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('syn-line')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
   await page.setViewport(1440, 1000, 1);
   await delay(400);
 
@@ -673,7 +673,7 @@ try {
   await until('the adopt question (9)', () => !!document.querySelector('#su-bk-decide[data-su-decision="adopt"] #su-bk-ok'), null, 30000);
   await press('#su-bk-ok');
   // v4.12.0: the repository is named by the Connection row ("Connected to …").
-  await until('connected to that repository', () => { const r = document.querySelector('.syn-page [data-kit-row="connection"]'); return !!document.getElementById('btn-sync-now') && !!r && /Connected to .*friend/.test(r.textContent); }, null, 60000);
+  await until('connected to that repository', () => { const r = document.querySelector('.syn-page [data-kit-row="connection"]'); return !!document.getElementById('btn-sync-now') && !!r && /Connection.*friend/.test(r.textContent); }, null, 60000);
   await delay(300);
   await closeSetup();
   step('Use that repository instead → Connect: connected to the other repository (adopted), focus not on body', await notBody(), JSON.stringify(await active()) + ' ' + await sentence());
@@ -681,8 +681,8 @@ try {
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'after-adopt.md'), page1('After adopt'));
   await press('#btn-sync-now');
   await settled('the sync after adopting');
-  const adoptOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('...Back up now finishes: the new page reached that repository', !!adoptOut && /Backed up/.test(adoptOut) && !/Sync complete|pushed/.test(adoptOut)
+  const adoptOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('...Back up now finishes: the new page reached that repository', !!adoptOut && /is backed up/.test(adoptOut) && !/Sync complete|pushed/.test(adoptOut)
     && /after-adopt\.md/.test(execFileSync('git', ['--git-dir', FRIEND, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()), adoptOut);
   await shot('14-use-that-repository-synced-1440-dark');
 

@@ -158,7 +158,7 @@ try {
   };
   const homeReady = () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]') && !!document.querySelector('.hm-presence') && !document.querySelector('.hm-needs[aria-busy]');
   const prjReady = () => !!document.querySelector('.prj-page [role="tablist"]');
-  const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 .kit-op-status');
+  const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 #syn-line');
   const tab = async (id) => { await pressAt('#prj-tab-' + id); await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id); await delay(800); };
   const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\bsams-macbook\b|\bearly-computing\b|\bnight-sky\b/;
 
@@ -394,20 +394,20 @@ try {
   // ═══ Backup (b2, b3, b4, b5, e1, then Back up now → b1, p3) ═══════════════
   await go('sync', backupReady);
   const b2 = await page.evaluate(() => ({
-    status: document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim(),
-    needs: ((document.querySelector('.syn-v412 .kit-band-needs') || {}).textContent || '').replace(/\s+/g, ' '),
+    status: document.querySelector('.syn-v412 #syn-line .kl-words').innerText.replace(/\s+/g, ' ').trim(),
+    needs: ((document.querySelector('.syn-v412 #syn-line') || {}).textContent || '').replace(/\s+/g, ' '),
     glance: document.querySelector('.syn-v412 [data-syn-glance]').textContent.replace(/\s+/g, ' '),
     rows: [...document.querySelectorAll('.syn-v412 [data-kit-row]')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
     body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
   }));
-  step('b2: "15 changes on this computer are not backed up." — the same 15 as Home', /^15 changes on this computer are not backed up\./.test(b2.status), b2.status);
-  step('b2 D5: the need counts the oldest change, the node says the last backup', /15 changes not backed up · the oldest is 4 days old/.test(b2.needs) && /last backup 4 days ago/.test(b2.glance), JSON.stringify({ n: b2.needs.slice(0, 200), g: b2.glance.slice(0, 300) }));
+  step('b2: "15 changes not backed up" — the same 15 as Home', /^15 changes not backed up/.test(b2.status), b2.status);
+  step('b2 D5: the need counts the oldest change, the node says the last backup', /15 changes not backed up · the oldest is 4 days old/.test(b2.needs) && /Last backup 4 days ago/.test(b2.glance), JSON.stringify({ n: b2.needs.slice(0, 200), g: b2.glance.slice(0, 300) }));
   step('b2 G6: MacBook Pro "Backed up 20 min ago" — the same as Home and Agents\' brain', /MacBook Pro[^]*Backed up 20 min ago/.test(b2.glance), b2.glance.slice(0, 400));
   // RETIRED BY NAME (fix round 2, H3): 'b2 D3: its edge says "↓ 2 not here yet" (never cut)'.
-  step('b2 H3: "↓ 2 to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /↓ 2 to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
+  step('b2 H3: "↓ 2 to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /2 to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
   step('b2 H1: MacBook Pro’s node says its newer save waits on GitHub', /1 newer handoff waiting on GitHub · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
   step('b2 H6: GitHub’s node shows no file count in Simple', !/\d+ files/.test(b2.glance), b2.glance.slice(0, 400));
-  step('b2 D4/G5: the Changes row names domains — "Early Computing 12 · Night Sky 3"', b2.rows.some((r) => /in 2 domains · Early Computing 12 · Night Sky 3/.test(r)), JSON.stringify(b2.rows));
+  step('b2 D4: no Changes row; "15 to send" opens them', !b2.rows.some((r) => /changes here/.test(r)) && /15 to send/.test(b2.glance), JSON.stringify(b2.rows));
   step('b2 G1/G4: no "dated ahead", no git words, no slugs (Simple)', !NOT_SIMPLE.test(b2.body), (b2.body.match(NOT_SIMPLE) || [])[0]);
   await shot('b2-backup-needs-you');
   await setPro(true);
@@ -446,20 +446,20 @@ try {
 
   // Back up now: sends this computer's 15, brings MacBook Pro's 2 in.
   await pressAt('#btn-sync-now');
-  await until('the run to settle', () => { const b = document.getElementById('btn-sync-now'); return b && !b.disabled && !/Backing up/.test(b.textContent); }, null, 90000);
-  await until('the page to re-read', () => /Your knowledge is backed up/.test((document.querySelector('.syn-v412 .kit-op-status') || {}).textContent || ''), null, 30000).catch(() => null);
+  await until('the run to settle', () => { const b = document.getElementById('btn-sync-now'); return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !/Backing up/.test(b.textContent); }, null, 90000);
+  await until('the page to re-read', () => /Your knowledge is backed up/.test((document.querySelector('.syn-v412 #syn-line') || {}).textContent || ''), null, 30000).catch(() => null);
   await delay(1200);
   const b1 = await page.evaluate(() => ({
-    status: document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim(),
+    status: document.querySelector('.syn-v412 #syn-line .kl-words').innerText.replace(/\s+/g, ' ').trim(),
     body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
     rail: !!document.querySelector('#rail .rail-btn[data-view="sync"] .rail-need'),
     glance: document.querySelector('.syn-v412 [data-syn-glance]').textContent.replace(/\s+/g, ' '),
-    otherState: ((document.querySelector('.syn-v412 [data-syn-glance] [data-gl-node]:not([data-gl-this]):not([data-gl-node="github"]) .kit-mk') || {}).getAttribute || (() => null)).call(document.querySelector('.syn-v412 [data-syn-glance] [data-gl-node]:not([data-gl-this]):not([data-gl-node="github"]) .kit-mk'), 'data-state'),
+    otherState: (() => { const m = document.querySelector('.syn-v412 .syn-out .syn-out-state .kit-mk-ready'); return m ? 'ready' : null; })(),
   }));
-  step('b1 D2/V-4/H6: the outcome is "Backed up — sent N changes to GitHub, brought in 2 changes from GitHub." (one unit with "15 changes")', /Backed up — sent \d+ changes to GitHub, brought in 2 changes from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
-  step('b1 H2 (fix round 3): after the send, the GitHub → MacBook Pro link says what was sent since its last backup; its mark is neutral', /\d+ sent since MacBook Pro’s last backup/.test(b1.glance) && !/nothing waiting|waiting for MacBook Pro/.test(b1.glance) && b1.otherState !== 'ready', JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
+  step('b1 D2/V-4/H6: the outcome is "Sent N, brought in 2, just now."', /Your knowledge is backed up\s*Sent \d+, brought in 2, just now\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
+  step('b1 H2 (fix round 3): after the send, the GitHub → MacBook Pro link says what was sent since its last backup; its mark is neutral', /up to \d+ waiting/.test(b1.glance) && !/nothing waiting|waiting for MacBook Pro/.test(b1.glance) && b1.otherState === null, JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
   step('b1 H4: no raw path in Simple', !/\/var\/folders|\/Users\//.test(b1.body), (b1.body.match(/\/var\/folders\S*/) || [''])[0]);
-  step('b1: "Your knowledge is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your knowledge is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
+  step('b1: "Your knowledge is backed up", 97 original files in their row; the rail ◆ is gone', /^Your knowledge is backed up/.test(b1.status) && /97 original files are only on this computer/.test(b1.body) && !b1.rail, b1.status);
   await shot('b1-backup-safe');
   await shotRail('rail-c-zero');
   const zeroRail = await railBadge();
@@ -521,8 +521,8 @@ try {
   await shot('h3-home-pending');
   await shotRail('rail-a-pending');
   await go('sync', backupReady);
-  const bA = await page.evaluate(() => document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim());
-  step('Q0 (a): the Backup page’s headline says the same number', new RegExp('^' + a.chip + ' changes? on this computer (is|are) not backed up').test(bA), bA);
+  const bA = await page.evaluate(() => document.querySelector('.syn-v412 #syn-line .kl-words').innerText.replace(/\s+/g, ' ').trim());
+  step('Q0 (a): the Backup page’s headline says the same number', new RegExp('^' + a.chip + ' changes? (here (is|are) )?not backed up').test(bA), bA);
   step('Q0 (c): after Back up now (0 waiting, no need) the rail drew NOTHING', zeroRail.state === null && zeroRail.text === '', JSON.stringify(zeroRail));
   await page.setViewport(375, 812, 2);
   await go('sync', backupReady);
