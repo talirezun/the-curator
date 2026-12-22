@@ -1,6 +1,10 @@
 import { buildGraph } from '../graph.js';
 import { isValidDomain } from '../util.js';
 import { rankNodes, displayScore } from '../search-score.js';
+import { excerptFor, exactLines } from '../../src/brain/detail-lookup.js';
+
+/** How long a result's excerpt is, at most; the phone's reader (cloud-index-read.js) uses the same. */
+const EXCERPT_MAX = 280;
 
 export const searchWikiDefinition = {
   name: 'search_wiki',
@@ -12,7 +16,10 @@ export const searchWikiDefinition = {
     '"encrypt" finds "encryption"; a version such as 0.4.11 or gpt-5.6 is one term; ' +
     'a rare word counts for more than a common one, ' +
     'repeats count less each time, and a page whose slug or title is the query ' +
-    'ranks first.',
+    'ranks first. Each result\'s excerpt is the page\'s own line that best answers the ' +
+    'query (1,000 finds 1.000, 12% finds 12 percent, 2026-11-08 finds 8 November 2026). ' +
+    'When the query names a figure, date, name or version, `exact_lines` gives the lines that ' +
+    'hold it anywhere in the domain, best first, word for word; `more_exact_lines` says how many more exist at least.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -29,31 +36,24 @@ export async function searchWikiHandler({ query, domain, max_results = 10 }, sto
   const graph = await buildGraph(domain, storage);
   if (graph.nodes.size === 0) return `No wiki pages found in domain "${domain}".`;
 
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return 'Empty query.';
-
-  const hits = [];
-  for (const { node, score } of rankNodes(graph.nodes.values(), query)) {
-    const firstIdx = node.body.toLowerCase().indexOf(terms[0]);
-    const excerpt = firstIdx >= 0
-      ? node.body.slice(Math.max(0, firstIdx - 80), firstIdx + 200).replace(/\s+/g, ' ').trim()
-      : node.body.slice(0, 200).replace(/\s+/g, ' ').trim();
-
-    hits.push({
-      slug: node.slug,
-      path: node.path,
-      type: node.type,
-      tags: node.tags,
-      score: displayScore(score),
-      outgoing_count: node.outgoing.length,
-      backlink_count: node.backlinks.length,
-      excerpt,
-    });
-  }
+  if (!query.trim()) return 'Empty query.';
 
   // rankNodes returns the hits already ordered (exact name, then the unrounded
   // score, then page order); they are not re-sorted on the rounded score.
-  const top = hits.slice(0, max_results);
+  const hits = rankNodes(graph.nodes.values(), query);
+  const top = hits.slice(0, max_results).map(({ node, score }) => ({
+    slug: node.slug,
+    path: node.path,
+    type: node.type,
+    tags: node.tags,
+    score: displayScore(score),
+    outgoing_count: node.outgoing.length,
+    backlink_count: node.backlinks.length,
+    excerpt: excerptFor(node.body, query, EXCERPT_MAX),
+  }));
+  // A query that asks for a detail also gets the lines that hold it, from every
+  // page and the sources' kept texts, in the order Ask reads them (absent when none).
+  const exact = await exactLines(domain, query, graph.nodes.values());
 
   return {
     query,
@@ -61,6 +61,7 @@ export async function searchWikiHandler({ query, domain, max_results = 10 }, sto
     total_matches: hits.length,
     returned: top.length,
     results: top,
+    ...(exact.lines.length ? { exact_lines: exact.lines, ...(exact.more ? { more_exact_lines: exact.more } : {}) } : {}),
   };
 }
 

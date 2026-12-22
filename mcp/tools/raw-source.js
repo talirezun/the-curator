@@ -46,7 +46,8 @@ export const getRawSourceDefinition = {
     'Returns extracted plain text (PDFs are text-extracted, never sent as binary), capped in ' +
     'size — the response tells you if it was truncated. Original files live only on the ' +
     'computer that added them and are not backed up, so a source may be recorded but absent; ' +
-    'in that case you still get its filename, size and the date it was added.',
+    'in that case you get the text kept from it when it was added, if there is one, else its ' +
+    'filename, size and the date it was added.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -85,6 +86,33 @@ export function summaryPathFromSlug(input) {
   return `summaries/${s}.md`;
 }
 
+/** The answer from the kept text of a source, or null when none is kept. */
+async function keptAnswer(domain, summaryPath, cap) {
+  const { keptTextOf } = await import('../../src/brain/detail-lookup.js');
+  const kept = await keptTextOf(domain, summaryPath);
+  if (!kept) return null;
+  const text = kept.text.slice(0, cap);
+  const cut = text.length < kept.text.length;
+  return {
+    ok: true,
+    found: true,
+    domain,
+    summary: summaryPath,
+    from: 'kept-text',
+    message: 'The original file could not be read on this computer. This is the text The Curator kept from it when it was added.',
+    truncated: cut || kept.truncated,
+    total_chars: kept.text.length,
+    returned_chars: text.length,
+    ...(cut || kept.truncated ? {
+      truncation_notice: (cut
+        ? `This is the FIRST ${text.length} of ${kept.text.length} characters that were kept. `
+        : 'Only the first part of the source was kept. ')
+        + 'Do not treat it as the complete source; if what you need is not here, say so rather than assuming the document does not contain it.',
+    } : {}),
+    text,
+  };
+}
+
 export async function getRawSourceHandler(args, storage) {
   const { slug, max_chars } = args || {};
 
@@ -120,7 +148,15 @@ export async function getRawSourceHandler(args, storage) {
     };
   }
 
+  const cap = Number.isFinite(max_chars) && max_chars > 0
+    ? Math.min(Math.floor(max_chars), MAX_EXTRACT_CHARS)
+    : MAX_EXTRACT_CHARS;
+
   if (!found.found) {
+    // v4.22.0: the text kept from the source when it was added goes where the
+    // brain goes, so a second computer reads it without the file.
+    const kept = await keptAnswer(domain, summaryPath, cap);
+    if (kept) return { ...kept, declared_source: found.declaredSource || null };
     // Missing blob is the interesting case: raw/ is gitignored and does not
     // sync, so a second machine legitimately has the record and not the file.
     // Report what IS known rather than a bare "not found" — the filename,
@@ -145,13 +181,11 @@ export async function getRawSourceHandler(args, storage) {
     };
   }
 
-  const cap = Number.isFinite(max_chars) && max_chars > 0
-    ? Math.min(Math.floor(max_chars), MAX_EXTRACT_CHARS)
-    : MAX_EXTRACT_CHARS;
-
   const extracted = await readRawSourceText(found.absPath, cap);
 
   if (!extracted.ok) {
+    const kept = await keptAnswer(domain, summaryPath, cap);
+    if (kept) return { ...kept, filename: found.filename };
     // Binary or unreadable. We still report the file's identity — that it
     // exists and how big it is — but never its bytes.
     return {

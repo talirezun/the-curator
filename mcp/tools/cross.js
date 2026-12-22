@@ -1,5 +1,9 @@
 import { buildGraph } from '../graph.js';
 import { rankNodesWithMeta, heldWholeTerms, displayScore } from '../search-score.js';
+import { excerptFor } from '../../src/brain/detail-lookup.js';
+
+/** As EXCERPT_MAX in search.js, shorter: a cross-domain answer carries more results. */
+const CROSS_EXCERPT_MAX = 220;
 
 // A query word common in one domain gives that domain a near-zero weight, and the
 // FLAT slug/tag bonuses divided by it put that domain's pages ahead of every
@@ -32,8 +36,7 @@ export async function searchCrossHandler({ query, max_results_per_domain = 5 }, 
   const domains = await storage.listDomains();
   if (domains.length === 0) return 'No domains found.';
 
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return 'Empty query.';
+  if (!query.trim()) return 'Empty query.';
 
   // MERGING (2026-11-14). Each domain's scores depend on that domain's own page
   // count and word frequencies, so raw scores from two domains are not comparable
@@ -54,12 +57,8 @@ export async function searchCrossHandler({ query, max_results_per_domain = 5 }, 
     const ranked = meta.hits.slice(0, max_results_per_domain);
     const weight = meta.weight;
     for (const { node, score, exact } of ranked) {
-      const firstIdx = node.body.toLowerCase().indexOf(terms[0]);
-      const excerpt = firstIdx >= 0
-        ? node.body.slice(Math.max(0, firstIdx - 60), firstIdx + 160).replace(/\s+/g, ' ').trim()
-        : node.body.slice(0, 160).replace(/\s+/g, ' ').trim();
       merged.push({
-        hit: { domain, slug: node.slug, type: node.type, tags: node.tags, score: displayScore(score), excerpt },
+        hit: { domain, slug: node.slug, type: node.type, tags: node.tags, score: displayScore(score), excerpt: excerptFor(node.body, query, CROSS_EXCERPT_MAX) },
         exact, score, norm: score / Math.max(weight, WEIGHT_FLOOR),
       });
     }
