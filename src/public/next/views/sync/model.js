@@ -20,7 +20,7 @@ import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
 import { AUTO_BACKUP } from '../../shared/words.js';
 import { tokenLine } from '../setup/github.js';
 import { FIX_IN_SETUP } from '../projects/doors.js';
-import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING } from '../../shared/verbs.js';
+import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_FROM_IT } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
 export const SYNC_TABS_ID = 'synt';
@@ -400,7 +400,7 @@ export function stateOfOthers(f, now) {
     const out = {
       id: o.key || o.name, name: o.name,
       when: known ? withAge('Backed up', ageOf(o.lastBackupAt, now)) : 'Last backup not known here',
-      saves: Number.isInteger(o.savesWaiting) && o.savesWaiting > 0 ? SAVES_WAITING(o.savesWaiting) : '',
+      saves: Number.isInteger(o.savesWaiting) && o.savesWaiting > 0 ? SAVES_FROM_IT(o.savesWaiting) : '',
     };
     if (f.incoming === null) return { ...out, state: 'not checked', tone: 'dim' };
     if (!known || n === null) return { ...out, state: 'not known here', tone: 'dim' };

@@ -1396,7 +1396,7 @@ function renderConfigured(s) {
   const asks = SP.primaryCount(alertsHtml) > 0;
   let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
   if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
-  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || SP.primaryCount(pictureHtml) > 0);
+  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0);
   const place = p.header;
   const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro, auto }));
 

@@ -329,7 +329,7 @@ export const LINE_ID = 'syn-line';
 /** What stands under a line's words: the support line, the quiet seconds, its button(s). */
 function underLine(l, m, first) {
   const b = l.ask ? deletionButtonsHtml(m.askDetails, { disabled: m.disabled })
-    : l.fix ? fixButton(l.fix, { primary: true, disabled: m.disabled, holds: l.fix.fix.act === 'back-up-now' })
+    : l.fix ? fixButton(l.fix, { primary: true, disabled: m.disabled })
       : !l.button ? ''
         : l.button.door ? button({ kind: 'primary', label: l.button.label, attrs: { 'data-setup-door': JSON.stringify(l.button.door) } })
           : button({ kind: first ? 'primary' : 'secondary', label: l.button.label, disabled: !!m.disabled, id: l.button.act === 'try-again' ? 'btn-sync-again' : 'btn-sync-now',

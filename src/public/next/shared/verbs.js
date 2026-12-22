@@ -57,6 +57,8 @@ export const AS_OF_BACKUP = (age) => 'as of its last backup, ' + age;
 // (Home's Back up now row, Agents' brain's lanes and Backup's node all say it).
 export const SAVES_WAITING = (n) => (n === 1 ? '1 newer handoff waiting on GitHub · Back up now brings it in'
   : n + ' newer handoffs waiting on GitHub · Back up now brings them in');
+/** The same, in the box of the computer it comes from, whose own state ("nothing waiting") is about what waits FOR it. */
+export const SAVES_FROM_IT = (n) => (n === 1 ? '1 newer handoff from it · Back up now brings it in' : n + ' newer handoffs from it · Back up now brings them in');
 
 export const VERBS = Object.freeze({
   CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN,
