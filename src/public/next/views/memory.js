@@ -203,14 +203,6 @@ import { writeClipboard, markCopied } from '../shared/copy.js';
 import { failText, supportOf, errorLines } from '../shared/foundations-init.js';
 
 
-// The standing brief's wall. src/routes/memory.js refuses a longer document
-// with 400 `brief_too_large`, so the editor shows the limit rather than
-// letting someone write past it and lose the write. Read as BYTES because that
-// is what the route measures — a brief full of em-dashes and arrows runs out
-// sooner than its character count suggests, and a counter that said otherwise
-// would be wrong in the direction that costs the user their text.
-const BRIEF_MAX_BYTES = 32768;
-
 // ── THE SESSION BUDGET, MIRRORED (v3.62.0) ───────────────────────────────
 //
 // The store's `CONTEXT_MAX_BYTES_DEFAULT`: how many bytes of document BODIES a
@@ -1148,91 +1140,6 @@ function rememberProject(domain, project) {
   }
 }
 
-// ── Remembering which of the two folds you had open (v3.58.0) ─────────────
-//
-// THE DEFAULT IS CLOSED, AND IT IS A DEFAULT RATHER THAN A STATE. The
-// maintainer's report on the v3.56.0 page was that the standing brief "is
-// usually a page or more and takes a lot of scrolling", and the measurement
-// agreed: on this repo's own `curator` project the brief block was 2,100px of
-// a 3,241px page — 65% of the screen given to the one section that changes
-// least. Both long sections are folds now, both start shut, and the summary
-// line carries enough to decide whether to open.
-//
-// WHY THIS IS PERSISTED AND `openFolds` ALONE IS NOT ENOUGH. `state.openFolds`
-// is rebuilt by `freshState()` on every mount, so a fold opened before a walk
-// to the Wiki and back would be shut again — which is the same "the app forgot
-// what I was doing" complaint one layer up from the one the last-project map
-// already answers. Same key shape, same discipline, same failure mode: this is
-// a convenience, so a browser that refuses storage must make the app FORGET,
-// never break.
-//
-// ONLY `true` IS KEPT ON READ. Closed is the default, so an absent key and a
-// stored `false` mean exactly the same thing, and storing the difference would
-// invent a third state ("deliberately closed") that nothing reads. That also
-// bounds what a hand-edited value can do to `renderBrief`/`renderJournal`: the
-// map they see holds nothing but `true` under a known name.
-//
-// THE WRITE IS NOT HERE. It is inlined in `wire()`'s toggle listener, which may
-// not name a module-level helper — that function is lifted by brace-matching
-// and EXECUTED against a hand-written set of stubs in
-// scripts/test-agent-instructions.js, so a call to `rememberFold(...)` there
-// would be a ReferenceError, i.e. a crash rather than a failing assertion (the
-// v3.11.0 shape this file warns about twice). The duplicated key literal is
-// pinned against this constant by scripts/test-next-memory-view.js §19.
-const FOLDS_KEY = 'curator-memory-folds-v1';
-// `streams` joined in v3.62.0, when the work-stream table became a fold of its
-// own inside step ②. It is the one long list on this page that could not be put
-// away — WS_STEP_ALL_MAX is 20 rows — and v3.58.0's measurement (the page
-// 3,241 → 1,278px once the brief and the journal folded) is the reason.
-// `capture` joined in v3.63.0 with the honesty meter's session list. The
-// READING above it never folds (v3.16.1) — only the per-session detail does.
-// `saved` joined in v3.64.2 and its ROW LEFT in v3.65.1 — "Last saved" said what
-// the MEMORY overview tile and the Handoffs row's own summary already say, in a
-// second shape (a card wrapping a row, whose reading ended 15px short of every
-// other row's). The NAME stays for the same reason `knowledge` does, one line
-// down: a user who had it open before updating has `{"saved": true}` on disk,
-// and dropping the name would make that value unreadable rather than harmless.
-// `knowledge` stays in the list although step ③ no longer uses it, for exactly
-// that reason.
-// v3.67.0: step ④'s three rows joined the list. `receives` is the one row on
-// this page that is OPEN by default, so it is the one key whose stored `false`
-// is kept too (below).
-// v3.77.0: step 5's three rows.
-const FOLD_KEYS = ['brief', 'journal', 'foundations', 'streams', 'capture', 'saved', 'knowledge',
-  'receives', 'window', 'reach', 'setup-tools', 'setup-repo', 'setup-computers'];
-// The per-domain form step ③ writes since v3.65.0, and the ONLY dynamic key
-// this map accepts. The alphabet is the domain-name one and the length bound
-// is the store's, so a hand-edited value can add at most a bounded number of
-// `true`s under names nothing else reads.
-const KNOWLEDGE_FOLD_RE = /^knowledge-[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-
-export function readRememberedFolds() {
-  try {
-    const raw = localStorage.getItem(FOLDS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out = {};
-    for (const k of FOLD_KEYS) if (parsed[k] === true) out[k] = true;
-    // A default-open row remembers being CLOSED; every other row remembers
-    // being opened. One key, because only one row is open by default.
-    if (parsed.receives === false) out.receives = false;
-    // ── ONE KEY PER KNOWLEDGE DOMAIN (v3.65.0, P10) ───────────────────
-    // Step ③ is one row per chosen wiki, so its keys carry the domain:
-    // `knowledge-<slug>`. NO NEW localStorage KEY — these live in the same
-    // map under the same name, so scripts/test-ui-state.js's registry does
-    // not move. The grammar is what bounds a hand-edited value: the slug is
-    // the domain-name alphabet and at most 64 characters, and only `true`
-    // survives, exactly as for the six fixed names above.
-    for (const k of Object.keys(parsed)) {
-      if (parsed[k] === true && KNOWLEDGE_FOLD_RE.test(k)) out[k] = true;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
 // ── Load ─────────────────────────────────────────────────────────────────
 
 /**
@@ -1596,7 +1503,6 @@ let pendingNeedsFocus = null;
 let computersRead = null;
 let computersAsked = false;
 export function prjComputerNames() { return computerNameMap(computersRead); }
-export function prjComputersRaw() { return computersRead; }
 let computersInFlight = null;
 /** GET /api/computers, shared by Projects and Home (one read, kept). */
 export function loadComputers(force) {
@@ -4695,129 +4601,6 @@ function newerOnAnotherMachine(scopes, d) {
 }
 
 /**
- * HOW BIG THE DRAFT IS, in the two units that matter.
- *
- * BYTES ARE THE WALL. src/routes/memory.js refuses a longer brief with 400
- * `brief_too_large`, and it measures UTF-8 bytes — so a brief full of
- * em-dashes, arrows and accented names runs out sooner than its character
- * count suggests. A counter that said "31,900 characters" while the route was
- * about to refuse 33,100 bytes would be wrong in the one direction that costs
- * the user the text they just wrote.
- *
- * WORDS ARE THE UNIT A WRITER THINKS IN, and they are the reason both are
- * shown: "24,000 of 32,768 bytes" answers "will this save?", "410 words"
- * answers "is this a brief or a novel?". Neither substitutes for the other.
- *
- * `TextEncoder` is the measurement the route uses and is available in every
- * browser this app supports and in Node; there is deliberately no fallback to
- * `.length`, because a silent fallback would report the wrong unit under the
- * same label.
- */
-function briefStats(text) {
-  const s = typeof text === 'string' ? text : '';
-  const bytes = new TextEncoder().encode(s).length;
-  const words = s.trim() ? s.trim().split(/\s+/).length : 0;
-  return { bytes, words, over: bytes > BRIEF_MAX_BYTES };
-}
-
-/**
- * WHAT ESCAPE SHOULD DO, as a value rather than as a branch.
- *
- * Three answers, and the shape is views/shared-brain-wizard.js's
- * `dismissDecision` — the same question was answered there for a wizard that
- * can be mid-flight, and giving it one name in both places means the next
- * reader learns the vocabulary once.
- *
- *   'blocked' — a save is in flight. Closing now would leave the user with no
- *               idea whether their text reached disk, and the reply cannot be
- *               cancelled. Escape does nothing and the editor says why.
- *   'confirm' — the draft differs from what was loaded. Escape must NOT throw
- *               that away silently: it raises an inline Discard / Keep editing
- *               bar, in flow, rather than a modal, because the text the user
- *               would lose has to stay visible while they decide.
- *   'close'   — nothing has changed. Escape closes, which is what Escape means.
- *
- * Pure, and takes the edit record rather than reading `state`, so the three
- * answers can be driven directly.
- */
-function briefDismissDecision(e) {
-  if (!e) return 'close';
-  if (e.busy) return 'blocked';
-  return (e.text || '') !== (e.loaded || '') ? 'confirm' : 'close';
-}
-
-/**
- * A starting brief, offered when there is nothing to edit yet.
- *
- * The four headings are the ones the store renders and every agent read
- * returns, and the closing line says out loud that they are a starting
- * point rather than a schema — a brief with a "Roadmap" or a "How I want you
- * to work" section is a real brief, and nothing here rewrites it into these
- * four.
- */
-export const BRIEF_TEMPLATE = [
-  '## Brief',
-  '',
-  'What this project is, and what "done" looks like.',
-  '',
-  // ── THE OWNER'S ROUTING TABLE (v3.62.0) ────────────────────────────────
-  // The store's own `briefTemplate` gained this section in the same release,
-  // and the two templates are read by the same agents: the foundations flagged
-  // "read first" arrive with every session, and the rest are opened BY NAME on
-  // the brief's instruction. A template that never asks the question leaves an
-  // agent to guess which document a task needs.
-  //
-  // THE HEADING IS THE STORE'S, BYTE FOR BYTE. The prompts under it are
-  // shorter here because this template is what the pencil puts in an editor
-  // rather than what a create writes to disk.
-  '## Read before you…',
-  '',
-  'Which document to open for which kind of work.',
-  '',
-  '- ',
-  '',
-  '## Firm decisions — do not re-litigate',
-  '',
-  '- ',
-  '',
-  '## Working model',
-  '',
-  'How the pieces fit together, in a paragraph.',
-  '',
-  '## Pointers to depth',
-  '',
-  '- ',
-  '',
-  '<!-- Add any headings you like — these four are a starting point, not a schema. -->',
-  '',
-].join('\n');
-
-/**
- * THE BRIEF'S TWO CLOCKS (v3.76.0, truth audit F2).
- *
- * "The brief · updated 7 hr ago" was the FILE's mtime — and a restore, a pull
- * or a copy moves that without a word of the brief changing. The store now
- * sends the brief's OWN stamp as `writtenAt` (its provenance `on=` or its
- * `_Updated:_` line; null for a brief typed by hand), and this is what leads.
- * The file's time follows ONLY when the two differ by more than two minutes —
- * a hand edit outside the app keeps the old stamp, so the file's time is the
- * honest second clock, worded "changed on disk" rather than "edited" because a
- * pull moves it too — and it is named as the file's, never as the brief's.
- * A brief with no stamp at all says the file's time as what it is.
- *
- * Pure (exported via __testing): `{ written, file }`, each an ISO string or null.
- */
-export function briefClocks(b) {
-  if (!b || typeof b !== 'object') return { written: null, file: null };
-  const iso = (v) => (typeof v === 'string' && v && Number.isFinite(Date.parse(v)) ? v : null);
-  const written = iso(b.writtenAt);
-  const fileAt = iso(b.updatedAt);
-  const differ = !!(written && fileAt && Math.abs(Date.parse(fileAt) - Date.parse(written)) > 120000);
-  return { written, file: written ? (differ ? fileAt : null) : fileAt };
-}
-
-
-/**
  * EVERY FIGURE THIS BLOCK QUOTES, DERIVED ONCE.
  *
  * Three consumers read it — the fold's summary line, the Status block's
@@ -5977,14 +5760,5 @@ function wire(token) {
   bindSetup(document, token);
 }
 
-export const __testing = {
-  formatAge, projectMetaLine, splitHandoffPreamble,
-  keyOf, initialPick, renderProjectGroups, readRememberedProjects, BRIEF_TEMPLATE,
-  // The three pure decisions the v3.55.0 dashboard added. Exported for the
-  // same reason `initialPick` is: each is the only part of a path that makes a
-  // decision, and the rest around it is I/O or markup.
-  briefStats, briefDismissDecision, newerOnAnotherMachine,
-  // v3.76.0 truth fixes (F2, F4): the brief's two clocks, and the save clock.
-  briefClocks, effectiveSave,
-};
+export const __testing = { formatAge, projectMetaLine, splitHandoffPreamble, keyOf, initialPick, renderProjectGroups, readRememberedProjects, newerOnAnotherMachine, effectiveSave };
 
