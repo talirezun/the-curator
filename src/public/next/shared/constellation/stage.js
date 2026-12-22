@@ -184,11 +184,16 @@ const DENSITY_LIGHT = Object.freeze({ links: 1.5, min: 0.11 });
  *  the answer's dots 1.47× the rest). */
 /** S1 (owner, 2026-12-22; replaces "at the lowest brightness" of 2026-12-08 on the DARK stage): behind an answer the brain
  *  stays faintly lit. Three dimmings had multiplied to 0.3 % of a link's resting light. Now ONE: `web`, a resting link's
- *  alpha behind an answer (0.13 at rest; light goes with its square: 12 %), the same share in Full and Light; `dot`, the
+ *  alpha behind an answer (0.13 at rest; light goes with its square: 12 %), the same share in Full and Light, and
+ *  `lone` where links stand alone: one link at `web` adds half a level of 255, so the middle-sized brains that have no
+ *  overlap to add up stayed black (release review: 0.6 % of the ground lit against 9 % in the picture he approved). From
+ *  one to six times under the overlap of the dense overview (DENSITY) `web` turns into `lone`; a big brain's far links
+ *  keep `web`, and a small one's, already lifted (FEW), take that much less. `ink`: the same
+ *  on the light stage, as the alpha of a link that stands alone. `dot`, the
  *  most another page's dot may have; `lightMin`: Light's links are drawn stronger (no glow), so behind an answer the
  *  dense overview's gain may go lower there (at 20,000 pages they made a red glare). Measured at 60, 3,500 and 20,000 pages: the quoted pages stay ≥ 12× the rest's p90
  *  and ≥ 4× the median other dot (e2e-constellation-focus asks for 3). Links · All keeps its two floors. */
-const BEHIND = Object.freeze({ dot: 0.22, web: 0.045, lightMin: 0.32 });
+const BEHIND = Object.freeze({ dot: 0.22, web: 0.045, lone: 0.11, ink: 0.05, lightMin: 0.32 });
 const FOCUS_MS = 900;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -987,10 +992,10 @@ export async function mountStage(el, o) {
     webGeo.setAttribute('kpair', new THREE.BufferAttribute(wk.subarray(0, e * 2), 1));
     webGeo.setAttribute('lam', new THREE.BufferAttribute(wl.subarray(0, e * 2), 1));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
-      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin, uFocus, uRest; varying vec3 vC; varying float vF; varying float vG;\n' +
+      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin, uFocus, uRest; varying vec3 vC; varying float vF; varying float vG; varying float vB;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         // the dense overview: a link is one pixel wide, so its overlap = link length per world area × the world one pixel covers
-        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6); vG = clamp(vG, ' + (LS ? 'uDenseMin' : 'mix(uDenseMin, ' + BEHIND.lightMin.toFixed(2) + ', uFocus * step(1.5, uRest))') + ', 1.0); vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
+        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6); vB = mix(' + (LS ? '0.0, ' + BEHIND.ink.toFixed(3) : BEHIND.web.toFixed(3) + ', ' + BEHIND.lone.toFixed(3)) + ', smoothstep(1.0, 6.0, vG)); vG = clamp(vG, ' + (LS ? 'uDenseMin' : 'mix(uDenseMin, ' + BEHIND.lightMin.toFixed(2) + ', uFocus * step(1.5, uRest))') + ', 1.0); vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
         ' gl_Position = projectionMatrix * mvw; }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
@@ -1004,8 +1009,8 @@ export async function mountStage(el, o) {
       // A link with a faint end (vF): not drawn under The answer's, drawn at FAINT_ALPHA of All's under All.
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
-        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf * vG); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink * mix(vG, 1.0, uFade); gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
-        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(mix(0.13 * uRest, 0.045, uFade), ' + BEHIND.web.toFixed(3) + ' * uRest, uFocus); a = min(a * uFewLink, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
+        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; varying float vB; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf * vG); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink * mix(vG, 1.0, uFade); gl_FragColor = vec4(vC, max(min(a, 1.0) * wf, vB * uFocus)); }'
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; varying float vB; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(mix(0.13 * uRest, 0.045, uFade) * uFewLink, max(' + BEHIND.web.toFixed(3) + ' * uRest * uFewLink, vB * uRest / uFewLink), uFocus); a = min(a, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;

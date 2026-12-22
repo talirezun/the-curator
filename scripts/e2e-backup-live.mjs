@@ -350,7 +350,7 @@ try {
     step('a refused token leads to Setup, not to the same press', !s.again && /Fix in Setup/.test(await T('#syn-line')) && s.primaries === 1, s);
   });
 
-  await part('H', async () => {
+  await part('K', async () => {
     await run();
     const n = hits['/api/sync/sync'];
     begin('look'); begin('ask'); begin('in', { n: 21 }); begin('join'); begin('look'); begin('send', { n: 1 });

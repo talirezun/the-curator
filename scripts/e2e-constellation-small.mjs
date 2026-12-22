@@ -201,6 +201,22 @@ try {
       const inView = (p) => p && p[0] > 2 && p[1] > 2 && p[0] < img.width - 2 && p[1] < img.height - 2;
       const L = xy.filter((x) => x.lit && inView(x.p)).map((x) => Y(x.p)); const R = xy.filter((x) => !x.lit && inView(x.p)).map((x) => Y(x.p)); return { lit: Math.round(Math.min(...L)), rest: Math.round(Math.max(0, ...R)), n: [L.length, R.length] }; })();
     step('★ the answer focus in a small brain: the dimmest answer page is ≥ 3 × the brightest other page', peak.n[0] >= 2 && peak.lit >= 3 * peak.rest, peak);
+    // S1 in a brain of a middle size (release review of v4.22.0: its links were black behind an answer, where the approved
+    // picture has about 9 % of the ground lit): links that stand alone are seen, in both themes, and the answer stays far above them.
+    for (const w of ['150', '500']) for (const theme of ['dark', 'light']) {
+      const ns = worlds.get(w).doms[0].layout.nodes; const q = [3, 9, 21].map((i, k) => ({ n: k + 1, ref: { domain: NAMES[0], path: ns[i].path }, title: ns[i].title }));
+      await open(w, { theme });
+      await page.evaluate((d, c) => { window.__stage.beginAnswer({ domain: d, question: 'q', readCount: 3, restore: true }); window.__stage.settle({ cited: c }); }, NAMES[0], q);
+      await asleep(); await delay(200); const im = await shot({ name: 'answer-' + w + '-' + theme });
+      const at = await page.evaluate((ps, d) => { const n = window.__stage.debug().nav; return ps.map((p) => n.screen({ domain: d, path: p })).filter(Boolean); }, q.map((x) => x.ref.path), NAMES[0]);
+      const px = (x, y) => { const i = (Math.round(y) * im.width + Math.round(x)) * im.channels; return [im.data[i], im.data[i + 1], im.data[i + 2]]; };
+      const ground = []; for (let y = 6; y < im.height - 6; y += 2) for (let x = 6; x < im.width - 6; x += 3) if (!at.some(([a, b]) => Math.hypot(a - x, b - y) < 40)) ground.push(px(x, y));
+      const mid = [0, 1, 2].map((c) => { const v = ground.map((p) => p[c]).sort((a, b) => a - b); return v[v.length >> 1]; });
+      const off = (p) => Math.max(...p.map((v, c) => Math.abs(v - mid[c])));
+      const lit = Math.round(1000 * ground.filter((p) => off(p) >= 8).length / ground.length) / 10; const strong = Math.round(1000 * ground.filter((p) => off(p) >= 80).length / ground.length) / 10;
+      const dot = Math.min(...at.map(([x, y]) => { let m = 0; for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) m = Math.max(m, off(px(x + a, y + b))); return m; }));
+      step('★ ' + w + ' pages, ' + theme + ': behind an answer the brain is faintly lit, the answer far above it', lit >= 3 && strong < 1 && dot >= 100, { groundLit: lit + ' %', strong: strong + ' %', dimmestQuoted: dot });
+    }
   };
   if (ONLY === 'frame') await frame();
   else if (ONLY === 'answer') await smallAnswer();
