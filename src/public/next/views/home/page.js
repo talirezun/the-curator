@@ -141,18 +141,28 @@ function pageAttrs(t) {
   return { 'data-hm-act': 'tasks', 'data-hm-domain': t.domain, 'data-hm-project': t.project, ...(t.task ? { 'data-hm-task': t.task } : {}), ...(t.plan ? { 'data-hm-plan': '1' } : {}), ...(t.held ? { 'data-hm-held': t.held } : {}) };
 }
 
-function card(brain, c, loading) {
+/** v4.22.0 (B2 F7): what a card's row opens: the domain, the Shared Brain or the project it names. */
+function openAttrs(brain, r) {
+  if (brain === 'you') return { 'data-hm-act': 'review', 'data-hm-target': r.key };
+  if (brain === 'team') return { 'data-hm-act': 'team-brain', 'data-hm-target': r.key };
+  return { 'data-hm-act': 'open', 'data-hm-domain': r.target.domain, 'data-hm-project': r.target.project };
+}
+const attrText = (a) => Object.entries(a).map(([k, v]) => ' ' + k + '="' + esc(v) + '"').join('');
+
+function card(brain, c, loading, all) {
   const name = BRAIN_NAMES[brain];
   const head = '<header class="hm-card-head">' + brainTile(brain) + '<h2 class="hm-card-title">' + esc(name) + '</h2>' +
     (brain === 'agents' ? infoTip({ id: 'hm-agents-info', key: 'home.agents-brain' }) : '') +
     // v4.21.0: no Open here — the map's brain node is the one door to each brain.
     '</header>';
   if (loading) return '<article class="hm-card" data-brain="' + brain + '" aria-busy="true">' + head + skeletonRows(3) + '</article>';
+  const shown = all && c.rest ? c.rows.concat(c.rest) : c.rows;
   const rows = c.rows.length
-    ? c.rows.map((r) => '<div class="hm-row"><span class="hm-row-ic" aria-hidden="true">' + icon(brain === 'you' ? 'domain' : brain === 'team' ? 'team' : 'project', { size: 15 }) + '</span>' +
-        '<span class="hm-row-text"><span class="hm-row-title" title="' + esc(r.title) + '">' + esc(r.title) + '</span>' + (r.sub ? '<span class="hm-row-sub" title="' + esc(r.sub) + '">' + esc(r.sub) + '</span>' : '') + '</span>' +
+    ? shown.map((r) => '<div class="hm-row"><span class="hm-row-ic" aria-hidden="true">' + icon(brain === 'you' ? 'domain' : brain === 'team' ? 'team' : 'project', { size: 15 }) + '</span>' +
+        '<span class="hm-row-text hm-row-open" role="link" tabindex="0" id="hm-card-open-' + esc(String(r.key).replace(/[^A-Za-z0-9_-]/g, '-')) + '"' + attrText(openAttrs(brain, r)) + '><span class="hm-row-title" title="' + esc(r.title) + '">' + esc(r.title) + '</span>' + (r.sub ? '<span class="hm-row-sub" title="' + esc(r.sub) + '">' + esc(r.sub) + '</span>' : '') + '</span>' +
         // v4.19.1 (F47): a project's word that has a fix is the press to it.
-        stateDoor(mark(r.kind, r.word), r.door || null, { word: r.word, about: r.title, id: 'hm-card-door-' + r.key, ...(r.page ? { attrs: pageAttrs(r.page), act: 'open the project' } : {}) }) + '</div>').join('') + (c.more ? '<p class="hm-more">and ' + fmtCount(c.more) + ' more</p>' : '')
+        stateDoor(mark(r.kind, r.word), r.door || null, { word: r.word, about: r.title, id: 'hm-card-door-' + r.key, ...(r.page ? { attrs: pageAttrs(r.page), act: 'open the project' } : {}) }) + '</div>').join('')
+      + (c.more && !all ? '<p class="hm-more">' + button({ kind: 'quiet', size: 'sm', label: 'and ' + fmtCount(c.more) + ' more', id: 'hm-more-' + brain, attrs: { 'data-hm-act': 'more', 'data-hm-brain': brain } }) + '</p>' : '')
     : '<p class="hm-empty">' + esc(c.empty) + '</p>';
   return '<article class="hm-card" data-brain="' + brain + '">' + head + rows + '</article>';
 }
@@ -357,7 +367,7 @@ export function homePageHtml(m) {
   const missing = Array.isArray(m.missing) && m.missing.length
     ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'
     : '';
-  const cards = '<div class="hm-cards">' + HOME_BRAINS.map((b) => card(b, (m.cards && m.cards[b]) || { rows: [], more: 0, empty: '' }, !!m.loading)).join('') + '</div>';
+  const cards = '<div class="hm-cards">' + HOME_BRAINS.map((b) => card(b, (m.cards && m.cards[b]) || { rows: [], more: 0, empty: '' }, !!m.loading, !!(m.allRows && m.allRows.has(b)))).join('') + '</div>';
   // v4.21.0: "When you have time" goes after the brain cards (Home's order: what needs me → what is
   // happening now → how it all connects → what is in it → what can wait).
   const later = !m.loading && m.levels ? levelsHtml(m.levels, m.snoozed, ['grey']) : '';

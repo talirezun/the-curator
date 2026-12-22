@@ -1,0 +1,138 @@
+/* shared/live-steps.js: places, routes, layers (v4.22.0). Everything is still unless its own step runs; every loop ends in
+   var(--loop), which stands while the window is hidden (tokens/motion.css). Transform and opacity only. */
+.kl-live { container-type: inline-size; margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
+.kl-stage { --pc: 104px; --gap: 56px; display: grid; grid-template-columns: var(--pc) var(--gap) minmax(0, 1fr); grid-template-rows: auto 34px auto; align-items: stretch; }
+.kl-hub { display: grid; grid-template-columns: minmax(0, 1fr) 34px 92px 34px minmax(0, 1fr); align-items: stretch; }
+@container (max-width: 320px) { .kl-stage { --pc: 98px; --gap: 44px; } .kl-hub { grid-template-columns: minmax(0, 1fr) 22px 88px 22px minmax(0, 1fr); } }
+@container (min-width: 560px) { .kl-stage { --pc: 170px; --gap: 150px; } .kl-hub { grid-template-columns: minmax(0, 1fr) 90px 150px 90px minmax(0, 1fr); } }
+
+.kl-place { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); text-align: center; transition: border-color var(--t-state); }
+.kl-place > svg { color: var(--text-2); }
+.kl-place b { font: 600 var(--text-sm)/1.25 var(--font-sans); color: var(--text); }
+.kl-place small { display: flex; align-items: center; justify-content: center; gap: 4px; font: var(--type-caption); line-height: 1.3; color: var(--text-2); }
+.kl-place.is-dim { border-style: dashed; background: transparent; }
+.kl-place.is-dim > svg, .kl-place.is-dim b { color: var(--text-3); }
+.kl-place.is-on { border-color: var(--accent); }
+.kl-place.is-bad { border-color: var(--st-fail); }
+.kl-hub .kl-place { min-height: 92px; box-sizing: border-box; }
+.kl-app { cursor: pointer; }
+.kl-app:hover { border-color: var(--accent); }
+.kl-app.is-pick { border-color: var(--accent); background: var(--accent-tint); }
+.kl-app:has(:focus-visible) { box-shadow: var(--ring-focus); }
+.kl-pc { grid-column: 1; grid-row: 1; }
+.kl-gh { grid-column: 1; grid-row: 3; }
+
+.kl-place.is-busy { border-color: var(--accent); }
+.kl-place.is-busy::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent-tint-strong); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
+.kl-place.is-busy > * { position: relative; z-index: 1; }
+
+.kl-cf { grid-column: 3; grid-row: 1 / 4; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); transition: border-color var(--t-state); }
+.kl-cf.is-open { border-style: solid; background: var(--surface); }
+.kl-cf.is-on { border-color: var(--accent); }
+.kl-cf.is-bad { border-color: var(--st-fail); }
+.kl-cf-h { display: flex; align-items: center; gap: 6px; font: 600 var(--text-sm)/1.25 var(--font-sans); color: var(--text); }
+.kl-cf-h svg { flex: none; color: var(--text-2); }
+.kl-stack { display: grid; gap: 4px; margin-top: auto; }
+.kl-layer { position: relative; height: 34px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
+.kl-layer > div { position: absolute; inset: -1px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-raised); font: 500 var(--text-sm)/1 var(--font-sans); color: var(--text); opacity: 0; transform: translateX(-14px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slower) var(--ease-out); }
+.kl-layer svg { flex: none; color: var(--text-2); }
+.kl-layer i { margin-left: auto; }
+.kl-layer.is-done i svg { color: var(--st-done); }
+.kl-layer.is-failed i svg { color: var(--st-fail); }
+.kl-layer.is-done > div, .kl-layer.is-failed > div { opacity: 1; transform: none; }
+.kl-layer.is-doing { border: 1px solid var(--accent); }
+.kl-layer.is-doing::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent-tint-strong); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
+.kl-layer.is-failed { border: 1px solid var(--st-fail); background: var(--status-err-tint); }
+.kl-layer.is-failed > div { border-color: transparent; background: transparent; }
+
+.kl-r { position: relative; }
+.kl-r::before { content: ""; position: absolute; background: var(--border-strong); }
+.kl-r.is-h::before { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; }
+.kl-r.is-v::before { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; }
+.kl-r.is-dim::before { opacity: 0.45; }
+.kl-r.is-lit::before { background: var(--st-done); }
+.kl-r1 { grid-column: 2; grid-row: 1; }
+.kl-r2 { grid-column: 1; grid-row: 2; }
+.kl-r3 { grid-column: 2; grid-row: 3; }
+/* The runner is as long as its route, so 100% is exactly the way over. */
+.kl-run { position: absolute; inset: 0; z-index: 2; }
+.kl-run > span { position: absolute; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: var(--text-on-accent); box-shadow: 0 1px 4px var(--accent-glow); }
+.is-h > .kl-run > span { left: -13px; top: 50%; margin-top: -13px; }
+.is-v > .kl-run > span { top: -13px; left: 50%; margin-left: -13px; }
+.kl-run:is(.is-there, .is-back) > span { border-radius: 50%; }
+.is-h > .kl-run.is-going { animation: kl-x 1.5s var(--ease-in-out) infinite var(--loop); }
+.is-v > .kl-run.is-going { animation: kl-y 1.3s var(--ease-in-out) infinite var(--loop); }
+.is-h > .kl-run.is-there { animation: kl-x-once 0.8s var(--ease-in-out) both; }
+.is-h > .kl-run.is-back { animation: kl-x-once 0.8s var(--ease-in-out) reverse both; }
+.is-h > .kl-run.is-coming { animation: kl-x 1.5s var(--ease-in-out) reverse infinite var(--loop); }
+.is-v > .kl-run.is-coming { animation: kl-y 1.3s var(--ease-in-out) reverse infinite var(--loop); }
+.is-v > .kl-run.is-there { animation: kl-y-once 0.8s var(--ease-in-out) both; }
+.is-v > .kl-run.is-back { animation: kl-y-once 0.8s var(--ease-in-out) reverse both; }
+
+/* A line that waits, asks or stopped; its mark stands in the middle and never moves. */
+.kl-r.is-wait::before, .kl-r.is-need::before { background: none; border: 0 dashed var(--st-wait); }
+.kl-r.is-need::before { border-color: var(--st-need); }
+.kl-r.is-bad::before { background: var(--st-fail); }
+.kl-r.is-h:is(.is-wait, .is-need)::before { border-top-width: 2px; }
+.kl-r.is-v:is(.is-wait, .is-need)::before { border-left-width: 2px; }
+.kl-stop { position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--surface-sunken); }
+
+/* hv: down when narrow, across when wide (from 720 px of its own box). A runner may carry a number, so it is as wide as its text. */
+.kl-r.is-hv > .kl-run > span { left: 50%; top: 0; display: flex; align-items: center; justify-content: center; gap: 4px; width: max-content; min-width: 28px; height: 28px; padding: 0 6px; box-sizing: border-box; border-radius: 8px; font: 600 var(--text-sm)/1 var(--font-sans); transform: translate(-50%, -50%); }
+.kl-r.is-hv::before { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; }
+.kl-r.is-hv:is(.is-wait, .is-need)::before { border-left-width: 2px; }
+.is-hv > .kl-run.is-going { animation: kl-y 1.6s var(--ease-in-out) infinite var(--loop); }
+.is-hv > .kl-run.is-coming { animation: kl-y 1.6s var(--ease-in-out) reverse infinite var(--loop); }
+.is-hv > .kl-run.is-there { animation: kl-y-once 0.8s var(--ease-in-out) both; }
+.is-hv > .kl-run.is-back { animation: kl-y-once 0.8s var(--ease-in-out) reverse both; }
+@container (min-width: 720px) {
+  .kl-r.is-hv > .kl-run > span { left: 0; top: 50%; }
+  .kl-r.is-hv::before { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 2px; margin: -1px 0 0; }
+  .kl-r.is-hv:is(.is-wait, .is-need)::before { border-left-width: 0; border-top-width: 2px; }
+  .is-hv > .kl-run:is(.is-going, .is-coming) { animation-name: kl-x; }
+  .is-hv > .kl-run:is(.is-there, .is-back) { animation-name: kl-x-once; }
+}
+
+.kl-share { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: 5px 0 0; }
+.kl-share s { height: 4px; border-radius: 2px; background: var(--border-strong); }
+.kl-share s.is-done { background: var(--st-done); }
+.kl-share s.is-doing { background: var(--accent); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
+@keyframes kl-x { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translateX(100%); opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+@keyframes kl-y { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translateY(100%); opacity: 1; } 100% { transform: translateY(100%); opacity: 0; } }
+@keyframes kl-x-once { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes kl-y-once { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes kl-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+.kl-line { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; min-height: 42px; margin: 14px 0 0; outline: none; }
+.kl-line > span:first-child { align-self: start; margin-top: 2px; }
+.kl-words { margin: 0; }
+.kl-words b { display: block; font: 600 var(--text-base)/1.4 var(--font-sans); color: var(--text); }
+.kl-under { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: var(--type-body-sm); color: var(--text-2); }
+.kl-under p { flex: 1 0 100%; margin: 0; }
+.kl-words span { font: var(--type-body-sm); color: var(--text-2); }
+
+/* One quiet line under the picture. */
+.kl-note { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--type-body-sm); color: var(--text-2); }
+
+/* Reduced motion: the same states, and what travels stands half way. */
+@media (prefers-reduced-motion: reduce) {
+  .kl-live *, .kl-live *::after { animation: none !important; transition: none !important; }
+  .kl-place.is-busy::after,
+  .kl-layer.is-doing::after,
+  .is-h > .kl-run.is-going,
+  .is-v > .kl-run.is-going,
+  .is-h > .kl-run.is-there,
+  .is-h > .kl-run.is-back,
+  .is-h > .kl-run.is-coming,
+  .is-v > .kl-run.is-coming,
+  .is-v > .kl-run.is-there,
+  .is-v > .kl-run.is-back,
+  .is-hv > .kl-run.is-going,
+  .is-hv > .kl-run.is-coming,
+  .is-hv > .kl-run.is-there,
+  .is-hv > .kl-run.is-back,
+  .kl-share s.is-doing { animation: none; }
+  .is-h > .kl-run { transform: translateX(50%); }
+  .is-v > .kl-run, .is-hv > .kl-run { transform: translateY(50%); }
+  @container (min-width: 720px) { .is-hv > .kl-run { transform: translateX(50%); } }
+}

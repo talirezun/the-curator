@@ -12,7 +12,7 @@ Running a Shared Brain is mostly turnkey, but a few duties land on you specifica
 
 1. **Setup** — create the private GitHub repo, run the admin wizard, share the invite code. → [User Guide §3](shared-brain-user-guide.md#3--admin-setup-start-a-new-shared-brain) walks through this.
 2. **Collaborator invitations** — add each member as a GitHub collaborator on the repo.
-3. **Periodic combine** — typically weekly. Combine runs locally on your computer using your LLM API key (same key as add). Other members don't need to do anything for this. → [§4 below](#4--running-combine-on-a-schedule).
+3. **Periodic combine** — typically weekly. Combine runs locally on your computer and is free. Other members don't need to do anything for this. → [§4 below](#4--running-combine-on-a-schedule).
 4. **Revocation** — when someone leaves the group, you revoke them (right to erasure, GDPR Article 17). → [§3 below](#3--revoking-a-member-article-17).
 5. **Data handling terms** — picked at brain setup and **frozen after invites go out**. See [compliance §3](shared-brain-compliance.md#3--copyright--ip--two-modes).
 
@@ -182,7 +182,7 @@ per item records what failed instead of only logging it server-side.
 > about that — the erasure finished and the shared wiki is consistent — so
 > holding the marker for it would take **every member's** combine
 > offline until an admin re-ran the whole revocation, which is itself a full
-> re-listing plus a full LLM combine and fails the same way under a
+> re-listing plus a full combine and fails the same way under a
 > persisting rate limit. It is still reported loudly (`ok: false`,
 > `audit_failed`, and a named problem in `summary`) and you should still not
 > certify the revocation without a record — it just is not weaponised into
@@ -267,11 +267,11 @@ The operation is irreversible. If the revoked member's local wiki is also gone, 
 
 ## 4 — Running combine on a schedule
 
-Combine aggregates contributions into the shared wiki. It runs locally on your computer via your LLM API key.
+Combine aggregates contributions into the shared wiki. It runs locally on your computer and calls no AI.
 
 ### Manual trigger (every time the admin wants to merge)
 
-**Team's brain** → the Shared Brain's name → **Combine what people sent** ⓘ (button **Combine…**; it was *Run combine*; the row was called *Combine new sends into the shared wiki* until v4.11.1) — an admin row on the page, beside Send and Get updates, not inside a disclosure. Its state says what waits: *● N people sent since* (a grey dot — work is there, nothing is wrong), *Nothing new to combine · as of ‹age›* (no button), or *○ Not run yet · nobody has sent* on a new brain. A confirm step gives the price per difference before anything runs.
+**Team's brain** → the Shared Brain's name → **Combine what people sent** ⓘ (button **Combine…**; it was *Run combine*; the row was called *Combine new sends into the shared wiki* until v4.11.1) — an admin row on the page, beside Send and Get updates, not inside a disclosure. Its state says what waits: *● N people sent since* (a grey dot — work is there, nothing is wrong), *Nothing new to combine · as of ‹age›* (no button), or *○ Not run yet · nobody has sent* on a new brain. A confirm step says what it does before anything runs.
 
 **Who wrote it** (Pro: a table — Person, **Pages sent**, **Share of pages sent** ⓘ, **Sends** ⓘ, Last sent, First sent; *Nobody has sent yet* before the first send) shows shares that always add up to 100% (largest remainder), and **This connection** is one block in both modes: the GitHub token's state, checked when the page opens in the same read as Who wrote it (*✓ GitHub token works · checked just now*, or *○ Can't check now* offline), then in Pro the repository as *owner/name · branch*, your copy by name, the last combine, pages that failed to send and *Admin code · kept on this computer* (v4.11.1).
 
@@ -285,16 +285,9 @@ Combine aggregates contributions into the shared wiki. It runs locally on your c
 
 Automation (cron-triggered or background daemon) is a v3.x roadmap item — see [`docs/shared-brain.md` §7](shared-brain.md#7--roadmap).
 
-### Cost estimate
+### Cost
 
-Combine only calls the LLM for **contradiction candidates** flagged by the Jaccard heuristic (similarity 0.5-1.0 between contributions on the same page). Each flagged pair triggers one LLM call (~200 tokens in, ~100 tokens out).
-
-For a 100-page brain with 5-contributors in a typical week:
-- Pages processed: ~30 (those with new contributions since last combine)
-- Contradiction candidates: usually 0-5 per cycle
-- LLM cost: under $0.01 per combine run with Gemini 2.5 Flash Lite
-
-Cost scales with disagreement, not corpus size.
+Combine is free since v4.22.0: it calls no AI. **Update The Curator on every computer that combines**: an older version still asks the AI about two facts that disagree, and may drop or reword one.
 
 ---
 
@@ -345,7 +338,7 @@ This is the standard departure flow. Use the revoke endpoint (§3) only when GDP
 
 ## 7 — Health monitoring
 
-After combine, the shared wiki may grow `CONFLICTING SOURCES` markers where members disagreed and the LLM couldn't unify them. Check periodically:
+After combine, the shared wiki shows a `CONFLICTING SOURCES` block wherever members disagreed, with who sent each fact and when. Check periodically:
 
 1. **Team's brain** → the Shared Brain's name → **Get updates** (so your local read-only copy is fresh).
 2. **Read the combine result — this is the reliable route.** Since v3.0.4 the combine summary on
@@ -419,8 +412,8 @@ while the marker is active there **is no next ordinary run**: combine refuses
 cohort-wide. The condition that normally clears itself cannot.
 
 The supported recovery is to **re-run the same revocation**. Be aware what that
-costs: it re-lists the shared wiki and re-runs a *full* LLM combine at real
-spend, and if the cause is persistent — a page over GitHub's 1 MB file cap, a
+costs: it re-lists the shared wiki and re-runs a *full* combine (time and
+GitHub requests, no AI spend), and if the cause is persistent — a page over GitHub's 1 MB file cap, a
 repeating SHA conflict, a rate limit that has not cleared — it fails the same
 way. Fix the underlying cause first, then re-run.
 
@@ -551,7 +544,7 @@ The `admin_token` is the one privileged credential in your Shared Brain. It gate
 |---|---|
 | Initial setup | Domains → a domain → **··· › Start a new Shared Brain…** (turns Shared Brain on in the same press), or **Team's brain** → **Start a new Shared Brain…** |
 | Add a member mid-cohort | GitHub repo → Settings → Collaborators → Add people |
-| Combine (it was Run combine) | **Team's brain** → the Shared Brain's page → **Combine what people sent** → **Combine…** (both modes; its confirm gives the price per difference) |
+| Combine (it was Run combine) | **Team's brain** → the Shared Brain's page → **Combine what people sent** → **Combine…** (both modes; free) |
 | See who has contributed | Card → **Admin controls — admin code & member revocation** → Revoke panel, or `GET /api/sharedbrain/:id/members` (v3.0.5+). For counts only, without opening the revoke panel: Card → **"Group & sharing details"** |
 | Revoke a member | The page's **Who wrote it** → the person's drawer → **Revoke…**; or `POST /api/sharedbrain/:id/revoke` |
 | Rotate the admin code | The page's **This connection** → **Rotate…** (admin only; since v3.43.0 the control appears only on a connection that already HOLDS one, and asks for the current token). There is no GENERATE path here any more — see §9. |

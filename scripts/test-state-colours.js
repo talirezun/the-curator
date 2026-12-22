@@ -102,10 +102,8 @@ console.log('§6 the same fix never twice on the tab (orchestrator decision 1), 
     }
   }
   ok(screens === 34 && doorsSeen > 0, 'control: ' + screens + ' screens read, ' + doorsSeen + ' presses into Setup');
-  ok(S.actionMarkKind('update', 'Update available') === 'needs-you' && S.actionMarkKind('off', 'Folder not set') === 'needs-you'
-    && S.actionMarkKind('off', 'Not set up') === 'off' && S.actionMarkKind('off', 'Not yet') === 'off', 'Setup’s tree draws an action as ◆, a quiet "Not set up" or "Not yet" as the ring');
   const tree = readFileSync(path.join(ROOT, 'src/public/next/views/setup/tree.js'), 'utf8');
-  ok(/markerShape\(actionMarkKind\(/.test(tree), 'Setup’s tree draws its marks through actionMarkKind');
+  ok(!/actionMarkKind/.test(tree), 'v4.22.0: Setup’s rows wear the state’s own mark (an optional update the ↑, never the ◆ of a need)');
 }
 
 // v4.21.0: the widget (desktop tray, a native menu: PNG marks, not CSS) wears the SAME colours as the table:

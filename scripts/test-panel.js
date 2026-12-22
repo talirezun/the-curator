@@ -77,6 +77,41 @@ section('§1 one person: the strip, the boxes, a review and a merge');
   ok(T.tasksSentence(one) === 'Orchestrated: one agent plans, one builds.', 'F40: the verb fits one');
 }
 
+{
+  const r1 = soloAnswer('day'); r1.spec.version = 1;
+  ok(!dom(draw(r1)).querySelector('#prj-earlier'), '★ v4.22.0 (B2 F25): the first plan has no Earlier: there is no earlier board to show');
+  const r2 = soloAnswer('day'); r2.spec.version = 2;
+  ok(!!dom(draw(r2)).querySelector('#prj-earlier'), '…a second plan has it');
+}
+
+section('§1b v4.22.0: a task its agent finished is Done, never To do (C1 F3)');
+{
+  const solo = () => { const r = soloAnswer('day'); const t = r.tasks.find((x) => x.id === 'T-003'); Object.assign(t, { state: 'done', done: true, needsYou: null, pr: null, review: null, reviewAgent: null, reportNote: 'Three findings, none serious.' }); r.counts.blocked -= 1; r.needsYou = r.needsYou.filter((x) => x !== 'T-003'); r.counts.done = 1; return r; };
+  const d = dom(draw(solo()));
+  const strip = d.querySelector('#prj-task-T-003');
+  ok(strip && /T-003 .*, done$/.test(strip.getAttribute('aria-label')) && /is-done/.test(strip.getAttribute('class')), '★ its press on the strip says done', strip && strip.getAttribute('aria-label'));
+  ok(/2 of 6 done/.test(words(d)), 'merged and finished are counted together, as done', words(d.querySelector('.lv-strip')));
+  const box = [...d.querySelectorAll('.lv-b')].map(words).find((x) => /T-003/.test(x));
+  ok(box && /Done/.test(box) && /Three findings, none serious\./.test(box) && !/No task|To do/.test(box), '★ the agent’s box: Done, with the result it reported', box);
+  ok(/it notes the finished task in the plan/.test(words(d.querySelector('.kit-ho-foot'))), 'the foot says what the planner does next', words(d.querySelector('.kit-ho-foot')));
+  const dr = T.taskDrawerParts(model(solo()), 'T-003', { resp: solo(), now: NOW });
+  ok(dr && /Done/.test(JSON.stringify(dr)) && !/Not started/.test(JSON.stringify(dr)), 'its drawer: Done', dr && dr.line);
+  const all = solo(); for (const t of all.tasks) if (t.state !== 'canceled') Object.assign(t, { state: 'done', done: true, needsYou: null }); all.needsYou = []; all.counts = { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0, done: 6 };
+  const f = dom(draw(all));
+  ok(/All 6 tasks done/.test(words(f)) && /Who built it/.test(words(f)) && /Copy the text for the next goal/.test(words(f.querySelector('.kit-ho-foot'))), '★ everything finished: the next goal is asked for, and nothing says merged', words(f).slice(0, 400));
+  const rv = solo(); Object.assign(rv.tasks.find((x) => x.id === 'T-003'), { state: 'in-review', review: 'Claude Code · MacBook Pro', reviewAgent: 'claude-code/x' }); rv.counts.done = 0; rv.counts['in-review'] = (rv.counts['in-review'] || 0) + 1;
+  ok(/Finished · waits for the review by Claude Code/.test(words(draw(rv) && dom(draw(rv)))), 'finished with a review asked: says both', words(dom(draw(rv))).slice(0, 500));
+  const pr = solo(); Object.assign(pr.tasks.find((x) => x.id === 'T-003'), { state: 'in-review', pr: { label: '#9', url: null } });
+  ok(/Finished · waits for its merge/.test(words(dom(draw(pr)))), 'finished with a pull request: says both');
+  // Several people.
+  const tm = teamAnswer(); const x = tm.tasks.find((t) => t.state === 'todo'); Object.assign(x, { state: 'done', done: true }); tm.counts.todo -= 1; tm.counts.done = 1;
+  const td = dom(draw(tm));
+  ok(td.querySelector('.pn-hd[data-c="merged"] b').textContent === String(Number(tm.counts.merged) + 1) && /Done/.test(words(td.querySelector('.pn-hd[data-c="merged"]'))), '★ a Team board counts it with the merged ones, under Done', words(td.querySelector('.pn-heads')));
+  const held = dom(draw(tm, { held: { col: 'merged' } }));
+  const line = held.querySelector('[data-task="' + x.id + '"]');
+  ok(line && /is-done/.test(line.getAttribute('class')) && !/not kept/.test(words(held.querySelector('.pn-day'))), 'and lists it by the day it was finished', words(held).slice(0, 300));
+}
+
 section('§2 several people');
 {
   const d = dom(draw(six));

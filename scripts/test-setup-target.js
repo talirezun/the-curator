@@ -25,7 +25,7 @@ const section = (t) => console.log('\n' + t);
 
 section('§1 the allow-list (contract §3.8)');
 {
-  const want = ['goals', 'connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions', 'add-computer', 'backup-connect', 'first-source', 'chat-app',
+  const want = ['connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions', 'add-computer', 'another-computer', 'backup-connect', 'first-source', 'chat-app',
     'api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start', 'sb-invite', 'sb-rotate', 'sb-leave', 'backup-disconnect',
     'github-token',  // v4.20.0 (F66): one GitHub token {row, repo?}; backup-token, sb-token and read-token lead there (below)
     'undo',  // v4.17.0 review M4: the harness item's "Undo the last change…"
@@ -109,7 +109,9 @@ console.log('\n--- v4.19.0: the doors of Home, Team\'s brain, the project pages 
 {
   const { SETUP_FLOWS, projectTarget } = await import('../src/public/next/views/projects/doors.js');
   const OLD = { 'backup-token': 'backup', 'sb-token': 'sb:harbor-team' };   // the doors of v4.19.0, each at its row
-  ok([...SETUP_FLOWS].every((f) => FLOW_IDS.includes(f) || OLD[f]), 'every flow a door may name is a flow Setup has', SETUP_FLOWS.filter((f) => !FLOW_IDS.includes(f)));
+  const g = setupTarget({ section: 'get-started', flow: 'goals' });   // "What you came for" went in v4.22.0; an old door opens Start
+  ok(g.valid && g.section === 'get-started' && g.flow === null, 'goals leads to Start', g);
+  ok([...SETUP_FLOWS].every((f) => FLOW_IDS.includes(f) || OLD[f] || f === 'goals'), 'every flow a door may name is a flow Setup has', SETUP_FLOWS.filter((f) => !FLOW_IDS.includes(f)));
   for (const [f, row] of Object.entries(OLD)) { const t = setupTarget({ section: 'team', flow: f, args: { id: 'harbor-team' } }); ok(t.valid && t.section === 'github' && t.flow === 'github-token' && t.args.row === row, f + ' leads to the row ' + row, t); }
   ok(setupTarget({ flow: 'read-token', args: { domain: 'a', project: 'b' } }).section === 'github', 'read-token leads to the page GitHub access');
   for (const f of ['lane', 'team', 'team-join', 'team-leave']) ok(SETUP_FLOWS.includes(f) && FLOW_IDS.includes(f), f + ' is on both sides');

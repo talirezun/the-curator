@@ -345,8 +345,12 @@ section('§4 The estimate against what the run billed, on the same footing');
   }
   const multi = est('claude-haiku-5-5', 'text-energy-water.txt', 17346);
   ok(multi.mode === 'multi-phase' && multi.outputTokens === multi.totalCalls * 3300, 'multi-phase on Claude uses the measured 3,300 a call');
-  const rm = 0.0139 / multi.usdHigh;
-  ok(rm >= 0.6 && rm <= 1.3, `Haiku 5.5, multi-phase: billed $0.0139, estimated $${multi.usdHigh.toFixed(4)} (billed/estimate ${rm.toFixed(2)}; it was 2.17)`);
+  // The upper figure also holds up to 5 calls for pages the AI leaves out (v4.22.0). The
+  // bill is held against the planned calls alone, and the upper figure stays above it.
+  const rate = llm.estimateCallRates('claude-haiku-5-5', (multi.inputTokens / multi.totalCalls) * 3.53, 3.53);
+  const planned = (multi.inputTokens * rate.input + multi.outputTokens * rate.output) / 1e6;
+  const rm = 0.0139 / planned;
+  ok(rm >= 0.6 && rm <= 1.3 && multi.usdHigh > 0.0139, `Haiku 5.5, multi-phase: billed $0.0139, planned calls $${planned.toFixed(4)}, upper figure $${multi.usdHigh.toFixed(4)} (billed/planned ${rm.toFixed(2)}; it was 2.17)`);
   ok(multi.totalCalls >= 5 && multi.totalCalls <= 8, `planned ${multi.totalCalls} calls; a 17,346-character source measured 5 on Gemini 3.1, 8 on Haiku 5.5`);
   const g = est('gemini-2.5-flash-lite', 'short-agentlink.md', 9856);
   eq(g.outputTokens, 1667, 'Gemini keeps its figure: it was not understated');

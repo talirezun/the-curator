@@ -9,9 +9,19 @@
  *     and Trash brings it back. The original in raw/ stays on its computer, as before.
  *   · Outside wiki/ and not .md: no page list, count, Health check, Shared Brain, phone
  *     index or Obsidian graph sees it. Each of those reads `.md` under wiki/ only.
- *   · The name says which summary it belongs to and what is in it. There is no index to
- *     keep in step; the same text is the same file on every computer, and a changed
- *     source gets a second file beside the first, so two computers never disagree.
+ *   · The name says which summary it belongs to and what is in it, so the same text is the
+ *     same file on every computer.
+ *
+ * ONE TEXT FOR EACH SUMMARY. A changed source replaces the text before it (Backup's
+ * history has the old one): two would answer one question with two figures. Two computers
+ * that each changed the source still meet with two files after a merge. Which came last is
+ * then read from the line every change leaves in the synced `.raw-manifest.jsonl`, never
+ * from a file's time, which a merge sets anew. Backup removes the other after the merge
+ * (sync.js, settleMerge). Where no line decides, both stay and neither is read.
+ *
+ * A FILE IS A KEPT TEXT ONLY WHEN ITS NAME HOLDS THE HASH OF WHAT IS IN IT. A brain built
+ * elsewhere may have a sources/ folder of its own, and a date is eight hex digits
+ * (`meeting.20261217.txt`): such a file is the person's, never read, replaced or removed.
  *
  * A kept text whose summary is gone is not read any more. It is removed only by a
  * person's press (Wiki health), never by itself.
@@ -24,6 +34,8 @@ import { lstat, mkdir, readdir, readFile } from 'fs/promises';
 import { domainPath, wikiPath, listDomains, isDomainReadonly } from './files.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { parseFrontmatter } from './wiki-read.js';
+import { sourceTextStamp } from './sync-deletions.js';
+import { registerIdleCache } from './idle-caches.js';
 import { withHealthUndo, removeWikiFile, undoHealthChange, discardUndoneChange } from './health-undo.js';
 
 export const SOURCES_DIR = 'sources';
@@ -34,7 +46,7 @@ const NAME_RE = /^([^/\\\0]+)\.([0-9a-f]{8})\.txt$/;
 export function sourcesPath(domain) { return path.join(domainPath(domain), SOURCES_DIR); }
 
 const sha256 = (x) => createHash('sha256').update(x).digest('hex');
-const nameFor = (summaryPath, text) => `${path.posix.basename(summaryPath, '.md')}.${sha256(text).slice(0, 8)}.txt`;
+const nameFor = (summaryPath, text) => `${path.posix.basename(summaryPath, '.md')}.${sourceTextStamp(text)}.txt`;
 
 /** The folder, when it is a real one: a link could lead a write or a read out of the domain. */
 async function realDir(domain) {
@@ -45,7 +57,38 @@ async function namesIn(dir, re) {
   try { return (await readdir(dir, { withFileTypes: true })).filter((d) => d.isFile() && re.test(d.name)).map((d) => d.name); } catch { return []; }
 }
 
-/** Every kept text on disk, with the summary it names, whether that page exists or not. */
+/**
+ * Of several texts for one summary, the one kept last: the same answer on every computer.
+ * null when the records do not say.
+ */
+function lastKept(texts, records) {
+  if (texts.length < 2) return texts[0] || null;
+  let best = null;
+  for (const r of records) {
+    if (r.summaryPath !== texts[0].summaryPath || typeof r.keptText !== 'string' || typeof r.keptAt !== 'string') continue;
+    const text = texts.find((t) => t.stamp === r.keptText);
+    const at = `${r.keptAt} ${r.keptText}`;
+    if (text && (!best || at > best.at)) best = { at, text };
+  }
+  return best && best.text;
+}
+
+// Which files were read and found to be what their name says: path → { key, yes }.
+const CHECKED = new Map();
+const touch = registerIdleCache('kept-text-names', { size: () => CHECKED.size, clear: () => CHECKED.clear() });
+/** Does the name hold the hash of the text? Each file is read once, and again when it changed. */
+async function nameIsTrue(abs, stamp, st) {
+  const key = `${st.size} ${st.mtimeMs} ${st.ctimeMs}`;
+  const had = CHECKED.get(abs);
+  if (had && had.key === key) return had.yes;
+  let yes = false;
+  if (st.size <= 2 * MAX_KEPT_BYTES) { try { yes = sourceTextStamp(await readFile(abs)) === stamp; } catch { return false; } }
+  CHECKED.set(abs, { key, yes });
+  touch();
+  return yes;
+}
+
+/** Every kept text on disk, with the summary it names. `live`: that page exists. `current`: the one to read. */
 async function keptOnDisk(domain) {
   if (!(await realDir(domain))) return [];
   const pages = new Set(await namesIn(path.join(wikiPath(domain), 'summaries'), /\.md$/));
@@ -53,22 +96,32 @@ async function keptOnDisk(domain) {
   for (const name of await namesIn(sourcesPath(domain), NAME_RE)) {
     const [, slug, stamp] = NAME_RE.exec(name);
     let st;
-    try { st = await lstat(path.join(sourcesPath(domain), name)); } catch { continue; }
-    out.push({ name, summaryPath: `summaries/${slug}.md`, bytes: st.size, truncated: false, stamp, mtimeMs: st.mtimeMs, live: pages.has(`${slug}.md`) });
+    const abs = path.join(sourcesPath(domain), name);
+    try { st = await lstat(abs); } catch { continue; }
+    if (!(await nameIsTrue(abs, stamp, st))) continue;
+    out.push({ name, summaryPath: `summaries/${slug}.md`, bytes: st.size, truncated: false, stamp, live: pages.has(`${slug}.md`) });
+  }
+  const bySummary = new Map();
+  for (const k of out) bySummary.set(k.summaryPath, [...(bySummary.get(k.summaryPath) || []), k]);
+  let records = [];
+  if ([...bySummary.values()].some((v) => v.length > 1)) records = await (await import('./raw-store.js')).readManifest(domain);
+  for (const texts of bySummary.values()) {
+    const last = lastKept(texts, records);
+    for (const k of texts) { k.current = k === last; k.replaced = Boolean(last) && k !== last; }
   }
   return out;
 }
 
 /**
- * The texts that can be read, the newest first where a summary has more than one.
+ * The texts that can be read, one for a summary.
  * `truncated` is always false: the whole text is kept. `stamp` changes when the text does.
  * @param {string} domain
  * @returns {Promise<Array<{ name: string, summaryPath: string, bytes: number, truncated: boolean, stamp: string }>>}
  */
 export async function listKeptTexts(domain) {
-  return (await keptOnDisk(domain)).filter((k) => k.live)
-    .sort((a, b) => a.summaryPath.localeCompare(b.summaryPath) || b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
-    .map(({ mtimeMs, live, ...k }) => k);
+  return (await keptOnDisk(domain)).filter((k) => k.live && k.current)
+    .sort((a, b) => a.summaryPath.localeCompare(b.summaryPath))
+    .map(({ live, current, replaced, ...k }) => k);
 }
 
 /**
@@ -83,7 +136,22 @@ export async function readKeptText(domain, name) {
 }
 
 /**
- * Keep one source's whole text beside its summary. The caller has just written that page.
+ * Remove every text of a domain that a later one for the same summary replaced. Called
+ * after a text is kept, and by Backup after a merge. Where the records do not say which
+ * came last, nothing goes. Returns the names removed.
+ */
+export async function dropReplacedTexts(domain) {
+  const gone = [];
+  for (const k of (await keptOnDisk(domain)).filter((x) => x.replaced)) {
+    await removeWikiFile(path.join(sourcesPath(domain), k.name), { force: true });
+    gone.push(k.name);
+  }
+  return gone;
+}
+
+/**
+ * Keep one source's whole text beside its summary, in place of the text kept before. The
+ * new one is on disk before the old one goes. The caller has just written that page.
  * Throws a plain sentence when it cannot; the page stands either way.
  * @returns {Promise<{ name: string, bytes: number, created: boolean }|null>} null for no text
  */
@@ -95,9 +163,17 @@ export async function keepSourceText(domain, { summaryPath, text }) {
   await mkdir(dir, { recursive: true });
   if (!(await realDir(domain))) throw new Error(`"${SOURCES_DIR}" is not an ordinary folder`);
   const name = nameFor(summaryPath, text);
-  if (await readKeptText(domain, name) === text) return { name, bytes, created: false };
-  await writeFileAtomic(path.join(dir, name), text, 'utf8');
-  return { name, bytes, created: true };
+  const mine = (await keptOnDisk(domain)).filter((k) => k.summaryPath === summaryPath);
+  const had = await readKeptText(domain, name) === text;
+  if (had && mine.length === 1) return { name, bytes, created: false };
+  if (!had) await writeFileAtomic(path.join(dir, name), text, 'utf8');
+  const stamp = NAME_RE.exec(name)[2];
+  const { appendKeptTextRecord } = await import('./raw-store.js');
+  const recorded = await appendKeptTextRecord(domain, { summaryPath, keptText: stamp });
+  // Without its line the order would not be known, so the old text goes here and now.
+  if (recorded) await dropReplacedTexts(domain);
+  else for (const k of mine) if (k.name !== name) await removeWikiFile(path.join(dir, k.name), { force: true });
+  return { name, bytes, created: !had };
 }
 
 // ── Sources that were added before (Wiki health's one press) ─────────────────
@@ -115,7 +191,7 @@ const unreadable = new Set();
 async function survey(domain) {
   const { resolveRawSource, readManifest, looksLikeExternalSource } = await import('./raw-store.js');
   const kept = await keptOnDisk(domain);
-  const has = new Set(kept.map((k) => k.summaryPath));
+  const has = new Set(kept.filter((k) => k.current).map((k) => k.summaryPath));
   const summaries = path.join(wikiPath(domain), 'summaries');
   let recorded = null;
   const out = { here: [], elsewhere: [], gone: kept.filter((k) => !k.live).map((k) => ({ name: k.name, path: k.summaryPath })) };
@@ -125,7 +201,7 @@ async function survey(domain) {
     let source = null;
     try { source = parseFrontmatter(await readFile(path.join(summaries, file), 'utf8')).frontmatter?.source; } catch { continue; }
     if (typeof source !== 'string' || !source.trim()) {
-      if (!recorded) recorded = new Map((await readManifest(domain)).map((r) => [r.summaryPath, r.filename]));
+      if (!recorded) recorded = new Map((await readManifest(domain)).filter((r) => typeof r.filename === 'string').map((r) => [r.summaryPath, r.filename]));
       source = recorded.get(rel);
     }
     if (typeof source !== 'string' || !source.trim() || looksLikeExternalSource(source)) continue;

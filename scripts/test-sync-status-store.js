@@ -106,6 +106,7 @@ section('§2 the rail: grey while waiting, ◆ for a need, nothing at 0');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+const { livePicture } = await import('../src/public/next/views/sync/live.js');
 section('§3 one reading, three places, one number');
 {
   const textNode = (h) => h.replace(/<[^>]*>/g, ' ');
@@ -116,13 +117,13 @@ section('§3 one reading, three places, one number');
     const page = homePageHtml({ pro: false, needs: [], cards: { you: { rows: [], more: 0, empty: '' }, team: { rows: [], more: 0, empty: '' }, agents: { rows: [], more: 0, empty: '' } },
       sentence: HM.homeSentence({ sync: st, now: NOW }), chip, presence: HM.presenceModel({ ok: true, now: new Date(NOW).toISOString(), thisComputer: { name: 'Mac mini' }, here: [], lane: { on: false, backupConnected: true }, others: [{ key: 'k', name: 'MacBook Pro', backupAt: new Date(NOW - 36e5).toISOString(), saves: [] }] }),
       folder: '~/Curator' });
-    const backup = SM.backupHeadline(SM.backupFacts({ status: st, overview: { ok: true, configured: true, thisComputer: { pending: 3 }, needs: [] } }));
+    const backup = livePicture({ now: NOW, f: SM.backupFacts({ status: st, overview: { ok: true, configured: true, thisComputer: { pending: 3 }, needs: [] } }) }).lines[0];
     return {
       rail: numberOf(railHtml, /(\d+)<\/span>$/),
       chip: numberOf(page, /data-hm-backup-count="(\d+)"/),
       // v4.19.0: RETIRED BY NAME '"Your backup" 20': the node says how the connection stands; the chip says the count, once.
       twice: (textNode(page).match(/\d+ changes?/g) || []).length,
-      backup: numberOf(backup.lead, /^(\d+) change/),
+      backup: numberOf(backup.words, /^(\d+) change/),
     };
   };
   const p = placesFrom(status(20));

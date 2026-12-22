@@ -463,6 +463,10 @@ section('4. An unknown cost is SAID, never rendered as zero');
   eq((priced.estimate || {}).priceKnown, true, 'priceKnown is true');
   ok(typeof (priced.estimate || {}).usdLow === 'number' && (priced.estimate || {}).usdLow > 0, 'and a real, non-zero usdLow is produced');
   eq(priced.warnings.length, 0, 'and there are no cost warnings');
+  // v4.22.0: a model that thinks bills its hidden reasoning as output, so the high end holds it.
+  const thinks = await run({ GEMINI_API_KEY: FAKE_GEMINI_KEY, LLM_MODEL: 'gemini-3.7-flash' });
+  const T = thinks.estimate; const V = priced.estimate;
+  ok(T.outputTokensHigh >= V.outputTokensHigh + 2067 && T.outputTokensLow === V.outputTokensLow, 'a thinking model: its high end holds the reasoning of the one call', JSON.stringify([V.outputTokensHigh, T.outputTokensHigh]));
 
   // (e) The Opus tokenizer premium is applied, and only where it is published.
   eq(inputTokenizerFactor('gemini', 'gemini-2.5-flash-lite'), 1, 'no premium on the Gemini default');

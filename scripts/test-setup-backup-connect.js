@@ -80,6 +80,9 @@ section('§2 nothing to decide');
   ok(x.finished.length === 1 && /Connected/.test(x.finished[0].outcome.text) && x.changed.length === 1, 'said, and every page reads again');
   const p = await open({ '/api/sync/setup': { ...DONE, success: false, partial: true } }); await p.press('bk-connect');
   ok(/not everything could be backed up/.test(p.finished[0].outcome.text) && p.finished[0].outcome.kind === 'needs-you', 'connected but not all of it went up: never a plain success');
+  const KEPT = '“a/raw/x.pdf” is on GitHub too, with other content: GitHub’s is in place, and this computer’s is kept beside it.';
+  const kept = async (extra) => { const k = await open({ '/api/sync/setup': { ...DONE, settled: KEPT, ...extra } }); await k.press('bk-connect'); return k.finished[0].outcome.text; };
+  ok(await kept({}) === 'Connected to your backup on GitHub. ' + KEPT && (await kept({ success: false, partial: true })).endsWith(KEPT) && (await kept({ sent: false })).endsWith(KEPT), '★ copies the connect kept are said, also when not everything went up');
 }
 
 section('§3 files that would be overwritten');

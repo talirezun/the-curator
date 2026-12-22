@@ -247,24 +247,25 @@ try {
   step('the automatic open never takes focus', !a1.focusInDock, JSON.stringify(a1));
   step('the shell reserves the dock\'s width (body.setup-docked)', a1.docked);
   step('the rail\'s figure is the panel head\'s ("N" beside "Setup · N left")', !!a1.railFigure && a1.head === 'Setup · ' + a1.railFigure + ' left', JSON.stringify([a1.railFigure, a1.head]));
-  step('level 1: the next card is Get started, "1 of N" with N the head\'s, one verb "Set up…"', a1.level === '1' && a1.card === 'section:get-started' && a1.counter === '1 of ' + a1.railFigure && a1.verb === 'Set up…', JSON.stringify(a1));
-  step('the Get started card says what it is about (never another card\'s sentence about agent instructions)', !!a1.cardText && !/agent|instructions|section/i.test(a1.cardText), a1.cardText);
+  step('level 1: the next card is the API key, its one verb "Add an API key…"; then the first domain (v4.22.0: one item per thing)', a1.level === '1' && a1.card === 'start:api-key' && a1.railFigure === '2' && a1.verb === 'Add an API key…' && await page.evaluate(() => /^Then: name your first domain/.test(document.getElementById('su-li-left').textContent)), JSON.stringify(a1));
+  step('its card says what it is about (never another card\'s sentence about agent instructions)', /^It lets The Curator read your sources/.test(a1.cardText), a1.cardText);
+  step('the first day\'s sentence: "Two steps to begin."; the six blocks in their order', await page.evaluate(() => /Two steps to begin\./.test(document.querySelector('#setup-dock .su-head').textContent) && [...document.querySelectorAll('#setup-dock .su-ly > .su-ly-h > .su-ly-t b, #setup-dock .su-ly > .su-ly-h > b')].map((b) => b.textContent).join('|') === 'Start|GitHub and your computers|Agents|Team|Projects'));
   await shot('s1-first-run');
-  // Two levels: the card's verb opens Get started at level 2, with Back, and the agents-only door (O15).
-  if (await tryPress('the next card\'s "Set up…" is pressable', '#su-card-go')) {
-    const l2 = await until('Get started at level 2', () => { const d = document.getElementById('setup-dock'); const p = d.querySelector('.su-panel'); return p && p.getAttribute('data-su-level') === '2' && document.querySelector('[data-su-sec="get-started"].is-open') ? { back: !!document.getElementById('su-level-back'), crumb: (document.querySelector('.su-crumb-t') || {}).textContent, agentsOnly: /Only using agents\? You don’t need an API key\./.test(d.textContent) } : null; }, null, 8000).catch(() => null);
-    step('level 2: Back · Get started, with the agents-only door (O15)', !!l2 && l2.back && l2.crumb === 'Get started' && l2.agentsOnly, JSON.stringify(l2));
+  // The block Start opens its page, with Back and the agents-only press (O15).
+  if (await tryPress('the block Start is pressable', '#su-tn-layer-start')) {
+    const l2 = await until('Start at level 2', () => { const d = document.getElementById('setup-dock'); const p = d.querySelector('.su-panel'); return p && p.getAttribute('data-su-level') === '2' && document.querySelector('[data-su-sec="get-started"].is-open') ? { back: !!document.getElementById('su-level-back'), crumb: (document.querySelector('.su-crumb-t') || {}).textContent, agentsOnly: !!document.getElementById('su-agents-only') } : null; }, null, 8000).catch(() => null);
+    step('level 2: Back · Start, with "I only use agents" (O15)', !!l2 && l2.back && l2.crumb === 'Start' && l2.agentsOnly, JSON.stringify(l2));
   }
   // UX1-1: whose key, who bills, where to get one — a real press opens the list.
   const k0 = await page.evaluate(() => {
     const d = document.getElementById('setup-dock'); const t = d.textContent.replace(/\s+/g, ' ');
     const b = document.getElementById('su-key-where'); const l = document.getElementById('su-key-list');
     return { whose: /your own key from an AI provider/.test(t) && /bills you for what you use/.test(t), exp: b && b.getAttribute('aria-expanded'), hidden: !!l && l.hidden,
-      gloss: /A domain is one subject area with its own wiki/.test(t), todo: /To do/.test(t), needs: /Needs you/.test(t) };
+      gloss: /First domain ?A subject, like “Garden” or “Work”/.test(t), todo: /To do/.test(t), needs: d.querySelectorAll('.su-part[data-never-pro] svg').length === 2 };
   });
   step('UX1-1: Get started says whose key it is and that the provider bills per use', k0.whose, JSON.stringify(k0));
   step('UX1-6: Get started glosses "domain"', k0.gloss);
-  step('v4.17.0 (storyboard): Setup says "Needs you", never "To do"', !k0.todo && k0.needs, JSON.stringify(k0));
+  step('what is needed wears its mark; Setup never says "To do"', !k0.todo && k0.needs, JSON.stringify(k0));
   if (await tryPress('"Where to get one ›" is pressable', '#su-key-where')) {
     await delay(250);
     const k1 = await page.evaluate(() => ({ exp: document.getElementById('su-key-where').getAttribute('aria-expanded'), shown: !document.getElementById('su-key-list').hidden && document.getElementById('su-key-list').getBoundingClientRect().height > 20,
@@ -283,8 +284,8 @@ try {
   const tabbed = await page.evaluate(() => ({ inDock: document.getElementById('setup-dock').contains(document.activeElement), onBody: document.activeElement === document.body }));
   step('keyboard: Tab from the title moves to the next control in the panel, never <body>', tabbed.inDock && !tabbed.onBody, JSON.stringify(tabbed));
   // UX1-8: the × and the footer say the same thing ("Close Setup"), and the footer says where it comes back from.
-  step('ONE Close (the ×, "Close Setup"); the footer says once where it comes back (SIMPLIFY #7)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-close]').length === 1 && document.querySelector('#setup-dock [data-su-close]').getAttribute('aria-label') === 'Close Setup'
-    && !document.getElementById('su-dismiss') && (document.getElementById('setup-dock').textContent.match(/Reopen it any time/g) || []).length === 1 && !/Dismiss/.test(document.getElementById('setup-dock').textContent)));
+  step('ONE Close (the ×, "Close Setup"), no footer (picture 08)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-close]').length === 1 && document.querySelector('#setup-dock [data-su-close]').getAttribute('aria-label') === 'Close Setup'
+    && !document.getElementById('su-dismiss') && !document.querySelector('#setup-dock .su-foot') && !/Dismiss/.test(document.getElementById('setup-dock').textContent)));
   // Close Setup (the footer's), with a real press.
   if (await tryPress('Close Setup (the ×) is pressable', '#setup-dock [data-su-close]')) {
     await until('the panel to close', () => document.getElementById('setup-dock').hidden, null, 5000).catch(() => null);
@@ -333,13 +334,14 @@ try {
   step('UX1-3: the PRO tile\'s tooltip and accessible description: "Pro view: more detail and controls. Free."', proWords.title === 'Pro view: more detail and controls. Free.' && proWords.desc === proWords.title, JSON.stringify(proWords));
   step('UX1-3: Home says "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', proWords.home === 'More detail in Pro view (free) Turn on', JSON.stringify(proWords.home));
   const ov = await page.evaluate(async () => (await fetch('/api/setup/connect/overview')).json());
-  const fig = await until('the rail figure', () => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '') || null, null, 10000).catch(() => '');
+  await until('the rail\'s reading', () => / — /.test(document.getElementById('rail-setup').getAttribute('aria-label') || ''), null, 10000).catch(() => '');
+  const fig = await page.evaluate(() => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '') || '0');
   // v4.17.1 (A31 rule 1): ONE count — the rail's figure is the head's "N left" (a real press opens it).
   await pressAt('#rail-setup');
-  const headN = await until('the head', () => { const t = document.getElementById('su-title'); const m = t && /^Setup · (\d+) left$/.exec(t.textContent); return m ? m[1] : null; }, null, 10000).catch(() => null);
+  const headN = await until('the head', () => { const t = document.getElementById('su-title'); const m = t && /^Setup · (\d+|nothing) left$/.exec(t.textContent); return m ? (m[1] === 'nothing' ? '0' : m[1]) : null; }, null, 10000).catch(() => null);
   step('the rail figure is the head\'s "Setup · N left"', !!fig && fig === headN, JSON.stringify([fig, headN]));
   const railName = await page.evaluate(() => document.getElementById('rail-setup').getAttribute('aria-label'));
-  step('S1: the rail entry\'s name says the computer and the same count ("Setup on ‹computer› — N left")', railName === 'Setup on ' + ov.computer.name + ' — ' + headN + ' left', railName);
+  step('S1: the rail entry\'s name says the computer and the same count ("Setup on ‹computer› — N left")', railName === 'Setup on ' + ov.computer.name + ' — ' + (headN === '0' ? 'nothing' : headN) + ' left', railName);
   await pressAt('#setup-dock [data-su-close]'); await delay(300);
   // ── U1 (v4.15.1): the docked panel never starves the page ────────────
   // At 1000 and 1180 px, Simple and Pro: either the main column keeps its
@@ -393,18 +395,18 @@ try {
       if (vw === 1000 && wantPro) {
         // The cold gate: at 1000 px in Pro, the press that writes was cut in half by the footer.
         // v4.17.1: open Codex's card from its line (level 2), its verb "Connect…", scroll to the top.
-        await pressAt('#su-li-harness-codex');
+        await pressAt('#su-tn-harness-codex');
         await until('Codex\'s card', () => !!document.getElementById('su-card-2-go'), null, 8000).catch(() => null);
         await pressAt('#su-card-2-go');
         await until('Connect', () => !!document.getElementById('su-card-do'), null, 8000).catch(() => null);
         const cont = await page.evaluate(() => {
           const sc = document.querySelector('#setup-dock .su-scroll'); sc.scrollTop = 0;
-          const b = document.getElementById('su-card-do'); const f = document.querySelector('#setup-dock .su-foot');
-          const r = b.getBoundingClientRect(); const fr = f.getBoundingClientRect();
+          const b = document.getElementById('su-card-do'); const f = document.getElementById('setup-dock');
+          const r = b.getBoundingClientRect(); const fr = { top: f.getBoundingClientRect().bottom };
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { bottom: Math.round(r.bottom), footTop: Math.round(fr.top), whole: r.bottom <= fr.top + 0.5 && r.top >= 0, pressable: !!hit && (hit === b || b.contains(hit)) };
         });
-        step('1000×800 Pro: the card\'s "Connect" sits whole above the footer and takes a press, with the panel scrolled to its top', cont.whole && cont.pressable, JSON.stringify(cont));
+        step('1000×800 Pro: the card\'s "Connect" sits whole in the panel and takes a press, with the panel scrolled to its top', cont.whole && cont.pressable, JSON.stringify(cont));
         await pressAt('#su-level-back'); await delay(300);
         await shot('ux1-1000-pro-continue');
       }
@@ -448,19 +450,18 @@ try {
     await page.setViewport(1440, 900, 1);
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) { await pressAt('#rail-pro-switch'); await delay(500); }
     if (!(await dockOpen())) { await pressAt('#rail-setup'); await delay(400); }
-    const rowSel = '#su-li-project-early-computing-exhibit-site';
-    const rows = await until('the Projects lines', () => { const r = [...document.querySelectorAll('#setup-dock .su-lines[aria-label="Projects"] [data-su-act="open-line"]')].map((b) => b.getAttribute('data-su-value')); return r.length ? r : null; }, null, 15000).catch(() => []);
+    const rowSel = '#su-tn-project-early-computing-exhibit-site';
+    if (await page.evaluate(() => !!document.querySelector('#su-tn-away[aria-expanded="false"]'))) { await pressAt('#su-tn-away'); await delay(300); }
+    const rows = await until('the Projects lines', () => { const r = [...document.querySelectorAll('#setup-dock .su-tn[id^="su-tn-project"]')].map((b) => b.getAttribute('data-su-value')); return r.length ? r : null; }, null, 15000).catch(() => []);
     const listed = await page.evaluate(async () => { const o = await (await fetch('/api/setup/connect/overview')).json(); const s = o.sections.find((x) => x.id === 'agents-brain'); return s.items.concat(s.fold ? s.fold.items : []).map((i) => i.id).filter((id) => /^project:/.test(id)); });
-    step('A1 ★ level 1 lists every project the server lists, each a line that opens (Projects, before Agents)', listed.length > 0 && listed.every((id) => rows.includes(id))
-      && await page.evaluate(() => { const l = [...document.querySelectorAll('#setup-dock .su-lines')].map((x) => x.getAttribute('aria-label')); return l.indexOf('Projects') !== -1 && l.indexOf('Projects') < l.indexOf('Agents'); })
-      && await page.evaluate(() => [...document.querySelectorAll('#setup-dock .su-li')].every((li) => !li.querySelector('button, a'))), JSON.stringify({ rows, listed }));
+    step('A1 ★ level 1 lists every project the server lists, each a row that opens; those without a folder here behind one line', listed.length > 0 && listed.every((id) => rows.includes(id)), JSON.stringify({ rows, listed }));
     await shot('v4171-02-level1');
     if (await tryPress('A1: a project line is pressable', rowSel)) {
-      const lv2 = await until('the project\'s card at level 2', () => { const p = document.querySelector('#setup-dock .su-panel'); const c = document.getElementById('su-card-2'); return p && p.getAttribute('data-su-level') === '2' && c ? { crumb: (document.querySelector('.su-crumb-t') || {}).textContent, card: c.getAttribute('data-su-card'), word: (c.querySelector('.su-card-k') || {}).textContent, go: ((document.getElementById('su-card-2-go') || {}).textContent || '').trim(), back: !!document.getElementById('su-level-back') } : null; }, null, 15000).catch(() => null);
-      step('A31 ★ the project opens its own card at level 2: Back · exhibit-site, "Folder not set", "Set the folder…"', !!lv2 && lv2.back && lv2.crumb === 'exhibit-site' && lv2.card === 'project:early-computing/exhibit-site' && /Folder not set/.test(lv2.word) && lv2.go === 'Set the folder…', JSON.stringify(lv2));
+      const lv2 = await until('the project\'s page at level 2', () => { const d = document.getElementById('setup-dock'); const go = document.getElementById('su-row-folder'); return d.querySelector('.su-panel').getAttribute('data-su-level') === '2' && go ? { crumb: (d.querySelector('.su-crumb-t') || {}).textContent, part: go.closest('.su-part').textContent, go: go.firstChild.textContent.trim(), back: !!document.getElementById('su-level-back'), primaries: d.querySelectorAll('.btn-primary').length } : null; }, null, 15000).catch(() => null);
+      step('A31 ★ the project opens its own page at level 2: Back · exhibit-site, its folder "Not set", "Set the folder…"; a folder is no need, so no card', !!lv2 && lv2.back && lv2.crumb === 'exhibit-site' && /Not set/.test(lv2.part) && /^Set the folder…/.test(lv2.go) && lv2.primaries === 0, JSON.stringify(lv2));
       await shot('v4171-04b-item');
       if (lv2 && lv2.go) {
-        await pressAt('#su-card-2-go');
+        await pressAt('#su-row-folder');
         const fl = await until('the folder flow', () => !!document.querySelector('#setup-dock .su-flow[data-su-flow="folder"]') && !document.querySelector('#setup-dock [aria-busy="true"]'), null, 10000).catch(() => false);
         step('A12 ★ "Set the folder…" opens the folder step IN the card (Choose… / paste), no drawer on the page', fl && !(await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) && await page.evaluate(() => /Choose (another|the) folder…/.test(document.getElementById('setup-dock').textContent) && /Paste a path instead/.test(document.getElementById('setup-dock').textContent)));
         await shot('v4170-s02-folder');
@@ -470,14 +471,14 @@ try {
         await page.send('Input.insertText', { text: dir });
         await pressAt('#su-folder-typed');
         const out = await until('the outcome line', () => { const l = document.querySelector('#setup-dock [data-su-done]'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : null; }, null, 15000).catch(() => '');
-        step('s03 ★ the folder is set, said as an outcome line at level 1 ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()) && await page.evaluate(() => document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '1'), out);
+        step('s03 ★ the folder is set, said as an outcome line ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()), out);
         await shot('v4170-s03-folder-set');
       }
     }
     // THE DOOR: a page fires curator:open-setup with a target and the element to come back to.
     await pressAt('#setup-dock [data-su-close]'); await delay(300);
     await page.evaluate(() => { const b = document.getElementById('rail-setup'); b.focus(); document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:early-computing/lecture-series', from: 'rail-setup' } })); });
-    const door = await until('the door to open Setup at the item', () => { const p = document.querySelector('#setup-dock .su-panel'); const c = document.getElementById('su-card-2'); return p && p.getAttribute('data-su-level') === '2' && c && c.getAttribute('data-su-card') === 'project:early-computing/lecture-series' && !!document.getElementById('su-level-back'); }, null, 10000).catch(() => false);
+    const door = await until('the door to open Setup at the item', () => { const p = document.querySelector('#setup-dock .su-panel'); return p && p.getAttribute('data-su-level') === '2' && (p.querySelector('.su-crumb-t') || {}).textContent === 'lecture-series' && !!document.getElementById('su-row-folder') && !!document.getElementById('su-level-back'); }, null, 10000).catch(() => false);
     const dw = await page.evaluate(() => document.getElementById('setup-dock').getBoundingClientRect().width);
     step('§3.8 / A31 one landing ★ the door opens Setup at the exact item\'s card (level 2, Back), 420 px', door && Math.abs(dw - 420) < 1.5, JSON.stringify({ door, dw }));
     await shot('v4170-q3-door');
@@ -523,9 +524,9 @@ try {
   const door = await page.evaluate(() => { const d = document.querySelector('#main [data-setup-door]'); if (!d) return null; if (!d.id) d.id = 'e2e-door-1'; return { id: d.id, label: d.textContent.trim(), target: JSON.parse(d.getAttribute('data-setup-door')) }; });
   if (step('Agents\' brain shows a Setup door on the project page', !!door, 'no [data-setup-door] in #main') && await tryPress('the door is pressable', '#' + door.id)) {
     await delay(500);
-    const st = await page.evaluate(() => { const d = document.getElementById('setup-dock'); const s = d && d.querySelector('.su-sec.is-open'); const c = document.getElementById('su-card-2'); return { open: !!d && !d.hidden, section: s ? s.getAttribute('data-su-sec') : null, card: c ? c.getAttribute('data-su-card') : null, back: !!document.getElementById('su-level-back'), inPanel: !!d && d.contains(document.activeElement) }; });
+    const st = await page.evaluate(() => { const d = document.getElementById('setup-dock'); const s = d && d.querySelector('.su-sec.is-open'); const c = document.getElementById('su-card-2'); return { open: !!d && !d.hidden, section: s ? s.getAttribute('data-su-sec') : null, card: c ? c.getAttribute('data-su-card') : null, crumb: (d.querySelector('.su-crumb-t') || {}).textContent || '', back: !!document.getElementById('su-level-back'), inPanel: !!d && d.contains(document.activeElement) }; });
     // v4.17.1 (A31 "one landing"): a door that names a project or an agent lands on ITS card at level 2.
-    const landed = door.target.item && /^(project|harness):/.test(door.target.item) ? st.card === door.target.item && st.back : st.section === door.target.section;
+    const landed = door.target.item && /^(project|harness):/.test(door.target.item) ? st.crumb === door.target.item.split('/').pop() && st.back : st.section === door.target.section;
     step('"' + door.label + '" opens Setup at ' + (door.target.item || door.target.section) + ', focus inside the panel', st.open && landed && st.inPanel, JSON.stringify({ st, target: door.target }));
     await pressAt('#setup-dock [data-su-close]');
     await delay(200);
@@ -537,11 +538,11 @@ try {
   await pressAt('#rail .rail-btn[data-view="home"]');
   await until('Home', () => !!document.querySelector('.hm-page'), null, 15000).catch(() => null);
   await pressAt('#rail-setup');
-  await until('Codex\'s line', () => !document.getElementById('setup-dock').hidden && !!document.getElementById('su-li-harness-codex'), null, 10000);
+  await until('Codex\'s line', () => !document.getElementById('setup-dock').hidden && !!document.getElementById('su-tn-harness-codex'), null, 10000);
   const nBefore = await page.evaluate(() => { const m = /(\d+) left/.exec(document.getElementById('su-title').textContent); return m ? +m[1] : 0; });
-  await pressAt('#su-li-harness-codex');
+  await pressAt('#su-tn-harness-codex');
   await until('Codex\'s card', () => !!document.getElementById('su-card-2-go'), null, 10000);
-  step('07a: Codex\'s line opens its card: "Not connected", one verb "Connect…"', await page.evaluate(() => /Not connected/.test(document.querySelector('#su-card-2 .su-card-k').textContent) && document.getElementById('su-card-2-go').textContent.trim() === 'Connect…'));
+  step('07a: Codex\'s line opens its card: "Not connected", one verb "Connect…"', await page.evaluate(() => /Not connected/.test(document.querySelector('#setup-dock .su-parts').textContent) && document.getElementById('su-card-2-go').textContent.trim() === 'Connect…'));
   await pressAt('#su-card-2-go');
   const label = await until('the preview', () => { const b = document.getElementById('su-card-do'); return b ? b.textContent.trim() : null; }, null, 15000).catch(() => null);
   const pv = await page.evaluate(() => ({
@@ -563,8 +564,8 @@ try {
   const tomlText = existsSync(toml) ? readFileSync(toml, 'utf8') : '';
   step('the fake HOME\'s ~/.codex/config.toml now holds [mcp_servers.my-curator] (never the real home)', /\[mcp_servers\.my-curator\]/.test(tomlText) && toml.includes('curator-e2e-setup-b-'), toml);
   step('03b: the outcome is ONE line at level 1, "Codex connected", with its Undo', /^Codex connected/.test(doneLine || '') && await page.evaluate(() => !!document.querySelector('#setup-dock [data-su-done] [data-su-act="undo-done"]')), doneLine);
-  const nAfter = await until('the count to drop', (n) => { const m = /(\d+) left|nothing left/.exec(document.getElementById('su-title').textContent); const v = m ? (m[1] ? +m[1] : 0) : null; return v !== null && v < n ? String(v) : null; }, nBefore, 15000).catch(() => null);
-  step('03b: the head counts one fewer ("Setup · N left"), and the rail says the same', nAfter !== null && +nAfter === nBefore - 1 && await page.evaluate((n) => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '0') === String(n), +nAfter), JSON.stringify([nBefore, nAfter]));
+  const nAfter = await until('the count to drop', (n) => { const m = /(\d+) left|nothing left/.exec(document.getElementById('su-title').textContent); const v = m ? (m[1] ? +m[1] : 0) : null; return v !== null && v <= n ? String(v) : null; }, nBefore, 15000).catch(() => null);
+  step('03b: an agent nobody connected was never one of the things left, so the number stays, and the rail says the same', nAfter !== null && +nAfter === nBefore && await page.evaluate((n) => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '0') === String(n), +nAfter), JSON.stringify([nBefore, nAfter]));
   await shot('s4-outcome-line');
   // Undo of a change the vendor's OWN command made: said in the line, never silently done.
   if (await tryPress('the outcome line\'s Undo is pressable', '#setup-dock [data-su-done] [data-su-act="undo-done"]')) {
@@ -647,7 +648,7 @@ try {
   await until('the Claude app checklist', () => [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].some((r) => /Skills/.test(r.textContent)), null, 15000).catch(() => null);
   // v4.17.1: the connect flow is a level-2 page ("Back · Connect your AI agent"); while a row is not done nothing says "Connected".
   const hd = await page.evaluate(() => { const d = document.getElementById('setup-dock'); return { crumb: (d.querySelector('.su-crumb-t') || {}).textContent || '', text: d.textContent.replace(/\s+/g, ' '), ready: [...d.querySelectorAll('.kit-mk-ready')].map((m) => m.textContent.trim()) }; });
-  step('UX1-2: level 2 "Back · Connect your AI agent" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect your AI agent' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready, text: hd.text.slice(0, 900) }));
+  step('UX1-2: level 2 "Back · Connect an agent harness" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect an agent harness' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready, text: hd.text.slice(0, 900) }));
   step('UX1-2: the outcome names the Claude app', await page.evaluate(() => /Claude app: changed 1 thing on this computer\./.test((document.querySelector('#setup-dock .su-outcome') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('#setup-dock .su-outcome') || {}).textContent));
   // UX1-4: the skills row says where the zips go, with no code word, and its press saves them.
   const skRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#setup-dock .kit-drawer-grp[aria-label="Claude app on this computer"] .kit-drawer-row')].find((x) => /Skills/.test(x.textContent)); return r ? { text: r.textContent.replace(/\s+/g, ' '), btn: !!r.querySelector('[data-su-act="download-skills"]') } : null; });
@@ -676,7 +677,7 @@ try {
     step('…and says so in the panel, naming the harness ("Claude app: undone. Put back 1 thing")', await page.evaluate(() => /Claude app: undone\. Put back 1 thing on this computer\./.test(document.getElementById('setup-dock').textContent)), await page.evaluate(() => (document.getElementById('setup-dock').textContent.match(/Claude app: [^.]*\.[^.]*\./) || ['none'])[0]));
     await delay(600);
     await pressAt('#su-level-back');
-    const uh = await until('the Claude app line', () => { const l = document.getElementById('su-li-harness-claude-desktop'); return l ? { word: (l.querySelector('.su-li-word') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
+    const uh = await until('the Claude app line', () => { const l = document.getElementById('su-tn-harness-claude-desktop'); return l ? { word: (l.querySelector('.visually-hidden, em') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
     step('UX1-2: after Undo, Back to level 1: the Claude app\'s line says "Not connected", never a green "Connected"', !!uh && uh.word === 'Not connected' && !uh.ready, JSON.stringify(uh));
     await shot('ux1-after-undo');
   }
@@ -713,10 +714,10 @@ try {
       await pressAt('#su-level-back'); await pressAt('#su-level-back'); await pressAt('#su-level-back'); await pressAt('#su-li-recent'); await until('Recent changes', () => /Stopped the Team project/.test(document.getElementById('setup-dock').innerText));
       await pressAt('#setup-dock [data-su-act="undo-run"]'); await until('put back', () => /Put back as it was/.test(document.getElementById('setup-dock').innerText)); step('Recent changes: a Team project’s press is put back', true);
     }
-    await pressAt('#su-level-back'); await pressAt('#su-li-team-join'); await until('join', () => !!document.getElementById('su-team-code')); await typeIn('#su-team-code', 'sbi_' + 'A'.repeat(60));
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'team' } }))); await until('Team', () => !!document.getElementById('su-li-team-join')); await pressAt('#su-li-team-join'); await until('join', () => !!document.getElementById('su-team-code')); await typeIn('#su-team-code', 'sbi_' + 'A'.repeat(60));
     await until('a broken code', () => /invite code is not complete/.test(document.getElementById('setup-dock').innerText)); await oneBack('join'); await shot('u1-04a');
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'backup' } })));
-    await until('Backup', () => /On this computer/i.test(document.getElementById('setup-dock').innerText)); await oneBack('Backup');
+    await until('Backup', () => !!document.querySelector('#setup-dock .su-net') && /Automatic backup/.test(document.getElementById('setup-dock').innerText)); await oneBack('Backup');
     const bk2 = await D(); step('F4, F5: Backup in plain words: no raw time, no “state ok”, nothing twice', !/\d{4}-\d\d-\d\dT|state ok/.test(bk2) && (bk2.match(/last backup/gi) || []).length <= 1 + (bk2.match(/Your other computers/i) ? 5 : 0), bk2.slice(0, 400)); await shot('u1-01c');
   }
   // ── Pro: the rail tile (Settings has no switch of its own since v4.17.0) ─

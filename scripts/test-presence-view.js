@@ -322,9 +322,9 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   ok(/T-006 reviewing Filter chips In review/.test(chipText('claude-code/macbook-pro-862f5b')), 'a reviewer\'s line reads "reviewing ‹title›" only because the server says `as: review`', chipText('claude-code/macbook-pro-862f5b'));
   ok(/T-005 Rate limit for search Blocked · asks you/.test(chipText('antigravity/mac-mini-4b1e')), 'another computer\'s save carries its task too; Blocked says it asks you', chipText('antigravity/mac-mini-4b1e'));
   ok(!/T-001/.test(h), 'a chat app never draws a task line (it is not an agent on a task)');
-  // Each of the six states: its word is the glossary's, its kind is the one the closed vocabulary files it under.
+  // Each of the seven states: its word is the glossary's, its kind is the one the closed vocabulary files it under.
   const states = Object.keys(HM.TASK_MARK);
-  ok(states.join() === 'todo,in-progress,in-review,merged,blocked,canceled', 'six task states, the wire values of §1.1', states);
+  ok(states.join() === 'todo,in-progress,in-review,merged,blocked,canceled,done', 'seven task states, the wire values of §1.1 (done: v4.22.0)', states);
   for (const st of states) {
     const t = HM.taskLineOf({ id: 'T-010', title: 'X', state: st });
     const word = st === 'blocked' ? 'Blocked' : t.word;
@@ -384,7 +384,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
   const rows = HM.taskNeedRows(N8.rows);
-  ok(rows.length === 2 && rows[0].title === 'Project ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
+  ok(rows.length === 2 && rows[0].title === 'Project ticket-search' && rows[0].detail === 'T-005 asks you a question · T-007 waits for your merge', 'one row per project ("T-005 asks you a question · T-007 waits for your merge", the question first); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
   ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
   const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
   ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);

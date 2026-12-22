@@ -202,11 +202,12 @@ import {
   planRepeatIngest,
   KEY_FACTS_RULE as ingestKeyFactsRule,
   FOLLOWUP_RETRY_MODEL,
+  LEFT_OUT_MAX_CALLS,
   __testing as ingestTesting,
 } from './ingest.js';
 import { hashRawSource } from './raw-store.js';
 import { EXISTING_FACTS_MAX_CHARS, EXISTING_FACTS_MAX_PAGES } from './existing-facts.js';
-import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf } from './llm.js';
+import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall } from './llm.js';
 import { scanWiki } from './health.js';
 
 const { buildPrompt, buildOutlinePrompt, buildBatchPromptParts, TEXT_CAP } = ingestTesting;
@@ -861,10 +862,32 @@ const AVG_OUTPUT_TOKENS_PER_CALL = 1667;
  */
 const CLAUDE_OUTPUT_TOKENS_PER_CALL = Object.freeze({ 'single-pass': 5900, 'multi-phase': 3300 });
 
+/**
+ * Hidden reasoning per ingest call of a model that thinks: the largest measured on the
+ * real outline prompt (llm.js OFFERABLE_MODELS notes): Flash 3.7 915 to 1,066, Flash 3.6
+ * 1,293 to 1,573, Flash 3.5 1,614 to 2,067. An ingest call thinks less than an answer
+ * does (shared/answer-price.js), so it has its own figure.
+ */
+const INGEST_THINKING_TOKENS = 2100;
+
 function outputTokensPerCall(model, mode) {
   if (model === 'claude-haiku-4-5') return mode === 'single-pass' ? 2300 : AVG_OUTPUT_TOKENS_PER_CALL;
   if (typeof model === 'string' && model.startsWith('claude-')) return CLAUDE_OUTPUT_TOKENS_PER_CALL[mode];
-  return AVG_OUTPUT_TOKENS_PER_CALL;
+  // 1,667 is visible text. A Gemini or OpenRouter model that thinks bills its hidden
+  // reasoning on top; Claude's figures above were read off the bill and hold it.
+  return AVG_OUTPUT_TOKENS_PER_CALL + (thinkingTokensPerCall(model) > 0 ? INGEST_THINKING_TOKENS : 0);
+}
+
+/**
+ * A call that writes one page: a quarter of a batch call's text, and the whole of its
+ * reasoning. A Claude model that thinks keeps the full figure: its bill does not say which
+ * part of it was reasoning.
+ */
+function onePageOutputTokens(model) {
+  const batch = outputTokensPerCall(model, 'multi-phase');
+  const claude = typeof model === 'string' && model.startsWith('claude-');
+  if (claude) return thinkingTokensPerCall(model) > 0 ? batch : Math.ceil(batch / ingestTesting.BATCH_SIZE);
+  return Math.ceil(AVG_OUTPUT_TOKENS_PER_CALL / ingestTesting.BATCH_SIZE) + (batch - AVG_OUTPUT_TOKENS_PER_CALL);
 }
 
 /**
@@ -1060,6 +1083,16 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
       const p2 = getModelPrice(FOLLOWUP_RETRY_MODEL);
       retryHigh += Math.max(callUsd(FOLLOWUP_RETRY_MODEL, p2), 0);
     }
+  }
+
+  // Pages the AI leaves out of its replies, or of a batch whose reply could not be used, are
+  // asked for one by one, at most LEFT_OUT_MAX_CALLS calls (ingest.js). Each reads what a batch call
+  // reads and writes ONE page, not BATCH_SIZE of them; a model that thinks thinks as long
+  // for it. Not planned, so in the dear bound only.
+  if (mode === 'multi-phase') {
+    const chars = callChars[callChars.length - 1];
+    const r = (model && estimateCallRates(model, chars, CHARS_PER_TOKEN)) || price;
+    retryHigh += LEFT_OUT_MAX_CALLS * (((chars / CHARS_PER_TOKEN) * factor / 1e6) * r.input + (onePageOutputTokens(model) / 1e6) * r.output);
   }
 
   // ── TIERED PRICE (claude-haiku-5-5): PRICE EACH PLANNED CALL ON ITS OWN ──

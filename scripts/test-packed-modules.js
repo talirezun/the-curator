@@ -3,14 +3,16 @@
  * test-packed-modules.js — OFFLINE (v4.22.0, audit B3 7). The app leaves parts of node_modules out
  * (desktop/electron-builder.yml, extraResources). This copies exactly what IS packed into a folder of
  * its own, beside the app's own files, and runs the app there: every module of src/brain, src/routes
- * and mcp/tools loads, so do the libraries, a PDF is read, and every licence file is still there.
+ * and mcp/tools loads, so do the libraries, a PDF is read, the phone's copy is built, and every licence
+ * file is still there. test-helpers/app-probe.mjs asks; check-built-app.mjs asks the BUILT app the same.
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, copyFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globRe, filesUnder } from './test-helpers/runtime-files.mjs';
+import { probeApp, probeProblems, PDF_WORDS } from './test-helpers/app-probe.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0; let fail = 0;
@@ -70,49 +72,29 @@ try {
   ok(asked.size === 0, 'no file of the app asks for a pdf.js that is left out', [...asked]);
 
   console.log('\n§2 the app runs on what is left');
-  const code = `
-    const { readdirSync } = await import('node:fs'); const path = await import('node:path'); const { pathToFileURL } = await import('node:url');
-    const app = process.env.PACKED_APP; const bad = []; let n = 0;
-    // (skipped below: a template the app fills in, and a module that only runs as a worker thread)
-    const walk = async (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name);
-      if (e.isDirectory()) await walk(p);
-      else if (/\\.m?js$/.test(e.name) && !e.name.endsWith('.template.mjs') && e.name !== 'constellation-worker.js') { n++; try { await import(pathToFileURL(p).href); } catch (err) { bad.push(p.slice(app.length) + ': ' + err.message); } } } };
-    for (const d of ['src/brain', 'src/routes', 'mcp/tools']) await walk(path.join(app, ...d.split('/')));
-    const req = (await import('node:module')).createRequire(path.join(app, 'package.json'));
-    const pkg = req(path.join(app, 'package.json'));
-    const libs = [...Object.keys(pkg.dependencies).filter((d) => d !== 'pdf-parse' && d !== '@modelcontextprotocol/sdk'),
-      ...['server/index.js', 'server/stdio.js', 'client/index.js', 'client/stdio.js', 'types.js'].map((s) => '@modelcontextprotocol/sdk/' + s)];
-    for (const lib of libs) { try { await import(pathToFileURL(req.resolve(lib)).href); } catch (err) { bad.push(lib + ': ' + err.message); } }
-    let pdf = null;
-    try {
-      const parse = req('pdf-parse/lib/pdf-parse.js');
-      const text = 'BT /F1 12 Tf 72 720 Td (Packed 12,500 EUR) Tj ET';
-      const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Length ' + text.length + ' >>\\nstream\\n' + text + '\\nendstream'];
-      let out = '%PDF-1.4\\n'; const at = [];
-      objs.forEach((o, i) => { at.push(out.length); out += (i + 1) + ' 0 obj\\n' + o + '\\nendobj\\n'; });
-      const x = out.length;
-      out += 'xref\\n0 ' + (objs.length + 1) + '\\n0000000000 65535 f \\n' + at.map((a) => String(a).padStart(10, '0') + ' 00000 n \\n').join('');
-      out += 'trailer\\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\\nstartxref\\n' + x + '\\n%%EOF';
-      const bytes = Buffer.alloc(out.length); bytes.write(out, 'latin1');   // unpooled: pdf.js reads the whole ArrayBuffer
-      pdf = (await parse(bytes)).text.trim();
-    } catch (err) { bad.push('pdf: ' + err.message); }
-    process.stdout.write('\\nANSWER ' + JSON.stringify({ n, bad, pdf }) + '\\n'); process.exit(0);`;
-  for (const d of ['userdata', 'domains', 'logs', 'home']) mkdirSync(path.join(tmp, d));
-  writeFileSync(path.join(tmp, 'probe.mjs'), code);
-  const r = spawnSync(process.execPath, [path.join(tmp, 'probe.mjs')], {
-    cwd: tmp, encoding: 'utf8', timeout: 90000, windowsHide: true,
-    env: {
-      PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: path.join(tmp, 'home'), USERPROFILE: path.join(tmp, 'home'), PACKED_APP: app, CURATOR_NO_OPEN: '1', DOTENV_CONFIG_PATH: path.join(tmp, 'none.env'),
-      CURATOR_TEST_USER_DATA_DIR: path.join(tmp, 'userdata'), CURATOR_TEST_DOMAINS_DIR: path.join(tmp, 'domains'), CURATOR_TEST_LOG_FALLBACK_DIR: path.join(tmp, 'logs'),
-    },
-  });
-  const m = /^ANSWER (.*)$/m.exec(r.stdout || '');
-  const a = m ? JSON.parse(m[1]) : { n: 0, bad: [String(r.stderr || r.error).slice(-800)], pdf: null };
+  const { dependencies } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const serverSha = (rel) => createHash('sha256').update(readFileSync(path.join(ROOT, ...rel))).digest('hex');
+  // The same questions check-built-app.mjs asks the built app.
+  const wrong = () => probeProblems(probeApp(app, { dependencies }), { serverSha });
+  const a = probeApp(app, { dependencies });
   ok(a.n > 100 && a.bad.length === 0, `${a.n} modules and every library load from the packed files`, a.bad);
-  ok(a.pdf === 'Packed 12,500 EUR', 'a PDF is read by the packed pdf.js', a.pdf);
+  ok(a.pdf[0] === PDF_WORDS, 'a PDF is read from the packed files alone, by the app\'s own reader', a.pdf);
+  ok(a.pdf.length === 4 && a.pdf.every((x) => x === PDF_WORDS), 'and one whose xref table is a few bytes off', a.pdf);
+  ok(a.thread && a.thread.page && a.thread.files > 0, 'the phone\'s copy is built in its thread', a.thread);
+  ok(probeProblems(a, { serverSha }).length === 0, 'so the built app\'s check has nothing to say', probeProblems(a, { serverSha }));
+
+  console.log('\n§3 an app that lacks one of them is refused');
+  const without = (rel, body) => {
+    const f = path.join(app, ...rel.split('/')); const had = readFileSync(f);
+    if (body === undefined) rmSync(f); else writeFileSync(f, body);
+    try { return wrong(); } finally { writeFileSync(f, had); }
+  };
+  const pdfWorker = without('node_modules/pdf-parse/lib/pdf.js/v1.10.100/build/pdf.worker.js');
+  ok(pdfWorker.some((x) => /does not read a PDF/.test(x)), 'pdf.js\'s own worker left out: said', pdfWorker);
+  const silent = without('src/brain/cloud-index-worker.js', '// nothing\n');
+  ok(silent.some((x) => /thread/.test(x)) && silent.every((x) => /thread/.test(x)), 'a thread that never answers: said, and nothing else', silent);
+  const lib = without('node_modules/jsonrepair/package.json');
+  ok(lib.length > 0, 'a library that is not whole: said', lib);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

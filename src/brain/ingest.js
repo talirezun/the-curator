@@ -20,14 +20,11 @@ import {
 // Importing it here, not compile.js, also removes ingest.js → compile.js from
 // the import graph (compile.js imports ingest.js; nothing here needed compile).
 import { parseIndex, ensurePagesInIndex, indexEntriesFrom } from './wiki-index.js';
-// Reused, not reimplemented: the same tokeniser the Shared Brain delta/synthesis
-// code uses (lowercase, punctuation-stripped, stop-worded). Keeping one
-// tokeniser means "relevant to this source" means the same thing everywhere.
-// ⚠ CIRCULAR IMPORT (sharedbrain-delta.js → ... → ingest.js). It
-// resolves today only because `tokenize` is a HOISTED `function` declaration —
-// converting it (or anything else in that cycle) to a `const` arrow would make
-// it undefined at module-evaluation time on some load orders.
-import { tokenize } from './sharedbrain-delta.js';
+// The words the two prompt caps compare. The same tokeniser Ask ranks with, and
+// NOT Team's brain's (sharedbrain-delta.js): that one changed in v4.22.0, and
+// with it these caps would choose other slugs and index rows, so a prompt would
+// no longer be byte-identical to v4.21.1's.
+import { tokenize } from './chat-tokens.js';
 import { existsSync } from 'node:fs';
 import { writeFileAtomic } from './atomic-write.js';
 import { isSpellingVariant } from './duplicate-checks.js';
@@ -37,7 +34,7 @@ import { recordRecentNewPages, createdPageKeys } from './recent-new-pages.js';
 // import cycle here.
 import { appendManifestRecord, findCompletedIngest, hashRawSource, readManifest } from './raw-store.js';
 import { decodeTextBuffer, notUtf8Notice, strayBytesNotice, whyNotText } from './text-decode.js';
-import { readPdf, unreadPagesNotice } from './pdf-text.js';
+import { readPdf, unreadPagesNotice, rightToLeftNotice } from './pdf-text.js';
 import { composeMergedPage } from './page-merge.js';
 import { keepSourceText } from './source-text.js';
 import { assertIngestCanWrite } from './ingest-preflight.js';
@@ -172,6 +169,17 @@ export const KEY_FACTS_VERSION = 1;
 const PDF_KEY_FACTS_VERSION = 2;
 const isPdfName = (name) => /\.pdf$/i.test(String(name));
 export const keyFactsVersionFor = (name) => (isPdfName(name) ? PDF_KEY_FACTS_VERSION : KEY_FACTS_VERSION);
+/**
+ * How many calls one source may make for single pages: pages the AI left out of its
+ * replies, and pages of a batch whose reply could not be used (a second, shorter try
+ * counts too). What is left after them becomes a visible stub. A
+ * fixed number, not a share of the plan: a good model leaves out one to three, a model
+ * that leaves out more will not do better one page at a time, and a fixed number is a
+ * price that can be shown before the start (ingest-queue.js adds it to the upper figure).
+ * Without it a plan of 41 pages cost 74 calls (audit F1, 2026-12-22), and 94 when no batch
+ * reply could be used (audit F2).
+ */
+export const LEFT_OUT_MAX_CALLS = 5;
 /** A line where the reader put a cell mark beside a figure. */
 const FIGURES_WERE_JOINED_RE = /[\d%)] \| |\| [-–−+(€$£]{0,3}\d/;
 
@@ -3101,11 +3109,27 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
   let deferredSummaryCount = 0;
 
   // One planned page, asked for by itself: once in full, once shorter, then a visible stub.
-  // Two callers: a batch whose reply could not be used, and a page its batch left out.
-  const writeOnePage = async (singlePage, into, { pct, label, cache }) => {
+  // Two callers: a batch whose reply could not be used, and a page its batch left out. Both
+  // draw on the same few calls (LEFT_OUT_MAX_CALLS); after them a page is a stub at once.
+  // `retry: false`: one call only (a page left out of a reply).
+  let callsLeft = LEFT_OUT_MAX_CALLS;
+  const notAsked = new Set();   // the stubs of pages no call was left for
+  const stubOf = (page) => {
+    const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
+    stubEntries.add(stub);
+    return stub;
+  };
+  const writeOnePage = async (singlePage, into, { pct, label, cache, retry = true }) => {
     // The fallback is itself one LLM call per page — a cancel must stop it
     // between pages, not only between batches.
     throwIfCancelled(signal);
+    if (callsLeft <= 0) {
+      const stub = stubOf(singlePage);
+      notAsked.add(stub);
+      into.push(stub);
+      return;
+    }
+    callsLeft--;
     let singleRaw = null;
     const singleParts = buildBatchPromptParts(today, originalName, text, [singlePage], promptFiles, allPages, factsBlock);
     try {
@@ -3132,7 +3156,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
 
     // v3.0.17: one concise retry before giving up. Same budget, same prefix
     // (so the cache still hits), plus a brevity directive on the suffix.
-    if (!singlePages) {
+    if (!singlePages && retry && callsLeft > 0) {
+      callsLeft--;
       console.warn(`[ingest]   ↻ ${singlePage.path} — retrying with a brevity directive...`);
       throwIfCancelled(signal);
       let conciseRaw = null;
@@ -3188,13 +3213,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
       // v3.84.0: the warning is pushed AFTER the loop, and only if no
       // sibling batch returned real content for this page (see below).
       console.warn(`[ingest]   ✗ ${singlePage.path} — stub created.`);
-      const stub = {
-        path: singlePage.path,
-        content: stubPageContent(singlePage.path, singlePage.summary, originalName),
-        summary: singlePage.summary,
-      };
-      stubEntries.add(stub);
-      into.push(stub);
+      into.push(stubOf(singlePage));
     }
   };
 
@@ -3340,17 +3359,13 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         const p = writtenPages[k];
         if (p && typeof p.path === 'string' && names.has(nameKey(p.path))) writtenPages.splice(k, 1);
       }
+      // In the plan's order: the summary stands first there.
       for (const page of missing) {
-        progress(78, `The AI left out "${page.path}", asking for it by itself…${tail()}`);
+        if (callsLeft > 0) progress(78, `The AI left out "${page.path}", asking for it by itself…${tail()}`);
         const got = [];
-        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || missing.length >= 2 });
+        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || missing.length >= 2, retry: false });
         const own = got.filter((p) => hasText(p) && nameKey(p.path) === nameKey(page.path));
-        if (!own.length) {
-          // It answered, but about other pages.
-          const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
-          stubEntries.add(stub);
-          own.push(stub);
-        }
+        if (!own.length) own.push(stubOf(page));   // it answered, but about other pages
         for (const p of own) if (!p.summary && page.summary) p.summary = page.summary;
         writtenPages.push(...own);
       }
@@ -3385,6 +3400,11 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         writtenPages[k] = { ...replacement, path: p.path, summary: replacement.summary || p.summary };
         stubEntries.delete(p);
       }
+    }
+    const never = [...notAsked].filter((p) => stubEntries.has(p)).length;
+    if (never) {
+      warnings.push(`The AI planned ${allPages.length} pages, and its replies did not hold all of them. The Curator asked for missing pages one by one, with at most ${LEFT_OUT_MAX_CALLS} extra calls for a source, `
+        + `and wrote a stub for the other ${never}. Add the source again, best with another model, to fill them.`);
     }
     for (const p of stubEntries) {
       warnings.push(`Stub page created for "${p.path}" — LLM could not generate content. Add the source again to fix.`);
@@ -3630,7 +3650,11 @@ async function followupRetry({ llm, schema, prompt, first, covered, usage, signa
 export { localDateStamp };
 
 export async function ingestFile(domain, filePath, originalName, isOverwrite = false, onProgress = null, opts = {}) {
-  const progress = makeProgress(onProgress);
+  // What could not be read (`unread`, set below) stays on the line up to the end of the
+  // first paid step: said for a moment before it, nobody would see it in time to cancel.
+  let unread = '';
+  const say = makeProgress(onProgress);
+  const progress = (pct, message, type) => say(pct, unread && pct > 5 && pct <= 15 ? `${message} ${unread}` : message, type);
   const signal = (opts && opts.signal && typeof opts.signal.aborted === 'boolean') ? opts.signal : null;
   // Wall-clock zero for every "N:SS elapsed" the pipeline reports. Taken here,
   // at the true start of the user's ingest, NOT at the start of multi-phase —
@@ -3704,14 +3728,14 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     );
   }
   {
-    const note = extracted.notUtf8 ? notUtf8Notice(originalName)
-      : extracted.strayBytes ? strayBytesNotice(originalName, extracted.strayBytes)
-        : extracted.pdf ? unreadPagesNotice(originalName, extracted.pdf) : null;
-    if (note) {
+    const notes = extracted.notUtf8 ? [notUtf8Notice(originalName)]
+      : extracted.strayBytes ? [strayBytesNotice(originalName, extracted.strayBytes)]
+        : extracted.pdf ? [unreadPagesNotice(originalName, extracted.pdf), rightToLeftNotice(originalName, extracted.pdf)] : [];
+    for (const note of notes.filter(Boolean)) {
       console.warn(`[ingest] ${note}`);
       warnings.push(note);
-      // Pages nobody read are said before the first paid call, while Cancel still saves it.
-      if (extracted.pdf) progress(5, note);
+      progress(5, note);
+      unread = `${unread} ${note}`.trim();
     }
   }
 

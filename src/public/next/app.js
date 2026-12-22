@@ -278,7 +278,7 @@
 // creates no cycle.
 import { queueBusyTransition } from './shared/ingest-queue-logic.js';
 import { docsUrl } from './shared/docs-links.js';
-import { watchFront } from './shared/while-visible.js';
+import { watchFront, visibleTimeout } from './shared/while-visible.js';
 import { fmtSize } from './shared/format.js';
 import { drawerMarkup, trapTab } from './shared/drawer.js';
 import { createSidebarDrawer } from './shared/sidebar-drawer.js';
@@ -2292,15 +2292,22 @@ function setupRailNameLeft(f) {
   const where = f && f.computer ? ' on ' + f.computer : '';
   return 'Setup' + where + ' — ' + (lf.left ? lf.left + ' left' : 'nothing left') + (lf.red ? ', an agent can’t work' : '');
 }
-/** Repaint the Setup entry in place from the one reading (no rail rebuild). */
+/** Set an attribute only when it says something else (null removes it): the rail is patched, never redrawn. */
+function patchAttr(el, name, value) {
+  if (value === null) { if (el.hasAttribute(name)) el.removeAttribute(name); } else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+let _railSetupPainted = null;   // { el, html }: what the Setup entry shows
+/** Repaint the Setup entry in place from the one reading (no rail rebuild), only when it shows something else. */
 function paintRailSetup() {
   const b = typeof document !== 'undefined' ? document.getElementById('rail-setup') : null;
   if (!b) return;
   const f = setupFigureNow();
   const name = setupRailNameLeft(f);
-  b.innerHTML = railSetupInner(f);
-  b.setAttribute('aria-label', name);
-  b.setAttribute('title', name);
+  const html = railSetupInner(f);
+  if (!_railSetupPainted || _railSetupPainted.el !== b || _railSetupPainted.html !== html) b.innerHTML = html;
+  _railSetupPainted = { el: b, html };
+  patchAttr(b, 'aria-label', name);
+  patchAttr(b, 'title', name);
 }
 
 // ── Rail ───────────────────────────────────────────────────────────────
@@ -2543,6 +2550,25 @@ export function setHomeNeedsCount(n, tone) {
   } catch { /* no rail yet — the next renderRail() draws it */ }
 }
 export function homeNeedsCount() { return _homeNeeds; }
+/**
+ * The number before Home has been opened, from GET /api/glance (Home's own rows, read without a request or a
+ * write). Home's later reading wins. Where the projects' setup check has not run yet it is started, and the
+ * number read once more; no timer beyond that.
+ */
+export const HOME_NUMBER_AGAIN_MS = 15000;
+async function homeNumberAtStart(again = false) {
+  try {
+    const r = await fetch('/api/glance');
+    const j = r.ok ? await r.json() : null;
+    // Home opened meanwhile: its own reading stands.
+    if (!j || j.ok !== true || state.view === 'home' || (!again && _homeNeeds !== null)) return;
+    setHomeNeedsCount(j.badge, j.tone);
+    if (!again && j.setup && j.setup.known === false) {
+      await fetch('/api/memory/projects/needs-summary');
+      visibleTimeout(() => homeNumberAtStart(true), HOME_NUMBER_AGAIN_MS);
+    }
+  } catch { /* no number is better than a guessed one */ }
+}
 // On a phone the Home item lives inside the menu, so the menu button carries
 // the same count (fix round A): its name says it, a small ◆ shows it.
 function paintMenuNeeds() {
@@ -2873,16 +2899,17 @@ function applySyncBadge() {
   // title, on every view — leaving the Sync page never hides that it runs.
   const run = currentSyncRun();
   btn.classList.toggle('is-syncing', !!run);
-  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode, _syncNeedsCount, _syncNeedsUnknown)
+  const title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode, _syncNeedsCount, _syncNeedsUnknown)
     + (_syncBadgeChecking ? ' \u2014 checking\u2026' : '');
   // The button's accessible name carries what the badge counts (fix round A).
-  btn.setAttribute('aria-label', btn.title);
+  patchAttr(btn, 'aria-label', title);
   // Gate final #9: while the badge shows a count, its meaning is a VISIBLE
   // tooltip on hover and keyboard focus ("17 changes not backed up yet"), drawn
   // by shell.css from data-tip; the native title is dropped then, so the two
   // never show at once.
-  if (!run && (_syncNeedsCount > 0 || _syncPendingCount > 0 || _syncNeedsUnknown)) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
-  else btn.removeAttribute('data-tip');
+  const tip = !run && (_syncNeedsCount > 0 || _syncPendingCount > 0 || _syncNeedsUnknown);
+  patchAttr(btn, 'data-tip', tip ? title : null);
+  patchAttr(btn, 'title', tip ? null : title);
   // v4.12.1 (F1): ◆ N amber for a need, a grey N while changes wait, nothing
   // at 0 — syncBadgeMarkup's decision, painted in place (no innerHTML).
   const needs = _syncNeedsCount;
@@ -2894,7 +2921,7 @@ function applySyncBadge() {
   const cur = btn.querySelector('.rail-badge');
   if (cur) {
     const t = cur.lastChild;
-    if (t && t.nodeType === 3) t.textContent = num;
+    if (t && t.nodeType === 3) { if (t.textContent !== num) t.textContent = num; }
     else cur.appendChild(document.createTextNode(num));
     cur.classList.toggle('is-checking', _syncBadgeChecking);
     return;
@@ -2958,7 +2985,7 @@ function onShellSyncRunChange() {
   }
   // v4.12.1 (F1): a run that just settled changed the count — re-read the
   // ONE status, wherever the user is (the rail, Home and Backup repaint).
-  if (_syncRunActive && !run) { try { refreshSyncBadge(); } catch { /* never throws */ } }
+  if (_syncRunActive && !run) { try { refreshSyncBadge({ stale: true }); } catch { /* never throws */ } }
   _syncRunActive = !!run;
 }
 onSyncRunChange(onShellSyncRunChange);
@@ -2967,9 +2994,12 @@ onSyncRunChange(onShellSyncRunChange);
 // invokes it without awaiting, and one of them is inside boot(), where a
 // throw would prevent markBooted() from running and paint index.html's
 // full-page recovery panel for every user (see boot()'s own comment).
-export async function refreshSyncBadge() {
-  // A count on screen while its re-read is out is MARKED (sync fix round,
-  // audit 7): after the Sync page's own 150 ms hold, the badge is drawn
+export async function refreshSyncBadge({ stale = false } = {}) {
+  // A count KNOWN TO BE OLD (`stale`: a backup or a write just ended) is MARKED
+  // while its re-read is out (sync fix round, audit 7). The poll, a focus and a
+  // view change mark nothing (v4.22.0, the owner's test T12): on a slow answer
+  // the badge went dim and back every time, with the same number. After the
+  // Sync page's own 150 ms hold, the badge is drawn
   // `is-checking` (dimmed, "— checking…" in its title) until the read lands,
   // so the rail never shows a stale count as current. Only the newest read
   // clears it.
@@ -2977,7 +3007,7 @@ export async function refreshSyncBadge() {
   // the rail paints from its subscriber (applySyncStatusReading), so a
   // reading Home or Backup asked for repaints the rail too — one number.
   const mine = ++_syncBadgeReads;
-  const hold = setTimeout(() => { if (mine === _syncBadgeReads) setSyncBadgeChecking(true); }, SYNC_BADGE_CHECKING_HOLD_MS);
+  const hold = stale ? setTimeout(() => { if (mine === _syncBadgeReads) setSyncBadgeChecking(true); }, SYNC_BADGE_CHECKING_HOLD_MS) : null;
   try {
     await readSyncStatus({ origin: 'rail' });
   } catch {
@@ -2991,9 +3021,19 @@ export async function refreshSyncBadge() {
 // v4.12.1 (F1): EVERY reading of GET /api/sync/status — the rail's poll,
 // Home's open, the Backup page's reads — lands in shared/sync-status.js and
 // is painted here, so the rail, Home and Backup never show two numbers.
-// Fail quiet: a reading that did not usably complete is 0 (rule 3).
+// Fail quiet: a reading that did not usably complete is 0 (rule 3), unless a
+// good one came before it: then its numbers stay and the tooltip says "can't
+// check now" (v4.22.0: on a busy computer the badge went and came back).
+let _syncReadOnce = false;
 function applySyncStatusReading(r) {
   const st = r && r.ok && r.data ? r.data : null;
+  const good = !!st && (st.configured === false || (st.configured === true && Number.isInteger(st.changesCount)));
+  if (!good && _syncReadOnce) {
+    _syncNeedsUnknown = true;
+    try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
+    return;
+  }
+  _syncReadOnce = _syncReadOnce || good;
   _syncPendingCount = syncPendingFromStatus(st);
   _syncNeedsCount = syncNeedsFromStatus(st);
   _syncNeedsUnknown = !!st && st.configured === true && st.needsUnknown === true;
@@ -3809,7 +3849,7 @@ function _notifyWriteGateSubscribers() {
 // disabled for the life of the page.
 function _refreshSyncBadgeIfWritesSettled() {
   if (isAnyWriteBusy()) return;
-  try { refreshSyncBadge(); } catch (err) { console.error('[next] post-write badge refresh failed', err); }
+  try { refreshSyncBadge({ stale: true }); } catch (err) { console.error('[next] post-write badge refresh failed', err); }
 }
 
 // Registers one open write against `domain` and returns a release function.
@@ -4365,6 +4405,8 @@ function boot() {
   armSettingsFileRecheck();
 
   navigate(savedView);
+  // v4.22.0 (B2 F10): the app reopens on the last page, so Home's number is read once even when Home is not it.
+  if (state.view !== 'home') homeNumberAtStart();
 
   // HIGH-2 fix: cover a hard page reload landing mid-batch, not just an
   // in-app navigate-away-and-back — see the active-job watcher's own

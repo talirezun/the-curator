@@ -1,5 +1,6 @@
 /**
- * src/brain/chat-tokens.js — the words Ask's keyword scorer compares (v4.22.0).
+ * src/brain/chat-tokens.js — the words Ask's keyword scorer and ingest's two
+ * prompt caps compare (v4.22.0).
  *
  * Ask borrowed Team's brain's tokenizer (sharedbrain-delta.js) until v4.21.1. When
  * v4.22.0 changed that one (every script, "not" and "no" kept, figures whole), Ask's

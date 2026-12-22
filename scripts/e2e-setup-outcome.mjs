@@ -7,8 +7,8 @@
  * AN OUTCOME IS NEVER HIDDEN. After a refused press in Setup the refusal is in
  * sight without scrolling, right above the button that was pressed, said by an
  * alert; and the action row covers no line above it, at rest or at any scroll.
- * Claude & ChatGPT step 2, step 3 (while it runs and refused), Update and
- * Remove, in the docked panel, the wide form, at 900 px and on a low window.
+ * Claude & ChatGPT step 2, Update and Remove (step 3 is a picture now:
+ * e2e-phone-picture.mjs), in the docked panel, the wide form, at 900 px and on a low window.
  *
  *   node scripts/e2e-setup-outcome.mjs [--shots <dir>]
  */
@@ -93,7 +93,7 @@ try {
   const has = (id) => until('#' + id, (x) => { const e = document.getElementById(x); return !!e && !e.disabled; }, id);
   const press = async (id) => {
     await has(id); await delay(150);
-    const h = await page.evaluate((x) => { const e = document.getElementById(x); let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); } const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const t = document.elementFromPoint(cx, cy); return { cx, cy, ok: !!t && (t === e || e.contains(t)) }; }, id);
+    const h = await page.evaluate((x) => { const e = document.getElementById(x); let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); } const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const t = document.elementFromPoint(cx, cy); if (t && (t === e || e.contains(t))) return { cx, cy, ok: true }; /* under the panel's foot: a person scrolls */ e.scrollIntoView({ block: 'center' }); r = e.getBoundingClientRect(); const mx = r.left + r.width / 2; const my = r.top + r.height / 2; const u = document.elementFromPoint(mx, my); return { cx: mx, cy: my, ok: !!u && (u === e || e.contains(u)) }; }, id);
     if (!h.ok) throw new Error('press refused (covered): ' + id);
     await page.click(h.cx, h.cy);
   };
@@ -128,7 +128,7 @@ try {
     step(where + ': a later paint leaves the scroll where the person put it', moved.none || moved.top === 0, moved);
   };
 
-  for (const [name, w, h, big, pic] of [['docked, 1440 × 900', 1440, 900, false, 'step3-refused-docked'], ['wide, 1440 × 900', 1440, 900, true, 'step3-refused-1440-wide'], ['900 × 800', 900, 800, false, 'step3-refused-900'], ['900 × 800 wide', 900, 800, true, null], ['docked, 1280 × 640', 1280, 640, false, null]]) {
+  for (const [name, w, h, big, pic] of [['docked, 1440 × 900', 1440, 900, false, 'update-refused-docked'], ['wide, 1440 × 900', 1440, 900, true, 'update-refused-1440-wide'], ['900 × 800', 900, 800, false, 'update-refused-900'], ['900 × 800 wide', 900, 800, true, null], ['docked, 1280 × 640', 1280, 640, false, null]]) {
     console.log('\n' + name);
     await page.setViewport(w, h, 1);
     await start(false); await wide(big);
@@ -141,13 +141,8 @@ try {
     await until('the refusal', () => !!document.querySelector('#setup-dock .su-refusal')); await delay(200);
     const no = await page.evaluate(look, { id: 'su-ph-gh-save', tell: '.su-refusal' });
     step('step 2, refused: the refusal is in sight above the button', no.seen === true && no.alert === 'alert' && no.gap >= 0 && no.gap <= 60 && no.covers === 0, no);
-    // Step 3 with a read token saved.
-    await page.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (String(u).includes('/api/github-access/refresh') ? Promise.resolve(new Response(JSON.stringify({ ok: true, rows: [{ id: 'phone', kind: 'phone', saved: true, state: 'ok', owner: 'demo', repos: [] }] }), { status: 200, headers: { 'content-type': 'application/json' } })) : f(u, i)); });
-    await page.evaluate(async () => { const m = await import('/next/views/setup/wire.js'); m.closeSetup(); document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'phone', flow: 'phone' } })); });
-    await wide(big); await press('su-ph-next-1'); await press('su-ph-next-2');
-    await cloudflare('step 3', 'su-ph-deploy', pic);
     for (const [what, open, id] of [['Update', 'su-ph-update', 'su-ph-update-go'], ['Remove', 'su-ph-remove', 'su-ph-remove-go']]) {
-      await start(true); await wide(big); await press(open); await cloudflare(what, id, null);
+      await start(true); await wide(big); await press(open); await cloudflare(what, id, what === 'Update' ? pic : null);
     }
   }
 } catch (err) { step('the run finished', false, String(err && err.stack || err)); } finally {

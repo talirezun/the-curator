@@ -618,7 +618,8 @@ section('9. The two-line material edge is on CHROME ONLY');
         hasHi: /--mat-edge-hi/.test(m[2]),
         hasLo: /--mat-edge-lo/.test(m[2]),
         hasMatBg: /background:\s*var\(--mat-(chrome|sidebar|menu|sheet)\)/.test(m[2])
-          && /backdrop-filter:\s*blur\(var\(--mat-blur\)\)/.test(m[2]),
+          // The rail holds the turning Backup icon: a blur there is redone for the whole rail in every frame (v4.22.0).
+          && (sel === '.rail' ? !/backdrop-filter/.test(m[2]) : /backdrop-filter:\s*blur\(var\(--mat-blur\)\)/.test(m[2])),
       });
     }
   }
@@ -667,7 +668,7 @@ section('9. The two-line material edge is on CHROME ONLY');
   const noMaterial = users.filter((u) => !u.hasMatBg);
   ok(noMaterial.length === 0,
     noMaterial.length === 0
-      ? 'and every one of them sits on an actual --mat-* material with a backdrop-filter, not on an opaque panel'
+      ? 'and every one of them sits on an actual --mat-* material, with a backdrop-filter everywhere but on the rail'
       : 'edge drawn on a non-material surface: ' + noMaterial.map((u) => u.file + ' ' + u.sel).join(', '));
   ok(stray.length === 0,
     stray.length === 0

@@ -514,6 +514,43 @@ export async function appendManifestRecord(domain, record) {
 }
 
 /**
+ * One line that says which text was kept for a summary and when (source-text.js). It has
+ * no `filename` and no `sha256`, so every reader of ingest records passes over it.
+ * Returns false when it could not be written; never throws.
+ */
+export async function appendKeptTextRecord(domain, { summaryPath, keptText }) {
+  try {
+    if (!isSafeDomain(domain)) return false;
+    const target = manifestFilePath(domain);
+    const recorder = writeRecorder.getStore();
+    if (recorder && typeof recorder.beforeWrite === 'function') await recorder.beforeWrite(target);
+    await mkdir(path.dirname(target), { recursive: true });
+    await appendFile(target, JSON.stringify({ summaryPath, keptText, keptAt: new Date().toISOString() }) + '\n', 'utf8');
+    return true;
+  } catch (err) {
+    console.error('[raw-store] kept-text record failed (non-fatal):', err?.message);
+    return false;
+  }
+}
+
+/**
+ * Is the original in this computer's raw/ an older version than the one last added for
+ * this summary? raw/ is not synced and the records are, so a source changed and added
+ * again on another computer leaves the old file here. False when no record says so.
+ */
+export async function isReplacedOriginal(domain, summaryPath, { absPath, bytes }) {
+  let last = null;
+  for (const r of await readManifest(domain)) {
+    if (r.summaryPath !== summaryPath || r.completed === false || typeof r.sha256 !== 'string') continue;
+    if (!last || String(r.ingestedAt || '') >= String(last.ingestedAt || '')) last = r;
+  }
+  if (!last) return false;
+  if (Number.isFinite(last.bytes) && last.bytes !== bytes) return true;
+  const sha256 = await hashRawSource(absPath);
+  return sha256 !== null && sha256 !== last.sha256;
+}
+
+/**
  * Read every parseable manifest record. Never throws; returns [] if the file
  * is absent or entirely unreadable.
  */

@@ -195,6 +195,7 @@ export async function runSave(parsed, deps = {}) {
     harness: typeof merged.harness === 'string' ? merged.harness : undefined,
     model: typeof merged.model === 'string' ? merged.model : undefined,
     replace: merged.replace === true,
+    oneShot: true,   // this process ends with this save (previous.md, working-state.js)
     repoRoot: typeof merged.repo_root === 'string' ? merged.repo_root
       : typeof merged.repoRoot === 'string' ? merged.repoRoot : undefined,
     ...pickSectionArgs(merged, STATE_SECTIONS),
@@ -214,7 +215,7 @@ export async function runSave(parsed, deps = {}) {
       // a scope the real save would not use.
       scope: input.scope || defaultScopeFor(input.harness).scope,
       wouldWrite: Object.fromEntries(
-        Object.entries(input).filter(([, v]) => v !== undefined).map(([k, v]) => [
+        Object.entries(input).filter(([k, v]) => v !== undefined && k !== 'oneShot').map(([k, v]) => [
           k, Array.isArray(v) ? `${v.length} item(s)` : typeof v === 'string' ? `${v.length} char(s)` : v,
         ]),
       ),

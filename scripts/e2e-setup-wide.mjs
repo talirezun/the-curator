@@ -38,6 +38,7 @@ import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { buildWorld, SERVER_PRELOAD } from './fixtures/world-v412/world.mjs';
 import { macWorld } from './fixtures/setup-left/stubs.mjs';
+import { answerOf } from './fixtures/setup-layers/worlds.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -104,7 +105,7 @@ function wideWorld() {
 // ellipsis), a box that scrolls on purpose (overflow-x auto/scroll) and the
 // text inside it, visually-hidden text, and anything not rendered.
 const CHECK = `(() => {
-  const CARD = '.kit-file,.kit-files-line,.su-nextcard,.su-li,.su-sec,.kit-diff,.su-diff,.su-opt,.su-pick,.su-total,.su-fixall,.su-head,.su-card-acts,.su-done-line,.su-crumb,.kit-drawer-grp,.kit-row,.cur-row,.btn,.kit-btn,.kit-link,.hm-need,.kit-band,.kit-op-head';
+  const CARD = '.kit-file,.kit-files-line,.su-nextcard,.su-tn,.su-node,.su-part,.su-sec,.kit-diff,.su-diff,.su-opt,.su-pick,.su-total,.su-fixall,.su-head,.su-card-acts,.su-done-line,.su-crumb,.kit-drawer-grp,.kit-row,.cur-row,.btn,.kit-btn,.kit-link,.hm-need,.kit-band,.kit-op-head';
   const name = (el) => (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : el.tagName.toLowerCase());
   const scrollsX = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o === 'auto' || o === 'scroll') return a; } return null; };
   const truncates = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') return true; } return false; };
@@ -211,7 +212,7 @@ try {
   const serverDock = async () => (await (await fetch(O + '/api/config/setup-dock')).json()).setupDock;
 
   // Setup's reads: the synthetic long world.
-  const world = wideWorld();
+  let world = wideWorld();
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/setup/*', requestStage: 'Request' }] });
   conn.on(page.sessionId, 'Fetch.requestPaused', async (ev) => {
     let ans = null;
@@ -244,13 +245,16 @@ try {
   const openSetup = async () => {
     if (await page.evaluate(() => !document.getElementById('setup-dock').hidden)) return;
     await pressAt('#rail-setup');
-    await until('Setup', () => !!document.querySelector('#setup-dock .su-li, #setup-dock .su-tn'), null, 20000);
+    await until('Setup', () => !!document.querySelector('#setup-dock .su-tn'), null, 20000);
     await delay(400);
   };
   const openPreview = async () => {
-    // The wide form has read the change by itself; the narrow one asks first ("Update…").
-    if (await page.evaluate(() => !document.body.classList.contains('setup-wide'))) await pressAt('#su-card-go');
-    await until('the migration preview', () => !!document.querySelector('#su-card [data-su-kept]') && !!document.getElementById('su-ia-go'), null, 20000);
+    // An optional update waits on its project's own page (v4.22.0): wide shows what changes at once, narrow after "Update…".
+    await page.evaluate(() => document.querySelector('.su-tree [id^="su-tn-project"][id$="-recipes"]').scrollIntoView({ block: 'center' }));
+    await pressAt('.su-tree [id^="su-tn-project"][id$="-recipes"]');
+    await until('its step', () => !!document.querySelector('#su-card-2-go, #su-ia-go'), null, 20000);
+    if (await page.evaluate(() => !document.getElementById('su-ia-go') && !!document.getElementById('su-card-2-go'))) await pressAt('#su-card-2-go');
+    await until('the migration preview', () => !!document.querySelector('#su-card-2 [data-su-kept]') && !!document.getElementById('su-ia-go'), null, 20000);
     await delay(300);
   };
   const toggleState = () => page.evaluate(() => { const t = document.querySelector('#setup-dock [data-su-wide-toggle]'); return t ? { pressed: t.getAttribute('aria-pressed'), shown: t.getBoundingClientRect().width > 0, focus: document.activeElement === t, wide: document.body.classList.contains('setup-wide') } : null; });
@@ -351,7 +355,7 @@ try {
         await gate(`${theme} ${w} ${form}`);
         await shot(`${form}-${theme}-${w}-preview`);
         if (form !== 'wide') continue;
-        for (const [sel, label] of [['[id^="su-tn-project"]', 'a project'], ['[id^="su-tn-harness"]', 'an agent'], ['#su-tn-section-backup', 'Backup']]) {
+        for (const [sel, label] of [['[id^="su-tn-project"]', 'a project'], ['[id^="su-tn-harness"]', 'an agent'], ['#su-tn-layer-github', 'GitHub and your computers'], ['#su-tn-layer-team', 'Team'], ['#su-tn-layer-start', 'Start'], ['#su-tn-connect', 'Connect another']]) {
           if (!(await page.evaluate((x) => !!document.querySelector('.su-tree ' + x), sel))) continue;
           await page.evaluate((x) => document.querySelector('.su-tree ' + x).scrollIntoView({ block: 'center' }), sel);
           await pressAt('.su-tree ' + sel); await delay(600);
@@ -474,18 +478,46 @@ try {
     await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 
+  // ── §2d the approved people (v4.22.0, setup-design), every layer's page, and on a phone's width ──
+  console.log('\n§2d the three people of the approved pictures: every page, 375 px, 1000 and 1440');
+  world = null;
+  for (const who of ['first', 'one', 'team']) {
+    world = { answer: (m, u) => answerOf(who, m, u) };
+    for (const [w, dock, theme] of [[375, 'normal', 'light'], [1000, 'wide', 'dark'], [1440, 'normal', 'dark']]) {
+      await page.setViewport(w, 900, 1);
+      await load(theme, 'home', { 'curator-next-setup-dock': dock });
+      if (w < 600) { await pressAt('#rail-menu-toggle'); await delay(300); await page.evaluate(() => document.getElementById('rail-setup').scrollIntoView({ block: 'center' })); }   // a phone's width: the rail opens from the top bar
+      await openSetup();
+      const faults = [];
+      const heights = new Set();
+      for (const key of ['left', 'layer-start', 'layer-github', 'layer-team', 'connect', 'projects']) {
+        const id = (await page.evaluate((k) => ['su-tn-' + k, 'su-li-' + k].find((x) => document.getElementById(x)) || '', key));
+        if (!id) continue;
+        await page.evaluate((x) => document.getElementById(x).scrollIntoView({ block: 'center' }), id);
+        await pressAt('#' + id); await delay(250);
+        // On a phone's width the panel covers the page, which nobody reads then.
+        const out = (await check()).out.filter((o) => w >= 600 || o.where === 'panel'); if (out.length) faults.push([key, out.slice(0, 2)]);
+        if (dock === 'wide') { heights.add(await page.evaluate(() => { const t = document.querySelector('.su-tree'); return Math.round(document.getElementById('su-tn-layer-github').getBoundingClientRect().top - t.getBoundingClientRect().top); })); continue; }
+        if (await page.evaluate(() => !!document.getElementById('su-level-back'))) await pressAt('#su-level-back');
+        await delay(150);
+      }
+      step(`${who} ${w} ${dock} ${theme}: every page, nothing past its container` + (dock === 'wide' ? '; GitHub never moves' : ''), !faults.length && heights.size <= 1, JSON.stringify([faults, [...heights]]));
+    }
+  }
+
   // ── §3 the gate ───────────────────────────────────────────────────────────
+  world = wideWorld();
   console.log('\n§3 under 800 px; nothing moves');
   await page.setViewport(780, 900, 1);
   await load('dark', 'domains', { 'curator-next-setup-dock': 'wide' });
   await openSetup();
   await delay(400);
-  const narrow = await page.evaluate(() => { const t = document.querySelector('#setup-dock [data-su-wide-toggle]'); return { drawn: !!t && t.getBoundingClientRect().width > 0, dock: Math.round(document.getElementById('setup-dock').getBoundingClientRect().width), tree: !!document.querySelector('.su-tree') }; });
+  const narrow = await page.evaluate(() => { const t = document.querySelector('#setup-dock [data-su-wide-toggle]'); return { drawn: !!t && t.getBoundingClientRect().width > 0, dock: Math.round(document.getElementById('setup-dock').getBoundingClientRect().width), tree: !!document.querySelector('.su-w') }; });
   step('780 px: no toggle drawn, the panel is the normal 420 (the remembered wide sleeps)', !narrow.drawn && narrow.dock === 420 && !narrow.tree, JSON.stringify(narrow));
   await gate('dark 780 (remembered wide, not applied)');
   await page.setViewport(800, 900, 1);
   await delay(400);
-  step('…at 800 px it comes back: 728, the tree beside the branch', (await check()).dockW === 728 && await page.evaluate(() => !!document.querySelector('.su-tree')));
+  step('…at 800 px it comes back: 728, the tree beside the branch', (await check()).dockW === 728 && await page.evaluate(() => !!document.querySelector('.su-w .su-tree')));
   await gate('dark 800 wide');
   await page.setViewport(1440, 900, 1);
   await delay(300);

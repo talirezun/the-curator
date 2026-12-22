@@ -408,7 +408,9 @@ section('§9 a custom harness has no writer: nothing to change');
 section('§10 the panel: a removed agent is quiet; Remove appears once, on its own item only');
 {
   const { leftModel, nextCard } = await import('../src/public/next/views/setup/left.js');
-  const { itemPageHtml, levelOneHtml } = await import('../src/public/next/views/setup/level.js');
+  const { agentHtml } = await import('../src/public/next/views/setup/wide.js');
+  const { treeHtml } = await import('../src/public/next/views/setup/tree.js');
+  const itemPageHtml = (line) => agentHtml(line, null, { dm: { rows: [] } });
   const { removeModel, removeBody, shortPath } = await import('../src/public/next/views/setup/flows/remove.js');
   const harness = (id, o) => ({ id: 'harness:' + id, kind: 'harness', title: { simple: id === 'claude-code' ? 'Claude Code' : id === 'cursor' ? 'Cursor' : 'Codex' }, state: 'ready', summary: { simple: 'Connected' }, ...o });
   const ov = { ok: true, v: 2, sections: [{ id: 'connect', items: [
@@ -420,7 +422,7 @@ section('§10 the panel: a removed agent is quiet; Remove appears once, on its o
   const cc = m.agents.find((l) => l.harness === 'claude-code');
   eq('removed: "Not connected" (F36: one word), sub "removed from this computer", dim, not counted', [cc.word, cc.sub, cc.dim, cc.counted, cc.markKind], ['Not connected', 'removed from this computer', true, false, 'off']);
   eq('no item, no count, no card for it', [m.count, m.items.length, nextCard(m)], [0, 0, null]);
-  const one = levelOneHtml(m, { done: [], sections: [], recent: true });
+  const one = treeHtml(m, { row: 'left', kid: null }, { left: false });
   ok('level 1 holds no Remove control', !/Remove from this computer/.test(one));
   const codexPage = itemPageHtml(m.agents.find((l) => l.harness === 'codex'), null, {});
   eq('Codex item: ONE Remove, the destructive outline that asks', [(codexPage.match(/Remove from this computer…/g) || []).length, /btn-danger[^"]*"[^>]*data-kit-btn="destructive"/.test(codexPage), /btn-primary/.test(codexPage)], [1, true, false]);

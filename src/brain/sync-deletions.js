@@ -59,6 +59,44 @@ export function isWikiPagePath(p) {
   return !(parts.length === 3 && (parts[2] === 'index.md' || parts[2] === 'log.md'));
 }
 
+/**
+ * The kept full text of a source, `<domain>/sources/<slug>.<8 hex>.txt`
+ * (v4.22.0). The hex is the hash of its text, so it is written once and never
+ * changed; it is backed up like a page, and is not one.
+ *
+ * THE NAME ALONE PROVES NOTHING: a brain built elsewhere may hold
+ * `sources/meeting.20261217.txt`, and a date is eight hex digits. Before such a
+ * file is removed or passed over, ask isSourceText(), which reads its text.
+ */
+const SOURCE_TEXT_RE = /^([^/]+\/sources\/[^/]+)\.([0-9a-f]{8})\.txt$/;
+export function isSourceTextPath(p) { return SOURCE_TEXT_RE.test(String(p)); }
+
+/** The 8 hex of a text's name. Line endings do not count: git may write others than it stores. */
+export function sourceTextStamp(text) {
+  let b = Buffer.isBuffer(text) ? text : Buffer.from(text, 'utf8');
+  if (b.includes('\r\n')) b = Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
+  return createHash('sha256').update(b).digest('hex').slice(0, 8);
+}
+
+/** Is this really a kept text: does its name hold the hash of these bytes? `p`: its path in the knowledge folder. */
+export function isSourceText(p, bytes) {
+  const m = SOURCE_TEXT_RE.exec(String(p));
+  return Boolean(m && bytes) && sourceTextStamp(bytes) === m[2];
+}
+
+/**
+ * Kept texts in a deletion set that may only have been REPLACED: a source was added
+ * again, so another text of the same summary stands on the side that keeps going.
+ * → [{ path, oid, by: [[path, oid]] }]. By name only; the caller reads the texts.
+ */
+export function maybeReplaced(entries, after) {
+  const gone = entries.map(([p, oid]) => ({ path: p, oid, of: (SOURCE_TEXT_RE.exec(p) || [])[1] })).filter((x) => x.of);
+  if (!gone.length) return [];
+  const there = new Map(gone.map((x) => [x.of, []]));
+  for (const [p, oid] of after) { const m = SOURCE_TEXT_RE.exec(p); if (m && there.has(m[1])) there.get(m[1]).push([p, oid]); }
+  return gone.map(({ path, oid, of }) => ({ path, oid, by: there.get(of) })).filter((x) => x.by.length);
+}
+
 const topOf = (p) => (p.includes('/') ? p.slice(0, p.indexOf('/')) : '');
 const isDomainTop = (t) => t !== '' && !t.startsWith('.');
 
@@ -129,6 +167,7 @@ export function summarizeDeletions(direction, entries, before, otherSide, isJunk
     direction,
     count: kept.length,
     pages,
+    sourceTexts: paths.filter(isSourceTextPath).length,
     total,
     byDomain,
     wholeDomains,
@@ -143,10 +182,11 @@ export function summarizeDeletions(direction, entries, before, otherSide, isJunk
 // One wording, used by the refusal's sentence (what the API, the rail's notice
 // and the Context page show) and by the Sync page's confirm card.
 
-/** "41 pages", "41 files", or "41 files (38 of them pages)". */
+/** "41 pages", "3 source texts", "41 files", or "41 files (38 of them pages)". */
 export function deletionWhat(s) {
   const n = s.count;
   if (s.pages === n) return `${n} page${n === 1 ? '' : 's'}`;
+  if (s.sourceTexts === n) return `${n} source text${n === 1 ? '' : 's'}`;
   if (!s.pages) return `${n} file${n === 1 ? '' : 's'}`;
   return `${n} files (${s.pages} of them page${s.pages === 1 ? '' : 's'})`;
 }

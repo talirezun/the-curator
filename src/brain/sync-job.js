@@ -28,6 +28,24 @@
  * The check-and-set below has no `await` between them, so on Node's single
  * thread two requests can never both pass it.
  *
+ * THE STEPS (v4.22.0, the owner's test T11/T12). A job carries `steps`, what it
+ * is really doing, so a page can show it live: { id, state: 'doing'|'done'|
+ * 'failed', startedAt, finishedAt?, n?, of? }. Only a step that BEGAN is listed,
+ * each id at most once (one that begins again goes back to 'doing'), at most one
+ * is 'doing'. sync.js says them with noteStep(): look · ask · in (n files) ·
+ * join · send (n files). They stay on the finished job, so "21 came in, sending
+ * failed" can be told.
+ *
+ * THE PHONE'S COPY IS A JOB OF ITS OWN (v4.22.0, T12): `phone`, beside the
+ * backup and never inside it. A backup is finished when the notes are on GitHub;
+ * building and sending the copy for Claude & ChatGPT took minutes after that,
+ * with the button still turning, and the owner thought the app was broken. A
+ * backup may run while the phone's copy is made; one phone copy at a time; a
+ * request during one makes it run once more afterwards. A job that changes the
+ * connection itself (set-up, disconnect, token, set-aside) stops it first.
+ * What a stop, a failure or a closed app left undone, the next press does
+ * (cloud-publish.js publishIfBehind compares the backup's commit).
+ *
  * Process-local by design: the app runs one server. The MCP's separate
  * process never runs personal sync.
  */
@@ -35,23 +53,81 @@
 let _running = null; // { id, kind, startedAt }
 let _last = null;    // { id, kind, startedAt, finishedAt, state: 'done'|'failed', result?, error?, detail?, code? }
 let _seq = 0;
+let _phone = null;     // { id, kind: 'phone', startedAt, steps, finishedAt, state: 'doing'|'done'|'failed', result?, line?, code? }
+let _phoneRun = null;  // { promise, again, stop } while one goes
+
+/** Kinds that change the connection, or make the phone's copy themselves (a press in Setup): a running copy is stopped before they start. */
+const STOPS_PHONE = new Set(['setup', 'disconnect', 'token', 'set-aside', 'cloud-index']);
+const AUTO_KIND = 'auto-push';   // auto-backup.js AUTO_JOB_KIND (it imports this module)
+
+const nowIso = () => new Date().toISOString();
+const copyJob = (j) => (j ? { ...j, steps: (j.steps || []).map((s) => ({ ...s })) } : null);
+
+/** `job` begins step `id` (the one before is done), or the same step goes on with new numbers. */
+function beginStep(job, id, { n, of } = {}) {
+  const at = nowIso();
+  const doing = job.steps.find((s) => s.state === 'doing');
+  let step = job.steps.find((s) => s.id === id);
+  if (doing && doing !== step) { doing.state = 'done'; doing.finishedAt = at; }
+  if (!step) { step = { id }; job.steps.push(step); }
+  if (step !== doing) { step.state = 'doing'; step.startedAt = at; step.finishedAt = null; }
+  if (Number.isInteger(n)) step.n = n;
+  if (Number.isInteger(of)) step.of = of;
+}
+function endSteps(job, state) {
+  for (const s of job.steps) if (s.state === 'doing') { s.state = state; s.finishedAt = nowIso(); }
+}
+
+/** The running backup begins a step (see THE STEPS). Nothing running → nothing. Never throws. */
+export function noteStep(id, numbers) {
+  if (_running) beginStep(_running, id, numbers || {});
+}
 
 export class SyncBusyError extends Error {
   constructor(running) {
     super('A backup is already running (' + running.kind + ', started ' + running.startedAt + '). ' +
           'It keeps going on its own — wait for it to finish; this one was not started.');
     this.code = 'sync_running';
-    this.running = { ...running };
+    this.running = copyJob(running);
   }
 }
 
-/** The running job (or null) and the last finished one (or null). Copies. */
+/** The running job, the last finished one, and the phone's copy (running or last); each or null. Copies. */
 export function getSyncJob() {
-  return {
-    running: _running ? { ..._running } : null,
-    last: _last ? { ..._last } : null,
-  };
+  return { running: copyJob(_running), last: copyJob(_last), phone: copyJob(_phone) };
 }
+
+/**
+ * Start the phone's copy, beside the backup. `run({ step, signal })` does the work and answers null
+ * (nothing was to do), { ok: true, … } or { ok: false, code, line }. While one goes, a second request makes
+ * it run once more when it ends. → a promise of the end (never rejects), for a test and for a stop.
+ */
+export function startPhoneJob(run) {
+  if (_phoneRun) { _phoneRun.again = true; return _phoneRun.promise; }
+  const stop = new AbortController();
+  const me = { again: false, stop: () => stop.abort(), promise: null };
+  _phoneRun = me;
+  me.promise = (async () => {
+    // The backup answers first: this begins once its job is over.
+    while (_running && !stop.signal.aborted) await new Promise((r) => setTimeout(r, 20));
+    do {
+      me.again = false;
+      if (stop.signal.aborted) break;
+      const before = _phone;
+      const job = { id: ++_seq, kind: 'phone', startedAt: nowIso(), steps: [], finishedAt: null, state: 'doing', line: null, code: null };
+      _phone = job;
+      let out;
+      try { out = await run({ step: (id, numbers) => beginStep(job, id, numbers), signal: stop.signal }); } catch { out = { ok: false, code: 'build-failed', line: null }; }
+      if (out === null || stop.signal.aborted) { _phone = before; continue; }
+      endSteps(job, out.ok ? 'done' : 'failed');
+      Object.assign(job, { finishedAt: nowIso(), state: out.ok ? 'done' : 'failed', ...(out.ok ? { result: out } : { line: out.line || null, code: out.code || null }) });
+    } while (me.again);
+    _phoneRun = null;
+  })();
+  return me.promise;
+}
+/** Resolves when no phone copy is being made. */
+export async function phoneJobSettled() { while (_phoneRun) await _phoneRun.promise; }
 
 /**
  * Run `fn` as THE sync job of kind `kind`. Throws SyncBusyError, without
@@ -65,13 +141,16 @@ export function getSyncJob() {
  */
 export async function runSyncJob(kind, fn, { describeError, record = true } = {}) {
   if (_running) throw new SyncBusyError(_running);
-  const job = { id: ++_seq, kind, startedAt: new Date().toISOString() };
+  const job = { id: ++_seq, kind, ...(kind === AUTO_KIND ? { auto: true } : {}), startedAt: nowIso(), steps: [] };
   _running = job;
   try {
+    if (_phoneRun && STOPS_PHONE.has(kind)) { _phoneRun.stop(); await _phoneRun.promise; }
     const result = await fn();
+    endSteps(job, 'done');
     if (record) _last = { ...job, finishedAt: new Date().toISOString(), state: 'done', result };
     return result;
   } catch (err) {
+    endSteps(job, 'failed');
     // `record: false` (the set-aside, sync fix round): the job holds the one-at-
     // a-time gate while it runs, but its outcome is the route's own answer and
     // never replaces the last RUN (whose deletion question a page may still ask).
@@ -98,4 +177,4 @@ export async function runSyncJob(kind, fn, { describeError, record = true } = {}
 }
 
 /** Test seam: forget every job. */
-export function __resetSyncJobForTest() { _running = null; _last = null; }
+export function __resetSyncJobForTest() { _running = null; _last = null; _phone = null; if (_phoneRun) _phoneRun.stop(); _phoneRun = null; }

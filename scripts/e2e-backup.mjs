@@ -205,10 +205,10 @@ try {
   await delay(800);
   const b0 = await badge();
   step('A: the rail Backup item carries ◆ 1 for the one need', b0 && b0.need && b0.text === '1', JSON.stringify(b0));
-  step('A: the headline says "14 changes on this computer are not backed up."', /^14 changes on this computer are not backed up\./.test(await words('.syn-v412 .kit-op-status')), await words('.syn-v412 .kit-op-status'));
-  const prim = await page.evaluate(() => ({ n: document.querySelectorAll('.syn-v412 .btn-primary').length, inNeed: !!document.querySelector('.syn-v412 .kit-band-needs #btn-sync-now.btn-primary'), header: !!document.querySelector('.syn-v412 .kit-op-acts #btn-sync-now') }));
-  step('A: ONE primary — Back up now in the need row, none in the header', prim.n === 1 && prim.inNeed && !prim.header, JSON.stringify(prim));
-  step('A: "14 changes not backed up · the oldest is 4 days old" (D5)', /14 changes not backed up · the oldest is 4 days old/.test(await words('.syn-v412 .kit-band-needs')));
+  step('A: the picture’s line says the need: "14 changes not backed up · the oldest is 4 days old" (D5)', /^14 changes not backed up · the oldest is 4 days old/.test(await words('#syn-line')), await words('#syn-line'));
+  const prim = await page.evaluate(() => ({ n: document.querySelectorAll('.syn-v412 .btn-primary').length, inNeed: !!document.querySelector('#syn-line #btn-sync-now.btn-primary'), header: !!document.querySelector('.syn-v412 .kit-op-acts #btn-sync-now') }));
+  step('A: ONE primary — Back up now in the line, none in the header', prim.n === 1 && prim.inNeed && !prim.header, JSON.stringify(prim));
+  step('A: and no band says it twice', !(await words('.syn-v412 .kit-band-needs')));
   await shot('b2-backup-needs-you');
 
   // ═══ B. Back up now: fast, no shift; the ◆ leaves (b1) ═══════════════════
@@ -216,7 +216,7 @@ try {
     window.__cls = 0; window.__t = { down: 0, busy: 0 };
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: false }); } catch { /* no API */ }
     document.addEventListener('pointerdown', () => { window.__t.down = performance.now(); }, { capture: true, once: true });
-    const mo = new MutationObserver(() => { const b = document.getElementById('btn-sync-now'); if (!window.__t.busy && b && (b.disabled || /Backing up/.test(b.textContent))) { window.__t.busy = performance.now(); } });
+    const mo = new MutationObserver(() => { const b = document.getElementById('btn-sync-now'); if (!window.__t.busy && b && (b.disabled || b.getAttribute('aria-disabled') === 'true' || /Backing up/.test(b.textContent))) { window.__t.busy = performance.now(); } });
     mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
   });
   mode = 'safe';
@@ -224,14 +224,14 @@ try {
   await until('the run to start or end', () => window.__t.busy > 0, null, 10000);
   const lat = await page.evaluate(() => Math.round(window.__t.busy - window.__t.down));
   step('B: the press answers within 300 ms (Backing up… / disabled)', lat >= 0 && lat < 300, lat + ' ms');
-  await until('the run to settle', () => { const b = document.getElementById('btn-sync-now'); return b && !b.disabled && !/Backing up/.test(b.textContent); }, null, 60000);
+  await until('the run to settle', () => { const b = document.getElementById('btn-sync-now'); return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !/Backing up/.test(b.textContent); }, null, 60000);
   await until('the ◆ to leave', () => !document.querySelector('#rail .rail-btn[data-view="sync"] .rail-need'), null, 20000);
   await delay(800);
   step('B: after Back up now the rail ◆ is gone (no badge with nothing unsafe)', (await badge()) === null, JSON.stringify(await badge()));
   const cls = await page.evaluate(() => window.__cls);
   step('B: no layout shift from the press (CLS < 0.1)', cls < 0.1, cls.toFixed(3));
-  const head = await words('.syn-v412 .kit-op-status');
-  step('B: "Your knowledge is backed up. 97 original files (412 MB) are only on this computer."', /^Your knowledge is backed up\. 97 original files \(412 MB\) are only on this computer\./.test(head), head);
+  const head = await words('#syn-line .kl-words b');
+  step('B: "Your knowledge is backed up"; the row says 97 original files are only on this computer', head === 'Your knowledge is backed up' && /97 original files are only on this computer/.test(await words('[data-kit-row="originals"]')), head);
   step('B: never "Everything is backed up" while originals are only here', !/Everything is backed up/.test(await words('.syn-v412')));
   step('B: Back up now is secondary with nothing to send', await page.evaluate(() => { const b = document.getElementById('btn-sync-now'); return !!b && b.classList.contains('btn-secondary') && !document.querySelector('.syn-v412 .btn-primary'); }));
   step('B: no Changes row at 0; the originals row says ○ Not in the backup', await page.evaluate(() => !document.querySelector('[data-kit-row="changes"]') && /Not in the backup/.test((document.querySelector('[data-kit-row="originals"]') || {}).textContent || '')));
@@ -325,7 +325,7 @@ try {
   await page.setViewport(375, 812, 2);
   await reloadPage();
   step('G: 375 px — no sideways scroll', await noSideways());
-  step('G: 375 px — the glance stacks (nodes one under another)', await page.evaluate(() => { const n = [...document.querySelectorAll('.syn-gl-node')].map((e) => e.getBoundingClientRect()); return n.length === 3 && n[1].top > n[0].bottom && n[2].top > n[1].bottom; }));
+  step('G: 375 px — the glance stacks (nodes one under another)', await page.evaluate(() => { const n = [...document.querySelectorAll('#syn-live .kl-place, #syn-live .syn-out')].map((e) => e.getBoundingClientRect()); return n.length === 3 && n[1].top > n[0].bottom && n[2].top > n[1].bottom; }));
   await shot('p3-backup-375');
   await page.setViewport(1440, 900, 1);
 } catch (err) {

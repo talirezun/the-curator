@@ -20,7 +20,7 @@ import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
 import { AUTO_BACKUP } from '../../shared/words.js';
 import { tokenLine } from '../setup/github.js';
 import { FIX_IN_SETUP } from '../projects/doors.js';
-import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, SENT_SINCE_LAST_BACKUP } from '../../shared/verbs.js';
+import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
 export const SYNC_TABS_ID = 'synt';
@@ -280,10 +280,9 @@ export const STATUS_UNREAD_SENTENCE = 'The Backup status could not be read.';
 // ═══════════════════════════════════════════════════════════════════════════
 //  v4.12.0 "computers" — THE BACKUP PAGE (C-9 · C-10 · C-11 · C-12)
 // ═══════════════════════════════════════════════════════════════════════════
-// Question: "Is everything safe, on every computer?" Simple: the headline →
-// the glance (This computer ⇄ GitHub ⇄ each other computer) → the needs →
-// three rows (Changes only when there are changes · the original files ·
-// Connection) → drawers. Pro adds the tabs Now · Changes · Connection, each
+// Question: "Is everything safe, on every computer?" Both modes: the live
+// picture and its one line (live.js, v4.22.0) → the needs the line does not
+// say → three rows (the original files · Automatic backup · Connection). Pro adds the tabs Now · Changes · Connection, each
 // only when it holds something. Readings: GET /api/sync/overview (the page's
 // one read), /api/sync/originals, /api/computers; until they answer, the
 // facts fall back to /api/sync/status and /remote-status (never a guess: a
@@ -370,52 +369,13 @@ export function backupFacts(r) {
     // The server's one answer to "is the wiki backed up?" (pending 0, no
     // need, nothing held back); null before /overview answers (audit F2).
     wikiBackedUp: ov && ov.headline && typeof ov.headline.wikiBackedUp === 'boolean' ? ov.headline.wikiBackedUp : null,
+    // Claude & ChatGPT's copy (GET /overview `phone`): null when it is not set up. The picture's box (live.js phoneBox).
+    phone: ov && ov.phone && typeof ov.phone === 'object' ? ov.phone : null,
     folder: (typeof st.workTreeShown === 'string' && st.workTreeShown) || (typeof st.workTree === 'string' && st.workTree) || null,
     report: ov && ov.report ? ov.report : null,
     // Files Sync never sends (a credential-shaped name): said, never counted.
     heldBack: heldBackCount(st),
   };
-}
-
-/** A pending change here is stale (◆) only from the server's need, never guessed here. */
-function staleNeed(f) { return f.needs.find((d) => d.id === 'stale-changes') || null; }
-
-/**
- * THE HEADLINE. → { lead, rest } ("Your wiki is backed up." + "97 original
- * files (412 MB) are only on this computer."). PURE.
- */
-export function backupHeadline(f) {
-  if (!f || f.pending === null) return { lead: 'The changes here could not be counted.', rest: '' };
-  if (f.pending > 0) {
-    return { lead: plural(f.pending, 'change', 'changes'), rest: (f.pending === 1 ? 'on this computer is' : 'on this computer are') + ' not backed up.' };
-  }
-  if (!f.lastBackupAt) return { lead: 'Not backed up yet.', rest: 'Back up now sends this computer’s wiki to GitHub.' };
-  // NEVER "backed up" above a need or a held-back file (audit F2): the
-  // headline says the first need in its own words; the server's
-  // wikiBackedUp === false wins over a pending of 0.
-  const needs = Array.isArray(f.needs) ? f.needs : [];
-  if (needs.length) {
-    const first = needItems(f)[0];
-    return { lead: 'Backup needs you.', rest: first ? first.reason.replace(/\.?$/, '.') : '' };
-  }
-  // Fix round 3 (R6): the needs could not be read — never "backed up".
-  if (f.needsUnknown) return { lead: 'Can’t check the backup now.', rest: '' };
-  if (f.heldBack) {
-    return { lead: plural(f.heldBack, 'file is', 'files are') + ' not backed up.',
-      rest: (f.heldBack === 1 ? 'It looks like a key or password, so it is never sent.' : 'They look like keys or passwords, so they are never sent.') };
-  }
-  if (f.wikiBackedUp === false) return { lead: 'Not everything is backed up.', rest: '' };
-  const o = f.originals;
-  // Only a MEASURED zero of originals may say everything (C-11).
-  if (o && o.count === 0) return { lead: 'Everything is backed up.', rest: '' };
-  if (o && o.count > 0) {
-    return {
-      lead: 'Your knowledge is backed up.',
-      rest: plural(o.count, 'original file', 'original files') + (o.bytes !== null ? ' (' + fmtSize(o.bytes) + ')' : '')
-        + (o.count === 1 ? ' is' : ' are') + ' only on this computer.',
-    };
-  }
-  return { lead: 'Your knowledge is backed up.', rest: '' };
 }
 
 /** The other computer a key names, or null. */
@@ -429,79 +389,23 @@ export function incomingFromWords(f) {
 }
 
 /**
- * THE GLANCE: this computer ⇄ GitHub ⇄ each other computer. PURE.
- * Each node: { id, name, tag?, mark: {kind, word}, sub }; each edge:
- * { up?, down?, top?, bottom?, tone: 'need'|'wait'|'done'|'unknown' }.
+ * THE OTHER COMPUTERS, in the picture (v4.22.0). PURE. When it last backed up, and what GitHub may hold for it:
+ * "up to 41 waiting", since a computer that only fetched leaves no trace (H2). Never "nothing waiting" from an
+ * unchecked GitHub or an uncounted number. What comes HERE from it is said once, on this computer's line (H3).
  */
-export function glanceModel(f, now, { pro = false } = {}) {
-  const stale = !!staleNeed(f);
-  const last = ageOf(f.lastBackupAt, now);
-  const nDom = f.pendingDomains.length;
-  let thisMark;
-  let thisSub;
-  if (f.pending === null) { thisMark = { kind: 'unknown', word: 'Changes not counted' }; thisSub = 'its changes could not be counted'; }
-  else if (f.pending > 0) {
-    thisMark = { kind: stale ? 'needs-you' : 'waiting', word: plural(f.pending, 'change', 'changes') + ' waiting' };
-    thisSub = (last ? withAge('last backup', last) : 'no backup yet') + (nDom ? ' · in ' + plural(nDom, 'domain', 'domains') : '');
-  } else if (!f.lastBackupAt) { thisMark = { kind: 'off', word: 'Not backed up yet' }; thisSub = 'nothing from here is on GitHub yet'; }
-  // R6 (fix round 2): beside a need (or a held-back file) the node says
-  // "Last backup ‹age›" — Home's one wording — never a green "Backed up".
-  else if (f.needs.length || f.heldBack) { thisMark = { kind: 'waiting', word: withAge('Last backup', last) }; thisSub = 'nothing changed since'; }
-  // Fix round 3 (R6): the needs could not be read — Home's words, a neutral
-  // unknown mark, never a green "Backed up".
-  else if (f.needsUnknown) { thisMark = { kind: 'unknown', word: withAge('Last backup', last) }; thisSub = 'can’t check now'; }
-  else { thisMark = { kind: 'ready', word: withAge('Backed up', last) }; thisSub = 'nothing changed since'; }
-  if (f.heldBack) thisSub += ' · ' + heldBackWords(f.heldBack);
-  const ghBits = [];
-  if (f.remoteDomains !== null) ghBits.push(plural(f.remoteDomains, 'domain', 'domains'));
-  // H6 (fix round 2): GitHub's FILE count is Pro's (it jumps by more than the
-  // changes sent, so beside "15 changes" it read as a second unit).
-  if (f.remoteFiles !== null && pro) ghBits.push(plural(f.remoteFiles, 'file', 'files'));
-  if (f.remotePrivate === true) ghBits.push('private');
-  const thisName = f.thisName || 'This computer';
-  const others = f.others.map((o) => {
+export function stateOfOthers(f, now) {
+  return f.others.map((o) => {
     const known = o.lastBackupKnown !== false && typeof o.lastBackupAt === 'string';
-    const age = known ? ageOf(o.lastBackupAt, now) : null;
-    const old = known && Number.isFinite(Date.parse(o.lastBackupAt)) && now - Date.parse(o.lastBackupAt) >= STALE_MS;
-    const fromIt = f.incomingFrom.indexOf(o.key) !== -1;
-    // Fix round 2 (H2), reworded in fix round 3: the link GitHub → that
-    // computer says what was SENT since its newest backup commit ("16 sent
-    // since MacBook Pro's last backup"). Never "waiting for it": a backup
-    // that only RECEIVES makes no commit, so it may already have them. H3:
-    // what comes HERE from it is the Mac mini link's "↓ N to bring in" —
-    // never repeated on this side. An unchecked GitHub (incoming null) says
-    // "not checked": "nothing waiting" never comes from an unfetched ref.
-    const forIt = Number.isInteger(o.waitingForIt) ? o.waitingForIt : null;
-    let bottom;
-    if (f.incoming === null) bottom = 'not checked';
-    else if (!known || forIt === null) bottom = 'not known here';
-    else if (forIt > 0) bottom = SENT_SINCE_LAST_BACKUP(fmtCount(forIt), o.name);
-    else bottom = 'nothing waiting';
-    // Say each fact once: its last backup is on its node ("Backed up 20 min
-    // ago"), so the link carries only what waits for it (or '' — no label).
-    const top = '';
-    return {
-      id: o.key || o.name,
-      name: o.name,
-      // H2: another computer's own changes are not known here, so its state
-      // is NEUTRAL (● waiting), never a green ✓. An old backup is a STATE
-      // (C-10): ○, never ◆.
-      mark: known ? { kind: old ? 'off' : 'waiting', word: withAge('Backed up', age) } : { kind: 'unknown', word: 'Last backup not known here' },
-      sub: 'its own changes: not known here',
+    const n = Number.isInteger(o.waitingForIt) ? o.waitingForIt : null;
+    const out = {
+      id: o.key || o.name, name: o.name,
+      when: known ? withAge('Backed up', ageOf(o.lastBackupAt, now)) : 'Last backup not known here',
       saves: Number.isInteger(o.savesWaiting) && o.savesWaiting > 0 ? SAVES_WAITING(o.savesWaiting) : '',
-      edge: { top, bottom, tone: f.incoming === null ? 'unknown' : forIt > 0 ? 'wait' : fromIt && f.incoming > 0 ? 'wait' : known && forIt === 0 ? 'done' : 'unknown' },
     };
+    if (f.incoming === null) return { ...out, state: 'not checked', tone: 'dim' };
+    if (!known || n === null) return { ...out, state: 'not known here', tone: 'dim' };
+    return n > 0 ? { ...out, state: 'up to ' + fmtCount(n) + ' waiting', strong: true, tone: 'wait' } : { ...out, state: 'nothing waiting', tone: '' };
   });
-  return {
-    thisNode: { id: 'this', name: thisName, tag: 'this computer', mark: thisMark, sub: thisSub },
-    edge: {
-      up: f.pending === null ? '↑ not counted' : '↑ ' + fmtCount(f.pending) + ' to send',
-      down: f.incoming === null ? '↓ not checked' : '↓ ' + fmtCount(f.incoming) + ' to bring in',
-      tone: f.pending === null ? 'unknown' : stale ? 'need' : f.pending > 0 ? 'wait' : 'done',
-    },
-    github: { id: 'github', name: 'GitHub', repo: f.repo, sub: ghBits.join(' · ') },
-    others,
-  };
 }
 
 /**
@@ -545,13 +449,6 @@ export function needItems(f) {
 /** Does a need's fix already carry Back up now? Then the header holds no second one (one primary). */
 export function needsHoldBackUp(items) { return (items || []).some((it) => it.fix && it.fix.act === 'back-up-now'); }
 
-/** How Back up now is drawn in the header: 'primary' | 'secondary' | 'none' (a need's row holds it). */
-export function backUpNowPlace(f, items) {
-  if (needsHoldBackUp(items)) return 'none';
-  if (items && items.length) return 'secondary';
-  return f.primary === 'back-up-now' ? 'primary' : 'secondary';
-}
-
 /** The token's state, as a mark. */
 export function tokenMark(f, now) {
   const checked = ageOf(f.tokenCheckedAt, now);
@@ -561,21 +458,11 @@ export function tokenMark(f, now) {
 }
 
 /**
- * THE ROWS (Simple; Pro's Now). Changes only when there are changes; the
- * original files when there are any; Connection always.
+ * THE ROWS (Simple; Pro's Now): the original files when there are any, the
+ * automatic backup, the connection. The changes are the picture's (v4.22.0).
  */
 export function backupRows(f, now, { pro = false, auto = null } = {}) {
   const rows = [];
-  if (f.pending !== null && f.pending > 0) {
-    const from = incomingFromWords(f);
-    const doms = f.pendingDomains;
-    rows.push({
-      id: 'changes', icon: 'sync',
-      title: plural(f.pending, 'change', 'changes') + ' here' + (f.incoming > 0 ? ' · ' + fmtCount(f.incoming) + (from ? ' from ' + from : ' from GitHub') + ' to bring in' : ''),
-      meta: doms.length ? domainCountsWords(doms) : 'the files changed here since the last backup',
-      opens: true,
-    });
-  }
   const o = f.originals;
   if (o && o.count > 0) {
     rows.push({
@@ -583,7 +470,8 @@ export function backupRows(f, now, { pro = false, auto = null } = {}) {
       title: plural(o.count, 'original file', 'original files') + (o.count === 1 ? ' is' : ' are') + ' only on this computer',
       // H9 (fix round 2): the row's plain verdict — where they are and what a
       // lost disk means — beside ○ Not in the backup · See which files.
-      meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'only on ' + (f.thisName || 'this computer') + ' · a lost disk loses them · the full text kept from them is backed up',
+      // The title says where they are; the drawer, that the full text kept from them is backed up.
+      meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'a lost disk loses them',
       wrapMeta: true,
       mark: { kind: 'off', word: 'Not in the backup' },
       link: BACKUP_VERBS.SEE_WHICH_FILES,
@@ -596,7 +484,7 @@ export function backupRows(f, now, { pro = false, auto = null } = {}) {
     rows.push({
       id: 'auto', icon: 'clock',
       title: 'Automatic backup',
-      meta: auto.sub,
+      meta: auto.short || auto.sub,
       // Re-audit F6: a pause's reason is a sentence a person needs — said in full.
       wrapMeta: !!auto.why,
       mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : auto.enabled ? { kind: 'ready', word: 'On' } : { kind: 'off', word: 'Off' },
@@ -605,12 +493,12 @@ export function backupRows(f, now, { pro = false, auto = null } = {}) {
   }
   const t = tokenMark(f, now);
   rows.push({
-    id: 'connection', icon: 'key', mono: f.repo,
-    title: 'Connected to ' + f.repo,
+    id: 'connection', icon: 'key',
+    title: 'Connection',
     // G4: no git words in Simple — the branch is a Pro fact (the drawer's).
     // H4 (fix round 2): never a raw path in Simple — the folder is "your
     // knowledge folder" (the drawer's Show in Finder opens it); Pro says the path.
-    meta: pro && f.folder ? 'this folder: ' + f.folder : 'your knowledge folder · your private copy on GitHub',
+    meta: f.repo + (pro && f.folder ? ' · this folder: ' + f.folder : ''),
     mark: { kind: t.kind, word: t.word },
     opens: true,
   });
@@ -622,25 +510,6 @@ export function domainShown(d) {
   if (d && typeof d.name === 'string' && d.name) return d.name;
   if (d && d.domain === '') return 'files at the top of the folder';
   return d && typeof d.domain === 'string' ? d.domain : '';
-}
-
-/**
- * "in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2" — at most
- * three named, the rest said as "and N more" (G5). PURE.
- */
-export function domainCountsWords(doms) {
-  const list = (doms || []).filter((d) => d && d.domain !== '.curator');
-  // R6 (fix round 2): only real domains count in "in N domains"; another
-  // folder (no CLAUDE.md) is said as a folder.
-  const named = list.filter((d) => d.domain !== '' && d.isDomain !== false);
-  const folders = list.filter((d) => d.domain !== '' && d.isDomain === false);
-  const loose = list.find((d) => d.domain === '');
-  const shown = list.slice(0, 3).map((d) => domainShown(d) + ' ' + fmtCount(d.count));
-  const more = list.length - shown.length;
-  return (named.length ? 'in ' + plural(named.length, 'domain', 'domains') : 'outside any domain')
-    + (folders.length && named.length ? ' and ' + plural(folders.length, 'other folder', 'other folders') : '')
-    + (loose && named.length ? ' and the top of the folder' : '')
-    + ' · ' + shown.join(' · ') + (more > 0 ? ' · and ' + fmtCount(more) + ' more' : '');
 }
 
 /** Pro's tabs, each only when it holds something (C-11). Now is always first. */
@@ -743,7 +612,7 @@ export function garbledOutcomeWords(res) {
 export function connectionFacts(f, { pro = false } = {}) {
   const names = [f.thisName].concat(f.others.map((o) => o.name)).filter(Boolean);
   return [
-    { k: 'Repository', v: 'github.com/' + f.repo.replace(/^github\.com\//, '') },
+    { k: 'Repository', v: 'github.com/' + f.repo.replace(/^github\.com\//, '') + (f.remotePrivate === true ? ' · private' : '') },
     ...(pro ? [{ k: 'Branch', v: f.branch }] : []),
     // H4: Simple names no path and no "not recorded yet" — your knowledge
     // folder, which the drawer's Show in Finder opens; Pro says the path.
@@ -763,6 +632,7 @@ export function connectionFacts(f, { pro = false } = {}) {
  */
 export const AUTO_BACKUP_WORDS = Object.freeze({
   title: AUTO_BACKUP,
+  on: 'Every 15 min, this computer only',
   off: 'Off on this computer — every backup is a press of Back up now',
   paused: 'Automatic backup paused · Back up now to decide',
   failed: 'The last automatic backup failed · Back up now to see why',
@@ -786,7 +656,9 @@ export function autoBackupModel(a, now = Date.now()) {
   // A5 (never-hide): a pause says WHY in Simple — the refusal's own sentence.
   const why = kind === 'paused' && typeof a.pausedWhy === 'string' && a.pausedWhy.trim() ? a.pausedWhy.trim() : '';
   if (a.enabled && why) sub = 'Automatic backup paused — ' + why;
-  return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
+  // On and well: the page's row says what it does; when it last ran is in the switch's drawer.
+  const short = a.enabled && (!kind || kind === 'sent' || kind === 'nothing') ? AUTO_BACKUP_WORDS.on : '';
+  return { enabled: a.enabled, sub, short, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
 }
 
 /**

@@ -23,11 +23,11 @@ The pipeline has been refined over a year of real-world use. Most of its complex
 ```mermaid
 flowchart TD
     A[User uploads PDF / MD / TXT] --> B[Validate filename + domain]
-    B --> C[Save raw file<br/>atomic write]
-    C --> D[Extract text<br/>pdf-parse or readFile]
-    D --> E{Text ≥ 200 chars?}
-    E -- No --> X1[Refuse: empty/OCR needed<br/>rollback raw file]
-    E -- Yes --> F{Text ≤ 80k chars?}
+    B --> D[Read the text<br/>pdf-text.js or text-decode.js]
+    D --> E{Readable and ≥ 200 chars?}
+    E -- No --> X1[Refuse: nothing was saved]
+    E -- Yes --> C[Save raw file<br/>atomic write]
+    C --> F{Text ≤ 80k chars?}
     F -- No --> G[Truncate + warn user]
     F -- Yes --> H[Extract author hints<br/>byline + YAML]
     G --> H
@@ -48,7 +48,7 @@ flowchart TD
     Q --> Y[Done: change records + warnings + truncated flag]
 ```
 
-Every step from C onwards uses **atomic writes** (write-to-tempfile + rename) so a process kill mid-ingest leaves either the old file or the new file intact — never a torn zero-byte file.
+Every write uses **atomic writes** (write-to-tempfile + rename) so a process kill mid-ingest leaves either the old file or the new file intact — never a torn zero-byte file.
 
 ---
 
@@ -59,7 +59,7 @@ Every step from C onwards uses **atomic writes** (write-to-tempfile + rename) so
 The frontend sends a `multipart/form-data` POST. The route handler:
 
 1. Validates `domain` is non-empty and exists in `listDomains()`.
-2. Validates the uploaded `file` is `.txt`, `.md`, or `.pdf` (multer fileFilter).
+2. Validates the uploaded `file` is `.txt`, `.md`, `.pdf` or `.csv` (the one list is `src/public/next/shared/source-types.js`, with the sentence that says what to do with any other type).
 3. Checks `<domain>/raw/<filename>` doesn't already exist (returns 409 with `duplicate: true` unless the client sends `overwrite=true`).
 4. Checks the write registry (`hasActiveWrites()` / `isUpdateInProgress()`) — refuses with 409 if a conflicting operation is running.
 5. Acquires the cross-process file lock at `<domain>/.write-lock`.
@@ -67,11 +67,15 @@ The frontend sends a `multipart/form-data` POST. The route handler:
 
 Everything from this point flows through `ingestFile()` in `src/brain/ingest.js`.
 
-### Stage 1 — Raw save + text extraction (`ingestFile`)
+### Stage 1 — Text extraction, then raw save (`ingestFile`)
 
-The uploaded file is copied atomically to `<domain>/raw/<filename>`. PDFs go through `pdf-parse` (with a try/catch + raw-file rollback on failure); MD and TXT files are read directly.
+**The text is read first**, then the file is copied atomically to `<domain>/raw/<filename>`. A refused file leaves nothing behind, and an earlier original of the same name stays.
 
-**Empty-extraction guard** (v3.0.1-beta.8+): if the extracted text is less than 200 characters, the pipeline refuses with an actionable message ("Could not extract text — this is usually an encrypted PDF or a scanned PDF needing OCR") and deletes the raw file so retry isn't 409-blocked.
+- **PDF:** one reader, `src/brain/pdf-text.js`, for the gate, the ingest and `get_raw_source`. It uses pdf.js 1.10.100 from `pdf-parse` directly (not its page reader) and writes nothing to stdout. Cells on a line stay apart (`Team | 12 | 500 | 650`), a raised mark stays raised, and pages with no text are named (`unreadPagesNotice`), before the first paid call and in the result. A PDF's manifest line carries `keyFacts: 2`, so a PDF read by the old reader that holds tables can be read once more.
+- **Text, Markdown, CSV:** `decodeTextBuffer`; `whyNotText` refuses a file that is not really text, before any call.
+- **Under 200 characters:** refused with advice for the file type.
+
+**The full text is kept** (`src/brain/source-text.js`): `<domain>/sources/<summary slug>.<first 8 hex of the text's sha256>.txt`, the whole text, past the 80,000 characters the model reads. It is synced; it is not a `.md` under `wiki/`, so no list, Health check, Shared Brain, phone index or Obsidian graph sees it. A failure is a warning, never a failed add.
 
 **Truncation cap**: text is capped at 80,000 characters. When truncation kicks in, a warning is added to `result.warnings` so the user sees it in the result panel.
 
@@ -235,7 +239,7 @@ flowchart TD
     J --> L
     K --> L
     L[5. stripBlanksInBulletSections]
-    L --> M[5a. deduplicateBulletSections]
+    L --> M[5a. dedupBulletsKeepingText]
     M --> N[5b. Strip folder prefixes<br/>from wikilinks]
     N --> N2[5b2. Strip .md extension<br/>from wikilinks]
     N2 --> O[5c. Variant-link normalisation<br/>Pass A+B+C across all wiki files]
@@ -246,6 +250,10 @@ flowchart TD
     R --> S
     S --> T[Return canonPath +<br/>bytesBefore + bytesAfter + status]
 ```
+
+`writePage` refuses `index.md`, `log.md` and `CLAUDE.md` unless the caller passes `appFile: true` (`ensurePagesInIndex` and the Shared Brain mirror do).
+
+**Nothing the model produced is left out in silence.** A planned page missing from a batch reply is asked for by itself, then saved as a marked stub; a page written twice in one reply keeps both texts (`keepRepeatedPages`, `reconcileGeneratedPages`, shared with compile).
 
 Key invariants `writePage` guarantees:
 
@@ -346,7 +354,7 @@ The pipeline catches the following LLM-compliance failures programmatically (no 
 | Page-content totally fails | Rare | Write a clearly-marked stub page |
 | `max_tokens` on a Phase 1/2 multi-phase call (Haiku, dense batch) | Occasional on Haiku | **Recovers** (v3.0.1-beta.15): outline retries with a more-concise plan; a batch falls back page-by-page (smaller output per call). Before beta.15 this threw out of `ingestMultiPhase` and **killed the whole add** — losing the entire document. A genuine rate-limit / 503 / auth / network error is NOT treated as recoverable — it re-throws so the user sees the real error instead of a wiki of stubs (`isOutputTokenLimit` gate). |
 | `max_tokens` on single-pass (small dense source on Haiku) | Occasional on Haiku | Falls through to multi-phase instead of failing (v3.0.1-beta.15) |
-| Image-only / encrypted PDF | Occasional | < 200-char text guard refuses early + rolls back raw file |
+| Image-only / encrypted PDF | Occasional | < 200-char text guard refuses early; nothing was saved. A PDF with some such pages is read, and they are named |
 | Source > 80,000 chars | Common on books | Truncate + warn user |
 | LLM mentions entities in pages not on the plan | Common | `auditBrokenWikilinks` warns user (v3.0.1-beta.9+) |
 | Hub page enumerates items as plain text instead of wikilinks | Common, esp. on Haiku | `linkifyHubPages` wraps mentions in `[[brackets]]` post-batch (v3.0.1-beta.11+) |
@@ -894,7 +902,7 @@ Every non-HTTP error string this module produces is scrubbed the same way before
 
 ### 10g.4 — The duplicate decision is made exactly once, at creation — never at run time
 
-`ingestFile` writes the source into `raw/<name>` as its **first** internal step (Stage 1), before any LLM work. This matters for resume: an item interrupted mid-ingest has *already* created `raw/<name>` by the time a crash recovers it back to `pending`. A duplicate check performed at *execution time* — "does `raw/<name>` already exist?" — would see that file, conclude the item is a pre-existing duplicate, mark it `skipped`, and silently discard the very content the crash interrupted, reporting success while the file is gone.
+`ingestFile` writes the source into `raw/<name>` early (Stage 1, as soon as its text has been read), before any LLM work. This matters for resume: an item interrupted mid-ingest has *already* created `raw/<name>` by the time a crash recovers it back to `pending`. A duplicate check performed at *execution time* — "does `raw/<name>` already exist?" — would see that file, conclude the item is a pre-existing duplicate, mark it `skipped`, and silently discard the very content the crash interrupted, reporting success while the file is gone.
 
 The fix is to decide duplicates **exactly once**, inside `createJob()`, against the domain's `raw/` state as it exists *before the batch starts*. An item found to already exist in `raw/` (and `overwrite` is false) is marked `skipped` on the manifest at creation time and is **never staged** — no bytes are copied, no LLM call is ever considered for it. The worker (`processItem`) performs **no duplicate check of its own** — its only question is "is this item's status `pending`?" This makes resume immune to the failure above by construction: an item that legitimately started adding is not a "duplicate" under any definition the worker uses, because the worker never asks that question again after creation.
 

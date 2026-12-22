@@ -6,14 +6,6 @@
     "named": true,
     "platform": "darwin"
   },
-  "goals": {
-    "chosen": [
-      "your-brain",
-      "connect",
-      "agents-brain"
-    ],
-    "source": "default"
-  },
   "counted": 5,
   "ready": 4,
   "next": {
@@ -57,7 +49,10 @@
             "detail": {}
           },
           "use": null,
-          "act": null
+          "act": null,
+          "names": [
+            "Gemini"
+          ]
         },
         {
           "id": "knowledge-folder",
@@ -786,6 +781,23 @@
               "step": 1,
               "args": {}
             }
+          },
+          "facts": {
+            "repo": "example/knowledge-backup",
+            "lastBackupAt": "2026-12-13T10:00:00.000Z",
+            "auto": true,
+            "computers": [
+              {
+                "name": "Mac mini",
+                "here": true,
+                "lastBackupAt": "2026-12-13T10:00:00.000Z"
+              },
+              {
+                "name": "Travel laptop",
+                "here": false,
+                "lastBackupAt": "2026-12-13T09:40:00.000Z"
+              }
+            ]
           }
         }
       ],
@@ -833,7 +845,8 @@
           }
         }
       ],
-      "nowYouCan": null
+      "nowYouCan": null,
+      "teams": []
     },
     {
       "id": "github",

@@ -10,7 +10,7 @@
  *   POST /sign-out-all  {}   sign out every phone and web app (admin channel)
  *   POST /read-token    {}   send the Phone & web GitHub token saved in GitHub access to the server
  *   PUT  /domains       { domains: [..] }   change the ticked domains; the index is sent at once (v4.21.0)
- *   After a set-up press the index is sent too, so step 5 finds it without a Backup that sends something.
+ *   A set-up's last step sends the index too (`index`), so the server has something to read without a Backup.
  *
  * A TOKEN COMES IN BY A BODY AND NEVER GOES OUT: no answer, log line or error
  * holds it. Every request that does something needs the Origin of the app's own
@@ -22,7 +22,7 @@ import express from 'express';
 import { gate, sameSiteOnly } from './setup-connect.js';
 import { hasActiveWrites, isUpdateInProgress, conflictResponse } from '../brain/write-registry.js';
 import { cloudConfigUnreadable, setCloudDomains, readCloudSettings } from '../brain/cloud-config.js';
-import { publishIfBehind } from '../brain/cloud-publish.js';
+import { sendAfterPress } from '../brain/cloud-publish.js';
 import { runSyncJob } from '../brain/sync-job.js';
 import { backupFacts } from './setup-overview.js';
 import { hasPhoneToken } from '../brain/config.js';
@@ -79,18 +79,17 @@ router.post('/deploy', gate, readable, noWrites('set up Claude & ChatGPT'), wrap
   const b = bodyOf(req, ['token', 'domains', 'account?']);
   if (!b || tokenOf(b) === null || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')
     || (b.account !== undefined && !(typeof b.account === 'string' && /^[a-f0-9]{32}$/.test(b.account)))) return bad(res);
-  const out = await deploy({ cfToken: b.token, domains: b.domains, accountId: b.account || null });
-  if (out && out.ok) out.cloudIndex = await sendIndexNow();
-  send(res, out);
+  send(res, await deploy({ cfToken: b.token, domains: b.domains, accountId: b.account || null, sendIndex: sendIndexNow }));
 }));
 
 /**
- * v4.21.0: send the index now, from a press (set-up, Save domains), inside Backup's one-at-a-time gate.
- * Only when it is behind (cloud-publish.js publishIfBehind). → its answer, or a line when a Backup runs
+ * v4.21.0: send the index now, from a press (set-up, Save domains), inside Backup's one-at-a-time gate, when it is behind.
+ * v4.22.0: and this computer's settings, alone, so every other computer's backup keeps the phone's copy fresh
+ * (cloud-publish.js sendAfterPress). → its answer, or a line when a Backup runs
  * (then the next Back up now sends it). Never throws.
  */
 async function sendIndexNow() {
-  try { return await runSyncJob('cloud-index', () => publishIfBehind(), { record: false }); } catch (err) {
+  try { return await runSyncJob('cloud-index', () => sendAfterPress(), { record: false }); } catch (err) {
     return err && err.code === 'sync_running' ? { ok: false, code: 'backup-running', line: 'A Backup is running; the index goes with your next Back up now.' } : { ok: false, code: 'build-failed', line: 'Claude & ChatGPT index not updated. Press Back up now to send it.' };
   }
 }
@@ -111,13 +110,17 @@ router.put('/domains', gate, readable, noWrites('change what Claude & ChatGPT re
 router.post('/update', gate, readable, noWrites('update Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token']);
   if (!b || tokenOf(b) === null) return bad(res);
-  send(res, await update({ cfToken: b.token }));
+  const out = await update({ cfToken: b.token });
+  if (out.ok) out.cloudIndex = await sendIndexNow();
+  send(res, out);
 }));
 
 router.post('/remove', gate, readable, noWrites('remove Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token']);
   if (!b || tokenOf(b) === null) return bad(res);
   const out = await remove({ cfToken: b.token });
+  // Off here: the other computers hear it now, so none of them sends the index again.
+  if (out.effects && out.effects.some((e) => e.id === 'local' && e.done)) out.cloudIndex = await sendIndexNow();
   // A partial removal still lists what was done and what is left.
   if (!out.ok && out.code === 'remove-partial') return res.status(207).json(out);
   send(res, out);

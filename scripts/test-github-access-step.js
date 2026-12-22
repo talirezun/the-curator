@@ -116,7 +116,7 @@ section('§2 the page');
   const rows = dock().querySelectorAll('[data-su-gh-id]');
   ok(rows.length === 3 && /Backup.*reads and writes.*12 months left.*Replace….*ana-demo\/my-knowledge/.test(text(rows[0])), 'one row per token: what it may do, how long, which repositories', rows.map(text));
   ok(/also for its 2 Team projects/.test(text(rows[1])) && /only reads/.test(text(rows[2])) && /support-bot · not in this token/.test(text(rows[2])) && /Add support-bot…/.test(text(rows[2])), 'a repository that is missing is named, and is what the button says', text(rows[2]));
-  ok(/on this computer only/.test(body()) && !dock().querySelector('.su-d .btn-primary'), 'each computer has its own; nothing is wrong, so no button is the main one');
+  ok(/Tokens stay on this computer\. Your other computers have their own\./.test(body()) && !dock().querySelector('.su-d .btn-primary'), 'each computer has its own; nothing is wrong, so no button is the main one');
   ok(!screenFaults(dock().innerHTML, { pro: false }).length, 'no two controls for one thing', screenFaults(dock().innerHTML, { pro: false }));
   doc.hidden = true; await fresh([bk()]); await open(); ok(!world.sent.length, 'a hidden window asks nothing'); doc.hidden = false;
   const life = (d) => P.lifeOf(new Date(Date.UTC(2026, 11, 16) + d * 864e5).toISOString(), Date.UTC(2026, 11, 16), d < 14).words;
@@ -149,7 +149,7 @@ section('§3 paste, check, Save');
 {
   const r = bk();
   await fresh([r]); await open('backup');
-  ok(text($('su-dh')) === 'GitHub token for Backup' && /Backup/.test(text($(T.rowId('kid')))), 'the step stands under its row', text($('su-dh')));
+  ok(text($('su-dh')) === 'GitHub token for Backup' && $(T.rowId('layer:github')).getAttribute('aria-selected') === 'true', 'the step stands on its layer\'s row; the title says it', text($('su-dh')));
   const f = field('backup');
   ok(f.getAttribute('type') === 'password' && f.getAttribute('value') === null && f.getAttribute('autocomplete') === 'off', 'a password field, drawn without a value');
   ok($('su-gh-save').hasAttribute('disabled') && !/resource owner/.test(body()), 'Save waits; the person\'s own account needs no way out for guests');
@@ -232,19 +232,20 @@ section('§6 the older kind, Remove, a token nobody set');
 section('§7 What is left');
 {
   const L = () => SU.setupLeftNow();
-  await fresh([bk()]); ok(L().count === 0 && L().sections.find((s) => s.section === 'github').word === 'Ready', 'all well: nothing left');
+  await fresh([bk()]); ok(L().count === 0 && L().layers.find((s) => s.key === 'layer:github').word === 'Ready', 'all well: nothing left');
   await fresh([code({ saved: false, state: 'none' })]); ok(L().count === 0, 'a token nobody set is never counted or amber');
   await fresh([bk({ state: 'refused', level: 'amber', stopped: true, refusedAt: new Date(Date.now() - 72e5).toISOString() }), sb({ state: 'ends', level: 'amber', endsAt: new Date(Date.now() + 9.5 * 864e5).toISOString() }), code()],
     { sections: { backup: { place: 'main', counted: true, state: 'needs-you', tokenRefused: true } } });
   ok(L().count === 2 && L().amber === 2 && L().red === 0, 'a stopped one and one that ends: 2 left, though Backup is a counted part of Setup too', L().items.map((i) => i.key));
-  const face = (id) => { const s = L().sections.find((x) => x.section === id); return s.word + '/' + s.markKind; };
-  ok(face('backup') === 'Not backing up/error' && face('github') === 'Needs you/error', 'the branches say it', [face('backup'), face('github')]);
+  const face = (id) => { const s = L().layers.find((x) => x.key === 'layer:' + id); return s.word + '/' + s.markKind; };
+  ok(face('github') === 'Stopped/error', 'the layer says it; a red mark never stands beside “Needs you”', face('github'));
   await open(); const d = text(dock().querySelector('.su-d'));
   ok(/Stopped working.*GitHub refused it 2 hr ago\. Nothing is backed up until you replace it; your files are safe here\..*Ends in 9 days/.test(d) && dock().querySelectorAll('.su-d .btn-primary').length === 1, 'the page says what that means; one main button', d);
-  await press($(T.rowId('left'))); ok(/Backup · GitHub token/.test(text(dock().querySelector('.su-d'))), 'What is left names it'); await press($('su-card-go')); ok(!!field('backup'), 'and its button opens the step');
+  await press($(T.rowId('left'))); ok(/Backup.*Nothing is backed up until you replace it/.test(text(dock().querySelector('.su-d'))), 'What is left names it'); await press($('su-card-go')); ok(!!field('backup'), 'and its button opens the step');
   await fresh([code({ state: 'missing', level: 'grey', repos: [{ repo: 'acme-demo/support-bot', name: 'support-bot', opens: false }, { repo: 'acme-demo/api-gateway', name: 'api-gateway', opens: true }] })]);
-  ok(L().count === 1 && L().grey === 1 && L().amber === 0 && /support-bot is not in this token/.test(L().items[0].detail), 'a missing repository: counted, when you have time', L().items);
-  await fresh([]); { const g = L().sections.find((s) => s.section === 'github'); ok(g && g.counted === false && g.markKind === 'off' && L().count === 0, 'no token and no use: still a branch, quiet and never counted', g); }
+  ok(L().count === 0 && L().later.length === 1 && L().grey === 1 && /support-bot is not in this token/.test(L().items[0].detail), 'a missing repository: when you have time, and in no number (v4.22.0, B2 F15)', L().items);
+  const NOBACKUP = { sections: { backup: { state: 'off', items: [{ id: 'backup', kind: 'backup', state: 'off', title: W('Backup'), summary: W('Not connected') }] } } };
+  await fresh([], NOBACKUP); { const g = L().layers.find((s) => s.key === 'layer:github'); ok(g && g.markKind === 'off' && L().count === 0, 'no token and no use: still a branch, quiet and never counted', g); }
 }
 
 section('§8 the doors');
@@ -258,15 +259,15 @@ section('§8 the doors');
 
 section('§10 nothing yet: the branch is there, and a first token for your code can be added (owner, 2026-12-18)');
 {
-  await fresh([]);
+  await fresh([], { sections: { backup: { state: 'off', items: [{ id: 'backup', kind: 'backup', state: 'off', title: W('Backup'), summary: W('Not connected') }] } } });
   await SU.openSetupAt({ section: 'get-started', from: 'page-btn' }); await tick();
   const tree = dock().querySelector('.su-tree');
-  ok(!!$(T.rowId('section:github')) && /GitHub access/.test(text(tree)), 'GitHub access stands in the tree with the other branches', text(tree));
+  ok(!!$(T.rowId('layer:github')) && /GitHub and your computers/.test(text(tree)), 'GitHub and your computers stands in the tree', text(tree));
   ok(SU.setupLeftNow().count === 0, 'and is not in What is left');
-  await press($(T.rowId('section:github')));
-  ok(/Backup and a Shared Brain add theirs/.test(body()) && /read-only token/.test(body()) && !/No GitHub token is needed/.test(body()), 'the page says what it is for', body());
+  await press($(T.rowId('layer:github')));
+  ok(/Read your code on GitHub/.test(body()) && /Shows when a change is merged\. Optional/.test(body()), 'the page says what it is for', body());
   const add = $('su-gh-add-code');
-  ok(!!add && dock().querySelectorAll('.su-d .btn-primary').length === 1, 'one way to add one: the page\'s one main button');
+  ok(!!add && !dock().querySelector('.su-d .btn-primary'), 'one way to add one; nothing here is needed, so no main button');
   ok(!screenFaults(dock().innerHTML, { pro: false }).length, 'no two controls for one thing', screenFaults(dock().innerHTML, { pro: false }));
   world.sent = [];   // opening the page asked once (§2); from here only the step
   await press(add);

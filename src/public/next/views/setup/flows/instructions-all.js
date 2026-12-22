@@ -4,9 +4,9 @@
 // ONE route for every instruction update on this computer:
 //   POST /api/setup/instructions-all/plan  {choices}  → the preview + a token
 //   POST /api/setup/instructions-all/apply {token}    → one run, one Undo
-// (package INS, routes/setup-instructions-all.js). A card for ONE project
-// scopes the same route by choosing "keep" for every other project's files;
-// the all-projects card leaves the defaults. A team's repository is LEFT by
+// (package INS, routes/setup-instructions-all.js). A card scopes the same route
+// to the projects it names (`args.only`, or one domain and project) by choosing
+// "keep" for every other project's files. A team's repository is LEFT by
 // default ("Leave it as it is") and asks on the card (the kit's su-pick with
 // one consequence line per choice); leaving it settles it for good.
 //
@@ -29,7 +29,8 @@ export const TEAM_CHOICES = Object.freeze([
 ]);
 
 const keyOf = (d, p, f) => d + '/' + p + '/' + f;
-const inScope = (st, p) => !st.scope || (p.domain === st.scope.domain && p.project === st.scope.project);
+/** `st.scope`: the 'domain/project' keys the card names, or null for all of them. */
+const inScope = (st, p) => !st.scope || st.scope.indexOf(p.domain + '/' + p.project) !== -1;
 
 /** The choices sent: out of scope → keep every older file; in scope → the person's team picks. Pure. */
 export function choicesFor(st, plan) {
@@ -109,7 +110,7 @@ export const flow = {
   steps: null,
   init(t) {
     const a = (t && t.args) || {};
-    return { scope: a.domain && a.project ? { domain: a.domain, project: a.project } : null, plan: null, loading: true, busy: false, error: null, applyError: null, team: {}, runId: null };
+    return { scope: Array.isArray(a.only) ? a.only : a.domain && a.project ? [a.domain + '/' + a.project] : null, plan: null, loading: true, busy: false, error: null, applyError: null, team: {}, runId: null };
   },
   async load(st, api) { await planNow(st, api); },
   html(st, ctx) {

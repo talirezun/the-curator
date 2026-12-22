@@ -37,8 +37,8 @@
  *   check  --release-json <file> --version X.Y.Z --file <key>=<versioned path> [...]
  *          `gh release view --json assets` against the local files: the
  *          versioned file AND its stable copy must both be on the release, by
- *          exact name, with the local file's size (and SHA-256 where GitHub
- *          records a digest). A missing or wrong-size one exits 1.
+ *          exact name, with the local file's size and SHA-256. A missing or
+ *          wrong one, or one GitHub shows no digest for, exits 1.
  *   body   --version X.Y.Z --out <file> [--release-json <file>] [--asset <name> ...] [--tags <file>]
  *          Writes the release body: "## Download" first (one plain line per
  *          installer on the release), the GPL source note, the changelog link.
@@ -91,7 +91,7 @@ export const STABLE_NAMES = Object.freeze(INSTALLERS.map((i) => i.stable));
 
 export const DOWNLOAD_REFUSALS = Object.freeze([
   'bad-version', 'unknown-key', 'missing-file', 'not-the-versioned-file', 'stable-name-matched-by-updater',
-  'copy-differs', 'release-unreadable', 'missing-on-release', 'wrong-size-on-release', 'wrong-digest-on-release',
+  'copy-differs', 'release-unreadable', 'missing-on-release', 'wrong-size-on-release', 'wrong-digest-on-release', 'no-digest-on-release',
 ]);
 
 const PLAIN_SEMVER = /^\d+\.\d+\.\d+$/;

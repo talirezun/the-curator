@@ -4,10 +4,8 @@
  * package S4; contract §1–§2, pictures s1–s6), v4.17.0 (package F): re-pointed to the v2 fixtures (scripts/fixtures/setup-api/v2/); built against S2's FROZEN
  * answers (scripts/fixtures/setup-api/*.json).
  *
- *   §1 ONE COUNT: the panel head, the rail's ring and caption and Home's chip
- *      read the SAME two server fields (setupFigure); the view never counts.
- *   §2 sections by need: shown first, ready ones folded into one line, the
- *      rest under "More, when you need it"; one section open (the server's next).
+ *   §1 the rail's figure before the first whole reading (setupFigure).
+ *      (v4.22.0: the layers and their order are test-setup-layers.js.)
  *   §3 statuses map to the server's checks: every section/item state becomes a
  *      closed marker word; `waiting` is drawn `off` with its words; Orchestrate
  *      says "Coming next"; Connect says "Connected".
@@ -31,21 +29,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as M from '../src/public/next/views/setup/model.js';
-import { panelHtml as rawPanelHtml, homeChipHtml } from '../src/public/next/views/setup/page.js';
+import { setupScreen } from './test-helpers/setup-screen.mjs';
 import * as CF from '../src/public/next/views/setup/flows/connect.js';
 
-// v4.17.0 (package F): the Connect steps are a FLOW (views/setup/flows/connect.js)
-// drawn inside the Connect section; `connect: {...}` below is that flow's state.
+// The Connect steps are a FLOW (views/setup/flows/connect.js), drawn on the page of its row; `connect: {...}` is that
+// flow's state. v4.22.0: the screens are Setup's layers (test-helpers/setup-screen.mjs), one page per place.
 function panelHtml(ov, ui) {
   const u = Object.assign({}, ui || {});
-  if (u.connect) {
-    const c = Object.assign(CF.flow.init({ args: {} }), u.connect);
-    if (c.harnesses === null || c.harnesses === undefined) c.harnesses = [];
-    u.view = { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(c, { pro: !!u.pro }) };
-    u.connectHead = CF.connectHead(c, !!u.pro);
-    delete u.connect;
-  }
-  return rawPanelHtml(ov, u);
+  if (!u.connect) return setupScreen(ov, u);
+  const c = Object.assign(CF.flow.init({ args: {} }), u.connect);
+  if (c.harnesses === null || c.harnesses === undefined) c.harnesses = [];
+  return setupScreen(ov, { pro: u.pro, at: 'connect', title: 'Connect an agent harness', flow: 'connect', flowHtml: CF.flow.html(c, { pro: !!u.pro, overview: ov }) });
 }
 import { marker, MARKER_WORDS } from '../src/public/next/shared/status.js';
 import { RETIRED_WORDS } from '../src/public/next/shared/words.js';
@@ -78,47 +72,14 @@ const UNDO_RES = fx('undo-result');
 const FIRST = JSON.parse(readFileSync(path.join(FX, 'v2', 'overview-first-run.json'), 'utf8'));
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§1 ONE COUNT — the head and the rail read the same two server fields');
+section('§1 the figure before the first whole reading (the rail)');
 {
   const f = M.setupFigure(OV);
   ok(f.known && f.ready === OV.ready && f.counted === OV.counted, 'the figure IS the server\'s {ready, counted} (' + f.ready + '/' + f.counted + ')');
-  ok(f.need === true, 'a counted main section needs the person → the rail\'s ◆');
-  const head = M.headTitle(f);
-  ok(head === 'Setup · 4 of 5 ready', 'the head says "Setup · 4 of 5 ready"', head);
-  ok(M.railCaption(f) === '4/5', 'the rail caption says "4/5"');
+  ok(f.need === true, 'a counted main section needs the person');
+  ok(M.railCaption(f) === '4/5' && M.railCaption(M.setupFigure({ ...OV, ready: 3 })) === '3/5', 'the rail caption says it, from the server\'s fields alone');
   ok(M.railName(f) === 'Setup on Mac mini — 4 of 5 ready, something needs you', 'S1: the rail\'s name says the computer and the figure', M.railName(f));
-  const html = panelHtml(OV, {});
-  ok(html.includes('>' + head + '<'), 'the rendered panel head says it');
-  ok(M.homeChip(OV) === null && homeChipHtml(M.homeChip(OV)) === '', 'storyboard: NO Home Setup chip (a not-ready section is a Home Needs-you row, setupNeed)');
-  const ov2 = { ...OV, ready: 3, counted: 5 };
-  ok(M.headTitle(M.setupFigure(ov2)) === 'Setup · 3 of 5 ready' && M.railCaption(M.setupFigure(ov2)) === '3/5', 'changing only the server\'s fields changes head and rail alike');
-  ok(!M.setupFigure(null).known && M.railCaption(M.setupFigure(null)) === '', 'no reading → no figure (never a guessed 0)');
-  ok(M.setupFigure({ ok: false }).known === false, 'a failed reading is not a figure');
-  const need = M.setupNeed(OV);
-  ok(need && need.section === OV.next.section && /needs you on Mac mini/.test(need.title), 'setupNeed: the Home row names the server\'s next section and this computer', JSON.stringify(need));
-  const n0 = M.setupNeed(FIRST);
-  ok(n0 && n0.title === 'The Curator is not set up yet on this computer' && n0.sub === 'Start with an API key.', 's05b: a fresh install\'s Home row (an unnamed computer is "this computer", A26)', JSON.stringify(n0));
-  ok(M.setupNeed({ ...OV, ready: 5, counted: 5 }) === null, 'every counted section ready → no Home row');
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§2 every section a full row, by place; one open');
-{
-  const m = M.panelModel(OV, {});
-  ok(m.main.map((s) => s.id).join() === 'get-started,your-brain,connect,agents-brain,backup', 'S3: every main section, ready or not, in the server\'s order', m.main.map((s) => s.id).join());
-  ok(m.more.map((s) => s.id).join() === 'team,messaging,orchestrate,github', 'place "more" → "More, when you need it" (GitHub access is always a branch, v4.20.0)');
-  ok(m.open === 'agents-brain', 'the server\'s next section opens by itself');
-  ok(m.dots.length === OV.counted && m.dots.join() === 'ready,ready,ready,needs-you,ready', 'one dot per counted section, in order', m.dots.join());
-  ok(m.next === 'Next: exhibit-site needs you', 's02: the head names the next item', m.next);
-  ok(m.here.on === 'On Mac mini', 'S1: "On Mac mini"');
-  ok(M.panelModel(OV, { open: 'team' }).open === 'team', 'the person\'s choice wins');
-  ok(M.panelModel(OV, { open: false }).open === null, 'a closed choice leaves every section closed');
-  ok(M.panelModel({ ...OV, ready: 5, counted: 5, sections: OV.sections.map((s) => ({ ...s, state: s.counted ? 'ready' : s.state })) }, {}).next === 'Everything is set up on this computer.', 's04b/s05: every counted section ready');
-  const html = panelHtml(OV, {});
-  ok((html.match(/aria-expanded="true"/g) || []).length === 1, 'exactly one section head says aria-expanded="true"');
-  ok((html.match(/btn-primary/g) || []).length <= 1, 'at most one primary in the panel');
-  ok(/More, when you need it/.test(html) && /Close Setup/.test(html), 'the "More" group and Close Setup are drawn');
-  ok(!/role="dialog"|aria-modal/.test(html), 'non-modal: no dialog role, no aria-modal');
+  ok(!M.setupFigure(null).known && M.railCaption(M.setupFigure(null)) === '' && M.setupFigure({ ok: false }).known === false, 'no reading → no figure (never a guessed 0)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -138,6 +99,7 @@ section('§3 one word per state (owner, storyboard): "Needs you"; "Not yet" befo
     ok(!threw, s.id + ': "' + mk.word + '" is a word of the closed list', threw);
   }
   ok(!/To do/.test(panelHtml(OV, {})) && !/To do/.test(panelHtml(FIRST, {})), '"To do" is dropped from Setup');
+  ok(!/role="dialog"|aria-modal/.test(panelHtml(OV, {})) && (panelHtml(OV, {}).match(/btn-primary/g) || []).length <= 1, 'non-modal, and at most one primary');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -150,22 +112,19 @@ section('§4 first run (O8): opens by itself only for a new person');
   const conn = JSON.parse(JSON.stringify(FIRST)); conn.sections.find((s) => s.id === 'connect').state = 'ready';
   ok(M.shouldAutoOpen({ overview: conn }) === false, 'any harness connected → never by itself');
   ok(M.shouldAutoOpen({ overview: null }) === false && M.shouldAutoOpen({ overview: { ok: false } }) === false, 'no reading → no automatic open');
-  const m = M.panelModel(FIRST, {});
-  ok(m.title === 'Setup · 0 of 4 ready' && m.open === 'get-started', 'S2: a first run reads 0 of 4 and opens Get started', m.title);
-  const html = panelHtml(FIRST, {});
-  ok(/Add an API key/.test(html) && /Only using agents\? You don’t need an API key\./.test(html), 'Get started offers the key and the agents-only door (O15)');
-  const ag = panelHtml({ ...FIRST, agentsOnly: true }, {});
-  ok(/Agents only: no API key needed\./.test(ag), 'agents only: the choice is said');
+  const DAY1 = JSON.parse(JSON.stringify(FIRST)); DAY1.sections[0].items.find((i) => i.id === 'knowledge-folder').state = 'ready';   // the app makes the folder by itself
+  ok(/Three steps to begin\./.test(visible(panelHtml(FIRST, {}))) && /Choose your knowledge folder/.test(panelHtml(FIRST, {})), 'no folder either: three, the folder first');
+  const html = panelHtml(DAY1, {});
+  ok(/Two steps to begin\./.test(visible(html)) && /Add an API key/.test(html) && /Name your first domain/.test(html), 'v4.22.0 (B2 F18): a first run says “Two steps to begin.” and shows exactly those two', visible(html).slice(0, 300));
+  ok(/Only using agents\? You don’t need one\./.test(html) && />I only use agents</.test(html), 'the key and the agents-only press (O15)');
+  const only = JSON.parse(JSON.stringify(DAY1)); only.agentsOnly = true; Object.assign(only.sections[0].items[0], { state: 'off' }); only.sections[0].state = 'ready';
+  const ag = panelHtml(only, { at: 'get-started' });
+  ok(/Not needed: you only use agents/.test(ag) && />I want to add sources too</.test(ag) && /One step to begin\./.test(ag), 'agents only: the choice is said, and its way back');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§5 Connect: picker, preview, checklist, poll');
 {
-  const p = M.harnessPick(HARN, null);
-  ok(p.found.map((h) => h.id).join() === 'codex,claude-desktop,cursor', 'found on this computer, running first', p.found.map((h) => h.id).join());
-  ok(p.found.map((h) => h.word).join() === 'running now,installed,installed', 'found says running / installed (and "connected" only for a live connection, below)', p.found.map((h) => h.word).join());
-  ok(p.chosen === 'codex' && p.found[0].word === 'running now', 'the running one is picked by default');
-  ok(p.others.some((h) => h.id === 'custom') && p.others.some((h) => h.id === 'gemini-cli'), 'Others… holds the rest, "More" and your own');
   ok(M.connectFault({}) && M.connectFault({ harness: 'codex' }) && M.connectFault({ harness: 'codex', role: 'build' }) && !M.connectFault({ harness: 'codex', role: 'knowledge' }),
     'Continue says what is missing (harness, role, project)');
   ok(JSON.stringify(M.planBody({ harness: 'codex', role: 'build', domain: 'd', project: 'p' })) === JSON.stringify({ harness: 'codex', role: 'build', domain: 'd', project: 'p' }), 'the plan body is the route\'s allow-list');
@@ -205,7 +164,11 @@ section('§6 NEVER PRO-ONLY — every step in Simple and in Pro');
   const states = {
     first: [FIRST, {}],
     overview: [OV, {}],
-    agents: [OV, { open: 'agents-brain' }],
+    start: [FIRST, { at: 'get-started' }],
+    github: [OV, { at: 'github' }],
+    github0: [FIRST, { at: 'backup' }],
+    team: [OV, { at: 'team' }],
+    another: [OV, { at: 'connect' }],
     step1: [OV, { open: 'connect', connect: C({}) }],
     step1fault: [OV, { open: 'connect', connect: C({ fault: 'Choose the project first.' }) }],
     step2: [OV, { open: 'connect', connect: C({ step: 2, plan: PLAN_BUILD }) }],
@@ -415,69 +378,37 @@ const PRO = await import('../src/public/next/shared/pro.js');
 const BR = await import('../src/public/next/shared/brains.js');
 const { homePageHtml } = await import('../src/public/next/views/home/page.js');
 const HMM = await import('../src/public/next/views/home/model.js');
-const headOf = (html) => (/<h3 class="su-sec-hh"><button[^>]*data-su-id="connect"[^]*?<\/h3>/.exec(html) || [''])[0];
-const noSvg = (h) => h.replace(/<svg[^]*?<\/svg>/g, '');
 
 section('§14 UX1-1 the API key: whose, who bills, where to get one (Simple and Pro)');
 {
   for (const pro of [false, true]) {
     const tag = pro ? 'Pro: ' : 'Simple: ';
-    const shut = panelHtml(FIRST, { pro });
+    const shut = panelHtml(FIRST, { pro, at: 'get-started' });
     const t = visible(shut);
     ok(t.includes(W.API_KEY_WHOSE) && /your own key from an AI provider/.test(t) && /bills you for what you use/.test(t), tag + 'Get started says whose key it is and that the provider bills per use', t.slice(0, 400));
     ok(/<button[^>]*id="su-key-where"[^>]*aria-expanded="false"[^>]*aria-controls="su-key-list"/.test(shut) && />Where to get one /.test(shut), tag + '"Where to get one ›" is a press (aria-expanded="false")');
     ok(/<ul class="su-key-list" id="su-key-list" hidden>/.test(shut), tag + '…its list is hidden until pressed');
-    const open = panelHtml(FIRST, { pro, keyWhere: true });
+    const open = panelHtml(FIRST, { pro, at: 'get-started', keyWhere: true });
     const hrefs = [...open.matchAll(/<a class="kit-link" href="([^"]+)" target="_blank" rel="noopener noreferrer"/g)].map((x) => x[1]);
     ok(hrefs.join() === W.API_KEY_PROVIDERS.map((x) => x.href).join() && hrefs.length === 3, tag + 'open: the three providers\' key pages, each an external link', hrefs);
     ok(/Google Gemini/.test(open) && /Anthropic/.test(open) && /OpenRouter/.test(open) && /id="su-key-where"[^>]*aria-expanded="true"/.test(open) && !/su-key-list" id="su-key-list" hidden/.test(open), tag + 'open: Gemini, Anthropic, OpenRouter shown');
-    ok(/Only using agents\? You don’t need an API key\./.test(t), tag + 'the agents-only line stays');
+    ok(/I only use agents/.test(t) && /No API key needed then\./.test(t), tag + 'the agents-only press stays');
   }
   ok(W.API_KEY_PROVIDERS.every((x) => /^https:\/\/[a-z.]+\//.test(x.href)), 'every key page is https');
-  const ag = panelHtml({ ...FIRST, agentsOnly: true }, {});
-  ok(!/su-key-where/.test(ag), 'agents only: no key, so no "Where to get one"');
+  const off = JSON.parse(JSON.stringify(FIRST)); off.sections[0].items[0].state = 'off';
+  ok(!/su-key-where/.test(panelHtml(off, { at: 'get-started' })), 'agents only: no key, so no "Where to get one"');
   const keyed = JSON.parse(JSON.stringify(FIRST)); keyed.sections[0].items[0].state = 'ready';
-  ok(!/su-key-where/.test(panelHtml(keyed, {})), 'a key already set: no "Where to get one"');
+  ok(!/su-key-where/.test(panelHtml(keyed, { at: 'get-started' })), 'a key already set: no "Where to get one"');
 }
 
-section('§15 UX1-2 the Connect head follows its rows; "changed" and "put back" agree or say why');
+section('§15 UX1-2 "changed" and "put back" agree or say why');
 {
-  const CL_APP = { ok: true, harness: 'claude-desktop', rows: [
-    { id: 'mcp', state: 'off', words: { simple: 'Not connected to Claude app yet', pro: 'No my-curator entry found for claude-desktop' } },
-    { id: 'skills', state: 'unknown', words: { simple: 'Can’t be seen from here · download the skill, then upload it in the Claude app: Customize › Skills › Upload a skill', pro: 'x' }, download: ['my-curator'] }], tryIt: null };
-  const C3 = (o) => Object.assign({ step: 3, harnesses: HARN, harness: 'claude-desktop', role: 'knowledge', label: 'Claude app', runId: 'r', outcome: null }, o);
-  const h1 = M.connectHead(C3({ checklist: CL_APP }), false);
-  ok(h1 && h1.kind === 'waiting' && h1.count === 1 && h1.word === 'step left' && h1.who === 'Claude app', 'a row "Not connected" → "Claude app · 1 step left", never "Connected"', h1);
-  const h2 = M.connectHead(C3({ checklist: CL_WAIT, label: 'Codex', harness: 'codex' }), false);
-  ok(h2 && h2.kind === 'waiting' && h2.count === 1, 'waiting for the restart → "Codex · 1 step left"', h2);
-  const h3 = M.connectHead(C3({ checklist: { ok: true, rows: CL_BUILD.rows.slice(0, 2) }, label: 'Codex' }), false);
-  ok(h3 && h3.kind === 'ready' && h3.word === 'Connected', 'every row it can see is done → "Connected"', h3);
-  const h4 = M.connectHead(C3({ checklist: CL_APP, undo: { result: UNDO_RES } }), false);
-  ok(h4 && h4.kind === 'off' && h4.word === 'Not connected', 'after Undo → "Not connected", never a green "Connected"', h4);
-  ok(M.connectHead(C3({ checklist: null }), false).kind === 'working', 'no checklist yet → "Checking…"');
-  ok(M.connectHead({ step: 1 }, false) === null && M.connectHead({ step: 2 }, false) === null && M.connectHead(null, false) === null, 'steps 1–2 (nothing connected by the flow yet): the server\'s marker stands');
-  for (const h of [h1, h2, h3, h4]) {
-    let threw = null; try { marker(h.kind, h.count !== undefined ? { word: h.word, count: h.count, countFirst: true } : { word: h.word }); } catch (e) { threw = e.message; }
-    ok(!threw, '"' + h.word + '" is a word of the closed list', threw);
-  }
-  // The rendered head, over an overview whose Connect section IS ready (Codex proven).
-  ok(OV.sections.find((x) => x.id === 'connect').state === 'ready', '(the fixture: Connect is ready on the server)');
-  for (const pro of [false, true]) {
-    const head = headOf(panelHtml(OV, { pro, open: 'connect', connect: C3({ checklist: CL_APP }) }));
-    ok(!/>Connected</.test(head) && /Claude app ·/.test(head) && /1<\/span> step left/.test(head) && /kit-mk-waiting/.test(head), (pro ? 'Pro' : 'Simple') + ': the rendered head says "Claude app · 1 step left", no green "Connected"', noSvg(head));
-    const uh = headOf(panelHtml(OV, { pro, open: 'connect', connect: C3({ checklist: CL_APP, undo: { result: UNDO_RES } }) }));
-    ok(/Not connected/.test(uh) && !/kit-mk-ready/.test(uh), (pro ? 'Pro' : 'Simple') + ': after Undo the head says "Not connected"', noSvg(uh));
-  }
-  // Control: the section's own marker (no flow open) is still the server's.
-  ok(/>Done</.test(headOf(panelHtml(OV, { open: 'connect' }))), 'control: with no flow open the head is the server\'s "Done"');
   // The counts name the harness and agree, or say why.
   ok(M.outcomeModel(APPLY, false, 'Codex').line === 'Codex: changed 2 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, false, 'Codex').line);
   ok(M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line === 'Claude app: undone. Put back 1 thing on this computer.', 'equal counts: the undo line names the harness and says no more', M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line);
   const diff = M.undoOutcomeLine(UNDO_RES, 'Codex', 3).line;
   ok(/Put back 1 thing/.test(diff) && /Connect changed 3; the other 2 were already as before\./.test(diff), 'different counts for one run: the line says why', diff);
   ok(M.undoOutcomeLine(UNDO_RES).line === 'Undone. Put back 1 thing on this computer.', 'no label, no count: the plain sentence');
-  // Step 3 turns done (green) when its checklist is.
-  ok(M.connectRail(3, true).map((x) => x.state).join() === 'done,done,done' && M.connectRail(3, false)[2].state === 'now' && M.connectRail(2, true)[1].state === 'now', 'step 3 is done when every row is (UX1 item 8); never another step');
 }
 
 section('§16 UX1-3 "Pro" is a free view, from one wording source');
@@ -608,29 +539,23 @@ section('§18b v4.21.1 (P11, P12): the list says what Setup\'s tree says; "app" 
 
 section('§19 UX1-6 first-use glosses (Simple and Pro)');
 {
+  ok(/A subject, like “Garden” or “Work”/.test(visible(panelHtml(FIRST, {}))) && /A project keeps a brief and handoffs/.test(visible(panelHtml(FIRST, { at: 'agents-brain' }))), 'a first domain and a first project are said in one line each');
   for (const pro of [false, true]) {
     const tag = pro ? 'Pro: ' : 'Simple: ';
-    ok(visible(panelHtml(FIRST, { pro })).includes(W.GLOSS_DOMAIN), tag + 'Get started glosses "domain"');
     ok(visible(panelHtml(OV, { pro, open: 'connect', connect: { step: 1, harnesses: HARN, harness: 'codex' } })).includes(W.GLOSS_AGENT_HARNESS), tag + 'Connect step 1 glosses "agent harness"');
     const s2 = visible(panelHtml(OV, { pro, open: 'connect', connect: { step: 2, harnesses: HARN, harness: 'codex', role: 'build', label: 'Codex', plan: PLAN_BUILD } }));
     ok(s2.includes(W.GLOSS_MCP_SERVER) && /runs on this computer and puts nothing online itself/.test(s2), tag + 'step 2 glosses "MCP server" (it runs here; nothing goes online)');
     ok(s2.includes(W.GLOSS_SKILLS), tag + 'step 2 glosses "skills"');
-    ok(visible(panelHtml(OV, { pro, open: 'agents-brain' })).includes(W.GLOSS_HANDOFF), tag + 'Agents\' brain glosses "handoff"');
   }
 }
 
 section('§20 one word per state (storyboard): "Needs you" in Setup as everywhere; "To do" is gone');
 {
   for (const pro of [false, true]) {
-    const t = visible(panelHtml(OV, { pro }));
+    const t = visible(panelHtml(OV, { pro })) + visible(panelHtml(FIRST, { pro }));
     ok(!/To do/.test(t), (pro ? 'Pro' : 'Simple') + ': the Setup panel never says "To do"', (t.match(/.{0,40}To do.{0,40}/) || [''])[0]);
     ok(/Needs you/.test(t), (pro ? 'Pro' : 'Simple') + ': a section that needs the person says "Needs you"');
   }
-  const done = { ...OV, ready: 5, counted: 5, next: null, sections: OV.sections.map((x) => (x.counted ? { ...x, state: 'ready' } : x)) };
-  ok(M.panelModel(done, {}).next === 'Everything is set up on this computer.', 'all done: "Everything is set up on this computer." (s04b)');
-  ok(visible(panelHtml(OV, {})).includes('On Mac mini · counting what you came for'), 'S1: the head says which computer, and what it counts');
-  ok(/id="su-goals-change"/.test(panelHtml(OV, {})), 'S2: "Change" opens What you came for (one press)');
-  ok(/<span class="visually-hidden">: Needs you<\/span>/.test(panelHtml(OV, { open: 'agents-brain', view: { section: 'agents-brain', kind: 'item', item: 'project:x/y', drill: { rows: [{ kind: 'needs-you', title: 'Project folder', sub: '', word: 'Needs you' }], actions: [], title: 'y' } } })), 'a needs-you line says "Needs you" to a screen reader');
 }
 
 section('§21 UX1-8 step state: harness radios, no numbered sections, one meaning for close');
@@ -639,11 +564,7 @@ section('§21 UX1-8 step state: harness radios, no numbered sections, one meanin
   const rows = [...html.matchAll(/<button type="button" class="su-opt[^"]*" role="radio"[^>]*data-su-act="harness"[^>]*>([^]*?)<\/button>/g)];
   ok(rows.length >= 3 && rows.every((r) => /^<span class="su-radio" aria-hidden="true"><\/span>/.test(r[1])), 'every harness row wears the purposes\' radio', rows.length);
   const all = panelHtml(OV, {});
-  const heads = [...all.matchAll(/<button type="button" class="su-sec-h"[^>]*>([^]*?)<\/button>/g)];
-  ok(heads.length >= 5 && heads.every((x) => /^<span class="(kit-brain-tile|su-n)/.test(x[1])), 'every section head starts with a tile', heads.length);
-  ok(!/<span class="su-n"[^>]*>\s*\d+\s*<\/span>/.test(all) && (all.match(/<span class="su-n"/g) || []).length >= 1, 'no section is numbered (a glyph tile, or a brain tile)');
-  ok(M.SETUP_WORDS.dismiss === 'Close Setup' && /aria-label="Close Setup"/.test(all) && !/id="su-dismiss"/.test(all), 'ONE Close control: the × says "Close Setup"; no second Close in the footer (SIMPLIFY #7)');
-  ok(all.includes(M.SETUP_WORDS.reopen) && !/Dismiss/.test(all), 'the footer says where it comes back from; "Dismiss" is gone');
+  ok((all.match(/data-su-close/g) || []).length === 1 && /aria-label="Close Setup"/.test(all) && !/Dismiss/.test(all), 'ONE Close control: the × says "Close Setup" (SIMPLIFY #7)');
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

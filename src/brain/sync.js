@@ -1,14 +1,14 @@
 import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
-import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile } from 'fs/promises';
-import { existsSync, readFileSync, readdirSync as readdirSyncFs, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
+import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile, lstat, readlink, symlink } from 'fs/promises';
+import { existsSync, createReadStream, readFileSync, readdirSync as readdirSyncFs, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { recordKind, mergeRecordFile } from './sync-records.js';
 import { clearStaleLock, isFileLocked } from './write-registry.js';
-import { runSyncJob, SyncBusyError, getSyncJob } from './sync-job.js';
+import { runSyncJob, SyncBusyError, getSyncJob, noteStep } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
 import { runLimited, subcommandOf, callSite, memo, noteWrite } from './git-limit.js';
@@ -23,11 +23,12 @@ import { getComputerName } from './config.js';
 import { tokenWrites } from './github-write-check.js';
 import { parseGitHubRemote } from './github-read-client.js';
 import {
-  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode,
+  summarizeDeletions, confirmedTokens, deletionGuardMessage, deletionHeadline, deletionWhat, deletionDomains, DELETION_CODES, isDeletionCode, isSourceTextPath, isSourceText, maybeReplaced,
 } from './sync-deletions.js';
 import {
   CREDENTIAL_GITIGNORE_RULES, isCredentialPath, scanWorkTree, anchoredIgnoreLine,
   writeExcludeBlock, classifyLeftOut, isPluginSettingsPath, pluginSettingsHoldSecret,
+  KEPT_HERE_MARK, MACHINE_LOCAL_EXCLUDES, isKeptHere, isMachineLocal,
 } from './sync-safety.js';
 
 // v3.1.0+: the git dir and the stored PAT are USER DATA — they resolve through
@@ -1127,6 +1128,19 @@ export function laterSave(ours, theirs, ownPair) {
 function keptCopyApplies(p) {
   return !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
 }
+/** One computer's Claude & ChatGPT settings (cloud-config.js). */
+const CLOUD_SETTINGS_RE = /^\.curator\/cloud\/[0-9a-f]{4,16}\.json$/;
+/**
+ * Of two versions of one computer's Claude & ChatGPT settings, the later (`at`; its
+ * writer never goes back in time). They reach GitHub by themselves
+ * (sendCloudSettings), so a computer meets its own earlier file there, and git's
+ * preference would send a domain again that the person has unticked. Equal: ours.
+ */
+export function laterSettings(ours, theirs) {
+  const at = (b) => { try { return Date.parse(JSON.parse(b.toString('utf8')).at); } catch { return NaN; } };
+  const a = at(ours); const b = at(theirs);
+  return Number.isNaN(a) ? theirs : b > a ? theirs : ours;
+}
 /** Did both sides change the same lines (git merge-file reports a conflict)? */
 async function bothChangedSameLines(base, ours, theirs, opts) {
   const dir = await mkdtemp(path.join(tmpdir(), 'curator-settle-'));
@@ -1222,9 +1236,248 @@ async function keptAlready(abs, lost) {
   return false;
 }
 const keptStamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+/**
+ * A free name for a kept copy of `p`. `here`: one that Backup never sends
+ * (KEPT_HERE_MARK). A file name holds 255 bytes, and an original's own name can
+ * be nearly that long: then the copy's is cut, the mark and the time never.
+ */
+async function freeKeptName(p, { here, me }) {
+  const dir = p.slice(0, p.lastIndexOf('/') + 1);
+  const end = `${here ? KEPT_HERE_MARK : '.kept-'}${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
+  const own = [...p.slice(dir.length)];
+  while (Buffer.byteLength(own.join('') + end) > 250) own.pop();
+  for (let n = 1; ; n++) {
+    const copy = `${dir}${own.join('')}${end}${n === 1 ? '' : `-${n}`}`;
+    try { await lstat(path.join(getDomainsDir(), copy)); } catch (err) {
+      if (err && err.code === 'ENOENT') return copy;
+      throw err;
+    }
+  }
+}
+
+// ── Files Backup leaves out, met by the same name on GitHub (v4.22.0) ───────
+//
+// `raw/`, key-shaped files and the person's own ignore rules are ignored by
+// git, and git replaces an ignored file during a merge without a word (it
+// refuses for any other untracked file; `--no-overwrite-ignore` holds for a
+// fast-forward only, measured on 2.48.1). The Curator never sends such files,
+// but a brain built elsewhere may track them, and the ones here exist nowhere
+// else. So before each merge this computer's file is copied beside itself.
+//
+// NOT "never check out GitHub's raw/": a brain built elsewhere keeps its
+// originals there, and its second computer would silently lack them (or, with
+// the paths left out of the index, delete them from GitHub at the next push).
+//
+// COST: the lists are the ones the deletion guard has just read, the bytes are
+// hashed in this process, so there is no git process here, and nothing at all
+// when nothing is coming in. (Two rare exceptions, each one process: a folder
+// was renamed here; a folder stands where GitHub has a path.)
+
+/** What stands at `abs`, as git would name its bytes. A link is its target text. Streams: originals can be large. */
+async function fileIdentity(abs, idLength = 40) {
+  const st = await lstat(abs);
+  const hash = createHash(idLength === 64 ? 'sha256' : 'sha1');
+  if (st.isSymbolicLink()) {
+    const target = Buffer.from(await readlink(abs));
+    return { id: hash.update(`blob ${target.length}\0`).update(target).digest('hex'), link: true };
+  }
+  hash.update(`blob ${st.size}\0`);
+  for await (const chunk of createReadStream(abs)) hash.update(chunk);
+  return { id: hash.digest('hex'), link: false };
+}
+const sameIdentity = (a, b) => a.id === b.id && a.link === b.link;
+
+/** Copy a file, or a link as a link. A clone where the disk can do one, so it takes no space; a failed copy leaves nothing. */
+async function copyFileOrLink(from, to) {
+  await unlink(to).catch(() => {});
+  try {
+    if ((await lstat(from)).isSymbolicLink()) await symlink(await readlink(from), to);
+    else await copyFile(from, to, fsConstants.COPYFILE_FICLONE);
+  } catch (err) {
+    await unlink(to).catch(() => {});
+    throw err;
+  }
+}
+
+/** Does this folder hold a file git does not track? Our own housekeeping files do not count. */
+async function holdsUntracked(rel, index) {
+  for (const e of await readdir(path.join(getDomainsDir(), rel), { withFileTypes: true })) {
+    const child = `${rel}/${e.name}`;
+    if (e.isDirectory()) { if (await holdsUntracked(child, index)) return true; }
+    else if (!index.has(child) && !isDisposable(child)) return true;
+  }
+  return false;
+}
+/** Bookkeeping nobody wrote. Not isHygieneJunkPath: an `Untitled.md` or a `.base` can hold a person's text. */
+const isDisposable = (p) => /(^|\/)(\.DS_Store|\.write-lock|\.obsidian\/workspace\.json)$/.test(p);
+
+/**
+ * Where a file GitHub added under a folder that was RENAMED HERE will land:
+ * git follows the rename, so `dom/plan.key` arrives as `new-dom/plan.key`.
+ * Map<path on GitHub, [paths it may land at]>. Asked only when a folder that
+ * held files is gone from this side.
+ */
+async function landingsAfterRename(incoming, trees, gitDir) {
+  const out = new Map();
+  const dirsOf = (p) => { const s = p.split('/'); return s.slice(1).map((_, i) => s.slice(0, i + 1).join('/')); };
+  const had = new Set(); const have = new Set();
+  for (const p of trees.base.keys()) for (const d of dirsOf(p)) had.add(d);
+  for (const p of trees.index.keys()) for (const d of dirsOf(p)) have.add(d);
+  const gone = incoming.filter((p) => dirsOf(p).some((d) => had.has(d) && !have.has(d)));
+  if (!gone.length) return out;
+  const moves = new Set();
+  for (const [from, to] of await renamesSince(trees.baseCommit, 'HEAD', { gitDir })) {
+    // Every folder pair this one move is evidence for: strip the common ending.
+    const a = from.split('/'); const b = to.split('/');
+    a.pop(); b.pop();
+    for (;;) {
+      moves.add(`${a.join('/')}\0${b.join('/')}`);
+      if (!a.length || !b.length || a[a.length - 1] !== b[b.length - 1]) break;
+      a.pop(); b.pop();
+    }
+  }
+  for (const p of gone) {
+    const at = [];
+    for (const m of moves) {
+      const [from, to] = m.split('\0');
+      if (from && p.startsWith(`${from}/`)) at.push(to ? `${to}${p.slice(from.length)}` : p.slice(from.length + 1));
+    }
+    if (at.length) out.set(p, at);
+  }
+  return out;
+}
+
+/** The sentence when a copy cannot be made. Data, like mergeRefusedMessage. */
+export function keepFailedMessage(p) {
+  return `This backup stopped before changing anything: GitHub also holds “${p}”, with other content, and this computer’s copy could not be kept beside it (the disk may be full, or another app may have the file open). Make room or close that app, then press Back up now.`;
+}
+
+/**
+ * Run `merge` (which brings `remote` in) without losing a file here that git
+ * does not track. `trees` = { base, remote, index, baseCommit }: path → blob id,
+ * `base` empty for unrelated histories. Before: every incoming path that stands
+ * here, is not tracked here and differs in bytes is copied to
+ * `<file>.kept-here-…`. After: a copy GitHub's file turned out to equal is
+ * removed (git may write other line endings than it stores, so only what it
+ * WROTE tells). A merge that fails is put back by git without these files, so
+ * they are put back from their copies.
+ * Returns { value: what `merge` returned, kept: [{ path, copy, earlier, here }] }.
+ */
+async function mergeKeepingUntracked(trees, remote, merge, { gitDir } = {}) {
+  if (!trees || trees.baseCommit === remote) return { value: await merge(), kept: [] };
+  const root = getDomainsDir();
+  const abs = (rel) => path.join(root, rel);
+  const { base, remote: theirs, index } = trees;
+  const incoming = [];
+  for (const [p, id] of theirs) if (!index.has(p) && base.get(p) !== id && !isDisposable(p)) incoming.push(p);
+  if (!incoming.length) return { value: await merge(), kept: [] };
+
+  const landings = await landingsAfterRename(incoming, trees, gitDir);
+  let me = null;
+  try { me = machineId(); } catch { /* the copy says "this-computer" */ }
+  let spelled = null;   // tracked paths by their case- and accent-folded name
+  const fold = (p) => p.normalize('NFC').toLowerCase();
+  const listing = new Map();   // folder → names, read once however many files it holds
+  const copiesBeside = async (rel) => {
+    const dir = path.posix.dirname(rel);
+    if (!listing.has(dir)) listing.set(dir, (await readdir(abs(dir)).catch(() => [])).filter((n) => n.includes('.kept-')));
+    const pre = `${path.posix.basename(rel)}.kept-`;
+    return listing.get(dir).filter((n) => n.startsWith(pre)).map((n) => (dir === '.' ? n : `${dir}/${n}`));
+  };
+
+  const entries = [];   // { path, copy, made, earlier, putBack }
+  // A run that was stopped after its copies: GitHub's file is already in place,
+  // or was taken away again. This run finishes it, so this run says it.
+  const fromStoppedRun = async (rel, putBack) => {
+    const before = (await copiesBeside(rel)).filter(isKeptHere).sort();
+    if (before.length) entries.push({ path: rel, copy: before[before.length - 1], made: false, earlier: before.length - 1, putBack });
+  };
+  const undoCopies = async () => { for (const e of entries) if (e.made) await unlink(abs(e.copy)).catch(() => {}); };
+  const seen = new Set();
+  let at = '';
+  try {
+    for (const p of incoming) {
+      const id = theirs.get(p);
+      for (const rel of [p, ...(landings.get(p) || [])]) {
+        if (seen.has(rel) || (rel !== p && index.has(rel))) continue;
+        seen.add(rel);
+        at = rel;
+        const local = localPathState(root, rel);
+        if (local.state === 'absent') { if (rel === p) await fromStoppedRun(rel, true); continue; }
+        if (local.state === 'unknown') throw new Error('unreadable');
+        if (local.state === 'blocked') {
+          // A file or link here where GitHub has a folder. Tracked: git's own
+          // conflict. Untracked: git would remove it to make room.
+          if (index.has(local.at)) continue;
+          throw mergeRefusal([local.at]);
+        }
+        if (local.st.isDirectory()) {
+          if (!(await holdsUntracked(rel, index))) continue;
+          const { stdout } = await gitArgv(['--literal-pathspecs', 'ls-tree', remote, '--', p], { gitDir });
+          if (/^160000 /.test(stdout)) continue;   // a repository of its own: git leaves the folder alone
+          throw mergeRefusal([rel]);
+        }
+        const now = await fileIdentity(abs(rel), id.length);
+        if (now.id === id) { await fromStoppedRun(rel, false); continue; }   // GitHub's bytes already
+        if (now.id === base.get(p)) continue;                              // the text both had: nothing of this computer's
+        // `Paper.md` here, `paper.md` there, one file on this disk: tracked after all.
+        if (!spelled) { spelled = new Map(); for (const q of index.keys()) spelled.set(fold(q), q); }
+        const twin = spelled.get(fold(rel));
+        if (twin && isSameFile(abs(twin), abs(rel))) continue;
+
+        const beside = await copiesBeside(rel);
+        let copy = null;
+        for (const c of beside) {
+          const k = await fileIdentity(abs(c), id.length).catch(() => null);
+          if (k && sameIdentity(k, now)) { copy = c; break; }
+        }
+        const made = !copy;
+        if (made) {
+          copy = await freeKeptName(rel, { here: true, me });
+          await copyFileOrLink(abs(rel), abs(copy));
+          listing.get(path.posix.dirname(rel)).push(path.posix.basename(copy));
+        }
+        entries.push({ path: rel, copy, made, earlier: beside.length - (made ? 0 : 1), putBack: true });
+      }
+    }
+  } catch (err) {
+    await undoCopies();
+    if (err && err.curatorSyncCode) throw err;
+    throw refusal('sync-merge-refused', keepFailedMessage(at), { paths: [at], cause: scrubPaths(String((err && err.message) || err)).slice(0, 300) });
+  }
+
+  const sameNow = async (e) => {
+    try { return sameIdentity(await fileIdentity(abs(e.path)), await fileIdentity(abs(e.copy))); } catch { return false; }
+  };
+  let value;
+  try { value = await merge(); } catch (err) {
+    // Still stopped (git could not put it back): the copies stay, nothing more is touched.
+    if (!mergeInProgress()) {
+      for (const e of entries) {
+        try {
+          if (e.putBack && !(await sameNow(e))) { await mkdir(path.dirname(abs(e.path)), { recursive: true }); await copyFileOrLink(abs(e.copy), abs(e.path)); }
+          if (e.made) await unlink(abs(e.copy));
+        } catch { /* the copy stays beside it */ }
+      }
+    }
+    throw err;
+  }
+  const kept = [];
+  for (const e of entries) {
+    if (await sameNow(e)) { if (e.made) await unlink(abs(e.copy)).catch(() => {}); continue; }
+    kept.push({ path: e.path, copy: e.copy, earlier: e.earlier, here: true });
+  }
+  return { value, kept };
+}
+function isSameFile(a, b) {
+  try {
+    const x = lstatSync(a, { bigint: true }); const y = lstatSync(b, { bigint: true });
+    return x.ino === y.ino && x.dev === y.dev;
+  } catch { return false; }
+}
 
 async function settleMerge(preMergeHead, opts = {}) {
-  const out = { records: [], pairs: [], kept: [], renamesUndone: [], sharedIdentity: false };
+  const out = { records: [], pairs: [], settings: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
   let ours; let theirs;
   try {
     ours = (await gitArgv(['rev-parse', '--verify', '-q', 'HEAD^1'], opts)).stdout.trim();
@@ -1266,7 +1519,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const [from, to] of renT) if (mine.get(from) && other.get(to) && mine.get(from) !== other.get(to)) both.push({ p: to, op: from, tp: to, bp: from });
     for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
   }
-  const todo = both.filter((x) => !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
+  const todo = both.filter((x) => !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
   if (todo.length) {
     const headIds = await blobChanges(ours, 'HEAD', opts);
     const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
@@ -1289,12 +1542,16 @@ async function settleMerge(preMergeHead, opts = {}) {
       const abs = path.join(getDomainsDir(), p);
       const kind = recordKind(p);
       const pair = kind ? null : pairFileOf(p);
-      if (kind || pair) {
+      const settings = CLOUD_SETTINGS_RE.test(p);
+      if (kind || pair || settings) {
         let want;
         if (kind) {
           want = mergeRecordFile(kind, b0, o, t, committed);
           // Lines saved after the stop: what the commit adds to the side git preferred.
           if (third && kind !== 'project') want = mergeRecordFile(kind, t, want, committed, committed);
+        } else if (settings) {
+          want = laterSettings(o, t);
+          if (third) want = laterSettings(want, committed);
         } else {
           want = laterSave(o, t, pair.machine === me);
           if (third) want = laterSave(want, committed, true);   // the commit's text only when strictly later
@@ -1302,7 +1559,7 @@ async function settleMerge(preMergeHead, opts = {}) {
         if (want.equals(committed)) continue;
         await writeFileAtomic(abs, want);
         written.push(p);
-        (kind ? out.records : out.pairs).push(p);
+        (kind ? out.records : pair ? out.pairs : out.settings).push(p);
         continue;
       }
       if (third || !keptCopyApplies(p)) continue;
@@ -1313,12 +1570,22 @@ async function settleMerge(preMergeHead, opts = {}) {
       // A kept text the person has not seen is never removed (round three
       // R3): an earlier copy with other text stays, and the result says so.
       const earlier = (await keptCopiesOf(abs)).length;
-      let copy = `${p}.kept-${(me || 'this-computer').slice(0, 40)}-${keptStamp()}`;
-      for (let n = 2; existsSync(path.join(getDomainsDir(), copy)) && n < 100; n++) copy = copy.replace(/(-\d+)?$/, `-${n}`);
+      // v4.22.0: an original or a key that GitHub's repository tracks. Its copy
+      // stays here (`git add` refuses a path under raw/, and a key's copy has no
+      // key's name).
+      const here = ['raw', 'credential'].includes(classifyLeftOut(p));
+      const copy = await freeKeptName(p, { here, me });
       await writeFileAtomic(path.join(getDomainsDir(), copy), lost);
-      written.push(copy);
+      if (!here) written.push(copy);
       out.kept.push({ path: p, copy, earlier });
     }
+  }
+  // Two computers each replaced a source's kept text: the one kept last stays (source-text.js).
+  const texts = [...new Set([...mine.keys(), ...other.keys()].filter(isSourceTextPath).map((p) => p.split('/')[0]))];
+  if (texts.length) {
+    const { dropReplacedTexts } = await import('./source-text.js');
+    for (const d of texts) out.replaced.push(...(await dropReplacedTexts(d)).map((name) => `${d}/sources/${name}`));
+    written.push(...out.replaced);
   }
   // Two computers under one identity: the other side carries a commit signed with this install's id.
   const own = syncInstallId();
@@ -1333,8 +1600,10 @@ async function settleMerge(preMergeHead, opts = {}) {
     const parts = [];
     if (out.records.length) parts.push(`kept both computers' records in ${out.records.length} file${out.records.length === 1 ? '' : 's'}`);
     if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
+    if (out.settings.length) parts.push('kept the later Claude & ChatGPT settings');
     if (out.renamesUndone.length) parts.push(`put back ${out.renamesUndone.length} file${out.renamesUndone.length === 1 ? '' : 's'} git took for a rename`);
     if (out.kept.length) parts.push(`kept this computer's text beside ${out.kept.length} file${out.kept.length === 1 ? '' : 's'} both computers changed`);
+    if (out.replaced.length) parts.push(`removed ${out.replaced.length} source text${out.replaced.length === 1 ? '' : 's'} a newer one replaced`);
     // "Backup", the feature's one name (docs/glossary.md); only tests read this subject.
     await guardedCommit(`Backup: ${parts.join('; ')}`, opts);
   }
@@ -1357,18 +1626,35 @@ async function reconcileRecordFiles(preMergeHead, opts = {}) {
 export function settledSentence(s) {
   if (!s) return null;
   const said = [];
-  const kept = s.kept || [];
+  // v4.22.0: files Backup leaves out (originals, keys) that GitHub holds too.
+  const here = (s.kept || []).filter((k) => k.here);
+  if (here.length) {
+    const first = here[0].copy.split('/').pop();
+    said.push(here.length === 1
+      ? `“${here[0].path}” is on GitHub too, with other content: GitHub’s is in place, and this computer’s is kept beside it as “${first}”. The kept copy stays on this computer only.`
+      : `${here.length} files that Backup leaves out are on GitHub too, with other content: GitHub’s are in place, and this computer’s are kept beside them (“${first}” and ${here.length - 1} more). The kept copies stay on this computer only.`);
+  }
+  const kept = (s.kept || []).filter((k) => !k.here);
   if (kept.length) {
     const first = kept[0].copy.split('/').pop();
     said.push(kept.length === 1
       ? `“${kept[0].path.split('/').pop()}” was changed on both computers: the other computer’s text is in place, and this computer’s is kept beside it as “${first}”.`
       : `${kept.length} files were changed on both computers: the other computer’s text is in place, and this computer’s is kept beside each one (“${first}” and ${kept.length - 1} more).`);
   }
+  const replaced = s.replaced || [];
+  if (replaced.length) {
+    const first = replaced[0].split('/').pop().replace(/\.[0-9a-f]{8}\.txt$/, '');
+    said.push(replaced.length === 1
+      ? `Both computers added a new version of the source “${first}”: the full text of the one added last is kept. The other stays in your backup’s history on GitHub.`
+      : `Both computers added new versions of ${replaced.length} sources (“${first}” and ${replaced.length - 1} more): the full text of the one added last is kept for each. The others stay in your backup’s history on GitHub.`);
+  }
   const undone = s.renamesUndone || [];
   if (undone.length) said.push(`${undone.length === 1 ? 'One file' : `${undone.length} files`} of a deleted project stayed where ${undone.length === 1 ? 'it was' : 'they were'}: git had taken ${undone.length === 1 ? 'it' : 'them'} for a move into another project (“${undone[0].split('/').slice(-1)[0]}”).`);
   if (s.finishedAsItStood && s.finishedAsItStood.length) said.push(`A backup an earlier version left stopped part-way was finished with this computer’s folder as it stood; look at “${s.finishedAsItStood[0]}”${s.finishedAsItStood.length > 1 ? ` and ${s.finishedAsItStood.length - 1} more` : ''}.`);
-  const earlier = kept.reduce((n, k) => n + (k.earlier || 0), 0);
-  if (earlier) said.push(`${earlier === 1 ? 'An earlier kept copy is' : `${earlier} earlier kept copies are`} still there beside ${kept.length === 1 ? 'it' : 'them'}: compare and delete what you no longer need.`);
+  const twice = s.renamedTwice || [];
+  if (twice.length) said.push(`“${twice[0].split('/').pop()}”${twice.length > 1 ? ` and ${twice.length - 1} more` : ''} ${twice.length > 1 ? 'were' : 'was'} renamed on both computers, to different names: both new files are here, each with its own text. Keep the one you want.`);
+  const earlier = (s.kept || []).reduce((n, k) => n + (k.earlier || 0), 0);
+  if (earlier) said.push(`${earlier === 1 ? 'An earlier kept copy is' : `${earlier} earlier kept copies are`} still there beside ${(s.kept || []).length === 1 ? 'it' : 'them'}: compare and delete what you no longer need.`);
   for (const b of s.briefs || []) said.push(`The brief changed here under the old name “${b.from}” is kept in “${b.to}” as “${b.file}”.`);
   if (s.sharedIdentity) said.push('Another computer backs up under this computer’s name (it was copied from this one), so the two share one place for their handoffs: the later handoff is kept each time.');
   return said.length ? said.join(' ') : null;
@@ -2465,6 +2751,7 @@ async function scanForSafety(opts = {}) {
 async function refreshSyncSafety(opts = {}) {
   const scan = await scanForSafety(opts);
   await writeExcludeBlock(opts.gitDir || currentGitDir(), [
+    ...MACHINE_LOCAL_EXCLUDES,
     ...scan.nestedRepos.map((p) => anchoredIgnoreLine(p, { dir: true })),
     ...scan.secretPluginFiles.map((p) => anchoredIgnoreLine(p)),
   ]);
@@ -2493,7 +2780,7 @@ async function dropUnsafeFromIndex(safety) {
     await gitArgv(['--literal-pathspecs', 'rm', '-q', '--cached', '--', p], opts);
     if (!safety.repaired.includes(p)) safety.repaired.push(p);
   }
-  const isHeld = (p) => isCredentialPath(p) || safety.secretPluginFiles.includes(p);
+  const isHeld = (p) => isCredentialPath(p) || isMachineLocal(p) || safety.secretPluginFiles.includes(p);
   if (await headExists(opts)) {
     const { stdout } = await gitArgv(['diff', '--cached', '--name-status', '--no-renames', '-z', 'HEAD'], opts);
     const f = zSplit(stdout);
@@ -2650,7 +2937,8 @@ export async function changesWaitingFor(sha, { gitDir } = {}) {
   let value = null;
   try {
     const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', sha, origin], { gitDir });
-    value = stdout.split('\0').filter(Boolean).length;
+    // Not Claude & ChatGPT's settings: that computer may have sent them itself, outside a backup (sendCloudSettings).
+    value = stdout.split('\0').filter((p) => p && !CLOUD_SETTINGS_RE.test(p)).length;
   } catch { value = null; }
   if (_waitingForCache.size > 64) _waitingForCache = new Map();
   _waitingForCache.set(key, value);
@@ -4384,15 +4672,25 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // own settings, an adopted folder): the merge would delete here what
     // GitHub's side deleted since. Over push()'s limits it stops first, with
     // nothing merged; under them the merge goes on, as a Back up now would.
-    const inbound = (await assessDeletions(mergedRemote, { gitDir, fromHead: true })).in;
+    const assessed = await assessDeletions(mergedRemote, { gitDir, fromHead: true });
+    const inbound = assessed.in;
     if (inbound && inbound.significant) {
       throw refusal('merge-would-delete',
         `Merging would delete ${deletionWhat(inbound)} on this computer that are no longer on GitHub ` +
         `(${deletionDomains(inbound)}). The connect was stopped and nothing here was changed.`,
         { count: inbound.count, sample: (inbound.sample || []).slice(0, 10) });
     }
-    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
-              { gitDir, timeout: 120000 });
+    // v4.22.0: no shared history, so the guard above read no lists; read them.
+    const trees = assessed.trees || (mergedRemote
+      ? { base: new Map(), remote: await treeEntries(mergedRemote, gitDir), index: await indexEntries(gitDir), baseCommit: null } : null);
+    const { kept: keptHere } = await mergeKeepingUntracked(trees, mergedRemote, () =>
+      git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
+        { gitDir, timeout: 120000 }).catch(async (err) => {
+        // Stopped part-way (a file here, a folder of that name there): put back,
+        // so a connect that failed leaves the folder as it found it.
+        await git(['merge', '--abort'], { gitDir }).catch(() => {});
+        throw err;
+      }), { gitDir });
     // `-X ours` drops the remote side's records the same way; keep both.
     await reconcileRecordFiles(localHead.trim(), { gitDir });
     await saveConfig(repoUrl, token, adoptedDir);
@@ -4431,6 +4729,9 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
       done.warning = 'Connected, but the first backup did not reach GitHub. Open Backup and press Back up now.' +
         (done.warning ? ' ' + done.warning : '');
     }
+    done.settled = settledSentence({ kept: keptHere });
+    done.keptCopies = keptHere.map((k) => k.copy);
+    if (done.settled) done.warning = done.settled + (done.warning ? ' ' + done.warning : '');
     return done;
   }
 
@@ -4666,8 +4967,8 @@ async function assessDeletions(remote, { gitDir, fromHead = false } = {}) {
     fromHead ? treeEntries(head, gitDir) : indexEntries(gitDir),
   ]);
   const onRemote = remoteTree || baseTree;
-  const out = [];
-  const inc = [];
+  let out = [];
+  let inc = [];
   for (const p of baseTree.keys()) {
     const r = onRemote.has(p);
     const l = index.has(p);
@@ -4677,10 +4978,29 @@ async function assessDeletions(remote, { gitDir, fromHead = false } = {}) {
   // v4.20.0 (F62): a project was renamed. Its files are gone from the old folder
   // and stand, byte for byte, in a new one of the same domain: moved, not lost,
   // so nobody is asked whether to delete them.
+  out = await notReplaced(notMoved(out, index, baseTree), index, { gitDir });
+  inc = await notReplaced(notMoved(inc, onRemote, baseTree), onRemote, { gitDir });
   return {
-    out: summarizeDeletions('out', notMoved(out, index, baseTree), onRemote, index, isHygieneJunkPath),
-    in: summarizeDeletions('in', notMoved(inc, onRemote, baseTree), index, onRemote, isHygieneJunkPath),
+    // What the guard read, for the merge that follows it (mergeKeepingUntracked).
+    trees: { base: baseTree, remote: onRemote, index, baseCommit: base },
+    out: summarizeDeletions('out', out, onRemote, index, isHygieneJunkPath),
+    in: summarizeDeletions('in', inc, index, onRemote, isHygieneJunkPath),
   };
+}
+
+/**
+ * The entries without the kept texts of a source that was added again: the app put a
+ * newer text of the same summary in their place, so nothing the person has is lost and
+ * nobody is asked (v4.22.0). Both texts are read: a file that is only NAMED like one is
+ * the person's. One git process, and only when a source's text goes; unreadable: asked.
+ */
+async function notReplaced(entries, after, opts) {
+  const found = maybeReplaced(entries, after);
+  if (!found.length) return entries;
+  let blobs;
+  try { blobs = await readBlobs(found.flatMap((x) => [x.oid, ...x.by.map(([, oid]) => oid)]), opts); } catch { return entries; }
+  const replaced = new Set(found.filter((x) => isSourceText(x.path, blobs.get(x.oid)) && x.by.some(([p, oid]) => isSourceText(p, blobs.get(oid)))).map((x) => x.path));
+  return entries.filter(([p]) => !replaced.has(p));
 }
 
 /** The entries whose exact content is NOT at a new path under the same domain's `state/`. `after`: path → id on the side that keeps going. Pure. */
@@ -4784,6 +5104,7 @@ export async function push(opts = {}) {
   return runHealed(opts, pushCore);
 }
 async function pushCore(opts = {}) {
+  noteStep('look');
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
@@ -4792,7 +5113,9 @@ async function pushCore(opts = {}) {
   // The remote commit the deletion guard assesses (audit M1), fetched before
   // anything here is touched: a fetch that fails (offline, no remembered
   // copy) then leaves the index and the folder exactly as they were.
+  if (opts[ASSESSED_REMOTE] === undefined) noteStep('ask');
   const fetched = opts[ASSESSED_REMOTE] !== undefined ? opts[ASSESSED_REMOTE] : await remoteCommitForPush();
+  noteStep('look');
   const remoteHasNoMain = fetched === NO_REMOTE_MAIN;
   const remote = remoteHasNoMain ? null : fetched;
   // Self-heal: existing installs configured before a DOMAINS_GITIGNORE_RULES
@@ -4982,11 +5305,10 @@ async function pushCore(opts = {}) {
     // synced one from here on (the legacy check used to record it itself).
     await recordSyncFolder();
     // ── v4.21.0 Phone & web (WP5), MARKED: nothing new to back up, but a PRESS still sends the index
-    // when it is behind (never published from here yet, or other domains ticked). Automatic Backup never does.
-    let cloudIndex = null;
-    if (!opts.automatic) { try { cloudIndex = await (await import('./cloud-publish.js')).publishIfBehind(); } catch { cloudIndex = null; } }
+    // when it is behind this backup or holds other domains than the ticked ones. Automatic Backup never does.
+    const phoneStarted = opts.automatic ? false : await startPhoneCopy();
 
-    const done = await finishWithBackup({ pushed: false, filesChanged: 0, commitsAhead: 0, ...(cloudIndex ? { cloudIndex } : {}) }, safety);
+    const done = await finishWithBackup({ pushed: false, filesChanged: 0, commitsAhead: 0, ...(phoneStarted ? { phoneStarted } : {}) }, safety);
     return {
       ...done,
       message: done.partial
@@ -4995,6 +5317,7 @@ async function pushCore(opts = {}) {
     };
   }
 
+  noteStep('send', { n: filesToPush });
   await git(['push', '-u', 'origin', 'main'], { timeout: 120000 });
 
   // origin/main just moved — a cached "waiting to pull" answer is now stale.
@@ -5005,13 +5328,12 @@ async function pushCore(opts = {}) {
 
   // ── v4.21.0 Phone & web (WP2), MARKED: the cloud index follows the push.
   // Only when Phone & web is set up on this computer; off, it starts no git
-  // child and writes nothing (test-cloud-publish §1). Never fails a backup: a
-  // failure is one quiet line in the result (cloudIndex.line).
-  let cloudIndex = null;
-  try { cloudIndex = await (await import('./cloud-publish.js')).publishAfterBackup(); } catch { cloudIndex = null; }
+  // child and writes nothing (test-cloud-publish §1). A job of its own, beside
+  // the backup (sync-job.js `phone`): the backup is finished here and says so.
+  const phoneStarted = await startPhoneCopy();
 
   return finishWithBackup({
-    ...(cloudIndex ? { cloudIndex } : {}),
+    ...(phoneStarted ? { phoneStarted } : {}),
     pushed: true,
     filesChanged: filesToPush,
     commitsAhead: aheadCount,
@@ -5019,6 +5341,11 @@ async function pushCore(opts = {}) {
     // Back-compat: `changesCount` was the field the UI used before v2.3.7
     changesCount: filesToPush,
   }, safety);
+}
+
+/** Claude & ChatGPT: start the phone's copy after this backup, not awaited. → started? Never throws. */
+async function startPhoneCopy() {
+  try { return await (await import('./cloud-publish.js')).startAfterBackup(); } catch { return false; }
 }
 
 /**
@@ -5110,6 +5437,7 @@ export async function pull(opts = {}) {
   return r;
 }
 async function pullCore(opts = {}) {
+  noteStep('look');
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
@@ -5190,7 +5518,9 @@ async function pullCore(opts = {}) {
   let filePreview = [];
   // From FETCH_HEAD, never `refs/remotes/origin/main` (audit M1): see
   // fetchRemoteMainCommit().
+  noteStep('ask');
   const target = await fetchRemoteMainCommit(120000);
+  noteStep('look');
   try {
     const incoming = await countIncoming(target);
     commitsPulled = incoming.commits;
@@ -5207,7 +5537,7 @@ async function pullCore(opts = {}) {
   const { stdout } = await git(['status', '--porcelain']);
   const dirty = !!stdout.trim() || finishing;
   if (dirty) await stageAll(safety);
-  await guardDeletions(target, confirmed, ['out', 'in'], gitignoreBefore);
+  const { trees } = await guardDeletions(target, confirmed, ['out', 'in'], gitignoreBefore);
 
   // Auto-commit local changes so the pull merge succeeds — unchanged,
   // pre-existing behaviour (real content, unrelated to hygiene). With a
@@ -5275,10 +5605,11 @@ async function pullCore(opts = {}) {
   // stranded a renamed domain's incoming work in the old folder). The one
   // guess that is wrong for this app, a deleted project's file paired with a
   // new project's file (N6), is put back by the settle step.
+  const comesIn = commitsPulled > 0 || !incomingCounted;
+  if (comesIn) noteStep('in', incomingCounted ? { n: filesPulled } : {});
   const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', commitMessage(MERGE_SUBJECT), target];
-  let pullOut;
-  try {
-    ({ stdout: pullOut } = await git(mergeArgs, { timeout: 120000 }));
+  const { value: pullOut, kept: keptHere } = await mergeKeepingUntracked(trees, target, async () => { try {
+    return (await git(mergeArgs, { timeout: 120000 })).stdout;
   } catch (err) {
     // Even with the reordering above, the SAME preflight check (or a
     // genuine modify/delete conflict — see recoverHygieneMergeConflict) can
@@ -5290,21 +5621,25 @@ async function pullCore(opts = {}) {
     // ONLY when every implicated path is unambiguously one of our own
     // hygiene junk files — never for anything that could be real wiki
     // content.
-    pullOut = await recoverHygieneMergeConflict(err, mergeArgs);
-  }
+    return recoverHygieneMergeConflict(err, mergeArgs);
+  } });
 
   // The settle step: records of both computers, the later handoff, this
   // computer's text kept beside a file both changed. Before any later commit,
   // while HEAD is the merge.
+  if (comesIn) noteStep('join');
   const settled = await settleMerge(preMergeHead);
   const recordsMerged = settled.records;
   const settledAll = [settledBefore, settledStopped, settled].filter(Boolean);
+  settled.kept.push(...keptHere);
   const settledSaid = settledSentence({
     kept: settledAll.flatMap((x) => x.kept),
     sharedIdentity: settledAll.some((x) => x.sharedIdentity),
     briefs: _settleNotes.briefs,
+    replaced: settledAll.flatMap((x) => x.replaced || []),
     renamesUndone: settledAll.flatMap((x) => x.renamesUndone || []),
     finishedAsItStood: _settleNotes.finishedAsItStood || [],
+    renamedTwice: _settleNotes.renamedTwice || [],
   });
 
   // NOW it's safe: whatever origin had for these paths has already been
@@ -5456,7 +5791,7 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
 /** Unmerged paths of a stopped merge, as porcelain lines (`XY path`). */
 async function unmergedLines() {
   const { stdout } = await git(['-c', 'core.quotePath=false', 'status', '--porcelain']);
-  return stdout.split('\n').filter((line) => /^(?:DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
+  return stdout.split('\n').filter((line) => /^(?:DD|DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
 }
 
 /**
@@ -5468,7 +5803,8 @@ async function unmergedLines() {
 function knownUnmerged(line) {
   const code = line.slice(0, 2); const p = line.slice(3);
   if (isHygieneJunkPath(p)) return true;
-  if (code === 'DU' || code === 'UD') return true;
+  // DD: one file renamed to two names, one on each computer; both new files stay.
+  if (code === 'DU' || code === 'UD' || code === 'DD') return true;
   // A file one side added (or renamed) where the other side moved its folder
   // (a renamed domain: "file location"), or renamed while the other deleted
   // it: git put it where it belongs; it stays. Not a copy git moved aside
@@ -5479,8 +5815,17 @@ function knownUnmerged(line) {
 
 /** Resolves every (known) unmerged line in the index; the commit is the caller's. */
 async function settleUnmerged(lines, { keepLaterWork = false } = {}) {
+  const twice = lines.filter((l) => l.startsWith('DD')).map((l) => l.slice(3));
+  // Two computers that each replaced a kept text look like one; the settle step says that.
+  _settleNotes.renamedTwice = [];
+  for (const p of twice) if (!(isSourceTextPath(p) && isSourceText(p, await showBlob('', `1:${p}`)))) _settleNotes.renamedTwice.push(p);
   for (const line of lines) {
     const code = line.slice(0, 2); const p = line.slice(3);
+    if (twice.length && (code === 'AU' || code === 'UA') && !(keepLaterWork && await savedSinceStop(p))) {
+      // git wrote ONE joined text, theirs preferred, under both new names: each
+      // file gets its own computer's text back. (Not there under that name: another case.)
+      try { await git(['--literal-pathspecs', 'checkout', code === 'AU' ? 'HEAD' : 'MERGE_HEAD', '--', p]); continue; } catch { /* as git put it */ }
+    }
     if ((code === 'AA' || code === 'UU') && keepLaterWork && await savedSinceStop(p)) {
       // AUDIT420-2 I1: a merge an earlier version left stopped, and a save
       // into this file since: that text was never committed anywhere. It is
@@ -5852,7 +6197,7 @@ async function pruneGhostDomainDirs(preMergeHead) {
     const { stdout: ignored } = await git(['ls-files', '--others', '--ignored', '--exclude-standard', '-z']);
     protectedTops = new Set([
       ...nestedRepos.map((p) => p.split('/')[0]),
-      ...zSplit(ignored).filter(isCredentialPath).map((p) => p.split('/')[0]),
+      ...zSplit(ignored).filter((p) => isCredentialPath(p) || isKeptHere(p)).map((p) => p.split('/')[0]),
     ]);
   } catch {
     // Cannot prove anything ⇒ delete nothing.

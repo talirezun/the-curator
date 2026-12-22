@@ -147,22 +147,28 @@ export function filterToDomainLinks(links, domainPagePaths) {
 // ── Jaccard similarity (for Phase 2E synthesis) ────────────────────────────
 
 /** Scripts written without spaces between words; compared by pairs of letters. */
-const UNSPACED_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]+/gu;
+const UNSPACED_RE = /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]+)/u;
 
-/** Tokenise a fact for comparison, in any script. Lowercase, no punctuation around words, no stop words; every figure stays. */
+/**
+ * Tokenise a fact for comparison, in any script and in reading order. Lowercase, no punctuation around
+ * words, no stop words; every figure stays, and so does a capital letter that names something ("plan A").
+ */
 export function tokenize(s) {
   if (typeof s !== 'string') return [];
   const out = [];
-  const rest = s.normalize('NFC').toLowerCase().replace(UNSPACED_RE, (run) => {
-    const c = [...run];
-    if (c.length === 1) out.push(run);
-    for (let i = 0; i + 1 < c.length; i++) out.push(c[i] + c[i + 1]);
-    return ' ';
+  s.normalize('NFC').split(UNSPACED_RE).forEach((part, k) => {
+    if (k % 2) {
+      const c = [...part.toLowerCase()];
+      if (c.length === 1) out.push(c[0]);
+      for (let i = 0; i + 1 < c.length; i++) out.push(c[i] + c[i + 1]);
+      return;
+    }
+    for (const w of part.split(/[^\p{L}\p{M}\p{N}'’.,:\/_-]+/u)) {
+      const raw = w.replace(/^[^\p{L}\p{N}-]+|^-(?!\p{N})|[^\p{L}\p{M}\p{N}]+$/gu, '');
+      const t = raw.toLowerCase();
+      if (t && (!STOP_WORDS.has(t) || (out.length && /^\p{Lu}$/u.test(raw)))) out.push(t);
+    }
   });
-  for (const w of rest.split(/[^\p{L}\p{M}\p{N}'’.,:\/_-]+/u)) {
-    const t = w.replace(/^[^\p{L}\p{N}-]+|^-(?!\p{N})|[^\p{L}\p{M}\p{N}]+$/gu, '');
-    if (t && !STOP_WORDS.has(t) && (t.length > 1 || /\p{N}/u.test(t))) out.push(t);
-  }
   return out;
 }
 

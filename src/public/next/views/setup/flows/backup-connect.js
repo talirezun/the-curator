@@ -17,12 +17,14 @@
 // `confirmOverwrite: true` is sent from ONE press, the one under the count and
 // the list of files.
 
-import { button } from '../../../shared/button.js';
+import { button, linkButton } from '../../../shared/button.js';
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, repoTyped, STEP_WORDS } from '../../../shared/github-step.js';
 import { connectNeedsReview, connectReviewBody, reviewFolders } from '../../sync-backup.js';
 import { esc, refusalHtml, choiceCard, fieldHtml, outcomeHtml, liveLine, mainActs } from './common.js';
 import { tokenField, lifeLine, readField, forget } from './github-token.js';
 
+/** GitHub's own form for a new repository, private already chosen. */
+export const NEW_REPO_URL = 'https://github.com/new?name=my-knowledge&visibility=private';
 export const REPO_ID = 'su-bk-repo';
 export const TOKEN_ID = 'su-bk-token';
 export const MODES = Object.freeze({
@@ -128,7 +130,9 @@ export function backupForm(st, ctx, fixedMode) {
   const go = button({ kind: 'primary', label: st.busy ? 'Connecting…' : 'Connect Backup', id: 'su-bk-go', disabled: st.busy || !(see && see.ok), attrs: act('bk-connect') });
   const again = see && !see.ok ? button({ kind: 'secondary', label: STEP_WORDS.check, id: 'su-bk-check', disabled: st.busy, attrs: act('bk-check') }) + (see.again === 'create' ? button({ kind: 'secondary', label: STEP_WORDS.again, icon: 'ext', id: 'su-bk-again', attrs: act('gh-create') }) : '') : '';
   const aside = st.aside ? liveLine('su-line', esc((st.aside.already ? 'The other connection was already set aside' + (st.aside.to ? ': it is ' + st.aside.to + '.' : '.') : st.aside.from + ' is now ' + st.aside.to + '.') + ' Nothing was deleted. ' + (st.aside.undo ? st.aside.undo + ' ' : '') + 'Connect Backup goes on.'), 'status', ' data-never-pro data-su-aside') : '';
-  return '<div class="su-gs-first">' + fieldHtml({ id: REPO_ID, label: 'Your backup repository on GitHub', mono: true, placeholder: 'https://github.com/you/my-knowledge', value: st.repo, busy: st.busy || asking }) + cards + '</div>' +
+  return '<div class="su-gs-first">' + fieldHtml({ id: REPO_ID, label: 'Your backup repository on GitHub', mono: true, placeholder: 'https://github.com/you/my-knowledge', value: st.repo, busy: st.busy || asking }) +
+    // v4.22.0 (C1 F7): the repository has to be there first, and here is where to make it.
+    (fixedMode || r ? '' : '<p class="su-line" data-never-pro>It must be there first, and private. ' + linkButton({ label: 'Create one on GitHub', id: 'su-bk-new-repo', href: NEW_REPO_URL, external: true }) + '</p>') + cards + '</div>' +
     steps + (st.error ? '<div class="su-gs-err">' + refusalHtml(st.error, !!(ctx && ctx.pro)) + '</div>' : '') + aside +
     // The action-row rule (v4.21.0): one row at the content's edge; the wide form adds Back inside it.
     (asking ? decisionHtml(st) : mainActs(null, null, [go, again]));
@@ -169,7 +173,7 @@ async function connect(st, api, mode, { overwrite = false } = {}) {
     api.render(); api.focus(st.decision ? 'su-bk-decide-t' : 'su-bk-go'); return false;
   }
   api.clear(TOKEN_ID); forget(st);
-  st.decision = null; st.typed = null; st.aside = null; asideKept = null; st.partial = j.partial === true; st.notSent = j.sent === false;
+  st.decision = null; st.typed = null; st.aside = null; asideKept = null; st.partial = j.partial === true; st.notSent = j.sent === false; st.settled = typeof j.settled === 'string' ? j.settled : '';
   api.changed({ section: 'backup', item: 'backup', flow: 'backup-connect' });
   return true;
 }
@@ -236,8 +240,9 @@ export async function backupPress(a, el, st, api, fixedMode) {
 }
 /** What is said once it is connected. */
 // v4.21.0 (WP8 W2): a merge connect whose first backup GitHub did not take is connected, never "backed up".
+/** `st.settled`: the server's sentence when copies of files both sides had were kept. */
 export const connectedWords = (st) => (st.notSent ? 'Connected, but the first backup did not reach GitHub. Open Backup and press Back up now.'
-  : st.partial ? 'Connected to your backup on GitHub, but not everything could be backed up: Backup shows what.' : 'Connected to your backup on GitHub.');
+  : st.partial ? 'Connected to your backup on GitHub, but not everything could be backed up: Backup shows what.' : 'Connected to your backup on GitHub.') + (st.settled ? ' ' + st.settled : '');
 
 export const flow = {
   id: 'backup-connect',
