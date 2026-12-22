@@ -833,6 +833,7 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 
 Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the block, item and step that fixes it, and focus returns to the door when Setup closes. While Setup shows a project's own page, choosing another project in the sidebar shows that project's setup instead (v4.19.0); if you have typed or chosen something there that is not applied yet, Setup stays where it is until you finish or press **Back**. **+ New project** opens Setup's New project. **New domain** and **Start or join** are still their pages' own controls. **Settings keeps preferences only** ([§16](#16-settings)).
 
+<a id="the-sections"></a>
 ### The blocks, one by one
 
 **Start.** Three parts. **API key** says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key:** press **I only use agents**, and the key is not asked for (**I want to add sources too** takes that back). The second part is your **first domain** (then your **first source**), and the third is your **knowledge folder**.
@@ -4041,6 +4042,7 @@ Here is the recommended way to use The Curator day-to-day:
 >
 > 🤖 **Prefer to let an AI agent do it?** If you use Claude Code, Cursor, opencode, Aider, or another coding agent, paste one prompt and it sets up back up end-to-end — see **[docs/sync-via-coding-agent.md](sync-via-coding-agent.md)**.
 
+<a id="the-backup-page-v4120"></a>
 ### The Backup page (v4.12.0, live since v4.22.0)
 
 **Backup and your computers** answers one question: *is everything safe, on every computer?* At the top stands **one picture** with one line under it:
