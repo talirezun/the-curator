@@ -10,6 +10,9 @@
  * look-up's answer (detail-lookup.js), so this check and a later question agree.
  * Names are left out: a capitalised word is too often no name.
  *
+ * It compares VALUES. A lost minus, a changed unit or currency, or a figure put beside
+ * another year is not seen, and the tool's description says so.
+ *
  * Pure. Reachable from mcp/: never writes to stdout.
  */
 import { extractDetails, detailsMissingFrom } from '../public/next/shared/detail-lookup.js';
@@ -20,6 +23,15 @@ const MAX_LINES = 25;
 const MAX_LINE_CHARS = 200;
 
 const PAGE_NUMBER_LINE = /^\W*(?:page|p\.|stran|seite)?\s*\d{1,4}\s*(?:(?:of|od|von|\/)\s*\d{1,4})?\W*$/i;
+
+/**
+ * "1 234 567" is one figure here, never also a 1, a 234 and a 567: a page that says "Step 1"
+ * does not hold it. The look-up reads both ways, because a question may mean either; an
+ * apostrophe between the groups is the written form it reads in one way. Same length, so
+ * every place in the text stays where it was.
+ */
+const GROUPED = /(?<![\p{L}\p{N}]|\d[.,])\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+/gu;
+const whole = (text) => String(text).replace(GROUPED, (m) => m.replace(/\D/g, '’'));
 
 /** A page number, a list or heading number, one bare digit: not what anyone looks up. */
 function isTrivia(d, text) {
@@ -45,15 +57,16 @@ function clip(line, at) {
  *   missing_lines: Array<{ line: string, details: string[] }>, more_lines?: number, note?: string }}
  */
 export function checkAgainstSource(sourceText, pages) {
-  const text = sourceText.slice(0, SOURCE_CHECK_MAX_CHARS);
+  const written = sourceText.slice(0, SOURCE_CHECK_MAX_CHARS);
+  const text = whole(written);
   const wanted = (d) => d.kind !== 'name' && !isTrivia(d, text);
   const all = new Set(extractDetails(text).filter(wanted).map((d) => `${d.kind}:${d.keys.join('|')}`));
-  const missing = detailsMissingFrom(text, pages).filter(wanted);
+  const missing = detailsMissingFrom(text, pages.map(whole)).filter(wanted);
   const lines = new Map();
   for (const d of missing) {
     const start = text.lastIndexOf('\n', d.index - 1) + 1;
-    if (!lines.has(start)) lines.set(start, { line: clip(d.line, d.index - start), details: [] });
-    lines.get(start).details.push(d.raw);
+    if (!lines.has(start)) lines.set(start, { line: clip(written.slice(start, start + d.line.length), d.index - start), details: [] });
+    lines.get(start).details.push(written.slice(d.index, d.index + d.raw.length));
   }
   const list = [...lines.values()];
   return {

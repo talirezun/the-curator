@@ -3,16 +3,17 @@
  * test-source-texts.js — v4.22.0, the kept text of a source (src/brain/source-text.js).
  * Offline, isolated, scripted model, real git for one merge.
  *
- *   §1 an added file keeps its WHOLE text; added again, one file; changed, a second one
+ *   §1 an added file keeps its WHOLE text; added again, one file; changed, the new one alone
  *   §2 an agent's source_text is kept the same way; a dry run keeps nothing
  *   §3 nothing else sees it: Health, lists, counts, the phone index, Shared Brain
  *   §4 a deleted summary, a deleted, restored and renamed domain, a linked folder
- *   §5 two computers add the same source: the same file, nothing to merge
+ *   §5 two computers, the app's own Get updates and Back up: one text, and the same one on both
  *   §6 sources added before: preview, the press, leave out, undo, stale, not here
  *   §7 the drawer and the row say the number, the size and where it goes before the press
  */
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync, symlinkSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync, symlinkSync, cpSync, utimesSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
@@ -62,9 +63,10 @@ const D = world();
   rmSync(at(D, 'sources'), { recursive: true }); const again = await add(D, 'harbour.md', LONG, true);
   ok(again.nothingToChange && texts(D).length === 1, 'a press that makes no AI call still keeps the text');
   const SECOND = LONG.replace('77,413', '88,524'); await add(D, 'harbour.md', SECOND, true);
-  const two = await kept.listKeptTexts(D);
-  ok(two.length === 2 && two.every((x) => x.summaryPath === 'summaries/harbour.md') && two[0].stamp !== two[1].stamp, 'a changed file: both texts stay, one summary');
-  eq((await Promise.all(two.map((x) => kept.readKeptText(D, x.name)))).map((x) => /CANARY-(\S+)|(88,524)/.exec(x)[0]).sort(), ['CANARY-77,413', 'CANARY-88,524'], 'with their own figures');
+  eq(texts(D).length, 1, 'a changed file: its text takes the place of the old one');
+  ok((await kept.readKeptText(D, texts(D)[0])).includes('CANARY-88,524'), 'with the new figure');
+  await add(D, 'harbour.md', LONG, true); ok((await kept.readKeptText(D, texts(D)[0])).includes('CANARY-77,413') && texts(D).length === 1, 'the old file added again: the last press counts');
+  await add(D, 'harbour.md', SECOND, true);
   await add(D, 'prices.pdf', tinyPdf([Array.from({ length: 14 }, (_, i) => t(50, 700 - i * 15, 10, `Harbour team number ${i}`) + t(250, 700 - i * 15, 10, `${12 + i}`) + t(300, 700 - i * 15, 10, '500')).join('')]));
   const pdf = (await kept.listKeptTexts(D)).find((x) => x.summaryPath === 'summaries/prices.md');
   ok((await kept.readKeptText(D, pdf.name)).includes('Harbour team number 3 | 15 | 500'), 'a PDF: the corrected reader’s text, cells apart');
@@ -86,7 +88,7 @@ section('§3 Nothing else sees it');
   const { scanWiki } = await import('../src/brain/health.js'); const { buildCloudIndex } = await import('../src/brain/cloud-index.js');
   const { listDomainFiles } = await import('../src/brain/domain-files.js'); const { isCredentialPath } = await import('../src/brain/sync-safety.js');
   const without = world(); cpSync(at(D), at(without), { recursive: true }); rmSync(at(without, 'sources'), { recursive: true });
-  const shape = (o) => JSON.stringify(o).replaceAll(D, 'X').replaceAll(without, 'X').replace(/"(scannedAt|changedAt|lastActivity|mtime)[^,}]*[,}]/g, '');
+  const shape = (o) => JSON.stringify(o).replaceAll(without, 'X').replaceAll(D, 'X').replace(/"(scannedAt|changedAt|lastActivity|mtime)[^,}]*[,}]/g, '');
   eq(shape((await scanWiki(D)).counts), shape((await scanWiki(without)).counts), 'Health counts the same with and without it');
   eq((await files.readWikiPages(D)).length, (await files.readWikiPages(without)).length, 'so does the page list');
   eq(shape(await files.getDomainStats(D)), shape(await files.getDomainStats(without)), 'and the domain’s figures');
@@ -114,13 +116,45 @@ section('§4 Deleted, restored, renamed');
 
 section('§5 Two computers');
 {
-  const g = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const a = world(); const b = world(); await add(a, 'boats.md', LONG); await add(b, 'boats.md', LONG);
-  eq(texts(a), texts(b), 'the same source gives the same name'); await add(b, 'boats.md', LONG.replace('77,413', '99,001'), true);
-  const repo = path.join(ROOT, 'repo'); mkdirSync(repo); g(repo, 'init', '-q', '-b', 'main'); writeFileSync(path.join(repo, 'x'), 'x'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', '0');
-  cpSync(at(a, 'sources'), path.join(repo, 'sources'), { recursive: true }); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'a');
-  g(repo, 'checkout', '-qb', 'other', 'HEAD~1'); cpSync(at(b, 'sources'), path.join(repo, 'sources'), { recursive: true }); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'b');
-  g(repo, 'merge', '-q', '-m', 'm', 'main'); eq(readdirSync(path.join(repo, 'sources')).sort(), texts(b), 'merged without a question; the changed text stands beside the first');
+  const sync = await import('../src/brain/sync.js');
+  const { getRawSourceHandler } = await import('../mcp/tools/raw-source.js');
+  const { exactLines } = await import('../src/brain/detail-lookup.js');
+  const remote = path.join(ROOT, 'remote.git'); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
+  const computer = (name) => { const dir = path.join(ROOT, `pc-${name}`); const c = { domains: path.join(dir, 'folder'), use() { __setDomainsDirOverride(c.domains); sync.__setSyncTestOverrides({ gitDir: path.join(dir, 'git'), configFile: path.join(dir, 'config.json') }); } }; mkdirSync(c.domains, { recursive: true }); return c; };
+  const on = async (c, fn) => { c.use(); return quiet(fn); };
+  const names = (c) => readdirSync(path.join(c.domains, 'd', 'sources')).sort();
+  const answer = (c) => on(c, async () => ({ raw: await getRawSourceHandler({ domain: 'd', slug: 'boats' }, storageOf(c)), look: (await exactLines('d', 'CANARY-77,413 or CANARY-99,001 or CANARY-55,002 crates', [])).lines.map((l) => l.line).join(' '), list: await kept.listKeptTexts('d') }));
+  const storageOf = (c) => ({ getDomainsDir: () => c.domains, listDomains: async () => ['d'] });
+  const V = (x) => LONG.replace('77,413', x).slice(-9000);
+  const A = computer('a'); const B = computer('b');
+  A.use(); cpSync(at(world()), path.join(A.domains, 'd'), { recursive: true });
+  await on(A, async () => { await add('d', 'boats.md', V('77,413')); await sync.setup(`file://${remote}`, 't', 'push'); });
+  await on(B, async () => { await sync.setup(`file://${remote}`, 't', 'pull'); });
+  await on(B, () => add('d', 'boats.md', V('77,413'), true)); eq(names(B), names(A), 'the same source gives the same file on both');
+  await on(B, async () => { await add('d', 'boats.md', V('99,001'), true); await sync.push(); }); await on(A, () => sync.pull());
+  eq([names(A), names(A).length], [names(B), 1], 'changed on one computer: after Get updates the other has the new text only');
+  const a1 = await answer(A);
+  ok(existsSync(path.join(A.domains, 'd/raw/boats.md')) && readFileSync(path.join(A.domains, 'd/raw/boats.md'), 'utf8').includes('77,413'), 'CONTROL: the old original still lies in raw/ there');
+  ok(a1.raw.text.includes('CANARY-99,001') && !a1.raw.text.includes('77,413') && /older version/.test(a1.raw.message), 'get_raw_source gives the new text, never the old file', a1.raw.message);
+  ok(a1.look.includes('99,001') && !a1.look.includes('77,413'), 'and so does the look-up', a1.look);
+
+  // Both replace the same text: git sees one file renamed two ways, and stops.
+  for (const first of [A, B]) {
+    const second = first === A ? B : A; const [older, newer] = first === A ? ['55,002', '66,003'] : ['11,004', '22,005'];
+    for (const loser of [first, second]) {
+      const winner = loser === first ? second : first; const tag = loser === first ? '1' : '2';
+      await on(loser, () => add('d', 'boats.md', V(`${older}${tag}`), true)); await new Promise((r) => setTimeout(r, 15)); await on(winner, () => add('d', 'boats.md', V(`${newer}${tag}`), true));
+      await on(first, () => sync.sync()); await on(second, () => sync.sync()); await on(first, () => sync.sync());
+      const label = `${first === A ? 'A' : 'B'} backs up first, ${loser === first ? 'and replaced it first' : 'and replaced it last'}`;
+      eq([names(A).length, names(A)], [1, names(B)], `${label}: one and the same text on both`);
+      for (const c of [A, B]) { const x = await answer(c); ok(x.raw.text.includes(`CANARY-${newer}${tag}`) && !JSON.stringify(x.raw).includes(`${older}${tag}`) && createHash('sha256').update(await on(c, () => kept.readKeptText('d', x.list[0].name))).digest('hex').startsWith(x.list[0].stamp), `  ${c === A ? 'A' : 'B'} reads the one added last, word for word`, x.raw.message); }
+    }
+  }
+  const manifest = path.join(A.domains, 'd/wiki/.raw-manifest.jsonl'); const lines = readFileSync(manifest, 'utf8');
+  writeFileSync(path.join(A.domains, 'd/sources/boats.00000000.txt'), 'CANARY-55,002 crates'); writeFileSync(manifest, lines.split('\n').filter((l) => !l.includes('keptText')).join('\n'));
+  const z = await answer(A); ok(z.list.length === 0 && z.look === '' && names(A).length === 2, 'where nothing says which is newer, neither is given as the original and neither is removed', z);
+  writeFileSync(manifest, lines); await on(A, () => add('d', 'boats.md', V('77,413'), true)); eq(names(A).length, 1, 'the next press leaves one file');
+  ok(lines.includes('keptText'), 'the order travels with the records'); __setDomainsDirOverride(DOMAINS); sync.__setSyncTestOverrides({});
 }
 
 section('§6 Sources that were added before');

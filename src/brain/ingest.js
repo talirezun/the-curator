@@ -34,7 +34,7 @@ import { recordRecentNewPages, createdPageKeys } from './recent-new-pages.js';
 // import cycle here.
 import { appendManifestRecord, findCompletedIngest, hashRawSource, readManifest } from './raw-store.js';
 import { decodeTextBuffer, notUtf8Notice, strayBytesNotice, whyNotText } from './text-decode.js';
-import { readPdf, unreadPagesNotice } from './pdf-text.js';
+import { readPdf, unreadPagesNotice, rightToLeftNotice } from './pdf-text.js';
 import { composeMergedPage } from './page-merge.js';
 import { keepSourceText } from './source-text.js';
 import { assertIngestCanWrite } from './ingest-preflight.js';
@@ -169,6 +169,14 @@ export const KEY_FACTS_VERSION = 1;
 const PDF_KEY_FACTS_VERSION = 2;
 const isPdfName = (name) => /\.pdf$/i.test(String(name));
 export const keyFactsVersionFor = (name) => (isPdfName(name) ? PDF_KEY_FACTS_VERSION : KEY_FACTS_VERSION);
+/**
+ * How many pages the AI left out of its replies are asked for again, one call each. A
+ * fixed number, not a share of the plan: a good model leaves out one to three, a model
+ * that leaves out more will not do better one page at a time, and a fixed number is a
+ * price that can be shown before the start (ingest-queue.js adds it to the upper figure).
+ * Without it a plan of 41 pages cost 74 calls (audit F1, 2026-12-22).
+ */
+export const LEFT_OUT_MAX_CALLS = 5;
 /** A line where the reader put a cell mark beside a figure. */
 const FIGURES_WERE_JOINED_RE = /[\d%)] \| |\| [-–−+(€$£]{0,3}\d/;
 
@@ -3099,7 +3107,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
 
   // One planned page, asked for by itself: once in full, once shorter, then a visible stub.
   // Two callers: a batch whose reply could not be used, and a page its batch left out.
-  const writeOnePage = async (singlePage, into, { pct, label, cache }) => {
+  // `retry: false`: one call only (a page left out of a reply, whose number of calls is capped).
+  const writeOnePage = async (singlePage, into, { pct, label, cache, retry = true }) => {
     // The fallback is itself one LLM call per page — a cancel must stop it
     // between pages, not only between batches.
     throwIfCancelled(signal);
@@ -3129,7 +3138,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
 
     // v3.0.17: one concise retry before giving up. Same budget, same prefix
     // (so the cache still hits), plus a brevity directive on the suffix.
-    if (!singlePages) {
+    if (!singlePages && retry) {
       console.warn(`[ingest]   ↻ ${singlePage.path} — retrying with a brevity directive...`);
       throwIfCancelled(signal);
       let conciseRaw = null;
@@ -3337,10 +3346,22 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         const p = writtenPages[k];
         if (p && typeof p.path === 'string' && names.has(nameKey(p.path))) writtenPages.splice(k, 1);
       }
-      for (const page of missing) {
+      // The summary first: it is the page every other one leads to.
+      missing.sort((a, b) => Number(b.path.startsWith('summaries/')) - Number(a.path.startsWith('summaries/')));
+      const askFor = missing.slice(0, LEFT_OUT_MAX_CALLS);
+      for (const page of missing.slice(LEFT_OUT_MAX_CALLS)) {
+        const stub = { path: page.path, content: stubPageContent(page.path, page.summary, originalName), summary: page.summary };
+        stubEntries.add(stub);
+        writtenPages.push(stub);
+      }
+      if (missing.length > askFor.length) {
+        warnings.push(`The AI left out ${missing.length} of the ${allPages.length} pages it had planned. The Curator asked for ${askFor.length} of them one by one `
+          + `and wrote a stub for the other ${missing.length - askFor.length}, so that the cost stays within the price shown before the start. Add the source again, best with another model, to fill them.`);
+      }
+      for (const page of askFor) {
         progress(78, `The AI left out "${page.path}", asking for it by itself…${tail()}`);
         const got = [];
-        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || missing.length >= 2 });
+        await writeOnePage(page, got, { pct: 78, label: 'A page the AI left out', cache: cacheAcrossBatches || askFor.length >= 2, retry: false });
         const own = got.filter((p) => hasText(p) && nameKey(p.path) === nameKey(page.path));
         if (!own.length) {
           // It answered, but about other pages.
@@ -3627,7 +3648,11 @@ async function followupRetry({ llm, schema, prompt, first, covered, usage, signa
 export { localDateStamp };
 
 export async function ingestFile(domain, filePath, originalName, isOverwrite = false, onProgress = null, opts = {}) {
-  const progress = makeProgress(onProgress);
+  // What could not be read (`unread`, set below) stays on the line up to the end of the
+  // first paid step: said for a moment before it, nobody would see it in time to cancel.
+  let unread = '';
+  const say = makeProgress(onProgress);
+  const progress = (pct, message, type) => say(pct, unread && pct > 5 && pct <= 15 ? `${message} ${unread}` : message, type);
   const signal = (opts && opts.signal && typeof opts.signal.aborted === 'boolean') ? opts.signal : null;
   // Wall-clock zero for every "N:SS elapsed" the pipeline reports. Taken here,
   // at the true start of the user's ingest, NOT at the start of multi-phase —
@@ -3701,14 +3726,14 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     );
   }
   {
-    const note = extracted.notUtf8 ? notUtf8Notice(originalName)
-      : extracted.strayBytes ? strayBytesNotice(originalName, extracted.strayBytes)
-        : extracted.pdf ? unreadPagesNotice(originalName, extracted.pdf) : null;
-    if (note) {
+    const notes = extracted.notUtf8 ? [notUtf8Notice(originalName)]
+      : extracted.strayBytes ? [strayBytesNotice(originalName, extracted.strayBytes)]
+        : extracted.pdf ? [unreadPagesNotice(originalName, extracted.pdf), rightToLeftNotice(originalName, extracted.pdf)] : [];
+    for (const note of notes.filter(Boolean)) {
       console.warn(`[ingest] ${note}`);
       warnings.push(note);
-      // Pages nobody read are said before the first paid call, while Cancel still saves it.
-      if (extracted.pdf) progress(5, note);
+      progress(5, note);
+      unread = `${unread} ${note}`.trim();
     }
   }
 

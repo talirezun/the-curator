@@ -1464,7 +1464,7 @@ function isSameFile(a, b) {
 }
 
 async function settleMerge(preMergeHead, opts = {}) {
-  const out = { records: [], pairs: [], kept: [], renamesUndone: [], sharedIdentity: false };
+  const out = { records: [], pairs: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
   let ours; let theirs;
   try {
     ours = (await gitArgv(['rev-parse', '--verify', '-q', 'HEAD^1'], opts)).stdout.trim();
@@ -1563,6 +1563,13 @@ async function settleMerge(preMergeHead, opts = {}) {
       out.kept.push({ path: p, copy, earlier });
     }
   }
+  // Two computers each replaced a source's kept text: the one kept last stays (source-text.js).
+  const texts = [...new Set([...mine.keys(), ...other.keys()].filter(isSourceTextPath).map((p) => p.split('/')[0]))];
+  if (texts.length) {
+    const { dropReplacedTexts } = await import('./source-text.js');
+    for (const d of texts) out.replaced.push(...(await dropReplacedTexts(d)).map((name) => `${d}/sources/${name}`));
+    written.push(...out.replaced);
+  }
   // Two computers under one identity: the other side carries a commit signed with this install's id.
   const own = syncInstallId();
   if (own && favorTheirs && !opts.recordsOnly) {
@@ -1578,6 +1585,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     if (out.pairs.length) parts.push(`kept the later handoff in ${out.pairs.length} file${out.pairs.length === 1 ? '' : 's'}`);
     if (out.renamesUndone.length) parts.push(`put back ${out.renamesUndone.length} file${out.renamesUndone.length === 1 ? '' : 's'} git took for a rename`);
     if (out.kept.length) parts.push(`kept this computer's text beside ${out.kept.length} file${out.kept.length === 1 ? '' : 's'} both computers changed`);
+    if (out.replaced.length) parts.push(`removed ${out.replaced.length} source text${out.replaced.length === 1 ? '' : 's'} a newer one replaced`);
     // "Backup", the feature's one name (docs/glossary.md); only tests read this subject.
     await guardedCommit(`Backup: ${parts.join('; ')}`, opts);
   }
@@ -1618,6 +1626,8 @@ export function settledSentence(s) {
   const undone = s.renamesUndone || [];
   if (undone.length) said.push(`${undone.length === 1 ? 'One file' : `${undone.length} files`} of a deleted project stayed where ${undone.length === 1 ? 'it was' : 'they were'}: git had taken ${undone.length === 1 ? 'it' : 'them'} for a move into another project (“${undone[0].split('/').slice(-1)[0]}”).`);
   if (s.finishedAsItStood && s.finishedAsItStood.length) said.push(`A backup an earlier version left stopped part-way was finished with this computer’s folder as it stood; look at “${s.finishedAsItStood[0]}”${s.finishedAsItStood.length > 1 ? ` and ${s.finishedAsItStood.length - 1} more` : ''}.`);
+  const twice = s.renamedTwice || [];
+  if (twice.length) said.push(`“${twice[0].split('/').pop()}”${twice.length > 1 ? ` and ${twice.length - 1} more` : ''} ${twice.length > 1 ? 'were' : 'was'} renamed on both computers, to different names: both new files are here, each with its own text. Keep the one you want.`);
   const earlier = (s.kept || []).reduce((n, k) => n + (k.earlier || 0), 0);
   if (earlier) said.push(`${earlier === 1 ? 'An earlier kept copy is' : `${earlier} earlier kept copies are`} still there beside ${(s.kept || []).length === 1 ? 'it' : 'them'}: compare and delete what you no longer need.`);
   for (const b of s.briefs || []) said.push(`The brief changed here under the old name “${b.from}” is kept in “${b.to}” as “${b.file}”.`);
@@ -5572,6 +5582,7 @@ async function pullCore(opts = {}) {
     briefs: _settleNotes.briefs,
     renamesUndone: settledAll.flatMap((x) => x.renamesUndone || []),
     finishedAsItStood: _settleNotes.finishedAsItStood || [],
+    renamedTwice: _settleNotes.renamedTwice || [],
   });
 
   // NOW it's safe: whatever origin had for these paths has already been
@@ -5723,7 +5734,7 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
 /** Unmerged paths of a stopped merge, as porcelain lines (`XY path`). */
 async function unmergedLines() {
   const { stdout } = await git(['-c', 'core.quotePath=false', 'status', '--porcelain']);
-  return stdout.split('\n').filter((line) => /^(?:DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
+  return stdout.split('\n').filter((line) => /^(?:DD|DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
 }
 
 /**
@@ -5735,7 +5746,8 @@ async function unmergedLines() {
 function knownUnmerged(line) {
   const code = line.slice(0, 2); const p = line.slice(3);
   if (isHygieneJunkPath(p)) return true;
-  if (code === 'DU' || code === 'UD') return true;
+  // DD: one file renamed to two names, one on each computer; both new files stay.
+  if (code === 'DU' || code === 'UD' || code === 'DD') return true;
   // A file one side added (or renamed) where the other side moved its folder
   // (a renamed domain: "file location"), or renamed while the other deleted
   // it: git put it where it belongs; it stays. Not a copy git moved aside
@@ -5746,8 +5758,15 @@ function knownUnmerged(line) {
 
 /** Resolves every (known) unmerged line in the index; the commit is the caller's. */
 async function settleUnmerged(lines, { keepLaterWork = false } = {}) {
+  const twice = lines.filter((l) => l.startsWith('DD')).map((l) => l.slice(3));
+  _settleNotes.renamedTwice = twice.filter((p) => !isSourceTextPath(p));
   for (const line of lines) {
     const code = line.slice(0, 2); const p = line.slice(3);
+    if (twice.length && (code === 'AU' || code === 'UA') && !(keepLaterWork && await savedSinceStop(p))) {
+      // git wrote ONE joined text, theirs preferred, under both new names: each
+      // file gets its own computer's text back. (Not there under that name: another case.)
+      try { await git(['--literal-pathspecs', 'checkout', code === 'AU' ? 'HEAD' : 'MERGE_HEAD', '--', p]); continue; } catch { /* as git put it */ }
+    }
     if ((code === 'AA' || code === 'UU') && keepLaterWork && await savedSinceStop(p)) {
       // AUDIT420-2 I1: a merge an earlier version left stopped, and a save
       // into this file since: that text was never committed anywhere. It is

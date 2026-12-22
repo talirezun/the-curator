@@ -87,7 +87,7 @@ export function summaryPathFromSlug(input) {
 }
 
 /** The answer from the kept text of a source, or null when none is kept. */
-async function keptAnswer(domain, summaryPath, cap) {
+async function keptAnswer(domain, summaryPath, cap, why = 'The original file could not be read on this computer.') {
   const { keptTextOf } = await import('../../src/brain/detail-lookup.js');
   const kept = await keptTextOf(domain, summaryPath);
   if (kept === null) return null;
@@ -99,7 +99,7 @@ async function keptAnswer(domain, summaryPath, cap) {
     domain,
     summary: summaryPath,
     from: 'kept-text',
-    message: 'The original file could not be read on this computer. This is the text The Curator kept from it when it was added.',
+    message: `${why} This is the text The Curator kept from it when it was added.`,
     truncated: cut,
     total_chars: kept.length,
     returned_chars: text.length,
@@ -130,7 +130,7 @@ export async function getRawSourceHandler(args, storage) {
   // Lazy import so the MCP's startup path stays lean and the brain modules
   // load only when a raw-source call actually fires (same pattern as
   // refuseIfReadonly in util.js).
-  const { sourceForSummary, readRawSourceText, findManifestRecord, MAX_EXTRACT_CHARS } =
+  const { sourceForSummary, readRawSourceText, findManifestRecord, isReplacedOriginal, MAX_EXTRACT_CHARS } =
     await import('../../src/brain/raw-store.js');
 
   let found;
@@ -179,6 +179,13 @@ export async function getRawSourceHandler(args, storage) {
     };
   }
 
+  // A source changed and added again on another computer: the file here is the old one.
+  const replaced = await isReplacedOriginal(domain, summaryPath, found);
+  if (replaced) {
+    const kept = await keptAnswer(domain, summaryPath, cap, 'The original file on this computer is an older version; a newer one was added on another computer.');
+    if (kept) return { ...kept, filename: found.filename };
+  }
+
   const extracted = await readRawSourceText(found.absPath, cap);
 
   if (!extracted.ok) {
@@ -207,6 +214,7 @@ export async function getRawSourceHandler(args, storage) {
     filename: found.filename,
     bytes: found.bytes,
     mtime: found.mtime,
+    ...(replaced ? { older_version: 'This is an OLDER version of the source. A newer one was added on another computer and its text is not here: do not give a figure from this one as current.' } : {}),
     truncated: extracted.truncated,
     total_chars: extracted.totalChars,
     returned_chars: extracted.text.length,
