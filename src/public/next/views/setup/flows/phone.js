@@ -75,7 +75,10 @@ export const PHONE_WORDS = Object.freeze({
   cfLead: 'The Curator creates your server on your own free Cloudflare account. The Cloudflare token is used once and not kept.',
   cfSignup: 'No Cloudflare account?',
   cfSignupLink: 'Sign up free (email only)',
-  cfSignupThen: ', then come back.',
+  // C1 §3: a new account has no workers.dev address, and Cloudflare tells us only once we hold a token. So it is said first.
+  cfWorkers: 'Never used Workers there?',
+  cfWorkersLink: 'Open Workers & Pages',
+  cfWorkersThen: ' once and choose your workers.dev name: your server’s address ends in it.',
   cfCreate: 'Create the Cloudflare token',
   cfShape: 'That doesn’t look like a Cloudflare token. Copy the whole Cloudflare token from Cloudflare’s page (the line under “Copy”) and paste it again.',
   // "…when you press <b>verb</b>, and never shown again." The verb is the page's own (W18).
@@ -107,6 +110,7 @@ export const PHONE_WORDS = Object.freeze({
   done: 'Claude & ChatGPT is connected.',
   answers: 'Your server answers',
   signOut: 'Sign out every app',
+  signInsClosed: 'Too many sign-ins were started today, so your server takes no new ones. Show a code to open them again; apps already signed in keep working.',
   // v4.21.0: what the phone reads can change after set-up; the index is sent at once.
   reads: 'Reads',
   readsLead: 'Your phone and the web read these domains:',
@@ -227,19 +231,18 @@ const codeHere = (st, which) => !!st.code && (st.code.for || '') === which;
 const pairButton = (st, which, label) => button({ kind: 'secondary', size: 'sm', label: codeHere(st, which) && st.code.ok !== false ? PHONE_WORDS.pairNew : label,
   id: 'su-ph-pair' + (which ? '-' + which : ''), disabled: st.codeBusy, attrs: act('ph-pair', which) });
 
-/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label. */
-function cfStepsHtml(st, verb, why) {
+/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label; `first` = what must exist before the token (set-up only). */
+function cfStepsHtml(st, verb, why, first) {
   const s = st.status || {};
   const perms = Array.isArray(s.permissions) && s.permissions.length ? s.permissions : PERMS_DEFAULT;
   const busy = !!st.busy;
   const looks = PHONE_WORDS.cfLooks(verb.name || verb.label);
   // No tick under the field (v4.21.1): only the token's SHAPE is known here; Cloudflare checks it at the press.
   const steps = '<ol class="su-gs">' +
-    '<li id="su-ph-cf-1"><span class="su-gs-n">1</span><p class="su-gs-t">Open Cloudflare ' + pictureTip('su-ph-cf-pic', 'cloudflare', perms) + '</p>' +
+    '<li id="su-ph-cf-1"><span class="su-gs-n">1</span><p class="su-gs-t">Open Cloudflare ' + pictureTip('su-ph-cf-pic', 'cloudflare', perms) + '</p>' + (first || '') +
       (why ? '<p class="su-gs-then">' + esc(why) + '</p>' : '') +
       stepActs(button({ kind: 'secondary', label: PHONE_WORDS.cfCreate, icon: 'ext', id: 'su-ph-cf-create', attrs: act('ph-open', 'cf-token') })) +
-      '<p class="su-gs-in"><span>Filled in for you:</span>' + perms.map(tick).join('') + tick('name ' + CF_TOKEN_NAME) + '</p>' +
-      (why ? '' : '<p class="su-gs-then">' + esc(PHONE_WORDS.cfSignup) + ' ' + linkButton({ label: PHONE_WORDS.cfSignupLink, id: 'su-ph-signup', attrs: act('ph-open', 'signup') }) + esc(PHONE_WORDS.cfSignupThen) + '</p>') + '</li>' +
+      '<p class="su-gs-in"><span>Filled in for you:</span>' + perms.map(tick).join('') + tick('name ' + CF_TOKEN_NAME) + '</p></li>' +
     '<li id="su-ph-cf-2"><span class="su-gs-n">2</span><p class="su-gs-t">On Cloudflare, you do</p><p class="su-gs-then">Press <b>Continue to summary</b>, then <b>Create Token</b>, then <b>Copy</b>.</p></li>' +
     '<li id="su-ph-cf-3"><span class="su-gs-n">3</span><p class="su-gs-t">Paste it here</p>' +
       fieldHtml({ id: CF_FIELD, label: 'Cloudflare token', secret: true, busy, placeholder: 'Paste the Cloudflare token' }).replace('<label class="cn-label"', '<label class="visually-hidden"') +
@@ -295,7 +298,10 @@ function step2(st) {
 }
 
 function step3(st) {
-  return '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: st.busy ? PHONE_WORDS.deploying : PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') });
+  const line = (words, label, id, which, then) => '<p class="su-gs-then">' + esc(words) + ' ' + linkButton({ label, id, attrs: act('ph-open', which) }) + esc(then) + '</p>';
+  const first = line(PHONE_WORDS.cfSignup, PHONE_WORDS.cfSignupLink, 'su-ph-signup', 'signup', '.') +
+    line(PHONE_WORDS.cfWorkers, PHONE_WORDS.cfWorkersLink, 'su-ph-workers', 'workers', PHONE_WORDS.cfWorkersThen);
+  return '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: st.busy ? PHONE_WORDS.deploying : PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') }, '', first);
 }
 
 /** One app's numbered step in step 4: open it, where, how, what to leave as it is, then its own code. */
@@ -349,6 +355,7 @@ function connectedHtml(st, pro) {
     (c && c.ok === false ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
     // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
     (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.</span></p>' : '') +
+    (c && c.ok && c.signInsClosed === true && !(st.code && st.code.ok) ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.signInsClosed) + '</p>' : '') +
     addressHtml(s.address, reads) + codeBox(st, '') +
     (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
     mainActs(null, null, [

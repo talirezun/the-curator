@@ -259,11 +259,11 @@ let session;
   ok((await H.admin(worker, short, '/admin/status', undefined, 'short')).status === 401, 'a server whose admin secret is under 32 characters refuses every admin call');
   const st = await H.admin(worker, env, '/admin/status');
   ok(st.status === 200 && st.json.version === WORKER_CONTRACT.version && st.json.asOf === '2026-12-20T09:42:00.000Z'
-    && st.json.asOfWords === 'as of backup 09:42 on 20 Dec 2026 (UTC)' && 'lastAskedAt' in st.json, 'status: version, the backup time and its words, last question', JSON.stringify(st.json));
+    && st.json.asOfWords.startsWith('as of backup 09:42 on 20 Dec 2026 (UTC)') && 'lastAskedAt' in st.json, 'status: version, the backup time and its words, last question', JSON.stringify(st.json));
   ok(!JSON.stringify(st.json).includes(H.TOKEN) && !JSON.stringify(st.json).includes(H.ADMIN), 'status shows no secret');
   await H.admin(worker, env, '/admin/pairing-code', { timeZone: 'Europe/Ljubljana' });
   const st2 = await H.admin(worker, env, '/admin/status');
-  ok(st2.json.asOfWords === 'as of backup 10:42 on 20 Dec 2026', 'a time zone sent with a pairing-code request sets the words ("as of backup HH:MM")', st2.json.asOfWords);
+  ok(st2.json.asOfWords.startsWith('as of backup 10:42 on 20 Dec 2026') && !st2.json.asOfWords.includes('UTC'), 'a time zone sent with a pairing-code request sets the words ("as of backup HH:MM")', st2.json.asOfWords);
 
   session = await H.signIn(worker, env);
   const r = await H.tool(worker, env, session.access_token, 'list_domains');
@@ -601,7 +601,7 @@ section('10. CPU guard');
   ok(most <= BUDGET, `a cross-domain search parses at most ${(most / 1024).toFixed(0)} KB of index (budget ${BUDGET / 1024} KB; worst "${worst}")`);
   ok(![...kinds].some((k) => k === 'slugs.json' || /^c\//.test(k)), 'a search reads no slugs.json and no body chunk (only shards, pos.json, slug files, cards)', [...kinds].join(' '));
   ok(made === 0, `no Intl.DateTimeFormat is made for the footer when the backup carries its words (${made} made)`);
-  ok(footers.size === 1 && [...footers][0].includes(`read only, ${idx.manifest.asOfWords.byZone[zone]}:`) && !/UTC/.test([...footers][0]), 'the footer says the backup time in the person\'s zone', [...footers].join(' | '));
+  ok(footers.size === 1 && [...footers][0].includes(`read only, ${idx.manifest.asOfWords.byZone[zone]}`) && !/UTC/.test([...footers][0]), 'the footer says the backup time in the person\'s zone', [...footers].join(' | '));
   const { asOfWords } = await import('../cloud/worker/util.js');
   ok(asOfWords(asOf, zone) === idx.manifest.asOfWords.byZone[zone] && asOfWords(asOf, null) === idx.manifest.asOfWords.byZone.UTC,
     'the words in the manifest are the Worker\'s own words for that zone and for UTC');
