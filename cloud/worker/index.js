@@ -12,7 +12,7 @@
  *   /mcp                         MCP, Streamable HTTP (mcp.js); OAuth 2.1 bearer
  *                                tokens only (workers-oauth-provider, vendored)
  *   /.well-known/oauth-*         discovery (the library): protected-resource
- *                                metadata names the server "My Curator"
+ *                                metadata names the server "My Curator Cloud MCP"
  *   /authorize                   the sign-in page: the pairing code (pages.js)
  *   /token, /register            the library (token, refresh, revoke; DCR); CIMD on
  *                                (behind frontDoor(): strangers cannot use up KV's writes)
@@ -29,7 +29,7 @@
 
 import { OAuthProvider, AuthorizationError, CimdFetchError } from './vendor/workers-oauth-provider.js';
 import { DEFINITIONS, SERVER_VERSION } from 'curator:definitions';
-import { handleMcp } from './mcp.js';
+import { handleMcp, SERVER_TITLE } from './mcp.js';
 import { backupWords } from './tools.js';
 import { CLOUD_INDEX_FORMAT } from '../../src/brain/cloud-index-read.js';
 import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
@@ -238,7 +238,7 @@ export function providerFor(origin) {
       resourceMetadata: {
         resource: `${origin}/mcp`,
         authorization_servers: [origin],
-        resource_name: 'My Curator',
+        resource_name: SERVER_TITLE,
         bearer_methods_supported: ['header'],
       },
       clientIdMetadataDocumentEnabled: true,

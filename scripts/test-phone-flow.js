@@ -281,6 +281,7 @@ const screens = [];
     const h = PF.flow.html(g, { pro: false });
     ok(!/kit-steps-count/.test(h) && !/aria-current="step"/.test(h) && (h.match(/data-step-state="done"/g) || []).length === 5 && /data-su-act="ph-done"/.test(h), 'all three checks green: the rail is five ticks, no "Step 5 of 5", and Done (W14)', h.slice(0, 600));
   }
+  ok(PF.SERVER_NAME === 'My Curator Cloud MCP' && screens[3][1].includes('>My Curator Cloud MCP<') && screens.every(([, h]) => !/My Curator(?! Cloud MCP)/.test(h)), 'the server is called My Curator Cloud MCP on every screen, never by the local connection’s name');
   ok(/Step 4 of 5/.test(screens[3][1]) && screens[3][1].includes('Add to an app'), 'rail step 4 is "Add to an app"');
   ok(screens[6][1].includes('4821 7730') && /su-ph-code\b/.test(screens[6][1]), 'the pairing code, large');
   ok(screens[2][1].includes('Continue to summary') && screens[2][1].includes('Create Token') && screens[2][1].includes('Sign up free'), 'Cloudflare: what you do in its own words, and the sign-up link');

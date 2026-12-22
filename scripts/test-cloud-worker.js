@@ -8,7 +8,7 @@
  *      no Node module; every local tool classified (cloud or never), descriptions
  *      copied byte for byte, the 12 never-on-phone tools absent; version = WORKER_CONTRACT
  *   2. discovery: 401 + WWW-Authenticate with resource_metadata; protected-resource
- *      metadata (resource = the address, resource_name "My Curator"); AS metadata
+ *      metadata (resource = the address, resource_name "My Curator Cloud MCP"); AS metadata
  *      (PKCE S256, DCR, CIMD, offline_access)
  *   3. sign-in: the pairing code; wrong codes (5 → the code is burnt, also 500 sent at
  *      once: the Durable Object counts them one at a time), expiry (10 min),
@@ -155,7 +155,7 @@ const env = H.makeEnv();
   const www = r.headers.get('www-authenticate') || '';
   ok(r.status === 401 && /^Bearer\b/.test(www) && www.includes(`resource_metadata="${H.ORIGIN}/.well-known/oauth-protected-resource/mcp"`), '/mcp without a token: 401 with WWW-Authenticate and resource_metadata', `${r.status} ${www}`);
   const prm = await (await H.request(worker, env, '/.well-known/oauth-protected-resource/mcp')).json();
-  ok(prm.resource === `${H.ORIGIN}/mcp` && prm.authorization_servers[0] === H.ORIGIN && prm.resource_name === 'My Curator', 'protected-resource metadata: the address as typed, this server as its sign-in server, named My Curator');
+  ok(prm.resource === `${H.ORIGIN}/mcp` && prm.authorization_servers[0] === H.ORIGIN && prm.resource_name === 'My Curator Cloud MCP', 'protected-resource metadata: the address as typed, this server as its sign-in server, named My Curator Cloud MCP');
   const as = await (await H.request(worker, env, '/.well-known/oauth-authorization-server')).json();
   ok(as.code_challenge_methods_supported.includes('S256') && as.registration_endpoint === `${H.ORIGIN}/register`
     && as.client_id_metadata_document_supported === true && as.token_endpoint_auth_methods_supported.includes('none')
@@ -173,6 +173,7 @@ Date.now = () => realNow() + shift;
   const client = await H.registerClient(worker, env);
   let p = await H.openSignIn(worker, env, client);
   ok(p.status === 200 && p.html.includes('No pairing code is waiting'), 'no code issued: the page says where to get one');
+  ok(p.html.includes('<h1>Connect Claude to My Curator Cloud MCP</h1>'), 'the sign-in page names the server as Claude and ChatGPT show it');
   ok(/frame-ancestors 'none'/.test(p.headers.get('content-security-policy') || '') && p.headers.get('x-frame-options') === 'DENY', 'the page cannot be framed');
   ok(!/<script/i.test(p.html), 'the page has no script');
   let s = await H.submitCode(worker, env, p, '12345678');
@@ -318,7 +319,7 @@ section('5. MCP');
 const T = session.access_token;
 {
   const init = await H.mcp(worker, env, T, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } }, { era: 'legacy' });
-  ok(init.status === 200 && init.json.result.protocolVersion === '2025-06-18' && init.json.result.serverInfo.name === 'My Curator', 'legacy initialize: the asked version, server name My Curator');
+  ok(init.status === 200 && init.json.result.protocolVersion === '2025-06-18' && init.json.result.serverInfo.name === 'My Curator' && init.json.result.serverInfo.title === 'My Curator Cloud MCP', 'legacy initialize: the asked version, server name My Curator');
   ok(!init.headers.get('mcp-session-id'), 'no session id is minted');
   const old = await H.mcp(worker, env, T, 'initialize', { protocolVersion: '2024-11-05' }, { era: 'legacy' });
   ok(old.json.result.protocolVersion === '2025-11-25', 'an older asked version is answered with the newest legacy one');

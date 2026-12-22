@@ -43,7 +43,7 @@ export const PHONE_STEPS = Object.freeze(['What it reads', 'GitHub token', 'Clou
 export const GH_FIELD = 'su-ph-gh-token';
 export const CF_FIELD = 'su-ph-cf-token';
 /** The server's name as Claude and ChatGPT show it (the server supplies it: cloud/worker, resource_name). */
-export const SERVER_NAME = 'My Curator';
+export const SERVER_NAME = 'My Curator Cloud MCP';
 /** The names the two filled-in pages give a NEW token (shared/github-step.js NAMES.phone, cloud-deploy.js CF_TOKEN_NAME). */
 export const GH_TOKEN_NAME = 'The Curator Claude and ChatGPT';
 export const CF_TOKEN_NAME = 'The Curator - Claude and ChatGPT';
@@ -106,7 +106,7 @@ export const PHONE_WORDS = Object.freeze({
   pairHow: 'Type it on your server’s sign-in page and press <b>Allow</b>.',
   pairOne: 'One code signs in one app.',
   pairLife: 'It works once, for 10 minutes.',
-  ask: 'Ask something, for example “Use My Curator: list my domains”, then check again.',
+  ask: 'Ask something, for example “Use My Curator Cloud MCP: list my domains”, then check again.',
   done: 'Claude & ChatGPT is connected.',
   answers: 'Your server answers',
   signOut: 'Sign out every app',
@@ -129,7 +129,7 @@ export const PHONE_WORDS = Object.freeze({
   remove: 'Remove Claude & ChatGPT',
   removeAsk: 'Remove',
   removeLead: 'Remove takes your server away. Claude and ChatGPT then read nothing.',
-  removeByHand: 'Afterwards, three things only you can do: delete the GitHub token, and remove My Curator from Claude and from ChatGPT. The next page has a button for each.',
+  removeByHand: 'Afterwards, three things only you can do: delete the GitHub token, and remove My Curator Cloud MCP from Claude and from ChatGPT. The next page has a button for each.',
   // W19: why a new Cloudflare token, said once, as a part of the steps.
   removeEyebrow: 'A new Cloudflare token deletes the server',
   removeWhy: 'The Cloudflare token that created your server was used once and not kept, for your safety. Deleting it needs a new one from the same filled-in page.',
@@ -386,8 +386,8 @@ export const REMOVE_EFFECTS = Object.freeze([
 /** What only the person can do after a Remove: one row each, with the page that does it (W20: ChatGPT too). */
 export const BY_HAND = Object.freeze([
   { id: 'github', app: 'GitHub', words: 'Delete the GitHub token “' + GH_TOKEN_NAME + '”.', open: 'Open GitHub tokens', link: 'github-tokens' },
-  { id: 'claude', app: 'Claude', words: 'Settings › Connectors › My Curator › Remove.', open: 'Open claude.ai', link: 'claude' },
-  { id: 'chatgpt', app: 'ChatGPT', words: 'Settings › Plugins › My Curator › Remove.', open: 'Open chatgpt.com', link: 'chatgpt' },
+  { id: 'claude', app: 'Claude', words: 'Settings › Connectors › My Curator Cloud MCP (or the name you gave it) › Remove.', open: 'Open claude.ai', link: 'claude' },
+  { id: 'chatgpt', app: 'ChatGPT', words: 'Settings › Plugins › My Curator Cloud MCP (or the name you gave it) › Remove.', open: 'Open chatgpt.com', link: 'chatgpt' },
 ]);
 const restButton = (st) => mainActs({ label: st.busy ? 'Removing…' : PHONE_WORDS.removeRest, id: 'su-ph-remove-rest', disabled: st.busy, attrs: act('ph-remove-rest') });
 /** AUDIT421 I2: Remove deleted the server but not the index branch on GitHub; the row says so until it is finished. */
