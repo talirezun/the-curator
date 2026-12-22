@@ -12,7 +12,8 @@
  *   get_summary (every page and the odd slugs), get_connected_nodes (every page,
  *   depth 1 and 2, three directions, small and large caps, no preview), get_index
  *   (every view, type and page), get_tags, get_graph_overview, list_domains
- *   (without domains_path), list_projects, get_project_context (include "index")
+ *   (without domains_path), list_projects, get_project_context (include "index",
+ *   without agent_instructions)
  *   and get_working_state (no scope, 'latest', every scope).
  *
  * Also measured and bounded: the CPU time of each warm call (process.cpuUsage,
@@ -109,6 +110,7 @@ const BETA_INDEX = `# Index\n\nLast updated: 2026-12-01\n\n## Entities\n\n| Page
 async function projects(root, domainName) {
   config.__setDomainsDirOverride(root);
   await ws.createProject(domainName, 'web-app');
+  await ws.saveWorkingState(domainName, { project: 'web-app', scope: 'claude-code', harness: 'claude-code', headline: 'Before the login', nextSteps: ['Build the login'] }); // kept as previous.md
   await ws.saveWorkingState(domainName, { project: 'web-app', scope: 'claude-code', harness: 'claude-code', headline: 'Built the login', nextSteps: ['Write tests'] });
   await ws.saveWorkingState(domainName, { project: 'web-app', scope: 'codex', harness: 'codex', headline: 'Reviewed the login', nextSteps: ['Fix nits'] });
   await ws.saveFoundation(domainName, 'web-app', { slug: 'decisions.md', title: 'Decisions', text: '# Decisions\n\nUse plain words.\n', role: 'decisions', commissionedByOwner: true });
@@ -137,6 +139,9 @@ const cpu = [];          // [tool, ms] of warm calls
 const requests = [];     // GitHub requests of cold calls
 let bad = 0, checked = 0, first = '';
 const perTool = new Map();
+// v4.22.0: the one sentence of a report the phone says otherwise (cloud/worker/tools.js onPhone).
+const phoneReport = (r) => (r && typeof r.report === 'string'
+  ? { ...r, report: r.report.replace(': when a detail is missing here, read it with get_working_state and `previous: true`.', ' on the owner\'s computer only.') } : r);
 async function compare(name, args, localResult) {
   const want = __enforceSizeLimit(name, localResult);
   worker.__test.forgetBranch();
@@ -204,8 +209,11 @@ await compare('list_projects', { domain: 'alpha' }, normaliseSnapshot(await wsTo
 for (const pr of built.manifest.projects) {
   for (const scope of [undefined, 'latest', ...pr.scopes]) {
     const args = { project: pr.project, domain: pr.domain, ...(scope ? { scope } : {}) };
-    await compare('get_project_context', args, normaliseSnapshot(await wsTools.getProjectContextHandler({ ...args, include: 'index' }, null), asOfMs));
-    await compare('get_working_state', args, normaliseSnapshot(await wsTools.getWorkingStateHandler(args, null), asOfMs));
+    // v4.22.0: the one field the phone leaves out: standing instructions to save, for an agent that can.
+    const { agent_instructions: said, ...localContext } = await wsTools.getProjectContextHandler({ ...args, include: 'index' }, null);
+    if (!said) throw new Error('the local answer carries no agent_instructions: this exception is no longer needed');
+    await compare('get_project_context', args, phoneReport(normaliseSnapshot(localContext, asOfMs)));
+    await compare('get_working_state', args, phoneReport(normaliseSnapshot(await wsTools.getWorkingStateHandler(args, null), asOfMs)));
   }
 }
 for (const [name, p] of perTool) ok(p.bad === 0, `${name}: ${p.n} calls equal the local answer`, `${p.bad} differ`);
