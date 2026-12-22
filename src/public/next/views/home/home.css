@@ -101,7 +101,7 @@
 .hm-cites, .hm-bar { margin-top: auto; }
 .hm-cites + .visually-hidden + .hm-go-foot, .hm-bar + .hm-go-foot { margin-top: 0; }
 .hm-cites { display: flex; align-items: center; gap: var(--space-2); }
-.hm-cites > span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--surface); font: var(--weight-semibold) 10px/1 var(--font-mono); }
+.hm-cites > span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--surface); font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); }
 .hm-cites > .is-plain { background: var(--text-3); }
 .hm-cites > em { color: var(--text-2); font: var(--type-caption); }
 .hm-bar { display: block; width: 100%; height: 6px; border-radius: var(--radius-full); overflow: hidden; }

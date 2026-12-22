@@ -185,7 +185,7 @@ for (const pro of [false, true]) {
   screen('The folder line', q, false);
 }
 ok(seen > 100 && doors > 100, 'CONTROL: the screens carry real states (' + seen + ' with a fix, ' + doors + ' doors)');
-for (const w of ['folder not set', 'no instructions', 'no skills', 'not connected', 'update available', '1 of 2 skills', 'failed', 'lost its connection', 'not connected in the terminal', 'needs you']) ok([...words].some((x) => x.includes(w)), 'CONTROL: "' + w + '" was met on a real screen');
+for (const w of ['folder not set', 'no instructions', 'no skills', 'not connected', 'update available', '1 of 2 skills', 'failed', 'lost its connection', 'not connected in the terminal']) ok([...words].some((x) => x.includes(w)), 'CONTROL: "' + w + '" was met on a real screen');
 
 section('§3 the control');
 ok(ST.stateDoor('<i>x</i>', null, { word: 'x' }) === '<i>x</i>', 'no fix → the mark, unchanged');

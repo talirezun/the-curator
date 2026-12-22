@@ -226,9 +226,9 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
       needs: input.checkedAt ? input.needRows.map((r) => r.reason) : null,
       needRows: input.checkedAt ? input.needRows.map((r) => ({ title: r.reason, reason: r.reason, tool: r.tool || null, needId: r.needId, kind: r.needId === 'sync-incoming' ? 'sync-incoming' : null })) : undefined };
     // The rows Home lists, less the ones snoozed there: as many as the mark counts, and none where it is no need.
-    const rows = (HM.countedNeedRows(homeP, null, now, MW4.computer) || []).filter((r) => r.kind !== 'sync-incoming');
+    const rows = (HM.countedNeedRows(homeP, null, now, MW4.computer) || []).filter((r) => !r.stale);
     const left = rows.filter((r) => !MW4.snoozed.includes('agents:' + key + ':' + r.tool + ':' + HM.reasonId(r.reason))).length;
-    if ((expected.kind === 'needs-you') === (left > 0)) homeSame++;
+    if ((expected.kind === 'needs') === (left > 0)) homeSame++;
     else diffs.push('home ' + key + ': ' + left + ' rows vs ' + JSON.stringify(expected.word.simple));
   }
   ok(setupSame === MW4.projects.length, '★ v4.17.0 one world: Setup\'s rows carry projectMark\'s answer, exactly, for all ' + MW4.projects.length + ' projects', diffs);

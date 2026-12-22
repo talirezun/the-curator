@@ -146,18 +146,13 @@ section('§4 a terminal Claude Code save stays Claude Code’s (the same rule, o
   ok(!g.rows.some((x) => x.id === 'claude-desktop' && x.cells[c.id].kind === 'ready'), '…and the Claude app row has no save there', g.rows.map((x) => [x.id, x.cells[c.id]]));
 }
 
-section('§5 Home’s computer node says shared/arrivals.js’ words (v4.19.0, contract §9.1)');
+section('§5 another computer’s time, as the widget says it (shared/arrivals.js; v4.19.0, contract §9.1)');
 {
-  // RETIRED BY NAME (v4.19.0): 'Home = the project page’s column header', 'an older server’s backup-first asOf: Home still says the
-  // newest arrival' and 'the lane on: Home and the column both say “kept in step · ‹age›”'. A computer now says its LAST CHANGE
-  // while the lane is on, and its backup while it is off; arrivals() decides it for Home, the widget and (package U2) this column.
-  const HM = await import('../src/public/next/views/home/model.js');
   const { arrivals } = await import('../src/public/next/shared/arrivals.js');
   for (const [on, want] of [[false, 'as of its backup 1 min ago'], [true, 'last change 2 min ago']]) {
     const lane = { on, sentAt: iso(MIN), checkedAt: iso(MIN), arrivedAt: iso(MIN), backupConnected: true };
-    const c = { key: 'install:d4e5f6', name: 'MacBook Pro', sentAt: iso(2 * MIN), backupAt: iso(MIN) };
-    const h = HM.presenceModel({ ok: true, lane, here: [], hereIdle: [], others: [{ ...c, saves: [{ harnessId: 'claude-desktop', wroteAs: 'claude-code', label: 'Claude app', at: iso(2 * MIN) }] }] }, { now: NOW }).others[0];
-    ok(h.asOf === want && h.asOf === arrivals({ lane, computers: [c], now: NOW }).others[0].words, 'the lane ' + (on ? 'on' : 'off') + ': “' + want + '”', h.asOf);
+    const h = arrivals({ lane, computers: [{ name: 'MacBook Pro', sentAt: iso(2 * MIN), backupAt: iso(MIN) }], now: NOW }).others[0];
+    ok(h.words === want, 'the lane ' + (on ? 'on' : 'off') + ': “' + want + '”', h.words);
   }
 }
 

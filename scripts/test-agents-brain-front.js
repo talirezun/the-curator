@@ -45,9 +45,9 @@ section('§1 M1 — Rename gets its mount token');
   fn({}, () => {}, 7);
   ok('wireThisComputerLineIn hands the mount token to the drawer’s wiring', seen.length === 1 && seen[0].token === 7, JSON.stringify(seen));
   ok('Agents’ brain calls it with its token', /wireThisComputerLineIn\(document\.querySelector\('\.prj-page'\),[\s\S]*?\}, token\);/.test(memSrc));
-  // v4.22.0 (bda0cb3e): Home passes no onSaved. A saved name is read by the one
-  // "something changed here" rule, so the token is pinned and that route with it.
-  ok('Home calls it with its token', /wireThisComputerLineIn\(root, null, token\);/.test(homeSrc));
+  // v4.23.0: the name left Home; Backup is where it is changed, with its token.
+  ok('Home draws no Rename; Backup opens the name drawer with its token', !/wireThisComputerLineIn|thisComputerLineHtml/.test(homeSrc)
+    && /openComputerNameDrawer\(\{ returnFocusTo: t\.id, token,/.test(readFileSync(path.join(NEXT, 'views/sync.js'), 'utf8')));
   ok('a new name reaches Home: the save route is one that means "changed", and Home re-reads the computers on it',
     readFileSync(new URL('../src/public/next/shared/changed.js', import.meta.url), 'utf8').includes("'/computers/this'")
       && homeSrc.includes('loadComputers(changed)') && /\[SETUP_CHANGED, CHANGED\]\) document\.addEventListener\(said,/.test(homeSrc));

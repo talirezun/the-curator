@@ -71,13 +71,13 @@ const badLeft = { known: true, projects: [], items: [item('agent:antigravity', '
 const badSync = { configured: true, needs: [{ id: 'last-run-failed', code: 'sync-push-refused' }, { id: 'secret-in-repo' }] };
 
 const PAGES = [
-  { page: 'Home', words: 85, controls: 9,
+  { page: 'Home', words: 70, controls: 9,
     calm: () => home({ data: { presence }, carry: ownerCarry }),
     bad: () => home({ data: { presence, taskNeeds: [question], team }, left: badLeft, sync: badSync, carry: ownerCarry }), needs: 9 },
-  { page: 'Home, a writer without agents', words: 85, controls: 9,
+  { page: 'Home, a writer without agents', words: 70, controls: 9,
     calm: () => home({ sync: { configured: false } }),
     bad: () => home({ sync: badSync }), needs: 2 },
-  { page: 'Home, the first launch', words: 40, controls: 0,
+  { page: 'Home, the first launch', words: 25, controls: 0,
     calm: () => home({ data: { domains: [] }, ask: null, carry: { conversations: [], added: null }, hello: true, note: null }),
     bad: () => home({ data: { domains: [] }, left: { known: true, projects: [], items: [item('section:get-started', 'section', 'amber', 'Add an API key', 'x'), item('section:your-brain', 'section', 'amber', 'Name your first domain', 'x')] }, ask: null, carry: { conversations: [], added: null }, hello: true, note: null }), needs: 2 },
 ];

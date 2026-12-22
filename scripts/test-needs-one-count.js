@@ -73,7 +73,7 @@ ok(needs5[0].fix.kind === 'door' && needs5[0].fix.target.length === 5 && needs5[
 const needs1 = HM.homeNeeds({ now: NOW, projects: [five[0]] });
 ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind === 'door' && needs1[0].fix.door.flow === 'folder' && !needs1[0].count, 'one project keeps its own row, its door at that project’s folder');
 const html = PG.homePageHtml({ levels: HM.homeLevels(needs5, null) });
-ok((html.match(/<button(?![^>]*class="kit-mk-door[ "])[^>]*data-setup-door=/g) || []).length === 1 && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5 and ONE door');
+ok((html.match(/<button(?![^>]*class="kit-mk-door[ "])[^>]*data-setup-door=/g) || []).length === 1 && /Needs you <span class="hm-lvl-count"[^>]*>(?:<svg.*?<\/svg>)?5</.test(html), 'the page draws the one row with the badge 5 and ONE door');
 
 console.log('\n§3 ONE count: header, badge, rail, and sidebar ◆ marks from one world');
 {

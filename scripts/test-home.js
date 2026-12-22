@@ -328,6 +328,9 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   ok(PM.monogram('claude-desktop', 'Claude app') === 'CA', 'E3: the Claude app chip reads "CA"');
 }
 
+// The REAL rule, so Home's item shape (snoozeItemOf) and the server's fingerprint are one.
+const RULES = [{ ...(await import('../src/public/next/shared/needs-snooze-rule.js')), name: 'real rule' }];
+
 section('§12 v4.13.0 N-8 — snooze: "Not now · back in 3 days" on optional needs only');
 for (const RULE of RULES) {
   console.log('  — with the ' + RULE.name);
@@ -611,7 +614,7 @@ section('§19 v4.23.0 — Carry on: the last conversation, the last project, the
   const h = page([], { carry: CARRY.carryCards({ ...base, projects: PROJECTS, tasks, presence: pres }) });
   const w = words(h);
   ok(/Project tidepool 1 of 5 done · 2 agents at work/.test(w), '★ the picture’s words: canceled tasks are not counted, nor agents of another project', w);
-  ok((h.match(/<rect data-part="off"/g) || []).length === 2 && (h.match(/<rect /g) || []).length === 5 + 3, 'one part per task; the source’s pages by kind');
+  ok((h.match(/<rect data-part="off"/g) || []).length === 2 && (h.match(/<rect data-part=/g) || []).length === 5 + 3, 'one part per task; the source’s pages by kind');
   ok(/Conversation Question a 1 2 3 4 5 \+2 7 pages quoted, 1 hr ago/.test(w) && /cur-sb-dot-2/.test(h), 'five numbered pages in the domain’s colour, the rest counted', w);
   ok(/Added Notes on the Analytical Engine Early Computing · 23 pages/.test(w), 'the source, its domain and its pages');
   ok(/data-hm-act="conversation" data-hm-target="night-sky" data-hm-id="a"/.test(h) && /data-hm-act="open" data-hm-domain="projects" data-hm-project="tidepool"/.test(h) && /data-hm-act="added" data-hm-target="early-computing"/.test(h), '★ each opens the thing it names');
