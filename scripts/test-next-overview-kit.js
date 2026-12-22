@@ -162,14 +162,16 @@ const shape = (html) => tags(html)
 // "the grid holds six figures on a domain", "Domains: …its panel body IS the
 // domains.overview explainer" and the Domains ⓘ anatomy (the strip's ⓘ left
 // with it; the ⓘ-in-the-head anatomy is the kit's own, §4 and §6).
-const SMODEL = await import('../src/public/next/views/sync/model.js');
-const SPAGE = await import('../src/public/next/views/sync/page.js');
+// v4.23.0: the Sync page's Pro strip left with its tabs; the second view here is
+// five figures as that strip drew them, through the same kit renderer.
 function domainsOverview() {
-  const head = SPAGE.syncHeader({ pro: true, connected: true, sentence: 'x.', tab: 'pending',
-    tiles: SMODEL.syncTiles({ status: { ahead: 2, changedFiles: 3, lastSync: '2026-09-17T10:00:00Z' }, remote: { behind: 1, checkedAt: '2026-09-17T10:00:00Z' }, domains: ['alpha', 'beta'] }, Date.parse('2026-09-18T10:00:00Z')) });
-  const i = head.indexOf('<section class="cur-ov"');
-  const j = head.indexOf('</section>', i);
-  return i < 0 ? '' : head.slice(i, j + '</section>'.length);
+  return renderOverview({ id: 'syn-ov', eyebrow: 'Overview', cards: [
+    { label: 'Not on GitHub', value: '3', sub: 'files changed here' },
+    { label: 'In commits', value: '2', sub: 'committed, not pushed' },
+    { label: 'Not here yet', value: '1', sub: 'on GitHub · checked 1 day ago' },
+    { label: 'Last backed up', value: '1 day ago', sub: 'from this computer' },
+    { label: 'Domains', value: '2', sub: 'in this backup' },
+  ] });
 }
 
 const XP = await import('../src/public/next/shared/explainer.js');
