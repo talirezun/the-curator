@@ -615,7 +615,8 @@ function hearStatus(d, token) {
   live.heard = now;
   if (d.job && !currentSyncRun()) { adoptServerSyncJob({ running: d.job }); return; }
   if (!was || currentSyncRun()) return;
-  if (now.auto && now.auto !== was.auto && auto.lastOutcome === 'sent' && isNews(now.auto)) {
+  // One this page followed is said by sayAutoRun, with its number.
+  if (!live.auto && now.auto && now.auto !== was.auto && auto.lastOutcome === 'sent' && isNews(now.auto)) {
     sayHeard('Automatic backup sent your changes', 'there', 'page', now.auto, token);
   } else if (now.handoff && now.handoff !== was.handoff && isNews(now.handoff)) {
     const h = d.lastHandoff;
@@ -770,7 +771,9 @@ function onSyncRunChanged(mountToken) {
 /** An automatic backup this page followed has ended: what it sent. (A refusal or a pause is the Automatic backup row's.) */
 function sayAutoRun(ran, token) {
   const auto = (state.status && state.status.auto) || {};
-  const send = (ran.steps || []).find((x) => x && x.id === 'send' && x.state === 'done');
+  // Its last reading was taken while it went: the server keeps no finished automatic run, the status says it was sent.
+  if (live) live.auto = false;
+  const send = (ran.steps || []).find((x) => x && x.id === 'send' && x.state !== 'failed');
   if (auto.lastOutcome !== 'sent' || !send) return;
   sayHeard('Automatic backup sent ' + (send.n > 0 ? send.n + (send.n === 1 ? ' change' : ' changes') : 'your changes'), '', '', auto.lastAt || ran.at, token);
 }

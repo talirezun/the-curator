@@ -158,7 +158,9 @@ try {
     }
   };
   const open = async (o = {}, l = {}) => {
-    if (held) { held.destroy(); held = null; }
+    // A run left open is answered: a browser sends a request whose connection broke once more.
+    if (held) { W.running = null; send(held, 500, { error: 'The suite went on.' }); held = null; await delay(300); }
+    await page.navigate('about:blank');
     world(o);
     await setLook({ theme: 'light', w: 1240, h: 900, ...l });
     await page.navigate(origin + '/api/version');
@@ -443,6 +445,7 @@ try {
     step('375 px: the parcel travels down the line', (await seen()).moving.includes('kl-y'));
     await setLook({ motion: 'reduce', w: 1240, h: 900 }); await delay(400);
     const s = await seen();
+    if (!s.run) throw new Error('no runner: ' + JSON.stringify(s) + JSON.stringify(W.running));
     const mid = await page.evaluate(() => { const a = document.querySelector('.kl-run > span').getBoundingClientRect(); const b = document.querySelector('.kl-r').getBoundingClientRect(); return Math.abs((a.left + a.width / 2 - b.left) / b.width - 0.5); });
     step('reduced motion: nothing moves in the picture, the parcel stands half way, the words are the same', s.moving.length === 0 && mid < 0.02 && s.line === 'Bringing in 21 changes…', { s, mid });
     await shot('3g-reduced');

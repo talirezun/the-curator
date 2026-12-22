@@ -32,7 +32,7 @@ const TITLES = Object.freeze({ look: 'Look for changes here', ask: 'Ask GitHub',
 export function viewSteps(steps) {
   const list = Array.isArray(steps) ? steps.filter((s) => s && typeof s.id === 'string') : [];
   const by = Object.fromEntries(list.map((s) => [s.id, s]));
-  const after = (a, b) => !!(a && b && Date.parse(a.startedAt) >= Date.parse(b.startedAt));
+  const after = (a, b) => !!(a && b && Date.parse(a.startedAt) > Date.parse(b.startedAt));
   // The second look: it began after the join (or, with nothing to bring in, after GitHub was asked).
   const again = by.look && (after(by.look, by.join) || (by.ask && by.ask.state !== 'doing' && after(by.look, by.ask)));
   return ORDER.map((id) => {
@@ -67,9 +67,15 @@ export function agoWords(ms) {
 }
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** The step a frame is at: the one that goes, else the last that ended. */
+function nowIn(frame) {
+  const f = frame || [];
+  return f.find((s) => s.state === 'doing') || [...f].reverse().find((s) => s.state !== 'waiting') || null;
+}
+
 /** The line while a run goes. */
 export function runLine(frame, { auto = false, now = Date.now() } = {}) {
-  const s = [...(frame || [])].reverse().find((x) => x.state !== 'waiting');
+  const s = nowIn(frame);
   if (!s) return { state: 'doing', words: auto ? 'Automatic backup…' : 'Backing up…' };
   const t = Date.parse(s.startedAt);
   const ms = s.state === 'doing' && !s.quick && Number.isFinite(t) ? now - t : 0;
@@ -211,7 +217,7 @@ export function livePicture(m) {
   const o = !going && m.outcome ? m.outcome : null;
   const failed = o && o.ok === false && !m.ask ? o : null;
   const frame = m.frame || (o && o.steps ? viewSteps(o.steps) : null);
-  const last = going && m.frame ? [...m.frame].reverse().find((s) => s.state !== 'waiting') : null;
+  const last = going ? nowIn(m.frame) : null;
   const step = last && last.state === 'doing' ? last : null;
   const phoneRuns = !!(m.phoneJob && m.phoneJob.state === 'doing');
   const phoneSends = phoneRuns && (m.phoneJob.steps || []).some((s) => s && s.id === 'phone-send' && s.state === 'doing');

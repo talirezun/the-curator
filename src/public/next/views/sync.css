@@ -329,6 +329,7 @@
 .syn-map .kl-place { min-width: 0; padding: 14px 10px; }
 .syn-map .kl-place b, .syn-out b { max-width: 100%; }
 .syn-map .kl-place small { flex-wrap: wrap; }
+.syn-map .kl-place .syn-link { font-size: var(--text-sm); }
 .syn-main { position: relative; display: grid; min-height: 72px; }
 .syn-num { position: absolute; top: 50%; transform: translateY(-50%); font: 600 var(--text-sm)/1.25 var(--font-sans); color: var(--text); }
 .syn-num.is-up { right: calc(50% + 24px); text-align: right; }
@@ -348,8 +349,8 @@
 .syn-out-more, .syn-out .kl-share { grid-column: 2 / -1; }
 /* The branch to it, and the trunk they share. */
 .syn-out::before { content: ""; position: absolute; right: 100%; top: 50%; width: 20px; border-top: 2px solid var(--border-strong); }
-.syn-out::after { content: ""; position: absolute; left: -21px; top: -11px; height: calc(50% + 12px); border-left: 2px solid var(--border-strong); }
-.syn-out:not(:first-child)::after { top: calc(-50% - 9px); height: calc(100% + 9px); }
+.syn-out::after { content: ""; position: absolute; left: -21px; top: -11px; height: calc(100% + 12px); border-left: 2px solid var(--border-strong); }
+.syn-out:last-child::after { height: calc(50% + 12px); }
 .syn-out.is-wait::before { border-top-style: dashed; border-color: var(--st-wait); }
 .syn-out.is-lit::before { border-color: var(--st-done); }
 .syn-out.is-bad::before { border-color: var(--st-fail); }
@@ -366,7 +367,7 @@
   .syn-out { grid-template-columns: 26px minmax(0, 1fr) auto; }
   .syn-out-state { grid-column: 3; max-width: 140px; text-align: right; }
   .syn-out::before { width: 42px; }
-  .syn-out::after, .syn-out:not(:first-child)::after { left: -43px; top: -5px; height: calc(100% + 10px); }
+  .syn-out::after { left: -43px; top: -5px; height: calc(100% + 10px); }
   .syn-out:first-child::after { top: 50%; height: calc(50% + 5px); }
   .syn-out:not(:first-child):last-child::after { height: calc(50% + 5px); }
   .syn-out:only-child::after { display: none; }
