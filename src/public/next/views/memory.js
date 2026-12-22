@@ -491,11 +491,7 @@ const FOCUSABLE_IDS = [
   'mem-ws-active', 'mem-new-project', 'mem-fnd-to-domains',
 ];
 
-// Where focus goes when the exact control did not come back. "Show more" is
-// the case that matters: expanding the journal REMOVES the button (there is
-// no more to show), so restoring by id alone would drop focus every time it
-// worked. The journal's own summary is the nearest stable thing the user was
-// just inside.
+// Where focus goes when the exact control did not come back.
 const FOCUS_FALLBACK = {
   // Keep it and Dismiss remove themselves: the handoff they were about is where the keyboard
   // lands; a finished Delete is replaced by its outcome, whose Dismiss is next.
@@ -1039,21 +1035,11 @@ function tickAges() {
  *   1. the ages that follow the SHARED clock's contract (`data-age-at`,
  *      shared/age-ticker.js) — the MEMORY tile, the Handoffs fold summary and
  *      every rail row — run here rather than on a second timer;
- *   2. the freshness DOTS, re-banded from the stamp they carry;
- *   3. the rail's Active / Idle cut, repainted (the rail only, never render())
+ *   2. the rail's Active / Idle cut, repainted (the rail only, never render())
  *      only when the clock alone has moved a project across 24 hours.
  */
 function tickRest(now) {
   tickSharedAges(document, now);
-  // The DOTS. Each carries the stamp it was banded on (`freshDotHtml`), and is
-  // re-banded through the same `freshnessTier` — a class write, only on change.
-  const dots = document.querySelectorAll('[data-mem-fresh-at]');
-  for (let i = 0; i < dots.length; i++) {
-    const t = Date.parse(dots[i].getAttribute('data-mem-fresh-at') || '');
-    if (!Number.isFinite(t)) continue;
-    const want = 'fresh-dot fresh-' + freshnessTier(Math.max(0, Math.round((now - t) / 1000)));
-    if (dots[i].getAttribute('class') !== want) dots[i].setAttribute('class', want);
-  }
   // THE GROUPING. Active/Idle is a function of the clock: a project crosses
   // into Idle at 24 h with no save anywhere. The rail is repainted — the rail
   // only, never render() — when, and only when, that cut moved.
@@ -2387,6 +2373,8 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
   const identity = identityMap && typeof identityMap === 'object' && !Array.isArray(identityMap) ? identityMap : {};
   const domains = [...new Set(rows.map((p) => String(p.domain)))];
   const call = (fn, p) => (typeof fn === 'function' ? fn(p) || '' : '');
+  // The domain is the row's colour, and its words for a screen reader. Two projects of one name in two domains show it.
+  const names = rows.map((p) => p.project);
   const list = rows.map((p, i) => ({ p, i, d: domains.indexOf(String(p.domain)), need: typeof o.needs === 'function' && o.needs(p) === true, live: isActiveAge(effectiveSave(p).seconds) }))
     .sort((a, b) => Number(b.need) - Number(a.need) || a.d - b.d || a.i - b.i);
   const rowHtml = ({ p }) => {
@@ -2401,7 +2389,8 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
       id: 'mem-row-' + String(p.domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
       name: p.project,
       dotClass: Object.prototype.hasOwnProperty.call(identity, p.domain) ? identitySlotClass(identity[p.domain]) : '',
-      badgesHtml: door ? '' : call(o.markOf, p),
+      figure: names.filter((n) => n === p.project).length > 1 ? String(p.domain) : '',
+      badgesHtml: '<span class="visually-hidden"> in ' + escapeHtml(p.domain) + '</span>' + (door ? '' : call(o.markOf, p)),
       active, ariaCurrent: active,
       stateClass: has ? '' : 'mem-row-quiet',
       data: { 'mem-domain': p.domain, 'mem-project': p.project },

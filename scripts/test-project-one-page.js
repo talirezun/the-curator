@@ -192,7 +192,7 @@ section('§6 the panels');
 
 section('§7 the list on the left');
 {
-  const G = run(['effectiveSave', 'isActiveAge', 'renderProjectGroups'], { ACTIVE_TIERS: ['live', 'recent', 'today'], freshnessTier: (s) => (Number.isFinite(s) && s < 86400 ? 'today' : 'old'), renderSidebarRow: SB.renderSidebarRow, renderSidebarGroup: SB.renderSidebarGroup, identitySlotClass: SB.identitySlotClass, linkButton: BTN.linkButton, fmtCount: FM.fmtCount, IDLE_SHOWN: 3 });
+  const G = run(['effectiveSave', 'isActiveAge', 'renderProjectGroups'], { escapeHtml: (x) => String(x), ACTIVE_TIERS: ['live', 'recent', 'today'], freshnessTier: (s) => (Number.isFinite(s) && s < 86400 ? 'today' : 'old'), renderSidebarRow: SB.renderSidebarRow, renderSidebarGroup: SB.renderSidebarGroup, identitySlotClass: SB.identitySlotClass, linkButton: BTN.linkButton, fmtCount: FM.fmtCount, IDLE_SHOWN: 3 });
   const p = (project, x = {}) => ({ domain: 'd', project, scopeCount: 1, writtenAt: ago(x.old ? 9000 : 10), ...x });
   const order = (h) => [...h.matchAll(/data-mem-project="([^"]+)"/g)].map((m) => m[1]).join();
   const eyebrows = (h) => [...h.matchAll(/cur-eyebrow">([^<]*)</g)].map((m) => m[1]).join(' | ');

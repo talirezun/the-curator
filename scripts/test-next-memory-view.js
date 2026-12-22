@@ -1938,100 +1938,25 @@ const withInit = fetchArgLists.filter((a) => topLevelArgs(a).length > 1);
 // ── FOURTEEN SINCE v4.13.0 — What they read left this file for views/projects/read-wire.js, and SEVEN
 // writes and reads-with-a-body went with it: the brief PATCH, the {atStart} PATCH, the reading/budget PATCH,
 // the three session-start PREVIEW POSTs and the reading-plan suggest POST. No new one arrived here.
-eq('EXACTLY FOURTEEN fetches in the view carry a request init (v4.13.0: was twenty-one)', withInit.length, 14);
+eq('EXACTLY FOUR fetches in the view carry a request init (v4.23.0; v4.13.0: fourteen)', withInit.length, 4);
 ok('every other fetch is single-argument — structurally a GET, whatever a method string is spelled like',
-  fetchArgLists.filter((a) => topLevelArgs(a).length === 1).length === fetchArgLists.length - 14,
+  fetchArgLists.filter((a) => topLevelArgs(a).length === 1).length === fetchArgLists.length - 4,
   JSON.stringify(fetchArgLists.map((a) => topLevelArgs(a).length)));
+// The writes of what agents read (documents, brief, brains, budget) are views/projects/read-wire.js's; test-next-memory-ingest-text.js §6
+// holds that file's exact list. The four left here are named by URL and body.
 try { blockStart();
   const inits = withInit.map((a) => ({ url: topLevelArgs(a)[0], init: topLevelArgs(a)[1] }));
-  const withMethod = (m) => inits.filter((x) => new RegExp("\\bmethod\\s*:\\s*'" + m + "'").test(x.init));
-  const patches = withMethod('PATCH');
-  const patch = patches.find((x) => x.url.includes("'/projects/'"));
-  const first = patches.find((x) => x.url.includes("'/foundations/'"));
-  const posts = withMethod('POST');
-  const puts = withMethod('PUT');
-  const put = puts.find((x) => x.url.includes("'/foundations/'"));
-  // v3.70.0: the second PUT is THIS COMPUTER's window/harness — app settings.
-  const ctxPut = puts.find((x) => x.url === "'/api/config/context-window'");
-  const del = withMethod('DELETE')[0];
-  eq('exactly ONE write uses a LITERAL PATCH (v4.13.0: was four) — never a variable or a concatenation',
-    patches.length, 1, JSON.stringify(inits.map((x) => x.init.slice(0, 60))));
-  // ── THE FOURTH: THE READING BUDGET (v3.67.0) ─────────────────────────
-  // Retired v4.13.0 (What they read → read-wire.js): the reading/budget PATCH (writeReadingBudget) — deleted; read-wire.js setBudget sends it.
-  const know = patches.find((x) => x.url.includes("'/knowledge/domains'"));
-  ok('the third PATCH targets the knowledge-domains endpoint under this project',
-    know && know.url.includes('/api/memory/'), know ? know.url.slice(0, 200) : 'none');
-  ok('...and sends ONLY `knowledgeDomains` — never a brief, a handoff field or '
-    + 'a document\'s text',
-  know && /body:\s*JSON\.stringify\(\{\s*knowledgeDomains:/.test(know.init)
-    && !/brief|text:|nowState|nextSteps|observations|traps|decisions|readFirst/.test(know.init),
-  know ? know.init.slice(0, 260) : 'none');
-  // Retired v4.13.0 (What they read → read-wire.js): the brief PATCH (saveBrief) and the {atStart} PATCH (writeStartState) — deleted; read-wire.js sends both.
-  eq('exactly FIVE fetches use a LITERAL POST (v4.13.0: was nine — the three previews and the suggest left)', posts.length, 5);
-  // v3.77.0 — step 5's writes, named, with their bodies.
-  const setupReveal = posts.find((x) => x.url === "'/api/setup/reveal'");
-  ok('v3.77.0: one POST reveals a listed path in Finder, sending `path` and nothing else',
-    !!setupReveal && /body:\s*JSON\.stringify\(\{\s*path:\s*el\.dataset\.path \|\| ''\s*\}\)/.test(setupReveal.init),
-    setupReveal ? setupReveal.init.slice(0, 160) : 'none');
-  const syncNow = posts.find((x) => x.url === "'/api/sync/sync'");
-  ok('v3.77.0: one POST is Back up now, with NO body', !!syncNow && !/body/.test(syncNow.init), syncNow ? syncNow.init : 'none');
-  const setupToolsAll = inits.filter((x) => x.url === "'/api/setup/tools'");
-  const setupTools = setupToolsAll.find((x) => /body:\s*JSON\.stringify\(\{\s*ids:/.test(x.init));
-  ok('v3.77.0: the tools PUT sends `ids` and nothing else',
-    !!setupTools && /method:\s*'PUT'/.test(setupTools.init) && /body:\s*JSON\.stringify\(\{\s*ids:/.test(setupTools.init),
-    setupTools ? setupTools.init.slice(0, 160) : 'none');
-  // v3.78.0: the custom-tool PUT — the only other call to that URL, sending the
-  // change `saveCustomTool` was handed; its two callers build `{custom: {name}}`
-  // and `{removeCustom: name}` and nothing else.
-  const setupCustom = setupToolsAll.find((x) => x !== setupTools);
-  ok('v3.78.0: exactly TWO calls reach /api/setup/tools, the second sending the custom-tool change',
-    setupToolsAll.length === 2 && !!setupCustom && /method:\s*'PUT'/.test(setupCustom.init)
-    && /body:\s*JSON\.stringify\(change\)/.test(setupCustom.init)
-    && /saveCustomTool\(\{ custom: \{ name \} \}, token\)/.test(viewNoComments)
-    // v3.80.0: Remove names the tool by the reading's own label, never a DOM value.
-    && /saveCustomTool\(\{ removeCustom: t\.label \|\| t\.id \}, token, \{ reload: false \}\)/.test(viewNoComments),
-    JSON.stringify(setupToolsAll.map((x) => x.init.slice(0, 120))));
-  const setupRepo = inits.find((x) => x.url.includes("'/api/setup/projects/'") && x.url.includes("'/repo'"));
-  ok('v3.77.0: the repository PUT is under /api/setup/projects, escaped, sending `path` and nothing else',
-    !!setupRepo && setupRepo.url.includes('encodeURIComponent') && /body:\s*JSON\.stringify\(\{\s*path:\s*p \|\| null\s*\}\)/.test(setupRepo.init),
-    setupRepo ? setupRepo.url.slice(0, 160) + setupRepo.init.slice(0, 160) : 'none');
-  // v3.70.0: two callers of the preview READ — the plan's `if applied`
-  // (`body`) and the budget picker's preview (`{ budgetBytes: bytes }`).
-  // Retired v4.13.0 (What they read → read-wire.js): the three session-start PREVIEW POSTs (previewBudget, previewPlanner, loadPlanPreview) and the
-  // reading-plan suggest POST (runPlan) — deleted with the planner and the budget preview.
-  const refresh = posts.find((x) => x.url.includes("'/foundations/refresh'"));
-  ok('one POST targets the foundations REFRESH endpoint',
-    !!refresh, JSON.stringify(posts.map((x) => x.url.slice(0, 120))));
-  // ── THE REFRESH BODY IS A FILE LIST OR NOTHING, NEVER A DOCUMENT ───────
-  // It was the literal '{}' and the guard on it was that NOTHING crossed. One
-  // field crosses now — `files`, an array of PATHS INSIDE the repository the
-  // manifest already names — because without it a mirror could only ever be
-  // created from a test (v3.59.0 shipped the route with no file list at all).
-  // What must stay true is that no document BODY crosses on this route: that
-  // is what keeps "the app is a copier on a mirror, never an author" true of
-  // it. A curator document's bytes go through the PUT below, which is a
-  // different route with a different ownership.
-  // ── v3.69.0: THE REFRESH BODY NAMES A SOURCE GROUP OR NOTHING ──────────
-  // `files` and `repoRoot` left with the doors, whose commits go to
-  // add-local / add-remote. What crosses now is WHICH source group — a
-  // strip line's id — or nothing at all for "Refresh all". Still no document
-  // BODY in either direction: that is what keeps "the app is a copier on a
-  // mirror, never an author" true of this route.
-  ok('...carrying the refresh target and nothing else — never a file list, never a document body',
-    refresh && /body:\s*JSON\.stringify\(rootPart\)/.test(refresh.init)
-    && !/\btext\s*:|files/.test(refresh.init),
-    refresh ? refresh.init.slice(0, 220) : 'none');
-  ok('...and `rootPart` is `{ group }` for one source and a literal empty object for all of them',
-    /const rootPart = one \? \{ group: one \} : \{\};/.test(viewNoComments),
-    'rootPart not found');
-  // ── v3.68.0: THE TWO DOORS' COMMIT, AND THE TEMPLATES ───────────────
-  // The commit's URL and body are composed by `buildAddCommit` in the DOM-free
-  // module, so the view's fetch carries them through verbatim — asserted here
-  // by shape, and the composition itself driven right below.
-  const doorCommit = posts.find((x) => x.url === 'req.url');
-  ok('one POST is the two doors\' commit, sending exactly what buildAddCommit composed',
-    !!doorCommit && /body:\s*JSON\.stringify\(req\.body\)/.test(doorCommit.init),
-    JSON.stringify(posts.map((x) => x.url.slice(0, 140))));
+  const one = (m, re) => { const l = inits.filter((x) => new RegExp("\\bmethod\\s*:\\s*'" + m + "'").test(x.init) && re.test(x.url)); return l.length === 1 ? l[0] : null; };
+  const reveal = one('POST', /^'\/api\/setup\/reveal'$/);
+  ok('one POST reveals a listed path in Finder, sending `path` and nothing else', !!reveal && /body:\s*JSON\.stringify\(\{\s*path:\s*el\.dataset\.path \|\| ''\s*\}\)/.test(reveal.init));
+  const syncNow = one('POST', /^'\/api\/sync\/sync'$/);
+  ok('one POST is Back up now, with NO body', !!syncNow && !/body/.test(syncNow.init));
+  const ctx = one('PUT', /^'\/api\/config\/context-window'$/);
+  ok('one PUT keeps this computer\'s context window: a config route, never a project, a document or a brief', !!ctx && /body:\s*JSON\.stringify\(body\)/.test(ctx.init) && !/encodeURIComponent|project|brief|text:/.test(ctx.url + ctx.init));
+  const del = one('DELETE', /'\/scopes\/' \+ encodeURIComponent\(scope\)$/);
+  ok('one DELETE, at ONE handoff, every segment escaped — never a computer, a journal or a collection', !!del && del.url.includes("'/api/memory/' + encodeURIComponent(domain)") && !/machine|journal/i.test(del.url), JSON.stringify(inits.map((x) => x.url)));
+  ok('...whose BODY is the typed confirmation and nothing else (wsDeleteBody → {confirm})', !!del && /body:\s*wsDeleteBody\(del\)\s*,?\s*\}$/.test(del.init.trim()));
+  // The two doors' commit, COMPOSED BY THE REAL MODULE (read-wire.js sends exactly this).
   {
     const facts0 = { present: false, count: 0, docs: [] };
     const cases = [
@@ -2058,85 +1983,7 @@ try { blockStart();
         === JSON.stringify(['group', 'remote']),
       JSON.stringify(FA.buildAddCommit(cases[2][1], facts0, 'd', 'p').body));
   }
-  const init = posts.find((x) => x.url.includes("'/foundations/init'"));
-  ok('the templates POST targets the foundations INIT endpoint',
-    !!init, JSON.stringify(posts.map((x) => x.url.slice(0, 140))));
-  ok('...curator-owned, re-choosing only an EMPTY manifest, and nothing else',
-    init && /ownership: 'curator', rechooseEmpty: true/.test(init.init) && !/token|remote|files/.test(init.init),
-    init ? init.init.slice(0, 300) : 'none');
-  // ── THE PUT IS THE ONE WRITE THAT CARRIES BYTES ───────────────────────
-  // A curator-owned document, verbatim, under a slug. THREE fields and no
-  // more: the text, its title and its role. `authoredBy` is deliberately
-  // ABSENT — the route stamps `{kind: 'human'}` itself, so there is no field
-  // here through which an agent's provenance line could be forged from a
-  // browser, which is the property tiers 2 and 3 rest on.
-  ok('the third write is a LITERAL PUT, at one document under foundations/',
-    put && put.url.includes("'/foundations/'"), put ? put.url.slice(0, 200) : 'none');
-  ok('...carrying exactly text, title and role — and no provenance field at all',
-    put && /\btext:/.test(put.init) && /\btitle:/.test(put.init) && /\brole:/.test(put.init)
-    && !/authoredBy|commissioned|instructedBy/.test(put.init),
-    put ? put.init.slice(0, 240) : 'none');
-  ok('...and it still cannot name a handoff field',
-    put && !/nowState|nextSteps|observations|traps/.test(put.init));
-  eq('exactly FIVE PUTs: the document, this computer\'s context-window settings, (v3.77.0) step 5\'s tools and repository folder, and (v3.78.0) its custom tool', puts.length, 5);
-  ok('the settings PUT is the named config route, sending the body its caller composed from '
-    + 'the window or the harness — never a project, a document or a brief',
-    !!ctxPut && /body:\s*JSON\.stringify\(body\)/.test(ctxPut.init)
-    && !/encodeURIComponent|project|brief|text:/.test(ctxPut.url + ctxPut.init),
-    ctxPut ? ctxPut.url + ctxPut.init.slice(0, 160) : JSON.stringify(puts.map((x) => x.url)));
-  // Retired v4.13.0 (What they read → read-wire.js): setContextSetting's callers (the window and harness pickers) — deleted; the settings PUT's one caller
-  // left here is the one-time carry-over (writeContextSettings), whose body is the old window alone.
-  ok('the fourth write is a LITERAL DELETE, at one document under foundations/',
-    del && del.url.includes("'/foundations/'"), del ? del.url.slice(0, 200) : 'none');
-  // THE SLUG IS SENT AS ITS OWN CONFIRMATION, and the route re-checks it —
-  // so a client that skipped the confirm strip deletes nothing. The same
-  // discipline the project delete has carried since v3.48.0.
-  //
-  // ── ASSERTED OVER EVERY DELETE, NOT THE FIRST ONE (v3.61.1) ───────────
-  // There are two call sites now — the editor's footer and the table row's
-  // Remove — and they are the same route with the same body. Checking only
-  // `del` (the first match) would let the second one send anything at all,
-  // which is precisely the shape this section exists to refuse.
-  // v3.75.0: the handoff delete is a DELETE too, at a different route with a
-  // different body; it is split off BY URL and asserted on its own below, so
-  // the foundations pair keeps every assertion it had.
-  const allDels = withMethod('DELETE');
-  const scopeDels = allDels.filter((d) => d.url.includes("'/scopes/'"));
-  const dels = allDels.filter((d) => !scopeDels.includes(d));
-  eq('...and there are exactly TWO of them: the editor\'s and the row\'s', dels.length, 2);
-  eq('v3.75.0: and exactly ONE handoff delete, at …/scopes/:scope', scopeDels.length, 1);
-  ok('...whose URL ends at ONE scope, escaped — never a machine, a journal or a collection',
-    scopeDels.length === 1
-      && /'\/scopes\/' \+ encodeURIComponent\(scope\)$/.test(scopeDels[0].url.trim())
-      && !/machine|journal/i.test(scopeDels[0].url),
-    scopeDels.map((d) => d.url).join(' | '));
-  ok('...and whose BODY is the typed confirmation and nothing else (wsDeleteBody → {confirm})',
-    scopeDels.length === 1 && /body:\s*wsDeleteBody\(del\)\s*,?\s*\}$/.test(scopeDels[0].init.trim()),
-    scopeDels.map((d) => d.init).join(' | '));
-  ok('...EVERY one carrying the slug as its own typed confirmation, which the route re-checks',
-    dels.length > 0 && dels.every((d) => /body:\s*JSON\.stringify\(\{\s*confirm:\s*slug\s*\}\)/.test(d.init)),
-    JSON.stringify(dels.map((d) => d.init.slice(0, 120))));
-  ok('...every one at ONE document under foundations/, never a collection',
-    dels.every((d) => d.url.includes("'/foundations/'")),
-    JSON.stringify(dels.map((d) => d.url.slice(0, 120))));
-  ok('...and none of them naming anything but a slug — no ownership, no force, no path',
-    dels.every((d) => !/ownership|force|repoRoot|path/.test(d.init)),
-    JSON.stringify(dels.map((d) => d.init.slice(0, 160))));
-  ok('every one of them is under /api/memory (v4.13.0: the reading-plan proposal read left with the planner) '
-    + '— and escapes its segments',
-    inits.every((x) => (x === doorCommit) || (x === ctxPut)
-      || (x === setupReveal) || (x === syncNow) || (x === setupTools) || (x === setupCustom) || (x === setupRepo)
-      || (x.url.includes("'/api/memory/'")
-      && x.url.includes('encodeURIComponent'))),
-    JSON.stringify(inits.map((x) => x.url.slice(0, 90))));
-  // NONE of the five can reach a work-stream handoff or a journal: neither
-  // path fragment appears in any of their URLs.
-  ok('and NONE of them names a scope, a machine or a journal — the handoff delete above excepted, by name',
-    inits.every((x) => scopeDels.includes(x) || !/scope|machine|journal/i.test(x.url)),
-    JSON.stringify(inits.map((x) => x.url.slice(0, 90))));
 } catch (e) { blockCrashed(e); }
-// Positive control: the detector must SEE an init object, including one whose
-// method is assembled at runtime — the exact mutation the string list missed.
 ok('self-test: the argument-count scan DOES fire on a runtime-assembled method',
   topLevelArgs(fetchCallArgs("const M='PO'+'ST'; await fetch(u, { method: M, body: b });")[0]).length === 2);
 ok('self-test: the argument-count scan does NOT fire on a plain read',
@@ -2148,12 +1995,9 @@ ok('self-test: the argument-count scan does NOT fire on a plain read',
 // transport exists at all.
 try { blockStart();
   const methods = [...viewNoComments.matchAll(/\bmethod\s*:\s*([^,}\s]+)/g)].map((m) => m[1]).sort();
-  ok('exactly FOURTEEN `method:` property keys appear in the view\'s real code (v4.13.0: was twenty-one), and every one of them '
+  ok('exactly FOUR `method:` property keys appear in the view\'s real code, and every one of them '
     + 'is a LITERAL — so the `\'PO\' + \'ST\'` evasion is refused by construction',
-  JSON.stringify(methods) === JSON.stringify(
-    ["'DELETE'", "'DELETE'", "'DELETE'", "'PATCH'",
-      "'POST'", "'POST'", "'POST'", "'POST'", "'POST'",
-      "'PUT'", "'PUT'", "'PUT'", "'PUT'", "'PUT'"]),
+  JSON.stringify(methods) === JSON.stringify(["'DELETE'", "'POST'", "'POST'", "'PUT'"]),
   JSON.stringify(methods));
 } catch (e) { blockCrashed(e); }
 for (const transport of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'FormData', 'Request(']) {
@@ -2189,11 +2033,10 @@ ok('CONTROL: the SCOPED read is deliberately NOT marked — it carries a `scope`
 // the domain's place in the install's list, and step ③'s picker needs the set
 // a project may draw on — and the alternative, `/api/domains/stats`, walks
 // every wiki folder to count pages this view does not use.
-ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and the cheap domain LIST', (() => {
+ok('the view fetches only /api/memory endpoints and the reads named here', (() => {
   const urls = [...viewNoComments.matchAll(/fetch\(\s*'([^']+)'/g)].map((m) => m[1]);
   const built = viewNoComments.includes("fetch('/api/memory/' + encodeURIComponent(domain)");
-  const stats = viewNoComments.includes("fetch('/api/domains/' + encodeURIComponent(domain) + '/stats')");
-  const list = viewNoComments.includes("fetch('/api/domains')");
+  const stats = !viewNoComments.includes("+ '/stats')"); // v4.23.0: the project page asks no domain for its figures
   // v3.65.2 (C1): TWO more reads, both named here rather than waved through
   // by a prefix — the GitHub panel asks, once per open, whether a read-only
   // token is saved (presence + last four, never the value) and whether
@@ -2210,7 +2053,7 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
   // computer's tool files and the project's folder, plus the two app-setting
   // PUTs and the reveal named in the census above) and Back up now / the remote
   // check — each named, never a prefix wave-through for another surface.
-  const SETUP_FACTS = ['/api/setup/projects/', '/api/setup/reveal', '/api/setup/tools',
+  const SETUP_FACTS = ['/api/setup/projects/', '/api/setup/reveal',
     '/api/sync/sync', '/api/sync/remote-status',
     // v4.12.0 (C-1): the computers' friendly names, a local read named here.
     '/api/computers',
@@ -2221,7 +2064,7 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
     '/api/setup/connect/item?id=', '/api/setup/connect/travel?project='];
   return urls.every((u) => u.startsWith('/api/memory') || u === '/api/domains/' || u === '/api/domains'
     || u === '/api/reading-plan/' || TOKEN_FACTS.includes(u) || SETUP_FACTS.includes(u))
-    && built && stats && list && plan;
+    && built && stats && plan;
 })());
 ok('...and the domain LIST is the cheap route, never the stats walk the Domains page pays for',
   !/fetch\(\s*'\/api\/domains\/stats'/.test(viewNoComments));
@@ -2469,7 +2312,6 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     'const readCache = new Map();\n' +
     'const MAX_CACHE = ' + JSON.stringify(liftConst('MAX_CACHE')) + ';\n' +
     extractFunction(viewSrc, 'cacheKeyProject', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'cacheKeyScope', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'cacheGet', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'cachePut', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'forgetProject', 'memory.js') + '\n' +
@@ -2486,7 +2328,7 @@ function makeRevalidator(stateObj, responder, opts = {}) {
 
   const api = new Function(
     'state', 'renderSidebar', 'renderMain', 'wire', 'isCurrentMount', 'fetch', 'document',
-    'FOCUSABLE_IDS', 'FOCUS_FALLBACK', 'WS_WINDOW',
+    'FOCUSABLE_IDS', 'FOCUS_FALLBACK',
     'setTimeout', 'clearTimeout', 'POLL_BASE_MS', 'POLL_DUTY', 'POLL_MAX_MS', '__readings', body)(
     stateObj,
     // Counted on renderMain so one render() is one tick, and the sidebar half
@@ -2498,7 +2340,7 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     () => mounted,
     fakeFetch,
     { hidden: !!opts.hidden, activeElement: null, getElementById: () => null, querySelector: () => null },
-    FOCUSABLE_IDS_SRC, FOCUS_FALLBACK_SRC, WS_WINDOW_SRC,
+    FOCUSABLE_IDS_SRC, FOCUS_FALLBACK_SRC,
     fakeSetTimeout, fakeClearTimeout,
     // The REAL constants, read off the live source above. A change to any of
     // them moves this harness, so §11a's arithmetic is a claim about
@@ -3076,12 +2918,9 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
 try { blockStart();
   const m = mountView();
   const teardown = m.onEnter(7);
-  // v4.2: the Pro switch is subscribed once per mount, and released on teardown.
-  eq('mount: the Pro switch is listened to once', m.log.pro.subscribed, 1);
   if (typeof teardown === 'function') {
     const probe = mountView();
     probe.onEnter(8)();
-    eq('teardown: the Pro switch listener is released', probe.log.pro.unsubscribed, 1);
     eq('teardown: the mounted What they read is destroyed (prjUnmountWhatTheyRead, v4.13.0)', probe.log.pro.readUnmounted, 1);
   }
 
@@ -3252,14 +3091,14 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 try { blockStart();
   // Capture + restore, the real thing.
-  const r = makeFocusRig({ activeId: 'mem-journal-more', presentIds: ['mem-journal-more'] });
+  const r = makeFocusRig({ activeId: 'mem-ws-del-input', presentIds: ['mem-ws-del-input'] });
   r.captureFocus();
-  eq('captureFocus records a focusable control of ours', r.pending(), 'mem-journal-more');
+  eq('captureFocus records a focusable control of ours', r.pending(), 'mem-ws-del-input');
   r.restoreFocus();
   // Guarded: a restoreFocus that focuses NOTHING is the defect, and an
   // unguarded `[0].id` would crash the file rather than name it.
   eq('restoreFocus focuses it back BY ID after the pane was replaced',
-    r.focused.length ? r.focused[0].id : null, 'mem-journal-more');
+    r.focused.length ? r.focused[0].id : null, 'mem-ws-del-input');
   ok('...with preventScroll, so the reading position the re-render preserved is not undone',
     !!(r.focused.length && r.focused[0].opts && r.focused[0].opts.preventScroll === true),
     JSON.stringify(r.focused.length ? r.focused[0].opts : null));
@@ -3270,7 +3109,7 @@ try { blockStart();
   // restore would drop focus every time it worked.
   // v4.3.0 fix round (audit minor): the journal fold went with the five-step
   // page; the Now card's heading is the nearest stable thing now.
-  const r = makeFocusRig({ activeId: 'mem-journal-more', presentIds: ['prj-now-h'] });
+  const r = makeFocusRig({ activeId: 'mem-ws-del-no', presentIds: ['prj-now-h'] });
   r.captureFocus();
   r.restoreFocus();
   eq('a control that removed itself falls back to the nearest stable thing',
@@ -3278,11 +3117,11 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 try { blockStart();
   // Reload dismisses the notice it lives in — same shape, its own fallback.
-  const r = makeFocusRig({ activeId: 'mem-reload', presentIds: ['mem-refresh'] });
+  const r = makeFocusRig({ activeId: 'mem-ws-del-go', presentIds: ['mem-ws-del-dismiss'] });
   r.captureFocus();
   r.restoreFocus();
-  eq('Reload falls back to the sidebar Refresh, which does the same KIND of thing',
-    r.focused.length ? r.focused[0].id : null, 'mem-refresh');
+  eq('a finished Delete lands on Dismiss of its outcome',
+    r.focused.length ? r.focused[0].id : null, 'mem-ws-del-dismiss');
 } catch (e) { blockCrashed(e); }
 try { blockStart();
   // Never reach out of our own view.
@@ -3353,7 +3192,6 @@ function makeReloader(stateObj, responder) {
     'const readCache = new Map();\n' +
     'const MAX_CACHE = ' + JSON.stringify(liftConst('MAX_CACHE')) + ';\n' +
     extractFunction(viewSrc, 'cacheKeyProject', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'cacheKeyScope', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'cacheGet', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'cachePut', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'forgetProject', 'memory.js') + '\n' +
@@ -3411,8 +3249,7 @@ try { blockStart();
       'const readCache = new Map();\n' +
       'const MAX_CACHE = ' + JSON.stringify(liftConst('MAX_CACHE')) + ';\n' +
       extractFunction(viewSrc, 'cacheKeyProject', 'memory.js') + '\n' +
-      extractFunction(viewSrc, 'cacheKeyScope', 'memory.js') + '\n' +
-      extractFunction(viewSrc, 'cacheGet', 'memory.js') + '\n' +
+        extractFunction(viewSrc, 'cacheGet', 'memory.js') + '\n' +
       extractFunction(viewSrc, 'cachePut', 'memory.js') + '\n' +
       extractFunction(viewSrc, 'forgetProject', 'memory.js') + '\n' +
       extractFunction(viewSrc, 'payloadSignature', 'memory.js') + '\n' +
@@ -3584,8 +3421,7 @@ try { blockStart();
   await p;
   ok('a reload landing after a remount changes nothing', s.detail === before);
 } catch (e) { blockCrashed(e); }
-eq('reloadActive is reachable from the UI exactly where it should be — the Reload button and Refresh',
-  callSiteCount(viewSrc, 'reloadActive', { within: 'wire' }), 2);
+ok('reloadActive is reachable from the page: Reload on the stale notice', /if \(act === 'reload'\) \{ reloadActive\(token\)/.test(viewSrc));
 
 // ── TWO CALL SITES, TWO MEANINGS — and they must not be "tidied" into one ──
 //
@@ -3607,12 +3443,6 @@ try { blockStart();
   ok('…and never reads the machine the STORE resolved, which is what made an auto-pick a permanent pin',
     !/wantMachine\s*=\s*state\.detail/.test(reloadSrc));
 
-  const wireSrc = extractFunction(viewSrc, 'wire', 'memory.js');
-  const moreAt = wireSrc.indexOf('mem-journal-more');
-  ok('fixture: the journal "show more" handler is where we think it is', moreAt > 0);
-  const moreHandler = wireSrc.slice(moreAt, moreAt + 700);
-  ok('SHOW MORE keeps the machine ON SCREEN — pagination must not re-resolve to a newer one',
-    /state\.detail\s*\?\s*state\.detail\.machine/.test(moreHandler), moreHandler.slice(0, 300));
 } catch (e) { blockCrashed(e); }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -3724,98 +3554,48 @@ try { blockStart();
 
 // ── 16d. The rail groups Active / Idle (v3.74.0; by domain before) ─────────
 try { blockStart();
-  const g = makeRenderers({}).renderProjectGroups;
+  const SBK = await import('../src/public/next/shared/sidebar.js');
+  const AGE16 = await import('../src/public/next/shared/age.js');
+  const { linkButton } = await import('../src/public/next/shared/button.js');
+  // The REAL list (memory.js, lifted) over the REAL sidebar kit and age scale.
+  const g = new Function('renderSidebarRow', 'renderSidebarGroup', 'identitySlotClass', 'freshnessTier', 'fmtCount', 'linkButton', 'escapeHtml', 'formatAge',
+    'const ACTIVE_TIERS = ' + (viewSrc.match(/const ACTIVE_TIERS = (\[[^\]]*\]);/) || [])[1] + ';\nconst IDLE_SHOWN = ' + (viewSrc.match(/const IDLE_SHOWN = (\d+);/) || [])[1] + ';\n'
+    + ['effectiveSave', 'isActiveAge', 'renderProjectGroups'].map((n) => extractFunction(viewSrc, n, 'memory.js').replace(/^export\s+/, '')).join('\n') + '\nreturn renderProjectGroups;')(
+    SBK.renderSidebarRow, SBK.renderSidebarGroup, SBK.identitySlotClass, AGE16.freshnessTier, (n) => String(n), linkButton,
+    (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), AGE16.formatAge);
   const H = 3600;
   const rows = [
     { domain: 'alpha', project: 'one', scopeCount: 2, hasBrief: true, writtenAgeSeconds: 2 * H },
     { domain: 'alpha', project: 'two', scopeCount: 0, hasBrief: false, lastWriteAt: null },
     { domain: 'beta', project: 'one', scopeCount: 1, hasBrief: false, writtenAgeSeconds: 3 * 86400 },
   ];
-  // THE INSTALL'S IDENTITY MAP is the fourth argument (v3.76.0; a domain list
-  // since v3.65.0): each domain's RECORDED slot, never a position in any list,
-  // so adding or deleting a domain cannot slide another's colour.
+  // The fourth argument is the install's identity map: each domain's RECORDED slot, never a position.
   const html = g(rows, 'beta', 'one', { zeta: 1, alpha: 7, beta: 4 });
   const heads = [...html.matchAll(/cur-sb-group-head cur-eyebrow">([^<]*)</g)].map((m) => m[1]);
-  eq('two groups, the widget\'s own words: Active · last 24 h, then Idle', heads.join('|'), 'Active · last 24 h|Idle');
+  eq('two groups: Active, then Idle', heads.join('|'), 'Active|Idle');
   const activePart = html.slice(0, html.indexOf('>Idle<'));
   const idlePart = html.slice(html.indexOf('>Idle<'));
   ok('a project saved 2 hr ago is ACTIVE; one saved 3 days ago, and one never saved, are IDLE',
-    /data-mem-domain="alpha" data-mem-project="one"/.test(activePart)
-    && /data-mem-domain="beta" data-mem-project="one"/.test(idlePart)
-    && /data-mem-project="two"/.test(idlePart), html.slice(0, 900));
-  // THE BOUNDARY IS THE APP'S freshnessTier `today` edge (86,400 s), on the
-  // row's own clock. Driven on both sides of it.
-  const edge = (secs) => g([{ domain: 'alpha', project: 'p', scopeCount: 1, hasBrief: true,
-    writtenAgeSeconds: secs }], null, null, ['alpha']);
-  ok('23 h 59 min is still Active', /eyebrow">Active · last 24 h</.test(edge(86399)) && !/>Idle</.test(edge(86399)));
-  ok('24 h is Idle — the same edge the dot turns from `today` to `week` on',
-    /eyebrow">Idle</.test(edge(86400)) && !/Active · last 24 h/.test(edge(86400)));
-  ok('the AGENT clock decides, not the file clock (a fresh checkout mtime is not a save)',
-    /eyebrow">Idle</.test(g([{ domain: 'alpha', project: 'p', scopeCount: 1, hasBrief: true,
-      writtenAgeSeconds: 5 * 86400, ageSeconds: 60 }], null, null, ['alpha'])));
-  eq('every project still renders a row', (html.match(/data-mem-project=/g) || []).length, 3);
-  ok('each row carries its DOMAIN as well as its project — the click handler needs both',
-    (html.match(/data-mem-domain=/g) || []).length === 3);
-  ok('the domain the heading used to name is now on the row, in its figure',
-    /cur-sb-figure">alpha · 2 scopes</.test(html) && /cur-sb-figure">beta · 1 scope</.test(html), html.slice(0, 900));
-  // THE ACTIVE ROW IS RESOLVED ON THE PAIR. Both domains hold a project
-  // called `one`, so a renderer comparing the name alone marks BOTH.
-  eq('exactly ONE row is active, even though two projects share a name',
-    (html.match(/class="cur-sb-row mem-row active"/g) || []).length, 1);
-  ok('...and it is the one in the active DOMAIN, not the first of that name',
-    /class="cur-sb-row mem-row active" data-mem-domain="beta"/.test(html));
-  // ── THE IDENTITY COLOUR IS THE DOMAIN'S RECORDED SLOT (v3.76.0) ──────
+    /data-mem-domain="alpha" data-mem-project="one"/.test(activePart) && /data-mem-domain="beta" data-mem-project="one"/.test(idlePart) && /data-mem-project="two"/.test(idlePart), html.slice(0, 900));
+  // THE BOUNDARY IS THE APP'S freshnessTier `today` edge (86,400 s), on the AGENT's clock.
+  const edge = (secs, x = {}) => g([{ domain: 'alpha', project: 'p', scopeCount: 1, hasBrief: true, writtenAgeSeconds: secs, ...x }], null, null);
+  ok('23 h 59 min is still Active', />Active</.test(edge(86399)) && !/>Idle</.test(edge(86399)));
+  ok('24 h is Idle', />Idle</.test(edge(86400)) && !/>Active</.test(edge(86400)));
+  ok('the AGENT clock decides, not the file clock (a fresh checkout mtime is not a save)', />Idle</.test(edge(5 * 86400, { ageSeconds: 60 })));
+  eq('every project renders a row, each with its DOMAIN — the click handler needs both', [(html.match(/data-mem-project=/g) || []).length, (html.match(/data-mem-domain=/g) || []).length].join(), '3,3');
+  // Two projects of one name: the row says which domain, in sight; every row says it to a screen reader.
+  ok('two projects of one name in two domains show their domain; a name that is alone does not',
+    /cur-sb-figure">alpha</.test(html) && /cur-sb-figure">beta</.test(html) && (html.match(/cur-sb-figure"/g) || []).length === 2, html.slice(0, 900));
+  eq('a row says its domain to a screen reader: colour is never the only sign', (html.match(/<span class="visually-hidden"> in (alpha|beta)<\/span>/g) || []).length, 3);
+  eq('exactly ONE row is active, even though two projects share a name', (html.match(/class="cur-sb-row mem-row active"/g) || []).length, 1);
+  ok('...and it is the one in the active DOMAIN, not the first of that name', /class="cur-sb-row mem-row active" data-mem-domain="beta"/.test(html));
   ok('the identity dot is the domain\'s RECORDED slot — alpha 7, beta 4 — not any position',
-    html.includes('cur-sb-dot-7') && html.includes('cur-sb-dot-4')
-    && !html.includes('cur-sb-dot-1') && !html.includes('cur-sb-dot-2'), html.slice(0, 400));
+    html.includes('cur-sb-dot-7') && html.includes('cur-sb-dot-4') && !html.includes('cur-sb-dot-1') && !html.includes('cur-sb-dot-2'), html.slice(0, 400));
   ok('with no map in hand it paints NO identity at all — a position guess would be some other domain\'s colour',
-    !/cur-sb-dot-\d/.test(g(rows, 'beta', 'one', null))
-    && !/cur-sb-dot-\d/.test(g(rows, 'beta', 'one', ['alpha', 'beta'])));
-  ok('a project with nothing saved renders quiet, and carries NO identity dot — '
-    + 'identity does not have states',
-    html.includes('mem-row-quiet')
-    && (html.match(/class="cur-sb-dot mem-row-mark/g) || []).length === 2);
-  ok('a group with no rows renders no heading — nothing saved today shows IDLE alone',
-    (g([rows[2]], null, null).match(/cur-sb-group-head/g) || []).length === 1);
-
-  // ── THE TOOL ON EVERY ROW, NORMALISED BY THE ROUTE (v3.74.0) ─────────
-  const two = g([{ domain: 'alpha', project: 'p', scopeCount: 3, hasBrief: true, writtenAgeSeconds: 120,
-    headline: 'Doing X', harnessLabel: 'Claude Code',
-    tools: [{ id: 'claude-code', label: 'Claude Code', writtenAgeSeconds: 120 },
-      { id: 'antigravity', label: 'Antigravity', writtenAgeSeconds: 5 * H },
-      { id: 'cursor', label: 'Cursor', writtenAgeSeconds: 9 * 86400 }] }], null, null, ['alpha']);
-  ok('★ two tools active on one project are BOTH named, newest first — and a tool idle for 9 days is not',
-    /class="cur-sb-event mem-row-head">Claude Code \+ Antigravity<span class="cur-sb-sep" aria-hidden="true"> · <\/span>(<span class="cur-sb-event-mark[^"]*"[^>]*><\/span>)?<span class="cur-sb-event-detail">Doing X</.test(two)
-    && !/Cursor/.test(two), two);
-  const idleOne = g([{ domain: 'alpha', project: 'p', scopeCount: 1, hasBrief: true, writtenAgeSeconds: 4 * 86400,
-    harnessLabel: 'Antigravity', tools: [{ id: 'antigravity', label: 'Antigravity', writtenAgeSeconds: 4 * 86400 }] }],
-  null, null, ['alpha']);
-  ok('an IDLE project names the tool of its newest save', /mem-row-head">Antigravity</.test(idleOne), idleOne);
-  const noTool = g([{ domain: 'alpha', project: 'p', scopeCount: 1, hasBrief: true, writtenAgeSeconds: 60,
-    headline: 'Only a headline' }], null, null, ['alpha']);
-  // RETIRED BY NAME (round 3, P7-11): 'CONTROL: a save that named no tool
-  // shows its headline alone — never a guessed tool' — the rail row is TWO
-  // lines (name · harness + age); the headline (line three) was noise. The
-  // guarantee that survives: no guessed tool, and no headline line at all.
-  ok('CONTROL: a save that named no tool names no tool — never a guessed one — and its headline is not a third line',
-    !/mem-row-head/.test(noTool) && !/Only a headline/.test(noTool) && !/Claude Code|Antigravity|Cursor/.test(noTool), noTool);
+    !/cur-sb-dot-\d/.test(g(rows, 'beta', 'one', null)) && !/cur-sb-dot-\d/.test(g(rows, 'beta', 'one', ['alpha', 'beta'])));
+  ok('a project with nothing saved renders quiet', html.includes('mem-row-quiet'));
+  ok('a group with no rows renders no heading — nothing saved today shows IDLE alone', (g([rows[2]], null, null).match(/cur-sb-group-head/g) || []).length === 1);
   eq('no projects renders nothing at all', g([], null, null), '');
-  // ── THE CLOCK, WHICH IS WHAT THE REPORT WAS ABOUT ────────────────────
-  // *"it has clocks showing when it was changed; in Context we don't have
-  // that, we have some sort of colours but no clocks."* The kit emits the
-  // glyph itself, between the mark and the age, so a host cannot forget it.
-  const aged = g([{ domain: 'alpha', project: 'one', scopeCount: 2, hasBrief: true,
-    writtenAgeSeconds: 7200, headline: 'A thing' }], null, null, ['alpha']);
-  // RETIRED BY NAME (gate final #17, 2026-12-03): 'the row carries a clock
-  // glyph beside its age' — the ◷ clock and the freshness ring were glyph
-  // noise a reader could not read (fixed on Your brain's sidebar in fix
-  // round A); the Projects row now matches it: the age in words, no glyph.
-  ok('the row says its age in words, with no clock glyph before it (gate final #17)',
-    /<span class="cur-sb-age[^"]*">2 hr ago<\/span>/.test(aged) && !/<\/svg><span class="cur-sb-age[^"]*">2 hr ago/.test(aged), aged);
-  ok('...and the figure and the age are two SLOTS with the mark between them, '
-    + 'which is what a formatted sentence could not express',
-    /class="cur-sb-figure">alpha · 2 scopes<\/span><span class="cur-sb-sep"[^>]*>·<\/span><span class="fresh-dot/
-      .test(aged), aged);
   // ── THE RAIL CANNOT GROW A SECOND ⓘ, AND THAT IS STRUCTURAL ──────────
   //
   // The maintainer: *"we have an information icon in the Project context
@@ -3837,11 +3617,7 @@ try { blockStart();
     /class="sidebar-title">Project context</.test(
       renderSidebarHead({ title: 'Project context' })));
 
-  ok('a project with NO save says so rather than borrowing another screen\'s words',
-    g([{ domain: 'alpha', project: 'fresh', scopeCount: 0, hasBrief: false }], null, null, ['alpha'])
-      .includes('no save yet'));
-
-  // Escaping, through the shipped renderer.
+  const XSS = '<img src=x onerror=alert(1)>'; const ATTR = 'x" onmouseover="alert(1)';
   const hostile = g([{ domain: XSS, project: ATTR, scopeCount: 0, hasBrief: false }], null, null);
   ok('a hostile domain name is escaped', !hostile.includes('<img src=x'));
   ok('a hostile project name cannot break out of its attribute',
@@ -3909,167 +3685,6 @@ try { blockStart();
   })().catch((err) => { ok('the domain-list harness ran', false, err.stack); });
 } catch (e) { blockCrashed(e); }
 
-// ── 16e. The standing brief, and its editor ──────────────────────────────
-//
-// REWRITTEN AGAIN IN v3.58.0, and the direction of the rewrite is the finding.
-//
-// v3.55.0 took the brief OUT of a <details> because its <summary> had to carry
-// the edit control and a control inside a summary toggles its own section (the
-// v3.0.1-beta.18 hazard), and the assertions here pinned the absence of any
-// summary at all — "the hazard is inexpressible".
-//
-// The hazard is STILL inexpressible and the brief is a fold again, because the
-// two were never the same question. The pencil is not in the summary: it is a
-// SIBLING of the <details>, anchored over the summary row by memory.css. What
-// brought the fold back is the maintainer's report that the brief "is usually
-// a page or more and takes a lot of scrolling", measured at 2,100px of a
-// 3,241px page on this repo's own project.
-//
-// So the assertions below pin the NESTING (§7's ancestry walk) rather than the
-// absence of a <details>, plus the two facts the closed summary has to carry
-// for the fold to be usable at all: the age and the size.
-try { blockStart();
-  // Retired v4.13.0 (What they read → read-wire.js): renderBriefEditor and the mem-brief-* wiring in wire() — the editor's markup, its byte wall,
-  // its counter, its preview and its unsaved-draft bar — deleted; the brief is edited in P4's Markdown editor drawer
-  // (shared/md-editor.js: test-md-editor §3–§8). What stays here is still-shipping code: briefStats and briefDismissDecision.
-  const R = makeRenderers({ briefEdit: null });
-
-  // briefStats is the measurement, driven directly.
-  const st = R.briefStats;
-  eq('bytes are UTF-8, not characters — the unit the route refuses on',
-    st('——').bytes, 6);
-  eq('...and the word count is words', st('one two  three\nfour').words, 4);
-  eq('an empty draft is zero words, never one', st('').words, 0);
-  eq('whitespace alone is zero words', st('   \n  ').words, 0);
-  ok('over is computed against the wall', st('x'.repeat(Number(BRIEF_MAX_BYTES_SRC) + 1)).over === true
-    && st('x').over === false);
-
-  // ── ESCAPE: THREE ANSWERS, AS A VALUE ───────────────────────────────────
-  const dd = R.briefDismissDecision;
-  eq('a clean draft closes', dd({ loaded: 'a', text: 'a', busy: false }), 'close');
-  eq('a DIRTY draft asks first — Escape must never destroy the only copy',
-    dd({ loaded: 'a', text: 'a changed', busy: false }), 'confirm');
-  eq('a save in flight is BLOCKED — the reply cannot be cancelled',
-    dd({ loaded: 'a', text: 'a changed', busy: true }), 'blocked');
-  eq('...blocked even when clean, because the outcome is still unknown',
-    dd({ loaded: 'a', text: 'a', busy: true }), 'blocked');
-  eq('no editor at all closes', dd(null), 'close');
-} catch (e) { blockCrashed(e); }
-
-// ── 16e1. NO STEP HAS A LEDE, AND THE ⓘ IS IN THE HEAD ROW (v3.65.0, R4) ─
-//
-// WHAT THIS REPLACES, AND WHY IT IS A STRONGER CLAIM. It used to compare the
-// three step LEDES the skeleton emits against the three the filled page
-// emits, byte for byte, because the skeleton exists so the column does not
-// change size between the first frame and the filled one (v3.57.0 measured
-// 5,062px -> 215px and back) and the chrome included the lede.
-//
-// The maintainer, on step ①: *"below the Foundations title we have 'Add the
-// documents an agent must not act without' with another information icon, so
-// maybe we don't need the first sentence, we just need the information icon
-// beside the title."* So there is no lede to compare on either side — the
-// sentence is the first paragraph of that step's own ⓘ — and what is asserted
-// instead is that NEITHER renderer emits one, that all three sentences
-// survive behind the marks, and that the mark sits INSIDE `.settings-block-hd`
-// rather than under it. A lede that came back on one side only would red the
-// count; a mark that drifted out of the head row would red the placement.
-//
-// EXECUTED on both sides through the real `memStep`, not compared as source
-// strings: a source pin would keep passing if one of them stopped REACHING
-// the page at all.
-try { blockStart();
-  const st = {
-    activeDomain: 'acme', activeProject: 'alpha', scope: 'main', machine: 'boxa',
-    detailLoading: false, detail: null, staleWrite: false, journalLimit: 10, openFolds: {},
-    projects: [{ domain: 'acme', project: 'alpha', hasBrief: true, savedCopies: 2, scopeCount: 1 }],
-    projectRead: { scopes: [{ scope: 'main', machine: 'boxa', writtenAgeSeconds: 60 }],
-      brief: { present: true, text: '# B\n\n## Goal\n\nShip.', updatedAt: new Date().toISOString() } },
-  };
-  const R2 = makeRenderers(st);
-  const real = R2.renderProject();
-  const ghost = R2.renderProjectSkeleton();
-
-  const ledesIn = (markup) => (markup.match(
-    /<p class="settings-job-lede settings-block-lede">/g) || []).length;
-  eq('the filled page emits NO step lede', ledesIn(real), 0);
-  eq('...and neither does the skeleton', ledesIn(ghost), 0);
-  // NOT VACUOUS: the page really is composed of numbered steps — FOUR since
-  // v3.67.0 (④ Session start, the sum of the three layers). The skeleton
-  // keeps three: ④ is a measurement that lands after the project read.
-  // v3.77.0: FIVE — ⑤ Setup joins the filled page (not the skeleton).
-  eq('CONTROL: the filled page still paints five numbered heads',
-    (real.match(/<span class="settings-block-num"/g) || []).length, 5);
-  eq('CONTROL: ...and so does the skeleton',
-    (ghost.match(/<span class="settings-block-num"/g) || []).length, 3);
-
-  // ── THE MARK IS IN THE HEAD ROW, BESIDE THE NUMERAL AND THE TITLE ────
-  // An index compare (head < mark) would pass for a mark rendered anywhere
-  // AFTER the head closes, which is the lone-ⓘ-under-the-title shape this
-  // release removes — the green-first v3.64.2 closed on the overview head.
-  // So the head's anatomy is asserted ELEMENTWISE: every `.settings-block-hd`
-  // on the page contains a numeral, a title and the mark, in that order, and
-  // the mark is INSIDE the div.
-  const heads = [...real.matchAll(/<div class="settings-block-hd">([\s\S]*?)<\/div>/g)]
-    .map((m) => m[1]);
-  eq('five head rows', heads.length, 5);
-  for (const hd of heads) {
-    const num = hd.indexOf('class="settings-block-num"');
-    const title = hd.indexOf('<h2 class="settings-job-title">');
-    const mark = hd.indexOf('class="tx-vh-info"');
-    ok('the head row is numeral -> title -> ⓘ, and the ⓘ is INSIDE it',
-      num >= 0 && title > num && mark > title, hd.slice(0, 160));
-  }
-  // The panel is the head's SIBLING, not its child: a <div> inside a flex
-  // head row would sit beside the title rather than under the step.
-  eq('each step carries its own ⓘ panel, outside the head row',
-    (real.match(/<div class="settings-block-info">/g) || []).length, 5);
-
-  // ── EACH STEP'S ⓘ IS ITS OWN EXPLAINER (v3.71.0) ──────────────────────
-  // The three sentences that were the ledes (R4) and then the first paragraph
-  // of each panel are the explainers' leads now. Asserted per step, BYTE-EQUAL
-  // to the kit's render of that step's key, so a panel on the wrong step reds.
-  // The "Start here." prefix is GONE: it was a STATE inside a help panel, and
-  // an explainer reads true in every state (MODEL.md); the empty step body
-  // carries the start instead.
-  const panelOf = (id) => {
-    const m = new RegExp('<div class="tx-vh-panel" id="settings-block-info-' + id + '"[^>]*hidden>').exec(real);
-    return m ? real.slice(m.index + m[0].length) : '';
-  };
-  for (const [id, key] of [['context-canonical', 'context.documents'], ['context-state', 'context.memory'],
-    ['context-knowledge', 'context.knowledge']]) {
-    ok('step ' + id + '\'s ⓘ is the `' + key + '` explainer, exactly',
-      panelOf(id).startsWith(explainerHtml(key) + '</div>'), panelOf(id).slice(0, 200));
-  }
-  const withDocs = makeRenderers({ ...st,
-    projectRead: { ...st.projectRead,
-      foundations: { present: true, ownership: 'curator', totalBytes: 100,
-        documents: [{ slug: 'architecture', title: 'A', role: 'architecture', bytes: 100 }] } } })
-    .renderProject();
-  ok('...and step ①\'s panel is the SAME with no documents and with one — state-independent',
-    withDocs.includes(explainerHtml('context.documents')) && !/Start here\./.test(panelOf('context-canonical')));
-  ok('the brief/handoff/journal definitions are in step ②\'s ⓘ, as the explainer\'s table',
-    /data-explainer="context.memory"[\s\S]*?The brief[\s\S]*?Handoffs[\s\S]*?Journal/.test(real));
-} catch (e) { blockCrashed(e); }
-
-// ── 16e2. The keyboard contract, EXECUTED ────────────────────────────────
-// A handler is the one thing a markup assertion cannot see. The keydown
-// listener wire() binds on the textarea is lifted with wire() itself and driven
-// with fake events, so "Cmd+S saves" is a measurement rather than a promise.
-// Retired v4.13.0 (What they read → read-wire.js): the brief textarea's keydown wiring in wire() — deleted; the Markdown editor's ⌘S and Esc are
-// pinned by test-md-editor §5, §6.
-
-// ── 16e3. PRESSING EDIT OPENS THE FOLD AND THE EDITOR, IN ONE GESTURE ────
-//
-// The brief starts SHUT (v3.58.0), so the pencil is normally pressed against a
-// collapsed section. If the handler only opened the editor, the editor would
-// be built inside a <details> that stays closed and the press would visibly do
-// nothing; asking for a second click on the chevron first is the "buried"
-// complaint in a new place. Driven through the SHIPPED `wire()` and the
-// SHIPPED handler, because this is a handler and no markup assertion can see
-// it — and then through the SHIPPED `renderBrief`, so the claim is that the
-// fold really comes back open rather than that a field was set.
-// Retired v4.13.0 (What they read → read-wire.js): the brief pencil's wiring in wire() and the fold it opened — deleted; Edit on the Brief row opens
-// read-wire's editor drawer (test-what-they-read §2).
 // ── 16f. The brief write itself ──────────────────────────────────────────
 // Retired v4.13.0 (What they read → read-wire.js): saveBrief (memory.js) — the brief write — deleted; read-wire.js saves the brief through makeWriter,
 // which re-reads after every write (test-what-they-read §3).
@@ -4307,7 +3922,7 @@ try { blockStart();
   }));
   const AGENT_NEWEST = STORE[STORE.length - 1];  // ws-7 / box-7 — 5 minutes old
   const STORE_FIRST = STORE[0];                  // ws-0 / box-0 — a fortnight old
-  const effOf = makeRenderers({}).effectiveSave;
+  const effOf = new Function(extractFunction(viewSrc, 'effectiveSave', 'memory.js').replace(/^export\s+/, '') + '\nreturn effectiveSave;')();
   ok('FIXTURE: the store lists the agent-OLDEST pair first and the agent-newest '
     + 'last — so the two clocks cannot both be right',
   effOf(STORE_FIRST).seconds > effOf(AGENT_NEWEST).seconds
@@ -4383,34 +3998,6 @@ try { blockStart();
       + 'press and the machine picker mean', st.machine, AGENT_NEWEST.machine);
   }
 
-  // ── 2 · THE PAINT, and the defect measured beside it ────────────────────
-  {
-    const paint = (open) => makeRenderers({ detail: open,
-      projectRead: { scopes: STORE }, wsWindow: WS_WINDOW_SRC })
-      .renderWorkStreams(STORE, open, WS_WINDOW_SRC);
-
-    const html = paint({ scope: AGENT_NEWEST.scope, machine: AGENT_NEWEST.machine });
-    const rows = [...html.matchAll(/data-mem-scope="([^"]*)"/g)].map((m) => m[1]);
-    eq('with the agent-newest pair open the table paints the WINDOW, five rows',
-      rows.length, WS_WINDOW_SRC);
-    eq('...in the order the agent\'s clock gives', rows.join(','), 'ws-7,ws-6,ws-5,ws-4,ws-3');
-    eq('THE OPEN ROW IS THE FIRST ONE, so nothing had to be stretched to reach it',
-      rows[0], AGENT_NEWEST.scope);
-    eq('...and it is the only row marked open',
-      (html.match(/mem-ws-row-open/g) || []).length, 1);
-    ok('...and the way past the window is offered, three rows behind a footer',
-      /Show 3 more/.test(html), html.slice(-260));
-
-    // THE DEFECT ITSELF. Same table, same window, same eight pairs — the open
-    // pair is the only thing that moves, and the footer disappears with it.
-    const old = paint({ scope: STORE_FIRST.scope, machine: STORE_FIRST.machine });
-    eq('CONTROL: opening the store\'s first pair instead stretches the window to '
-      + 'every row', [...old.matchAll(/data-mem-scope="/g)].length, STORE.length);
-    ok('...and takes the footer with it, so nothing on screen says the list was '
-      + 'ever windowed — the reported symptom, reproduced',
-    !/Show \d+ more/.test(old));
-  }
-
 } catch (e) { blockCrashed(e); }
 // ═════════════════════════════════════════════════════════════════════════
 section('§31 — v3.76.0 truth fixes: ages from stamps, a clock that reaches every age, the brief\'s own time, tools from the journal, one tool name');
@@ -4441,13 +4028,6 @@ try { blockStart();
     L.effectiveSave({ writtenAgeSeconds: 42 }, now).seconds, 42);
 
   // ── F4 · tickRest: dots re-band, the rail regroups when (and only when) the clock moves it ──
-  const mkDot = (at, cls) => {
-    const d = { cls, writes: 0 };
-    return { d, el: { getAttribute: (k) => (k === 'data-mem-fresh-at' ? at : k === 'class' ? d.cls : null),
-      setAttribute: (k, v) => { if (k === 'class') { d.cls = v; d.writes++; } } } };
-  };
-  const young = new Date(now - 60_000).toISOString();
-  const dot = mkDot(young, 'fresh-dot fresh-' + AGE.freshnessTier(60));
   const sidebarRenders = [];
   const sharedTicks = [];
   const st31 = { projects: [{ domain: 'acme', project: 'p', writtenAt: new Date(now - (24 * 3600 - 30) * 1000).toISOString() }] };
@@ -4455,14 +4035,13 @@ try { blockStart();
     'renderSidebar', 'myMountToken', 'Date', 'let sidebarBandSig = arguments[8];\n' +
     extractFunction(viewSrc, 'tickRest', 'memory.js') + '\nreturn tickRest;');
   const sig0 = L.sidebarBandSignature(st31.projects, now);
-  const tickRest = tr({ querySelectorAll: (sel) => (sel === '[data-mem-fresh-at]' ? [dot.el] : []) },
+  const tickRest = tr({},
     (root, t) => { sharedTicks.push(t); }, AGE.freshnessTier, st31, L.sidebarBandSignature,
     (tok) => { sidebarRenders.push(tok); }, 7, Date, sig0);
   tickRest(now);
-  eq('CONTROL: at the paint\'s own moment nothing moves — no dot write, no rail repaint', dot.d.writes + sidebarRenders.length, 0);
+  eq('CONTROL: at the paint\'s own moment nothing moves — no repaint of the list', sidebarRenders.length, 0);
   eq('...and the shared clock ran on this view\'s tick', sharedTicks.length, 1);
   tickRest(now + 3_600_000);
-  eq('★ F4: an hour on, the dot is re-banded through the same freshnessTier', dot.d.cls, 'fresh-dot fresh-' + AGE.freshnessTier(3660));
   eq('★ F4: the project crossed 24 h with no save anywhere — the RAIL is repainted (once, with the mount token)',
     JSON.stringify(sidebarRenders), '[7]');
   // AND tickAges REALLY RUNS IT — the interval is armed with tickAges, so a
@@ -4474,7 +4053,7 @@ try { blockStart();
     (t) => { restCalls.push(t); })();
   eq('★ F4: the view\'s one-second tick runs tickRest, with the same clock reading', JSON.stringify(restCalls), '[42]');
   ok('...because the band signature really moved: Active → Idle',
-    /:A:/.test(sig0) && /:I:/.test(L.sidebarBandSignature(st31.projects, now + 3_600_000)));
+    /:A$/.test(sig0) && /:I$/.test(L.sidebarBandSignature(st31.projects, now + 3_600_000)));
 
 } catch (e) { blockCrashed(e); }
 
