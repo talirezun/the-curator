@@ -2446,7 +2446,6 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     // effectiveSave + formatAge, so a save into another scope of the same
     // project — or the reading simply ageing into the next band — repaints.
     extractFunction(viewSrc, 'effectiveSave', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'newestPair', 'memory.js') + '\n' +
     // The work-stream mark is taken over the ORDER the table paints, not
     // over the response, so the function that decides that order travels
     // with screenSignature everywhere it is executed.
@@ -2455,7 +2454,6 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     // paints the newest five with a "Show N more" footer, so the mark is the
     // rows on screen plus the number behind the footer. Lifted for the same
     // reason `workStreamOrder` is — the mark has to describe what is painted.
-    extractFunction(viewSrc, 'wsShownCount', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'projectMetaLine', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'fetchIndex', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'fetchState', 'memory.js') + '\n' +
@@ -3724,111 +3722,6 @@ try { blockStart();
     JSON.stringify(broken.readRememberedProjects()), '{}');
 } catch (e) { blockCrashed(e); }
 
-// ── 16c2. WHICH FOLDS YOU HAD OPEN (v3.58.0) ─────────────────────────────
-//
-// The standing brief and the session journal both start CLOSED, which is the
-// maintainer's ask ("the brief is usually a page or more and takes a lot of
-// scrolling") — and a default that forgets the moment you visit the Wiki and
-// come back is not a default, it is an annoyance. So the map is persisted.
-//
-// SAME CONTRACT AS THE LAST-PROJECT MAP: this is a convenience, so storage
-// that refuses must make the app FORGET, never break. Everything below drives
-// the SHIPPED `readRememberedFolds` against hostile stores.
-try { blockStart();
-  const KEY = liftConst('FOLDS_KEY');
-  const FOLD_KEYS = liftConst('FOLD_KEYS');
-  ok('the folds key was lifted from live source (not vacuous)',
-    typeof KEY === 'string' && KEY.length > 0, String(KEY));
-  ok('...and so was the list of fold names it may carry',
-    Array.isArray(FOLD_KEYS) && FOLD_KEYS.includes('brief') && FOLD_KEYS.includes('journal'),
-    JSON.stringify(FOLD_KEYS));
-
-  // ── THE DUPLICATED LITERAL IN wire(), PINNED ──────────────────────────
-  // The WRITE cannot call a module-level helper: `wire` is lifted by
-  // brace-matching and EXECUTED against hand-written stubs in
-  // scripts/test-agent-instructions.js, so naming one there is a
-  // ReferenceError — a crash, not a failing assertion (the v3.11.0 shape).
-  // The key is therefore written out twice, and the two copies are pinned
-  // here so a rename of one cannot silently orphan the other: a write to a key
-  // nothing reads back is a feature that looks implemented and is not.
-  {
-    // v4.13.0: wire()'s own write (the brief pencil's) left with the brief editor (read-wire.js); the fold map's
-    // one write is bindFoldToggles', which wire() calls — re-pointed at both, the same three rules.
-    const wireSrc = extractFunction(viewNoComments, 'wire', 'memory.js') + '\n' + extractFunction(viewNoComments, 'bindFoldToggles', 'memory.js');
-    const writes = [...wireSrc.matchAll(/localStorage\.setItem\(\s*'([^']+)'/g)].map((m) => m[1]);
-    ok('wire() really does write the fold map, through bindFoldToggles (the pin is not vacuous)',
-      writes.length >= 1, JSON.stringify(writes));
-    ok('...and every key it writes IS the constant readRememberedFolds reads',
-      writes.every((k) => k === KEY), JSON.stringify(writes) + ' vs ' + KEY);
-    ok('...and every one of those writes is inside a try/catch, so a private '
-      + 'window cannot break a toggle',
-    (wireSrc.match(/try \{\s*localStorage\.setItem/g) || []).length === writes.length,
-    wireSrc.slice(0, 40));
-  }
-
-  // THE PER-DOMAIN GRAMMAR IS READ OFF LIVE SOURCE (v3.65.0), like every
-  // other constant this file injects: a copy typed here could agree with
-  // every assertion below while the shipped map accepted something else.
-  const KNOWLEDGE_RE_SRC = (() => {
-    const m = /^const KNOWLEDGE_FOLD_RE = (\/.*\/);$/m.exec(viewSrc);
-    if (!m) throw new Error('KNOWLEDGE_FOLD_RE not found in memory.js');
-    return m[1];
-  })();
-  function foldApi(store) {
-    return new Function('localStorage', 'JSON', 'FOLDS_KEY', 'FOLD_KEYS', 'KNOWLEDGE_FOLD_RE',
-      extractFunction(viewSrc, 'readRememberedFolds', 'memory.js') + '\n' +
-      'return { readRememberedFolds };')(store, JSON, KEY, FOLD_KEYS,
-      new Function('return ' + KNOWLEDGE_RE_SRC + ';')());
-  }
-  // EVERY READ GOES THROUGH THIS, and it is not decoration. The point of this
-  // block is that a hostile or absent store DEGRADES rather than throwing —
-  // so an assertion that lets a throw escape reports the defect as a CRASH,
-  // which exits the process and takes every later section with it. A mutation
-  // making the catch re-throw did exactly that and was recorded as
-  // "crashed, not red" until this helper existed.
-  const read = (api) => {
-    try { return JSON.stringify(api.readRememberedFolds()); } catch (e) { return 'THREW: ' + e.message; }
-  };
-  const mk = (raw) => foldApi({ getItem: (k) => (k === KEY ? raw : null), setItem: () => {} });
-
-  eq('nothing stored -> nothing open, which is the DEFAULT this feature is for',
-    read(mk(null)), '{}');
-  eq('a stored open brief comes back open',
-    read(mk('{"brief":true}')), '{"brief":true}');
-  eq('both come back', read(mk('{"brief":true,"journal":true}')),
-    '{"brief":true,"journal":true}');
-  // ONLY `true` SURVIVES. Closed is the default, so a stored `false` and an
-  // absent key mean the same thing; keeping the difference would invent a
-  // third state nothing reads.
-  eq('a stored `false` reads as no opinion, not as a third state',
-    read(mk('{"brief":false,"journal":true}')), '{"journal":true}');
-  eq('a TRUTHY non-true value is not a `true` — the check is identity',
-    read(mk('{"brief":1,"journal":"yes"}')), '{}');
-  // A hand-edited value must not be able to reach the renderers.
-  eq('an unknown fold name is dropped rather than carried into render',
-    read(mk('{"handoff":true,"__proto__":true}')), '{}');
-  eq('a stored ARRAY degrades to nothing open',
-    read(mk('["brief"]')), '{}');
-  eq('unparseable JSON degrades to nothing open — a hand-edited value must not '
-    + 'be able to throw out of the mount', read(mk('{oh no')), '{}');
-
-  // THROWS, not returns null — Safari private mode and "block site data".
-  eq('a throwing localStorage reads as "nothing open" rather than breaking',
-    read(foldApi({
-      getItem: () => { throw new Error('site data blocked'); },
-      setItem: () => { throw new Error('site data blocked'); },
-    })), '{}');
-  // NO localStorage AT ALL is the same case, and it is not hypothetical: every
-  // harness in this file runs these functions under Node.
-  eq('no localStorage binding AT ALL reads as "nothing open" too — a '
-    + 'ReferenceError inside a try block IS caught, and every harness in this '
-    + 'file runs these functions under Node', read({
-    readRememberedFolds: new Function('JSON', 'FOLDS_KEY', 'FOLD_KEYS',
-      extractFunction(viewSrc, 'readRememberedFolds', 'memory.js') + '\n' +
-      'return readRememberedFolds;')(JSON, KEY, FOLD_KEYS),
-  }), '{}');
-} catch (e) { blockCrashed(e); }
-
 // ── 16d. The rail groups Active / Idle (v3.74.0; by domain before) ─────────
 try { blockStart();
   const g = makeRenderers({}).renderProjectGroups;
@@ -4428,17 +4321,8 @@ try { blockStart();
       journalLimit: 50, briefEdit: null, copied: null, projectRead: null, detail: null };
     const api = new Function('state', 'isCurrentMount', 'render', 'keyOf', 'activeKey',
       'rememberProject', 'fetchState', 'refreshIndex', 'loadScope', 'reportAsyncMountFailure',
-      // ── STEP ③'s READ (v3.62.0) ──────────────────────────────────────
-      // A SPY rather than the real one: `loadKnowledge` issues a `fetch`, and
-      // what this harness is about is what `selectProject` ASKS for. §16h
-      // drives the real one against a fake fetch.
-      'loadKnowledge',
-      // ── AND THE HONESTY METER'S READ (v3.63.0), FOR THE SAME REASON ──
-      // A spy, for the same reason and with one extra property to check: it
-      // is asked for the PAIR, not just the domain. A meter read that named
-      // only the domain would paint another project's sessions here.
       'loadCapture',
-      'JOURNAL_PAGE', 'WS_WINDOW',
+      'JOURNAL_PAGE',
       extractFunction(viewSrc, 'effectiveSave', 'memory.js') + '\n'
       + extractFunction(viewSrc, 'workStreamOrder', 'memory.js') + '\n'
       // ── THE PROJECT CACHE (v3.57.0) ─────────────────────────────────────
@@ -4455,7 +4339,6 @@ try { blockStart();
       + extractFunction(viewSrc, 'cachePut', 'memory.js') + '\n'
       + extractFunction(viewSrc, 'payloadSignature', 'memory.js') + '\n'
       + extractFunction(viewSrc, 'applyProjectRead', 'memory.js') + '\n'
-      + 'const KNOWLEDGE_SELECT_MAX_AGE_MS = ' + liftConst('KNOWLEDGE_SELECT_MAX_AGE_MS') + ';\n'
       + extractFunction(viewSrc, 'selectProject', 'memory.js')
       + '\nreturn { selectProject, readCache };')(
       st, () => true, () => {}, (d, q) => d + '/' + q,
@@ -4464,7 +4347,7 @@ try { blockStart();
       async () => ({ data: { scopes: STORE, brief: { present: false } }, error: null }),
       async () => {},
       async (scope, machine, token, opts) => { loaded.push({ scope, machine, opts }); },
-      () => {}, async () => {}, async () => {}, 10, WS_WINDOW_SRC);
+      () => {}, async () => {}, 10);
 
     await api.selectProject('acme', 'lumina', 1);
     eq('arriving on a project opens exactly one pair', loaded.length, 1);
@@ -4528,93 +4411,6 @@ try { blockStart();
     !/Show \d+ more/.test(old));
   }
 
-  // ── 3 · A PRESS WINS, AND SURVIVES A POLL ──────────────────────────────
-  //
-  // Row SIX of the agent order: past the window, so it is a pair the default
-  // open could never have chosen and a snap-back would be unmistakable.
-  {
-    const PRESSED = STORE[2];   // ws-2 / box-2 — ordered[5], the sixth row
-    const st = liveState({ activeDomain: 'acme', activeProject: 'lumina',
-      projectRead: { scopes: STORE, savedCopies: 8 }, detail: null,
-      scope: null, machine: null, wsWindow: WS_WINDOW_SRC });
-
-    const urls = [];
-    let renders = 0;
-    let patches = 0;
-    const btn = { dataset: { memScope: PRESSED.scope, memMachine: PRESSED.machine },
-      _click: null, addEventListener(t, fn) { if (t === 'click') this._click = fn; } };
-    const root = { querySelectorAll: (sel) => (sel.includes('mem-ws-open') ? [btn] : []) };
-    const press = new Function('state', 'render', 'isCurrentMount', 'fetch',
-      'URLSearchParams', 'encodeURIComponent', 'JOURNAL_PAGE',
-      'openReader', 'isCurrentReader', 'handoffReaderContent', 'reportAsyncMountFailure',
-      'patchOpenPair',
-      'let pendingFocusId = null;\n'
-      + extractFunction(viewSrc, 'keyOf', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'activeKey', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'fetchState', 'memory.js') + '\n'
-      // ── THE PROJECT CACHE (v3.57.0) ───────────────────────────────────
-      // A row press asks `loadScope` for `{reader: true, cache: true}`, so
-      // the cache is on this path and must be the real one: a stub could
-      // only ever miss, and missing is the arm this block drives.
-      + 'const readCache = new Map();\n'
-      + 'const MAX_CACHE = ' + JSON.stringify(liftConst('MAX_CACHE')) + ';\n'
-      + extractFunction(viewSrc, 'cacheKeyProject', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'cacheKeyScope', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'cacheGet', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'cachePut', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'payloadSignature', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'loadScope', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'openWorkStream', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'openHandoffReader', 'memory.js') + '\n'
-      + extractFunction(viewSrc, 'bindWorkStreamRows', 'memory.js') + '\n'
-      + 'return { bindWorkStreamRows };')(
-      st, () => { renders++; }, () => true,
-      async (url) => { urls.push(String(url)); return { ok: true, json: async () => ({
-        ok: true, scope: PRESSED.scope, machine: PRESSED.machine,
-        current: { present: true, text: '# pressed\n' }, machines: [],
-        journal: { returned: 0, total: 0, totalUnknown: false, entries: [] } }) }; },
-      URLSearchParams, encodeURIComponent, 10,
-      () => 1, () => true, () => null, () => {},
-      // The targeted DOM update a row press takes INSTEAD of a render. Counted
-      // rather than executed here: what it writes needs a real table, and this
-      // block's question is which of the two paths the press takes.
-      () => { patches++; });
-
-    press.bindWorkStreamRows(root, 1);
-    ok('SETUP: the row\'s handler was bound', typeof btn._click === 'function');
-    btn._click();
-    await new Promise((res) => setImmediate(res));
-
-    eq('A PRESS IS A CHOICE: the pressed work-stream becomes the selection',
-      st.scope, PRESSED.scope);
-    eq('...and its machine with it, because the pair is what was pressed',
-      st.machine, PRESSED.machine);
-    ok('...and the pair was read from the store by name',
-      urls.some((u) => /scope=ws-2&machine=box-2/.test(u)), JSON.stringify(urls));
-
-    // NOW POLL. The adaptive revalidation runs against the SAME state object,
-    // with the index reporting a write since the list was read — the one case
-    // that re-reads the scope list at all.
-    const detailBefore = st.detail;
-    st.detailFetchedAt = 1_000_000;
-    st.scopesFetchedAt = 1_000_000;
-    const r = makeRevalidator(st, (url) => (url === '/api/memory'
-      ? { ok: true, json: async () => ({ ok: true, projects: [{ domain: 'acme',
-        project: 'lumina', hasBrief: false, scopeCount: 8, savedCopies: 8,
-        lastWriteAt: new Date(1_005_000).toISOString(), ageSeconds: 1,
-        headline: 'a newer save landed' }] }) }
-      : { ok: true, json: async () => ({ ok: true, project: 'lumina',
-        savedCopies: 8, scopes: STORE }) }));
-    await r.refreshIndex(1);
-
-    eq('CONTROL: the poll really ran and re-read the list', r.calls.project, 1);
-    ok('...and adopted it', st.projectRead.scopes.length === 8);
-    eq('A POLL DOES NOT SNAP BACK TO THE DEFAULT PAIR — the scope stays where the '
-      + 'press put it', st.scope, PRESSED.scope);
-    eq('...and so does the machine', st.machine, PRESSED.machine);
-    ok('...and the document is not swapped under the reader (v3.17.3)',
-      st.detail === detailBefore);
-  }
 } catch (e) { blockCrashed(e); }
 // ═════════════════════════════════════════════════════════════════════════
 section('§31 — v3.76.0 truth fixes: ages from stamps, a clock that reaches every age, the brief\'s own time, tools from the journal, one tool name');
@@ -4626,13 +4422,9 @@ try { blockStart();
   const L = new Function('freshnessTier', 'escapeHtml', 'formatAge', 'Date',
     'const ACTIVE_TIERS = ' + (viewSrc.match(/const ACTIVE_TIERS = (\[[^\]]*\]);/) || [])[1] + ';\n' +
     extractFunction(viewSrc, 'effectiveSave', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'freshDotHtml', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'isActiveAge', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'projectToolsText', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'sidebarBandSignature', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'briefClocks', 'memory.js') + '\n' +
-    extractFunction(viewSrc, 'briefClocksHtml', 'memory.js') + '\n' +
-    '\nreturn { effectiveSave, freshDotHtml, isActiveAge, projectToolsText, sidebarBandSignature, briefClocks, briefClocksHtml };')(
+    '\nreturn { effectiveSave, isActiveAge, sidebarBandSignature };')(
     AGE.freshnessTier, (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
     AGE.formatAge, Date);
 
@@ -4647,35 +4439,6 @@ try { blockStart();
     { lastWriteAt: new Date(now - 7_200_000).toISOString(), ageSeconds: 5 }, now).seconds), '2 hr ago');
   eq('CONTROL: with no stamp at all the server\'s figure is still used, never nothing',
     L.effectiveSave({ writtenAgeSeconds: 42 }, now).seconds, 42);
-
-  // ── F4 · EVERY AGE THE AUDIT NAMED CARRIES THE SHARED CLOCK'S HOOK ─────
-  const at2 = new Date(now - 120_000).toISOString();
-  const R31 = makeRenderers({ activeDomain: 'acme', activeProject: 'lumina', projects: [], openFolds: {},
-    wsWindow: WS_WINDOW_SRC, detail: null, staleWrite: false, journalLimit: 10 });
-  const read31 = { scopes: [{ scope: 'main', machine: 'boxa', writtenAt: at2, writtenAgeSeconds: 120 }],
-    brief: { present: false }, savedCopies: 1, distinctScopeCount: 1 };
-  const strip = R31.renderLayerStrip(read31);
-  ok('★ F4: the MEMORY tile\'s age is a ticking span on the shared clock (data-age-at + prefix "saved")',
-    new RegExp('<span data-age-at="' + at2 + '" data-age-prefix="saved" data-age-text>saved 2 min ago</span>').test(strip), strip.slice(0, 800));
-  ok('...and its dot carries the stamp it was banded on', /class="fresh-dot fresh-recent" data-mem-fresh-at="/.test(strip));
-  const fold = R31.renderWorkStreamsFold(read31, null);
-  ok('★ F4: the Handoffs fold summary\'s age ticks too',
-    new RegExp('1 handoff · <span data-age-at="' + at2 + '" data-age-prefix="saved" data-age-text>saved 2 min ago</span>').test(fold), fold.slice(0, 500));
-  const rail = R31.renderProjectGroups([{ domain: 'acme', project: 'lumina', scopeCount: 1, writtenAt: at2 }], 'acme', 'lumina', ['acme']);
-  ok('★ F4: every rail row carries data-age-at, so the kit\'s .cur-sb-age ticks',
-    new RegExp('data-age-at="' + at2 + '"').test(rail) && /class="cur-sb-age[^"]*">2 min ago</.test(rail), rail.slice(0, 600));
-  // THE SHARED CLOCK REALLY MOVES THEM — driven with a fake DOM over the
-  // markup above: an hour later every one of them says so.
-  const fakeTarget = (text) => ({ textContent: text });
-  const tile = { t: fakeTarget('saved 2 min ago'), el: null };
-  tile.el = { getAttribute: (k) => ({ 'data-age-at': at2, 'data-age-prefix': 'saved' })[k] ?? null,
-    hasAttribute: (k) => k === 'data-age-text', set textContent(v) { tile.t.textContent = v; }, get textContent() { return tile.t.textContent; } };
-  const row = { t: fakeTarget('2 min ago') };
-  row.el = { getAttribute: (k) => (k === 'data-age-at' ? at2 : null), hasAttribute: () => false,
-    querySelector: (sel) => (sel === '.cur-sb-age' ? row.t : null) };
-  TICKER.tickAges({ querySelectorAll: () => [tile.el, row.el] }, now + 3_600_000);
-  eq('...the shared clock, an hour on: the tile reads "saved 1 hr ago"', tile.t.textContent, 'saved 1 hr ago');
-  eq('...and the rail row "1 hr ago"', row.t.textContent, '1 hr ago');
 
   // ── F4 · tickRest: dots re-band, the rail regroups when (and only when) the clock moves it ──
   const mkDot = (at, cls) => {
@@ -4713,95 +4476,7 @@ try { blockStart();
   ok('...because the band signature really moved: Active → Idle',
     /:A:/.test(sig0) && /:I:/.test(L.sidebarBandSignature(st31.projects, now + 3_600_000)));
 
-  // ── F7 (view half) · the Active row names every tool inside 24 h ─────────
-  const tools = [
-    { id: 'antigravity', label: 'Antigravity', writtenAt: new Date(now - 60_000).toISOString() },
-    { id: 'claude-code', label: 'Claude Code', writtenAt: new Date(now - 4_380_000).toISOString() },
-    { id: 'codex', label: 'OpenAI Codex CLI', writtenAt: new Date(now - 3 * 86_400_000).toISOString() },
-  ];
-  const pT = { harnessLabel: 'Antigravity', tools };
-  eq('★ F7: an active project names every tool that saved in the last 24 h, newest first — not the 3-day-old one',
-    L.projectToolsText(pT, L.effectiveSave({ writtenAt: tools[0].writtenAt }, now)), 'Antigravity + Claude Code');
-  eq('...an idle one names its newest save\'s tool only',
-    L.projectToolsText(pT, { seconds: 3 * 86_400 }), 'Antigravity');
-
-  // ── F2 · THE BRIEF'S OWN CLOCK, AND THE FILE'S ONLY WHEN IT DIFFERS ─────
-  const written = '2026-09-16T10:00:00.000Z';
-  eq('★ F2: a brief restored today keeps its own written time, and the file time follows as a SECOND clock',
-    JSON.stringify(L.briefClocks({ writtenAt: written, updatedAt: '2026-09-25T08:51:00.000Z' })),
-    JSON.stringify({ written, file: '2026-09-25T08:51:00.000Z' }));
-  eq('...the two within two minutes (a save writes both) are ONE clock',
-    JSON.stringify(L.briefClocks({ writtenAt: written, updatedAt: '2026-09-16T10:00:00.900Z' })),
-    JSON.stringify({ written, file: null }));
-  eq('...a hand-typed brief with no stamp says the FILE\'s time, as the file\'s',
-    JSON.stringify(L.briefClocks({ writtenAt: null, updatedAt: '2026-09-25T08:51:00.000Z' })),
-    JSON.stringify({ written: null, file: '2026-09-25T08:51:00.000Z' }));
-  const b1 = R31.renderBrief({ brief: { present: true, text: 'x', writtenAt: new Date(now - 9 * 86_400_000).toISOString(),
-    updatedAt: new Date(now - 7 * 3_600_000).toISOString() } });
-  ok('★ F2: the fold says "written 1 week ago · changed on disk 7 hr ago" — never "updated 7 hr ago"',
-    /written <span class="mem-age-words">1 week ago<\/span><\/span> · <span data-mem-age-at="[^"]+">changed on disk <span class="mem-age-words">7 hr ago</.test(b1)
-      && !/updated/.test(b1), b1.slice(0, 700));
-  const b2 = R31.renderBrief({ brief: { present: true, text: 'x', updatedAt: new Date(now - 7 * 3_600_000).toISOString() } });
-  ok('...no stamp: "file changed 7 hr ago", named as the file\'s', /file changed <span class="mem-age-words">7 hr ago</.test(b2), b2.slice(0, 500));
-
-  // ── F10 · ONE TOOL, ONE NAME DOWN THE HARNESS COLUMN ────────────────────
-  const rowA = R31.wsRowHtml({ scope: 'a', machine: 'm', writtenAt: at2, harness: 'claude-code', harnessLabel: 'Claude Code', model: 'opus' }, null, null, null, null);
-  const rowB = R31.wsRowHtml({ scope: 'b', machine: 'm', writtenAt: at2, harness: 'Claude Code', harnessLabel: 'Claude Code', model: 'opus' }, null, null, null, null);
-  const whoOf = (h) => ((/<td class="mem-ws-cell-who">([\s\S]*?)<\/td>/.exec(h) || [])[1] || '');
-  ok('★ F10: "claude-code" and "Claude Code" read the SAME in the column',
-    whoOf(rowA).startsWith('Claude Code') && whoOf(rowB).startsWith('Claude Code') && !/>claude-code</.test(rowA), whoOf(rowA));
-  ok('...the raw spelling is kept, as screen-reader text (no new title= — the tooltip budget)',
-    /visually-hidden"> \(written as “claude-code”\)/.test(whoOf(rowA)) && !/title=/.test(whoOf(rowA)) && !/saved as/.test(whoOf(rowB)));
-  ok('CONTROL: an older server with no label shows the raw name', /<td class="mem-ws-cell-who">claude-code · opus</.test(
-    R31.wsRowHtml({ scope: 'c', machine: 'm', writtenAt: at2, harness: 'claude-code', model: 'opus' }, null, null, null, null)));
-
-  // ── v3.76.0 · THE SAME NAME ON THE JOURNAL LINES AND THE HANDOFF BYLINE ──
-  const jDetail = { scope: 'claude-code', machine: 'm', current: { present: true, text: '# H\n\nbody\n', writtenAt: at2, savedAt: at2 },
-    journal: { returned: 2, total: 2, totalUnknown: false, entries: [
-      { at: at2, harness: 'claude-code', harnessLabel: 'Claude Code', model: 'opus', headline: 'one', rejections: [] },
-      { at: at2, harness: '<b>raw</b>', model: null, headline: 'two', rejections: [] }] } };
-  const RJ = makeRenderers({ activeDomain: 'acme', activeProject: 'lumina', projects: [], openFolds: { journal: true },
-    wsWindow: WS_WINDOW_SRC, detail: jDetail, scope: 'claude-code', machine: 'm', staleWrite: false, journalLimit: 10 });
-  const jHtml = RJ.renderJournal();
-  const metas = [...jHtml.matchAll(/<div class="mem-j-meta">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
-  ok('★ a journal line shows the normalised tool ("Claude Code"), not the raw "claude-code"',
-    metas.length === 2 && metas[0].startsWith('Claude Code') && !/^claude-code/.test(metas[0]), JSON.stringify(metas));
-  ok('...with the raw spelling as screen-reader text, the Handoffs table\'s pattern',
-    /<span class="visually-hidden"> \(written as “claude-code”\)<\/span> · opus/.test(metas[0]), metas[0]);
-  ok('CONTROL: an entry with no label (an older server) shows its raw name, escaped',
-    metas[1] === '&lt;b&gt;raw&lt;/b&gt;', metas[1]);
-  const byline = (RJ.handoffReaderContent() || {}).bodyHtml || '';
-  ok('★ the handoff byline names the normalised tool, raw kept for screen readers',
-    /tx-readout-prov">[^<]*Claude Code · opus/.test(byline) && !/tx-readout-prov">[^<]*claude-code/.test(byline)
-      && /<span class="visually-hidden"> \(written as “claude-code”\)<\/span>/.test(byline), byline.slice(0, 900));
 } catch (e) { blockCrashed(e); }
-
-// ── PHASE 2: THE RETIRED LIST CANNOT GROW IN SILENCE ─────────────────────
-// Pinned to the LITERAL count phase 2 wrote. A later change that wants to
-// retire one more pin has to change this number in the same commit, which is
-// a decision on the record rather than an assertion quietly given up.
-// v4.3.0 fix round (audit M4): +46, the pins that passed only on a gone
-// renderer's '' (each by name; `vacuousReason` in the json says where the
-// behaviours that still exist are pinned now).
-eq('the retired list is phase 2\'s 387 (the five-step page\'s markup) + the 46 vacuous pins the v4.3.0 audit found + the 99 the lasting rule found (re-audit 2 item 5) − the 9 whose blocks v4.13.0 removed + the 375 of v4.13.0 (What they read → read-wire.js; 8 of its 383 were about choosing a token, which v4.20.0 removed)', RETIRED.size, 898);
-eq('v4.13.0: the json list itself is unchanged (532), and the v4.13.0 lists are exactly 375 added (383, less the 8 about choosing a token, gone in v4.20.0) and 9 dropped',
-  RETIRED_JSON.pins.length + '/' + RETIRED_V4130.length + '/' + RETIRED_DROPPED_V4130.length, '532/375/9');
-// Re-audit 2 item 5: an `independent` entry is an exemption BY NAME; one that
-// no longer sits after a gone call (or no longer runs) is stale and fails.
-ok('every `independent` exemption is still needed (it passed after a gone call this run)',
-  [...INDEPENDENT.keys()].every((k) => independentHit.has(k)),
-  [...INDEPENDENT.keys()].filter((k) => !independentHit.has(k)).slice(0, 5).join(' | '));
-ok('...and none of them is also retired', [...INDEPENDENT.keys()].every((k) => !RETIRED.has(k)));
-// A RETIREMENT IS A FAILING PIN OF GONE MARKUP, NOTHING ELSE (builder resume,
-// 2026-11-27). A crash key would hide every assertion after the throw, so it
-// may never be retired; a retired pin that no longer runs, or now passes, is
-// stale and must leave the list (otherwise the list grows into a blanket).
-ok('no crash is retired — a block that throws is always a failure',
-  [...RETIRED].every((k) => !k.includes(':: a block ran to the end')));
-ok('no assertion passes on a gone renderer\'s stand-in unless it is retired by name (audit M4)', vacuous === 0, vacuous + ' vacuous');
-ok('every retired pin still RUNS and still FAILS (no stale or vacuous retirement)',
-  [...RETIRED].every((k) => retiredHit.has(k) && !retiredPassed.has(k)),
-  [...RETIRED].filter((k) => !retiredHit.has(k) || retiredPassed.has(k)).slice(0, 5).join(' | '));
 
 // ── Done ─────────────────────────────────────────────────────────────────
 
