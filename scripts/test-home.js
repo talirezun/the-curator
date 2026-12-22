@@ -180,6 +180,9 @@ section('§5 fix round A — one ◆ count per domain (M2), kept readings by age
   const legacy = HM.homeCards({ domains: [d({ count: 4, scannedAt: ago(1) })], now: NOW }).you.rows[0];
   ok(legacy.kind === 'unknown' && legacy.word === 'Not checked', 'a summary with no choices count: "Not checked", never a guess');
   eq(HM.homeNeeds({ domains: [d({ count: 4, scannedAt: ago(1) })], now: NOW }).length, 0, '…and no need');
+  // v4.22.0 (B2 F2): after a Backup every handoff it brought has just ARRIVED; what a person reads is when the agent SAVED.
+  const arrived = HM.homeCards({ projects: [{ domain: 'p', project: 'a', writtenAt: ago(3), lastWriteAt: ago(0.001), needs: [], keptAt: ago(1) }, { domain: 'p', project: 'b', writtenAt: null, lastWriteAt: ago(2), needs: [], keptAt: ago(1) }], now: NOW }).agents.rows;
+  ok(/^saved 3 hr ago/.test(arrived[0].sub) && /^saved 2 hr ago/.test(arrived[1].sub), '★ “saved 3 hr ago” when the file arrived just now; the file’s time only for a save without one', arrived.map((r) => r.sub).join(' | '));
   // M6: a kept Agents' brain reading older than a day is not drawn as a state.
   const oldP = [{ domain: 'p', project: 'old-one', lastWriteAt: ago(1), keptAt: ago(30), needs: ['No save yet'], resumes: false },
     { domain: 'p', project: 'old-ready', lastWriteAt: ago(1), keptAt: ago(48), needs: [], resumes: true },

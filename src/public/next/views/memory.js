@@ -2885,10 +2885,9 @@ async function loadIndex(token) {
 export function initialPick(projects, remembered) {
   const rows = Array.isArray(projects) ? projects.filter(Boolean) : [];
   if (!rows.length) return null;
-  const byRecency = rows.filter((p) => p.lastWriteAt)
-    .slice()
-    .sort((a, b) => String(b.lastWriteAt).localeCompare(String(a.lastWriteAt)));
-  const freshest = byRecency.length ? byRecency[0] : rows[0];
+  // The newest SAVE (the agent's clock), never the file that reached this disk last (v4.22.0, B2 F2).
+  const at = (p) => Date.parse(p.writtenAt || '') || Date.parse(p.lastWriteAt || '') || 0;
+  const freshest = rows.reduce((a, b) => (at(b) > at(a) ? b : a));
   const domain = freshest.domain;
   const want = remembered && typeof remembered === 'object' ? remembered[domain] : null;
   if (want) {
