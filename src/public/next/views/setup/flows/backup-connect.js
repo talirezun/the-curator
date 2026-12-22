@@ -133,7 +133,7 @@ export function backupForm(st, ctx, fixedMode) {
   return '<div class="su-gs-first">' + fieldHtml({ id: REPO_ID, label: 'Your backup repository on GitHub', mono: true, placeholder: 'https://github.com/you/my-knowledge', value: st.repo, busy: st.busy || asking }) +
     // v4.22.0 (C1 F7): the repository has to be there first, and here is where to make it.
     (fixedMode || r ? '' : '<p class="su-line" data-never-pro>It must be there first, and private. ' + linkButton({ label: 'Create one on GitHub', id: 'su-bk-new-repo', href: NEW_REPO_URL, external: true }) + '</p>') + cards + '</div>' +
-    steps + (st.error ? '<div class="su-gs-err">' + refusalHtml(st.error, !!(ctx && ctx.pro)) + '</div>' : '') + aside +
+    steps + (st.error ? '<div class="su-gs-err">' + refusalHtml(st.error) + '</div>' : '') + aside +
     // The action-row rule (v4.21.0): one row at the content's edge; the wide form adds Back inside it.
     (asking ? decisionHtml(st) : mainActs(null, null, [go, again]));
 }

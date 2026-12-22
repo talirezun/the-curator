@@ -114,9 +114,8 @@ export const flow = {
   },
   async load(st, api) { await planNow(st, api); },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     if (st.loading && !st.plan) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
-    if (st.error) return refusalHtml(st.error, pro);
+    if (st.error) return refusalHtml(st.error);
     const pv = previewOf(st);
     // 03a: one project → its file named once ("CLAUDE.md · The Curator’s section only"), no list under it;
     // 06a: several → the diff, then one line per project.
@@ -136,7 +135,7 @@ export const flow = {
       ? button({ kind: 'primary', label: st.busy ? 'Updating…' : settleOnly ? 'Leave it as it is' : label, id: 'su-ia-go', disabled: st.busy || (!n && !settleOnly), attrs: { 'data-su-act': settleOnly ? 'ia-settle' : 'ia-apply' } }) : '';
     const total = n ? (pv.keeps ? 'Your own words stay in the file; nothing else changes. ' : 'Nothing else in the file changes. ') + 'A copy of each file is kept: one Undo for all, for 30 days. The Curator never commits.'
       : settleOnly ? 'Nothing is written. The Curator stops asking about it on this computer.' : 'Nothing needs updating here.';
-    return head + list + kept + picks + (st.applyError ? refusalHtml(st.applyError, pro) : '') +
+    return head + list + kept + picks + (st.applyError ? refusalHtml(st.applyError) : '') +
       '<div class="su-total"><p data-never-pro>' + esc(total) + '</p>' + go + '</div>';
   },
   async press(act, el, st, api) {

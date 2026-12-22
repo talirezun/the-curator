@@ -11,7 +11,7 @@
 // on it.
 //
 // Pro adds facts under the same parts, never a control. Every need, refusal
-// and outcome is drawn in both layouts (data-never-pro).
+// and outcome is on the page (data-never-pro).
 
 import { button } from '../../shared/button.js';
 import { markerShape, ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
@@ -19,7 +19,7 @@ import { BRAINS, railFooter } from '../../shared/brains.js';
 import { liveLine } from './page.js';
 import { nextCard, filesSentence, itemName, pageNeedWords } from './left.js';
 import { cardHtml, commitButtonsHtml, commitCardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
-import { actOf, headHtml, idOf, linesOf, openPartHtml, partsHtml } from './parts.js';
+import { actOf, headHtml, idOf, linesOf, openPartHtml, partsHtml, techHtml } from './parts.js';
 
 // ── The door beside a branch's name ──────────────────────────────────────
 const LAYER_PAGE = Object.freeze({ start: BRAINS.you.name, github: railFooter('sync').rail, team: BRAINS.team.name });
@@ -52,7 +52,7 @@ const worst = (rows) => rows.slice().sort((a, b) => (RANK[a.kind || 'info'] ?? 5
  * its folder, its agent instructions (ONE part, whatever files hold them),
  * every agent harness here, and what else needs the person. Pure.
  */
-export function projectParts(dm, line, item, pro) {
+export function projectParts(dm, line, item) {
   const rows = dm && Array.isArray(dm.rows) ? dm.rows : [];
   const out = [];
   const by = (id) => rows.find((r) => r.id === id);
@@ -65,15 +65,14 @@ export function projectParts(dm, line, item, pro) {
     const w = worst(files) || {};
     const shown = said ? said.markKind : w.kind || 'info';
     const reason = said ? (said.need ? said.need.split(': ')[0] : said.team ? 'Shared with your team' : said.adds ? filesSentence(said.files) || 'No Curator section yet' : said.word) : shown === 'ready' ? '' : w.title + ' · ' + w.sub;
-    const each = pro ? files.map((r) => r.title + ': ' + r.sub).join(' · ') : '';
-    out.push({ kind: shown, title: 'Agent instructions', sub: [reason, each].filter(Boolean).join(' · '), act: said ? null : act(w) });
+    out.push({ kind: shown, title: 'Agent instructions', sub: reason, act: said ? null : act(w) });
   }
   for (const r of rows.filter((x) => /^harness:/.test(x.id))) {
     // "AGENTS.md is missing: Codex reads only AGENTS.md": the agent it is about says its half.
     const why = said && said.need ? said.need.split(': ').slice(1).join(': ') : '';
     const own = why.indexOf(r.title + ' reads') === 0 ? why.slice(r.title.length + 1) : '';
     const fine = r.kind === 'ready' && !own;
-    out.push({ kind: own ? 'needs-you' : r.kind || 'info', title: r.title, sub: fine ? (pro ? r.sub : '') : own || r.sub || r.word || '', act: r.kind === 'ready' ? null : act(r) });
+    out.push({ kind: own ? 'needs-you' : r.kind || 'info', title: r.title, sub: fine ? '' : own || r.sub || r.word || '', act: r.kind === 'ready' ? null : act(r) });
   }
   // A need only the project's page can answer (newer handoffs, a save under another name): said here, never "nothing is left".
   if (line.page && !line.counted) {
@@ -122,17 +121,20 @@ const reading = '<p class="su-card-s" aria-busy="true">Reading…</p>';
 const needHtml = (x) => (x.need ? needCardHtml(x.need, { flowHtml: x.open === x.need.key ? x.flowHtml : undefined, flow: x.flow }) : '');
 const unread = (dm) => (dm.gone || dm.error ? liveLine('su-refusal', esc(dm.words || 'This could not be read just now.'), 'alert', ' data-never-pro') : '');
 
+/** The precise words of the parts above, in one fold. */
+const techLines = (dm) => techHtml(((dm && dm.tech) || []).map((t) => '<p class="su-pro-detail">' + esc(t) + '</p>').join(''));
+
 export function projectHtml(line, item, x) {
-  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, item, x.pro));
+  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, item));
   const opt = Array.isArray(x.optional) && x.optional.length ? '<div class="su-parts su-parts-own">' + x.optional.map(openPartHtml).join('') + '</div>' : '';
   // v4.21.1 (P1): its own changes to commit or push, the last step; not while a pressed need is open (F63).
   const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2') : '';
-  return needHtml(x) + parts + opt + stepHtml(item, x) + commit;
+  return needHtml(x) + parts + techLines(x.dm) + opt + stepHtml(item, x) + commit;
 }
 
 export function agentHtml(line, item, x) {
   if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os }) + hideButtonHtml(line);
-  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item, line));
+  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item, line)) + techLines(x.dm);
   const has = x.agent || {};
   // v4.22.0 (C1 F1, F4): what the person does next until it first asks; an old entry of ours in another file of its settings.
   const tryIt = !item && line.markKind === 'waiting' && has.tryIt ? '<p class="su-card-s" data-never-pro>' + esc(has.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>' : '';
@@ -186,6 +188,6 @@ export function flowHtml(id, html, back) {
 
 /** The whole panel, wide: one head, the blocks, the page. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle }. */
 export function widePanelHtml(m, x) {
-  return '<div class="su-panel su-w" data-su-mode="' + (x.pro ? 'pro' : 'simple') + '" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree ? '<div class="su-side">' + x.tree + '</div>' : '') +
+  return '<div class="su-panel su-w" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree ? '<div class="su-side">' + x.tree + '</div>' : '') +
     '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + '</div></section></div>';
 }

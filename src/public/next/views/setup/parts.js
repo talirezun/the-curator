@@ -10,6 +10,10 @@ import { ROW_CHEVRON } from '../../shared/row.js';
 import { optionButton, targetAttr } from './page.js';
 import { esc } from './level.js';
 
+/** Precise words (paths, versions, commands) under what a person reads: one closed fold. `inner` is trusted HTML. */
+export const techHtml = (inner, label) => (inner ? '<details class="cur-fold su-tech"><summary class="cur-fold-summary">' + esc(label || 'Technical details') + '</summary><div class="cur-fold-body">' + inner + '</div></details>' : '');
+export const techText = (t, label) => techHtml(t ? '<p class="su-pro-detail">' + esc(t) + '</p>' : '', label);
+
 export const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 
 /** A small button whose spoken name also says what it is about: two "Connect…" on one screen are two things. */

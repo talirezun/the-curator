@@ -25,6 +25,7 @@ import {
   ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
 import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines, skillButtons, skillButtonsHtml, downloadSkill } from './common.js';
+import { techHtml } from '../parts.js';
 import { blockedOf, blockedHtml } from './blocked.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
@@ -109,7 +110,7 @@ function step1(st, ctx) {
         const v = p.domain + '/' + p.project;
         const on = v === value;
         return optionButton({ cls: 'su-opt', radio: true, on, id: 'su-p-' + v.replace(/[^A-Za-z0-9_-]/g, '-'), act: 'project-pick', value: v,
-          inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('project', { size: 16 }) + '<b>' + esc(p.project) + '</b>' + (ctx.pro ? '<span>' + esc(p.domain) + '</span>' : '') });
+          inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('project', { size: 16 }) + '<b>' + esc(p.project) + '</b>' + (projects.filter((x) => x.project === p.project).length > 1 ? '<span>' + esc(p.domain) + '</span>' : '') });
       }).join('')) + '</div></div>';
   }
   let team = '';
@@ -118,7 +119,7 @@ function step1(st, ctx) {
     team = '<div class="su-build"><label class="su-field-k" for="su-invite">Invite</label>' +
       '<div class="su-field"><input type="text" class="cur-input su-invite" id="su-invite" autocomplete="off" spellcheck="false" placeholder="Paste the invite here" value="' + esc((st.invite && st.invite.text) || '') + '">' +
       button({ kind: 'secondary', size: 'sm', label: 'Read the invite', id: 'su-invite-read', attrs: { 'data-su-act': 'invite' } }) + '</div>' +
-      (r ? (r.ok === false ? refusalHtml(r.words || { simple: 'The invite could not be read.' }, ctx.pro) : '<p class="su-now" data-never-pro>' + esc((ctx.pro ? (r.words || {}).pro : (r.words || {}).simple) || '') + '</p>') : '') +
+      (r ? (r.ok === false ? refusalHtml(r.words || { simple: 'The invite could not be read.' }) : '<p class="su-now" data-never-pro>' + esc((r.words || {}).simple) + '</p>') : '') +
       '</div>';
   }
   const cards = pk.isCustom ? '' : '<div class="su-cards" role="radiogroup" aria-label="What for?">' + ROLES.map((r) =>
@@ -135,17 +136,16 @@ function step1(st, ctx) {
 }
 
 function step2(st, ctx) {
-  const pro = ctx.pro;
   const label = st.label || 'it';
   if (st.planError) {
-    return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) + refusalHtml(st.planError, pro) +
+    return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) + refusalHtml(st.planError) +
       mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } });
   }
-  const pm = planModel(st.plan, label, pro);
+  const pm = planModel(st.plan, label);
   // v4.21.1 (P14): Connect is withheld: the reason and the one thing to do stand where the button would be.
   const blocked = blockedOf(st.plan);
   const rows = pm.rows.map((r, i) => {
-    const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
+    const sub = r.sub;
     const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
     if (r.refused && r.upload) row.extraHtml = skillButtonsHtml();
     else if (r.refused) row.action = { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
@@ -164,30 +164,29 @@ function step2(st, ctx) {
     ? '<p class="su-line" data-never-pro>The Claude app can also take The Curator as a desktop extension, with no need to quit it.</p><p class="su-acts">' +
       button({ kind: 'secondary', size: 'sm', label: 'Use the desktop extension instead', id: 'su-ext', attrs: { 'data-su-act': 'extension' } }) + '</p>' : '';
   if (blocked) {
-    return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) + blockedHtml(blocked, { pro, busy: st.busy, same: st.same }) + saidLine(st.copied) + grp +
+    return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) + blockedHtml(blocked, { busy: st.busy, same: st.same }) + saidLine(st.copied, st.copyFail) + grp +
       pm.glosses.slice(1).map((g) => '<p class="su-gloss" data-su-gloss>' + esc(g) + '</p>').join('') + ext;
   }
   const primary = dir === 'agent'
     ? { label: 'Copy the prompt', icon: 'copy', id: 'su-copy-agent', attrs: { 'data-su-act': 'agent-go' } }
     : canMe ? { label: st.busy ? 'Connecting…' : 'Connect ' + label, id: 'su-connect', attrs: { 'data-su-act': 'apply' }, disabled: !!st.busy }
       : { label: 'Check it now', id: 'su-check', attrs: { 'data-su-act': 'check' } };
-  const adds = pm.adds.map((a, i) => renderFoldRow({ key: 'su-add-' + i, open: true, label: 'Added to ' + a.file, meta: 'the rest of the file is not touched', hostClass: 'su-fold',
+  const adds = pm.adds.map((a, i) => renderFoldRow({ key: 'su-add-' + i, label: 'Added to ' + a.file, meta: 'the rest of the file is not touched', hostClass: 'su-fold',
     bodyHtml: '<pre class="su-pre">' + esc(a.text) + '</pre>' })).join('');
   return railHtml(titleOfFlow(st), CONNECT_STEPS, 2) +
     '<p class="su-plan-line" data-never-pro>' + esc(pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : pm.line) + '</p>' +
-    (pro && pm.proLine ? '<p class="su-pro-detail">' + esc(pm.proLine) + '</p>' : '') +
     grp + pm.glosses.map((g) => '<p class="su-gloss" data-su-gloss>' + esc(appDoor(st) ? g.replace('the agent harness', 'the app') : g) + '</p>').join('') + lines + dirs + ext +
-    (st.applyError ? refusalHtml(st.applyError, pro) : '') +
-    saidLine(st.copied) +
+    (st.applyError ? refusalHtml(st.applyError) : '') +
+    saidLine(st.copied, st.copyFail) +
     mainActs(primary) +
-    (pro && pm.command ? '<pre class="su-pre">' + esc(pm.command) + '</pre>' : '') + (pro && dir === 'agent' && pm.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(pm.prompt) + '</pre>' : '') + adds;
+    adds + techHtml((pm.proLine ? '<p class="su-pro-detail">' + esc(pm.proLine) + '</p>' : '') + (pm.command ? '<pre class="su-pre">' + esc(pm.command) + '</pre>' : '') +
+      (dir === 'agent' && pm.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(pm.prompt) + '</pre>' : ''));
 }
 
-function step3(st, ctx) {
-  const pro = ctx.pro;
+function step3(st) {
   const label = st.label || 'it';
-  const out = st.outcome ? outcomeModel(st.outcome, pro, label) : null;
-  const cm = checklistModel(st.checklist, label, pro);
+  const out = st.outcome ? outcomeModel(st.outcome, label) : null;
+  const cm = checklistModel(st.checklist, label);
   const outcome = out ? outcomeHtml(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', out.line) +
     (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r, i) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
       action: r.upload ? undefined : r.part === 'mcp' && st.harness === 'claude-desktop' ? { kind: 'secondary', label: SETUP_WORDS.checkAgain, id: 'su-check-again', attrs: { 'data-su-act': 'continue' } }
@@ -201,10 +200,10 @@ function step3(st, ctx) {
     button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-poll-again', attrs: { 'data-su-act': 'poll-again' } }) + '</p>' : '';
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
     button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
-  const undo = undoHtml(st, pro, label);
+  const undo = undoHtml(st, label);
   return railHtml(titleOfFlow(st), CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + ended + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +
-    saidLine(st.copied) + undo +
+    saidLine(st.copied, st.copyFail) + undo +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: appDoor(st) ? AI_APPS.another : 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
       undoButton(st) + '</p>';
 }
@@ -215,24 +214,23 @@ function step3(st, ctx) {
  * my agent do it" as one quiet link. The same plan and apply as step 2.
  */
 export function cardBody(st, ctx) {
-  const pro = !!(ctx && ctx.pro);
-  const label = st.label || 'it';
-  if (st.planError) return cardChangesHtml({ error: st.planError, pro });
+    const label = st.label || 'it';
+  if (st.planError) return cardChangesHtml({ error: st.planError });
   if (!st.plan) return cardChangesHtml({ loading: true });
-  const pm = planModel(st.plan, label, pro);
+  const pm = planModel(st.plan, label);
   const blocked = blockedOf(st.plan);
   if (blocked) {
     const later = { items: st.plan.items.filter((it) => it && it.part !== 'mcp') };
-    return blockedHtml(blocked, { pro, busy: st.busy, same: st.same, card: true }) + cardChangesHtml({ pro, lines: changeLines(later, pro), download: pm.uploads ? skillButtons() : null, said: st.copied });
+    return blockedHtml(blocked, { busy: st.busy, same: st.same, card: true }) + cardChangesHtml({ lines: changeLines(later), download: pm.uploads ? skillButtons() : null, said: st.copied, saidText: st.copyFail });
   }
   return cardChangesHtml({
-    pro, lines: changeLines(st.plan, pro),
+    lines: changeLines(st.plan),
     note: [pm.canConnect ? pm.backup : '', pm.canConnect ? pm.restart : ''].filter(Boolean).join(' '),
     nothing: pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : '',
     verb: pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
     download: pm.uploads ? skillButtons() : null,
     agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
-    applyError: st.applyError, said: st.copied,
+    applyError: st.applyError, said: st.copied, saidText: st.copyFail,
   });
 }
 
@@ -310,7 +308,7 @@ async function apply(st, api) {
   st.busy = false;
   if (j && j.ok !== false) {
     st.outcome = j; st.runId = j.runId || null;
-    st.changed = outcomeModel(j, false).changed;
+    st.changed = outcomeModel(j).changed;
     st.since = j.writtenAt || new Date().toISOString(); st.sinceMs = Date.parse(st.since) || Date.now();
     st.step = 3; st.checklist = null; st.undo = null;
     api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: st.flowId || 'connect' });
@@ -391,7 +389,8 @@ export const flow = {
       case 'apply': await apply(st, api); return;
       case 'agent-go': {
         const ok = await api.copy(st.copyTexts.prompt || '');
-        st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the prompt and copy it yourself.';
+        st.copyFail = ok ? '' : st.copyTexts.prompt || '';
+        st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. The prompt is below: select it and copy it.';
         if (st.card) { api.render(); return; }
         // D10: the button says "Copied ✓" on itself first; then the checklist takes its place.
         const at = st.step;
@@ -406,7 +405,8 @@ export const flow = {
       case 'copy': {
         const key = el.getAttribute('data-su-copy') || '';
         const ok = await api.copy(st.copyTexts[key] || '');
-        st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the text and copy it yourself.';
+        st.copyFail = ok ? '' : st.copyTexts[key] || '';
+        st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. The text is below: select it and copy it.';
         api.render(); return;
       }
       case 'download-skills': downloadSkill(el, st, api); return;

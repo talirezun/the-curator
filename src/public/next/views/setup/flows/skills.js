@@ -38,7 +38,7 @@ function uploadHtml(st) {
   // One press is one file (F33). One file left: it is the card's one step, so its button is the primary one.
   return '<ol class="su-num" data-never-pro><li>Download ' + zips + '</li>' +
       '<li>In the Claude app, open <b>Customize › Skills › Upload a skill</b> and choose ' + (one ? 'it' : 'each file, one after the other') + '. It replaces the one that is there</li>' +
-      '<li>Come back and press <b>Check again</b></li></ol>' + saidLine(st.copied) +
+      '<li>Come back and press <b>Check again</b></li></ol>' + saidLine(st.copied, st.copyFail) +
     '<div class="su-card-acts">' + skillButtons(st.names).map((b) => button({ ...b, size: 'md', kind: one ? 'primary' : 'secondary' })).join('') +
       button({ kind: 'secondary', label: st.busy ? 'Checking…' : 'Check again', id: 'su-skills-check', disabled: st.busy, attrs: { 'data-su-act': 'skills-check' } }) + '</div>';
 }
@@ -68,36 +68,35 @@ export const flow = {
     api.render();
   },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     // v4.17.1 (UI2, A31): inside a card, the simple body — what changes, ONE "Update", the agent link.
     if (st.card && !st.outcome) {
       if (st.loading) return cardChangesHtml({ loading: true });
       if (st.harness === CLAUDE_APP) return uploadHtml(st);
-      if (st.planError) return cardChangesHtml({ error: st.planError, pro });
-      const pm = planModel(st.plan, st.label, pro);
+      if (st.planError) return cardChangesHtml({ error: st.planError });
+      const pm = planModel(st.plan, st.label);
       return cardChangesHtml({
-        pro, lines: changeLines(st.plan, pro),
+        lines: changeLines(st.plan),
         note: pm.writes ? 'Only a copy this app shipped is replaced; one that is newer, or that you changed, is left as it is. ' + pm.backup : '',
         nothing: pm.nothing ? st.label + '’s skills are already in place. Nothing would change.' : '',
         verb: pm.canConnect ? (onlyAdds(st.plan) ? { label: 'Add', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Adding…' } : { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' }) : null,
         download: pm.uploads ? skillButtons() : null,
         agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
-        applyError: st.applyError, said: st.copied,
+        applyError: st.applyError, said: st.copied, saidText: st.copyFail,
       });
     }
     const head = '<p class="su-lead">' + esc(st.label) + '’s skills: the two short guides that teach it how to use The Curator.</p>';
     // v4.17.0 review M4: the outcome carries the Undo it promised (30 days).
     if (st.outcome) {
-      return head + (st.undo && st.undo.result ? '' : outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro)) +
+      return head + (st.undo && st.undo.result ? '' : outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro)) +
         (st.outcome.rows && st.outcome.rows.length ? drawerGroup({ label: 'Not done', rows: st.outcome.rows }) : '') +
-        undoHtml(st, pro, st.label) +
+        undoHtml(st, st.label) +
         (st.outcome.kind === 'needs-you' || undoButton(st) ? '<p class="su-acts">' +
           (st.outcome.kind === 'needs-you' ? button({ kind: 'secondary', size: 'sm', label: 'Try again', id: 'su-skills-retry', attrs: { 'data-su-act': 'retry' } }) : '') + undoButton(st) + '</p>' : '');
     }
     if (st.loading) return head + '<p class="su-lead" aria-busy="true">Working out what would change…</p>';
-    if (st.planError) return head + refusalHtml(st.planError, pro);
-    const pm = planModel(st.plan, st.label, pro);
-    const rows = pm.rows.map((r) => (r.icon ? { icon: r.icon, title: r.title, sub: pro && r.display ? r.display : r.sub }
+    if (st.planError) return head + refusalHtml(st.planError);
+    const pm = planModel(st.plan, st.label);
+    const rows = pm.rows.map((r) => (r.icon ? { icon: r.icon, title: r.title, sub: r.sub }
       : { kind: r.kind, title: r.title, sub: r.sub, unseen: r.unseen, word: r.word,
         ...(r.upload ? { extraHtml: skillButtonsHtml() } : {}) }));
     const canMe = pm.canConnect;
@@ -111,8 +110,8 @@ export const flow = {
       (pm.writes ? '<p class="su-line" data-never-pro>Only a copy this app shipped is replaced; one that is newer, or that you changed, is left as it is.</p>' : '') +
       (pm.backup ? '<p class="su-line su-backup-note" data-never-pro>' + esc(pm.backup) + '</p>' : '') +
       (pm.prompt && !pm.nothing ? directionsHtml(dir) : '') +
-      (st.applyError ? refusalHtml(st.applyError, pro) : '') +
-      saidLine(st.copied) +
+      (st.applyError ? refusalHtml(st.applyError) : '') +
+      saidLine(st.copied, st.copyFail) +
       (primary && !pm.nothing ? mainActs(primary) : '');
   },
   async press(act, el, st, api) {
@@ -133,7 +132,8 @@ export const flow = {
     if (act === 'download-skills') { downloadSkill(el, st, api, st.card && st.harness === CLAUDE_APP ? st.names : undefined); return; }
     if (act === 'agent-go') {
       const ok = await api.copy(st.copyTexts.prompt || '');
-      st.copied = ok ? 'Copied. Paste it into ' + st.label + '; it runs The Curator’s own setup and shows you the preview first.' : 'Could not copy here. Turn on Pro view to see the prompt.';
+      st.copyFail = ok ? '' : st.copyTexts.prompt || '';
+      st.copied = ok ? 'Copied. Paste it into ' + st.label + '; it runs The Curator’s own setup and shows you the preview first.' : 'Could not copy here. The prompt is below: select it and copy it.';
       api.render(); return;
     }
     if (act === 'apply') {

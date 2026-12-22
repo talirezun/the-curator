@@ -124,15 +124,14 @@ export const flow = {
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
   back(st, ctx) { return st.done ? null : st.step === 2 && !(ctx && ctx.wide) ? 'prev' : st.changing ? 'cancel-change' : null; },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     const p = st.project || 'this project';
     if (!st.data) return '<p class="su-lead" aria-busy="true">Reading who works on ' + esc(p) + '…</p>';
-    if (st.data.ok === false) return refusalHtml({ simple: 'Who works on ' + p + ' could not be read just now.' }, pro);
+    if (st.data.ok === false) return refusalHtml({ simple: 'Who works on ' + p + ' could not be read just now.' });
     const list = agentsOf(st.data);
     const planner = list.find((a) => a.agent === st.planner) || null;
     const builders = list.filter((a) => a.agent !== st.planner);
     const laneOn = !!(st.lane && st.lane.on === true);
-    const err = st.error ? refusalHtml(st.error, pro) : '';
+    const err = st.error ? refusalHtml(st.error) : '';
     // ── Done (picture 02d) ──
     if (st.done) {
       const away = builders.filter((b) => b.here === false && !st.out.has(b.agent)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
@@ -142,7 +141,7 @@ export const flow = {
           ? outcomeHtml('ready', p + ' is no longer orchestrated. The Spec and every handoff stay.') +
             (planner && planner.here === false ? saidLine('It reaches ' + computerOf(planner) + ' at the next Back up now on both computers.') : '')
           : outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(planner, builders.filter((b) => !st.out.has(b.agent))))) +
-        undoHtml(st, pro, p) + (undoButton(st) ? '<p class="su-acts">' + undoButton(st) + '</p>' : '') + err +
+        undoHtml(st, p) + (undoButton(st) ? '<p class="su-acts">' + undoButton(st) + '</p>' : '') + err +
         (st.done === 'on'
           ? '<p class="su-line" data-never-pro>Next: say “continue” to ' + esc(harnessOf(planner && planner.name) || 'the orchestrator') + esc(where) + '. It writes the first tasks.</p>' +
             '<p class="su-acts su-acts-main">' + copyButton({ id: 'su-orch-continue', label: COPY_CONTINUE, kind: 'primary', attrs: { 'data-su-act': 'copy-continue' } }) + '</p>' +

@@ -42,11 +42,10 @@ export const flow = {
     api.render();
   },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     const stop = !st.done ? laneStop(st.lane) : null;
     if (stop) {
       const t = LANE_TROUBLE[stop];
-      const err = st.laneError ? refusalHtml(st.laneError, pro) : '';
+      const err = st.laneError ? refusalHtml(st.laneError) : '';
       if (stop === 'identity-conflict') {
         const pv = st.preview;
         if (pv && pv.safe === true) {
@@ -62,7 +61,7 @@ export const flow = {
     }
     // Already on (another screen turned it on): said once; its switch is the Backup line.
     if (st.done || (st.lane && st.lane.on === true)) return outcomeHtml('ready', LANE_CARD.done);
-    return laneCardHtml(st, pro) + (st.laneError ? refusalHtml(st.laneError, pro) : '');
+    return laneCardHtml(st) + (st.laneError ? refusalHtml(st.laneError) : '');
   },
   async press(act, el, st, api) {
     if (act === 'lane-no') { api.finish({ item: 'backup' }); return; }

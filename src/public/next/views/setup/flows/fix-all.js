@@ -44,7 +44,6 @@ export const flow = {
     api.render();
   },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     if (st.loading) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
     let n = 0;
     const groups = st.plans.map((p) => {
@@ -71,7 +70,7 @@ export const flow = {
     const team = st.team.length ? '<div class="su-group"><p class="su-group-h">Not in this run <small>they need your choice</small></p><ul class="su-steps">' +
       step('needs-you', '<b>' + esc(st.team.join('</b> and <b>')) + '</b> · shared with your team. Their card asks you.') + '</ul></div>' : '';
     st.n = n;
-    return groups + team + (st.error ? refusalHtml(st.error, pro) : '') +
+    return groups + team + (st.error ? refusalHtml(st.error) : '') +
       '<div class="su-total"><p data-never-pro>' + esc(n ? n + ' of what is left. A copy of every file they touch is kept: one Undo puts all ' + n + ' back, for 30 days.' : 'Nothing here can be done in one press now.') + '</p>' +
       (n ? button({ kind: 'primary', label: st.busy ? 'Working…' : 'Fix these ' + n, id: 'su-fx-go', disabled: st.busy, attrs: { 'data-su-act': 'fx-apply' } }) : '') + '</div>';
   },

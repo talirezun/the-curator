@@ -5085,10 +5085,6 @@ function teamRestoreFocus() {
   // Sending… then its outcome — can replace the control focus went to.
 }
 
-if (typeof onProChange === 'function') {
-  onProChange(() => { if (!inSection() && viewMounted && isCurrentMount(myMountToken)) render(myMountToken); });
-}
-
 // v4.19.0: a Team project joined in Setup (the panel beside this page) while its
 // Join… is on screen: that press asks once more, so the row never offers it again.
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

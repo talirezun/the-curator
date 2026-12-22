@@ -9,17 +9,18 @@
 //   steps     the rail's labels (≤ 3) or null for a one-screen flow
 //   init(target, ctx) → st          PURE: the flow's first state from a SetupTarget
 //   load?(st, api) → Promise        reads the server (never writes)
-//   html(st, ctx) → string          PURE: the flow's body (ctx = {pro, overview})
+//   html(st, ctx) → string          PURE: the flow's body (ctx = {overview})
 //   press(act, el, st, api) → *     a press inside the flow (data-su-act)
 //   back?(st) → act|null            the press that goes one step back (the crumb's Back)
 //   input?(el, st, api)             a field changed (never a secret into `st`)
 //   idle?(st) → bool                nothing unfinished here: another project may take the panel
 // `api` (views/setup/wire.js) = { get, post, put, del, render, changed, focus,
-// finish, open, page, copy, value, pro, overview }. A flow never touches the
+// finish, open, page, copy, value, overview }. A flow never touches the
 // DOM itself except through api.value(id) (the field it drew); a secret is
 // read once at the press and never put in `st`.
 
 import { button } from '../../../shared/button.js';
+import { techHtml, techText } from '../parts.js';
 import { marker } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
 import { liveLine, optionButton, choiceCard as pageChoiceCard } from '../page.js';
@@ -44,11 +45,11 @@ export function railHtml(label, steps, step, done) {
 }
 
 /** An outcome, said in both layouts: a marker and the sentence. */
-export function outcomeHtml(kind, text, proText, pro) {
+export function outcomeHtml(kind, text, proText) {
   const k = kind === 'error' ? 'error' : kind === 'needs-you' ? 'needs-you' : kind === 'waiting' ? 'waiting' : 'ready';
   const word = k === 'error' ? 'Refused' : k === 'needs-you' ? 'Needs you' : k === 'waiting' ? 'Waiting' : 'Done';
   return liveLine('su-outcome', marker(k, { word, solo: true }) + '<span>' + esc(text) + '</span>', 'status', ' data-never-pro data-su-outcome="' + k + '"') +
-    (pro && proText && proText !== text ? '<p class="su-pro-detail">' + esc(proText) + '</p>' : '');
+    techText(proText && proText !== text ? proText : '');
 }
 
 /**
@@ -59,12 +60,12 @@ export function outcomeHtml(kind, text, proText, pro) {
 export const TELL = ' data-su-tell';
 
 /** A refusal or failure line (both layouts; role=alert). */
-export function refusalHtml(w, pro) {
+export function refusalHtml(w) {
   const simple = words(w, false);
   if (!simple) return '';
-  const proT = pro ? words(w, true) : '';
+  const proT = words(w, true);
   // `detail` and `code` (a server's support line, v4.20.0): shown in Simple too, as everywhere in the app.
-  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro' + TELL) + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '') + (w && typeof w === 'object' && (w.detail || w.code) ? renderErrorDetail(w.detail, w.code) : '');
+  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro' + TELL) + techText(proT && proT !== simple ? proT : '') + (w && typeof w === 'object' && (w.detail || w.code) ? renderErrorDetail(w.detail, w.code) : '');
 }
 
 /** One choice card (a radio) — the panel's own (page.js). */
@@ -111,7 +112,10 @@ export function fieldHtml(o) {
 
 /** A server answer that is not this route's JSON (a route not built yet answers 404 HTML → null). */
 /** A polite line the person just caused ("Copied. …"), both layouts. */
-export function saidLine(text) { return text ? liveLine('su-line', esc(text), 'status', ' data-never-pro') : ''; }
+export function saidLine(text, fallback) {
+  // A copy that failed shows the text itself, to be selected and copied by hand.
+  return (text ? liveLine('su-line', esc(text), 'status', ' data-never-pro') : '') + (fallback ? '<pre class="su-pre su-pre-prompt" tabindex="0">' + esc(fallback) + '</pre>' : '');
+}
 
 export const missing = (j) => !j || typeof j !== 'object' || (j.ok !== true && !j.reason && !j.words && !j.error);
 
@@ -123,18 +127,18 @@ export const missing = (j) => !j || typeof j !== 'object' || (j.ok !== true && !
 // (optionally) `changed`; `who` names the harness or the project.
 
 /** The Undo part of a flow's last step: the button, the preview, or the result. */
-export function undoHtml(st, pro, who) {
+export function undoHtml(st, who) {
   const u = st && st.undo;
   if (u && u.preview) {
-    const um = undoModel(u.preview, pro);
-    return '<div class="su-undo"><p class="su-line" data-never-pro>' + esc(um.line) + '</p>' + (pro && um.proLine ? '<p class="su-pro-detail">' + esc(um.proLine) + '</p>' : '') +
+    const um = undoModel(u.preview);
+    return '<div class="su-undo"><p class="su-line" data-never-pro>' + esc(um.line) + '</p>' + techText([um.proLine].concat(um.rows.map((r) => r.proText)).filter(Boolean).join(' · ')) +
       (um.rows.length ? drawerGroup({ label: 'Undo puts back', rows: um.rows }) : '') +
       '<p class="su-acts">' + (um.canUndo ? button({ kind: 'secondary', size: 'sm', label: 'Undo these changes', icon: 'undo', id: 'su-undo-go', attrs: { 'data-su-act': 'undo-go' } }) : '') +
       button({ kind: 'quiet', size: 'sm', label: 'Keep them', id: 'su-undo-keep', attrs: { 'data-su-act': 'undo-keep' } }) + '</p></div>';
   }
   if (u && u.result) {
     const om = undoOutcomeLine(u.result, who, Number.isInteger(st.changed) ? st.changed : undefined);
-    return outcomeHtml(om.kind === 'error' ? 'error' : om.kind === 'needs-you' ? 'needs-you' : 'ready', om.line, om.proLine, pro);
+    return outcomeHtml(om.kind === 'error' ? 'error' : om.kind === 'needs-you' ? 'needs-you' : 'ready', om.line, om.proLine);
   }
   return '';
 }
@@ -194,9 +198,9 @@ const skillGloss = (text) => Object.keys(SKILL_GLOSS).filter((n) => new RegExp('
 /**
  * The installer plan's items as the card's lines. Pure.
  * → [{kind: 'update'|'needs-you'|'unknown'|'ready', text, path}]
- * Simple: what is written and what is not done here (never hidden); Pro also the parts already in place.
+ * What is written and what is not done here (never hidden); the paths are cardChangesHtml's fold.
  */
-export function changeLines(plan, pro) {
+export function changeLines(plan) {
   const items = plan && Array.isArray(plan.items) ? plan.items : [];
   const kept = ['skills_newer_or_changed', 'skills_changed'];
   const unseen = ['location_unverified', 'location_not_writable', 'cli_not_found', 'cli_script_shim', 'platform_unsupported', 'cli_capability_missing', 'extension_unverified'];
@@ -207,7 +211,6 @@ export function changeLines(plan, pro) {
     const path = String(it.display || (it.target && it.target.display) || it.fileName || '');
     if (it.action === 'add' || it.action === 'update') out.push({ kind: 'update', text: sentenceOf(w.simple) + (it.part === 'skills' ? skillGloss(w.simple) : ''), path });
     else if (it.action === 'refuse' && kept.indexOf(it.reason) === -1) out.push({ kind: unseen.indexOf(it.reason) !== -1 ? 'unknown' : 'needs-you', text: sentenceOf(w.simple) || 'Not done here.', path, refused: true, upload: it.reason === 'upload_only' });
-    else if (pro) out.push({ kind: 'ready', text: sentenceOf(w.simple), path });
   }
   return out.filter((l) => l.text);
 }
@@ -237,7 +240,7 @@ export function downloadSkill(el, st, api, only) {
 
 /**
  * The card's body. o = {
- *   loading, error (Words), lines, note, pro,
+ *   loading, error (Words), lines, note,
  *   verb {label, id, act, busy, busyLabel}  the ONE press that writes (primary), or null
  *   agent {id, act}                         "Let my agent do it" (a quiet copy link), or null
  *   download [button options]               the Claude app's skills: skillButtons(), one a file, or null
@@ -248,10 +251,10 @@ export function downloadSkill(el, st, api, only) {
 export function cardChangesHtml(o) {
   const x = o || {};
   if (x.loading) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
-  if (x.error) return refusalHtml(x.error, !!x.pro);
+  if (x.error) return refusalHtml(x.error);
   const lines = Array.isArray(x.lines) ? x.lines : [];
-  const list = lines.length ? '<ul class="su-steps su-card-what">' + lines.map((l) => '<li>' + markerShape(l.kind || 'update', 14) + '<span>' + esc(l.text) +
-    (x.pro && l.path ? ' <code class="su-card-path">' + esc(l.path) + '</code>' : '') + '</span></li>').join('') + '</ul>' : '';
+  const list = lines.length ? '<ul class="su-steps su-card-what">' + lines.map((l) => '<li>' + markerShape(l.kind || 'update', 14) + '<span>' + esc(l.text) + '</span></li>').join('') + '</ul>' +
+    techHtml(lines.filter((l) => l.path).map((l) => '<p class="su-pro-detail"><code class="su-card-path">' + esc(l.path) + '</code></p>').join(''), 'Files it changes') : '';
   const nothing = !lines.some((l) => l.kind === 'update' || l.refused) && x.nothing ? '<p class="su-card-s" data-never-pro>' + esc(x.nothing) + '</p>' : '';
   const v = x.verb;
   const verb = v ? button({ kind: 'primary', label: v.busy ? (v.busyLabel || 'Working…') : v.label, id: v.id, disabled: !!v.busy, attrs: { 'data-su-act': v.act } }) : '';
@@ -260,7 +263,7 @@ export function cardChangesHtml(o) {
   const a = x.agent;
   const agent = a ? '<p class="su-card-alt">' + optionButton({ cls: 'kit-link', id: a.id, act: a.act || 'agent-go', extra: ' data-kit-link',
     inner: copyLabelHtml(AGENT_LINK, { state: copiedNow(a.id) }) }) + '<span>' + esc(AGENT_LINE) + '</span></p>' : '';
-  return list + nothing + (x.applyError ? refusalHtml(x.applyError, !!x.pro) : '') + total + saidLine(x.said) + agent;
+  return list + nothing + (x.applyError ? refusalHtml(x.applyError) : '') + total + saidLine(x.said, x.saidText) + agent;
 }
 export const AGENT_LINK = 'Let my agent do it';
 export const AGENT_LINE = 'copies one prompt for your agent harness; it shows you the preview first';

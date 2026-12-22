@@ -6,8 +6,8 @@
 // PURE and DOM-free: strings only (scripts/test-setup-layers.js). Every fact
 // comes from the overview or from GET /item?id=backup; nothing is asked here.
 //
-// A warning, a cost or an outcome is drawn in Simple and Pro alike; Pro adds
-// facts to the GitHub tokens, never a control.
+// A warning, a cost or an outcome is on the page; the GitHub tokens' figures are
+// in one fold.
 
 import { button, linkButton } from '../../shared/button.js';
 import { icon } from '../../shared/icons.js';
@@ -80,7 +80,7 @@ const wirePlain = (word) => '<div class="su-wire"><b><span class="visually-hidde
  * The drawing's facts, all from the overview's Backup item (`facts`); `ans` = GET /item?id=backup, for the fast lane alone. Pure.
  * → { on, here, place, last, stopped, overdue, others: [{name, sub}], auto, lane }
  */
-export function computersOf(ov, ans, pro) {
+export function computersOf(ov, ans) {
   const b = sec(ov, 'backup');
   const it = itemsOf(b).find((i) => i.id === 'backup');
   const f = (it && it.facts) || {};
@@ -94,7 +94,7 @@ export function computersOf(ov, ans, pro) {
       const unnamed = !c.name || c.name === UNNAMED_COMPUTER;
       return { name: unnamed ? UNNAMED_COMPUTER : c.name, sub: [age ? 'last backup ' + age : 'no backup yet', unnamed ? OPEN_TO_NAME_IT : ''].filter(Boolean).join(' · ') };
     }),
-    auto: f.auto === true, lane: lane ? detailRow(lane, { pro }) : null,
+    auto: f.auto === true, lane: lane ? detailRow(lane) : null,
   };
 }
 
@@ -119,9 +119,9 @@ function lanePart(c, ans) {
   return { kind: l.kind, title, word: l.word, sub: l.sub, act };
 }
 
-/** `x` = { ans: GET /item?id=backup or null, rows: the GitHub tokens, pro }. */
+/** `x` = { ans: GET /item?id=backup or null, rows: the GitHub tokens }. */
 export function githubHtml(ov, x) {
-  const c = computersOf(ov, x.ans, x.pro);
+  const c = computersOf(ov, x.ans);
   const rows = Array.isArray(x.rows) ? x.rows : [];
   const code = { kind: 'off', title: 'Read your code on GitHub', sub: 'Shows when a change is merged. Optional', act: asks(actOf('su-gh-add-code', 'Add a GitHub token', target('github', 'github-token', { row: ADD_CODE_ROW }))) };
   const top = !c.on ? netHtml(c) + linesOf([
@@ -129,7 +129,7 @@ export function githubHtml(ov, x) {
     { kind: 'off', title: 'Already using The Curator on another computer?', sub: 'Your brain comes from GitHub; nothing there changes', act: asks(actOf('su-from-github', 'Get it from GitHub', target('backup', 'add-computer', {}, 'backup'))) },
   ].concat(rows.length ? [] : [code]))
     : netHtml(c) + partsHtml([{ kind: c.auto ? 'ready' : 'off', title: 'Automatic backup', sub: c.auto ? 'On' : 'Off: you press Back up now' }, lanePart(c, x.ans)]) + (rows.length ? '' : linesOf([code]));
-  return top + (rows.length ? headHtml(LAYER_WORDS.access, 'su-part-github') + githubPageHtml(rows, { pro: x.pro }) : '');
+  return top + (rows.length ? headHtml(LAYER_WORDS.access, 'su-part-github') + githubPageHtml(rows) : '');
 }
 
 // ── Team ─────────────────────────────────────────────────────────────────

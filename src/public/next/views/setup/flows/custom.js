@@ -9,6 +9,7 @@
 
 import { AI_APPS } from '../../../shared/words.js';
 import { esc, words, mainActs, fieldHtml, refusalHtml, saidLine } from './common.js';
+import { techHtml } from '../parts.js';
 
 export const NAME_ID = 'su-custom-name';
 
@@ -18,12 +19,11 @@ export const flow = {
   init(t) { return { door: (t.args && t.args.door) || null, name: (t.args && t.args.name) || '', prompt: '', busy: false, error: null, copied: null }; },
   titleOf: (st) => (st.door === 'app' ? AI_APPS.connect : ''),
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     return '<p class="su-lead">' + (st.door === 'app' ? 'Any other app connects by a prompt: paste it into the app, and' : 'Any other agent harness connects by a prompt: paste it into the harness, and') + ' it sets up its own connection with The Curator’s setup command, showing you each change first.</p>' +
       fieldHtml({ id: NAME_ID, label: 'Its name', placeholder: 'Cursor, Zed, …', value: st.name, hint: 'Only used in the prompt’s words.' }) +
-      (st.error ? refusalHtml(st.error, pro) : '') +
-      saidLine(st.copied) +
-      (pro && st.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(st.prompt) + '</pre>' : '') +
+      (st.error ? refusalHtml(st.error) : '') +
+      saidLine(st.copied, st.copyFail) +
+      (st.prompt && !st.copyFail ? techHtml('<pre class="su-pre su-pre-prompt">' + esc(st.prompt) + '</pre>', 'What it copies') : '') +
       mainActs({ label: st.busy ? 'Getting it…' : 'Copy the prompt', icon: 'copy', id: 'su-custom-copy', attrs: { 'data-su-act': 'custom-copy' }, disabled: st.busy });
   },
   async press(act, el, st, api) {
@@ -38,7 +38,8 @@ export const flow = {
     }
     st.prompt = j.text;
     const ok = await api.copy(j.text);
-    st.copied = ok ? 'Copied. Paste it into ' + (name || (st.door === 'app' ? 'the app' : 'your agent harness')) + '.' : 'Could not copy here. Turn on Pro view to see the prompt.';
+    st.copyFail = ok ? '' : st.prompt || '';
+    st.copied = ok ? 'Copied. Paste it into ' + (name || (st.door === 'app' ? 'the app' : 'your agent harness')) + '.' : 'Could not copy here. The prompt is below: select it and copy it.';
     api.changed({ section: 'connect', item: null, flow: 'custom' });
     api.render();
   },
