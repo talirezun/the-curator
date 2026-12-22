@@ -16,8 +16,8 @@
   min-width: 0;
 }
 /* The page: one column a person reads down (picture 3 of 2026-12-22). */
-.prj-page > .kit-op { max-width: 900px; margin-inline: auto; }
-.prj-page > .kit-op > .kit-op-body > .prj-stack { gap: var(--space-12); }
+.prj-page { max-width: 900px; margin-inline: auto; }
+.prj-page .prj-stack { gap: var(--space-12); }
 
 /* The last handoff, in the agent's own words. */
 .prj-last-card { padding: var(--space-6) var(--space-8); display: grid; gap: var(--space-4); }

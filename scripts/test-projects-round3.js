@@ -145,10 +145,9 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
   ok(/>yours</.test(h) && />current</.test(h), 'the gutter word says whose line it is');
   const files = [{ name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'], diff: { added: [{ text: 'my own line', after: '' }], missing: [] }, edited: true },
     { name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: { added: [], missing: [{ text: 'save_working_state', after: '' }] }, present: true }];
-  const sDr = P.instructionsDrawerBody({ pro: false, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/tidepool' } });
-  const pDr = P.instructionsDrawerBody({ pro: true, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/tidepool' } });
+  const sDr = P.instructionsDrawerBody({ files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/tidepool' } });
   ok(/current \+ your edits/.test(text(sDr)) && !/CLAUDE\.md · old/.test(text(sDr)), 'an edited block reads "current + your edits", never "old"');
-  ok(!/<details[^>]*\bopen\b/.test(sDr) && /<details[^>]*\bopen\b/.test(pDr), '"What changed" / "Your edits" folded in Simple, open in Pro');
+  ok(!/<details[^>]*\bopen\b/.test(sDr) && (sDr.match(/<details/g) || []).length === 2, '"What changed" / "Your edits" are folded, one press away');
   ok(/Your edits/.test(sDr) && /What changed/.test(sDr), 'the folds are named for whose words they hold');
   // v4.17.0 (A8): RETIRED BY NAME 'the to-do: Copy the instructions…' and 'the to-do rail…' — updating is Setup's (A6's two directions).
   ok(primaryCount(sDr) === 0 && !/<button/.test(sDr.replace(/<button[^>]*data-prj-act="show-edits"[\s\S]*?<\/button>|<button[^>]*(cur-fold|data-tx-info)[^>]*>[\s\S]*?<\/button>/g, '')) && !/data-viz="steps"/.test(sDr), 'the instructions drawer is read-only: no press, no to-do rail');
@@ -159,11 +158,10 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
     const t = d.tools.find((x) => SS.agentKind(x, d) === 'ready');
     const f = (t.block.files || []).find((x) => x.name === M.effectiveFile(t));
     f.edited = true; f.diff = { added: [{ text: 'MY OWN WORDS', after: 'save' }], missing: [], changed: [], addedRuns: 1 };
-    const sH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: false }));
-    const pH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: true }));
-    // Fix round B (gate #3): Simple says it line by line; the owner's words are listed in Pro.
-    ok(/Your edits/.test(text(sH)) && /your 1 line stays/i.test(text(sH)) && !/MY OWN WORDS/.test(sH) && /MY OWN WORDS/.test(pH), 'the harness drawer: an edited block shows "Your edits" — a line summary in Simple, the owner’s words in Pro');
-    ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
+    // v4.23.0: ONE version: the summary line, and the owner's own words inside the closed fold.
+    const h2 = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: true }));
+    ok(/Your edits/.test(text(h2)) && /your 1 line stays/i.test(text(h2)) && /MY OWN WORDS/.test(h2), 'the harness drawer: an edited block shows "Your edits", its line summary and the owner’s words');
+    ok(/data-fold-key="prj-diff-/.test(h2) && !/<details[^>]*\bopen\b/.test(h2), '…folded');
   }
 }
 
@@ -280,30 +278,30 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   // fold, in BOTH modes, with its one action "Show your edits" that opens that fold.
   // RETIRED BY NAME: "Your edits include “not” or “never” — check they still mean what you want."
   const negDiff = { added: [{ text: 'Never push to main', after: '', negation: true }], addedRuns: 1 };
-  for (const pr of [false, true]) {
-    const f = P.diffFold('Your edits', negDiff, pr, 'k');
+  {
+    const f = P.diffFold('Your edits', negDiff, 'k');
     const outside = f.slice(0, f.indexOf('<details'));
-    ok(text(outside) === 'Your edits say “not” or “never” · Show your edits' && !/kit-viz-need|status-attn/.test(outside), 'V-5 (' + (pr ? 'Pro' : 'Simple') + '): ONE line outside the fold — “Your edits say “not” or “never” · Show your edits” — quiet (not amber)', text(outside));
-    ok(/data-prj-act="show-edits" data-fold="k"/.test(outside) && /<details[^>]*data-fold-key="k"/.test(f) && /data-never-pro/.test(outside), 'V-5 (' + (pr ? 'Pro' : 'Simple') + '): its one action opens THIS fold (data-fold = the fold’s key); never Pro-only');
+    ok(text(outside) === 'Your edits say “not” or “never” · Show your edits' && !/kit-viz-need|status-attn/.test(outside), 'V-5: ONE line outside the fold — “Your edits say “not” or “never” · Show your edits” — quiet (not amber)', text(outside));
+    ok(/data-prj-act="show-edits" data-fold="k"/.test(outside) && /<details[^>]*data-fold-key="k"/.test(f) && /data-never-pro/.test(outside), 'V-5: its one action opens THIS fold (data-fold = the fold’s key); never Pro-only');
     ok(!/Include “not”|check they still mean/i.test(f), 'V-5: the old puzzling sentence is gone');
   }
-  ok(!/Your edits say/.test(P.diffFold('Your edits', { added: [{ text: 'x', after: '' }], addedRuns: 1 }, false, 'k')), 'V-5 control: no negation, no line');
+  ok(!/Your edits say/.test(P.diffFold('Your edits', { added: [{ text: 'x', after: '' }], addedRuns: 1 }, 'k')), 'V-5 control: no negation, no line');
   {
     // The REAL instructions drawer, both modes: the V-5 line is drawn and sits in no <details>.
     const fs = [{ name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'], diff: { added: [{ text: 'Never push to main', after: '', negation: true }], missing: [] }, edited: true }];
-    for (const pr of [false, true]) {
-      const dr = P.instructionsDrawerBody({ pro: pr, files: fs, old: null, folder: { display: '~/x' } });
+    {
+      const dr = P.instructionsDrawerBody({ files: fs, old: null, folder: { display: '~/x' } });
       const at = dr.indexOf('Your edits say');
       const before = dr.slice(0, at);
       const openDetails = (before.match(/<details/g) || []).length - (before.match(/<\/details>/g) || []).length;
-      ok(at !== -1 && openDetails === 0 && /data-prj-act="show-edits"/.test(dr), 'V-5 (' + (pr ? 'Pro' : 'Simple') + '): the instructions drawer says the not / never line outside every fold, with Show your edits (never-hide)');
+      ok(at !== -1 && openDetails === 0 && /data-prj-act="show-edits"/.test(dr), 'V-5: the instructions drawer says the not / never line outside every fold, with Show your edits (never-hide)');
     }
   }
   {
     // K (gate #15): the update's rail and its ONE primary sit ABOVE the per-file cards;
     // "saved in the project", never git's "committed"; the footer is pinned.
     const fs = [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: { added: [], missing: [{ text: 'x', after: '' }] }, git: M.savedPhrase({ committed: true, pushed: true }) }];
-    const dr = P.instructionsDrawerBody({ pro: false, files: fs, old: { name: 'AGENTS.md' }, folder: { display: '~/x' } });
+    const dr = P.instructionsDrawerBody({ files: fs, old: { name: 'AGENTS.md' }, folder: { display: '~/x' } });
     const railAt = dr.indexOf('data-viz="steps"');
     const primAt = dr.indexOf('btn-primary');
     const fileAt = dr.indexOf('Read by Codex');
@@ -520,32 +518,20 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
     { name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: oldDiff, present: true },
     { name: 'CLAUDE.md', kind: 'needs-you', word: 'missing', readers: ['Claude Code'], diff: null, present: false },
   ];
-  for (const pro of [false, true]) {
-    const html = P.instructionsDrawerBody({ pro, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/x' }, domain: 'early-computing' });
+  {
+    const html = P.instructionsDrawerBody({ files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/x' }, domain: 'early-computing' });
     const tx = text(html);
-    ok(tx.includes('3 old Curator lines to replace'), (pro ? 'Pro' : 'Simple') + ': What changed says the line summary', tx.slice(0, 300));
-    ok(!/`/.test(tx), (pro ? 'Pro' : 'Simple') + ': no backtick ever shows', (tx.match(/.{20}`.{20}/) || [''])[0]);
-    if (!pro) ok(!/old Curator words|in your file|kit-diff-l/.test(html), 'Simple: no word-level runs (no "old Curator words" / "in your file" rows)');
-    else ok(/kit-diff-l/.test(html) && /get_working_state/.test(tx), 'Pro: the word-level runs are listed under the summary');
+    ok(tx.includes('3 old Curator lines to replace'), 'What changed says the line summary', tx.slice(0, 300));
+    ok(!/`/.test(tx), 'no backtick ever shows', (tx.match(/.{20}`.{20}/) || [''])[0]);
+    ok(/kit-diff-l/.test(html) && /get_working_state/.test(tx) && html.indexOf('kit-diff-l') > html.indexOf('<details'), 'the word-level runs are listed under the summary, inside the fold');
   }
   const longF = '/var/folders/r0/5wx/T/curator-e2e/exhibit-repo';
-  const sF = text(P.instructionsDrawerBody({ pro: false, files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
-  const pF = text(P.instructionsDrawerBody({ pro: true, files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
-  ok(!sF.includes(longF) && sF.includes('exhibit-repo') && pF.includes(longF), 'Simple names the project folder by its last name; Pro keeps the full path');
+  const whole = text(P.instructionsDrawerBody({ files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
+  ok(whole.includes(longF), 'the drawer names the project folder with its full path');
   ok(M.instructionsCountLine(files) === '1 old · 1 missing', 'the header: "1 old · 1 missing", never "0 of 2 current"', M.instructionsCountLine(files));
   ok(M.instructionsCountLine([{ kind: 'ready', word: 'current' }, { kind: 'ready', word: 'current + your edits' }]) === '2 current', '…and "2 current" when both are', M.instructionsCountLine([{ kind: 'ready' }, { kind: 'ready' }]));
   const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(/line: repo \? instructionsCountLine\(files\)/.test(mv) && !/' of ' \+ fmtCount\(files\.length\) \+ ' current'/.test(mv), 'the instructions drawer’s line is instructionsCountLine');
-}
-
-// v4.11.2 (gate F2): off Next session, "◆ N need a step" is a link to its needs-you home.
-{
-  const off = parse(P.needsLine(2, 'agents'));
-  const on = parse(P.needsLine(2, 'now'));
-  const b = off.querySelector('button[data-prj-act="needs-home"]');
-  ok(!!b && /Needs you/.test(b.textContent) && !/need a step/.test(b.textContent) && !on.querySelector('button') && /Needs you/.test(on.textContent || P.needsLine(2, 'now')),
-    'F2: on Agent harnesses the needs marker is a button to Next session’s needs home; on Next session it is plain text');
-  ok(P.needsLine(0, 'agents') === '', '…and nothing at all when nothing needs you');
 }
 
 // v4.11.2 (gate F5): "Resumes 2 resume" → "2 resume" (the word for a screen reader only);

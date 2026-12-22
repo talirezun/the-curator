@@ -12,7 +12,7 @@
  *
  *   §1 audit M1 — before a first save, the needs-you items are drawn (under
  *      the rail) and COUNTED in the header and on the tab (A11);
- *   §2 one count source: the sidebar's mark is the header's count (m3);
+ *   §2 one source: the sidebar marks the project when its page counts a need (m3);
  *   §3 the drawer HEAD says what harnessState says (A3), every payload;
  *   §4 audit M2 / G4: "Checking…" only with nothing to draw or after 400 ms;
  *      a kept-from-disk reading never draws a fresh "Resumes" (m6);
@@ -104,6 +104,7 @@ function glue(data, read, o = {}) {
     // Retired v4.13.0 (What they read → read-wire.js): the prjKitFigure stub, its function is deleted and nothing lifted calls it.
     COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, 
     kitCount: LABELS.count, kitMarker: STATUS.marker, prjNeedsSummary: o.needsSummary || null, prjSnoozes: null,
+    cachedCatalogue: () => null, loadCatalogue: () => Promise.resolve(null), myMountToken: 1, isCurrentMount: () => false,
     renderCopyOutcome: o.panel || (() => ''), prjTravel: () => o.travel || null, sessionStartFor: () => null, prjTasksResp: () => null, renderMarkdown: (t) => esc(t),
     renderListboxHtml: () => '', prjMoreCfg: () => ({}), prjSentence: () => 'sentence.',
     projectPage: (m) => { calls.page = m; return P.projectPage(m); },
@@ -174,7 +175,7 @@ section('§1b v4.21.1 (P2): the project page says its changes to commit or push,
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§2 one count source — the open project’s sidebar mark is the header’s count (m3)');
+section('§2 one source — the list marks the open project exactly when its page counts a need (m3)');
 {
   for (const { name } of PAYLOADS) {
     const d = payload(name);
@@ -183,9 +184,9 @@ section('§2 one count source — the open project’s sidebar mark is the heade
     const n = g.api.prjNeeds(READ).filter((x) => !(x && x.rawId === 'folder')).length;
     g.api.renderProjectsPage();
     const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'exhibit-site', scopeCount: 1 });
-    const got = (/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1];
-    // (with Setup absent, as here, the sidebar still counts the folder row; with Setup it says Setup's quiet word. The page's tab never counts it.)
-    ok(name === 'folder-not-set' ? g.calls.page.needs.length === 0 : n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs.length === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
+    // v4.23.0 (picture 3): the list says WHETHER a project needs you (one mark); how many stands beside "Needs you" on its page.
+    const marked = /data-state="needs-you"/.test(mark);
+    ok(name === 'folder-not-set' ? g.calls.page.needs.length === 0 : marked === (n > 0) && g.calls.page.needs.length === n, name + ': the list ' + (marked ? 'marks it' : 'is quiet') + ', the page counts ' + g.calls.page.needs.length + ' of ' + n, mark);
   }
 }
 
@@ -277,15 +278,8 @@ section('§5 behaviour pins — S1, S7, A5, the step-down');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§6 M4 the History window; m8 one monogram; M5 one short needs line');
+section('§6 M5 one short needs line');
 {
-  // Retired v4.13.0 (P3, the Handoffs tab): M4 the History window — prjNowModel no longer builds `history` (the History line and prjSavesPerDay are gone with the old tab).
-  const rd = { scopes: [{ scope: 'codex', machine: 'm', headline: 'h', harness: 'codex', harnessLabel: 'OpenAI Codex CLI', writtenAt: iso(60e3) }] };
-  const dd = payload('ready'); dd.tools.push({ ...dd.tools[0], id: 'codex', label: 'OpenAI Codex CLI' });
-  const g8 = glue(dd, rd, { detail: { current: { present: true, text: '## Where things stand\nx' } } });
-  const m8 = g8.api.prjNowModel(rd);
-  const pk = m8.picks.find((p) => p.id === 'codex');
-  ok(m8.note && pk && m8.note.mono === pk.mono && pk.mono === 'CX', 'm8: the note card’s monogram is the pick’s ("CX", never "OC")', JSON.stringify([m8.note && m8.note.mono, pk && pk.mono]));
   for (const { name } of PAYLOADS) {
     const items = glue(payload(name), READ).api.prjNeeds(READ);
     // A row with a drawer is ONE short line (the sentence is in the drawer);

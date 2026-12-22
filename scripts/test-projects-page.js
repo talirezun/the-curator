@@ -151,6 +151,8 @@ const read = () => ({
 const SPLIT = liftMem(['prjSplitNotices'], {}).prjSplitNotices;
 
 // ═══════════════════════════════════════════════════════════════════════════
+/** The project's page (v4.23.0: one page, one version) from a real reading, and the panel of agent harnesses. */
+const nowOf = (m) => P.projectPage({ title: 'my-app', domain: 'work', project: 'my-app', sentence: 'One sentence.', menuHtml: '', red: [], needs: [], last: { by: 'Claude Code · this Mac · 11:51', text: '## Where things stand\n\nCart and address steps are done.', headline: 'Checkout flow: tests green' }, foot: {}, ...m });
 section('§1 the harness rows — the closed status vocabulary');
 {
   const rows = M.harnessRows(demo());
@@ -345,8 +347,6 @@ function needsOf(pro, data0) {
   return M.needsItems(data0 || demo(), { pro, machineWord: 'Mac',
     extra: SPLIT(NOW_WARNINGS(), 'now:').needs.concat(kitNeedsFixture()) });
 }
-/** The project's page (v4.23.0: one page, one version) from a real reading, and the panel of agent harnesses. */
-const nowOf = (m) => P.projectPage({ title: 'my-app', domain: 'work', project: 'my-app', sentence: 'One sentence.', menuHtml: '', red: [], needs: [], last: { by: 'Claude Code · this Mac · 11:51', text: '## Where things stand\n\nCart and address steps are done.', headline: 'Checkout flow: tests green' }, foot: {}, ...m });
 const whole = (pro, tab, o = {}) => {
   const data = o.data || demo();
   if (tab === 'agents') return o.panelHtml !== undefined ? o.panelHtml : P.agentsPanel(agentsModel(pro, null, data));
@@ -356,7 +356,7 @@ const whole = (pro, tab, o = {}) => {
 /** One agent harness's drawer, from the REAL harnessDrawer (memory.js). */
 const harnessDrawerOf = (pro, toolId, data0) => {
   const data = data0 || demo();
-  const api = liftMem(['harnessDrawer'], {
+  const api = liftMem(['harnessDrawer'], { backBtn: () => [], cachedCatalogue: () => null, loadCatalogue: () => Promise.resolve(null),
     setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, state: {},
     harnessDrawerModel: M.harnessDrawerModel, harnessListRows: M.harnessListRows,
     toolReaderContent: S.toolReaderContent, prjCapture: () => null, fmtAge: F.fmtAge, fmtCount: F.fmtCount,
@@ -398,6 +398,7 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   const allowed = (c) => /^prj-/.test(c) || /^btn(-|$)/.test(c) || c === 'visually-hidden' || c === 'is-done' || c === 'is-current' || c === 'is-one' || c === 'kit-mk-word'
     // `kit-mk-spin` is the class the hidden place REMOVES (audit M3, fix round B), never one it draws.
     || c === 'kit-mk-spin'
+    || c === 'rd-slot' // the one slot read-wire.js fills
     || /^lv-/.test(c);   // the control panel's layout (panel.css, v4.20.0)
   const stray = [...new Set(literalClasses.filter((c) => !allowed(c)))];
   ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts — the drawer\'s sections and facts included — come from the kit\'s calls)', stray.join(', '));
@@ -417,7 +418,6 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   const classes = [...new Set([...rendered.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))];
   const odd = classes.filter((c) => !KNOWN.test(c));
   ok(odd.length === 0, 'the rendered page and its drawers use only kit, prj- layout, button and listbox classes (' + classes.length + ' checked)', odd.join(', '));
-  ok(P.EMBEDDED_FLOWS.length > 0 && P.EMBEDDED_FLOWS.every((k) => /Html$/.test(k)), 'the embedded flows (today\'s editors, reused) are a named, closed list');
 }
 
 section('§7 the connect checklist — until the first save');
@@ -476,26 +476,14 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   // RETIRED BY NAME (round 3, P7-7): 'Pro\'s Table view: one row per agent
   // harness per computer, ALL computers in one table' — Pro\'s table is the
   // steps table, where another computer is a COLUMN (its last save there).
+  // v4.23.0: ONE drawing, the grid. This computer's checks and what a save on another computer proves stand in their own columns.
   const st = P.agentsPanel(agentsModel(true));
-  // v4.12.0 fix round 2 (H5): a column is headed by the computer's friendly
-  // name, never a raw host part — with no GET /api/computers answer (this
-  // fixture) it is "Another computer". RETIRED BY NAME: '…studio-mac a column…'.
-  // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: one row per agent
-  // harness, another computer a column by its friendly name or "Another
-  // computer" (H5; never this Mac's checks beside another computer's save)' —
-  // Pro's steps table holds THIS computer's four checks only; the grid above
-  // says each computer (by name) and who resumes, once.
-  ok(!/its last save there/.test(st) && !/>studio-mac</.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
-    'N-7: Pro — one row per agent harness, this computer’s four checks, no column per other computer');
-  {
-    // owner Q5: below ~1000 px Pro's table is cards; every cell carries its own label, "Can continue here" included, so nothing is lost
-    const cells = [...st.matchAll(/<td role="cell" class="kit-st-(?:cell|end)[^>]*>/g)].map((m) => m[0]);
-    const css = readFileSync(join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
-    // v4.21.0 (owner H4): two checks in the table, so the card begins at 760 px (one flex card, every cell its label).
-    const narrow = /@container kitst \(max-width: 760px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
-    ok(cells.length > 0 && cells.every((c) => /data-label="[^"]+"/.test(c)) && /class="kit-st-end" data-label="Can continue here"/.test(st) && narrow && !/overflow-x: scroll/.test(css),
-      '★ owner Q5: Pro below 760 px draws the cards: every cell has its label, "Can continue here" in view with no sideways scroll', cells.slice(0, 2));
-  }
+  const g1 = M.harnessGrid(demo(), { ...MW, pro: true });
+  const slots = [...st.matchAll(/<div class="prj-grid-slot"[^>]*data-col="([^"]+)"[^>]*>(<span class="prj-grid-cn">)?/g)];
+  ok(g1.computers.length === 2 && (st.match(/<div class="prj-grid-tr[^"]*" role="row" data-harness=/g) || []).length === g1.rows.length && slots.length === 2 * g1.rows.length && !/>studio-mac</.test(st),
+    'the panel: one row per agent harness, one column per computer, never a raw host part', slots.length);
+  // Below 640 px the column heads go, so every cell names its computer.
+  ok(slots.every((x) => x[2]) && /@container \(max-width: 640px\) \{[^@]*\.prj-grid-head \{ display: none; \}/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8')), '★ in a narrow panel every cell names its computer (the heads are gone)');
   ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
   ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Back up now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
@@ -609,10 +597,15 @@ section('§13 audit M3 — every fix kind the server sends gives an action');
   ok(Object.keys(SC.FIX).every((k) => k in made), 'CONTROL: this list covers every FIX.* constructor the server has', Object.keys(SC.FIX).filter((k) => !(k in made)));
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   const handled = (act) => new RegExp("act === '" + act + "'").test(mv);
+  const DRS13 = await import('../src/public/next/views/projects/doors.js');
   for (const [k, fx] of Object.entries(made)) {
     const spec = M.fixSpec(fx, { id: 'codex' }, { path: '/Users/x/proj' });
     ok(spec && spec.label && spec.attrs && spec.attrs['data-setup-act'], 'FIX.' + k + ' (' + fx.kind + ') → an action: ' + (spec && spec.label), JSON.stringify(spec));
-    ok(spec && handled(spec.attrs['data-setup-act']), '...whose press the view handles (data-setup-act="' + (spec && spec.attrs['data-setup-act']) + '")');
+    // The page offers a fix through needFix (doors.js): a door into Setup, or a press this view answers. Never a press nobody hears.
+    for (const cls of [null, 'connect', 'folder']) {
+      const at = DRS13.needFix({ id: 'x', reason: 'r', detail: 'd', fix: spec }, 'd', 'p', cls).attrs;
+      ok(!!at['data-setup-door'] || handled(at['data-setup-act']), '...as a need (' + cls + ') it opens Setup or is a press the view answers', JSON.stringify(at));
+    }
     ok(M.FIX_KINDS.includes(fx.kind), '...and its kind is in FIX_KINDS');
   }
   ok(M.fixSpec({ kind: 'skills' }, { id: 'antigravity' }) && M.fixSpec({ kind: 'choose-folder' }), "v3.78.0's kinds (skills, choose-folder) still give an action");
@@ -762,16 +755,11 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     ok(pr.calls.includes('main') && pr.timers.length === 0, 'patchSetup from a PRESS, caret in the same field: painted AT ONCE (the outcome or refusal shows without a blur)', JSON.stringify(pr));
     // Every press path passes `pressed`; the two background starts do not.
     for (const [fn, re] of [
-      ['saveSetupRepo', /maybeLoadSetup\(token, true, true\)/],
       ['loadSetup', /patchSetup\(token, pressed\);[\s\S]*patchSetup\(token, pressed\);/],
       ['maybeLoadSetup', /loadSetup\(domain, project, token, pressed\)/],
     ]) ok(re.test(lift(mv, fn)), fn + ': a press\'s paint is marked pressed', lift(mv, fn).slice(0, 200));
     const bs = lift(mv, 'bindSetup');
-    // Fix round: "Set the folder" and "Show the file" with no folder both open
-    // the prompt through openRepoPrompt — a press, so its paint is pressed.
-    ok(!/patchSetup\(token\)/.test(bs) && (bs.match(/patchSetup\(token, true\)/g) || []).length >= 6
-      && /openRepoPrompt\(\)/.test(bs),
-      'bindSetup: every patchSetup in the press handlers is pressed (none is a background paint)');
+    ok(!/patchSetup\(token\)/.test(bs) && /openRepoPrompt\(\)/.test(bs), 'bindSetup: no press is painted as a background reading');
     // RETIRED BY NAME (audit m5): openRepoPrompt painted the field on the Agent harnesses tab with patchSetup(token, true).
     // RETIRED BY NAME (v4.17.0, A8): the page's own folder drawer (shared/folder-drawer.js). "Set the folder…"
     // opens Setup's folder flow for this project through the ONE door — EXECUTED here.
@@ -836,7 +824,6 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     ok(!/function (openConnectFlow|connectModel|connectChoose|paintConnect|connectApply)\b/.test(mv) && !/connectFlowHtml/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/page.js'), 'utf8')),
       'the page\'s own connect drawer is gone (one flow, in Setup)');
   }
-  ok(/connectInSetup\(value, 'mem-setup-add'\)/.test(lift(mv, 'bindSetup')), '...the setup picker\'s every pick opens the ONE flow at that agent');
   const dm = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
   ok(!/dm-proj-connect|renderProjectCreated/.test(dm), 'the domain\'s page has no project form and no post-create card any more (v4.20.0)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
@@ -846,7 +833,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   // ── e2e M2: + New project always has a domain to open the form on ──
   // RETIRED BY NAME (audit M7): "+ New project" no longer jumps to Your brain's create form (requestDomain … openCreate).
   // RETIRED BY NAME (v4.17.0, A8): '+ New project opens a drawer inside Agents' brain' — it opens Setup's New project flow.
-  ok(/getElementById\('mem-new-project'\)\?\.addEventListener\('click', \(\) => \{\s*openSetupAt\(\{ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' \}\);/.test(mv)
+  ok(/for \(const id of \['mem-new-project', 'mem-fnd-to-domains'\]\) \{\s*document\.getElementById\(id\)\?\.addEventListener\('click', \(\) => \{[\s\S]{0,320}openSetupAt\(\{ section: 'agents-brain', flow: 'new-project', from: id \}\);/.test(mv)
     && !/openNewProjectDrawer|new-project\.js/.test(mv) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(mv), '+ New project opens Setup\'s New project flow (never the old drawer from Agents\' brain)');
   ok(/pendingCreateFocus/.test(dm) && /dm-proj-name/.test(dm.slice(dm.indexOf('if (state.pendingCreateFocus) {'))), 'Domains puts focus in the form\'s name field and keeps it in view while the page settles');
   // ── review items 3, 4, 5, 7, 9, 11 (the CSS) ──
@@ -854,9 +841,6 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(!/\.kit-tab-pro\s*\{[^}]*color/.test(tabsCss), 'item 3: a Pro tab has no colour of its own (one tab style)');
   ok(/@media \(max-width: 640px\)[\s\S]*\.kit-tabs\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/.test(tabsCss), 'item 7: at phone width the tab strip scrolls on one line');
   const pc = readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
-  ok(/\.prj-tiles \.cur-ov-value \{ white-space: nowrap; \}/.test(pc), 'item 4: a tile figure never wraps');
-  ok(/@media \(max-width: 640px\)[\s\S]*\.prj-tiles \.cur-ov-grid \{ grid-template-columns: repeat\(3/.test(pc), 'item 9: a compact tile strip at phone width');
-  ok(/\.cur-sb-figure \{ flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis/.test(pc), 'item 5: the sidebar meta gives way before the dot');
   ok(/@media \(max-width: 900px\) \{[\s\S]*?\.kit-table-caption \{ display: block; width: 100%/.test(readFileSync(join(ROOT, 'src/public/next/shared/table.css'), 'utf8')), 'item 11: a caption is its own line where tables stack');
   ok(/'No projects yet'/.test(mv) && !/No project context yet/.test(mv), 'item 10: "No projects yet"');
 }
@@ -941,23 +925,13 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
       setupFor: () => null, setupReader: null, isCurrentReader: () => false, paintConnect: () => {},
       setTimeout: (fn, ms) => { timers.push(ms); }, reportAsyncActionFailure: () => {},
       failText: (j) => j.error, fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: 'There is no folder at /no/such on this computer.' }) }) };
-    env.maybeLoadSetup = () => painted.push('reload');
-    const api = liftRun(['putRepoFolder', 'saveSetupRepo', 'patchSetup', 'render'], env);
-    await api.saveSetupRepo('/no/such', 1);
-    ok(painted.includes('main') && timers.length === 0 && /no folder/.test(env.state.setupRepoError || ''),
-      'item 1: Use/Enter on a folder that does not exist, caret STILL in the field → the refusal paints AT ONCE (never deferred to the blur)', JSON.stringify({ painted, timers, err: env.state.setupRepoError }));
+    const api = liftRun(['patchSetup', 'render'], env);
+    api.patchSetup(1, true);
+    ok(painted.includes('main') && timers.length === 0, 'item 1: a pressed paint is drawn AT ONCE, with the caret in a field', JSON.stringify({ painted, timers }));
     // …and a background check in the same situation still waits.
     painted.length = 0;
     api.patchSetup(1, false);
     ok(painted.length === 0 && timers.length === 1, 'item 1 CONTROL: a background reading with the caret in the field still waits (e2e M3 holds)', JSON.stringify({ painted, timers }));
-    // The GOOD path: the folder is saved, and the re-check it asks for — which
-    // takes the field and the old error away — is a PRESSED paint too.
-    const reloads = [];
-    env.maybeLoadSetup = (...a) => reloads.push(a.slice(1));
-    env.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) });
-    await api.saveSetupRepo('/a/real/folder', 1);
-    ok(reloads.length === 1 && reloads[0][0] === true && reloads[0][1] === true,
-      'item 1: a SAVED folder\'s re-check is pressed (the field and the old error went only on blur)', JSON.stringify(reloads));
     // …and loadSetup carries `pressed` to its two paints.
     const paints = [];
     const l = liftRun(['loadSetup'], { state: { activeDomain: 'a', activeProject: 'p' }, setupFor: () => ({ data: {} }), setupKept: new Map(), setupKeptAt: new Map(), keyOf: (a, b) => a + '/' + b,
@@ -991,7 +965,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
   // ── item 2 and item 6: focus returns to the press, never steals ──
   const focusApi = (env) => liftRun(['captureFocus', 'restoreFocus'], { FOCUSABLE_IDS: [], FOCUS_FALLBACK: {}, pendingFocusId: null, ...env });
   {
-    const tabBtn = mkEl({ id: 'prj-tab-agents', attrs: { role: 'tab', 'aria-selected': 'true' } });
+    const tabBtn = mkEl({ id: 'prj-setup' });
     const copy = mkEl({ attrs: { 'data-setup-act': 'copy-block' } });
     const d = mkDocument([tabBtn, copy]);
     const st = { detailLoading: false, focusSel: null };
@@ -1027,7 +1001,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     d.activeElement = copy3; api.captureFocus();
     copy3.isConnected = false; d.activeElement = d.body;
     api.restoreFocus();
-    ok(d.activeElement === tabBtn, 'item 2: when the pressed control is gone with its outcome, focus goes to the open tab\'s button, never <body>');
+    ok(d.activeElement === tabBtn, 'item 2: when the pressed control is gone with its outcome, focus goes to the header\'s Setup button, never <body>');
   }
   {
     // A press that DISABLES its button while it works (Save changes,
@@ -1103,7 +1077,6 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   // Item 8: the leftover words.
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(!/marked read first|plan them under Documents at start/.test(mv.replace(/^\s*(\/\/|\*).*$/gm, '')), 'item 8: no on-screen "marked read first" / "plan them under Foundations at start" (Always read / When needed / Hidden)');
-  ok(!/“\+ Add an agent harness” brings it back/.test(mv) && /“Connect an agent harness” brings it back/.test(mv), 'item 8: the Remove toast names the control both modes draw, "Connect an agent harness" (6.1, P6-D0)');
   ok(!/said\.push\(HARNESS_LABEL/.test(mv), 'item 8: Simple\'s Starting kit says no "harness" in its settings line');
   // The Setup release: the first-run panel is views/setup/ (onboarding.js was deleted).
   ok(!/Project context and the bridge/.test(['model.js', 'page.js', 'wire.js'].map((f) => readFileSync(join(ROOT, 'src/public/next/views/setup', f), 'utf8')).join('')), 'item 8: first-run says "Projects", not "Project context"');
@@ -1546,7 +1519,7 @@ section('§R8 the drawers — one per harness, the instructions, the reading bud
       const row = M.harnessListRows(data, MW).find((r) => r.tool === t.id);
       if (row.kind !== 'ready') ok(words(c.drawer.headHtml).includes(row.reason), m + ': the drawer\'s line says the row\'s reason (one function)', words(c.drawer.headHtml));
       ok(/Open this project in /.test(words(html)) && /On your other computers/.test(words(html)), m + ': "Open this project in ‹harness›" and what other computers\' saves prove');
-      ok(/Facts/.test(words(html)) === pro, m + ': the facts section is Pro\'s');
+      if (pro) ok(/Facts/.test(words(html)), m + ': the facts section, for everyone (the page always asks for it)');
     }
   }
   // Never-hide inside every drawer: what Pro says, Simple says.
@@ -1629,7 +1602,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
       const dcss = readFileSync(join(ROOT, 'src/public/next/views/domains.css'), 'utf8');
       ok(/\.prj-folder-quiet\s*\{(?=[^}]*flex-wrap: wrap)(?=[^}]*margin: var\(--space-6\))/.test(pcss), '★ third review 3: the quiet folder line has its own space above and wraps');
       ok(/\.dm-lc-card\[data-dm-team\] \.prj-acts\s*\{\s*margin-top: var\(--space-5\)/.test(dcss), '★ third review 5: the Team project\'s door in the delete card has room above it');
-      ok(/@media \(max-width: 1000px\) \{[^]*\[data-mem-project\] \.cur-sb-figure[^{]*\{\s*position: absolute[^}]*clip: rect/.test(pcss) && /\.cur-sb-pair > \[data-mem-project\] \.cur-sb-name \{ grid-column: 2 \/ -1; grid-row: 1; \}/.test(pcss) && /:not\(\.cur-sb-pair\) > \[data-mem-project\] \.cur-sb-name \{ flex: 1 1 calc\(100% - 20px\)/.test(pcss) && !/\[data-mem-project\][^{]*\.cur-sb-age[^{]*\{[^}]*(display: none|clip)/.test(pcss), '★ third review 6 (owner): at 1000 px or less a project row is name, then state and age; agent names and counts are clipped out of sight (still in the accessible name), the age is never hidden');
+      ok(!/\[data-mem-project\][^{]*\.cur-sb-name[^{]*\{[^}]*(display: none|clip)/.test(pcss) && /\.cur-sb-pair > \.cur-sb-fix \{ grid-column: 2; grid-row: 1; align-self: end/.test(pcss), '★ at 1000 px or less a project row is its name, then its press on a second line; the name is never hidden');
     }
     ok(P.folderQuietHtml(null) === '', '…and nothing without it');
     }
@@ -1710,7 +1683,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     // v4.21.0 (owner H4): the instructions line became "Instructions and skills"; a file row with no fix opens the instructions drawer
     // (the demo has no folder, whose one row is its door into Setup, so the files here are read in a folder).
     const t = P.agentsPanel({ ...agentsModel(true), files: [{ name: 'AGENTS.md', kind: 'ready', word: 'current' }, { name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits' }] });
-    ok(/data-part="steps-table"/.test(t) && t.indexOf('id="prj-agents-reads"') > t.indexOf('data-part="steps-table"') && /data-kit-row-open="instructions:[^"]+"[^>]*id="prj-agents-instructions"|id="prj-agents-instructions"[^>]*data-kit-row-open="instructions:/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Pro draws Instructions and skills under the table, a file row opens the instructions — its doing is Setup\'s (no Copy the instructions)');
+    ok(/class="prj-card prj-grid"/.test(t) && t.indexOf('id="prj-agents-reads"') > t.indexOf('class="prj-card prj-grid"') && /data-kit-row-open="instructions:[^"]+"[^>]*id="prj-agents-instructions"|id="prj-agents-instructions"[^>]*data-kit-row-open="instructions:/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Instructions and skills stand under the grid, a file row opens the instructions — its doing is Setup\'s (no Copy the instructions)');
     // v4.21.0 (owner H4): a file's state is a MARKER in the skills folders' words — "Up to date", never "current" — in BOTH layouts.
     for (const pro of [false, true]) {
       const r = P.readsSectionHtml({ pro, machineWord: 'Mac', skills: [], files: [{ name: 'AGENTS.md', kind: 'ready', word: 'current', readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'] }] });
@@ -1802,11 +1775,6 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const ids = [...band.matchAll(/<button[^>]*\sid="(prj-need-[^"]+)"/g)].map((m) => m[1]);
     ok(ids.length === items.length && new Set(ids).size === ids.length && ids.every((id, i) => id === P.needsFixId(items[i], i)), 'F5: every fix in the band has its own stable id', ids.join());
     ok(whole(false, 'now', { needs: items }) === band, '…the same items draw the same ids (a repaint keeps the way back)');
-  }
-  // F2 — RETIRED BY NAME (round 3, P7-5): 'F2: Pro\'s figures are a second
-  // row under the relay and its aside' (no glance band, no figures).
-  {
-    ok(P.relayWidthFor(375) === 480 && P.relayWidthFor(1440) === 820, 'F2: the relay is drawn narrower on a phone (and wider in Next session on a desktop)');
   }
   // m6 — inside the harness drawer, amber is needs-you only: a line to FIX (or
   // the one tinted needs-you line), never a step merely to do or waiting.

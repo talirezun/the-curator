@@ -2435,7 +2435,7 @@ function captureFocus() {
   if (active && active !== document.body && typeof active.closest === 'function' && active.closest('#view-root, #sidebar')) {
     const q = (v) => '"' + String(v).replace(/["\\]/g, '\\$&') + '"';
     const ga = (k) => (typeof active.getAttribute === 'function' ? active.getAttribute(k) : null);
-    const KEYS = ['data-prj-act', 'data-kit-row-open', 'data-kit-tab', 'data-kit-sort', 'data-kit-seg', 'data-fnd-edit', 'data-fnd-delete',
+    const KEYS = ['data-prj-act', 'data-kit-row-open', 'data-kit-sort', 'data-kit-seg', 'data-fnd-edit', 'data-fnd-delete',
       'data-fnd-door', 'data-ws-delete', 'data-mem-k-remove', 'data-mem-k-domains', 'data-mem-k-chat'];
     let sel = null;
     if (id && /^[A-Za-z][\w-]*$/.test(id)) sel = '#' + id;
@@ -5116,27 +5116,6 @@ async function openSetupFileReader(name, token, refetch = false) {
   if (content) showSetupReader({ kind: 'file', key: name, resp }, content, token);
 }
 
-/** The ONE write of a project's folder on this computer (the page's field and the drawer share it). */
-async function putRepoFolder(domain, project, p) {
-  const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/repo', {
-    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: p || null }),
-  });
-  const j = await res.json().catch(() => ({}));
-  return { res, j };
-}
-
-/** Set (or clear) this computer's repository folder for the open project. */
-async function saveSetupRepo(p, token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  try {
-    const { res, j } = await putRepoFolder(domain, project, p);
-    if (!isCurrentMount(token)) return;
-    if (!res.ok) { showToast({ key: 'setup-repo', tone: 'danger', title: 'The folder was not saved', lines: errorLines(failText(j, res.status, 'The repository folder was not saved.')) }); return; }
-  } catch (err) { reportAsyncActionFailure(err); return; }
-  maybeLoadSetup(token, true, true);
-}
-
 /** True when this project's folder is set (and there) in the reading on screen. */
 function setupRepoSet() {
   const s = setupFor();
@@ -5267,7 +5246,6 @@ function bindSetup(root, token) {
         maybeLoadSetup(token, true, true);
         return;
       }
-      if (act === 'use-repo') await saveSetupRepo(el.dataset.path || '', token);
     });
   });
 }

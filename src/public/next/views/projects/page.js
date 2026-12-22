@@ -168,7 +168,8 @@ export function lastWords(text) {
   const of = (id) => parts.filter((p) => p.id === id && p.body).map((p) => p.body).join('\n\n');
   const lead = parts.filter((p) => !p.heading && p.body).map((p) => p.body).join('\n\n');
   const own = parts.find((p) => p.heading && !p.agents && p.body);
-  const [stands, rest] = cutLong(of('stands') || lead || (own ? own.body : ''), LAST_MAX);
+  // Some agents write their field's name into the text ("BODY The plan is ready"): the label is not their words.
+  const [stands, rest] = cutLong((of('stands') || lead || (own ? own.body : '')).replace(/^\s*BODY\s+/, ''), LAST_MAX);
   const steps = listItems(of('next'));
   const [next, nextRest] = cutLong(steps[0] || '', 320);
   return { stands: stands.trim(), next: next.trim(), more: steps.length - 1 > 0 ? steps.length - 1 : 0, cut: !!rest || !!nextRest };
@@ -187,7 +188,7 @@ export function lastHandoffHtml(m) {
       + (w.next ? '<div class="prj-last-text prj-last-next"><b>Next:</b> ' + md(w.next).replace(/^<p>/, '<span>').replace(/<\/p>\s*$/, '</span>') + (w.more ? ' <span class="prj-sub">and ' + fmtCount(w.more) + ' more</span>' : '') + '</div>' : '')
     : (isStr(m.headline) ? '<p class="prj-last-text">' + esc(m.headline) + '</p>' : waiting ? '' : '<p class="prj-sub">This handoff is empty.</p>') + (waiting ? skeletonRows(1) : '');
   return '<section class="prj-last" aria-label="' + esc(LAST_HANDOFF) + '">' + head + '<div class="prj-card prj-last-card"' + (waiting ? ' aria-busy="true"' : '') + '><p class="prj-last-by">' + esc(m.by || '') + '</p>' + body
-    + '<p class="prj-last-all">' + linkButton({ label: READ_IT_ALL, attrs: { 'data-kit-row-open': 'note:latest', id: m.targetId || 'mem-ws-active', 'aria-haspopup': 'dialog', 'aria-label': READ_IT_ALL + ': the whole of the last handoff' } }) + '</p></div></section>';
+    + '<p class="prj-last-all">' + (w && w.cut ? '<span class="prj-sub">Only the beginning is shown.</span> ' : '') + linkButton({ label: READ_IT_ALL, attrs: { 'data-kit-row-open': 'note:latest', id: m.targetId || 'mem-ws-active', 'aria-haspopup': 'dialog', 'aria-label': READ_IT_ALL + ': the whole of the last handoff' } }) + '</p></div></section>';
 }
 
 /** The two lines at the foot, each a panel on the right. m = { canContinue, howMuch } (words). */

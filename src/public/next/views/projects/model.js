@@ -31,7 +31,6 @@ import {
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 import { CLAUDE_APP } from '../../shared/agent-name.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
-import { isPro } from '../../shared/pro.js';
 import { noEntryState, HIDDEN_HERE_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 
@@ -307,7 +306,7 @@ export function toFixNotices(data, pro, o = {}) {
   // v4.6.0 (P5-D12): Simple says the server's plain twin (simpleText /
   // simpleDetail, src/brain/setup-check.js item()); Pro keeps the technical
   // words. An older server sends no twin, and its own words are said.
-  const simple = !(pro === undefined ? isPro() : !!pro);
+  const simple = !pro;
   // A FIX APPEARS ONCE (owner decision, 2026-11-30; v4.3.0's rule kept):
   // where the agent's checklist card is drawn (Simple), a to-fix item that
   // belongs to one of its four lines is fixed ON THAT LINE — the notice says

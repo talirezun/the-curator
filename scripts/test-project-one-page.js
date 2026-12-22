@@ -120,10 +120,12 @@ section('§3 the last handoff');
   const long = 'A sentence that says one thing. '.repeat(80);
   const c = P.lastWords('## Where things stand\n\n' + long);
   ok(c.cut && c.stands.length <= P.LAST_MAX && c.stands.endsWith('.') && long.startsWith(c.stands), 'a long text is cut after a sentence, never inside one', c.stands.slice(-40));
+  ok(/Only the beginning is shown/.test(P.lastHandoffHtml(last({ text: '## Where things stand\n\n' + long }))) && !/Only the beginning/.test(P.lastHandoffHtml(last())), '…and the page says so, only then');
+  ok(P.lastWords('## Where things stand\n\nBODY The map is checked.').stands === 'The map is checked.' && P.lastWords('Body of work is done.').stands === 'Body of work is done.', 'a field’s name an agent wrote into its text ("BODY …") is not shown; ordinary words stay');
   ok(P.lastWords('Only a paragraph, no headings.').stands === 'Only a paragraph, no headings.', 'a handoff without headings is shown as it is');
   ok(P.lastWords('## Notes\n\nOwn heading.').stands === 'Own heading.', 'a handoff with headings of its own shows its first part');
   ok(!/Tasks|T-001 blocked/.test(P.lastWords('## Tasks\n\n- T-001 blocked\n').stands), 'what only an agent needs is not taken for the text');
-  ok(/kit-skel|skel/.test(P.lastHandoffHtml(last({ text: null }))) && /Plan ready/.test(P.lastHandoffHtml(last({ text: null }))), 'while it is read: its headline, and its place is kept');
+  ok(/kit-sk-rows/.test(P.lastHandoffHtml(last({ text: null }))) && /Plan ready/.test(P.lastHandoffHtml(last({ text: null }))), 'while it is read: its headline, and its place is kept');
   ok(/Plan ready/.test(P.lastHandoffHtml(last({ text: '' }))) && /empty/.test(P.lastHandoffHtml(last({ text: '', headline: '' }))), 'an empty one shows its headline, or says that it is empty');
   ok(!/<script/.test(P.lastHandoffHtml(last({ text: '## Where things stand\n\n<script>x</script>', by: '<b>x</b>' }))) && !/<b>x/.test(P.lastHandoffHtml(last({ by: '<b>x</b>' }))), 'a handoff is escaped');
 }
