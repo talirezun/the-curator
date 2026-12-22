@@ -1337,7 +1337,7 @@ function openCard(key) {
   const first = !S.page || S.page.kind === 'left' ? nextCard(m, { seen: S.seen ? [S.seen] : [] }) : null;
   if (it && !(first && first.key === key) && !(S.page && S.page.key === key)) { S.backTo = rowId(key); openLine(key); return; }
   const t = cardTarget(key);
-  if (t) startCardFlow(t, key, { own: !it });
+  if (t) startCardFlow(t, key, { own: !it && !(first && first.key === key) });
 }
 
 /** The outcome line a card's own flow earned (the older flows say it through their state). */

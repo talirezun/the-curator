@@ -374,6 +374,10 @@ for (const w of [true, false]) {
   const ov = overviewOf(); ov.sections[3].items.find((i) => i.id === P('exhibit-site')).needs = [{ cls: 'instructions-old' }]; Object.assign(ov.sections[3].items.find((i) => i.id === P('exhibit-site')), { stops: true, stopsWords: W('An old section stops it') });
   await fresh({ wide: w, ov, plan: planOf(['exhibit-site']) }); ok(!$('su-ia-go') && text($('su-card-go')) === 'Update…', (w ? 'wide' : 'narrow') + ': “Update…” first');
   await press($('su-card-go')); await tick(40); ok(!!$('su-ia-go') && (w ? on() === T.rowId('left') : !!dock().querySelector('[data-su-level="1"]')), '…its change opens in the same card');
+  // Two that need the person share one card ('instructions:all'): it too opens where it stands, never as a step of its own.
+  const two = overviewOf(); for (const n of ['exhibit-site', 'alpha-notes']) Object.assign(two.sections[3].items.find((i) => i.id === P(n)), { needs: [{ cls: 'instructions-old' }], stops: true, stopsWords: W('An old section stops it') });
+  await fresh({ wide: w, ov: two, plan: planOf(['exhibit-site', 'alpha-notes']) }); await press($('su-card-go')); await tick(40);
+  ok(!!$('su-ia-go') && !!$('su-ia-go').closest('#su-card'), '★ …and so does one card for two projects', text(dock()).slice(0, 300));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -563,6 +567,14 @@ section('§15 the ··· menu of a project (F62): in the tree and beside its nam
   const css = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
   const rule = /\.su-tn-has:not\(:hover\):not\(:focus-within\) > \.su-tn\[aria-selected="false"\] \+ \.su-tn-menu \{([^}]*)\}/.exec(css);
   ok(rule && /opacity: 0/.test(rule[1]) && /pointer-events: none/.test(rule[1]) && !/display|visibility|width|position/.test(rule[1]), 'drawn on hover, focus and the chosen row; undrawn it keeps its place and takes no press');
+}
+
+section('§15b a heading is no button (owner, 2026-12-22)');
+{
+  const css = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
+  const quiet = /\.su-panel :is\(([^)]*)\):is\(:focus, :focus-visible\) \{ outline: none; box-shadow: none; \}/.exec(css);
+  await fresh(); const t = $('su-title');
+  ok(t.getAttribute('tabindex') === '-1' && !!quiet && ['.su-title', '.su-dh', '.su-h', '#su-need'].every((x) => quiet[1].includes(x)) && !/\.su-title:focus-visible \{[^}]*ring/.test(css), '★ “Setup” still takes the focus for a screen reader, and draws no ring');
 }
 
 section('§16 an agent the person does not use here (F35), and the way back');

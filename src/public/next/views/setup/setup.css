@@ -30,8 +30,9 @@
 .su-head-text { min-width: 0; }
 /* The ring never shrinks under a two-line "next" sentence (UX1: the done line is longer). */
 .su-title { margin: 0; font: var(--type-h3); font-weight: var(--weight-semibold); color: var(--text); }
-.su-title:focus { outline: none; }
-.su-title:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+/* v4.22.0 (owner): a heading holds the focus for a screen reader and cannot be pressed, so it never wears a ring, which
+   made the title "Setup" look like a button. (The app's own :focus-visible, tokens/base.css, would draw one.) */
+.su-panel :is(.su-title, .su-dh, .su-h, #su-need, #su-bk-decide-t):is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 .su-next { margin: var(--space-1) 0 0; color: var(--text-2); font: var(--type-body-sm); }
 /* A33 (v4.17.1): the head's two kit icon buttons — [Wide panel] [×] — pinned top right as ONE group. */
 .su-head-tools { position: absolute; display: flex; gap: var(--space-2); }
@@ -355,9 +356,6 @@ body.setup-wide .su-dock { box-shadow: none; }
 .su-empty { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-10); font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); }
 .su-h { margin: var(--space-14) 0 var(--space-5); font: var(--type-h3); color: var(--text); }
 .su-sec-b > .su-h:first-child, .su-h:first-child { margin-top: 0; }
-.su-h:focus { outline: none; }
-.su-h:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
-:root[data-input="pointer"] .su-h:focus-visible { box-shadow: none; }
 .su-key-get { margin-top: var(--space-10); }
 
 /* The computers' drawing (layers.js): this computer · GitHub · the others; one under another where it is narrow. */
@@ -393,10 +391,6 @@ button.su-node:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .su-dhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0 0 var(--space-8); }
 .su-dhead:has(> .visually-hidden:only-child) { margin: 0; }
 .su-dh { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.25 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-/* A name or a line that only holds the focus (nothing to press): its ring is for the keyboard. */
-.su-dh:focus, #su-need:focus { outline: none; }
-.su-dh:focus-visible, #su-need:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
-:root[data-input="pointer"] :is(.su-dh, #su-need):focus-visible { box-shadow: none; }
 /* The parts of a branch: marks in two columns, one frame. */
 .su-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
 .su-parts > * { margin: 0 -1px -1px 0; border: solid var(--border-subtle); border-width: 0 1px 1px 0; }
