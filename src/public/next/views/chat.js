@@ -61,7 +61,7 @@ import { fmtSize, fmtTokens } from '../shared/format.js';
 // read, its model, time and tokens are behind "What it read ›".
 import { wireSegmented } from '../shared/tabs.js';
 import {
-  optionsWords, askLineText, nextQuestionLine, typicalAnswerRange, PLAN_WORDS, exampleQuestion,
+  optionsWords, askLineText, handedAskLine, priceKey, nextQuestionLine, typicalAnswerRange, PLAN_WORDS, exampleQuestion,
 } from './chat/model.js';
 import {
   chatHeadHtml, quietLineHtml, quietLineInner, optionsButtonHtml, optionsPanelHtml, optionsProjectHtml,
@@ -1046,6 +1046,10 @@ registerView('chat', {
     // below for why (Domains creates domains directly now; there is
     // nothing left to hand off).
     const scopeReq = consumeChatScopeRequest();
+    state.askHeld = '';
+    // v4.23.0 (Home): a question handed over starts a new conversation, so the
+    // first paint does not show the one that was open.
+    if (scopeReq && scopeReq.ask) { state.handedAsk = scopeReq.ask; state.activeConversationId = null; state.thread = []; }
 
     // ── COMPILE'S NO-KEY STATE, ASKED ON EVERY MOUNT (v3.67.0) ────────────
     // Every mount, not once: the usual way out of "no key" is the door itself —
@@ -1346,8 +1350,35 @@ function resolveBootDomain(domains, scopeReq, savedLsDomain) {
  *  conversation that was open (`preferOpen`) — unless a handoff chose the
  *  domain (`appliedScopeSlug`), which opens the newest there. Its repaint
  *  keeps the composer. PURE. */
-export function bootListOptions(decision) {
-  return { autoSelectMostRecent: true, preferOpen: !(decision && decision.appliedScopeSlug), keepComposer: true };
+export function bootListOptions(decision, scopeReq) {
+  const applied = !!(decision && decision.appliedScopeSlug);
+  const req = scopeReq || {};
+  // v4.23.0 (Home): a question handed over starts a NEW conversation; a conversation handed over is the one opened.
+  return { autoSelectMostRecent: !req.ask, preferOpen: !applied, keepComposer: true, ...(applied && req.conversation ? { openId: req.conversation } : {}) };
+}
+
+/**
+ * v4.23.0 (Home's ask box): the question handed over goes into the composer and
+ * through the ordinary send, once. It is NOT sent when the person would get
+ * something other than what they pressed: the domain is gone, another answer is
+ * still coming, they typed here meanwhile, or an answer no longer has the price
+ * Home's button showed (`scopeReq.price`). Then it stands in the box and the line under
+ * it says why. `state.handedAsk` keeps the words when Ask could not load or was
+ * left before it had: the next visit puts them in the box and never sends them.
+ */
+function placeHandedAsk(scopeReq, decision, token) {
+  const asked = state.handedAsk;
+  const box = asked && isCurrentMount(token) ? document.getElementById('chat-input') : null;
+  if (!box) return;
+  state.handedAsk = null;
+  const typed = box.value.trim();
+  const req = scopeReq || {};
+  state.askHeld = handedAskLine({ noKey: !(state.availableProviders || []).length, late: req.ask !== asked, gone: !decision.appliedScopeSlug, busy: !!state.sending, typed: !!typed,
+    priceMoved: req.price !== undefined && priceKey(req.price) !== priceKey(nextAnswerPriceRange()) });
+  box.value = typed ? asked + '\n\n' + typed : asked;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  if (state.askHeld) { patchQuietLine(); box.focus(); return; }
+  sendCurrentMessage();
 }
 
 async function boot(token, scopeReq) {
@@ -1418,7 +1449,7 @@ async function boot(token, scopeReq) {
   // KEEP THE OPEN THREAD (v4.5.1): a return re-opens the conversation that
   // was on screen when the user left, not whichever is newest — unless a
   // handoff chose the domain (then the newest there, as before).
-  await loadConversationList(token, bootListOptions(decision));
+  await loadConversationList(token, bootListOptions(decision, scopeReq));
 
   // ── A PROJECT HANDED OVER WITH THE SCOPE (v3.64.0) ──────────────────────
   //
@@ -1453,12 +1484,20 @@ async function boot(token, scopeReq) {
       ? scopeReq.scope.trim() : null;
   }
 
+  // A question from Home names no project there, so none is added to it: neither
+  // this computer's pin nor the project of the conversation that was open.
+  if (scopeReq && scopeReq.ask && !handedProject) {
+    state.activeProject = null; state.activeProjectScope = null; state.projectKnowledge = null;
+    state.activeProjectFrom = 'conversation';
+  }
+
   // NOT awaited, and not part of the boot gate: the pill is a retrieval
   // WIDENING, so the thread must never wait on it. `patchProjectPicker`
   // repaints the pill alone when the answer lands, and every failure —
   // including this promise rejecting — leaves the pill in a stated state
   // rather than the view in a broken one.
   loadProjectsForDomain(state.activeDomain, token).catch(() => {});
+  placeHandedAsk(scopeReq, decision, token);
 }
 
 // The `has<Provider>Key` flags this view reads, in the order providers should
@@ -1670,7 +1709,7 @@ async function loadConversationList(mountToken, opts = {}) {
   const open = opts.preferOpen && state.activeConversationId
     ? state.conversations.find((c) => c.id === state.activeConversationId && inDomain(c))
     : null;
-  const first = opts.autoSelectMostRecent ? (open || state.conversations.find(inDomain)) : null;
+  const first = opts.openId ? { id: opts.openId } : opts.autoSelectMostRecent ? (open || state.conversations.find(inDomain)) : null;
   if (first) {
     await selectConversation(first.id, mountToken, { skipSidebarRender: true, domain: state.activeDomain });
   } else {
@@ -1822,6 +1861,7 @@ async function selectConversation(id, mountToken, opts = {}) {
   const selectToken = ++state.selectToken;
   // The notice describes a turn in the thread being navigated AWAY from.
   state.cancelNotice = null;
+  state.askHeld = '';
   const domain = typeof opts.domain === 'string' && opts.domain ? opts.domain : state.activeDomain;
   adoptActiveDomain(domain, mountToken);
   state.activeConversationId = id;
@@ -1925,6 +1965,7 @@ function startNewChat() {
   state.activeConversationId = null;
   state.thread = [];
   state.cancelNotice = null;   // belonged to the thread being left behind
+  state.askHeld = '';
   // v3.81.2: New chat follows the list's filter. adoptActiveDomain is a no-op
   // when the domain is already active, and resets the project to the new
   // domain's own pin when it is not.
@@ -2135,6 +2176,7 @@ async function sendCurrentMessage() {
   // user has just replaced, and leaving it under a live thinking bubble would
   // read as "stopped" and "thinking" at once.
   state.cancelNotice = null;
+  if (state.askHeld) { state.askHeld = ''; patchQuietLine(); }
 
   // The abort handle for THIS turn. Captured into the module-level record with
   // the same identity fields the render guards use, so `cancelCurrentSend` can
@@ -7995,7 +8037,7 @@ function composerQuietText() {
   // differs from it names its own model under it, so a fallback stays visible
   // after the conversation is reopened.
   state.quietModelId = next.id || null;
-  return askLineText({ noModel, missing: fellFrom, modelLabel: next.label });
+  return askLineText({ noModel, missing: fellFrom, modelLabel: next.label }) || state.askHeld || '';
 }
 
 /**

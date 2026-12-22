@@ -374,8 +374,8 @@ section('§7 — SOURCE GUARD: a domain pick starts a new conversation there; bo
   const bootSrc = extractFunction(chatViewCode, 'boot');
   // v4.5.1: boot() reads the list through bootListOptions (a return re-opens
   // the open thread, a handoff the newest), which still auto-selects.
-  ok(/loadConversationList\(token, bootListOptions\(decision\)\)/.test(bootSrc)
-    && /autoSelectMostRecent:\s*true/.test(extractFunction(chatViewCode, 'bootListOptions')), 'boot() still auto-selects the most recent conversation');
+  ok(/loadConversationList\(token, bootListOptions\(decision, scopeReq\)\)/.test(bootSrc)
+    && /autoSelectMostRecent:\s*!req\.ask/.test(extractFunction(chatViewCode, 'bootListOptions')), 'boot() still auto-selects the most recent conversation, unless a question starts a new one');
   const listSrc = extractFunction(chatViewCode, 'loadConversationList');
   ok(/\(c\.domain \|\| state\.activeDomain\) === state\.activeDomain/.test(listSrc),
     '…in the ACTIVE domain — a handoff that said "ask Articles" lands in Articles, not in a newer thread elsewhere');

@@ -196,6 +196,26 @@ export function askLineText(o) {
   return '';
 }
 
+/** One key per price, to compare the one a person saw with the one that runs:
+ *  'free' or { usd: 0 } → 'free'; { low, high } → its two figures; else 'none' (no price is known). */
+export function priceKey(p) {
+  if (p === 'free' || (p && p.usd === 0)) return 'free';
+  return p && Number.isFinite(p.low) && Number.isFinite(p.high) ? p.low + '-' + p.high : 'none';
+}
+
+const NOT_SENT = 'Your question from Home was not sent · press Ask to send it';
+/** Why a question from Home stands in the box and was not sent; '' when it goes. */
+export function handedAskLine(o) {
+  const x = o || {};
+  if (x.noKey) return ADD_KEY_WORDS;
+  if (x.late) return NOT_SENT;
+  if (x.gone) return 'The domain you asked is not here any more · your question was not sent';
+  if (x.busy) return 'Another answer is still coming · press Ask when it is done';
+  if (x.priceMoved) return 'The price has changed since Home · press Ask to send at this price';
+  if (x.typed) return NOT_SENT;
+  return '';
+}
+
 /**
  * The line at the foot of Options: what goes with the next question.
  * "Runs on Flash Lite 3.5 · 2 questions · started 6 h ago · about 940 tokens
