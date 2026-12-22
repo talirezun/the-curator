@@ -108,10 +108,6 @@ export const ALLOW = [
   // offers one model's build pick twice — the picker's "Use this" and the All
   // models table's "Use for building" (the v3.53.1 known-and-unfixed "a
   // freshly passed row offers the build control twice", one level up).
-  { screen: /^Settings · providers · Pro$/, key: /^same-action:data-build-model=.* data-build-provider=/,
-    finding: 'audit §2 (same action twice on one screen) — Settings › AI model & keys, Pro: picker "Use this" and the All models table "Use for building" for one model', owner: 'C2' },
-  { screen: /^Settings · providers · Pro$/, key: /^same-label:free \d+$/,
-    finding: 'audit §3 (choice ×7, theme-seg) — the All models browser draws "Free N" in its lane filter AND its price-band filter, two private segmented groups', owner: 'C2' },
 ];
 
 /** G2's known violations: one label drawn as two TYPES of control across the app. Same rule: only shrinks. */

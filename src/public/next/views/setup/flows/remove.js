@@ -12,6 +12,7 @@
 // the wire's outcome line with its Undo (the same /undo-plan and /undo).
 // No new shape, class or word: every part is the kit's or Setup's.
 
+import { techHtml } from '../parts.js';
 import { button } from '../../../shared/button.js';
 import { markerShape } from '../../../shared/status.js';
 import { icon } from '../../../shared/icons.js';
