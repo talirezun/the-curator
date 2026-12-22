@@ -26,6 +26,7 @@ Compared to alternatives:
 | Ask conversations (`conversations/`) | Yes | So you can continue threads on any computer |
 | Domain schemas (`CLAUDE.md`) | Yes | So the AI behaves consistently everywhere |
 | Working state (`state/`) | Yes | Deliberate, not an oversight — the whole point of a session handoff is that it follows you to your next computer, harness, or model. See below for the one thing to know about how it stays safe from a silent overwrite |
+| The full text of each source (`sources/`, v4.22.0) | Yes | So Ask and your agents find a detail on any computer. It is every word of your documents, in your private repository: [what it is](user-guide.md#the-full-text-of-a-source) |
 | Sources (`raw/`) | No | These can be large; re-add from the original file if needed. A per-domain manifest of what was added (filename, size, add date) DOES back up inside `wiki/`, so on a second computer a summary page can still tell you what its source was called and when it arrived, even though the file itself isn't there — see the reader overlay's "Reveal in Finder" bar or [mcp-user-guide.md](mcp-user-guide.md)'s `get_raw_source` section |
 | AI provider API keys (`.curator-config.json`, or `.env` if you use the developer fallback) | No | Never backed up — they stay on each computer only, for every provider. Add your key again on each computer |
 | App code (`src/`, `package.json`, etc.) | No | The app is installed separately on each computer |
