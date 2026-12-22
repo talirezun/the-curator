@@ -47,9 +47,9 @@ const E = {
     lead: 'A notebook your agent harnesses share: they read it when they start, and write in it when they stop.',
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
-      { icon: 'layers', text: '**Handoffs**, **Agent harnesses** and **What they read** each answer one question.' },
+      { icon: 'layers', text: 'The page says what needs you, where the last agent stopped, and what agents know when they start.' },
       { icon: 'pencil', text: 'You write **the brief** and choose the documents agents should know.' },
-      { icon: 'agent', text: 'Agent harnesses save handoffs as they work, as plain markdown — on **Handoffs**.' },
+      { icon: 'agent', text: 'Agent harnesses save handoffs as they work, as plain markdown. **Every save** lists them.' },
     ],
     try: 'Press **Connect an agent harness**, then ask it to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
@@ -565,7 +565,7 @@ const E = {
     lead: '**New project** starts one piece of work in this domain, with context your agents keep.',
     points: [
       { icon: 'folder', text: 'Any name works; saved lowercase with dashes. Nothing in the wiki moves.' },
-      { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
+      { icon: 'pencil', text: '**The brief** is optional; write it later under **What they know at the start**.' },
       { icon: 'file', text: 'Add **Foundations** later, from this computer or from GitHub.' },
     ],
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
@@ -1148,7 +1148,7 @@ export const SCREEN_WORDS = [
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
   'Agent harnesses', 'Connect an agent harness', 'Another agent…', 'Fix in Setup', 'Custom agent harness',
   // Projects round 3 (P7-2): the tabs follow the questions.
-  'Next handoff', 'What they read',
+  'Next handoff', 'What they know at the start', 'Every save',
   'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Add a source', 'Add', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',

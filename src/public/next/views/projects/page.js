@@ -95,6 +95,8 @@ export function projectPage(m) {
   const html = '<div class="prj-page">' + objectPage({
     brain: 'agents',
     title: String(m.title || 'Project'),
+    // What a project is, said while it is new.
+    titleInfo: m.rail ? infoTip({ id: 'prj-page-info', key: 'context.page' }) : '',
     // An empty line keeps the sentence's place (objectPage drops a blank one), so nothing below it moves when it lands.
     statusSentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),
     statusMark: mark,
