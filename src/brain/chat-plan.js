@@ -49,7 +49,7 @@
 import { jsonrepair } from 'jsonrepair';
 import { ANTHROPIC_CACHE_MIN_PREFIX_CHARS } from './llm.js';
 import { SMALL_WIKI_CONTENT_CHARS, SMALL_WIKI_MAX_PAGES, newestFirst, gapLines, isGapAsk } from './chat-cards.js';
-import { tokenize } from './sharedbrain-delta.js';
+import { tokenize } from './chat-tokens.js';
 
 export const PLAN_MAX_PICKS = 20;
 /**

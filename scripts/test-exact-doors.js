@@ -21,7 +21,6 @@ const H = await startHarness();
 const chat = await import('../src/brain/chat.js');
 const { ingestFile } = await import('../src/brain/ingest.js');
 const { PLANNER_SYSTEM } = await import('../src/brain/chat-plan.js');
-const { listKeptTexts } = await import('../src/brain/source-text.js');
 const { createStorageAdapter } = await import('../mcp/storage/local.js');
 const { invalidateGraph } = await import('../mcp/graph.js');
 const { searchWikiHandler } = await import('../mcp/tools/search.js');
@@ -70,23 +69,24 @@ const st = createStorageAdapter({ domainsPath: H.DOM });
 const entityOf = (who, details) => `# ${who}\n\nA workshop.\n\n${details.slice(2).map((d) => `- ${d.line}`).join('\n')}\n`;
 const summaryOf = (who, details) => `## Key Takeaways\n- A workshop and its year.\n\n## Key Facts\n${details.slice(0, 2).map((d) => `- ${d.line}`).join('\n')}\n\n## Entities Mentioned\n- [[${slugOf(who)}]]\n`;
 
+/** The source both doors get: one detail stands in it and on no page (the 417 cracks). */
+const sourceOf = (who, details) => `# Report on ${who}\n\n${details.map((d) => d.line).join('\n\n')}\n\nThe night shift of ${who} counted 417 cracks.\n`;
+
 async function app(domain, who, details) {
   const slug = slugOf(who);
   const src = path.join(H.TMP, `${slug}-report.md`);
-  // one detail stands in the source and on no page the model wrote
-  writeFileSync(src, `# Report on ${who}\n\n${details.map((d) => d.line).join('\n\n')}\n\nThe night shift of ${who} counted 417 cracks.\n`);
+  writeFileSync(src, sourceOf(who, details));
   const llm = async () => J({ title: `Report on ${who}`, pages: [
     { path: `summaries/${slug}-report.md`, content: `# Report on ${who}\n\nSource: ${slug}-report.md\n\n${summaryOf(who, details)}` },
     { path: `entities/${slug}.md`, content: entityOf(who, details) },
   ], index: '' });
   await quiet(() => ingestFile(domain, src, `${slug}-report.md`, false, null, { llm }));
-  return { left: `How many cracks did the night shift of ${who} count?` };
 }
 async function agent(domain, who, details) {
-  const r = await quiet(() => compileToWikiHandler({ domain, title: `Notes on ${who}`, summary_content: summaryOf(who, details),
+  const r = await quiet(() => compileToWikiHandler({ domain, title: `Notes on ${who}`, summary_content: summaryOf(who, details), source_text: sourceOf(who, details),
     additional_pages: [{ path: `entities/${slugOf(who)}.md`, content: entityOf(who, details) }] }, st));
   ok(r && r.ok !== false, `${domain}: compile_to_wiki took the pages`, J(r));
-  return {};
+  ok(r.source_check && J(r.source_check.missing_lines.flatMap((l) => l.details)) === '["417"]', `★ ${domain}: the agent is told the one detail it left on no page`, J(r.source_check));
 }
 
 for (const [size, filler] of [['small', 0], ['3,500 pages', 3500]]) {
@@ -94,7 +94,7 @@ for (const [size, filler] of [['small', 0], ['3,500 pages', 3500]]) {
   newDomain(domain, filler);
   for (const [door, send, who] of [['the app', app, 'Odrin Works'], ['an agent', agent, 'Pellin Mill']]) {
     const details = detailsOf(who);
-    const extra = await send(domain, who, details);
+    await send(domain, who, details);
     const at = `${size}, in by ${door}`;
     let slowest = 0;
     for (const d of details) {
@@ -135,14 +135,16 @@ for (const [size, filler] of [['small', 0], ['3,500 pages', 3500]]) {
       const r = await searchWikiHandler({ query: q, domain }, st);
       ok(J(r.on_no_page) === J([term]), `★ ${at} → the MCP says it stands on no page: "${term}"`, J([r.on_no_page, r.exact_lines]));
     }
-    if (extra.left) {
-      // a detail the model left off its pages: given from the kept text where one is kept, else not claimed
-      const kept = (await listKeptTexts(domain)).length > 0;
-      H.calls.length = 0;
-      await H.sse(domain, { message: extra.left });
-      const p = H.calls[H.calls.length - 1].prompt;
-      ok(kept ? /From the original: "[^"]*417 cracks/.test(p) : !p.includes('417 cracks'), `★ ${at}: a detail no page carries is ${kept ? 'given from the original' : 'not claimed'}`);
-    }
+    // the detail on no page: both doors kept the source's text, so both ways out give it, as the original's
+    H.calls.length = 0;
+    const left = `How many cracks did the night shift of ${who} count?`;
+    await H.sse(domain, { message: left });
+    const p = H.calls[H.calls.length - 1].prompt;
+    ok(new RegExp(`From the original: "[^"]*${who} counted 417 cracks[^"]*"[^\\n]*\\[source: summaries/`).test(p), `★ ${at} → Ask: a detail no page carries comes from the original`, p.slice(p.indexOf(chat.DETAIL_HEADER), p.indexOf(chat.DETAIL_HEADER) + 700));
+    invalidateGraph();
+    const kr = await searchWikiHandler({ query: left, domain }, st);
+    const kl = (kr.exact_lines || []).find((l) => l.line.includes('417 cracks') && l.line.includes(who));
+    ok(kl && kl.from_the_original === true, `★ ${at} → the MCP: and says it is from the original`, J(kr.exact_lines));
     console.log(`  ${at}: slowest Ask turn without its model ${Math.round(slowest)} ms`);
   }
 }

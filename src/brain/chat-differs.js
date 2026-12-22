@@ -32,7 +32,7 @@
  * days of a month, years, "N of M" and identifiers ("GPT-3", "R2", "2024a")
  * are never values.
  */
-import { tokenize } from './sharedbrain-delta.js';
+import { tokenize } from './chat-tokens.js';
 
 export const DIFFERS_MAX_GROUPS = 4;
 export const DIFFERS_MAX_VALUES = 4;

@@ -13,7 +13,7 @@ import { generateText, isOfferableModel } from './llm.js';
 // widen the diff of a defect fix into a refactor of a working import.
 import * as llmModule from './llm.js';
 import { getApiKeys } from './config.js';
-import { tokenize } from './sharedbrain-delta.js';
+import { tokenize } from './chat-tokens.js';
 // deriveTitle / parseFrontmatter are REUSED, not re-derived. buildPrompt below
 // already carries its own `/^#{1,3}\s+(.+)/m` H1 scrape for the catalogue, and a
 // SECOND, subtly different title rule is exactly how the chip under an answer

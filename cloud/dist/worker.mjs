@@ -7453,6 +7453,7 @@ const NAMED_SHARE = 0.6;
 const NEAR_BEST = 0.7;
 const ABSENT_MAX = 5;
 const READ_PAGES_MAX = 150;
+const READ_LINES_MAX = 16;
 
 /**
  * The lines of `pages` ([{ path, content, lower?, original? }]) that
@@ -7478,14 +7479,13 @@ function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_LINE_MAX
   const list = (Array.isArray(pages) ? pages : []).filter((p) => p && typeof p.path === 'string' && typeof p.content === 'string');
   if (!list.length || !(terms.length > 1 || terms.some((t) => t.exact))) return { hits: [], more: 0, absent: [] };
   const wordsMin = terms.some((t) => t.hard) || ASKS_FIGURE.test(foldText(question)) ? 2 : 3;
-  const N = list.filter((p) => !p.original).length || list.length;
+  const N = list.length;
   const df = new Array(terms.length).fill(0);
-  const met = new Set();
   const cand = [];
   for (const p of list) {
     const body = searchable(typeof p.lower === 'string' ? p.lower : foldText(p.content));
     const bits = [];
-    terms.forEach((t, i) => { if (mayHold(body, t)) { if (!p.original) df[i]++; bits.push(i); met.add(i); } });
+    terms.forEach((t, i) => { if (mayHold(body, t)) { df[i]++; bits.push(i); } });
     if (bits.length) cand.push({ p, bits, body });
   }
   const w = terms.map((t, i) => Math.log(1 + N / Math.max(1, df[i])) * (t.exact ? 1.5 : 1));
@@ -7500,22 +7500,25 @@ function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_LINE_MAX
   // the pages worth reading line by line: those with the best single line, by the cheap test
   const read = cand.filter((c) => c.bits.length > 1 || rare[c.bits[0]]);
   for (const c of read) {
-    c.w = 0;
-    for (const line of c.body.split('\n')) {
+    const by = [];
+    c.body.split('\n').forEach((line, n) => {
       let x = 0;
       for (const i of c.bits) if (mayHold(line, terms[i])) x += w[i];
-      if (x > c.w) c.w = x;
-    }
+      if (x > 0) by.push({ n, x });
+    });
+    by.sort((a, b) => b.x - a.x || a.n - b.n);
+    c.w = by.length ? by[0].x : 0;
+    c.lines = new Set(by.slice(0, READ_LINES_MAX).map((l) => l.n));
   }
   read.sort((a, b) => b.w - a.w || (a.p.path < b.p.path ? -1 : a.p.path > b.p.path ? 1 : 0)).splice(READ_PAGES_MAX);
   const hits = [];
   let passed = 0;
-  for (const { p, bits } of read) {
+  for (const { p, bits, lines } of read) {
     const mine = bits.map((i) => terms[i]);
     const h1 = /^#\s+(.+)$/m.exec(p.content);
     const title = matchLine(foldText(`${h1 ? h1[1] : ''} ${p.path.split('/').pop().replace(/\.md$/, '').replace(/-/g, ' ')}`), mine).got;
     const best = [];
-    for (const l of linesOf(searchable(p.content))) {
+    for (const l of linesOf(searchable(p.content), (n) => lines.has(n))) {
       const { got, at } = matchLine(foldText(l.text), mine);
       if (at < 0) continue;
       const under = l.section ? matchLine(foldText(l.section), mine).got : got;
@@ -7534,7 +7537,7 @@ function lookUp(pages, question, { max = 8, perPage = 2, lineMax = LOOK_LINE_MAX
   // equal lines keep the page order above, a page's own line before one of an original
   hits.sort((a, b) => b.score - a.score || Number(a.original) - Number(b.original));
   const kept = hits.filter((h, i) => h.score >= hits[0].score * NEAR_BEST && hits.findIndex((x) => x.path === h.path && x.line === h.line) === i).slice(0, Math.max(0, max));
-  return { hits: kept, more: passed - kept.length, absent: terms.filter((t, i) => t.exact && !met.has(i)).map((t) => t.raw).slice(0, ABSENT_MAX) };
+  return { hits: kept, more: passed - kept.length, absent: terms.filter((t, i) => t.exact && !df[i]).map((t) => t.raw).slice(0, ABSENT_MAX) };
 }
 
 // ── One page (search results on the computer and on the phone) ───────────
@@ -7608,6 +7611,9 @@ function blockFor(claim, texts) {
 // ── Every detail of a text (what an agent's pages left out) ──────────────
 /** foldText with, for every folded character, its place in the text as written. */
 function foldPlaces(text) {
+  const same = foldText(text);
+  // every character folded in its place (the usual line): the places are the numbers themselves
+  if (same.length === text.length && text.search(MARKS) < 0 && text.search(RAISED) < 0) return { folded: same, at: null };
   let out = '';
   const at = [];
   let i = 0;
@@ -7636,7 +7642,8 @@ function extractDetails(text) {
     const { folded, at } = foldPlaces(line);
     let rest = folded;
     const add = (kind, keys, a, b) => {
-      let start = at[a]; let end = at[b - 1] + 1;
+      let start = at ? at[a] : a;
+      let end = (at ? at[b - 1] : b - 1) + 1;
       while (start < end && line[start] === ' ') start++;
       while (end > start && line[end - 1] === ' ') end--;
       out.push({ kind, raw: line.slice(start, end), keys, line, index: from + start });
