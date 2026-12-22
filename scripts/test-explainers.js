@@ -211,7 +211,7 @@ const keys = Object.keys(EXPLAINERS);
 const REQUIRED = [
   'context.page', 'context.overview', 'context.documents', 'context.memory', 'context.knowledge',
   'context.session-start', 'context.drafting-request', 
-  'onboarding.frame', 'domains.page', 'domains.page-mirror', 'chat.page', 'domains.pages',
+  'domains.page', 'domains.page-mirror', 'chat.page', 'domains.pages',
   'domains.health', 'settings.general', 'shared.page',
   // v3.71.1 — the remaining ⓘ (REPORT-v3711-copy.md has the location each replaces)
   'domains.overview', 'ingest.page', 'domains.projects',
@@ -395,14 +395,13 @@ ok(!/second brain|Shared Brain|Agent memory/i.test(JSON.stringify(FRAMING)), 'FR
 ok(!/optional/.test(FRAMING.nodes[0].places) && /optional/.test(FRAMING.nodes[1].places) && /optional/.test(FRAMING.nodes[2].places),
   'the first node works alone: ② and ③ say optional, ① does not');
 ok(FRAMING.nodes.every((n) => words(n.line) <= 8), 'each node\'s line is ≤ 8 words');
-ok(words(FRAMING.sentence) <= 20 && EXPLAINERS['onboarding.frame'].lead === FRAMING.sentence,
-  'the framing sentence is the onboarding lead, word for word');
+ok(words(FRAMING.sentence) <= 20, 'the framing sentence is ≤ 20 words');
 for (const t of FRAMING.nodes.flatMap((n) => [n.name, n.places, n.line]).concat([FRAMING.sentence, FRAMING.caption])) {
   const bad = BANNED.filter(([, re]) => re.test(t)).map(([n]) => n);
   if (bad.length) ok(false, `framing text "${t}" uses banned ${bad.join(', ')}`);
 }
 const TOPS = {
-  'onboarding.frame': undefined, 'context.page': 'agent-memory', 'domains.page': 'second-brain',
+  'context.page': 'agent-memory', 'domains.page': 'second-brain',
   'shared.page': 'shared-brain', 'domains.page-mirror': 'shared-brain',
 };
 // Amendment 6 (ASK-15, 2026-12-06): retired by name — "chat.page is a top ⓘ
@@ -411,7 +410,7 @@ const TOPS = {
 ok(!EXPLAINERS['chat.page'].visual, 'chat.page (Ask) carries no frame visual: its ⓘ is a two-sentence toggletip');
 for (const [k, here] of Object.entries(TOPS)) {
   const v = EXPLAINERS[k].visual;
-  ok(v && v.type === 'frame' && v.here === here, `${k} is a top ⓘ and carries the frame` + (here ? `, marking ${here}` : ', with no marker'));
+  ok(v && v.type === 'frame' && v.here === here, `${k} is a top ⓘ and carries the frame, marking ${here}`);
 }
 ok(keys.filter((k) => (EXPLAINERS[k].visual || {}).type === 'frame').every((k) => k in TOPS),
   'no STEP ⓘ repeats the frame — a step says where it sits in one word of its lead instead');

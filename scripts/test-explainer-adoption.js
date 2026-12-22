@@ -382,20 +382,13 @@ ok(RETIRED_AGENTS_KEYS.every((k) => !EXPLAINERS[k]),
   'the retired Settings › Agents explainers are gone from explainers.js',
   RETIRED_AGENTS_KEYS.filter((k) => EXPLAINERS[k]).join(', '));
 const RETIRED_PENDING_D1 = [];
-// Kept but rendered nowhere, each with its reason. v4.22.0 (cbcb1e6a, "Setup in
-// layers"): Setup's old head carried the ⓘ 'onboarding.frame'; that head went and
-// the approved new one has none. The entry stays as the frame drawing's reference
-// (test-explainers, test-explainer-kit, test-next-view-header read it).
-const KEPT_UNRENDERED = ['onboarding.frame'];
-const unrenderedOk = [...RETIRED_PENDING_D1, ...KEPT_UNRENDERED];
-ok(KEPT_UNRENDERED.every((k) => EXPLAINERS[k] && !APP_KEYS.has(k)), 'each kept-unrendered entry exists and really is rendered nowhere (else drop it from the list)');
-const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k) && !unrenderedOk.includes(k));
+const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k) && !RETIRED_PENDING_D1.includes(k));
 ok(orphans.length === 0, 'every entry is rendered somewhere in the app' + (orphans.length ? ' — orphans: ' + orphans.join(', ') : ''));
-ok(APP_KEYS.size === Object.keys(EXPLAINERS).length - unrenderedOk.length,
+ok(APP_KEYS.size === Object.keys(EXPLAINERS).length - RETIRED_PENDING_D1.length,
   'the app names exactly as many keys (' + APP_KEYS.size + ') as explainers.js holds (' + Object.keys(EXPLAINERS).length + ')');
 // A raw count, independent of the parser: each literal key string appears in app code.
 const allCode = FILES.filter((f) => f.rel !== 'shared/explainers.js').map((f) => code(f.src)).join('\n');
-ok(Object.keys(EXPLAINERS).filter((k) => !unrenderedOk.includes(k)).every((k) => allCode.includes("'" + k + "'")),
+ok(Object.keys(EXPLAINERS).filter((k) => !RETIRED_PENDING_D1.includes(k)).every((k) => allCode.includes("'" + k + "'")),
   'grep agrees: each entry’s key appears as a literal in app code');
 
 // ═════════════════════════════════════════════════════════════════════════
