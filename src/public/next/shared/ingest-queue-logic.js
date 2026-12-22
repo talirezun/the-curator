@@ -373,6 +373,11 @@ export function duplicateCopy(plan) {
     return d && !Number.isNaN(d.getTime()) ? ' on ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   };
   const kept = 'Nothing already written changes.';
+  const planCost = (q) => {
+    const e = q.estimate && typeof q.estimate === 'object' ? q.estimate : null;
+    const usd = e && Number.isFinite(e.usdHigh) ? e.usdHigh : e && Number.isFinite(e.usdLow) ? e.usdLow : null;
+    return usd === null ? 'the cost is shown before it starts' : 'about $' + (usd < 0.01 ? usd.toFixed(3) : usd.toFixed(2));
+  };
   const p = plan && typeof plan === 'object' ? plan : null;
   if (p && p.sameContent && p.kind === 'nothing') {
     const by = p.previousModelLabel || p.modelLabel;
@@ -383,11 +388,8 @@ export function duplicateCopy(plan) {
     };
   }
   if (p && p.sameContent && p.kind === 'key-facts') {
-    const e = p.estimate && typeof p.estimate === 'object' ? p.estimate : null;
-    const usd = e && Number.isFinite(e.usdHigh) ? e.usdHigh : e && Number.isFinite(e.usdLow) ? e.usdLow : null;
-    const cost = usd === null ? 'the cost is shown before it starts' : 'about $' + (usd < 0.01 ? usd.toFixed(3) : usd.toFixed(2));
     return {
-      sentence: 'This source holds figures that earlier versions did not keep; reading it again keeps them — ' + cost +
+      sentence: 'This source holds figures that earlier versions did not keep; reading it again keeps them — ' + planCost(p) +
         '. This happens once: after it, reading it again with this model makes no AI call. ' + kept,
       action: 'Read it again to keep its figures',
     };
@@ -402,8 +404,17 @@ export function duplicateCopy(plan) {
   }
   if (p && p.sameContent) {
     const gaps = Array.isArray(p.gaps) && p.gaps.length ? p.gaps.join(', ') : 'whatever is still missing';
+    // The pages an earlier reading could not write are asked for by name, and nothing else.
+    const n = Array.isArray(p.fill) ? p.fill.filter((x) => !x.layout).length : 0;
+    if (n) {
+      return {
+        sentence: n + (n === 1 ? ' page' : ' pages') + ' of it could not be written before. Only ' + (n === 1 ? 'that page is' : 'those pages are') +
+          ' asked for: ' + planCost(p) + '. Pages with real text stay exactly as they are.',
+        action: n === 1 ? 'Write the page' : 'Write the ' + n + ' pages',
+      };
+    }
     return {
-      sentence: 'Its content has not changed, so reading it again can only fill gaps (' + gaps + '). Pages with real text stay exactly as they are.',
+      sentence: 'Its content has not changed, so reading it again can only fill gaps (' + gaps + '): ' + planCost(p) + '. Pages with real text stay exactly as they are.',
       action: 'Read it again to fill the gaps',
     };
   }

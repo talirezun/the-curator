@@ -248,7 +248,7 @@ function loadView({ pro = false } = {}) {
     isPro: () => pro, onProChange: () => () => {},
     document: doc, window: win, localStorage: null,
     fetch: (url, opts) => { calls.fetch.push({ url: String(url), method: (opts && opts.method) || 'GET' }); return fetchImpl ? fetchImpl(url, opts) : Promise.resolve({ ok: false, status: 500, headers: { get: () => 'application/json' }, json: () => Promise.resolve({ error: 'offline' }) }); },
-    FormData: class { append() {} },
+    FormData: class { constructor() { this.sent = {}; } append(k, v) { this.sent[k] = v; } },
     AbortController: class { constructor() { this.signal = {}; } abort() {} },
   };
   const names = Object.keys(provided).filter((n) => /^[A-Za-z_$][\w$]*$/.test(n));
@@ -570,6 +570,65 @@ section('§9 v4.11.1 (gate #13): Added recently names the source and what it wro
     ok(/How this estimate was worked out/.test(h) && /A long account of how the range was worked out/.test(h), '§9 …the estimate\'s own account sits behind its ⓘ');
     eq(proGuardFaults(h).length, 0, '§9 ' + (pro ? 'Pro' : 'Simple') + ': nothing protected in a Pro-only element');
   }
+}
+
+section('§10 v4.22.0: pages the AI did not write are said on the source\'s row, with one priced press');
+{
+  const LEFT = ['entities/a.md', 'entities/b.md', 'concepts/c.md'];
+  const source = (over, u) => ({ id: 'r0', title: 'The harbour report', source: 'harbour.md', date: '2026-12-22', pagesWritten: 5, pages: ['summaries/harbour.md', 'entities/d.md', ...LEFT],
+    created: null, updated: null, unchanged: null, changes: null, notes: ['a'], notesTotal: 1, spent: null, tokenUsage: null, ranIn: null, batch: null, fullReport: false, ...over,
+    unwritten: { summaryPath: 'summaries/harbour.md', pages: LEFT, count: 3, source: 'harbour.md', filename: 'harbour.md', usdLow: 0.02, usdHigh: 0.05, runsOn: RUNS_ON, ...u } });
+  const rowIn = (v) => findAll(tree(html(v)), (n) => n.attrs && n.attrs['data-kit-row'] === 'recent:0')[0];
+  const pressIn = (n) => findAll(n, (x) => x.attrs && x.attrs['data-ing-write-left'] !== undefined)[0];
+  const price = mods.button.costText({ low: 0.02, high: 0.05 });
+  for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    const v = loadView({ pro });
+    v.setState({ recent: [source()] });
+    const r = rowIn(v);
+    ok(r && /3 pages not written/.test(textOf(r)) && /2 pages written/.test(textOf(r)), '§10 ' + mode + ': 3 pages not written, and only 2 counted as written: ' + (r && textOf(r)));
+    const b = r && pressIn(r);
+    ok(b && textOf(b).includes('Write them') && textOf(b).includes(price) && b.attrs['data-ing-write-left'] === 'summaries/harbour.md', '§10 ' + mode + ': one press with its price on it, ' + price);
+    eq(proGuardFaults(html(v)).length, 0, '§10 ' + mode + ': nothing protected in a Pro-only element');
+  }
+  const say = (over, u) => { const v = loadView(); v.setState({ recent: [source(over, u)] }); const r = rowIn(v); return { text: textOf(r), press: pressIn(r) }; };
+  const away = say({}, { filename: null, usdLow: null, usdHigh: null, runsOn: null });
+  ok(!away.press && /not on this computer: add “harbour\.md” again/.test(away.text), '§10 the original is not here: no press, and what to do is said: ' + away.text);
+  const noKey = say({}, { usdLow: null, usdHigh: null, runsOn: { needsKey: true } });
+  ok(!noKey.press && /needs an API key/.test(noKey.text), '§10 no key: no press, and it is said');
+  const free = say({}, { usdLow: null, usdHigh: null, runsOn: { ...RUNS_ON, free: true } });
+  ok(free.press && /the AI model is free/.test(free.text), '§10 a free model: the press, and that it is free');
+  const unpriced = say({}, { usdLow: null, usdHigh: null });
+  ok(unpriced.press && /price not published/.test(unpriced.text), '§10 a price nobody publishes is said beside the press');
+  // The outcome of the run that left them, before the list is read again: the number, no press without a price.
+  const o = loadView();
+  o.setState({ recent: [], result: { title: 'The harbour report', changes: ['summaries/harbour.md', 'entities/d.md', ...LEFT].map((canonPath) => ({ canonPath, status: 'created' })), pagesWritten: [], warnings: [], spent: null, unwritten: LEFT } });
+  const line = findAll(tree(html(o)), (n) => n.attrs && /\bing-add-outcome\b/.test(n.attrs.class || ''))[0];
+  ok(line && /2 new pages · 3 pages not written/.test(textOf(line)) && !/Done/.test(textOf(line)), '§10 the outcome line says 2 new pages and 3 not written, never "Done": ' + (line && textOf(line)));
+  ok(!pressIn(tree(html(o))), '§10 …and no press is drawn before its price is known');
+  // An older source with pages missing stays listed; the report names them.
+  const many = loadView();
+  many.setState({ recent: [...Array.from({ length: 9 }, (_, i) => ({ ...source(), title: 'Later ' + i, unwritten: null })), source()] });
+  ok(many.recentRows().length === 9 && many.recentRows()[8].title === 'The harbour report', '§10 it stays listed after nine later sources');
+  const rep = textOf(tree(many.recentReportDrawer(many.recentRows()[8], null).bodyHtml));
+  ok(/Not written · 3/.test(rep) && /Pages written · 2/.test(rep), '§10 the report lists the pages not written apart from the 2 written');
+  // The press: one request, naming the summary and no file; progress in the row; a failure is shown.
+  const v = loadView();
+  v.setState({ recent: [source()] });
+  v.installAddTabListeners(v.host);
+  let answer; let sent = null;
+  v.setFetch((url, opts) => { if (String(url) === '/api/ingest') { sent = opts.body.sent; return new Promise((res) => { answer = res; }); } return jsonRes({ ok: true, recent: [source()] }); });
+  const target = { disabled: false, closest: (sel) => (sel === '[data-ing-write-left]' ? target : null), getAttribute: () => 'summaries/harbour.md' };
+  v.host.listeners.click[0]({ target });
+  v.host.listeners.click[0]({ target });
+  await settle();
+  eq(JSON.stringify(sent), JSON.stringify({ domain: 'addtab', unwritten: 'summaries/harbour.md' }), '§10 the press names the source, sends no file');
+  eq(v.calls.fetch.filter((c) => c.url === '/api/ingest').length, 1, '§10 …once, however often it is pressed');
+  const busy = rowIn(v);
+  ok(findAll(busy, (n) => n.attrs && n.attrs.id === 'ing-add-progress').length === 1 && !pressIn(busy), '§10 …and the row shows the progress in place of the press');
+  answer({ ok: false, status: 409, headers: { get: () => 'application/json' }, json: () => Promise.resolve({ error: 'The original "harbour.md" is not on this computer.' }) });
+  await settle(); await settle(); await settle();
+  ok(/is not on this computer/.test(textOf(tree(html(v)))) && pressIn(rowIn(v)), '§10 a refusal is shown with nothing staged, and the press is back');
 }
 
 await rm(tmpRoot, { recursive: true, force: true });

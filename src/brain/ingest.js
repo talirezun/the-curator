@@ -131,7 +131,9 @@ export function summaryShapeWarning(summaryPath, content, originalName) {
  *   'nothing'      this model has read these bytes and no gap is known: NO CALL, NO COST.
  *   'gaps'         same model, but a page is a stub, or the summary has no Key Takeaways,
  *                  or that run warned that it fell short: a call, once, and new pages and
- *                  stubs only. Existing text takes no new wording.
+ *                  stubs only. Existing text takes no new wording. When stubs of this
+ *                  source are there, `fill` names them and the run writes exactly those
+ *                  (v4.22.0: a fresh plan named only some of them, and left the rest).
  *   'other-model'  this model has not read these bytes: a real reading, under add-only-new.
  *                  Each (bytes, model) reads once, so growth is bounded by the models a
  *                  user pays for, and old text is never overwritten.
@@ -150,7 +152,7 @@ export function summaryShapeWarning(summaryPath, content, originalName) {
  * Reads only. Never throws for a bookkeeping reason: on any doubt it answers 'unknown'.
  *
  * @returns {Promise<{sameContent:boolean, kind:string|null, previous:object|null,
- *   model:string|null, gaps:string[]}>}
+ *   model:string|null, gaps:string[], fill?:{path:string, summary:string}[]}>}
  */
 export const REPEAT_READ_BY_OTHER_MODEL = true;
 
@@ -204,6 +206,38 @@ async function rawSourceText(domain, filename) {
 // a page plan it never returned. Their promise is a new reading, so they count as a gap.
 const FELL_SHORT_RE = /wrote a stub|Stub page created|stub pages were created|did not make it into the wiki|almost certainly incomplete|no content from the AI/i;
 
+/**
+ * The pages one source was to write and that are still stubs: linked from its summary (a
+ * run lists every page it wrote there), and naming this source in their own text. The
+ * summary itself comes first when it is one. Reads the disk, so a page written since, or
+ * deleted, is not in it. `summary` is the one line the plan gave the page.
+ * @returns {Promise<{path:string, summary:string}[]>}
+ */
+export async function unwrittenPages(domain, summaryPath) {
+  if (typeof summaryPath !== 'string' || !/^summaries\/[^/\\]+\.md$/.test(summaryPath)) return [];
+  const wikiDir = wikiPath(domain);
+  let summary;
+  try { summary = await readFile(path.join(wikiDir, summaryPath), 'utf8'); } catch { return []; }
+  const names = new Set();
+  for (const r of await readManifest(domain)) {
+    if (r.summaryPath !== summaryPath) continue;
+    for (const n of [r.filename, r.renamedFrom]) if (typeof n === 'string' && n) names.add(`"${n}"`);
+  }
+  const out = [];
+  const add = (page, text) => {
+    if (!isStubPage(text) || ![...names].some((n) => text.includes(n))) return;
+    const line = text.slice(text.search(/^> ⚠/m)).split('\n').find((l) => l.trim() && !/^(>|#|Source:|Date Ingested:|Tags:|\()/.test(l));
+    out.push({ path: page, summary: line ? line.trim() : '' });
+  };
+  add(summaryPath, summary);
+  for (const slug of new Set([...summary.matchAll(/\[\[([^\]|#\n/\\]+)(?:\|[^\]]*)?\]\]/g)].map((m) => m[1].trim()))) {
+    for (const folder of ['entities', 'concepts']) {
+      try { add(`${folder}/${slug}.md`, await readFile(path.join(wikiDir, folder, `${slug}.md`), 'utf8')); } catch { /* no such page */ }
+    }
+  }
+  return out;
+}
+
 export async function planRepeatIngest(domain, sha256, model, opts = {}) {
   const wikiDir = wikiPath(domain);
   const none = { sameContent: false, kind: null, previous: null, model: model || null, gaps: [] };
@@ -217,7 +251,7 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
   // The date and model shown to the user come from the latest record that made a reading;
   // a no-call press writes a record too (the gate's answer), which is not a reading.
   const lastRead = readings.filter((r) => !r.noCall).pop() || latest;
-  const previous = { filename: lastRead.filename, ingestedAt: lastRead.ingestedAt, model: lastRead.model || null, summaryPath: lastRead.summaryPath };
+  const previous = { filename: lastRead.filename, ingestedAt: lastRead.ingestedAt, model: lastRead.model || null, summaryPath: lastRead.summaryPath, keyFacts: latest.keyFacts };
   const out = { sameContent: true, kind: 'nothing', previous, model: model || null, gaps: [] };
   if (!model) { out.kind = 'unknown'; return out; }
   if (REPEAT_READ_BY_OTHER_MODEL && !readings.some((r) => r.model === model)) { out.kind = 'other-model'; return out; }
@@ -284,7 +318,14 @@ export async function planRepeatIngest(domain, sha256, model, opts = {}) {
   // A gap earns this model ONE more reading. A model that leaves the same gap twice would
   // otherwise bill every press for ever, the very thing this plan exists to stop.
   const byThisModel = readings.filter((r) => r.model === model && !r.noCall).length;
-  if (out.gaps.length && byThisModel < 2) out.kind = 'gaps';
+  if (out.gaps.length && byThisModel < 2) {
+    out.kind = 'gaps';
+    const stubs = await unwrittenPages(domain, latest.summaryPath);
+    if (stubs.length) {
+      const layout = out.gaps.includes('the summary has no Key Takeaways') && stubs[0].path !== latest.summaryPath;
+      out.fill = [...(layout ? [{ path: latest.summaryPath, summary: '', layout: true }] : []), ...stubs];
+    }
+  }
   return out;
 }
 
@@ -2781,11 +2822,16 @@ ${sourceLine}Tags: stub, type/${type}
  *   This function touches no filesystem, so injecting the LLM makes the whole
  *   multi-phase orchestration testable offline. Production callers pass nothing.
  */
-async function ingestMultiPhase(schema, today, index, existingFiles, originalName, text, isOverwrite, progress, summaryPath, warnings, originatorHints = [], promptFiles = existingFiles, onUsage = null, llm = generateText, signal = null, narrate = null, updates = null) {
+async function ingestMultiPhase(...args) {
+  const { outline, usage } = await planPages(...args);
+  return writePlannedPages(outline, usage, ...args);
+}
+
+/** Phase 1 of a multi-phase ingest: the page plan. Same arguments as ingestMultiPhase. */
+async function planPages(schema, today, index, existingFiles, originalName, text, isOverwrite, progress, summaryPath, warnings, originatorHints = [], promptFiles = existingFiles, onUsage = null, llm = generateText, signal = null, narrate = null, updates = null) {
   // `narrate` is `{ startedAt, calls, otherInstances }` — see progressTail().
   // `updates` is `{ selection, block, note }` (existing-facts.js), only for a hard-data
   // source that updates existing pages; null leaves every prompt as it was.
-  const factsBlock = updates && updates.block ? updates.block : '';
   const factsNote = updates && updates.note ? updates.note : '';
   // Optional and defaulted, so every existing caller (including
   // scripts/test-ingest-prompt-slimming.js, which calls this positionally
@@ -3072,7 +3118,17 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
     }
     if (added.length) console.error(`[ingest] existing pages this source updates, added to the plan: ${added.join(', ')}`);
   }
+  return { outline, usage: acceptedOutlineUsage };
+}
 
+/**
+ * Phase 2: the text of every page of a plan. The plan is Phase 1's, or, when only the
+ * pages an earlier run could not write are asked for, those pages (`outlineUsage` null).
+ * The rest of the arguments are ingestMultiPhase's.
+ */
+async function writePlannedPages(outline, outlineUsage, schema, today, index, existingFiles, originalName, text, isOverwrite, progress, summaryPath, warnings, originatorHints = [], promptFiles = existingFiles, onUsage = null, llm = generateText, signal = null, narrate = null, updates = null) {
+  const factsBlock = updates && updates.block ? updates.block : '';
+  const tail = () => progressTail(narrate);
   const allPages = outline.pages; // [{path, summary}]
   const totalBatches = Math.ceil(allPages.length / BATCH_SIZE);
 
@@ -3093,7 +3149,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
   // THE sizing datapoint: how many output tokens a real outline of a known
   // page count actually costs. Collect this across a few large ingests on both
   // providers before anyone touches MULTI_PHASE_OUTLINE_TOKENS again.
-  reportOutlineUsage('complete (accepted outline)', acceptedOutlineUsage, allPages.length);
+  if (outlineUsage) reportOutlineUsage('complete (accepted outline)', outlineUsage, allPages.length);
 
   // Phase 2: batched content  (20% → 78%)
   const writtenPages = []; // [{path, content, summary?}]
@@ -3403,8 +3459,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
     }
     const never = [...notAsked].filter((p) => stubEntries.has(p)).length;
     if (never) {
-      warnings.push(`The AI planned ${allPages.length} pages, and its replies did not hold all of them. The Curator asked for missing pages one by one, with at most ${LEFT_OUT_MAX_CALLS} extra calls for a source, `
-        + `and wrote a stub for the other ${never}. Add the source again, best with another model, to fill them.`);
+      warnings.push(`The AI ${outlineUsage ? 'planned' : 'was asked for'} ${allPages.length} pages, and its replies did not hold all of them. The Curator asked for missing pages one by one, with at most ${LEFT_OUT_MAX_CALLS} extra calls for a source, `
+        + `and wrote a stub for the other ${never}. "Write them" beside this source under Added recently asks for those pages only; another model may do better.`);
     }
     for (const p of stubEntries) {
       warnings.push(`Stub page created for "${p.path}" — LLM could not generate content. Add the source again to fix.`);
@@ -3685,7 +3741,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // resolveSummaryPath for what counts as evidence of a different source.
   const resolvedSummary = await resolveSummaryPath(domain, originalName);
   const summarySlug = resolvedSummary.summarySlug;
-  const summaryPath = resolvedSummary.summaryPath;
+  let summaryPath = resolvedSummary.summaryPath;
   if (resolvedSummary.warning) {
     console.warn(`[ingest] ${resolvedSummary.warning}`);
     warnings.push(resolvedSummary.warning);
@@ -3783,6 +3839,18 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     catch (err) { return [`The full text of "${originalName}" was not kept: ${String((err && err.message) || err).slice(0, 200)}. Its pages were saved.`]; }
   };
   const repeatPlan = await planRepeatIngest(domain, sourceHash, plannedModel, { sourceText: () => fullText.slice(0, 80_000) });
+  // The person asked for the pages an earlier run could not write, and nothing else (the
+  // press on the source's row, which shows its price): the same work a 'gaps' reading does.
+  const onlyUnwritten = opts && typeof opts.onlyUnwritten === 'string' ? opts.onlyUnwritten : null;
+  if (onlyUnwritten) {
+    const left = repeatPlan.sameContent ? await unwrittenPages(domain, onlyUnwritten) : [];
+    if (!left.length) throw new Error(`No page of "${originalName}" is waiting to be written. Nothing was sent to the AI and nothing was charged.`);
+    repeatPlan.kind = 'gaps';
+    repeatPlan.fill = left;
+  }
+  const fill = repeatPlan.kind === 'gaps' ? repeatPlan.fill || null : null;
+  // They belong to the summary that names them, whatever this copy of the file is called.
+  if (fill) summaryPath = onlyUnwritten || repeatPlan.previous.summaryPath;
   // See planRepeatIngest: only another model's reading may bring in new wording.
   const repeatSource = repeatPlan.sameContent && repeatPlan.kind !== 'other-model' && repeatPlan.kind !== 'key-facts';
   if (repeatPlan.kind === 'nothing') {
@@ -3970,7 +4038,9 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
 
   // Large inputs reliably overflow the output token window in single-pass.
   // Skip straight to multi-phase to avoid two wasted API calls.
-  if (text.length > MULTI_PHASE_INPUT_THRESHOLD) {
+  if (fill) {
+    singlePassFailed = true;
+  } else if (text.length > MULTI_PHASE_INPUT_THRESHOLD) {
     console.error(`[ingest] Input text ${text.length} chars — skipping single-pass, going straight to multi-phase.`);
     singlePassFailed = true;
   }
@@ -4077,11 +4147,19 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // ── Multi-phase fallback ───────────────────────────────────────────────────
   if (singlePassFailed) {
     usedMultiPhase = true;
-    if (!result) {
+    let outline = null;
+    if (fill) {
+      const one = fill.length === 1;
+      progress(10, `Writing ${one ? 'the page' : `the ${fill.length} pages`} the AI did not write before…`);
+      let title = '';
+      try { title = (/^#[ \t]+(\S.*)$/m.exec(await readFile(path.join(wikiDir, summaryPath), 'utf8')) || [])[1] || ''; } catch { title = ''; }
+      outline = { title: title && fill[0].path !== summaryPath ? title.trim() : path.basename(originalName, path.extname(originalName)), pages: fill };
+    } else if (!result) {
       progress(10, 'Large source — switching to multi-phase mode…');
     }
     throwIfCancelled(signal);
-    result = await ingestMultiPhase(
+    const writeAll = outline ? writePlannedPages.bind(null, outline, null) : ingestMultiPhase;
+    result = await writeAll(
       schema, today, index, existingFiles, originalName, text, isOverwrite, progress, summaryPath,
       warnings, originatorHints, promptFiles, usage.onUsage, llm, signal,
       // The narration context. `calls` is a function so every emission reads
@@ -4305,7 +4383,15 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       `This reading added new pages and what was mostly new to a page; no existing text changed.`
     );
   }
-  if (repeatSource) {
+  if (fill) {
+    const left = new Set((await unwrittenPages(domain, summaryPath)).map((p) => p.path));
+    const asked = fill.filter((p) => !p.layout);
+    const still = asked.filter((p) => left.has(p.path)).length;
+    warnings.push(
+      `The AI was asked again only for the ${asked.length} page${asked.length === 1 ? '' : 's'} it had not written: ${asked.length - still} written, ${still} still not. ` +
+      `No other text changed.${still ? ' Another AI model may do better.' : ''}`
+    );
+  } else if (repeatSource) {
     warnings.push(
       `This source was already added to this domain (same content), so existing pages kept their text and took ` +
       `no new wording (${repeatLeftOut} passage${repeatLeftOut === 1 ? '' : 's'} left out), including any page reported ` +
@@ -4317,7 +4403,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // page actually written this ingest. Uses canonical paths so redirected slugs
   // (dr-tali-rezun → tali-rezun) appear correctly in the summary and backlinks.
   progress(93, 'Syncing entity backlinks…');
-  const summaryCanonPath = canonicalPaths.find(p => p.startsWith('summaries/'));
+  const summaryCanonPath = canonicalPaths.find(p => p.startsWith('summaries/')) || (fill ? summaryPath : undefined);
   if (summaryCanonPath) await afterWrite('Updating the summary\'s page lists', async () => {
     await syncSummaryEntities(domain, summaryCanonPath, canonicalPaths);
     // What the model left off, added without touching a line it wrote. A title and a
@@ -4435,13 +4521,16 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   const logEntry = `## [${localDateStamp()}] ingest | ${result.title}\nPages created or updated:\n${pageList}${warningSection}\n`;
   await afterWrite('Adding this source to log.md', () => appendLog(domain, logEntry), reportWarnings);
   // The pages are on disk: only now does this source count as ingested.
+  // Writing only the pages an earlier run missed is no reading of the source: the record
+  // keeps that run's model and Key Facts marker, so another model still earns its own.
   await appendManifestRecord(domain, {
     ...manifestRecord,
     ingestedAt: new Date().toISOString(),
     completed: true,
-    model: usage.totals.model || plannedModel,
+    model: onlyUnwritten ? repeatPlan.previous.model || undefined : usage.totals.model || plannedModel,
     gaps: warnings.filter((w) => FELL_SHORT_RE.test(w)).length,
-    keyFacts: keyFactsVersionFor(originalName),   // one Key Facts reading, whatever it wrote (owner)
+    keyFacts: onlyUnwritten ? repeatPlan.previous.keyFacts : keyFactsVersionFor(originalName),   // one Key Facts reading, whatever it wrote (owner)
+    ...(onlyUnwritten ? { noCall: true } : {}),
   });
 
   // v3.0.16: real token spend for this ingest. stderr, never stdout — this
@@ -4465,9 +4554,14 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     console.error(`[ingest] Could not count new pages to compare (non-fatal): ${err.message}`);
   }
 
+  // What this source still lacks, said by the outcome line beside what was written.
+  const unwritten = fill || warnings.some((w) => /\bstub\b/i.test(w)) ? (await unwrittenPages(domain, summaryPath)).map((p) => p.path) : [];
+
   progress(100, 'Done!');
   return {
     title: result.title,
+    ...(unwritten.length ? { unwritten } : {}),
+    ...(fill ? { onlyUnwritten: true } : {}),
     pagesWritten: canonicalPaths,
     changes,    // structured per-file change records (v2.5.0+)
     // user-visible non-fatal issues (v3.0.1-beta.1), same-class-aggregated

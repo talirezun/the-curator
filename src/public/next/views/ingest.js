@@ -166,7 +166,7 @@ import { fmtSize, fmtSizeDelta, fmtTokens, fmtTokenFigure } from '../shared/form
 import { button, costText, infoTip } from '../shared/button.js';
 import { row } from '../shared/row.js';
 import { tag } from '../shared/labels.js';
-import { marker } from '../shared/status.js';
+import { marker, statusChip } from '../shared/status.js';
 import { notice } from '../shared/notice.js';
 import { icon as kitIcon } from '../shared/icons.js';
 import { skeletonBar, skeletonBlock, skeletonRows } from '../shared/skeleton.js';
@@ -337,6 +337,8 @@ function freshState() {
     recent: null,                // GET /api/ingest/recent rows, or null before the first answer
     recentError: null,
     addOptionsOpen: false,       // the batch Options fold, kept across a repaint
+    writingLeft: null,           // the summary whose pages not written are being written now
+    writeLeftFailed: false,      // the error on screen is that run's
   };
 }
 
@@ -3642,13 +3644,19 @@ async function refreshSingleEstimate(token) {
 // place — except the elapsed-clock TICK itself, which updates #ing-elapsed
 // directly via textContent, exactly like app.js's own tickProgressElapsed,
 // to avoid a full-panel rebuild every second while nothing else changed.
-async function runIngest(token, overwrite) {
-  if (!state.file || !state.domain) return;
+//
+// `writeLeft` (a summary's path) instead of a file: only the pages of that source the AI
+// did not write before, from the original the server kept. Everything else is the same run.
+async function runIngest(token, overwrite, writeLeft = null) {
+  if ((!state.file && !writeLeft) || !state.domain || state.submitting) return;
   const domain = state.domain;
-  const file = state.file;
-  const estimateAtPress = state.singleRunsOn || null;
+  const file = writeLeft ? null : state.file;
+  const estimateAtPress = writeLeft ? null : state.singleRunsOn || null;
 
   state.submitting = true;
+  state.writingLeft = writeLeft;
+  state.writeLeftFailed = false;
+  if (writeLeft) state.result = null;
   state.errorMessage = null;
   state.errorCode = null;
   state.errorDetail = '';
@@ -3708,7 +3716,7 @@ async function runIngest(token, overwrite) {
 
   const formData = new FormData();
   formData.append('domain', domain);
-  formData.append('file', file);
+  if (writeLeft) formData.append('unwritten', writeLeft); else formData.append('file', file);
   if (overwrite) formData.append('overwrite', 'true');
 
   try {
@@ -3787,7 +3795,7 @@ async function runIngest(token, overwrite) {
 
     if (isCurrentMount(token)) {
       state.progress = null;
-      state.file = null;
+      if (!writeLeft) state.file = null;
       // v3.72.1 (truth audit F10): the pre-ingest estimate was sized against
       // the wiki BEFORE this write (its index and page list). Keyed only on
       // domain + name + size, picking the same file again would have shown
@@ -3808,11 +3816,13 @@ async function runIngest(token, overwrite) {
         // What the line before the run said, read against what the run cost.
         estimate: estimateAtPress,
         newPagesToCompare: finalData.newPagesToCompare || null,
+        unwritten: finalData.unwritten || null,
+        onlyUnwritten: finalData.onlyUnwritten === true && !!writeLeft,
         unchangedExpanded: false,
       };
       // The Add tab: the file leaves the staged list, and Added recently is
       // asked again (it shows this run first meanwhile, from this result).
-      if (typeof unstageAfterRun === 'function') unstageAfterRun(file);
+      if (typeof unstageAfterRun === 'function' && file) unstageAfterRun(file);
       render(token);
       // The staged list (where pressAdd put focus) is gone with its last file:
       // focus goes to the outcome's words, else Choose files…, never <body>
@@ -3842,6 +3852,7 @@ async function runIngest(token, overwrite) {
       state.errorMessage = u.error;
       state.errorDetail = u.detail;
       state.errorCode = (err && typeof err.curatorCode === 'string') ? err.curatorCode : null;
+      state.writeLeftFailed = !!writeLeft;
       render(token);
     }
   } finally {
@@ -3857,6 +3868,7 @@ async function runIngest(token, overwrite) {
     release();
     if (isCurrentMount(token)) {
       state.submitting = false;
+      state.writingLeft = null;
       render(token);
       // THIS mount watched the run end and is already showing the outcome, so
       // the server's copy of it is the same event, not a second one. Mark it
@@ -5765,7 +5777,7 @@ function addStagedHtml(m) {
   if (!m.rows.length) return '';
   const press = addPressState(m);
   const n = m.accepted.length;
-  const label = state.submitting || state.queueSubmitting ? 'Adding ' + n + ' to the wiki' : 'Add ' + n + ' to the wiki';
+  const label = (state.submitting && !state.writingLeft) || state.queueSubmitting ? 'Adding ' + n + ' to the wiki' : 'Add ' + n + ' to the wiki';
   const paid = m.total && !(m.runsOn && m.runsOn.free === true) ? { low: m.total.low, high: m.total.high } : null;
   const addBtn = n
     ? (paid
@@ -5843,7 +5855,7 @@ function addStagedHtml(m) {
     '</div>' +
     notes.join('') +
     renderDuplicate() +
-    renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail) +
+    (state.writeLeftFailed ? '' : renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail)) +
     '<div class="ing-add-actions">' +
       '<span class="ing-add-buttons">' + addBtn + clearBtn + '</span>' +
       addModelLineHtml(m.runsOn, m.est) +
@@ -5860,16 +5872,49 @@ const ADD_COST_NOTE = 'An estimate; the actual spend can be a little higher.';
  *  "nothing new written" (v4.11.1, gate #13: never "0 pages written"). */
 function recentCountsText(r) {
   const n = (v) => (Number.isFinite(v) ? v : null);
-  const created = n(r.created), updated = n(r.updated);
+  // A page the AI did not write is a placeholder: never counted as a page written.
+  const left = new Set(r.unwritten ? r.unwritten.pages : []);
+  const real = (v, status) => (v === null || !left.size ? v : Math.max(0, v - (Array.isArray(r.changes)
+    ? r.changes.filter((c) => c && c.status === status && left.has(c.canonPath)).length
+    : status === 'updated' ? 0 : (r.pages || []).filter((p) => left.has(p)).length)));
+  const created = real(n(r.created), 'created'), updated = real(n(r.updated), 'updated');
   if (created !== null || updated !== null) {
     const parts = [];
     if (created) parts.push(created + ' new ' + (created === 1 ? 'page' : 'pages'));
     if (updated) parts.push(updated + ' updated');
     return parts.length ? parts.join(' · ') : 'nothing new written';
   }
-  const w = n(r.pagesWritten) || 0;
+  const w = real(n(r.pagesWritten) || 0, 'written');
   if (!w) return 'nothing new written';
   return w + (w === 1 ? ' page written' : ' pages written');
+}
+
+/** "35 pages not written": how many of this source's pages are still placeholders. 0 when none. */
+function unwrittenCount(r) {
+  return r && r.unwritten && Number.isFinite(r.unwritten.count) ? r.unwritten.count : 0;
+}
+
+/**
+ * The one press that asks for those pages, and only them, with its price on it, or the
+ * reason there is none here. { control, why }: a cost or a reason is never left out.
+ */
+function writeLeftParts(r) {
+  const u = r.unwritten;
+  const n = unwrittenCount(r);
+  if (!n || u.filename === undefined) return { control: '', why: '' };   // the list is not read yet
+  const label = n === 1 ? 'Write it' : 'Write them';
+  const file = u.source ? '“' + u.source + '”' : 'the source';
+  if (!u.filename) return { control: '', why: 'the original is not on this computer: add ' + file + ' again to write ' + (n === 1 ? 'it' : 'them') };
+  const ro = u.runsOn || {};
+  if (ro.needsKey === true) return { control: '', why: 'writing ' + (n === 1 ? 'it' : 'them') + ' needs an API key' };
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const paid = ro.free !== true && isNum(u.usdLow) && isNum(u.usdHigh) ? { low: u.usdLow, high: Math.max(u.usdLow, u.usdHigh) } : null;
+  const busy = state.submitting || state.queueSubmitting || !!(state.queueJob || queueJobId) || (state.domain && (isDomainWriteBusy(state.domain) || isRemoteIngestRunning()));
+  return {
+    control: button({ kind: 'secondary', size: 'sm', label, paid, disabled: !!busy,
+      attrs: { 'data-ing-write-left': u.summaryPath, 'aria-label': (n === 1 ? 'Write the page' : 'Write the ' + n + ' pages') + ' not written from ' + (r.title || 'this source') + (paid ? ', ' + costText(paid) : '') } }),
+    why: paid ? '' : ro.free === true ? 'the AI model is free' : 'price not published',
+  };
 }
 
 /** The source's own file name, when it is known and says more than the title. */
@@ -5898,6 +5943,9 @@ function recentFromResult(res) {
     pages: Array.isArray(res.pagesWritten) ? res.pagesWritten : [], created: c.created, updated: c.updated, unchanged: c.unchanged,
     changes: changes.map((x) => ({ canonPath: x.canonPath, status: x.status })), notes: warnings, notesTotal: warnings.length,
     spent: res.spent || null, tokenUsage: res.tokenUsage || null, ranIn: 'single', batch: null, fullReport: true,
+    // The price and the press come with the list (GET /recent); until then, the number.
+    unwritten: Array.isArray(res.unwritten) && res.unwritten.length ? { pages: res.unwritten, count: res.unwritten.length } : null,
+    onlyUnwritten: res.onlyUnwritten === true,
   };
 }
 
@@ -5911,24 +5959,37 @@ function recentRows() {
   const list = Array.isArray(state.recent) ? state.recent.slice() : (recentCache.get(state.domain) || null);
   const fresh = recentFromResult(state.result);
   if (!list) return fresh ? [fresh] : null;
+  // Pages written later belong to the source's own row, which the list re-reads.
+  if (fresh && fresh.onlyUnwritten) return shownRows(list);
   // The run just watched is the log's newest entry once the list is re-read:
   // one row for it, carrying the fuller of the two reports.
   if (fresh && list[0] && list[0].title === fresh.title) { if (!list[0].fullReport) list[0] = fresh; }
   else if (fresh) list.unshift(fresh);
-  return list.slice(0, RECENT_SHOWN);
+  return shownRows(list);
+}
+
+/** The newest few, and any older source that still has pages not written. */
+function shownRows(list) {
+  return list.filter((r, i) => i < RECENT_SHOWN || unwrittenCount(r));
 }
 
 function notesCount(r) {
   return Math.max(Number.isFinite(r.notesTotal) ? r.notesTotal : 0, Array.isArray(r.notes) ? r.notes.length : 0);
 }
 
+const unwrittenText = (r) => {
+  const n = unwrittenCount(r);
+  return n ? ' · ' + n + (n === 1 ? ' page' : ' pages') + ' not written' : '';
+};
+const outcomeMark = (r) => (unwrittenCount(r) ? marker('needs-you') : marker('ready', { word: 'Done' }));
+
 /** The outcome, announced — the just-finished run, or one that finished while away. */
 function addOutcomeHtml() {
   const fresh = recentFromResult(state.result);
   if (fresh) {
     const notes = notesCount(fresh);
-    return '<div class="ing-add-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done' }) +
-      '<span class="ing-add-outcome-text">Added “' + escapeHtml(fresh.title) + '”: ' + escapeHtml(recentCountsText(fresh)) +
+    return '<div class="ing-add-outcome" role="status" data-never-pro>' + outcomeMark(fresh) +
+      '<span class="ing-add-outcome-text">' + (fresh.onlyUnwritten ? 'Asked again for the pages of “' : 'Added “') + escapeHtml(fresh.title) + '”: ' + escapeHtml(recentCountsText(fresh)) + escapeHtml(unwrittenText(fresh)) +
         (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') +
         (recentSpentText(fresh) ? ' · ' + escapeHtml(recentSpentText(fresh)) : '') + '.</span>' +
       button({ kind: 'quiet', size: 'sm', label: 'Open the report', attrs: { 'data-ing-report': 'just-now' } }) +
@@ -5939,9 +6000,11 @@ function addOutcomeHtml() {
   if (r && r.result) {
     const notes = Array.isArray(r.result.warnings) ? r.result.warnings.length : 0;
     const res = recentFromResult(r.result);
-    return '<div class="ing-add-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done' }) +
+    const listed = res && (Array.isArray(state.recent) ? state.recent : []).find((x) => x.title === res.title && unwrittenCount(x));
+    if (listed) res.unwritten = listed.unwritten;
+    return '<div class="ing-add-outcome" role="status" data-never-pro>' + outcomeMark(res) +
       '<span class="ing-add-outcome-text">Added while you were away: “' + escapeHtml(r.result.title || r.filename || 'a source') + '”' +
-        (res ? ': ' + escapeHtml(recentCountsText(res)) : '') + (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') + '.</span>' +
+        (res ? ': ' + escapeHtml(recentCountsText(res) + unwrittenText(res)) : '') + (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') + '.</span>' +
       button({ kind: 'quiet', size: 'sm', label: 'Dismiss', id: 'ing-remote-dismiss' }) +
     '</div>';
   }
@@ -5978,6 +6041,10 @@ function addRecentHtml() {
       const meta = [file || null, recentAgeText(r), recentCountsText(r)].filter(Boolean);
       const spent = recentSpentText(r);
       if (spent) meta.push(spent);
+      const left = unwrittenCount(r);
+      const write = writeLeftParts(r);
+      if (write.why) meta.push(write.why);
+      const running = left && state.submitting && state.writingLeft === r.unwritten.summaryPath;
       return row({
         id: 'recent:' + i,
         icon: 'source',
@@ -5985,7 +6052,11 @@ function addRecentHtml() {
         meta: meta.join(' · '),
         // THE NOTES ARE ON THE ROW (never-hide): a run whose pipeline dropped,
         // redirected or renamed something says so here, in both modes.
-        status: notes ? tag({ label: notes + (notes === 1 ? ' note' : ' notes') }) : '',
+        status: running ? '<span class="ing-add-progress" id="ing-add-progress" role="status">' + renderAddRowProgress() + '</span>'
+          : (left ? statusChip('needs-you', { count: left, label: left === 1 ? 'page not written' : 'pages not written' }) + ' ' : '') +
+            (notes ? tag({ label: notes + (notes === 1 ? ' note' : ' notes') }) : ''),
+        control: running ? '' : write.control,
+        wrapMeta: left > 0,
         opens: true,
         targetId: 'ing-recent-open-' + i,
       });
@@ -5995,6 +6066,8 @@ function addRecentHtml() {
     '<section class="ing-add-recent" aria-labelledby="ing-add-recent-h">' +
       '<h2 class="ing-add-eyebrow" id="ing-add-recent-h">Added recently</h2>' +
       addOutcomeHtml() +
+      // A staged file shows a failure under its own row; this press has no staged file.
+      (state.writeLeftFailed ? renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail) : '') +
       (state.recentError ? addNotice('error', 'Could not read what was added recently', String(state.recentError)) : '') +
       body +
     '</section>'
@@ -6055,22 +6128,25 @@ function reportListHtml(paths) {
 function recentReportDrawer(r, returnFocusTo) {
   const pro = typeof isPro === 'function' && isPro();
   const secs = [];
+  const left = new Set(r.unwritten ? r.unwritten.pages : []);
+  if (left.size) secs.push(drawerSection({ label: 'Not written · ' + unwrittenCount(r), body: reportListHtml([...left]) }));
   if (Array.isArray(r.changes) && r.changes.length) {
-    const created = r.changes.filter((c) => c && c.status === 'created').map((c) => c.canonPath);
-    const updated = r.changes.filter((c) => c && c.status === 'updated').map((c) => c.canonPath);
-    const unchanged = r.changes.filter((c) => c && c.status === 'unchanged').map((c) => c.canonPath);
+    const created = r.changes.filter((c) => c && c.status === 'created' && !left.has(c.canonPath)).map((c) => c.canonPath);
+    const updated = r.changes.filter((c) => c && c.status === 'updated' && !left.has(c.canonPath)).map((c) => c.canonPath);
+    const unchanged = r.changes.filter((c) => c && c.status === 'unchanged' && !left.has(c.canonPath)).map((c) => c.canonPath);
     if (created.length) secs.push(drawerSection({ label: 'New pages · ' + created.length, body: reportListHtml(created) }));
     if (updated.length) secs.push(drawerSection({ label: 'Updated · ' + updated.length, body: reportListHtml(updated) }));
     if (unchanged.length) secs.push(drawerSection({ label: 'Already up to date · ' + unchanged.length, body: reportListHtml(unchanged) }));
     if (!created.length && !updated.length) secs.push(drawerNote('No pages changed: every page was already up to date.'));
   } else {
-    if (Number.isFinite(r.created) || Number.isFinite(r.updated)) {
+    if ((Number.isFinite(r.created) || Number.isFinite(r.updated)) && !left.size) {
       secs.push(drawerFacts([
         { k: 'New pages', v: String(Number.isFinite(r.created) ? r.created : 0) },
         { k: 'Updated', v: String(Number.isFinite(r.updated) ? r.updated : 0) },
       ]));
     }
-    if (Array.isArray(r.pages) && r.pages.length) secs.push(drawerSection({ label: 'Pages written · ' + r.pagesWritten, body: reportListHtml(r.pages) }));
+    const pages = (Array.isArray(r.pages) ? r.pages : []).filter((p) => !left.has(p));
+    if (pages.length) secs.push(drawerSection({ label: 'Pages written · ' + (r.pagesWritten - (r.pages.length - pages.length)), body: reportListHtml(pages) }));
   }
   const notes = Array.isArray(r.notes) ? r.notes : [];
   const nTotal = notesCount(r);
@@ -6112,8 +6188,8 @@ function recentReportDrawer(r, returnFocusTo) {
     brain: 'you',
     kicker: 'Your brain · Add',
     title: r.title || r.source || 'Untitled source',
-    marker: { kind: 'ready', word: 'Done' },
-    line: 'Added ' + recentAgeText(r) + ' · ' + recentCountsText(r) + (nTotal ? ' · ' + nTotal + (nTotal === 1 ? ' note' : ' notes') : ''),
+    marker: left.size ? { kind: 'needs-you' } : { kind: 'ready', word: 'Done' },
+    line: 'Added ' + recentAgeText(r) + ' · ' + recentCountsText(r) + unwrittenText(r) + (nTotal ? ' · ' + nTotal + (nTotal === 1 ? ' note' : ' notes') : ''),
     body: secs.join(''),
     returnFocusTo,
   });
@@ -6177,6 +6253,8 @@ function installAddTabListeners(el) {
       return;
     }
     if (t.closest('[data-ing-reprice]')) { startQueueSelection(myMountToken); return; }
+    const w = t.closest('[data-ing-write-left]');
+    if (w) { if (!w.disabled) runIngest(myMountToken, false, w.getAttribute('data-ing-write-left')); return; }
     const rep = t.closest('[data-ing-report]');
     if (rep) { openRecentReport(rep.getAttribute('data-ing-report'), null); return; }
     const open = t.closest('[data-kit-row-open]');
