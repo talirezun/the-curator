@@ -311,8 +311,19 @@ const WIKILINK = /\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/g;
 const WEBLINK = /\[([^\]\n]+)\]\([^)\n]*\)/g;
 /** A text without the targets of its links: a file name or an address says where a link leads, not what the line says. */
 const withoutTargets = (text) => (text.includes('](') || text.includes('[[') ? text.replace(WIKILINK, (m, a, b) => b || ' ').replace(WEBLINK, '$1') : text);
-/** A line that is links and next to nothing else ("- [[a-page]] — source"): it says nothing itself. */
-const isLinkLine = (line) => /\[\[|\]\(/.test(line) && (line.replace(WIKILINK, ' ').replace(WEBLINK, ' ').match(WORD) || []).length < 3;
+/**
+ * A line that is links and next to nothing else ("- [[a-page]] — source"): it says nothing itself.
+ * The linked page's own title says nothing either, so words of the link's target are not counted
+ * ("[[how-i-built-a-tool]] — How I Built a Tool"), nor a title that a shortened target begins.
+ * "[[a-page]] — raised the limit to 5,000" does say something.
+ */
+function isLinkLine(line) {
+  if (!/\[\[|\]\(/.test(line)) return false;
+  const slugs = [...line.matchAll(WIKILINK)].map((m) => foldText(m[1].split('/').pop()).match(WORD) || []);
+  const rest = foldText(line.replace(WIKILINK, ' ').replace(WEBLINK, ' ')).match(WORD) || [];
+  return rest.filter((w) => !slugs.some((s) => s.includes(w))).length < 3
+    || slugs.some((s) => s.length >= 4 && s.every((w, i) => rest[i] === w));
+}
 // A link's target inside a readable line, until the line is cut into its sentences.
 const TARGET = /\ue000([^\ue001]*)\ue001/g;
 /** The line as a person reads it: list mark, heading marks, bold marks and link brackets out; every other character as written (a bare link's target between two marks, see TARGET). */
