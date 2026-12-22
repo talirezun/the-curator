@@ -4655,6 +4655,7 @@ router.get('/:domain/:project/handoff', async (req, res) => {
       at: r.at, headline: r.headline, bytes: r.bytes, kept: r.kept,
     };
     if (r.kept === 'full') { out.text = r.text; if (r.truncated) out.truncated = true; }
+    if (r.previous) out.previous = true;
     if (r.replacedBy) out.replacedBy = r.replacedBy;
     res.json(out);
   } catch (err) {

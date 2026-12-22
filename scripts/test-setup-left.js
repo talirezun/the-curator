@@ -307,6 +307,25 @@ ok(/Connected · settings entry/.test(cxRow) && /Update available/.test(cxRow) &
 const ca = proP.split('<tr').find((r) => />Claude app</.test(r)) || '';
 ok(/>—</.test(ca), 'the Claude app\'s Skills cell reads "—"');
 ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHereModel(null), {}).includes('aria-busy'), 'before Setup has read this computer: a quiet "Checking…", never a guessed list');
+// v4.22.0: Claude & ChatGPT and a "Waiting" agent say Setup's own word in Pro too, never "Connected" for a word the table does not know.
+{
+  const at = (ov, phone) => { const o = JSON.parse(JSON.stringify(ov)); const c = o.sections.find((s) => s.id === 'connect'); c.phone = phone; c.items.find((i) => i.id === 'harness:antigravity').tryIt = true; return L.leftModel(o, { plan: macPlan() }); };
+  const raw = () => macWorld().answer('GET', 'http://x/api/setup/connect/overview');
+  const rawRow = (html, name) => html.split('<tr').find((r) => r.includes('>' + name + '<')) || '';
+  const rowOf = (html, name) => rawRow(html, name).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const [phone, word] of [[{ setUp: false }, 'Not set up'], [{ setUp: true }, 'Connected'], [{ setUp: true, updateAvailable: true }, 'Update available'], [{ removeLeft: true }, 'Needs you']]) {
+    const m = AH.agentsHereModel(at(raw(), phone));
+    const html = AH.agentsHerePage(m, { pro: true });
+    const pro = rowOf(html, 'Claude &amp; ChatGPT');
+    // A state that asks for something is its own door (the chip says the press; the state is in its name).
+    ok((/Update|Needs/.test(word) ? rawRow(html, 'Claude &amp; ChatGPT').includes(word) && /data-setup-door/.test(rawRow(html, 'Claude &amp; ChatGPT')) : pro.includes(word)) && (word === 'Connected' || !/Connected/.test(pro)) && AH.agentsHerePage(m, { pro: false }).includes(word), 'Claude & ChatGPT: "' + word + '" in Simple and in Pro', pro);
+    ok(m.sentence.startsWith('4 of 5 connected'), '…and it is no agent harness: the sentence counts the agents alone', m.sentence);
+  }
+  const m = AH.agentsHereModel(at(raw(), { setUp: false }));
+  const ag = rowOf(AH.agentsHerePage(m, { pro: true }), 'Antigravity');
+  ok(/Waiting/.test(ag) && !/Connected/.test(ag), 'an agent that has not asked yet is "Waiting" in Pro too', ag);
+  ok(AH.agentsHerePage(m, { pro: false }).includes('data-kit-row-open="here:phone"'), 'its Simple line opens Claude & ChatGPT, never an agent harness that does not exist');
+}
 
 // A project row whose class lives only in its source row (title "Antigravity: its skills are not
 // installed yet", no " · ", no reason word) is Setup's when Home kept its class (`cls`) — never a

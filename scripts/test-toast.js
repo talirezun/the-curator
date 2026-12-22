@@ -273,6 +273,44 @@ section('§5 — one polite status region; text is text');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+section('§5b — a drawer with buttons: the region says so, and watches only while a message is up');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const doc = makeDoc();
+  const clock = fakeClock();
+  const open = new Set();
+  const root = { querySelector: (sel) => (open.has(sel) ? {} : null) };
+  const FOOT = '.reader-scrim.open [data-kit-drawer] > footer';
+  const watchers = new Set();
+  class MO {
+    constructor(fn) { this.fn = fn; }
+    observe(node, opts) { this.node = node; this.opts = opts; watchers.add(this); }
+    disconnect() { watchers.delete(this); }
+  }
+  const change = () => { for (const w of watchers) w.fn(); };
+  doc.getElementById = (id) => (id === 'reader-root' ? root : null);
+  const t = createToaster({ document: doc, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, now: clock.now, MutationObserver: MO });
+  t.prime();
+  const region = doc.body.children[0];
+  eq('nothing is watched before a message', watchers.size, 0);
+  open.add(FOOT);
+  t.show({ key: 'a', title: 'A' });
+  eq('a message shown over an open drawer stands clear of it', region.className, 'cur-toast-region is-over-drawer');
+  t.show({ key: 'b', title: 'B' });
+  eq('one watcher, however many messages', watchers.size, 1);
+  const w = [...watchers][0];
+  ok('...on the reader alone, seeing elements and the open class', w.node === root && w.opts.subtree && w.opts.childList && w.opts.attributeFilter.join() === 'class');
+  open.clear(); change();
+  eq('the drawer closes: back to the corner', region.className, 'cur-toast-region');
+  open.add(FOOT); open.add('.md-ed'); change();
+  eq('a drawer opened under a standing message, with the editor', region.className, 'cur-toast-region is-over-drawer has-editor');
+  t.dismiss('a');
+  eq('still watching while one message is up', watchers.size, 1);
+  clock.advance(TOAST_MS);
+  eq('the last one gone: nothing is watched', watchers.size, 0);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 section('§6 — the stylesheet: linked, token-only, reduced motion honoured');
 // ═══════════════════════════════════════════════════════════════════════════
 {
@@ -283,7 +321,9 @@ section('§6 — the stylesheet: linked, token-only, reduced motion honoured');
   ok('no --text-dim (it does not exist in this app)', !/--text-dim/.test(css));
   // The place itself is measured in a browser (e2e-projects 08c, three widths); this only keeps the rule from going.
   ok('while a drawer with buttons is open, a message stands clear of its footer, at every width',
-    /body:has\(\.reader-scrim\.open \[data-kit-drawer\] > footer\) \.cur-toast-region \{ bottom: 84px; \}/.test(css) && /min-width: 1180px[\s\S]{0,160}right: 640px/.test(css) && /max-width: 560px[\s\S]{0,120}bottom: 136px/.test(css));
+    /\.cur-toast-region\.is-over-drawer \{ bottom: 84px; \}/.test(css) && /min-width: 1180px[\s\S]{0,160}:not\(\.has-editor\) \{ right: 640px/.test(css) && /max-width: 560px[\s\S]{0,120}bottom: 136px/.test(css));
+  // v4.22.0: body:has() makes Chrome style the whole page again for every element added.
+  ok('no :has() rule in the toast stylesheet', !/:has\(/.test(css));
   const reduce = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(css);
   ok('the arrival animation is switched off under prefers-reduced-motion',
     !!reduce && /\.cur-toast \{ animation: none; \}/.test(reduce[1]), reduce && reduce[1]);

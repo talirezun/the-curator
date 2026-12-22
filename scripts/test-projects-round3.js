@@ -470,6 +470,7 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   ok(M.needShortLine({ kind: 'block-outdated', file: 'AGENTS.md' }) === 'in AGENTS.md · replace the old Curator section, keep your own lines', 'M5: the old-instructions row is the picture’s one line');
   ok(/^its save .* went under “main” · one message fixes it$/.test(M.needShortLine({ kind: 'wrong-scope', scope: 'main', at: new Date(Date.now() - 7200e3).toISOString() })), 'M5: the wrong-place row is the picture’s one line');
   ok(!/commit and push/.test(M.plainSteps('Paste them at the top, then commit and push.')), 'M5: no "commit and push" in Simple');
+  ok(M.plainSteps('with one press, after a preview; then commit and push it.') === 'with one press, after a preview, then save the change to the project.', 'v4.22.0: after a semicolon no ";," is left', M.plainSteps('a preview; then commit and push it.'));
   // The header sentence is ONE line (addendum 1).
   const rows = M.harnessRows(d, MW);
   const sent = M.statusSentence({ read: { scopes: [{ scope: 'a', machine: 'demo-mac-4d3e2f', harness: 'claude-code', harnessLabel: 'Claude Code', writtenAt: new Date(Date.now() - 600e3).toISOString() }] }, harnessRows: rows, thisNames: M.thisComputerNames(d), machineWord: 'Mac' });

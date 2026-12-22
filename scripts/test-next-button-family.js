@@ -432,16 +432,22 @@ section('§9  A SPARKLE MEANS btn-ai — the mark and the tier cannot disagree')
    does not decorate it. */
 {
   const sparkled = BUTTONS.filter((b) => /icon\(\s*['"]sparkles['"]/.test(b.slice));
-  // v4.7.0: 5. The domain page's Shared Brain tab draws Send and Run synthesis
-  // as kit row actions (no glyph; the cost is said in words beside them, in
-  // both modes), so its two sparkle buttons left; the full view keeps its own.
-  // Amendment 6 (ASK-2): Ask's Save to wiki pill (the `btn-ai … chat-compile-
-  // pill` pin, retired by name) became Save ▾, a kit secondary whose priced
-  // items are the kit's paid face — so 4 remain.
-  ok(sparkled.length >= 4,
-    `CONTROL: ${sparkled.length} sparkle-bearing buttons found across the tree (4 at the time of writing — ` +
-    'compile, single ingest, batch start, the AI quick-maintenance actions, the full Shared Brain view). ' +
+  // v4.7.0: the domain page's Shared Brain tab draws Send and Run synthesis as
+  // kit row actions (no glyph; the cost is said in words beside them), and
+  // Ask's Save to wiki pill became Save ▾ (Amendment 6), a kit secondary whose
+  // priced items are the kit's paid face.
+  // v4.22.0: Combine in Team's brain asks no model any more, so it lost its
+  // sparkle and its btn-ai. Three remain, and they are NAMED, not only counted:
+  // a scanner that stops matching, or a paid button that loses its mark, is
+  // told apart from one that stopped spending money.
+  const named = sparkled.map((b) => `${b.file.split('/').slice(-1)[0]} ${/(?:id|data-sb-action)="([^"]+)"/.exec(b.slice)?.[1] || '?'}`).sort();
+  const PAID = ['ingest.js ing-queue-start-btn', 'ingest.js ing-submit-btn', 'shared.js push-open'];
+  ok(JSON.stringify(named) === JSON.stringify(PAID),
+    `CONTROL: the sparkle-bearing buttons are exactly single ingest, batch start and Shared Brain Send — found ${JSON.stringify(named)}. ` +
     'A collapse here means the scanner stopped matching, not that the app stopped spending money');
+  const combine = BUTTONS.filter((b) => /data-sb-action="synthesize-open"/.test(b.slice));
+  ok(combine.length === 1 && !/sparkles/.test(combine[0].slice) && !hasClass(combine[0].classes, 'btn-ai'),
+    'Combine asks no model (v4.22.0): its button wears neither the sparkle nor btn-ai');
   const wrong = sparkled.filter((b) => !hasClass(b.classes, 'btn-ai'));
   ok(wrong.length === 0,
     "every <button> emitting icon('sparkles') carries btn-ai" +

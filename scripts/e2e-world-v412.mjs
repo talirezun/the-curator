@@ -173,14 +173,16 @@ try {
     here: ((document.querySelector('.hm-presence .hm-pc-node.is-here') || {}).textContent || '').replace(/\s+/g, ' '),
     body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
   }));
+  // v4.22.0: 16, not 15 — previous.md is kept on EVERY overwrite, so Antigravity's save just now
+  // changes one file more (current.md, journal.jsonl and previous.md).
   // v4.12.1 (F1): RETIRED BY NAME 'h1 G2: the header tells the backup state —
   // "last backup 4 days ago · 15 changes waiting", never "backed up"' — the
   // count is the backup chip's beside the sentence (said once).
   const sentenceOnly = await words('.hm-page .kit-op-status-text');
   // Fix round 1 (cold gate 4, m1): RETIRED BY NAME 'h1 G2: the header says "last backup 4 days ago"…' — the
   // chip says the whole fact, "15 changes since your last backup, 4 days ago"; the sentence says nothing of the backup.
-  step('h1 G2: the chip says "15 changes since your last backup, 4 days ago"; the sentence never says "last backup" or "backed up" beside it', !/\b(last backup|backed up)\b/.test(sentenceOnly) && /15 changes since your last backup, 4 days ago/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
-  step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
+  step('h1 G2: the chip says "16 changes since your last backup, 4 days ago"; the sentence never says "last backup" or "backed up" beside it', !/\b(last backup|backed up)\b/.test(sentenceOnly) && /16 changes since your last backup, 4 days ago/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
+  step('h1 D5: the Backup need says what it counts — "16 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /16 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
   step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
   // v4.19.0 (F3, picture 01): RETIRED BY NAME 'MacBook Pro’s node says "1 newer handoff waiting on GitHub"': the Needs-you row says it.
@@ -189,7 +191,9 @@ try {
   // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
   // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
   step('h1 N-6 (was E3): the Claude app is named ONCE on Home — never a chat chip of its own', (h.here.match(/Claude app/g) || []).length === 1, h.here);
-  step('h1 gate 8: the Claude app whose chat was used lately is "its chat only", never under Set up later', /Claude app\s*its chat only/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
+  // v4.21.0 (scale) re-pointed: at most four rows; this fifth, chat-only one folds into "+1 more". Its row's
+  // words, "its chat only", are held by test-home.js §gate 8, where it is one of the four.
+  step('h1 gate 8: the Claude app whose chat was used lately is folded into "+1 more", never under Set up later', /\+1 more, used earlier · Claude app/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
   step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
@@ -208,8 +212,8 @@ try {
       line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
   });
   const rb = await railBadge();
-  step('h1 Q0: Home’s chip says "◆ 15 changes since your last backup, 4 days ago" (a need: stale changes), and Home has ONE Back up now, secondary (v4.17.0 SIMPLIFY #5: the Needs-you row\'s when it has one)', one.chip === 15 && one.chipState === 'needs-you' && /15 changes since your last backup, 4 days ago/.test(one.chipWords) && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
-  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
+  step('h1 Q0: Home’s chip says "◆ 16 changes since your last backup, 4 days ago" (a need: stale changes), and Home has ONE Back up now, secondary (v4.17.0 SIMPLIFY #5: the Needs-you row\'s when it has one)', one.chip === 16 && one.chipState === 'needs-you' && /16 changes since your last backup, 4 days ago/.test(one.chipWords) && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
+  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 16', rb.state === 'needs-you' && /16 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
   // v4.19.0 (pictures 01, 09): RETIRED BY NAME '"Your backup" says the same 15': the chip says the count, once; the node says how the connection stands.
   step('h1: "Your backup" says how the connection stands, and repeats no count', /handoffs travel only when you back up/.test(one.line) && !/\d+ changes/.test(one.line), one.line);
   // Q4: the ⓘ of the other computer travels with its "as of" words.
@@ -309,20 +313,22 @@ try {
   // "can’t check here" says why it still resumes' (the why was prose in the
   // cell) — the cell is now a marker + ⓘ, the sentence inside the ⓘ.
   step('a2 Q5: no "its last save there" column and no "Next session" column (the grid above says both)', !a2heads.some((x) => /its last save there|^Next session$/.test(x)), JSON.stringify(a2heads));
-  // Fix round 1 (audit F8): EVERY "can't check here" cell, every column — a
-  // marker + ⓘ; no prose line (a mono file name such as AGENTS.md may stay).
-  const a2cant = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-cell')].filter((c) => /can’t check here/.test(c.textContent))
-    .map((c) => ({ col: c.getAttribute('data-label'), tip: !!c.querySelector('[data-tx-info]'), prose: [...c.querySelectorAll('.kit-st-line')].some((l) => /\s\w+\s\w+/.test(l.textContent)), why: ((c.querySelector('.tx-vh-panel') || {}).textContent || '').trim() })));
-  step('a2 Q5/F8: every "can’t check here" cell (every column) is a marker + ⓘ, no prose line, the ⓘ holds the sentence', a2cant.length >= 2 && a2cant.every((c) => c.tip && !c.prose && c.why.length > 10), JSON.stringify(a2cant));
+  // v4.21.0 (owner H4, design B) re-pointed: skills and instruction files are said once, under
+  // "Instructions and skills", so the table has no column for them and the cell that cannot be
+  // judged from here is the connection's "entry not found": a marker + ⓘ, no prose line (audit F8).
+  step('a2 H4: the table has the connection column and no skills or instruction-file column', a2heads.some((x) => /^Connected/.test(x)) && !a2heads.some((x) => /^Knows /.test(x)), JSON.stringify(a2heads));
+  const a2cant = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-cell')].filter((c) => /\(Unknown\)|can’t check here/.test(c.textContent))
+    .map((c) => ({ col: c.getAttribute('data-label'), tip: !!c.querySelector('[data-tx-info]'), prose: [...c.querySelectorAll('.kit-st-line')].some((l) => l.textContent.trim().split(/\s+/).length > 3 || /\.$/.test(l.textContent.trim())), why: ((c.querySelector('.tx-vh-panel') || {}).textContent || '').trim() })));
+  step('a2 Q5/F8: every cell that cannot be judged from here is a marker + ⓘ, no prose line, the ⓘ holds the sentence', a2cant.length >= 2 && a2cant.every((c) => c.tip && !c.prose && c.why.length > 10), JSON.stringify(a2cant));
   // Fix round 1 (audit F1): the ⓘ's panel is READABLE — pressed with real
   // pointer events at its coordinates, the panel is inside the viewport and
   // not clipped by the table box: elementFromPoint at its centre and just
   // above its bottom edge lands in the panel. (The hidden text above is not
   // proof — it was green while 7 px of 124 showed.)
-  const tipSel = '[data-prj-panel="agents"] .kit-st-cell[data-label="Knows The Curator"] [data-tx-info]';
+  const tipSel = '[data-prj-panel="agents"] .kit-st-cell[data-label="Connected"] [data-tx-info]';
   const tipBtns = await page.evaluate((sel) => document.querySelectorAll(sel).length, tipSel);
   if (tipBtns) {
-    const lastSel = '[data-prj-panel="agents"] .kit-st-row:last-of-type .kit-st-cell[data-label="Knows The Curator"] [data-tx-info]';
+    const lastSel = '[data-prj-panel="agents"] .kit-st-row:last-of-type .kit-st-cell[data-label="Connected"] [data-tx-info]';
     const pick = (await page.evaluate((s) => !!document.querySelector(s), lastSel)) ? lastSel : tipSel;
     await pressAt(pick);
     await until('the tip open', (s) => { const b = document.querySelector(s); return !!b && b.getAttribute('aria-expanded') === 'true'; }, pick, 5000);
@@ -336,7 +342,8 @@ try {
         text: panel.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) };
     }, pick);
     step('a2 F1: the pressed ⓘ’s panel is visible whole — elementFromPoint at its top, centre and bottom lands in it', geo.h > 40 && geo.bottom <= geo.vh && geo.top >= 0 && geo.centre && geo.nearBottom && geo.nearTop, JSON.stringify(geo));
-    step('a2 F5: the explainer’s lead and the row’s why are two sentences, never run together', !/◆\.[A-Z]/.test(geo.text) && /◆\. [A-Z]/.test(geo.text), geo.text);
+    // v4.21.0 re-pointed: this ⓘ has no second "why" line (the lead-and-why cells left the table).
+    step('a2 F5: the ⓘ holds whole sentences, never two run together', /\.$/.test(geo.text) && !/[.◆]\.?[A-Z]/.test(geo.text), geo.text);
     await shot('tip-open', { keepScroll: true });
     await key('Escape', 'Escape', 27);
     await delay(200);
@@ -359,7 +366,7 @@ try {
     await key('Escape', 'Escape', 27);
     await page.setViewport(1440, 1000, 1);
     await delay(400);
-  } else step('a2 F1: a skills ⓘ to press', false, 'no ⓘ in the Knows The Curator column');
+  } else step('a2 F1: an ⓘ to press', false, 'no ⓘ in the Connected column');
   const a2meta = await page.evaluate(() => document.querySelector('[data-prj-panel="agents"]').textContent);
   step('a2 Q3: no raw host part where a computer is named (never "sams-mac-mini", "sams-macbook-pro")', !/sams-mac-mini|sams-macbook-pro|demo-mac\b/.test(a2meta), (a2meta.match(/.{30}(sams-mac|demo-mac).{20}/) || [''])[0]);
   await shot('a2-harnesses-pro');
@@ -539,7 +546,10 @@ try {
     env: { ...process.env, HOME: W.ws.home, CURATOR_TEST_DOMAINS_DIR: W.ws.domains, CURATOR_TEST_USER_DATA_DIR: W.ws.userData, CURATOR_NO_OPEN: '1' } });
   saveHere({ at: new Date(W.T - 3 * 86400e3).toISOString(), domain: DOMAIN, project: PROJECT, scope: 'gallery', harness: 'Claude Code', model: 'claude-opus-5-5',
     headline: 'Gallery map: first pass at the floor plan', nowState: 'A first pass.', nextSteps: [] });
+  // v4.22.0: the handoff BEFORE the latest is kept too, so only a third save makes the first one headline-only.
   saveHere({ at: new Date(W.T - 2 * 86400e3).toISOString(), domain: DOMAIN, project: PROJECT, scope: 'gallery', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Gallery map: doors marked', nowState: 'The doors are marked.', nextSteps: [] });
+  saveHere({ at: new Date(W.T - 1 * 86400e3).toISOString(), domain: DOMAIN, project: PROJECT, scope: 'gallery', harness: 'Claude Code', model: 'claude-opus-5-5',
     headline: 'Gallery map: legend placed', nowState: 'The legend is placed.', nextSteps: [] });
   await setPro(false);
   await go('memory', prjReady);
@@ -566,11 +576,17 @@ try {
       if (!n) return null;
       const lh = parseFloat(getComputedStyle(n).lineHeight) || 20; const nb = n.getBoundingClientRect(); const rb = r.getBoundingClientRect();
       const ab = a ? a.getBoundingClientRect() : null;
-      return { name: n.textContent.trim(), lines: Math.round(nb.height / lh), actWhole: !ab || (ab.right <= rb.right + 1 && a.scrollWidth <= a.clientWidth + 1) };
+      // v4.21.0: the name gives way to the state's words and wraps BETWEEN words ("Claude Code (terminal)").
+      const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let broken = false; let words = 0;
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) for (const m of t.data.matchAll(/\S+/g)) {
+        const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); words++;
+        if (new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1) broken = true;
+      }
+      return { name: n.textContent.trim(), lines: Math.round(nb.height / lh), words, broken, actWhole: !ab || (ab.right <= rb.right + 1 && a.scrollWidth <= a.clientWidth + 1) };
     }).filter(Boolean);
     return rows;
   })());
-    step('k1 N1: every “Who can continue” name is one line at 1440 (never a letter per line) and its action is whole', picks.length >= 2 && picks.every((r) => r.lines <= 1 && r.actWhole), JSON.stringify(picks)); }
+    step('k1 N1: every “Who can continue” name wraps only between words at 1440, two lines at most (never a letter per line) and its action is whole', picks.length >= 2 && picks.every((r) => !r.broken && r.lines <= Math.min(2, r.words) && r.actWhole), JSON.stringify(picks)); }
   { const t1 = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="now"] .kit-ho-pick')].map((r) => ({
       name: (r.querySelector('.kit-ho-pick-open, .kit-ho-pick-name') || {}).textContent || '', state: (r.querySelector('.kit-ho-pick-state') || {}).textContent || '',
       live: !!r.querySelector('[data-live="1"]'), open: /open now/.test((r.querySelector('.kit-ho-pick-sub') || {}).textContent || ''),
@@ -626,10 +642,10 @@ try {
     // Setup's. The same truth there: Setup › Connect your AI agent, opened from the
     // rail with real presses, never calls Codex "Not connected" while its drawer says Connected.
     await pressAt('#rail-setup');
-    // v4.17.1 (A31, picture 07a): Setup's level 1 lists the agents as lines, one word each.
-    await until('Codex in Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!document.getElementById('su-li-harness-codex'); }, null, 15000).catch(() => null);
-    const sc = await page.evaluate(() => { const b = document.getElementById('su-li-harness-codex'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    step('A3 (v4.17.1 re-pointed): Setup\'s Agents lines list Codex and never say it is not connected while its drawer says Connected',
+    // v4.22.0 (Setup layers, owner-approved picture): wide, the agents are rows of the tree, one word each.
+    await until('Codex in Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!document.getElementById('su-tn-harness-codex'); }, null, 15000).catch(() => null);
+    const sc = await page.evaluate(() => { const b = document.getElementById('su-tn-harness-codex'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    step('A3 (v4.22.0 re-pointed): Setup\'s Agents rows list Codex and never say it is not connected while its drawer says Connected',
       !!sc && !/Not connected/.test(sc), sc || '(no Codex line in Setup)');
     await pressAt('#setup-dock [data-su-close]');
     await esc(); }
@@ -650,12 +666,21 @@ try {
     await until('its headline', () => /first pass at the floor plan/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
     const k3 = await words('#reader-root');
     step('k3: the pressed dot opens THAT save — "Older handoff · only its headline is kept", its headline, who, where, the full date; no text', /Older handoff · only its headline is kept/.test(k3)
-      && /Gallery map: first pass at the floor plan/.test(k3) && /Agent harness/.test(k3) && /Claude Code/.test(k3) && /Mac mini/.test(k3) && /Saved\s*(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
+      && /Gallery map: first pass at the floor plan/.test(k3) && /Claude · Mac mini · this computer/.test(k3) && /saved\s*(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
     step('k3: the pressed dot stays ringed while its drawer is open', await page.evaluate((k) => (document.querySelector('[data-save-key="' + k + '"]') || {}).getAttribute?.('aria-pressed') === 'true', dot.key));
     await shot('k3-handoff-drawer', { keepScroll: true });
     await esc();
     step('k3: Escape hands focus back to the dot', await page.evaluate((k) => (document.activeElement && document.activeElement.getAttribute('data-save-key')) === k, dot.key));
   }
+  // k3a (v4.22.0): the one before the latest is kept in full, and is never called the latest.
+  const beforeDot = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-prj-panel="now"] .kit-relay-hit')].find((x) => /doors marked|Claude on Mac mini, 2 days ago/.test(x.getAttribute('aria-label') || '')); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (beforeDot) {
+    await pressPoint(beforeDot.x, beforeDot.y);
+    await until('the handoff before', () => /The doors are marked/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+    const k3a = await words('#reader-root');
+    step('k3: the save before the latest says "The handoff before the latest · kept in full", shows its text and is never "Latest handoff"', /The handoff before the latest · kept in full/.test(k3a) && /The doors are marked/.test(k3a) && !/Latest handoff · kept/.test(k3a), k3a.slice(0, 300));
+    await esc();
+  } else step('k3: the dot before the latest to press', false, await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="now"] .kit-relay-hit')].map((x) => x.getAttribute('aria-label')).join(' | ')));
   // k3b: the latest dot (Antigravity, just now) is kept in full: its text.
   const latestDot = await page.evaluate(() => { const b = document.querySelector('[data-prj-panel="now"] .kit-relay-hit.is-latest'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   if (latestDot) {
@@ -672,7 +697,7 @@ try {
   const k4 = await words('#reader-root');
   // Fix round 1 (gate 1): "older" means a replaced save only (k3); this list is Earlier work, and
   // a stream that is its harness's latest on ANY computer (MacBook Pro's "Labels sent to the printer") is never in it.
-  step('k4: Earlier work groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered"), never another computer’s latest handoff', /Earlier work/.test(k4) && !/Older handoffs/.test(k4) && /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/Labels sent to the printer/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
+  step('k4: Earlier work groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered"), never another computer’s latest handoff', /Earlier work/.test(k4) && !/Older handoffs/.test(k4) && /Claude · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/Labels sent to the printer/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
   await shot('k4-older-handoffs', { keepScroll: true });
   await esc();
   // k2: Pro — lanes per agent harness × computer, 7 days · 30 days · All, saves per day.
@@ -692,11 +717,17 @@ try {
       if (!n) return null;
       const lh = parseFloat(getComputedStyle(n).lineHeight) || 20; const nb = n.getBoundingClientRect(); const rb = r.getBoundingClientRect();
       const ab = a ? a.getBoundingClientRect() : null;
-      return { name: n.textContent.trim(), lines: Math.round(nb.height / lh), actWhole: !ab || (ab.right <= rb.right + 1 && a.scrollWidth <= a.clientWidth + 1) };
+      // v4.21.0: the name gives way to the state's words and wraps BETWEEN words ("Claude Code (terminal)").
+      const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let broken = false; let words = 0;
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) for (const m of t.data.matchAll(/\S+/g)) {
+        const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); words++;
+        if (new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1) broken = true;
+      }
+      return { name: n.textContent.trim(), lines: Math.round(nb.height / lh), words, broken, actWhole: !ab || (ab.right <= rb.right + 1 && a.scrollWidth <= a.clientWidth + 1) };
     }).filter(Boolean);
     return rows;
   })());
-    step('k2 N1: in Pro too every “Who can continue” name is one line and its action whole', picks.length >= 2 && picks.every((r) => r.lines <= 1 && r.actWhole), JSON.stringify(picks)); }
+    step('k2 N1: in Pro too every “Who can continue” name wraps only between words and its action is whole', picks.length >= 2 && picks.every((r) => !r.broken && r.lines <= Math.min(2, r.words) && r.actWhole), JSON.stringify(picks)); }
   step('k2: Pro adds 7 days · 30 days · All, saves per day and one lane per agent harness × computer — same format', k2.chips.join('|') === '7 days|30 days|All' && /Saves per day/i.test(k2.text) && k2.lanes >= 3, JSON.stringify({ chips: k2.chips, lanes: k2.lanes }));
   await shot('k2-handoffs-pro');
   await pressAt('[data-kit-filter="range-30"]');

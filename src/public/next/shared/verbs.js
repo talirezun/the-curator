@@ -57,10 +57,6 @@ export const AS_OF_BACKUP = (age) => 'as of its last backup, ' + age;
 // (Home's Back up now row, Agents' brain's lanes and Backup's node all say it).
 export const SAVES_WAITING = (n) => (n === 1 ? '1 newer handoff waiting on GitHub · Back up now brings it in'
   : n + ' newer handoffs waiting on GitHub · Back up now brings them in');
-/** H2 (fix round 3): changes sent to GitHub since another computer's last
- *  backup. Said as what is KNOWN: a backup that only brings changes in makes
- *  no commit, so that computer may already have them. */
-export const SENT_SINCE_LAST_BACKUP = (n, name) => n + ' sent since ' + (name || 'its') + (name ? '’s' : '') + ' last backup';
 
 export const VERBS = Object.freeze({
   CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN,

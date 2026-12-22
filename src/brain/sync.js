@@ -352,13 +352,21 @@ const READ_INDEX_STALE_MS = 24 * 60 * 60 * 1000;
  * v4.18.2: the kept folder is removed only on a clean 'exit', so a process that was
  * killed left one (about 900 KB) behind; 32 were found. Once, when this process makes
  * its own, remove the ones with exactly this prefix older than 24 hours. Best effort,
- * never throws. A live process whose folder was swept notices (existsSync) and makes a new one.
+ * never throws.
+ * v4.22.0: the name carries its owner's process id, and a folder whose owner still runs is
+ * never removed, however long it has been idle. A name without one (an older version's) goes
+ * by age alone; a live process whose folder was swept notices (existsSync) and makes a new one.
  */
+function ownerRuns(name) {
+  const pid = Number(/^(\d+)-/.exec(name.slice(READ_INDEX_PREFIX.length))?.[1] || 0);
+  if (!pid) return false;
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
+}
 export function __sweepStaleReadIndexDirs(base = tmpdir(), maxAgeMs = READ_INDEX_STALE_MS, now = Date.now()) {
   const removed = [];
   try {
     for (const name of readdirSyncFs(base)) {
-      if (!name.startsWith(READ_INDEX_PREFIX)) continue;
+      if (!name.startsWith(READ_INDEX_PREFIX) || ownerRuns(name)) continue;
       try {
         const dir = path.join(base, name);
         const st = statSync(dir);
@@ -378,7 +386,7 @@ async function keptIndexCopy(real) {
   if (have && have.key === key && existsSync(have.copy)) return have.copy;
   if (!_readIndex.dir) {
     __sweepStaleReadIndexDirs();
-    _readIndex.dir = await mkdtemp(path.join(tmpdir(), READ_INDEX_PREFIX));
+    _readIndex.dir = await mkdtemp(path.join(tmpdir(), `${READ_INDEX_PREFIX}${process.pid}-`));
     process.once('exit', () => { try { rmSync(_readIndex.dir, { recursive: true, force: true }); } catch { /* best effort */ } });
   }
   const name = createHash('sha256').update(real).digest('hex').slice(0, 16);
