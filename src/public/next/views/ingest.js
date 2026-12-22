@@ -5989,7 +5989,7 @@ function addOutcomeHtml() {
   if (fresh) {
     const notes = notesCount(fresh);
     return '<div class="ing-add-outcome" role="status" data-never-pro>' + outcomeMark(fresh) +
-      '<span class="ing-add-outcome-text">' + (fresh.onlyUnwritten ? 'Asked again for the pages of “' : 'Added “') + escapeHtml(fresh.title) + '”: ' + escapeHtml(recentCountsText(fresh)) + escapeHtml(unwrittenText(fresh)) +
+      '<span class="ing-add-outcome-text">' + (fresh.onlyUnwritten ? 'Pages of “' : 'Added “') + escapeHtml(fresh.title) + '”' + (fresh.onlyUnwritten ? ' that were missing: ' : ': ') + escapeHtml(fresh.onlyUnwritten ? (fresh.updated || 0) + ' written' : recentCountsText(fresh)) + escapeHtml(unwrittenText(fresh)) +
         (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') +
         (recentSpentText(fresh) ? ' · ' + escapeHtml(recentSpentText(fresh)) : '') + '.</span>' +
       button({ kind: 'quiet', size: 'sm', label: 'Open the report', attrs: { 'data-ing-report': 'just-now' } }) +

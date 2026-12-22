@@ -606,6 +606,9 @@ section('§10 v4.22.0: pages the AI did not write are said on the source\'s row,
   const line = findAll(tree(html(o)), (n) => n.attrs && /\bing-add-outcome\b/.test(n.attrs.class || ''))[0];
   ok(line && /2 new pages · 3 pages not written/.test(textOf(line)) && !/Done/.test(textOf(line)), '§10 the outcome line says 2 new pages and 3 not written, never "Done": ' + (line && textOf(line)));
   ok(!pressIn(tree(html(o))), '§10 …and no press is drawn before its price is known');
+  o.setState({ result: { title: 'The harbour report', changes: LEFT.map((canonPath, i) => ({ canonPath, status: i ? 'updated' : 'unchanged' })), pagesWritten: [], warnings: [], spent: null, unwritten: LEFT.slice(0, 1), onlyUnwritten: true } });
+  const again = findAll(tree(html(o)), (n) => n.attrs && /\bing-add-outcome-text\b/.test(n.attrs.class || ''))[0];
+  ok(again && /that were missing: 2 written · 1 page not written/.test(textOf(again)), '§10 the outcome of the press: 2 written, 1 page still not: ' + (again && textOf(again)));
   // An older source with pages missing stays listed; the report names them.
   const many = loadView();
   many.setState({ recent: [...Array.from({ length: 9 }, (_, i) => ({ ...source(), title: 'Later ' + i, unwritten: null })), source()] });

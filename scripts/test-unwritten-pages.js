@@ -142,7 +142,7 @@ section('§2  The press');
   const { planRepeatIngest } = await import('../src/brain/ingest.js');
   const sha = createHash('sha256').update(TEXT).digest('hex');
   const model = first.done.tokenUsage.model;
-  eq(r.done.tokenUsage.model, 'gemini-3.7-flash', 'CONTROL: the press ran on the model picked now');
+  eq(r.done?.tokenUsage.model, 'gemini-3.7-flash', 'CONTROL: the press ran on the model picked now');
   eq([(await planRepeatIngest(w.name, sha, model)).kind, (await planRepeatIngest(w.name, sha, 'gemini-3.7-flash')).kind], ['nothing', 'other-model'], 'the press counts as no reading: the first model has nothing left to do, the second may still read the source');
   delete process.env.LLM_MODEL; price = getModelPrice(getProviderInfo().model);
 }
@@ -154,11 +154,13 @@ section('§3  A press that fails again');
   const r = await post({ domain: x.name, unwritten: 'summaries/harbour.md' });
   eq(calls.length, 14, 'nine batches and at most five single pages, no more');
   ok(usd <= usdHigh, `the bill $${usd.toFixed(4)} is inside the price shown, up to $${Number(usdHigh).toFixed(4)}`);
-  eq((r.done.unwritten || []).length, 30, 'five more are written, 30 are still not');
+  eq((r.done?.unwritten || []).length, 30, 'five more are written, 30 are still not');
   const long = 'A'.repeat(1667 * 3.53);   // a batch reply of the size the price plans with, and useless
   script = () => long.slice(0, calls[calls.length - 1].length === 1 ? long.length / 4 : long.length);
   const at = (await recent(x)).find((q) => q.unwritten);
   eq(at && at.unwritten.count, 30, 'the row still offers them');
+  if (!at) { console.log(`\n${passed} passed, ${failed} failed`); process.exit(1); }
+  ok(at.unwritten.usdHigh < usdHigh, 'for less, since fewer are left');
   await post({ domain: x.name, unwritten: 'summaries/harbour.md' });
   ok(calls.length === 8 + 5 && usd <= at.unwritten.usdHigh, `nothing usable at all: ${calls.length} calls, $${usd.toFixed(4)} of up to $${at.unwritten.usdHigh.toFixed(4)}`);
   ok((await post({ domain: x.name }, FILE)).body.plan.kind === 'gaps', 'and adding the file again still fills them: a press is no second reading');
@@ -207,7 +209,10 @@ section('§5  The same file added again');
   const n = world(); script = badBatches; await post({ domain: n.name }, FILE);
   script = (a) => (a.length ? pagesOf(a) : planOf(PLAN.slice(0, 9)));
   await post({ domain: n.name, overwrite: 'true' }, { ...FILE, name: 'copy of harbour.md' });
-  ok(stubsOf(n).length === 0 && calls.length === 9 && readdirSync(path.join(n.wiki, 'summaries')).length === 1, 'the same content under another name does so too, and makes no second summary', [calls.length, readdirSync(path.join(n.wiki, 'summaries'))]);
+  const other = world(); script = badBatches; await post({ domain: other.name }, FILE);
+  const part = await post({ domain: other.name, overwrite: 'true' }, { ...FILE, name: 'copy of harbour.md' });
+  eq([(part.done.unwritten || []).length, stubsOf(other).length], [30, 30], 'under another name too, what is still missing is counted from the summary that names it');
+  ok(stubsOf(n).length === 0 && readdirSync(path.join(n.wiki, 'summaries')).length === 1, 'the same content under another name does so too, and makes no second summary', [readdirSync(path.join(n.wiki, 'summaries'))]);
 }
 
 server.close();

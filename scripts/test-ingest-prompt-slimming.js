@@ -1051,7 +1051,7 @@ section('16. Phase 1 outline budget is HELD at 24576 (proxy-sizing was wrong, an
     'Phase 1 usage is reported at both attempts, at the accepted outline, and defined once');
   ok(/makeCallUsageProbe\(onUsage\)/.test(src),
     'both outline calls are metered by a probe that wraps the ingest-wide accumulator');
-  ok(/reportOutlineUsage\('complete \(accepted outline\)', acceptedOutlineUsage, allPages\.length\)/.test(src),
+  ok(/reportOutlineUsage\('complete \(accepted outline\)', outlineUsage, allPages\.length\)/.test(src),
     'the accepted outline is logged WITH its page count — the pages-vs-tokens datapoint sizing needs');
   ok(src.indexOf('reportOutlineUsage(firstFailedOnTokenLimit') > src.indexOf('firstFailedOnTokenLimit = true;'),
     'attempt 1 is reported AFTER the catch, so the overflow case (the interesting one) is measured too');
