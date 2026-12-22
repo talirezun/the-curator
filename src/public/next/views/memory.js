@@ -5432,7 +5432,7 @@ function taskPress(act, b) {
   const id = b.getAttribute('data-task') || '';
   // F56: a pull request without an address: the press opens the task.
   if (act === 'task-open') { showPrjDrawer({ kind: 'task', key: id, back: b.id || null }, myMountToken); return true; }
-  if (act === 'copy-goal' || act === 'copy-goal-next') { prjCopy(b, goalPrompt({ domain: state.activeDomain, project: state.activeProject, next: act === 'copy-goal-next' }), 'Copied — paste it and finish its last sentence'); return true; }
+  if (act === 'copy-goal' || act === 'copy-goal-next') { prjCopy(b, goalPrompt({ domain: state.activeDomain, project: state.activeProject, next: act === 'copy-goal-next', done: ((prjTasksResp() || {}).tasks || []).some((t) => t.state === 'done') }), 'Copied — paste it and finish its last sentence'); return true; }
   if (act === 'panel-at') { prjGoTo(b.getAttribute('data-at')); return true; }
   if (act === 'task-copy-merged') {
     const tr = prjTasksResp(); const t = tr && (tr.tasks || []).find((x) => x && x.id === id);

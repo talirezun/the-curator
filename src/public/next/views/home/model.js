@@ -1030,6 +1030,7 @@ export const TASK_MARK = Object.freeze({
   'merged': Object.freeze(['ready', TASK_STATES[3]]),
   'blocked': Object.freeze(['needs-you', TASK_STATES[4]]),
   'canceled': Object.freeze(['off', TASK_STATES[5]]),
+  'done': Object.freeze(['ready', TASK_STATES[6]]),
 });
 export const TASK_ID_RE = /^T-\d{3,}$/;
 /** Blocked always waits on you (§2.4 rule 5): the line says so. */

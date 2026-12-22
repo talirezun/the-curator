@@ -322,9 +322,9 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   ok(/T-006 reviewing Filter chips In review/.test(chipText('claude-code/macbook-pro-862f5b')), 'a reviewer\'s line reads "reviewing ‹title›" only because the server says `as: review`', chipText('claude-code/macbook-pro-862f5b'));
   ok(/T-005 Rate limit for search Blocked · asks you/.test(chipText('antigravity/mac-mini-4b1e')), 'another computer\'s save carries its task too; Blocked says it asks you', chipText('antigravity/mac-mini-4b1e'));
   ok(!/T-001/.test(h), 'a chat app never draws a task line (it is not an agent on a task)');
-  // Each of the six states: its word is the glossary's, its kind is the one the closed vocabulary files it under.
+  // Each of the seven states: its word is the glossary's, its kind is the one the closed vocabulary files it under.
   const states = Object.keys(HM.TASK_MARK);
-  ok(states.join() === 'todo,in-progress,in-review,merged,blocked,canceled', 'six task states, the wire values of §1.1', states);
+  ok(states.join() === 'todo,in-progress,in-review,merged,blocked,canceled,done', 'seven task states, the wire values of §1.1 (done: v4.22.0)', states);
   for (const st of states) {
     const t = HM.taskLineOf({ id: 'T-010', title: 'X', state: st });
     const word = st === 'blocked' ? 'Blocked' : t.word;

@@ -58,8 +58,18 @@ export const TASK_STATES = Object.freeze({
   'merged': Object.freeze({ kind: 'ready', word: 'Merged' }),
   'blocked': Object.freeze({ kind: 'needs-you', word: 'Blocked' }),
   'canceled': Object.freeze({ kind: 'off', word: 'Canceled' }),
+  // v4.22.0: its agent finished it and nothing is left (no merge, no review).
+  'done': Object.freeze({ kind: 'ready', word: 'Done' }),
 });
-export const STATE_ORDER = Object.freeze(['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled']);
+export const STATE_ORDER = Object.freeze(['todo', 'in-progress', 'in-review', 'merged', 'done', 'blocked', 'canceled']);
+/** Nothing is left to do on it: merged, or finished with nothing to merge. */
+export const isFinished = (t) => !!t && (t.state === 'merged' || t.state === 'done');
+/** A finished task that still waits (in review): what for. '' when it is not one. */
+export function finishedWaits(t, reviewer = '') {
+  if (!t || t.done !== true || t.state !== 'in-review') return '';
+  if (t.pr && str(t.pr.label)) return 'Finished · waits for its merge';
+  return reviewer ? 'Finished · waits for the review by ' + reviewer : 'Finished · waits for its merge';
+}
 const stateOf = (s) => (Object.prototype.hasOwnProperty.call(TASK_STATES, s) ? s : 'todo');
 
 /** A task's marker: Blocked is ◆ at once (Q5); In review that YOU merge is ◆ Needs you. */
@@ -413,6 +423,7 @@ export function taskDrawerParts(m, id, o = {}) {
   else if (!need && tm && str(t.waitsFor)) line = 'It ' + WAITS_FOR(t.waitsFor) + '.';
   else if (t.state === 'todo') line = after.length ? 'Starts after ' + after.join(', ') + '.' : 'Not started yet.';
   else if (t.state === 'canceled') line = 'Stopped on purpose.';
+  else if (finishedWaits(t, reviewer)) line = finishedWaits(t, reviewer) + '.';
   else if (o.way && o.way.took) line = o.way.took;
   else if (t.source === 'github') line = (m.orchestrator ? m.orchestrator.harness : 'The agent that plans') + ' updates the plan at its next check-in.';
 
@@ -445,7 +456,7 @@ export function taskDrawerParts(m, id, o = {}) {
     extraHtml: (unseen && unseen.fix ? drawerNote('Then the app sees the merge by itself:', linkButton({ label: unseen.fix, attrs: { 'data-setup-door': JSON.stringify(codeDoor(t)) } })) : '') + extra.body, text: h ? h.text : '', waiting: !!(h && h.waiting),
     forAgents: t.source ? 'Its state comes from ' + (t.source === 'report' ? 'the agent’s own report' : t.source === 'github' ? 'GitHub; the plan still says In review' : 'the plan') + '.' + (m.spec.version !== null ? ' Plan version ' + m.spec.version + ' (SPEC.md).' : '') : '',
     trail: way ? [] : o.trail,
-    note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : t.state === 'merged' || t.state === 'canceled' ? 'No handoff of ' + t.id + ' is kept here.' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',
+    note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : isFinished(t) || t.state === 'canceled' ? 'No handoff of ' + t.id + ' is kept here.' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',
   });
   const end = extra.end.slice();
   // F56: a press that would open this same drawer never stands in it.

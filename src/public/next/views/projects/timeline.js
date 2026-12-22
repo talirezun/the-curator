@@ -176,6 +176,7 @@ export function taskWay(t, o = {}) {
       const w = reviewWords(who, x.review, !later && !(t.reviewed && t.reviewed.outdated !== false)); add(s.at, w.kind === 'changes' ? 'needs-you' : 'waiting', w.text, head); reviewed.add(Date.parse(s.at)); continue;
     }
     if (x.state === 'released') { add(s.at, 'off', who + ' gave it back', head); begun.delete(who); } else if (x.state === 'blocked') add(s.at, 'needs-you', who + ' asked', head);
+    else if (x.state === 'done') add(s.at, 'ready', 'Finished it', head);
     else if (x.state === 'in-review') add(s.at, 'waiting', 'In review', head || (t.pr && t.pr.label ? 'pull request ' + t.pr.label : ''));
     else if (x.state) { add(s.at, 'state', who + (begun.has(who) ? ' saved' : ' started'), head, 0, who); begun.add(who); }
   }
