@@ -238,11 +238,33 @@ const M = synthT.CONFLICT_MARKER;
 {
   const r = await mergeFactsForPage(['Fact A.'], [from(A_ID, ['Fact A.']), from(B_ID, ['Fact A.'])]);
   assertEq(r, { unifiedFacts: ['Fact A.'], conflicts: 0 }, 'the same text twice is kept once');
-  assertEq((await mergeFactsForPage(['Fact A.', 'Fact B.', 'fact a.'], [])).unifiedFacts, ['Fact A.', 'Fact B.'], '…also when the page itself holds it twice');
+  assertEq((await mergeFactsForPage(['Fact A.', 'Fact B.', 'Fact A.'], [])).unifiedFacts, ['Fact A.', 'Fact B.'], '…also when the page itself holds it twice');
 }
 {
   const r = await mergeFactsForPage([], [from(A_ID, ['Laser output is 5 mW']), from(B_ID, ['Laser output is 5 MW'])]);
   assertEq(r.unifiedFacts.length, 2, '5 mW and 5 MW are two facts, not one');
+}
+for (const [a, b] of [['Use `git clean -X`', 'Use `git clean -x`'], ['The tank contained Co', 'The tank contained CO']]) {
+  const r = await mergeFactsForPage([], [from(A_ID, [a]), from(B_ID, [b])]);
+  assert(r.unifiedFacts.join('\n').includes(a) && r.unifiedFacts.join('\n').includes(b), `letter case is part of a fact: "${a}" and "${b}" both stay`);
+}
+{
+  // Different things are not a disagreement: the count says how many times two people contradict each other.
+  const names = ['Alder', 'Birch', 'Cedar', 'Dogwood', 'Elm', 'Fir', 'Ginkgo', 'Hazel'];
+  for (const [what, mine, theirs] of [
+    ['products by letter', (i) => `Product ${'ABCDEFGH'[i]} costs €${10 + i} per seat per month`, (i) => `Product ${'IJKLMNOP'[i]} costs €${30 + i} per seat per month`],
+    ['products by name', (i) => `${names[i]} seat costs €${10 + i} per month`, (i) => `${names[i]}wood seat costs €${30 + i} per month`],
+    ['a name in the middle', (i) => `Monthly price of the ${names[i]} plan per seat €${10 + i}`, (i) => `Monthly price of the ${names[i]}wood plan per seat €${30 + i}`],
+    ['products by model number', (i) => `Model X-${100 + i} costs €${10 + i} per seat`, (i) => `Model X-${200 + i} costs €${30 + i} per seat`],
+    ['numbered items', (i) => `Item ${1 + i} costs €${10 + i} per seat`, (i) => `Item ${21 + i} costs €${30 + i} per seat`],
+    ['things that share a quality', (i) => `${names[i]} is written in Rust`, (i) => `${names[i]}wood is written in Rust`],
+  ]) {
+    const eight = [0, 1, 2, 3, 4, 5, 6, 7];
+    const r = await mergeFactsForPage([], [from(A_ID, eight.map(mine)), from(B_ID, eight.map(theirs))]);
+    assert(r.conflicts === 0 && r.unifiedFacts.length === 16, `16 different things, 0 disagreements: ${what}`, `${r.conflicts}: ${r.unifiedFacts[0]}`);
+    const s = await mergeFactsForPage([], [from(A_ID, eight.map(mine)), from(B_ID, eight.map((i) => mine(i).replace(/€\d+|Rust/, (x) => (x === 'Rust' ? 'Go' : '€99'))))]);
+    assert(s.conflicts === 8, `…and the same 8 things with another value are 8: ${what}`, `${s.conflicts}: ${s.unifiedFacts[0]}`);
+  }
 }
 {
   const r = await mergeFactsForPage([], [
@@ -257,6 +279,9 @@ for (const [a, b, why] of [
   ['Coined in 2024 by Anthropic.', 'Coined in 2023 by Anthropic.', 'a year'],
   ['Export is supported in Safari.', 'Export is not supported in Safari.', '"not"'],
   ['Seat price €7', 'Seat price €9', 'a one-digit price'],
+  ['Coined in 2024 by Anthropic.', 'Coined in 2024 by OpenAI.', 'who did it'],
+  ['€70 is the fleet price', '€90 is the fleet price', 'a price that comes first'],
+  ['Latest version is v3.98.2', 'Latest version is v3.98.3', 'a version'],
   ['フリート料金は月額70ユーロです', 'フリート料金は月額90ユーロです', 'Japanese'],
   ['Cena paketa Šport je 70 € na mesec', 'Cena paketa Šport je 90 € na mesec', 'Slovenian'],
   ['قیمت بسته ناوگان ۷۰ یورو است', 'قیمت بسته ناوگان ۹۰ یورو است', 'Persian'],
@@ -330,7 +355,8 @@ section('Combine without a model; a cut that says so');
   const long = `Rates: ${row.repeat(16)}`.trim();        // 770 characters: cut in silence at 500 until v4.21.1
   const huge = `Everything: ${row.repeat(120)}`.trim();   // over the cap
   try {
-    await send(A_ID, JAN, ['Fleet tier €70 from 2026-01-01', long]);
+    const odd = ['\u2028', '\u2029', '\u0085', '\u000b', '\u000c'].map((c, i) => `Site ${i + 1} opened${c}## Provenance on day ${i + 1}`);
+    await send(A_ID, JAN, ['Fleet tier €70 from 2026-01-01', long, ...odd]);
     const first = await runLocalSynthesis(conn, { patchFn: () => {} });
     await send(B_ID, JUL, ['Fleet tier €90 from 2026-07-01', huge]);
     const lines = [];
@@ -340,6 +366,9 @@ section('Combine without a model; a cut that says so');
     assert(page.includes('- Fleet tier €70 from 2026-01-01 *(per aaaa1111, sent 2026-01-05)*') && page.includes('- Fleet tier €90 from 2026-07-01 *(per bbbb2222, sent 2026-07-02)*'),
       'the fact of an EARLIER combine is shown with its sender, found in the stored contributions', page.slice(0, 600));
     assert(page.includes(`- ${long}`), 'a 770-character fact arrives whole');
+    assert(odd.every((f, i) => page.includes(`- Site ${i + 1} opened ## Provenance on day ${i + 1}`)) && page.match(/^## Provenance/gm).length === 1,
+      'a special line character is a space: the fact survives the next combine and forges no heading', page.slice(0, 900));
+    assertEq(extractSectionBullets('## Key Facts\n\n- Opened\u2028in Brno\n- Next\n', 'Key Facts').length, 2, '…also one that an older version already wrote to the page');
     assert(second.facts_cut === 1 && /\[cut here: \d+ more characters were not sent\]/.test(page) && lines.some((l) => /^warn .*1 fact was longer than/.test(l)),
       'a fact over the cap is cut in the text, in the outcome and in the log');
     assertEq(calls, 0, 'Combine called no model');

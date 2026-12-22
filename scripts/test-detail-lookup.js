@@ -150,7 +150,7 @@ section('§4 the reach table (synthetic)');
   }
   for (const q of ['What happened in 2025?', 'Where is 10% mentioned?', 'How many people agree with the plan in 2025?', 'What was the coffee price in Zanzibar in 2025?', 'Tell me about agents and patience']) {
     const x = L.lookUp(pages, q, { max: 12 });
-    ok(J(x.absent) === J(q.includes('Zanzibar') ? ['Zanzibar'] : []), `what stands on no page is named, and only that: "${q}"`, J(x.absent));
+    ok(J(x.absent) === '[]', `a name that stands on no page is never denied: it may be written in another case: "${q}"`, J(x.absent));
     ok(x.hits.length === 0, `★ too common, or not here: no line at all: "${q}"`, J(x.hits.slice(0, 2)));
   }
 }
@@ -288,6 +288,52 @@ section('§8 every detail of a text');
   ok(J(L.extractDetails(code).filter((x) => x.kind === 'identifier').map((x) => x.raw).sort()) === J(['/webhooks/orders', 'MAX_RETRIES', 'auth.token_ttl', 'search-api']), 'identifiers without a digit: in backticks or with an underscore, never a plain hyphenated word', J(L.extractDetails(code)));
   ok(J(L.detailsMissingFrom(code, ['`search-api`, max_retries = 30, /webhooks/orders']).filter((x) => x.kind === 'identifier').map((x) => x.raw)) === '["auth.token_ttl"]', 'and looked for whole');
   ok(L.extractDetails('').length === 0 && L.detailsMissingFrom('', []).length === 0, 'an empty text has none');
+}
+
+// ── §9 the fixes of audit F1 ─────────────────────────────────────────────
+section('§9 "on no page" only when it is certain');
+{
+  const absent = (q, ...texts) => L.lookUp(texts.map((t, i) => page(`summaries/p-${i}.md`, `# Page\n\n${t}\n`)), q).absent;
+  for (const [q, line] of [
+    ['Kaj je v Ljubljani?', 'Ljubljana je mesto.'], ['Kdo je Žigo Novaka videl v Ljubljani?', 'V Ljubljano je prišel Žiga Novak.'],
+    ['Wer wohnt in Graz und Wien?', 'Grazer Notizen'], ['Kaj je bilo v Ljubljani 2025?', 'V Ljubljano smo šli leta 2025.'], ['Was macht die Stadt Zanzibar?', 'nothing'],
+    ['What of "Žigo Novaka"?', 'Žiga Novak runs it.'], ['Where is "glass notes"?', 'The **Glass** Notes series'],
+    ['What cost 47%?', 'It fell forty-seven percent.'], ['What cost 5,000 EUR?', 'It cost five thousand euros.'], ['Who counted 12.5 percent?', '| Share, % |\n|---|\n| 12.5 |'],
+    ['Who paid 1,250,000 EUR?', '| EUR million |\n|---|\n| 1.25 |'], ['What happened in season 2025?', 'The 2024/25 season.'],
+    ['What happened on 8 November 2026?', 'From 7 to 9 November 2026 we met.'], ['What happened on 8 November 2026?', '## November 2026\n\nThe eighth was quiet.'],
+    ['What happened on 8 November 2026?', 'on 8.11.26'], ['What happened on 8 November 2026?', 'le 8 novembre 2026'], ['How good is GPT-5.6?', 'The GPT family, 5.5 and 5.6.'],
+    ['What about Kiln 7?', 'Kilns 5, 6 and seven'],
+  ]) ok(absent(q, line).length === 0, `★ not certain, so not said: "${q}" beside "${line}"`, J(absent(q, line)));
+  ok(absent('What changed on 2026-11-05?').length === 0 && L.lookUp([page('summaries/a.md', '---\ncreated: 2026-11-05\naliases: [INV-2026-00417]\n---\n# A\n\nText.\n')], 'What of INV-2026-00417 on 2026-11-05?').absent.length === 0, 'what stands in a page\'s own data block is not denied');
+  for (const [q, term] of [['Which place recorded 7,777 visitors?', '7,777'], ['Which place recorded 1 234 567 visitors?', '1 234 567'], ['What happened on 1 January 1999?', '1 January 1999'], ['Who sent INV-2026-00999?', 'INV-2026-00999'], ['What is T-004?', 'T-004'],
+    ['Where is "copper lantern"?', 'copper lantern'], ['How good is GPT-9.7?', 'GPT-9.7'], ['What rose 63.4%?', '63.4%']]) {
+    ok(J(absent(q, 'Step 1 of 234 took 567 days in November 2026, said Ana.', 'GPT-5.6 cost 12.5% in 2025.')) === J([term]), `★ certain, so said: "${term}"`, J(absent(q, 'Step 1 of 234 took 567 days in November 2026, said Ana.', 'GPT-5.6 cost 12.5% in 2025.')));
+  }
+}
+section('§10 the excerpt says something');
+{
+  const Q = 'vacation MCP pagination completeness of search results';
+  const says = '- The complete search returned 350% more results than the first page.';
+  const link = '[[summaries/vacation-mcp-pagination-completeness-of-search-results]]';
+  for (const rel of [`- ${link} — source`, `- ${link} and [[vacation-mcp]]`, `Related: ${link}, [[search-results]]`, `- ${link} (summary)`, `- ${link}`, `- See [the notes](https://x.test/vacation-mcp-pagination-completeness-search-results).`]) {
+    const e = L.excerptFor(`# Result Completeness\n\nA concept.\n\n## Search results, pagination\n\n${says}\n\n## Related\n\n${rel}\n`, Q, 280);
+    ok(/350% more results/.test(e), `★ the sentence, not the link line "${rel.slice(0, 24)}…${rel.slice(-14)}"`, e);
+  }
+  const only = L.excerptFor('# Kiln prices\n\nThe licence went up twice.\n', 'kiln prices', 280);
+  ok(/Kiln prices/.test(only) && /The licence went up twice/.test(only), 'only a heading matches: the heading and what stands under it', only);
+  ok(/ziga-novak runs/.test(L.excerptFor('# Works\n\nA place.\n\n- [[ziga-novak]] runs the press.\n', 'ziga', 280)), 'only a link holds the word: its line, as before');
+  const noisy = look([page('concepts/c.md', `# C\n\n- [[gpt-5.6-launch]] — source\n`), page('concepts/d.md', '# D\n\n- We ran it on GPT-5.6 for a week.\n')], 'What ran on GPT-5.6?');
+  ok(noisy.length === 1 && /for a week/.test(noisy[0].line), '★ Ask: a link line is not a line that answers', J(noisy));
+  ok(look([page('concepts/c.md', '# C\n\n- [[ziga-novak]] runs the kiln in Brno.\n')], 'Who is Žiga?').length === 1, 'a sentence whose subject is a link still is');
+}
+section('§11 a figure written with spaces is one figure');
+{
+  for (const [q, line] of [['Which office had 1 234 people?', 'The office had 1 234 people.'], ['Which office had 1 234 people?', 'The office had 1,234 people.'], ['1 234 567', 'in all 1,234,567'], ['1,234,567', 'in all 1 234 567'], ['1\u202f234', 'in all 1.234'], ['1 234,50 EUR', '1,234.5 EUR']]) ok(find(q, line) !== null, `★ "${q}" finds "${line}"`);
+  for (const [q, line] of [['1 234 567', 'Step 1'], ['1 234', 'only 234 people'], ['1 234', 'Step 1 of 9']]) ok(find(q, line) === null, `★ "${q}" does not find "${line}"`, find(q, line));
+  const miss = (t, ...p) => J(L.detailsMissingFrom(t, p).map((x) => x.raw));
+  ok(miss('We are 1 234 567 people.', 'Step 1') === '["1 234 567"]' && miss('We are 1 234 people.', 'We are 234.') === '["1 234"]', '★ what an agent left out: a piece of a figure is not the figure', miss('We are 1 234 567 people.', 'Step 1'));
+  ok(miss('We are 234 people.', 'We are 1 234.') === '["234"]' && miss('In all 12,34,567.', 'Step 12') === '["12,34,567"]', '★ nor is a longer figure that ends in it', miss('We are 234 people.', 'We are 1 234.'));
+  ok(miss('1 234, 1 234 567 and 1,250', '1,234 then 1.234.567 and 1250') === '[]' && miss('rows 1,2,3', 'rows 1,2,3') === '[]', 'the same value in another form is there');
 }
 
 await H.close();
