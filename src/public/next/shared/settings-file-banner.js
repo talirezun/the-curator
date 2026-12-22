@@ -117,7 +117,7 @@ function paint(files) {
   if (!main || !viewRoot) return;
   const wrap = existing || document.createElement('div');
   wrap.id = BANNER_ID;
-  wrap.className = 'main-inner';
+  wrap.className = 'main-inner above-page';
   wrap.style.paddingBottom = '0';
   wrap.setAttribute('role', 'alert');
   wrap.innerHTML = '<div style="display:flex;flex-direction:column;gap:var(--space-6)">' + html + '</div>';

@@ -103,8 +103,8 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (669 suites total — 610 OFFLINE
-+ 15 LIVE_CI + 44 LIVE_LOCAL — thousands of assertions). One command runs them
+The Curator has an extensive battle-test suite (692 suites total — 627 OFFLINE
++ 15 LIVE_CI + 50 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
 `OFFLINE`/`LIVE_CI`/`LIVE_LOCAL` arrays at the top of
@@ -1163,7 +1163,7 @@ already has: `CLAUDE.md`'s v3.29.0 row says 25, and the object declares 30.
 | `ci-not-reachable` | the workflow would not run on a release branch, so the gate would wait on a run that never starts |
 | `changelog-row-missing` | `CLAUDE.md` has no FULL row for the version (an index line is a pointer, never the record) |
 | `version-fields-disagree` | `package.json`, **both** `package-lock.json` fields and `CLAUDE.md`'s `**Version:**` line do not all read one version. Two starting states are accepted and nothing between them: all on the old version (the script bumps all three), or all on the target (someone pre-bumped). A half-bumped tree is what makes `npm test` go red mid-release for a reason that reads like a test failure. v3.24.1 found the lock six releases stale in both fields |
-| `leanness-cap-exceeded` | more full changelog rows than `test-changelog-completeness.js`'s cap — 3, since 2026-09-23. At the cap it **warns** — *"the next release must archive first"* — rather than letting someone discover it mid-release. Archiving first means: move the OLDEST full row to the top of `CHANGELOG-ARCHIVE.md`'s table byte-for-byte, add that row's one-line index entry to the top of `docs/dev/release-index.md`, and update the kept/archived counts in both `CLAUDE.md` and the archive's header |
+| `leanness-cap-exceeded` | more full changelog rows than `test-changelog-completeness.js`'s cap — 1 (6, then 3, then 1). At the cap it **warns** — *"the next release must archive first"* — rather than letting someone discover it mid-release. Archiving first means: move the OLDEST full row to the top of `CHANGELOG-ARCHIVE.md`'s table byte-for-byte, add that row's one-line index entry to the top of `docs/dev/release-index.md`, and update the kept/archived counts in both `CLAUDE.md` and the archive's header |
 | `suite-counts-stale` | `scripts/check-doc-suite-counts.js` fails. Correct the **doc** to the measured numbers; never do that arithmetic by hand and never edit `run-tests.js` to match the doc |
 | `lock-diff-too-large` | the bump changed more of `package-lock.json` than the two version lines, i.e. npm re-resolved the tree. v3.24.1 hand-edited the lock for exactly this reason |
 | `claude-rewrite-failed` | the `CLAUDE.md` version-line rewrite did not produce exactly a one-line change, or did not survive a read-back |

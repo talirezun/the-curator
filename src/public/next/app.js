@@ -4268,7 +4268,7 @@ export function renderInstanceBanner(others) {
 
   const wrap = document.createElement('div');
   wrap.id = INSTANCE_BANNER_ID;
-  wrap.className = 'main-inner';
+  wrap.className = 'main-inner above-page';
   wrap.style.paddingBottom = '0';
   wrap.innerHTML =
     '<div role="status" style="display:flex;gap:var(--space-4);align-items:flex-start;' +
