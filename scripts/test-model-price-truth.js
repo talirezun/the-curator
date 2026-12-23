@@ -110,7 +110,6 @@ section('§2. The OpenRouter sync keeps the live price of every hand-priced id [
 
 const SOLAR = 'upstage/solar-pro4';
 const GLM = 'z-ai/glm-5.3-flash';
-const KIMI = 'moonshotai/kimi-k2-0905';
 // OpenRouter publishes plain decimals; String(2.7e-7) would be scientific.
 const perToken = (usdPerM) => (usdPerM / 1e6).toFixed(14).replace(/0+$/, '').replace(/\.$/, '');
 function rec(id, inPerM, outPerM) {
@@ -134,14 +133,13 @@ const checked = (id) => PRICES[id];
   eq(solarEntry.livePrice, null, 'before any sync: livePrice is null');
   eq(solarEntry.livePriceDiffers, null, '★ …and livePriceDiffers is NULL (not compared), never false ("matches")');
 
-  // Solar Pro 4 TRIPLES again on OpenRouter; GLM's headline drops; Kimi is unchanged.
+  // Solar Pro 4 TRIPLES again on OpenRouter; GLM's headline drops.
   const up = { input: checked(SOLAR).input * 3, output: checked(SOLAR).output * 3 };
   const down = { input: checked(GLM).input / 2, output: checked(GLM).output / 2 };
   await llm.syncOpenRouterCatalogue({
     fetchImpl: transport([
       rec(SOLAR, up.input, up.output),
       rec(GLM, down.input, down.output),
-      rec(KIMI, checked(KIMI).input, checked(KIMI).output),
       rec('zz-vendor/brand-new', 0.5, 2),
     ]),
   });
@@ -163,9 +161,6 @@ const checked = (id) => PRICES[id];
     '★ …but never LOWERS the quote: a headline may not be the endpoint that answers; a lower figure enters only from a bill');
   eq(llm.getModelPrice(GLM).output, checked(GLM).output, '…on either component');
 
-  eq(byId[KIMI].livePriceDiffers, false, 'an unchanged price reads as "compared, and matches" — false, not null');
-  eq(llm.getModelPrice(KIMI), checked(KIMI), '…and the quote is the checked figure itself');
-
   // Mixed: live output higher, input lower — each component takes the higher.
   llm.__testing.recordLiveStaticPrices({ [SOLAR]: { input: checked(SOLAR).input / 2, output: checked(SOLAR).output * 2 } },
     { listedAt: new Date().toISOString(), source: 'network' });
@@ -173,7 +168,9 @@ const checked = (id) => PRICES[id];
   eq(llm.getModelPrice(SOLAR).output, checked(SOLAR).output * 2, '…and the output takes the higher, live figure');
 
   // A listing that no longer carries the id clears its live figure.
-  await llm.syncOpenRouterCatalogue({ fetchImpl: transport([rec(KIMI, checked(KIMI).input, checked(KIMI).output)]) });
+  await llm.syncOpenRouterCatalogue({ fetchImpl: transport([rec(GLM, checked(GLM).input, checked(GLM).output)]) });
+  eq(byId[GLM].livePriceDiffers, false, 'an unchanged price reads as "compared, and matches" — false, not null');
+  eq(llm.getModelPrice(GLM), checked(GLM), '…and the quote is the checked figure itself');
   eq(byId[SOLAR].livePrice, null, '★ a sync that no longer lists the id CLEARS its live figure — rebuilt, never appended');
   eq(llm.getModelPrice(SOLAR), checked(SOLAR), '…and the quote returns to the checked price');
 
@@ -379,11 +376,6 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
       ['Its price tripled on 2026-09-16', NOT_A_RATE], // a dated historical event, recorded beside MODEL_PRICES
       ['GLM 5.3 Flash costs less', () => std('z-ai/glm-5.3-flash').input < std('upstage/solar-pro4').input],
     ],
-    'moonshotai/kimi-k2-0905': [
-      ['cost $0.107 against ~$0.048 for a normal run', NOT_A_RATE], // one measured run's bill, not a rate
-      ['the dearest OpenRouter model offered for building a wiki', () => std('moonshotai/kimi-k2-0905').input === maxIn(orBuild())],
-      ['Its price at least cannot surprise you', NOT_A_RATE],
-    ],
   };
 
   // The detector: any word or figure that makes a statement about money.
@@ -429,7 +421,6 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
     (falsified.length ? ` — FALSE NOW: ${falsified.join(' | ')}` : ''));
 
   // The two sentences the audit found false, by name.
-  ok(!/20x the pinned default/.test(byId['moonshotai/kimi-k2-0905'].note), 'the false "20x the pinned default" is gone from Kimi K2 0905');
   ok(!/cheapest model on either provider/.test(OFFERABLE_MODELS.gemini.map(e => e.note).join(' ')), 'the false "cheapest model on either provider" is gone');
   ok(!/\$0\.075|\$0\.03\/\$0\.12|nine tenths|a sixth/.test(OFFERABLE_MODELS.openrouter.map(e => e.note).join(' ')),
     'no OpenRouter note restates a rate or a ratio that the price table and its date now carry');

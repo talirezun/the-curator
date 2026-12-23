@@ -264,7 +264,7 @@ import { fmtCount, fmtTokenFigure } from '../shared/format.js';
 // and Chat's range is Chat's own function over the same pricer formula.
 import { typicalCostWords, TYPICAL_ARTICLE_BYTES } from './ingest.js';
 import { typicalAnswerRange, typicalRangeText } from './chat/model.js';
-import { answerCostUsd } from '../shared/answer-price.js';
+import { answerCostUsd, withDatedPrices } from '../shared/answer-price.js';
 // (v3.71.1: no direct docs-links import any more — every "Read more" on this
 // screen is the guide card inside an explainer, keyed in shared/explainers.js.)
 // The ONE age vocabulary and the ONE freshness scale (shared/age.js +
@@ -1718,7 +1718,7 @@ async function loadKeys(token, paint) {
     const res = await fetch('/api/config/api-keys');
     const data = await res.json();
     if (!isCurrentMount(token)) return;
-    state.keys = data;
+    state.keys = withDatedPrices(data);
     state.keysError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
@@ -2354,15 +2354,17 @@ function planningFacts(k) {
   const c = chatStartFacts(k);
   if (!c || !c.provider) return null;
   const pl = k && k.planning && typeof k.planning === 'object' ? k.planning[c.provider] : null;
-  if (!pl || typeof pl.model !== 'string' || !pl.model) return null;
+  // source 'answer': no model there was measured choosing pages, so the Ask model chooses
+  const own = !!pl && pl.source === 'answer';
+  if (!pl || (!own && (typeof pl.model !== 'string' || !pl.model))) return null;
   const list = (k.offerable && Array.isArray(k.offerable[c.provider])) ? k.offerable[c.provider] : [];
-  return { provider: c.provider, model: pl.model, picked: typeof pl.picked === 'string' && pl.picked ? pl.picked : null,
-    source: pl.source, label: buildModelDisplayName(k, { provider: c.provider, model: pl.model }) || pl.model, list };
+  return { provider: c.provider, model: own ? '' : pl.model, picked: typeof pl.picked === 'string' && pl.picked ? pl.picked : null,
+    source: pl.source, label: own ? 'your Ask model' : buildModelDisplayName(k, { provider: c.provider, model: pl.model }) || pl.model, list };
 }
 function planningRowHtml(k) {
   const f = planningFacts(k);
   if (!f) return '';
-  const meta = (f.source === 'picked' ? 'your pick' : f.source === 'moved' ? 'your pick moved to its successor' : 'the app\u2019s choice for ' + (providerLabel(f.provider) || f.provider))
+  const meta = (f.source === 'picked' ? 'your pick' : f.source === 'moved' ? 'your pick moved to its successor' : f.source === 'answer' ? 'no other model is chosen for ' + (providerLabel(f.provider) || f.provider) : 'the app\u2019s choice for ' + (providerLabel(f.provider) || f.provider))
     + ' · on a large wiki each answer first chooses the pages it reads; that step is priced with the answer';
   let control = '';
   if (f.list.length > 1) {
@@ -2373,12 +2375,13 @@ function planningRowHtml(k) {
       disabled: !!state.planningPickBusy,
       triggerClass: 'build-model-popup',
       minWidth: 320,
-      options: f.list.map((m) => ({
+      // OpenRouter has no choice of the app's, so "your Ask model" is the way back from a pick
+      options: (f.provider === 'openrouter' ? [{ value: '', label: 'Your Ask model', typeahead: 'your ask model', html: '<span class="lb-opt-label">Your Ask model</span>' }] : []).concat(f.list.map((m) => ({
         value: m.id, label: m.label || m.id, typeahead: (m.label || '') + ' ' + m.id,
         html: '<span class="lb-opt-label">' + escapeHtml(m.label || m.id) + '</span>' +
           '<span class="lb-opt-detail build-lb-id">' + escapeHtml(m.id) + '</span>' +
           '<span class="mono build-lb-price">' + escapeHtml(formatModelPrice(m.input, m.output) || 'price not published') + '</span>',
-      })),
+      }))),
       onChange: (value) => { onPickPlanningModel(f.provider, String(value || '')); },
     };
     pendingListboxes.push(cfg);
@@ -2433,7 +2436,6 @@ function recommendedAskRowsHtml(k) {
 }
 async function onPickPlanningModel(provider, model) {
   const token = myMountToken;
-  if (!model) return;
   state.planningPickBusy = true;
   state.planningPickError = '';
   render(token);

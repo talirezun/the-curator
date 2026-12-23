@@ -75,7 +75,7 @@ export const PLAN_HUB_SOURCES = 20;
 export const PLAN_HUB_SHARE = 0.4;
 /** A source that names the opened page's subject in its card or head ranks as if the question's words matched it this much more. */
 export const PLAN_NAMES_BONUS = 5;
-export const PLAN_FAILURES = Object.freeze(['provider', 'max-tokens', 'bad-reply', 'empty']);
+export const PLAN_FAILURES = Object.freeze(['provider', 'gone', 'max-tokens', 'bad-reply', 'empty']);
 // 'date' (fix round R3): the planner failed, and the code's date selection was read alone.
 export const PLAN_HOWS = Object.freeze(['planner', 'fallback', 'small-wiki', 'date']);
 

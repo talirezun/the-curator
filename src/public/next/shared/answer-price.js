@@ -56,6 +56,26 @@ function cacheMultipliers(provider) {
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
+/**
+ * A page that stays open over the end of a promotion (Gemini Flash 3.7 and 3.6 double on
+ * 1 January 2027) must not go on showing the price it loaded: every entry of a GET
+ * /api/config/api-keys answer that carries a dated standard price reads its own price at
+ * the moment it is shown, as the server's entries do (llm.js resolveModelPrice; UTC).
+ * Changes the answer in place and returns it.
+ */
+export function withDatedPrices(data) {
+  const lists = data && typeof data === 'object' && data.offerable && typeof data.offerable === 'object' ? Object.values(data.offerable) : [];
+  for (const e of lists.flat()) {
+    const from = e && typeof e.standardPriceFromIso === 'string' ? Date.parse(e.standardPriceFromIso + 'T00:00:00Z') : NaN;
+    if (!Number.isFinite(from) || num(e.standardInput) === null || num(e.standardOutput) === null) continue;
+    for (const [key, standard] of [['input', e.standardInput], ['output', e.standardOutput]]) {
+      const loaded = e[key];
+      Object.defineProperty(e, key, { enumerable: true, configurable: true, get: () => (Date.now() >= from ? standard : loaded) });
+    }
+  }
+  return data;
+}
+
 export function answerCostUsd(entry, provider, usage) {
   if (!entry || typeof entry !== 'object') return null;
   if (entry.free === true) return null;

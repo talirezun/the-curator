@@ -272,7 +272,7 @@ section('§7 a stronger model recommended for Ask (owner decision 2026-12-08): s
   const { AP } = await loadAnswerModules();
   const MW = await import('../src/public/next/views/chat/model.js');
   const fs = await import('node:fs');
-  ok(J(llm.RECOMMENDED_ASK_MODELS) === J({ gemini: 'gemini-3.7-flash', anthropic: 'claude-sonnet-5-5', openrouter: 'moonshotai/kimi-k2-0905' }), '★ ONE table: Gemini 3.7 Flash · Sonnet 5.5 · Kimi K2 (0905)', J(llm.RECOMMENDED_ASK_MODELS));
+  ok(J(llm.RECOMMENDED_ASK_MODELS) === J({ gemini: 'gemini-3.7-flash', anthropic: 'claude-sonnet-5-5' }), '★ ONE table: Gemini 3.7 Flash · Sonnet 5.5 · none on OpenRouter', J(llm.RECOMMENDED_ASK_MODELS));
   for (const [p, m] of Object.entries(llm.RECOMMENDED_ASK_MODELS)) {
     ok(llm.isOfferableModel(p, m) && llm.getModelPrice(m) && llm.getModelPrice(m).input > 0, `${p}: the recommendation is offerable and priced from the registry`, J(llm.getModelPrice(m)));
     ok(!llm.isLightAnswerModel(m), `${p}: the recommendation is not in the light tier`);

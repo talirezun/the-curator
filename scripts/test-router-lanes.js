@@ -267,7 +267,8 @@ eq(audit.failures.length, 0, 'every static offer and every fallback rung passes,
 // 19 → 17 on 2026-10-08: four Anthropic entries retired, Sonnet 5.5 and Opus 5.5 added.
 // 17 → 16 on 2026-11-07: Granite 4.0 H Micro, withdrawn by OpenRouter.
 // 16 → 14 on 2026-11-07: gemini-2.5-flash-lite and gemini-2.5-flash, 404 for new keys.
-eq(audit.offers.length, 14, 'the audit covers all 14 hand-typed offers');
+// 14 → 13 on 2026-12-23: Kimi K2 0905, gone from OpenRouter.
+eq(audit.offers.length, 13, 'the audit covers all 13 hand-typed offers');
 eq(audit.rungs.length, 6, '…and all 6 fallback rungs');
 ok(audit.rungs.every(r => r.offered === true),
   'every fallback rung is itself an offerable entry — a rung nobody could pick has been held to nothing');
@@ -336,7 +337,7 @@ section('§4. contextLength on every static entry — read from a provider, neve
   for (const p of ['gemini', 'anthropic', 'openrouter']) {
     for (const e of (llm.OFFERABLE_MODELS[p] || [])) ALL.push({ p, e });
   }
-  eq(ALL.length, 14, 'fourteen hand-typed entries (gemini-2.5-flash-lite and gemini-2.5-flash retired 2026-11-07; Granite withdrawn 2026-11-07; minimax/minimax-m3:free removed 2026-09-25; claude-haiku-5-5 added v3.82.0; four 2-gen-old Anthropic entries retired and Sonnet/Opus 5.5 added 2026-10-08)');
+  eq(ALL.length, 13, 'thirteen hand-typed entries (Kimi K2 0905 gone from OpenRouter 2026-12-23; gemini-2.5-flash-lite and gemini-2.5-flash retired 2026-11-07; Granite withdrawn 2026-11-07; minimax/minimax-m3:free removed 2026-09-25; claude-haiku-5-5 added v3.82.0; four 2-gen-old Anthropic entries retired and Sonnet/Opus 5.5 added 2026-10-08)');
   ok(ALL.every(({ e }) => Number.isInteger(e.contextLength) && e.contextLength > 0),
     'every one carries a positive integer context window');
   ok(ALL.every(({ e }) => e.contextLength >= 100000 && e.contextLength <= 10000000),
@@ -355,7 +356,7 @@ section('§4. contextLength on every static entry — read from a provider, neve
     // 200000 left with its retirement the same day).
     'claude-haiku-5-5': 1000000, 'claude-sonnet-5-5': 1000000, 'claude-opus-5-5': 1000000,
     'upstage/solar-pro4': 524288,
-    'z-ai/glm-5.3-flash': 1048576, 'moonshotai/kimi-k2-0905': 262144,
+    'z-ai/glm-5.3-flash': 1048576,
   };
   for (const [id, ctx] of Object.entries(PINNED)) {
     eq(byId.get(id), ctx, `${id} publishes ${ctx.toLocaleString()}`);

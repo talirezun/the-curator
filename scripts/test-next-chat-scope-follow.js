@@ -162,6 +162,7 @@ function makeSandbox(over = {}) {
     'let myMountToken = 1;\n' +
     'let sendAbort = null;\n' +
     'let sendStream = null;\n' +
+    'const withDatedPrices = (d) => d;\n' +
     extractConst(chatSrc, 'LS_DOMAIN') + '\n' +
     extractFunction(chatSrc, 'adoptActiveDomain') + '\n' +
     extractFunction(chatSrc, 'restorePinnedProject') + '\n' +

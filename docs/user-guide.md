@@ -2585,7 +2585,7 @@ When a wiki is too big to read whole (more than 50 pages, or more than 60,000 ch
   step 1 fails ─────────────────► matching words, and the answer says so
 ```
 
-- **Which model chooses.** A **planning model**: Gemini 3.7 Flash, Claude Haiku 5.5 or Kimi K2 on OpenRouter, for whichever provider answers you. Your answer stays on the model you chose. **Settings › AI model & keys**, says *Pages chosen by ‹model›*: on the page when it is your own pick (or your pick moved on to its successor), and under **All models and spending limits** when the app chose. You can change it there.
+- **Which model chooses.** A **planning model**: Gemini 3.7 Flash or Claude Haiku 5.5, for whichever provider answers you. On OpenRouter your Ask model chooses them itself, unless you pick another. Your answer stays on the model you chose. If the model that chooses is no longer offered, your Ask model takes over, and the answer says so under **What it read ›**. **Settings › AI model & keys**, says *Pages chosen by ‹model›*: on the page when it is your own pick (or your pick moved on to its successor), and under **All models and spending limits** when the app chose. You can change it there.
 - **Your newest writing, a month, a year.** For *"my latest five articles"* or *"what did I write in October?"* the app itself picks the sources by date and always reads them.
 - **While it runs** you see **Choosing pages…**, then *Reading 12 pages…*.
 - **The cost** is the total and its two parts: *Cost $0.0018 (choosing pages $0.0009 · answer $0.0009)*.
@@ -2600,7 +2600,6 @@ The default is *Gemini 3.5 Flash Lite*, and the app never changes your model wit
 |---|---|---|
 | **Gemini 3.7 Flash** | Yes, on Gemini | **23 of 31** test questions fully correct, 8 partly, 0 wrong. About **$0.028** and **24 s** a question |
 | **Claude Sonnet 5.5** | Yes, on Anthropic | Level with it on the same test, run through the MCP |
-| **Kimi K2** (OpenRouter) | Yes, on OpenRouter | Not measured yet |
 | **Gemini 3.5 Flash Lite** (default) | No | Cheaper and faster, less complete: roughly **14 of 31** |
 
 *One measurement on one test set: a comparison, not a guarantee for your wiki.*

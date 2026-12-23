@@ -5225,11 +5225,11 @@ section('§21  The collapsed row stands alone — reason and price unfolded, not
   }
   // (2026-11-07: floors 7/16/16 → 6/14/14 — gemini-2.5-flash-lite and
   // gemini-2.5-flash were retired, and 3.5 Flash Lite is no longer flagged.)
-  ok(checkedFlagged >= 6, `corpus: ${checkedFlagged} flagged rows checked — (a) is not vacuous`);
+  ok(checkedFlagged >= 5, `corpus: ${checkedFlagged} flagged rows checked — (a) is not vacuous`);
   // (2026-10-08: floors 18 → 16 — the Anthropic retirement removed four static
   // entries and the 5.5 generation added two.)
-  ok(checkedPrice >= 14, `corpus: ${checkedPrice} priced rows checked — (b) is not vacuous`);
-  ok(checkedNote >= 14, `corpus: ${checkedNote} rows with a long note checked — (c) is not vacuous`);
+  ok(checkedPrice >= 13, `corpus: ${checkedPrice} priced rows checked — (b) is not vacuous`);
+  ok(checkedNote >= 13, `corpus: ${checkedNote} rows with a long note checked — (c) is not vacuous`);
 
   // (d) ABSENT IS NOT ZERO, on the real screen. One shipping model has NO page
   // measurement at all; several have no latency. Their rows must omit the
@@ -5260,7 +5260,7 @@ section('§21  The collapsed row stands alone — reason and price unfolded, not
     }
     const withLat = ['gemini', 'anthropic', 'openrouter']
       .flatMap((p) => WIRE[p] || []).filter((m) => Number.isFinite(m.medianLatencyMs));
-    ok(withLat.length >= 3, `corpus: ${withLat.length} shipping models DO carry latency — the omission above discriminates`);
+    ok(withLat.length >= 2, `corpus: ${withLat.length} shipping models DO carry latency — the omission above discriminates`);
     for (const m of withLat) {
       // v3.72.0 (truth audit Chat F4): the clause names the call it timed.
       ok(/about \d+(m \d+)?s per call when adding a source, in our testing/.test(summaryOf(renderModelOption(m, 1, ''))),
@@ -5399,7 +5399,7 @@ section('§22  The filter — search first, and never a ranking we cannot suppor
   ok(CORPUS.length >= 190, `corpus: ${CORPUS.length} models — real scale, not a 4-row fixture`);
   const freeCount = CORPUS.filter((m) => m.free === true).length;
   ok(freeCount >= 6, `corpus contains ${freeCount} FREE models`);
-  ok(CORPUS.filter((m) => isCuratorMeasured(m)).length >= 8, // 10 before the two 2.5 Gemini retirements (2026-11-07); 11 before Granite (2026-11-07); 12 before minimax/minimax-m3:free was withdrawn (2026-09-25)
+  ok(CORPUS.filter((m) => isCuratorMeasured(m)).length >= 7, // 8 before Kimi K2 0905 (2026-12-23); 10 before the two 2.5 Gemini retirements (2026-11-07); 11 before Granite (2026-11-07); 12 before minimax/minimax-m3:free was withdrawn (2026-09-25)
 
     `corpus contains ${CORPUS.filter(isCuratorMeasured).length} MEASURED models`);
   ok(CORPUS.filter((m) => !isCuratorMeasured(m)).length >= 190,
@@ -5408,18 +5408,18 @@ section('§22  The filter — search first, and never a ranking we cannot suppor
   // ── 22a. SEARCH ───────────────────────────────────────────────────────
   const F = (over) => Object.assign({ q: '', sort: 'cheapest', measuredOnly: false }, over);
   ok(filterModels(CORPUS, F({})).length === CORPUS.length, 'an empty search filters nothing');
-  const kimi = filterModels(CORPUS, F({ q: 'kimi' }));
-  ok(kimi.length > 0 && kimi.every((m) => /kimi/i.test(m.id + m.label)),
-    `searching "kimi" narrows to ${kimi.length} rows and every one matches`);
-  ok(kimi.length < CORPUS.length, 'and it is genuinely a narrowing, not a no-op');
+  const glm = filterModels(CORPUS, F({ q: 'glm' }));
+  ok(glm.length > 0 && glm.every((m) => /glm/i.test(m.id + m.label)),
+    `searching "glm" narrows to ${glm.length} rows and every one matches`);
+  ok(glm.length < CORPUS.length, 'and it is genuinely a narrowing, not a no-op');
   const vendor = filterModels(CORPUS, F({ q: 'moonshotai' }));
   ok(vendor.length > 0 && vendor.every((m) => m.id.startsWith('moonshotai/')),
     `a VENDOR name works through the same box (${vendor.length} rows) — no separate 49-entry vendor control needed`);
   // Multi-term narrows rather than widens.
-  const two = filterModels(CORPUS, F({ q: 'moonshotai kimi' }));
-  ok(two.length <= vendor.length && two.every((m) => /kimi/i.test(m.id)),
+  const two = filterModels(CORPUS, F({ q: 'z-ai glm' }));
+  ok(two.length > 0 && two.length < filterModels(CORPUS, F({ q: 'z-ai' })).length && two.every((m) => /glm/i.test(m.id)),
     'two terms AND together');
-  ok(filterModels(CORPUS, F({ q: 'KIMI' })).length === kimi.length, 'search is case-insensitive');
+  ok(filterModels(CORPUS, F({ q: 'GLM' })).length === glm.length, 'search is case-insensitive');
   ok(filterModels(CORPUS, F({ q: 'zzzz-no-such-model' })).length === 0, 'a miss returns nothing');
   // A model with no label is still findable by id — absent is not a match and
   // not a crash.
@@ -5430,7 +5430,7 @@ section('§22  The filter — search first, and never a ranking we cannot suppor
 
   // ── 22b. MEASURED-ONLY — absent is ABSENT, never a zero score ─────────
   const onlyMeasured = filterModels(CORPUS, F({ measuredOnly: true }));
-  ok(onlyMeasured.length >= 8 && onlyMeasured.length < 40, // floor 10 -> 8: the two 2.5 Gemini retirements (2026-11-07)
+  ok(onlyMeasured.length >= 7 && onlyMeasured.length < 40, // floor 10 -> 8: the two 2.5 Gemini retirements (2026-11-07)
     `"Measured by The Curator" narrows ${CORPUS.length} to ${onlyMeasured.length}`);
   ok(onlyMeasured.every((m) => typeof m.jsonRaw === 'boolean'),
     'every model in the measured view carries a real measurement marker');
@@ -5756,7 +5756,7 @@ section('§23  Newest / Largest context — ranking a published fact, and REFUSI
   {
     const statics = (OFFERABLE_MODELS.gemini || []).concat(
       OFFERABLE_MODELS.anthropic || [], OFFERABLE_MODELS.openrouter || []);
-    ok(statics.length >= 14, `control: ${statics.length} hand-measured entries built — the module loaded`);
+    ok(statics.length >= 13, `control: ${statics.length} hand-measured entries built — the module loaded`);
     ok(statics.every((e) => Object.hasOwn(e, 'createdUnixSec') && e.createdUnixSec === null),
       'EVERY hand-typed entry carries `createdUnixSec: null` — the field is additive and absent means unpublished');
     // REVERSED FOR `contextLength` IN v3.45.0: every hand-typed entry now
@@ -5793,7 +5793,8 @@ section('§23  Newest / Largest context — ranking a published fact, and REFUSI
   const admittedN = setOpenRouterCatalogue(mintedAll.map((r) => r.spec));
   ok(admittedN.admitted === 4, 'corpus: all four fetched specs admitted through the REAL runtime path');
   const fetched = listOfferableModels('openrouter').filter((e) => e.id.startsWith('zzsort/'));
-  const staticRows = (WIRE.openrouter || []).concat(WIRE.gemini || []);
+  // one Anthropic row keeps the list at 12, where the filter bar appears (Kimi K2 0905 left, 2026-12-23)
+  const staticRows = (WIRE.openrouter || []).concat(WIRE.gemini || [], (WIRE.anthropic || []).slice(0, 1));
   const CORPUS = staticRows.concat(fetched);
   // The two unranked blocks are now DIFFERENT SETS, and each is named so an
   // assertion cannot silently point at an empty one:

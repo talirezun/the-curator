@@ -683,11 +683,11 @@ Limits: it finds words and figures, not meaning; a question about pages selected
 
 ## How does Ask choose the pages it reads?
 
-On a wiki too big for one answer, in two steps. Step 1: a planning model reads a short card of every page and picks the ones to read (a light model unless you pick another in Settings › AI model & keys › All models and spending limits). Step 2: those pages are read in order with a fair share of the budget each, and your chosen model writes the answer. Both calls are priced, shown as a range before you send. If planning fails, Ask falls back to keyword search and says "Pages were chosen by matching words".
+On a wiki too big for one answer, in two steps. Step 1: a planning model reads a short card of every page and picks the ones to read (Gemini 3.7 Flash or Claude Haiku 5.5; on OpenRouter your own Ask model; you can pick another in Settings › AI model & keys › All models and spending limits). Step 2: those pages are read in order with a fair share of the budget each, and your chosen model writes the answer. Both calls are priced, shown as a range before you send. If planning fails, Ask falls back to keyword search and says "Pages were chosen by matching words".
 
 "Latest" questions are dated by code: "my latest five articles" or "what did I write in October" takes the newest by publication date (or the day added), and "October" means the latest October on or before today.
 
-For the most accurate answers, choose a model tagged **Recommended for Ask**: Gemini 3.7 Flash, Claude Sonnet 5.5 or Kimi K2 on OpenRouter. The default stays Flash Lite and never changes by itself. In the maintainer's test of 31 questions on a 3,500-page wiki, Gemini 3.7 Flash answered 23 fully, 8 partly and none wrong, about $0.03 and 24 seconds a question; light models got about 14 fully right.
+For the most accurate answers, choose a model tagged **Recommended for Ask**: Gemini 3.7 Flash or Claude Sonnet 5.5. No OpenRouter model has been tested for this, so none carries the tag. (Kimi K2 0905, recommended before, is no longer offered by OpenRouter; anyone who had picked it was moved to Solar Pro 4 and told once.) The default stays Flash Lite and never changes by itself. In the maintainer's test of 31 questions on a 3,500-page wiki, Gemini 3.7 Flash answered 23 fully, 8 partly and none wrong, about $0.03 and 24 seconds a question; light models got about 14 fully right.
 
 ## I picked a domain but the answer came from another one
 
