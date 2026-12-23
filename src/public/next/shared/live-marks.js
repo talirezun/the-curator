@@ -28,7 +28,7 @@ export function createLiveMarks(env) {
       const m = await env.read();
       if (m && m.ok === true) {
         const before = was; was = m;   // null: the first look only learns the words
-        const changed = before ? { asks: m.asks !== before.asks, writes: m.writes !== before.writes, job: m.job !== before.job, running: m.running || null } : null;
+        const changed = before ? { asks: m.asks !== before.asks, writes: m.writes !== before.writes, job: m.job !== before.job, running: m.running || null, sentAt: m.sentAt || null } : null;
         if (changed && (changed.asks || changed.writes || changed.job)) {
           const t = env.now();
           await Promise.all([...followers].map(async (f) => { try { await f(changed); } catch (err) { env.error(err); } }));

@@ -82,11 +82,11 @@ export function watchLive(repaint, happened = null) {
     else if (heard.auto !== was.auto && d.auto.lastOutcome === 'sent' && isNews(heard.auto, now) && Date.parse(heard.auto) > seenRun) journey('page', 'there', heard.auto);
   };
   const view = () => liveView({ frame, auto, phone: currentSyncRun() ? null : syncSteps().phone, once });
-  /** A backup begins: followed from its first steps. One that is over: what it left, read once. */
+  /** A backup begins: followed from its first steps. One that came and went between two looks makes its one journey; what it left is read once. */
   const onMark = async (c) => {
     if (off) return;
     const jobs = [];
-    if (c.job) { if (c.running) { if (!currentSyncRun()) adoptServerSyncJob({ running: c.running }); } else if (!currentSyncRun()) jobs.push(readSyncStatus({ origin: 'live' })); }
+    if (c.job) { if (c.running) { if (!currentSyncRun()) adoptServerSyncJob({ running: c.running }); } else if (!currentSyncRun()) { if (!frame && isNews(c.sentAt, Date.now()) && Date.parse(c.sentAt) > seenRun) { seenRun = Date.now(); journey('page', 'there', c.sentAt); } jobs.push(readSyncStatus({ origin: 'live' })); } }
     if ((c.asks || c.writes) && happened) jobs.push(happened(c));
     await Promise.all(jobs);
   };

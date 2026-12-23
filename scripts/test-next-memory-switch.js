@@ -763,7 +763,7 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
       // v4.5.1: the kept index (nothing kept here, so loadIndex takes the
       // first-visit path this section is about) and its helpers, given
       // rather than `typeof`-guarded in the view (audit M3).
-      'let pendingProject = null;\nlet lastIndex = null;\nlet lastOpened = null;\n'
+      'let allWanted = false; const isPro = () => false;\nlet pendingProject = null;\nlet lastIndex = null;\nlet lastOpened = null;\n'
       + 'let renderedSignature = \'\';\nfunction screenSignature() { return \'\'; }\nfunction connectInSetup() {}\n'
       + lift('requestProject') + '\n'
       + lift('takePendingProject') + '\n'

@@ -78,7 +78,7 @@ await it('a write changes writes, and nothing else', () => { const a = words(); 
 await it('a job is told when it starts, with its steps, and when it ends', async () => {
   const a = words(); let mid; await runSyncJob('sync', async () => { mid = liveMarks({ watched: () => true }); });
   const z = liveMarks({ watched: () => true });
-  assert.notEqual(mid.job, a[2]); assert.equal(mid.running.kind, 'sync'); assert.notEqual(z.job, mid.job); assert.notEqual(z.job, a[2]); assert.equal(z.running, null);
+  assert.notEqual(mid.job, a[2]); assert.equal(mid.running.kind, 'sync'); assert.notEqual(z.job, mid.job); assert.notEqual(z.job, a[2]); assert.equal(z.running, null); assert.ok(Date.parse(z.sentAt) > 0); await runSyncJob('pull', async () => {}); assert.equal(liveMarks().sentAt, null, 'a backup that only fetched sent nothing');
 });
 await it('a look opens no file and starts no process', () => {
   const src = readFileSync(new URL('../src/brain/live-marks.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');

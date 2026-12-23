@@ -19,11 +19,14 @@ import { syncJobMark, getSyncJob } from './sync-job.js';
 
 const stat = (p) => { try { const s = statSync(p); return `${s.size}.${Math.round(s.mtimeMs)}`; } catch { return '-'; } };
 
+const SENDS = new Set(['sync', 'push']);
 export function asksMark() { try { return candidateUsageLogPaths().map(stat).join('|'); } catch { return '-'; } }
 
-/** `running`: the backup that goes now, as GET /api/sync/job gives it, or null. Never throws. */
+/** `running`: the backup that goes now, as GET /api/sync/job gives it, or null. `sentAt`: when the last backup a
+ *  person started had sent what it had (it may have come and gone between two looks), or null. Never throws. */
 export function liveMarks({ watched = watchKnowledgeFolder } = {}) {
   const asks = asksMark();
   let seen = false; try { seen = watched() === true; } catch { seen = false; }
-  return { asks, writes: String(writeEpoch()) + (seen ? '' : '+' + asks), job: syncJobMark(), running: getSyncJob().running };
+  const { running, last } = getSyncJob();
+  return { asks, writes: String(writeEpoch()) + (seen ? '' : '+' + asks), job: syncJobMark(), running, sentAt: last && last.state === 'done' && SENDS.has(last.kind) ? last.finishedAt : null };
 }
