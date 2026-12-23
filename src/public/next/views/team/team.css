@@ -132,7 +132,6 @@
 .tb-share-words { color: var(--text-3); font: var(--type-body-sm); }
 .tb-share { display: block; height: 5px; border-radius: 3px; background: var(--border-subtle); overflow: hidden; min-width: 80px; }
 .tb-share-fill { display: block; height: 100%; background: var(--brain-team); }
-.tb-share-pct { color: var(--text-3); font: var(--type-body-sm); }
 .tb-person-sent { width: 130px; flex: none; }
 .tb-asof { margin: var(--space-2) 0 0; color: var(--text-3); font: var(--type-body-sm); }
 

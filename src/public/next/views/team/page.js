@@ -322,15 +322,14 @@ function peopleHtml(p) {
   return '<div class="tb-card"><p class="tb-people-key">Pages sent · Share of pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</p>' + rows.map((r) => '<div class="tb-row tb-person">' +
     '<span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +
-    '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page sent' : ' pages sent') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share, true) + '</span>' +
+    '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page sent' : ' pages sent') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share) + '</span>' +
     '<span class="tb-row-line tb-person-sent">' + esc(r.sentText) + '</span>' +
     '<button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></div>').join('') + '</div>' + asOf;
 }
 
-function shareBar(pct, bare) {
+function shareBar(pct) {
   const p = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
-  return '<span class="tb-share" aria-hidden="true"><span class="tb-share-fill" style="width:' + p + '%"></span></span>' +
-    (bare ? '' : '<span class="tb-share-pct">' + (Number.isFinite(pct) ? pct + '%' : '—') + '</span>');
+  return '<span class="tb-share" aria-hidden="true"><span class="tb-share-fill" style="width:' + p + '%"></span></span>';
 }
 
 function connectionHtml(c) {
@@ -435,9 +434,13 @@ export function connectionDrawer(m) {
     (m.tokenStateHtml ? '<span class="tb-row-state">' + m.tokenStateHtml + '</span>' : '') +
     (m.tokenDoorHtml ? '<span class="tb-row-act">' + m.tokenDoorHtml + '</span>' : '') + '</div>';
   const leaves = '<p class="tb-quiet">' + esc(m.leavesLine || '') + '</p>';
-  const facts = '<dl class="tb-facts tb-facts-1">' +
-    '<div class="tb-fact"><dt>Repository</dt><dd class="tb-mono">' + esc(f.repo || '—') + '</dd></div>' +
-    '<div class="tb-fact"><dt>Your copy</dt><dd class="tb-mono">' + esc(f.copy || '—') + '</dd></div>' +
+  // A Shared Brain kept in a folder has no repository: the fact says where it is.
+  const where = f.branch || f.repoUrl
+    ? '<div class="tb-fact"><dt>Repository</dt><dd>' + (f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repoName || f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repoName || f.repo) + '</span>') +
+      (f.branch ? ' · ' + esc(f.branch) : '') + '</dd></div>'
+    : '<div class="tb-fact"><dt>Where it lives</dt><dd>a folder on this computer · plain markdown the group shares</dd></div>';
+  const facts = '<dl class="tb-facts tb-facts-1">' + where +
+    '<div class="tb-fact"><dt>Your copy</dt><dd>' + esc(f.copy || '—') + '</dd></div>' +
     '<div class="tb-fact"><dt>Last combine run</dt><dd>' + esc(f.lastCombine || '—') + '</dd></div>' +
     '<div class="tb-fact"><dt>Pages that failed to send</dt><dd>' + esc(String(Number.isInteger(f.failed) ? f.failed : 0)) + '</dd></div></dl>';
   const admin = m.admin
