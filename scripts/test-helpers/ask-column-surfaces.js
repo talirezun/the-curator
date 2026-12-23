@@ -6,6 +6,8 @@
 // words) and test-ask-kit-controls.js (no control outside the kit), so the two
 // suites read the same markup. `composer(over)` lifts views/chat.js's composer
 // functions by their literal text (chat.js needs a browser to import).
+import './ask-model-globals.js';
+import { firstSightHtml } from '../../src/public/next/shared/model-chooser.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,18 +58,10 @@ export function composer(over = {}) {
   }, over);
   return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'askLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
     'modelDisplayLabel', 'providerDisplayLabel', 'button', 'costText', 'offerableEntries',
-    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml', 'reaskRowPriceText'].map((n) => extract(CHAT, n)).join('\n') +
-    '\nreturn { renderComposerHtml, composerQuietText, nextAnswerPriceRange, composerPrimaryButtonHtml, reaskRowPriceText, state };')(
+    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn { renderComposerHtml, composerQuietText, nextAnswerPriceRange, composerPrimaryButtonHtml, state };')(
     esc, () => '<svg></svg>', state, P.quietLineHtml, M.askLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel,
     D.lifted.modelDisplayLabel, (p) => p, BTN.button, BTN.costText, D.lifted.offerableEntries);
-}
-
-/** The Ask again dialog's list builder (views/chat.js renderModelMenuHtml) with a stand-in row body. */
-export function modelMenuHtml(rows, opts) {
-  const list = new Function('escapeHtml', 'icon', 'modelRowBodyHtml', 'formatModelSummary', 'providerWord', 'isChatDefaultRow', 'isRecommendedAskRow',
-    ['renderModelRowBodyHtml', 'renderModelOptionHtml', 'renderModelMenuHtml'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn renderModelMenuHtml;')(
-    esc, () => '<svg></svg>', () => '<span class="mr-body"></span>', () => '', (p) => p, () => false, () => false);
-  return list(rows, null, opts);
 }
 
 /** Every G surface, keyed by name. */
@@ -86,8 +80,9 @@ export function askColumnSurfaces() {
   };
 }
 
-/** The Ask again dialog's rows in re-ask mode (each priced per answer). */
+/** The Ask again list (v4.24.0: the one list of models, shared/model-chooser.js), each line priced per answer. */
 export function reaskDialogRows() {
-  const c = composer();
-  return modelMenuHtml(OFFERABLE.gemini.map((entry) => ({ provider: 'gemini', entry })), { starred: [], perAnswer: c.reaskRowPriceText });
+  const row = (e, k) => ({ provider: 'gemini', id: e.id, label: e.label, by: 'Google', state: 'tested', usd: 0.01, price: 'up to ' + (k + 1) + ' ¢', note: '', word: '', rise: null });
+  const picks = OFFERABLE.gemini.map(row);
+  return firstSightHtml({ ask: { line: { ...picks[0], gone: false }, picks, more: [], hidden: [], count: 3, round: null } }, { job: 'ask', again: true, canTry: false });
 }
