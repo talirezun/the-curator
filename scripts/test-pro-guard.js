@@ -184,7 +184,8 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
     'only on this computer': [{ ...base, sync: { configured: false } }, /only on this computer/],
     'automatic backup paused': [{ ...base, sync: { configured: true, needs: [], auto: { enabled: true, paused: 'waiting-for-back-up-now' } } }, /automatic backup paused/],
     'a bad day': [{ ...base, taskNeeds: question, sync: { configured: true, needs: [{ id: 'last-run-failed' }, { id: 'secret-in-repo' }], auto: { enabled: true, paused: 'failed' } } }, /The last backup failed/, { left: { known: true, projects: [], items: [item('harness:codex', 'red', 'Codex'), item('project:d/p', 'grey', 'p')] } }],
-    'nothing could be read': [{ ...base, domains: [], team: null, sync: null, missing: ['you', 'team', 'agents', 'tasks', 'backup'], known: [] }, /could not be read just now/],
+    'nothing could be read': [{ ...base, domains: [], team: null, sync: null, missing: ['you', 'team', 'agents', 'tasks', 'backup', 'presence'], known: [] }, /could not be read just now/],
+    'only the computers’ connection could not be read': [{ ...base, missing: ['presence'], known: [] }, /Your computers’ connection could not be read just now, so this list may miss something/],
     'Setup could not be read': [base, /Setup could not be read just now, so this list may miss something/, { left: { known: false, projects: [], items: [] } }],
     'Setup is still being read': [base, /Setup not checked yet/, { left: { known: false, projects: [], items: [] }, told: false }],
   };

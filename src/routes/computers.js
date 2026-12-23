@@ -546,7 +546,7 @@ export async function presencePayload(now = Date.now()) {
     cloud: await cloudState(),
     // v4.19.0 (F3, F4): the fast lane as shared/arrivals.js takes it, so "kept in step" and the
     // one door "Keep computers in step" are decided in one place.
-    lane: { ...(laneFactsIn || { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince: null }), backupConnected: comp.syncConfigured === true },
+    lane: { ...(laneFactsIn || { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince: null, unread: true }), backupConnected: comp.syncConfigured === true },
     ...(people.length ? { people } : {}),
     // v4.19.0: Home's node per way to travel; absent without a Team project.
     ...(teams.length ? { teams } : {}),
