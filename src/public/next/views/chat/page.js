@@ -1,26 +1,18 @@
 // views/chat/page.js — the Chat page's MARKUP, drawn from the shared kit
-// (phase 4 of the Simple/Pro redesign, CONTRACT-chat-v4, 2026-11-28).
+// (phase 4, 2026-11-28; ONE version for everyone since v4.23.0).
 //
 // DOM-FREE: every export returns a string. views/chat.js gathers its state,
-// asks views/chat/model.js what to say, and paints what this module draws;
-// scripts/test-chat-page.js renders the SAME functions in both modes for the
-// never-hide parity guard. Classes of its own are `chp-` and LAYOUT ONLY
-// (views/chat/chat-page.css); rows, notices, tables, the segmented control and
-// the page anatomy are the kit's.
-//
-// ── NEVER-HIDE (D1) ─────────────────────────────────────────────────────────
-// A warning, a cost, a refusal, a confirm and a press's outcome are drawn in
-// BOTH modes. What Pro adds here is data: the model and token figures of an
-// answer, each source's type and path, the "What was read" table, the head's
-// counts. Every cost element carries `data-never-pro`, so the parity guard
-// (scripts/test-helpers/pro-guard.js) checks its words reach Simple.
+// asks views/chat/model.js what to say, and paints what this module draws.
+// Classes of its own are `chp-` and LAYOUT ONLY (views/chat/chat-page.css);
+// rows, notices, the segmented control and the page anatomy are the kit's.
+// A warning, a cost, a refusal, a confirm and a press's outcome are always in
+// sight, never behind Options, a menu or a drawer.
 
 import { objectPage } from '../../shared/object-page.js';
-import { table } from '../../shared/table.js';
 import { notice } from '../../shared/notice.js';
 import { segmented } from '../../shared/tabs.js';
 import { fmtCount } from '../../shared/format.js';
-import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS, ADD_KEY_WORDS } from './model.js';
+import { STYLE_ORDER, STYLE_WORDS, ADD_KEY_WORDS } from './model.js';
 import { icon } from '../../shared/icons.js';
 import { pageKindTag } from '../../shared/page-kind.js';
 import { linkButton, iconButton, button, infoTip } from '../../shared/button.js';
@@ -35,21 +27,14 @@ function escapeHtml(s) {
 }
 
 /**
- * The head (Amendment 6, ASK-1/ASK-11/ASK-14/ASK-15): the kit's page anatomy —
- * the domain (identity dot + name) as the kicker, the conversation's title
- * with Ask's ⓘ right after it (the kit toggletip, "More about Ask ›" into the
- * drawer), then two kit secondary buttons: Show the map / Hide the map and
- * Save ▾. No primary here: the composer's Ask is the view's one primary.
- * Pro adds ONE meta line (views/chat/model.js proHeadLine). The head is a
- * container-query stack (`stack: 'container'`): under 640 px of COLUMN width
- * the buttons share the kicker's row and the title takes the full width, at
- * most two lines. The "↑ Q2 · ‹question›" line under it is drawn here and
- * shown only in the narrow column (views/chat/chat-page.css).
+ * The head: the conversation's title with Ask's ⓘ right after it, and Save ▾.
+ * The domain is on the composer (its dot and name), the map's door on each
+ * answer; while the conversation has no answer yet the map's door is here.
+ * The head follows its COLUMN's width (`stack: 'container'`). The "↑ Q2 ·
+ * ‹question›" line under it is shown only in the narrow column
+ * (views/chat/chat-page.css).
  *
- *   o.title       the conversation's title ("New chat" for none)
- *   o.dotClass    the domain's identity class (its RECORDED slot)
- *   o.domainName  the domain's name
- *   o.sentence    Pro's meta line ('' in Simple)
+ *   o.title       the conversation's title ("New conversation" for none)
  *   o.infoHtml    TRUSTED: the ⓘ (shared/button.js infoTip, key 'chat.page')
  *   o.mapHtml     TRUSTED: the map button (or the Off line), or ''
  *   o.actionHtml  TRUSTED: Save ▾ and its caption, or ''
@@ -58,13 +43,10 @@ function escapeHtml(s) {
 export function chatHeadHtml(o) {
   const x = o || {};
   const q = x.qline && typeof x.qline === 'object' && x.qline.text ? x.qline : null;
-  return '<div class="chp-head" id="chat-head" data-tip-bound data-chat-mode="' + (x.pro ? 'pro' : 'simple') + '">' +
+  return '<div class="chp-head" id="chat-head" data-tip-bound>' +
     objectPage({
-      identityDot: x.dotClass || '',
-      kicker: x.domainName || '',
       title: x.title || 'New conversation',
       titleInfo: x.infoHtml || '',
-      statusSentence: x.pro ? (x.sentence || '') : '',
       primaryAction: (x.mapHtml || '') + (x.actionHtml || ''),
       stack: 'container',
     }) +
@@ -82,94 +64,9 @@ export function qlineHtml(q) {
   '</p>';
 }
 
-/**
- * One answer's foot line.
- *   Simple: "Cost $0.002 · Copy · Ask again"
- *   Pro:    "$0.0021 · Flash Lite 3.5 · in 14,280 · out 310 · cached 9,900 · 3.8 s · Copy · Ask again"
- *
- *   o.costHtml   TRUSTED: the cost disclosure (views/chat.js costMarkHtml), or ''
- *   o.answeredBy Simple: the answering model's name when it is not the one
- *                the quiet line names ("answered by Flash 3.7"), or ''
- *   o.pro        Pro on
- *   o.modelLabel the model that answered (Pro)
- *   o.usage      { inputTokens, outputTokens, cachedReadTokens } or null (Pro)
- *   o.elapsedMs  how long the model call took, or null (Pro)
- *   o.copyHtml   TRUSTED: the Copy control
- *   o.reaskHtml  TRUSTED: the Ask again control, or ''
- */
-export function answerFootHtml(o) {
-  const x = o || {};
-  const items = [];
-  if (x.costHtml) {
-    items.push('<span class="chp-foot-item" data-never-pro>' + (x.pro ? '' : 'Cost ') + x.costHtml + '</span>');
-  }
-  // Simple: the model, only when it is not the one the quiet line names
-  // (views/chat.js answerMetaHtml decides; Pro names it on every answer).
-  if (!x.pro && x.answeredBy) {
-    items.push('<span class="chp-foot-item">answered by ' + escapeHtml(x.answeredBy) + '</span>');
-  }
-  if (x.pro) {
-    if (x.modelLabel) items.push('<span class="chp-foot-item">' + escapeHtml(x.modelLabel) + '</span>');
-    const u = x.usage && typeof x.usage === 'object' ? x.usage : null;
-    if (u) {
-      const tok = (label, v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0
-        ? '<span class="chp-foot-item chp-fig">' + label + ' ' + escapeHtml(fmtCount(v)) + '</span>' : '');
-      items.push(tok('in', u.inputTokens), tok('out', u.outputTokens));
-      if (u.cachedReadTokens) items.push(tok('cached', u.cachedReadTokens));
-    }
-    if (typeof x.elapsedMs === 'number' && Number.isFinite(x.elapsedMs) && x.elapsedMs >= 0) {
-      items.push('<span class="chp-foot-item chp-fig">' + escapeHtml(secondsText(x.elapsedMs)) + '</span>');
-    }
-  }
-  if (x.copyHtml) items.push('<span class="chp-foot-item">' + x.copyHtml + '</span>');
-  if (x.reaskHtml) items.push('<span class="chp-foot-item">' + x.reaskHtml + '</span>');
-  const list = items.filter(Boolean);
-  if (!list.length) return '';
-  return '<div class="chp-foot">' + list.join('<span class="chp-sep" aria-hidden="true">·</span>') + '</div>';
-}
-
-/** "3.8 s", "42 s", "6m 22s" — an answer's time, said as a person reads it. */
-export function secondsText(ms) {
-  const s = Math.max(0, ms) / 1000;
-  if (s < 10) return (Math.round(s * 10) / 10).toFixed(1) + ' s';
-  if (s < 60) return Math.round(s) + ' s';
-  const m = Math.floor(s / 60);
-  return m + 'm ' + Math.round(s - m * 60) + 's';
-}
-
-/**
- * "What was read for this answer" — Pro only, a kit table: read as (intent) ·
- * pages · characters · of budget, page text against its 60,000-character
- * budget and the catalogue against its 12,000. '' in Simple, and '' for an
- * answer written before the record existed (nothing is invented for it).
- */
-export function readTableHtml(read, index, pro) {
-  if (!pro) return '';
-  const rows = readRows(read);
-  if (!rows) return '';
-  return '<div class="chp-read">' + table({
-    id: 'chat-read-' + (Number.isInteger(index) && index >= 0 ? index : 0),
-    pro: true,
-    columns: [
-      { id: 'what', label: 'What was read for this answer' },
-      { id: 'pages', label: 'Pages', numeric: true },
-      { id: 'chars', label: 'Characters', numeric: true },
-      { id: 'budget', label: 'Of budget', align: 'right' },
-    ],
-    rows: rows.map((r) => ({ id: r.id, cells: { what: r.what, pages: r.pages, chars: r.chars, budget: r.ofBudget } })),
-  }) + '</div>';
-}
-
-/** A budget that cost this answer a page, said in BOTH modes (a kit notice), or ''. */
-export function readNoticeHtml(read) {
-  const line = readLimitedSentence(read);
-  if (!line) return '';
-  return notice({ tone: 'info', title: READ_LIMITED_TITLE, line });
-}
-
-/** The quiet line under the composer (views/chat/model.js quietLineText). With no key, its words are the door to Setup's API key step (v4.19.1, F47). */
+/** The line under the composer (views/chat/model.js askLineText), empty when nothing stands in the way. With no key, its words are the door to Setup's API key step (v4.19.1, F47). */
 export function quietLineHtml(text) {
-  return '<p class="chp-quiet" id="chat-quiet-line">' + quietLineInner(text) + '</p>';
+  return '<p class="chp-quiet" id="chat-quiet-line"' + (text ? '' : ' hidden') + '>' + quietLineInner(text) + '</p>';
 }
 export function quietLineInner(text) {
   const t = String(text || '');
@@ -178,7 +75,33 @@ export function quietLineInner(text) {
   return escapeHtml(t.slice(0, i)) + stateDoor('<span>' + escapeHtml(ADD_KEY_WORDS) + '</span>', { section: 'get-started', item: 'api-key', flow: 'api-key' }, { word: ADD_KEY_WORDS, id: 'chat-key-door' }) + escapeHtml(t.slice(i + ADD_KEY_WORDS.length));
 }
 
-/** Pro's answer length: Short · Balanced · Long (a kit segmented). */
+/**
+ * OPTIONS: one button on the composer, and the panel it opens above the
+ * controls: the model, the answer length and the project of the next question.
+ * What is not at its default is on the button's face, so it is never hidden.
+ *   o = { open, words: optionsWords(...) }
+ */
+export function optionsButtonHtml(o) {
+  const x = o || {};
+  const words = Array.isArray(x.words) ? x.words : [];
+  return button({ kind: 'secondary', size: 'sm', label: ['Options'].concat(words).join(' · '), id: 'chat-options-btn',
+    attrs: { 'aria-expanded': x.open ? 'true' : 'false', 'aria-controls': 'chat-options', ...(words.length ? { 'data-options-set': String(words.length) } : {}) } });
+}
+/** o = { modelHtml, lengthHtml, projectHtml (TRUSTED), line } — the project's host is always drawn (its list arrives later). */
+export function optionsPanelHtml(o) {
+  const x = o || {};
+  const opt = (label, html) => '<div class="chp-opt"><span class="chp-opt-k">' + escapeHtml(label) + '</span>' + html + '</div>';
+  return (x.modelHtml ? opt('Model', x.modelHtml) : '') +
+    opt('Answer length', x.lengthHtml || '') +
+    '<div class="chat-project-host" id="chat-project-host">' + (x.projectHtml || '') + '</div>' +
+    '<p class="chp-opt-line" id="chat-next-line">' + escapeHtml(x.line || '') + '</p>';
+}
+/** The project's row inside its host. */
+export function optionsProjectHtml(html) {
+  return html ? '<div class="chp-opt"><span class="chp-opt-k">Project</span>' + html + '</div>' : '';
+}
+
+/** The answer length: Short · Balanced · Long (a kit segmented). */
 export function lengthSegmentedHtml(active) {
   return '<span class="chp-len">' + segmented({
     id: 'chat-length',
@@ -252,16 +175,16 @@ export function mapButtonHtml(o) {
  * line when the map draws lighter than the setting chose (CN-17: the
  * off/unknown ○, never amber) with its ⓘ, and the buttons — Keep ▾ (CN-26,
  * its menu under it), Connect two notes, Clear the map, Full screen (or Leave
- * full screen · Esc), Close. Pro's chips moved into the stage's Layers panel
+ * full screen · Esc), Close. The old chips moved into the stage's Layers panel
  * (CN-25.1). In Connect the switch "The answer's pages · Connect two notes"
  * and the two page pickers (the kit's listbox, `pickersHtml`) take the head
  * line's place (c4).
  *   o = { view: 'answer'|'connect', streaming, hasAnswer, read, quoted,
  *         domainName, dotClass, tier, tierReason, mode, full, fullScreen,
- *         tipOpen, pro, selectedSaid, stateSaid, selHeadline, keep, keepOpen,
+ *         tipOpen, selectedSaid, stateSaid, selHeadline, keep, keepOpen,
  *         keepMenuHtml (TRUSTED), pickersHtml }
  * Every word is shared/constellation/model.js's (or keep-model.js's). Nothing
- * in the band is Pro-only.
+ * in the band is behind a mode.
  */
 export function mapHeadHtml(o) {
   const x = o || {};
@@ -275,7 +198,7 @@ export function mapHeadHtml(o) {
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
     : '';
   // CN-24/CN-25: the selection's size and a non-default Layers view are said
-  // in the head line in BOTH modes (Pro's chips moved into Layers, drawn by
+  // in the head line always (the old chips moved into Layers, drawn by
   // the stage, shown in both modes)
   // a selection answer's own head already opens with "N selected" (selHeadline):
   // the same words are not said twice on one band (integration, s3)
@@ -352,7 +275,7 @@ export function mapHeadHtml(o) {
  *   o = { state: 'pick'|'same'|'working'|'found'|'none'|'not-ready'|'failed',
  *         steps: [{ title, domainLabel, kind, dotClass, bridge }], domains,
  *         askHtml }
- * Every state says something in words; nothing here is Pro-only.
+ * Every state says something in words.
  */
 export function mapConnectPanelHtml(o) {
   const x = o || {};
@@ -415,7 +338,7 @@ export function hideListButtonHtml() {
   return button({ kind: 'quiet', size: 'sm', label: MAP_WORDS.hideList, id: 'chat-map-list-hide', attrs: { 'aria-expanded': 'true' } });
 }
 
-/** The panel's cost foot (H's `map.foot`), never Pro-only. */
+/** The panel's cost foot (H's `map.foot`). */
 export function panelFootHtml(costLineHtml) {
   return costLineHtml ? '<span class="chp-map-panel-foot" data-never-pro>' + costLineHtml + '</span>' : '';
 }
@@ -432,8 +355,7 @@ export function mapFailedHtml() {
 // card (k2). Every word is views/chat/selection-model.js's or
 // views/chat/keep-model.js's (or shared/constellation/model.js's); every
 // price is the kit's AI-paid button (shared/button.js). A refusal, a price
-// and an outcome carry `data-never-pro`: nothing here is Pro-only except the
-// research page's file path (contract §4).
+// and an outcome carry `data-never-pro`.
 
 /**
  * The chip above the instruction: "● 18 pages from the map ✕", the truth line
@@ -502,8 +424,8 @@ export function userChipHtml(o) {
  * and what it cost; its title; what it links ("Links the 8 quoted pages ·
  * added to the index · joins the map in a moment", then "on the map now");
  * every quoted page it could not link, by name and why; Open and Show on the
- * map. The file path only in Pro.
- *   o = { words, headline, title, links, notLinked: [string], path, pro, key }
+ * map (its file path is in the reader).
+ *   o = { words, headline, title, links, notLinked: [string], key }
  */
 export function keepOutcomeHtml(o) {
   const x = o || {};
@@ -513,7 +435,6 @@ export function keepOutcomeHtml(o) {
       (x.title ? '<p class="chp-keep-done-title">' + escapeHtml(x.title) + '</p>' : '') +
       (x.links ? '<p class="chp-keep-done-links" data-keep-links data-never-pro>' + escapeHtml(x.links) + '</p>' : '') +
       (Array.isArray(x.notLinked) && x.notLinked.length ? '<ul class="chp-keep-done-notlinked" data-never-pro>' + x.notLinked.map((t) => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>' : '') +
-      (x.pro && x.path ? '<p class="chp-keep-done-file"><code>' + escapeHtml(x.path) + '</code></p>' : '') +
       (x.path ? '<div class="chp-keep-done-acts">' +
         button({ kind: 'secondary', size: 'sm', label: w.open || 'Open', attrs: { 'data-keep-open': x.path } }) +
         button({ kind: 'secondary', size: 'sm', label: w.showOnMap || 'Show on the map', attrs: { 'data-keep-show': x.path } }) +

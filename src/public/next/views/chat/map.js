@@ -34,7 +34,7 @@
 // computer", and ONE paid follow-up "Ask about this link · ≈ $x" — an ordinary
 // Ask through the composer (deps.askText), priced on the button with the
 // composer's own typical-answer estimate (deps.priceRange); no new money path.
-// Pro's chips moved into the stage's Layers panel (CN-25, both modes); Ask
+// The old chips moved into the stage's Layers panel (CN-25); Ask
 // keeps the layers on this computer (POST /api/config/constellation `layers`)
 // and says a view that is not the Research view in the head line.
 //
@@ -63,11 +63,10 @@ import { button, costText } from '../../shared/button.js';
 import { wireSegmented } from '../../shared/tabs.js';
 import {
   MAP_WORDS, normalizeMapSetting, mapAvailable, provisionalSources, settleList, citeDiff,
-  unlinkedPaths, linkCounts, sourcesHeadWords, showNewTag, layoutFor, answerIndexFor, questionFor, readCountOf, SOURCES_WORDS,
+  unlinkedPaths, sourcesHeadWords, showNewTag, layoutFor, answerIndexFor, questionFor, readCountOf, SOURCES_WORDS,
 } from './map-model.js';
 import { renderAnswer, sourcesHtml, sourceByNumber, pageTypeOf } from '../../shared/answer.js';
 import { identitySlotClass } from '../../shared/sidebar.js';
-import { isPro } from '../../shared/pro.js';
 import { BRAINS } from '../../shared/brains.js';
 import { renderFoldRow } from '../../shared/section.js';
 import { readUnits } from '../../shared/cited-path.js';
@@ -112,7 +111,6 @@ function postSetting(body) {
  *   repaintThread()          renderThreadOnly on the current mount
  *   openSettings()           Settings › General, the map's section
  *   importStage()            optional: () => import(STAGE_URL) (a test seam)
- *   isPro()                  optional: the Pro switch (a test seam; shared/pro.js)
  *   askText(text)            optional: send `text` as an ordinary Ask (Connect's follow-up)
  *   priceRange()             optional: the composer's typical-answer estimate,
  *                            { low, high } | 'free' | null (views/chat/model.js)
@@ -132,7 +130,6 @@ export function createMapController(deps) {
   const d = deps || {};
   const state = d.state;
   const importStage = typeof d.importStage === 'function' ? d.importStage : () => import(STAGE_URL);
-  const pro = typeof d.isPro === 'function' ? d.isPro : isPro;
 
   let setting = normalizeMapSetting(lsGet(SETTING_KEY) || { mode: 'off' });
   let open = false;
@@ -451,7 +448,7 @@ export function createMapController(deps) {
 
   // ── KEEP YOUR RESEARCH (CN-26) ───────────────────────────────────────────
   const keep = { pending: null };
-  const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: Pro, "on the map now")
+  const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: "on the map now")
   let keepSeq = 0;
   const mirrorNow = () => { const r = domainRow(domainNow()); return !!(r && r.readonly === true); };
   const viewsNow = () => { const v = state.conversationViews; return v && v.id === state.activeConversationId && Array.isArray(v.views) ? v.views : []; };
@@ -491,7 +488,7 @@ export function createMapController(deps) {
     if (!c) return '';
     const w = KM.outcomeWords({ research: c.research, changes: c.changes, domainName: c.domainName, brainName: c.brainName, costText: c.costText,
       quoted: c.quoted, onMap: c.onMap, titleOf: (p) => (c.titles && c.titles.get(p)) || KM.slugOf(p) });
-    return keepOutcomeHtml(Object.assign({ words: KM.KEEP_WORDS, pro: pro(), key }, w));
+    return keepOutcomeHtml(Object.assign({ words: KM.KEEP_WORDS, key }, w));
   }
   /** k2: "joins the map in a moment" until the stage holds the page, then "on the map now"
    *  (contract §6 Q3): the stage marks it new and says when it reached the map
@@ -592,9 +589,19 @@ export function createMapController(deps) {
   }
   let settingRead = false;
   function buttonHtml() {
+    // v4.23.0: ONE door — each answer's own "Show on the map". The head has one
+    // only while the conversation has no answer yet.
+    if (available() && answerIndexes().length) return '';
     if (available()) return mapButtonHtml({ open, isNew: showNewTag(seen(), Date.now()), phone: typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full' });
     // Off, once this computer's setting has been read: one quiet line instead
     return settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true }) : '';
+  }
+  /** Focus to the map's door: the head's, else the answer's that was on the map, else the composer. */
+  function focusDoor(at) {
+    const n = document.getElementById('chat-map-btn')
+      || (Number.isInteger(at) && document.querySelector('#chat-thread [data-ans-map="' + at + '"]'))
+      || document.getElementById('chat-input');
+    if (n) n.focus({ preventScroll: true });
   }
   function refreshButton() {
     state.mapButtonHtml = buttonHtml();
@@ -606,6 +613,11 @@ export function createMapController(deps) {
       return;
     }
     if (offLine) offLine.remove();
+    if (!state.mapButtonHtml) {
+      const gone = b && (b.closest('.chp-map-entry') || b);
+      if (gone) { const had = document.activeElement === b; gone.remove(); if (had) focusDoor(); }
+      return;
+    }
     if (!b) {
       const acts = document.querySelector('#chat-head .kit-op-acts');
       if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml);
@@ -704,6 +716,8 @@ export function createMapController(deps) {
     return null;
   }
   function close(o) {
+    const last = answerIndexes().slice(-1)[0];
+    const from = shownIndex() === null ? last : shownIndex();
     open = false;
     cleared = false;
     full = false;
@@ -727,7 +741,7 @@ export function createMapController(deps) {
     refreshButton();
     if (!(o && o.remember === false)) { setting.mapOpen = false; lsSet(SETTING_KEY, setting); postSetting({ mapOpen: false }); }
     if (d.repaintThread) d.repaintThread();
-    if (o && o.focus) { const b = document.getElementById('chat-map-btn'); if (b) b.focus({ preventScroll: true }); }
+    if (o && o.focus) focusDoor(from);
   }
   function setFull(on) {
     if (!open) return;
@@ -767,8 +781,9 @@ export function createMapController(deps) {
         // the stage's own "Clear the map" (drawn only with its own head) tells Ask the same way
         onClearMap: () => clearMap(),
         obstacles: () => (el ? [el.querySelector('.chp-map-head'), el.querySelector('.chp-map-panel'), el.querySelector('.chp-map-tip:not([hidden])')] : []),
-        card: () => pro(),
-        pro: () => pro(),
+        // v4.23.0: one version of Ask — a page's card and the Layers rows' ⓘ are there for everyone
+        card: true,
+        pro: () => true,
         // CN-24 (owner Q1, 2026-12-06): the card's "Ask about this page ›" is
         // FREE — it makes the selection that one page and puts the cursor in
         // the instruction; the composer's "Ask about N pages · ≈ $x" is the
@@ -841,7 +856,7 @@ export function createMapController(deps) {
     else call('read', refs(domain, pages));
   }
 
-  // ── the layout: "not linked to the others" and Pro's link counts ─────────
+  // ── the layout: "not linked to the others"  ─────────
   // A domain with no layout yet (202) is ARRANGING: the band says so (audit
   // F2) and the layout is asked for again every LAYOUT_RETRY_MS while the map
   // is open; the moment it is there the stage reads it again (stage.refresh)
@@ -967,8 +982,7 @@ export function createMapController(deps) {
     if (!open || !feed || !feed.streaming || !feed.shown.length) return '';
     const list = feed.shown.map((s) => Object.assign({}, s, pageTypeOf(s.path)));
     return '<div id="chat-map-live-sources">' + sourcesHtml(list, [], {
-      detail: pro(),
-      map: { head: sourcesHeadWords(Object.assign({ quoted: list.length, streaming: true }, readFacts(null, feed.readPages, list))), more: true, words: SOURCES_WORDS },
+      map: { more: true, words: SOURCES_WORDS },
     }) + '</div>';
   }
   function paintStreamSources() {
@@ -991,25 +1005,18 @@ export function createMapController(deps) {
   function sourcesFor(i, m, sources) {
     const list = Array.isArray(sources) ? sources : [];
     const live = readListOf(m);
-    const rf = readFacts(m, live, list);
-    // ONE Sources head, map on or off: "8 quoted · 50 pages read"
-    // Off: the same head, and the quiet "Map is off · Turn on in Settings" by
-    // the Sources too, so it is seen at any scroll
     // the "and N more" fold keeps its open state across repaints by this key (F7)
     const foldKey = (state.activeConversationId || 'new') + ':' + i;
     // CN-24.10/24.11: an answer from a selection says so in its head, and a
-    // quoted page outside the selection says so on its row — Simple AND Pro,
+    // quoted page outside the selection says so on its chip,
     // map on or off (its own record, never a guess)
     const pin = m && m.role === 'assistant' && m.pinned && typeof m.pinned === 'object' ? m.pinned : null;
     const outside = SM.outsideNotes(pin, { earlier: W.OUTSIDE_SELECTION_EARLIER, outside: W.OUTSIDE_SELECTION });
-    const headOf = () => (pin && SM.selectedSourcesHead(pin, list.length)) || sourcesHeadWords(Object.assign({ quoted: list.length }, rf));
-    // Amendment 6 (H's sourcesHtml, §2.2): `show`, `keyHtml` and `after` are
-    // retired — "Show this answer on the map" is on the answer's action row,
-    // the colour key is in the Sources ⓘ, "Also read" is the read row. The
-    // layout is read whenever the map is AVAILABLE (open or not), so "stands
-    // alone" and Pro's "pages linking here" show with the map closed (§0.3);
-    // Off: neither (Q3).
-    const map = { head: headOf(), outside, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), readList: live };
+    // v4.23.0: a head only for an answer from a selection (the counts of every
+    // other answer are in "What it read ›"). The layout is read whenever the
+    // map is AVAILABLE (open or not), so "stands alone" shows with the map
+    // closed (§0.3); Off: not (Q3).
+    const map = { head: (pin && SM.selectedSourcesHead(pin, list.length)) || '', outside, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), readList: live };
     if (!available()) return list.length ? { map } : null;
     askLayout(domainNow());
     const shownIdx = open ? shownIndex() : null;
@@ -1023,8 +1030,6 @@ export function createMapController(deps) {
     const lay = layouts.get(domainNow()) || null;
     if (list.length && lay) {
       map.unlinked = unlinkedPaths(list.map((s) => s.path), lay);
-      const counts = linkCounts(lay);
-      map.linksIn = new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn]));
     }
     return { map };
   }
@@ -1040,6 +1045,7 @@ export function createMapController(deps) {
     // the composer was (re)drawn with the thread: the chip goes back in, and
     // a research page's card says what is true now (CN-24, CN-26)
     paintComposer();
+    refreshButton();
     if (keepCards.size) repaintKeepCards();
     if (!available()) return;
     if (feed && feed.streaming && state.sending) { paintStreamSources(); return; }
@@ -1051,7 +1057,7 @@ export function createMapController(deps) {
           if (feed.readPages) readOf.set(m, feed.readPages);
           feed.attached = true;
           // The read list just became this answer's: its Sources head and
-          // Pro's "Also read" say so on the next paint.
+          // "What it read ›" say so on the next paint.
           if (feed.readPages && d.repaintThread) queueMicrotask(() => d.repaintThread());
           break;
         }
@@ -1146,7 +1152,7 @@ export function createMapController(deps) {
       quoted: streaming ? feed.shown.length : sources.length,
       domainName: dom ? (dom.displayName || dom.slug) : domainNow(),
       dotClass: dom ? identitySlotClass(dom.identitySlot) : '',
-      tier, mode: setting.mode, full, tipOpen, pro: pro(),
+      tier, mode: setting.mode, full, tipOpen,
       view, tierReason,
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
       // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes
@@ -1212,7 +1218,7 @@ export function createMapController(deps) {
     const c = (state.conversations || []).find((x) => x && x.id === state.activeConversationId);
     return c && c.title ? String(c.title) : '';
   }
-  /** The quoted pages of the answers BEFORE answer `idx` in this chat (Pro's "Earlier in this chat"). */
+  /** The quoted pages of the answers BEFORE answer `idx` in this chat (the "Earlier in this chat" layer). */
   function earlierRefs(idx) {
     const out = []; let answers = 0;
     const end = Number.isInteger(idx) ? idx : (state.thread || []).length;
@@ -1369,7 +1375,6 @@ export function createMapController(deps) {
     const hm = headModel();
     const lay = layouts.get(domainNow()) || null;
     const unlinked = unlinkedPaths(list.map((s) => s.path), lay);
-    const counts = linkCounts(lay);
     const idx = hm.streaming ? null : shownIndex();
     // ASK-13: the SAME Sources block (H's sourcesHtml, `map.panel`: 320 px, no
     // columns), "Hide list", and the answer's cost at its foot (both modes)
@@ -1377,7 +1382,6 @@ export function createMapController(deps) {
     const panelMap = Object.assign({
       head: sourcesHeadWords({ quoted: list.length, read: hm.read, titleOnly: hm.titleOnly, atLeast: hm.atLeast, streaming: hm.streaming }),
       unlinked, words: SOURCES_WORDS, panel: true,
-      linksIn: new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn])),
     }, opts.map || {});
     // D1: the full-screen panel's numbers in the domain's colour too (m5 drew them grey)
     { const nc = numClassNow(); if (nc) panelMap.numClass = nc; }
@@ -1385,7 +1389,7 @@ export function createMapController(deps) {
     panelMap.headEnd = hideListButtonHtml();
     panelMap.foot = idx !== null && typeof d.costLine === 'function' ? panelFootHtml(d.costLine(idx) || '') : '';
     host.innerHTML = list.length ? mapPanelHtml({
-      sourcesHtml: sourcesHtml(list, [], Object.assign({}, opts, { detail: false, map: panelMap })),
+      sourcesHtml: sourcesHtml(list, [], { map: panelMap }),
       count: list.length, hidden: listHidden,
     }) : '';
   }
@@ -1550,7 +1554,7 @@ export function createMapController(deps) {
     e.preventDefault();
     setFull(false);
   }
-  /** Each answer's "Show this answer on the map" carries the ⤢ while the map
+  /** Each answer's "Show on the map" carries the ⤢ while the map
    *  opens full screen (a narrow window). The thread is not repainted on a
    *  resize, so the label follows the width here: the button's own text, in
    *  place — no repaint, no node replaced, focus untouched. */
@@ -1605,7 +1609,7 @@ export function createMapController(deps) {
   state.mapCompileDone = compileDone;
   // Amendment 6 (ASK-2): what Save ▾ asks of the map (views/chat/save-menu.js)
   state.mapIsOpen = () => open;
-  // Amendment 6: the answer's "Show this answer on the map" (H's action row)
+  // Amendment 6: the answer's "Show on the map" (H's action row)
   // and a Sources row's fly-to, and whether the map opens full screen here (a phone)
   state.mapShowAnswer = (at) => {
     if (!available() || !Number.isInteger(at)) return;
@@ -1624,6 +1628,7 @@ export function createMapController(deps) {
   state.mapIsFull = () => open && full;
   state.mapTitleOf = titleFromLayout;
   state.mapAvailable = () => available();
+  state.mapRefreshButton = refreshButton;
   state.mapQuotedNow = () => quotedNow();
   state.mapBeginKeep = beginKeep;
   state.mapCanSaveView = canSaveView;
@@ -1648,7 +1653,7 @@ export function createMapController(deps) {
     if (el) el.remove();
     el = null;
     if (open) { open = false; full = false; setRootAttrs(); }
-    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapPriceChanged', 'mapPlanNow', 'mapComposerChanged', 'mapPinned', 'mapUserChipHtml', 'mapCompileDone']) delete state[k];
+    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapRefreshButton', 'mapPriceChanged', 'mapPlanNow', 'mapComposerChanged', 'mapPinned', 'mapUserChipHtml', 'mapCompileDone']) delete state[k];
   }
 
   return {

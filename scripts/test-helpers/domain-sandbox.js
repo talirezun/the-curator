@@ -52,12 +52,10 @@ const LIFT = [
   'domainIsEmpty', 'domainDetailNow', 'goesToBrains', 'goesFromBrain', 'loadSharedList', 'openDomainDetail', 'closeDomainDetail',
   'onGoesTo', 'tabLabelFor', 'projectCount',
   'browseWindow', 'renderBanner', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
-  'onDomainProChange', 'changeRecordsWanted', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles', 'sharedBrainOfDomain',
+  'readPagesView', 'pagesAsTable', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles', 'sharedBrainOfDomain',
 ];
 const sandboxSrc = `
   let state = {};
-  let pro = false;
-  const isPro = () => pro;
   const calls = { setMain: [], fetch: [], renders: [], reader: [], focus: [], lifecycle: [], projectLc: [], loads: [], timers: [], nav: [], sbFlow: [] };
   let fetchAnswer = async () => ({});
   const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -123,14 +121,17 @@ const sandboxSrc = `
   ${extractConst(DOM, 'MIRROR_WARNING')}
   ${extractConst(DOM, 'BROWSE_RENDER_CAP')}
   ${extractConst(DOM, 'DOMAIN_TAB_KEY')}
+  ${extractConst(DOM, 'PAGES_VIEW_KEY')}
   ${LIFT.map((n) => extract(DOM, n)).join('\n')}
   return {
-    renderMain, switchDomainTab, onDomainMenu, domainMenuCfg, domainPageItems, ensureBrowseStats, openFileRow, onDomainProChange,
+    renderMain, switchDomainTab, onDomainMenu, domainMenuCfg, domainPageItems, ensureBrowseStats, openFileRow, pagesAsTable, localStorage,
     loadFiles, calls, onColumnsPick, reopenColumns, focusOffBody, refreshDomainFigures, retryFiles,
     openDomainDetail, closeDomainDetail, onGoesTo, loadSharedList, domainTabFor,
     setMount: (v) => { mountLive = v; }, setCols: (c) => { colsListbox = c; },
     setDoc: (d) => { document = d || defaultDocument; },
-    setState: (s) => { state = s; }, getState: () => state, setPro: (v) => { pro = v; },
+    setState: (s) => { state = s; }, getState: () => state, 
+    // Pages as rows or as a table: the choice kept on this computer
+    setTable: (v) => { localStorage.setItem(PAGES_VIEW_KEY, v ? 'table' : 'rows'); delete state.pagesView; },
     setFetch: (fn) => { fetchAnswer = fn; },
     setSbList: (fn) => { sbAnswer = fn; },
     reset: () => { for (const k of Object.keys(calls)) calls[k].length = 0; mountLive = true; colsListbox = null; document = defaultDocument; },
@@ -138,16 +139,16 @@ const sandboxSrc = `
 `;
 export const sb = new Function(
   'DOMAIN_TABS_ID', 'DOMAIN_TAB_IDS', 'DETAIL_IDS', 'domainTabItems', 'resolveDomainTab', 'domainStateLine', 'healthMark', 'goesToModel',
-  'filterPages', 'filterProjectFiles', 'pageRowModel', 'sortPagesForList', 'proPageRow', 'proProjectFileRow', 'showingLine', 'fileRows',
+  'filterPages', 'filterProjectFiles', 'pageRowModel', 'sortPagesForList', 'tablePageRow', 'tableProjectFileRow', 'showingLine', 'fileRows',
   'projectRowModel', 'totalBytes', 'PAGE_COLUMNS', 'FILE_COLUMNS', 'otherFilesLine', 'kindCounts', 'holdsParts', 'weekBuckets', 'sourcesLine',
-  'renderDomainHeader', 'domainMenuOptions', 'moreInProLine', 'pagesPanel', 'projectsPanel', 'asPanel', 'panelAttrs', 'detailAttrs', 'detailBackRow', 'tabLede',
+  'renderDomainHeader', 'domainMenuOptions', 'pagesPanel', 'projectsPanel', 'asPanel', 'panelAttrs', 'detailAttrs', 'detailBackRow', 'tabLede',
   'notice', 'renderListboxHtml', 'sortRows', 'nextSort', 'fmtCount', 'fmtSize', 'newProjectTarget',
   sandboxSrc,
 )(
   M.DOMAIN_TABS_ID, M.DOMAIN_TAB_IDS, M.DETAIL_IDS, M.domainTabItems, M.resolveDomainTab, M.domainStateLine, M.healthMark, M.goesToModel,
-  M.filterPages, M.filterProjectFiles, M.pageRowModel, M.sortPagesForList, M.proPageRow, M.proProjectFileRow, M.showingLine, M.fileRows,
+  M.filterPages, M.filterProjectFiles, M.pageRowModel, M.sortPagesForList, M.tablePageRow, M.tableProjectFileRow, M.showingLine, M.fileRows,
   M.projectRowModel, M.totalBytes, M.PAGE_COLUMNS, M.FILE_COLUMNS, M.otherFilesLine, M.kindCounts, M.holdsParts, M.weekBuckets, M.sourcesLine,
-  P.renderDomainHeader, P.domainMenuOptions, P.moreInProLine, P.pagesPanel, P.projectsPanel, P.asPanel, P.panelAttrs, P.detailAttrs, P.detailBackRow, P.lede,
+  P.renderDomainHeader, P.domainMenuOptions, P.pagesPanel, P.projectsPanel, P.asPanel, P.panelAttrs, P.detailAttrs, P.detailBackRow, P.lede,
   notice, renderListboxHtml, sortRows, nextSort, globalThis.fmtCount, fmtSize, P.newProjectTarget,
 );
 
@@ -194,13 +195,13 @@ export function shownHtml(html) {
     : '<' + n.tag + Object.entries(n.attrs).map(([k, v]) => ' ' + k + '="' + String(v).replace(/"/g, '&quot;') + '"').join('') + '>' + n.children.map(ser).join('') + '</' + n.tag + '>';
   return keep.map(ser).join('');
 }
-/** Render every tab this mode draws; returns { tabId: shown html }. */
-export function renderTabs(w, pro) {
-  sb.setPro(pro);
+/** Render every tab, Pages as a table or as rows; returns { tabId: shown html }. */
+export function renderTabs(w, table) {
+  sb.setTable(table);
   const out = {};
   sb.setState(world(w));
   const st = sb.getState();
-  const items = sb.domainPageItems(st.domains[0], st.readonlySet.has(st.activeSlug)).filter((t) => !t.pro || pro);
+  const items = sb.domainPageItems(st.domains[0], st.readonlySet.has(st.activeSlug));
   for (const t of items) {
     sb.setState(world(w));
     sb.getState().tab = t.id;

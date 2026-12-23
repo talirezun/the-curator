@@ -285,7 +285,7 @@ const E = {
     points: [
       { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new conversation.' },
       { icon: 'pencil', text: 'A pinned project adds its brief and **Foundations**, read but never changed.' },
-      { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
+      { icon: 'window', text: '**Options** sets the model, the answer length and a project.' },
     ],
     try: 'Ask “What do I know about …?” about something you added.',
     guide: { key: 'chat.page', heading: 'Ask your brain' },
@@ -425,7 +425,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'layers', text: 'In Pro, **Wiki**, **Foundations** and **All** switch what the table shows.' },
+      { icon: 'layers', text: '**Rows** or **Table** is your choice, kept on this computer.' },
       { icon: 'grow', text: 'Links between pages are what Obsidian draws as the graph.' },
     ],
     guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Foundations · All' },
@@ -882,10 +882,10 @@ const E = {
     guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
-  'domains.more-pro': {
-    label: 'What Pro adds here',
-    title: 'More in Pro',
-    lead: 'Pro shows every page in a table with its links and size, and this domain’s own files.',
+  'domains.health-checks': {
+    label: 'Which checks are clear',
+    title: 'The checks',
+    lead: 'Every look at this wiki runs these checks, without AI. A check with nothing open is clear.',
     guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
@@ -1100,7 +1100,7 @@ export const SCREEN_WORDS = [
   'This app', 'Checks',
   // v4.12.0 "computers": the new places' own words.
   'Copy the list', 'in use now', 'I use it',
-  // Phase 3 (the Domain page): the Pro Pages lens's middle word.
+  // Phase 3 (the Domain page): the Pages table's middle lens word.
   'Foundations',
   'the brief', 'The brief', 'Foundations', 'Project context', 'Knowledge', 'Handoffs', 'Save history',
   'Agent connections', 'What they read', 'Always read', 'When needed', 'Hidden', 'mirrored',
@@ -1146,6 +1146,8 @@ export const SCREEN_WORDS = [
   'Skills', 'Connection test', 'Tool activity', 'Test connection', 'Default domain for writes',
   // v4.13.0 — Agents' brain: the Handoffs tab and What they read's rows and link.
   'Handoffs', 'Latest handoff', 'Change window or budget…',
+  // v4.23.0: Ask's one options button, and the two forms of the pages list.
+  'Options', 'Rows', 'Table',
 ];
 
 // Frozen DEEPLY: a caller that could assign into this map would be a second,

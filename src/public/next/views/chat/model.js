@@ -1,19 +1,16 @@
 // views/chat/model.js — what the Chat page SAYS, decided from plain data
-// (phase 4 of the Simple/Pro redesign, CONTRACT-chat-v4, 2026-11-28).
+// (phase 4, 2026-11-28; ONE version for everyone since v4.23.0).
 //
 // DOM-FREE and import-light: scripts/test-chat-page.js runs every function
 // here in plain Node. views/chat.js gathers its state into these calls and
 // views/chat/page.js draws the answers from the shared kit.
 //
-// ── THE PAGE (owner decision D6) ────────────────────────────────────────────
-// Simple: the composer is the text box, the domain picker and Send, with ONE
-// quiet line under it naming the model and what an answer typically costs.
-// Pro adds the Project, Length and Model pickers, the per-answer internals
-// and a "What was read" table. A Pro setting that is not at its default is
-// STATED in the quiet line (D1), so Simple never runs on a setting it cannot
-// see.
+// ── THE COMPOSER ────────────────────────────────────────────────────────────
+// The text box, the domain, Options and Ask with its price. Options holds the
+// model, the answer length and the project; whichever is not at its default is
+// SAID on the Options button (optionsWords), so nobody asks on a setting they
+// cannot see.
 
-import { fmtCount } from '../../shared/format.js';
 import { formatUsdTypical } from '../../shared/format-usd.js';
 import { thinkingAllowance } from '../../shared/answer-price.js';
 
@@ -24,7 +21,7 @@ export const STYLE_WORDS = Object.freeze({ concise: 'Short', balanced: 'Balanced
 export const DEFAULT_STYLE = 'balanced';
 
 /**
- * A TYPICAL ANSWER, for the quiet line's "about $x–$y an answer" — never a bill.
+ * A TYPICAL ANSWER, for the Ask button's "about $x–$y an answer" — never a bill.
  *
  * A RANGE, because one figure is wrong both ways (v4.5.0 audit M1). What an
  * answer sends grows with the wiki and the conversation. The prompt
@@ -151,7 +148,7 @@ export const PLAN_WORDS = Object.freeze({
   /** the Ask button's tooltip and accessible description when it prices two calls */
   priceNote: 'The price includes choosing the pages to read (one AI call) and then the answer (a second).',
   planCost: 'choosing pages',
-  /** the quiet line under an answer on a LIGHT model (fix round R3; Simple and Pro) */
+  /** the quiet line under an answer on a LIGHT model (fix round R3) */
   lightLine: 'A stronger model answers more accurately — choose one for Ask',
   answerCost: 'answer',
 });
@@ -167,219 +164,72 @@ export function typicalRangeText(range) {
 }
 
 /**
- * THE QUIET LINE under the composer, in plain words (body font, no tokens):
- *
- *   "Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.0004–$0.009 an answer"
- *
- * plus every Pro setting that is not at its default, in words:
- *   · a model picked in Pro            → "runs on <model>, your pick"
- *   · an answer length other than Balanced → "answers Short" / "answers Long"
- *   · a project scope                  → "scoped to project <name>"
- *
- *   o.domainName   the domain the next answer reads
- *   o.modelLabel   the model the next answer runs on ('' when unknown)
+ * The options of the next question that are NOT at their default, in the words
+ * the Options button carries: ["Gemini 3.7 Flash", "Long", "project my-app"].
+ *   o.modelLabel   the model the next answer runs on
  *   o.modelPicked  true when that model was picked (not the default)
- *   o.price        typicalAnswerRange(...) for that model: { low, high },
- *                  'free', or null (no published price: no figure is said)
  *   o.style        the answer length ('balanced' by default)
  *   o.project      the project the next answer is scoped to, or null
- *   o.noModel      true when no provider can answer (no key): says so
  */
-export function quietLineText(o) {
+export function optionsWords(o) {
   const x = o || {};
-  const parts = [];
-  parts.push('Answers from your ' + (x.domainName || 'domain') + ' pages');
-  if (x.noModel) {
-    parts.push(ADD_KEY_WORDS);
-    return parts.join(' · ');
-  }
-  if (x.modelLabel) parts.push('runs on ' + x.modelLabel + (x.modelPicked ? ', your pick' : ''));
-  const priceText = typicalRangeText(x.price);
-  if (priceText) parts.push(priceText);
-  const style = STYLE_ORDER.includes(x.style) ? x.style : DEFAULT_STYLE;
-  if (style !== DEFAULT_STYLE) parts.push('answers ' + STYLE_WORDS[style]);
-  if (typeof x.project === 'string' && x.project) parts.push('scoped to project ' + x.project);
-  return parts.join(' · ');
-}
-
-/** No key yet: the words (and, on the page, the door to Setup). */
-export const ADD_KEY_WORDS = 'add an API key to ask';
-
-/** How the retrieval read the question — `read.intent` in words. */
-export const ASKED_AS = Object.freeze({ enumerate: 'a list', decision: 'a decision', synthesis: 'an explanation', recent: 'newest first' });
-
-/**
- * A part of a budget as a whole percent: never 0 for a non-zero part, never
- * "100%" for a part over the budget or under it (audit minor 2: "12,043 …
- * 100% of 12,000"). Only an exact fit reads 100%.
- */
-export function budgetPercent(part, budget) {
-  if (!(typeof part === 'number' && part >= 0) || !(typeof budget === 'number' && budget > 0)) return null;
-  const p = Math.round((part / budget) * 100);
-  if (part > 0 && p === 0) return 1;
-  if (part > budget && p <= 100) return 101;
-  if (part < budget && p >= 100) return 99;
-  return p;
-}
-
-/**
- * The "What was read for this answer" rows, from the answer's stored `read`
- * record (src/brain/chat.js normalizeReadRecord), or null for an answer
- * written before it was recorded. Sizes are CHARACTERS: the unit both budgets
- * are counted in.
- */
-export function readRows(read) {
-  if (!read || typeof read !== 'object' || typeof read.intent !== 'string' || !Object.hasOwn(ASKED_AS, read.intent)) return null;
-  const num = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
-  if (num(read.pages) === null || num(read.pageChars) === null || !num(read.pageBudget)
-    || num(read.cataloguePages) === null || num(read.catalogueChars) === null || !num(read.catalogueBudget)) return null;
-  const digests = num(read.digests) || 0;
-  const rows = [
-    {
-      id: 'pages',
-      // The RAW fact stays here in Pro (audit M2): some matching page did not
-      // fit, even when it ranked below every page read (no notice for that).
-      what: 'Page text · asked as ' + ASKED_AS[read.intent] +
-        (digests ? ' · ' + digests + ' long page' + (digests === 1 ? '' : 's') + ' in part' : '') +
-        // the recent intent's skim: openings of the newest articles (2026-12-08),
-        // counted APART from the pages read whole (audit N4)
-        (num(read.skimmed) ? ' · and ' + read.skimmed + ' opening' + (read.skimmed === 1 ? '' : 's') + ' of newer articles' : '') +
-        (read.budgetLimited === true ? ' · some matches did not fit' : ''),
-      pages: read.pages,
-      chars: read.pageChars,
-      ofBudget: budgetPercent(read.pageChars, read.pageBudget) + '% of ' + fmtCount(read.pageBudget),
-    },
-    {
-      id: 'catalogue',
-      what: 'Catalogue of titles' + (read.catalogueCut ? ' · cut at its budget' : ''),
-      pages: read.cataloguePages,
-      chars: read.catalogueChars,
-      ofBudget: budgetPercent(read.catalogueChars, read.catalogueBudget) + '% of ' + fmtCount(read.catalogueBudget),
-    },
-  ];
-  // What the prompt carried besides the wiki (audit minor 2), when the answer
-  // recorded it: a pinned project's context and the conversation so far.
-  // Neither has a character budget of its own ("no budget").
-  const projectChars = num(read.projectChars);
-  if (projectChars) {
-    rows.push({ id: 'project', what: 'Project context', pages: '', chars: projectChars, ofBudget: 'no budget' });
-  }
-  const historyChars = num(read.historyChars);
-  const historyMessages = num(read.historyMessages);
-  if (historyChars) {
-    rows.push({
-      id: 'history',
-      what: 'Conversation so far' + (historyMessages ? ' · ' + fmtCount(historyMessages) + ' earlier message' + (historyMessages === 1 ? '' : 's') : ''),
-      pages: '', chars: historyChars, ofBudget: 'no budget',
-    });
-  }
-  return rows;
-}
-
-/**
- * The one sentence a retrieval earns when the BUDGET COST THIS ANSWER
- * something, in both modes (never hidden): a page left out outranked a page
- * that was read, is the best match itself, or is the entity the question
- * names (`budgetNotable`, src/brain/chat.js withBudgetNotable — audit M2). A
- * left-out tail that ranked no higher than every page read says nothing here
- * (Pro's table keeps that raw fact).
- * '' otherwise.
- */
-export const READ_LIMITED_TITLE = 'A matching page did not fit this answer';
-export function readLimitedSentence(read) {
-  if (!read || typeof read !== 'object' || read.budgetNotable !== true) return '';
-  const n = typeof read.pages === 'number' && Number.isInteger(read.pages) && read.pages >= 0 ? read.pages : null;
-  // Nothing read: never "Read 0 pages … one of those" (v4.5.0 final round).
-  if (n === 0) return 'No matching page fit the reading budget, so this answer was written without reading any page.';
-  const head = n === null ? '' : 'Read ' + fmtCount(n) + ' page' + (n === 1 ? '' : 's') + '. ';
-  // Say WHY, as recorded (src/brain/chat.js withBudgetNotable): a pivot is
-  // the subject the question names, never "a page that matched better" (the
-  // pivot's summaries share one rank, so none outranked another).
-  const why = read.budgetNotableReason;
-  if (why === 'pivot') return head + 'A page about the subject you named did not fit the reading budget, so this answer was written without it.';
-  // A RECENT ask (src/brain/chat.js, 2026-12-07): one of the newest articles it asked about.
-  if (why === 'recent') return head + 'One of the newest articles this question asked about did not fit the reading budget, so this answer was written without it.';
-  if (why === 'best') return head + 'The page that best matched this question did not fit the reading budget, so this answer was written without it.';
-  if (why === 'outranked') {
-    return head + 'A page that matched this question better than ' + (n === 1 ? 'that one' : 'one of those') +
-      ' did not fit the reading budget, so this answer was written without it.';
-  }
-  return head + 'A page that matched this question did not fit the reading budget, so this answer was written without it.';
-}
-
-/** "2 questions · 2 answers", "no answers yet" for none. */
-export function turnCountsText(questions, answers) {
-  return questions + ' question' + (questions === 1 ? '' : 's') + ' · ' +
-    (answers === 0 ? 'no answers yet' : answers + ' answer' + (answers === 1 ? '' : 's'));
-}
-
-/** A conversation id as the head shows it: the first 4 characters and "…". */
-export function shortConversationId(id) {
-  const s = typeof id === 'string' ? id.trim() : '';
-  return s ? s.slice(0, 4) + '…' : '';
-}
-
-/**
- * The Pro head's status, in SENTENCES (audit minor 6: it was "·" fragments,
- * where Domains and Projects say a sentence). Each part a live fact:
- *
- *   "2 questions and 2 answers, started 12 min ago; the last answer read 19
- *    pages for project my-app. About 1.2k tokens of conversation go with the
- *    next question (id 3f2a…)."
- *
- *   o.questions, o.answers   the thread on screen
- *   o.lastRead               the last answer's `read` record, or null
- *   o.startedAge             "started 12 min ago" or ''
- *   o.conversationId         the id, or null for a new chat
- *   o.project                the project the last answer recorded, or null
- *   o.tokensText             the estimated tokens of conversation the next
- *                            question carries, already formatted (fmtTokens)
- */
-export function proHeadSentence(o) {
-  const x = o || {};
-  const first = [];
-  if (x.conversationId) {
-    const q = x.questions || 0;
-    const a = x.answers || 0;
-    first.push(q + ' question' + (q === 1 ? '' : 's') + ' and ' +
-      (a === 0 ? 'no answers yet' : a + ' answer' + (a === 1 ? '' : 's')) +
-      (x.startedAge ? ', ' + x.startedAge : ''));
-  }
-  if (x.lastRead && typeof x.lastRead.pages === 'number') {
-    first.push('the last answer read ' + fmtCount(x.lastRead.pages) + ' page' + (x.lastRead.pages === 1 ? '' : 's') +
-      (x.project ? ' for project ' + x.project : ''));
-  } else if (x.project) {
-    first.push('scoped to project ' + x.project);
-  }
   const out = [];
-  if (first.length) {
-    const t = first.join('; ');
-    out.push(t.charAt(0).toUpperCase() + t.slice(1) + '.');
-  }
-  if (x.tokensText) {
-    out.push('About ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of conversation go with the next question' +
-      (x.conversationId ? ' (id ' + shortConversationId(x.conversationId) + ')' : '') + '.');
-  } else if (x.conversationId) {
-    out.push('Its id starts ' + shortConversationId(x.conversationId) + '.');
-  }
-  return out.join(' ');
+  if (x.modelPicked && x.modelLabel) out.push(x.modelLabel);
+  if (STYLE_ORDER.includes(x.style) && x.style !== DEFAULT_STYLE) out.push(STYLE_WORDS[x.style]);
+  if (typeof x.project === 'string' && x.project) out.push('project ' + x.project);
+  return out;
+}
+
+/** No key yet: the words that are the door to Setup. */
+export const ADD_KEY_WORDS = 'Add an API key to ask';
+
+/**
+ * The line under the composer: only when something stands in the way.
+ *   o.noModel      no provider can answer (no key)
+ *   o.missing      the chosen AI model, when it is not served …
+ *   o.modelLabel   … and the one that answers instead
+ */
+export function askLineText(o) {
+  const x = o || {};
+  if (x.noModel) return ADD_KEY_WORDS;
+  if (x.missing) return x.missing + ' is not available' + (x.modelLabel ? ' · ' + x.modelLabel + ' answers' : '');
+  return '';
+}
+
+/** One key per price, to compare the one a person saw with the one that runs:
+ *  'free' or { usd: 0 } → 'free'; { low, high } → its two figures; else 'none' (no price is known). */
+export function priceKey(p) {
+  if (p === 'free' || (p && p.usd === 0)) return 'free';
+  return p && Number.isFinite(p.low) && Number.isFinite(p.high) ? p.low + '-' + p.high : 'none';
+}
+
+const NOT_SENT = 'Your question from Home was not sent · press Ask to send it';
+/** Why a question from Home stands in the box and was not sent; '' when it goes. */
+export function handedAskLine(o) {
+  const x = o || {};
+  if (x.noKey) return ADD_KEY_WORDS;
+  if (x.late) return NOT_SENT;
+  if (x.gone) return 'The domain you asked is not here any more · your question was not sent';
+  if (x.busy) return 'Another answer is still coming · press Ask when it is done';
+  if (x.priceMoved) return 'The price has changed since Home · press Ask to send at this price';
+  if (x.typed) return NOT_SENT;
+  return '';
 }
 
 /**
- * ASK-14 (Amendment 6): Pro's ONE meta line under the head, in plain words —
- * "2 questions · started 6 h ago · about 940 tokens of this chat go with your
- * next question". The "last answer read N pages" phrase (it is the read row's
- * and the map's) and the conversation id (the drawer's) are gone from it.
+ * The line at the foot of Options: what goes with the next question.
+ * "Runs on Flash Lite 3.5 · 2 questions · started 6 h ago · about 940 tokens
+ * of this conversation go with your next question".
  */
-export function proHeadLine(o) {
+export function nextQuestionLine(o) {
   const x = o || {};
   const parts = [];
+  if (x.modelLabel) parts.push('Runs on ' + x.modelLabel);
   if (x.conversationId) {
     const q = x.questions || 0;
     parts.push(q + ' question' + (q === 1 ? '' : 's'));
     if (x.startedAge) parts.push(String(x.startedAge));
   }
-  if (x.project) parts.push('project ' + x.project);
   if (x.tokensText) parts.push('about ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of this conversation go with your next question');
   return parts.join(' · ');
 }

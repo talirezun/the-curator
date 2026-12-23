@@ -4,36 +4,33 @@
 // drawer.js). Classes of its own are `answer-*`, layout only.
 //
 // ── THE INTERFACE (frozen in H's first commit; G calls it) ───────────────────
-//   readRowHtml(model, { index, panel }) → TRUSTED markup for
-//       shared/answer.js sourcesHtml's `map.readRow`: the "+ 42 more pages
-//       read, not quoted ›" row (both modes) and, only when true, its calm
-//       second line (never-hide, `data-never-pro`). '' for a null model.
-//       Hook: `data-ans-read="<index>"`; the press target's id is
-//       `ans-read-<index>` (`ans-read-p-<index>` in the full-screen panel).
-//   answerActionsHtml({ index, copy, reask, map, mapFull, costHtml,
-//       answeredBy, pro, modelLabel, elapsedMs, failed }) → the per-answer
-//       action row: [Copy] [Ask again…] [Show this answer on the map] and the
-//       cost at the right (Simple "Cost $x"; Pro "‹model› · 1.9 s · $x").
-//       copy / reask  booleans: draw that button
-//       map      'off' (no button) | 'show' | 'on' (pressed: "This answer is on
-//                the map ✓", aria-pressed="true")
+//   readRowHtml(model, { index }) → TRUSTED markup for shared/answer.js
+//       sourcesHtml's `map.readRow` in the full-screen map's panel: the "+ 42
+//       more pages read, not quoted ›" row and, only when true, its second line.
+//       '' for a null model. Its press target's id is `ans-read-p-<index>`.
+//   leftOutHtml(model) → the left-out line under an answer, or ''.
+//   answerActionsHtml({ index, copy, reask, map, mapFull, read, costHtml,
+//       costParts, answeredBy, failed }) → the per-answer action row:
+//       [Copy] [Ask again…] [Show on the map] … What it read › · Cost $x
+//       copy / reask / read  booleans: draw that control
+//       map      'off' (no button) | 'show' | 'on' (pressed: "On the map ✓",
+//                aria-pressed="true")
 //       mapFull  true: the button opens the map full screen ("… ⤢", phone)
-//       costHtml TRUSTED: the cost figure (G's), '' when none
+//       costHtml TRUSTED: the cost figure, '' when none
 //       costParts  text: "choosing pages $0.005 · answer $0.008" when the answer
 //                chose its pages first (plan, then read), else ''
-//       answeredBy Simple: the answering model when it is not the quiet
-//                line's ("answered by …"), else ''
+//       answeredBy the answering model when it is not the one Ask is set to
+//                ("answered by …"), else ''
 //       failed   true: a failed turn — Ask again only, no cost
-//       Hooks: `data-ans-copy`, `data-ans-reask`, `data-ans-map` = index.
-//   readDrawerBodyHtml(model, { showAll, pro }) → the drawer's body.
+//       Hooks: `data-ans-copy`, `data-ans-reask`, `data-ans-map`, `data-ans-read` = index.
+//   readDrawerBodyHtml(model, { showAll }) → the drawer's body.
 //
-// ── NEVER-HIDE ───────────────────────────────────────────────────────────────
-// The cost figure and the left-out line carry `data-never-pro` and are drawn
-// the same in both modes (scripts/test-ask-answer.js runs the parity guard
-// over these functions and proves it by mutation). Pro adds only the model and
-// the time beside the cost, and tokens and rates in the drawer.
+// ── IN SIGHT ─────────────────────────────────────────────────────────────────
+// The cost figure, the left-out line and "answered by" stand under the answer;
+// the pages, limits, model, time, tokens and rates are one press away in the
+// drawer (scripts/test-ask-answer.js).
 
-import { button } from '../../shared/button.js';
+import { button, linkButton } from '../../shared/button.js';
 import { row } from '../../shared/row.js';
 import { pageKindTag } from '../../shared/page-kind.js';
 import { stackBar } from '../../shared/viz.js';
@@ -41,7 +38,7 @@ import { drawerSection, drawerNote } from '../../shared/drawer.js';
 import { ICON_NAMES } from '../../shared/icons.js';
 import { fmtCount } from '../../shared/format.js';
 import { notice } from '../../shared/notice.js';
-import { readRowTitle, leftOutLine, secondsWords, planOf, fallbackSentence, DRAWER_FIRST } from './answer-model.js';
+import { readRowTitle, leftOutLine, planOf, fallbackSentence, DRAWER_FIRST } from './answer-model.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -51,16 +48,16 @@ function escapeHtml(s) {
 const idx = (i) => (Number.isInteger(i) && i >= 0 ? i : 0);
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
 
-/** The "+ 42 more pages read, not quoted ›" row; its second line only when true. */
+/** The "+ 42 more pages read, not quoted ›" row of the full-screen map's panel;
+ *  its second line only when true. (Under an answer: leftOutHtml + "What it read ›".) */
 export function readRowHtml(model, o) {
   if (!model) return '';
-  const x = o || {};
-  const i = idx(x.index);
+  const i = idx(o && o.index);
   const line = leftOutLine(model);
   return '<div class="answer-read" data-ans-read="' + i + '">' +
     row({
       id: 'ans-read-' + i,
-      targetId: 'ans-read-' + (x.panel ? 'p-' : '') + i,
+      targetId: 'ans-read-p-' + i,
       icon: 'plus',
       // D6 (fix round 1): one quiet row at every width — a small plain "+"
       quiet: true,
@@ -69,6 +66,12 @@ export function readRowHtml(model, o) {
       metaHtml: line ? '<span class="answer-read-left" data-never-pro>' + escapeHtml(line) + '</span>' : undefined,
     }) +
   '</div>';
+}
+
+/** "2 pages that matched were left out for space", in sight under the answer; '' when nothing was. */
+export function leftOutHtml(model) {
+  const line = leftOutLine(model);
+  return line ? '<p class="answer-left-out" data-left-out data-never-pro>' + escapeHtml(line) + '</p>' : '';
 }
 
 /**
@@ -99,7 +102,7 @@ export function planNoticeHtml(message) {
  * RECOMMENDED_ASK_MODELS) — "For the most accurate answers, choose ‹model› for
  * Ask" — and carries one press that opens the model picker
  * (`data-light-pick`). With no recommendation it says LIGHT_LINE, with the same
- * press. The model is chosen in Ask's composer picker (Settings has none), so
+ * press. The model is chosen in Ask's Options (Settings has none), so
  * the words never send the person to Settings (pre-release, 2026-12-08). Never under
  * a stronger model, a failed answer, or an answer with no model. ''.
  */
@@ -112,7 +115,7 @@ export function lightLineHtml(message, lightModels, recommended) {
   if (!id || !Array.isArray(lightModels) || !lightModels.includes(id)) return '';
   if (m.failed === true || m.error) return '';
   const label = typeof recommended === 'string' && recommended.trim() ? recommended.trim().slice(0, 80) : '';
-  // owner decision 2026-12-08: an INFO note (kit notice, tone info — never amber), the same in Simple and Pro
+  // owner decision 2026-12-08: an INFO note (kit notice, tone info — never amber)
   return '<div class="answer-light-line" data-light-line data-never-pro>' + notice({ tone: 'info', title: label ? LIGHT_LINE_RECOMMENDED(label) : LIGHT_LINE,
     actions: [{ label: LIGHT_PICK_LABEL, attrs: { 'data-light-pick': '' } }] }) + '</div>';
 }
@@ -138,27 +141,25 @@ export function answerActionsHtml(o) {
     const on = x.map === 'on';
     btns.push(button({
       kind: 'secondary', size: 'sm', icon: MAP_ICON,
-      label: on ? 'This answer is on the map ✓' : 'Show this answer on the map' + (x.mapFull ? ' ⤢' : ''),
+      label: on ? 'On the map ✓' : 'Show on the map' + (x.mapFull ? ' ⤢' : ''),
       attrs: { 'data-ans-map': i, 'aria-pressed': on ? 'true' : 'false' },
     }));
   }
   let cost = '';
   if (!failed && typeof x.costHtml === 'string' && x.costHtml) {
-    // plan, then read: the total, then its two parts, in BOTH modes (never Pro-only)
+    // plan, then read: the total, then its two parts
     const fig = '<span class="answer-cost-fig" data-never-pro>' + x.costHtml + '</span>' +
       (typeof x.costParts === 'string' && x.costParts
         ? '<span class="answer-cost-parts" data-never-pro> (' + escapeHtml(x.costParts) + ')</span>' : '');
-    if (x.pro) {
-      const meta = [typeof x.modelLabel === 'string' ? x.modelLabel : '', secondsWords(x.elapsedMs)].filter(Boolean)
-        .map((t) => escapeHtml(t) + '<span class="answer-sep" aria-hidden="true"> · </span>').join('');
-      cost = '<span class="answer-cost">' + meta + fig + '</span>';
-    } else {
-      cost = '<span class="answer-cost">Cost ' + fig +
-        (x.answeredBy ? '<span class="answer-sep" aria-hidden="true"> · </span>answered by ' + escapeHtml(x.answeredBy) : '') + '</span>';
-    }
+    // the model only when it is not the one Ask is set to (views/chat.js answerMetaHtml)
+    cost = '<span class="answer-cost">Cost ' + fig +
+      (x.answeredBy ? '<span class="answer-sep" aria-hidden="true"> · </span>answered by ' + escapeHtml(x.answeredBy) : '') + '</span>';
   }
-  if (!btns.length && !cost) return '';
-  return '<div class="answer-actions"><span class="answer-actions-btns">' + btns.join('') + '</span>' + cost + '</div>';
+  // "What it read ›": the drawer with the pages, the limits, the model, the time and the tokens
+  const read = !failed && x.read ? linkButton({ label: 'What it read', id: 'ans-read-' + i, attrs: { 'data-ans-read': i } }) : '';
+  if (!btns.length && !cost && !read) return '';
+  return '<div class="answer-actions"><span class="answer-actions-btns">' + btns.join('') + '</span>' +
+    (read || cost ? '<span class="answer-actions-end">' + read + cost + '</span>' : '') + '</div>';
 }
 
 /** One labelled bar: what it counts, its figure, the bar, the limit's note. */
@@ -196,8 +197,8 @@ export function readDrawerBodyHtml(model, o) {
   let html = '';
   // HOW THE PAGES WERE CHOSEN (plan, then read): first, because it is what the
   // other sections are the result of. The counts are the record's own; a
-  // fallback's reason and a chosen page that was not sent are outcomes — the
-  // same in Simple and Pro, never behind a control.
+  // fallback's reason and a chosen page that was not sent are outcomes,
+  // never behind a control.
   const hc = model.howChosen;
   if (hc) {
     const rows = hc.rows.map((r, k) => row({
@@ -261,7 +262,7 @@ export function readDrawerBodyHtml(model, o) {
     label: 'Cost',
     body: '<p class="answer-rd-cost">' + fig + (rest ? ' · ' + rest : '') + '</p>' +
       (c.parts ? '<p class="answer-rd-cost-parts" data-never-pro>' + escapeHtml(c.parts) + '</p>' : '') +
-      (x.pro && (c.planTokens || c.tokens || c.rates)
+      (c.planTokens || c.tokens || c.rates
         ? '<p class="answer-rd-tokens">' + escapeHtml([c.planTokens, c.planTokens ? c.answerTokens : c.tokens, c.rates].filter(Boolean).join(' · ')) + '</p>' : ''),
   });
   return html;

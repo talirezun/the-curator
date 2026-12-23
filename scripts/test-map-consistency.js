@@ -84,13 +84,8 @@ ok(metas.length === 3 && metas.every((m, i) => m.includes(PK.pageKindTag(['entit
   '★ Connect: each step says its domain and its type as the kit tag', metas);
 ok(/aria-label="Step 1: Koji, Fermentation · entity"/.test(cx), 'a step\'s accessible name still says its type in words');
 const { A, AP } = await loadAnswerModules();
-const pro = A.sourcesHtml([{ n: 1, path: 'entities/eniac.md', type: 'entity', title: 'ENIAC' }, { n: 2, path: 'concepts/a.md', type: 'concept', title: 'A' },
-  { n: 3, path: 'summaries/s.md', type: 'summary', title: 'S' }, { n: 4, path: 'notes/x.md', type: 'other', title: 'X' }], [], { detail: true });
-const kinds = [...pro.matchAll(/<span class="answer-src-kind">(<span class="kit-tag">[\s\S]*?<\/span>)<\/span>/g)].map((m) => m[1]);
-ok(kinds.length === 4 && kinds[0] === PK.pageKindTag('entity') && kinds[1] === PK.pageKindTag('concept') && kinds[2] === PK.pageKindTag('summary') && kinds[3] === PK.pageKindTag('page'),
-  '★ Sources (Pro): the kind column is the same tag, a page outside the folders a plain "page"', kinds);
-const simple = A.sourcesHtml([{ n: 1, path: 'entities/eniac.md', type: 'entity', title: 'ENIAC' }], [], { detail: false });
-ok(!/answer-src-kind|kit-tag/.test(simple), 'Sources (Simple): no kind column, as before');
+const chips = A.sourcesHtml([{ n: 1, path: 'entities/eniac.md', type: 'entity', title: 'ENIAC' }], []);
+ok(!/kit-tag/.test(chips) && /, entity page<\/span>/.test(chips), 'a cited page\'s chip draws no kind and says it to a screen reader');
 ok(typeof AP.lightLineHtml === 'function', '(the read drawer\'s rows are pinned in test-ask-answer: the same tag)');
 
 section('§3 the icon follows the type');

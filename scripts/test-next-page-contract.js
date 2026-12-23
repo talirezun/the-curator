@@ -345,7 +345,7 @@ const PRESS_ARMS = [
   ['a read-only copy', DOMAIN_HEALTH_CONTRACT, lane({ readonlyArm: true }), ['read-only copy of a Shared Brain']],
   ['a page list with only rows whose page has gone', DOMAIN_HEALTH_CONTRACT, lane({ health: { ...FULL_REPORT, indexDrift: [{ missing: 0, stale: 4 }] } }), ['4 rows with no page']],
   ['a question with no busy word of its own', WITH_YES, lane({ busyKey: 'x', confirm: { ...FORGET, anchor: 'group:compare', busy: true } }), ['Saving…']],
-  ['clean', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(['scan']) }, ['Nothing to look at', '8 checks · no AI', 'pages fine', 'dm-rescan-btn', 'nothing to look at']],
+  ['clean', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(['scan']) }, ['Nothing to look at', '8 checks, 8 clear', 'no AI', 'pages fine', 'dm-rescan-btn', 'nothing to look at']],
   ['clean, with a repair just done', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(), activeSlug: 'early-computing', healthTrace: { slug: 'early-computing', lane: 'free', text: 'Repaired 5', at: '2026-11-05T10:00:00Z' } }, ['Repaired 5']],
 ];
 for (const [label, contract, over, must] of PRESS_ARMS) {

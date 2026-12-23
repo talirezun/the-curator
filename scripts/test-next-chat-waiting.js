@@ -216,9 +216,6 @@ function sandboxWith(opts) {
     return new Function(
       'clock', 'document', 'escapeHtml', 'formatDurationMs', 'progressRingHtml',
       'latencyHintForTurn', 'isCurrentMount', 'setInterval', 'clearInterval',
-      // v4.5.0 (CONTRACT-chat-v4): the reasoning stream is Pro detail; this
-      // suite's subject includes it, so it runs Pro unless told otherwise.
-      'isPro',
       src
     )(
       clock, doc, escapeHtmlStub, formatDurationMs, progressRingHtml,
@@ -226,7 +223,6 @@ function sandboxWith(opts) {
       () => (o.currentMount === undefined ? true : o.currentMount),
       (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
       (id) => { cleared.push(id); },
-      () => (o.pro === undefined ? true : !!o.pro),
     );
   })();
   return { api, doc, clock, intervals, cleared };

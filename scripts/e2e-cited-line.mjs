@@ -180,12 +180,12 @@ try {
   r = await openBy(N, 2);
   step('★ a claim with no figure opens the page at its top, nothing marked', r.n === 0 && r.scroll === 0, JSON.stringify(r));
   await closeReader();
-  r = await openBy('#chat-thread .answer-sources [data-kit-row-open]', 0);
-  step('★ the Sources row lands on the line too', r.n === 1 && r.seen && /1\.250 EUR/.test(r.text), JSON.stringify(r));
+  r = await openBy('#chat-thread .answer-sources [data-src-row]', 0);
+  step('★ the cited page lands on the line too', r.n === 1 && r.seen && /1\.250 EUR/.test(r.text), JSON.stringify(r));
   await closeReader();
-  step('Esc gives focus back to the row', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-kit-row-open')));
+  step('Esc gives focus back to it', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-src-row')));
 
-  await press('#chat-map-btn');
+  await press('#chat-thread [data-ans-map]');
   await until('the map', () => !!document.querySelector('#chat-map'));
   await delay(4000);
   const lit = await page.evaluate(() => ({ named: [...document.querySelectorAll('#chat-map *')].filter((e) => e.childElementCount === 0 && /Odrin Works/.test(e.textContent || '')).length,

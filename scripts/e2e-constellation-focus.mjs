@@ -32,7 +32,7 @@
  *   F6 Whole brain (the breadcrumb) → one brightness: no focus, the rest
  *      brighter again; the numbers stay
  *   F7 an earlier answer chosen in the list → its focus and ONE camera move
- *   F8 "This answer is on the map ✓" → the focus back
+ *   F8 "On the map ✓" → the focus back
  *   F9 Clear the map → no focus, no numbers
  *   F10 no buffer upload while the focus changes; 0 frames idle
  *
@@ -266,9 +266,9 @@ try {
     await delay(600);
     // a chat of its own (the server keeps the previous theme's chat as the latest one)
     if (await S(() => !!document.querySelector('.chat-msg-assistant'))) {
-      if (await S(() => document.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true')) { await press('#chat-map-btn'); await delay(600); }
+      if (await S(() => !!document.getElementById('chat-map-close'))) { await press('#chat-map-close'); await delay(600); }
       await press('#chat-new-btn', 0); await until('a new conversation', () => !document.querySelector('.chat-msg-assistant'), null, 10000); }
-    if (await S(() => document.getElementById('chat-map-btn').getAttribute('aria-pressed') !== 'true')) await press('#chat-map-btn');
+    if (await S(() => !document.getElementById('chat-map'))) await press('#chat-map-btn');
     await until('the stage', () => { const r = document.querySelector('#chat-map .cst'); return !!(r && r.__cstStage && r.__cstStage.debug().view); }, null, 60000);
     await delay(1200);
     const d0 = await dbg();
@@ -356,14 +356,14 @@ try {
     step('★ F7 · ONE camera move to its fitted view, every number visible', d3.moves - m0 === 1 && f3.visible === Q1.length && f3.edge === 0, { moves: d3.moves - m0, fit: f3 });
     await shot('q1-again');
 
-    // ── Whole brain, then "This answer is on the map ✓" brings the focus back ──
+    // ── Whole brain, then "On the map ✓" brings the focus back ──
     await press('#chat-map [data-cst-crumb="brain"]', 0);
     await still();
     const d4 = await dbg();
     await press('.chat-msg-assistant [data-ans-map][aria-pressed="true"]', 'last');
     await still();
     const d5 = await dbg();
-    step('★ F8 · "This answer is on the map ✓" after Whole brain: the focus back', !d4.focus.on && d5.focus.on && d5.focus.level === 1, { before: d4.focus, after: d5.focus });
+    step('★ F8 · "On the map ✓" after Whole brain: the focus back', !d4.focus.on && d5.focus.on && d5.focus.level === 1, { before: d4.focus, after: d5.focus });
 
     // ── Clear the map ──
     await press('#chat-map-clear', 0);

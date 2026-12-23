@@ -10,16 +10,15 @@
  *   M2  never-hide over what renderMain draws ITSELF — the mirror notice, the
  *       page banner (every outcome, Health's too), the lifecycle outcome and
  *       refusal, the "other files" line, the mirror's projects note. §B renders
- *       the REAL renderMain, tab by tab, in BOTH modes, over fixtures that
+ *       the REAL renderMain, tab by tab, Pages as rows and as a table, over fixtures that
  *       carry each, and runs pageParityFaults over the shown panels only
- *       (a hidden panel is not on screen), plus a both-modes word check.
+ *       (a hidden panel is not on screen), plus a word check over both.
  *   M3  behaviour with no offline pin: the Files list loading when its tab is
- *       pressed, shown at a cold boot, or shown by the Pro switch (§C); the
- *       Pro switch repainting (§C); "New project…" in Simple's "···" (§D);
+ *       pressed, or shown at a cold boot (§C); "New project…" in the "···" (§D);
  *       stats that land being painted (§E); the Files reader escaping (§F);
  *       restoreDomainFocus and the deferred-paint retry (§G); the typical run
- *       line, its 20 KB request against its words, Simple's plain words and
- *       Pro's tokens (§A).
+ *       line, its 20 KB request against its words (§A); the first choice of Rows
+ *       or Table on an install that had Pro on (§C).
  *
  * EVERYTHING HERE RUNS REAL SOURCE: functions are cut out of the shipped files
  * by brace-matching (this repo's house technique) and executed with
@@ -84,8 +83,6 @@ section('§A Add: the typical run line (REVIEW-screen-v440 item 1; audit M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const build = new Function('renderRunsOn', 'formatUsdHonest', 'fmtSize', 'fetchImpl', `
-    let pro = false;
-    const isPro = () => pro;
     let state = {};
     let hostCtx = { domain: 'early-computing' };
     const QUEUE_API = '/api/ingest-queue';
@@ -114,7 +111,7 @@ section('§A Add: the typical run line (REVIEW-screen-v440 item 1; audit M3)');
     ${extract(ING, 'renderConfirmGrid')}
     ${extract(ING, 'renderIngestForm')}
     return {
-      setPro: (v) => { pro = v; }, setState: (s) => { state = s; }, getState: () => state,
+      setState: (s) => { state = s; }, getState: () => state,
       setHost: (h) => { hostCtx = h; }, renders,
       refreshTypicalEstimate, renderIngestForm, typicalRunLineHtml, TYPICAL_ARTICLE_BYTES,
     };
@@ -129,27 +126,17 @@ section('§A Add: the typical run line (REVIEW-screen-v440 item 1; audit M3)');
   const askedBytes = sent[0] && sent[0].body.files[0].size;
   ok(askedBytes === 20 * 1024, 'it asks about a 20 KB text (TYPICAL_ARTICLE_BYTES), M3 mutation 17', askedBytes);
 
-  ing.setPro(false);
   const simple = ing.renderIngestForm();
   const sw = words(simple);
   ok(/id="ing-typical-runline"/.test(simple), 'hosted with no file: the run line is drawn before the drop (M3 mutation 25)');
-  ok(/Runs on Flash Lite 3\.5 · about \$0\.04–\$0\.07 for a typical article/.test(sw), 'Simple: "Runs on <model> · about $x–$y for a typical article"', sw);
-  ok(!/token/i.test(sw), 'Simple never says "tokens" (a Pro word)', sw);
-  ok(!/ai-run-fig/.test(simple.slice(simple.indexOf('ing-typical-runline'))), 'Simple: the cost is in the body font, not the monospace figure');
-  ing.setPro(true);
-  const pro = ing.renderIngestForm();
-  const pw = words(pro);
-  ok(/≈60k tokens/.test(pw) && /\$0\.04–\$0\.07/.test(pw), 'Pro: the tokens and the same cost', pw);
-  const sizeWord = /typical article \(([^)]+) of text\)/.exec(pw);
-  ok(sizeWord && sizeWord[1] === fmtSize(askedBytes), 'Pro: the size the words name is the size the request sent (' + (sizeWord && sizeWord[1]) + ')', pw);
-  const money = (t) => (/\$0\.04–\$0\.07/.exec(t) || [])[0];
-  ok(money(sw) && money(sw) === money(pw), 'the cost FIGURE is the same in both modes (never-hide)');
+  ok(/Runs on Flash Lite 3\.5 · about \$0\.04–\$0\.07 for a typical article/.test(sw), '"Runs on <model> · about $x–$y for a typical article"', sw);
+  ok(!/token/i.test(sw), 'never "tokens"', sw);
+  ok(!/ai-run-fig/.test(simple.slice(simple.indexOf('ing-typical-runline'))), 'the cost is in the body font, not the monospace figure');
   ok(/class="ing-act-row"/.test(simple) && simple.indexOf('ing-submit-btn') < simple.indexOf('ing-typical-runline')
     && simple.indexOf('ing-typical-runline') < simple.indexOf('</div>', simple.indexOf('ing-typical-runline') + 1) + 7,
     'hosted: the button and the line that prices it are one block (REVIEW item 3)');
   ok(/class="ing-label ing-label-quiet" for="ing-file-input">File</.test(simple), 'hosted: the "File" label stays for a screen reader and takes no line (REVIEW item 3)');
   ing.setHost(null);
-  ing.setPro(false);
   const standalone = ing.renderIngestForm();
   ok(!/ing-typical-runline/.test(standalone) && !/ing-act-row/.test(standalone) && /class="ing-label" for/.test(standalone),
     'standalone Add a source is unchanged: no typical line, no act row, the label shown');
@@ -197,31 +184,31 @@ const FIXTURES = {
   },
 };
 for (const [name, fx] of Object.entries(FIXTURES)) {
-  let simpleTabs; let proTabs;
-  try { simpleTabs = renderTabs(fx.w, false); proTabs = renderTabs(fx.w, true); } catch (e) { ok(false, name + ': renderMain ran', e && e.stack); continue; }
-  const faults = pageParityFaults({ simpleTabs, proTabs, proOnly: [] });
-  ok(faults.length === 0, name + ': every protected text Pro shows is on a Simple tab', faults.join('\n'));
+  let rowTabs; let tableTabs;
+  try { rowTabs = renderTabs(fx.w, false); tableTabs = renderTabs(fx.w, true); } catch (e) { ok(false, name + ': renderMain ran', e && e.stack); continue; }
+  const faults = pageParityFaults({ simpleTabs: rowTabs, proTabs: tableTabs, proOnly: [] });
+  ok(faults.length === 0, name + ': every protected text shown with the table is shown with the rows', faults.join('\n'));
   const visible = (tabs) => Object.values(tabs).map((h) => words(h)).join(' ');
-  if (fx.marked) ok(Object.values(simpleTabs).concat(Object.values(proTabs)).every((h) => fx.marked.test(h)), name + ': marked never-hide (data-never-pro) on every tab, in both modes (mutation N5)');
+  if (fx.marked) ok(Object.values(rowTabs).concat(Object.values(tableTabs)).every((h) => fx.marked.test(h)), name + ': marked never-hide (data-never-pro) on every tab (mutation N5)');
   for (const m of fx.must) {
-    ok(visible(simpleTabs).includes(m) && visible(proTabs).includes(m), name + ': both modes say “' + m.slice(0, 70) + '”',
-      'Simple: ' + visible(simpleTabs).includes(m) + ' · Pro: ' + visible(proTabs).includes(m));
+    ok(visible(rowTabs).includes(m) && visible(tableTabs).includes(m), name + ': says “' + m.slice(0, 70) + '”',
+      'rows: ' + visible(rowTabs).includes(m) + ' · table: ' + visible(tableTabs).includes(m));
   }
 }
 {
-  // CONTROLS: the parity check really sees what only one mode draws.
+  // CONTROLS: the parity check really sees what only one view draws.
   const s = renderTabs({}, false);
   const p = renderTabs({}, true);
-  const planted = { ...p, pages: p.pages + '<div class="dm-banner dm-banner-success" data-never-pro><span>Only in Pro</span></div>' };
-  ok(pageParityFaults({ simpleTabs: s, proTabs: planted, proOnly: [] }).some((f) => /Only in Pro/.test(f)), 'CONTROL: an outcome drawn only in Pro is caught');
+  const planted = { ...p, pages: p.pages + '<div class="dm-banner dm-banner-success" data-never-pro><span>Only with the table</span></div>' };
+  ok(pageParityFaults({ simpleTabs: s, proTabs: planted, proOnly: [] }).some((f) => /Only with the table/.test(f)), 'CONTROL: an outcome drawn only with the table is caught');
   const hiddenOnly = shownHtml('<div>a</div><section hidden><p class="tx-status">gone</p></section>');
   ok(!/gone/.test(hiddenOnly), 'CONTROL: a hidden panel is not counted as on screen');
   ok(Object.keys(s).join() === 'add,pages,health,detail:projects' && Object.keys(p).join() === Object.keys(s).join(),
-    'CONTROL: both modes draw the same three tabs and the Projects detail panel (B-1, B-3; the Shared Brain detail retired at the integration)', Object.keys(s) + ' / ' + Object.keys(p));
+    'CONTROL: both views draw the same three tabs and the Projects detail panel (B-1, B-3; the Shared Brain detail retired at the integration)', Object.keys(s) + ' / ' + Object.keys(p));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§C Pages › Domain files (Pro; was the Files tab, B-2) loads whenever it is shown (audit M1, M3)');
+section('§C Pages › Domain files (a chip; was the Files tab, B-2) loads whenever it is shown (audit M1, M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 const listing = { schema: [{ area: 'schema', name: 'CLAUDE.md', bytes: 10, changedAt: null }], raw: [{ area: 'raw', name: 'a.md', bytes: 5, changedAt: null }], wiki: [], other: [] };
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -234,7 +221,7 @@ function filesWorld(over) {
 }
 {
   // (1) Pages shown with the chip pressed: the paint reads the list once
-  sb.setPro(true); sb.setState(filesWorld()); sb.reset();
+  sb.setTable(true); sb.setState(filesWorld()); sb.reset();
   sb.setFetch(async () => listing);
   sb.switchDomainTab('pages');
   ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'Pages with Domain files pressed reads the list once (mutation 11)', sb.calls.fetch.join(', '));
@@ -252,27 +239,25 @@ function filesWorld(over) {
   sb.renderMain(1);
   ok(sb.calls.fetch.length === after, 'a list already read is not read again by the next paint');
 
-  // (3) Simple has no Domain files chip and never reads the list; the Pro
-  // switch with the chip remembered reads it.
-  sb.setPro(false); sb.setState(filesWorld()); sb.reset();
+  // (3) from Rows too; and never while another chip is pressed.
+  sb.setTable(false); sb.setState(filesWorld()); sb.reset();
   sb.renderMain(1);
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 0, 'Simple never reads the Domain files list');
-  sb.setPro(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
-  sb.renderMain(1);
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 0, 'Pro Pages with All pressed never reads the Domain files list (only its chip does; mutation M15)');
-  sb.setPro(false); sb.setState(filesWorld()); sb.reset();
-  sb.renderMain(1);
-  ok(!/data-kit-filter="files"/.test(sb.calls.setMain[0]) && /data-kit-filter="all" aria-pressed="true"/.test(sb.calls.setMain[0]),
-    'Simple draws no Domain files chip, and lists All');
-  sb.setPro(true); sb.reset();
-  sb.onDomainProChange(1);
-  ok(sb.calls.renders.length >= 1, 'the Pro switch repaints the page (mutation 26)', sb.calls.renders.join());
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'turning Pro on with Domain files remembered reads the list (M1)');
-  await flush();
-  ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table lands without a press');
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, '★ Domain files is there for everyone: the chip reads the list with Pages as rows');
+  for (const table of [false, true]) {
+    sb.setTable(table); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+    sb.renderMain(1);
+    ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 0, (table ? 'Table' : 'Rows') + ' with All pressed never reads the Domain files list (only its chip does; mutation M15)');
+  }
+  // Rows or Table: kept on this computer; an install with Pro on at the update starts on Table.
+  const first = (pro) => { const v = sb.localStorage._v; delete v['curator-domain-view-v1']; if (pro === undefined) delete v['curator-next-pro']; else v['curator-next-pro'] = pro; sb.setState(world()); return { table: sb.pagesAsTable(), kept: v['curator-domain-view-v1'] }; };
+  ok(JSON.stringify(first('on')) === '{"table":true,"kept":"table"}', '★ Pro on at the update: Table stays chosen, and is kept');
+  ok(JSON.stringify(first('off')) === '{"table":false,"kept":"rows"}' && JSON.stringify(first(undefined)) === '{"table":false,"kept":"rows"}', '…else Rows');
+  sb.localStorage._v['curator-next-pro'] = 'on'; sb.setState(world());
+  ok(sb.pagesAsTable() === false, '★ read ONCE: turning Pro on later changes nothing here');
+  delete sb.localStorage._v['curator-next-pro'];
 
   // (4) re-read after a write, DRIVEN: the REAL refreshDomainFigures.
-  sb.setPro(true); sb.setState(filesWorld()); sb.reset();
+  sb.setTable(true); sb.setState(filesWorld()); sb.reset();
   sb.setFetch(async () => listing);
   sb.renderMain(1); await flush();
   ok(sb.getState().files && sb.getState().files.listing && sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'setup: the Domain files list was read once');
@@ -292,7 +277,7 @@ function filesWorld(over) {
 section('§D the "···" menu opens the detail panels (B-3; audit M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  sb.setPro(false); sb.setState(world()); const st = sb.getState();
+  sb.setTable(false); sb.setState(world()); const st = sb.getState();
   const vals = sb.domainMenuCfg(st.domains[0], false, sb.domainPageItems(st.domains[0], false)).options.map((o) => o.value);
   ok(JSON.stringify(vals) === '["rename","projects","project-new","shared","join-shared","start-shared","delete"]',
     'the menu: Rename · Projects… · New project… · Shared Brain… · Join · Start · Delete (mutation 12)', vals.join());
@@ -319,10 +304,10 @@ section('§D the "···" menu opens the detail panels (B-3; audit M3)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§E Pro\'s table figures are painted when they land (audit M3)');
+section('§E the table\'s figures are painted when they land (audit M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  sb.setPro(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  sb.setTable(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
   sb.setFetch(async () => ({ entries: [{ path: 'entities/ada.md', bytes: 745, changedAt: null, linksIn: 4, linksOut: 1 }] }));
   await sb.ensureBrowseStats(1);
   ok(sb.calls.renders.includes('idle'), 'stats that land repaint the page (a background paint; mutation 10)', sb.calls.renders.join());
@@ -334,7 +319,7 @@ section('§E Pro\'s table figures are painted when they land (audit M3)');
 section('§F the Files reader escapes what it shows (audit M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  sb.setPro(true); sb.setState(world()); sb.reset();
+  sb.setTable(true); sb.setState(world()); sb.reset();
   sb.setFetch(async () => ({ text: '<img src=x onerror=alert(1)> & <b>x</b>' }));
   await sb.openFileRow('raw:notes.txt');
   const shown = sb.calls.reader[sb.calls.reader.length - 1];
@@ -410,7 +395,7 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
 {
   // ITEM 1: a Files read that lands after its mount was left drops its entry,
   // so coming back reads the list again (it stuck on "Reading the files…").
-  sb.setPro(true); sb.setState(filesWorld()); sb.reset();
+  sb.setTable(true); sb.setState(filesWorld()); sb.reset();
   let release;
   sb.setFetch(() => new Promise((r) => { release = () => r(listing); }));
   sb.switchDomainTab('pages');
@@ -479,33 +464,6 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
   sb.focusOffBody(['.dm-banner']);
   ok(bd.activeElement === bd.banner, 'focusOffBody: focus on a control the repaint removed counts as lost');
 
-  // The Pro switch keeps focus on the page (domains.js onDomainProChange):
-  // focus inside the view that the repaint drops goes to the shown tab.
-  sb.setPro(false); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
-  const pd = { body: { id: 'BODY' }, els: {} };
-  const pm = (id) => ({ id, isConnected: true, focus() { pd.activeElement = this; }, scrollIntoView() {}, contains: () => false, addEventListener() {} });
-  const inside = pm('dm-ask-btn');
-  pd.activeElement = inside;
-  pd.els['view-root'] = { id: 'view-root', contains: (el) => el === inside };
-  pd.getElementById = (id) => pd.els[id] || (pd.els[id] = pm(id));
-  pd.querySelector = () => null; pd.querySelectorAll = () => [];
-  sb.setDoc(pd);
-  const realSetMainCount = sb.calls.setMain.length;
-  // The repaint (setMain) drops focus to <body>, as innerHTML does.
-  const origPush = sb.calls.setMain.push.bind(sb.calls.setMain);
-  sb.calls.setMain.push = (h) => { pd.activeElement = pd.body; return origPush(h); };
-  sb.setPro(true);
-  sb.onDomainProChange(1);
-  delete sb.calls.setMain.push;
-  ok(sb.calls.setMain.length > realSetMainCount && pd.activeElement && pd.activeElement.id === 'dmt-tab-pages',
-    'the Pro switch: focus that was on the page and fell to <body> goes to the shown tab (re-audit item 2)', pd.activeElement && pd.activeElement.id);
-  pd.activeElement = pm('rail-pro-switch'); // focus outside the page: left alone
-  const outside = pd.activeElement;
-  sb.calls.setMain.push = (h) => origPush(h);
-  sb.onDomainProChange(1);
-  delete sb.calls.setMain.push;
-  ok(pd.activeElement === outside, 'CONTROL: focus outside the page (the rail switch itself) is left where it is');
-
   // ITEM 2 + 4: Columns reopens ON the row just chosen — and only over Pages
   // with its trigger VISIBLE (it opened over another tab).
   const mkCols = (rects, hiddenAncestor) => {
@@ -513,7 +471,7 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
     const trigger = { isConnected: true, getClientRects: () => rects, closest: (sel) => (sel === '[hidden]' && hiddenAncestor ? {} : null) };
     return { opened, api: { trigger, open: (o) => opened.push(o) } };
   };
-  sb.setPro(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  sb.setTable(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
   let c = mkCols([{ width: 40, height: 20 }]);
   sb.setCols(c.api);
   sb.onColumnsPick(1, 'path');
@@ -538,17 +496,17 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
 
 // ── ITEM 5: a mirror with Health issues says so, in the sentence and the
 // Health tab's badge, as any domain (its Health tab already listed them).
-for (const pro of [false, true]) {
-  sb.setPro(pro); sb.setState(world({ readonly: true, slug: 'shared-cohort', state: { tab: 'pages' } })); sb.reset();
+{
+  sb.setState(world({ readonly: true, slug: 'shared-cohort', state: { tab: 'pages' } })); sb.reset();
   sb.getState().healthSummary = { 'shared-cohort': { count: 3, choices: 3, free: 0, stale: false } };
   sb.renderMain(1);
   const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
   const status = (/<p class="kit-op-status">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
   const sentence = words(status);
   ok(/a read-only copy of a Shared Brain/.test(sentence) && /3 choices wait/.test(sentence) && /kit-mk-needs-you/.test(status),
-    (pro ? 'Pro' : 'Simple') + ': a read-only copy\'s state line says it is a read-only copy, and its marker says 3 choices wait (re-audit item 5)', sentence);
+    'a read-only copy\'s state line says it is a read-only copy, and its marker says 3 choices wait (re-audit item 5)', sentence);
   const healthTab = (/<button[^>]*data-kit-tab="health"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
-  ok(/kit-count-need[\s\S]*>3</.test(healthTab), (pro ? 'Pro' : 'Simple') + ': …and its Health tab carries ◆ 3', healthTab.slice(0, 300));
+  ok(/kit-count-need[\s\S]*>3</.test(healthTab), '…and its Health tab carries ◆ 3', healthTab.slice(0, 300));
 }
 
 // ── New project / New domain take focus in their name field (re-audit item 3)
@@ -585,7 +543,7 @@ for (const pro of [false, true]) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§I Add: Clear all and the live Pro switch (re-audit item 2)');
+section('§I Add: Clear all (re-audit item 2)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // Clear all: the REAL wireQueueListeners, its click handler run.
@@ -610,41 +568,6 @@ section('§I Add: Clear all and the live Pro switch (re-audit item 2)');
   clear.handlers.click();
   ok(doc.activeElement && doc.activeElement.id === 'ing-drop-zone', 'Clear all: focus goes to the drop zone that replaces the batch, never <body>', doc.activeElement && doc.activeElement.id);
 
-  // The hosted Add tab subscribes to the Pro switch and repaints on it (the
-  // run line changes words with the LIVE switch); the full page does not.
-  const s = new Function(`
-    let hostCtx = null, state = null, unsubscribeProSwitch = null, activityRunningIds = null, myMountToken = 0;
-    let loadGate = null, unsubscribeWriteGate = null, renderedActivitySignature = null, activityWakeHandler = null;
-    let removeDocumentDragGuards = null;
-    const subs = [];
-    const renders = [];
-    function stopIngest() {}
-    function freshState() { return {}; }
-    // views/ingest.js's hosted Add tab wires its own listeners (Your brain › Add, B-9).
-    function installAddTabListeners() {}
-    function onProChange(fn) { subs.push(fn); return () => { subs.splice(subs.indexOf(fn), 1); }; }
-    function isCurrentMount() { return true; }
-    function render(t) { renders.push(t); }
-    function createLoadingGate() { return { begin() {}, cancel() {} }; }
-    function loadDomains() { return new Promise(() => {}); }
-    function refreshActivity() { return Promise.resolve(); }
-    function refreshTypicalEstimate() { return Promise.resolve(); }
-    function reportAsyncMountFailure() {}
-    function onWriteGateChange() { return () => {}; }
-    function checkActiveQueueJob() { return Promise.resolve(); }
-    function activitySignature() { return ''; }
-    function scheduleActivityPoll() {}
-    function installDocumentDragGuards() { return () => {}; }
-    ${extract(ING, 'startIngest')}
-    return { startIngest, subs, renders };
-  `)();
-  s.startIngest(7, null);
-  ok(s.subs.length === 0, 'the full-page Add a source view does not subscribe to the Pro switch');
-  s.startIngest(8, { domain: 'early-computing' });
-  ok(s.subs.length === 1, 'the hosted Add tab subscribes to the Pro switch');
-  const n0 = s.renders.length;
-  if (s.subs[0]) s.subs[0](true);
-  ok(s.renders.length === n0 + 1 && s.renders[s.renders.length - 1] === 8, '…and repaints on it, so the run line follows the LIVE switch (re-audit item 2)', s.renders.join());
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

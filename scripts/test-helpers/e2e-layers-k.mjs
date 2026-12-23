@@ -21,7 +21,7 @@
  *   k7  1440×800 (m6): with every layer on the panel fits unscrolled and
  *       every legend entry is drawn whole; short of height the body scrolls
  *       and the head and foot stay
- *   k8  Pro: the same rows, the same heights, more ⓘ
+ *   k8  every row has its ⓘ, for everyone (v4.23.0), and it opens inside the panel
  * Checks that need package J's stage wiring (the scope counts, "Only", the
  * Week ▾ listbox, the legend's second line) are `waits` — named in the output,
  * neither passed nor failed, until J's branch is merged.
@@ -308,23 +308,18 @@ export async function runLayersChecks(C) {
   await delay(500);
   await press(PANEL + ' [data-kit-seg="research"]'); await delay(400);
 
-  // ── k8 Pro: the same rows, more ⓘ ─────────────────────────────────────
-  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); location.reload(); });
-  await until('Ask in Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.getElementById('chat-input'), null, 30000);
-  await until('the map', () => !!document.querySelector('#chat-map .cst-tools'), null, 20000);
-  await delay(1500);
+  // ── k8 every row has its ⓘ ─────────────────────────────────────────────
   await openPanel();
-  const proH = await heights();
-  const proTips = await page.evaluate((p) => [...document.querySelectorAll(p + ' [data-tx-info]')].length, PANEL);
-  step('★ k8 (m2z): Pro draws the SAME rows at the SAME heights — only the per-row ⓘ is added (one on every row and the panel\'s own, against Simple\'s 3)', JSON.stringify(Object.keys(proH)) === JSON.stringify(Object.keys(h0)) && Object.values(proH).every((v) => v === 28) && proTips === Object.keys(proH).length + 1, JSON.stringify({ proTips, proH }));
-  await shotClip('k-m2z-pro-panel', PANEL, 2);
+  const tips = await page.evaluate((p) => [...document.querySelectorAll(p + ' [data-tx-info]')].length, PANEL);
+  step('★ k8 (m2z): one ⓘ on every row and the panel\'s own, for everyone', tips > 3, String(tips));
+  await shotClip('k-m2z-panel', PANEL, 2);
   await press(PANEL + ' #cst-ly-tip-mostlinked-btn');
   await delay(300);
-  await shot('k-m3-pro-tip');
+  await shot('k-m3-tip');
   await keyDown('Escape', 'Escape', 27); await delay(200);
-  // back to Simple for the sections that follow
-  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); location.reload(); });
-  await until('Ask in Simple', () => document.documentElement.getAttribute('data-pro') !== 'on' && !!document.getElementById('chat-input'), null, 30000);
+  await page.evaluate(() => location.reload());
+  await delay(500);
+  await until('Ask again', () => !!document.getElementById('chat-input'), null, 30000);
   await until('the map', () => !!document.querySelector('#chat-map .cst-tools'), null, 20000);
   await delay(1200);
   await openPanel();

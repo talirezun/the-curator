@@ -80,7 +80,7 @@ export function domainTabItems(o) {
 /**
  * The tab to draw (B-1): the remembered one when it is drawn; else Add for an
  * EMPTY domain (0 pages, and Add is drawn); else Pages.
- *   o = { empty }   (a boolean third argument is the old `pro` flag: ignored)
+ *   o = { empty }
  */
 export function resolveDomainTab(items, remembered, o) {
   const drawn = (items || []).map((t) => t.id);
@@ -208,8 +208,7 @@ export function sidebarFigure(pageCount) {
 // PAGES (B-2): the tab's picture, then the list
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** The list's kind chips: ONE set of words in both modes (one name per thing);
- *  Pro adds Domain files (CLAUDE.md, index.md, log.md and the originals). */
+/** The list's kind chips, then Domain files (CLAUDE.md, index.md, log.md and the originals). */
 export const KIND_CHOICES = Object.freeze([
   { id: 'all', label: 'All' },
   { id: 'entities', label: ENTITIES },
@@ -217,7 +216,12 @@ export const KIND_CHOICES = Object.freeze([
   { id: 'summaries', label: SUMMARIES },
 ]);
 export const FILES_CHOICE = Object.freeze({ id: 'files', label: 'Domain files' });
-/** Pro's lens: which kind of document the table lists. */
+/** Pages as rows or as a table: a choice kept on this computer. */
+export const VIEW_CHOICES = Object.freeze([
+  { id: 'rows', label: 'Rows' },
+  { id: 'table', label: 'Table' },
+]);
+/** The table's lens: which kind of document it lists. */
 export const LENS_CHOICES = Object.freeze([
   { id: 'wiki', label: 'Wiki' },
   { id: 'context', label: 'Foundations' },
@@ -323,7 +327,7 @@ export function sortPagesForList(entries) {
 }
 
 /**
- * ONE ROW of the Pages list (both modes' data; Simple draws it as a row):
+ * ONE ROW of the Pages list (as a row):
  *   kind    the neutral tag word (Summary / Entity / Concept) — no hue
  *   source  a Source's ORIGINAL file (its `source:` frontmatter), or null
  *   fact    ONE figure the data carries, with its unit, or null (never made up):
@@ -357,7 +361,7 @@ export function pageRowModel(e, now = Date.now()) {
   };
 }
 
-/** The Pro table's columns. `page` is always drawn; the rest are the Columns
+/** The table's columns. `page` is always drawn; the rest are the Columns
  *  picker's to show or hide. Type is plain words (B-20: no hue). */
 export const PAGE_COLUMNS = Object.freeze([
   { id: 'page', label: 'Page', sort: true, fixed: true },
@@ -373,9 +377,9 @@ export const DEFAULT_HIDDEN_COLUMNS = Object.freeze([]);
 const TYPE_WORD = KIND_WORD;
 const MEMORY_TYPE_WORD = { brief: 'brief', handoff: 'handoff', foundation: 'document' };
 
-/** Pro's table row for a wiki page. Figures are numbers (the table sorts them)
+/** The table's row for a wiki page. Figures are numbers (the table sorts them)
  *  with their words from shared/format.js. */
-export function proPageRow(e, now = Date.now()) {
+export function tablePageRow(e, now = Date.now()) {
   const size = num(e.bytes);
   const at = ms(e.changedAt);
   return {
@@ -392,8 +396,8 @@ export function proPageRow(e, now = Date.now()) {
   };
 }
 
-/** Pro's table row for a project file (brief, handoff, document). */
-export function proProjectFileRow(r, now = Date.now()) {
+/** The table's row for a project file (brief, handoff, document). */
+export function tableProjectFileRow(r, now = Date.now()) {
   const size = num(r.bytes);
   const at = ms(r.savedAt);
   return {
@@ -427,7 +431,7 @@ export function otherFilesLine(other) {
   return fmtCount(n) + (n === 1 ? ' other file in this domain is' : ' other files in this domain are') + ' not in this list (they are not in the three page folders).';
 }
 
-/** Domain files (Pro chip; was the Files tab): one row per file, from
+/** Domain files: one row per file, from
  *  GET /api/wiki/:domain/files. */
 const FILE_KIND = { raw: 'Original source', wiki: 'Wiki file', schema: 'Domain schema', other: 'Other file' };
 export function fileRows(listing, now = Date.now()) {

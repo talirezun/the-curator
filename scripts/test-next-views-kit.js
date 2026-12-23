@@ -569,9 +569,9 @@ section('6. Digits that align or tick carry tabular figures');
     // header's meta line, and the list head carries the true conversation
     // count; the rows' figure is the kit's `.cur-sb-meta`.
     // `.chat-head-meta` WAS HERE: the old header's meta line, dead since
-    // v4.5.0's kit head and removed in its fix round; Pro's head facts are the
-    // kit's `.kit-op-status` sentence, and the foot line's figures `.chp-foot`.
-    ['views/chat.css', '.chat-num'], ['views/chat/chat-page.css', '.chp-foot'],
+    // v4.5.0's kit head and removed in its fix round; its figures are the line at
+    // the foot of Options now, `.chp-opt-line` (v4.23.0).
+    ['views/chat.css', '.chat-num'], ['views/chat/chat-page.css', '.chp-opt-line'],
     ['views/chat-list.css', '.chat-list-count'], ['views/chat.css', '.chat-compile-change-detail'],
     // v3.64.2: `.dm-stat-value` moved to the shared overview component as
     // `.cur-ov-value` when the Project-context view adopted the same card.

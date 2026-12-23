@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * LIVE_LOCAL — the Chat composer's four pills, measured in a real browser.
+ * LIVE_LOCAL — the Chat composer's pickers, measured in a real browser.
  * $0, no API key, no network beyond localhost.
  *
  * WHY THIS EXISTS (v3.77.0). v3.72.0 required the four pills (domain, project,
@@ -27,11 +27,9 @@
  * SELF-SKIP: with no Chromium-family browser this prints `⊘` and exits 0.
  * Run twice: a short domain name with no project picked, and the long name
  * with a project picked in the pill.
- * v4.5.0 (CONTRACT-chat-v4, D6): the pills are PRO's. Simple's composer is
- * the text, ONE pill (the domain) and Send, with the quiet line under it —
- * §3 measures that; §1–§2 run with Pro on, where the strip is the domain,
- * project and model listboxes plus the Short · Balanced · Long segmented
- * (the old Length listbox), and all four still share one row at 1400/1280.
+ * v4.23.0: the row holds ONE pill (the domain) and Options; the project, the
+ * model and the Short · Balanced · Long segmented are in Options' panel above it.
+ * §1–§2 run with Options open, §3 with it shut.
  *
  * NOT ENFORCED: a named model other than the default (the menu's model names
  * are catalogue data), and the dark theme (layout-identical).
@@ -63,17 +61,17 @@ function measure() {
   const row = document.querySelector('.chat-composer-controls');
   const composer = document.querySelector('.chat-composer') || row;
   const cr = composer ? composer.getBoundingClientRect() : null;
-  const seg = document.querySelector('.chat-composer-pickers .kit-seg');
+  const seg = document.querySelector('#chat-options .kit-seg');
   const segTop = seg ? Math.round(seg.getBoundingClientRect().top) : null;
   const quiet = document.getElementById('chat-quiet-line');
-  const pills = [...document.querySelectorAll('.chat-composer-pickers .lb-btn')].map((b) => {
+  const pills = [...document.querySelectorAll('#chat-composer .lb-btn')].map((b) => {
     const t = b.querySelector('[data-lb-text]') || b;
     const range = document.createRange();
     range.selectNodeContents(t);
     const natural = range.getBoundingClientRect().width;
     const shown = t.getBoundingClientRect().width;
     const r = b.getBoundingClientRect();
-    return { id: b.id, text: t.textContent.trim(), natural, shown, top: Math.round(r.top), right: r.right };
+    return { id: b.id, text: t.textContent.trim(), natural, shown, top: Math.round(r.top), bottom: r.bottom, right: r.right };
   });
   return {
     port: location.port,
@@ -84,7 +82,8 @@ function measure() {
     segTop,
     segRight: seg ? seg.getBoundingClientRect().right : null,
     quiet: quiet ? quiet.textContent : null,
-    askLeft: (() => { const b = document.getElementById('chat-send-btn'); return b ? b.getBoundingClientRect().left : null; })(),
+    askTop: (() => { const b = document.getElementById('chat-send-btn'); return b ? b.getBoundingClientRect().top : null; })(),
+    options: (() => { const b = document.getElementById('chat-options-btn'); return b ? b.textContent.trim() : null; })(),
   };
 }
 
@@ -111,15 +110,7 @@ try {
   browser = await launchBrowser();
   conn = await CdpConnection.connect(browser.wsUrl);
 
-  const setPro = async (on) => {
-    const res = await fetch(`${server.origin}/api/config/ui-detail`, {
-      method: 'POST', headers: { 'content-type': 'application/json', origin: server.origin }, body: JSON.stringify({ uiDetail: on ? 'pro' : 'simple' }),
-    });
-    ok(res.ok, `fixture: Pro ${on ? 'on' : 'off'} (${res.status})`);
-  };
-  await setPro(true);
-
-  const open = async (width, domain, pin = false, want = 3) => {
+  const open = async (width, domain, pin = false, options = true) => {
     const page = await CdpPage.create(conn);
     await page.setViewport(width, 900, 1);
     await page.navigate(`${server.origin}/api/version`);
@@ -134,7 +125,15 @@ try {
     }, domain, pin);
     await page.navigate(server.origin);
     for (let i = 0; i < 80 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
-    for (let i = 0; i < 60 && (await page.evaluate(() => document.querySelectorAll('.chat-composer-pickers .lb-btn').length)) < want; i++) await delay(100);
+    const pills = async (want) => { for (let i = 0; i < 60 && (await page.evaluate(() => document.querySelectorAll('#chat-composer .lb-btn').length)) < want; i++) await delay(100); };
+    await pills(1);
+    if (options) {
+      // a real press at coordinates, on a page that stands still
+      await delay(400);
+      const at = await page.evaluate(() => { const r = document.getElementById('chat-options-btn').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+      await pills(3);
+    }
     await page.evaluate(() => document.fonts && document.fonts.ready.then(() => true));
     await delay(400);
     return page;
@@ -149,7 +148,7 @@ try {
       ok(m0.port === expectPort, `the page is the isolated server's (port ${m0.port})`);
       await page.evaluate(() => {
         const s = document.createElement('style'); s.id = 'pill-clip-plant';
-        s.textContent = '.chat-composer-pickers .lb-btn { max-width: 60px !important; }';
+        s.textContent = '#chat-composer .lb-btn { max-width: 60px !important; }';
         document.head.appendChild(s);
       });
       const m1 = await page.evaluate(measure);
@@ -177,29 +176,21 @@ try {
           c.map((p) => `"${p.text}" shown ${p.shown.toFixed(2)}px of ${p.natural.toFixed(2)}px`).join('; ') || summary);
         if (pin) ok(m.pills.some((p) => p.text === PROJECT), `@${w}: the picked project is the pill's value`, summary);
         ok(!m.hscroll && m.pills.every((p) => p.right <= m.composerRight + 0.5) && m.segRight <= m.composerRight + 0.5, `@${w}: nothing passes the composer's edge; no sideways scroll`);
-        if (!pin && (w === 1400 || w === 1280)) {
-          // Pro (the length control is in the strip) with the priced Ask button in exact money
-          // ("Ask ≈ $0.0010–$0.0086", ~196px, one money style): the strip may wrap the LAST pill whole
-          // onto a second row (at most two rows), nothing is clipped, and nothing sits under the Ask button.
-          const all = m.pills.map((p) => p.top).concat([m.segTop]);
-          const rows = new Set(all.map((t) => Math.round(t / 20)));
-          const underAsk = m.askLeft === null ? [] : m.pills.filter((p) => p.top < m.segTop + 20 && p.right > m.askLeft + 0.5);
-          ok(rows.size <= 2 && underAsk.length === 0, `@${w}: the pills and the length control sit on at most TWO rows, whole, none under the Ask button (v4.13.0: the exact price widens Ask)`, summary + " · tops " + m.pills.map((p) => p.top).join(",") + " seg " + m.segTop + " askLeft " + m.askLeft);
-        }
+        const over = m.askTop === null ? [] : m.pills.filter((p) => p.id !== 'chat-domain-lb' && p.bottom > m.askTop + 0.5);
+        ok(over.length === 0, `@${w}: Options' pickers stand above the row with Ask, none on it`, summary);
       } finally { await page.close(); }
     }
   }
 
-  // §3 Simple: ONE pill (the domain) and the quiet line, at every width.
-  console.log('\n§3 Simple');
-  await setPro(false);
+  // §3 Options shut: ONE pill (the domain), Options, and no line under them.
+  console.log('\n§3 Options shut');
   for (const w of WIDTHS) {
-    const page = await open(w, server.fixture.domainSlug, false, 1);
+    const page = await open(w, server.fixture.domainSlug, false, false);
     try {
       const m = await page.evaluate(measure);
-      ok(m.pills.length === 1 && m.segTop === null, `@${w}: Simple's composer has ONE pill, the domain (${m.pills.length})`);
+      ok(m.pills.length === 1 && m.segTop === null, `@${w}: ONE pill, the domain (${m.pills.length})`);
       ok(clipped(m).length === 0 && !m.hscroll, `@${w}: the domain pill is not clipped; no sideways scroll`);
-      ok(typeof m.quiet === 'string' && /^Answers from your .+ pages/.test(m.quiet), `@${w}: the quiet line is under the composer`, m.quiet);
+      ok(m.options === 'Options', `@${w}: Options says nothing more while everything is at its default`, m.options);
     } finally { await page.close(); }
   }
 } catch (err) {
