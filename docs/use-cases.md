@@ -382,8 +382,8 @@ save takes it, with no warning, because overwriting is the correct behaviour.
   inject or record; it **never composes a handoff**, because a fabricated one is worse than a missing
   one. A missed save still means the next read returns the **previous** state — stale, never
   corrupted, and nothing already saved is lost. Save early and often
-- **You can now tell whether any of it is working.** Projects → a project → *History* (Pro; *Project context → Working state* before v4.3.0) opens with a
-  **capture meter**: *"6 sessions in the last 30 days · 4 started with the context · 4 saved before
+- **You can now tell whether any of it is working.** `my-curator doctor` shows a **capture meter**:
+  *"6 sessions in the last 30 days · 4 started with the context · 4 saved before
   stopping · 2 read and did not save"*, counted from a local, content-free log of which tools were
   called. In words, never a percentage — and it reports rather than blocks
   ([§13c](user-guide.md#13c-making-capture-real--the-command-the-hooks-and-the-meter))

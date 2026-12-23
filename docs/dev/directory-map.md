@@ -290,11 +290,10 @@ src/
                     page.js (the list, one Shared Brain's page, the drawers: Invite, Start or join,
                     This connection, a person, a row), team.css (layout only, `tb-*`). Gathered by
                     views/shared.js's Team's brain block (registerView('shared'), no sidebar).
-    next/views/home.js + next/views/home/ — Home (2026-12-02, B-18): home.js gathers the local reads
-                    and draws; model.js decides Needs you and the three cards; page.js draws them;
-                    home.css (layout only, `hm-*`). v4.21.0: map-model.js (PURE) + map.js (DOM-free) +
-                    map-wire.js (wires, pointing, the one backed-up event): "How your knowledge moves",
-                    three places and their routes, every node its one door, fixed height (MAP_CAPS).
+    next/views/home.js + next/views/home/ — Home (rebuilt v4.23.0): home.js gathers the local reads and draws;
+                    model.js decides the needs; page.js draws Default Home; ask-box.js (the ask box's price and
+                    domain, PURE), carry.js ("Carry on", PURE); home.css (layout only, `hm-*`).
+                    work/{page,model}.js + work.css — PRO'S HOME (one row per project, one box per day; GET /api/work).
     next/views/shared-brain/ — phase 5 release 2 (v4.7.0, CONTRACT-sharedbrain-v470): the Domain
                     page's SHARED BRAIN TAB on the kit. model.js — pure, DOM-free: the role, the ONE
                     status sentence, the "Next steps" checklist (ticked from last_push_at /
@@ -323,14 +322,10 @@ src/
                     `sb-sec-*` ride as opt-in aliases. Guarded by scripts/test-next-section-kit.js and,
                     for a page's rendered markup, scripts/test-helpers/page-contract.js
                     (scripts/test-next-page-contract.js holds the per-page registry)
-    next/shared/pro.js + pro.css — v4.2.0: the app-wide PRO switch. initPro() (boot, before the
-                    first paint; a localStorage mirror `curator-next-pro`, fail-safe off, then
-                    GET /api/config/ui-detail), isPro(), setPro() (POST; revert + toast on failure),
-                    onProChange(), proAttr() (` data-detail="pro"`, the ONE marker), proMarkAttr(),
-                    moreInProLine(what) (the quiet "More in Pro" door, with Undo), proSwitchHtml()
-                    (the rail's and Settings › General's one switch). pro.css hides
-                    `[data-detail="pro"]` unless <html data-pro="on"> and draws the Pro-only visual
-                    signature. Pro only REVEALS; scripts/test-pro-guard.js holds that line
+    next/shared/pro.js + pro.css — the Pro switch (v4.2.0; v4.23.0: it changes Home only). initPro() (boot; a
+                    localStorage mirror `curator-next-pro`, fail-safe off, then GET /api/config/ui-detail),
+                    isPro(), setPro() (POST; revert + toast on failure), onProChange(), proSwitchHtml()
+                    (the rail's one switch). scripts/test-pro-guard.js: nobody else reads it
     next/shared/format.js — kit v1 (2026-11-27): THE FIGURE. fmtCount / fmtPages / fmtSize
                     (ONE divisor, 1024) / fmtSizeDelta / fmtTokens (+ fmtTokenFigure, the meter's
                     ladder, which shared/bucket.js now calls) / fmtAge (age.js's ladder + input +
@@ -366,9 +361,6 @@ src/
                     the Projects page (6.1). DOM-free; held by scripts/test-page-language.js
     next/shared/handoff.js + handoff.css — Projects round 3: the HANDOFF picture, the latest
                     note flowing into "Picks it up on this Mac" (one pick per agent harness)
-    next/shared/steps-table.js + steps-table.css — round 3: the STEPS TABLE (agent harness ×
-                    Connected · Knows The Curator · Knows this project · Saved from here → Next
-                    session; other computers a row in Simple, a column in Pro) and its file chips
     next/shared/diff.js + diff.css — round 3: the instruction block's word-level difference,
                     drawn without colour (gutter words "yours" / "current")
     next/shared/skeleton.js + skeleton.css — round 3: loading panes in their final shape
@@ -539,13 +531,15 @@ src/routes/team.js              : /api/team/* (options, start, connect, find, jo
 src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" for Home, Tasks, Setup and the widget
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
+src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
+src/public/next/views/projects/page.js : v4.23.0: a project is ONE page (projectPage); timeline.js is only the way of a finished task
 src/public/next/views/projects/plan-view.js: the whole plan (SPEC.md), read only: ONE reader for Tasks and What they read (v4.21.1); its text is orchestration-view.js planPayload (GET …/plan)
 src/public/next/shared/changed.js : v4.22.0: "something changed here", one event after a successful write (test-changed.js)
 src/public/next/shared/live-steps.{js,css} : v4.22.0: work the person watches, as one picture that follows reported steps
 src/public/next/views/sync/live.js : v4.22.0: Backup's picture and its one line, pure
 src/public/next/views/setup/layers.js, parts.js : v4.22.0: the pages of Setup's blocks (Start, GitHub and your computers, Team, Connect another) and one part of them
 src/public/next/shared/constellation/overlay.js : v4.22.0: the Map's words and lines, kept and moved so that a frame adds no element (test-constellation-overlay.js)
-src/public/next/views/projects/team.js, team-wire.js: the Tasks tab's Team parts (accepting, who plans, held changes)
+src/public/next/views/projects/team.js, team-wire.js: the project page's Team parts (accepting, who plans, held changes)
 <user data>/.team/              : Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
 scripts/live-team-check.mjs     : the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
 scripts/resource-gate.mjs       : the release's idle-cost measurement (operations.md); --state long (v4.20.0) via test-helpers/long-run.mjs

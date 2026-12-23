@@ -1,6 +1,6 @@
 # The Curator: installing and using the app
 
-These files describe version 4.20.0.
+These files describe version 4.23.0.
 
 ## How should the assistant guide someone?
 
@@ -8,7 +8,7 @@ Rules for Lumina, the assistant on the website. Guide like a patient setup helpe
 
 1. **Ask first, two things at most:** which computer (Mac, Windows or Linux) and, when an agent is involved, which agent harness (the app the AI agent runs in: the Claude app, Claude Code, Codex, Antigravity, OpenCode, Cursor, another). For a first download also ask which browser.
 2. **One step at a time.** Give one press with the exact words on the button, say what should appear, then ask "What do you see now?" and wait. Do not send the whole list unless the person asks for it.
-3. **If they cannot find a control**, ask whether **Pro** is on (the switch at the bottom of the left rail). Controls marked (Pro) in these files appear only then.
+3. **The Pro switch** (bottom of the left rail) changes only Home. Every other page is the same for everyone. If someone cannot find a control that older instructions name, see "Where did it go?".
 4. **If something fails**, ask for the exact words on the screen and the code at the end of the line "Technical detail (for support): … (code: …)". Look the code up in the error file.
 5. **Say plainly what you cannot do.** You see neither their screen nor their files, you cannot press anything on their computer, and you do not know their account, balance or repository.
 6. **Never ask for a key, token, password or admin code**, and tell people not to paste one into this chat. If someone did, tell them to delete it at the provider or on GitHub and make a new one.
@@ -26,7 +26,7 @@ Skip what the person does not need: someone who only uses agents can skip step 3
 | 3. API key | On the card (or Setup's **Start** block) **Add an API key…**. In Settings: **Add key** on the provider's row, paste, **Save** | Setup updates at once; the row reads Ready | "Where do I get an API key?" below |
 | 4. First domain and source | **Your brain** → **New domain**: a name, template **Generic**, **Create domain**. Its **Add** tab: **Choose files…**, then **Add 1 to the wiki** (the price is on the button) | "Added …: 9 new pages"; then press **Ask** and ask a question | "Why does an add spin or fail?" below |
 | 5. Connect an agent | Setup, under **Agents**: the harness's line, **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
-| 6. A project for agents | **Agents' brain** → **+ New project**, a name, **Create project**. Then **Setup for this project**: **Set the folder**, then **Update…** for the agent instructions | The agent can start with "continue"; its first save is a dot on **Handoffs** | "My agent does not save or does not see the project" below |
+| 6. A project for agents | **Agents' brain** → **+ New project**, a name, **Create project**. Then **Setup for this project**: **Set the folder**, then **Update…** for the agent instructions | The agent can start with "continue"; its first save shows under **The last handoff** | "My agent does not save or does not see the project" below |
 | 7. Backup | **Backup** in the rail → **Connect Backup…** | "Connected to your backup on GitHub." Then **Back up now** | "How do I back my wiki up to GitHub?" |
 | 8. Second computer | "How do I set up a second computer?" | | |
 | 9. Optional | Orchestrate (several agents, one plan), a Shared Brain, a Team project | | Their own answers |
@@ -264,15 +264,21 @@ The Curator found a second folder holding the same project's code (a second chec
 
 It worked: "‹project›’s folder is … The other copy stays where it is; you are not asked about it again." and Setup's count falls. Nothing is moved or deleted; The Curator only records which folder is the project's. A copy that appears later asks once more. Two spellings of one folder (`projects` and `Projects` on a Mac) are one folder, never another copy.
 
+## How do I read a project's page?
+
+One page, no tabs, top to bottom: **Needs you**; **Who builds what** (with a plan); **The last handoff** in the agent's words (**Read it all ›** opens it whole, **Every save ›** all saves); **What they know at the start** (Brief, Plan, documents, domains, **Add**); two lines: **Which agent can continue here: n of m ›** and **How much they read ›**. At the top: **Copy "continue"**, **Setup for this project**, **···**.
+
+**Refresh a document from GitHub or a folder** when it says it changed at the source: the **documents** tile → **Mirrored documents** → **Refresh**. No screen deletes a document.
+
 ## How do I start a project that my agents continue?
 
 1. **Agents' brain** → **+ New project**. A project lives in a domain, so make one first if you have none. Type a name, **Create project**.
 2. **Setup for this project** (top of its page) → **Set the folder**: the folder on this computer that holds the project's files.
 3. Setup's card for agent instructions: **Update…**, read it, **Update**. It adds a short section to `CLAUDE.md` or `AGENTS.md` and a small file `.curator-project`. In a team's repository you can choose **Keep it on this computer only**.
 4. Open the harness in that folder and say "continue". Then ask it to "save where we are".
-5. The save appears as a dot on the project's **Handoffs** tab, and the harness says **Can continue**.
+5. The save appears under **The last handoff** on the project's page, and the harness says **Can continue**.
 
-Optional: write the **Brief** (tab **What they read**): what the project is, its rules, its settled decisions.
+Optional: write the **Brief** (the tile under **What they know at the start**): what the project is, its rules, its settled decisions.
 
 ## How do I rename or delete a project?
 
@@ -359,7 +365,7 @@ Your pages are plain Markdown files, so you can open them in any editor with or 
 
 ## Which model builds my wiki, and how do I change it?
 
-**Settings → AI model & keys → Your AI model**. Add, Health, Save to wiki, Shared Brain and reading plans all run on this one model (one model keeps the prompt cache warm and one bill to read). It shows the model, its provider and what a typical article costs, for example "Gemini · about $0.04–$0.07 for a typical article". Pro adds the model id, price per million tokens and when it was checked. One sentence says where the choice came from:
+**Settings → AI model & keys → Your AI model**. Add, Health, Save to wiki, Shared Brain and reading plans all run on this one model (one model keeps the prompt cache warm and one bill to read). It shows the model, its provider and what a typical article costs, for example "Gemini · about $0.04–$0.07 for a typical article". One sentence says where the choice came from:
 
 | The page says | It means |
 |---|---|
@@ -368,11 +374,11 @@ Your pages are plain Markdown files, so you can open them in any editor with or 
 | Set by `LLM_MODEL` | An environment variable outranks anything you click here. |
 | not the one running | Your chosen model was refused on read and the app fell back. Choose again. |
 
-**CHEAPEST MEASURED** names the cheapest measured model for your connected keys, with **Use it** (it says cheapest, never best). A **Recommended for add** line, when there is one, says why, with its own **Use it**. In Pro, **Change…** opens the full list and **Used by** lists the jobs on the model.
+**CHEAPEST MEASURED** names the cheapest measured model for your connected keys, with **Use it** (it says cheapest, never best). A **Recommended for add** line, when there is one, says why, with its own **Use it**. The fold **All models and spending limits** holds the model's figures, **Change…**, **Used by**, the model that chooses pages, the limits and the full list.
 
 The rule that surprises people: saving a key connects that provider and nothing else. It builds your knowledge only if nothing else already does (in practice, your first key). Choosing a model from another provider switches the bill with it. If you disconnect the building provider, the lane falls to the cheapest measured model you have connected, and the app says so.
 
-Ask is a separate lane, chosen per message in the composer.
+Ask is a separate lane, chosen in Ask's **Options**.
 
 ## How is Claude Haiku 5.5 priced, and which Anthropic models are offered?
 
@@ -403,17 +409,50 @@ A narrow rail on the left, a side panel, then the page. Under 800 px wide the pa
 
 | Rail item | What it is for |
 |---|---|
-| Home | From the top: **Needs you** (red, then amber; one row per need, one button, with the price if it costs money), **Who is working where** (this computer live; other computers as of their backup; people in a Team project as of their last update; at most four harnesses and two computers, the rest named on one line), **How your knowledge moves** (a map: this computer, your GitHub, elsewhere; press a place to go there or to set it up), a card per brain, then **When you have time** |
+| Home | **Needs you** (red, then amber; one row per need, one button), a box to ask your brain, **Carry on**, **When you have time**. With Pro on: the work of all agents over time |
 | Your brain | Your domains: pages, health, adding sources |
 | Team's brain | Your Shared Brains and what waits to be sent or fetched |
-| Agents' brain | Your projects, and **Agent harnesses** on this computer |
+| Agents' brain | Your projects, one page each |
 | Bottom | **Setup**, **Backup**, the **Pro** switch, light or dark, **Settings** |
 
-**Ask** and **Add a source** are buttons on Home; **Add**, **Pages** and **Health** are the tabs of a domain. A page opens beside or over the list; close it with Escape. "1 newer handoff waiting on GitHub" means **Back up now** brings it in.
+Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health** are the tabs of a domain. A page opens beside or over the list; close it with Escape. "1 newer handoff waiting on GitHub" means **Back up now** brings it in.
 
 ## What is Pro mode? I can't find a control the guide describes
 
-**Pro** is one switch at the bottom of the rail. Off (the default) each screen answers in a sentence and gives the next step; on, it shows every detail and control in tables. It is free, changes only the layout, and is saved on this computer. A warning, a cost, a refusal or a result is never Pro-only, and every task can be finished with Pro off. Controls marked (Pro) in these files appear only with it on. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
+**Pro** is one switch at the bottom of the rail and it changes **only Home**. Off (the default) Home shows your knowledge and the next thing to do. On, Home shows the work of all your agents over time. Every other page is one version, complete for everyone. Free, saved on this computer. Rarer things are in closed folds (in Settings: **All models and spending limits**, **Every check**) or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
+
+## What is on Home?
+
+1. **Needs you** first: **An agent can't work** (red), then **Needs you** (amber). One button per row. An agent's question is shown in its own words; **Review…** opens the project at that task.
+2. **Ask your brain**: choose the domain, type, press **Ask** (Cmd or Ctrl + Enter). The price is on the button. It starts a new conversation in Ask. **Add a source** opens that domain's Add tab. The box appears once there is an API key and a domain.
+3. **Carry on**: the last conversation, the last project, the last source added.
+4. **When you have time**: updates and Health choices. The last line says where your knowledge lives, plus **only on this computer · Back up…** or **automatic backup paused · Open Backup**.
+
+## What does Pro's Home show?
+
+1. One line per project, most saves first ("154 saves · changed hands 6×": two saves in a row by another agent or on another computer).
+2. **Day**, **Week** or **Month**: one box per day with a mark for each two hours with a save (Day shows 24 hours; Month one mark a day). Stronger colour, more saves. A mark without colour means another agent or computer than usual.
+3. Press a day for its headlines, newest first; **‹ ›** move a day. **Read it** opens the full handoff when it is still kept, else "headline only".
+4. **All agents** and **All computers** filter. **›** opens a project; a button copies "continue".
+5. What needs you stands at the side.
+
+It does not show agents that do not save, another computer's saves before its backup arrives, backups, or other people's work in a Team project.
+
+## Where did it go? (changes in 4.23.0)
+
+| Before | Now |
+|---|---|
+| Home's "Who is working where" | Pro's Home; Setup, Agents; the menu bar icon |
+| Home's map and brain cards | Gone; Carry on, the rail |
+| This computer's Rename on Home | Backup, or Setup, GitHub and your computers |
+| Project tabs Handoffs, Agent harnesses, What they read | One page; panels at its foot |
+| The time line, "How it travels" | **Every save ›**, Pro's Home |
+| Agent harnesses page for this computer | Setup, Agents |
+| Ask's model, length, project (Pro) | **Options** under the box |
+| Cited pages table, model and tokens (Pro) | Page chips; **What it read ›** |
+| Pages table and Domain files (Pro) | **Table** on the Pages tab; the Domain files filter |
+| Backup's tabs | **N to send ›**, the **Connection** row |
+| Settings' rates, All models, limits (Pro) | **All models and spending limits** |
 
 ## What do the small dots and bars on a row mean?
 
@@ -423,11 +462,11 @@ A coloured **identity dot** says which domain; its colour never changes. A clock
 
 At the top: the domain's colour dot and name, **one state line** such as "312 pages from 53 sources · last added 2 days ago" with a health mark (**◆ 3 choices wait** in amber, **○ 2 free repairs** in grey, **Healthy** with a tick, or **○ Health not checked yet**; ◆ counts choices everywhere, never every open issue), then **Goes to**: one link per Shared Brain the domain sends to (with "◆ 23 pages to send") and its projects. A read-only copy says **Comes from** its Shared Brain. Buttons: **Ask ‹domain›** and **···** with **Rename…**, **Projects…**, **New project…**, **Shared Brain…**, **Join a Shared Brain…**, **Start a new Shared Brain…** and **Delete…**. Tabs: **Add · Pages · Health**; **Pages** opens first, an empty domain opens on **Add**, and your last tab wins.
 
-| Tab | Simple | Pro |
-|---|---|---|
-| **Add** | The drop card, each staged file's price, one **Add N to the wiki** button with the total, Added recently. Before a file: "AI model: ‹model› · about $0.04–$0.07 for a typical article". Not on a read-only copy. | + tokens and AI calls per file, **Change** beside the model |
-| **Pages** | What it holds (Entities, Concepts, Summaries, with counts) and Sources added per week over 12 weeks. Then a search box, chips All · Entities · Concepts · Summaries, and rows newest first: a kind tag, one figure ("from 4 sources", "23 links in") and an age | (Pro) a sortable table (Page · Type · Path · Links in · Links out · Size · Changed), **Columns**, a **Wiki · Foundations · All** lens, and **Domain files**: `CLAUDE.md`, `wiki/index.md`, `wiki/log.md`, the originals in `raw/` (originals are not backed up) |
-| **Health** | Health; the badge is the count from the last check | Same |
+| Tab | What it shows |
+|---|---|
+| **Add** | The drop card, each staged file's price, one **Add N to the wiki** button with the total, Added recently. Before a file: "AI model: ‹model› · about $0.04–$0.07 for a typical article" with **Change**. Tokens and AI calls behind the ⓘ. Not on a read-only copy. |
+| **Pages** | What it holds and Sources added per week (from the second week with one); **Rows** or **Table** (kept on this computer); search; filters All · Entities · Concepts · Summaries · Domain files (`CLAUDE.md`, `index.md`, `log.md`, originals, which are not backed up). Rows: kind tag, one figure, age. Table: path, links, size, **Columns**, **Wiki · Foundations · All** |
+| **Health** | Health; the badge is the count from the last check. The eight checks are one line ("8 checks, 7 clear") |
 
 Every row opens in the right-side reader; a Source's reader shows its original file (**Reveal in Finder**) or says it is not on this computer. On a large domain 150 rows are drawn at a time, with **Show more**.
 
@@ -608,7 +647,7 @@ Asking Ask why does not help: it cannot see how the add ran, and says so.
 
 ## How do I open and read a wiki page?
 
-Click a citation under an answer, or a row in a domain's **Pages**. The page opens in an overlay; close it with **Escape**, a click outside, or its cross. It shows the path, title, a type badge (`entity`, `concept`, `summary`), tags and the formatted body, then a **BACKLINKS** list: clicking one loads that page in the same overlay, so you can walk the graph. Links inside the body are not clickable in the reader yet; use backlinks or Obsidian.
+Click a numbered page chip under an answer, or a row in a domain's **Pages**. The page opens in an overlay; close it with **Escape**, a click outside, or its cross. It shows the path, title, a type badge (`entity`, `concept`, `summary`), tags and the formatted body, then a **BACKLINKS** list: clicking one loads that page in the same overlay, so you can walk the graph. Links inside the body are not clickable in the reader yet; use backlinks or Obsidian.
 
 A summary page names its original document, with size and **Reveal in Finder**. "The original file isn't on this computer" is normal on other computers, because sources are never backed up.
 
@@ -618,42 +657,33 @@ Every page is a plain markdown file, so you can open and edit it in Obsidian or 
 
 Ask your pages a question; every answer shows the pages it cites and what it cost.
 
-1. Press **Ask** in a brain's header (or on Home).
-2. Pick a domain in the composer's **Domain** picker. Ask talks to one domain at a time.
-3. Click **New conversation**, or just type. An empty one offers **Try: …**, which fills the box without sending.
-4. **Send** (Command-Enter on a Mac, Control-Enter on Windows); it becomes **Stop** while the answer runs.
-5. The answer streams in; **End of answer** jumps to its end if you scrolled up.
+1. Press **Ask** on a domain's page, or type in the box on Home.
+2. Pick the domain in the box under the question. Ask talks to one domain at a time.
+3. **Options** (for everyone): model, answer length (Short, Balanced, Long), a project. What is not at its default stands on the button. Esc shuts it.
+4. Type, then **Ask** (Command-Enter on a Mac, Control-Enter on Windows); the price is on the button. **Stop** ends a running answer.
+5. Under an answer: numbered page chips (press one to open the page), a line when pages were left out for space, then **Copy**, **Ask again…**, **Show on the map**, **What it read ›** (how pages were chosen, what was read, model, time, tokens, cost) and the cost.
 
-Ask whether Pro is on before describing a (Pro) control.
-
-| Part | Simple | Pro adds |
-|---|---|---|
-| Conversation list | **New conversation**, **Search conversations**, rows (title, domain, age) grouped by date; a trash icon deletes after a confirmation | a **From** domain filter, **Select** to delete several, message counts (Pro) |
-| Head | the domain, the title, an ⓘ, **Save to wiki** once a question is asked | pages read, the project, tokens of conversation sent with the next question (Pro) |
-| Each answer | the text, numbered citations, **Sources** chips named by page title, the foot line **Cost $x · Copy · Ask again**, and every notice (fallback, cut-off, provider error, a page the budget left out); "answered by ‹model›" when another model wrote it | model, tokens, time; each source's type and path; the reasoning stream; the **What was read for this answer** table (Pro) |
-| Composer | the text box, **Domain**, **Send**, and one quiet line | **Project**, length (**Short · Balanced · Long**) and **Model** with prices (Pro) |
-
-**The quiet line** under the composer says what the next question runs on, for example "Answers from your Early Computing pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer". The range runs from a short answer on a small wiki to full reading budgets; a free model says "free", an unpriced one shows no figure (never $0.00). Every non-default Pro setting is stated here ("runs on Haiku 4.5, your pick"). With no key it says "add an API key to ask", and those words open Setup where the key is added.
+The list shows titles with the domain's colour; **···** beside the search field filters by domain or selects several. The line under the box appears only when something is in the way ("Add an API key to ask", or the model is not available).
 
 The AI answers only from your wiki; on a topic you have not added it says so. A citation that resolves to no page is an **unverified mention**. A decision gets a recommendation up front, a list a de-duplicated list. "This answer was cut off" means the model hit its length limit; ask a narrower follow-up.
 
-Ask does not send the whole wiki: within fixed budgets it reads up to 50 pages and 60,000 characters of page text, plus a catalogue of other titles up to 12,000 characters. When the budget left out a better-matching page, both modes say "A matching page did not fit this answer".
+Ask does not send the whole wiki: within fixed budgets it reads up to 50 pages and 60,000 characters of page text, plus a catalogue of other titles up to 12,000 characters. When the budget left out a better-matching page, the answer says "A matching page did not fit this answer".
 
 ## What is the Map beside Ask (Constellation)?
 
-The Map is the 3D picture of your brain beside Ask, shipped in v4.14.0 as the Constellation release ("Map" on screen): it shows which pages an answer read and quoted and how they connect. **Show the map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread: pages are dots, links are lines. The pages an answer read and quoted are lit and numbered with the same numbers as Sources; the rest go faint, and earlier answers half-lit. The camera fits the answer once it settles; the answer's **This answer is on the map** button brings the camera back after you have moved the map. Scroll zooms, drag turns, and a dot's card has **Open** and a free **Ask about this page ›**. **Connect** shows how two pages link, free. **Select** (or Shift-drag) lassoes pages; **Ask about 18 pages · ≈ $x** is the one priced button and reads only those pages, and a free line says what fits. **Layers** switch Summaries, Entities and Concepts; a switched-off type is faint, never removed, and Research, Everything or Custom sets them. The map follows the light or dark theme. **Save to wiki ▾**: Save to wiki (priced), Save this view and Copy as Markdown (free). When the layers are your own mix, **Back to Research** returns (before 4.22.0 it wrongly read Save to wiki). Behind an answer the rest of the brain stays faintly lit with its links, in both themes. A loop around dots too small to pick says "Zoom in to pick pages here". **Clear the map** clears the selection. Map on/off and layers are remembered on this computer; **Settings › General › Map beside Ask** is Auto · Full · Light · Off. When the map itself is slow at three moments at least 10 seconds apart, Auto steps down one level (a little less sharp, then Light, then a still drawing) and says "Running lighter on this computer"; a computer only busy with something else is not counted, and battery is no reason. After an hour the next opening tries one level higher; **Draw the full map** does it at once.
+The Map is the 3D picture of your brain beside Ask, shipped in v4.14.0 as the Constellation release ("Map" on screen): it shows which pages an answer read and quoted and how they connect. **Show on the map** under an answer (with no answer yet: **Show the map** at the top) opens a 3D map beside the thread: pages are dots, links are lines. The pages an answer read and quoted are lit and numbered with the same numbers as the page chips; the rest go faint, and earlier answers half-lit. The camera fits the answer once it settles; the answer's **This answer is on the map** button brings the camera back after you have moved the map. Scroll zooms, drag turns, and a dot's card has **Open** and a free **Ask about this page ›**. **Connect** shows how two pages link, free. **Select** (or Shift-drag) lassoes pages; **Ask about 18 pages · ≈ $x** is the one priced button and reads only those pages, and a free line says what fits. **Layers** switch Summaries, Entities and Concepts; a switched-off type is faint, never removed, and Research, Everything or Custom sets them. The map follows the light or dark theme. **Save to wiki ▾**: Save to wiki (priced), Save this view and Copy as Markdown (free). When the layers are your own mix, **Back to Research** returns (before 4.22.0 it wrongly read Save to wiki). Behind an answer the rest of the brain stays faintly lit with its links, in both themes. A loop around dots too small to pick says "Zoom in to pick pages here". **Clear the map** clears the selection. Map on/off and layers are remembered on this computer; **Settings › General › Map beside Ask** is Auto · Full · Light · Off. When the map itself is slow at three moments at least 10 seconds apart, Auto steps down one level (a little less sharp, then Light, then a still drawing) and says "Running lighter on this computer"; a computer only busy with something else is not counted, and battery is no reason. After an hour the next opening tries one level higher; **Draw the full map** does it at once.
 
 ## Can Ask find an exact figure, date or name?
 
 Yes, since 4.22.0. Besides choosing pages, Ask looks up the figures, dates, names and versions of the question **in the text of every page and in the kept full text of the sources**, and gives the lines to the answer word for word; a figure is never rewritten. Other forms count as the same: `1,000` `1.000` `1000`; `12%` `12 percent`; `2026-11-08` and `8 November 2026`; a plural. A detail found only in a source's kept text is said to come from the original. If a figure or name of the question stands nowhere, Ask says so.
 
-Press a number in an answer or a row under **Sources**: the page opens **at that line**, marked (at its top when the sentence holds no figure, date or name).
+Press a number in an answer or its page chip: the page opens **at that line**, marked (at its top when the sentence holds no figure, date or name).
 
 Limits: it finds words and figures, not meaning; a question about pages selected on the Map reads only those; a very common figure such as `2025` finds lines only with other words of the question.
 
 ## How does Ask choose the pages it reads?
 
-On a wiki too big for one answer, in two steps. Step 1: a planning model reads a short card of every page and picks the ones to read (a light model unless Pro picks another in Settings › AI model & keys). Step 2: those pages are read in order with a fair share of the budget each, and your chosen model writes the answer. Both calls are priced, shown as a range before you send. If planning fails, Ask falls back to keyword search and says "Pages were chosen by matching words".
+On a wiki too big for one answer, in two steps. Step 1: a planning model reads a short card of every page and picks the ones to read (a light model unless you pick another in Settings › AI model & keys › All models and spending limits). Step 2: those pages are read in order with a fair share of the budget each, and your chosen model writes the answer. Both calls are priced, shown as a range before you send. If planning fails, Ask falls back to keyword search and says "Pages were chosen by matching words".
 
 "Latest" questions are dated by code: "my latest five articles" or "what did I write in October" takes the newest by publication date (or the day added), and "October" means the latest October on or before today.
 
@@ -661,15 +691,15 @@ For the most accurate answers, choose a model tagged **Recommended for Ask**: Ge
 
 ## I picked a domain but the answer came from another one
 
-The **From** filter above the list (Pro) only filters the list; it never moves an open conversation. Where a question goes is decided by the composer's **Domain** picker (or **Ask** on a domain's page). Picking another domain while a conversation is open starts a fresh conversation there, because a conversation lives in one domain's folder. The head always names the conversation's domain: check it before you send.
+The domain filter behind **···** above the list only filters the list; it never moves an open conversation. Where a question goes is decided by the composer's **Domain** picker (or **Ask** on a domain's page). Picking another domain while a conversation is open starts a fresh conversation there, because a conversation lives in one domain's folder. The head always names the conversation's domain: check it before you send.
 
 ## Settings says Flash Lite but Ask used another model
 
-**Settings › AI model & keys › Ask** names the model a new conversation **starts on**, until you pick one in the composer's Model picker (Pro). That pick is remembered on this computer and Settings shows it ("your pick in Ask: Haiku 4.5"). A live fallback says "‹A› was not available — answered by ‹B›. You are billed for the model that answered." To go back, pick the start model again.
+**Settings › AI model & keys › Ask** names the model a new conversation **starts on**, until you pick one in Ask's **Options**. That pick is remembered on this computer and Settings shows it ("your pick in Ask: Haiku 4.5"). A live fallback says "‹A› was not available — answered by ‹B›. You are billed for the model that answered." To go back, pick the start model again.
 
 ## How do I change the Ask model and answer length?
 
-Turn on Pro. The composer then shows **Project**, the length and **Model**; each is stated in the quiet line when not at its default.
+Press **Options** under the question box. What is not at its default stands on the button.
 
 | Control | What it does |
 |---|---|
@@ -677,7 +707,7 @@ Turn on Pro. The composer then shows **Project**, the length and **Model**; each
 | **Model** | The model that answers, with its price per million tokens and one line (warnings, measured speed). Remembered on this computer. Hidden with no key. With OpenRouter it shows a working set (current, starred, recent, measured); **browse** opens the full catalogue. |
 | **Project** | Adds a project's brief, latest handoff and Always-read documents to the reading, with its own budget. |
 
-**Ask again** (every answer's foot line, both modes) asks the same question on a model you choose; both answers stay, each with its cost, and the composer's model is unchanged. The Ask lane is sealed off: add, Save to wiki and Health keep the Settings model.
+**Ask again…** (under every answer) asks the same question on a model you choose; both answers stay, each with its cost, and the composer's model is unchanged. The Ask lane is sealed off: add, Save to wiki and Health keep the Settings model.
 
 ## How do I add publication dates to my older summaries?
 
@@ -685,7 +715,7 @@ When a source states its date (a "Published:" line, Markdown frontmatter, or a b
 
 ## How do I find an old conversation?
 
-Type in **Search conversations** beside the rail; it reads messages, not only titles. Escape clears it. A no-match that looks like a question offers **Ask this in a new conversation**, which moves your text into a new composer without sending. To delete one, press the row's trash icon and confirm; several (Pro): **Select**, tick, "Delete N".
+Type in **Search conversations** beside the rail; it reads messages, not only titles. Escape clears it. A no-match that looks like a question offers **Ask this in a new conversation**, which moves your text into a new composer without sending. To delete one, press the row's trash icon and confirm; several: **···** beside the search field, then **Select**.
 
 ## What does Save to wiki do, and what does it cost?
 
@@ -729,7 +759,7 @@ Health is the **Health** tab of a domain's page; opening it runs the free local 
 | **Your choices** (amber, ◆) | Only you can tell | Two pages may be the same: **Review…** opens the review desk. Spelling variants, same name in two folders, nearly the same name: **Review…**, whose **Merge · deletes ‹page›** asks first. Pages nothing links to: **Suggest links ≈ $x**. Links to pages that don't exist: **Find targets ≈ $x**. |
 | **Not checked yet** | An offer, not a problem | Possible duplicates: **Compare N pairs ≈ $x**. |
 
-Each row's **›** opens the right-side drawer (each item has **Leave as is**). **Recent changes** (Undo) and **Left as is** (Bring back) are quiet rows at the end. A clean wiki reads "Nothing to look at · 8 checks · no AI". Pro draws the same list as a table. Each button answers where you pressed it; a free repair runs without asking, anything that deletes a page asks first, and a failure stays on the row with **Try again**.
+Each row's **›** opens the right-side drawer (each item has **Leave as is**). **Recent changes** (Undo) and **Left as is** (Bring back) are quiet rows at the end. A clean wiki reads "Nothing to look at · 8 checks · no AI". The eight checks are one line, "8 checks, 7 clear". Each button answers where you pressed it; a free repair runs without asking, anything that deletes a page asks first, and a failure stays on the row with **Try again**.
 
 An AI action names the cost, shows a plan headed "Nothing is written yet." and writes only on **Add these links** or **Apply**. Without an API key the AI buttons stay visible and disabled. The first AI action names your provider and what leaves your computer.
 
@@ -745,7 +775,7 @@ Each run compares the next batch of pairs (500 by default) and remembers answers
 
 **Review** opens the review desk: one pair at a time, side by side, with the app's fact about the names and the AI's reason quoted. **Merge into `<page>`** names the page that stays and deletes the other; it opens only after half of each page has been on screen for half a second. **Keep both** keeps the pair apart for good (with Undo); **Next**/**Previous** record nothing; **Keep this one instead** swaps which page stays; **Read full page**; **All N pairs**; **Done**. If a page changes while you read, the merge is refused. When pairs share pages the desk offers a family (*Family of 8 pages*): press the page that stays, then decide each other page one at a time ("The AI never compared these two pages." where true); **Keep all N apart** with Undo. Nothing merges in bulk, except the **Spelling variants** row's **Merge N**, which takes only high-confidence pairs whose names are the same word spelled differently.
 
-**Settings → AI model & keys → Spending limits** (Pro) sets the cost ceiling per scan (default 200,000 tokens) and maximum pairs (500). A scan over its ceiling refuses to start.
+**Settings → AI model & keys → All models and spending limits** sets the cost ceiling per scan (default 200,000 tokens) and maximum pairs (500). A scan over its ceiling refuses to start.
 
 ## Can I undo a health fix or a merge?
 
@@ -787,7 +817,7 @@ Backup keeps your knowledge folder in your own private GitHub repository. It is 
 
 ## What does the Backup page show?
 
-**Backup and your computers**: one picture (this computer, GitHub, then your other computers and Claude & ChatGPT) with one line under it that says where the backup stands. **1 to send ›** opens the changes by domain. **Back up now** stays at the top right; only after a failure (**Try again**) or a question does a button stand under the picture's line. "GitHub refused to take this backup" names the cause (a rule or check of the repository, a file too large, something like a key, a token that may not change workflow files): settle it on GitHub, then **Try again**. Press **Back up now** and the picture follows each step as it really happens; after about 8 seconds the line says what it waits for. **Your knowledge is backed up** comes as soon as GitHub has your notes; a copy for your phone is made after that, beside it, and if only that fails the backup stays green with a second line. A failure says why, with **Try again** or **Fix in Setup**. Lines to other computers never move; "up to 41 waiting" means changes that came to GitHub since that computer's last backup, and "1 newer handoff from it" one that computer saved that is not here yet. Rows below: the original files (○ Not in the backup · **See which files ›**), **Automatic backup** and **Connection**. An amber ◆ appears only when Backup needs you: changes older than 3 days, a failed backup, a secret in the repository, a folder with its own git history, or connected but never backed up. A grey number is only a count of waiting changes. Pro adds the tabs Now, Changes (with **Send only** and **Get only**) and Connection.
+**Backup and your computers**: one picture (this computer, GitHub, then your other computers and Claude & ChatGPT) with one line under it that says where the backup stands. **1 to send ›** (or **N to bring in**) opens the changes panel: by domain and file, with **Send only** and **Get only**. **Back up now** stays at the top right; only after a failure (**Try again**) or a question does a button stand under the picture's line. "GitHub refused to take this backup" names the cause (a rule or check of the repository, a file too large, something like a key, a token that may not change workflow files): settle it on GitHub, then **Try again**. Press **Back up now** and the picture follows each step as it really happens; after about 8 seconds the line says what it waits for. **Your knowledge is backed up** comes as soon as GitHub has your notes; a copy for your phone is made after that, beside it, and if only that fails the backup stays green with a second line. A failure says why, with **Try again** or **Fix in Setup**. Lines to other computers never move; "up to 41 waiting" means changes that came to GitHub since that computer's last backup, and "1 newer handoff from it" one that computer saved that is not here yet. Rows below: the original files (○ Not in the backup · **See which files ›**), **Automatic backup** and **Connection**. An amber ◆ appears only when Backup needs you: changes older than 3 days, a failed backup, a secret in the repository, a folder with its own git history, or connected but never backed up. A grey number is only a count of waiting changes.
 
 Each computer has a friendly name; change it with **Rename** in this computer's box. It travels with Back up now.
 
@@ -801,11 +831,11 @@ The first computer must already use Backup and have pressed **Back up now**.
 
 1. Install The Curator on the second computer. Click **Your brain** and press **Get it from GitHub** (it only downloads; or press **Get it from GitHub…** on Setup's **GitHub and your computers** page).
 2. **Backup**: the address of the SAME repository and a GitHub token (tokens never travel; make a new one or use the same), **Connect Backup**. It starts from GitHub's copy; your domains and projects appear. Do not create a domain first.
-3. It asks once "Keep your computers in step automatically?". **Keep them in step** brings handoffs and tasks to your other computers within about 2 minutes while The Curator is open on both. **Not now**: they travel with **Back up now** only. Change it later on Home (**Keep computers in step…**) or in Setup under **GitHub and your computers**. Do this on both computers.
+3. It asks once "Keep your computers in step automatically?". **Keep them in step** brings handoffs and tasks to your other computers within about 2 minutes while The Curator is open on both. **Not now**: they travel with **Back up now** only. Change it later in Setup under **GitHub and your computers**. Do this on both computers.
 4. **Agent harness**: connect each one here too; a connection never travels. Add your API key here too, unless you only use agents.
 5. **Project folders**: get each project's code with its own git (`git clone` or `git pull`), then press **Use this folder** or choose it.
 
-When it worked, Home shows both computers, and an agent here that you tell "continue" names the newest handoff and the computer it came from.
+When it worked, Setup shows both computers, and an agent here that you tell "continue" names the newest handoff and the computer it came from.
 
 | Most likely problem | What to do |
 |---|---|
@@ -880,7 +910,7 @@ Full guide: https://github.com/talirezun/the-curator/blob/main/docs/shared-brain
 
 ## What is in Settings?
 
-Preferences only; setting things up is in Setup. Each tab is a heading and one card of rows per part; its explanation is the ⓘ beside the tab's title. **General**: This app (Software update, **Check for updates**), Appearance (text size, menu bar or tray icon, Map beside Ask), Agents (default domain for agents), Checks (**System check**). **AI model & keys**: your AI model, Ask's model, your providers with **Verify AI connection** beside them, spending limits (Pro). **Knowledge folder**: the folder, **Choose folder**. GitHub tokens are in Setup, not in Settings. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
+Preferences only; setting things up is in Setup. Each tab is a heading and one card of rows per part; its explanation is the ⓘ beside the tab's title. **General**: This app (Software update, **Check for updates**), Appearance (text size, menu bar or tray icon, Map beside Ask), Agents (default domain for agents), Checks (**System check**, with **Every check** in a fold). **AI model & keys**: your AI model, what an answer in Ask costs, your providers with **Verify AI connection**, and the fold **All models and spending limits**. **Knowledge folder**: the folder, **Choose folder**. GitHub tokens are in Setup, not in Settings. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
 
 ## Which GitHub tokens does The Curator use, and where do I set them?
 
@@ -961,9 +991,9 @@ The instruction files and `.curator-project` live in the folder with the project
 
 Put The Curator's entry in `~/.dsh/cordis.patch.yml` (every profile) or `~/.dsh/profiles/<name>/cordis.patch.yml` (one profile), never in `cordis.yml`, which dsh empties on every launch. The entry is one `- insert:` item naming the `@deepseek-ai/dsh-mcp-client` plugin; merge it into the file. dsh reads both `AGENTS.md` and `CLAUDE.md`; its skills folders are `.dsh/skills`, `.agents/skills`, `~/.dsh/skills` and `~/.agents/skills`. Its hooks are unverified. Setup can tell whether the entry is there, not whether the file is well formed.
 
-## What is "Your agent harness's share" on a project's What they read tab?
+## What is "Your agent harness's share" in How much they read?
 
-Your own estimate of what your agent harness loads into the context window for itself (system prompt, tools, files such as `CLAUDE.md`): not set, Light about 20k tokens, Typical about 50k, Heavy about 120k. The Curator cannot measure it; it only changes the picture, is labelled "your estimate", and is never added to a measured figure. It and **Window** are set per computer in **Change window or budget…**; **Window size** chips (200k, 400k, 1M) compare without saving. The brief's editor (in the same tab) has Write · Preview · Side by side, an outline, a size meter and ⌘S; a brief over 32,768 bytes is refused with both numbers.
+Your own estimate of what your agent harness loads into the context window for itself (system prompt, tools, files such as `CLAUDE.md`): not set, Light about 20k tokens, Typical about 50k, Heavy about 120k. The Curator cannot measure it; it only changes the picture, is labelled "your estimate", and is never added to a measured figure. It and **Window** are set per computer in **Change window or budget…**; **Window size** chips (200k, 400k, 1M) compare without saving. The brief's editor (the **Brief** tile) has Write · Preview · Side by side, an outline, a size meter and ⌘S; a brief over 32,768 bytes is refused with both numbers.
 
 ## How do I turn on the menu bar icon (Mac) or tray icon (Windows)?
 
@@ -979,11 +1009,11 @@ For one person whose two or more agents have already saved on the project. One a
 2. **Who plans**: choose one agent. **Who builds**: the others are ticked; untick one to leave it out.
 3. Press **Orchestrate** with the project's name, then **Copy “continue” prompt** and paste it into the planning agent. It writes the first tasks; the app never does.
 
-The project's first tab is now called **Tasks**: To do, In progress, In review, Merged, Blocked, Canceled. A blocked task, or a merge that touches money, security or your data, shows as **Needs you**. How to read it: "How do I read the Tasks page?". No agent wakes by itself: say "continue" in each one so that it reads its task. If nothing happens, check that the agent can continue the project on this computer. Turn it off on the same line (**Turn it off**); all files stay. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+The project's page now has **Who builds what**, with task states To do, In progress, In review, Merged, Blocked, Canceled. A blocked task, or a merge that touches money, security or your data, shows as **Needs you**. How to read it: "How do I read Who builds what?". No agent wakes by itself: say "continue" in each one so that it reads its task. If nothing happens, check that the agent can continue the project on this computer. Turn it off on the same line (**Turn it off**); all files stay. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
 
-## How do I read the Tasks page?
+## How do I read Who builds what?
 
-With one agent planning, a project's first tab is **Tasks**: one page with every task, who has it and what waits for you. Top to bottom:
+With one agent planning, a project's page has every task, who has it and what waits for you. Top to bottom:
 
 1. **Needs you**, in amber (amber always means you): an agent's question ("Waits for your answer"), a change only you merge ("You merge this one"), a task waiting for your yes. Each row has one button; for a question it copies a reply: paste it into the agent that plans and write your answer at the end.
 2. **The goal** the planning agent works towards.
@@ -997,7 +1027,7 @@ States: **To do** ("after T-004": waits for another), **In progress**, **In revi
 | A person | Everything of theirs; **Show all** lets go |
 | A number such as **14 Merged** | Those tasks |
 | **Find a task** | Type a number or words of the title; **Esc** clears |
-| **Earlier** | The whole page as an earlier plan had it; nothing can be answered there; **Back to now** returns |
+| **Earlier ›** | The page as an earlier plan had it; nothing can be answered there; **Back to now** returns |
 
 Earlier boards exist from the first plan saved with version 4.20 on ("The app keeps earlier boards from the next saved plan on."); when another person plans, this computer keeps none.
 

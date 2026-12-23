@@ -192,7 +192,7 @@ This is the most common case. Steps are entirely no-code unless you want to opti
 
 Follow the [admin setup walkthrough](shared-brain-user-guide.md#3--admin-setup-start-a-new-shared-brain):
 1. Create a **private** GitHub repo (e.g. `your-username/ai-safety-brain`)
-2. Open **Domains**, pick the domain, press **··· › Start a new Shared Brain…** (v4.7.0; with Pro on, the domain's **Shared Brain** tab → **Start a new Shared Brain…**), and run the **Set up →** wizard
+2. Open **Domains**, pick the domain, press **··· › Start a new Shared Brain…** (v4.7.0; or the domain's **Shared Brain** tab → **Start a new Shared Brain…**), and run the **Set up →** wizard
 3. Pick **organisational** data handling terms if you're selling to businesses (IP transfer to you), or **contributor_retains** if buyers' contributions should remain their own
 4. Generate the invite code — save it somewhere accessible
 

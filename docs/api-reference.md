@@ -6673,9 +6673,28 @@ Pro's pick of the model that chooses Ask's pages (plan-then-read) on one provide
 
 ---
 
+## GET /api/work
+
+*(v4.23.0)* Pro's Home: what was saved in every project, when, and where another agent or computer stepped in (`src/brain/work-history.js`). Reads only: no git, no write, no network. Refused from another site (`sameSiteOnly`).
+
+**Query** (all optional): `range` = `day` | `week` (default) | `month`; `day` = `YYYY-MM-DD` (the day listed; default the newest with a save); `agent` = an id from `agents`; `computer` = a key from `computers`. A filter that names nothing in these days is ignored and the answer says which are in force.
+
+**`200`**: `{ ok, now, range, today, days, day, firstDay, agent, computer, agents[{id,n,name}], computers[{id,n,name,here}], totals{saves,projects}, rows[], list{total,saves[]}, others[{name,newest}], ahead, unread[], cut[], projectsHere }`.
+
+- `rows[]`: `{ domain, project, saves, by{agent,computer,here}|null, changes (null while filtered), boxes[], now[] }`. A box is `{ n, o }` (`o` of the `n` were by another agent or computer than `by`, counted over 30 days); a week's boxes also carry `parts` (12 two-hour parts). `day` has 24 boxes (hours).
+- `list.saves[]` (newest first, at most 300): `{ at, domain, project, agentId, agent, computer, here, other, headline, plan (version of a plan save, else null), full (the text is still kept), stream, machine }`.
+- `ahead` counts saves dated after today; `unread` are projects that could not be read; `cut` is `{domain,project,from}` for a journal longer than the store reads; `others` says how new other computers' newest saves are.
+- Days are this computer's local days; 30 days are kept.
+
+**`400`** `{ ok:false, reason }`: `unexpected_fields`, `invalid_range`, `invalid_day`. **`500`** `{ reason:'failed' }`.
+
+`work-history` is also an entry of `GET /api/diagnostics/memory` (its kept saves are released after 15 minutes unused).
+
+---
+
 ## GET /api/config/ui-detail
 
-*(v4.2.0)* The app-wide **Pro** switch: how much each view shows on this computer. No body.
+*(v4.2.0)* The **Pro** switch of this computer. Since v4.23.0 it changes Home only (Default Home, or the work of all agents). No body.
 
 **Success response** `200 OK`, always:
 
@@ -6690,7 +6709,7 @@ fails**: everyone starts in the simple view, existing installs included (no migr
 and the simple view hides no warning, cost or outcome, so the fail-safe direction is simple. This
 computer only: the file is never backed up, so two computers may differ, as the theme can.
 
-The value changes only what views **show**. No write, fetch or check reads it; its one consumer is
+The value changes only what **Home** shows. No write or check reads it; its one consumer is
 `src/public/next/shared/pro.js`, which also keeps a first-paint read-only copy in `localStorage`
 (`curator-next-pro`, fail-safe off) and reconciles it with this read.
 

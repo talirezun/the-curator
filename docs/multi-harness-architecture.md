@@ -435,7 +435,7 @@ Every travelling thing carries a small **route mark** and a "when" (`shared/rout
 | The fast lane | "kept in step · 1 min ago" | The lane's receive time |
 
 This computer is live; another computer is "as of" its last backup, and the view says when it has no answer.
-**How it travels** (Agents' brain › Handoffs, and Setup's Add this computer) draws the three routes for one
+**How it travels** (Setup's Add this computer; until v4.22.0 also the project page's Handoffs tab) draws the three routes for one
 project from the same facts. Words follow [the glossary](glossary.md).
 
 ---
@@ -459,7 +459,7 @@ project from the same facts. Words follow [the glossary](glossary.md).
   orchestrator's first `save_spec` builds on its version and task ids in its own folder (audit M2);
   the Spec is written only by `save_spec`; workers report with `tasks` on
   `save_working_state`; `get_project_context` returns each agent its own open tasks with their latest handoffs;
-  the screens are the Tasks tab (Simple list, Pro Board) and Home's "Who is working where". Limits: a task's
+  the screens are "Who builds what" on the project's page (v4.23.0) and Pro's Home. Limits: a task's
   state comes from reports and the Spec, never from GitHub (a pull request is a label and a link, with no
   state of its own); there is no self-claiming of tasks and no editing of tasks in the app; the plan reaches
   another computer by the fast lane or Backup, so the lane's limits apply (not verified on Windows or Linux).

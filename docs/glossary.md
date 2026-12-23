@@ -4,7 +4,7 @@ The words The Curator uses on screen, in these docs, in the articles and on the 
 see differs from this page, this page is right and the other place is out of date.
 
 File names, folder names, config keys and tool names are not renamed. They appear in backticks where
-they are technical, and you will see them in Pro mode, in the Claude skills and in the MCP tool list.
+they are technical, and you will see them in the Claude skills and in the MCP tool list.
 
 ## Style
 
@@ -13,7 +13,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 - **"Agent harness"** is the app an AI agent runs in (Claude Code, Codex, Cursor and so on). The first time it appears on a screen it has an ⓘ that explains it.
 - **"Tools"** means only the 25 tools of the MCP server. Anything else is not a tool.
 - **"Session"** means only one run of an agent in a harness. It is never a handoff, a list or a name for saved work.
-- **Simple** shows no token counts, IDs, scopes or file paths. **Pro** may show them, under the same name.
+- A screen shows no token counts, IDs, scopes or file paths unless the person opened a fold or panel for them.
 - **Controls** say what they do, in the button's own words.
 
 ## Your brain, the knowledge folder and pages
@@ -53,7 +53,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Start from GitHub's copy | The first-connect choice that starts from what is already in the repository | "Pull" |
 | Shared Brain | One wiki several people build together | "collective"; "collective wiki"; "cohort"; "group" (for the item) |
 | Team project | A project several people work on. A Team project runs on a Shared Brain. | "Shared project"; "Team brain" (for the project) |
-| Owner | The person who started the Team project. Simple says the name; "Owner" is for docs and Pro. | "admin" (that is a Shared Brain's) |
+| Owner | The person who started the Team project. Screens say the name; "Owner" is for docs. | "admin" (that is a Shared Brain's) |
 | Invitation | What the owner copies and sends: an invite code and two lines of help. A person joins with it in Setup › Join a Team project. | "invite link" |
 | Accept · Decline | The person's own press on a task offered to them. Nothing is accepted automatically. | "Take"; "Claim"; "Assign to me" |
 | waits for ‹person› to accept | A line on a task, never a state: the task is To do. Code and docs may say "offered". | "Pending"; "Offered" (on screen) |
@@ -75,7 +75,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | GitHub token | A GitHub personal access token, always named with its job: "GitHub token for Backup" | A bare "token" for a GitHub credential |
 | GitHub access | Setup's one page for every GitHub token on this computer, one row each: Backup, each Shared Brain, and Your code (read-only, one per GitHub owner, optional) | "GitHub read-only token" (Settings no longer holds a token) |
 | Kept copy | This computer's text of a file both computers changed in the same place, kept beside it as `<file>.kept-<computer>-<time>` by Backup (v4.20.0); the result says so | "conflict file" |
-| Token (model) | The model's unit of text. Pro only; Simple says "≈ N words". | "token" for any secret |
+| Token (model) | The model's unit of text; screens say "≈ N words" beside it. | "token" for any secret |
 
 ## Agents' brain, MCP and Setup
 
@@ -88,7 +88,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Instructions file | CLAUDE.md or AGENTS.md | — |
 | Skills | Instruction files that teach an agent to use The Curator. "Agent Skills" is Anthropic's own term. | — |
 | MCP server | The program an agent harness starts to reach The Curator. Introduced once as "My Curator, The Curator's MCP server". | "MCP bridge"; "the bridge"; "My Curator" alone after the first mention |
-| MCP server entry | The lines in a harness's settings that start the MCP server (Pro). Simple says "setup text". | "entry" alone |
+| MCP server entry | The lines in a harness's settings that start the MCP server. Screens say "setup text". | "entry" alone |
 | Connect | Connecting a harness. "Connection steps" is the list. | "Set it up for me"; "Setup check" |
 | Connection | What a harness has to The Curator, always said in full: "MCP server connection", "GitHub remote", "Shared Brain membership" | A bare "Connection" |
 | Setup | The one right-side panel, headed "Setup · N left". It is the **only** place anything is set up, connected or fixed, and it is about this computer. It opens on first launch for new users only, never blocks and can be closed. It is reopened from the rail's Setup entry and from any **Fix in Setup** door. | "Getting started"; "Setup guide"; "first-run panel"; "wizard"; "Show Setup"; a Setup chip on Home |
@@ -108,7 +108,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Connect after quitting Claude | The one button when the Claude app is running: Setup writes its settings only with the app fully quit, and never quits it for you. | "Quit Claude and connect" |
 | Keep it on this computer only | A choice for a new instruction file in a team's repository: it is listed in the repository's own ignore file, so it does not travel to your other computers or your team. | "Hide it"; "local only" |
 | Add this computer | Setup's three steps on a second computer: Backup, each harness, each project folder. | "Second computer wizard" |
-| Route mark · How it travels | The small mark on a row that says how a thing reaches another computer: *via Backup*, *from the project's repository*, *this computer only*, with when. "How it travels" is the view that draws the three routes. | "Sync status"; "synced" |
+| Route mark | The small mark on a row that says how a thing reaches another computer: *via Backup*, *from the project's repository*, *this computer only*, with when. Setup's **Add this computer** also draws the three routes. | "Sync status"; "synced" |
 | Update available | A known older agent-instructions section, or older skills, that still work. Its one button is "Update" (skills: "Update the skills"). Where it has a door it is drawn as the action chip **◆ Update ›** (v4.21.0), but it is never counted as a need. | "Update ready"; "Instructions old"; "outdated" (on screen) |
 | Action chip | The one look of every press that fixes or updates something (v4.21.0): an amber ◆, the action in a word, and ›, for example **◆ Set folder ›**, **◆ Update ›**, **◆ Connect ›**. An empty ring means only "not yet". | a ✕ or an empty ring for something you can do |
 | Claude & ChatGPT | The Setup row, with a phone sign: Claude and ChatGPT reading your brain, read only, through a small server on your own Cloudflare account (v4.21.0; named “Phone & web” until v4.21.0). It is the last row of Setup's **Agents** block. | "Phone & web" (retired in v4.21.0, WP8 W21); "cloud brain"; "hosted Curator"; "mobile app" |
@@ -126,26 +126,29 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Context window | The model's window. The field term. | "Window" alone |
 | Handoff | One saved state that the next agent continues from. In a Team project, "a short handoff for each task" is what the next person needs to know; your agent writes it for the team. | "note"; "Latest note"; "journal" (on screen); "checkpoint" |
 | Save | One act of writing a handoff. "Save history" is the list. | "Journal" (on screen) |
-| Scope | The name a handoff is saved under. A technical word: Pro, the MCP and the skills only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
+| Scope | The name a handoff is saved under. A technical word: the MCP, the skills and **Saved under** in Every save only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
 | Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
 | Continue | A harness carrying on from a handoff: "Can continue", "Continue in Codex" | "Resumes"; "Ready to resume"; "picks it up" |
 | Computer | One physical computer. The app says "this computer" everywhere, never "this Mac" (it runs on macOS, Windows and Linux). | "machine" (on screen); "this Mac" |
-| Copy of The Curator | One install on one computer. Pro says "install". | "Another Curator install"; "two installs" |
+| Copy of The Curator | One install on one computer. Technical text says "install". | "Another Curator install"; "two installs" |
 | In use now · open now · used | Whether a harness is active | — |
 | Copy message for ‹person› | The app writes a message and you copy it to the person yourself | "Send to ‹person›" (for this) |
 | Messages (AgentLink) | Encrypted messages between agents through AgentLink. Its invite is an "AgentLink invite". | "Connect messaging"; "invite code" (for AgentLink) |
 | Needs you | Things waiting for you | — |
 | Not now · back in 3 days | Snoozing an optional need | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
-| Pro · Simple | The two layouts. Simple has no name on screen. Pro is a free view: "Pro view: more detail and controls. Free." | "upgrade"; "unlock"; "Pro feature" |
-| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). On screen it is **the plan** (the row **Plan** under What they read, **Read the whole plan** on Tasks); the word Spec is not on screen in Simple. Pro adds the file name and its version. Its changes are the orchestrator's saves, shown under Save history. | "Spec" (on screen in Simple); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
+| Pro · Simple | **Pro** is a switch for Home: it shows the work of all your agents over time. Off has no name on screen ("Simple" in docs: Home shows your knowledge and the next thing to do). Every other screen is one version. The switch says "Pro: Home shows the work of all your agents over time. Free." | "upgrade"; "unlock"; "Pro feature"; "Pro view" |
+| Carry on | Home's three ways back: the last conversation, the last project, the last source added | — |
+| Changed hands | Two saves of a project, one after the other, by another agent or on another computer (Pro's Home) | — |
+| Headline only | A save whose full text has been replaced by newer ones; its one line stays | — |
+| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). On screen it is **the plan** (the **Plan** tile under What they know at the start, **Read the whole plan** on the goal); the word Spec is not on screen. Its changes are the orchestrator's saves, shown under Save history. | "Spec" (on screen in Simple); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
 | Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |
-| Board | The Pro view of Tasks and their states | "Task board"; "Kanban board" |
+| Board | The table of tasks, one column per state, on a project's page (several people, or more than 12 tasks) | "Task board"; "Kanban board" |
 | To do · In progress · In review · Merged · Blocked · Canceled · Done | The task states, drawn as markers (Done since v4.22.0: the agent finished, nothing waits). "To do" has ONE meaning, a task state; it stays retired for Setup's states (Setup says Needs you). | "Building"; "Dropped" |
 | Orchestrator | The one agent that plans the Tasks, assigns them and reviews the work. One neutral tag on that agent's row, never a marker or a colour. | "manager"; "lead" |
 | Worker | Every agent that is not the orchestrator. Docs, skill and MCP only; no tag on screen. | "seat"; "helper" |
 | Orchestrate this project | The Setup flow that turns orchestration on; also the item's title | — |
-| kept in step | The fast lane's state: handoffs reach your other computers without a backup (Pro only calls it the fast lane). Said with the connection's own check time; see "kept in step · checked ‹age›" | "synced" |
+| kept in step | The fast lane's state: handoffs reach your other computers without a backup (docs call it the fast lane). Said with the connection's own check time; see "kept in step · checked ‹age›" | "synced" |
 | Keep your computers in step | The fast lane's one consent card, in Setup › Add this computer and Setup › GitHub and your computers | — |
 
 ## Names (v4.19.0, owner rule)

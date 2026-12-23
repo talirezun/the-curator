@@ -5,14 +5,14 @@ correctly — your API key works, your knowledge folder is writable, your
 credentials are secured, and (optionally) your AI provider is actually
 responding right now.
 
-It lives in **Settings › General › System check**. With Pro off it shows the summary line and every check that failed or needs you; with Pro on, a table of every check with its detail.
+It lives in **Settings › General › System check**. The row shows the summary line and every check that failed or needs you; the fold **Every check** lists all of them with their detail.
 
 > **Three "health"-ish surfaces, three jobs** — don't mix them up:
 >
 > | Surface | Where | Checks |
 > |---|---|---|
 > | **Health** | inside a domain (Domains → pick a domain) | your **wiki content** (broken links, pages nothing links to, duplicate pages) |
-> | **Spending limits** | Settings › AI model & keys (Pro) | the **cost limits** for the AI scans that Health runs |
+> | **Spending limits** | Settings › AI model & keys › **All models and spending limits** | the **cost limits** for the AI scans that Health runs |
 > | **System check** | Settings › General | the **app & your setup** (key, folder, credentials, back up, connectivity) |
 >
 > Rule of thumb: **System check = is the app working?** · **Health = is my wiki clean?**
