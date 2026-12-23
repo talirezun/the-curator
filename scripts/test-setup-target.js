@@ -33,6 +33,7 @@ section('§1 the allow-list (contract §3.8)');
     'remove',        // v4.18.0 (P8b): Remove from this computer {harness} — opened only by the agent's own Setup item
     'lane',          // v4.18.0: the fast lane turned on again (the consent card) — opened only by Backup's "Keep your computers in step · Off"
     'team', 'team-join', 'team-leave',
+    'prepare',       // v4.24.0: a project's folder and the files its agents need, in one flow {domain, project}
     'phone'];   // v4.21.0 (WP5): Phone & web, the agents' row `phone`
   // (above) v4.19.0 (CONTRACT-v4190 §14): Work with other people {domain, project}; Join a Team project {connection?, key?}
   ok(want.every((f) => FLOW_IDS.includes(f)) && FLOW_IDS.length === want.length, 'exactly the contract\'s flow ids', FLOW_IDS.join());

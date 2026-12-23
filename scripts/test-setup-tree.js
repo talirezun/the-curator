@@ -181,7 +181,7 @@ section('§1 the tree, pure');
   ok(rows[0].key === 'left' && rows[0].word === '' && rows.filter((r) => r.level === 1).map((r) => r.key).join() === 'left,layer:start,layer:github,group:agents,layer:team,group:projects', 'What is left (only updates: no number), then the layers', rows.map((r) => r.key));
   const flow = (id, x) => ({ id, mod: {}, st: {}, target: { section: 's', item: null, args: {} }, ...x });
   const pl = (s) => { const p = T.placeOf(s); return p.row + ' / ' + p.kid; };
-  ok(pl({ page: null }) === 'left / null' && pl({ page: { kind: 'item', key: P('x') } }) === P('x') + ' / null' && pl({ page: { kind: 'item', key: 'commit' } }) === 'left / Changes to commit' && pl({ page: { kind: 'fixall' } }) === 'left / Fix everything on this computer', 'the place of a page');
+  ok(pl({ page: null }) === 'left / null' && pl({ page: { kind: 'item', key: P('x') } }) === P('x') + ' / null' && pl({ page: { kind: 'item', key: 'commit' } }) === 'left / Not sent yet' && pl({ page: { kind: 'fixall' } }) === 'left / Fix everything on this computer', 'the place of a page');
   ok(pl({ page: { kind: 'section', section: 'orchestrate' }, flow: flow('orchestrate', { mod: { title: 'Orchestrate this project' }, target: { section: 'orchestrate', args: { domain: 'early-computing', project: 'x' } } }) }) === P('x') + ' / Orchestrate this project', 'a step of a project stands under that project');
   ok(pl({ page: { kind: 'item', key: P('x') }, flow: flow('folder', { card: P('x'), own: true }) }) === P('x') + ' / Project folder' && pl({ page: { kind: 'item', key: P('x') }, flow: flow('instructions-all', { card: P('x'), auto: true }) }) === P('x') + ' / null', 'its folder is a step of it; a change Setup read by itself is the branch, not a step');
   ok(pl({ page: { kind: 'section', section: 'team' }, flow: flow('team-join', { mod: { title: 'Join a Team project' }, target: { section: 'team', args: {} } }) }) === 'layer:team / Join a Team project' && pl({ page: { kind: 'section', section: 'connect' }, flow: flow('connect', { target: { section: 'connect', args: {} } }) }) === 'connect / Connect an agent harness', 'Join sits in Team; connecting a new agent is Connect another…');
@@ -214,7 +214,7 @@ ok(title() === 'GitHub and your computers' && on() === T.rowId('layer:github') &
 await go('layer:team');
 ok(!!$('su-li-team-join') && /Join with an invitation/.test(right()), 'Team offers Join with an invitation (it is nowhere else)');
 await go('layer:start');
-ok(title() === 'Start' && /1 domain/.test(right()) && !/early-computing/.test(right()), 'Start says how many domains there are; Your brain lists them', right());
+ok(title() === 'Start' && !/\d domains?\b/i.test(right()) && /Knowledge folder/.test(right()), 'Start: the key and the folder; how many domains there are is Your brain’s (v4.24.0)', right());
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3 “Open the project ›” and the other doors');
@@ -315,7 +315,9 @@ ok($('su-bk-repo').value === 'https://github.com/acme-demo/notes-2', 'another pr
 await fresh(); await press(branch(P('alpha-notes'))); $('su-wide').focus(); await press($('su-wide'));
 ok(narrow() && doc.activeElement.id === 'su-wide' && $('su-wide').getAttribute('aria-pressed') === 'false' && world.posts.includes('/api/config/setup-dock'), 'the focus stays on the arrows, and the choice is stored');
 await fresh({ wide: false }); await SU.openSetupAt({ section: 'orchestrate', flow: 'orchestrate', args: { domain: 'early-computing', project: 'alpha-notes' }, from: 'page-btn' }); await tick();
-ok(!!$('su-orch-next') && !$('su-orch-go'), 'control: narrow, Orchestrate asks who plans first');
+ok(!!$('su-orch-s-one') && !!$('su-orch-s-computers') && !$('su-orch-next'), 'v4.24.0: Orchestrate begins with the situation', right());
+await press($('su-orch-s-one'));
+ok(!!$('su-orch-next') && !$('su-orch-go'), 'control: narrow, then it asks who plans first', right());
 await press($('su-wide'));
 ok(!!$('su-orch-go') && !$('su-orch-next') && !!$('su-orch-p-codex-a') && !!dock().querySelector('[data-su-act="build"]') && on() === T.rowId(P('alpha-notes')), '★ wide, who plans and who builds stand together, under their project', right());
 { const t = dock().querySelector('[data-su-act="build"]'); t.checked = false; t.fire('click'); await tick(); await press($('su-wide')); await press($('su-orch-next'));
@@ -444,7 +446,7 @@ for (const w of [true, false]) {
   const two = { wide: w, open: false, commit: 'alpha-notes', folder: '/home/demo/Projects/alpha-notes', copies: ['/home/demo/old/alpha-notes'] };
   await fresh(two); await SU.openSetupAt(copyDoor); await tick();
   ok(needCard() && firstCard() === needCard() && text($('su-need')) === COPY && /Needs you/.test(text(needCard())) && /reads that copy’s instructions/.test(text(needCard())), '★ ' + form + ': the need stands first, in the words it was pressed in', text(dock()).slice(0, 300));
-  ok(!/Nothing is left/.test(text(dock())) && !/^Not committed yet/.test(text(firstCard())), '…“Nothing is left” is not beside it, and “Not committed yet” is no headline');
+  ok(!/Nothing is left/.test(text(dock())) && !/^Not sent yet/.test(text(firstCard())), '…“Nothing is left” is not beside it, and “Not sent yet” is no headline');
   ok(/Which one is alpha-notes’s folder\?/.test(text(needCard())) && /~\/Projects\/alpha-notes/.test(text(needCard())) && /~\/old\/alpha-notes/.test(text(needCard())) && dock().querySelectorAll('.btn-primary:not(.btn-xs)').length <= 1, '…its one fix: both folders, each with its answer', text(needCard()));
   await press($('su-folder-use-0')); await tick(40);
   ok(needCard() && needCard().getAttribute('data-su-need') === 'done' && text($('su-need')) === DONE_COPY && !text($('su-need')).includes(COPY) && /Done/.test(text(needCard())) && /Confirmed: alpha-notes’s folder is ~\/Projects\/alpha-notes/.test(text(needCard())), '★ ' + form + ': keeping the folder that is set is an answer, and it is said: done', text(dock()).slice(0, 400));
@@ -475,23 +477,23 @@ for (const w of [true, false]) {
   await fresh({ wide: w, open: false }); await SU.openSetupAt({ section: 'agents-brain', item: P('alpha-notes'), flow: 'instructions', args: A, need: { title: 'This folder isn’t marked as this project yet.', line: 'copy the message and paste it there.' }, from: 'page-btn' }); await tick(40);
   ok(!needCard().querySelector('.su-rail') && !!$('su-card-do') && !/copy the message/.test(text(needCard())), '★ ' + form + ': agent instructions, though Setup counts nothing there: the card, no steps', text(needCard()));
   await fresh({ wide: w, open: false, commit: 'alpha-notes' }); await SU.openSetupAt({ section: 'agents-brain', item: P('alpha-notes'), from: 'page-btn' }); await tick();
-  ok(/^Not committed yetalpha-notes has changes to commit/.test(text(firstCard())) && !/Nothing is left/.test(text(dock())), form + ', opened without a need: its changes to commit, as its own card', text(dock()).slice(0, 300));
+  ok(/^Not sent yetYour other computers don’t have this yet/.test(text(firstCard())) && !/Nothing is left/.test(text(dock())), form + ', opened without a need: its changes to commit, as its own card', text(dock()).slice(0, 300));
   // v4.21.1 (P1): two projects wait; each one's word opens that one, with a request for its folder only.
   const mark = (html) => html.replace(/\s+/g, ' ');
   await fresh({ wide: w, open: false, commit: ['alpha-notes', 'exhibit-site'] }); commitFact('exhibit-site', { files: ['AGENTS.md'], push: ['AGENTS.md'] }); await SU.refreshSetup();
   const DR = await import('../src/public/next/views/projects/doors.js');
-  for (const [name, other, word] of [['alpha-notes', 'exhibit-site', 'Not committed yet'], ['exhibit-site', 'alpha-notes', 'Not pushed yet']]) {
+  for (const [name, other, word] of [['alpha-notes', 'exhibit-site', 'Not sent yet'], ['exhibit-site', 'alpha-notes', 'Not sent yet']]) {
     const t = DR.statusTarget('early-computing', name, { word, markKind: 'needs-you' });
     await SU.openSetupAt({ ...t, from: 'page-btn' }); await tick();
     const card = $('su-commit-copy').closest('.su-nextcard');
-    ok(card.id === 'su-card-2' && card.getAttribute('data-su-card') === P(name) && text(card).includes(name + ' has') && !text(card).includes(other) && /kit-mk-needs-you/.test(mark(card.innerHTML)) && text(card).includes(word), '★ P1 ' + form + ': the word on ' + name + ' opens ' + name, text(card));
+    ok(card.id === 'su-card-2' && card.getAttribute('data-su-card') === P(name) && card.getAttribute('data-su-card') === P(name) && !text(card).includes(other) && /kit-mk-needs-you/.test(mark(card.innerHTML)) && text(card).includes(word), '★ P1 ' + form + ': the word on ' + name + ' opens ' + name, text(card));
     ok(w || doc.activeElement === $('su-commit-copy'), form + ': the focus is on the request’s button', doc.activeElement && doc.activeElement.id);
     ok(!w || focused(), form + ': the focus is in Setup');
     copied.length = 0; await press($('su-commit-copy'));
     ok(copied.length === 1 && copied[0].includes('- ' + name + ': ') && !copied[0].includes(other), '★ ' + form + ': the copied request names ' + name + ' only', copied[0]);
   }
   await press($('su-commit-done'));
-  ok(/Still waiting · exhibit-site: AGENTS\.md is committed, not pushed yet/.test(text(dock())) && !/alpha-notes: /.test(text(dock().querySelector('.su-done-line'))), form + ': “They’re pushed” says which project still waits and for what', text(dock()).slice(0, 400));
+  ok(/Still waiting · exhibit-site: AGENTS\.md is saved in git, not sent yet/.test(text(dock())) && !/alpha-notes: /.test(text(dock().querySelector('.su-done-line'))), form + ': “Check again” says which project still waits and for what', text(dock()).slice(0, 400));
   await press($('su-commit-done'));
   ok(dock().querySelectorAll('.su-done-line').length === 1, form + ': pressed again, one answer, not two');
   commitFact('exhibit-site', null); await press($('su-commit-done'));
@@ -501,7 +503,7 @@ for (const w of [true, false]) {
   copied.length = 0; await press($('su-commit-copy'));
   ok(copied[0].includes('- alpha-notes: ') && copied[0].includes('- exhibit-site: '), form + ': the shared card’s request names both folders');
   await press($('su-commit-done'));
-  ok(/Still waiting · .*alpha-notes: CLAUDE\.md is not committed yet/.test(text(dock())) && /exhibit-site: CLAUDE\.md is not committed yet/.test(text(dock())), form + ': …and its answer names each project that waits', text(dock()).slice(0, 400));
+  ok(/Still waiting · .*alpha-notes: CLAUDE\.md is not sent yet/.test(text(dock())) && /exhibit-site: CLAUDE\.md is not sent yet/.test(text(dock())), form + ': …and its answer names each project that waits', text(dock()).slice(0, 400));
 }
 await fresh({ open: false, folder: '/home/demo/Projects/alpha-notes', copies: ['/home/demo/old/alpha-notes'] }); await SU.openSetupAt({ ...copyDoor, need: { cls: 'copy', title: '<img src=x onerror=1>' + 'x'.repeat(400), line: 'a\nb' } }); await tick();
 ok(!dock().querySelector('img') && text($('su-need')).length === 200, 'a door’s words are plain text of a bounded length');

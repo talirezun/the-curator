@@ -169,7 +169,7 @@ try {
   step('Setup\'s head (' + head + ') = the rail\'s Setup figure (' + railN + ') = Home\'s rows that open Setup (' + homeRows.length + ')', headN === railN && railN === homeRows.length && headN > 0, JSON.stringify(homeRows));
   step('the rail\'s Home badge (' + badge + ') = Home\'s red + amber rows (' + redAmber + ')', badge === redAmber);
   const ovItem = await page.evaluate(async () => { try { const j = await (await fetch('/api/setup/connect/overview')).json(); const it = j.sections.flatMap((x) => x.items || []).find((i) => /exhibit-site$/.test(i.id || '')); return it ? { commit: it.commit || null, folderSet: it.folderSet, needs: it.needs, state: it.state } : null; } catch (e) { return String(e); } });
-  step('the commit row (B6) is ONE row under Needs you, as Setup counts it', homeRows.filter((r) => /changes to commit/.test(r.title)).length === 1 && homeRows.find((r) => /changes to commit/.test(r.title)).level === 'amber', JSON.stringify({ rows: homeRows.map((r) => r.title), exhibitSite: ovItem }));
+  step('the commit row (B6) is ONE row under Needs you, as Setup counts it', homeRows.filter((r) => /to send$/.test(r.title)).length === 1 && homeRows.find((r) => /to send$/.test(r.title)).level === 'amber', JSON.stringify({ rows: homeRows.map((r) => r.title), exhibitSite: ovItem }));
   const l1 = await page.evaluate(() => ({ primaries: document.querySelectorAll('#setup-dock .btn-primary').length, closes: document.querySelectorAll('#setup-dock [data-su-close]').length, linesWithButtons: [...document.querySelectorAll('#setup-dock .su-li')].filter((l) => l.querySelector('button')).length, level: document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') }));
   step('level 1: at most one primary (the next card is the only doer), one ×, every line is one press that only opens', l1.primaries <= 1 && l1.closes === 1 && l1.linesWithButtons === 0 && l1.level === '1', JSON.stringify(l1));
   await shot('02-setup-next-dark-1440');
@@ -361,7 +361,7 @@ try {
   // compared with its own tab in §6b (an amber count on the tab beside a calm word in the sidebar was the owner's finding).
   const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
   const bad6 = Object.entries(want).filter(([p, w]) => { const r = side.find((x) => x.p === p); return !r || !r.word.includes(w); });
-  step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not committed yet|Not pushed yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
+  step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not sent yet|Not saved in git yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
   // v4.21.1 (P4): with the longest names and the chip beside them, the name stays readable and nothing overlaps.
   for (const [w, pro] of [[1440, false], [900, false]]) {
     await page.setViewport(w, 900, 1);

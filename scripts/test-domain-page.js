@@ -51,6 +51,7 @@ section('§1 the tabs');
   ok(JSON.stringify(mirror.map((t) => t.id)) === '["pages","health"]', 'a read-only copy has no Add tab (ingest refuses a read-only copy)');
   ok(plain.find((t) => t.id === 'add').panelId === 'dm-sources-fold', 'Add controls the hosted Add a source panel by its own id');
   ok(plain.find((t) => t.id === 'pages').state === '3,527 pages' && plain.find((t) => t.id === 'pages').count === undefined, 'Pages says its page count under its name, once (v4.24.0)');
+  ok(M.domainTabItems({ counts: { pages: 23, sources: 4 } }).find((t) => t.id === 'pages').state === '23 pages from 4 sources', '…and from how many sources');
   ok(plain.find((t) => t.id === 'add').state === 'Last source yesterday' && M.domainTabItems({ counts: { pages: 0 } })[0].state === 'No source yet', 'Add says when the last source came');
   const hs = (c) => M.domainTabItems({ counts: { pages: 3, ...c } }, NOW).find((t) => t.id === 'health').state;
   ok(hs({ choices: 1, mark: M.healthMark({ n: 1 }), checks: '8 checks, 7 clear' }) === '8 checks, 7 clear' && hs({ choices: 2, mark: M.healthMark({ n: 2, stale: true }) }) === '2 choices wait at the last check'
@@ -101,7 +102,7 @@ const head = (tab, extra) => P.renderDomainHeader({ title: 'Early <Computing>', 
   ok(/data-brain="you"/.test(s) && /Your brain<\/span>[\s\S]*Domains<\/span>/.test(s), 'the brain kicker: Your brain / Domains');
   ok(/kit-op-title-row"><span class="cur-sb-dot cur-sb-dot-2"/.test(s), 'the domain\'s identity dot leads the title (its RECORDED slot)');
   ok(/data-explainer="domains\.page"/.test(s), 'the ⓘ after the name (domains.page)');
-  ok(!/kit-op-status/.test(s) && (words(s).match(/23 pages/g) || []).length === 1 && /Last source 2 weeks ago/.test(words(s)) && /8 checks, 5 clear/.test(words(s)), 'the pages, the last source and Health stand once, under their tabs', words(s));
+  ok(!/kit-op-status/.test(s) && (words(s).match(/23 pages(?! to send)/g) || []).length === 1 && /Last source 2 weeks ago/.test(words(s)) && /8 checks, 5 clear/.test(words(s)), 'the pages, the last source and Health stand once, under their tabs', words(s));
   ok(/kit-tabs-live[^>]*data-brain="you"/.test(s) && /data-kit-tab="health"[\s\S]*kit-count-need[\s\S]*3[\s\S]*choices wait/.test(s), 'the bar wears Your brain\'s colour; Health is amber only because choices wait');
   ok(/id="dm-ask-btn"[^>]*>[\s\S]*Ask Early &lt;Computing&gt;</.test(s) && /data-kit-btn="secondary"[^>]*id="dm-ask-btn"|id="dm-ask-btn"[^>]*data-kit-btn="secondary"/.test(s),
     'Ask ‹domain› is a SECONDARY header button (B-19)');

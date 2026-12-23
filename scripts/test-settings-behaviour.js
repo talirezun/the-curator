@@ -7,7 +7,7 @@
  * the shell mounts it, over fixture answers captured from an isolated demo
  * install (scripts/test-helpers/settings-fixtures.json, paths scrubbed).
  *
- *   §A every tab renders in BOTH modes; one header, one sentence, four tabs (v4.17.0: Agents is Setup's)
+ *   §A every tab renders in BOTH modes; one header, one sentence, three tabs (v4.17.0: Agents is Setup's)
  *   §B NEVER-HIDE: the never-hide items of PROPOSAL-phase5 (b), each set as
  *      the press that makes it would leave it, rendered by the real page in
  *      both modes; pageParityFaults over the tab, and its words checked in
@@ -72,15 +72,15 @@ async function paint(tab, pro, mutate, over) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§A every tab, both modes: one header, one sentence, four tabs');
+section('§A every tab, both modes: one header, one sentence, three tabs');
 // ═══════════════════════════════════════════════════════════════════════════
 const sentences = {};
 for (const tab of M.SETTINGS_TAB_IDS) {
   for (const pro of [false, true]) {
     const html = await paint(tab, pro);
-    const ok1 = selectedTab(html) === tab && (html.match(/role="tab"/g) || []).length === 4
+    const ok1 = selectedTab(html) === tab && (html.match(/role="tab"/g) || []).length === 3
       && /<h1 class="kit-op-title">Settings<\/h1>/.test(html) && panelOf(html).length > 200;
-    ok(ok1, tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': the header, four tabs, this tab selected, its panel drawn', words(html).slice(0, 300));
+    ok(ok1, tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': the header, three tabs, this tab selected, its panel drawn', words(html).slice(0, 300));
     // v4.17.0 (owner A8 + consistency audit §2): no Show Setup, no second Pro switch, no second theme control.
     ok(!/Show Setup|stg-guide-btn|btn-show-setup-guide|settings-pro-switch|data-theme-choice/.test(html),
       tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': no Show Setup, no Pro switch and no theme control of its own (the rail holds each, once)');
@@ -88,12 +88,8 @@ for (const tab of M.SETTINGS_TAB_IDS) {
     sentences[tab + pro] = s ? s[1] : '';
   }
 }
-ok(new Set(Object.values(sentences)).size === 1 && /Your knowledge builds on Flash Lite 3\.5 \(Gemini\)\./.test(sentences.generalfalse)
-  && /3 things in the trash\./.test(sentences.generalfalse), 'the status sentence is the same on every tab and in both modes, from the readings', sentences.generalfalse);
-{
-  const simple = await paint('general', false);
-  ok(!/settings-nav-row/.test(simple) && world.paints.sidebar.every((h) => !/settings-nav-row/.test(h)), 'no sidebar of sections (the tabs are the navigation)');
-}
+ok(Object.values(sentences).every((x) => x === ''), 'nothing needs the person: no line under the title on any tab (v4.24.0)', JSON.stringify(sentences));
+
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§B never-hide: every warning, cost, refusal, confirm and outcome is in Simple');
@@ -135,16 +131,8 @@ const fixtures = [
   { tab: 'providers', name: 'a spending limit Save refused', words: 'whole number',
     mutate: (s) => { s.scanLimitsValidationError = 'Enter a whole number of tokens.'; } },
   // Audit minor 5: three errors Pro said and Simple did not.
-  { tab: 'storage', name: 'the domain list could not be read', words: 'The server did not answer.',
-    mutate: (s) => { s.vaultDomainsError = 'The server did not answer.'; s.vaultDomains = null; } },
   { tab: 'providers', name: 'a model list check that failed', words: 'Gemini did not answer',
     mutate: (s) => { s.modelCheckError = { gemini: 'Gemini did not answer.' }; } },
-  { tab: 'storage', name: 'the folder refused while Backup is connected', words: 'while Backup is connected',
-    mutate: (s) => { s.folderPickError = 'The folder can’t change while Backup is connected.'; s.folderPickReason = 'sync-connected'; } },
-  { tab: 'storage', name: 'a typed folder refused', words: 'does not exist',
-    mutate: (s) => { s.folderPickError = 'The folder picker did not open.'; s.typedFolderError = 'That folder does not exist.'; } },
-  { tab: 'storage', name: 'a warning about the folder', words: 'inside iCloud',
-    mutate: (s) => { s.folderWarning = 'This folder is inside iCloud Drive.'; } },
   // v4.17.0: the agents' default domain for writes is a preference on General.
   { tab: 'general', name: 'the default domain not saved', words: 'refused the domain',
     mutate: (s) => { s.defaultDomainError = 'The server refused the domain.'; } },
@@ -182,18 +170,16 @@ for (const f of fixtures) {
   ok(/id="qualify-stop"/.test(running) && (running.match(/id="browse-qualify-host"/g) || []).length === 1, 'Simple: a running test keeps its Stop, in ONE panel (unique ids)');
   const runningPro = await paint('providers', false, (st) => { st.moreOpen = true; st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
   ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'with the fold open: the catalogue hosts the panel, the outside block is not drawn beside it');
-  const simpleF = await paint('storage', false, fixtures.find((x) => /Backup is connected/.test(x.name)).mutate);
-  ok(/data-stg-act="open-sync"[^>]*>Open Backup</.test(simpleF), 'the folder refusal offers Open Backup beside it');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'stg-updates'], ['providers', 'providers', null],
-  ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', null],
+  ['health', 'providers', 'stg-limits'], ['storage', 'general', null], ['github-token', 'general', null],
   ['mcp', 'general', null], ['agents', 'general', null], ['trash', 'trash', null], ['bogus', 'general', null],
   ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
-  ['ai', 'providers', null], ['folder', 'storage', null], ['constructor', 'general', null]]) {
+  ['ai', 'providers', null], ['folder', 'general', null], ['constructor', 'general', null]]) {
   for (const pro of [false, true]) {
     answers();
     await setPro(pro);
@@ -246,7 +232,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
   // domain for writes stays (General, both modes); connecting is Setup's.
   for (const pro of [false, true]) {
     const gen = await paint('general', pro);
-    ok(/select-default-domain/.test(gen) && /Default domain for agents/.test(words(gen)), (pro ? 'Pro' : 'Simple') + ': the default domain for agents\' writes is a preference on General, its picker drawn');
+    ok(/select-default-domain/.test(gen) && /Default domain/.test(words(gen)), (pro ? 'Pro' : 'Simple') + ': the default domain for agents\' writes is a preference on General, its picker drawn');
     ok(!/data-mcpi-act|Connect an agent|Install for me/.test(gen), (pro ? 'Pro' : 'Simple') + ': General draws no connect or install control');
   }
 
@@ -264,8 +250,8 @@ section('§E Simple\'s rows: tasks finish in Simple');
   {
     const tS = await paint('trash', false);
     const panel = panelOf(tS);
-    const at = tS.indexOf('id="stg-why-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('data-stg-panel="trash"'));
-    ok(/^[^>]* hidden/.test(tip) && /Folder paths/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel)),
+    const at = tS.indexOf('id="settings-block-info-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('settings-block-body', at));
+    ok(/^[^>]* hidden/.test(tip) && /Where each one goes back to/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel.slice(panel.indexOf('settings-block-body')))),
       'Trash: the folder paths end the tab\'s ⓘ (closed until pressed), none on the page', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }
@@ -289,9 +275,6 @@ section('§E2 v4.21.0: one shape — kit rows, one control each; an update waiti
     // Text size and the map: the kit's segmented control, ONE look (the private fs-seg strip left).
     ok(!/fs-seg-btn/.test(current) && (current.match(/class="kit-seg"/g) || []).length >= 1 && /data-font-scale="default"[^>]*|data-kit-seg="default" data-font-scale="default"/.test(current),
       m + ': Text size is the kit segmented control, still wired by data-font-scale');
-    // Knowledge folder: one row, no per-domain list.
-    const folder = panelOf(await paint('storage', pro));
-    ok(/data-stg-folder/.test(folder) && !/cur-mon-line|settings-vault-domains/.test(folder), m + ': the knowledge folder is one row and draws no domain list');
     // Verify AI connection is beside the keys, not on General.
     const ai = panelOf(await paint('providers', pro));
     ok(/id="btn-verify-ai"/.test(ai) && !/id="btn-verify-ai"/.test(current), m + ': Verify AI connection is on AI model & keys, not General');
@@ -355,10 +338,10 @@ section('§K the screen review (REVIEW-screen-v460) items, on the real page');
   // 3. Software update states where you are, in both modes.
   for (const pro of [false, true]) {
     const g = await paint('general', pro);
-    ok(/data-stg-update-state/.test(g) && /Not checked yet · running v4\.5\.0/.test(words(g)), '3. ' + (pro ? 'Pro' : 'Simple') + ': the update row says "Not checked yet · running v4.5.0" beside Check for updates');
+    ok(/data-stg-update-state/.test(g) && /You have v4\.5\.0/.test(words(g)) && !/Not checked/.test(words(g)), '3. ' + (pro ? 'Pro' : 'Simple') + ': the update row says what you have; before a check there is no state');
     const c = await paint('general', pro, (st) => { st.updateCheck = { current: '4.5.0', latest: '4.5.0', updateAvailable: false }; });
-    ok(/You’re up to date · running v4\.5\.0/.test(words(c)) && (words(c).match(/You’re up to date/g) || []).length === 1,
-      '3. ' + (pro ? 'Pro' : 'Simple') + ': after a check, "You’re up to date · running v4.5.0" — said once (no second box)', words(c).slice(0, 300));
+    ok(/You have v4\.5\.0/.test(words(c)) && (words(c).match(/up to date/gi) || []).length === 1,
+      '3. ' + (pro ? 'Pro' : 'Simple') + ': after a check, "Up to date", said once (no second box)', words(c).slice(0, 300));
   }
   // 4. v4.17.0 (consistency audit §2: Pro ×3, Theme ×2 on one screen): the
   // Pro switch and the theme are the rail's, once each — General draws neither.
@@ -389,16 +372,6 @@ section('§G P5-D12: Projects says the server\'s Simple twin while Pro is off');
   ok(fixSpec({ kind: 'settings', label: 'Open Settings › Agents' }, null, null, false).label === 'Open Settings › Agents', 'the settings door says Agents (P5-D3)');
   const old = toFixNotices({ tools: [], toFix: [{ kind: 'x', text: 'An older server line.', detail: 'Its detail.' }] }, false)[0];
   ok(old.title === 'An older server line.', 'an older server with no twin: its own words are said');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§H no GitHub token in Settings (v4.20.0, F66)');
-// ═══════════════════════════════════════════════════════════════════════════
-{
-  for (const pro of [false, true]) {
-    const h = panelOf(await paint('storage', pro, null, {}));
-    ok(!/GitHub token|read-only token|type="password"/i.test(h), (pro ? 'Pro' : 'Simple') + ': Knowledge folder is about the folder only; tokens are in Setup › GitHub access');
-  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

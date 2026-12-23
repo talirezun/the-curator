@@ -264,8 +264,8 @@ export function pagesPanel(m) {
     const chips = KIND_CHOICES.map((k) => filterChip({ id: k.id, label: k.label, on: kind === k.id, count: Number.isInteger(c[k.id]) ? c[k.id] : undefined }))
       .concat(filterChip({ id: FILES_CHOICE.id, label: FILES_CHOICE.label, on: kind === 'files' })).join('');
     // The table's lens, with the ⓘ that tells the wiki (knowledge) from the project files (memory, documents).
-    const lens = asTable && kind !== 'files' ? segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' })
-      + infoTip({ id: 'dm-lens-info', key: 'domains.overview' }) : '';
+    const lens = asTable && kind !== 'files' ? '<span class="dmp-lens">' + segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' })
+      + infoTip({ id: 'dm-lens-info', key: 'domains.overview' }) + '</span>' : '';
     const toolbar = '<div class="dmp-toolbar">' + search + '<span class="dmp-chips" role="group" aria-label="Which pages">' + chips + '</span>' + lens
       + (kind === 'files' ? '' : '<span class="dmp-toolbar-end">' + (asTable ? m.columnsMenuHtml || '' : '')
         + segmented({ id: 'dm-view', label: 'Show the pages as', items: VIEW_CHOICES, active: asTable ? 'table' : 'rows' }) + '</span>') + '</div>';

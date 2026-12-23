@@ -1335,11 +1335,11 @@ function panelAdminStep1() {
       repoWhy.panel +
       '<a href="https://github.com/new" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn">' + icon('plus', 14) + ' Open GitHub → create a new private repo</a>' +
       '<div class="sbw-field">' +
-        '<label class="sbw-label" for="sbw-admin-repo">Repository <span class="sbw-label-note">(owner/name)</span></label>' +
+        '<label class="sbw-label" for="sbw-admin-repo">Repository <span class="sbw-label-note">(paste its GitHub link)</span></label>' +
         '<input type="text" id="sbw-admin-repo" class="sbw-input mono" placeholder="your-org/cohort-brain" autocomplete="off" spellcheck="false">' +
       '</div>' +
       '<div class="sbw-field">' +
-        '<label class="sbw-label" for="sbw-admin-name">Brain name <span class="sbw-label-note">(a friendly label, not a URL)</span></label>' +
+        '<label class="sbw-label" for="sbw-admin-name">Name <span class="sbw-label-note">(what everyone will call it)</span></label>' +
         '<input type="text" id="sbw-admin-name" class="sbw-input" placeholder="Spring 2026 ML Group">' +
         // THE ONE LIVE LINE (D1): what the name becomes on every member's
         // computer, from mirrorSlugForName() — the function the save calls.

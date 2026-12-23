@@ -12,7 +12,6 @@ export function pageDoorOf(flowId, args) {
   const a = args || {};
   switch (flowId) {
     case 'api-key': return { page: 'settings', section: 'providers' };
-    case 'knowledge-folder': return { page: 'settings', section: 'storage' };   // review m3: the Knowledge folder tab's id
     case 'new-domain': return { page: 'domains', create: true };
     case 'first-source': return { page: 'domains', domain: a.domain || null, add: true };
     case 'new-project': return { page: 'new-project', domain: a.domain || null };
@@ -24,5 +23,5 @@ export function pageDoorOf(flowId, args) {
     default: return null;
   }
 }
-export const PAGE_DOOR_FLOWS = Object.freeze(['api-key', 'knowledge-folder', 'new-domain', 'first-source', 'new-project', 'sb-join', 'sb-start', 'sb-invite',
+export const PAGE_DOOR_FLOWS = Object.freeze(['api-key', 'new-domain', 'first-source', 'new-project', 'sb-join', 'sb-start', 'sb-invite',
   'sb-rotate', 'sb-leave', 'backup-disconnect']);

@@ -34,7 +34,7 @@ export const MAP_PLACES = Object.freeze({ here: 'This computer', github: 'Your G
 
 /** Where a press goes, said in the line under the map. */
 export const MAP_GOES = Object.freeze({
-  folder: 'Settings › Knowledge folder',
+  folder: 'Setup › Start',
   you: 'Your brain',
   agents: 'Agents’ brain',
   connect: 'Setup',
@@ -111,7 +111,7 @@ export function mapModel(o = {}) {
 
   // ── This computer ──
   add({ id: 'folder', slot: 'f', kind: 'folder', title: str(o.folder) || 'your knowledge folder',
-    door: { act: 'settings-folder' }, goes: MAP_GOES.folder,
+    door: { act: 'setup-folder' }, goes: MAP_GOES.folder,
     cap: 'Your knowledge folder: plain markdown, on this computer. Every route starts here.' });
   add({ id: 'you', slot: 'f', brain: 'you', icon: 'you', title: 'Your brain', sub: nDomains ? plural(nDomains, 'domain', 'domains') : 'No domains yet',
     door: { act: 'place', brain: 'you' }, goes: MAP_GOES.you, cap: 'Your brain: what you add. Your agents read it; Backup copies it; only pages you send leave for a team.' });

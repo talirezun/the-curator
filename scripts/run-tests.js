@@ -447,6 +447,8 @@ const OFFLINE = [
   'test-task-review.js', // v4.20.0 (F59) the result of a review: only from the reviewer the plan names, and never for a later state
   'test-other-copies.js', // v4.20.0 GUARD (F63) "Another copy of ‹project›" ends when the person chose the folder; only a copy that was not there asks again; page, Home, widget and Setup agree
   'test-old-save-names.js', // v4.24.0 GUARD: a project with 30 old save names through the store, the Tasks answer, Setup's Orchestrate and Who builds what
+  'test-agent-place.js',                    // v4.24.0. Where an agent lives: one function, three signs.
+  'test-short-list.js',                     // v4.24.0. The newest few, equal ones as one line, All n with search.
   'test-agent-rows.js', // v4.24.0 GUARD: one row per real agent and computer, never one per old save name
   'test-agent-name.js', // v4.19.1 GUARD (F38, F46): one agent, one name on every screen; 'Claude' where a save does not say which
   'test-reading-plan.js',                    // v3.67.0 H. "Suggest a reading plan" (src/brain/reading-plan.js + /api/reading-plan): the free arm's rules in order (a curator-shaped project proposes the acceptance picture's plan at Standard 64 KB; brief-named and skeleton documents stay on request; placeholders ignored); the AI arm through a fake generateText (JSON mode, openings only, data-framed; unknown/invalid/duplicate proposals dropped and named; spent === spentFromUsage; unpriced runs); needs_key 400; nothing written (fingerprint); zero network.

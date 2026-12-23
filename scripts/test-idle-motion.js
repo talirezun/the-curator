@@ -39,6 +39,8 @@ const ALLOWED = {
   'next/shared/live-steps.css .is-hv > .kl-run.is-coming': 'the same, towards here',
   'next/shared/live-steps.css .kl-share s.is-doing': 'live-steps: the domain being prepared for the phone',
   'next/views/home/pictures/pictures.css .hm-pc-link-node.is-busy::after': 'a backup in progress (Pro’s Home): the box of the backup, as a place breathes on Backup',
+  'next/shell.css p[aria-busy="true"]': 'a reading on its way: the line leaves with the answer (v4.24.0)',
+  'next/shared/skeleton.css .kit-sk-block': 'the same, the grey rows',
   'next/shell.css .rail-btn.is-syncing svg': 'a backup in progress',
   'next/views/sync.css .sync-now-icon.is-spinning svg': 'a backup in progress',
   'next/views/chat.css .chat-spinner': 'drawn nowhere; kept because test-next-reduced-motion.js uses it by name',

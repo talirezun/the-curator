@@ -477,7 +477,7 @@ export const ENTRIES = {
     todo: 'Quit The Curator and open it again.' },
   'request-failed': { section: 'app',
     means: 'A request came back with no usable answer.',
-    todo: 'Try again. If it keeps failing, use Run system check in Settings › General.' },
+    todo: 'Try again. If it keeps failing, use Run the check in Settings › General.' },
   'request-too-large': { section: 'app',
     means: 'More was sent in one go than The Curator accepts (50 MB).',
     todo: 'Try a smaller selection.' },

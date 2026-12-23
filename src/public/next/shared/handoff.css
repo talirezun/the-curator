@@ -79,7 +79,7 @@
 
 /* Who picks it up. */
 .kit-ho-picks { display: grid; gap: var(--space-3); min-width: 0; }
-.kit-ho-picks-h { margin: 0 0 var(--space-2) var(--space-1); font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.kit-ho-picks-h { margin: 0 0 var(--space-2) var(--space-1); font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2); }
 .kit-ho-pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .kit-ho-pick {
   display: grid;

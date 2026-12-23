@@ -47,7 +47,7 @@ function states() {
     line(marker('error') + ' ' + marker('error', { word: 'Refused' }), 'red ✕ + the reason') +
     line(marker('off', { word: 'Not set up' }) + ' ' + marker('unknown'), 'grey ring; dashed = unknown') +
     line(marker('waiting') + ' ' + marker('waiting', { word: 'people sent since', count: 2, countFirst: true }), 'grey ● waiting — work is there, nothing is wrong (never amber)') +
-    line(marker('update') + ' ' + marker('needs-you', { word: 'Not committed yet' }) + ' ' + marker('info', { word: 'Older here' }), 'v4.17.0 · update = quiet ring + arrow; info = ring + i (a fact, never amber)') +
+    line(marker('update') + ' ' + marker('needs-you', { word: 'Not sent yet' }) + ' ' + marker('info', { word: 'Older here' }), 'v4.17.0 · update = quiet ring + arrow; info = ring + i (a fact, never amber)') +
     line(marker('ready', { word: 'Connected · settings entry' }) + ' ' + marker('ready', { word: 'Connected · extension' }) + ' ' + marker('waiting', { word: 'Waiting for its first handoff' }), 'v4.17.0 · how it is connected; waiting for the first save') +
     line(marker('unknown', { word: 'Not checked here' }) + ' ' + marker('unknown', { word: 'Checking…' }), 'v4.17.0 · another computer, or a read in flight') +
     line('<span class="k2-quiet">' + icon('info') + ' info: no colour</span> <span class="k2-quiet">≈ <code>$0.003</code> cost: no colour</span>', 'never a state'));

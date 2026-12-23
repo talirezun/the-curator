@@ -238,7 +238,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
   margin-bottom: 12px;
 }
 .sb-card-stats > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); color: var(--text); }
-.sb-card-stat-label { font-size: var(--text-xs); color: var(--text-2); text-transform: uppercase; letter-spacing: var(--track-eyebrow); }
+.sb-card-stat-label { font-size: var(--text-sm); color: var(--text-2); }
 
 /* ── Pending / busy notices ───────────────────────────────────────────── */
 
@@ -532,9 +532,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sb-revoke-panel { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
 .sb-revoke-step { display: flex; flex-direction: column; gap: 6px; }
 .sb-revoke-step-label {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: var(--track-eyebrow);
+  font-size: var(--text-sm);
   color: var(--text-2);
   font-weight: var(--weight-semibold);
 }
@@ -1121,7 +1119,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
   background: var(--surface-inset);
 }
 .sbw-review dl { margin: 0; display: grid; grid-template-columns: 1fr 1.4fr; gap: 7px 12px; }
-.sbw-review dt { font-size: var(--text-xs); color: var(--text-2); text-transform: uppercase; letter-spacing: var(--track-eyebrow); align-self: center; }
+.sbw-review dt { font-size: var(--text-sm); color: var(--text-2); align-self: center; }
 .sbw-review dd { margin: 0; font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
 
 .sbw-consent { padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-inset); font-size: var(--text-sm); color: var(--text-2); }

@@ -127,3 +127,9 @@
 }
 .kit-filter:hover { background: var(--surface-hover); }
 .kit-filter.is-on { background: var(--text); border-color: var(--text); color: var(--canvas); font-weight: var(--weight-semibold); }
+
+
+/* The one door from a short list to all of it, and its search field (shared/short-list.js). */
+.kit-all { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border-subtle); }
+.kit-find { margin: 0 0 var(--space-6); }
+.kit-find > input { box-sizing: border-box; width: 100%; }

@@ -22,6 +22,7 @@
 // The app never writes SPEC.md: the orchestrator does, when it is next asked
 // to continue.
 
+import { agentSign, nameBeside } from '../../../shared/agent-place.js';
 import { icon } from '../../../shared/icons.js';
 import { fmtAgeSkew } from '../../../shared/format.js';
 import { button } from '../../../shared/button.js';
@@ -195,12 +196,12 @@ export const flow = {
     // ── Who plans (picture 02b) · who builds (picture 02c): the same two choices in both forms ──
     const whoPlans = '<div class="su-pick" role="radiogroup" aria-label="Who plans"><p class="su-ph">Who plans · pick one</p>' +
         list.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
-          inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
+          inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(nameBeside(a.name || a.agent)) + agentSign(a) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
         '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>';
     const note = computersNote(builders.filter((b) => !isOut(st.out, b)), laneOn);
     const whoBuilds = '<div class="su-pick" role="group" aria-label="Who builds"><p class="su-ph">Who builds</p>' +
       builders.map((a) => '<label class="su-opt"><input type="checkbox" class="cur-check" id="su-orch-b-' + idOf(a.agent) + '" data-su-act="build" data-su-value="' + esc(a.agent) + '"' + (isOut(st.out, a) ? '' : ' checked') + '>' +
-        '<b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span></label>').join('') + '</div>' +
+        '<b>' + esc(nameBeside(a.name || a.agent)) + agentSign(a) + '</b><span>' + esc(agentSub(a, st.now)) + '</span></label>').join('') + '</div>' +
       (st.data.on !== true && builders.some((b) => isOut(st.out, b) && !isFresh(b, st.now)) ? '<p class="su-line" data-never-pro>' + esc(FIRST_RULE) + '</p>' : '') +
       (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
       '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>';

@@ -2018,7 +2018,7 @@ function classifyPickResponse(status, body) {
       kind: 'unsupported',
       title: 'This build cannot open a folder picker',
       detail: [serverMsg, hint].filter(Boolean).join(' ') ||
-        'Set the folder in Settings › Knowledge folder instead.',
+        'Set the folder in Setup › Start instead.',
       support,
     };
   }
@@ -3771,8 +3771,7 @@ function renderSidebar(token) {
       className: 'dm-new-btn', iconHtml: icon('grid', 13),
     },
     // v4.17.0 (owner A8, SIMPLIFY #10): no "Use existing folder" here. The
-    // knowledge folder is set up in Setup › Get started (and Settings ›
-    // Knowledge folder); the first-run card below keeps its one route for the
+    // knowledge folder is set up in Setup › Start; the first-run card below keeps its one route for the
     // person who opens a fresh install with a folder elsewhere.
   });
 
@@ -4291,6 +4290,7 @@ function domainPageItems(domain, readonly) {
     readonly,
     counts: {
       pages: typeof domain.pageCount === 'number' ? domain.pageCount : null,
+      sources: domain.pageCounts ? domain.pageCounts.summaries : null,   // one summary page per source read
       lastAdded: domain.lastIngestDate,
       // Health's ◆ N: the "choices waiting" figure Wiki health owns
       // (healthCountFor); null or 0 draws no badge.
@@ -7108,7 +7108,8 @@ function renderCompareRowV2(runsOn, busy, crossMountBusy, hold, readonly) {
   else if (c.checked === 0) reading = n0(c.total) + (c.total === 1 ? ' pair' : ' pairs') + ' with names that differ · not compared yet';
   else reading = (s && s.counting ? 'About ' : '') + n0(c.checked) + ' of ' + n0(c.total) + (c.total === 1 ? ' pair compared' : ' pairs compared');
   const done = !!(c && (c.total === 0 || c.left === 0));
-  const mark = done ? marker('ready', { word: 'Checked' }) : marker('off', { word: 'Not checked' });
+  // Not compared yet: the lane's heading and the row's own line say it (v4.24.0), so no third mark.
+  const mark = done ? marker('ready', { word: 'Checked' }) : '';
   let actions = '';
   if (!readonly) {
     const noKeyAttrs = aiActionDisabledAttrs(runsOn, 'dm-quick-runs-on');

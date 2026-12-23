@@ -15,10 +15,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--text-3);
-  font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: var(--text-2);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
 }
 .kit-travel-pcs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
 .kit-travel-pcs.is-alone { grid-template-columns: 1fr; }

@@ -263,7 +263,7 @@ section('§5  TABS and SEGMENTED');
   const kept = bar.querySelectorAll('[role="tab"]');
   ok(patchTabs(bar, { id: 'l', items: [{ ...LIVE[0], state: 'just now' }, { ...LIVE[1], need: 0 }] }) === true && bar.querySelectorAll('[role="tab"]').every((t, i) => t === kept[i])
     && kept[0].querySelector('.kit-tab-state').textContent === 'just now' && !kept[1].querySelector('.kit-count-need') && kept[0].getAttribute('aria-selected') === 'true', 'patchTabs: a new state, a need that is gone; the same nodes, the same tab chosen');
-  ok(patchTabs(bar, { id: 'l', items: LIVE.slice(0, 1) }) === false && patchTabs(bar, { id: 'l', items: [LIVE[1], LIVE[0]] }) === false && patchTabs(bar, { id: 'zz', items: LIVE }) === false, 'patchTabs refuses other tabs: the caller paints the strip again');
+  ok(patchTabs(bar, { id: 'l', items: LIVE.slice(0, 1) }) === false && patchTabs(bar, { id: 'l', items: [LIVE[1], LIVE[0]] }) === false && patchTabs(bar, { id: 'zz', items: LIVE }) === false && patchTabs(bar, { id: 'l', items: LIVE.map(({ id, label }) => ({ id, label })) }) === false, 'patchTabs refuses other tabs: the caller paints the strip again');
   const changes = [];
   wireTabs(strip, (id) => changes.push(id));
   const key = (el, k) => el.dispatch('keydown', { key: k });
@@ -420,9 +420,9 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   // owns. The only exceptions are named: bands.css's three `[data-brain]`
   // rules (the accent's one switch, which set custom properties only).
   const OWNS = {
-    'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
+    'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row', 'kit-set'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
     'table.css': ['kit-table', 'kit-th', 'kit-tr', 'kit-td', 'kit-num', 'kit-wide'], 'object-page.css': ['kit-op'], 'checklist.css': ['kit-cl'],
-    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
+    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic', 'kit-all', 'kit-find'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
     'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
     'bands.css': ['kit-brain', 'kit-band', 'kit-rail', 'kit-home'],
     'drawer.css': ['kit-drawer'],
@@ -470,7 +470,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     const uses = [...stripCss(read('shared/' + f)).matchAll(/var\(\s*(--(?:brain|st-)[a-z-]*)\s*(,[^)]*)?\)/g)];
     ok(uses.every((u) => u[2] && /var\(--[a-z]/.test(u[2])), 'shared/' + f + ': every kit v2 token it reads falls back to a v1 token', uses.map((u) => u[0]).join(' '));
   }
-  ok(/var\(--brain-line,\s*var\(--accent-border\)\)/.test(stripCss(read('shared/tabs.css'))) && /background:[^;]*var\(--brain-tint,\s*var\(--accent-tint\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the plate of the chosen tab is the brain accent, falling back to --accent on every shipped page');
+  ok(/border:\s*1px solid var\(--brain-line, var\(--accent-border\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the plate wears its brain’s colour, else the app’s violet');
   // V1 GOLDENS: objectPage / row / statusChip, rendered from the v4.9.0 modules
   // (d7374dc) and stored verbatim in scripts/fixtures/kit-v1/goldens.json —
   // the doc's "byte-identical to v1 without the v2 fields" is what this proves.

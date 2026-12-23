@@ -590,8 +590,8 @@ try {
       // v4.6.0 (P5-D1): Settings' tabs — the names model.js gives them.
       [/Settings › AI model & keys/, "'AI model & keys'"],
       [/Replace key/, "'Replace key'"],
-      [/Settings › Knowledge folder/, "'Knowledge folder'"],
-      [/Run system check/, "'Run system check'"],
+      [/Setup › Start/, "start: 'Start'"],
+      [/Run the check/, "'Run the check'"],
       [/Settings › General/, "'General'"],
       [/Try Back up now again/, 'Back up now'],
       [/Add key/, "'Add key'"],

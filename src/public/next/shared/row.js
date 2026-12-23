@@ -121,7 +121,7 @@ export function row(o) {
     ? '<button type="button" class="btn btn-xs btn-secondary kit-row-act"' + attrsHtml(a.attrs) + '>' + escapeHtml(a.label) + '</button>'
     : control ? '<span class="kit-row-ctl">' + control + '</span>' : '';
   const info = typeof opts.info === 'string' && opts.info ? opts.info : '';
-  return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + (opts.wrapMeta ? ' kit-row-wrap-meta' : '') + (opts.quiet === true ? ' kit-row-quiet' : '') + (opts.metaEnd === true ? ' kit-row-meta-end' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
+  return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + (opts.wrapMeta ? ' kit-row-wrap-meta' : '') + (opts.quiet === true ? ' kit-row-quiet' : '') + (opts.metaEnd === true ? ' kit-row-meta-end' : '') + (opts.under === true ? ' kit-row-under' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
       (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + tile +
       '<span class="kit-row-text">' + (info ? '<span class="kit-row-title-line">' + target + info + '</span>' : target) +
         (typeof opts.metaHtml === 'string' && opts.metaHtml

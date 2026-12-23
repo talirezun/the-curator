@@ -74,7 +74,8 @@ export function domainTabItems(o, now = Date.now()) {
       const age = counts.lastAdded ? dayAge(counts.lastAdded, now) : null;
       item.state = age ? 'Last source ' + age : counts.pages === 0 ? 'No source yet' : '';
     }
-    if (t.id === 'pages' && whole(counts.pages) !== null) item.state = counts.pages === 0 ? 'No pages yet' : fmtPages(counts.pages);
+    if (t.id === 'pages' && whole(counts.pages) !== null) item.state = counts.pages === 0 ? 'No pages yet'
+      : fmtPages(counts.pages) + (whole(counts.sources) ? ' from ' + plural(counts.sources, 'source', 'sources') : '');
     if (t.id === 'health') {
       const mark = counts.mark || {};
       item.state = mark.snoozed || !counts.checks ? String(mark.word || '').replace(/^Health not/, 'Not') : counts.checks;

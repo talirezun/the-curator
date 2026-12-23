@@ -24,7 +24,7 @@
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
-  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, setHomeNeedsCount, reportAsyncMountFailure, requestSettingsSection,
+  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, setHomeNeedsCount, reportAsyncMountFailure,
 } from '../app.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import * as HM from './home/model.js';
@@ -52,7 +52,7 @@ import { retirementChecked } from '../shared/model-retirement.js';
 import { withDatedPrices } from '../shared/answer-price.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
-import { wireSetupDoors } from './projects/door-wire.js';
+import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -577,7 +577,7 @@ function onAct(token, el) {
       return;
     // The places of Pro's pictures (views/home/pictures/): each opens the thing it draws.
     case 'place': navigate({ you: 'domains', team: 'shared' }[el.getAttribute('data-hm-brain')] || 'memory'); return;
-    case 'settings-folder': requestSettingsSection('folder'); navigate('settings'); return;
+    case 'setup-folder': openSetupAt({ section: 'get-started', item: 'knowledge-folder' }); return;
     case 'team-brain': goToTeamBrain(el.getAttribute('data-hm-target') || ''); return;
     case 'backup-connection': requestBackupDrawer(); navigate('sync'); return;
     case 'show-presence': case 'show-people': showWho(el.getAttribute('data-hm-target')); return;

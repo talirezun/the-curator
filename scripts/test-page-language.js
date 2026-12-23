@@ -463,7 +463,7 @@ section('§7  ICONS — one set, closed');
   // meaning, in the same change — or this check is red.
   const ICON_SET = {
     you: 'your brain', team: 'team’s brain', agents: 'agents’ brain', page: 'page', source: 'source', domain: 'domain', project: 'project',
-    harness: 'agent harness', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
+    harness: 'agent harness in the terminal', curator: 'the Curator', folder: 'folder', window: 'app on this computer', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
     server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',   // v4.22.0: what stands in your cloud, and what travels there (shared/live-steps.js)
     handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
     sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',

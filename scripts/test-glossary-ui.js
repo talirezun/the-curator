@@ -58,9 +58,6 @@ export const ALLOW = [
   { word: 'token', in: /token/i, file: /^(shared\/github-step|views\/setup\/github|views\/setup\/flows\/github-token)\.js$/, why: 'the one step and the one page for a GitHub token (v4.20.0): the heading over each of these sentences names it, "GitHub token for Backup"' },
   // — git's own verbs, and ordinary English —————————————————————————
   { word: 'push', in: /commit and push|push it|push here|git push|section", and push\./, why: 'git, about the project’s own repository (not Backup or a Shared Brain)' },
-  { word: 'push', in: /to commit or push|commits to push/, why: 'git, about the project’s own repository: what the person’s agent does with the Curator files (v4.21.1)' },
-  { word: 'pushes', in: /commits and pushes|only pushes, and stops|Your agent pushes them/, why: 'git, about the project’s own repository: what the person’s agent does with the Curator files (v4.21.1)' },
-  { word: 'Push', in: /^Push$|Push nothing, and stop/, why: 'git, about the project’s own repository: the action chip of "Not pushed yet", and the request’s own step (v4.21.1)' },
   { word: 'pull', in: /pull requests?\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 Tasks: "pull request #418", the §9 merge rule)' },
   { word: 'Pull', in: /Pull request\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 task drawer)' },
   { word: 'pull', in: /git pull|pull there|pull the model that run is using/, why: 'git, or the plain verb for taking a model away; not Backup or a Shared Brain' },

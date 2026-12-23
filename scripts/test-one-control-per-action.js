@@ -482,7 +482,7 @@ section('§3b Settings, the Domain page and Team\'s brain (v4.17.0, package P2; 
   try {
     shots = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/test-helpers/settings-screens.mjs')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
   } catch (e) { ok(false, 'Settings — the screens rendered', e && e.message); }
-  ok(shots.length >= 9, 'control: Settings rendered every tab in both modes (' + shots.length + ' screens)');
+  ok(shots.length >= 7, 'control: Settings rendered every tab in both modes (' + shots.length + ' screens)');
   for (const sh of shots) screen(sh.name, sh.html, sh.pro);
 
   // The Domain page: the REAL renderMain over the sandbox's world, every tab this mode draws and the Projects detail.

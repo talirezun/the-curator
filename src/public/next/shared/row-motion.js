@@ -52,6 +52,13 @@ export function tokenEase(name) {
   catch { return 'ease-out'; }
 }
 
+/** What a press brought comes in softly, once: a tab's panel, a page of Setup. Elements that cannot move stand at once. */
+export function softIn(el) {
+  if (!el || typeof el.animate !== 'function' || reducedMotion()) return;
+  const ms = tokenMs('--dur-slow', 240);
+  if (ms > 0) el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: tokenEase() });
+}
+
 function signature(el) {
   const cls = el.getAttribute('class');
   return el.nodeName + '|' + (cls ? cls.trim().split(/\s+/)[0] : '');

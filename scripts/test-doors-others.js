@@ -4,7 +4,7 @@
  * show, Setup does"; contract §5 P1/P2): YOUR BRAIN, TEAM'S BRAIN, BACKUP AND
  * SETTINGS SHOW, AND SETUP DOES.
  *
- *   §1 Settings keeps preferences only: four tabs, no Agents tab, no Show
+ *   §1 Settings keeps preferences only: three tabs, no Agents tab, no Show
  *      Setup, no Pro switch and no theme control of its own (the rail holds
  *      each, once), no connect or install control anywhere; a door that still
  *      asks for the retired Agents tab lands on General and opens Setup ›
@@ -87,11 +87,11 @@ function setupControlsOf(html) {
 section('§1 Settings keeps preferences only (the REAL views/settings.js, both modes)');
 // ═══════════════════════════════════════════════════════════════════════════
 const shots = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/test-helpers/settings-screens.mjs')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
-ok(shots.length >= 8, 'control: every Settings tab rendered in both modes (' + shots.length + ' screens)');
-ok(SM.SETTINGS_TAB_IDS.join(',') === 'general,providers,storage,trash', 'four tabs — no Agents tab', SM.SETTINGS_TAB_IDS.join(','));
+ok(shots.length >= 7, 'control: every Settings tab rendered in both modes (' + shots.length + ' screens)');
+ok(SM.SETTINGS_TAB_IDS.join(',') === 'general,providers,trash', 'three tabs — no Agents tab', SM.SETTINGS_TAB_IDS.join(','));
 for (const sh of shots) {
   const h = sh.html;
-  ok((h.match(/role="tab"/g) || []).length === 4, sh.name + ': four tabs on screen');
+  ok((h.match(/role="tab"/g) || []).length === 3, sh.name + ': three tabs on screen');
   ok(!/Show Setup|stg-guide-btn|btn-show-setup-guide/.test(h), sh.name + ': no Show Setup (the rail\'s Setup entry is one press away)');
   ok(!/settings-pro-switch|data-theme-choice/.test(h), sh.name + ': no Pro switch and no theme control of its own (the rail holds each, once)');
   ok(setupControlsOf(h).length === 0 && !/data-mcpi-act/.test(h), sh.name + ': no connect or install control (Setup › Connect your AI agent does that)', setupControlsOf(h).join(', '));
@@ -100,10 +100,9 @@ for (const sh of shots) {
 }
 {
   const gen = shots.filter((s) => / · general · /.test(s.name));
-  ok(gen.length === 2 && gen.every((s) => /select-default-domain/.test(s.html) && /Default domain for agents/.test(words(s.html))),
+  ok(gen.length === 2 && gen.every((s) => /select-default-domain/.test(s.html) && /Default domain/.test(words(s.html))),
     'the agents\' default domain for writes stays, on General, in both modes (a preference)');
-  const st = shots.find((s) => s.name === 'Settings · storage · Simple');
-  ok(st && /Knowledge folder/.test(words(st.html)), 'the folder block is headed "Knowledge folder" (the tab\'s name)');
+  ok(['storage', 'folder'].every((d) => { const r = SM.landingTab(d, null); return r.tab === 'general' && setupTarget({ section: r.setup }).section === 'get-started'; }), 'a door asking for the old Knowledge folder tab opens Setup › Start (v4.24.0)');
   for (const door of ['mcp', 'agents']) {
     const r = SM.landingTab(door, 'trash');
     ok(r.tab === 'general' && r.setup === 'connect' && setupTarget({ section: r.setup }).valid,

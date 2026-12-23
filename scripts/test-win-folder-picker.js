@@ -408,61 +408,32 @@ const renderStatus = (o) => `<div class="tx-status tx-status-${o.state}"><b>${es
     D.q({ status: 400, body: { ok: false, reason: 'protected-by-windows', error: 'Windows didn\'t let The Curator save there.' } });
     await D.onTypedKnowledgeFolder('C:\\Users\\a\\Documents', 1);
     ok(/That folder cannot be used/.test(D.renderTypedKnowledgePath()), 'CONTROL: the next refusal, about the folder itself, reads "That folder cannot be used" again (the title does not stick)');
-    const ssrc0 = fs.readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-    // v4.21.0: "Moving loses nothing" is the heading's ⓘ; the Backup refusal stays on screen.
-    ok(/While Backup is connected the folder can\\u2019t change: disconnect Backup first\./.test(ssrc0),
-      'Settings: the Vault folder note says to disconnect Sync first (source, weak)');
   }
 
-  // Settings.
-  const ssrc = fs.readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  const S = new Function('escapeHtml', `
-    let state = {}; const calls = { fetch: [], loadConfig: 0 }; let queue = [];
-    function render() {} function isCurrentMount() { return true; } function crossWriteBusy() { return false; }
-    async function loadConfig() { calls.loadConfig++; }
-    async function fetch(url, opts) { calls.fetch.push({ url, body: opts && opts.body });
-      const n = queue.shift(); return { ok: n.status < 400, status: n.status, json: async () => n.body }; }
-    ${['folderWarningText', 'renderTypedFolderFallback', 'onChooseFolder', 'onUseTypedFolder'].map((n) => extractFunction(ssrc, n)).join('\n')}
-    return { renderTypedFolderFallback, onChooseFolder, onUseTypedFolder, setState: (s) => { state = s; }, getState: () => state, calls, q: (r) => queue.push(r) };`)(escapeHtml);
-  S.setState({ config: { domainsPath: 'C:\\a' }, pickingFolder: false });
-  ok(S.renderTypedFolderFallback() === '', 'Settings: nothing extra before any picker failure');
-  // v4.1.2 (E2E D3): a pick refused because Sync is connected shows the
-  // refusal and one line, never a path field that would be refused again.
-  {
-    const SYNC_MSG_S = 'Sync is connected to your current knowledge folder, so the folder can\u2019t be changed while it is. Nothing was changed.';
-    S.q({ status: 400, body: { ok: false, reason: 'sync-connected', error: SYNC_MSG_S } });
-    await S.onChooseFolder(1);
-    const sc = S.renderTypedFolderFallback();
-    ok(sc.includes('Nothing was changed.') && !/typed-folder-input|typed-folder-use/.test(sc),
-      'Settings: a pick refused while Sync is connected shows the refusal and NO path field', sc);
-    ok(/settings-hint-text">A pasted path follows the same rule/.test(sc), 'Settings: with one line that says why there is no field', sc);
-  }
-  S.q({ status: 501, body: { ok: false, reason: 'no-dialog', error: 'No PowerShell.', hint: 'Paste the path.' } });
-  await S.onChooseFolder(1);
-  const sh = S.renderTypedFolderFallback();
-  ok(!S.getState().configError && /No PowerShell\. Paste the path\./.test(sh),
-    'Settings: a picker failure is shown INLINE (the block and its path row stay), never through configError');
-  ok(/id="typed-folder-input"/.test(sh) && /id="typed-folder-use"[^>]*>Use this folder</.test(sh) && /provider-replace-row/.test(sh),
-    'Settings: the typed field reuses the provider replace row, with "Use this folder"');
-  S.q({ status: 200, body: { ok: true, domainsPath: 'C:\\b' } });
-  await S.onUseTypedFolder('C:\\b', 1);
-  eq([S.calls.fetch.at(-1).url, S.calls.loadConfig, S.getState().folderPickError], ['/api/config/domains-path', 1, null],
-    'Settings: the typed path goes to domains-path, the config is re-read, the fallback closes');
-  eq(S.getState().folderWarning, null, 'Settings: a folder accepted with no warning leaves none on screen');
-  // Wave 2: the route's warnings for an ACCEPTED folder reach the screen.
+  // Setup › Start, the knowledge folder's one home (v4.24.0: it was Settings): the REAL flow, driven.
+  const KF = await import(pathToFileURL(path.join(ROOT, 'src/public/next/views/setup/flows/knowledge-folder.js')).href);
+  const queue = []; const posts = []; const done = []; const pages = []; let typed = '';
+  const api = { post: async (url, body) => { posts.push({ url, body }); return queue.shift(); }, get: async () => ({ domainsPath: 'C:\\a' }), render() {}, focus() {}, changed: (d) => done.push(d), finish: (o) => done.push(o), value: () => typed, page: (p) => pages.push(p) };
+  const st = KF.flow.init(); await KF.flow.load(st, api);
+  ok(/Now: <span class="mono">C:\\a</.test(KF.flow.html(st)) && /id="su-kfolder-path"/.test(KF.flow.html(st)), 'Setup: where the folder is now, the picker and a field for a pasted path');
+  queue.push({ ok: false, reason: 'no-dialog', error: 'No PowerShell.', hint: 'Paste the path.' });
+  await KF.flow.press('pick', null, st, api);
+  ok(/No PowerShell\. Paste the path\./.test(KF.flow.html(st)) && /id="su-kfolder-path"/.test(KF.flow.html(st)) && !st.busy, 'Setup: a picker that did not open is said in sight, and the field stays');
+  await KF.flow.press('use', null, st, api);
+  ok(posts.length === 1 && /Paste the full path/.test(KF.flow.html(st)), 'Setup: an empty path is asked for, never sent');
   const LONG_S = 'This folder\'s path is 130 characters long.';
-  S.q({ status: 200, body: { ok: true, domainsPath: 'C:\\c', warnings: [{ code: 'folder-path-long', message: LONG_S }] } });
-  await S.onUseTypedFolder('C:\\c', 1);
-  eq(S.getState().folderWarning, LONG_S, 'Settings: a typed path accepted with a warning keeps its sentence for the block');
-  S.q({ status: 200, body: { ok: true, path: 'C:\\d' } });
-  await S.onChooseFolder(1);
-  eq(S.getState().folderWarning, null, 'Settings: the next accepted folder without one clears it');
-  S.q({ status: 200, body: { ok: true, path: 'C:\\e', warnings: [{ code: 'folder-path-long', message: LONG_S }, { message: '' }, null] } });
-  await S.onChooseFolder(1);
-  eq(S.getState().folderWarning, LONG_S, 'Settings: and a picked folder with one shows it (empty or broken entries dropped)');
-  const block = ssrc.slice(ssrc.indexOf("While Backup is connected the folder can"), ssrc.indexOf('renderTypedFolderFallback() +', ssrc.indexOf("While Backup is connected the folder can")));
-  ok(/state\.folderWarning \? renderStatus\(\{ state: 'attention', title: 'Worth knowing about this folder', detail: state\.folderWarning \}\)/.test(block),
-    'Settings: the Vault folder block renders it with the shared status component, under the path, not behind a chevron (source, weak)');
+  typed = 'C:\\c'; queue.push({ ok: true, domainsPath: 'C:\\c', warnings: [{ code: 'folder-path-long', message: LONG_S }, { message: '' }, null] });
+  await KF.flow.press('use', null, st, api);
+  eq([posts.at(-1).url, posts.at(-1).body], ['/api/config/domains-path', { path: 'C:\\c' }], 'Setup: the typed path goes to domains-path');
+  const said = done.at(-1).outcome;
+  ok(said.kind === 'needs-you' && said.text.includes('C:\\c') && said.text.includes(LONG_S) && /moves nothing/.test(said.text), 'Setup: accepted with a warning: the outcome says the folder, that nothing was moved, and the warning', said);
+  queue.push({ cancelled: true }); const n0 = done.length; await KF.flow.press('pick', null, st, api);
+  ok(done.length === n0 && !st.error, 'Setup: Cancel in the picker changes nothing and says nothing');
+  queue.push({ ok: false, reason: 'sync-connected', error: 'Backup is connected to your current knowledge folder. Nothing was changed.' });
+  await KF.flow.press('pick', null, st, api);
+  const sc = KF.flow.html(st);
+  ok(/Nothing was changed\./.test(sc) && !/su-kfolder-path/.test(sc) && /Open Backup/.test(sc), 'Setup: refused while Backup is connected: the refusal, the way out, NO path field', sc);
+  await KF.flow.press('backup', null, st, api); eq(pages, ['backup'], 'Setup: …and its button opens Backup');
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

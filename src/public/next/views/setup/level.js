@@ -15,10 +15,12 @@
 // kit's `asks`) and the press that writes is "Connect" / "Update".
 
 import { button } from '../../shared/button.js';
+import { notSentHtml } from './net.js';
 import { proofSlot } from './proof/model.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
+import { allButton, found, searchField, shortOf } from '../../shared/short-list.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
 import { itemName, leftTitle, leftSentence, namesOf, filesSentence, labelOfHarness } from './left.js';
@@ -39,9 +41,8 @@ export const LEVEL_TEXT = Object.freeze({
   recent: 'Recent changes',
   checking: 'Checking…',
   commitCopy: 'Copy the request for my agent',
-  commitWhere: 'Paste it into Claude Code, or any agent that can use git. This clears by itself once git says it is done.',
-  commitDone: 'They’re committed',
-  pushDone: 'They’re pushed',
+  commitCopied: 'Copied. Now paste it in your agent',
+  commitAgain: 'Check again',
   // v4.18.0 (P8b): Remove from this computer (the destructive outline; its confirm is the flow).
   remove: 'Remove from this computer',
 });
@@ -86,7 +87,7 @@ export function copyButton(o) {
   const st = copiedNow(id);
   const b = button({ kind: o.kind || 'secondary', size: o.size || 'md', label: 'X', id, attrs: o.attrs || {} });
   // The pressed tone (kit-copied) is painted by shared/copy.js after each patch (repaintCopied).
-  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }) }));
+  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }), done: o.done }));
 }
 
 /** The head (no ring): title, the sentence + "Checking…" at its end, [Wide panel] [×] pinned right (A33). */
@@ -117,19 +118,19 @@ export function heldHtml(title) {
   return title ? liveLine('su-line su-held', esc(setupHeldWords(title === 'Setup' ? '' : title)), 'status', ' id="su-held" tabindex="-1" data-never-pro') : '';
 }
 
-/** The two presses of a request to commit or push: copy it, and "They’re committed" (git is asked again). `it.about` = one project's key; none: all of them. */
+/** The two presses of the request: copy it (the one main button of a card), and Check again (git is asked, nothing else). `it.about` = one project's key; none: all of them. */
 export function commitButtonsHtml(it, size) {
   const about = it.about || '';
-  return copyButton({ id: 'su-commit-copy', size, label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit', 'data-su-value': about } }) +
-    optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', value: about, extra: ' data-kit-link', inner: esc(it.push ? LEVEL_TEXT.pushDone : LEVEL_TEXT.commitDone) });
+  return copyButton({ id: 'su-commit-copy', size, kind: size === 'md' ? 'primary' : 'secondary', label: LEVEL_TEXT.commitCopy, done: LEVEL_TEXT.commitCopied, attrs: { 'data-su-act': 'copy-commit', 'data-su-value': about } }) +
+    button({ kind: 'quiet', size, label: LEVEL_TEXT.commitAgain, id: 'su-commit-done', attrs: { 'data-su-act': 'commit-done', 'data-su-value': about } });
 }
 /**
  * v4.21.1 (P1): a project's own changes to commit or push, as its own card: the request names this folder only.
  *   c = commitOf(m, line.key); `id` 'su-card-2' when nothing else is left for the project, else a card of its own under that.
  */
-export function commitCardHtml(c, line, id) {
+export function commitCardHtml(c, line, id, here) {
   const it = Object.assign({}, c, { about: line.key });
-  return cardHtml({ key: line.key, items: [it], first: it, title: c.title, level: c.level, word: c.word, markKind: c.markKind, verb: c.verb }, { id });
+  return cardHtml({ key: line.key, items: [it], first: it, title: c.title, level: c.level, word: c.word, markKind: c.markKind, verb: c.verb }, { id, here });
 }
 
 /** What a card says under its title. */
@@ -138,8 +139,7 @@ export function cardText(it) {
   // A section Setup counts (a first run's API key or first domain): its own summary, never
   // another kind's sentence (the e2e-setup gate found "Its agents still work…" on Get started).
   if (it.kind === 'section') return it.detail.replace(/[”.]?$/, (c) => (c === '”' ? '”.' : '.'));
-  if (it.kind === 'commit') return it.push ? 'It is committed on this computer but not pushed, so your other computers can’t get it. We copy one request for your agent: it only pushes, and stops to tell you if other work of yours would go along.'
-    : 'The Curator never commits. We copy one request for your agent: it looks on GitHub first, because another computer may have sent the same change, then commits and pushes only the files named. Your other changes stay as they are; if it can’t finish safely, it stops and tells you.';
+  if (it.kind === 'commit') return it.says;
   if (it.kind === 'agent') {
     if (it.unconfirmed) return unconfirmedText(it);
     if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
@@ -198,6 +198,7 @@ export function manualCardHtml(line, o) {
  * THE CARD. `card` = nextCard(m) (level 1) or {items:[it], title, …} (level 2).
  *   o.open      the flow on screen belongs to this card: `o.flowHtml` is drawn inside it
  *   o.id        the card's DOM id
+ *   o.here      this computer's name (the picture of what is not sent yet)
  *   o.bare      the wide form's card under a branch's parts (wide.js): the parts say the state, so no state
  *               line here, and the sentence only with o.says (a reason or a choice the parts cannot say)
  */
@@ -220,8 +221,7 @@ export function cardHtml(card, o) {
     acts = '<p class="su-card-s">' + esc(REPORT_WORDS.rare) + '</p><div class="su-card-acts">' +
       copyButton({ id: (opts.id || 'su-card') + '-report', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) + '</div>';
   } else if (it.kind === 'commit') {
-    acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
-      '<div class="su-card-acts">' + commitButtonsHtml(it, 'md') + '</div>';
+    acts = (it.local ? '' : notSentHtml(opts.here)) + '<div class="su-card-acts">' + commitButtonsHtml(it, 'md') + '</div>';
   } else {
     acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: !it.opens, id: opts.id ? opts.id + '-go' : 'su-card-go',
       attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (it.agentsOnly ? button({ kind: 'secondary', size: 'sm', label: 'I only use agents', id: 'su-agents-only', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'false' } }) : '') +
@@ -229,7 +229,7 @@ export function cardHtml(card, o) {
       (it.group === 'team-token' || it.kind === 'github' || it.kind === 'section' ? '' : '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span>') + '</div>';
   }
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
-    '<p class="su-card-t">' + esc(card.title) + '</p>' +
+    '<p class="su-card-t">' + esc(it.kind === 'commit' ? it.head : card.title) + '</p>' +
     // Open, a card keeps its sentence only for one project's instructions (03a); an agent's card shows what changes instead.
     ((opts.bare ? !opts.says : opts.open && it.kind !== 'commit' && !(it.kind === 'project' && card.items.length === 1)) ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
     acts + '</section>';
@@ -252,9 +252,9 @@ export function levelOneHtml(x) {
 }
 
 /** Level 2's crumb: a real Back button and the page's title. */
-export function crumbHtml(title) {
+export function crumbHtml(title, sign) {
   return '<div class="su-crumb">' + button({ kind: 'secondary', size: 'sm', label: LEVEL_TEXT.back, icon: 'chev', id: 'su-level-back', attrs: { 'data-su-act': 'level-back' } }) +
-    '<p class="su-crumb-t">' + esc(title) + '</p></div>';
+    '<p class="su-crumb-t">' + (sign || '') + esc(title) + '</p></div>';
 }
 
 /**
@@ -302,21 +302,35 @@ export function whenOf(iso, now = Date.now()) {
   const at = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
   return ago === 0 ? 'Today, ' + at : ago === 1 ? 'Yesterday, ' + at : t.getDate() + ' ' + MONTHS[t.getMonth()];
 }
-/** The runs as rows. `skip`: runs this visit's outcome lines already say, with their own Undo (the wide form shows both together). */
-export function recentRowsHtml(runs, skip) {
-  const all = Array.isArray(runs) ? runs : [];
+/** One run of Setup, in words: { id, title, sub, when, undone }. Pure. */
+function runWords(r, all) {
   // v4.19.0: a press in a Team project is undone by its own route; its Undo is a run of its own that names it.
-  const putBack = (r) => r.undone === true || (r.kind === 'team' && all.some((u) => u && u.kind === 'undo' && u.undoes === r.runId && u.complete === true));
-  const list = all.filter((r) => r && r.kind !== 'undo' && !(skip && skip.has(r.runId)));
-  return list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
-    const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
-    // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
-    const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
-    const title = rm || what[0] || 'Setup changed something here';
-    const undone = putBack(r);
-    const where = r.kind === 'team' ? teamProjectOf(r) : '';
-    const sub = (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : whenOf(r.at) || 'Undo works for 30 days');
-    return '<li class="su-fact">' + markerShape(undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
-      (undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
-  }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
+  const undone = r.undone === true || (r.kind === 'team' && all.some((u) => u && u.kind === 'undo' && u.undoes === r.runId && u.complete === true));
+  const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
+  // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
+  const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
+  const where = r.kind === 'team' ? teamProjectOf(r) : '';
+  return { id: r.runId, undone, when: whenOf(r.at), title: rm || what[0] || 'Setup changed something here',
+    sub: (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : whenOf(r.at) || 'Undo works for 30 days') };
+}
+/**
+ * What Setup changed lately. `skip`: runs this visit's outcome lines already say, with their own Undo.
+ * Short (`all` false, v4.24.0): the newest few, equal ones as one line with their number, and "All n ›"; whole: every
+ * run with its own Undo, under a search field once there are many (`find` = what stands in it).
+ */
+export function recentRowsHtml(runs, skip, o) {
+  const x = o || {};
+  const every = Array.isArray(runs) ? runs : [];
+  const list = every.filter((r) => r && r.kind !== 'undo' && !(skip && skip.has(r.runId))).map((r) => runWords(r, every));
+  if (!list.length) return '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
+  const rowHtml = (r, n) => '<li class="su-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(r.title) + '</span><span class="su-li-s">' + esc(n > 1 ? n + ' times' + (r.when ? ' · last ' + r.when.charAt(0).toLowerCase() + r.when.slice(1) : '') : r.sub) + '</span></span>' +
+    (n > 1 ? '' : r.undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', id: 'su-recent-' + idOf(r.id), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.id } })) + '</li>';
+  const ul = (inner, more) => '<div class="su-list su-list-flat"><ul class="su-list-in">' + inner + '</ul>' + (more || '') + '</div>';
+  if (x.all === true) {
+    const shown = list.filter((r) => found(r.title + ' ' + r.sub, x.find));
+    return (list.length > 8 ? searchField({ id: 'su-find-recent', label: 'Find a change', value: x.find || '', attrs: { 'data-su-filter': 'recent' } }) : '') +
+      (shown.length ? ul(shown.map((r) => rowHtml(r, 1)).join('')) : liveLine('su-card-s', 'No change has these words.', 'status'));
+  }
+  const short = shortOf(list, { keyOf: (r) => (r.undone ? 'undone ' : '') + r.title });
+  return ul(short.rows.map((g) => rowHtml(g.item, g.n)).join(''), short.more ? allButton(short.total, { id: 'su-recent-all', what: 'recent changes', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'recent' } }) : '');
 }

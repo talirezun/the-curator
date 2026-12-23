@@ -176,9 +176,7 @@ try {
   };
 
   await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
-  // v4.24.0: the figures stand under the tabs' names (shared/tabs.js), no longer in a line under the title.
-  const tabWords = () => page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] [data-kit-tab]')].map((b) => ((b.querySelector('.kit-tab-state') || {}).textContent || '').trim()));
-  await until('the health mark', () => /checks?,|choices? waits?|free repairs?|Healthy|Not checked yet/.test((document.querySelector('[data-kit-tab="health"] .kit-tab-state') || {}).textContent || ''), null, 30000);
+  await until('the health mark', () => /8 checks|choices? waits?|free repairs?|Healthy|Not checked yet/.test(document.querySelector('[data-kit-tab="health"] .kit-tab-state').textContent), null, 30000);
   await delay(600);
 
   // ── 1. The page ─────────────────────────────────────────────────────────────
@@ -186,8 +184,8 @@ try {
   const sTabs = await tabsDrawn();
   step('Add · Pages · Health are the tabs (B-1; Projects and Shared Brain are not)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
   step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
-  const said = await tabWords();
-  step('each tab says its state under its name; the line under the title does not say it again', /^Last source .+/.test(said[0]) && said[1] === '23 pages' && !!said[2] && !/23 pages/.test(await page.evaluate(() => (document.querySelector('.kit-op-status') || {}).textContent || '')), said);
+  const status = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] .kit-tab-state')].map((e) => e.textContent).join(' · '));
+  step('each tab says its state, from real state', /^Last source .+ · 23 pages from 4 sources · (8 checks, |\d+ choices? waits?|\d+ free repairs?|Healthy|Not checked yet)/.test(status), status);
   step('Goes to: 2 projects › (the demo domain has two; v4.11.1)', await page.evaluate(() => /2 projects\s*›/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
   step('Ask ‹domain› is a secondary header button; the header holds no primary', await page.evaluate(() => {
     const a = document.getElementById('dm-ask-btn');
@@ -761,6 +759,7 @@ try {
         .filter((b) => b.offsetParent && /\$\s?\d/.test(b.textContent))
         .map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 40), l: r.left, r: r.right, clip: b.scrollWidth > b.clientWidth + 1 }; }));
       step(mode + ' 375 px ' + t + ': every priced button fits, its price whole', priced.every((b) => b.l >= 0 && b.r <= 375.5 && !b.clip), JSON.stringify(priced));
+      await delay(250);   // the plate has arrived (0.4 s): on its way it stands outside its tab
       const tabsWhole = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] [data-kit-tab]')].every((b) => b.scrollWidth <= b.clientWidth + 1));
       step(mode + ' 375 px ' + t + ': no tab name is cut inside its tab', tabsWhole);
     }
