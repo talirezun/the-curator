@@ -248,7 +248,7 @@ const RENDER = (o) => {
   ok(/2 pages nothing links to keep them, or let the AI suggest links/.test(t), 'orphans: "N pages nothing links to"');
   ok(/2 links point to pages that don’t exist on 1 page/.test(t), 'broken links: "N links point to pages that don\'t exist · on N pages"');
   ok(/Your choices 5/.test(t), 'the choices head counts ROWS: "Your choices ◆5"');
-  ok(/Possible duplicates names differ · not compared yet Not checked/.test(t), 'Not checked yet: "Possible duplicates · names differ · not compared yet · ○ Not checked"');
+  ok(/Not checked yet .*Possible duplicates names differ · not compared yet (?!Not checked)/.test(t), 'Not checked yet: "Possible duplicates · names differ · not compared yet", said by the heading and the line, no third mark (v4.24.0)');
   ok(!/data-state="needs-you"[^>]*data-group-key="compare"/.test(html) && /aria-label="Not checked yet"/.test(html), 'the compare offer is NOT in the ◆ lane');
   ok(/Recent changes 2[^]*undo for 30 days/.test(t) && /Left as is 3/.test(t), 'the two quiet rows carry their counts');
   // Every number on a row carries a unit word right after it.

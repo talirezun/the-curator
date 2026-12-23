@@ -12,7 +12,7 @@
  *      (audit minor 7; before: navigate('settings') alone, the remembered tab)
  *   §2 the GitHub token's old door → Setup › GitHub access (v4.20.0)
  *   §3 Projects' "no setup text" toast says Settings › Agents (P5-D3)
- *   §4 Domains' no-picker refusal names Settings › Knowledge folder
+ *   §4 Domains' no-picker refusal names Setup › Start
  *   §5 Chat's no-provider sentence names Settings › AI model & keys
  *   §6 the server's trash sentences say "notes" for a work-stream (in
  *      scripts/test-trash-restore.js, against the real store)
@@ -80,14 +80,14 @@ section('§2 the GitHub token left Settings (v4.20.0, F66)');
 {
   ok(!/openGithubTokenSettings|requestSettingsSection\('github-token'\)/.test(MEMORY), 'Projects leads to Setup › GitHub access, never to Settings, for a token');
   const l = lands('github-token');
-  ok(l.tab === 'storage' && l.anchor === null && l.setup === 'github', 'an old door to it opens Setup › GitHub access', JSON.stringify(l));
+  ok(l.tab === 'general' && l.anchor === null && l.setup === 'github', 'an old door to it opens Setup › GitHub access', JSON.stringify(l));
 }
 
 section('§4 Domains › a build with no folder picker');
 {
   const classify = new Function(fn(DOMAINS, 'classifyPickResponse') + '\nreturn classifyPickResponse;')();
   const r = classify(501, {});
-  ok(r && r.detail === 'Set the folder in Settings › Knowledge folder instead.', 'the refusal names Settings › Knowledge folder', JSON.stringify(r));
+  ok(r && r.detail === 'Set the folder in Setup › Start instead.', 'the refusal names Setup › Start', JSON.stringify(r));
 }
 
 section('§5 Chat › no provider: the sentence names the tab');
