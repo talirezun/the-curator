@@ -446,7 +446,7 @@ export function backupRows(f, now, { auto = null } = {}) {
   }
   // Automatic backup: its switch stands in its row (v4.24.0); On and Off are the switch's, so only a pause has a mark.
   if (auto && typeof auto.enabled === 'boolean') {
-    rows.push({ id: 'auto', icon: 'clock', title: AUTO_BACKUP_WORDS.title, meta: auto.sub, wrapMeta: true, info: 'auto', switchOn: auto.enabled,
+    rows.push({ id: 'auto', icon: 'clock', title: 'Automatic backup', meta: auto.sub, wrapMeta: true, info: 'auto', switchOn: auto.enabled,
       mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : null });
   }
   const t = tokenMark(f, now);
@@ -584,7 +584,7 @@ export function connectionFacts(f) {
  */
 export const AUTO_BACKUP_WORDS = Object.freeze({
   title: AUTO_BACKUP,
-  off: 'Off on this computer — every backup is a press of Back up now',
+  off: 'Off: every backup is a press of Back up now',
   paused: 'Automatic backup paused · Back up now to decide',
   failed: 'The last automatic backup failed · Back up now to see why',
   sent: 'Last automatic backup sent changes',

@@ -319,7 +319,9 @@ body.setup-wide .su-dock { box-shadow: none; }
 /* Where an agent lives (v4.24.0): a column of its own under the block's icon, so it never pushes a name or a state. */
 .su-tree .su-tn { position: relative; }
 .su-tn > .kit-place { position: absolute; left: 17px; top: calc(var(--space-2) + (1lh - 16px) / 2 + 2px); }
-.su-li-t + .kit-place, .su-opt b > .kit-place { margin-left: 6px; }
+.su-li-line { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.su-li-line > :not(.su-li-t) { flex: none; margin-block: -6px; }
+.su-opt b > .kit-place { margin-left: 6px; }
 .su-dh > .kit-place, .su-crumb-t > .kit-place { margin-right: 8px; }
 .su-tn-st { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .su-tn-st > em { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--text); font: var(--type-body-sm); text-align: right; }

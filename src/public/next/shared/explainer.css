@@ -70,9 +70,7 @@
   gap: 8px;
   padding: 10px 16px 9px;
   border-bottom: 1px solid var(--border-subtle);
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--accent-text);
 }
 
@@ -111,9 +109,7 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 10px !important;
-  font: var(--type-eyebrow);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-3);
 }
 .xp-well-t { padding: 6px 14px 8px; }
@@ -325,9 +321,7 @@
    only degrades width, never height, and never pushes the card wider than
    its column. */
 .xp-guide-eb {
-  font: var(--type-eyebrow);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;

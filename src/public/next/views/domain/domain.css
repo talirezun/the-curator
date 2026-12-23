@@ -114,6 +114,7 @@
   overflow: hidden;
 }
 .dmp-list { display: block; }
+.dmp-lens { display: inline-flex; align-items: center; gap: var(--space-3); }
 .dmp-lede {
   display: flex;
   align-items: baseline;

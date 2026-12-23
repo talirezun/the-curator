@@ -33,7 +33,7 @@ export function placeSign(id, o) {
   const x = o || {};
   const p = placeOf(id, x.here !== false);
   return '<span class="kit-place" title="' + PLACE_WORDS[p] + '">' + icon(p === 'terminal' ? 'harness' : p, { size: x.size || 14 }) +
-    '<span class="visually-hidden">, ' + PLACE_WORDS[p].charAt(0).toLowerCase() + PLACE_WORDS[p].slice(1) + '</span></span>';
+    '<span class="visually-hidden"> (' + PLACE_WORDS[p].charAt(0).toLowerCase() + PLACE_WORDS[p].slice(1) + ') </span></span>';
 }
 
 /** A name beside its sign says "Claude Code", not "Claude Code (terminal)" nor "Cursor (custom)". */

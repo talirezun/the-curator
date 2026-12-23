@@ -111,7 +111,7 @@
 .kit-row-ctl { display: inline-flex; align-items: center; gap: var(--space-4); }
 .kit-row-title-line { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .kit-row-title-line .kit-row-title { min-width: 0; }
-.kit-row-title-line > :not(.kit-row-title) { flex: none; position: relative; z-index: 1; }
+.kit-row-title-line > :not(.kit-row-title) { flex: none; position: relative; z-index: 1; margin-block: -4px; }   /* the ⓘ never makes its row taller */
 .kit-row-chev {
   flex: none;
   color: var(--text-faint);

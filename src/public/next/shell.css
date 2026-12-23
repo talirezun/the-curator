@@ -1551,9 +1551,7 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
    line-height, tracking, case and colour are unchanged, because the token
    carries the first three and the three declarations below carry the rest. */
 .cur-group-title {
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-3);
   margin: 0 0 var(--space-2) var(--space-6);
 }
