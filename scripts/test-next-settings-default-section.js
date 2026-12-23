@@ -325,10 +325,9 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     constSrc(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
     constSrc(/const BACKGROUND_MODE_WORDS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_WORDS_WIN32'),
     constSrc(/const BACKGROUND_MODE_LABELS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS_WIN32'),
-    constSrc(/const MENU_BAR_FAIL_NOTE = '[^\n]*';/, 'MENU_BAR_FAIL_NOTE'),
     constSrc(/const UPDATE_MARK = Object\.freeze\(\{[\s\S]*?\n\}\);/, 'UPDATE_MARK'),
     fnSrc('settingsBlock'), fnSrc('installUpdateStyle'), fnSrc('backgroundModeFacts'), fnSrc('switchHtml'),
-    fnSrc('renderTextSize'), fnSrc('renderBackgroundMode'), fnSrc('renderBackgroundModeAfter'), fnSrc('renderGeneral'),
+    fnSrc('renderTextSize'), fnSrc('renderBackgroundMode'), fnSrc('renderGeneral'),
   ].join('\n\n');
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -404,69 +403,9 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     eq(ledes.length, 0, `"${label}" renders no lede: a heading and one card of rows`);
     ledesSeen += (html.match(/class="settings-job-title"/g) || []).length;
   }
-  ok(ledesSeen === 9, `CONTROL: three section headings (This app, Appearance, Checks) were rendered in each of the three modes (got ${ledesSeen})`);
+  ok(ledesSeen === 6, `CONTROL: two section headings (This app, Appearance) were rendered in each of the three modes (got ${ledesSeen})`);
   console.log(`      (longest lede across all three install modes: ${worst} words)`);
 
-  // ── 6c  THE FAILURE-MODE SENTENCE IS NOT BEHIND A CLICK ────────────────
-  // v3.16.1: a warning behind a click is not a warning. Three separate things
-  // can eat a new menu bar icon on a modern Mac and macOS gives an app no way
-  // to find out which, so the setting says so itself — VISIBLY, whenever the
-  // icon is on. Everything neutral about the same control moved under the
-  // Appearance block's ⓘ in this release, which is exactly the edit that could
-  // take this with it by accident.
-  const NEEDLE = 'If the icon does not appear';
-  /** Remove every balanced <div …> subtree whose opening tag matches `startRe`. */
-  function dropSubtrees(html, startRe) {
-    let out = html, guard = 0, removed = 0;
-    while (guard++ < 50) {
-      const m = new RegExp(startRe).exec(out);
-      if (!m) break;
-      const scan = /<div\b|<\/div>/g;
-      scan.lastIndex = m.index;
-      let depth = 0, end = -1, t;
-      while ((t = scan.exec(out)) !== null) {
-        if (t[0] === '</div>') { depth--; if (depth === 0) { end = t.index + t[0].length; break; } }
-        else depth++;
-      }
-      if (end === -1) break;
-      out = out.slice(0, m.index) + out.slice(end);
-      removed++;
-    }
-    return { out, removed };
-  }
-  if (rendered) {
-    ok(rendered.includes(NEEDLE),
-      'with the menu bar icon ON, the failure-mode sentence is in the rendered HTML');
-    const iconOff = renderWith({ ...BASE, config: { backgroundModes: ['window', 'tray', 'tray-only'], backgroundMode: 'window' } }, null);
-    ok(!iconOff.includes(NEEDLE),
-      'CONTROL: and it is absent with the icon OFF, so the assertion above is about the ON state and not about the string existing');
-
-    const folds = dropSubtrees(rendered, '<div class="settings-block-info">');
-    const panels = dropSubtrees(folds.out, '<div class="tx-vh-panel"');
-    ok(folds.removed + panels.removed >= 4,
-      `CONTROL: the fold remover really removed something (${folds.removed} info wrappers + ${panels.removed} loose panels) — ` +
-      'without this, "the sentence survived" would be satisfied by a remover that does nothing');
-    // v3.71.1: a fold's guide link is now the explainer's guide card
-    // (`xp-guide`), not a "Read more in the guide" sentence.
-    ok(/class="xp-guide"/.test(rendered) && !/class="xp-guide"|data-explainer=/.test(panels.out),
-      'CONTROL: …and what it removed was the folds — every explainer (and its guide card) is gone from the remainder');
-    ok(panels.out.includes(NEEDLE),
-      'the failure-mode sentence SURVIVES the removal of every fold and hidden panel — it is on screen, not behind the ⓘ');
-    // ANCHORED INSIDE A TAG. A bare /\shidden/ also matches the sentence's own
-    // prose — "filed into a hidden section by a menu bar organiser" — so the
-    // first draft of this line went red on the very string it is guarding.
-    ok(!/<[^>]*\shidden[\s>]/.test(panels.out),
-      'and nothing else in General is emitted with a hidden ATTRIBUTE, so there is no second place the sentence could have been parked');
-    // The per-mode consequence line is the other thing the design pass was
-    // told to keep visible. It is generated from BACKGROUND_MODE_LABELS, so
-    // pinning the table's own second column keeps this honest.
-    // RETIRED BY NAME (v4.6.0 fix round, screen review 5): "and so does the
-    // ACTIVE mode's consequence line" — the Menu bar icon is ONE row whose
-    // switch states the mode; the per-mode sentence is drawn only for the
-    // segmented fallback (N modes). Its absence with the switch is pinned:
-    ok(!panels.out.includes('A menu bar icon, alongside the Dock icon. It says what needs you'),
-      'with the switch (one row), the per-mode consequence line is not a fourth stacked line');
-  }
 }
 
 // ═════════════════════════════════════════════════════════════

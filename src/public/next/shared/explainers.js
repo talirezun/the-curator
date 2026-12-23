@@ -444,18 +444,6 @@ const E = {
     guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
-  'settings.general': {
-    label: 'About General',
-    title: 'General',
-    lead: 'How The Curator runs on this computer: updates, appearance, agents and the system check.',
-    visual: { type: 'flow', caption: 'On this tab', steps: ['This app', 'Appearance', 'Checks'] },
-    points: [
-      { icon: 'computer', text: 'Every choice here is kept on this computer only.' },
-      { icon: 'agent', text: 'Connecting an agent harness is in **Setup**.' },
-    ],
-    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
-  },
-
   // General · Map beside Ask — the row's ⓘ (v4.21.0: the four-choice table left the page;
   // the chosen choice's own line stays visible under the row).
   // v4.21.0 Phone & web: the ⓘ beside each filled-in page carries a drawing of it (infoTip `figure`).
@@ -471,6 +459,31 @@ const E = {
     lead: 'Filled in for you. Press the numbered buttons.',
     guide: { key: 'setup.phone-cloudflare', heading: 'Step 3: Your free Cloudflare account' },
   },
+  // The menu bar icon's ⓘ, and its Windows twin. The app is never told that its icon is missing, so this is help.
+  'settings.menu-bar': {
+    label: 'If the menu bar icon does not appear',
+    title: 'Menu bar icon',
+    lead: 'It says what needs you, who is working where, and when you last heard from your other computers.',
+    points: [
+      { icon: 'search', text: 'Not there? Look behind the notch, or in Bartender or Ice.' },
+      { icon: 'lock', text: 'macOS may hide it: System Settings → Privacy & Security.' },
+      { icon: 'computer', text: 'It belongs to the Mac app; a browser window has none.' },
+    ],
+    guide: { key: 'settings.text-size', heading: 'Appearance' },
+  },
+
+  'settings.tray': {
+    label: 'If the tray icon does not appear',
+    title: 'Tray icon',
+    lead: 'It says what needs you, who is working where, and when you last heard from your other computers.',
+    points: [
+      { icon: 'search', text: 'Not there? Click the ^ arrow beside the clock.' },
+      { icon: 'computer', text: 'Drag the icon onto the taskbar to keep it in view.' },
+      { icon: 'lock', text: 'It belongs to the Windows app; a browser window has none.' },
+    ],
+    guide: { key: 'settings.text-size', heading: 'Appearance' },
+  },
+
   'settings.map': {
     label: 'What each map choice looks like',
     title: 'Map beside Ask',
@@ -592,20 +605,6 @@ const E = {
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
 
-  // ── Settings (views/settings.js) ─────────────────────────────────────────
-  // SECTION_INFO.providers · the Providers & keys header.
-  'settings.providers': {
-    label: 'About AI model & keys',
-    title: 'AI model & keys',
-    lead: '**AI model & keys** connects the AI that builds your knowledge and says what it costs.',
-    visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Ask', 'Spending limits'] },
-    points: [
-      { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
-      { icon: 'agent', text: '**Your AI model** adds sources and runs **Wiki health**.' },
-    ],
-    guide: { key: 'settings.api-key', heading: 'Get your API key (Gemini, Claude or OpenRouter)' },
-  },
-
   // Block 1 · Connect a provider — `settings-block-info-connect`.
   'settings.connect': {
     label: 'About Connect a provider',
@@ -692,19 +691,6 @@ const E = {
     guide: { key: 'settings.fetched-models', heading: 'Test a model on your own wiki' },
   },
 
-  // General · Software update — `settings-block-info-updates` (all three
-  // install modes: the words below are true of each).
-  'settings.update': {
-    label: 'About Software update',
-    title: 'Software update',
-    lead: '**Software update** installs the newest version of The Curator over this copy.',
-    points: [
-      { icon: 'lock', text: 'Your knowledge, keys and Backup settings are never touched.' },
-      { icon: 'refresh', text: 'There is one channel: whatever is published right now.' },
-    ],
-    guide: { key: 'settings.software-update', heading: 'Version and updates' },
-  },
-
   // General · "Going back to an earlier version" — `settings-update-recovery-info`,
   // the git-checkout arm (UPDATE_RECOVERY_INFO).
   'settings.update-recovery': {
@@ -723,6 +709,7 @@ const E = {
     points: [
       { icon: 'search', text: 'VERSION is a tag from the project’s tags page on GitHub.' },
       { icon: 'refresh', text: 'Checking for updates again returns you to the newest version.' },
+      { icon: 'lock', text: 'Your knowledge, keys and Backup settings are never touched.' },
     ],
     guide: { key: 'settings.update-recovery', heading: 'Going back to an earlier version' },
   },
@@ -734,61 +721,9 @@ const E = {
     lead: 'This copy came from a downloaded installer. Going back means installing an older build.',
     points: [
       { icon: 'search', text: 'Only releases with a download can be reinstalled; see the releases page.' },
-      { icon: 'lock', text: 'Your knowledge, keys and Backup settings live outside the app.' },
+      { icon: 'lock', text: 'Your knowledge, keys and Backup settings are never touched.' },
     ],
     guide: { key: 'settings.update-recovery-installer', heading: 'Going back to an earlier version' },
-  },
-
-  // General · Appearance — `settings-block-info-appearance`.
-  'settings.appearance': {
-    label: 'About Appearance',
-    title: 'Appearance',
-    lead: '**Appearance** sets the text size, the map beside Ask and the Mac menu bar icon.',
-    points: [
-      { icon: 'search', text: '**Text size** scales every word; controls and layout keep their size.' },
-      { icon: 'computer', text: '**Menu bar** shows what your agents just saved. Mac app only.' },
-    ],
-    guide: { key: 'settings.text-size', heading: 'Appearance' },
-  },
-
-  // General · System check — `settings-block-info-system-check`.
-  'settings.system-check': {
-    label: 'About System check',
-    title: 'System check',
-    lead: '**System check** confirms the app is set up. It never opens a wiki page.',
-    points: [
-      { icon: 'check', text: 'It checks your API key, the knowledge folder, key files and Backup.' },
-      { icon: 'search', text: 'To fix broken links or duplicates, use a domain’s **Wiki health**.' },
-    ],
-    guide: { key: 'settings.system-check-guide', heading: 'System check' },
-  },
-
-  // SECTION_INFO.mcp · the MCP bridge header (v3.90.0: the copy deck's four sections).
-  'settings.mcp': {
-    label: 'About Settings › Agents',
-    title: 'Agents',
-    lead: 'Whether your agents (Claude Code, Codex, Cursor…) reach your knowledge from this computer. Connect one from a project.',
-    visual: { type: 'flow', caption: 'On this tab', steps: ['Agents', 'Connection test', 'Default domain for writes'] },
-    points: [
-      { icon: 'agent', text: 'Claude, Cursor, Antigravity and other agents can use My Curator.' },
-      { icon: 'lock', text: 'A read-only Shared Brain domain is never written to.' },
-    ],
-    guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Ask · Obsidian · MCP)' },
-  },
-
-  // SECTION_INFO.health · the Health & scan limits header. ALSO replaces the
-  // one block's own ⓘ (`settings-block-info-health-limits`): the section holds
-  // that block alone, and the two said the same thing.
-  'settings.health': {
-    label: 'About Spending limits',
-    title: 'Spending limits',
-    lead: 'Limits for the AI duplicate scan you run from a domain’s **Wiki health**.',
-    points: [
-      { icon: 'gauge', text: 'The first limit caps how many tokens one scan may use.' },
-      { icon: 'search', text: '**Maximum candidate pairs per scan** caps the pairs the model checks.' },
-      { icon: 'check', text: 'The free structural scan is never limited here.' },
-    ],
-    guide: { key: 'settings.health', heading: 'Spending limits (Pro)' },
   },
 
   // SECTION_INFO.trash · the Trash header (v3.76.0).
@@ -802,17 +737,6 @@ const E = {
       { icon: 'computer', text: 'The trash itself is never backed up. A restored folder does.' },
     ],
     guide: { key: 'settings.trash', heading: 'Trash' },
-  },
-
-  // SECTION_INFO.storage · the Knowledge base header.
-  'settings.storage': {
-    label: 'About Knowledge folder',
-    title: 'Knowledge folder',
-    lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
-    points: [
-      { icon: 'folder', text: '**Knowledge folder** — your knowledge; Obsidian opens it as a vault folder.' },
-    ],
-    guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },
 
   // Knowledge base · Vault folder — `settings-block-info-storage-folder`.

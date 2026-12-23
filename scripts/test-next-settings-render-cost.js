@@ -335,7 +335,6 @@ function mainHarness(initialState) {
     state,
     pendingListboxes: [],
     SECTION_TITLES: { general: 'General', providers: 'Providers & keys', mcp: 'MCP bridge', health: 'Health', storage: 'Knowledge base' },
-    SECTION_INFO: {},
     renderViewHeader: (o) => '<header>' + escapeHtml(o.title) + '</header>',
     renderGeneral: () => '<div class="g">' + escapeHtml(String(state.probe || '')) + '</div>',
     renderProviders: () => '<div class="p"></div>',

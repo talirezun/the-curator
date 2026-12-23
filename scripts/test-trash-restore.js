@@ -503,7 +503,6 @@ try {
     const now = Date.parse('2026-09-25T18:00:00Z');
     const empty = V.trashSectionHtml({ data: { entries: [], trashDir: '/u/.curator-trash', syncConfigured: false } }, { nowMs: now });
     ok('empty: "Nothing in the trash."', empty.includes('Nothing in the trash.'));
-    ok('...and it says the trash is never backed up', /never backed up/.test(empty));
     ok('...without claiming a Sync when none is configured', !/next backup/.test(empty));
     const loading = V.trashSectionHtml({ data: null }, { loadingHtml: '<i>LOADING</i>' });
     eq('not loaded: the loader, no list', loading, '<i>LOADING</i>');
@@ -521,13 +520,12 @@ try {
     const evil = { ...ready, id: 'z--2026-09-25T13-00-00Z', name: '<img src=x onerror=1>', kind: 'domains', displayName: '<b>x</b>' };
     const data = { entries: [ready, exists, orphan, evil], trashDir: '/u/.curator-trash', syncConfigured: true };
     const html = V.trashSectionHtml({ data }, { nowMs: now, trashIconHtml: '<svg class="ic"></svg>' });
-    eq('one row per entry', (html.match(/class="trash-row"/g) || []).length, 4);
-    ok('a ready row: kind, name, owner, age + UTC, where, what it held', html.includes('<span class="trash-kind">project</span>')
-      && html.includes('deleted 2 hr ago (2026-09-25 16:00 UTC)') && !html.includes('from domains/alpha/state/proj/')
-      && html.includes('brief · handoffs from 2 agents · 2 KB in 3 files'), html.slice(0, 900));
+    eq('one row per entry', (html.match(/class="trash-row stg-set"/g) || []).length, 4);
+    ok('a row (v4.24.0): its name; then the kind, whose it was, when and how big; no UTC time', html.includes('>proj</span>')
+      && html.includes('>Project in alpha · deleted 2 hr ago · 2 KB</span>') && html.includes('>Handoffs in alpha · deleted 3 hr ago · 2 KB</span>') && !/UTC/.test(html), html.slice(0, 900));
     // v4.23.0: the folder an item goes back to, and the trash folder, end the tab's ⓘ, for everyone; the list says neither.
     const paths = V.trashPathsHtml(data);
-    ok('Folder paths (the ⓘ): where each goes back to, and the trash folder; not in the list, no fold', paths.includes('Folder paths')
+    ok('Folder paths (the ⓘ): where each goes back to, and the trash folder; not in the list, no fold', paths.includes('proj · brief · handoffs from 2 agents · 2 KB in 3 files → ')
       && paths.includes('domains/alpha/state/proj/') && (!data.trashDir || paths.includes('Trash:')) && !html.includes('domains/alpha/state/proj/') && !/<details/.test(html), paths.slice(0, 900));
     ok('Folder paths: nothing while the trash is empty or unread', V.trashPathsHtml(null) === '' && V.trashPathsHtml({ entries: [], trashDir: '/x' }) === '');
     ok('...with a Restore button and the ONE neutral trash row-action, labelled', /data-trash-restore>Restore<\/button>/.test(html)

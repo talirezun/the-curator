@@ -112,22 +112,16 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§3 the ONE status sentence');
+section('§3 the line under the title: only what needs the person');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const s = M.settingsStatusSentence({
-    update: { version: '4.5.0', verdict: { kind: 'current' } },
-    model: { modelLabel: 'Flash Lite 3.5', providerName: 'Gemini' },
-    trashCount: 3,
-  });
-  ok(s === 'Up to date — v4.5.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash.', 'the mockup\'s sentence, from real readings (v4.17.0: no agents clause — connecting is Setup\'s)', s);
-  ok(M.settingsStatusSentence({ update: { version: '4.5.0', verdict: { kind: 'idle' } } }) === 'The Curator v4.5.0.', 'before a check, the running version alone (never "up to date" on a guess)');
-  ok(M.settingsStatusSentence({}) === '', 'nothing read: nothing said');
-  ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }) === 'Update available — v4.6.0 (you have v4.5.0).', 'an update available');
+  // v4.24.0: the version, the model and the trash stand in their rows; the line is only for what needs the person.
+  ok(M.settingsStatusSentence({ update: { version: '4.5.0', verdict: { kind: 'current' } }, model: { modelLabel: 'Flash Lite 3.5', providerName: 'Gemini' } }) === '' && M.settingsStatusSentence({}) === ''
+    && M.settingsStatusSentence({ update: { version: '4.5.0', verdict: { kind: 'idle' } } }) === '', 'all is well, or nothing is read: no line');
+  ok(M.settingsStatusSentence({ update: { version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }, model: { noKey: true } }) === 'v4.6.0 of The Curator is ready to install. Add an API key to build your knowledge.', 'an update and a missing key are said');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'restart-required', onDisk: '4.6.0' } }) === 'Restart The Curator to finish the update to v4.6.0.', 'restart needed');
   ok(M.modelClause({ noKey: true }) === 'Add an API key to build your knowledge.', 'no key: says what to do');
-  ok(M.modelClause({ modelLabel: 'Flash Lite 3.5', providerName: 'Gemini', fellBackTo: 'Flash 3.5' }) === 'Your knowledge builds on Flash 3.5 for now — Flash Lite 3.5 (Gemini) is not answering.', 'a fallback is said in the sentence');
-  ok(M.trashClause(0) === '' && M.trashClause(1) === '1 thing in the trash.', 'an empty trash says nothing');
+  ok(M.modelClause({ modelLabel: 'Flash Lite 3.5', providerName: 'Gemini', fellBackTo: 'Flash 3.5' }) === 'Your knowledge builds on Flash 3.5 for now — Flash Lite 3.5 (Gemini) is not answering.', 'a fallback is said');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -152,8 +146,8 @@ section('§5 the markup: kit parts only; the header in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const items = M.settingsTabItems({ trashCount: 2 });
-  const more = P.renderSettingsHeader({ sentence: 'S.', items, tab: 'trash', more: '<p id="m">C:\\a$&b</p>' });
-  ok(/<p id="m">C:\\a\$&b<\/p><\/div>/.test(more) && !/id="m"/.test(P.renderSettingsHeader({ sentence: 'S.', items, tab: 'trash' })), 'facts of this computer end the ⓘ\'s panel, a "$&" in a folder name kept as it is', more.slice(-300));
+  const ended = P.markWith({ btn: 'b', panel: '<div>x</div>' }, '<p id="m">C:\\a$&b</p>');
+  ok(ended.panel === '<div>x<p id="m">C:\\a$&b</p></div>' && P.markWith(null, 'x') === null, 'facts of this computer end an ⓘ\'s panel, a "$&" in a folder name kept as it is', ended.panel);
   const simple = P.renderSettingsHeader({ pro: false, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   const pro = P.renderSettingsHeader({ pro: true, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   // v4.21.0 (owner-approved redesign): no kicker — it said "Settings" above "Settings".
@@ -164,8 +158,7 @@ section('§5 the markup: kit parts only; the header in both modes');
   ok(!/stg-guide-btn|Show Setup/.test(simple + pro), 'no Show Setup in the header, either mode');
   // v4.21.0: no figure strip in either mode — every figure is on a row below (retired by name: "the figure strip is Pro's").
   ok(!simple.includes('id="strip"') && !pro.includes('id="strip"') && !/kit-op-strip/.test(simple + pro), 'no figure strip, in either mode');
-  // The tab's ⓘ sits beside the title; its panel opens under the sentence.
-  ok(/kit-op-title-row[\s\S]*data-tx-info="stg-why-providers"/.test(simple) && /id="stg-why-providers"[^>]*hidden/.test(simple), 'the tab\'s ⓘ is beside the title, its panel hidden until pressed');
+  ok(!/data-tx-info|tx-vh-panel/.test(simple) && !/kit-op-status/.test(P.renderSettingsHeader({ items, tab: 'general' })), 'no ⓘ in the header (each row has its own) and no empty line under the title (v4.24.0)');
   const panel = P.renderTabPanel('storage', '<p>x</p>');
   ok(/role="tabpanel"[^>]*id="stt-panel-storage"[^>]*aria-labelledby="stt-tab-storage"/.test(panel), 'the panel is the tab\'s tabpanel');
   // v4.21.0: the panel holds the tab's body only (retired by name: "each tab opens with its sentence and How this works").
@@ -251,13 +244,11 @@ section('§7 words that must be true');
   ok(M.folderSentence(null) === '', 'not read: nothing');
   ok(M.checkChipKind('ok') === 'ready' && M.checkChipKind('warn') === 'needs-you' && M.checkChipKind('fail') === 'error' && M.checkChipKind('info') === null && M.checkChipKind('odd') === 'unknown', 'System check statuses in the closed chip vocabulary (D9); a reading (info) gets no chip (audit minor 4)');
   // Screen review 3: the Software update row states where you are.
-  ok(M.updateStateLine({ version: '4.5.0' }).words === 'Not checked yet · running v4.5.0' && M.updateStateLine({ version: '4.5.0' }).kind === null,
-    'update row, before a check: "Not checked yet · running v4.5.0", no chip', JSON.stringify(M.updateStateLine({ version: '4.5.0' })));
-  const cur = M.updateStateLine({ version: '4.5.0', verdict: { kind: 'current' }, checkedAgo: '2 min ago' });
-  ok(cur.kind === 'ready' && cur.words === 'You’re up to date · running v4.5.0 · checked 2 min ago', 'update row, up to date: the mockup\'s line with a Ready chip', JSON.stringify(cur));
-  ok(M.updateStateLine({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }).kind === 'needs-you'
-    && /Update available — v4\.6\.0 · running v4\.5\.0/.test(M.updateStateLine({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }).words), 'update row, an update: needs you, both versions');
-  ok(M.updateStateLine({ version: '4.5.0', verdict: { kind: 'error' } }).kind === 'error' && M.updateStateLine({ checking: true }).kind === 'working', 'update row: a failed check is an error chip; a check in flight is Working');
+  const L = (o) => M.updateStateLine({ version: '4.5.0', ...o });
+  ok(L({}).words === 'You have v4.5.0' && L({}).kind === null, 'before a check: what you have, and no state ("Not checked" is none)', JSON.stringify(L({})));
+  ok(L({ verdict: { kind: 'current' }, checkedAgo: '2 min ago' }).words === 'You have v4.5.0 · checked 2 min ago' && L({ verdict: { kind: 'current' } }).kind === 'ready', 'up to date: the ✓ says it, the line says since when');
+  ok(L({ verdict: { kind: 'available', latest: '4.6.0' } }).kind === 'needs-you' && L({ verdict: { kind: 'available', latest: '4.6.0' } }).words === 'v4.6.0 is ready · you have v4.5.0', 'an update: both versions');
+  ok(L({ verdict: { kind: 'error' } }).kind === 'error' && L({ checking: true }).kind === 'working' && L({ verdict: { kind: 'local-ahead' } }).words === 'You have v4.5.0 · newer than the published version', 'a failed check, a running one, a newer copy');
   {
     const t = P.checksTableHtml([{ label: 'Installed version', status: 'info', detail: 'The Curator v4.6.0' }, { label: 'Git', status: 'ok', detail: 'git 2.47' }]);
     ok(!/Unknown/.test(t) && /Ready/.test(t) && /—/.test(t), 'Pro\'s System check table: no "Unknown" chip beside a reading', t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));

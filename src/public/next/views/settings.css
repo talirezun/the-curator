@@ -404,29 +404,6 @@
    takes the weight down. */
 .settings-subrow .settings-field-label { color: var(--text-3); }
 
-/* ── THE FAILURE-MODE NOTE, WHICH MAY NEVER BE A FOLD ─────────────────────
-   Three separate things can eat a new menu bar icon on a modern Mac — the
-   notch, a menu bar organiser, the OS permission — and macOS gives an app no
-   way to find out which. v3.16.1's rule is that a warning behind a click is
-   not a warning, so this paragraph stays on screen whenever the icon is on,
-   while everything neutral about the same control moved under the Appearance
-   block's ⓘ.
-
-   IT KEEPS `.settings-hint-text`'s COLOUR, deliberately. That declaration is
-   --text-2 and is the copy the cascade lands on (see the INERT-COPY note
-   above; scripts/test-next-contrast-ratchet.js §9 pins it at 8.55 dark /
-   7.02 light). Dimming an aside is the reflex, and here it would take the one
-   paragraph a user reads only when something has already gone wrong and make
-   it the hardest one to read. The left rule does the separating instead —
-   --border-strong, a NON-TEXT edge, which is the same 1.48/1.64 the rest of
-   the app draws hairlines at and is recorded app-wide as under the 3:1 floor.
-   Nothing here is carried by that rule alone: remove it and the sentence is
-   still a paragraph of --text-2 body copy. */
-.settings-fail-note {
-  border-left: 2px solid var(--border-strong);
-  padding-left: var(--space-5);
-}
-
 /* ── System check results (shared by quick check + live check) ─────── */
 
 .settings-check-results {
@@ -2641,62 +2618,7 @@
    Delete-forever card's own button. A row's status line (the name is taken,
    the parent is gone) is a warning, so it is unfolded and amber, the
    attention pair every caution uses. */
-.trash-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  /* v4.21.0: one card of rows, as every other list on the page. */
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  overflow: hidden;
-}
-.trash-row {
-  padding: var(--space-6) var(--space-8);
-  border-top: 1px solid var(--border-subtle);
-}
-.trash-row:first-child { border-top: 0; }
-.trash-row-line {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-5);
-}
-.trash-row-main { flex: 1; min-width: 0; }
-.trash-row-title {
-  font-size: var(--text-sm);
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.trash-kind {
-  display: inline-block;
-  padding: 1px var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--surface-inset);
-  border: 1px solid var(--border-subtle);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-.trash-name {
-  font: var(--type-mono);
-  font-size: var(--text-xs);
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.trash-owner { color: var(--text-2); }
-.trash-row-meta {
-  margin-top: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  line-height: var(--leading-relaxed);
-  overflow-wrap: anywhere;
-}
-.trash-row-acts {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: none;
-}
+.trash-list { margin: 0; padding: 0; list-style: none; }
 .trash-status,
 .trash-error {
   margin-top: var(--space-3);
@@ -2731,11 +2653,8 @@
   text-align: center;
   font-size: var(--text-sm);
   color: var(--text-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
 }
-.trash-note, .trash-folder {
+.trash-folder {
   margin-top: var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-2);
@@ -2792,9 +2711,6 @@
   display: flex;
   gap: var(--space-3);
   margin-top: var(--space-5);
-}
-@media (max-width: 560px) {
-  .trash-row-line { flex-direction: column; gap: var(--space-3); }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -2908,14 +2824,6 @@
    alone); `pretty` keeps a short last line from being one word. */
 .stg-panel .settings-block-build .settings-job-lede { max-width: none; text-wrap: pretty; }
 
-/* ── "Map beside Ask" (Constellation, CN-10) — views/settings/map-setting.js.
-   LAYOUT ONLY: the control and its state line on one row, the choices'
-   table below. */
-.stg-map { display: flex; flex-direction: column; gap: var(--space-6); }
-.stg-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
-.stg-map-state { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text-2); font-size: var(--text-sm); }
-.stg-map-err { margin: 0; color: var(--text); font-size: var(--text-sm); }
-
 /* ── v4.21.0 (owner-approved redesign, 2026-12-20): ONE shape for every tab,
    the harness tab's: a section head (the block's title, its ⓘ beside it; no
    hairline, shell.css), then ONE card of kit rows. LAYOUT ONLY — the rows,
@@ -2929,7 +2837,8 @@
 .stg-card { display: flex; flex-direction: column; }
 .stg-card > * + * { border-top: 1px solid var(--border-subtle); }
 .stg-card > :empty { display: none; }
-/* A dependent row ("Hide the Dock icon"), indented under the row it depends on. */
-.stg-indent { padding-left: var(--space-12); border-top: 1px dashed var(--border-subtle); }
+/* One setting (v4.24.0): its row, then whatever belongs to it (help, a result, an error), on the row's own text edge. */
+.stg-set > :not(.kit-row):not(:empty) { margin: 0 var(--space-8) var(--space-6); }
+.stg-set > .kit-row { border-top: 0; }
 /* Verify AI connection sits under the keys, a step apart from the key note. */
 .stg-verify { margin-top: var(--space-6); }

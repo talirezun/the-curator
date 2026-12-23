@@ -32,7 +32,6 @@ import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
 import { statusChip, marker } from '../../shared/status.js';
-import { explainerMark } from '../../shared/explainer.js';
 import { SETTINGS_TABS_ID, checkChipKind } from './model.js';
 
 function esc(s) {
@@ -41,35 +40,19 @@ function esc(s) {
   ));
 }
 
-/** Each tab's "How this works" is the explainer that was its section's ⓘ.
- *  Literal keys, one per tab (scripts/test-explainer-adoption.js reads them). */
-const TAB_EXPLAINERS = Object.freeze({
-  general: 'settings.general',
-  providers: 'settings.providers',
-  storage: 'settings.storage',
-  trash: 'settings.trash',
-});
-
 /** An ⓘ whose panel ends in facts of THIS computer (the install, the trash's folders): one press, no line on the page. `more` is trusted HTML. */
 export const markWith = (mark, more) => (mark && more ? { btn: mark.btn, panel: mark.panel.replace(/<\/div>$/, () => more + '</div>') } : mark);
 
 /**
- * The header (v4.21.0, owner-approved redesign): the title, ONE status
- * sentence, the tab's ⓘ beside the title (its "How this works", opened in
- * place under the sentence), the tab strip. No kicker (it said "Settings"
- * above "Settings"), no lede line under the tabs (the tab's name says it),
- * no figure strip (every figure is on a row below). No header action.
- *   m = { sentence, items, tab, more } — `more`: the facts that end the ⓘ's panel
+ * The header (v4.24.0): the title and the tab bar. A line stands between them
+ * only while something needs the person. No ⓘ: each row carries its own.
+ *   m = { sentence, items, tab }
  */
 export function renderSettingsHeader(m) {
   const x = m || {};
-  const key = TAB_EXPLAINERS[x.tab];
-  const mark = key ? markWith(explainerMark('stg-why-' + x.tab, key), x.more) : null;
   return '<div class="stg-head">' + objectPage({
     title: 'Settings',
-    titleInfo: mark ? mark.btn : '',
     statusSentence: x.sentence || '',
-    subline: mark ? mark.panel : '',
     tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab }),
   }) + '</div>';
 }

@@ -1143,13 +1143,12 @@ try {
   await until('Settings › General', () => !!document.getElementById('stg-map-host') && !!document.querySelector('#stg-map-host [data-kit-seg="auto"]'), null, 30000);
   await delay(600);
   const sect = await page.evaluate(() => document.getElementById('stg-map').innerText.replace(/\s+/g, ' '));
-  step('Settings › General has "Map beside Ask": Auto · Full · Light · Off, and one line for the chosen one (v4.21.0: the others are in its ⓘ)', /Map beside Ask/i.test(sect) && /Auto/.test(sect) && /Full/.test(sect) && /Light/.test(sect) && /Off/.test(sect) && /steps down by itself when it stays slow/.test(sect), sect.slice(0, 300));
-  step('one line says what Auto does on this computer', /Auto is drawing it .* on this computer|Auto draws the full map while this computer keeps up/.test(sect), sect.slice(0, 300));
+  step('Settings › General has "Map beside Ask": Auto · Full · Light · Off, and one line for the chosen one (v4.21.0: the others are in its ⓘ)', /Map beside Ask/i.test(sect) && /Auto/.test(sect) && /Full/.test(sect) && /Light/.test(sect) && /Off/.test(sect) && /The full map, a simpler one while this computer is slow|Drawn simpler now/.test(sect), sect.slice(0, 300));
   await page.evaluate(() => document.getElementById('stg-map').scrollIntoView({ block: 'start' }));
   await shot('c7-setting');
   // F3: the Light level's resting network, on the real Ask page (the one world)
   await press('#stg-map-host [data-kit-seg="light"]');
-  await until('Light saved', () => /Light (chosen|on this computer)/.test(document.getElementById('stg-map-host').innerText), null, 8000);
+  await until('Light saved', () => /Simpler, without glow|Drawn simpler now/.test(document.getElementById('stg-map-host').innerText), null, 8000);
   await page.evaluate(() => { localStorage.setItem('curator-next-view', 'chat'); location.reload(); });
   await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
   if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press(DOOR, 'last');
@@ -1162,7 +1161,7 @@ try {
   await until('Settings › General', () => !!document.getElementById('stg-map-host') && !!document.querySelector('#stg-map-host [data-kit-seg="auto"]'), null, 30000);
   await delay(600);
   await press('#stg-map-host [data-kit-seg="off"]');
-  await until('Off saved', () => /Off on this computer/.test(document.getElementById('stg-map-host').innerText), null, 8000);
+  await until('Off saved', () => /No map/.test(document.getElementById('stg-map-host').innerText), null, 8000);
   const saved = await page.evaluate(async () => (await (await fetch('/api/config/constellation')).json()).mode);
   step('★ pressing Off saves it on this computer (the real route)', saved === 'off', saved);
   await page.evaluate(() => { localStorage.setItem('curator-next-view', 'chat'); location.reload(); });

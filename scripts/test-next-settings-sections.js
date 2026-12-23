@@ -190,11 +190,9 @@ const REAL = [
   // v4.21.0: the menu bar's facts, its switch and what stands under the card; the update row's marks.
   constSource(/const BACKGROUND_MODE_WORDS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_WORDS_WIN32'),
   constSource(/const BACKGROUND_MODE_LABELS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS_WIN32'),
-  constSource(/const MENU_BAR_FAIL_NOTE = '[^\n]*';/, 'MENU_BAR_FAIL_NOTE'),
   constSource(/const UPDATE_MARK = Object\.freeze\(\{[\s\S]*?\n\}\);/, 'UPDATE_MARK'),
   extractFunction(src, 'backgroundModeFacts'),
   extractFunction(src, 'switchHtml'),
-  extractFunction(src, 'renderBackgroundModeAfter'),
   // ── BLOCK ③'s CHAIN, LIFTED REAL ───────────────────────────────────────
   // `renderMcp` calls `renderToolMap`, which calls the rest. Every one is
   // lifted rather than stubbed because G3 measures the lede block ③ paints
@@ -676,36 +674,15 @@ function insideHiddenContainer(html, marker) {
     'renderHealthLimits: the block carries NO ⓘ (the section header\u2019s explainer covers it)');
 }
 {
-  // ── GENERAL: THE MENU BAR FAILURE-MODE NOTE ─────────────────────────
-  // Three separate things can swallow a newly-enabled menu bar icon on a
-  // modern Mac — the notch, a menu bar organiser, the menu bar items
-  // permission — and macOS gives an app no way to find out which, so the
-  // control says so itself. That is a FINDING about the thing the user just
-  // switched on, not an explanation of it, and the NEUTRAL half of the same
-  // control's old 58-word paragraph is precisely what moved under the
-  // Appearance ⓘ when General was converted. Those two halves parted company
-  // in one edit; nothing stopped the next such edit taking this half with it.
-  const NEEDLE = 'If the icon does not appear';
+  // ── GENERAL: WHAT TO DO WHEN THE MENU BAR ICON IS MISSING ───────────
+  // Until v4.24.0 this stood in sight as a warning. The app is never told that
+  // the icon is missing, so it is help (owner's yes, 2026-12-23): the row's ⓘ.
+  // What the app KNOWS went wrong (the switch was not saved) stays in sight.
+  const NEEDLE = 'Bartender or Ice';
   const html = run('renderGeneral', baseState());
-  ok(html.includes(NEEDLE),
-    'renderGeneral: with the menu bar icon ON, the failure-mode note is rendered');
-  // NAMED, not '…and it is NOT inside a fold' like the two above it: three
-  // identically-worded lines in one section mean the one that goes red cannot
-  // be read without counting which of the three it was.
-  ok(insideHiddenContainer(html, NEEDLE) === false,
-    'renderGeneral: …and that note is NOT inside any hidden container or ⓘ fold panel');
-  // Two controls, because this marker can go green for two wrong reasons: a
-  // detector that never reports "inside", and a sentence that is not there at
-  // all in the state being measured.
-  // v3.71.1: the Appearance ⓘ is the `settings.appearance` explainer; its
-  // Text size point reads "scales every word".
-  const FOLDED = 'scales every word';
-  ok(html.includes(FOLDED) && insideHiddenContainer(html, FOLDED) === true,
-    'CONTROL: the Text size explanation IS inside the Appearance ⓘ fold — so the detector can tell the two apart');
-  const off = baseState();
-  off.config = { ...off.config, backgroundMode: 'window' };
-  ok(!run('renderGeneral', off).includes(NEEDLE),
-    'CONTROL: with the icon OFF the note is absent — so the assertion above is about the ON state, not about the string existing somewhere');
+  ok(html.includes(NEEDLE) && insideHiddenContainer(html, NEEDLE) === true, 'renderGeneral: where a missing menu bar icon may be is the row\u2019s ⓘ');
+  const failed = run('renderGeneral', { ...baseState(), backgroundModeError: 'Not saved: the file is locked.' });
+  ok(failed.includes('the file is locked') && insideHiddenContainer(failed, 'the file is locked') === false, 'renderGeneral: …and a switch that was not saved is said in sight');
 
   // ── THE COMPLEMENT: WHAT MOVED INTO A FOLD IS REALLY IN IT (v3.58.0) ───
   //

@@ -107,15 +107,10 @@ export function settingsTabItems(o) {
 
 /** One sentence per tab, said once at the top of its panel. */
 
-// ── THE STATUS SENTENCE ─────────────────────────────────────────────────────
+// ── THE LINE UNDER THE TITLE (v4.24.0) ──────────────────────────────────────
 //
-// "Up to date — v4.5.0. Your wiki builds on Flash Lite 3.5 (Gemini).
-//  3 things in the trash." (v4.17.0: the agents clause left with the Agents tab.)
-//
-// Composed ONLY from what the page already read; a clause it cannot know is
-// left out, never guessed (P5-D1). The update clause reads the verdict the
-// Software update row draws (views/settings.js classifyUpdate), so the two
-// can never disagree; with no check yet it states the running version alone.
+// Only what needs the person: an update that waits, no key, a model that does
+// not answer. The version, the model and the trash stand in their rows, once.
 
 function vee(v) {
   const s = typeof v === 'string' ? v.trim() : '';
@@ -123,10 +118,9 @@ function vee(v) {
   return s.charAt(0) === 'v' ? s : 'v' + s;
 }
 
-/** The update clause, from { version, verdict } (verdict = classifyUpdate's). */
+/** The update clause: only while an update waits for the person. */
 export function updateClause(o) {
   const x = o || {};
-  const running = vee(x.version);
   const v = x.verdict && typeof x.verdict === 'object' ? x.verdict : null;
   const kind = v ? v.kind : 'idle';
   if (kind === 'restart-required') {
@@ -135,15 +129,12 @@ export function updateClause(o) {
   }
   if (kind === 'available') {
     const latest = vee(v.latest);
-    return latest ? 'Update available — ' + latest + (running ? ' (you have ' + running + ').' : '.') : 'An update is available.';
+    return latest ? latest + ' of The Curator is ready to install.' : 'An update is ready to install.';
   }
-  if (kind === 'current' && running) return 'Up to date — ' + running + '.';
-  if (kind === 'local-ahead' && running) return 'Newer than the published version — ' + running + '.';
-  if (running) return 'The Curator ' + running + '.';
   return '';
 }
 
-/** The model clause, from { noKey, modelLabel, providerName, fellBackTo }. */
+/** The model clause, from { noKey, modelLabel, providerName, fellBackTo }: only a model that needs the person. */
 export function modelClause(o) {
   const x = o || {};
   if (x.noKey === true) return 'Add an API key to build your knowledge.';
@@ -152,20 +143,13 @@ export function modelClause(o) {
   const prov = typeof x.providerName === 'string' && x.providerName.trim() ? ' (' + x.providerName.trim() + ')' : '';
   const fb = typeof x.fellBackTo === 'string' && x.fellBackTo.trim() ? x.fellBackTo.trim() : '';
   if (fb) return 'Your knowledge builds on ' + fb + ' for now — ' + label + prov + ' is not answering.';
-  return 'Your knowledge builds on ' + label + prov + '.';
+  return '';
 }
 
-/** The trash clause (nothing said when it is empty or unknown). */
-export function trashClause(n) {
-  if (!Number.isInteger(n) || n <= 0) return '';
-  return (n === 1 ? '1 thing' : fmtCount(n) + ' things') + ' in the trash.';
-}
-
-/** The ONE status sentence (it may be several short clauses; never a list). */
+/** The line under the title: '' unless something needs the person (v4.24.0). */
 export function settingsStatusSentence(o) {
   const x = o || {};
-  return [updateClause(x.update), modelClause(x.model), trashClause(x.trashCount)]
-    .filter(Boolean).join(' ');
+  return [updateClause(x.update), modelClause(x.model)].filter(Boolean).join(' ');
 }
 
 // ── THE SPENDING LIMITS ──────────────────────────────────────────────────────
@@ -244,38 +228,32 @@ export function installFactsLine(o) {
   return parts.join(' · ');
 }
 
-// ── GENERAL › SOFTWARE UPDATE'S STATE LINE (screen review item 3) ───────────
+// ── GENERAL › SOFTWARE UPDATE'S LINE AND STATE ──────────────────────────────
 //
-// The row states where you are, in both modes, beside Check for updates:
-//   ready      "You’re up to date · running v4.5.0 · checked 2 min ago"
-//   (none)     "Not checked yet · running v4.5.0"
-//   needs-you  "Update available — v4.6.0 · running v4.5.0"
-//   needs-you  "Restart needed to finish the update to v4.6.0"
-//   ready      "Newer than the published version · running v4.6.0"
-//   error      "Couldn’t check for updates · running v4.5.0"
-//   working    "Checking…"
-// `verdict` is views/settings.js classifyUpdate's; `checkedAgo` is the age
-// words of the last check ('' when unknown). The boxes under the row keep
-// every detail, action and warning; this line never replaces one of them.
+// The line says what you have; the state, at the right, is there only when a
+// check said something (v4.24.0: "Not checked" is no state). `verdict` is
+// views/settings.js classifyUpdate's, `checkedAgo` the age words of the last
+// check. The boxes under the row keep every detail, action and warning.
+//   → { kind: null | 'ready' | 'needs-you' | 'error' | 'unknown' | 'working', words }
 export function updateStateLine(o) {
   const x = o || {};
   const running = vee(x.version);
-  const run = running ? 'running ' + running : '';
+  const have = running ? 'You have ' + running : '';
   const join = (...p) => p.filter(Boolean).join(' · ');
-  if (x.checking) return { kind: 'working', words: 'Checking…' };
+  if (x.checking) return { kind: 'working', words: have };
   const v = x.verdict && typeof x.verdict === 'object' ? x.verdict : { kind: 'idle' };
   const ago = typeof x.checkedAgo === 'string' && x.checkedAgo ? 'checked ' + x.checkedAgo : '';
   if (v.kind === 'restart-required') {
     const disk = vee(v.onDisk);
     return { kind: 'needs-you', words: 'Restart needed to finish the update' + (disk ? ' to ' + disk : '') };
   }
-  if (v.kind === 'error') return { kind: 'error', words: join('Couldn’t check for updates', run) };
+  if (v.kind === 'error') return { kind: 'error', words: have };
   if (v.kind === 'available') {
     const latest = vee(v.latest);
-    return { kind: 'needs-you', words: join('Update available' + (latest && latest !== running ? ' — ' + latest : ''), run) };
+    return { kind: 'needs-you', words: join(latest && latest !== running ? latest + ' is ready' : 'An update is ready', have ? 'you have ' + running : '') };
   }
-  if (v.kind === 'current') return { kind: 'ready', words: join('You’re up to date', run, ago) };
-  if (v.kind === 'local-ahead') return { kind: 'ready', words: join('Newer than the published version', run, ago) };
-  if (v.kind === 'no-release' || v.kind === 'unknown-version') return { kind: 'unknown', words: join('Couldn’t compare with the published build', run, ago) };
-  return { kind: null, words: join('Not checked yet', run) };
+  if (v.kind === 'current') return { kind: 'ready', words: join(have, ago) };
+  if (v.kind === 'local-ahead') return { kind: 'ready', words: join(have, 'newer than the published version', ago) };
+  if (v.kind === 'no-release' || v.kind === 'unknown-version') return { kind: 'unknown', words: join(have, 'could not be compared with the published one', ago) };
+  return { kind: null, words: have };
 }

@@ -198,7 +198,7 @@ import { renderRunsOn, aiActionDisabledAttrs } from '../shared/ai-run.js';
 // call sites — the monitor emits its own line rather than re-laying-out one,
 // because `.tx-readout` is a COLUMN (label above value) and no stylesheet but
 // shared/text.css may declare a `.tx-` rule to turn it into a row.
-import { renderViewHeader, renderStatus, renderDescription } from '../shared/text.js';
+import { renderStatus } from '../shared/text.js';
 // Plain-language errors (v3.99.2): a failure reads as a sentence, with its
 // technical detail on a visible, muted line below it (shared/net.js).
 import { plainError, errorDetailOf, errorCodeOf, errorDetailHtml, errorFromResponse, renderUserError, rememberErrorDetail } from '../shared/net.js';
@@ -208,7 +208,7 @@ import { browserPlatform } from '../shared/platform.js';
 // SECTION_INFO — Settings is where setup starts, and nothing said "begin in
 // Providers & keys". Adds exactly that one entry; every other section keeps
 // its own hand-written prose (P4 owns only SECTION_INFO.general).
-import { explainerHtml, explainerMark } from '../shared/explainer.js';
+import { explainerMark } from '../shared/explainer.js';
 // ── THE SIDEBAR, AND IT IS THE DOMAINS SIDEBAR ───────────────────────────
 // Settings had the app's third answer to "a title, some actions, and a list
 // you select from": rows 48.8px tall against Domains' 63.8, no action in the
@@ -339,44 +339,6 @@ const SETTINGS_SECTIONS = [
 ];
 
 const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) => [id, label]));
-
-/**
- * What each section IS, in one place, behind the header's info mark.
- *
- * Every string here used to be a `<p class="view-body">` rendered as the first
- * thing inside its section body — i.e. a paragraph directly under the <h1>, on
- * four of the five sections. They are RELOCATED rather than cut: each explains
- * a model the screen below it does not (which of two jobs a key serves; that
- * the MCP bridge runs without the app; that a ceiling REFUSES rather than
- * truncates; that the folder is an Obsidian vault).
- *
- * `general` USED to be deliberately absent (every other section's copy hint
- * text sitting beside its own control, in-context labelling rather than a
- * view description) — G5 (v3.71.0, COPY.md §3) closes that gap: Settings is
- * where setup starts, and nothing on the section a user lands on first said
- * "begin in Providers & keys". Its entry is assigned separately, just below
- * this literal, rather than written inline in it: the literal below is pure
- * data (every other value a plain string), which `scripts/test-next-view-
- * header.js` §8 relies on to `eval` it standalone for the html-entry grid
- * check — a call to the shared `explainerHtml` inside the literal would make
- * that isolated eval throw on a free identifier it never injects.
- *
- * NOTHING THAT WARNS OR COSTS BELONGS HERE. The cross-write banner, the
- * fallback-model banner (a silent change to what the user is billed) and every
- * inline error stay in the body, unfolded, exactly where they were.
- */
-const SECTION_INFO = Object.freeze({
-  // v3.71.1: every section's ⓘ is a KEY into shared/explainers.js, never
-  // prose — a section cannot carry a panel that is not an explainer. The
-  // MCP entry's old tool count is gone (count tools from mcp/tools/index.js,
-  // never from prose), and Health's entry also replaces its one block's ⓘ.
-  general: 'settings.general',
-  providers: 'settings.providers',
-  mcp: 'settings.mcp',
-  health: 'settings.health',
-  storage: 'settings.storage',
-  trash: 'settings.trash',
-});
 
 // ── Provider display metadata — 3 of these actually run. The remaining one
 // is rendered clearly inert (see honesty note above). ────────────────────
@@ -2140,7 +2102,7 @@ function renderMain(token, force) {
   else body = renderFolderTab();
 
   const html =
-    renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab, more: tab === 'trash' ? trashPathsHtml(state.trash) : '' }) +
+    renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab }) +
     // ── THE SECTION BODY IS ITS OWN ELEMENT ─────────────────────────────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
@@ -2195,13 +2157,11 @@ function settingsSentence() {
       }
     }
   }
-  const trash = state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null;
   let verdict = null;
   try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
   return settingsStatusSentence({
     update: { version: state.version && state.version.version, verdict },
     model,
-    trashCount: trash,
   });
 }
 
@@ -2240,7 +2200,7 @@ function renderGeneralTab() {
 /** The marker an update line's kind draws (status.js words). */
 const UPDATE_MARK = Object.freeze({
   ready: ['ready', 'Up to date'], 'needs-you': ['needs-you', 'Needs you'], error: ['error', 'Failed'],
-  unknown: ['unknown', 'Unknown'], working: ['working', 'Checking…'],
+  unknown: ['unknown', 'Unknown'],
 });
 
 
@@ -2249,8 +2209,6 @@ const UPDATE_MARK = Object.freeze({
  * card until v4.17.0; a preference, so it stays in Settings). The same shared
  * listbox, both modes; '' until the reading lands (never a guessed value).
  */
-const MCP_DOMAIN_CONSEQUENCE = 'Leave it on “Ask every time” to make the agent name the domain.';
-
 function renderDefaultDomainBlock() {
   if (!state.defaultDomainInfo) return '';
   const domains = Array.isArray(state.defaultDomainInfo.domains) ? state.defaultDomainInfo.domains : [];
@@ -2266,8 +2224,8 @@ function renderDefaultDomainBlock() {
     onChange: (value) => onSaveDefaultDomain(value, myMountToken),
   };
   pendingListboxes.push(cfg);
-  return '<div data-stg-default-domain>' +
-      kitRow({ title: 'Default domain for agents', meta: 'Where an agent saves when it names no domain',
+  return '<div class="stg-set" data-stg-default-domain>' +
+      kitRow({ title: 'Default domain', meta: 'Where an agent saves when it names none',
         control: renderListboxHtml(cfg) }) +
       (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '') +
       (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '') +
@@ -2927,62 +2885,53 @@ function renderGeneral() {
   const summary = quick && !quick.error ? quick.summary : null;
   const u = (typeof state !== 'undefined' && state && state.updateRow) || { words: '', kind: null, waiting: false, facts: '' };
 
-  // ── This app: ONE row (v4.21.0). The marker is the state; while an update
-  // waits there is no marker and no Check button: the install box below holds
-  // the one button (owner, 2026-12-20).
-  const mk = !u.waiting ? (UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : marker('off', { word: 'Not checked' })) : '';
+  // ── This app (v4.24.0): two rows in one card, and what a press answers stands
+  // under its own row. While an update waits there is no marker and no Check
+  // button: the install box below holds the one button (owner, 2026-12-20).
+  const mk = !u.waiting && UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : '';
   // This install's facts (kind, version on disk and running, where updates come from) end the ⓘ's panel: one press, no check to run first.
   const recovery = markWith(mark, u.facts ? '<p class="stg-sentence" data-stg-install-facts>' + escapeHtml(u.facts) + '</p>' : '');
   const checkBtn = u.waiting ? '' :
     '<button type="button" class="btn btn-secondary btn-xs" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
       (state.updateChecking ? 'Checking…' : 'Check for updates') + '</button>';
-  const updateRow = kitRow({
-    title: 'Software update', info: recovery.btn, wrapMeta: true,
-    metaHtml: '<span data-stg-update-state>' + escapeHtml(u.words) + '</span>',
-    status: mk, control: checkBtn,
-  });
-  const updates =
-    '<div class="settings-field-block" id="block-updates">' +
-      '<div class="stg-card">' + updateRow + '</div>' +
-      recovery.panel +
-      renderUpdateStatus() +
+  const updateSet = '<div class="stg-set" id="block-updates">' +
+      kitRow({
+        title: 'Software update', info: recovery.btn, wrapMeta: true,
+        metaHtml: '<span data-stg-update-state>' + escapeHtml(u.words) + '</span>',
+        status: mk, control: checkBtn,
+      }) + recovery.panel + renderUpdateStatus() + '</div>';
+
+  const checkMk = summary ? (summary.fail ? marker('error', { word: 'Failed' }) : summary.warn ? marker('needs-you', { word: 'Needs you' }) : marker('ready', { word: 'Works' })) : '';
+  const checkSet = '<div class="stg-set" id="block-system-check">' +
+      kitRow({
+        title: 'System check', wrapMeta: true,
+        meta: 'For when something is wrong and Setup shows no fault',
+        status: checkMk,
+        control: '<button type="button" class="btn btn-secondary btn-xs" id="btn-run-quick-check"' + (state.quickLoading ? ' disabled' : '') + '>' +
+          (state.quickLoading ? 'Checking…' : 'Run the check') + '</button>',
+      }) +
+      (summary ? renderQuickSummary(quick) : '') +
+      (quick && quick.error ? '<div class="settings-inline-error">' + escapeHtml(quick.error) + '</div>' + errorDetailHtml(quick.error) : '') +
     '</div>';
 
-  // ── Appearance: text size, the map, the menu bar icon — one card of rows.
+  // ── Appearance: text size, the map, the menu bar icon.
   const appearance =
     '<div class="stg-card">' +
       renderTextSize() +
       ((typeof state !== 'undefined' && state && typeof state.mapSettingHtml === 'string') ? state.mapSettingHtml : '') +
       renderBackgroundMode() +
-    '</div>' + renderBackgroundModeAfter();
+    '</div>';
 
   // ── Agents: the default domain.
   const agents = (typeof state !== 'undefined' && state && state.defaultDomainHtml)
-    ? '<div class="stg-card">' + state.defaultDomainHtml + '</div>' + renderDescription(MCP_DOMAIN_CONSEQUENCE) : '';
-
-  // ── System check: one row; its results (an outcome) under the card, both modes.
-  const checkMk = summary ? (summary.fail ? marker('error', { word: 'Failed' }) : summary.warn ? marker('needs-you', { word: 'Needs you' }) : marker('ready', { word: 'Works' })) : '';
-  const checkRow = kitRow({
-    title: 'System check',
-    meta: 'Free, instant, never reads your knowledge',
-    status: checkMk,
-    control: '<button type="button" class="btn btn-secondary btn-xs" id="btn-run-quick-check"' + (state.quickLoading ? ' disabled' : '') + '>' +
-      (state.quickLoading ? 'Scanning…' : 'Run system check') + '</button>',
-  });
-  const checkBody =
-    '<div class="settings-field-block">' +
-      '<div class="stg-card">' + checkRow + '</div>' +
-      (summary ? renderQuickSummary(quick) : '') +
-      (quick && quick.error ? '<div class="settings-inline-error">' + escapeHtml(quick.error) + '</div>' + errorDetailHtml(quick.error) : '') +
-    '</div>';
+    ? '<div class="stg-card">' + state.defaultDomainHtml + '</div>' : '';
 
   return (
     '<div id="stg-updates" class="stg-anchor" tabindex="-1">' +
-      settingsBlock(null, 'updates', 'This app', '', updates, 'settings.update') +
+      settingsBlock(null, 'updates', 'This app', '', '<div class="stg-card">' + updateSet + checkSet + '</div>', null) +
     '</div>' +
-    settingsBlock(null, 'appearance', 'Appearance', '', appearance, 'settings.appearance') +
-    (agents ? settingsBlock(null, 'default-domain', 'Agents', '', agents, null) : '') +
-    settingsBlock(null, 'system-check', 'Checks', '', checkBody, 'settings.system-check')
+    settingsBlock(null, 'appearance', 'Appearance', '', appearance, null) +
+    (agents ? settingsBlock(null, 'default-domain', 'Agents', '', agents, null) : '')
   );
 }
 
@@ -3077,10 +3026,7 @@ const BACKGROUND_MODE_LABELS_WIN32 = {
 const BACKGROUND_MODE_WORDS_WIN32 = {
   label: 'Tray icon',
   switchLabel: 'Show the tray icon',
-  hideLabel: 'Hide the taskbar button while it is showing',
-  hint: 'Shows what your agents just saved. Windows app only.',
-  failNote: 'If the icon does not appear: Windows may have put it with the hidden icons. Click the ^ arrow beside ' +
-    'the clock, and drag the icon onto the taskbar to keep it in view.',
+  hideLabel: 'Hide the taskbar button',
 };
 
 function backgroundModeFacts() {
@@ -3105,24 +3051,21 @@ function backgroundModeFacts() {
   return { W, LABELS, modes, active, switchOnly, usePair };
 }
 
-const MENU_BAR_FAIL_NOTE = 'If the icon does not appear: look behind the notch, in a menu bar organiser such as Bartender or Ice, and under System Settings → Privacy & Security. macOS does not say which.';
-
 function switchHtml(on, attrs) {
   return '<button type="button" role="switch" class="cur-switch" aria-checked="' + (on ? 'true' : 'false') + '"' + attrs +
     (state.backgroundModeSaving ? ' disabled' : '') + '><span class="cur-switch-knob"></span></button>';
 }
 
 /**
- * Menu bar icon — v4.21.0: kit rows in the Appearance card. The icon's switch
- * on its row; "Hide the Dock icon" a SWITCH on its own row under it (it was a
- * checkbox beside the switch). The fail note stays VISIBLE while the icon is
- * on (v3.16.1: a warning behind a click is not a warning), shortened, under
- * the card (renderBackgroundModeAfter).
+ * Menu bar icon: its switch on its row, and "Hide the Dock icon" as a second
+ * line of the same row (it belongs to it), only while the icon is on. The app
+ * cannot know that the icon is missing, so what to do then is help, behind the
+ * row's ⓘ (v4.24.0, owner's yes); if saving failed, that is said in sight.
  */
 function renderBackgroundMode() {
   const { W, LABELS, modes, active, switchOnly, usePair } = backgroundModeFacts();
   const title = W ? W.label : 'Menu bar icon';
-  const meta = W ? 'Shows what your agents just saved · Windows app only' : 'Shows what your agents just saved · Mac app only';
+  const info = W ? explainerMark('stg-tray-info', 'settings.tray') : explainerMark('stg-menu-bar-info', 'settings.menu-bar');
   const on = active !== null && active !== 'window';
   const hideDock = active === 'tray-only';
   let control = '';
@@ -3139,27 +3082,16 @@ function renderBackgroundMode() {
     }).join('') + '</div>';
   }
   const dock = (usePair && active !== null && on && !switchOnly)
-    ? '<div class="stg-indent">' + kitRow({
-        title: W ? W.hideLabel : 'Hide the Dock icon while it is showing',
-        control: '<span class="visually-hidden" id="bgmode-hide-label">' + (W ? W.hideLabel : 'Hide the Dock icon while it is showing') + '</span>' +
+    ? kitRow({
+        title: W ? W.hideLabel : 'Hide the Dock icon', under: true,
+        control: '<span class="visually-hidden" id="bgmode-hide-label">' + (W ? W.hideLabel : 'Hide the Dock icon') + '</span>' +
           switchHtml(hideDock, ' aria-labelledby="bgmode-hide-label" data-background-mode="' + (hideDock ? 'tray' : 'tray-only') + '"'),
-      }) + '</div>'
+      })
     : '';
-  return '<div id="block-background-mode">' + kitRow({ title, meta, control }) + dock + '</div>';
-}
-
-/** Under the Appearance card: the menu bar's error, the chosen mode's line
- *  (segmented fallback only) and, while the icon is on, its fail note. */
-function renderBackgroundModeAfter() {
-  const { W, LABELS, active, usePair } = backgroundModeFacts();
   const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
-  return (state.backgroundModeError
-      ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError)
-      : '') +
+  return '<div class="stg-set" id="block-background-mode">' + kitRow({ title, info: info.btn, meta: 'Shows what your agents just saved', control }) + info.panel + dock +
     (chosen ? '<p class="settings-hint-text">' + escapeHtml(chosen) + '</p>' : '') +
-    (active && active !== 'window'
-      ? '<p class="settings-hint-text settings-fail-note">' + escapeHtml(W ? W.failNote : MENU_BAR_FAIL_NOTE) + '</p>'
-      : '');
+    (state.backgroundModeError ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError) : '') + '</div>';
 }
 
 function renderUpdateStatus() {
@@ -4939,13 +4871,15 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
  * break the `.settings-job-block + .settings-job-block` adjacency that is now
  * the page's only source of block-to-block spacing.
  */
-function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml) {
+function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml, infoMore) {
   // v3.71.1: the 6th argument is an EXPLAINER KEY (shared/explainers.js) or
   // null — never prose — so no block can carry a panel that is not an
   // explainer. The panel id is unchanged: `settings-block-info-<id>`.
-  const info = infoKey
+  const mark = infoKey
     ? explainerMark('settings-block-info-' + id, infoKey)
     : { btn: '', panel: '' };
+  // `infoMore` (v4.24.0): facts of THIS computer that end the ⓘ's panel.
+  const info = infoMore ? markWith(mark, infoMore) : mark;
   // `== null` on purpose — undefined from a 6-argument call and an explicit
   // null both mean "this block is not a step". A falsy test would swallow 0,
   // and while no block is numbered 0 today, a numbering scheme silently
@@ -9551,9 +9485,8 @@ function renderTrash() {
         try { return getDomainWriteLabel(domain); } catch { return null; }
       },
     });
-  // v4.21.0: the tab's ⓘ says what the trash is; the section says it once.
-  const lede = '';
-  return settingsBlock(null, 'trash', 'In the trash', lede, body, null, '');
+  // The heading's ⓘ says what the trash is, where it is and what each item holds.
+  return settingsBlock(null, 'trash', 'In the trash', '', body, 'settings.trash', '', trashPathsHtml(state.trash));
 }
 
 /**

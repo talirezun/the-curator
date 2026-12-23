@@ -49,12 +49,17 @@
 }
 .kit-row-meta {
   font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: var(--numeric-tabular);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* `under: true` (v4.24.0): a setting that belongs to the row above it ("Hide the
+   Dock icon"): the same text edge, its own control at the right, no line between. */
+.kit-row-under { min-height: 0; padding-top: 0; border-top: 0; }
+.kit-row-under .kit-row-title { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-2); }
 
 /* `metaHtml` (kit v2, 2026-12-02): a meta line of kit tags (a page's kind,
    a Source's original file) on one line, the tags keeping their own box. */
@@ -115,6 +120,8 @@
   .kit-row-text { flex: 1 1 calc(100% - 24px); }
   .kit-row-status { margin-left: auto; }
   .kit-row-ctl { margin-left: auto; flex-wrap: wrap; }
+  /* A switch is small: it stays beside its name (v4.24.0). */
+  .kit-row:has(> .kit-row-ctl > .cur-switch) { flex-wrap: nowrap; }
   /* G12 (p2): a row with no chip or action keeps its chevron at the right
      edge when it wraps, never alone at the left under the text. */
   .kit-row-text + .kit-row-chev { margin-left: auto; }

@@ -88,12 +88,8 @@ for (const tab of M.SETTINGS_TAB_IDS) {
     sentences[tab + pro] = s ? s[1] : '';
   }
 }
-ok(new Set(Object.values(sentences)).size === 1 && /Your knowledge builds on Flash Lite 3\.5 \(Gemini\)\./.test(sentences.generalfalse)
-  && /3 things in the trash\./.test(sentences.generalfalse), 'the status sentence is the same on every tab and in both modes, from the readings', sentences.generalfalse);
-{
-  const simple = await paint('general', false);
-  ok(!/settings-nav-row/.test(simple) && world.paints.sidebar.every((h) => !/settings-nav-row/.test(h)), 'no sidebar of sections (the tabs are the navigation)');
-}
+ok(Object.values(sentences).every((x) => x === ''), 'nothing needs the person: no line under the title on any tab (v4.24.0)', JSON.stringify(sentences));
+
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§B never-hide: every warning, cost, refusal, confirm and outcome is in Simple');
@@ -264,7 +260,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
   {
     const tS = await paint('trash', false);
     const panel = panelOf(tS);
-    const at = tS.indexOf('id="stg-why-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('data-stg-panel="trash"'));
+    const at = tS.indexOf('id="settings-block-info-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('settings-block-body', at));
     ok(/^[^>]* hidden/.test(tip) && /Folder paths/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel)),
       'Trash: the folder paths end the tab\'s ⓘ (closed until pressed), none on the page', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
