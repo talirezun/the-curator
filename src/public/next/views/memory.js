@@ -2402,12 +2402,13 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
 /**
  * A LIST ROW'S ONE MARK: what the project asks for, or nothing (what works is quiet). Setup's ONE word for it when its
  * answer knows this project (v4.17.1), raised by a need only its page can answer (projectRowState); a bare ◆ for Needs
- * you, whose rows are on the page. Before Setup has read this computer: the ◆ of shared/project-mark.js.
+ * you, whose rows are on the page. "Not checked here" is a bare sign too (v4.24.0): right after a start it is every row's
+ * state and nobody has to do anything, so its words (hover, screen reader) never take the room of the names. Before Setup has read this computer: the ◆ of shared/project-mark.js.
  */
 function prjSidebarMark(p) {
   if (!p) return '';
   const st = prjRowState(p);
-  if (st) return st.markKind === 'ready' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' });
+  if (st) return st.markKind === 'ready' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' || st.markKind === 'unknown' });
   const mk = prjMarkOf(p);
   return mk && mk.kind === 'needs' ? kitMarker('needs-you', { solo: true }) : '';
 }

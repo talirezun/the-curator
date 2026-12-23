@@ -50,6 +50,7 @@ import { fmtAge, fmtAgeSkew, fmtCount } from '../public/next/shared/format.js';
 import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD, UNNAMED_COMPUTER, READY_WORDS } from '../public/next/shared/words.js';
 import { arrivals } from '../public/next/shared/arrivals.js';
 import { laneInput, laneFacts, teamSeats } from '../brain/orchestration-view.js';
+import { agentRows } from '../public/next/shared/agent-rows.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow, testAppsDirs } from './setup-connect.js';
 import { placesHere } from '../brain/harness-detect.js';
@@ -1053,10 +1054,13 @@ export async function orchestrateItems(all = null) {
   const out = [];
   for (const r of rows) {
     const id = `orchestrate:${r.domain}/${r.project}`;
-    const workers = r.agents.filter((a) => a.agent !== r.orch.orchestrator && !r.orch.excluded.includes(a.agent)).length;
     let summary;
     let names = new Map();
     try { names = await view.namesFor(r.agents); } catch { /* keep */ }
+    // v4.24.0: one row per real agent and computer; a project whose many save names are one agent has nothing to orchestrate.
+    const rows = agentRows(r.agents.map((a) => ({ ...a, ...(names.get(a.agent) || {}) })), r.on ? r.orch : null);
+    if (!r.on && rows.length < 2) continue;
+    const workers = rows.filter((a) => a.role === 'worker').length;
     if (r.on) {
       let lead = 'The orchestrator';
       { const n = names.get(r.orch.orchestrator); if (n) lead = n.harnessLabel; }
@@ -1064,8 +1068,8 @@ export async function orchestrateItems(all = null) {
     } else {
       // v4.19.0 (F17): an agent is a harness ON a computer, so the agents of every computer are
       // counted here, beside a page that counts the harnesses on THIS one — the words say so.
-      const pcs = new Set(r.agents.map((a) => (names.get(a.agent) || {}).computer || a.machine)).size;
-      summary = W(`${plural(r.agents.length, 'agent uses', 'agents use')} this project` + (pcs > 1 ? `, on ${fmtCount(pcs)} computers` : ''));
+      const pcs = new Set(rows.map((a) => a.computer || a.machine)).size;
+      summary = W(`${plural(rows.length, 'agent uses', 'agents use')} this project` + (pcs > 1 ? `, on ${fmtCount(pcs)} computers` : ''));
     }
     out.push(mkItem({
       id, kind: 'orchestrate', state: r.on ? 'ready' : 'off', title: W(r.project, r.project + ' · ' + r.domain), summary,

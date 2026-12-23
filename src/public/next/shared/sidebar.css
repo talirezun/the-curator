@@ -148,6 +148,8 @@
 /* The name gives up as little as can be: a narrow button, and no double gap before it. */
 .cur-sb-pair > .prj-more > button { width: 24px; }
 .cur-sb-pair:has(> .prj-more) > .cur-sb-row { padding-right: 2px; }
+/* v4.24.0: a project's name is read whole: beside its state a long one takes a second line, it is not cut. */
+.cur-sb-pair:has(> .prj-more) .cur-sb-name { white-space: normal; overflow-wrap: anywhere; }
 .cur-sb-pair:has(> .prj-more) > .cur-sb-fix { padding: 0 4px; }
 .cur-sb-pair:not(.active):not(:hover):not(:focus-within) > .prj-more { opacity: 0; pointer-events: none; }
 .prj-more-menu { max-width: min(320px, calc(100vw - 16px)); }
