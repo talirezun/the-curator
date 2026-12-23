@@ -198,7 +198,7 @@ Everything below is in the repository and is public.
 
 | Document | What you find there | Link |
 |---|---|---|
-| Product overview | The whole product in one document | https://github.com/talirezun/the-curator/blob/main/docs/product-overview.md |
+| Documentation index | Every page, by what you want to do | https://github.com/talirezun/the-curator/blob/main/docs/README.md |
 | User guide | Setup, add, Ask, back up, troubleshooting | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md |
 | Use cases | Workflows for each kind of user | https://github.com/talirezun/the-curator/blob/main/docs/use-cases.md |
 | Domains | Domains, schema, siloing, custom templates | https://github.com/talirezun/the-curator/blob/main/docs/domains.md |

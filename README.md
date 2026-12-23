@@ -19,6 +19,8 @@ The Curator is an app for your computer that turns what you read into a wiki tha
 | **work with AI agents** | One memory for all of them. One agent stops, another reads where it stood and goes on: another app, another company, another computer | [One project, several agents](docs/multi-harness-guide.md#quick-start) |
 | **learn or work in a group** | One shared wiki on the group's own GitHub. Everyone keeps a private brain and sends only the subjects they choose | [Shared Brain](docs/shared-brain-user-guide.md) |
 
+<a id="download"></a>
+
 ## Install
 
 | | |
@@ -100,6 +102,8 @@ flowchart LR
 | understand or change the code | [Architecture](docs/architecture.md) · [API](docs/api-reference.md) · [file format](docs/spec/working-state-v1.md) · [MCP guide](docs/mcp-user-guide.md) · [Contributing](CONTRIBUTING.md) |
 | read the thinking behind it | [Research](research/README.md) |
 
+<a id="what-it-costs"></a>
+
 ## Cost and privacy
 
 **The app is free.** You pay your AI provider when the app itself uses AI, nearly all of it for adding sources; the app shows an estimate first. Agents reading your brain, and Backup, cost nothing extra in The Curator.
@@ -112,6 +116,8 @@ flowchart LR
 - **It cannot start an agent in another app.** You open it and say what to do.
 - **It finds words and figures, not every meaning.** Check a number that matters: its source is one press away.
 - **Team projects** are not yet tested by two real people working together.
+
+<a id="licensing"></a>
 
 ## Licence
 
