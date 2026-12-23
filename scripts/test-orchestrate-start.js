@@ -39,6 +39,6 @@ const a1 = papi('/w/site'); const p1 = prepare.init({ args: { domain: 'work', pr
 ok(/Prepare the folder/.test(prepare.html(p1, {})) && /AGENTS\.md/.test(prepare.html(p1, {})) && !a1.calls.some((x) => /apply$/.test(x[1])), 'folder known: the preview at once, nothing written');
 await prepare.press('apply', null, p1, a1); ok(a1.calls.filter((x) => /instructions\/apply$/.test(x[1])).length === 1 && /data-continue="work\/site"/.test(prepare.html(p1, {})), 'one press writes through the installer; then Continue…');
 const a2 = papi(''); const p2 = prepare.init({ args: { domain: 'work', project: 'site' } }); await prepare.load(p2, a2); ok(/Use this folder/.test(prepare.html(p2, {})), 'no folder yet: choose it first');
-await prepare.press('use-found', { getAttribute: () => '/w/site' }, p2, a2); ok(/Prepare the folder/.test(prepare.html(p2, {})) && !a2.calls.some((x) => x[0] === 'FINISH'), '…and it goes on by itself');
+await prepare.press('use-found', { getAttribute: () => '/w/site' }, p2, a2); await new Promise((r) => setTimeout(r, 50)); ok(/Prepare the folder/.test(prepare.html(p2, {})) && !a2.calls.some((x) => x[0] === 'FINISH'), '…and it goes on by itself');
 ok(!/fetch\(|writeFile|api\.(post|put)\(/.test(readFileSync(new URL('../src/public/next/views/setup/flows/prepare.js', import.meta.url), 'utf8')), 'it has no way of its own to write');
 console.log((failed ? '✗ ' : '✓ ') + 'test-orchestrate-start: ' + (n - failed) + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

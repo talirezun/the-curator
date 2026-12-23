@@ -11,14 +11,12 @@
 .ft-body h3 { margin: 2px 0 0; font: 500 var(--text-md)/1.4 var(--font-sans); color: var(--text-2); }
 .ft-step.is-now h3 { font-weight: 600; color: var(--text); }
 .ft-body h3 small { font: var(--type-caption); color: var(--text-2); }
-.ft-line, .ft-links, .ft-hint, .ft-err { margin: 0; line-height: 1.5; color: var(--text-2); }
+.ft-line, .ft-links, .ft-hint{ margin: 0; line-height: 1.5; color: var(--text-2); }
 .ft-links small, .ft-hint { font: var(--type-caption); color: var(--text-2); }
-.ft-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ft-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ft-in { flex: 1 1 260px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: 400 var(--text-md)/1 var(--font-sans); }
 .ft-in:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .ft-file { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.ft-err { display: flex; gap: 8px; color: var(--text); }
-.ft-err svg { flex: none; margin-top: 3px; }
 .ft-read { display: grid; gap: 6px; color: var(--text-2); }
 .ft-read progress { width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--surface-sunken); accent-color: var(--accent); }
 .ft-read progress::-webkit-progress-bar { background: var(--surface-sunken); }

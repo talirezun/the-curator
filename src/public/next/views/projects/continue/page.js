@@ -36,7 +36,7 @@ function whoHtml(s, now) {
     return '<p class="ct-foot">No agent was used on this computer yet.</p><p>' + button({ kind: 'primary', size: 'sm', label: 'Connect an agent', id: 'ct-connect', attrs: { 'data-setup-door': JSON.stringify({ section: 'connect' }) } }) + '</p>';
   }
   const mute = waits || (s.what === 'own' && !s.own.trim());
-  return '<div class="ct-who" role="list">' + rows.map((a, i) => '<div class="ct-row" role="listitem">' + monoTile(monogram(a.id, a.name))
+  return '<div class="ct-who" role="list">' + rows.map((a, i) => '<div class="ct-agent" role="listitem">' + monoTile(monogram(a.id, a.name))
     + '<span class="ct-txt"><b>' + esc(a.name) + '</b><small>' + esc(factLine(a, f, s.what, now)) + '</small></span>'
     + button({ kind: i === 0 && !waits ? 'primary' : 'secondary', size: 'sm', label: (a.opens ? 'Open in ' : 'Copy for ') + a.name, id: 'ct-do-' + a.id, disabled: mute || !!s.busy,
       attrs: { [a.opens ? 'data-ct-open' : 'data-ct-copy']: a.id } }) + '</div>').join('') + '</div>';
@@ -68,6 +68,6 @@ export function continueBody(s, now = Date.now()) {
     + '<h3 class="ct-h">With whom?</h3>' + whoHtml(s, now)
     + (busy ? notice({ tone: 'attention', title: busy.title, line: busy.line }) : '')
     + '<div id="ct-foot">' + footHtml(s) + '</div>'
-    + '<div class="ct-said" role="status" aria-live="polite">' + (s.said ? '<div class="ct-said-in">' + '<span class="ct-said-mk is-' + esc(s.said.kind) + '">' + markerShape(s.said.kind) + '</span><span>' + esc(s.said.text) + '</span>' + (s.said.copy ? ' ' + button({ kind: 'quiet', size: 'sm', label: 'Copy the words', id: 'ct-copy-again', attrs: { 'data-ct-copy': s.said.copy } }) : '') + '</div>' : '') + '</div>'
+    + '<div class="ct-said" aria-live="polite">' + (s.said ? '<div class="ct-said-in">' + '<span class="ct-said-mk is-' + esc(s.said.kind) + '">' + markerShape(s.said.kind) + '</span><span>' + esc(s.said.text) + '</span>' + (s.said.copy ? ' ' + button({ kind: 'quiet', size: 'sm', label: 'Copy the words', id: 'ct-copy-again', attrs: { 'data-ct-copy': s.said.copy } }) : '') + '</div>' : '') + '</div>'
     + '</div>';
 }

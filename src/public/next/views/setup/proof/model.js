@@ -28,7 +28,7 @@ export function proofHtml(s) {
   const l = proofLine(s.proof, s.label, s);
   return '<h3 class="pf-h">See that it works</h3><p class="pf-how">Paste this into a new chat in ' + esc(s.label) + ':</p>'
     + '<div class="pf-say"><q>' + esc(SENTENCE) + '</q>' + button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'pf-copy-' + s.harness, attrs: { 'data-pf': 'copy', 'aria-label': 'Copy the sentence' } }) + '</div>'
-    + '<p class="pf-state is-' + l.kind + '" role="status" aria-live="polite" data-pf-state="' + ((s.proof && s.proof.state) || 'nothing') + '"><span class="pf-mk">' + markerShape(l.kind === 'working' ? 'waiting' : l.kind) + '</span><span>' + esc(l.text) + '</span>'
+    + '<p class="pf-state is-' + l.kind + '" aria-live="polite" data-pf-state="' + ((s.proof && s.proof.state) || 'nothing') + '"><span class="pf-mk">' + markerShape(l.kind === 'working' ? 'waiting' : l.kind) + '</span><span>' + esc(l.text) + '</span>'
     + (s.ended && (!s.proof || s.proof.state !== 'read') ? ' ' + button({ kind: 'quiet', size: 'sm', label: 'Look again', id: 'pf-again-' + s.harness, attrs: { 'data-pf': 'again' } }) : '') + '</p>';
 }
 /** The place on a page: views/setup/proof/wire.js fills it and looks only while it is on screen. */
