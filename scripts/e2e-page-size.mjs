@@ -8,7 +8,8 @@
  *
  * WHAT NEEDS YOU NEVER COUNTS (a ceiling that counted it would reward hiding a need): needs and notices are left out,
  * and so is the person's own text (an answer, a handoff). A ceiling is the measured figure plus a little room; it is
- * lowered when a page gets smaller, and raising one is the owner's decision.
+ * lowered when a page gets smaller, and raising one is the owner's decision. Measured on 2026-12-23: every ceiling is
+ * 10 to 20 % above its page (at least one control). Left out: the first launch and the wizards, which e2e-setup.mjs opens.
  *
  *   node scripts/e2e-page-size.mjs [--measure] [--shots <dir>]
  *   --measure   print the figures only
@@ -33,7 +34,7 @@ const TAB = '#main [role="tab"]';
 /** page, how to get there ([selector, text] presses), and its ceilings. */
 const PAGES = [
   { page: 'Home', view: 'home', words: 55, controls: 8 },
-  { page: 'Ask', view: 'chat', words: 70, controls: 22 },
+  { page: 'Ask', view: 'chat', words: 55, controls: 18 },
   { page: 'A domain, Add', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Add']], words: 95, controls: 13 },
   { page: 'A domain, Pages', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Pages']], words: 345, controls: 44 },
   { page: 'A domain, Health', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Health']], words: 125, controls: 19 },
@@ -43,12 +44,12 @@ const PAGES = [
   { page: 'Settings, General', view: 'settings', go: [[TAB, 'General']], words: 160, controls: 24 },
   { page: 'Settings, AI model & keys', view: 'settings', go: [[TAB, 'AI model']], words: 185, controls: 16 },
   { page: 'Settings, Knowledge folder', view: 'settings', go: [[TAB, 'folder']], words: 66, controls: 9 },
-  { page: 'Settings, Trash', view: 'settings', go: [[TAB, 'Trash']], words: 999, controls: 99 },
-  { page: 'Pro’s Home', view: 'home', pro: true, words: 999, controls: 99 },
-  { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 999, controls: 99 },
-  { page: 'A project, Every save', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*Every save']], root: '#reader-root', words: 999, controls: 99 },
-  { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 999, controls: 99 },
-  { page: 'A project, how much they read', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-reading']], root: '#reader-root', words: 999, controls: 99 },
+  { page: 'Settings, Trash', view: 'settings', go: [[TAB, 'Trash']], words: 140, controls: 12 },
+  { page: 'Pro’s Home', view: 'home', pro: true, words: 150, controls: 30 },
+  { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 95, controls: 21 },
+  { page: 'A project, Every save', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*Every save']], root: '#reader-root', words: 240, controls: 16 },
+  { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 205, controls: 10 },
+  { page: 'A project, how much they read', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-reading']], root: '#reader-root', words: 95, controls: 8 },
 ];
 
 /** → { words, controls } of what is seen in the page, without the needs, the notices and the person's own text. */

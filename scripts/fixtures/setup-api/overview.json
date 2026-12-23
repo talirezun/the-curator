@@ -291,6 +291,7 @@
         "pro": "codex reads your brain."
       },
       "hidden": [],
+      "own": [],
       "phone": {
         "setUp": false,
         "asOfBackup": null,

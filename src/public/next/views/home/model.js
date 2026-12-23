@@ -45,7 +45,7 @@ const str = (v) => (typeof v === 'string' ? v : '');
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
 export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup', setup: 'Setup' });
 /** What Home reads its needs from, as it names one that could not be read. */
-const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'Your agents’ questions and tasks', backup: BRAIN_NAMES.backup, setup: BRAIN_NAMES.setup });
+const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, setup: BRAIN_NAMES.setup });
 const listed = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
 
 /**
@@ -76,7 +76,7 @@ export function unreadLine(missing, known = []) {
   const all = Object.keys(PARTS).filter((part) => (missing || []).includes(part));
   if (!all.length) return '';
   const kept = all.filter((part) => known.includes(part));
-  const said = listed(all.map((part) => PARTS[part])) + ' could not be read just now';
+  const said = listed(all.map((part) => PARTS[part])).replace(/^./, (c) => c.toUpperCase()) + ' could not be read just now';
   if (!kept.length) return said + ', so this list may miss something.';
   return said + '. What you see of ' + (kept.length === all.length ? 'that' : listed(kept.map((part) => PARTS[part]))) + ' may be from an earlier reading.';
 }
