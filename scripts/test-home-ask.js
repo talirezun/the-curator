@@ -94,6 +94,8 @@ section('§3 the handover to Ask');
   H.requestChatScope('d', { ask: '  Who wrote it? ' });
   const q = H.consumeChatScopeRequest();
   ok(q.slug === 'd' && q.ask === 'Who wrote it?' && !('conversation' in q) && !H.consumeChatScopeRequest().ask, '★ a question goes along once, and is gone after it is taken', q);
+  H.requestChatScope('d', { ask: 'q', price: { low: 1, high: 2 } });
+  ok(H.consumeChatScopeRequest().price.high === 2 && !('price' in q), '★ the price on Home’s button goes with it (Ask sends only at that price)');
   H.requestChatScope('d', { conversation: 'id-1' });
   ok(H.consumeChatScopeRequest().conversation === 'id-1', 'so does the one conversation to open');
   H.requestChatScope('d', { ask: '   ' }); const empty = H.consumeChatScopeRequest();
@@ -102,8 +104,8 @@ section('§3 the handover to Ask');
   const boot = new Function(functionSource(CHAT, 'bootListOptions') + '\nreturn bootListOptions;')();
   const here = { appliedScopeSlug: true };
   const a = boot(here, { slug: 'd', ask: 'q' }); const c = boot(here, { slug: 'd', conversation: 'id-1' }); const gone = boot({ appliedScopeSlug: false }, { slug: 'x', conversation: 'id-1' });
-  ok(a.autoSelectMostRecent === false && c.openId === 'id-1' && c.autoSelectMostRecent === true && !gone.openId, '★ Ask’s boot: a question starts a new conversation, a conversation is the one opened (views/chat.js, build/home-chat-handoff.patch until package ask has it)', { a, c, gone });
-  ok(/scopeReq\.ask/.test(functionSource(CHAT, 'boot')) && /sendCurrentMessage\(\)/.test(functionSource(CHAT, 'boot')), '…and the question goes through the ordinary send');
+  ok(a.autoSelectMostRecent === false && c.openId === 'id-1' && c.autoSelectMostRecent === true && !gone.openId, '★ Ask’s boot: a question starts a new conversation, a conversation is the one opened', { a, c, gone });
+  ok(/placeHandedAsk\(scopeReq, decision, token\)/.test(functionSource(CHAT, 'boot')) && /sendCurrentMessage\(\)/.test(functionSource(CHAT, 'placeHandedAsk')), '…and the question goes through the ordinary send');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

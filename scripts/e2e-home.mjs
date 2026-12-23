@@ -23,7 +23,7 @@
  *   node scripts/e2e-home.mjs [--shots <dir>] [--keep]
  */
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -74,6 +74,12 @@ function room(name) {
   const dir = (x) => { const d = path.join(base, name, x); mkdirSync(d, { recursive: true }); return d; };
   return { CURATOR_TEST_USER_DATA_DIR: dir('user'), CURATOR_TEST_DOMAINS_DIR: dir('domains'), HOME: dir('home'), USERPROFILE: dir('home') };
 }
+/** One source as an ingest logs it, today: 11 entities, 8 concepts and 4 summaries written. */
+function logSource(domains) {
+  const d = new Date(); const day = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  const pages = [['entities', 11], ['concepts', 8], ['summaries', 4]].flatMap(([k, n]) => Array.from({ length: n }, (_, i) => `  - ${k}/page-${i}.md`));
+  appendFileSync(path.join(domains, DOMAIN, 'wiki', 'log.md'), `\n## [${day}] ingest | Notes on the Analytical Engine\nPages created or updated:\n${pages.join('\n')}\n`);
+}
 const post = (o, url, body) => fetch(o + url, { method: 'POST', headers: { 'Content-Type': 'application/json', origin: o }, body: JSON.stringify(body) });
 
 let browser = null;
@@ -86,6 +92,7 @@ try {
     const first = readdirSync(ent).filter((f) => f.endsWith('.md')).sort()[0];
     copyFileSync(path.join(ent, first), path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts', first));
   }
+  logSource(W.ws.domains);
   const origin = await serve(W.env, SERVER_PRELOAD);
   await post(origin, '/api/config/api-keys', { geminiApiKey: FAKE_KEY });
   await fetch(origin + '/api/sync/remote-status').catch(() => null);
@@ -185,6 +192,7 @@ try {
   step('what the owner took away is gone', !/who is working where|how your knowledge moves|activity|this computer:|rename|since your last backup|pro view/i.test(h.text), h.text.slice(0, 500));
   step('Ask carries its price', /Ask\s*(≈ \$|up to|<|free)/.test(h.ask.replace(/\s+/g, ' ')), h.ask);
   step('Carry on: the last conversation, project and source', h.kinds.join() === 'conversation,project,added', h.kinds.join());
+  step('the source added last: its domain, its pages, their kinds as a bar', /Added Notes on the Analytical Engine Early Computing · 23 pages/.test(await words('[data-carry="added"]')) && await page.evaluate(() => document.querySelectorAll('[data-carry="added"] rect').length) === 3, await words('[data-carry="added"]'));
   step('one column, as wide as the picture’s', h.width > 780 && h.width <= 861, String(h.width));
   step('fluency: Home barely moves once painted (CLS ' + h.cls.toFixed(3) + ' ≤ 0.1)', h.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
   await shot('owner-1440-light');
@@ -213,22 +221,6 @@ try {
     await page.send('Fetch.disable').catch(() => {});
     step('item 5: the model-update banner (answer held back 900 ms) is drawn above Home', held.length > 0 && r5.banner && r5.above, JSON.stringify({ held: held.length, ...r5 }));
     step('item 5: the view is never pushed down when the banner arrives (Home waits for it; #view-root and .hm-page never move down)', r5.shifts.length === 0, JSON.stringify(r5.shifts));
-  }
-
-  // ── a door into Setup, and back ──
-  {
-    const id = await page.evaluate(() => (document.querySelector('.hm-need [data-setup-door]') || {}).id || '');
-    if (id) {
-      await pressAt('#' + id);
-      const opened = await until('Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && d.textContent.trim().length > 20 && !!document.querySelector('.hm-page'); }, null, 8000).then(() => true, () => false);
-      await delay(600);
-      step('Fix in Setup opens Setup beside Home', opened);
-      step('beside it: no sideways scroll, nothing drawn outside its card', await noSideways() && !(await spills()).length, JSON.stringify(await spills()));
-      await shot('owner-setup-beside');
-      await pressAt('#setup-dock [data-su-act="dismiss"][data-su-close]');
-      await until('Setup closed', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).catch(() => null);
-      step('closing it gives focus back to the door', await page.evaluate(() => (document.activeElement || {}).id || '') === id);
-    } else step('a need with a door into Setup is on the page', false);
   }
 
   // ── Not now, Show, Show again ──
@@ -341,7 +333,7 @@ try {
   // ── Pro and back ──
   {
     await home();
-    const has = (await fetch(origin + '/next/views/home/work/page.js')).ok;
+    const has = /javascript/.test((await fetch(origin + '/next/views/home/work/page.js')).headers.get('content-type') || '');
     await pressAt('#rail-pro-switch'); await delay(2500);
     const p = await page.evaluate(() => ({ work: (document.getElementById('hm-work') || {}).textContent || '', def: !!document.querySelector('.hm-page'), needs: document.querySelectorAll('.hm-need').length, body: document.activeElement === document.body }));
     step(has ? 'Pro is its own page, with the needs on it' : 'without Pro’s page in this copy, Home stands', has ? p.work.length > 20 && !p.def && p.needs > 0 : p.def, JSON.stringify(p).slice(0, 300));
@@ -364,7 +356,7 @@ try {
   // ═══ A writer without agents ══════════════════════════════════════════════
   {
     const env = room('writer');
-    writeDemoDomains(env.CURATOR_TEST_DOMAINS_DIR);
+    writeDemoDomains(env.CURATOR_TEST_DOMAINS_DIR); logSource(env.CURATOR_TEST_DOMAINS_DIR);
     const o = await serve(env);
     await post(o, '/api/config/api-keys', { geminiApiKey: FAKE_KEY });
     await visit(o); await home(o);
@@ -386,6 +378,21 @@ try {
     step('the first launch: three steps, no box, nothing to carry on', /Drop in what you read It becomes linked pages Ask, with the source beside it/.test(t) && !(await words('#hm-askbox')) && !/Carry on/.test(t), t);
     step('and what is missing first', await page.evaluate(() => document.querySelectorAll('.hm-need').length) > 0, t.slice(0, 300));
     await shot('first-1440-light');
+    // ── a door into Setup, and back (the owner's world has no need of Setup's) ──
+    {
+      const id = await page.evaluate(() => (document.querySelector('.hm-need [data-setup-door]') || {}).id || '');
+      if (id) {
+        await pressAt('#' + id);
+        const opened = await until('Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && d.textContent.trim().length > 20 && !!document.querySelector('.hm-page'); }, null, 8000).then(() => true, () => false);
+        await delay(600);
+        step('Fix in Setup opens Setup beside Home', opened);
+        step('beside it: no sideways scroll, nothing drawn outside its card', await noSideways() && !(await spills()).length, JSON.stringify(await spills()));
+        await shot('first-setup-beside');
+        await pressAt('#setup-dock [data-su-act="dismiss"][data-su-close]');
+        await until('Setup closed', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).catch(() => null);
+        step('closing it gives focus back to the door', await page.evaluate(() => (document.activeElement || {}).id || '') === id);
+      } else step('a need with a door into Setup is on the page', false);
+    }
     await page.setViewport(375, 900, 1); await delay(400);
     step('375 px: no sideways scroll', await noSideways()); await shot('first-375');
   }

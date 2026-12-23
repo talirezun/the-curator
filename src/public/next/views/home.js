@@ -348,6 +348,7 @@ function pickerCfg(brain, slug) {
   return { id: 'hm-ask-domain', ariaLabel: 'Domain to ask', value: slug, options: brain.map((d) => ({ value: d.slug, label: d.displayName || d.slug })),
     onChange: (v) => { pickedDomain = v; syncAskBar(true); const t = document.getElementById('hm-ask-domain'); if (t) t.focus(); } };
 }
+let askPrice = null; // the price on the Ask button as drawn: Ask sends only at this price
 let askShown = '';   // the lower line as drawn, so it is drawn again only when it changed
 function syncAskBar(force) {
   const box = document.getElementById('hm-askbox');
@@ -357,14 +358,15 @@ function syncAskBar(force) {
   const html = askBarHtml(a);
   if (!box.__hmAsk) {
     box.__hmAsk = true;
-    askShown = html;
+    askShown = html; askPrice = a.button.paid || null;
     const text = document.getElementById('hm-ask-text');
     text.addEventListener('input', () => { draft = text.value; });
     text.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); document.getElementById('hm-ask').click(); } });
   } else if (html !== askShown) {
     const at = document.activeElement && bar.contains(document.activeElement) ? document.activeElement.id : '';
-    askShown = html;
+    askShown = html; askPrice = a.button.paid || null;
     bar.innerHTML = html;
+    bindActs(bar, myToken);
     if (at) { const el = document.getElementById(at); if (el) el.focus({ preventScroll: true }); }
   }
   mountListbox(pickerCfg(HM.yourDomains(homeCache.domains), a.slug));
@@ -377,7 +379,7 @@ function askNow() {
   const q = text.value.trim();
   if (!q) { text.focus(); return; }
   draft = '';
-  requestChatScope(a.slug, { ask: q });
+  requestChatScope(a.slug, { ask: q, price: askPrice });
   navigate('chat');
 }
 function addSource() {
@@ -509,6 +511,9 @@ function bind(token) {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
   if (!showsWork()) syncAskBar(false);
+  bindActs(root, token);
+}
+function bindActs(root, token) {
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
     el.__hmBound = true;
