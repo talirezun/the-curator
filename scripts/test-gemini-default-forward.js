@@ -68,7 +68,8 @@ for (const id of [OLD_LITE, OLD_FLASH]) {
 }
 
 console.log('§3 the chain escalates FORWARD from the default, every rung priced and build-lane');
-const chain = FALLBACK_CHAINS.gemini;
+// What is walked in the app: a name answered by a model nobody tested for building is no rung (v4.24.0, money audit F5).
+const chain = FALLBACK_CHAINS.gemini.filter((id) => id !== 'gemini-3.7-flash' || llm.isBuildLaneModel('gemini', 'gemini-3.8-flash'));
 ok(chain.length >= 1, 'the chain is not empty');
 ok(!chain.includes(NEW_LITE), 'it does not repeat the default');
 ok(!chain.includes('gemini-3.1-flash-lite'), 'the OLDER 3.1 Lite is not a rung (it silently served 2.5 users)');

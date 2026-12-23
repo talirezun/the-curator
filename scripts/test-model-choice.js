@@ -50,6 +50,9 @@ const H = await startHarness();
 const llm = await import('../src/brain/llm.js');
 const MC = await import('../src/brain/model-choice.js');
 const MR = await import('../src/brain/model-results.js');
+// The results as they shipped on 23 December: a later round must not move these cases.
+const SHIPPED = JSON.parse(readFileSync(new URL('./test-fixtures/model-results-2026-12-23.json', import.meta.url), 'utf8'));
+MR.__setModelResults(SHIPPED);
 const { typicalArticleCosts } = await import('../src/brain/ingest-queue.js');
 const { default: modelsRouter } = await import('../src/routes/models.js');
 const app = express(); app.use('/api/models', modelsRouter);
@@ -188,7 +191,7 @@ ok(A.picks.length <= 3 && A.picks.some((p) => p.word === 'Cheapest') && A.picks.
   MR.__setModelResults({ rounds: { r: { date: '2027-01-05' }, old: { date: '2026-01-01' } }, models: { 'claude-haiku-5-5': { version: 'claude-haiku-5-5', ...b(80, 90) }, 'gemini-3.5-flash-lite': { version: 'gemini-3.5-flash-lite', ...b(60, 12) }, 'a/good': { version: 'a/good-20260901', ...b(75, 40) }, 'gemini-3.1-flash-lite': { version: 'x', ...b(20, 5) }, [SOLAR]: { version: SOLAR + '-20260810', build: { round: 'old', facts: 99, seconds: 1 } } } });
   const p = MC.modelChoices({ job: 'build', list: true, article, planned: true }).build.picks;
   ok(p[0].id === 'claude-haiku-5-5' && p[0].word === 'Keeps the most facts' && p.some((x) => x.id === 'gemini-3.5-flash-lite' && x.word === 'Fastest') && p.some((x) => x.id === 'a/good') && !p.some((x) => x.id === SOLAR || x.id === 'gemini-3.1-flash-lite'), '★ the newest round decides; another round\'s figure is never set beside it, and far behind is no good choice', J(p.map((x) => [x.id, x.word, x.facts])));
-  MR.__setModelResults(null);
+  MR.__setModelResults(SHIPPED);
   const record = { modelId: 'a/good', domain: D, measuredAt: '2026-12-23T00:00:00Z', runsCompleted: 9, outcome: 'NO_DEFECT_FOUND', counts: { unrepairable: 0, unusable: 0, failed: 0 }, version: 'a/good-20260901' };
   llm.recordLocalQualification(record);
   ok(llm.isLocallyQualified('openrouter', 'a/good') === true, 'the person\'s own test counts on its version');
@@ -199,6 +202,7 @@ ok(A.picks.length <= 3 && A.picks.some((p) => p.word === 'Cheapest') && A.picks.
 console.log('§5b nothing about the model in use is silent');
 {
   // the record above passed on an older version of a/good
+  await llm.syncOpenRouterCatalogue(); // its price is back where it was agreed to
   setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: 'a/good' } });
   ok(llm.getProviderInfo().model === 'a/good', '★ a model one tested oneself, changed by its maker: the one in use stays, no other model takes over', J(llm.getProviderInfo()));
   const l = (await models(`?domain=${D}`)).build.line;
@@ -209,7 +213,10 @@ console.log('§5b nothing about the model in use is silent');
   const r = row((await models(`?job=build&domain=${D}`)).build, 'a/good');
   ok(/^your test of 12 December on “big”: 2 of 9 replies could not be used$/.test(r.note) && r.testUsd > 0, '★ a test one paid for that failed is said on the row, before one pays again', J(r));
   const l2 = (await models(`?domain=${D}`)).build.line;
-  ok(l2.id === SOLAR && l2.notice && l2.notice.kind === 'refused' && /Your choice, .+, is not the one that builds/.test(l2.notice.title), '★ a choice the app could not keep is said on the line', J(l2.notice));
+  ok(l2.id === 'a/good' && l2.notice.kind === 'failed' && /2 of 9 replies could not be used/.test(l2.notice.text) && l2.notice.use, '★ a later own test failed: the one in use still stays, and its line says it', J(l2.notice));
+  setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: 'a/small' } });
+  const l3 = (await models(`?domain=${D}`)).build.line;
+  ok(l3.id === SOLAR && l3.notice && l3.notice.kind === 'refused' && /Your choice, .+, is not the one that builds/.test(l3.notice.title), '★ a choice the app could not keep is said on the line', J(l3.notice));
   llm.recordLocalQualification({ ...bad, modelId: 'a/keeps' });
 }
 {
@@ -253,6 +260,7 @@ console.log('§5c the test on one\'s own wiki, page to server');
   const a = T.modelTest();
   ok(a.phase === 'ask' && a.domain === D && a.of === 9 && /^up to /.test(a.price || ''), '★ the price of the test comes, for this model and this wiki', J(a));
   ok(paid().length === 0, 'asking for the price sends nothing');
+  { const c = /\$/.test(a.price) ? Number(/[\d.]+/.exec(a.price)[0]) * 100 : Number(/[\d.]+/.exec(a.price)[0]); ok(c >= Math.floor(9 * 24576 * llm.getModelPrice('a/good').output / 1e4), '★ with the whole room of all nine answers in it (F7)', a.price); }
   const off = T.onModelTest((x) => { if (x && x.phase === 'running' && x.runs.length >= 1) T.stopModelTest(); });
   await T.startModelTest(); off();
   const b = T.modelTest();
@@ -281,7 +289,7 @@ ok(!cfg().selectedModels, 'an Anthropic key beside another one starts nothing ne
 console.log('§7 a raised price waits for a press');
 {
   const Q = await import('../src/brain/ingest-queue.js');
-  app.use(express.json()); app.use('/m2', modelsRouter);
+  app.use(express.json()); app.use('/m2', modelsRouter); app.use('/q', (await import('../src/routes/ingest-queue.js')).default);
   const agree = async (body) => { const r = await realFetch(`http://127.0.0.1:${srv.address().port}/m2/agree-price`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: J(body) }); return { status: r.status, json: await r.json() }; };
   const wait = async (f) => { for (let i = 0; i < 200 && !(await f()); i++) await new Promise((r) => setTimeout(r, 25)); };
   setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: SOLAR } });
@@ -339,15 +347,15 @@ console.log('§8 a version nobody tested is said, and never replaced by itself')
   ok(!llm.__testing.fallbackRungsFor('gemini', 'gemini-3.5-flash').includes('gemini-3.7-flash'), '★ no fallback walks to it', J(llm.__testing.fallbackRungsFor('gemini', 'gemini-3.5-flash')));
   const { renderRunsOn } = await import('../src/public/next/shared/ai-run.js');
   const N = await import('../src/public/next/shared/model-notice.js');
-  const est = await H.post(`/ingest-queue/${D}/estimate`, { files: [{ name: 'x.md', size: 9000 }] });
-  const html = est.json.runsOn ? renderRunsOn(est.json.runsOn) : J(est);
+  const est = { json: await (await realFetch(`http://127.0.0.1:${srv.address().port}/q/estimate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: J({ domain: D, files: [{ name: 'x.md', size: 9000 }] }) })).json() };
+  const html = est.json && est.json.runsOn ? renderRunsOn(est.json.runsOn) : J(est);
   ok(/it is not tested/.test(html) && /data-mdl-tested="gemini\|/.test(html) && /Keep it/.test(html), '★ Add says it too, with the same press', html);
   const ls = globalThis.localStorage; const box = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) } });
   await N.pressModelNotice({ getAttribute: (k) => (k === 'data-mdl-keep' ? l.notice.key : null) });
   ok(N.modelNoticeHtml(l.notice) === '' && N.modelNoticeHtml({ ...l.notice, key: l.notice.key + 'x' }) !== '', '★ said once: "Keep it" ends it for this version, not for the next');
   if (ls === undefined) delete globalThis.localStorage; else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: ls });
-  const T = JSON.parse(readFileSync(new URL('../src/brain/model-results.json', import.meta.url), 'utf8'));
+  const T = structuredClone(SHIPPED);
   T.models['gemini-3.8-flash'] = { version: 'gemini-3.8-flash', build: { round: 'r', passed: true, facts: 80, seconds: 20 } };
   MR.__setModelResults(T);
   ok(llm.isBuildLaneModel('gemini', 'gemini-3.7-flash') && (await models(`?domain=${D}`)).build.line.notice === null, '★ once 3.8 passes, both names are simply tested');
@@ -360,7 +368,7 @@ console.log('§8 a version nobody tested is said, and never replaced by itself')
   MR.__setModelResults({ rounds: {}, models: { 'a/good': { version: 'a/good-20260901', build: { round: 'r', failed: '4 of 9 test plans could not be used' } }, 'claude-haiku-5-5': T.models['claude-haiku-5-5'] } });
   const v = (await models(`?domain=${D}`)).build.line;
   ok(llm.getProviderInfo().model === 'a/good' && v.notice.kind === 'failed' && v.notice.use, '★ the same for a model one tested oneself', J(v.notice));
-  MR.__setModelResults(null);
+  MR.__setModelResults(SHIPPED);
   ok(!JSON.stringify(T.models).includes('never came back'), 'a test that never came back is no failure (F4)');
   setCfg({ anthropicApiKey: 'x', activeProvider: 'anthropic' });
   const sug = (await models(`?domain=${D}`)).build.suggestion;

@@ -576,14 +576,15 @@ section('§5e. `catalogueCounts` and `chat` — counted over the population, nev
   const c = b.catalogueCounts;
   eq(c.total, b.offerable.gemini.length, 'catalogueCounts.total equals the population `offerable` serialises');
   ok(c.canBuild > 0 && c.canBuild <= c.total, 'canBuild is a non-empty subset of total');
-  ok(c.measured === c.total - 1,
-    'every hand-typed Gemini entry but Flash 3.8 (v4.24.0: Ask only, not tested yet) is measured');
+  // Flash 3.8 builds after our test of it, and Flash 3.7 is answered by it: both or neither (v4.24.0).
+  const untested = llm.isBuildLaneModel('gemini', 'gemini-3.8-flash') ? 0 : 2;
+  eq(c.measured, c.total - untested, 'every hand-typed Gemini entry is measured, but Flash 3.8 and the name it answers while it is not tested');
   eq(c.free, 0, 'no Gemini entry is free');
   // ⟨PREMISE CHANGED 2026-11-07⟩ Gemini has no chat-only entry since 3.5 Lite
   // became the default, so on a Gemini-only install every row can build. The
   // filter's exclusion is exercised over a fetched chat-only entry elsewhere
   // (test-openrouter-model-layer.js §4).
-  eq(c.canBuild, c.total - 1, 'every Gemini entry can build but Flash 3.8 (v4.24.0: Ask only, not tested yet)');
+  eq(c.canBuild, c.total - untested, 'and the same ones can build');
   eq(b.chat.startsOn.provider, 'gemini', 'chat.startsOn names the provider a new thread answers on');
   eq(b.chat.startsOn.model, b.build.model, '…and the same model the engine resolved');
   eq(b.chat.count, c.total, 'chat.count is the whole connected population — chat has no build-lane gate');

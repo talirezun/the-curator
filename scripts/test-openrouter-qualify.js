@@ -423,7 +423,8 @@ eq(llm.getProviderInfo().model, GLM, '…and so does getProviderInfo, which is w
 
 llm.recordLocalQualification(record({ outcome: 'DEFECT_OBSERVED', counts: { raw: 0, repaired: 0, unrepairable: 9, unusable: 0, notMeasured: 0, failed: 0 } }));
 eq(llm.isBuildLaneModel('openrouter', GLM), false, 'a defect record demotes it again');
-ok(llm.getDefaultModel('openrouter') !== GLM, '…and the resolved model falls back rather than staying pinned');
+// v4.24.0 (owner, decision 6): the one in use stays, its line says it failed; another price is never paid by itself.
+eq(llm.getDefaultModel('openrouter'), GLM, '…and the one in use stays until the person changes it');
 
 section('11. Invalidation on catalogue exit — void, but not destroyed');
 
@@ -707,7 +708,7 @@ section('…while the conditions that CAN clear, or that ARE the model, keep the
     callModel: caller, now: fakeNow,
   });
   eq(caller.calls(), 4, 'a NETWORK failure is not fatal — the next run may well succeed, and abandoning on one is how a good model gets a bad record');
-  eq(r.outcome, 'DEFECT_OBSERVED', '…and four outright failures are still a defect, unchanged');
+  eq(r.outcome, 'NOT_MEASURED', '…and four replies that never came say nothing about the model (money audit F4)');
 }
 {
   // A burn abort IS the model's behaviour and must stay DEFECT_OBSERVED.

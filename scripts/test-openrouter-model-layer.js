@@ -992,7 +992,8 @@ section('4. isBuildLaneModel — a chat-only model may be chatted with, never pi
   const GENERAL = Object.values(llm.OFFERABLE_MODELS).flat().filter(m => m.suitability !== 'chat-only');
   ok(GENERAL.length > 0, 'fixture sanity: the catalogue ships build-lane models too');
   for (const m of GENERAL) {
-    eq(isBuildLaneModel(m.provider, m.id), true,
+    // v4.24.0: Google answers Flash 3.7 with 3.8, so the old name builds when, and only when, 3.8 may.
+    eq(isBuildLaneModel(m.provider, m.id), m.id === 'gemini-3.7-flash' ? isBuildLaneModel('gemini', 'gemini-3.8-flash') : true,
       `control: ${m.id} (suitability "${m.suitability}") IS build-lane — the predicate does not simply say no to everything`);
   }
 

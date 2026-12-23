@@ -233,7 +233,7 @@ section('6. The module stands alone');
   const imports = [...code.matchAll(/(?:^|\n)\s*import\b[^;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1] || m[2]);
   // v4.24.0: "Change model" opens the one list of models; both are loaded by the press, never with the kit.
   const pressed = (code.match(/async function openBuildChooser\([\s\S]*?\n\}/) || [''])[0];
-  eq(JSON.stringify(imports.filter((x) => !pressed.includes("import('" + x + "')"))), JSON.stringify(['./format-usd.js']), 'the kit imports only the honest formatter — never app.js, but by the press on Change model');
+  eq(JSON.stringify(imports.filter((x) => !pressed.includes("import('" + x + "')"))), JSON.stringify(['./format-usd.js', './model-notice.js']), 'the kit imports only the honest formatter and the notice about the model — never app.js, but by the press on Change model');
   ok(!/\bfetch\s*\(/.test(code), 'the kit never fetches');
   const fn = (s) => (s.match(/function escapeHtml\(s\) \{[\s\S]*?\n\}/) || [''])[0];
   const appSrc = readFileSync(path.join(ROOT, 'src/public/next/app.js'), 'utf8');

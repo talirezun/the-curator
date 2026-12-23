@@ -3770,6 +3770,8 @@ export function makeModelGoneError(provider, modelId) {
  * Fails closed: an unknown provider or an id we do not offer returns null.
  */
 export function measurementProvenance(provider, modelId) {
+  const served = servedAs(modelId); // whose test counts: that of the model that answers
+  if (served !== modelId) return resultRecord(served)?.nowServes ? null : measurementProvenance(provider, served);
   const entry = findOfferableModel(provider, modelId);
   if (entry === null) return null;
   // Identity, not `id` equality: two entries can never share an id (the static

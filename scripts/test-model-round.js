@@ -28,7 +28,7 @@ console.log('§1 the ledger');
   const price = (m, u) => u.usd;
   const g = createGuard({ limitUsd: 1, rates, price });
   g.begin('a', ['a', 'unpriced']);
-  const call = { model: 'a', promptChars: 160_000, maxTokens: 30_000 }; // up to 0.1 + 0.3 = $0.40
+  const call = { model: 'a', promptBytes: 78_000, maxTokens: 30_000 }; // up to 0.1 + 0.3 = $0.40
   const t1 = g.open(call); const t2 = g.open(call);
   let e = null; try { g.open(call); } catch (x) { e = x; }
   ok(e instanceof RoundLimit && e.scope === 'round' && e.curatorDeterministic === true, '★ two open calls hold $0.80: a third that could pass $1 is not made', e && e.message);
@@ -122,7 +122,7 @@ writeFileSync(path.join(TMP, 'r.json'), J({ version: 1, rounds: { old: { date: '
 }
 console.log('§3 the hard stop');
 {
-  net.usage = { prompt_tokens: 400_000, completion_tokens: 120_000 }; // a model that thinks at length: about $0.13 a call
+  net.usage = { prompt_tokens: 9000, completion_tokens: 130_000 }; // a model that thinks at length, up to its published most: about $0.08 a call
   const r = await round({ limitUsd: 1, perModelUsd: 1 });
   ok(r.guard.spent <= 1 && r.stopped && /STOPPED: Stopped before a call that could pass \$1/.test(said.join('\n')), '★ stops before the limit and says so', J([r.guard, said.slice(-2)]));
   net.drop = true;
@@ -153,7 +153,7 @@ console.log('§5 a crash and a restart');
     import { createGuard } from ${J(new URL('./model-round/guard.mjs', import.meta.url).href)};
     const g = createGuard({ limitUsd: ${limit}, rates: () => ({ input: 1, output: 10 }), price: (m, u) => u.usd, ledger: ${J(file)} });
     g.begin('a', ['a']);
-    try { g.open({ model: 'a', promptChars: 160000, maxTokens: 30000 }); } catch (e) { console.log(e.message); process.exit(3); }
+    try { g.open({ model: 'a', promptBytes: 78000, maxTokens: 30000 }); } catch (e) { console.log(e.message); process.exit(3); }
     console.log('SENT'); process.kill(process.pid, 'SIGKILL');`], { encoding: 'utf8' });
   const a = child(1); const b = child(1); const c = child(1); const d = child(1);
   ok(a.signal === 'SIGKILL' && b.signal === 'SIGKILL' && /SENT/.test(a.stdout + b.stdout), 'two starts died in the middle of a call', J([a.status, a.stderr]));
@@ -163,10 +163,10 @@ console.log('§5 a crash and a restart');
   const G = (f) => createGuard({ limitUsd: 5, rates: () => ({ input: 1, output: 10 }), price: (m, u) => u.usd, ledger: f });
   let g = G(file); ok(Math.abs(g.before - 0.8) < 1e-9, 'half a last line: that call was not sent yet');
   let e = null; try { G(file); } catch (x) { e = x; } ok(e && /already running/.test(e.message), '★ two rounds at once: the second sends nothing');
-  g.begin('a', ['a']); g.open({ model: 'a', promptChars: 160000, maxTokens: 30000 }).close({ usd: 0.1 }); g.end();
+  g.begin('a', ['a']); g.open({ model: 'a', promptBytes: 78000, maxTokens: 30000 }).close({ usd: 0.1 }); g.end();
   g = G(file); ok(Math.abs(g.before - 0.9) < 1e-9 && !existsSync(file + '.lock.x'), 'after it the ledger reads on', g.before); g.end();
   ok(!existsSync(file + '.lock'), 'the lock goes with the round');
-  const zero = path.join(TMP, 'zero.jsonl'); g = G(zero); g.begin('a', ['a']); g.open({ model: 'a', promptChars: 160000, maxTokens: 30000 }).close({ usd: 0 }); g.end();
+  const zero = path.join(TMP, 'zero.jsonl'); g = G(zero); g.begin('a', ['a']); g.open({ model: 'a', promptBytes: 78000, maxTokens: 30000 }).close({ usd: 0 }); g.end();
   ok(Math.abs(readLedger(zero).spent - 0.4) < 1e-9, 'a reply that says it used nothing is not believed');
   writeFileSync(file, readFileSync(file, 'utf8').replace('"k":"open"', '"k":"op'));
   e = null; try { G(file); } catch (x) { e = x; } ok(e && /damaged \(line 1 /.test(e.message) && !existsSync(file + '.lock'), '★ a damaged ledger: nobody knows what was spent, nothing is sent', e && e.message);

@@ -596,7 +596,7 @@ ok(out.status === 200 && out.json.providerSwitched === false && out.json.activeM
 // The old per-provider route still exists and is deliberately unchanged.
 const legacy = await fetch(`${BASE}/api/config/api-keys/model`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ provider: 'gemini', model: 'gemini-3.7-flash' }),
+  body: JSON.stringify({ provider: 'gemini', model: 'gemini-3.6-flash' }), // 3.7 is answered by the untested 3.8 now
 });
 const legacyJson = await legacy.json();
 ok(legacy.status === 200 && legacyJson.activeProvider === 'anthropic',
