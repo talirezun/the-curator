@@ -282,7 +282,7 @@ try {
   await delay(600);
   const b5 = await words('#reader-root');
   step('b5 G4: GitHub token works; "can’t undo a backup"; no branch, no git client prose in Simple', /GitHub token works/.test(b5) && /can’t undo a backup/.test(b5) && !/\bbranch\b|git client/i.test(b5), b5.slice(0, 400));
-  step('b5 H4 (v4.23.0, one version): the folder has its row for everyone, and says so when no backup has recorded it; Show in Finder opens the folder', /This folder\s*not recorded yet/.test(b5) && !/\/var\/folders|\/Users\//.test(b5) && /your knowledge folder/.test(b5) && /Show in Finder/.test(b5), b5.slice(0, 400));
+  step('b5 H4: the folder has its row; with no path recorded it is “your knowledge folder”, never “not recorded yet”; Show in Finder opens it', /This folder\s*your knowledge folder/.test(b5) && !/not recorded yet/.test(b5) && !/\/var\/folders|\/Users\//.test(b5) && /Show in Finder/.test(b5), b5.slice(0, 400));
   await shot('b5-connection-drawer', { keepScroll: true });
   await esc();
   await pressAt('#syn-cn-rename');

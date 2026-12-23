@@ -146,7 +146,7 @@ section('§5 the panels');
   ok(k.Repository === 'github.com/you/k · private' && k.Branch === 'main', 'the connection panel: repository and branch', JSON.stringify(k));
   ok(k['This folder'] === '~/Knowledge · can’t change while connected', 'the bound folder, for everyone', k['This folder']);
   ok(k['On GitHub'] === '312 files', 'the number of files on GitHub', k['On GitHub']);
-  ok(/not recorded yet/.test(M.connectionFacts({ repo: 'r', branch: 'main', folder: null, remoteFiles: null, thisName: '', others: [] }).map((f) => f.v).join()), 'no folder recorded: said, not guessed');
+  ok(/^your knowledge folder · can’t change while connected$/m.test(M.connectionFacts({ repo: 'r', branch: 'main', folder: null, remoteFiles: null, thisName: '', others: [] }).map((f) => f.v).join('\n')), 'no folder recorded: “your knowledge folder”, never a guessed path');
   const body = P.connectionDrawerBody(facts, false, 'Show in Finder', null, M.tokenFact({ token: 'works', tokenEndsAt: new Date(Date.now() + 243 * 864e5).toISOString() }));
   const bw = words(body);
   ok(/Open GitHub access/.test(bw) && !/Replace/.test(bw), 'one door to the token, no second Replace');

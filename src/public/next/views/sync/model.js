@@ -574,7 +574,7 @@ export function connectionFacts(f) {
   return [
     { k: 'Repository', v: 'github.com/' + f.repo.replace(/^github\.com\//, '') + (f.remotePrivate === true ? ' · private' : '') },
     { k: 'Branch', v: f.branch },
-    { k: 'This folder', v: (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' },
+    { k: 'This folder', v: (f.folder || 'your knowledge folder') + ' · can’t change while connected' },
     ...(f.remoteFiles !== null ? [{ k: 'On GitHub', v: files(f.remoteFiles) }] : []),
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];

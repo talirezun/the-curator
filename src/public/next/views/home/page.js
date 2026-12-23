@@ -72,7 +72,7 @@ function needIcon(it) {
   if (it.brain === 'you') return 'you';
   if (/^left:github:/.test(key)) return 'key';
   if (it.brain === 'setup') return 'key';
-  if (/^left:agent:/.test(key) || (it.snoozeWord && !/^left:/.test(key))) return 'harness';
+  if (/^left:harness:/.test(key) || (it.snoozeWord && !/^left:/.test(key))) return 'harness';
   return 'project';
 }
 

@@ -66,8 +66,8 @@ const ownerCarry = { projects: [project], tasks: { ok: true, on: true, counts: {
 const question = { kind: 'tasks', domain: 'early-computing', project: 'exhibit-site', tasks: [{ id: 'T-001', why: 'blocked', question: 'May I test on the real kiosk on Thursday?' }] };
 const team = { enabled: true, connections: [{ id: 'c1', label: 'Lab Notes', local_domains: ['early-computing'], pending_pages: 23, estimate: { push: { pages: 23, usdLow: 0.015, usdHigh: 0.18 } } }] };
 const item = (key, kind, level, title, detail) => ({ key, kind, level, title, detail, target: { section: 'github' }, section: 'connect', projects: [] });
-const badLeft = { known: true, projects: [], items: [item('agent:antigravity', 'agent', 'red', 'Antigravity', 'It failed to connect on this computer'), item('github:sb:c1', 'github', 'amber', 'Lab Notes · GitHub access', 'GitHub refused this token'),
-  item('project:early-computing/engine-sim', 'project', 'amber', 'engine-sim', 'Agents don’t know this project yet'), item('agent:claude-desktop', 'agent', 'amber', 'Claude app', 'Lost its connection'), item('project:early-computing/exhibit-site', 'project', 'grey', 'exhibit-site', 'Update available · agent instructions')] };
+const badLeft = { known: true, projects: [], items: [item('harness:antigravity', 'agent', 'red', 'Antigravity', 'It failed to connect on this computer'), item('github:sb:c1', 'github', 'amber', 'Lab Notes · GitHub access', 'GitHub refused this token'),
+  item('project:early-computing/engine-sim', 'project', 'amber', 'engine-sim', 'Agents don’t know this project yet'), item('harness:claude-desktop', 'agent', 'amber', 'Claude app', 'Lost its connection'), item('project:early-computing/exhibit-site', 'project', 'grey', 'exhibit-site', 'Update available · agent instructions')] };
 const badSync = { configured: true, needs: [{ id: 'last-run-failed', code: 'sync-push-refused' }, { id: 'secret-in-repo' }] };
 
 // ── A project, and Backup ─────────────────────────────────────────────────
@@ -117,6 +117,13 @@ for (const p of PAGES) {
     ok(m.words > 5 && m.words <= p.words && m.controls <= p.controls, `${p.page}, ${day}: ${m.words} words of ${p.words}, ${m.controls} controls of ${p.controls}`, m);
     if (day === 'bad' && p.needs !== null) ok((p.rows ? (p.bad().match(p.rows) || []).length : m.needs) === p.needs, `${p.page}: every one of its ${p.needs} needs is on the page`, m);
   }
+}
+
+{
+  // Setup's own key of an agent is `harness:<id>` (views/setup/left.js): its row wears the agent's icon, not a project's.
+  const row = (/<li[^>]*data-need="left:harness:antigravity"[\s\S]*?<\/li>/.exec(PAGES.find((p) => p.page === 'Home').bad()) || [''])[0];
+  const { icon } = await import(new URL('shared/icons.js', N));
+  ok(row.includes(icon('harness', { size: 16 })) && !row.includes(icon('project', { size: 16 })), 'an agent that can’t work wears the agent’s icon', row.slice(0, 300));
 }
 
 console.log('\n§2 the measure itself');
