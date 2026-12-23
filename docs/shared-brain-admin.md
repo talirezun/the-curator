@@ -273,7 +273,7 @@ Combine aggregates contributions into the shared wiki. It runs locally on your c
 
 **Team's brain** → the Shared Brain's name → **Combine what people sent** ⓘ (button **Combine…**; it was *Run combine*; the row was called *Combine new sends into the shared wiki* until v4.11.1) — an admin row on the page, beside Send and Get updates, not inside a disclosure. Its state says what waits: *● N people sent since* (a grey dot — work is there, nothing is wrong), *Nothing new to combine · as of ‹age›* (no button), or *○ Not run yet · nobody has sent* on a new brain. A confirm step says what it does before anything runs.
 
-**Who wrote it** (Pro: a table — Person, **Pages sent**, **Share of pages sent** ⓘ, **Sends** ⓘ, Last sent, First sent; *Nobody has sent yet* before the first send) shows shares that always add up to 100% (largest remainder), and **This connection** is one block in both modes: the GitHub token's state, checked when the page opens in the same read as Who wrote it (*✓ GitHub token works · checked just now*, or *○ Can't check now* offline), then in Pro the repository as *owner/name · branch*, your copy by name, the last combine, pages that failed to send and *Admin code · kept on this computer* (v4.11.1).
+**Who wrote it** (one row per person, with **Pages sent** and **Share of pages sent** ⓘ; **Sends** ⓘ, last and first sent are in the person's panel; *Nobody has sent yet* before the first send) shows shares that always add up to 100% (largest remainder), and **This connection** is one block: the GitHub token's state, checked when the page opens in the same read as Who wrote it (*✓ GitHub token works · checked just now*, or *○ Can't check now* offline), and its panel has the repository (a link) and its branch, or *Where it lives: a folder on this computer*.
 
 ### Frequency recommendations
 
@@ -303,7 +303,7 @@ That's it. No new tokens, no admin action in the Curator.
 
 ### Re-displaying the invite code
 
-Lost the token? It is on the Shared Brain's page in both modes: **Team's brain** → the Shared Brain's name → **Invite someone** → **Copy invite code** (the invite helper also links the repository's Collaborators settings and says which GitHub token each person needs). It is there for as long as you are the admin, and needs no Pro (the new brain's *Before your first send* steps were retired in v4.11.1). (Through v4.9 the older door was the connection card → **Admin controls — admin code & member revocation** → **Show invite code**, v3.0.5+.) The invite code is never your admin code: the admin code is secret and shown once, the invite code is pure metadata. The token is deterministic (pure metadata), so re-generating from the connection's stored settings reproduces the original — safe to show any time, safe to share with anyone.
+Lost the token? It is on the Shared Brain's page: **Team's brain** → the Shared Brain's name → **Invite someone** → **Copy invite code** (the invite helper also links the repository's Collaborators settings and says which GitHub token each person needs). It is there for as long as you are the admin, (the new brain's *Before your first send* steps were retired in v4.11.1). (Through v4.9 the older door was the connection card → **Admin controls — admin code & member revocation** → **Show invite code**, v3.0.5+.) The invite code is never your admin code: the admin code is secret and shown once, the invite code is pure metadata. The token is deterministic (pure metadata), so re-generating from the connection's stored settings reproduces the original — safe to show any time, safe to share with anyone.
 
 > Note for connections created before v3.0.5: the data-handling-terms choice wasn't stored back then, so the re-displayed token defaults to *member retains*. If your brain uses the *organisational* IP mode, share your originally generated token instead (the card shows a caution in this case).
 
@@ -548,7 +548,7 @@ The `admin_token` is the one privileged credential in your Shared Brain. It gate
 | See who has contributed | Card → **Admin controls — admin code & member revocation** → Revoke panel, or `GET /api/sharedbrain/:id/members` (v3.0.5+). For counts only, without opening the revoke panel: Card → **"Group & sharing details"** |
 | Revoke a member | The page's **Who wrote it** → the person's drawer → **Revoke…**; or `POST /api/sharedbrain/:id/revoke` |
 | Rotate the admin code | The page's **This connection** → **Rotate…** (admin only; since v3.43.0 the control appears only on a connection that already HOLDS one, and asks for the current token). There is no GENERATE path here any more — see §9. |
-| Re-display the invite code | The page's **Invite someone** → **Copy invite code** (both modes, any time); or `POST /api/sharedbrain/generate-invite` |
+| Re-display the invite code | The page's **Invite someone** → **Copy invite code** (any time); or `POST /api/sharedbrain/generate-invite` |
 | Check combine stats | `meta/state/last-synthesis.json` in the repo |
 | Read the audit log | `state/revocations.jsonl` in the repo |
 | Compliance / GDPR ref | [`docs/shared-brain-compliance.md`](shared-brain-compliance.md) |

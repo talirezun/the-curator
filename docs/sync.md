@@ -382,15 +382,15 @@ These are **not** needs, only states: changes waiting to come in from another co
 
 **Back up now** is the page's one button, at the top right: at rest, when changes are old (the line is amber) and while it works (**Backing up…**). It is the primary (filled) button only when there is something to send or a need. After a failure or a question the button stands under the picture's line instead (**Try again**; **Cancel**, **Show the pages**, **Delete them**). **Rename** is in this computer's box.
 
-**The rows** (Simple has no tabs):
+**The rows:**
 
 - **Original files** — *97 original files are only on this computer*, marked ○ **Not in the backup**, with **See which files ›** (see below). The full text kept from them does go to GitHub.
 - **Automatic backup** — *Every 15 min, this computer only*; its drawer has the switch (below).
-- **Connection** — the repository and the token's state (*GitHub token works*); it opens the connection drawer: the repository, the folder (*your knowledge folder*, with **Show in Finder** — or **Show in Explorer** on Windows; it can't change while connected; Pro shows its path and the branch), the token with **Open GitHub access**, and **Disconnect…** (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
+- **Connection** — the repository and the token's state (*GitHub token works*); it opens the connection drawer: the repository, the folder (*your knowledge folder*, with **Show in Finder** — or **Show in Explorer** on Windows; it can't change while connected; with the repository and the branch and the number of files on GitHub), the token with **Open GitHub access**, and **Disconnect…** (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
 
-**With Pro on** the same page adds tabs below the picture, each only when it holds something: **Now** (the needs and the rows), **Changes ↑14 ↓3** (only when something moves: **Send only**, **Get only**, a **By domain** table and a **Files** table with a filter; the list shows the first 50, **Show all** for the rest, and stops at 200 files; the counts are always complete) and **Connection** (the drawer's facts on the page).
+**The changes panel.** Press **N to send ›** in the picture (when nothing waits to be sent, **N to bring in**). It holds **Send only**, **Get only**, a **By domain** table and a **Files** table with a filter (first 50 files, **Show all** for the rest, stops at 200; the counts are always complete). The same page for everyone; there are no tabs.
 
-**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the door to Setup after a token error, *Two back up histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, in or above the picture, whichever tab is selected.
+**Nothing that asks you something or tells you what happened is behind a panel.** The deletion question, every error with its technical detail, the door to Setup after a token error, *Two back up histories over one folder*, *Waiting on another write* and the result of a run stand on the page, in or above the picture. When **Send only** or **Get only** is refused, the reason is there with **Send only or Get only ›**.
 
 **One counting rule.** A file Backup never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in no count; the picture says how many there are (*N files look like keys or passwords, so Backup never sends them*).
 
@@ -439,9 +439,9 @@ These three are written only when the backup sends something else, so they never
 **They are not counted as your changes.** A backup that only refreshes this time-and-open record is app bookkeeping, like the app's own `.gitignore`: it is left out of *Backed up — sent N changes*, out of the commit's change count, and — when another computer's file changed only in these two keys — out of *N changes waiting on GitHub* and *brought in N*. The file still travels; only the count leaves it out. A change of its name or of the automatic-backup setting counts like any other change.
 
 
-### Advanced — one-way operations (Pro)
+### Advanced — one-way operations
 
-**Send only** and **Get only** are on the **Changes** tab with Pro on. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
+**Send only** and **Get only** are in the changes panel behind **N to send**. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
 
 - **Send only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other computer has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Get only** or **Back up now** first.
 - **Get only** — downloads remote changes to this computer without pushing yours. Use when you're sure this computer has nothing new to share.
@@ -470,7 +470,7 @@ With two computers in use, **Back up now** has to run on both before a handoff r
 
 **What it never touches.** Your wiki pages, the brief and foundations, conversations, source files, your project's code, your `main` branch, your working copy and Backup's index. It does not change what **Back up now** does. On GitHub it adds one branch per computer, `curator-state/<computer>`, in the same private repository, holding only that computer's own files; on this computer it keeps what it received in a read-only cache **outside** your knowledge folder (`<user data>/.state-lane/cache`), never inside the git folder whose settings hold the GitHub token. It reads only computers that are listed in the backup's `.curator/computers/` records, within caps (64 computers, 5,000 files and 64 MB per branch).
 
-**How it is shown.** A handoff or task that arrived this way carries the route mark **kept in step · 2 min ago** (Pro calls it the fast lane). A computer's own saves are always read from its own files first; another computer's copy is used when this computer's own copy does not extend it, and is never written into your knowledge folder.
+**How it is shown.** A handoff or task that arrived this way carries the route mark **kept in step · 2 min ago** (the fast lane). A computer's own saves are always read from its own files first; another computer's copy is used when this computer's own copy does not extend it, and is never written into your knowledge folder.
 
 **When it pauses, and says why.** GitHub refused the token (until a Back up now works); you are offline (it retries with a longer wait); this disk was copied from another computer (it never sends under another computer's name, and stays stopped until you turn it off and on); git older than 2.29 (it does not run); the sync folder is not the one Backup was connected with. A pause never changes Backup, and receiving continues where it can.
 

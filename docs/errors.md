@@ -260,7 +260,7 @@ Code `file_on_remote`. Setup was about to create `CLAUDE.md`, `AGENTS.md` or `.c
 
 ## Setup: refusals when connecting an agent harness
 
-Setup's installer says what it did not do, in plain words in Simple and with the code in Pro. A refusal is never Pro-only, and it is never an error of your computer: it is Setup declining to write where it is not sure. Nothing is changed when it refuses. For what connecting is, see [Connect an agent harness](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+Setup's installer says what it did not do, in plain words, with the code in the fold **Technical details**. A refusal is never hidden, and it is never an error of your computer: it is Setup declining to write where it is not sure. Nothing is changed when it refuses. For what connecting is, see [Connect an agent harness](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 | Code | What it means | What to do |
 |---|---|---|

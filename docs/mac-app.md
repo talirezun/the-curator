@@ -58,8 +58,8 @@ There are **two** Mac shapes, both current, and this page covers both.
 | How it updates | **In the app** — Settings → General → *Check for updates* → **Download and install** ([§ Updating](#updating-the-packaged-app)) | Settings → General → *Check for updates*, which runs `git` against the checkout |
 | Install mode reported by System Check | *Packaged app* | *Source install (git checkout)* |
 
-Which one you have is not a guess: with **Pro** on, **Settings › General** says it on the
-**This install** line under Software update, and in the **Install mode** row of the System check table.
+Which one you have is not a guess: the end of **Software update**'s ⓘ (**Settings › General**) says it, and so does
+the **Install mode** row of **Every check** under System check.
 
 **In one line, and it is the same line for both:** what you launch is a *shell*
 around the same server, and neither shell owns your knowledge. That lives in a
@@ -362,12 +362,9 @@ it.
 
 ## Simple and Pro
 
-*Since v4.2.0.* The app opens in the **simple** view. The **Pro** switch on the left rail, directly
-above **Settings** (also **Settings › General › Pro mode**), shows every detail and control, in tables. It is
-free, and no warning, cost or result is ever hidden in the simple view (since v4.3.0 the two are
-different layouts of the same data); it is saved on this Mac only, and today it changes the
-**Projects** page and, since v4.4.0, a **domain's page**. The same switch is in the
-Windows app and the browser install. Full description:
+The **Pro** switch on the left rail, directly above **Settings**, changes **Home** only: off shows your
+knowledge and the next thing to do; on shows the work of all your agents over time. Every other page is
+one version. It is free, and saved on this computer only. Full description:
 [user guide §7c](user-guide.md#7c-simple-and-pro).
 
 ---

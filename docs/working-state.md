@@ -1939,7 +1939,7 @@ what that measurement's own *"shape rather than a measured constant"* caveat ant
 **There is an in-app view.** The **Projects** rail item (until v4.3.0 *Context*, the page *Project
 context*) renders the store — every project's foundations, its brief, its handoffs and its
 journal, browsable without an MCP client at all — and opens on the project written to most recently.
-**Since v4.3.0 it is one header with a status sentence and tabs — since v4.13.0 Handoffs · Agent harnesses · What they read (Next time · Agent harnesses · What they read from round 3 to v4.12.x; Now · Agents · Project context, with
+Since v4.23.0 a project is one page with no tabs. **Before that, since v4.3.0 it was one header with a status sentence and tabs — since v4.13.0 Handoffs · Agent harnesses · What they read (Next time · Agent harnesses · What they read from round 3 to v4.12.x; Now · Agents · Project context, with
 History · Budget · Computers in Pro, before round 3) — and the numbered steps described below are the page as it was
 from v3.55.0 to v4.2.x**, kept here as the design record; the current screen, word for word, is
 [the user guide's Projects chapter](user-guide.md#project-context--what-the-screen-shows). The **Domains** view carries

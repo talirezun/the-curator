@@ -59,7 +59,7 @@ to the project's own containing domain. It's how Claude knows where to `search_w
 app only.
 
 **`get_project_context` honours your reading budget (v3.67.0), now a 7-step token ladder
-(v3.70.0).** Its default `max_bytes` is now **your reading budget** — set on the Projects page (Pro's **Budget** tab; step ④ of the Context page before v4.3.0), as
+(v3.70.0).** Its default `max_bytes` is now **your reading budget** — set on a project's page (**How much they read › Change window or budget…**), as
 Index only (0) · Lean (≈8.2k tokens / 32 KB) · Standard (≈16.4k / 64 KB) · Deep (≈32.8k / 128 KB) ·
 Large (≈65.5k / 256 KB) · Extra large (≈131k / 512 KB) · Max (≈205k / 800 KB), each figure bytes ÷ 4 as
 the app shows it since v3.76.0 — or 120 KB when you have not

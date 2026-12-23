@@ -133,7 +133,7 @@ the gap:**
   instructions** — prose in the file the tool already loads every session — which took Claude Code
   headless to **3 of 4**. Four runs per arm, headless only, one task and one model: a shape, not a
   rate ([the measurement and its limits](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
-- **Local models are not available.** Settings names them (with Pro on) in one footnote as not
+- **Local models are not available.** Settings names them in one footnote as not
   built yet. The OpenRouter connection speaks an OpenAI-*compatible* protocol — the name of a
   wire format, not OpenAI support — which is groundwork for local runtimes later, not a
   capability today.
@@ -426,8 +426,8 @@ strands of the same build.
 
 **What it is.** A one-time setup (a few minutes) that connects your knowledge folder to **your
 own private GitHub repository**. After that, daily use is one **Back up now** button; the
-Backup page says in one sentence what waits in each direction, and with Pro on its
-**Changes** tab adds **Send only**, **Get only** and the files by domain.
+Backup page says in one sentence what waits in each direction; **N to send** opens the
+changes panel with **Send only**, **Get only** and the files by domain.
 
 | Syncs | Does not back up |
 |---|---|
@@ -525,18 +525,17 @@ The cost of that is one extra click for someone who pasted a key *in order to* s
 knowingly, because the silent version moved the bill without asking.
 
 **The provider screen is one tab of Settings, *AI model & keys*** (since v4.6.0; it was four
-numbered steps under *Providers & keys* before). In **Simple** it is: one row per provider (a chip,
+numbered steps under *Providers & keys* before). On the tab: one row per provider (a chip,
 **Ready** or **Not connected**, the key's last four characters and one button, **Add key** or
 **Replace key**); **Your AI model** (a picker, with the provider and **what a typical article
 costs** — the same range a domain's Add tab shows, never a per-million rate, which is not the price
 of a tiered model — a sentence saying *why* this one is running, and a **cheapest measured** line
 with a one-press way to take it); one **Ask** row with what a typical answer costs; and the
-spending limits for duplicate scans in a sentence. **Pro** adds the instruments: the per-million
+spending limits for duplicate scans in a sentence. A closed fold, **All models and spending limits**, holds the per-million
 rates, when the price was checked, the full list of models that can build, which jobs use the
 model, **All models** (the whole catalogue with live filter counts, price bands, search, and a
 *worth testing for this job* shortlist that is a filter with a sentence attached and never a
-ranking), the model lists, the nine-run test, and the spending-limit fields. Every warning and cost
-is in both layouts.
+ranking), the model lists, the nine-run test, and the spending-limit fields. It is the same for everyone.
 
 ![Settings → Providers & keys on an install with no key yet (before v4.6.0; now Settings › AI model & keys). Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Brain, MCP server, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this computer. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your knowledge yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Ask, reads 'No models are available to Ask yet.'](images/curator-providers-keys.png)
 
@@ -1113,7 +1112,7 @@ models and a wrong sentence changes what an agent tells a user.
 |---|---|
 | **Ask modes *Dictate* and *Curate*** | Designed in full, **never built**. The Ask ships *Discover* (ask) and *Compile* (write) only. |
 | **Hiding the Dock icon** | The setting is recognised and remembered, but currently behaves the same as plain *on*. |
-| **Local models** | Settings names them (with Pro on) in one footnote as not built yet. |
+| **Local models** | Settings names them in one footnote as not built yet. |
 | **Cross-domain wikilinks** | Not supported. Domains are siloed on disk; cross-domain reasoning happens at read time. |
 | **Backup history and revert inside the app** | Not built. The history exists on disk; browsing or reverting it is a job for a git client. |
 | **Shared Brain general availability** | Gated on a structured pilot with a real group, which has not started. |
@@ -1228,7 +1227,7 @@ shipped. And deleting a page in your own domain does not remove it from the shar
 is what the erasure operation is for.
 
 **It does not run local models, and it does not support every provider.**
-Three providers ship. A local model is named in Settings (with Pro on) as not built yet. The OpenRouter connection speaks an OpenAI-compatible wire format, which is
+Three providers ship. A local model is named in Settings as not built yet. The OpenRouter connection speaks an OpenAI-compatible wire format, which is
 not the same thing as OpenAI support.
 
 **There is no Linux application.**
@@ -1288,8 +1287,8 @@ an agent opens by name when the work calls for it. A project's brief carries a
 each document has a third state too, **not at start**, and each project has its own reading
 budget — since v3.70.0, seven presets named in tokens, Index only (0) through Max (200k) — under
 the governing rule **"the right context, not all of it": an agent gets its foundations, the last
-state and the brief at the start; everything else is on demand.** The **What they read** tab says
-it in one bar (the reading budget caps only the documents set to Always read), and the **Reading budget** drawer draws that
+state and the brief at the start; everything else is on demand.** The **How much they read** panel says
+it in one bar (the reading budget caps only the documents set to Always read), and the **Change window or budget…** panel draws that
 bootstrap as a **context-window meter** — your window to scale, **your harness's share** (your own
 estimate of what the agent harness loads for itself) hatched, and
 The Curator's own share broken out layer by layer — so "the right context" is something you can
@@ -1363,10 +1362,10 @@ features.
 
 | Place | What you do there |
 |---|---|
-| **Home** | See what needs you and who is working where; press **Ask** or **Add a source** |
+| **Home** | See what needs you, ask your brain, carry on where you stopped. With **Pro** on: the work of all your agents over time |
 | **Your brain** | One subject (a domain) at a time: **Add**, **Pages**, **Health** |
 | **Team's brain** | Your Shared Brains, each on its own page with **Send**, **Get updates** and, for an admin, **Combine** |
-| **Agents' brain** | One project at a time: **Handoffs** (or **Tasks**), **Agent harnesses**, **What they read** |
+| **Agents' brain** | One project at a time, on one page: needs, who builds what, the last handoff, what they know at the start |
 
 **Setup**, **Backup**, **Pro** and **Settings** are at the foot of the rail.
 
@@ -1375,7 +1374,7 @@ account — only an API key from Google Gemini, Anthropic or OpenRouter.
 
 **How many pages you get is the model's call, not a constant.** The pinned default is measured
 at 18–20 outline pages per source and the catalogue spans 5 to 27 on the same document; Settings
-› AI model & keys prints the figure for whichever model you pick (with Pro on), beside its price.
+› AI model & keys prints the figure for whichever model you pick (in **All models and spending limits**), beside its price.
 
 **Ask plans, then reads.** On a wiki too big to read whole, a planning model first picks the pages from a card
 for each one; then your model reads them and answers. For the best answers, choose a model tagged *Recommended for Ask*: on
@@ -1468,7 +1467,7 @@ flowchart TD
 
 | Mode | Tool | Best for |
 |------|------|----------|
-| **Ask** | Built into the app | "How does X relate to Y?", synthesising across sources, multi-turn conversation — answers stream in as they are written, and with Pro on, on OpenRouter, you can watch the model reason first ([§9](user-guide.md#watching-the-answer-arrive--streaming-and-the-thinking-region)) |
+| **Ask** | Built into the app | "How does X relate to Y?", synthesising across sources, multi-turn conversation — answers stream in as they are written, and on OpenRouter you can watch the model reason first (**Show reasoning**) ([§9](user-guide.md#watching-the-answer-arrive--streaming-and-the-thinking-region)) |
 | **Visual** | [Obsidian](https://obsidian.md) graph view | Seeing the whole map, spotting clusters, browsing pages |
 | **Frontier model** | Any local MCP client — Claude Desktop, Claude Code, Cursor | Deep research over the full graph, plus reading and writing working state and a project's foundations |
 

@@ -102,9 +102,9 @@ The Curator cannot start or interrupt an agent. An agent looks at the tasks when
 
 ### What you see
 
-While one agent plans, the project's first tab is called **Tasks** instead of Handoffs. At the top stands what **Needs you**, below it one picture: **who builds what**.
+A project is one page. While one agent plans, it has a section **Who builds what**, under what **Needs you**: one picture of the goal and the agents.
 
-- **You alone:** one press per task, the goal, and a box for each agent with the task it is on and what comes after.
+- **You alone:** the goal box with one part of a bar per task (press a part to open it), and a box for each agent with the task it is on and what comes after.
 - **Several people, or more than 12 tasks:** one row per person (alone: per agent), one column per state, and four large numbers. Other people's rows say from when their facts are: *as of 14 min ago*.
 
 How to find your way:
@@ -112,18 +112,18 @@ How to find your way:
 | You press | You get |
 |---|---|
 | A task, anywhere | Its pop-up: its state, its latest handoff and its way so far. **‹** and **›** go to the next task of the list |
-| The goal | The goal and the decisions. **Read the whole plan** opens all of the plan, to read (Pro: press **SPEC.md · version N**) |
+| The goal, or the **Plan** tile | The goal and the decisions. **Read the whole plan** opens all of the plan, to read |
 | A person | Everything of theirs; the others fold to one line. Press again, or **Show all**, to let go |
 | A number, such as **14 Merged** | Those tasks; the finished ones by day |
 | **Find a task** | Type a number (*17*) or words of the title. Esc clears it |
-| A save on the time line | That save. Its pop-up can also show the tasks at that time |
-| **Earlier** | The whole page as an earlier plan had it, plan by plan. Nothing can be answered there. **Back to now** returns |
+| A save in **Every save ›** | That save. Its pop-up can also show the tasks at that time |
+| **Earlier ›** (from the second plan on) | The page as an earlier plan had it, plan by plan. Nothing can be answered there. **Back to now** returns |
 
 Amber always means **you**. With the keyboard, Tab goes from row to row and the arrow keys from task to task.
 
-**What Earlier can show.** The app keeps the state of every plan from the first plan saved with version 4.20 on. Before that there is no board, and the time line says so. Another person's work is shown as the plan of that time said it. The goal is kept with every plan too (its first 600 characters). Where another person plans, your computer has no earlier boards.
+**What Earlier can show.** The app keeps the state of every plan from the first plan saved with version 4.20 on. Before that there is no board, and the page says so. Another person's work is shown as the plan of that time said it. The goal is kept with every plan too (its first 600 characters). Where another person plans, your computer has no earlier boards.
 
-**Home › Who is working where** shows each agent with its task, and Home reads it again every 30 seconds while you look at it.
+**Home** shows what needs you; with [Pro](user-guide.md#7c-simple-and-pro) on it shows the saves of all your projects.
 
 | State | What it means |
 |---|---|
@@ -141,7 +141,7 @@ A **pull request** is a finished change that waits on GitHub. To **merge** it me
 - **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app.
 - **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a token for that repository's owner in [Setup › GitHub access](user-guide.md#github-access), under **Your code**. Without them the page says that it cannot see the repository and gives you a text to paste after the merge, and the task's pop-up leads to Setup › GitHub access; it never guesses.
 - **Asked to review is not reviewed** *(v4.20.0)*. A task in review says what the app knows: *Codex is asked to review* until the reviewer reports, then *Codex approved it* or *Codex asks for changes*. The reviewer names the builder's report it read; when the builder reports again after it, the task says *Codex reviewed an earlier state*, and the review must be done again before a merge. Only the agent the plan names as reviewer counts, never the one who built it.
-- **You can read the whole plan, also under What they read.** Every agent gets the plan when it starts, so **What they read › Plan** shows it and counts it. Where another person plans, you see their goal, decisions and tasks; the rest of their plan stays on their computer.
+- **You can read the whole plan from the Plan tile.** Every agent gets the plan when it starts, and the **Plan** tile under **What they know at the start** shows it. Where another person plans, you see their goal, decisions and tasks; the rest of their plan stays on their computer.
 - **The app never edits the plan.** After a merge the agent that plans updates it at its next `continue`; it is told what the app saw on GitHub. To change a task, tell the agent that plans. A report on a task that belongs to another agent does not move it.
 
 ### An example day
@@ -178,8 +178,6 @@ When the plan is available again, open the first agent and say `continue`.
 ---
 
 ## Situation 2: one person, two or three computers
-
-![Home, Who is working where: the computer Studio Mac with Claude Code and Antigravity, the computer Travel MacBook with Claude Code and OpenCode, and between them your backup on GitHub, kept in step](images/curator-who-is-working-where.png)
 
 <a id="what-travels"></a>
 ### What travels between your computers
@@ -219,7 +217,7 @@ flowchart LR
 
 **The fast lane** is an option beside Backup. It brings **handoffs and Tasks** to your other computers within about 2 minutes, while The Curator is open on both. It carries nothing else. For both, Backup must be connected. One thing to remember: **turning planning on, or changing who plans, travels by Backup**, so press **Back up now** on both computers after that. Everything about the fast lane: [Keep your computers in step](user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180).
 
-On the screen each thing names its route: *via Backup · 4 days ago*, *kept in step · 2 min ago*, *from the project's repository*, *this computer only*. **How it travels** on the project's page draws the routes for your own project. This computer is live; another computer is shown as of the last time something arrived from it.
+On the screen each thing names its route: *via Backup · 4 days ago*, *kept in step · 2 min ago*, *from the project's repository*, *this computer only*. This computer is live; another computer is shown as of the last time something arrived from it.
 
 **Git in two lines.** To *commit and push* means to save a version of the project's files and send it to GitHub; *git pull* brings the newest version here. You need not type it. Tell your agent: `Commit and push the files of this project`, or `Get the newest version of this project with git pull`.
 
@@ -399,8 +397,8 @@ Look at the screen first. Rows that say **Needs you** have a button that leads t
 | **Ready to start** | Connected, nothing to fix. This agent has not opened the project here yet | Say `continue` in it once |
 | **Needs you** with **Fix in Setup** | A piece is missing on this computer | Press it |
 | The agent says it has no Curator tools | It was not restarted after connecting, or is not connected here | Quit and reopen it. Then look in **Setup › Agents** |
-| The agent starts without reading the project | It was opened in another folder, or the folder has no instruction file | Open it in the project's folder. On the project's page, look at **Agent harnesses** |
-| The agent continues from **old** work | The last agent did not save, or the handoff is still on the other computer | Look at **Latest handoff** on the project's page. With two computers: **Back up now** on both |
+| The agent starts without reading the project | It was opened in another folder, or the folder has no instruction file | Open it in the project's folder. On the project's page, press **Which agent can continue here ›** |
+| The agent continues from **old** work | The last agent did not save, or the handoff is still on the other computer | Look at **The last handoff** on the project's page. With two computers: **Back up now** on both |
 | **Orchestrate this project** is not there | Fewer than two agents have saved on this project | Say `continue` in a second one and ask it to save |
 | **No tasks yet** | The agent that plans has not written them | Say `continue` in it and name your goal |
 | A task is planned, but the agent does not see it | The plan, or the fact that one agent plans, has not arrived on that computer | **Back up now** on both computers, then `continue` |

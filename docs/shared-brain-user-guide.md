@@ -286,7 +286,7 @@ amber Send row is the next step; **Get the group's updates** reads *○ Nothing 
 nobody has sent and nothing was combined, and Combine reads *○ Not run yet · nobody has sent*. The
 text below is kept as the record of v4.7.0–v4.11.0.
 
-Until then, a new brain's page in **Team's brain** opened with **Before your first send** steps, in Simple and Pro alike: a done step
+Until then, a new brain's page in **Team's brain** opened with **Before your first send** steps: a done step
 shows ✓, the rest are numbered, each ticks from what has really happened, and the list leaves once
 every step is done. Until then, the group's shared wiki stays empty.
 
@@ -323,10 +323,10 @@ guide). **Close** puts focus back on the button that opened it.
 ### Inviting someone later (admin, v4.7.0)
 
 Inviting is not only a setup step. Every GitHub brain you are the admin of has a permanent
-**Invite someone** button on its page in **Team's brain**, in Simple and Pro alike, long after the Next
+**Invite someone** button on its page in **Team's brain**, long after the Next
 steps checklist has gone. **Invite…** opens the same invite helper (press it again to close it):
 add the person as a collaborator on GitHub, **Copy invite code** and send it to them, and tell them
-which GitHub token they need. Nothing about inviting needs Pro.
+which GitHub token they need. 
 
 ---
 
@@ -341,11 +341,11 @@ which GitHub token they need. Nothing about inviting needs Pro.
 |---|---|
 | **What leaves this computer** | One sentence: an AI summary of each new or changed page in the domains you chose — never your sources, and never your other domains — and where it goes. |
 | **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* With nothing waiting, **Send…** does nothing. The outcome under the row says **Sent.** only when pages were sent; a send whose every page failed says **Nothing was sent.** (they retry on the next send), and one that found nothing changed says **Nothing new to send.** When a whole domain's push failed, the outcome is an attention notice that says so: **Nothing was sent: 1 domain failed.**, or **Sent, but 1 domain failed.** when another domain's pages went. |
-| **Combine what people sent** ⓘ *(admin, both modes; it was *Run combine*)* | What waits (*● 1 person sent since*, a grey dot: work is there, nothing is wrong), *Nothing new to combine · as of ‹age›*, or *○ Not run yet · nobody has sent*. It is free. **Combine…** asks first, then merges every pending contribution into the shared wiki. A reading that turns ten minutes old while the page is open is redrawn as *None seen · as of ‹age›* and keeps Combine. |
-| **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite code with **Copy invite code**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
+| **Combine what people sent** ⓘ *(admin; it was *Run combine*)* | What waits (*● 1 person sent since*, a grey dot: work is there, nothing is wrong), *Nothing new to combine · as of ‹age›*, or *○ Not run yet · nobody has sent*. It is free. **Combine…** asks first, then merges every pending contribution into the shared wiki. A reading that turns ten minutes old while the page is open is redrawn as *None seen · as of ‹age›* and keeps Combine. |
+| **Invite someone** *(admin of a GitHub brain)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite code with **Copy invite code**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last got updates and the read-only `shared-…` domain it fills. **Get updates** runs at once (it spends nothing). |
 | **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next send**. |
-| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: your GitHub token with **Open GitHub access**, the one place where it is replaced ([Setup › GitHub access](user-guide.md#github-access)). A rejected token is a notice on the page as well, with **Fix in Setup**. |
+| **This connection** *(GitHub brains)* | ONE block. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). The › opens a panel: the repository (a link) and its branch, or *Where it lives: a folder on this computer*, then your GitHub token with **Open GitHub access**, the one place where it is replaced ([Setup › GitHub access](user-guide.md#github-access)). A rejected token is a notice on the page as well, with **Fix in Setup**. |
 | **Leave this Shared Brain…** | **Leave ‹name›…** (in **This connection**) shows today's consequences before anything happens (see [Leaving a Shared Brain](#leaving-a-shared-brain)). |
 
 **The price of a Send** is a typical range for the pages waiting, on the model that will summarise
@@ -358,21 +358,11 @@ a floor. A free model says it is free; a model whose price is not published says
 estimate; with no API key the row says to add one in Settings. Every confirm says that Send spends API
 credits, whatever the estimate. **Combine is free** (v4.22.0): it asks no AI.
 
-**The admin in Simple.** An admin finishes their own new brain in Simple, and keeps running it there:
-Send, **Combine**, **Invite someone** and Get updates are all on the page. One quiet line names
-what stays in Pro — *"You are this brain’s admin. Rotating the admin code and removing a member are
-in Pro."* — with **Turn on Pro ›**. Whatever those two tools say stays on screen in Simple too: the
-new admin code, shown once; a removal's panel and its outcome (in Simple a member is named without
-their short id; the confirmation code you type still contains it); a confirm opened in Pro. An admin
-token you have typed into the rotate or removal field stays in it when you switch Pro on or off.
+**The admin.** An admin does everything on this page: Send, **Combine**, **Invite someone**, Get updates, **Rotate admin code…** and removing a member (**Revoke…**, in that person's panel under **Who wrote it**). The new admin code is shown once; a removal asks for your admin code and a typed confirmation, and its outcome stays on screen.
 
-**Another group.** **Join a Shared Brain…** and **Start a new Shared Brain…** are reached from **Team's brain**, so joining or starting a brain also finishes in Simple.
+**Another group.** **Join a Shared Brain…** and **Start a new Shared Brain…** are reached from **Team's brain**.
 
-**What Pro adds**, on the same page: a strip of six figures (**To send · Skipped · Members ·
-Your share · Read-only copy · Combine**); the **Who wrote it** table (each member by display name, *you* for
-yourself, never an internal id; pages, share, last push; **Revoke…** per member for an admin); the
-**Admin** card (**Combine**, **Invite someone** — the same as Simple's — and **Admin code** with **Rotate admin code…**); the list of your Shared Brains stays one press away. Pro reads who wrote it from GitHub only while the
-page is shown.
+**The same page for everyone.** The Pro switch changes nothing here. Figures such as *Sends* and *First sent* stand in each person's panel. On a domain's **Shared Brain** tab, one line, *Who wrote it, the admin code and this connection are on the Shared Brain page. Open it ›*, leads to the page.
 
 ### For members
 
@@ -396,9 +386,9 @@ Same as members, plus a periodic Combine (recommended weekly):
 
 | Action | Where | When |
 |---|---|---|
-| **Combine…** | The **Combine new sends into the shared wiki** row, in Simple and Pro (and the *Combine, so the shared wiki fills* step on a new brain) | Weekly, or after a batch of sends from your group. Its confirm says what it does before anything runs. |
-| **Revoke…** | Pro: the **Who wrote it** table | When someone requests GDPR erasure or must be fully removed. Asks for your admin code and a typed confirmation, then streams the irreversible erasure and rebuild. |
-| **Rotate admin code…** | Pro: the **Admin** card / **This connection** | If the admin code leaked. Needs the current token; the new one is shown once, in both modes. |
+| **Combine…** | The **Combine new sends into the shared wiki** row (and the *Combine, so the shared wiki fills* step on a new brain) | Weekly, or after a batch of sends from your group. Its confirm says what it does before anything runs. |
+| **Revoke…** | **Who wrote it** › the person's panel | When someone requests GDPR erasure or must be fully removed. Asks for your admin code and a typed confirmation, then streams the irreversible erasure and rebuild. |
+| **Rotate admin code…** | **This connection** › its panel | If the admin code leaked. Needs the current token; the new one is shown once. |
 
 Detailed admin operations (combine cadence, member management, admin-token security, revocation) are in [`docs/shared-brain-admin.md`](shared-brain-admin.md).
 
@@ -549,10 +539,10 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 | What to do next on a new brain | The page's amber **Send** row (the first-send checklist was retired in v4.11.1) |
 | Send your contributions | **Team's brain** → the Shared Brain's page → **Send your contributions** → **Send…** |
 | Get the group's updates | The page → **Get the group’s updates** → **Get updates** |
-| Combine (admin; it was Run combine) | The page → **Combine new sends into the shared wiki** → **Combine…** (both modes) |
-| Invite people (admin) | The page's **Invite someone** button (the invite helper, both modes, any time); on a new brain also Next steps → **Invite…** |
-| See the group's size / your share | Pro: the page's figure strip and **Who wrote it** table |
-| Revoke a member (admin) | Pro: the page's **Who wrote it** table → a person's drawer → **Revoke…** (shown only when the connection has an admin code). The curl equivalent is in [`shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-member-article-17) |
+| Combine (admin; it was Run combine) | The page → **Combine new sends into the shared wiki** → **Combine…** |
+| Invite people (admin) | The page's **Invite someone** button (the invite helper, any time); on a new brain also Next steps → **Invite…** |
+| See who wrote what, and your share | The page → **Who wrote it** |
+| Revoke a member (admin) | The page → **Who wrote it** → a person's panel → **Revoke…** (shown only when the connection has an admin code). The curl equivalent is in [`shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-member-article-17) |
 | See whether your GitHub token still works, and until when | Open the page (it is checked then), or Setup › **GitHub access** |
 | Replace the GitHub token | Setup › **GitHub access** → that Shared Brain's row → **Replace…** |
 | Leave the brain on this computer | The page → **This connection** → **Leave ‹name›…** (removes the connection only; your local files, including the read-only copy, stay) |
