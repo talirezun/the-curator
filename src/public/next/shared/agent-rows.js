@@ -42,6 +42,7 @@ export function rowOfAgent(rows, agent) {
  */
 export function agentRows(agents, orch = null) {
   const list = (agents || []).filter((a) => a && str(a.agent));
+  if (!orch && list.length && list.every((a) => Array.isArray(a.names))) return list;   // rows already: who plans keeps its stored name
   const claudeOn = new Map();   // computer → its known Claude that saved last
   for (const a of list) {
     const l = labelOf(a).toLowerCase(); const pc = computerOf(a);

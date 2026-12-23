@@ -118,6 +118,7 @@
 @media (max-width: 600px) {
   .kit-row { flex-wrap: wrap; row-gap: var(--space-3); }
   .kit-row-text { flex: 1 1 calc(100% - 24px); }
+  .kit-row-ic + .kit-row-text { flex-basis: calc(100% - 28px - var(--space-6)); }   /* the tile stands beside its words, not on a line of its own (v4.24.0) */
   .kit-row-status { margin-left: auto; }
   .kit-row-ctl { margin-left: auto; flex-wrap: wrap; }
   /* G12 (p2): a row with no chip or action keeps its chevron at the right

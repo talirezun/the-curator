@@ -197,7 +197,7 @@
 .prj-save-text { font-size: var(--text-sm); line-height: var(--leading-normal); }
 .prj-grid-names { display: flex; flex-direction: column; min-width: 0; }
 .prj-grid-rsub { font-size: var(--text-xs); color: var(--text-3); }
-.prj-grid-code.prj-sub { margin: var(--space-5) 0 0; display: flex; align-items: center; gap: var(--space-2); }
+.prj-grid-code.prj-sub { margin: var(--space-5) 0 0; }
 
 /* v4.17.0 (SIMPLIFY #27): the grid stacks by the room IT has, not the window's —
    at a 900 px window the main column is ~580 px and the columns scrolled sideways
