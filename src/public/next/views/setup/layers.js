@@ -9,7 +9,7 @@
 // A warning, a cost or an outcome is on the page; the GitHub tokens' figures are
 // in one fold.
 
-import { button, linkButton } from '../../shared/button.js';
+import { button, infoTip, linkButton } from '../../shared/button.js';
 import { RENAME } from '../../shared/verbs.js';
 import { icon } from '../../shared/icons.js';
 import { markerShape } from '../../shared/status.js';
@@ -22,8 +22,11 @@ import { githubPageHtml, ADD_CODE_ROW } from './github.js';
 import { hiddenHtml, esc } from './level.js';
 import { NEW_REPO_URL } from './flows/backup-connect.js';
 import { wordsOf } from './model.js';
-import { optionButton, targetAttr } from './page.js';
-import { actOf, headHtml, idOf, linesOf, partsHtml } from './parts.js';
+import { liveLine, optionButton, targetAttr } from './page.js';
+import { actOf, headHtml, idOf, linesOf, namedButton, partsHtml } from './parts.js';
+import { FOLDER_WORDS } from './flows/knowledge-folder.js';
+import { browserPlatform } from '../../shared/platform.js';
+import { node, wire } from './net.js';
 
 export const LAYER_WORDS = Object.freeze({
   agentsOnly: 'I only use agents', agentsOnlyLine: 'No API key needed then.', agentsOnlyUndo: 'I want to add sources too',
@@ -49,7 +52,19 @@ function keyWhereHtml(open) {
       '<li data-su-provider="' + esc(p.id) + '">' + linkButton({ label: p.name, href: p.href, external: true }) + '<span> · ' + esc(p.note) + '</span></li>').join('') + '</ul>';
 }
 
-/** `x` = { keyWhere: is the list of where to get a key open }. */
+/** The knowledge folder, chosen: where it is, "Change…" (which answers here, in the row) and Show in Finder. `f` = { busy, error, backup }. */
+function folderPart(where, f) {
+  const x = f || {};
+  const b = (o) => namedButton({ kind: 'secondary', size: 'sm', ...o }, FOLDER_WORDS.title);
+  const can = ['darwin', 'win32'].includes(browserPlatform());
+  return { kind: 'ready', title: FOLDER_WORDS.title, sign: infoTip({ id: 'su-folder-info', key: 'settings.vault-folder' }), subHtml: '<span class="su-path">' + esc(where) + '</span>' + (x.error ? liveLine('su-said', esc(x.error.simple), 'alert', ' data-never-pro') : ''),
+    html: '<span class="su-part-acts">' + (x.backup ? b({ label: 'Open Backup', id: 'su-folder-backup', attrs: { 'data-su-act': 'open-backup' } })
+      : b({ label: x.busy ? FOLDER_WORDS.waiting : FOLDER_WORDS.change, id: 'su-folder-change', disabled: x.busy === true, attrs: { 'data-su-act': 'folder-change' } })) +
+      b({ kind: 'quiet', label: FOLDER_WORDS.copy, id: 'su-folder-copy', attrs: { 'data-su-act': 'folder-copy' } }) +
+      (can ? b({ kind: 'quiet', label: FOLDER_WORDS.show, id: 'su-folder-show', attrs: { 'data-su-act': 'folder-show' } }) : '') + '</span>' };
+}
+
+/** `x` = { keyWhere: is the list of where to get a key open, folder: what "Change…" answered }. */
 export function startHtml(m, ov, x) {
   const need = (id) => m.items.find((i) => i.key === 'start:' + id);
   const act = (it, id) => asks(actOf(id, it.verb, it.target, it === m.needs[0] ? 'primary' : 'secondary'));
@@ -65,19 +80,15 @@ export function startHtml(m, ov, x) {
       : { kind: only ? 'off' : 'ready', title: 'API key', sub: only ? 'Not needed: you only use agents' : (kit && Array.isArray(kit.names) && kit.names.length ? joinList(kit.names) : 'Set on this computer'),
         act: only ? { id: 'su-agents-only', label: LAYER_WORDS.agentsOnlyUndo, kind: 'secondary', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'true' } } : null },
     dom ? { kind: 'needs-you', title: doms.length ? 'First source' : 'First domain', sub: dom.detail, act: act(dom, 'su-start-domain') }
-      : { kind: doms.length ? 'ready' : 'off', title: 'Domains', sub: doms.length === 1 ? '1 domain' : doms.length + ' domains' },
-    folder ? { kind: 'needs-you', title: 'Knowledge folder', sub: folder.detail, act: act(folder, 'su-start-folder') } : { kind: 'ready', title: 'Knowledge folder', sub: (fold && fold.place) || 'Chosen' },
-  ].map((p) => Object.assign(p, { all: true }))) +
+      : null,   // how many there are is Your brain's (v4.24.0)
+    folder ? { kind: 'needs-you', title: FOLDER_WORDS.title, sub: folder.detail, act: act(folder, 'su-start-folder') } : folderPart((fold && fold.place) || 'Chosen', x && x.folder),
+  ].filter(Boolean).map((p) => Object.assign(p, { all: true }))) +
     (key ? '<p class="su-acts" data-never-pro>' + agentsOnlyButton() + '<span class="su-card-aside">' + esc(LAYER_WORDS.agentsOnlyLine) + '</span></p>' + '<div class="su-key-get">' + keyWhereHtml(x && x.keyWhere === true) + '</div>' : '');
 }
 
 // ── GitHub and your computers ────────────────────────────────────────────
-const node = (ic, title, sub, cls, after) => '<div class="su-node' + (cls ? ' ' + cls : '') + '">' + icon(ic, { size: 20 }) + '<span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (after || '') + '</span></div>';
 /** This computer's name is changed here (v4.23.0: Home no longer offers it); shared/computer-name.js is the one drawer. */
 const renameHere = (name) => linkButton({ label: RENAME, id: 'su-rename-computer', attrs: { 'data-su-act': 'rename-computer', 'aria-label': RENAME + ' this computer: ' + name } });
-const wire = (kind, word) => '<div class="su-wire' + (kind === 'off' ? ' is-off' : '') + '"><span>' + markerShape(kind, 16) + '<span class="visually-hidden">' + esc(word) + '</span></span></div>';
-/** Connected, and changes wait that Back up now would send: a line without a tick. Backup says what waits. */
-const wirePlain = (word) => '<div class="su-wire"><b><span class="visually-hidden">' + esc(word) + '</span></b></div>';
 
 /**
  * The drawing's facts, all from the overview's Backup item (`facts`); `ans` = GET /item?id=backup, for the fast lane alone. Pure.
@@ -101,15 +112,18 @@ export function computersOf(ov, ans) {
   };
 }
 
+/** Backup is not connected yet: this computer, and GitHub without it. Once it is, the picture stands on Backup (v4.24.0). */
 function netHtml(c) {
   const here = c.here || 'This computer';
-  if (!c.on) return '<div class="su-net is-two" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer · your brain is only here' : LAYER_WORDS.onlyHere, '', renameHere(here)) + wire('off', 'Not connected to') + node('git', 'GitHub', 'Not connected', 'is-ghost') + '</div>';
-  const first = c.stopped ? wire('error', 'Not backing up to') : c.overdue ? wirePlain('Has changes that are not backed up yet to') : c.last ? wire('ready', 'Backs up to') : wire('off', 'Has not backed up yet to');
-  return '<div class="su-net" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer' : '', '', renameHere(here)) + first +
-    node('git', c.place, c.last ? 'last backup ' + c.last : 'no backup yet') + (c.others.length ? wire('ready', 'Your other computers get it from there:') : wire('off', 'No other computer yet')) +
-    '<div class="su-net-stack">' + c.others.map((o) => node('computer', o.name, o.sub)).join('') +
-      optionButton({ cls: 'su-node is-ghost', id: 'su-add-computer', act: 'target', extra: ' data-su-target="' + esc(targetAttr(target('backup', 'another-computer', {}, 'backup'))) + '"',
-        inner: icon('plus', { size: 18 }) + '<span>' + esc(LAYER_WORDS.another) + '</span>' }) + '</div></div>';
+  return '<div class="su-net is-two" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer · your brain is only here' : LAYER_WORDS.onlyHere, '', renameHere(here)) + wire('off', 'Not connected to') + node('git', 'GitHub', 'Not connected', 'is-ghost') + '</div>';
+}
+/** Your computers in one line; the page's own door leads to their picture on Backup. */
+function computersPart(c) {
+  const here = c.here || 'This computer';
+  const state = c.stopped ? ['error', 'Backup stopped: its GitHub token no longer works'] : c.overdue ? ['waiting', 'Some changes are not backed up yet'] : c.last ? ['ready', 'Last backup ' + c.last] : ['off', 'No backup from here yet'];
+  const more = c.others.map((o) => o.name + (o.name === UNNAMED_COMPUTER ? ' (' + OPEN_TO_NAME_IT + ')' : ''));
+  return { kind: state[0], title: more.length ? here + ' and ' + (more.length === 1 ? more[0] : more.length + ' other computers') : here,
+    subHtml: esc(state[1] + (more.length > 1 ? ' · ' + joinList(more) : '') + ' · ') + renameHere(here), act: asks(actOf('su-add-computer', LAYER_WORDS.another, target('backup', 'another-computer', {}, 'backup'))) };
 }
 
 function lanePart(c, ans) {
@@ -131,7 +145,7 @@ export function githubHtml(ov, x) {
     { kind: 'off', title: 'Back up to GitHub', subHtml: esc(LAYER_WORDS.needsRepo) + ' ' + linkButton({ label: LAYER_WORDS.createRepo, href: NEW_REPO_URL, external: true }), act: asks(actOf('su-backup-connect', 'Connect Backup', target('backup', 'backup-connect', {}, 'backup'))) },
     { kind: 'off', title: 'Already using The Curator on another computer?', sub: 'Your brain comes from GitHub; nothing there changes', act: asks(actOf('su-from-github', 'Get it from GitHub', target('backup', 'add-computer', {}, 'backup'))) },
   ].concat(rows.length ? [] : [code]))
-    : netHtml(c) + partsHtml([{ kind: c.auto ? 'ready' : 'off', title: 'Automatic backup', sub: c.auto ? 'On' : 'Off: you press Back up now' }, lanePart(c, x.ans)]) + (rows.length ? '' : linesOf([code]));
+    : linesOf([computersPart(c), lanePart(c, x.ans)]) + (rows.length ? '' : linesOf([code]));
   return top + (rows.length ? headHtml(LAYER_WORDS.access, 'su-part-github') + githubPageHtml(rows) : '');
 }
 

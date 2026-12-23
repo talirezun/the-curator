@@ -72,8 +72,9 @@ export function copiedNow(id) {
 export function copyLabelHtml(label, o) {
   const opts = o || {};
   const st = opts.state === 'ok' || opts.state === 'failed' ? opts.state : null;
-  const done = st === 'failed' ? COPY_FAILED_WORD : COPIED_WORD;
-  return '<span class="kit-copy" data-copy-face="' + (st || 'idle') + '">' +
+  const own = typeof opts.done === 'string' && opts.done ? opts.done : '';
+  const done = st === 'failed' ? COPY_FAILED_WORD : own || COPIED_WORD;
+  return '<span class="kit-copy" data-copy-face="' + (st || 'idle') + '"' + (own ? ' data-copied="' + escapeHtml(own) + '"' : '') + '>' +
     '<span class="kit-copy-a' + (st ? ' is-off' : '') + '"' + (st ? ' aria-hidden="true"' : '') + '>' + (opts.icon || '') + '<span>' + escapeHtml(label) + '</span></span>' +
     '<span class="kit-copy-b' + (st ? '' : ' is-off') + '"' + (st ? '' : ' aria-hidden="true"') + '>' + escapeHtml(done) + '</span></span>';
 }
@@ -123,7 +124,7 @@ function paintFace(btn, st) {
   const a = face.querySelector('.kit-copy-a');
   const b = face.querySelector('.kit-copy-b');
   face.setAttribute('data-copy-face', st || 'idle');
-  if (b) b.textContent = st === 'failed' ? COPY_FAILED_WORD : COPIED_WORD;
+  if (b) b.textContent = st === 'failed' ? COPY_FAILED_WORD : face.getAttribute('data-copied') || COPIED_WORD;
   if (a) { a.classList.toggle('is-off', !!st); if (st) a.setAttribute('aria-hidden', 'true'); else a.removeAttribute('aria-hidden'); }
   if (b) { b.classList.toggle('is-off', !st); if (st) b.removeAttribute('aria-hidden'); else b.setAttribute('aria-hidden', 'true'); }
   btn.classList.toggle('kit-copied', st === 'ok');

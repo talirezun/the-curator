@@ -131,7 +131,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | server-unreachable | The page could not reach The Curator: it is restarting, was closed, or the computer slept. | Wait a few seconds and try again. If it does not come back, quit The Curator and open it again. |
 | server-outdated | The Curator was updated, but the old version is still running. | Quit The Curator and open it again. |
 | api-route-missing | The page asked for something the running version does not have, usually because an older version is still running. | Quit The Curator and open it again. |
-| request-failed | A request came back with no usable answer. | Try again. If it keeps failing, use Run system check in Settings › General. |
+| request-failed | A request came back with no usable answer. | Try again. If it keeps failing, use Run the check in Settings › General. |
 | request-too-large | More was sent in one go than The Curator accepts (50 MB). | Try a smaller selection. |
 | request-malformed | The Curator received a request it could not read. | Reload the page, then try again. |
 | internal-error | Something went wrong inside The Curator (a bug). | Try again. If it keeps happening, send the Technical detail line to support. |

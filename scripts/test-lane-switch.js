@@ -53,7 +53,7 @@ const OV = { ok: true, sections: [{ id: 'backup', title: 'Backup', state: 'ready
   items: [{ id: 'backup', kind: 'backup', state: 'ready', title: 'Backup', summary: { simple: 'Last backup 2 min ago', pro: 'x' } }] }] };
 // v4.22.0: its line stands on GitHub and your computers, under the drawing (layers.js githubHtml); two computers here.
 OV.sections[0].items[0].facts = { repo: 'demo/brain', lastBackupAt: null, auto: false, computers: [{ name: 'A', here: true, lastBackupAt: null }, { name: 'B', here: false, lastBackupAt: null }] };
-const drill = (rows, pro = false) => { const h = P.githubHtml(OV, { ans: { ok: true, id: 'backup', kind: 'backup', rows, actions: [] }, rows: [], pro }); return h.slice(h.indexOf('Automatic backup')); };
+const drill = (rows, pro = false) => { const h = P.githubHtml(OV, { ans: { ok: true, id: 'backup', kind: 'backup', rows, actions: [] }, rows: [], pro }); return h.slice(h.indexOf('su-add-computer')); };
 
 section('§1 the server row');
 {

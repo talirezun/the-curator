@@ -53,7 +53,7 @@ export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
   const hs = WM.heads(d);
   const head = d.range === 'day'
     ? '<div class="wk-heads" aria-hidden="true">' + hs.map((h) => '<span>' + h.label + '</span>').join('') + '</div>'
-    : '<div class="wk-heads">' + tabs({ id: 'wk-day', label: 'Day listed below', active: d.day, items: hs.map((h) => ({ id: h.day, label: h.label, panelId: 'wk-day-panel', countHtml: '<span class="visually-hidden">' + esc(h.rest) + '</span>' })) }) + '</div>';
+    : '<div class="wk-heads">' + tabs({ id: 'wk-day', plain: true, label: 'Day listed below', active: d.day, items: hs.map((h) => ({ id: h.day, label: h.label, panelId: 'wk-day-panel', countHtml: '<span class="visually-hidden">' + esc(h.rest) + '</span>' })) }) + '</div>';
   const list = allRows ? d.rows : d.rows.slice(0, WM.ROWS_FIRST);
   const others = WM.othersLine(d);
   const shown = list.map((r) => WM.projectRow(r, d, now));

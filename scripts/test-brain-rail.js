@@ -92,7 +92,7 @@ section('§3 Backup (B-25)');
   // The Setup release (§C/§D): Setup leads the footer; its word comes from here.
   eq(RAIL_FOOTER[0].id + ':' + RAIL_FOOTER[0].rail, 'setup:Setup', 'the footer starts with Setup (one source of the rail\'s words)');
   const h = words(syncHeader({ sentence: 'All your changes are on GitHub.', pro: false }));
-  ok(/^Backup Backup and your computers/.test(h), 'the page: kicker Backup, title "Backup and your computers"', h.slice(0, 120));
+  ok(/^Backup and your computers/.test(h), 'the page: title "Backup and your computers"', h.slice(0, 120));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -61,7 +61,6 @@ export function syncHeader(m) {
   return '<div class="syn-head">' + objectPage({
     // B-25 (owner, 2026-12-02): the place reads Backup on screen — your own
     // copy on GitHub and your other computers. The view id and API stay sync.
-    kicker: 'Backup',
     title: 'Backup and your computers',
     statusSentence: m.sentence,
     statusMark: m.statusMark || '',
@@ -299,12 +298,13 @@ export function backupNeedsHtml(items, disabled, stepDown) {
 }
 
 /** The page's rows. */
-export function backupRowsHtml(rows) {
+export function backupRowsHtml(rows, busy) {
   return '<div class="syn-card" data-syn-list>' + rows.map((r) => row({
     id: r.id, icon: r.icon, title: r.title, meta: r.meta, opens: !!r.opens, wrap: true, wrapMeta: r.wrapMeta === true, targetId: 'syn-open-' + r.id,
     // v4.19.1 (F47): a refused GitHub token is replaced on THIS page (Setup's own step opens it here), so its word is that press.
-    status: r.mark ? stateDoor(stateMark(r.mark.kind, r.mark.word), null, r.mark.word === 'GitHub token refused' ? { word: r.mark.word, attrs: { 'data-syn-act': 'token-open' }, act: 'replace the GitHub token', id: 'syn-door-' + r.id } : { word: r.mark.word }) : '',
-    action: r.link ? { label: r.link, attrs: { 'data-syn-act': 'open-' + r.id } } : null,
+    status: !r.mark ? undefined : stateDoor(stateMark(r.mark.kind, r.mark.word), null, r.mark.word === 'GitHub token refused' ? { word: r.mark.word, attrs: { 'data-syn-act': 'token-open' }, act: 'replace the GitHub token', id: 'syn-door-' + r.id } : { word: r.mark.word }),
+    info: r.info === 'auto' ? infoTip({ id: 'syn-auto-info', key: 'backup.auto' }) : '',
+    control: typeof r.switchOn === 'boolean' ? autoSwitchHtml(r.switchOn, busy) : '',
   })).join('') + '</div>';
 }
 
@@ -321,7 +321,6 @@ export function backupQuietLine() {
 export function backupPage(m) {
   const info = explainerMark('sync-page-info', 'backup.page');
   const html = '<div class="syn-head syn-head-v412">' + objectPage({
-    kicker: 'Backup',
     title: 'Backup and your computers',
     titleInfo: info.btn,
     primaryAction: m.backUpHtml || '',
@@ -356,37 +355,15 @@ export function originalsDrawerBody(d, garbledHtml) {
   return why + doms + keep + (garbledHtml || '');
 }
 
-/** The connection drawer's body (b5): the facts, the token, the no-undo note. */
-/** v4.13.0 (N-5, §6-4): the automatic-backup switch — ONE place, both modes.
- *  `m` is autoBackupModel(); '' when the server does not say. */
-export function autoBackupGroupHtml(m, busy) {
-  if (!m) return '';
-  const sw = '<button type="button" role="switch" class="cur-switch syn-auto-switch" id="syn-auto-switch" data-syn-act="auto-toggle"'
-    + ' aria-checked="' + (m.enabled ? 'true' : 'false') + '" aria-label="' + esc(m.title || 'Back up automatically') + '"'
-    + (busy ? ' aria-disabled="true"' : '') + '><span class="cur-switch-knob"></span></button>';
-  return '<section class="kit-drawer-grp syn-auto" aria-label="Automatic backup" data-never-pro>'
-    + '<h3 class="kit-drawer-grp-h">Automatic backup<span class="kit-drawer-grp-route"> · this computer only</span>' + infoTip({ id: 'syn-auto-info', key: 'backup.auto' }) + '</h3>'
-    + '<div class="kit-drawer-row is-' + (!m.paused && m.enabled ? 'ready' : 'off') + ' syn-auto-item" data-state="' + (!m.paused && m.enabled ? 'ready' : 'off') + '" data-auto-enabled="' + (m.enabled ? '1' : '0') + '">' + markerShape(!m.paused && m.enabled ? 'ready' : 'off', 16)
-    + '<span class="kit-drawer-row-text"><label class="kit-drawer-row-title" for="syn-auto-switch">' + esc(m.title) + '</label>'
-    + '<span class="kit-drawer-row-sub" id="syn-auto-sub" aria-live="polite">' + esc(m.sub) + '</span></span>'
-    + '<span class="kit-drawer-row-act">' + sw + '</span></div></section>';
-}
+/** Automatic backup's one switch. */
+const autoSwitchHtml = (on, busy) => '<button type="button" role="switch" class="cur-switch" id="syn-auto-switch" data-syn-act="auto-toggle" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="Automatic backup"'
+  + (busy ? ' aria-disabled="true"' : '') + '><span class="cur-switch-knob"></span></button>';
 
-export function connectionDrawerBody(facts, busy, revealWord, auto, token) {
+/** The connection drawer's body (b5): the facts, the token (how it stands, its one door) and the no-undo note. */
+export function connectionDrawerBody(facts, token) {
   return drawerFacts(facts)
-    + autoBackupGroupHtml(auto ? { ...auto, title: auto.title || AUTO_BACKUP_WORDS.title } : null, busy)
-    // H4 (fix round 2): the folder is opened, never printed, in Simple.
-    + (revealWord ? drawerGroup({
-      label: 'Your knowledge folder',
-      rows: [{ kind: 'ready', title: 'The folder this backup copies', sub: 'plain markdown, yours',
-        action: { kind: 'secondary', label: revealWord, attrs: { 'data-syn-act': 'reveal-folder' } } }],
-    }) : '')
-    // Cold gate 3: an action, not a state — no ✓ beside it.
-    + drawerGroup({
-      label: 'GitHub token',
-      rows: [{ icon: 'key', title: 'For this backup', sub: token || 'on this computer only',
-        action: { kind: 'secondary', label: OPEN_ACCESS, attrs: { 'data-setup-door': JSON.stringify(TOKEN_DOOR) } } }],
-    })
+    + (token ? drawerGroup({ label: 'GitHub token', rows: [{ icon: 'key', title: 'For this backup', sub: token,
+      action: { kind: 'secondary', label: OPEN_ACCESS, attrs: { 'data-setup-door': JSON.stringify(TOKEN_DOOR) } } }] }) : '')
     // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.
     + drawerNote('The Curator can’t undo a backup.', infoTip({ id: 'syn-undo-info', key: 'backup.page' }));
 }

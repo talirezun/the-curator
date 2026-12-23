@@ -1018,11 +1018,12 @@ section('12. renderBackgroundMode is EXECUTED, not scanned');
   const fnEnd = src.indexOf('\n}\n', fnStart) + 3;
   ok(start > 0 && fnStart > start && fnEnd > fnStart, 'renderBackgroundMode and its label table extract cleanly');
   // v4.21.0: the row is a kit row — the REAL row is injected.
+  const { explainerMark: explainerMarkReal } = await import(pathToFileURL(path.join(NEXT, 'shared/explainer.js')).href);
   const { row: kitRowReal } = await import(pathToFileURL(path.join(NEXT, 'shared/row.js')).href);
-  const make = new Function('state', 'escapeHtml', 'kitRow', src.slice(start, fnEnd) + '\nreturn renderBackgroundMode;');
+  const make = new Function('state', 'escapeHtml', 'kitRow', 'explainerMark', src.slice(start, fnEnd) + '\nreturn renderBackgroundMode;');
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const THREE = ['window', 'tray', 'tray-only'];
-  const render = (cfg, saving) => make({ config: cfg, backgroundModeSaving: !!saving }, esc, kitRowReal)();
+  const render = (cfg, saving) => make({ config: cfg, backgroundModeSaving: !!saving }, esc, kitRowReal, explainerMarkReal)();
   const targets = (html) => [...html.matchAll(/data-background-mode="([^"]*)"/g)].map((m) => m[1]);
 
   // 1. Before the config GET lands there is nothing honest to mark active, so

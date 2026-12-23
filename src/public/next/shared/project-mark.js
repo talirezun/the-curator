@@ -204,7 +204,7 @@ function firstWords(cls, row, hereName) {
     case 'wrong-scope': return 'a save under another name';
     case 'first-save': return 'its first save ' + here;
     case 'copy': return 'another copy of the project';
-    case 'commit': return 'its agent instructions, to commit or push';
+    case 'commit': return 'its note for your agents, to send';
     default: return str(row && row.title) ? row.title.charAt(0).toLowerCase() + row.title.slice(1) : 'a step';
   }
 }

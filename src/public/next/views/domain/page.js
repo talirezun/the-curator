@@ -123,14 +123,6 @@ export function asPanel(html, tab, active, first) {
   return m[1] + panelAttrs(tab, active, first) + html.slice(m[1].length);
 }
 
-/** The health marker beside the state line (model.js healthMark): the kit's
- *  marker shape and colour, with the page's own count in words. */
-export function healthMarkHtml(h) {
-  if (!h || !h.kind || !h.word) return '';
-  return '<span class="dmp-state-mark" data-state="' + esc(h.kind) + '"' + (h.snoozed ? ' data-snoozed="1" data-never-pro' : '') + '>'
-    + markerShape(h.kind, 12) + '<span>' + esc(h.word) + '</span></span>';
-}
-
 /**
  * THE "GOES TO" LINE (B-3), on every tab. Each item is a LINK (it goes
  * somewhere): a Shared Brain opens its panel; "N projects" goes to
@@ -155,17 +147,15 @@ export function goesToLine(g) {
 }
 
 /**
- * The header child: brain kicker, the domain's dot + name + ⓘ, ONE state line
- * with the health marker, Ask ‹domain› (secondary, B-19) and "···", the
- * "Goes to" line, then the tab strip.
- *   m = { title, identityDot, readonly, stateLine, health, goesTo,
+ * The header child: brain kicker, the domain's dot + name + ⓘ, a line only for
+ * what no tab says, Ask ‹domain› (secondary, B-19) and "···", the "Goes to"
+ * line, then the tab bar with each tab's state.
+ *   m = { title, identityDot, readonly, stateLine, goesTo,
  *         menuHtml, items, tab, detail }
  * With a detail panel shown, the strip still marks the tab its back line
  * returns to (pressing it closes the detail).
  */
 export function renderDomainHeader(m) {
-  const items = (m.items || []).map((t) => (Number.isInteger(t.need) && t.need > 0
-    ? { ...t, countHtml: count(t.need, { need: true, label: t.need === 1 ? 'choice waits' : 'choices wait' }) } : t));
   const title = String(m.title || 'Domain');
   const page = tabbedPage({
     brain: 'you',
@@ -175,13 +165,12 @@ export function renderDomainHeader(m) {
     // Literal keys, one call each (scripts/test-explainer-adoption.js reads them).
     info: m.readonly ? infoTip({ id: 'dm-page-info', key: 'domains.page-mirror' }) : infoTip({ id: 'dm-page-info', key: 'domains.page' }),
     sentence: m.stateLine || '',
-    statusMark: healthMarkHtml(m.health),
     actions: button({ kind: 'secondary', label: 'Ask ' + title, icon: 'chat', id: 'dm-ask-btn' }),
     more: m.menuHtml || '',
   });
   return '<div class="dmp-head">' + page
     + goesToLine(m.goesTo)
-    + '<div class="dmp-tabs">' + tabs({ id: DOMAIN_TABS_ID, label: 'Domain', items, active: m.tab }) + '</div>'
+    + '<div class="dmp-tabs">' + tabs({ id: DOMAIN_TABS_ID, label: 'Domain', brain: 'you', items: m.items || [], active: m.tab }) + '</div>'
     + '</div>';
 }
 
@@ -275,8 +264,8 @@ export function pagesPanel(m) {
     const chips = KIND_CHOICES.map((k) => filterChip({ id: k.id, label: k.label, on: kind === k.id, count: Number.isInteger(c[k.id]) ? c[k.id] : undefined }))
       .concat(filterChip({ id: FILES_CHOICE.id, label: FILES_CHOICE.label, on: kind === 'files' })).join('');
     // The table's lens, with the ⓘ that tells the wiki (knowledge) from the project files (memory, documents).
-    const lens = asTable && kind !== 'files' ? segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' })
-      + infoTip({ id: 'dm-lens-info', key: 'domains.overview' }) : '';
+    const lens = asTable && kind !== 'files' ? '<span class="dmp-lens">' + segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' })
+      + infoTip({ id: 'dm-lens-info', key: 'domains.overview' }) + '</span>' : '';
     const toolbar = '<div class="dmp-toolbar">' + search + '<span class="dmp-chips" role="group" aria-label="Which pages">' + chips + '</span>' + lens
       + (kind === 'files' ? '' : '<span class="dmp-toolbar-end">' + (asTable ? m.columnsMenuHtml || '' : '')
         + segmented({ id: 'dm-view', label: 'Show the pages as', items: VIEW_CHOICES, active: asTable ? 'table' : 'rows' }) + '</span>') + '</div>';

@@ -63,8 +63,9 @@ export function setupWritesIn(folder, rows, nowMs = Date.now()) {
 
 /**
  * The Curator files Setup changed in this project's folder that are not
- * on their way yet: `{folder (its name), files: [names], push?: [names]}`, or
- * null. `files` = every file that waits; `push` = those of them that are
+ * on their way yet: `{folder (its name), files: [names], push?: [names], local?: true}`, or
+ * null. `local`: this branch has no place of its own on GitHub, so a commit is the end of it.
+ * `files` = every file that waits; `push` = those of them that are
  * committed and wait only for a push. `standing` = (repo, name) → {tracked,
  * uncommitted, unpushed, ownRemote} (setup-check.js inspectGitFile; git reads
  * only what this computer last fetched, nothing here asks the network).
@@ -77,6 +78,7 @@ export async function pendingCommitOf(folder, { rows = null, now = Date.now(), i
   if (!writes.length) return null;
   const files = [];
   const push = [];
+  let local = false;
   for (const w of writes) {
     const cur = readExact(path.join(folder, w.name), io, {});
     if (cur.state !== 'ok' || cur.sha !== w.shaAfter) continue;
@@ -87,6 +89,7 @@ export async function pendingCommitOf(folder, { rows = null, now = Date.now(), i
     if (g.uncommitted !== true && !waitsForPush) continue;
     files.push(w.name);
     if (waitsForPush) push.push(w.name);
+    if (g.repo === true && g.upstream === null) local = true;
   }
-  return files.length ? { folder: path.basename(folder), files, ...(push.length ? { push } : {}) } : null;
+  return files.length ? { folder: path.basename(folder), files, ...(push.length ? { push } : {}), ...(local && !push.length ? { local: true } : {}) } : null;
 }

@@ -16,6 +16,7 @@
 import { button } from '../../shared/button.js';
 import { markerShape, ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
 import { BRAINS, railFooter } from '../../shared/brains.js';
+import { nameBeside, placeSign } from '../../shared/agent-place.js';
 import { liveLine } from './page.js';
 import { nextCard, filesSentence, itemName, pageNeedWords } from './left.js';
 import { cardHtml, commitButtonsHtml, commitCardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
@@ -33,9 +34,9 @@ export function doorWords(row) {
 }
 
 /** The chosen branch's name and its one door. It names the region and takes the focus when nothing else can. */
-export function titleHtml(title, door, row, hidden, menu, sub) {
+export function titleHtml(title, door, row, hidden, menu, sub, sign) {
   // v4.21.0: a flow may say what its name covers beside it ("Claude & ChatGPT on your phone and the web").
-  return '<div class="su-dhead"><h3 class="' + (hidden ? 'visually-hidden' : 'su-dh') + '" id="su-dh" tabindex="-1">' + esc(title) + (sub ? ' <span class="su-dh-sub">' + esc(sub) + '</span>' : '') + '</h3>' +
+  return '<div class="su-dhead"><h3 class="' + (hidden ? 'visually-hidden' : 'su-dh') + '" id="su-dh" tabindex="-1">' + (sign || '') + esc(title) + (sub ? ' <span class="su-dh-sub">' + esc(sub) + '</span>' : '') + '</h3>' +
     // A project's ··· menu, beside its name.
     (menu ? '<span class="su-dh-menu">' + menu + '</span>' : '') +
     (door ? doorHtml(door, row) : '') + '</div>';
@@ -75,7 +76,7 @@ export function projectParts(dm, line, item) {
     const why = said && said.need ? said.need.split(': ').slice(1).join(': ') : '';
     const own = why.indexOf(r.title + ' reads') === 0 ? why.slice(r.title.length + 1) : '';
     const fine = r.kind === 'ready' && !own;
-    out.push({ kind: own ? 'needs-you' : r.kind || 'info', title: r.title, sub: fine ? '' : own || r.sub || r.word || '', act: r.kind === 'ready' ? null : act(r) });
+    out.push({ kind: own ? 'needs-you' : r.kind || 'info', title: nameBeside(r.title), sign: placeSign(r.id.slice(8)), sub: fine ? '' : own || r.sub || r.word || '', act: r.kind === 'ready' ? null : act(r) });
   }
   // A need only the project's page can answer (newer handoffs, a save under another name): said here, never "nothing is left".
   if (line.page && !line.counted) {
@@ -131,7 +132,7 @@ export function projectHtml(line, item, x) {
   const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, item));
   const opt = Array.isArray(x.optional) && x.optional.length ? '<div class="su-parts su-parts-own">' + x.optional.map(openPartHtml).join('') + '</div>' : '';
   // v4.21.1 (P1): its own changes to commit or push, the last step; not while a pressed need is open (F63).
-  const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2') : '';
+  const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2', x.here) : '';
   return needHtml(x) + parts + opt + stepHtml(item, x) + commit;
 }
 
@@ -151,7 +152,7 @@ export function agentHtml(line, item, x) {
 function restHtml(items) {
   const go = (it) => ({ id: 'su-go-' + idOf(it.key), label: it.verb || 'Update', kind: 'secondary', asks: !it.opens, attrs: { 'data-su-act': 'card-open', 'data-su-value': it.key } });
   return linesOf(items.map((it) => {
-    if (it.kind === 'commit') return { kind: it.markKind, title: it.title, sub: it.push ? 'Your other computers can’t get them yet. Your agent pushes them' : 'Your agent commits them, The Curator never does', html: commitButtonsHtml(it, 'sm') };
+    if (it.kind === 'commit') return { kind: it.markKind, title: it.title, sub: it.detail, html: commitButtonsHtml(it, 'sm') };
     if (it.unconfirmed) return { kind: it.markKind, title: it.title, sub: it.detail, html: copyButton({ id: 'su-report-' + idOf(it.key), size: 'sm', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) };
     return { kind: it.markKind, title: itemName(it), act: go(it),
       sub: it.short || it.need || (it.team ? it.sub : it.adds && it.kind === 'project' ? it.detail : it.level === 'grey' ? it.word : it.detail || it.word) };
@@ -172,7 +173,7 @@ export function leftHtml(m, x) {
   const covered = new Set(card ? card.items.map((i) => i.key) : []);
   const said = new Set((x.done || []).filter((d) => d.kind !== 'undone').flatMap((d) => d.runIds || []));
   const runs = Array.isArray(x.runs) ? x.runs.filter((r) => r && r.kind !== 'undo' && !said.has(r.runId)) : [];
-  return (card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : m.needs.length ? '' : nothingHtml(m)) +
+  return (card ? cardHtml(card, { id: 'su-card', here: x.here, open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : m.needs.length ? '' : nothingHtml(m)) +
     restHtml(m.needs.filter((i) => !covered.has(i.key))) +
     (m.later.length ? headHtml(LATER) + restHtml(m.later) : '') + fixAllLineHtml(m) +
     (runs.length ? headHtml(LEVEL_TEXT.recent) + recentRowsHtml(x.runs, said) : '');
@@ -189,8 +190,8 @@ export function flowHtml(id, html, back) {
   return '<div class="su-flow" data-su-flow="' + esc(id) + '">' + (!b ? html : end === -1 ? html + '<p class="su-acts">' + b + '</p>' : html.slice(0, end) + b + html.slice(end)) + '</div>';
 }
 
-/** The whole panel, wide: one head, the blocks, the page. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle }. */
+/** The whole panel, wide: one head, the blocks, the page. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle, sign }. */
 export function widePanelHtml(m, x) {
   return '<div class="su-panel su-w" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree ? '<div class="su-side">' + x.tree + '</div>' : '') +
-    '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + endHtml('', '', x.tech) + '</div></section></div>';
+    '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub, x.sign) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + endHtml('', '', x.tech) + '</div></section></div>';
 }

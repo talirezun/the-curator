@@ -54,32 +54,33 @@ const WIN_WORDS = /tray|taskbar|Start menu|Windows/i;
 section('1. The tray row (Settings › General): Windows words on win32, the macOS row untouched');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  // v4.21.0: the row is a kit row (the REAL row injected); the fail note stands under the card.
+  // v4.21.0: the row is a kit row (the REAL row injected); what to do when the icon is missing is its ⓘ (v4.24.0).
   const body = [constSource('BACKGROUND_MODE_LABELS'), constSource('BACKGROUND_MODE_LABELS_WIN32'),
-    constSource('BACKGROUND_MODE_WORDS_WIN32'), /\nconst MENU_BAR_FAIL_NOTE = '[^\n]*';/.exec(SRC)[0].slice(1),
+    constSource('BACKGROUND_MODE_WORDS_WIN32'),
     fnSource('backgroundModeFacts'), fnSource('switchHtml'),
-    fnSource('renderBackgroundMode'), fnSource('renderBackgroundModeAfter'),
-    'function __bg() { return renderBackgroundMode() + renderBackgroundModeAfter(); }'].join('\n');
+    fnSource('renderBackgroundMode'),
+    'function __bg() { return renderBackgroundMode(); }'].join('\n');
+  const { explainerMark } = await import(pathToFileURL(path.join(ROOT, 'src/public/next/shared/explainer.js')).href);
   const { row: kitRowReal } = await import(pathToFileURL(path.join(ROOT, 'src/public/next/shared/row.js')).href);
   // With browserPlatform injected (as in the app) and without it (a DOM-free suite).
-  const withPlatform = (p) => new Function('state', 'escapeHtml', 'kitRow', 'errorDetailHtml', 'browserPlatform', body + '\nreturn __bg;')
-    ({ config: CFG, backgroundModeSaving: false }, esc, kitRowReal, () => '', () => p)();
-  const noImport = () => new Function('state', 'escapeHtml', 'kitRow', 'errorDetailHtml', body + '\nreturn __bg;')
-    ({ config: CFG, backgroundModeSaving: false }, esc, kitRowReal, () => '')();
+  const withPlatform = (p) => new Function('state', 'escapeHtml', 'kitRow', 'errorDetailHtml', 'explainerMark', 'browserPlatform', body + '\nreturn __bg;')
+    ({ config: CFG, backgroundModeSaving: false }, esc, kitRowReal, () => '', explainerMark, () => p)();
+  const noImport = () => new Function('state', 'escapeHtml', 'kitRow', 'errorDetailHtml', 'explainerMark', body + '\nreturn __bg;')
+    ({ config: CFG, backgroundModeSaving: false }, esc, kitRowReal, () => '', explainerMark)();
   var CFG = { backgroundModes: ['window', 'tray', 'tray-only'], backgroundMode: 'tray' };
   const targets = (html) => [...html.matchAll(/data-background-mode="([^"]*)"/g)].map((m) => m[1]);
 
   const win = withPlatform('win32');
   const mac = withPlatform('darwin');
-  ok(/>Show the tray icon</.test(win) && />Tray icon</.test(win) && /Hide the taskbar button while it is showing/.test(win)
-    && /Windows app only/.test(win), 'Windows: "Show the tray icon", the Tray icon label, the taskbar switch, "Windows app only"', win);
-  ok(/hidden icons/.test(win) && /\^ arrow beside the clock/.test(win),
-    'Windows: the "if the icon does not appear" note names where Windows hides new tray icons');
+  ok(/>Show the tray icon</.test(win) && />Tray icon</.test(win) && />Hide the taskbar button</.test(win)
+    && /belongs to the Windows app/.test(win), 'Windows: "Show the tray icon", the Tray icon label, the taskbar switch; whose it is in the ⓘ', win);
+  ok(/\^ arrow beside the clock/.test(win) && /onto the taskbar/.test(win),
+    'Windows: the ⓘ names where Windows hides new tray icons');
   ok(!MAC_WORDS.test(win.replace(/data-background-mode="tray-only"/g, '')),
     'Windows: no menu bar, Dock, macOS, Finder or System Settings anywhere in the row', (win.match(MAC_WORDS) || [])[0]);
   ok(targets(win).join() === targets(mac).join() && targets(win).join() === 'window,tray-only',
     'the CONTROLS are unchanged: the same data-background-mode ids, so the POST and the stored key do not move');
-  ok(/>Show the menu bar icon</.test(mac) && /Hide the Dock icon while it is showing/.test(mac) && /Mac app only/.test(mac)
+  ok(/>Show the menu bar icon</.test(mac) && />Hide the Dock icon</.test(mac) && /kit-row-under/.test(mac)
     && /Bartender or Ice/.test(mac) && !/tray icon|taskbar/i.test(mac), 'macOS: the menu bar row, word for word');
   ok(mac === noImport(), 'a lifted copy with no browserPlatform in scope renders the macOS row BYTE-IDENTICALLY (the DOM-free suites\' guard)');
   ok(withPlatform('linux') === mac, 'Linux (and any other platform) keeps the macOS strings, unchanged');

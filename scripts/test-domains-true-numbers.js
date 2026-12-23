@@ -474,8 +474,8 @@ section('10. F8 — the PAGES figure when OTHER files exist (phase 3: the Domain
   // state line says the TRUE count (every .md), and the Pages tab says why
   // the list holds fewer. Retired by name: "10.1 PAGES 412 says 3 are not in
   // the list" (the tile) → 10.1 below.
-  const line = DM.domainStateLine({ pages: 412, sources: 4 });
-  ok(/^412 pages from 4 sources/.test(line), '10.1 the state line says 412 pages (every page file, OTHER included)', line);
+  const line = DM.domainTabItems({ counts: { pages: 412 } }).find((t) => t.id === 'pages').state;
+  ok(line === '412 pages', '10.1 the Pages tab says 412 pages (every page file, OTHER included)', line);
   ok(/^3 other files in this domain are not in this list/.test(DM.otherFilesLine(3)), '10.2 the Pages tab says it under the list', DM.otherFilesLine(3));
   ok(DM.otherFilesLine(0) === null, '10.3 CONTROL — no OTHER, nothing extra is said');
   ok(/otherLine: otherFilesLine\(otherCountNow\(\)\)/.test(SRC), '10.4 the view passes the domain\'s own OTHER count to the Pages tab');

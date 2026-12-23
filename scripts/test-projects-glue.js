@@ -155,7 +155,7 @@ section('§1b v4.21.1 (P2): the project page says its changes to commit or push,
   const g = at(d, { folder: 'exhibit-site', files: ['AGENTS.md'] });
   const items = g.api.prjNeeds(READ);
   const it = items.find((x) => x.id === 'commit');
-  ok(items.length === before + 1 && it && it.reason === 'Its agent instructions are not committed yet.' && /^AGENTS\.md · /.test(it.detail), '★ it is a row of the page’s own Needs you', items.map((x) => x.reason));
+  ok(items.length === before + 1 && it && it.reason === 'Your other computers don’t have its note for your agents yet.' && /^AGENTS\.md · /.test(it.detail), '★ it is a row of the page’s own Needs you', items.map((x) => x.reason));
   const html = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', needs: items, last: null });
   const line = over({ folder: 'exhibit-site', files: ['AGENTS.md'] }).projects[0];
   const same = (a) => JSON.stringify({ ...a, keepWork: 0 });

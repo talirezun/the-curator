@@ -3270,10 +3270,11 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
    ✕'s width plus a gap stay clear, and the head needs no room of its own. */
 .reader-panel-drawer { --kit-drawer-close-room: calc(16px + 26px + var(--space-4)); --kit-drawer-head-room: 0px; }
 
-/* The kit tab strip's "more" hint (shared/tabs.css, gate final #18): shown
-   while the strip has more to its right, gone at its end. */
-@keyframes kit-tabs-more {
-  from { opacity: 1; }
-  88% { opacity: 1; }
-  to { opacity: 0; }
-}
+/* ── A WAIT (v4.24.0, one motion): the very part that is awaited breathes, in the rhythm of the Backup picture
+   (shared/live-steps.css), with its own word on what is happening. It leaves with the answer. ─────────────── */
+p[aria-busy="true"] { animation: shell-wait 1.5s var(--ease-in-out) infinite var(--loop); }
+@keyframes shell-wait { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { p[aria-busy="true"] { animation: none; } }
+
+/* Where an agent lives (shared/agent-place.js): a quiet sign beside its name. */
+.cur-place { display: inline-grid; flex: none; vertical-align: -2px; color: var(--text-3); }

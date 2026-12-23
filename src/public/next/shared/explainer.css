@@ -17,8 +17,8 @@
    full-width view header and in a narrow step column, so the narrow layout
    is a CONTAINER query on the explainer itself: under 560px of its own
    width the frame's three nodes stack, the points go to one column, the
-   foot stacks, a table stacks into label/value pairs and the flow wraps with
-   its arrows turned downward. No horizontal scroll at any width.
+   foot stacks, a table stacks into label/value pairs.
+   No horizontal scroll at any width.
    ─────────────────────────────────────────────────────────────────────── */
 
 /* THE PANEL'S PADDING, RECLAIMED. text.css pads .tx-vh-panel 12px 14px;
@@ -70,9 +70,7 @@
   gap: 8px;
   padding: 10px 16px 9px;
   border-bottom: 1px solid var(--border-subtle);
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--accent-text);
 }
 
@@ -111,9 +109,7 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 10px !important;
-  font: var(--type-eyebrow);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-3);
 }
 .xp-well-t { padding: 6px 14px 8px; }
@@ -181,29 +177,6 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-/* flow — chips with arrows */
-.xp-flow {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-}
-.xp-flow li {
-  position: relative;
-  padding: 4px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
-  font: var(--type-mono);
-  color: var(--text);
-}
-.xp-flow li + li::before {
-  content: "→";
-  position: absolute;
-  left: -16px;
-  color: var(--text-3);
 }
 
 /* steps — numbered */
@@ -348,9 +321,7 @@
    only degrades width, never height, and never pushes the card wider than
    its column. */
 .xp-guide-eb {
-  font: var(--type-eyebrow);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -376,9 +347,6 @@
   .xp-ic { width: 26px; height: 26px; }
   .xp-foot, .xp-foot-solo { grid-template-columns: minmax(0, 1fr); }
   .xp-ml-sub { display: none; }
-  /* flow: wraps to a column, arrows turn downward */
-  .xp-flow { flex-direction: column; align-items: flex-start; gap: 18px; }
-  .xp-flow li + li::before { content: "↓"; left: 12px; top: -18px; }
   /* table: label/value pairs */
   .xp-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); }
   .xp-tbl tr { display: block; padding: 7px 0; }

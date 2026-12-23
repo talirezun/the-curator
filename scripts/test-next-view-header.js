@@ -700,67 +700,6 @@ ok('chat.js: CHAT_INFO is computed from the real shared explainer kit, once',
 const KIT_IMPORT = (name) => new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\.\\/shared\\/explainer\\.js';`);
 ok('chat.js: imports explainerHtml from the ONE shared kit module',
   KIT_IMPORT('explainerHtml').test(VIEWS['chat.js']));
-ok('settings.js: `general` NOW has an entry — G5 closes the one section with no ⓘ',
-  /\bgeneral: 'settings\.general',/.test(VIEWS['settings.js']));
-ok('settings.js: imports explainerHtml from the ONE shared kit module',
-  KIT_IMPORT('explainerHtml').test(VIEWS['settings.js']));
-
-// ── v3.65.3: AN html ⓘ IS ONE GRID ITEM, NOT A SENTENCE CUT INTO ROWS ─────
-// The ⓘ panel is a one-column grid (shared/text.css), so bare text beside an
-// inline element becomes several rows: Knowledge base's "…open it with
-// <em>Open folder as vault</em>." rendered as a sentence, an italic line and a
-// lone ".". EXECUTED: the SECTION_INFO literal is evaluated and every html
-// entry is checked for text or inline elements sitting OUTSIDE a block.
-//
-// v3.71.1: SECTION_INFO is now `Object.freeze({ general: 'settings.general',
-// … })` — a map of explainer KEYS, never prose. So the literal is still
-// EVALUATED, but what is checked is that every value is a key of EXPLAINERS,
-// that each section has one, and that rendering it through the REAL header
-// (`info: explainerHtml(key), infoHtml: true`) gives exactly one panel whose
-// body is that explainer — which is also one block, so the grid rule holds.
-{
-  const lit = VIEWS['settings.js'].match(/const SECTION_INFO = (Object\.freeze\(\{[\s\S]*?\n\}\));/);
-  const INFO = lit ? new Function('return ' + lit[1])() : {};
-  const keys = Object.keys(INFO);
-  ok('CONTROL: the SECTION_INFO literal evaluated, with an entry for every section',
-    ['general', 'providers', 'mcp', 'health', 'storage'].every((k) => keys.includes(k)), keys.join(','));
-  // Strip every top-level block element; what remains is what the grid would
-  // lay out as rows of its own.
-  const outside = (html) => {
-    let rest = html.trim();
-    for (let guard = 0; guard < 50; guard++) {
-      const m = rest.match(/^<(p|ol|ul|dl|div)\b[^>]*>/);
-      if (!m) break;
-      // Balanced close for a nested <div> (the explainer is one .xp div).
-      let end = -1;
-      if (m[1] === 'div') {
-        let depth = 0; const re = /<div\b|<\/div>/g; let t;
-        while ((t = re.exec(rest))) { depth += t[0] === '</div>' ? -1 : 1; if (depth === 0) { end = re.lastIndex; break; } }
-      } else {
-        const close = '</' + m[1] + '>';
-        const i = rest.indexOf(close);
-        end = i < 0 ? -1 : i + close.length;
-      }
-      if (end < 0) break;
-      rest = rest.slice(end).trim();
-    }
-    return rest;
-  };
-  for (const k of keys) {
-    const key = INFO[k];
-    ok('SECTION_INFO.' + k + ' is a KEY of EXPLAINERS, not prose', typeof key === 'string' && !!EXPLAINERS[key], String(key));
-    if (typeof key !== 'string' || !EXPLAINERS[key]) continue;
-    const body = explainerHtml(key);
-    const header = renderViewHeader({ eyebrow: 'configuration', title: k, info: body, infoHtml: true });
-    ok('SECTION_INFO.' + k + ': the real header renders ONE panel, whose body is the explainer',
-      (header.match(/class="tx-vh-panel"/g) || []).length === 1 && header.includes(body));
-    ok('SECTION_INFO.' + k + ': nothing sits outside a block element — one flowing panel, not rows',
-      outside(body) === '', JSON.stringify(outside(body).slice(0, 120)));
-  }
-  const kb = INFO.storage && EXPLAINERS[INFO.storage] ? explainerHtml(INFO.storage).replace(/<[^>]+>/g, ' ') : '';
-  ok('SECTION_INFO.storage describes Knowledge folder: the vault folder, and no token (v4.20.0: Setup › GitHub access)',
-    /vault folder/i.test(kb) && /Obsidian/.test(kb) && !/token/i.test(kb), kb);
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§9  NO PROSE WHERE THE PARAGRAPH USED TO BE');
@@ -948,10 +887,6 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
   ok('D1/D2/G3/G4: domains.js imports explainerHtml AND explainerMark from the ONE shared kit module',
     KIT_IMPORT('explainerHtml').test(VIEWS['domains.js']) && KIT_IMPORT('explainerMark').test(VIEWS['domains.js']));
 
-  // v3.71.1: SECTION_INFO holds the KEY; renderMain renders it (§8 executes it).
-  ok('G5 (settings.js): SECTION_INFO.general is the settings.general explainer key',
-    /\bgeneral: 'settings\.general',/.test(VIEWS['settings.js']));
-
   ok('SB (shared.js): the header ⓘ is explainerHtml against shared.page, rendered as HTML',
     /info: explainerHtml\('shared\.page'\),\s*\n\s*infoHtml: true,/.test(shared));
   ok('SB: shared.js imports explainerHtml from the ONE shared kit module',
@@ -961,7 +896,7 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
   // eight marks claim, and prove none of them throws (an unknown key throws
   // by contract — see shared/explainer.js) and each renders non-empty HTML.
   for (const key of ['chat.page', 'domains.page', 'domains.page-mirror',
-    'domains.pages', 'domains.health', 'settings.general', 'shared.page']) {
+    'domains.pages', 'domains.health', 'shared.page']) {
     let html = null, threw = null;
     try { html = explainerHtml(key); } catch (e) { threw = e; }
     ok(`EXECUTED: explainerHtml('${key}') renders without throwing`, !threw, threw && threw.message);

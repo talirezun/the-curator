@@ -74,8 +74,9 @@ export const LEFT_WORDS = Object.freeze({
   lost: ' lost its connection',
   lostLine: 'Lost its connection',
   manual: 'Can’t be connected automatically yet',
-  commit: 'Not committed yet',
-  push: 'Not pushed yet',
+  // v4.24.0: one word for what other computers cannot get yet; and one for a project that is not on GitHub.
+  unsent: 'Not sent yet',
+  unsaved: 'Not saved in git yet',
   // v4.18.0 (P8b): an agent removed from this computer (Setup › Remove): quiet, never counted.
   removed: 'removed from this computer',
 });
@@ -338,12 +339,10 @@ function commitOfItem(it) {
   const c = it && it.commit;
   const names = (l) => (Array.isArray(l) ? l.filter((f) => str(f)) : []);
   const files = c ? names(c.files) : [];
-  return files.length && it.folderSet !== false ? { folder: str(c.folder), files, push: names(c.push).filter((f) => files.includes(f)) } : null;
+  return files.length && it.folderSet !== false ? { folder: str(c.folder), files, push: names(c.push).filter((f) => files.includes(f)), ...(c.local === true ? { local: true } : {}) } : null;
 }
-/** v4.21.1: does this project wait only for a push? */
-const onlyPush = (c) => c.files.every((f) => (c.push || []).includes(f));
-/** Its one word: Not committed yet, or (all of it committed) Not pushed yet. */
-export const commitWord = (c) => (onlyPush(c) ? LEFT_WORDS.push : LEFT_WORDS.commit);
+/** Its one word: Not sent yet, or (a project with no place on GitHub) Not saved in git yet. */
+export const commitWord = (c) => (c.local ? LEFT_WORDS.unsaved : LEFT_WORDS.unsent);
 const filesOf = (l) => (l.length > 2 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(' and '));
 
 /**
@@ -388,13 +387,13 @@ Git names files from the repository’s top, which can be above the folder: a fi
 `;
 }
 
-/** What each project still waits for, after git was asked again: "conduit: AGENTS.md is committed, not pushed yet". Pure. */
+/** What each project still waits for, after git was asked again: "conduit: AGENTS.md is saved in git, not sent yet". Pure. */
 export function commitWaits(list) {
   return (Array.isArray(list) ? list : []).map((p) => {
     const push = p.push || [];
     const open = p.files.filter((f) => !push.includes(f));
     const say = (l, w) => (l.length ? filesOf(l) + (l.length === 1 ? ' is ' : ' are ') + w : '');
-    return (p.title || p.project || p.folder) + ': ' + [say(open, 'not committed yet'), say(push, 'committed, not pushed yet')].filter(Boolean).join('; ');
+    return (p.title || p.project || p.folder) + ': ' + [say(open, p.local ? 'not saved in git yet' : 'not sent yet'), say(push, 'saved in git, not sent yet')].filter(Boolean).join('; ');
   }).join(' · ');
 }
 
@@ -402,11 +401,14 @@ export function commitWaits(list) {
 export function commitEntry(list) {
   if (!Array.isArray(list) || !list.length) return null;
   const names = list.map((p) => p.title || p.project || p.folder).filter(Boolean);
-  const push = list.every(onlyPush);
-  const what = push ? 'commits to push' : list.some(onlyPush) ? 'changes to commit or push' : 'changes to commit';
-  const title = namesOf(names) + (names.length === 1 ? ' has ' : ' have ') + what;
-  return { key: 'commit', kind: 'commit', level: 'amber', word: push ? LEFT_WORDS.push : LEFT_WORDS.commit, markKind: 'needs-you', title, push,
-    detail: push ? 'Agent instructions updated · your other computers can’t get them yet' : 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: commitPrompt(list), list,
+  const local = list.every((p) => p.local);
+  const files = [...new Set(list.flatMap((p) => p.files))];
+  return { key: 'commit', kind: 'commit', level: 'amber', word: local ? LEFT_WORDS.unsaved : LEFT_WORDS.unsent, markKind: 'needs-you', local,
+    title: namesOf(names) + (names.length === 1 ? ' has a note' : ' have notes') + (local ? ' to save in git' : ' to send'),
+    // The card's own words: what changed, where, and what the agent does with it.
+    head: local ? 'The change is only in this folder' : 'Your other computers don’t have this yet',
+    says: 'The Curator’s note for your agents changed in ' + filesOf(files) + (list.length > 1 ? ' of ' + list.length + ' projects' : '') + '. Your agent ' + (local ? 'saves it in git' : 'sends it to GitHub') + ', and nothing else.',
+    detail: local ? 'Your agent saves it in git, and nothing else' : 'Your agent sends it to GitHub, and nothing else', verb: 'Copy', group: 'commit', prompt: commitPrompt(list), list, names,
     projects: list.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
 }
 /** v4.21.1: one project's own request (`key` = 'project:<domain>/<project>'), or null. Pure. */

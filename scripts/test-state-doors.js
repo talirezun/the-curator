@@ -56,7 +56,7 @@ for (const [w, x, flow, item] of want) {
 }
 for (const w of ['Can continue', 'Ready', 'Ready to start', 'Not checked here', 'Connected · entry not found', 'Not backed up yet', 'Saves under another name', 'Wrong project', 'Can’t be seen from here', 'Not on this project', 'in use now', 'Up to date', 'Changed', 'Unknown']) ok(D.stateFix(w, { ...SUB, part: 'skills' }) === null, 'plain fact: "' + w + '"');
 ok(D.stateFix('Update available', SUB) === null && D.stateFix('Not connected', { domain: 'work', project: 'p' }) === null, 'a word whose place does not say what it is about has no door (never a guess)');
-ok(['Not committed yet', 'Not pushed yet'].every((w) => { const t = D.stateFix(w, SUB); return t && t.item === D.projectItemId(SUB.domain, SUB.project) && !t.left && setupTarget(t).valid && D.stateFix(w, {}) === null; }), '★ “Not committed yet” and “Not pushed yet” lead to the project they stand on, never to a card about others (v4.21.1)');
+ok(['Not sent yet', 'Not saved in git yet'].every((w) => { const t = D.stateFix(w, SUB); return t && t.item === D.projectItemId(SUB.domain, SUB.project) && !t.left && setupTarget(t).valid && D.stateFix(w, {}) === null; }), '★ “Not sent yet” and “Not saved in git yet” lead to the project they stand on, never to a card about others (v4.21.1)');
 ok(D.statusTarget('work', 'p', { word: 'Needs you', counted: true, flow: 'team' }).flow === 'team', 'a Team project without its GitHub token leads to that step, not to the instructions');
 
 /** Every state on a screen: an element with a marker shape or a state word, its word, its press, its row. */

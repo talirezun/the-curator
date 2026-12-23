@@ -2018,7 +2018,7 @@ function classifyPickResponse(status, body) {
       kind: 'unsupported',
       title: 'This build cannot open a folder picker',
       detail: [serverMsg, hint].filter(Boolean).join(' ') ||
-        'Set the folder in Settings › Knowledge folder instead.',
+        'Set the folder in Setup › Start instead.',
       support,
     };
   }
@@ -3771,8 +3771,7 @@ function renderSidebar(token) {
       className: 'dm-new-btn', iconHtml: icon('grid', 13),
     },
     // v4.17.0 (owner A8, SIMPLIFY #10): no "Use existing folder" here. The
-    // knowledge folder is set up in Setup › Get started (and Settings ›
-    // Knowledge folder); the first-run card below keeps its one route for the
+    // knowledge folder is set up in Setup › Start; the first-run card below keeps its one route for the
     // person who opens a fresh install with a folder elsewhere.
   });
 
@@ -4284,15 +4283,22 @@ function domainInShared(slug, readonly) {
 }
 
 function domainPageItems(domain, readonly) {
+  const hc = healthCountFor(domain);
+  const until = typeof snoozedUntilFor === 'function' ? snoozedUntilFor(domain, hc.n) : undefined;
+  const inHand = state.health && state.healthSlug === domain.slug && state.activeSlug === domain.slug;
   return domainTabItems({
     readonly,
     counts: {
       pages: typeof domain.pageCount === 'number' ? domain.pageCount : null,
+      sources: domain.pageCounts ? domain.pageCounts.summaries : null,   // one summary page per source read
+      lastAdded: domain.lastIngestDate,
       // Health's ◆ N: the "choices waiting" figure Wiki health owns
       // (healthCountFor); null or 0 draws no badge.
-      choices: healthCountFor(domain).n,
+      choices: hc.n,
       // Audit F4: snoozed on Home → the tab's count is grey, not ◆.
-      choicesSnoozed: typeof snoozedUntilFor === 'function' && !!snoozedUntilFor(domain, healthCountFor(domain).n),
+      choicesSnoozed: !!until,
+      mark: healthMark({ ...hc, snoozedUntil: until }),
+      checks: inHand && typeof checksLine === 'function' ? checksLine(freeRows(state.health).concat(choiceRows(state.health, healthChoiceInputs(readonly))), state.health).line : '',
     },
   });
 }
@@ -4374,14 +4380,11 @@ function domainHeaderHtml(domain, readonly, items, tab) {
   const counts = domain.pageCounts || { entities: 0, concepts: 0, summaries: 0, other: 0 };
   const pages = typeof domain.pageCount === 'number'
     ? domain.pageCount : (counts.entities + counts.concepts + counts.summaries + (counts.other || 0));
-  const now = Date.now();
   return renderDomainHeader({
     title: domain.displayName || domain.slug,
     identityDot: identitySlotClass(domain.identitySlot),
     readonly,
-    stateLine: domainStateLine({ pages, sources: counts.summaries, lastAdded: domain.lastIngestDate, mirror: readonly }, now),
-    // `typeof`: suites lift renderMain with stubs; the snooze is v4.13.0's (N-8).
-    health: ((hc) => healthMark({ ...hc, snoozedUntil: typeof snoozedUntilFor === 'function' ? snoozedUntilFor(domain, hc.n) : undefined }))(healthCountFor(domain)),
+    stateLine: domainStateLine({ pages, mirror: readonly }),
     goesTo: goesToModel({
       readonly,
       brains: goesToBrains(domain.slug),
@@ -7105,7 +7108,8 @@ function renderCompareRowV2(runsOn, busy, crossMountBusy, hold, readonly) {
   else if (c.checked === 0) reading = n0(c.total) + (c.total === 1 ? ' pair' : ' pairs') + ' with names that differ · not compared yet';
   else reading = (s && s.counting ? 'About ' : '') + n0(c.checked) + ' of ' + n0(c.total) + (c.total === 1 ? ' pair compared' : ' pairs compared');
   const done = !!(c && (c.total === 0 || c.left === 0));
-  const mark = done ? marker('ready', { word: 'Checked' }) : marker('off', { word: 'Not checked' });
+  // Not compared yet: the lane's heading and the row's own line say it (v4.24.0), so no third mark.
+  const mark = done ? marker('ready', { word: 'Checked' }) : '';
   let actions = '';
   if (!readonly) {
     const noKeyAttrs = aiActionDisabledAttrs(runsOn, 'dm-quick-runs-on');

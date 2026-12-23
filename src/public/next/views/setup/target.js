@@ -87,7 +87,7 @@ export const FLOW_ARGS = Object.freeze({
 });
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
-export const PAGE_FLOWS = Object.freeze(['api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start',
+export const PAGE_FLOWS = Object.freeze(['api-key', 'new-domain', 'new-project', 'sb-join', 'sb-start',
   'sb-invite', 'sb-rotate', 'sb-leave', 'backup-disconnect']);
 
 /** The section a flow lives in when the caller names none. */

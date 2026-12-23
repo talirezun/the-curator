@@ -695,6 +695,7 @@ const RENDER_INJECTED_VALUES = {
   errorDetailHtml,
   plainError,
   explainerMark,
+  markWith: (m) => m,   // settingsBlock's eighth argument, which no block of this suite passes
   explainerHtml,
   formatUsdHonest,
   // v4.1.2 (F4, audit W11): renderConnectBlock asks the platform so it never

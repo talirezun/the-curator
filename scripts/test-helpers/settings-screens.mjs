@@ -18,8 +18,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const out = [];
 for (const tab of M.SETTINGS_TAB_IDS) {
   for (const pro of [false, true]) {
-    world.answers = Object.assign(Object.create(null), clone(FIX), tab === 'storage'
-      ? { '/api/config/github-read-token': { ok: true, present: true, last4: '7c2e', kind: 'fine-grained' } } : {});
+    world.answers = Object.assign(Object.create(null), clone(FIX));
     world.writeGate.busy = false;
     await setPro(pro);
     await mount({ section: tab });
