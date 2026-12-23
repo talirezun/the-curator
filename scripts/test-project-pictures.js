@@ -154,10 +154,11 @@ section('§6 hostile');
 {
   // Every row the three tabs open is known to the page's one handler ("Earlier work" was a dead press until it was pressed on real data).
   const handler = /\n  wireRows\(page, [\s\S]*?\n  \}\);/.exec(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8'))[0];
-  const opens = new Set(['now', 'agents', 'read'].flatMap((tab) => [...pageOf({}, input({ tab })).matchAll(/data-kit-row-open="([^"]+)"/g)].map((m) => m[1].replace(/^(harness|task):.*/, '$1:'))));
+  const opens = new Set(['now', 'agents', 'read'].flatMap((tab) => [...pageOf({}, input({ tab })).matchAll(/data-kit-row-open="([^"]+)"/g)].map((m) => m[1].replace(/^(harness|task|instructions):.*/, '$1:'))));
   const deaf = [...opens].filter((o) => !handler.includes("'" + o + "'"));
   ok(opens.size >= 5 && opens.has('older') && !deaf.length, '★ every press that opens a panel has one that answers', { opens: [...opens], deaf });
-  ok(/1<[^>]*>(?:<[^>]*>)*\s*(?:agent|thing) needs you|(?:agent|thing) needs you/.test(pageOf({ needs: [] }, input({}))) || !/s need you/.test(pageOf({}, input({}))), 'one need is said in the singular');
+  const one = pageOf({}, input({})).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  ok(/\b1 agent needs you/.test(one) && !/\b1 \w+s need you/.test(one), 'one need is said in the singular', one.slice(0, 400));
 }
 
 section('§6 what is new comes in softly, once');
