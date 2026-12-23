@@ -764,6 +764,18 @@ On a computer with no domain yet, **Your brain** shows three choices. They are e
 
 If the folder on this computer already holds other files, Setup stops first and names them. **Merge — keep both** keeps them, and also sends them to GitHub; **Cancel** changes nothing. After that, this computer sends its changes only when you press **Back up now** (or switch on automatic backup).
 
+<a id="your-first-ten-minutes"></a>
+### Your first ten minutes
+
+While your brain is new, **Home** shows **Your first ten minutes** and ends them with something that works:
+
+1. **Your key.** Paste it; the app recognises the provider.
+2. **One article.** Choose a file; the price of reading it is on the button. With no domain yet it goes into a new one, **My notes**.
+3. **Its pages appear.** The summary first, then ideas, people and things.
+4. **Your first question.** A suggested one is filled in; press **Ask**.
+
+**Not now** ends it for good on this computer. People who already have a brain never see it.
+
 ### What Setup is
 
 **Setup** is one panel on the right side of the screen, headed **"Setup · N left"**, or **"Setup · nothing left"**. In the first seconds after the app starts it reads **"Setup · checking…"** with a quiet ring, until that first check has ended. It is about **this computer**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
@@ -1034,6 +1046,17 @@ The Claude app's chat reads its settings only when it starts, and rewrites that 
 If you press **Check again** and nothing changed, Setup says so. If Claude still runs, it says *Quit the Claude app first*. On a Mac, Setup can connect a Claude app that was never opened. The two skill downloads below are the last part, not the connection.
 
 The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download my-curator.zip** and **Download curator-continuity.zip** save one file each, and both buttons stay: press again for a file that did not arrive. Upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. On a Mac the Claude app keeps a read-only local copy of the skills you uploaded to your Claude account (delivered as plugins; an older synced folder is read too, and the newest copy of each skill counts); Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available**, with the versions in Pro (for example *v4.17.1 in your account · v4.18.0 available*) and the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without a local copy the row says so in plain words: this computer holds no copy of your Claude account's skills, and an upload counts for every computer on the same Claude account. That is not a fault. On Windows the same copy is read from `%APPDATA%\Claude\rpm` (measured on one real Windows computer on 2026-12-15, Claude app 19.9903.1.0; the reader is **not tested** on other Windows computers); on Linux there is no such copy, and the row reads **Not checked here**.
+
+<a id="see-that-it-works"></a>
+### See that it works
+
+After you connect an agent, Setup shows **See that it works**:
+
+1. Copy the sentence it gives you and paste it into the agent.
+2. Watch the line under it: *waiting* · *connected, nothing read yet* · *just read the domain ‹name›* · *nothing came in 10 minutes*.
+3. If nothing came, quit the agent completely, open it and paste again.
+
+On a project, **Prepare the folder** (Setup, the project) adds the mark file `.curator-project` and The Curator's section to the instruction file, after a preview. There is a backup copy and **Undo** for 30 days; it never commits.
 
 ### Instruction files: which file does my harness read?
 
