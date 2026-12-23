@@ -68,6 +68,8 @@ export function whoModel(p, o = {}) {
   const chatOnly = (h) => !isOpen(h) && h.id === 'claude-desktop' && h.chat && str(h.chat.lastUsedAt);
   const rows = here.filter((h) => presenceStateOf(h) !== 'set-up-later' || isOpen(h) || chatOnly(h)).concat(idleIn.filter((h) => isOpen(h) || chatOnly(h)));
   const later = idleIn.filter((h) => !isOpen(h) && !chatOnly(h)).concat(here.filter((h) => presenceStateOf(h) === 'set-up-later' && !isOpen(h) && !chatOnly(h)));
+  // v4.24.0 (row 5 of what v4.23.0 lost): how often it asked your brain, hour by hour, in its own row.
+  const calls = new Map((p.activity && Array.isArray(p.activity.here) ? p.activity.here : []).filter((r) => r && Array.isArray(r.buckets)).map((r) => [r.id, r.buckets.map((n) => (Number.isInteger(n) && n >= 0 ? n : 0))]));
   const allChips = rows.map((h) => {
     const only = chatOnly(h);
     const chat = h.kind === 'chat-app' || only;
@@ -89,7 +91,7 @@ export function whoModel(p, o = {}) {
       // v4.18.0 (contract §6, §7): the agent (`<scope>/<machine>`), the ONE Orchestrator tag, its task.
       // v4.24.0: `on` = the project a press opens.
       agent: str(h.agent), orch: !chat && h.role === 'orchestrator', task, on: h.project && str(h.project.domain) ? h.project : null,
-      mono: monogram(h.id, h.label),
+      mono: monogram(h.id, h.label), calls: calls.has(h.id) && calls.get(h.id).some((n) => n > 0) ? calls.get(h.id) : null,
       line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
       used: state === 'used' && age ? withAge(USED, age) : '',
@@ -311,5 +313,7 @@ export function backupWords(s, now = Date.now()) {
 export function backupLinkModel(s, now = Date.now()) {
   if (!s || s.configured !== true) return null;
   const m = /github\.com[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(str(s.repoUrl));
-  return { where: m ? 'GitHub · ' + m[1] : 'GitHub', when: backupWords(s, now) || '' };
+  const a = s.auto && typeof s.auto.enabled === 'boolean' ? s.auto : null;
+  // Paused is said where it asks for you (model.js footNote); on needs no word.
+  return { where: m ? 'GitHub · ' + m[1] : 'GitHub', when: backupWords(s, now) || '', auto: a && !a.enabled ? 'automatic backup is off on this computer' : '', waits: (num(s.changesCount) || 0) > 0 || !s.lastSync };
 }

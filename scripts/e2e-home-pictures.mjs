@@ -132,7 +132,8 @@ try {
     await st.readSyncStatus({ origin: 'test' });
   });
   await until('Backup on the map', () => /Waiting/.test(document.querySelector('[data-map-node="backup"]').textContent));
-  await page.evaluate(() => { window.__do('look'); window.__sr.startSyncRun('sync'); });
+  await page.evaluate(() => { window.__do('look'); });
+  await pressAt('#hm-back-up-here');
   const st = () => page.evaluate(() => ({ backup: document.querySelector('[data-map-node="backup"]').textContent, box: document.querySelector('.hm-pc-link-node').className, words: document.querySelector('.hm-pc-link-node').textContent, run: (document.querySelector('.hm-run-host .kl-run') || {}).className || '', label: (document.querySelector('.hm-run-host .kl-run') || {}).textContent || '' }));
   await until('Backing up', () => /Backing up…/.test(document.querySelector('[data-map-node="backup"]').textContent)); await delay(700);
   let s = await st();

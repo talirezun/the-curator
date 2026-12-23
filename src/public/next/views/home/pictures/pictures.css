@@ -116,6 +116,8 @@
 .hm-pc-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .hm-pc-name { color: var(--text); font-weight: 600; }
 .hm-pc-line { color: var(--text-3); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.hm-pc-act { display: flex; align-items: flex-end; gap: var(--space-4); margin-top: var(--space-1); }
+.hm-pc-act .kit-viz { margin: 0; }
 .hm-pc-idle, .hm-pc-honest, .hm-pc-empty { margin: 0; color: var(--text-3); font-size: var(--text-xs); }
 /* v4.19.0 (pictures 01, 09): each way to travel beside what travels on it. The routes
    take the map's last two columns: a route's node, then its computers or people. */

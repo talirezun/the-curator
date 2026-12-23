@@ -28,7 +28,7 @@ export function picturesHtml(home, o = {}) {
   const m = whoModel(home.presence, { now });
   return {
     said: m ? (aliveSentence(m) || whereSentence(m)) + '.' : '',
-    who: whoHtml(m, { link: backupLinkModel(home.sync, now), live: o.live }),
+    who: whoHtml(m, { link: backupLinkModel(home.sync, now), live: o.live, backUp: o.backUp !== false }),
     map: MAP_READS.every((part) => known.includes(part)) ? mapHtml(homeMap(home, { harnessItems: o.harnessItems, thisName, live: o.live })) : '',
   };
 }

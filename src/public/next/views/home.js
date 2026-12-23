@@ -578,6 +578,8 @@ function onAct(token, el) {
     case 'team-brain': goToTeamBrain(el.getAttribute('data-hm-target') || ''); return;
     case 'backup-connection': requestBackupDrawer(); navigate('sync'); return;
     case 'show-presence': case 'show-people': showWho(el.getAttribute('data-hm-target')); return;
+    // From the picture: the run is seen there, so the page stays.
+    case 'back-up-here': if (!currentSyncRun()) startSyncRun('sync').catch(() => {}); return;
     case 'ask': askNow(); return;
     case 'add': addSource(); return;
     // Carry on: the conversation itself, and the domain's Add tab with what was added.

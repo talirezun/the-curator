@@ -86,6 +86,15 @@ export function dayHtml(d) {
     + (lines.length ? '<ul class="wk-lines">' + lines.map(dayLineHtml).join('') + '</ul>' : '<p class="wk-empty">No saves on this day.</p>') + '</div>';
 }
 
+/** SINCE YOU LAST LOOKED (owner, 2026-12-23): at most five lines, each opening its project; '' when nothing happened. */
+export function sinceHtml(d, now) {
+  const l = WM.sinceLines(d, now);
+  if (!l.length) return '';
+  return '<section class="wk-since" aria-label="Since you last looked"><h2 class="hm-sec-head">Since you last looked</h2><ul class="wk-card wk-since-list">' + l.map((x, i) => '<li>' + monoTile(x.mono)
+    + row({ title: x.project, meta: x.words + ' · ' + x.time + (x.title ? ' · ' + x.title : ''), opens: true, targetId: 'wk-since-' + i, openAttrs: { 'data-wk-act': 'since', 'data-wk-i': i, title: x.title } }) + '</li>').join('')
+    + '</ul>' + (d.since.more ? '<p class="wk-others">and ' + fmtCount(d.since.more) + ' more projects, on the left</p>' : '') + '</section>';
+}
+
 const pickCfg = (kind, d) => ({
   id: 'wk-' + kind, ariaLabel: kind === 'agent' ? 'Agent' : 'Computer', value: d[kind] || '',
   options: [{ value: '', label: kind === 'agent' ? 'All agents' : 'All computers' }].concat(d[kind + 's'].map((x) => ({ value: x.id, label: x.name, detail: fmtCount(x.n) }))),
@@ -101,18 +110,28 @@ export function workPageHtml(m) {
   const d = m.data;
   const bar = '<div class="wk-bar">' + segmented({ id: 'wk-range', label: 'Time shown', items: WM.RANGES, active: m.range }) + '<span class="wk-picks">' + pickHtml('agent', d) + pickHtml('computer', d) + '</span></div>';
   const failed = m.error ? notice({ tone: 'error', title: 'The save history could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
-  const pic = 'home' in m ? picturesHtml(m.home, m) : { who: '', map: '', said: '' };
+  const pic = 'home' in m ? picturesHtml(m.home, { ...m, backUp: !/data-hm-act="back-up-now"/.test(m.needsHtml || '') }) : { who: '', map: '', said: '' };
   const said = '<div class="wk-saves-head"><h2 class="hm-sec-head">Saves</h2><p class="wk-said">' + esc((d ? WM.sentence(d) : 'What your agents saved') + '.') + '</p></div>';
   const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m)
     : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
   return objectPage({
     title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
     primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
-    body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
+    body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + sinceHtml(d, m.now) + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });
 }
 
 // ── The page on screen ───────────────────────────────────────────────────
+
+/** When the person last looked at this page: kept in this browser only. A visit asks for what was saved after it. */
+const LOOKED = 'curator-home-looked-v1';
+/** Away for less than this is not away: what the list says stays. */
+export const AWAY_MS = 60 * 1000;
+let since = '';
+const lookedAt = () => { try { const v = localStorage.getItem(LOOKED) || ''; return Number.isFinite(Date.parse(v)) ? v : ''; } catch { return ''; } };
+const looked = () => { try { localStorage.setItem(LOOKED, new Date().toISOString()); } catch { /* asked again from the last time kept */ } };
+/** The page is seen (again): what happened since the last time it was. */
+function seenAgain() { const at = lookedAt(); if (at && Date.now() - Date.parse(at) >= AWAY_MS) since = at; else if (!since) since = at; }
 
 /** Coming back and "something changed" arrive together: they are one reading. */
 export const SETTLE_MS = 150;
@@ -168,6 +187,7 @@ async function load() {
   const mine = ++seq;
   const q = new URLSearchParams({ range: view.range });
   for (const k of ['agent', 'computer', 'day']) if (view[k]) q.set(k, view[k]);
+  if (since) q.set('since', since);
   let d = null;
   let said = 'The Curator could not read it just now.';
   try {
@@ -220,6 +240,7 @@ function press(e) {
     }
     // Both open the project in Agents' brain: at its last handoff, or at Every save, on this day.
     case 'last': case 'saves': { const x = WM.dayLines(data)[i]; if (x) ctx.go(btn.getAttribute('data-wk-act'), { domain: x.domain, project: x.project, day: data.day }); return; }
+    case 'since': { const x = WM.sinceLines(data)[i]; if (x) ctx.go('last', { domain: x.domain, project: x.project }); return; }
     case 'step': pickDay(WM.dayPlus(data.day, Number(btn.getAttribute('data-wk-by')))); return;
     case 'all-rows': { view.allRows = true; paint(); focusOn(host.querySelector('#wk-open-' + WM.ROWS_FIRST)); return; }
     case 'again': load(); return;
@@ -258,7 +279,9 @@ export function renderWork(el, c) {
   off.push(wireTabs(host, (id, b, group) => { if (group.getAttribute('data-kit-tabs') === 'wk-day') pickDay(id); }));
   on(window, 'focus', lookAgain);
   on(document, CHANGED, lookAgain);
-  on(document, 'visibilitychange', () => { if (!isHidden()) lookAgain(); });
+  on(document, 'visibilitychange', () => { if (isHidden()) looked(); else { seenAgain(); lookAgain(); } });
+  on(window, 'pagehide', looked);
+  since = ''; seenAgain();
   live = watchLive(paint);
   paint();
   load();
@@ -267,7 +290,7 @@ export function disposeWork() {
   if (settle) { clearTimeout(settle); settle = null; }
   for (const f of off) f();
   off = [];
-  if (host) closeAllListboxes();
+  if (host) { closeAllListboxes(); looked(); }
   held = false;
   if (live) { live.stop(); live = null; }
   host = null; ctx = null; due = false; seq++;

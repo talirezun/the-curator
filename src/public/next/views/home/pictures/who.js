@@ -6,7 +6,10 @@
 // its task; a computer opens where it is connected; the backup and a Shared Brain open their own page. A door is
 // Home's own press attribute (data-hm-act, data-setup-door), never a second kind of control.
 
-import { infoTip } from '../../../shared/button.js';
+import { button, infoTip } from '../../../shared/button.js';
+import { activityBars } from '../../../shared/viz.js';
+import { fmtCount } from '../../../shared/format.js';
+import { BACK_UP_NOW } from '../../../shared/verbs.js';
 import { markerShape, inUseNowMark } from '../../../shared/status.js';
 import { icon } from '../../../shared/icons.js';
 import { skeletonRows } from '../../../shared/skeleton.js';
@@ -49,6 +52,13 @@ function stateHtml(c) {
   return c.used ? '<span class="hm-pc-state hm-pc-used" data-used="1">' + esc(c.used) + '</span>' : '';
 }
 
+/** How often it asked your brain in the last 24 hours, one bar an hour: reading, which no save shows. */
+function callsHtml(c) {
+  if (!c.calls) return '';
+  const n = c.calls.reduce((t, x) => t + x, 0);
+  return '<span class="hm-pc-act">' + activityBars({ label: c.label + ', calls to The Curator per hour, last 24 hours', unit: 'calls', buckets: c.calls.map((x, i) => ({ label: (c.calls.length - i) + ' h ago', n: x })), width: 118, height: 14 })
+    + '<span class="hm-pc-line">' + esc('asked ' + fmtCount(n) + '× in 24 h') + '</span></span>';
+}
 /** One harness / chat app on this computer: a mono tile, its name, its line
  *  (place · project · what its saves prove), the Claude app's chat as a quiet
  *  sub-line, and its state (v4.13.0 m1). */
@@ -56,7 +66,7 @@ function chipHtml(c) {
   return '<li class="hm-pc-agent' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + agentAttr(c) + agentDoor(c) + '>'
     + '<span class="hm-pc-mono" aria-hidden="true">' + esc(c.mono || MONO(c.label)) + '</span>'
     + '<span class="hm-pc-text">' + nameHtml(c) + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '')
-    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + taskHtml(c.task) + '</span>'
+    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + taskHtml(c.task) + callsHtml(c) + '</span>'
     + stateHtml(c) + '</li>';
 }
 
@@ -139,7 +149,8 @@ export function whoHtml(m, o = {}) {
   // computers in step. While it is stopped its sentence is the Needs-you row's, so the node only says that it is.
   const c0 = m.connection;
   const link = m.backupConnected || o.link
-    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) + (o.live && o.live.words ? line(o.live.words) : o.link.when ? line(o.link.when) : '') : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
+    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) + (o.live && o.live.words ? line(o.live.words) : o.link.when ? line(o.link.when) : '') + (o.link.auto ? line(o.link.auto) : '') : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
+      + (o.backUp && o.link && o.link.waits && !(o.live && o.live.going) ? '<span class="hm-pc-door">' + button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-here', attrs: { 'data-hm-act': 'back-up-here' } }) + '</span>' : '')
       + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), [{ 'data-hm-act': 'backup' }, 'Backup'], ' data-pc-connection="' + esc(c0.state) + '"', !!(o.live && o.live.going)) : '';
   const route = (linkHtml, nodes, key) => '<div class="hm-pc-route"' + (key ? ' data-pc-route="' + esc(key) + '"' : '') + '>' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
   let at = 0;

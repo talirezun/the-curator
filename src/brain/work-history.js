@@ -254,9 +254,21 @@ function choices(saves, idOf, nameOf) {
   return [...by.values()].sort((a, b) => b.n - a.n || String(a.id).localeCompare(String(b.id)));
 }
 
+/** At most this many lines say what happened since the person last looked. */
+export const SINCE_MAX = 5;
+/** What was saved after `since`, ONE line per project, the newest first: its newest save, how many, and by how many agents. */
+function sinceView(all, since) {
+  const rows = all.map((p) => {
+    const l = p.saves.filter((s) => s.at > since);
+    const s = l[l.length - 1];
+    return s && { at: s.at, row: { domain: p.domain, project: p.project, n: l.length, hands: new Set(l.map((x) => `${x.agent.id}\n${x.computer.key}`)).size, at: new Date(s.at).toISOString(), agentId: s.agent.id, agent: s.agent.name, computer: s.computer.name, here: s.computer.here, headline: s.headline, plan: s.plan } };
+  }).filter(Boolean).sort((a, b) => b.at - a.at);
+  return { from: new Date(since).toISOString(), rows: rows.slice(0, SINCE_MAX).map((x) => x.row), more: Math.max(0, rows.length - SINCE_MAX) };
+}
+
 /**
  * The page's answer over the facts. Pure.
- *   o = { range: 'day'|'week'|'month', day?: 'YYYY-MM-DD', agent?: id, computer?: key }
+ *   o = { range: 'day'|'week'|'month', day?: 'YYYY-MM-DD', agent?: id, computer?: key, since?: ms (what was saved after it, one line per project: `since`) }
  * A filter that names nothing in these days is no filter, and the answer says which are in force.
  *   boxes  a day: 24 hours, each `n`; a week: 7 days of 12 two-hour parts; a month: 30 days. `o` of the `n` are by another hand.
  */
@@ -332,6 +344,7 @@ export function workView(facts, o = {}) {
       })),
     },
     others, ahead,
+    ...(Number.isFinite(o.since) ? { since: sinceView(all, o.since) } : {}),
     unread: all.filter((p) => p.unread).map((p) => ({ domain: p.domain, project: p.project })),
     cut: all.filter((p) => p.cutFrom).map((p) => ({ domain: p.domain, project: p.project, from: iso(p.cutFrom) })),
     partial: all.filter((p) => p.partial).map((p) => ({ domain: p.domain, project: p.project })),

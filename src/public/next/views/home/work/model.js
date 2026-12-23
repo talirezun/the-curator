@@ -97,6 +97,16 @@ export function dayLines(d) {
   }).filter((x) => x.n > 0).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0));
 }
 
+/** What happened since the person last looked: [{ domain, project, time, mono, words, title }] from the answer's `since`. */
+export function sinceLines(d, now = Date.now()) {
+  return arr(d && d.since && d.since.rows).map((r) => {
+    const who = r.agent || 'An agent harness';
+    const title = r.plan !== null && r.plan !== undefined ? 'Plan' + (r.plan ? ' ' + r.plan : '') + String(r.headline || '').replace(/^Spec v\d+/, '') : r.headline || '';
+    return { domain: r.domain, project: r.project, mono: monogram(r.agentId, who), title, time: dayOf(Date.parse(r.at)) === dayOf(now) ? timeWords(r.at) : momentWords(r.at),
+      words: who + (r.here ? '' : ' on ' + r.computer) + (r.hands > 1 ? ' and ' + (r.hands === 2 ? 'one more' : (r.hands - 1) + ' more') : '') + ' · ' + saves(r.n) };
+  });
+}
+
 /** What this page cannot know, said: [{ tone, title, line }]. */
 export function limits(d) {
   const out = [];

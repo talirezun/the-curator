@@ -183,7 +183,7 @@ section('§5 the route');
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const get = async (q, headers) => { const r = await fetch(`http://127.0.0.1:${server.address().port}/api/work${q}`, { headers }); return { status: r.status, body: await r.json() }; };
   ok((await get('?range=week')).body.ok === true, 'answers');
-  for (const [q, reason] of [['?range=year', 'invalid_range'], ['?range=constructor', 'invalid_range'], ['?day=../x', 'invalid_day'], ['?path=/etc', 'unexpected_fields'], ['?agent=a&agent=b', 'unexpected_fields']]) {
+  for (const [q, reason] of [['?range=year', 'invalid_range'], ['?range=constructor', 'invalid_range'], ['?day=../x', 'invalid_day'], ['?path=/etc', 'unexpected_fields'], ['?since=yesterday', 'invalid_since'], ['?agent=a&agent=b', 'unexpected_fields']]) {
     const r = await get(q); ok(r.status === 400 && r.body.reason === reason, `400 ${reason} for ${q}`, r);
   }
   ok((await get('', { 'sec-fetch-site': 'cross-site' })).status >= 400, 'another site is refused');
@@ -204,6 +204,12 @@ section('§6 the page');
   ok(html.indexOf('id="wk-day-panel"') < html.indexOf('</section>', html.indexOf('wk-grid')), 'they stand in the card of the week');
   ok(WM.dayLines({ ...d, list: { ...d.list, saves: [] } }).length === lines.length, 'a day with more headlines than the answer carries still names every project');
   const of = async (range) => WM.dayLines(await see({ range, day: d.day })).map((x) => x.domain + x.project + x.n).join();
+  // Since you last looked (v4.24.0): one line per project, at most five, only what came after.
+  const t0 = Date.parse(lines[0].at) - 1;
+  const sv = (await see({ range: 'week', since: t0 }));
+  ok(sv.since.rows.length === 1 && sv.since.rows[0].project === lines[0].project && sv.since.rows[0].n === 1 && /Since you last looked/.test(WP.sinceHtml(sv, NOW)) && /data-wk-act="since"/.test(WP.sinceHtml(sv, NOW)), '★ since you last looked: the one save that came after, as a press', sv.since);
+  ok(WP.sinceHtml(await see({ range: 'week', since: NOW }), NOW) === '' && WP.sinceHtml(d, NOW) === '' && d.since === undefined, 'nothing happened, or never looked before: nothing shown');
+  { const many = await see({ range: 'month', since: 0 }); ok(many.since.rows.length === Math.min(W.SINCE_MAX, many.since.rows.length + many.since.more) && new Set(many.since.rows.map((r) => r.domain + '/' + r.project)).size === many.since.rows.length, 'at most five lines, one per project, the rest counted', many.since); }
   ok(await of('day') === await of('week') && await of('month') === await of('week'), 'day, week and month: the same day has the same lines');
   ok(/is-part/.test(html) && /another agent or computer/.test(html), 'the dark mark and what it means');
   ok(/domain articles/.test(html) && /domain projects/.test(html), 'two projects of one name say their domain');

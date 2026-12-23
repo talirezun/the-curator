@@ -374,6 +374,13 @@ console.log('\n§15 v4.24.0 — every place is a door');
   const m = HM.whoModel(P8, { now: Date.parse(P8.now) }); const h = HP.whoHtml(m, {});
   const on = m.chips.concat(...m.others.map((c) => c.saves)).filter((c) => c.task && c.on);
   ok(on.length > 1 && on.every((c) => new RegExp('data-pc-agent="' + c.agent + '"[^>]*data-hm-act="open" data-hm-domain="' + c.on.domain + '" data-hm-project="' + c.on.project + '" data-hm-task="' + c.task.id + '"').test(h)), '★ an agent on a task opens its project at that task', on.map((c) => [c.agent, c.on, c.task.id]));
+  // Rows 5 and 7 of what v4.23.0 had lost.
+  const act = HM.whoModel({ ...PRES, activity: { here: [{ id: 'codex', buckets: Array.from({ length: 24 }, (x, i) => (i > 20 ? 7 : 0)) }], others: [] } }, { now: NOW });
+  const ah = HP.whoHtml(act, {});
+  ok((ah.match(/hm-pc-act/g) || []).length === 1 && /asked 21× in 24 h/.test(text(ah)) && /Codex, calls to The Curator per hour, last 24 hours/.test(ah), '★ how often an agent asked your brain, hour by hour, in its own row; none for one that did not ask');
+  const box = (s, o) => HP.whoHtml(HM.whoModel(P8, { now: Date.parse(P8.now) }), { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/a/b', lastSync: P8.now, changesCount: 3, ...s }, Date.parse(P8.now)), backUp: true, ...o });
+  ok(/data-hm-act="back-up-here"/.test(box({})) && /3 changes waiting/.test(text(box({}))) && !/back-up-here/.test(box({ changesCount: 0 })) && !/back-up-here/.test(box({}, { backUp: false })) && !/back-up-here/.test(box({}, { live: { going: true, words: 'Backing up…' } })), '★ Back up now stands in the box of the backup while changes wait: not when nothing waits, when a need already has it, or while it goes');
+  ok(/automatic backup is off on this computer/.test(text(box({ auto: { enabled: false } }))) && !/automatic/.test(text(box({ auto: { enabled: true } }))), 'automatic backup off is said there');
   const lone = HP.whoHtml(HM.whoModel({ ok: true, here: [{ id: 'codex', label: 'Codex', state: 'in-use-now', inUseNow: true, lastUsedAt: new Date().toISOString(), project: null }], others: [] }), {});
   ok(/data-presence="codex"[^>]*data-setup-door="[^"]*harness:codex/.test(lone), 'an agent on no project opens its own page in Setup');
 }
