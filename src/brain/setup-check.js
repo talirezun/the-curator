@@ -2981,7 +2981,7 @@ export const FIX = Object.freeze({
   sync: () => ({ kind: 'sync', label: 'Back up now' }),
   changeRepo: (label = 'Choose the folder') => ({ kind: 'change-repo', label }),
   // v4.6.0 (P5-D3): Settings › MCP bridge is Settings › Agents.
-  settings: () => ({ kind: 'settings', label: 'Open Settings › Agents' }),
+  settings: () => ({ kind: 'settings', label: 'Open Setup › Agents' }),
   recheck: () => ({ kind: 'recheck', label: 'Check again' }),
   // Fix round B (gate #2): the fix for a project-file problem is a MESSAGE
   // the owner pastes into their agent harness, which makes the change and
@@ -3121,9 +3121,9 @@ function bridgeItem(id, label, m) {
   }
   return item({ ...base, reason: 'other',
     text: `${label}’s MCP entry: ${m.bridge.word}.`,
-    detail: 'Open Settings › Agents to see each file it read.',
+    detail: 'Open Setup › Agents to see each file it read.',
     simpleText: `${label}’s connection to The Curator needs a fix.`,
-    simpleDetail: 'Open Settings › Agents to see what The Curator found.',
+    simpleDetail: 'Open Setup › Agents to see what The Curator found.',
   }, [FIX.settings()]);
 }
 

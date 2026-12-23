@@ -5560,7 +5560,7 @@ async function openMemoryPageFromBrowse(row) {
         // route does not send (the other half of the same v3.61.0 defect).
         readonlyNote: (data.source && data.source.kind === 'repo')
           ? 'Mirrored from the folder — edit it there, then refresh.'
-          : 'Edit this in Projects, under What they read › Foundations.',
+          : 'Edit this on its project’s page, under What they know at the start.',
         bodyHtml: (notes.length ? notes.map((n) => renderDescription(n)).join('') : '')
           + renderMarkdown(body),
         backlinks: [],

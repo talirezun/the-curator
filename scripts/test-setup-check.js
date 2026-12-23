@@ -883,7 +883,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
         const g = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: path.join(ROOT, 'nope-repo'), source: 'set', exists: false } });
         const t = g.toFix.find((f) => f.kind === 'repo-missing')?.text;
         ok(t === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this ${word}.`, `${plat}: the folder line says "this ${word}"`, t);
-        ok(S.FIX.settings().label === "Open Settings › Agents", `${plat}: the settings fix reads "Open Settings › Agents" (v3.88.0: Tools on this Mac merged into it)`, S.FIX.settings());
+        ok(S.FIX.settings().label === "Open Setup › Agents", `${plat}: the settings fix reads "Open Setup › Agents" (v3.88.0: Tools on this Mac merged into it)`, S.FIX.settings());
         ok(!/this (Mac|PC)\b/.test(JSON.stringify(g)), `${plat}: no "this Mac" / "this PC" anywhere in the result`, g);
       } finally { S.__setSetupPlatform('darwin'); }
     }
@@ -1064,7 +1064,7 @@ section('§D12 every to-fix line has a Simple twin, in the Simple words (v4.6.0,
   ok(fixes.length > 0 && noLabel.length === 0, 'every fix carries a simpleLabel in the Simple words (' + fixes.length + ' fixes)', noLabel.map((x) => x.kind + ': ' + x.simpleLabel));
   // The technical words stay for Pro and the steps reader (additive).
   ok(SEEN_TO_FIX.some((f) => /MCP|marker|\.curator-project/.test(f.text || '')), 'the technical text is unchanged beside it (Pro and the reader keep it)');
-  ok(S.FIX.settings().label === 'Open Settings › Agents', 'the settings door says "Open Settings › Agents" (P5-D3)');
+  ok(S.FIX.settings().label === 'Open Setup › Agents', 'the settings door says "Open Setup › Agents" (P5-D3)');
 }
 
 rmSync(ROOT, { recursive: true, force: true });

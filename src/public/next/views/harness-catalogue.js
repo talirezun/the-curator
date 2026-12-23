@@ -6,8 +6,6 @@
 // places were found on this computer. The status asks the login shell once,
 // so it can take a moment on a cold start; the drawers therefore open at
 // once on a skeleton, and this module keeps the answer for the session:
-//   • prefetchCatalogue() — on hover or focus of a door, so the press finds
-//     the answer already there (fluency, design principle 10);
 //   • cachedCatalogue()   — synchronous: the last answer, or null;
 //   • loadCatalogue({fresh}) — the one in-flight read, shared by every caller;
 //     `fresh: true` re-reads (after a write, or Check again).

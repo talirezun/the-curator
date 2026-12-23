@@ -18,7 +18,7 @@
  *   rawFold      '<details' in a literal (the kit's fold is cur-fold)
  *   rawNotice    role="alert" / role="status" written in a literal (the kit's
  *                notice.js and status.js own those roles)
- *   privateRow   a class token ending in `-row` that is not the kit's (kit-…)
+ *   privateRow   a class token ending in `-row` that is not the kit's (kit-…) and no attribute's name (data-…)
  *   privateChip  a class token ending in `-chip`, `-badge` or `-pill` that is
  *                not the kit's
  *
@@ -67,7 +67,7 @@ export function countsOf(src) {
       + count(code, /setAttribute\(\s*['"]style['"]/g),
     rawFold: count(lits, /<details\b/gi),
     rawNotice: count(lits, /role\s*=\s*\\?["']?(?:alert|status)\b/g),
-    privateRow: tokens.filter((t) => /-row$/.test(t) && !/^kit-/.test(t)).length,
+    privateRow: tokens.filter((t) => /-row$/.test(t) && !/^(kit|data)-/.test(t)).length,
     privateChip: tokens.filter((t) => /-(?:chip|badge|pill)$/.test(t) && !/^kit-/.test(t)).length,
   };
 }

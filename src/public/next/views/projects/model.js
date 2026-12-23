@@ -411,7 +411,7 @@ export function fixSpec(fx, t, repo, simple) {
       return id ? { label: label(simple === true ? 'Copy the setup text' : 'Copy MCP entry'), attrs: { 'data-setup-act': 'copy-snippet', 'data-tool': id } } : null;
     }
     case 'sync': return { label: 'Back up now', attrs: { 'data-setup-act': 'sync' } };
-    case 'settings': return { label: label('Open Settings › Agents'), attrs: { 'data-setup-act': 'settings' } };
+    case 'settings': return { label: label('Open Setup › Agents'), attrs: { 'data-setup-act': 'settings' } };
     // The server's kind is change-repo (a folder is recorded, or wrong);
     // v3.78.0 said choose-folder; the candidate's own word was choose-repo.
     case 'change-repo': return { label: label('Change folder'), attrs: { 'data-setup-act': 'change-repo' } };
@@ -435,7 +435,7 @@ export function fixSpec(fx, t, repo, simple) {
       return { label: word, attrs: { 'data-setup-act': 'download', 'data-href': href } };
     }
     // v3.78.0's one "skills" fix: the settings door (the downloads are in the steps).
-    case 'skills': return { label: label('Open Settings › Agents'), attrs: { 'data-setup-act': 'settings', ...tool } };
+    case 'skills': return { label: label('Open Setup › Agents'), attrs: { 'data-setup-act': 'settings', ...tool } };
     default: return null;
   }
 }

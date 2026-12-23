@@ -654,13 +654,13 @@ function fixButton(fx, f, repo, primary) {
     case 'choose-folder':
       return b('choose-repo', label('Choose the folder'));
     case 'settings':
-      return b('settings', label('Open Settings › Agents'));
+      return b('settings', label('Open Setup › Agents'));
     case 'recheck':
       // One verb (phase 2): an older server's "Re-check" label reads Check again.
       return b('check', fx.label === 'Re-check' ? 'Check again' : label('Check again'));
     case 'skills':
       // v3.78.0's one "skills" fix: the settings door and both downloads.
-      return b('settings', label('Open Settings › Agents')) + ZIPS;
+      return b('settings', label('Open Setup › Agents')) + ZIPS;
     case 'reveal': {
       if (isStr(fx.path)) return b('reveal', label('Reveal ' + baseName(fx.path)), ' data-path="' + escapeHtml(fx.path) + '"');
       const name = isStr(fx.reveal) ? fx.reveal : f.file;
@@ -689,7 +689,7 @@ export function fixButtons(f, repo) {
     if (fix.kind !== 'reveal' && isStr(fix.reveal) && repo && isStr(repo.path)) {
       out.push(btnG('reveal', 'Reveal ' + fix.reveal, ' data-path="' + escapeHtml(repo.path.replace(/\/+$/, '') + '/' + fix.reveal) + '"'));
     }
-    if (fix.kind === 'reveal' && isStr(f.tool) && isStr(fix.path)) out.push(btnG('settings', 'Open Settings › Agents'));
+    if (fix.kind === 'reveal' && isStr(f.tool) && isStr(fix.path)) out.push(btnG('settings', 'Open Setup › Agents'));
   }
   // v3.85.0: a bridge line for a tool The Curator can write for opens the one
   // installer (Settings › MCP bridge › Tools on this Mac) — no second writer
@@ -1368,13 +1368,6 @@ export function routeLineHtml(data) {
     + '</p>';
 }
 
-/** What the "More in Pro" door names — only what is really behind it. Pure. */
-export function setupProDoorWhat(data) {
-  const tools = ((data && data.tools) || []).filter(Boolean);
-  return [tools.length ? 'every check per harness' : null, 'the repository files', 'your computers']
-    .filter(Boolean).join(', ');
-}
-
 /** The repository line in the simple view: the quiet question when unset, the field when asked for. Pure.
  *  Exported (phase 2) for the Projects page's Agents tab, both modes. */
 export function simpleRepo(data, ui) {
@@ -1413,9 +1406,7 @@ function pickerRow(ui, gloss = true) {
  * The step's body. `s` is `{data, error, loading}`; `ui` carries the fold
  * state, the repository field, the custom-tool field, the picker's markup
  * (`pickerHtml`, rendered by memory.js from `setupToolPickerCfg`), and — v4.2
- * — the mode: `ui.pro` (this module never reads a
- * global) and `ui.moreInPro` (passed in, so
- * this module stays DOM-free and importable in Node).
+ * — the mode: `ui.pro` (this module never reads a global).
  */
 export function renderSetupBody(s, ui = {}) {
   const data = s && s.data;
@@ -1429,7 +1420,6 @@ export function renderSetupBody(s, ui = {}) {
       'What is shown is the reading before it.', btnG('check', 'Check again')) + errorDetailHtml(s.error)
     : '';
   if (!ui.pro) {
-    const door = typeof ui.moreInPro === 'function' ? ui.moreInPro(setupProDoorWhat(data)) : '';
     return '<div class="mem-ss-stack mem-setup-stack mem-setup-simple">'
       + recheckErr
       // A to-fix line that names no harness on the list: a loud note, as in Pro.
@@ -1439,7 +1429,6 @@ export function renderSetupBody(s, ui = {}) {
       + simpleRepo(data, ui)
       + unsyncedLine(data)
       + routeLineHtml(data)
-      + door
       + '</div>';
   }
   const repoNote = data.repo ? '' : repoNotSetNote(data);
@@ -1448,12 +1437,6 @@ export function renderSetupBody(s, ui = {}) {
   const repoErr = ui.repoError ? '<p class="mem-setup-err" role="alert">' + escapeHtml(ui.repoError) + '</p>' + errorDetailHtml(ui.repoError) : '';
   const foldUi = { ...ui, repoError: null };
   const repoBody = data.repo ? repoSetBody(data, foldUi) : repoNotSetBody(data, foldUi);
-  // v4.2.0 fix (e2e DEF-3): the three folds exist only with Pro on, so they
-  // carry the Pro marking (`proDrawnAttr`, passed in by the view: the "PRO"
-  // label on the fold's title and the hairline). The to-fix lines, the
-  // repository question, its refusal and the "not on GitHub yet" line are all
-  // above them, on screen in both modes (scripts/test-pro-guard.js parity).
-  const pa = typeof ui.proDrawnAttr === 'function' ? ui.proDrawnAttr() : '';
   return '<div class="mem-ss-stack mem-setup-stack">'
     + recheckErr + toFixNotes(data) + repoNote + repoErr
     // v4.2.0 fix (e2e DEF-4): "N files here are not on GitHub yet · Back up now"
@@ -1461,10 +1444,10 @@ export function renderSetupBody(s, ui = {}) {
     // closed Computers fold.
     + unsyncedLine(data)
     + pickerRow(ui)
-    + fold('setup-tools', 'Agent harnesses', toolsMeta(data), toolsTable(data), !!folds['setup-tools'], pa)
+    + fold('setup-tools', 'Agent harnesses', toolsMeta(data), toolsTable(data), !!folds['setup-tools'])
     + fold('setup-repo', 'Repository on this computer', repoMeta(data), repoBody,
-      !!folds['setup-repo'] || !!ui.forceRepoOpen || !!ui.editRepo, pa)
-    + fold('setup-computers', 'Computers', computersMeta(data), computersBody(data), !!folds['setup-computers'], pa)
+      !!folds['setup-repo'] || !!ui.forceRepoOpen || !!ui.editRepo)
+    + fold('setup-computers', 'Computers', computersMeta(data), computersBody(data), !!folds['setup-computers'])
     + '</div>';
 }
 
@@ -1944,7 +1927,7 @@ export function toolGuideSteps(t, data) {
         + (snip ? '<pre class="mem-setup-snippet"><code>' + escapeHtml(snip.text) + '</code></pre>' : '');
       if (got.length) doors = fromItems(got).doors;
       if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', setupWordsSimple() ? 'Copy the setup text' : 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
-      if (!snip && !doors) doors = btn2('settings', 'Open Settings › Agents');
+      if (!snip && !doors) doors = btn2('settings', 'Open Setup › Agents');
       // Set it up for me (fix round, audit minor 8): the ONE connect flow,
       // here too, where The Curator can install with a preview.
       if (!got.length && INSTALL_TOOLS.includes(t.id)) doors = btn2('connect-tool', 'Connect', ' data-tool="' + escapeHtml(t.id) + '"') + doors;

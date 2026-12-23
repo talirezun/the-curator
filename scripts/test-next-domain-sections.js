@@ -2217,7 +2217,7 @@ try {
       '/api/memory/acme/lumina?scope=design&machine=mac-ab12');
     ok('a CURATOR-authored document is NOT captioned as a read-only copy of a Shared Brain',
       !/Shared Brain/i.test(curatorOwned.readonlyNote || ''), curatorOwned.readonlyNote);
-    ok('...it says where it IS changed', /Projects, under What they read › Foundations/.test(curatorOwned.readonlyNote || ''),
+    ok('...it says where it IS changed', /its project’s page, under What they know at the start/.test(curatorOwned.readonlyNote || ''),
       curatorOwned.readonlyNote);
     const mirrored = await drive({ ok: true, slug: 'architecture.md', role: 'architecture',
       text: '# A', source: { kind: 'repo', path: 'docs/architecture.md' } });

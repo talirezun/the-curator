@@ -730,14 +730,14 @@ try {
     step('…saved: the server and the page both say it, focus back on Rename', rn.server === 'Greenhouse desk' && /Greenhouse desk/.test(rn.box) && rn.focus === 'su-rename-computer', JSON.stringify(rn));
     // Token details.
     const g0 = await seen();
-    step('GitHub access: ONE closed fold "Token details"; no end date, account or kind on the page', g0.folds.filter((f) => /^Token details/.test(f)).length === 1 && !/Fine-grained|no end date|\baccount [a-z]/.test(g0.text), JSON.stringify(g0.folds));
-    await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^Token details/.test(x.textContent.trim())); s.id = 'e2e-token-fold'; });
+    step('GitHub access: ONE closed fold "GitHub token details"; no end date, account or kind on the page', g0.folds.filter((f) => /^GitHub token details/.test(f)).length === 1 && !/Fine-grained|no end date|\baccount [a-z]/.test(g0.text), JSON.stringify(g0.folds));
+    await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^GitHub token details/.test(x.textContent.trim())); s.id = 'e2e-token-fold'; });
     if (await tryPress('its fold opens with one press', '#e2e-token-fold')) {
       await delay(300);
       const g1 = await seen();
       step('…and says each token’s kind, end, account and when it was checked', /(Fine-grained|Classic)/.test(g1.text) && /(ends |no end date|ended )/.test(g1.text) && /checked/.test(g1.text), g1.text.slice(-500));
       await page.evaluate(async () => { const m = await import('/next/views/setup/wire.js'); await m.refreshSetup(); });
-      step('…a repaint leaves the fold open', await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^Token details/.test(x.textContent.trim())); return s.parentNode.open; }));
+      step('…a repaint leaves the fold open', await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^GitHub token details/.test(x.textContent.trim())); return s.parentNode.open; }));
       await shot('v4230-token-details');
     }
     // Remove: connect the Claude app, take it out again, and put it back.

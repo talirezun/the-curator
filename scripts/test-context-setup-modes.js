@@ -4,7 +4,7 @@
  * src/public/next/views/setup-step.js (DOM-free) rendered in plain Node.
  *
  *   §1 Pro off — one row per harness: one status, at most one action, the
- *      whole row one control, the quiet "More in Pro" door last.
+ *      whole row one control.
  *   §2 the status of each harness (Ready · N steps left · Needs a fix · Not on
  *      this computer) and its one action, over the demo payload.
  *   §3 Pro on — today's step with the audit's fixes: "Harness", whole-row
@@ -119,9 +119,8 @@ const empty = () => { const d = demo(); d.tools = []; d.toFix = []; d.physical =
 const ARMS = [['the demo (two computers, repo unset)', demo], ['repo set, two fixes on one harness', repoSet],
   ['one harness, ready', oneReady], ['an empty project', empty]];
 
-const door = (what) => PRO.moreInProLine(what);
-const simple = (d, ui = {}) => S.renderSetupBody({ data: d }, { pro: false, moreInPro: door, pickerHtml: '<button type="button" class="lb-btn btn btn-secondary btn-xs" id="mem-setup-add">+ Add an agent harness</button>', ...ui });
-const pro = (d, ui = {}) => S.renderSetupBody({ data: d }, { pro: true, moreInPro: door, openFolds: { 'setup-tools': true, 'setup-repo': true, 'setup-computers': true }, pickerHtml: '<button type="button" class="lb-btn btn btn-secondary btn-xs" id="mem-setup-add">+ Add an agent harness</button>', ...ui });
+const simple = (d, ui = {}) => S.renderSetupBody({ data: d }, { pro: false, pickerHtml: '<button type="button" class="lb-btn btn btn-secondary btn-xs" id="mem-setup-add">+ Add an agent harness</button>', ...ui });
+const pro = (d, ui = {}) => S.renderSetupBody({ data: d }, { pro: true, openFolds: { 'setup-tools': true, 'setup-repo': true, 'setup-computers': true }, pickerHtml: '<button type="button" class="lb-btn btn btn-secondary btn-xs" id="mem-setup-add">+ Add an agent harness</button>', ...ui });
 const rows = (h) => [...h.matchAll(/<li class="mem-hr mem-setup-row"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => ({ all: m[0], inner: m[1] }));
 const rowOf = (h, id) => rows(h).find((r) => r.all.includes('data-tool="' + id + '"')) || { all: '', inner: '' };
 
@@ -142,15 +141,12 @@ for (const [name, mk] of ARMS) {
     return id && new RegExp('<button type="button" class="mem-hr-open" id="' + id + '" data-setup-act="tool-open"').test(r.all);
   }), name + ': ...the whole row presses its ONE open button (data-setup-row names it)');
   ok(!/<details|<table/.test(h), name + ': no fold and no table with Pro off');
-  ok((h.match(/data-pro-more/g) || []).length === 1 && /data-pro-more>More in Pro: [^<]+ <span aria-hidden=\"true\">›<\/span><\/button><\/p><\/div>$/.test(h), name + ': ONE "More in Pro" door, the last line of the step', h.slice(-240));
   ok(/class="mem-setup-route"/.test(h), name + ': the three travel routes, said once');
 }
 {
   const h = simple(empty());
   ok(/No agent harness on this project yet\. A harness is the app your agent runs in — Claude Code, Codex, Cursor, Antigravity… Add the one you use; The Curator walks you through the four steps\./.test(textOf(h)),
     'empty: says what a harness is, glossed with names, and what to do');
-  ok(/More in Pro: the repository files, your computers <span aria-hidden="true">›/.test(h), 'empty: the door names only what is behind it (no "every check per harness")');
-  ok(/More in Pro: every check per harness, the repository files, your computers <span aria-hidden="true">›/.test(simple(demo())), 'with harnesses: the door names every check per harness too');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -365,18 +361,17 @@ section('§7 the hand cursor on what opens something');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§9 Pro on — the Pro-only folds are MARKED, and no outcome is behind one (v4.2.0 fix, e2e DEF-3 / DEF-4)');
+section('§9 Pro on — no outcome is behind a fold (v4.2.0 fix, e2e DEF-3 / DEF-4)');
 {
   const d = demo();
-  const h = pro(d, { proDrawnAttr: PRO.proDrawnAttr, openFolds: {} });
+  const h = pro(d, { openFolds: {} });
   const folds = [...h.matchAll(/<details class="mem-fold" data-mem-fold="([^"]+)"([^>]*)>/g)];
-  ok(folds.length === 3 && folds.every((m) => /data-pro-drawn/.test(m[2])), 'all three Setup folds carry the Pro marking (data-pro-drawn)', folds.map((m) => m[0]).join(' | '));
+  ok(folds.length === 3, 'three folds', folds.map((m) => m[0]).join(' | '));
   const at = h.indexOf('2 files here are not on GitHub yet');
   ok(at > 0 && at < h.indexOf('<details'), '"2 files here are not on GitHub yet · Back up now" is ABOVE the first fold with Pro on (never inside the closed Computers fold)', at);
   ok(/data-setup-act="sync"[^>]*>Back up now</.test(h.slice(at, h.indexOf('<details'))), '...with its Back up now');
-  const err = pro(repoSet(), { proDrawnAttr: PRO.proDrawnAttr, editRepo: true, repoError: 'That folder is not a git repository.' });
+  const err = pro(repoSet(), { editRepo: true, repoError: 'That folder is not a git repository.' });
   ok(err.indexOf('That folder is not a git repository.') < err.indexOf('<details'), 'a refusal of the folder field is said above the folds with Pro on');
-  ok(!/data-pro-drawn/.test(simple(d, { proDrawnAttr: PRO.proDrawnAttr })), 'Pro off: nothing drawn carries the Pro marking (nothing Pro-drawn is on the simple page)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

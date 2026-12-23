@@ -160,6 +160,6 @@ export function githubPageHtml(rows, o) {
   const add = list.some((r) => r.kind === 'code') ? '' : '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: ADD_CODE, asks: true, id: 'su-gh-add-code',
     attrs: { 'data-su-act': 'target', 'data-su-target': JSON.stringify({ section: 'github', item: null, flow: 'github-token', step: 1, args: { row: ADD_CODE_ROW } }) } }) + '</p>';
   return '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' +
-    techHtml(list.filter((r) => r.saved).map((r) => '<p class="su-gh-pro">' + esc(rowName(r) + ': ' + factsOf(r, x)) + '</p>').join(''), 'Token details') + add +
+    techHtml(list.filter((r) => r.saved).map((r) => '<p class="su-gh-pro">' + esc(rowName(r) + ': ' + factsOf(r, x)) + '</p>').join(''), 'GitHub token details') + add +
     '<p class="su-gh-here">' + icon('computer', { size: 16 }) + '<span>Tokens stay on this computer. Your other computers have their own.</span></p>';
 }
