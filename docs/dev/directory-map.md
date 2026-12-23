@@ -281,6 +281,7 @@ src/
     next/shared/reader-line.js — v4.22.0: a cited source opens the reader at the line
     next/shared/source-types.js — v4.22.0: the file types that can be added, and what to do with another
     next/views/domain/source-texts.js — v4.22.0: the drawer that keeps the full text of older sources
+    next/shared/empty-ask.js — v4.23.0: Ask pressed with nothing typed (Home and Ask): nothing is sent, the box takes the focus and says what it waits for
     next/shared/answer-price.js — v4.6.0: answerCostUsd(entry, provider, usage), the pure half of
                     views/chat.js messageCostUsd (tier-aware, cache multipliers), so Settings says
                     Chat's typical range with Chat's own formula; held EQUAL to the real messageCostUsd
