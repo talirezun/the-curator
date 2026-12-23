@@ -189,7 +189,6 @@ Owner-approved 2026-12-20 (PROPOSAL, six decisions as recommended; live tests 1 
 
 ## v4.24.0: what an agent meets
 
-- **A copy of a Shared Brain says so.** `mcp/shared-label.js`, applied at the one dispatch in `mcp/tools/index.js`: a text answer about a `shared-<name>` or `readonly: true` domain starts with a line, an object answer has `written_by` first, a cross-domain answer says it on each hit. An answer about the person's own domain is byte-identical; every tool stands in exactly one of the two lists there (`test-edges-v4240.js` §3).
 - **The MCP server does not use a key that only stands in the shell** (`src/brain/shell-keys.js`), and names "the program that started this server" when it says why. It never read `.env`.
 - **`orchestration.agents` is one line per real agent and computer** (`shared/agent-rows.js`): `other_names` (at most 5, saved in the last 14 days) and `tasks[].by` when a task stands under another of its names; `save_spec` takes every name.
 - **No new tool, pinned paragraph, skill or on-disk format.** The proof after connecting an agent (`brain/agent-proof.js`) reads the content-free usage log and writes nothing.
