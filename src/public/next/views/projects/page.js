@@ -5,7 +5,7 @@
 // views/memory.js gathers the state), so scripts/test-projects-page.js draws the page in Node.
 //
 // ── THE ORDER ──────────────────────────────────────────────────────────────
-//   header             name · ONE sentence · Copy "continue", Setup for this project, "···"
+//   header             name · ONE sentence · Continue…, Setup for this project, "···"
 //   An agent can't work · Needs you     what needs this person, one fix per row
 //   (before the first save: the three steps)
 //   Who builds what    only while an agent plans (panel.js); without a plan it is left out
@@ -50,7 +50,7 @@ function esc(s) {
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
 /** The names on the page (one name per thing). */
-export const COPY_CONTINUE = 'Copy “continue”';
+import { continueButton } from './continue/page.js';
 export const COPY_INSTRUCTIONS = 'Copy the instructions';
 export const NEEDS_HOME_LABEL = 'Needs you';
 export const CANT_WORK_LABEL = 'An agent can’t work';
@@ -91,7 +91,7 @@ export function projectPage(m) {
     : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
       .replace('class="kit-mk-spin"', 'class="prj-checking-still"')) + '</span>' : '')
     + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '');
-  const acts = (m.rail || m.reading ? '' : button({ kind: 'secondary', size: 'md', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue', 'aria-label': COPY_CONTINUE + ': paste it into the agent harness you open next' } }))
+  const acts = (m.rail || m.reading ? '' : continueButton(m.domain, m.project))
     + setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, size: 'md', id: 'prj-setup' });
   const html = '<div class="prj-page">' + objectPage({
     brain: 'agents',

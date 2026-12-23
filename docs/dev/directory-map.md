@@ -533,7 +533,13 @@ src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" f
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
 src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
+src/routes/continue.js + src/brain/continue-agent.js + src/brain/agent-links.js : v4.24.0: "Continue…": the panel's facts and ticket, and the ONE press that opens Claude or Codex with the words typed (closed link table, `open -b`, macOS)
+src/routes/agent-proof.js + src/brain/agent-proof.js : v4.24.0: did the agent that was just connected read the brain? From the usage log; nothing written
 scripts/e2e-page-size.mjs : v4.23.0: every page under its ceiling of words and controls, in the browser (needs and the person's own text never count)
+src/public/next/views/projects/continue/ : v4.24.0: "Continue…": model.js (the words, the order; the server composes with it too), page.js (the panel), wire.js (one listener for every [data-continue])
+src/public/next/views/home/first/ : v4.24.0: the first ten minutes of a new person (key, one article, its pages, the first question)
+src/public/next/views/setup/proof/ : v4.24.0: "See that it works": a sentence to paste and what The Curator saw of it
+src/public/next/views/setup/flows/orchestrate-start.js, prepare.js : v4.24.0: Orchestrate's first question (three pictures); a project's folder prepared in one press
 src/public/next/views/projects/page.js : v4.23.0: a project is ONE page (projectPage); timeline.js is only the way of a finished task
 src/public/next/views/projects/plan-view.js: the whole plan (SPEC.md), read only: ONE reader for Tasks and What they read (v4.21.1); its text is orchestration-view.js planPayload (GET …/plan)
 src/public/next/shared/changed.js : v4.22.0: "something changed here", one event after a successful write (test-changed.js)

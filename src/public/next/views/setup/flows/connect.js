@@ -15,6 +15,7 @@
 // this computer (an existing Cursor entry) is listed as "Cursor (custom)".
 
 import { button, linkButton } from '../../../shared/button.js';
+import { proofSlot } from '../proof/model.js';
 import { marker } from '../../../shared/status.js';
 import { icon } from '../../../shared/icons.js';
 import { drawerGroup, drawerSection } from '../../../shared/drawer.js';
@@ -198,8 +199,7 @@ function step3(st) {
   const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead"' + (st.pollEnded ? '' : ' aria-busy="true"') + '>' + (st.pollEnded ? 'Not seen yet.' : SETUP_WORDS.checking) + '</p>';
   const ended = st.pollEnded && !cm.allReady ? '<p class="su-line su-poll-ended" data-never-pro>Stopped checking after 10 minutes.</p><p class="su-acts">' +
     button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-poll-again', attrs: { 'data-su-act': 'poll-again' } }) + '</p>' : '';
-  const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
-    button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
+  const tryIt = st.harness && !(st.outcome && out.kind === 'error') ? proofSlot(st.harness, label) : '';
   const undo = undoHtml(st, label);
   return railHtml(titleOfFlow(st), CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + ended + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +

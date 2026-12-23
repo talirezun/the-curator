@@ -9,6 +9,7 @@ import { share } from '../../../shared/live-steps.js';
 import { notice } from '../../../shared/notice.js';
 import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
 import { STOPS, ROWS_SHOWN } from './model.js';
+import { continueButton } from '../continue/page.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cls = (...c) => c.filter(Boolean).join(' ');
@@ -23,7 +24,7 @@ function act(l, p) {
   const data = { 'data-ap-task': l.id, 'data-domain': p.domain, 'data-project': p.project };
   // What this person must do is the app's one amber action (status.js stateDoor).
   const need = l.act ? stateDoor('', null, { word: l.act.label, about: l.id, act: l.act.kind === 'pr' ? 'in the browser' : 'open', id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, ...(l.act.url ? { 'data-href': l.act.url } : {}) } }) : '';
-  const copy = l.copy ? button({ kind: 'secondary', size: 'sm', label: 'Copy “continue”', icon: 'copy', id: idOf(l.key) + '-copy', attrs: { ...data, 'data-ap-act': 'copy' } }) : '';
+  const copy = l.copy ? continueButton(p.domain, p.project, { size: 'sm', id: idOf(l.key) + '-continue' }) : '';
   return need || copy ? '<div class="ap-act' + (need ? ' is-need' : '') + '">' + need + copy + '</div>' : '';
 }
 

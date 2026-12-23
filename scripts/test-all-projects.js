@@ -145,7 +145,7 @@ try {
   console.log('§6 the page');
   m = model(d, old); const html = P.allProjectsHtml(m, {});
   const btns = [...html.matchAll(/<button[^>]*>/g)].map((x) => x[0]);
-  ok(btns.length > 15 && btns.every((b) => /data-ap-act="(task|project|copy|pr|find|replay|all|team)"|data-setup-door=/.test(b)), 'every press has a place to go', btns.filter((b) => !/data-ap-act|data-setup-door/.test(b)));
+  ok(btns.length > 15 && btns.every((b) => /data-ap-act="(task|project|pr|find|replay|all|team)"|data-setup-door=|data-continue="[^"/]+\/[^"/]+"/.test(b)), 'every press has a place to go', btns.filter((b) => !/data-ap-act|data-setup-door/.test(b)));
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
   ok(new Set(ids).size === ids.length, 'no id twice', ids.filter((x, i) => ids.indexOf(x) !== i));
   ok(words(html).includes('All 6') && !words(html).includes('spring-fair') && words(P.allProjectsHtml(m, { all: true })).includes('spring-fair'), 'the newest four, then all');
