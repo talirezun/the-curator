@@ -553,6 +553,7 @@ const OFFLINE = [
   'test-needs-one-count.js', // v4.14.2: the folder need follows the PROJECT's use; several folder needs are ONE Home row; ONE count (header, badge, rail, card, sidebar) from one world; a save has one name.
   'test-agents-brain-backend.js', // v4.14.1 audit M2/M5/M6/m1/m7: seen = delivered only, the background needs summary, in use per project, physical computers in Every save, reserved scope names and the cut-brief report.
   'test-home-ask.js',            // v4.23.0: Home's ask box: its domain, its model and its price are Ask's own over a grid of keys, saved choices and domains (against views/chat.js's functions); the handover to Ask (a question, a conversation) is made and consumed.
+  'test-project-pictures.js',    // v4.24.0: Pro's project page has its pictures: Who builds what in full, the last handoff and who can continue, handoffs over time (one line per real agent), how it travels.
   'test-home-who.js',            // v4.24.0: Pro's Home, Who is working where: what is said of an agent, a computer, a person, the one motion, and that every place is a door.
   'test-home-map.js',            // v4.24.0 (back from v4.21.0): Pro's Home, How your knowledge moves: its places, scale, doors, and never drawn from something unread.
   'test-home-unread.js',         // v4.23.0 (audit F5) — what Home could not read is named and never cleared, and the project list asks GET /api/needs only for a reason
