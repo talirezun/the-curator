@@ -70,7 +70,35 @@ const badLeft = { known: true, projects: [], items: [item('agent:antigravity', '
   item('project:early-computing/engine-sim', 'project', 'amber', 'engine-sim', 'Agents don’t know this project yet'), item('agent:claude-desktop', 'agent', 'amber', 'Claude app', 'Lost its connection'), item('project:early-computing/exhibit-site', 'project', 'grey', 'exhibit-site', 'Update available · agent instructions')] };
 const badSync = { configured: true, needs: [{ id: 'last-run-failed', code: 'sync-push-refused' }, { id: 'secret-in-repo' }] };
 
+// ── A project, and Backup ─────────────────────────────────────────────────
+// Both draw their needs with the kit's own list; the last handoff is the agent's text, not the page's.
+const { readFileSync } = await import('node:fs');
+const { register } = await import('node:module');
+const STUB = 'export const icon = () => "<svg></svg>"; export const escapeHtml = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, ""); export const openReader = () => {}; export const currentMountToken = () => 1;';
+register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+const PP = await import(new URL('views/projects/page.js', N));
+const RM = await import(new URL('views/projects/read-model.js', N));
+const RP = await import(new URL('views/projects/read-page.js', N));
+const SM = await import(new URL('views/sync/model.js', N));
+const SP = await import(new URL('views/sync/page.js', N));
+const { livePicture } = await import(new URL('views/sync/live.js', N));
+const KIT_NEED = (n) => !!n.attrs && (has(n, 'kit-home-needs') || has(n, 'kit-band-needs') || has(n, 'kit-notice') || has(n, 'prj-last-text'));
+const need = (i) => ({ id: 'n' + i, reason: 'Need ' + i, detail: 'What it is about.', icon: 'computer', fix: { label: 'Fix in Setup', attrs: { 'data-setup-act': 'sync' } } });
+const read = { domain: 'early-computing', brief: { present: true, text: 'x' }, foundations: { documents: [{ slug: 'a.md', title: 'Architecture', bytes: 4000, readFirst: true }, { slug: 'c.md', title: 'Captions', bytes: 4000 }] }, knowledgeDomains: ['early-computing', 'night-sky'] };
+const projectPage = (x = {}) => PP.projectPage({ title: 'exhibit-site', domain: 'early-computing', project: 'exhibit-site', sentence: 'Claude Code saved 5 min ago on this computer.', menuHtml: '<button>···</button>', red: [], needs: [],
+  last: { by: 'Claude Code · Studio Mac · 11:51', text: '## Where things stand\n\nThe plan is ready.\n', headline: 'Plan ready', md: (t) => '<p>' + t + '</p>' }, foot: { canContinue: 'Which agent can continue here: 2 of 2', howMuch: 'How much they read: 2% of their memory' }, ...x })
+  + RP.tilesHtml(RM.tilesModel({ read, stats: {} }));
+const FX = JSON.parse(readFileSync(new URL('fixtures/backup-v412/readings.json', import.meta.url), 'utf8'));
+const backup = (status, overview) => {
+  const f = SM.backupFacts({ status, remote: null, overview, originals: FX.originals, computers: FX.computers });
+  const p = livePicture({ f, now: Date.parse(FX.now) });
+  return SP.backupPage({ backUpHtml: SP.backUpNowButton(p.header, null, false), alertsHtml: '', pictureHtml: SP.pictureHtml(p, { rename: true }), needsHtml: SP.backupNeedsHtml(p.band, false, false), rowsHtml: SP.backupRowsHtml(SM.backupRows(f, Date.parse(FX.now), {})) });
+};
+
+// The other pages are held in the browser: scripts/e2e-page-size.mjs.
 const PAGES = [
+  { page: 'A project', words: 0, controls: 0, isNeed: KIT_NEED, calm: () => projectPage(), bad: () => projectPage({ red: [need(1)], needs: [need(2), need(3), need(4)] }), needs: 4, rows: /class="kit-home-need[ "]/g },
+  { page: 'Backup', words: 0, controls: 0, isNeed: KIT_NEED, calm: () => backup(FX.statusSafe, FX.overviewSafe), bad: () => backup(FX.statusNeeds, FX.overviewNeeds), needs: null },
   { page: 'Home', words: 70, controls: 9,
     calm: () => home({ data: { presence }, carry: ownerCarry }),
     bad: () => home({ data: { presence, taskNeeds: [question], team }, left: badLeft, sync: badSync, carry: ownerCarry }), needs: 9 },
@@ -87,16 +115,17 @@ for (const p of PAGES) {
   for (const day of ['calm', 'bad']) {
     const m = measure(p[day](), p.isNeed);
     ok(m.words > 5 && m.words <= p.words && m.controls <= p.controls, `${p.page}, ${day}: ${m.words} words of ${p.words}, ${m.controls} controls of ${p.controls}`, m);
-    if (day === 'bad') ok(m.needs === p.needs, `${p.page}: every one of its ${p.needs} needs is on the page`, m);
+    if (day === 'bad' && p.needs !== null) ok((p.rows ? (p.bad().match(p.rows) || []).length : m.needs) === p.needs, `${p.page}: every one of its ${p.needs} needs is on the page`, m);
   }
 }
 
 console.log('\n§2 the measure itself');
 {
-  const base = PAGES[0].bad();
+  const HOME = PAGES.find((p) => p.page === 'Home');
+  const base = HOME.bad();
   const m = measure(base);
-  const more = measure(base.replace('</div><p class="kit-band-quiet"', '<p>' + 'word '.repeat(PAGES[0].words) + '<button type="button">Press</button></p></div><p class="kit-band-quiet"'));
-  ok(more.words === m.words + PAGES[0].words + 1 && more.controls === m.controls + 1 && more.words > PAGES[0].words, '★ a paragraph and a button added to Home are seen, and break its ceiling', { m, more });
+  const more = measure(base.replace('</div><p class="kit-band-quiet"', '<p>' + 'word '.repeat(HOME.words) + '<button type="button">Press</button></p></div><p class="kit-band-quiet"'));
+  ok(more.words === m.words + HOME.words + 1 && more.controls === m.controls + 1 && more.words > HOME.words, '★ a paragraph and a button added to Home are seen, and break its ceiling', { m, more });
   const need = measure(base.replace('<ul class="hm-needs-list">', '<ul class="hm-needs-list"><li class="hm-need" data-need="x">' + 'word '.repeat(200) + '</li>'));
   ok(need.words === m.words && need.needs === m.needs + 1, 'a need added costs nothing: hiding one never helps', { m, need });
 }

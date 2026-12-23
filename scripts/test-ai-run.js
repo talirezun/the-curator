@@ -76,11 +76,11 @@ try {
 section('1. AI_JOBS — the binding copy, frozen, one table behind two doors');
 {
   const BINDING = [
-    ['ingest', 'Add a source', 'Domains › ① Add', 'build', 'json', 'before (batch) · after', ['src/brain/ingest.js']],
+    ['ingest', 'Add a source', 'Your brain › Add', 'build', 'json', 'before (batch) · after', ['src/brain/ingest.js']],
     ['compile', 'Save to wiki', 'Ask › Save to wiki', 'build', 'json', 'before · after', ['src/brain/compile.js']],
-    ['wiki-health', 'Wiki health', 'Domains › ⑤ Wiki health', 'build', 'json', 'before · after', ['src/brain/health-ai.js']],
-    ['shared-brain', 'Shared Brain send', 'Domains › ④ Shared Brain', 'build', 'json', 'after (v3.67.1)', ['src/brain/sharedbrain-delta.js']],
-    ['reading-plan', 'Suggest a reading plan', 'Context › ① Foundations', 'build', 'json', 'before · after', ['src/brain/reading-plan.js']],
+    ['wiki-health', 'Wiki health', 'Your brain › Health', 'build', 'json', 'before · after', ['src/brain/health-ai.js']],
+    ['shared-brain', 'Shared Brain send', 'Team’s brain', 'build', 'json', 'after (v3.67.1)', ['src/brain/sharedbrain-delta.js']],
+    ['reading-plan', 'Suggest a reading plan', 'not in the app (its API only)', 'build', 'json', 'before · after', ['src/brain/reading-plan.js']],
     ['system-check', 'System check', 'Settings › General', 'build', 'text', 'before', ['src/brain/diagnostics.js']],
     ['chat', 'Ask', 'Ask composer', 'chat', 'text', 'after', ['src/brain/chat.js']],
   ];

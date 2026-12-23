@@ -886,6 +886,8 @@ const LIVE_LOCAL = [
   // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
   // e2e-home.mjs: Home in a real browser on the isolated demo world (fake HOME, CURATOR_NO_OPEN, CURATOR_TEST_USER_DATA_DIR) — Who is working where first, 'in use now' only from inUseNow, the chat app's own words, another computer only its saves, 'checking…' while the background scan reads, a needs press landing on Next session's needs home with focus, no layout shift, 375 px. `--shots <dir>` writes h1, h2, p1. Self-skips at exit 0 without a browser.
   'e2e-home.mjs',
+  // e2e-page-size.mjs: every page under its ceiling of words and controls, as the browser shows it (v4.23.0); needs and the person's own text never count.
+  'e2e-page-size.mjs',
   // e2e-work.mjs: Pro's Home in a real browser (v4.23.0): presses, keys, focus, one reading when one comes back and something changed, none while hidden, 375 and 900 px.
   'e2e-work.mjs',
   // e2e-button-centring.mjs: v4.17.0 K (owner A4) — every kit button measured with getBoundingClientRect in the real app, light and dark: label centre within 0.5 px of the button centre at every size, the icon on the centre, kit-seg and listbox the height of their tier. Self-skips at exit 0 without a browser.
