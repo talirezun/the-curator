@@ -1484,7 +1484,7 @@ WHAT THEY KNOW AT THE START
 Which agent can continue here: 2 of 2 ›  ·  How much they read: 2.1% of their memory ›
 ```
 
-<a id="the-picture-at-a-glance"></a>
+#### The picture at a glance
 
 **Walk through it, step by step.**
 
@@ -1981,6 +1981,7 @@ To **Home**, with **Setup** open beside it. Its **What is left** card asks for t
 
 ## 7d. Home and Team's brain
 
+<a id="home--what-needs-me-anywhere"></a>
 ### Home — what needs me, and what next?
 
 Home is your first page. It shows **your knowledge and the next thing to do**. What works stays quiet. (With [Pro](#7c-simple-and-pro) on, Home shows the work of all your agents instead.)
