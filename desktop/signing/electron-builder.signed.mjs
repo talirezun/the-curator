@@ -11,9 +11,9 @@ import { signingPlan } from './plan.mjs';
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * What osx-sign must NOT sign. It takes every binary file for a program, pictures and fonts included, and with
- * `asar: false` there are hundreds: each would cost a call to Apple's time server and get a signature in its
- * file attributes. Contents/Resources holds no program (scripts/check-signing.mjs refuses a build where it does);
+ * What osx-sign must NOT sign. It takes every binary file for a program: the app's five pictures, and Electron's
+ * data files. Each would cost a call to Apple's time server and get a signature in its file attributes, which some
+ * copies lose. Contents/Resources holds no program (scripts/check-signing.mjs refuses a build where it does);
  * the rest are Electron's own data files. ShipIt, a program under Versions/A/Resources, is signed.
  */
 export const MAC_SIGN_IGNORE = Object.freeze(['/Contents/Resources/', '\\.(pak|dat|bin|nib|icns|car|plist|json|strings)$']);
